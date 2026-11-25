@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Mathlib.Order.FixedPoints
+public import Mathlib.Order.BourbakiWitt
 public import Metalean.Semantics.Interpretation.Family.Basic
 public import Metalean.Semantics.Interpretation.Recursor.Case
 public import Metalean.Semantics.Interpretation.Recursor.Recovery
@@ -14,7 +14,7 @@ public import Metalean.Semantics.Interpretation.Recursor.Recovery
 
 namespace Metalean.CoherentShape
 
-open CategoryTheory Presheaf IndSig
+open CategoryTheory Presheaf IndSig OmegaCompletePartialOrder
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
   {ls : Fin ι.nlevels → Level ℓ} {l : Level ℓ} {Γ₁ Γ₂ Γ₃ : CtxCat E ℓ}
@@ -171,13 +171,6 @@ noncomputable def recursorStep : RecApprox E ℓ ι →o RecApprox E ℓ ι wher
     (recursorBody D interp hd V s)
   monotone' _ _ hV s := RawFamily.ctxLam_mono (recursorBody_mono D interp hd hV s)
 
-noncomputable def recursorWith : RecApprox E ℓ ι :=
-  OrderHom.lfp (recursorStep D interp hd)
-
-theorem recursorWith_unfold :
-    recursorStep D interp hd (recursorWith D interp hd) = recursorWith D interp hd :=
-  OrderHom.map_lfp _
-
 theorem recursorStep_ωScottContinuous :
     OmegaCompletePartialOrder.ωScottContinuous (recursorStep D interp hd) := by
   refine OmegaCompletePartialOrder.ωScottContinuous.of_map_ωSup_of_orderHom fun C => ?_
@@ -199,6 +192,14 @@ theorem recursorStep_ωScottContinuous :
     _ _)
   exact RawFamily.decode_mono_right D _ _ (RawActionFamily.apply_mono (rawRecCaseFamily_le_iSup _ _ hle
     (fun c f _ _ hab => recursorHyp_mono D interp hd (C.monotone hab) s c f)) _ _)
+
+noncomputable def recursorWith : RecApprox E ℓ ι :=
+  OmegaCompletePartialOrder.ωSup (fixedPoints.iterateChain (recursorStep D interp hd) ⊥ bot_le)
+
+theorem recursorWith_unfold :
+    recursorStep D interp hd (recursorWith D interp hd) = recursorWith D interp hd :=
+  fixedPoints.ωSup_iterate_mem_fixedPoint
+    ⟨recursorStep D interp hd, (recursorStep_ωScottContinuous D interp hd).map_ωSup⟩ ⊥ bot_le
 
 end Step
 

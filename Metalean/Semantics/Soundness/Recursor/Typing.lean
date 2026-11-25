@@ -17,7 +17,7 @@ import Metalean.Syntax.Substitution
 
 namespace Metalean
 
-open CoherentShape CodeAssignment CategoryTheory Presheaf IndSig
+open CoherentShape CodeAssignment CategoryTheory Presheaf IndSig OmegaCompletePartialOrder
 
 variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂} {pre : E₁.as ⟶ E₂.as} {ℓ : Nat}
   {ι : IndSig} {I : Inductive ζ₁ ι} {η : Head ζ₂ (.inductive ι)}
@@ -191,12 +191,11 @@ theorem RawSound.recursor_isDirected (hrel : l.rel = true) (t : Fin ι.nsorts)
       exact RawFamily.ctxLam_isDirected _ _ (hsound.recrTeleProperties hB hblock hd t)
         (recrTele_headRank_lt η ls t)
         (hsound.recursorBody_isDirected hB hblock hd t hrel ih) σ ρ (.nil σ ρ)
-  have hmono : Monotone fun n => step^[n] ⊥ := Monotone.monotone_iterate_of_le_map step.monotone bot_le
-  change ((OrderHom.lfp step t).app _ σ.op ρ).IsDirected
-  rw [fixedPoints.lfp_eq_sSup_iterate step (recursorStep_ωScottContinuous _ _ hd),
-    RecApprox.iSup_apply, ΩLower.homObj_iSup_app]
+  let C := fixedPoints.iterateChain step ⊥ bot_le
+  change (((⨆ n, C n) t).app _ σ.op ρ).IsDirected
+  rw [RecApprox.iSup_apply, ΩLower.homObj_iSup_app]
   exact ΩLower.IsDirected.iSup
-    (Monotone.directed_le fun _ _ hab => hmono hab t _ σ.op ρ) fun n => hiter n t σ ρ
+    (Monotone.directed_le fun _ _ hab => C.monotone hab t _ σ.op ρ) fun n => hiter n t σ ρ
 
 end Generic
 
