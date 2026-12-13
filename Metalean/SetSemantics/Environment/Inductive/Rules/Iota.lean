@@ -5,12 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Environment.Inductive.Model
-public import Metalean.SetSemantics.Environment.Inductive.Recursor.Evaluation
-public import Metalean.SetSemantics.Environment.Inductive.Rules.Constructor
-import Metalean.Grind
-import Metalean.SetSemantics.Inductive.Constructor
-import Metalean.SetSemantics.Environment.Inductive.Recursor.Telescope
+public import Metalean.SetSemantics.Environment.Inductive.Recursor
 import Metalean.SetSemantics.Inductive.Recursion
 import Metalean.Syntax.Substitution
 

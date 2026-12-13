@@ -6,8 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.SetSemantics.Environment.Inductive.Rules.Iota
-import Metalean.SetSemantics.Environment.Inductive.Recursor.Telescope
-import Metalean.SetSemantics.Environment.Inductive.Rules.Constructor
 import Metalean.SetSemantics.Inductive.Recursion
 import Metalean.Typing.Inductive
 import Metalean.Typing.InstLevel

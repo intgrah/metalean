@@ -147,4 +147,20 @@ theorem runRec_mem
     rw [runRec_iota hargs hchildren]
     exact hstep _ (fun x hx => (hchildren x hx).mem_indSet hmaps) _ ih _ _ _ hargs
 
+variable {count : Nat} {arities : Fin count → Nat}
+  {vms : Fin count → ZFSet.{u}} {value : ZFSet.{u}}
+
+noncomputable def bundleMotive (level : Nat) (arities : Fin count → Nat)
+    (vms : Fin count → ZFSet) (x : ZFSet) : ZFSet :=
+  Function.extend (fun s : Fin count => numeral s.val)
+    (fun s => Aczel.app (Aczel.appTuple (vms s) (snd (fst x)) (arities s))
+      (propVal level (snd x))) (fun _ => ∅) (fst (fst x))
+
+theorem bundleMotive_apply (s : Fin count) (vis : Fin (arities s) → ZFSet) :
+    bundleMotive level arities vms (pair (sortKey s.val (encode vis)) value) =
+      [zf|$(vms s) vis... $(propVal level value)] := by
+  have hi : Function.Injective (fun s : Fin count => (numeral s.val : ZFSet.{u})) :=
+    fun _ _ h => Fin.ext (numeral_injective h)
+  simp [bundleMotive, sortKey, encode, hi.extend_apply, Aczel.appTuple_encode]
+
 end Metalean

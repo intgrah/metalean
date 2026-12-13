@@ -49,15 +49,6 @@ noncomputable def app {b : Nat} : SemTele a b → Slots b → ZFSet → ZFSet
   | .nil => fun _ fn => fn
   | .snoc Δ _ => fun γ fn => Aczel.app (app Δ (Fin.init γ) fn) (γ (Fin.last _))
 
-theorem app_append {c : Nat} (Δ : SemTele a b) (Θ : SemTele b c) (γ : Slots c) (fn : ZFSet) :
-    SemTele.app (Δ ++ Θ) γ fn =
-      SemTele.app Θ γ (SemTele.app Δ (fun v => γ (v.castLE Θ.le)) fn) := by
-  induction Θ with
-  | nil => rfl
-  | snoc Θ domain ih =>
-    simpa [app, Fin.init, Fin.castSucc_castLE] using
-      congrArg (fun value => Aczel.app value (γ (Fin.last _))) (ih (Fin.init γ))
-
 theorem app_eq_apps {count : Nat} (Δ : SemTele a (a + count)) (γ : Slots (a + count))
     (fn : ZFSet) :
     SemTele.app Δ γ fn = Aczel.apps fn (fun f => γ (Fin.natAdd a f)) := by
@@ -212,13 +203,6 @@ theorem fold_congr (Δ : SemTele a b) (F : ZFSet → (ZFSet → ZFSet) → ZFSet
     refine ih fun current hcurrent => hF _ _ _ fun value hvalue => ?_
     exact h (current.snoc value) (.snoc (by simpa using hcurrent) (by simpa using hvalue))
 
-theorem pi_base (Δ : SemTele a b) (cod : Slots a → Dom b)
-    (γ : Slots a) :
-    Δ.pi (fun final => cod (fun base => final (base.castLE Δ.le)) final) γ =
-      Δ.pi (cod γ) γ :=
-  Δ.fold_congr Aczel.pi (fun _ _ _ h => Aczel.pi_congr h) γ fun final hfinal =>
-    congrArg (fun base => cod base final) (Reachable.base (reach := (· = γ)) hfinal)
-
 theorem pi_mem_iff {source target : Dom b} (Δ : SemTele a b)
     (γ : Slots a) (fn : ZFSet) (hf : fn ∈ Δ.pi source γ) :
     fn ∈ Δ.pi target γ ↔
@@ -284,13 +268,6 @@ theorem SemTele.DomsIn.mono {level level' : Nat} (hle : level ≤ level')
     {tele : SemTele a b} (h : tele.DomsIn level) : tele.DomsIn level' := by
   induction h <;> constructor <;> solve_by_elim [type_mono]
 
-theorem SemTele.DomsIn.append {d : Nat} {base : SemTele a b}
-    {extension : SemTele b d} (hbase : base.DomsIn level) :
-    extension.DomsIn level →
-    SemTele.DomsIn level (base ++ extension)
-  | .nil => hbase
-  | .snoc htele hdomain => .snoc (append hbase htele) hdomain
-
 theorem SemTele.pi_mem_type {Δ : SemTele a b} (hdoms : Δ.DomsIn level)
     {cod : Dom b} (hcod : ∀ γ : Slots b, cod γ ∈ U_ level) (γ : Slots a) :
     Δ.pi cod γ ∈ U_ level := by
@@ -301,26 +278,6 @@ theorem SemTele.pi_mem_type {Δ : SemTele a b} (hdoms : Δ.DomsIn level)
     refine piMap_mem_type (hdomain s) fun d hd => ?_
     rw [app_map hd]
     exact hcod _
-
-@[reachability ←] theorem Reachable.append {d : Nat} {Δ : SemTele a b} {Θ : SemTele b d}
-    {s : Slots d} :
-    Reachable (Reachable reach Δ) Θ s →
-    Reachable reach (Δ ++ Θ) s := by
-  intro h
-  induction h with
-  | nil h => exact h
-  | snoc _ hlast ih => exact .snoc ih hlast
-
-@[reachability →] theorem Reachable.of_append {d : Nat} {Δ : SemTele a b} {Θ : SemTele b d}
-    {s : Slots d} :
-    Reachable reach (Δ ++ Θ) s →
-    Reachable (Reachable reach Δ) Θ s := by
-  intro h
-  induction Θ with
-  | nil => exact .nil h
-  | snoc Θ domain ih =>
-    have .snoc hrest hlast := h
-    exact .snoc (ih hrest) hlast
 
 theorem Reachable.mem_type_of_domsIn {Δ : SemTele a b} {γ : Slots b} {level : Nat}
     (h : Reachable reach Δ γ) (hdoms : Δ.DomsIn level) (v : Fin b) (hv : a ≤ v.val) :

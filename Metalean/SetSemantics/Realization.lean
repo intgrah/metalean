@@ -5,10 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Denotation
-public import Metalean.SetSemantics.Telescope
-import Metalean.Grind
-import Metalean.Syntax.Substitution
+public import Metalean.SetSemantics.Soundness
 
 public section
 
@@ -22,8 +19,7 @@ attribute [local instance 2000] Classical.allZFSetDefinable
 
 variable {ζ : Sigs} {ℓ : Nat}
   {ε : Atom ζ ℓ → ZFSet} {ν : Param ℓ → Nat}
-  {a b : Nat} {reach : Slots a → Prop}
-  {Δsyn : Ctx ζ ℓ a b} {Δsem : SemTele a b} {s : Slots a}
+  {a b : Nat} {reach : Slots a → Prop} {Δsem : SemTele a b}
 
 abbrev Realizes (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat) {a b : Nat}
     (reach : Slots a → Prop) :
@@ -78,17 +74,6 @@ theorem Realizes.apps_mem_pi_subst {n count : Nat}
   rw [he] at hf
   simpa [SemTele.app_eq_apps] using Reachable.app_mem (Reachable.fixed_append hv) hf
 
-theorem Realizes.append {d : Nat} {Θsyn : Ctx ζ ℓ b d}
-    {Θsem : SemTele b d} :
-    Realizes ε ν reach Δsyn Δsem →
-    Realizes ε ν (Reachable reach Δsem) Θsyn Θsem →
-    Realizes ε ν reach (Δsyn ++ Θsyn) (Δsem ++ Θsem) := by
-  intro hΔ hΘ
-  induction hΘ with
-  | nil => exact hΔ
-  | snoc _ hdomain ih =>
-    exact .snoc ih fun s hs => hdomain s (Reachable.of_append hs)
-
 theorem Expr.denote_pi_ofTypes {count : Nat} (types : Fin count → Expr ζ ℓ a)
     (e : Expr ζ ℓ (a + count)) (γ : Slots a) :
     ε[ν; γ]⟦(Ctx.ofTypes types).pi e⟧ =
@@ -102,24 +87,6 @@ theorem Expr.denote_pi_ofTypes {count : Nat} (types : Fin count → Expr ζ ℓ 
     congr 1
     funext values
     simp [Expr.denote, Fin.append_snoc]
-
-@[expose] noncomputable def Ctx.denote (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat) :
-    Ctx ζ ℓ a b → SemTele a b :=
-  Tele.map fun _ t γ => ε[ν; γ]⟦t⟧
-
-theorem Realizes.denote : Realizes ε ν reach Δsyn (Δsyn.denote ε ν) := by
-  induction Δsyn with
-  | nil => exact .nil
-  | snoc _ _ ih => exact .snoc ih fun _ _ => rfl
-
-theorem Realizes.monoReach {reach₁ reach₂ : Slots a → Prop}
-    (h : Realizes ε ν reach₁ Δsyn Δsem)
-    (hreaches : reach₂ ≤ reach₁) :
-    Realizes ε ν reach₂ Δsyn Δsem := by
-  induction h with
-  | nil => exact .nil
-  | snoc hrest hdomain ih =>
-    exact .snoc ih fun γ hγ => hdomain γ (Reachable.mono hγ hreaches)
 
 theorem Realizes.reachable_subst {n count : Nat} {γ : Slots n}
     {Δsyn : Ctx ζ ℓ a (a + count)} {Δsem : SemTele a (a + count)}
@@ -163,7 +130,6 @@ theorem Realizes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     exact .snoc ih fun s hs => by
       simpa [Expr.denote_map pre.sigs hatoms] using hdomain s hs
 
-
 theorem Realizes.mapInst {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     {ℓ₁ n m : Nat} {ε₁ : Atom ζ₁ ℓ → ZFSet} {ε₂ : Atom ζ₂ ℓ → ZFSet}
     {Δ : Ctx ζ₁ ℓ₁ n m} {ls : Param ℓ₁ → Level ℓ}
@@ -173,5 +139,51 @@ theorem Realizes.mapInst {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ�
     Realizes ε₂ ν reach (Δ.map pre.sigs){ls} Δsem :=
   (congrArg (fun Δ => Realizes ε₂ ν _ Δ _)
     (Ctx.map_instL pre.sigs ls Δ)).mp (h.map pre hatoms)
+
+variable {E : Env ζ} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ n m}
+
+theorem Realizes.semCtx {Θ : SemTele n m}
+    (h : Realizes ε ν (fun γ => ε[ν] ⊨ γ : Γ) Δ Θ) (δ : Slots m)
+    (hδ : Reachable (fun γ => ε[ν] ⊨ γ : Γ) Θ δ) :
+    ε[ν] ⊨ δ : (Γ ++ Δ) := by
+  induction h with
+  | nil =>
+    have .nil hγ := hδ
+    exact hγ
+  | snoc _ hd ih =>
+    have .snoc hp hx := hδ
+    rw [← hd _ hp] at hx
+    simpa using (ih _ hp).snoc hx
+
+open scoped Classical in
+noncomputable def Ctx.interpret (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat)
+    (Γ : Ctx ζ ℓ 0 n) : Ctx ζ ℓ n m → SemTele n m :=
+  Tele.map fun Θ t γ => if ε[ν] ⊨ γ : (Γ ++ Θ) then ε[ν; γ]⟦t⟧ else ∅
+
+theorem Realizes.interpret (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n m) :
+    Realizes ε ν (fun γ => ε[ν] ⊨ γ : Γ) Δ (Ctx.interpret ε ν Γ Δ) := by
+  induction Δ with
+  | nil => exact .nil
+  | snoc Θ t ih =>
+    refine .snoc ih fun γ hγ => ?_
+    exact (ite_eq_left (ih.semCtx γ hγ)).symm
+
+theorem TeleWF.domsIn (hdecl : SemDecls E ε ν)
+    (hrule : SemDeclRules E ε ν) (hE : EnvWF E)
+    {P : Level ℓ → Prop} (hΔ : TeleWF E P Γ Δ) :
+    ∃ bound, (∀ k, (∀ l, P l → l.eval ν ≤ k + 1) → bound ≤ k) ∧
+      (Ctx.interpret ε ν Γ Δ).DomsIn bound := by
+  induction hΔ with
+  | nil => exact ⟨0, fun _ _ => Nat.zero_le _, .nil⟩
+  | snoc _ hA ih =>
+    have ⟨level, hlevel, hdom⟩ := ih
+    have ⟨l, hl, ht⟩ := hA
+    refine ⟨max level (l.eval ν - 1), fun k hk =>
+      max_le (hlevel k hk) (Nat.sub_le_iff_le_add.mpr (hk l hl)),
+      .snoc (hdom.mono (Nat.le_max_left _ _)) fun γ => ?_⟩
+    dsimp only
+    split
+    · next hγ => exact mem_type_of_mem_sort (by omega) (soundness hdecl hrule hE ht γ hγ).mem
+    · exact empty_mem_type
 
 end Metalean

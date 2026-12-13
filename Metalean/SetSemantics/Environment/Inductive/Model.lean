@@ -21,9 +21,7 @@ namespace Metalean
 
 open ZFSet
 
-variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
-  {ε₁ : Atom ζ₁ 0 → ZFSet.{u}} {ε₂ : Atom ζ₂ 0 → ZFSet.{u}}
-  {ι : IndSig} {I : Inductive ζ₁ ι} {η : Head ζ₂ (.inductive ι)}
+variable {ζ₁ : Sigs} {E₁ : Env ζ₁} {ι : IndSig} {I : Inductive ζ₁ ι}
   {ls : Fin ι.nlevels → Level 0}
 
 structure StrongInductiveModel (E₁ : Env ζ₁) (I : Inductive ζ₁ ι)
@@ -33,20 +31,6 @@ structure StrongInductiveModel (E₁ : Env ζ₁) (I : Inductive ζ₁ ι)
   wf : InductiveWF E₁ I
   decls : SemDecls E₁ atoms ![]
   rules : SemDeclRules E₁ atoms ![]
-  bounded : ∃ k, (Ctx.interpret atoms ![] #t[] I.params{ls}).DomsIn k
-
-def InductiveWF.model (hdecl : SemDecls E₁ ε₁ ![])
-    (hrule : SemDeclRules E₁ ε₁ ![]) (hE : EnvWF E₁) (hB : InductiveWF E₁ I) :
-    StrongInductiveModel.{u} E₁ I ls where
-  atoms := ε₁
-  env := hE
-  wf := hB
-  decls := hdecl
-  rules := hrule
-  bounded := by
-    have ⟨k, _, hk⟩ := (hB.params.instLevel (Q := fun _ => True) ls
-      fun _ => trivial).domsIn hdecl hrule hE
-    exact ⟨k, hk⟩
 
 namespace StrongInductiveModel
 

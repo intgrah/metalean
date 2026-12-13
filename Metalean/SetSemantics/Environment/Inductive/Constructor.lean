@@ -5,9 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Environment.Telescope
+public import Metalean.SetSemantics.Realization
 public import Metalean.SetSemantics.Inductive.Universe
-public import Metalean.SetSemantics.Inductive.Motive
 import Metalean.Typing.Inductive
 import Metalean.Typing.InstLevel
 import Metalean.Syntax.Substitution

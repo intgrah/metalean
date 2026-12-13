@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.SetSemantics.Consistency.Builtin.Eq
-public import Metalean.SetSemantics.Consistency.Inductive
+public import Metalean.SetSemantics.Consistency.Environment
 
 public section
 
@@ -17,6 +17,26 @@ namespace Metalean
 open ZFSet
 
 variable {ζ ζ₁ ζ₂ : Sigs}
+
+noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
+    {I : Inductive ζ ι} (m : Env.Model.{u} pre) (hE : EnvWF pre)
+    (hwf : EntryWF pre (.inductive I)) :
+    Env.Model.{u} (pre.snoc (.inductive I)) := by
+  have hblock : InductiveWF pre I :=
+    have .inductive hblock := hwf
+    hblock
+  let model (ls) : StrongInductiveModel.{u} pre I ls :=
+    ⟨m.atoms, hE, hblock, m.semDecls, m.semDeclRules⟩
+  let fresh : Atom (.snoc ζ (.inductive ι)) 0 → ZFSet.{u}
+    | .ind .here s ls vps vis => (model ls).sortValue s vps vis
+    | .ctor .here s c ls vps vfds vrecFds => (model ls).ctorResult s c vps vfds vrecFds
+    | .recr .here s ls _ vps vms vmins vis vmaj =>
+      (model ls).recLeaf s (RecSlots.mk vps vms vmins vis vmaj)
+    | _ => ∅
+  let step : pre.as ⟶ (pre.snoc (.inductive I)).as := .step .refl
+  exact m.snoc fresh (.inductive fun ls =>
+    .intro step (model ls) (atomBelow.map m.atoms fresh)
+      rfl (fun _ _ _ => rfl) (fun _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl))
 
 noncomputable def Env.Model.addQuotient {pre : Env ζ}
     {ηeq : Head ζ (.inductive Eq.sig)} (m : Env.Model.{u} pre) (hwf : EntryWF pre (.quot ηeq)) :
