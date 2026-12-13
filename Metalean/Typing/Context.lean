@@ -45,7 +45,7 @@ theorem CtxWF.get (v : Var n) :
 theorem CtxWF.var (v : Var n) :
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .var v : Γ.get v :=
-  fun hΓ => have ⟨_, hv⟩ := CtxWF.get v hΓ; .var hv
+  fun hΓ => have ⟨_, hv⟩ := hΓ.get v; .var hv
 
 theorem SubstWF.inst {t e : Expr ζ ℓ n} :
     E[Γ] ⊢ ok →
