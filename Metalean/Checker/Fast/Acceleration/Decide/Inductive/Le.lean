@@ -13,8 +13,6 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open scoped FExpr
-
 open Frontend (Failure Table)
 
 namespace Decide.Inductive.Le
@@ -47,42 +45,16 @@ def decideBool (P β yes no : FExpr) : FExpr :=
     (.lam Q (FExpr.Decidable.ofBool C true P (.app yes (.bvar 0))))
     (.lam (FExpr.Not C Q) (FExpr.Decidable.ofBool C false P (.app no (.bvar 0))))
 
-def propType : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢ FExpr.Nat.le C y x : prop
+@[fexpr_unfold]
+def yesTy (P β : FExpr) : FExpr :=
+  .forallE (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true)) P
 
-def unfold : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    FExpr.Nat.decLe C y x ≡
-      decideBool C (FExpr.Nat.le C y x) (op₂ C.«Nat.ble» y x)
-        (FExpr.Nat.le_of_ble_eq_true C y x) (FExpr.Nat.not_le_of_not_ble_eq_true C y x) :
-    FExpr.Decidable C (FExpr.Nat.le C y x)
+@[fexpr_unfold]
+def noTy (P β : FExpr) : FExpr :=
+  .forallE (FExpr.Not C (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true))) (FExpr.Not C P)
 
-def yesType : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    FExpr.Nat.le_of_ble_eq_true C y x :
-    FExpr.Eq C (bool C.Bool) (op₂ C.«Nat.ble» y x) (boolLit C.Bool true) ⟶ FExpr.Nat.le C y x
-
-def noType : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    FExpr.Nat.not_le_of_not_ble_eq_true C y x :
-    FExpr.Not C (FExpr.Eq C (bool C.Bool) (op₂ C.«Nat.ble» y x) (boolLit C.Bool true)) ⟶
-      FExpr.Not C (FExpr.Nat.le C y x)
-
-def yesCongr : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) (β : bool C.Bool) ⊢
-    (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true) ⟶ FExpr.Nat.le C y x) : prop
-
-def noCongr : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) (β : bool C.Bool) ⊢
-    (FExpr.Not C (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true)) ⟶
-      FExpr.Not C (FExpr.Nat.le C y x)) :
-    prop
-
-def decideCongr : Schema :=
-  schema% (P : prop) (β : bool C.Bool)
-      (yes : FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true) ⟶ P)
-      (no : FExpr.Not C (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true)) ⟶ FExpr.Not C P) ⊢
-    decideBool C P β yes no : FExpr.Decidable C P
+decision_rules (FExpr.Nat.le C y x) (FExpr.Nat.decLe C y x) (op₂ C.«Nat.ble» y x)
+  via decideBool FExpr.Nat.le_of_ble_eq_true FExpr.Nat.not_le_of_not_ble_eq_true
 
 def witness (q : FExpr) (v : Bool) : Schema :=
   schema% ⊢ cond v (FExpr.Eq.refl C (bool C.Bool) (boolLit C.Bool true)) q :
@@ -91,9 +63,7 @@ def witness (q : FExpr) (v : Bool) : Schema :=
 
 def decideLit (v : Bool) : Schema :=
   schema% (P : prop)
-      (yes : FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true) ⟶ P)
-      (no : FExpr.Not C (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true)) ⟶
-        FExpr.Not C P)
+      (yes : yesTy C P (boolLit C.Bool v)) (no : noTy C P (boolLit C.Bool v))
       (r : cond v (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true))
         (FExpr.Not C (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true)))) ⊢
     decideBool C P (boolLit C.Bool v) yes no ≡
@@ -102,9 +72,7 @@ def decideLit (v : Bool) : Schema :=
 
 def proofType (v : Bool) : Schema :=
   schema% (P : prop)
-      (yes : FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true) ⟶ P)
-      (no : FExpr.Not C (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true)) ⟶
-        FExpr.Not C P)
+      (yes : yesTy C P (boolLit C.Bool v)) (no : noTy C P (boolLit C.Bool v))
       (r : cond v (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true))
         (FExpr.Not C (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true)))) ⊢
     .app (cond v yes no) r : cond v P (FExpr.Not C P)
@@ -117,11 +85,8 @@ variable {F C} {q : FExpr} {ζ : Sigs} {E : Env ζ}
 
 theorem Spec.lit (h : Spec F C q) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     {P yes no r : FExpr} (v : Bool) (hP : FEq E P P prop)
-    (hyes : FEq E yes yes
-      (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true) ⟶ P))
-    (hno : FEq E no no
-      (FExpr.Not C (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true)) ⟶
-        FExpr.Not C P))
+    (hyes : FEq E yes yes (yesTy C P (boolLit C.Bool v)))
+    (hno : FEq E no no (noTy C P (boolLit C.Bool v)))
     (hr : FEq E r r
       (cond v (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true))
         (FExpr.Not C (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true))))) :

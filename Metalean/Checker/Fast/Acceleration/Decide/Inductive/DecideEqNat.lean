@@ -13,8 +13,6 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open scoped FExpr
-
 open Frontend (Failure Table)
 
 namespace Decide.Inductive.DecideEqNat

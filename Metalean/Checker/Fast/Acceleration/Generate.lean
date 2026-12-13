@@ -71,13 +71,10 @@ def literalChecks (fn : Name) (p ty : Term) (names : Array Name) : TermElabM Che
     let r ← literal fn p vars (fn == ``Nat.pred) rhs
     return (name, ← rule (Array.replicate n (← `(FExpr.nat $p))) ty l r)
 
-def verifyNat (id : Ident) (fn : Name) (p : Term) : TermElabM Term := do
+def verifyNat (id : Ident) (fn op dep : Name) (p : Term) : TermElabM Term := do
   let ty ← `(FExpr.nat $p)
   let mut checks := #[]
   let mut proof ← `(tactic| simulate_nat $id)
-  let some #[_, step] ← Meta.getEqnsFor? fn | throwError "expected structural recursion for {fn}"
-  let (_, rhs) ← equation step
-  let op := operation rhs
   if op == ``Nat.pred then
     checks ← literalChecks op p ty #[`hpredBase, `hpredStep]
     checks := checks.push (`hpredCongr, ← rule #[ty] ty (← `(FExpr.Nat.pred pred (.fvar 0))))
@@ -92,8 +89,7 @@ def verifyNat (id : Ident) (fn : Name) (p : Term) : TermElabM Term := do
   if op == ``Nat.succ then
     checks := checks.push (`hsuccCongr, ← `(LiteralRec.succCongr $p))
   else if op != ``Nat.pred then
-    let dep := if op == fn then operation rhs.getAppArgs[0]! else op
-    let .str _ key := dep | throwError "expected an operation: {rhs}"
+    let .str _ key := dep | throwError "expected a named operation: {dep}"
     let d := mkIdent (.mkSimple key)
     let hd := mkIdent (.mkSimple ("h" ++ key))
     if op != fn then
@@ -109,11 +105,51 @@ def verifyBool (id : Ident) (fn : Name) (p : Term) : TermElabM Term := do
     (← `(pure ⟨$p, bool, pos, BoolOpSpec.ofFEq hn hbool hop fun _ _ hF hE a c => by
       simulate_cases $id [$fields,*]⟩))
 
-elab "verify_literal% " id:ident p:term:max : term <= expected => do
-  let fn ← resolveGlobalConstNoOverload id
-  let ty := (← getConstInfo fn).type.getForallBody
-  let body ← if ty.isConstOf ``Bool then verifyBool id fn p else verifyNat id fn p
-  elabTerm body expected
+elab "literal_verifiers " ids:ident,* : command => do
+  for id in ids.getElems do
+    let cmd ← Command.liftTermElabM do
+      let fn ← resolveGlobalConstNoOverload id
+      let name := mkIdent (.mkSimple ("verify" ++ fn.getString!.capitalize))
+      let ty := (← getConstInfo fn).type.getForallBody
+      if ty.isConstOf ``Bool then
+        let body ← verifyBool id fn (← `(p))
+        return ← `(def $name:ident (t : Table) (pos : Nat) : EIO Failure (BoolOp F $id) := do
+          let ⟨p, hn⟩ ← natSpec F t
+          let bool ← t.ind ``Bool
+          let ⟨hbool⟩ ← inductiveSig F Bool.sig bool
+          let ⟨hop⟩ ← constDef F pos
+          ($body))
+      let some #[_, step] ← Meta.getEqnsFor? fn | throwError "expected structural recursion for {fn}"
+      let (_, rhs) ← equation step
+      let op := operation rhs
+      let dep := if op == fn then operation rhs.getAppArgs[0]! else op
+      let generate := verifyNat id fn op dep
+      if op == ``Nat.pred || op == ``Nat.succ then
+        let body ← generate (← `(p))
+        let body ← if op == ``Nat.pred then `(do
+            let pred ← t.const ``Nat.pred
+            ($body))
+          else pure body
+        return ← `(def $name:ident (t : Table) (pos : Nat) : EIO Failure (NatOp F $id) := do
+          let ⟨p, hn⟩ ← natSpec F t
+          let ⟨hop⟩ ← constDef F pos
+          ($body))
+      let d := mkIdent (.mkSimple dep.getString!)
+      let p ← `(($d).nat)
+      let body ← generate p
+      `(def $name:ident (pos : Nat) ($d : NatOp F $(mkIdent dep)) : EIO Failure (NatOp F $id) := do
+        let ⟨hn⟩ ← natAt F $p
+        let ⟨hop⟩ ← constDef F pos
+        ($body))
+    Command.elabCommand cmd
+
+macro "bitwise_verifier " id:ident c:ident op:ident ppSpace f:term:max fl:ident : command =>
+  `(@[no_expose] def $id:ident (C : $c) (hints : PArray Export.Hints) (hd : Decide.DecEqNat F C)
+        (hdb : Decide.DecEqBool F C) (hde : Decide.DecideEqNat F C) (pos : Nat)
+        (beq : BoolOp F Nat.beq) (mod : NatOp F Nat.mod) (div : NatOp F Nat.div)
+        (add : NatOp F Nat.add) :
+        EIO Failure (NatOp F $op) :=
+      verify F C hints $f $fl hd hdb hde pos beq mod div add)
 
 def branchChecks (side : String) (ctx : Array Term) (ty prop value : Term) :
     TermElabM Checks := do

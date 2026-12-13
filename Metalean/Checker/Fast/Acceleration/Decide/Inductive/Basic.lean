@@ -13,8 +13,6 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open scoped FExpr
-
 open Frontend (Failure)
 
 /-- `Decidable.isFalse` or `Decidable.isTrue` -/
@@ -36,14 +34,12 @@ namespace Dite
 
 variable (D : Decide.Consts)
 
-def congr : Schema :=
-  schema% (P : prop) (d : FExpr.Decidable D P) (t : P ⟶ nat D.Nat)
-      (e : FExpr.Not D P ⟶ nat D.Nat) ⊢
-    FExpr.dite D (nat D.Nat) P d t e : nat D.Nat
+def congr := accel_rule% D
+  (fun (P : Prop) (d : Decidable P) (t : P → Nat) (e : ¬P → Nat) => @dite Nat P d t e)
 
 def lit (v : Bool) : Schema :=
-  schema% (P : prop) (h : cond v P (FExpr.Not D P)) (t : P ⟶ nat D.Nat)
-      (e : FExpr.Not D P ⟶ nat D.Nat) ⊢
+  schema% (P : prop) (h : cond v P (FExpr.Not D P))
+      (t : .forallE P (nat D.Nat)) (e : .forallE (FExpr.Not D P) (nat D.Nat)) ⊢
     FExpr.dite D (nat D.Nat) P (FExpr.Decidable.ofBool D v P h) t e ≡ .app (cond v t e) h :
     nat D.Nat
 
@@ -53,7 +49,8 @@ variable {F D} {ζ : Sigs} {E : Env ζ}
 
 theorem Spec.reduces (h : Spec F D) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     {P d p t e : FExpr} (v : Bool) (hP : FEq E P P prop)
-    (ht : FEq E t t (P ⟶ nat D.Nat)) (he : FEq E e e (FExpr.Not D P ⟶ nat D.Nat)) :
+    (ht : FEq E t t (.forallE P (nat D.Nat)))
+    (he : FEq E e e (.forallE (FExpr.Not D P) (nat D.Nat))) :
     FEq E d (FExpr.Decidable.ofBool D v P p) (FExpr.Decidable D P) →
     FEq E p p (cond v P (FExpr.Not D P)) →
     FEq E (FExpr.dite D (nat D.Nat) P d t e) (.app (cond v t e) p) (nat D.Nat) := by

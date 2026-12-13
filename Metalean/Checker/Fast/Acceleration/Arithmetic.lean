@@ -52,64 +52,7 @@ section
 
 variable (F : FEnv) (hints : PArray Export.Hints)
 
-/-- `Nat.add` at `pos` -/
-def verifyAdd (t : Table) (pos : Nat) : EIO Failure (NatOp F Nat.add) := do
-  let ⟨p, hn⟩ ← natSpec F t
-  let ⟨hop⟩ ← constDef F pos
-  verify_literal% Nat.add p
-
-/-- `Nat.sub` at `pos` -/
-def verifySub (t : Table) (pos : Nat) : EIO Failure (NatOp F Nat.sub) := do
-  let ⟨p, hn⟩ ← natSpec F t
-  let ⟨hop⟩ ← constDef F pos
-  let pred ← t.const ``Nat.pred
-  verify_literal% Nat.sub p
-
-/-- `Nat.mul` at `pos` -/
-def verifyMul (pos : Nat) (add : NatOp F Nat.add) :
-    EIO Failure (NatOp F Nat.mul) := do
-  let ⟨hn⟩ ← natAt F add.nat
-  let ⟨hop⟩ ← constDef F pos
-  verify_literal% Nat.mul add.nat
-
-/-- `Nat.pow` at `pos` -/
-def verifyPow (pos : Nat) (mul : NatOp F Nat.mul) :
-    EIO Failure (NatOp F Nat.pow) := do
-  let ⟨hn⟩ ← natAt F mul.nat
-  let ⟨hop⟩ ← constDef F pos
-  verify_literal% Nat.pow mul.nat
-
-/-- `Nat.shiftLeft` at `pos` -/
-def verifyShiftLeft (pos : Nat) (mul : NatOp F Nat.mul) :
-    EIO Failure (NatOp F Nat.shiftLeft) := do
-  let ⟨hn⟩ ← natAt F mul.nat
-  let ⟨hop⟩ ← constDef F pos
-  verify_literal% Nat.shiftLeft mul.nat
-
-/-- `Nat.shiftRight` at `pos` -/
-def verifyShiftRight (pos : Nat) (div : NatOp F Nat.div) :
-    EIO Failure (NatOp F Nat.shiftRight) := do
-  let ⟨hn⟩ ← natAt F div.nat
-  let ⟨hop⟩ ← constDef F pos
-  verify_literal% Nat.shiftRight div.nat
-
-/-- `Nat.beq` at `pos` -/
-def verifyBeq (t : Table) (pos : Nat) :
-    EIO Failure (BoolOp F Nat.beq) := do
-  let ⟨p, hn⟩ ← natSpec F t
-  let bool ← t.ind ``Bool
-  let ⟨hbool⟩ ← inductiveSig F Bool.sig bool
-  let ⟨hop⟩ ← constDef F pos
-  verify_literal% Nat.beq p
-
-/-- `Nat.ble` at `pos` -/
-def verifyBle (t : Table) (pos : Nat) :
-    EIO Failure (BoolOp F Nat.ble) := do
-  let ⟨p, hn⟩ ← natSpec F t
-  let bool ← t.ind ``Bool
-  let ⟨hbool⟩ ← inductiveSig F Bool.sig bool
-  let ⟨hop⟩ ← constDef F pos
-  verify_literal% Nat.ble p
+literal_verifiers Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.shiftLeft, Nat.shiftRight, Nat.beq, Nat.ble
 
 end
 
@@ -221,32 +164,11 @@ def verify (f : FExpr) (fl : Bool → Bool → Bool) (hd : Decide.DecEqNat F C)
   let fn ← functional F C
   verify_fix% Nat.bitwise (FExpr.app fn f)
 
-@[no_expose]
-def verifyLand (C : LandConsts) (hints : PArray Export.Hints) (hd : Decide.DecEqNat F C)
-    (hdb : Decide.DecEqBool F C) (hde : Decide.DecideEqNat F C) (pos : Nat)
-    (beq : BoolOp F Nat.beq) (mod : NatOp F Nat.mod) (div : NatOp F Nat.div)
-    (add : NatOp F Nat.add) :
-    EIO Failure (NatOp F Nat.land) :=
-  verify F C hints (FExpr.Bool.and C) and hd hdb hde pos beq mod div add
-
-@[no_expose]
-def verifyLor (C : LorConsts) (hints : PArray Export.Hints) (hd : Decide.DecEqNat F C)
-    (hdb : Decide.DecEqBool F C) (hde : Decide.DecideEqNat F C) (pos : Nat)
-    (beq : BoolOp F Nat.beq) (mod : NatOp F Nat.mod) (div : NatOp F Nat.div)
-    (add : NatOp F Nat.add) :
-    EIO Failure (NatOp F Nat.lor) :=
-  verify F C hints (FExpr.Bool.or C) or hd hdb hde pos beq mod div add
-
-@[no_expose]
-def verifyXor (C : XorConsts) (hints : PArray Export.Hints) (hd : Decide.DecEqNat F C)
-    (hdb : Decide.DecEqBool F C) (hde : Decide.DecideEqNat F C) (pos : Nat)
-    (beq : BoolOp F Nat.beq) (mod : NatOp F Nat.mod) (div : NatOp F Nat.div)
-    (add : NatOp F Nat.add) :
-    EIO Failure (NatOp F Nat.xor) :=
-  verify F C hints
-    (FExpr.bne C (bool C.Bool)
-      (FExpr.instBEqOfDecidableEq C (bool C.Bool) (.const C.instDecidableEqBool #[])))
-    bne hd hdb hde pos beq mod div add
+bitwise_verifier verifyLand LandConsts Nat.land (FExpr.Bool.and C) and
+bitwise_verifier verifyLor LorConsts Nat.lor (FExpr.Bool.or C) or
+bitwise_verifier verifyXor XorConsts Nat.xor
+  (FExpr.bne C (bool C.Bool)
+    (FExpr.instBEqOfDecidableEq C (bool C.Bool) (.const C.instDecidableEqBool #[]))) bne
 
 end Bitwise
 

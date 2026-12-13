@@ -13,8 +13,6 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open scoped FExpr
-
 open Frontend (Failure Table)
 
 namespace Decide.Structure
@@ -44,22 +42,18 @@ namespace Dite
 
 variable (C : Consts)
 
-def congr : Schema :=
-  schema% (P : prop) (d : FExpr.Decidable C P) (t : P ⟶ nat C.Nat)
-      (e : FExpr.Not C P ⟶ nat C.Nat) ⊢
-    FExpr.dite C (nat C.Nat) P d t e : nat C.Nat
+def congr := accel_rule% C
+  (fun (P : Prop) (d : Decidable P) (t : P → Nat) (e : ¬P → Nat) => @dite Nat P d t e)
 
-def intro : Schema :=
-  schema% (P : prop) (β : bool C.Bool) (r : FExpr.Bool.Reflects C β P) (t : P ⟶ nat C.Nat)
-      (e : FExpr.Not C P ⟶ nat C.Nat) ⊢
-    FExpr.dite C (nat C.Nat) P (FExpr.Decidable.intro C P β r) t e : nat C.Nat
+def intro := accel_rule% C
+  (fun (P : Prop) (β : Bool) (r : Bool.Reflects β P) (t : P → Nat) (e : ¬P → Nat) =>
+    @dite Nat P ⟨β, r⟩ t e)
 
-def reflectsCongr : Schema :=
-  schema% (P : prop) (β : bool C.Bool) ⊢ FExpr.Bool.Reflects C β P : prop
+def reflectsCongr := accel_rule% C (fun (P : Prop) (β : Bool) => Bool.Reflects β P)
 
 def lit (v : Bool) : Schema :=
-  schema% (P : prop) (r : FExpr.Bool.Reflects C (boolLit C.Bool v) P) (t : P ⟶ nat C.Nat)
-      (e : FExpr.Not C P ⟶ nat C.Nat) ⊢
+  schema% (P : prop) (r : FExpr.Bool.Reflects C (boolLit C.Bool v) P)
+      (t : .forallE P (nat C.Nat)) (e : .forallE (FExpr.Not C P) (nat C.Nat)) ⊢
     FExpr.dite C (nat C.Nat) P (FExpr.Decidable.intro C P (boolLit C.Bool v) r) t e ≡
       .app (cond v t e) r :
     nat C.Nat
@@ -75,7 +69,8 @@ variable {F C} {ζ : Sigs} {E : Env ζ}
 
 theorem Spec.reduces (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     {P d β t e : FExpr} {v : Bool} (hP : FEq E P P prop)
-    (ht : FEq E t t (P ⟶ nat C.Nat)) (he : FEq E e e (FExpr.Not C P ⟶ nat C.Nat))
+    (ht : FEq E t t (.forallE P (nat C.Nat)))
+    (he : FEq E e e (.forallE (FExpr.Not C P) (nat C.Nat)))
     (hd : FEq E d (FExpr.Decidable.intro C P β (FExpr.Decidable.reflects_decide C P d))
       (FExpr.Decidable C P))
     (hr : FEq E (FExpr.Decidable.reflects_decide C P d)
@@ -106,20 +101,7 @@ instance : CoeOut Consts Structure.Consts := ⟨Consts.toBase⟩
 
 variable (C : Consts)
 
-def propType : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢ FExpr.Nat.le C y x : prop
-
-def unfold : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    FExpr.Nat.decLe C y x ≡
-      FExpr.Decidable.intro C (FExpr.Nat.le C y x) (op₂ C.«Nat.ble» y x)
-        (FExpr.Decidable.reflects_decide C (FExpr.Nat.le C y x) (FExpr.Nat.decLe C y x)) :
-    FExpr.Decidable C (FExpr.Nat.le C y x)
-
-def reflects : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    FExpr.Decidable.reflects_decide C (FExpr.Nat.le C y x) (FExpr.Nat.decLe C y x) :
-    FExpr.Bool.Reflects C (op₂ C.«Nat.ble» y x) (FExpr.Nat.le C y x)
+decision_rules (FExpr.Nat.le C y x) (FExpr.Nat.decLe C y x) (op₂ C.«Nat.ble» y x)
 
 schema_bundle Spec check [C] [propType C, unfold C, reflects C]
 
@@ -162,22 +144,8 @@ instance : CoeOut Consts Structure.Consts := ⟨Consts.toBase⟩
 
 variable (C : Consts)
 
-def propType : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢ FExpr.Eq C (nat C.Nat) y x : prop
-
-def unfold : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    FExpr.instDecidableEqNat C y x ≡
-      FExpr.Decidable.intro C (FExpr.Eq C (nat C.Nat) y x) (op₂ C.«Nat.beq» y x)
-        (FExpr.Decidable.reflects_decide C (FExpr.Eq C (nat C.Nat) y x)
-          (FExpr.instDecidableEqNat C y x)) :
-    FExpr.Decidable C (FExpr.Eq C (nat C.Nat) y x)
-
-def reflects : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    FExpr.Decidable.reflects_decide C (FExpr.Eq C (nat C.Nat) y x)
-      (FExpr.instDecidableEqNat C y x) :
-    FExpr.Bool.Reflects C (op₂ C.«Nat.beq» y x) (FExpr.Eq C (nat C.Nat) y x)
+decision_rules (FExpr.Eq C (nat C.Nat) y x) (FExpr.instDecidableEqNat C y x)
+  (op₂ C.«Nat.beq» y x)
 
 schema_bundle Spec check [C] [propType C, unfold C, reflects C]
 
@@ -220,26 +188,10 @@ instance : CoeOut Consts Structure.Consts := ⟨Consts.toBase⟩
 
 variable (C : Consts)
 
-def propType (β γ : Bool) : Schema :=
-  schema% ⊢ FExpr.Eq C (bool C.Bool) (boolLit C.Bool β) (boolLit C.Bool γ) : prop
-
-def unfold (β γ : Bool) : Schema :=
-  schema% ⊢
-    FExpr.instDecidableEqBool C (boolLit C.Bool β) (boolLit C.Bool γ) ≡
-      FExpr.Decidable.intro C (FExpr.Eq C (bool C.Bool) (boolLit C.Bool β) (boolLit C.Bool γ))
-        (boolLit C.Bool (β == γ))
-        (FExpr.Decidable.reflects_decide C
-          (FExpr.Eq C (bool C.Bool) (boolLit C.Bool β) (boolLit C.Bool γ))
-          (FExpr.instDecidableEqBool C (boolLit C.Bool β) (boolLit C.Bool γ))) :
-    FExpr.Decidable C (FExpr.Eq C (bool C.Bool) (boolLit C.Bool β) (boolLit C.Bool γ))
-
-def reflects (β γ : Bool) : Schema :=
-  schema% ⊢
-    FExpr.Decidable.reflects_decide C
-      (FExpr.Eq C (bool C.Bool) (boolLit C.Bool β) (boolLit C.Bool γ))
-      (FExpr.instDecidableEqBool C (boolLit C.Bool β) (boolLit C.Bool γ)) :
-    FExpr.Bool.Reflects C (boolLit C.Bool (β == γ))
-      (FExpr.Eq C (bool C.Bool) (boolLit C.Bool β) (boolLit C.Bool γ))
+decision_rules literals
+  (FExpr.Eq C (bool C.Bool) (boolLit C.Bool β) (boolLit C.Bool γ))
+  (FExpr.instDecidableEqBool C (boolLit C.Bool β) (boolLit C.Bool γ))
+  (boolLit C.Bool (β == γ))
 
 schema_bundle Spec check [C]
   [fun β γ => propType C β γ, fun β γ => unfold C β γ, fun β γ => reflects C β γ,

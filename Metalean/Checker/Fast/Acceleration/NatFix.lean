@@ -34,13 +34,9 @@ namespace FExpr
 
 variable (C : NatFix.Consts)
 
-accel_builder PSigma in C (α β)
 accel_builder PSigma.mk in C (α β a b)
-accel_builder PSigma.casesOn in C (α β motive t mk)
 accel_builder WellFounded.Nat.fix.go in C (α motive h F fuel x hx)
 accel_builder WellFounded.Nat.eager in C (n)
-accel_builder Nat.lt_of_lt_of_le in C (n m k h₁ h₂)
-accel_builder Nat.le_of_lt_succ in C (m n h)
 
 end FExpr
 
@@ -53,20 +49,15 @@ scoped notation "μ₀" =>
 
 variable (F : FEnv) (C : Consts)
 
-/-- `(_ : Nat) ×' Nat` -/
 @[fexpr_unfold]
-def sig : FExpr :=
-  FExpr.PSigma C (nat C.Nat) (.lam (nat C.Nat) (nat C.Nat))
+def sig := accel_expr% C (Σℕ)
 
 @[fexpr_unfold]
 def pair (m n : FExpr) : FExpr :=
   FExpr.PSigma.mk C (nat C.Nat) (.lam (nat C.Nat) (nat C.Nat)) m n
 
-/-- `fun x => PSigma.casesOn x fun m _ => m` -/
 @[fexpr_unfold]
-def measure : FExpr :=
-  .lam (sig C) (FExpr.PSigma.casesOn C (nat C.Nat) (.lam (nat C.Nat) (nat C.Nat))
-    (.lam (sig C) (nat C.Nat)) (.bvar 0) (.lam (nat C.Nat) (.lam (nat C.Nat) (.bvar 1))))
+def measure := accel_expr% C (μ₀)
 
 /-- `a < b` -/
 @[fexpr_unfold]
@@ -80,26 +71,16 @@ def μ (x : FExpr) : FExpr :=
 /-- `(y : (_ : Nat) ×' Nat) → μ y < μ x → Nat` -/
 @[fexpr_unfold]
 def recTy (x : FExpr) : FExpr :=
-  sig C ⟶ lt C (μ C (.bvar 0)) (μ C x) ⟶ nat C.Nat
+  .forallE (sig C) (.forallE (lt C (μ C (.bvar 0)) (μ C x)) (nat C.Nat))
 
-/-- `(x : (_ : Nat) ×' Nat) → ((y : (_ : Nat) ×' Nat) → μ y < μ x → Nat) → Nat` -/
+local macro "StepFn" : term => `(∀ x : Σℕ, (∀ y : Σℕ, μ₀ y < μ₀ x → Nat) → Nat)
+
 @[fexpr_unfold]
-def funTy : FExpr :=
-  sig C ⟶ recTy C (.bvar 1) ⟶ nat C.Nat
+def funTy := accel_expr% C StepFn
 
 @[fexpr_unfold]
 def go (G fuel x h : FExpr) : FExpr :=
   FExpr.WellFounded.Nat.fix.go C (sig C) (.lam (sig C) (nat C.Nat)) (measure C) G fuel x h
-
-@[fexpr_unfold]
-def recProof (k x hx y hy : FExpr) : FExpr :=
-  FExpr.Nat.lt_of_lt_of_le C (μ C y) (μ C x) k hy (FExpr.Nat.le_of_lt_succ C (μ C x) k hx)
-
-/-- `fun y hy => go G k y (recProof k x hx y hy)` -/
-@[fexpr_unfold]
-def recursion (G k x hx : FExpr) : FExpr :=
-  .lam (sig C) (.lam (lt C (μ C (.bvar 0)) (μ C x))
-    (go C G k (.bvar 1) (recProof C k x hx (.bvar 1) (.bvar 0))))
 
 /-- `dite P d (fun _ => x) (fun _ => y)` at `Nat` -/
 @[fexpr_unfold]
@@ -119,13 +100,11 @@ def stepLam (G : FExpr) : FExpr :=
     (.appList G [pair C (.bvar 2) (.bvar 1), .bvar 0])))
 
 @[fexpr_unfold]
-def stepTy : FExpr :=
-  nat C.Nat ⟶ nat C.Nat ⟶ recTy C (pair C (.bvar 2) (.bvar 1)) ⟶ nat C.Nat
+def stepTy := accel_expr% C
+  (∀ m n : Nat, (∀ y : Σℕ, μ₀ y < μ₀ ⟨m, n⟩ → Nat) → Nat)
 
 @[fexpr_unfold]
-def fuelTy : FExpr :=
-  nat C.Nat ⟶ nat C.Nat ⟶
-  lt C (.bvar 1) (FExpr.WellFounded.Nat.eager C (succ C.Nat (.bvar 1))) ⟶ nat C.Nat
+def fuelTy := accel_expr% C (∀ m : Nat, Nat → m < WellFounded.Nat.eager m.succ → Nat)
 
 /-- `fun m n _ => op m n` -/
 @[fexpr_unfold]
@@ -146,70 +125,46 @@ def goLam (G : FExpr) : FExpr :=
 def app₃ (f a b c : FExpr) : FExpr :=
   .appList f [a, b, c]
 
-def goStep : Schema :=
-  schema% (G : funTy C) (k : nat C.Nat) (x : sig C) (hx : lt C (μ C x) (succ C.Nat k)) ⊢
-    go C G (succ C.Nat k) x hx ≡ (.appList G [x, recursion C G k x hx]) : nat C.Nat
+recursion_rules C
+  (fun (G : StepFn) (k : Nat) (x : Σℕ) (hx : μ₀ x < k.succ) =>
+    @WellFounded.Nat.fix.go Σℕ (fun _ => Nat) μ₀ G k.succ x hx =
+      G x (fun y hy => @WellFounded.Nat.fix.go Σℕ (fun _ => Nat) μ₀ G k y
+        (@Nat.lt_of_lt_of_le (μ₀ y) (μ₀ x) k hy (Nat.le_of_lt_succ hx))))
 
-def recursionType : Schema :=
-  schema% (G : funTy C) (k : nat C.Nat) (x : sig C) (hx : lt C (μ C x) (succ C.Nat k)) ⊢
-    recursion C G k x hx : recTy C x
+def goCongr := accel_rule% C
+  (fun (G : StepFn) (k : Nat) (x : Σℕ) (h : μ₀ x < k) =>
+    @WellFounded.Nat.fix.go Σℕ (fun _ => Nat) μ₀ G k x h)
 
-def recursionBeta : Schema :=
-  schema% (G : funTy C) (k : nat C.Nat) (x : sig C) (hx : lt C (μ C x) (succ C.Nat k))
-      (y : sig C) (hy : lt C (μ C y) (μ C x)) ⊢
-    (.appList (recursion C G k x hx) [y, hy]) ≡ go C G k y (recProof C k x hx y hy) : nat C.Nat
+def pairCongr := accel_rule% C (fun m n : Nat => (⟨m, n⟩ : Σℕ))
 
-def recProofType : Schema :=
-  schema% (k : nat C.Nat) (x : sig C) (hx : lt C (μ C x) (succ C.Nat k)) (y : sig C)
-      (hy : lt C (μ C y) (μ C x)) ⊢
-    recProof C k x hx y hy : lt C (μ C y) k
+def ltCongr := accel_rule% C (fun (x : Σℕ) (k : Nat) => μ₀ x < k)
 
-def goCongr : Schema :=
-  schema% (G : funTy C) (k : nat C.Nat) (x : sig C) (h : lt C (μ C x) k) ⊢
-    go C G k x h : nat C.Nat
-
-def pairCongr : Schema :=
-  schema% (m : nat C.Nat) (n : nat C.Nat) ⊢ pair C m n : sig C
-
-def ltCongr : Schema :=
-  schema% (x : sig C) (k : nat C.Nat) ⊢ lt C (μ C x) k : prop
-
-def ltMeasure : Schema :=
-  schema% (m : nat C.Nat) (n : nat C.Nat) (k : nat C.Nat) ⊢
-    lt C (μ C (pair C m n)) k ≡ lt C m k : prop
+def ltMeasure := accel_eq% C (fun m n k : Nat => (μ₀ ⟨m, n⟩ < k) = (m < k))
 
 def eagerUnfold (beq : Nat) : Schema :=
   schema% (x : nat C.Nat) ⊢
     FExpr.WellFounded.Nat.eager C x ≡ ifTrue C (op₂ beq x x) x x : nat C.Nat
 
-def eagerCongr : Schema :=
-  schema% (x : nat C.Nat) ⊢ FExpr.WellFounded.Nat.eager C x : nat C.Nat
+def eagerCongr := accel_rule% C (fun x => WellFounded.Nat.eager x)
 
-def cditeCongr : Schema :=
-  schema% (P : prop) (d : FExpr.Decidable C P) (x : nat C.Nat) (y : nat C.Nat) ⊢
-    cdite C P d x y : nat C.Nat
+def cditeCongr := accel_rule% C
+  (fun (P : Prop) [Decidable P] (x y : Nat) => if _ : P then x else y)
 
 def constLamType : Schema :=
-  schema% (P : prop) (x : nat C.Nat) ⊢ .lam P x : P ⟶ nat C.Nat
+  schema% (P : prop) (x : nat C.Nat) ⊢ .lam P x : .forallE P (nat C.Nat)
 
 def constBeta : Schema :=
   schema% (P : prop) (x : nat C.Nat) (p : P) ⊢ .app (.lam P x) p ≡ x : nat C.Nat
 
-def notType : Schema :=
-  schema% (P : prop) ⊢ FExpr.Not C P : prop
+def notType := accel_rule% C (fun P : Prop => ¬P)
 
-def eqNatType : Schema :=
-  schema% (a : nat C.Nat) (b : nat C.Nat) ⊢ FExpr.Eq C (nat C.Nat) a b : prop
+def eqNatType := accel_rule% C (fun a b : Nat => a = b)
 
-def eqBoolType : Schema :=
-  schema% (β : bool C.Bool) (γ : bool C.Bool) ⊢ FExpr.Eq C (bool C.Bool) β γ : prop
+def eqBoolType := accel_rule% C (fun a b : Bool => a = b)
 
-def decEqBoolType : Schema :=
-  schema% (β : bool C.Bool) (γ : bool C.Bool) ⊢
-    FExpr.instDecidableEqBool C β γ : FExpr.Decidable C (FExpr.Eq C (bool C.Bool) β γ)
+def decEqBoolType := accel_rule% C (fun a b : Bool => instDecidableEqBool a b)
 
-def trueType : Schema :=
-  schema% ⊢ boolLit C.Bool true : bool C.Bool
+def trueType := accel_rule% C true
 
 def stepBeta : Schema :=
   schema% (G : funTy C) (m : nat C.Nat) (n : nat C.Nat) (R : recTy C (pair C m n)) ⊢

@@ -13,8 +13,6 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open scoped FExpr
-
 open Frontend (Failure Table)
 
 namespace Decide.Inductive.EqBool
@@ -30,9 +28,9 @@ def proofType (q : FExpr) : Schema :=
 def reduce : Schema :=
   schema% (h : cond (β == γ) (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))
         (FExpr.Not D (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))))
-      (t : FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ) ⟶ nat D.Nat)
-      (e : FExpr.Not D (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ)) ⟶
-        nat D.Nat) ⊢
+      (t : .forallE (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ)) (nat D.Nat))
+      (e : .forallE (FExpr.Not D (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ)))
+        (nat D.Nat)) ⊢
     FExpr.dite D (nat D.Nat) (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))
         (FExpr.instDecidableEqBool D (boolLit D.Bool β) (boolLit D.Bool γ)) t e ≡
       .app (cond (β == γ) t e) h :

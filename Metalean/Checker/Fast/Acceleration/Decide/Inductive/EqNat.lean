@@ -13,8 +13,6 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open scoped FExpr
-
 open Frontend (Failure Table)
 
 namespace Decide.Inductive.EqNat
@@ -49,49 +47,20 @@ def decEqMatch (P β yes no : FExpr) : FExpr :=
     (FExpr.Decidable.ofBool C false P (.app no (.bvar 0)))
   .appList (.const C.«Nat.decEq.match_1» #[.succ .zero]) [motive, β, onTrue, onFalse]
 
-def propType : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢ FExpr.Eq C (nat C.Nat) y x : prop
+@[fexpr_unfold]
+def yesTy (P β : FExpr) : FExpr :=
+  .forallE (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true)) P
 
-def unfold : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    FExpr.instDecidableEqNat C y x ≡
-      decEqMatch C (FExpr.Eq C (nat C.Nat) y x) (op₂ C.«Nat.beq» y x)
-        (FExpr.Nat.eq_of_beq_eq_true C y x) (FExpr.Nat.ne_of_beq_eq_false C y x) :
-    FExpr.Decidable C (FExpr.Eq C (nat C.Nat) y x)
+@[fexpr_unfold]
+def noTy (P β : FExpr) : FExpr :=
+  .forallE (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool false)) (FExpr.Not C P)
 
-def yesType : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    FExpr.Nat.eq_of_beq_eq_true C y x :
-    FExpr.Eq C (bool C.Bool) (op₂ C.«Nat.beq» y x) (boolLit C.Bool true) ⟶
-      FExpr.Eq C (nat C.Nat) y x
-
-def noType : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    FExpr.Nat.ne_of_beq_eq_false C y x :
-    FExpr.Eq C (bool C.Bool) (op₂ C.«Nat.beq» y x) (boolLit C.Bool false) ⟶
-      FExpr.Not C (FExpr.Eq C (nat C.Nat) y x)
-
-def yesCongr : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) (β : bool C.Bool) ⊢
-    (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true) ⟶ FExpr.Eq C (nat C.Nat) y x) : prop
-
-def noCongr : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) (β : bool C.Bool) ⊢
-    (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool false) ⟶
-      FExpr.Not C (FExpr.Eq C (nat C.Nat) y x)) :
-    prop
-
-def decideCongr : Schema :=
-  schema% (P : prop) (β : bool C.Bool)
-      (yes : FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true) ⟶ P)
-      (no : FExpr.Eq C (bool C.Bool) β (boolLit C.Bool false) ⟶ FExpr.Not C P) ⊢
-    decEqMatch C P β yes no : FExpr.Decidable C P
+decision_rules (FExpr.Eq C (nat C.Nat) y x) (FExpr.instDecidableEqNat C y x)
+  (op₂ C.«Nat.beq» y x) via decEqMatch FExpr.Nat.eq_of_beq_eq_true FExpr.Nat.ne_of_beq_eq_false
 
 def decideLit (v : Bool) : Schema :=
   schema% (P : prop)
-      (yes : FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true) ⟶ P)
-      (no : FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool false) ⟶
-        FExpr.Not C P) ⊢
+      (yes : yesTy C P (boolLit C.Bool v)) (no : noTy C P (boolLit C.Bool v)) ⊢
     decEqMatch C P (boolLit C.Bool v) yes no ≡
       FExpr.Decidable.ofBool C v P
         (.app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool) (boolLit C.Bool v))) :
@@ -99,9 +68,7 @@ def decideLit (v : Bool) : Schema :=
 
 def proofType (v : Bool) : Schema :=
   schema% (P : prop)
-      (yes : FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true) ⟶ P)
-      (no : FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool false) ⟶
-        FExpr.Not C P) ⊢
+      (yes : yesTy C P (boolLit C.Bool v)) (no : noTy C P (boolLit C.Bool v)) ⊢
     .app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool) (boolLit C.Bool v)) :
     cond v P (FExpr.Not C P)
 
@@ -113,10 +80,8 @@ variable {F C} {ζ : Sigs} {E : Env ζ}
 
 theorem Spec.lit (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     {P yes no : FExpr} (v : Bool) (hP : FEq E P P prop)
-    (hyes : FEq E yes yes
-      (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true) ⟶ P))
-    (hno : FEq E no no
-      (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool false) ⟶ FExpr.Not C P)) :
+    (hyes : FEq E yes yes (yesTy C P (boolLit C.Bool v)))
+    (hno : FEq E no no (noTy C P (boolLit C.Bool v))) :
     FEq E (decEqMatch C P (boolLit C.Bool v) yes no)
       (FExpr.Decidable.ofBool C v P
         (.app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool) (boolLit C.Bool v))))

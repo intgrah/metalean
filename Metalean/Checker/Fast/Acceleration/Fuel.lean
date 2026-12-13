@@ -13,8 +13,6 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open scoped FExpr
-
 open Frontend (Failure Table)
 
 namespace Fuel
@@ -40,34 +38,15 @@ structure Rec where
 def Rec.go (R : Rec) (y hy fuel x h : FExpr) : FExpr :=
   .appList (.const R.pos #[]) [y, hy, fuel, x, h]
 
-end Fuel
-
-namespace FExpr
-
-variable (C : Fuel.Consts)
-
-accel_builder Nat.lt_succ_self in C (x)
-accel_builder Nat.div_rec_fuel_lemma in C (x y fuel hy hle h)
-
-end FExpr
-
-namespace Fuel
-
 variable (F : FEnv) (C : Consts) (hints : PArray Export.Hints)
 
-def ltCongr : Schema :=
-  schema% (x : nat C.Nat) (fuel : nat C.Nat) ⊢ FExpr.Nat.le C (succ C.Nat x) fuel : prop
+def ltCongr := accel_rule% C (fun x fuel : Nat => x < fuel)
 
-def ltSuccSelfType : Schema :=
-  schema% (x : nat C.Nat) ⊢
-    FExpr.Nat.lt_succ_self C x : FExpr.Nat.le C (succ C.Nat x) (succ C.Nat x)
+def ltSuccSelfType := accel_rule% C (fun x => Nat.lt_succ_self x)
 
-def fuelLemmaType : Schema :=
-  schema% (y : nat C.Nat) (hy : FExpr.Nat.le C (.natLit C.Nat 1) y) (fuel : nat C.Nat)
-      (x : nat C.Nat) (h : FExpr.Nat.le C (succ C.Nat x) (succ C.Nat fuel))
-      (hle : FExpr.Nat.le C y x) ⊢
-    FExpr.Nat.div_rec_fuel_lemma C x y fuel hy hle h :
-    FExpr.Nat.le C (succ C.Nat (op₂ C.«Nat.sub» x y)) fuel
+def fuelLemmaType := accel_rule% C
+  (fun (y : Nat) (hy : 0 < y) (fuel x : Nat) (h : x < fuel.succ) (hle : y ≤ x) =>
+    Nat.div_rec_fuel_lemma hy hle h)
 
 schema_bundle Spec check [C] [ltCongr C, ltSuccSelfType C, fuelLemmaType C]
 
@@ -75,75 +54,8 @@ section
 
 variable (R : Rec)
 
-def onTrue (x y : FExpr) : FExpr :=
-  .lam (FExpr.Nat.le C (.natLit C.Nat 1) y)
-    (R.go y (.bvar 0) (succ C.Nat x) x (FExpr.Nat.lt_succ_self C x))
-
-def onFalse (x y : FExpr) : FExpr :=
-  .lam (FExpr.Not C (FExpr.Nat.le C (.natLit C.Nat 1) y)) (R.base x)
-
-def stepTrue (y hy fuel x h : FExpr) : FExpr :=
-  .lam (FExpr.Nat.le C y x)
-    (R.step (R.go y hy fuel (op₂ C.«Nat.sub» x y)
-      (FExpr.Nat.div_rec_fuel_lemma C x y fuel hy (.bvar 0) h)))
-
-def stepFalse (y x : FExpr) : FExpr :=
-  .lam (FExpr.Not C (FExpr.Nat.le C y x)) (R.base x)
-
-def unfold : Schema :=
-  schema% (x : nat C.Nat) (y : nat C.Nat) ⊢
-    R.entry x y ≡
-      FExpr.dite C (nat C.Nat) (FExpr.Nat.le C (.natLit C.Nat 1) y)
-        (FExpr.Nat.decLe C (.natLit C.Nat 1) y) (onTrue C R x y) (onFalse C R x y) :
-    nat C.Nat
-
-def onTrueType : Schema :=
-  schema% (x : nat C.Nat) (y : nat C.Nat) ⊢
-    onTrue C R x y : FExpr.Nat.le C (.natLit C.Nat 1) y ⟶ nat C.Nat
-
-def onFalseType : Schema :=
-  schema% (x : nat C.Nat) (y : nat C.Nat) ⊢
-    onFalse C R x y : FExpr.Not C (FExpr.Nat.le C (.natLit C.Nat 1) y) ⟶ nat C.Nat
-
-def onTrueBeta : Schema :=
-  schema% (x : nat C.Nat) (y : nat C.Nat) (p : FExpr.Nat.le C (.natLit C.Nat 1) y) ⊢
-    .app (onTrue C R x y) p ≡ R.go y p (succ C.Nat x) x (FExpr.Nat.lt_succ_self C x) :
-    nat C.Nat
-
-def onFalseBeta : Schema :=
-  schema% (x : nat C.Nat) (y : nat C.Nat)
-      (p : FExpr.Not C (FExpr.Nat.le C (.natLit C.Nat 1) y)) ⊢
-    .app (onFalse C R x y) p ≡ R.base x : nat C.Nat
-
-def step : Schema :=
-  schema% (y : nat C.Nat) (hy : FExpr.Nat.le C (.natLit C.Nat 1) y) (fuel : nat C.Nat)
-      (x : nat C.Nat) (h : FExpr.Nat.le C (succ C.Nat x) (succ C.Nat fuel)) ⊢
-    R.go y hy (succ C.Nat fuel) x h ≡
-      FExpr.dite C (nat C.Nat) (FExpr.Nat.le C y x) (FExpr.Nat.decLe C y x)
-        (stepTrue C R y hy fuel x h) (stepFalse C R y x) :
-    nat C.Nat
-
-def stepTrueType : Schema :=
-  schema% (y : nat C.Nat) (hy : FExpr.Nat.le C (.natLit C.Nat 1) y) (fuel : nat C.Nat)
-      (x : nat C.Nat) (h : FExpr.Nat.le C (succ C.Nat x) (succ C.Nat fuel)) ⊢
-    stepTrue C R y hy fuel x h : FExpr.Nat.le C y x ⟶ nat C.Nat
-
-def stepFalseType : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
-    stepFalse C R y x : FExpr.Not C (FExpr.Nat.le C y x) ⟶ nat C.Nat
-
-def stepTrueBeta : Schema :=
-  schema% (y : nat C.Nat) (hy : FExpr.Nat.le C (.natLit C.Nat 1) y) (fuel : nat C.Nat)
-      (x : nat C.Nat) (h : FExpr.Nat.le C (succ C.Nat x) (succ C.Nat fuel))
-      (p : FExpr.Nat.le C y x) ⊢
-    .app (stepTrue C R y hy fuel x h) p ≡
-      R.step (R.go y hy fuel (op₂ C.«Nat.sub» x y)
-        (FExpr.Nat.div_rec_fuel_lemma C x y fuel hy p h)) :
-    nat C.Nat
-
-def stepFalseBeta : Schema :=
-  schema% (y : nat C.Nat) (x : nat C.Nat) (p : FExpr.Not C (FExpr.Nat.le C y x)) ⊢
-    .app (stepFalse C R y x) p ≡ R.base x : nat C.Nat
+fuel_rules C R Nat.modCore unfold onTrue onFalse
+fuel_rules C R Nat.modCore.go step stepTrue stepFalse
 
 def goCongr : Schema :=
   schema% (y : nat C.Nat) (hy : FExpr.Nat.le C (.natLit C.Nat 1) y) (fuel : nat C.Nat)
@@ -203,14 +115,14 @@ theorem RecSpec.goEval {b : Nat} (hb : 0 < b) {hy : FExpr}
     have hh' := hh.conv hlt
     apply_schema c₀ := h.goCongr using hb', hhy, hk₁, ha', hh
     apply_schema c₁ := h.step using hb', hhy, hk, ha', hh'
-      unfolding stepTrue, stepFalse, R.instFVars_step, R.instFVars_base
+      unfolding R.instFVars_step, R.instFVars_base
     apply_schema ht := h.stepTrueType using hb', hhy, hk, ha', hh'
-      unfolding stepTrue, R.instFVars_step
-    apply_schema he := h.stepFalseType using hb', ha' unfolding stepFalse, R.instFVars_base
+      unfolding R.instFVars_step
+    apply_schema he := h.stepFalseType using hb', ha' unfolding R.instFVars_base
     have ⟨p, hp, c₂⟩ := hd b a hF hE ht he
     by_cases hba : b ≤ a
     · simp only [hba, decide_true, Bool.cond_true] at hp c₂
-      apply_schema c₃ := h.stepTrueBeta using hb', hhy, hk, ha', hh', hp unfolding stepTrue, R.instFVars_step
+      apply_schema c₃ := h.stepTrueBeta using hb', hhy, hk, ha', hh', hp unfolding R.instFVars_step
       apply_schema hp' := hf.fuelLemmaType using hb', hhy, hk, ha', hh', hp
       have hs := FEq.natOp hF hE hn hsub a b
       apply_schema hlt₂ := hf.ltCongr using hs, hk
@@ -227,7 +139,7 @@ theorem RecSpec.goEval {b : Nat} (hb : 0 < b) {hy : FExpr}
         exact c₆.trans (hc.step hF hn a b hb hba)
       exact c₀.trans (c₁.trans (c₂.trans (c₃.trans (c₄ _ hp'))))
     · simp only [hba, decide_false, Bool.cond_false] at hp c₂
-      apply_schema c₃ := h.stepFalseBeta using hb', ha', hp unfolding stepFalse, R.instFVars_base
+      apply_schema c₃ := h.stepFalseBeta using hb', ha', hp unfolding R.instFVars_base
       exact c₀.trans (c₁.trans (c₂.trans (c₃.trans
         (hc.base hF hn a b (.inr (Nat.lt_of_not_le hba))))))
 
@@ -236,13 +148,13 @@ theorem RecSpec.eval (a b : Nat) :
     FEq E (R.entry (.natLit C.Nat a) (.natLit C.Nat b)) (.natLit C.Nat (f a b)) (nat C.Nat) := by
   have ha' := FEq.natLit hF hn a
   have hb' := FEq.natLit hF hn b
-  apply_schema c₁ := h.unfold using ha', hb' unfolding onTrue, onFalse, R.instFVars_entry, R.instFVars_base
-  apply_schema ht := h.onTrueType using ha', hb' unfolding onTrue
-  apply_schema he := h.onFalseType using ha', hb' unfolding onFalse, R.instFVars_base
+  apply_schema c₁ := h.unfold using ha', hb' unfolding R.instFVars_entry, R.instFVars_base
+  apply_schema ht := h.onTrueType using ha', hb'
+  apply_schema he := h.onFalseType using ha', hb' unfolding R.instFVars_base
   have ⟨p, hp, c₂⟩ := hd 1 b hF hE ht he
   by_cases hb : 1 ≤ b
   · simp only [hb, decide_true, Bool.cond_true] at hp c₂
-    apply_schema c₃ := h.onTrueBeta using ha', hb', hp unfolding onTrue
+    apply_schema c₃ := h.onTrueBeta using ha', hb', hp
     have ha₁ := FEq.succLit hF hn a
     apply_schema hlt := hf.ltSuccSelfType using ha'
     apply_schema hlt₂ := hf.ltCongr using ha', ha₁
@@ -250,7 +162,7 @@ theorem RecSpec.eval (a b : Nat) :
     have c₅ := h.goEval hd hf hF hE hn hsub hc hb hp (Nat.lt_succ_self a) (hlt.conv hlt₂)
     exact c₁.trans (c₂.trans (c₃.trans (c₄.trans c₅)))
   · simp only [hb, decide_false, Bool.cond_false] at hp c₂
-    apply_schema c₃ := h.onFalseBeta using ha', hb', hp unfolding onFalse, R.instFVars_base
+    apply_schema c₃ := h.onFalseBeta using ha', hb', hp unfolding R.instFVars_base
     exact c₁.trans (c₂.trans (c₃.trans (hc.base hF hn a b (.inl (by omega)))))
 
 end

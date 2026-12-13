@@ -13,8 +13,6 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open scoped FExpr
-
 open Frontend (Failure Table)
 
 namespace Decide
@@ -98,8 +96,8 @@ def Reduces (D : Consts) (P d : FExpr) (holds : Bool) : Prop :=
   FEnv.Denotes F E →
   EnvWF E →
   ∀ ⦃t e : FExpr⦄,
-  FEq E t t (P ⟶ nat D.Nat) →
-  FEq E e e (FExpr.Not D P ⟶ nat D.Nat) →
+  FEq E t t (.forallE P (nat D.Nat)) →
+  FEq E e e (.forallE (FExpr.Not D P) (nat D.Nat)) →
   ∃ h : FExpr, FEq E h h (cond holds P (FExpr.Not D P)) ∧
     FEq E (FExpr.dite D (nat D.Nat) P d t e) (.app (cond holds t e) h) (nat D.Nat)
 

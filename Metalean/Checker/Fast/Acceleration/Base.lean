@@ -22,8 +22,6 @@ namespace FExpr
 def prop : FExpr :=
   .sort .zero
 
-scoped infixr:25 " ⟶ " => FExpr.forallE
-
 end FExpr
 
 syntax "fexpr_simp" (" [" Lean.Parser.Tactic.simpLemma,* "]")?
@@ -59,13 +57,13 @@ macro_rules
       fexpr_simp [$s:ident] at this ⊢
       exact this))
 
-open Lean Meta Elab Tactic in
 syntax "apply_schema " ident " := " term:max " using " term,* (" unfolding " ident,*)? : tactic
 
 open Lean Meta Elab Tactic in
 set_option hygiene false in
 elab_rules : tactic
   | `(tactic| apply_schema $c := $h using $hs,* $[unfolding $us,*]?) => withMainContext do
+    let spec ← inferType (← elabTerm h none)
     let some s := spec.getAppArgs.back? | throwError "expected a schema: {spec}"
     let name ← if s.isFVar then pure (← s.fvarId!.getDecl).userName
       else if let some n := s.getAppFn.constName? then pure n
@@ -80,7 +78,7 @@ elab_rules : tactic
     if as.isEmpty then
       evalTactic (← `(tactic| have $c := Schema.Spec.closed $h hF hE))
     else
-      let extra := us.map (fun u => u.raw[1].getSepArgs.map (fun i => (⟨i⟩ : Ident))) |>.getD #[]
+      let id := mkIdent name
       let extra := (us.map (·.getElems)).getD #[]
       evalTactic (← `(tactic| (
         have $c := ($h).inst hF hE (as := #[$as,*]) (bs := #[$bs,*]) rfl rfl
