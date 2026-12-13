@@ -7,6 +7,7 @@ module
 
 public import Metalean.Typing.Context
 public import Metalean.Typing.Quot
+import Metalean.Meta.Judgement
 import Metalean.Syntax.Substitution
 
 @[expose] public section
@@ -15,110 +16,131 @@ namespace Metalean.Defeq
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat}
 
-inductive Generation (E : Env ζ) {ℓ : Nat} :
+set_option hygiene false in
+notation:65 E "[" Γ "]" " ⊢ᵍ " e:51 " : " t:lead => Metalean.Defeq.Generation E Γ e t
+
+judgement Generation (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
-  | var {n : Nat} {Γ : Ctx ζ ℓ 0 n} {v t} :
-    E[Γ] ⊢ t ≡ Γ.get v typ →
-    Generation E Γ (.var v) t
-  | sort {n : Nat} {Γ : Ctx ζ ℓ 0 n} {l t} :
-    E[Γ] ⊢ t ≡ .sort (.succ l) typ →
-    Generation E Γ (.sort l) t
-  | const {n k kind} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ (.const kind k)} {ls t} :
-    E[Γ] ⊢ t ≡ (E.get η).constType{ls}.wkClosed typ →
-    Generation E Γ (.const η ls) t
-  | ind {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s ls ps₁ ps₂ is₁ is₂ t} :
-    E[Γ] ⊢ t ≡ .sort (E.get η).block.level{ls} typ →
-    (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p) →
-    (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps₁ is₁ i) →
-    Generation E Γ (.ind η s ls ps₂ is₂) t
-  | ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
+
+  E[Γ] ⊢ t ≡ Γ.get v typ
+  ──────────────────── var {n : Nat} {Γ : Ctx ζ ℓ 0 n} {v t}
+  E[Γ] ⊢ᵍ .var v : t
+
+  E[Γ] ⊢ t ≡ .sort (.succ l) typ
+  ──────────────────── sort {n : Nat} {Γ : Ctx ζ ℓ 0 n} {l t}
+  E[Γ] ⊢ᵍ .sort l : t
+
+  E[Γ] ⊢ t ≡ (E.get η).constType{ls}.wkClosed typ
+  ──────────────────── const {n k kind} {Γ : Ctx ζ ℓ 0 n}
+    {η : Head ζ (.const kind k)} {ls t}
+  E[Γ] ⊢ᵍ .const η ls : t
+
+  E[Γ] ⊢ t ≡ .sort (E.get η).block.level{ls} typ
+  ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
+  ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps₁ is₁ i
+  ──────────────────── ind {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {η : Head ζ (.inductive ι)} {s ls ps₁ ps₂ is₁ is₂ t}
+  E[Γ] ⊢ᵍ .ind η s ls ps₂ is₂ : t
+
+  E[Γ] ⊢ t ≡ .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) typ
+  ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
+  ∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fds₁ f
+  ∀ f, E[Γ] ⊢ recFds₁ f ≡ recFds₂ f :
+    ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps₁ fds₁ f
+  E[Γ] ⊢ .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) ≡
+    .ind η s ls ps₂ (((E.get η).block.ctors s c).targetIndex ls ps₂ fds₂) :
+      .sort (E.get η).block.level{ls}
+  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
     {s c ls ps₁ ps₂ fds₁ fds₂} {recFds₁ : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
-    {recFds₂ t} :
-    E[Γ] ⊢ t ≡ .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) typ →
-    (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p) →
-    (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fds₁ f) →
-    (∀ f, E[Γ] ⊢ recFds₁ f ≡ recFds₂ f :
-      ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps₁ fds₁ f) →
-    E[Γ] ⊢ .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) ≡
-      .ind η s ls ps₂ (((E.get η).block.ctors s c).targetIndex ls ps₂ fds₂) :
-        .sort (E.get η).block.level{ls} →
-    Generation E Γ (.ctor η s c ls ps₂ fds₂ recFds₂) t
-  | recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
+    {recFds₂ t}
+  E[Γ] ⊢ᵍ .ctor η s c ls ps₂ fds₂ recFds₂ : t
+
+  E[Γ] ⊢ t ≡ Inductive.motiveResult (ms₁ s) is₁ maj₁ typ
+  (E.get η).block.RecAllowed ls l
+  ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
+  ∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s : (E.get η).block.motiveType η ls ps₁ l s
+  ∀ s c, E[Γ] ⊢ mins₁ s c ≡ mins₂ s c : (E.get η).block.caseFnType η ls ps₁ ms₁ s c
+  ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps₁ is₁ i
+  E[Γ] ⊢ maj₁ ≡ maj₂ : .ind η s ls ps₁ is₁
+  E[Γ] ⊢ Inductive.motiveResult (ms₁ s) is₁ maj₁ ≡
+    Inductive.motiveResult (ms₂ s) is₂ maj₂ : .sort l
+  ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
     {s ls l ps₁ ps₂ ms₁ ms₂} {mins₁ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-    {mins₂ is₁ is₂ maj₁ maj₂ t} :
-    E[Γ] ⊢ t ≡ Inductive.motiveResult (ms₁ s) is₁ maj₁ typ →
-    (E.get η).block.RecAllowed ls l →
-    (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p) →
-    (∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s : (E.get η).block.motiveType η ls ps₁ l s) →
-    (∀ s c, E[Γ] ⊢ mins₁ s c ≡ mins₂ s c : (E.get η).block.caseFnType η ls ps₁ ms₁ s c) →
-    (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps₁ is₁ i) →
-    E[Γ] ⊢ maj₁ ≡ maj₂ : .ind η s ls ps₁ is₁ →
-    E[Γ] ⊢ Inductive.motiveResult (ms₁ s) is₁ maj₁ ≡
-      Inductive.motiveResult (ms₂ s) is₂ maj₂ : .sort l →
-    Generation E Γ (.recr η s ls l ps₂ ms₂ mins₂ is₂ maj₂) t
-  | quot {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot} {l α r t} :
-    E[Γ] ⊢ t ≡ .sort l typ →
-    E[Γ] ⊢ α : .sort l →
-    E[Γ] ⊢ r : Quot.relType α →
-    Generation E Γ (.quot η l α r) t
-  | quotMk {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot} {l α₁ α₂ r₁ r₂ a₁ a₂ t} :
-    E[Γ] ⊢ t ≡ .quot η l α₁ r₁ typ →
-    E[Γ] ⊢ α₁ ≡ α₂ : .sort l →
-    E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁ →
-    E[Γ] ⊢ a₁ ≡ a₂ : α₁ →
-    Generation E Γ (.quotMk η l α₂ r₂ a₂) t
-  | quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
-    {l₁ l₂ α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ a₁ a₂ t} :
-    E[Γ] ⊢ t ≡ β₁ typ →
-    E[Γ] ⊢ α₁ ≡ α₂ : .sort l₁ →
-    E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁ →
-    E[Γ] ⊢ β₁ ≡ β₂ : .sort l₂ →
-    E[Γ] ⊢ f₁ ≡ f₂ : .forallE α₁ β₁.wk →
-    E[Γ] ⊢ h₁ ≡ h₂ : Quot.compatType (E.get η).eqHead l₂ α₁ r₁ β₁ f₁ →
-    E[Γ] ⊢ a₁ ≡ a₂ : .quot η l₁ α₁ r₁ →
-    Generation E Γ (.quotLift η l₁ l₂ α₂ r₂ β₂ f₂ h₂ a₂) t
-  | quotInd {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot} {l α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ a₁ a₂ t} :
-    E[Γ] ⊢ t ≡ .app β₁ a₁ typ →
-    E[Γ] ⊢ α₁ ≡ α₂ : .sort l →
-    E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁ →
-    E[Γ] ⊢ β₁ ≡ β₂ : Quot.motiveType η l α₁ r₁ →
-    E[Γ] ⊢ f₁ ≡ f₂ : Quot.minorType η l α₁ r₁ β₁ →
-    E[Γ] ⊢ a₁ ≡ a₂ : .quot η l α₁ r₁ →
-    E[Γ] ⊢ .app β₁ a₁ ≡ .app β₂ a₂ : .prop →
-    Generation E Γ (.quotInd η l α₂ r₂ β₂ f₂ a₂) t
-  | app {n} {Γ : Ctx ζ ℓ 0 n} {f a t t₁ t'} :
-    E[Γ] ⊢ t ≡ t'.inst a typ →
-    E[Γ] ⊢ f : .forallE t₁ t' →
-    E[Γ] ⊢ a : t₁ →
-    Generation E Γ f (.forallE t₁ t') →
-    Generation E Γ (.app f a) t
-  | lam {n} {Γ : Ctx ζ ℓ 0 n} {t t₁ e' t'} :
-    E[Γ] ⊢ t ≡ .forallE t₁ t' typ →
-    E[Γ] ⊢ t₁ typ →
-    E[Γ.snoc t₁] ⊢ e' : t' →
-    Generation E (Γ.snoc t₁) e' t' →
-    Generation E Γ (.lam t₁ e') t
-  | forallE {n} {Γ : Ctx ζ ℓ 0 n} {t t₁ t' l₁ l₂} :
-    E[Γ] ⊢ t ≡ .sort (.imax l₁ l₂) typ →
-    E[Γ] ⊢ t₁ : .sort l₁ →
-    E[Γ.snoc t₁] ⊢ t' : .sort l₂ →
-    Generation E Γ t₁ (.sort l₁) →
-    Generation E (Γ.snoc t₁) t' (.sort l₂) →
-    Generation E Γ (.forallE t₁ t') t
-  | letE {n} {Γ : Ctx ζ ℓ 0 n} {t t₁ v e' r} :
-    E[Γ] ⊢ t ≡ r typ →
-    E[Γ] ⊢ t₁ typ →
-    E[Γ] ⊢ v : t₁ →
-    E[Γ] ⊢ e'.inst v : r →
-    Generation E Γ (e'.inst v) r →
-    Generation E Γ (.letE t₁ v e') t
+    {mins₂ is₁ is₂ maj₁ maj₂ t}
+  E[Γ] ⊢ᵍ .recr η s ls l ps₂ ms₂ mins₂ is₂ maj₂ : t
+
+  E[Γ] ⊢ t ≡ .sort l typ
+  E[Γ] ⊢ α : .sort l
+  E[Γ] ⊢ r : Quot.relType α
+  ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot} {l α r t}
+  E[Γ] ⊢ᵍ .quot η l α r : t
+
+  E[Γ] ⊢ t ≡ .quot η l α₁ r₁ typ
+  E[Γ] ⊢ α₁ ≡ α₂ : .sort l
+  E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
+  E[Γ] ⊢ a₁ ≡ a₂ : α₁
+  ──────────────────── quotMk {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+    {l α₁ α₂ r₁ r₂ a₁ a₂ t}
+  E[Γ] ⊢ᵍ .quotMk η l α₂ r₂ a₂ : t
+
+  E[Γ] ⊢ t ≡ β₁ typ
+  E[Γ] ⊢ α₁ ≡ α₂ : .sort l₁
+  E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
+  E[Γ] ⊢ β₁ ≡ β₂ : .sort l₂
+  E[Γ] ⊢ f₁ ≡ f₂ : .forallE α₁ β₁.wk
+  E[Γ] ⊢ h₁ ≡ h₂ : Quot.compatType (E.get η).eqHead l₂ α₁ r₁ β₁ f₁
+  E[Γ] ⊢ a₁ ≡ a₂ : .quot η l₁ α₁ r₁
+  ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+    {l₁ l₂ α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ a₁ a₂ t}
+  E[Γ] ⊢ᵍ .quotLift η l₁ l₂ α₂ r₂ β₂ f₂ h₂ a₂ : t
+
+  E[Γ] ⊢ t ≡ .app β₁ a₁ typ
+  E[Γ] ⊢ α₁ ≡ α₂ : .sort l
+  E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
+  E[Γ] ⊢ β₁ ≡ β₂ : Quot.motiveType η l α₁ r₁
+  E[Γ] ⊢ f₁ ≡ f₂ : Quot.minorType η l α₁ r₁ β₁
+  E[Γ] ⊢ a₁ ≡ a₂ : .quot η l α₁ r₁
+  E[Γ] ⊢ .app β₁ a₁ ≡ .app β₂ a₂ : .prop
+  ──────────────────── quotInd {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+    {l α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ a₁ a₂ t}
+  E[Γ] ⊢ᵍ .quotInd η l α₂ r₂ β₂ f₂ a₂ : t
+
+  E[Γ] ⊢ t ≡ t'.inst a typ
+  E[Γ] ⊢ f : .forallE t₁ t'
+  E[Γ] ⊢ a : t₁
+  E[Γ] ⊢ᵍ f : .forallE t₁ t'
+  ──────────────────── app {n} {Γ : Ctx ζ ℓ 0 n} {f a t t₁ t'}
+  E[Γ] ⊢ᵍ .app f a : t
+
+  E[Γ] ⊢ t ≡ .forallE t₁ t' typ
+  E[Γ] ⊢ t₁ typ
+  E[Γ.snoc t₁] ⊢ e' : t'
+  E[Γ.snoc t₁] ⊢ᵍ e' : t'
+  ──────────────────── lam {n} {Γ : Ctx ζ ℓ 0 n} {t t₁ e' t'}
+  E[Γ] ⊢ᵍ .lam t₁ e' : t
+
+  E[Γ] ⊢ t ≡ .sort (.imax l₁ l₂) typ
+  E[Γ] ⊢ t₁ : .sort l₁
+  E[Γ.snoc t₁] ⊢ t' : .sort l₂
+  E[Γ] ⊢ᵍ t₁ : .sort l₁
+  E[Γ.snoc t₁] ⊢ᵍ t' : .sort l₂
+  ──────────────────── forallE {n} {Γ : Ctx ζ ℓ 0 n} {t t₁ t' l₁ l₂}
+  E[Γ] ⊢ᵍ .forallE t₁ t' : t
+
+  E[Γ] ⊢ t ≡ r typ
+  E[Γ] ⊢ t₁ typ
+  E[Γ] ⊢ v : t₁
+  E[Γ] ⊢ e'.inst v : r
+  E[Γ] ⊢ᵍ e'.inst v : r
+  ──────────────────── letE {n} {Γ : Ctx ζ ℓ 0 n} {t t₁ v e' r}
+  E[Γ] ⊢ᵍ .letE t₁ v e' : t
 
 variable {n : Nat} {Γ : Ctx ζ ℓ 0 n} {e t : Expr ζ ℓ n}
 
 private theorem generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
     E[Γ] ⊢ e₁ ≡ e₂ : t →
     E[Γ] ⊢ r ≡ t typ →
-    Generation E Γ e₁ r ∧ Generation E Γ e₂ r := by
+    E[Γ] ⊢ᵍ e₁ : r ∧ E[Γ] ⊢ᵍ e₂ : r := by
   intro h
   induction h with
   | var => exact fun ht => ⟨.var ht, .var ht⟩
@@ -179,7 +201,7 @@ private theorem generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
 
 theorem generation :
     E[Γ] ⊢ e : t →
-    Generation E Γ e t :=
+    E[Γ] ⊢ᵍ e : t :=
   fun h => (h.generation_pair (IsType.typeEq h.regular)).1
 
 variable {t₁ α r β f a f₂ a₂ : Expr ζ ℓ n}
