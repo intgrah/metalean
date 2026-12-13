@@ -120,7 +120,7 @@ theorem app {f a : Expr ζ ℓ n} (hinst : t'.inst a = t₂) :
   subst hinst
   intro hE hΓ hl ha _ hc
   have ⟨_, _, hf, _, ht⟩ := hc.app_inv
-  have ⟨_, hcod⟩ := TypeEq.forallE_inj hE hΓ (hl hf)
+  have ⟨_, hcod, _⟩ := TypeEq.forallE_inj hE hΓ (hl hf)
   exact (TypeEq.instCongr hΓ ha hcod).trans ht.symm
 
 theorem forallE :

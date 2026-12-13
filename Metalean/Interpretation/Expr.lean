@@ -1,0 +1,88 @@
+module
+
+public import Metalean.Interpretation.Quot
+public import Metalean.Interpretation.Recursor
+
+@[expose] public noncomputable section
+
+namespace Metalean
+
+open OmegaCompletePartialOrder
+
+variable {ζ : Sigs} {ℓ n m : Nat} {X : Type} [OmegaCompletePartialOrder X]
+  (E : Env ζ) (Γ : Ctx ζ ℓ 0 n)
+
+def family (A : Expr ζ ℓ n) (d : V ζ ℓ n) (f : Body ζ ℓ n) : Body ζ ℓ n :=
+  bind E Γ A fun t => .ofFun fun x => f t (project E Γ t (d, x))
+
+@[fun_prop] theorem ωScottContinuous_family (A : Expr ζ ℓ n) {d : X → V ζ ℓ n} {f : X → Body ζ ℓ n}
+    (hd : ωScottContinuous d) (hf : ωScottContinuous f) :
+    ωScottContinuous fun x => family E Γ A (d x) (f x) := by fun_prop [family]
+
+def constant (r : Evaluation ζ ℓ n) {k : Nat} (ls : Fin k → Level ℓ) {kind : ConstKind} :
+    Entry ζ (.const kind k) → V ζ ℓ n
+  | .axiom _ | .opaque _ => ⊥
+  | .def _ v => r 0 v{ls} Fin.elim0 ⊥
+
+def evaluate (r : Evaluation ζ ℓ n) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) :
+    Expr ζ ℓ m → V ζ ℓ n
+  | .var i => ρ i
+  | .sort u => pack (.sort u)
+  | .const η ls =>
+    let A := (E.get η).constType{ls}
+    project E Γ (name E Γ A.wkClosed (.const η ls)) (r 0 A Fin.elim0 ⊥, constant r ls (E.get η))
+  | .ind η s ls ps is =>
+    inductiveCode E Γ η s ls (fun p => (ps p).subst σ) (fun i => (is i).subst σ)
+      r (fun p => r _ (ps p) σ ρ)
+  | .ctor η s c ls ps fs gs =>
+    constructorValue E Γ η s ls (fun p => (ps p).subst σ) c (fun i => (fs i).subst σ)
+      (fun i => (gs i).subst σ) (fun i => r _ (fs i) σ ρ) (fun i => r _ (gs i) σ ρ)
+  | .recr η s ls l ps ms mins is maj =>
+    let τ := Inductive.recrSubst ps ms mins is maj
+    recursor E Γ η s ls l (τ.comp σ) r (fun v => r _ (τ v) σ ρ)
+      ((Expr.recr η s ls l ps ms mins is maj).subst σ)
+  | .quot η u α p => pack (.quot η u (name E Γ (.sort u) (α.subst σ))
+    (name E Γ (Quot.relType (α.subst σ)) (p.subst σ)))
+  | .quotMk _ u α _ a => quotMk E Γ u (α.subst σ) (a.subst σ) (r _ a σ ρ)
+  | .quotLift η u v α p β f h a =>
+    let t := (Expr.quotLift η u v α p β f h a).subst σ
+    quotLift E Γ u (typeName E Γ (α.subst σ)) (name E Γ (β.subst σ) t)
+      (r _ β σ ρ) (r _ f σ ρ) (r _ a σ ρ)
+  | .quotInd .. => ⊥
+  | .app f a => app (r _ f σ ρ) (a.subst σ) (r _ a σ ρ)
+  | .lam A t =>
+    let a := typeName E Γ (A.subst σ)
+    lam a (family E Γ a (r _ A σ ρ) fun u => .ofFun fun x => r _ t (σ.extend u) (Fin.snoc ρ x))
+  | .forallE A B =>
+    let a := typeName E Γ (A.subst σ)
+    let b := typeName E (Γ.snoc a) (B.subst σ.lift)
+    pi a b (r _ A σ ρ)
+      (family E Γ a (r _ A σ ρ) fun u => .ofFun fun x => r _ B (σ.extend u) (Fin.snoc ρ x))
+  | .letE _ v t => r _ t (σ.extend (v.subst σ)) (Fin.snoc ρ (r _ v σ ρ))
+
+@[fun_prop] theorem ωScottContinuous_constant {r : X → Evaluation ζ ℓ n} {k : Nat}
+    (ls : Fin k → Level ℓ) {kind : ConstKind} (e : Entry ζ (.const kind k)) (hr : ωScottContinuous r) :
+    ωScottContinuous fun x => constant (r x) ls e := by
+  cases e <;> simp only [constant] <;> fun_prop
+
+@[fun_prop] theorem ωScottContinuous_evaluate {r : X → Evaluation ζ ℓ n} (σ : Subst ζ ℓ m n)
+    {ρ : X → Val ζ ℓ n m} (e : Expr ζ ℓ m) (hr : ωScottContinuous r) (hρ : ωScottContinuous ρ) :
+    ωScottContinuous fun x => evaluate E Γ (r x) σ (ρ x) e := by
+  cases e with
+  | ind => fun_prop [evaluate, inductiveCode]
+  | ctor =>
+    simp only [evaluate, constructorValue]
+    split <;> fun_prop
+  | _ => fun_prop [evaluate]
+
+def evalStep : Evaluation ζ ℓ n →𝒄 Evaluation ζ ℓ n :=
+  .ofFun fun r _ e σ => .ofFun fun ρ => evaluate E Γ r σ ρ e
+
+def eval (e : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) : Val ζ ℓ n m →𝒄 V ζ ℓ n :=
+  ContinuousHom.leastFix (evalStep E Γ) m e σ
+
+theorem eval_eq (e : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) :
+    eval E Γ e σ ρ = evaluate E Γ (fun _ => eval E Γ) σ ρ e :=
+  congrArg (fun r : Evaluation ζ ℓ n => r m e σ ρ) (ContinuousHom.leastFix_eq (evalStep E Γ))
+
+end Metalean

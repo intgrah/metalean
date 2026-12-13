@@ -10,7 +10,7 @@ We support mutual inductive types (but not nested inductive types), η laws for 
 
 ### Soundness
 
-As in [DIWN (2026)](https://arxiv.org/pdf/2607.13662), we use semantics in the language of domain theory to avoid talking about normal forms, since Lean is non-normalising. We prove adequacy of the model without appealing to a logical relation explicitly, but "categorifying" the logical relation via a technique that looks very much like Artin gluing over the Yoneda embedding (to be explored: the connection of categorical gluing to normalisation proofs). The technique is sufficient to deal with the gnarly "K-like reduction" that Lean has, where the eliminator for equality may reduce under a neutral proof of equality.
+As in [DIWN (2026)](https://arxiv.org/pdf/2607.13662), we use semantics in the language of domain theory to avoid talking about normal forms, since Lean is non-normalising.
 
 Consequences include the elusive "definitional inversion", consisting of injectivity of type constructors (on the diagonal) and no-confusion (on the off-diagonal), uniqueness of typing, uniqueness of sorts, subject reduction, which are the same consequences as DIWN, but extended to work with Lean's type theory.
 
