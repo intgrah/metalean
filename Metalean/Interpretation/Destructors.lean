@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Domain.Value
+public import Metalean.Domain
 public import Metalean.Level.Quot.Relevance
 public import Metalean.Typing.Names
 
