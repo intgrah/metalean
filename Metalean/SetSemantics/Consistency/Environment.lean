@@ -174,13 +174,7 @@ theorem Inductive.Sound.invert {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
   have hp := hps
   simp only [Inductive.map, ← Ctx.map_instL, SemCtx, Ctx.get_map, Expr.denote_map pre.sigs hε] at hp
   rw [hs, StrongInductiveModel.sortValue] at ha
-  have hx := mem_fibre.mp (propGet_mem ha)
-  rw [StrongInductiveModel.block, ← indSet_unfold (model.mapsTo ps)] at hx
-  have ⟨t, c, args, hargs, he⟩ := mem_indOp.mp hx
-  rw [model.codeOf_targetIndex, entry_eq] at he
-  have hk := sortKey_injective (pair_inj.mp he).1
-  obtain rfl : s = t := Fin.ext (congrArg Prod.fst hk).symm
-  have hv := Encode.injective (congrArg Prod.snd hk)
+  have ⟨c, args, hargs, hv, _⟩ := model.fibre_cases (s := s) (propGet_mem ha)
   have hf := (CtorCode.mem_argSet.mp hargs).1
   refine ⟨c, (model.codeOf s c).values ps args,
     fun i => congrFun (Reachable.base (reach := (· = ps)) hf) i, ?_, ?_⟩

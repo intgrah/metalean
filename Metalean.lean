@@ -69,7 +69,6 @@ public import Metalean.Frontend.Rename
 public import Metalean.Frontend.Table
 public import Metalean.Frontend.Translate
 public import Metalean.Fundamental
-public import Metalean.Grind
 public import Metalean.Injectivity
 public import Metalean.Interpretation.Destructors
 public import Metalean.Interpretation.Expr
@@ -120,17 +119,13 @@ public import Metalean.SetSemantics.Realization
 public import Metalean.SetSemantics.Soundness
 public import Metalean.SetSemantics.Telescope
 public import Metalean.SetTheory.Cardinal.Inaccessible
-public import Metalean.SetTheory.Cardinal.Nth
-public import Metalean.SetTheory.Ordinal.Omega0
 public import Metalean.SetTheory.ZFC.Aczel
 public import Metalean.SetTheory.ZFC.Aczel.Spine
 public import Metalean.SetTheory.ZFC.Aczel.Universe
 public import Metalean.SetTheory.ZFC.Coding
 public import Metalean.SetTheory.ZFC.Erasure
-public import Metalean.SetTheory.ZFC.FixedPoint
 public import Metalean.SetTheory.ZFC.Function
 public import Metalean.SetTheory.ZFC.Quotient
-public import Metalean.SetTheory.ZFC.Recursion
 public import Metalean.SetTheory.ZFC.SmallSupport
 public import Metalean.SetTheory.ZFC.Truth
 public import Metalean.SetTheory.ZFC.Universe.Sort

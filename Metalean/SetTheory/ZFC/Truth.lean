@@ -29,11 +29,6 @@ namespace ZFSet
 theorem proof_mem_verum : proof ∈ verum := by simp
 theorem falsum_mem_truth : falsum ∈ truth := by simp
 
-/-- False propositions are not true propositions -/
-@[simp] theorem falsum_ne_verum : falsum ≠ verum := by
-  intro h
-  simpa using congrArg (fun x => ∅ ∈ x) h
-
 /-- Propositions are either true or false -/
 @[simp] theorem mem_truth {z : ZFSet} : z ∈ truth ↔ z = falsum ∨ z = verum := by
   simp

@@ -54,10 +54,7 @@ theorem semRules
       have ⟨_, _, hproof⟩ := mem_squash.mp hmajMem
       rw [ctorResult, hlevel, propVal_zero, hproof]
     rw [sortValue, propSet, ite_eq_right hlevel] at hmajMem
-    have hx := mem_fibre.mp hmajMem
-    rw [block, ← indSet_unfold (model.mapsTo vps)] at hx
-    have ⟨t, d, args, ha, he⟩ := mem_indOp.mp hx
-    obtain rfl := (hstruct.sort_unique t).symm
+    have ⟨d, args, ha, htgt, he⟩ := model.fibre_cases (s := s) hmajMem
     obtain rfl := (hstruct.ctor_unique d).symm
     let vfds := tupleValues (ι.ctors s c).nfields (fst args)
     have ⟨hf, ht, hp⟩ := CtorCode.mem_argSet.mp ha
@@ -67,8 +64,9 @@ theorem semRules
       let mot := hstruct.projectionMotives η ls ps f
       let mins := (ε₂[γ]⟦hstruct.projectionCases η ls ps f mot · ·⟧)
       have hiota := runRec_iota (level := I.level{ls}.eval ![]) (minors := mins)
-        ha (fun _ h => (mem_sep.mp h).2)
-      rw [he, CtorCode.applyMinor, Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive),
+        ha (fun _ h => model.mem_block.mp h)
+      rw [model.codeOf_targetIndex, htgt, entry_eq, he, CtorCode.applyMinor,
+        Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive),
         Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive)] at hiota
       rw [hstruct.projTerm_eq_recr, Expr.denote, hrecr,
         show (ε₂[γ]⟦hstruct.indices ·⟧) = vis from funext hstruct.no_indices.elim,
@@ -91,7 +89,7 @@ theorem semRules
       tuple_of_isEmpty hstruct.no_recursive, htail]
     unfold vfds
     rw [hp]
-    exact (pair_inj.mp he).2
+    exact he
   exact ⟨hrebuild, hrebuild.symm ▸ hmaj.mem⟩
 
 end StrongInductiveModel

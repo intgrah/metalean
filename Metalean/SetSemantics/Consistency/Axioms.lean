@@ -22,10 +22,7 @@ open ZFSet
 
 variable {ζ : Sigs} {E : Env ζ}
 
-private theorem lam_mem_pi {a : ZFSet.{u}} {fn op : ZFSet.{u} → ZFSet.{u}}
-    (hb : ∀ x ∈ a, fn x ∈ op x) :
-    Aczel.lam a fn ∈ Aczel.pi a op :=
-  Aczel.lam_mem_piMap fun x hx => (app_map hx).symm ▸ hb x hx
+open Aczel (lam_mem_pi)
 
 section
 
@@ -86,9 +83,7 @@ theorem quotSoundValue_mem {ε : Atom ζ 0 → ZFSet.{u}}
   refine lam_mem_pi fun α hα => lam_mem_pi fun r hr => lam_mem_pi fun a ha =>
     lam_mem_pi fun b hb => lam_mem_pi fun witness hwitness => ?_
   have hra := Aczel.app_mem hr ha
-  rw [app_map ha] at hra
   have hrab := Aczel.app_mem hra hb
-  rw [app_map hb] at hrab
   rw [quotientMk_eq_of_rel ha hb (eq_verum_of_mem hrab hwitness)]
   exact heq.refl (quotientCarrier_mem_sort hα) (quotientMk_mem hb)
 

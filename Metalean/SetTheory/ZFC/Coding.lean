@@ -5,6 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.SetTheory.ZFC.Function
 public import Metalean.SetTheory.ZFC.Universe.Type
 import Metalean.Data.Fin
 
@@ -106,13 +107,6 @@ instance [Encode α] : Encode (Fin n → α) := by
             simpa using Encode.injective h
           rw [← Fin.snoc_init_self v, ← Fin.snoc_init_self w, hinit, hlast] }
 
-theorem encode_fin_mem_type {values : Fin n → ZFSet} {level : Nat}
-    (h : ∀ i, values i ∈ U_ level) : encode values ∈ U_ level := by
-  induction n with
-  | zero => exact empty_mem_type
-  | succ n ih =>
-    exact pair_mem_type (ih fun i => h i.castSucc) (h (Fin.last n))
-
 def numeral : Nat → ZFSet
   | 0 => ∅
   | n + 1 => {numeral n}
@@ -167,14 +161,6 @@ theorem entry_tag_eq {k k' a a' : ZFSet} {t t' : Nat} (h : entry k t a = entry k
 theorem entry_args_eq {k k' a a' : ZFSet} {t t' : Nat} (h : entry k t a = entry k' t' a') :
     a = a' :=
   congrArg (·.2.2) (entry_injective h)
-
-theorem entry_mem_type {level tag : Nat} {key vargs : ZFSet}
-    (hkey : key ∈ U_ level) (hargs : vargs ∈ U_ level) : entry key tag vargs ∈ U_ level :=
-  pair_mem_type hkey (pair_mem_type (numeral_mem_type level tag) hargs)
-
-theorem sortKey_mem_type {level sortCode : Nat} {vis : ZFSet}
-    (his : vis ∈ U_ level) : sortKey sortCode vis ∈ U_ level :=
-  pair_mem_type (numeral_mem_type level sortCode) his
 
 theorem entryValue_mem_fibre {key vargs X : ZFSet} {tag : Nat}
     (h : entry key tag vargs ∈ X) : entryValue tag vargs ∈ fibreOp X key :=

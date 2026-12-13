@@ -7,7 +7,6 @@ module
 
 public import Metalean.SetSemantics.Environment.Inductive.Constructor
 public import Metalean.SetSemantics.Inductive.Universe
-import Metalean.SetSemantics.Inductive.Recursion
 import Metalean.Typing.Inductive
 import Metalean.Typing.InstLevel
 
@@ -108,30 +107,32 @@ noncomputable def bodyLevel : Nat :=
   Finset.univ.sup fun i : (s : Fin ι.nsorts) × Fin (ι.nctors s) =>
     (model.codeBound i.1 i.2).choose
 
-theorem exists_bound (γ : Slots ι.nparams) :
-    ∃ bound, Set.MapsTo (indOp model.codeOf γ) (Set.Iic bound) (Set.Iic bound) ∧
-      ∀ key, fibreOp bound key ∈ U_ model.bodyLevel :=
-  exists_indSet_bound (fun s c => (model.codeBound s c).choose_spec.2.mono
+theorem domsIn : CodesDomsIn model.bodyLevel model.codeOf :=
+  fun s c => (model.codeBound s c).choose_spec.2.mono
     (Finset.le_sup (f := fun i : (s : Fin ι.nsorts) × Fin (ι.nctors s) =>
-      (model.codeBound i.1 i.2).choose) (Finset.mem_univ ⟨s, c⟩))) γ
+      (model.codeBound i.1 i.2).choose) (Finset.mem_univ ⟨s, c⟩))
 
 noncomputable def block (vps : Slots ι.nparams) : ZFSet :=
-  indSet model.codeOf (model.exists_bound vps).choose vps
+  (exists_block model.domsIn vps).choose
+
+theorem mem_block {vps : Slots ι.nparams} {x : ZFSet} :
+    x ∈ model.block vps ↔ Generated model.codeOf vps x :=
+  (exists_block model.domsIn vps).choose_spec.1 x
+
+theorem entry_mem_block {vps : Slots ι.nparams} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+    {args : ZFSet} (ha : args ∈ (model.codeOf s c).argSet (model.block vps) vps) :
+    entry ((model.codeOf s c).targetIndex vps args) (tagOf s c) args ∈ model.block vps :=
+  model.mem_block.mpr (.ctor ha fun _ h => model.mem_block.mp h)
 
 noncomputable def sortValue (s : Fin ι.nsorts) (vps : Slots ι.nparams)
     (vis : Slots (ι.nindices s)) : ZFSet :=
   propSet (I.level{ls}.eval ![]) (fibreOp (model.block vps) (sortKey s.val (encode vis)))
 
-theorem mapsTo (vps : Slots ι.nparams) :
-    Set.MapsTo (indOp model.codeOf vps) (Set.Iic (model.exists_bound vps).choose)
-      (Set.Iic (model.exists_bound vps).choose) :=
-  (model.exists_bound vps).choose_spec.1
-
 theorem fibre_mem_type (vps : Slots ι.nparams) (key : ZFSet) {l : Nat}
     (hl : I.level{ls}.eval ![] = l + 1) : fibreOp (model.block vps) key ∈ U_ l :=
-  mem_type_of_subset (type_mono (show model.bodyLevel ≤ l from
+  type_mono (show model.bodyLevel ≤ l from
     Finset.sup_le fun i _ => (model.codeBound i.1 i.2).choose_spec.1 l hl)
-    ((model.exists_bound vps).choose_spec.2 key)) (fibre_mono sep_subset key)
+    ((exists_block model.domsIn vps).choose_spec.2 key)
 
 noncomputable def ctorArgs
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
@@ -151,6 +152,21 @@ theorem codeOf_targetIndex (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (vps : Slots ι.nparams) (vargs : ZFSet) :
     (codeOf model s c).targetIndex vps vargs =
       sortKey s.val (encode (model.targetValues s c ((model.codeOf s c).values vps vargs))) := rfl
+
+theorem fibre_cases {s : Fin ι.nsorts} {vps : Slots ι.nparams} {vis : Slots (ι.nindices s)}
+    {value : ZFSet} (h : value ∈ fibreOp (model.block vps) (sortKey s.val (encode vis))) :
+    ∃ c, ∃ args ∈ (model.codeOf s c).argSet (model.block vps) vps,
+      model.targetValues s c ((model.codeOf s c).values vps args) = vis ∧
+      entryValue (tagOf s c) args = value := by
+  have hx := model.mem_block.mp (mem_fibre.mp h)
+  generalize he : pair (sortKey s.val (encode vis)) value = x at hx
+  cases hx with
+  | @ctor t c args children ha hc =>
+    rw [model.codeOf_targetIndex, entry_eq] at he
+    have hk := sortKey_injective (pair_inj.mp he.symm).1
+    obtain rfl : s = t := Fin.ext (congrArg Prod.fst hk).symm
+    exact ⟨c, args, CtorCode.argSet_mono (fun x hx => model.mem_block.mpr (hc x hx)) _ _ ha,
+      Encode.injective (congrArg Prod.snd hk), (pair_inj.mp he.symm).2⟩
 
 theorem ordinarySemCtx {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {ps : Slots ι.nparams}
     (hp : model.atoms[![]] ⊨ ps : I.params{ls}) {δ : Slots (ι.nparams + (ι.ctors s c).nfields)}

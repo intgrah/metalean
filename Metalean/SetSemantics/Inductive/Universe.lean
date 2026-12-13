@@ -8,7 +8,6 @@ import Mathlib.Data.Fintype.Shrink
 
 public import Metalean.SetSemantics.Inductive.Recursion
 public import Metalean.SetTheory.ZFC.SmallSupport
-import Metalean.Grind
 import Metalean.SetTheory.ZFC.Aczel.Universe
 
 public section
@@ -76,47 +75,39 @@ theorem CtorCode.argSet_mem_type {code : CtorCode.{u} n}
 abbrev CodesDomsIn (level : Nat) (codes : (s : Fin m) → Fin (nctors s) → CtorCode n) : Prop :=
   ∀ s c, (codes s c).DomsIn level
 
-theorem image_snd_indOp_mem_type (codes : (s : Fin m) → Fin (nctors s) → CtorCode n)
-    (hdoms : CodesDomsIn level codes)
-    {block : ZFSet} (hblock : ∀ key, fibreOp block key ∈ U_ level)
-    (γ : Slots n) : image snd (indOp codes γ block) ∈ U_ level := by
-  have hvalues (s : Fin m) (c : Fin (nctors s)) :
-      image (entryValue (tagOf s c)) ((codes s c).argSet block γ) ∈ U_ level :=
-    have hargs := CtorCode.argSet_mem_type (hdoms s c) hblock γ
-    image_mem_type hargs fun vargs hvargs =>
-      pair_mem_type (numeral_mem_type level _) (mem_type_of_mem hargs hvargs)
-  have hvaluesEq : image snd (indOp codes γ block) =
-      ⋃₀ range (fun s => ⋃₀ range fun c =>
-        image (entryValue (tagOf s c)) ((codes s c).argSet block γ)) := by
-    ext value
-    simp [indOp, entry_eq]
-  rw [hvaluesEq]
-  exact sUnion_mem_type (range_mem_type
-    (Cardinal.mk_lt_aleph0.trans (Cardinal.inaccessible_isInaccessible _).aleph0_lt) fun s =>
-      sUnion_mem_type (range_mem_type
-        (Cardinal.mk_lt_aleph0.trans (Cardinal.inaccessible_isInaccessible _).aleph0_lt) (hvalues s)))
+noncomputable def bodyOp (codes : (s : Fin m) → Fin (nctors s) → CtorCode.{u} n)
+    (keys : ZFSet.{u}) (γ : Slots.{u} n) (body : ZFSet.{u}) : ZFSet.{u} :=
+  ⋃₀ range fun s => ⋃₀ range fun c =>
+    image (entryValue (tagOf s c)) ((codes s c).argSet (prod keys body) γ)
 
-noncomputable def bodyOp (codes : (s : Fin m) → Fin (nctors s) → CtorCode n) (bound : ZFSet)
-    (γ : Slots n) (body : ZFSet) : ZFSet :=
-  image snd (indOp codes γ (prod bound body))
+theorem mem_bodyOp {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
+    {keys body value : ZFSet} {γ : Slots n} :
+    value ∈ bodyOp codes keys γ body ↔
+      ∃ s c, ∃ args ∈ (codes s c).argSet (prod keys body) γ, entryValue (tagOf s c) args = value := by
+  simp [bodyOp]
 
-theorem bodyOp_mono {codes : (s : Fin m) → Fin (nctors s) → CtorCode n} {bound : ZFSet}
-    {γ : Slots n} {body body' : ZFSet} (h : body ⊆ body') :
-    bodyOp codes bound γ body ⊆ bodyOp codes bound γ body' := by
+theorem bodyOp_mono {codes : (s : Fin m) → Fin (nctors s) → CtorCode n} {keys : ZFSet}
+    {γ : Slots n} {body₁ body₂ : ZFSet} (h : body₁ ⊆ body₂) :
+    bodyOp codes keys γ body₁ ⊆ bodyOp codes keys γ body₂ := by
   intro value hvalue
-  have ⟨entry', hentry, heq⟩ := mem_image.mp hvalue
-  refine mem_image.mpr ⟨entry', indOp_mono ?_ hentry, heq⟩
+  have ⟨s, c, args, ha, he⟩ := mem_bodyOp.mp hvalue
+  refine mem_bodyOp.mpr ⟨s, c, args, CtorCode.argSet_mono ?_ _ γ ha, he⟩
   intro member hmember
-  have ⟨key, hkey, value', hvalue', hpair⟩ := mem_prod.mp hmember
-  exact mem_prod.mpr ⟨key, hkey, value', h hvalue', hpair⟩
+  have ⟨key, hkey, v, hv, hpair⟩ := mem_prod.mp hmember
+  exact mem_prod.mpr ⟨key, hkey, v, h hv, hpair⟩
 
 theorem bodyOp_mem_type {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
     (hdoms : CodesDomsIn level codes)
-    (bound : ZFSet) (γ : Slots n) {body : ZFSet} (hbody : body ∈ U_ level) :
-    bodyOp codes bound γ body ∈ U_ level :=
-  image_snd_indOp_mem_type codes hdoms (fun _ =>
-    mem_type_of_subset hbody fun _ hvalue =>
-      (pair_mem_prod.mp (mem_fibre.mp hvalue)).2) γ
+    (keys : ZFSet) (γ : Slots n) {body : ZFSet} (hbody : body ∈ U_ level) :
+    bodyOp codes keys γ body ∈ U_ level := by
+  refine sUnion_mem_type (range_mem_type
+    (Cardinal.mk_lt_aleph0.trans (Cardinal.inaccessible_isInaccessible _).aleph0_lt) fun s =>
+      sUnion_mem_type (range_mem_type
+        (Cardinal.mk_lt_aleph0.trans (Cardinal.inaccessible_isInaccessible _).aleph0_lt) fun c => ?_))
+  have hargs := CtorCode.argSet_mem_type (hdoms s c) (block := prod keys body) (fun _ =>
+    mem_type_of_subset hbody fun _ h => (pair_mem_prod.mp (mem_fibre.mp h)).2) γ
+  exact image_mem_type hargs fun _ ha =>
+    pair_mem_type (numeral_mem_type level _) (mem_type_of_mem hargs ha)
 
 theorem exists_bodyOp_closed {codes : (s : Fin m) → Fin (nctors s) → CtorCode.{u} n}
     (hdoms : CodesDomsIn level codes)
@@ -140,13 +131,12 @@ theorem exists_bodyOp_closed {codes : (s : Fin m) → Fin (nctors s) → CtorCod
     (fun _ hbody => bodyOp_mem_type hdoms bound γ hbody)
     (ι := I) (Cardinal.lift_lt.mp hsmall) ?_
   intro body value hvalue
-  obtain ⟨entry', hentry, heq⟩ := mem_image.mp hvalue
-  obtain ⟨s, c, vargs, hargs, hentry'⟩ := mem_indOp.mp hentry
+  have ⟨s, c, vargs, hargs, heq⟩ := mem_bodyOp.mp hvalue
   let read : I → ZFSet := fun point =>
     snd ((codes point.1 point.2.1).readSupport γ vargs point.2.2)
   let small := (range read).sep (· ∈ body)
   refine ⟨small, fun _ h => (mem_sep.mp h).2, ⟨read, sep_subset⟩, ?_⟩
-  refine mem_image.mpr ⟨entry', mem_indOp.mpr ⟨s, c, vargs, ?_, hentry'⟩, heq⟩
+  refine mem_bodyOp.mpr ⟨s, c, vargs, ?_, heq⟩
   apply CtorCode.argSet_mem_of_support _ γ vargs hargs
   intro point hpoint
   obtain ⟨key, hkey, member, hmember, hpair⟩ := mem_prod.mp hpoint
@@ -154,21 +144,22 @@ theorem exists_bodyOp_closed {codes : (s : Fin m) → Fin (nctors s) → CtorCod
   exact mem_prod.mpr ⟨key, hkey, member,
     mem_sep.mpr ⟨hsnd ▸ mem_range_self (f := read) ⟨s, c, point⟩, hmember⟩, hpair⟩
 
-theorem exists_indSet_bound {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
+theorem exists_block {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
     (hdoms : CodesDomsIn level codes) (γ : Slots n) :
-    ∃ bound, Set.MapsTo (indOp codes γ) (Set.Iic bound) (Set.Iic bound) ∧
-      ∀ key, fibreOp bound key ∈ U_ level := by
+    ∃ block, (∀ x, x ∈ block ↔ Generated codes γ x) ∧
+      ∀ key, fibreOp block key ∈ U_ level := by
   let key : ((s : Fin m) × (c : Fin (nctors s)) ×
       {δ // Reachable (· = γ) (codes s c).ordinary δ}) → ZFSet :=
     fun p => (codes p.1 p.2.1).target p.2.2.val
   let keys := range key
   have ⟨body, hbody, hclosed⟩ := exists_bodyOp_closed hdoms keys γ
-  refine ⟨prod keys body, fun block hblock _ hx => ?_, fun key =>
-    mem_type_of_subset hbody fun _ hv => (pair_mem_prod.mp (mem_fibre.mp hv)).2⟩
-  have h := hclosed (mem_image.mpr ⟨_, indOp_mono (Set.mem_Iic.mp hblock) hx, rfl⟩)
-  obtain ⟨s, c, args, ha, rfl⟩ := mem_indOp.mp hx
-  rw [entry_eq, snd_pair] at h
-  exact pair_mem_prod.mpr ⟨mem_range_self (f := key)
-    ⟨s, c, ⟨_, (CtorCode.mem_argSet.mp ha).1⟩⟩, h⟩
+  refine ⟨(prod keys body).sep (Generated codes γ), fun x =>
+    ⟨fun h => (mem_sep.mp h).2, fun h => mem_sep.mpr ⟨?_, h⟩⟩, fun _ =>
+    mem_type_of_subset hbody fun _ hv => (pair_mem_prod.mp (sep_subset (mem_fibre.mp hv))).2⟩
+  induction h with
+  | @ctor s c args children ha _ ih =>
+    exact pair_mem_prod.mpr ⟨mem_range_self (f := key)
+      ⟨s, c, ⟨_, (CtorCode.mem_argSet.mp ha).1⟩⟩, hclosed (mem_bodyOp.mpr
+        ⟨s, c, args, CtorCode.argSet_mono (fun x => ih x) _ γ ha, rfl⟩)⟩
 
 end Metalean

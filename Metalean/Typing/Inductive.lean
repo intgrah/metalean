@@ -164,36 +164,6 @@ theorem RecFieldWF.map (pre : E.as ⟶ E₂.as) :
   intro ⟨htele, his⟩
   exact ⟨htele.map pre, by simpa [RecField.map] using his.map pre⟩
 
-section
-
-variable {Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfields)}
-variable {arity : Nat} {s : Fin ι.nsorts}
-  {Θ : Ctx ζ ι.nlevels (ι.nparams + nfields) (ι.nparams + nfields + arity)}
-  {is : Fin (ι.nindices s) → Expr ζ ι.nlevels (ι.nparams + nfields + arity)}
-
-theorem RecFieldWF.teleAt (h : RecFieldWF E I Γ ⟨Θ, is⟩)
-    {ls : Fin ι.nlevels → Level 0} {bound : Nat}
-    (hblock : I.level{ls}.eval ![] = bound + 1) :
-    TeleWF E (fun l => l.eval ![] ≤ bound + 1) Γ{ls} Θ{ls} := by
-  have hnz : I.level.eval (Level.eval ![] ∘ ls) ≠ 0 := by
-    rw [← Level.eval_inst]
-    omega
-  apply h.tele.instLevel ls
-  intro l hl
-  rw [Level.eval_inst, ← hblock, Level.eval_inst]
-  exact Level.eval_le_of_imax_le hl hnz
-
-theorem RecFieldWF.recursiveIndex (h : RecFieldWF E I Γ ⟨Θ, is⟩)
-    {ls : Fin ι.nlevels → Level ℓ} (index : Fin (ι.nindices s)) :
-    E[Γ{ls} ++ Θ{ls}] ⊢
-      (is index){ls} :
-        I.indexType ls s
-          (fun param => .var ⟨param.val, by omega⟩)
-          is{ls} index := by
-  simpa! using h.indices.instLevel ls index
-
-end
-
 theorem RecFieldWF.instantiatedIndices {fd : RecField ζ ι nfields arity s} (h : RecFieldWF E I Δ fd)
     {Γ : Ctx ζ ℓ 0 n}
     (hσparams : ∀ p, σ (p.castAdd nfields) = ps p)

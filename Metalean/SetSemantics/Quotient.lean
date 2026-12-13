@@ -39,17 +39,11 @@ theorem quotientCompat_respects {n : Nat} {equality : ZFSet → ZFSet → ZFSet 
     (hh : h ∈ quotientCompat equality α r β fn) :
     ∀ a₁ ∈ α, ∀ a₂ ∈ α, [zf|r a₁ a₂] = verum → [zf|fn a₁] = [zf|fn a₂] := by
   intro a₁ hx a₂ hy hr
-  have hfx := Aczel.app_mem hf hx
-  have hfy := Aczel.app_mem hf hy
-  rw [app_map hx] at hfx
-  rw [app_map hy] at hfy
+  have hrel : proof ∈ [zf|r a₁ a₂] := hr ▸ proof_mem_verum
   have hhx := Aczel.app_mem hh hx
-  rw [app_map hx] at hhx
   have hhxy := Aczel.app_mem hhx hy
-  rw [app_map hy] at hhxy
-  have hhrel := Aczel.app_mem hhxy (hr ▸ proof_mem_verum)
-  rw [app_map (hr ▸ proof_mem_verum)] at hhrel
-  exact hseparates β hb _ hfx _ hfy _ hhrel
+  have heq := Aczel.app_mem hhxy hrel
+  exact hseparates β hb _ (Aczel.app_mem hf hx) _ (Aczel.app_mem hf hy) _ heq
 
 noncomputable abbrev quotientClass (α r a : ZFSet) : ZFSet :=
   equivClosure α (fun x y => [zf|r x y] = verum) a
@@ -92,15 +86,6 @@ theorem quotientCarrier_mem_sort {n : Nat} {α r : ZFSet} (ha : α ∈ S_ n) :
       mem_type_of_mem (powerset_mem_type (mem_type_pred ha))
         (ZFSet.mem_powerset.mpr equivClosure_subset)
 
-theorem quotientCarrier_zero {α r : ZFSet} (ha : α ∈ S_ 0) : quotientCarrier 0 α r = α := by
-  rw [quotientCarrier]
-  rcases mem_truth.mp ha with rfl | rfl
-  · simp [show quotientClasses falsum r = falsum from
-      (ZFSet.eq_empty _).mpr fun _ h => by
-        simpa using (mem_quotient.mp h).choose_spec.1]
-  · exact squash_eq_verum
-      (mem_quotient.mpr ⟨proof, proof_mem_verum, rfl⟩)
-
 theorem quotientMk_zero {α r a : ZFSet} (ha : α ∈ S_ 0) (hx : a ∈ α) :
     quotientMk 0 α r a = a := by
   simp [quotientMk, ← mem_verum.mp (eq_verum_of_mem ha hx ▸ hx)]
@@ -130,8 +115,7 @@ theorem quotientLift_mem {n : Nat} {α r β fn c : ZFSet}
     quotientLift n fn c ∈ β := by
   obtain ⟨a, hx, rfl⟩ := quotientCarrier_representation hc
   rw [quotientLift_mk ha hcompat hx]
-  have h := Aczel.app_mem hf hx
-  rwa [app_map hx] at h
+  exact Aczel.app_mem hf hx
 
 noncomputable def quotientLiftResult (n m : Nat) (fn c : ZFSet) : ZFSet :=
   propVal m (quotientLift n fn c)
@@ -142,11 +126,9 @@ theorem quotientIndResult_mem {n : Nat} {α r motive minor c : ZFSet}
     (hc : c ∈ quotientCarrier n α r) :
     proof ∈ [zf|motive c] := by
   have ⟨a, hx, hc⟩ := quotientCarrier_representation hc
-  have hminorApp := Aczel.app_mem hminor hx
-  rw [app_map hx] at hminorApp
-  have hmotiveApp := Aczel.app_mem hmotive (quotientMk_mem hx)
-  rw [app_map (quotientMk_mem hx)] at hmotiveApp
-  rw [hc, eq_verum_of_mem hmotiveApp hminorApp]
+  have hm := Aczel.app_mem hmotive (quotientMk_mem (n := n) (r := r) hx)
+  have h := Aczel.app_mem hminor hx
+  rw [hc, eq_verum_of_mem hm h]
   exact proof_mem_verum
 
 theorem quotientLiftResult_mem {n m : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
@@ -167,6 +149,6 @@ theorem quotientLiftResult_mk {n m : Nat} {equality : ZFSet → ZFSet → ZFSet 
     (hx : a ∈ α) :
     quotientLiftResult n m fn (quotientMk n α r a) = [zf|fn a] := by
   rw [quotientLiftResult, quotientLift_mk ha (quotientCompat_respects hseparates hb hf hh) hx]
-  exact propVal_eq_self_of_mem hb (by simpa [app_map hx] using Aczel.app_mem hf hx)
+  exact propVal_eq_self_of_mem hb (Aczel.app_mem hf hx)
 
 end Metalean

@@ -206,9 +206,7 @@ theorem soundness (hdecl : SemDecls E ε ν) (hrule : SemDeclRules E ε ν) :
       exact Aczel.pi_congr fun x hx => (hbody x hx).eq
     · change Aczel.pi _ _ ∈ S_ ((l₁.imax l₂).eval ν)
       rw [Level.eval_imax]
-      refine pi_mem_sort_imax ht.mem fun x hx => ?_
-      rw [app_map hx]
-      exact (hbody x hx).mem
+      exact pi_mem_sort_imax ht.mem fun x hx => (hbody x hx).mem
   | @lamDF n Γ _ _ t₁ t₂ body₁ body₂ bt _ _ _ _ _ iht _ _ ihbody _ =>
     have ht := iht γ hρ
     have hbody := fun x hx => ihbody (γ.snoc x) (hρ.snoc hx)
@@ -216,17 +214,14 @@ theorem soundness (hdecl : SemDecls E ε ν) (hrule : SemDeclRules E ε ν) :
     · change Aczel.lam _ _ = Aczel.lam _ _
       rw [← ht.eq]
       exact Aczel.lam_congr fun x hx => (hbody x hx).eq
-    · refine Aczel.lam_mem_piMap fun x hx => ?_
-      rw [app_map hx]
-      exact (hbody x hx).mem
+    · exact Aczel.lam_mem_pi fun x hx => (hbody x hx).mem
   | @appDF n Γ _ _ f₁ f₂ a₁ a₂ t bt _ _ _ _ _ _ _ ihf iha _ =>
     have hf := ihf γ hρ
     have ha := iha γ hρ
     constructor
     · exact congr(Aczel.app $hf.eq $ha.eq)
     · simp
-      have h := Aczel.app_mem hf.mem ha.mem
-      rwa [app_map ha.mem] at h
+      exact Aczel.app_mem hf.mem ha.mem
   | @beta n Γ _ _ e t body bt _ _ _ _ _ _ _ _ ihbody ihe _ _ =>
     have he := ihe γ hρ
     have hbody := ihbody (γ.snoc ε[ν; γ]⟦e⟧) (hρ.snoc he.mem)

@@ -29,9 +29,6 @@ theorem propVal_of_ne_zero {level : Nat} (h : level ≠ 0) (value : ZFSet) :
 @[expose] noncomputable def propSet (level : Nat) (carrier : ZFSet) : ZFSet :=
   if level = 0 then squash carrier else carrier
 
-@[simp] theorem propSet_zero (carrier : ZFSet) : propSet 0 carrier = squash carrier :=
-  ite_eq_left rfl
-
 @[simp] theorem propSet_succ (level : Nat) (carrier : ZFSet) :
     propSet (level + 1) carrier = carrier :=
   ite_eq_right (Nat.succ_ne_zero level)
@@ -72,15 +69,6 @@ theorem propSet_mem_sort {level : Nat} {carrier : ZFSet}
   cases level with
   | zero => exact squash_mem_truth carrier
   | succ _ => exact h _ rfl
-
-theorem propSet_eq_self_of_mem_sort {level : Nat} {carrier : ZFSet}
-    (h : carrier ∈ S_ level) : propSet level carrier = carrier := by
-  cases level with
-  | zero =>
-    rcases mem_truth.mp h with rfl | rfl
-    · exact squash_falsum
-    · exact squash_eq_verum proof_mem_verum
-  | succ level => simp
 
 theorem propVal_eq_self_of_mem {level : Nat} {carrier value : ZFSet}
     (hcarrier : carrier ∈ S_ level) (hvalue : value ∈ carrier) :

@@ -7,7 +7,6 @@ module
 
 public import Metalean.SetTheory.ZFC.Truth
 public import Metalean.SetTheory.ZFC.Universe.Type
-import Metalean.Grind
 
 public section
 
@@ -31,7 +30,7 @@ theorem sort_mem_succ : ∀ n : Nat, S_ n ∈ S_ (n + 1)
   | 0 => truth_mem_type 0
   | _ + 1 => type_mem_succ
 
-@[zfBounds →] theorem mem_type_of_mem_sort {n k : Nat} (h : n ≤ k + 1) {x : ZFSet.{u}}
+theorem mem_type_of_mem_sort {n k : Nat} (h : n ≤ k + 1) {x : ZFSet.{u}}
     (hx : x ∈ S_ n) : x ∈ U_ k := by
   cases n with
   | zero => exact mem_type_of_mem (truth_mem_type k) hx

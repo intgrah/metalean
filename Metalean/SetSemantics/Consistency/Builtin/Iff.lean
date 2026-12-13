@@ -36,10 +36,8 @@ theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Iff.bloc
     have hsecond : δ 1 = b := hbase 1
     have himp (i : Fin 4) (x y : ZFSet.{u})
         (hi : δ i ∈ [zf|x → y])
-        (hx : proof ∈ x) : y ≠ ∅ := by
-      have hmem := Aczel.app_mem hi hx
-      rw [app_map hx] at hmem
-      exact fun h => (notMem_empty _ (h ▸ hmem)).elim
+        (hx : proof ∈ x) : y ≠ ∅ :=
+      fun h => notMem_empty _ (h ▸ Aczel.app_mem hi hx)
     have hforward := himp ⟨2, by decide⟩ a b (by
       simpa! [Ctx.instL, Expr.wk, Fin.snoc, hfirst, hsecond] using hfields ⟨2, by decide⟩)
     have hbackward := himp ⟨3, by decide⟩ b a (by

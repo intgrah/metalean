@@ -7,8 +7,6 @@ module
 
 public import Metalean.SetSemantics.Realization
 public import Metalean.SetSemantics.Inductive.Universe
-import Metalean.Typing.Inductive
-import Metalean.Typing.InstLevel
 import Metalean.Syntax.Substitution
 
 /-! # Semantic models for constructors -/
@@ -23,13 +21,12 @@ open ZFSet
 
 attribute [local instance 2000] Classical.allZFSetDefinable
 
-variable {nfields arity bound bound₁ level : Nat}
+variable {nfields arity level : Nat}
   {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   {ε₁ : Atom ζ₁ 0 → ZFSet.{u}} {ε₂ : Atom ζ₂ 0 → ZFSet.{u}}
   {ι : IndSig} {I : Inductive ζ₁ ι} {η : Head ζ₂ (.inductive ι)}
   {ls : Fin ι.nlevels → Level 0}
-  {s s₁ : Fin ι.nsorts} {csig : CtorSig ι.nsorts} {ctor : Ctor ζ₁ ι s csig}
-  {recFd : RecField ζ₁ ι nfields arity s₁}
+  {s s₁ : Fin ι.nsorts}
   {Γ : Ctx ζ₁ 0 0 (ι.nparams + nfields)}
 
 namespace RecField
@@ -115,16 +112,6 @@ theorem recMap_mem_ihType
     (fun _ hf => hrun _ (mem_fibre.mp (Reachable.app_mem hf hraw))) δ rfl
 
 end RecField
-
-theorem RecFieldWF.index_mem
-    (hdecl : SemDecls E₁ ε₁ ![]) (hrule : SemDeclRules E₁ ε₁ ![]) (hE : EnvWF E₁)
-    {Θ : Ctx ζ₁ ι.nlevels 0 (ι.nparams + nfields)}
-    (hfield : RecFieldWF E₁ I Θ recFd)
-    (γ : Slots (ι.nparams + nfields + arity))
-    (hγ : ε₁[![]] ⊨ γ : (Θ{ls} ++ recFd.tele{ls})) (i : Fin (ι.nindices s₁)) :
-    ε₁[γ]⟦(recFd.indices i){ls}⟧ ∈ ε₁[γ]⟦I.indexType ls s₁
-      (fun param => .var ⟨param.val, by omega⟩) recFd.indices{ls} i⟧ :=
-  (soundness hdecl hrule hE (hfield.recursiveIndex i) γ hγ).mem
 
 theorem Inductive.indexValuesReachable {m : Nat}
     {reach : Slots ι.nparams → Prop}

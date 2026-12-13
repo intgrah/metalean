@@ -129,8 +129,7 @@ theorem formation
     rw [hctors, funext fun index =>
       model.targetIndexDenotes pre hatoms hparamReach hfieldsReach index, hsorts]
     have hrec := model.recFieldsMem pre hatoms hsorts hparamReach hfieldsReach hrecFields
-    have hentry := entry_mem_indSet (model.mapsTo vps)
-      ((model.codeOf s c).pack_mem hfieldsReach hrec)
+    have hentry := model.entry_mem_block ((model.codeOf s c).pack_mem hfieldsReach hrec)
     rw [model.codeOf_targetIndex, CtorCode.values_pack] at hentry
     exact propVal_mem_propSet (entryValue_mem_fibre hentry)
 

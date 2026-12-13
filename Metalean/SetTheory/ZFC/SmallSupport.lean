@@ -16,9 +16,6 @@ namespace ZFSet
 
 attribute [local instance 2000] Classical.allZFSetDefinable
 
-@[expose] def SmallOver (Λ X : ZFSet) : Prop :=
-  ∃ i ∈ Λ, ∃ g : ZFSet → ZFSet, X ⊆ image g i
-
 theorem exists_closed_of_indexed_support {κ : Cardinal.{u}} (hκ : κ.IsInaccessible)
     {Φ : ZFSet.{u} → ZFSet.{u}} (hmono : Monotone Φ)
     (hΦ : ∀ X, X ∈ V_ κ.ord → Φ X ∈ V_ κ.ord)
@@ -69,20 +66,5 @@ theorem exists_closed_of_indexed_support {κ : Cardinal.{u}} (hκ : κ.IsInacces
   have hzstage : z ∈ stage (.mk ⟨true⟩ children) :=
     mem_union.mpr (.inr (hmono hX₀ hz))
   exact mem_sUnion.mpr ⟨_, mem_range_self (f := stage) (.mk ⟨true⟩ children), hzstage⟩
-
-theorem exists_closed_of_smallSupport {κ : Cardinal.{u}} (hκ : κ.IsInaccessible)
-    {Φ : ZFSet.{u} → ZFSet.{u}} (hmono : Monotone Φ)
-    (hΦ : ∀ X, X ∈ V_ κ.ord → Φ X ∈ V_ κ.ord)
-    {Λ : ZFSet.{u}} (hΛ : Λ ∈ V_ κ.ord)
-    (hsupp : ∀ X z, z ∈ Φ X → ∃ X₀, X₀ ⊆ X ∧ SmallOver Λ X₀ ∧ z ∈ Φ X₀) :
-    ∃ W, W ∈ V_ κ.ord ∧ Φ W ⊆ W := by
-  refine exists_closed_of_indexed_support hκ hmono hΦ
-    (ι := ⋃₀ Λ) (card_lt_of_mem_vonNeumann hκ (sUnion_mem_vonNeumann hΛ)) ?_
-  intro X z hz
-  obtain ⟨X₀, hX₀, ⟨i, hi, g, hg⟩, hz⟩ := hsupp X z hz
-  refine ⟨X₀, hX₀, ⟨fun j => g j.val, ?_⟩, hz⟩
-  intro x hx
-  obtain ⟨j, hj, rfl⟩ := mem_image.mp (hg hx)
-  exact mem_range.mpr ⟨⟨j, mem_sUnion.mpr ⟨i, hi, hj⟩⟩, rfl⟩
 
 end ZFSet

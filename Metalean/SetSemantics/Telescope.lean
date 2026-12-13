@@ -11,7 +11,6 @@ public import Metalean.Meta.ZF
 public import Metalean.Data.Tele
 public import Metalean.Data.Fin
 public import Metalean.SetTheory.ZFC.Aczel.Universe
-import Metalean.Grind
 
 @[expose] public section
 
@@ -72,20 +71,20 @@ inductive Reachable {a : Nat} (reach : Slots a → Prop) : {b : Nat} → SemTele
     s (Fin.last b) ∈ domain (Fin.init s) →
     Reachable reach (Δ.snoc domain) s
 
-@[reachability →] theorem Reachable.base {Δ : SemTele a b} {γ : Slots b}
+theorem Reachable.base {Δ : SemTele a b} {γ : Slots b}
     (h : Reachable reach Δ γ) :
     reach (fun base => γ (base.castLE Δ.le)) := by
   induction h with
   | nil hreach => simpa using hreach
   | snoc hprefix hlast ih => simpa [Fin.init] using ih
 
-@[reachability →] theorem Reachable.init {Δ : SemTele a b} {domain : Dom b}
+theorem Reachable.init {Δ : SemTele a b} {domain : Dom b}
     {γ : Slots (b + 1)} :
     Reachable reach (Δ.snoc domain) γ →
     Reachable reach Δ (Fin.init γ)
   | .snoc hprefix _ => hprefix
 
-@[reachability →] theorem Reachable.last {Δ : SemTele a b} {domain : Dom b}
+theorem Reachable.last {Δ : SemTele a b} {domain : Dom b}
     {γ : Slots (b + 1)} :
     Reachable reach (Δ.snoc domain) γ →
     γ (Fin.last b) ∈ domain (Fin.init γ)
@@ -143,9 +142,7 @@ theorem Reachable.app_mem {Δ : SemTele a b} {γ : Slots a} {final : Slots b}
     exact hf
   | snoc Δ next ih =>
     have .snoc hprior hlast := h
-    have hresult := Aczel.app_mem (ih hprior hf) hlast
-    rw [app_map hlast] at hresult
-    simpa [SemTele.app] using hresult
+    simpa [SemTele.app] using Aczel.app_mem (ih hprior hf) hlast
 
 theorem Reachable.app_lam {Δ : SemTele a b} {base : Slots a} {final : Slots b}
     {leaf : Dom b} (h : Reachable (· = base) Δ final) :
@@ -171,9 +168,7 @@ theorem Reachable.lam_mem_pi {cod leaf : Dom b} {Δ : SemTele a b} :
   induction Δ with
   | nil => exact h γ (.nil hγ)
   | snoc Δ domain ih =>
-    refine ih fun current hcurrent => ?_
-    refine Aczel.lam_mem_piMap fun value hvalue => ?_
-    rw [app_map hvalue]
+    refine ih fun current hcurrent => Aczel.lam_mem_pi fun value hvalue => ?_
     exact h _ (.snoc (by simpa using hcurrent) (by simpa using hvalue))
 
 theorem Reachable.fixed {Δ : SemTele a b} {final : Slots b}
@@ -216,8 +211,7 @@ theorem pi_mem_iff {source target : Dom b} (Δ : SemTele a b)
       refine ih (source := fun current => Aczel.pi (domain current)
         fun value => source (current.snoc value)) hf fun current hcurrent => ?_
       rw [← Aczel.lam_app (Reachable.app_mem hcurrent hf)]
-      refine Aczel.lam_mem_piMap fun value hvalue => ?_
-      rw [app_map hvalue]
+      refine Aczel.lam_mem_pi fun value hvalue => ?_
       simpa [SemTele.app] using h (current.snoc value)
         (.snoc (by simpa using hcurrent) (by simpa using hvalue))
 
@@ -254,9 +248,7 @@ theorem pi_mem_truth (Δ : SemTele a b) {cod : Dom b}
   induction Δ with
   | nil => exact h γ
   | snoc Δ domain ih =>
-    refine ih fun s => Aczel.piMap_mem_truth fun x hx => ?_
-    rw [app_map hx]
-    exact h _
+    exact ih fun _ => Aczel.pi_mem_truth fun _ _ => h _
 
 end SemTele
 variable {a b level : Nat} {reach : Slots.{u} a → Prop}
@@ -274,10 +266,7 @@ theorem SemTele.pi_mem_type {Δ : SemTele a b} (hdoms : Δ.DomsIn level)
   induction hdoms with
   | nil => exact hcod γ
   | snoc _ hdomain ih =>
-    refine ih fun s => ?_
-    refine piMap_mem_type (hdomain s) fun d hd => ?_
-    rw [app_map hd]
-    exact hcod _
+    exact ih fun s => Aczel.pi_mem_type (hdomain s) fun _ _ => hcod _
 
 theorem Reachable.mem_type_of_domsIn {Δ : SemTele a b} {γ : Slots b} {level : Nat}
     (h : Reachable reach Δ γ) (hdoms : Δ.DomsIn level) (v : Fin b) (hv : a ≤ v.val) :
