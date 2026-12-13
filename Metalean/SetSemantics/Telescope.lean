@@ -204,12 +204,12 @@ inductive Reachable {a : Nat} (reach : Slots a → Prop) : {b : Nat} → SemTele
 
 noncomputable def Reachable.snocEquiv (Δ : SemTele a b) (domain : Dom b) :
     {s // Reachable reach (Δ.snoc domain) s} ≃
-      (current : {s // Reachable reach Δ s}) × domain current.1 where
-  toFun final := ⟨⟨Fin.init final.1, Reachable.init final.2⟩,
-    ⟨final.1 (Fin.last b), Reachable.last final.2⟩⟩
-  invFun point := ⟨point.1.1.snoc point.2.1,
-    .snoc (by simp [point.1.2]) (by simp [point.2.2])⟩
-  left_inv final := Subtype.ext (Fin.snoc_init_self final.1)
+      (current : {s // Reachable reach Δ s}) × domain current.val where
+  toFun final := ⟨⟨Fin.init final.val, Reachable.init final.property⟩,
+    ⟨final.val (Fin.last b), Reachable.last final.property⟩⟩
+  invFun point := ⟨point.1.val.snoc point.2.val,
+    .snoc (by simp [point.1.property]) (by simp [point.2.property])⟩
+  left_inv final := Subtype.ext (Fin.snoc_init_self final.val)
   right_inv point := by
     rcases point with ⟨⟨current, hcurrent⟩, ⟨value, hvalue⟩⟩
     apply Sigma.ext (Subtype.ext (show Fin.init (current.snoc value) = current from
@@ -221,8 +221,8 @@ instance Reachable.small (Δ : SemTele.{u} a b) [Small.{u} (Subtype reach)] :
   induction Δ with
   | nil =>
     exact small_of_injective (f := fun final : {s // Reachable reach (.nil : SemTele a a) s} =>
-        (⟨final.1, Reachable.base final.2⟩ : Subtype reach))
-      (fun _ _ h => Subtype.ext (congrArg (fun p : Subtype reach => p.1) h))
+        (⟨final.val, Reachable.base final.property⟩ : Subtype reach))
+      (fun _ _ h => Subtype.ext (congrArg (fun p : Subtype reach => p.val) h))
   | snoc Δ domain ih =>
     have := ih
     exact small_of_injective (Reachable.snocEquiv Δ domain).injective
@@ -236,13 +236,13 @@ theorem Reachable.card_lt {κ : Cardinal.{u}} (hκ : κ.IsInaccessible)
   | nil =>
     exact (Cardinal.mk_le_of_injective
       (f := fun final : {s // Reachable reach (.nil : SemTele a a) s} =>
-        (⟨final.1, Reachable.base final.2⟩ : Subtype reach))
-      (fun _ _ h => Subtype.ext (congrArg (fun p : Subtype reach => p.1) h))).trans_lt hreach
+        (⟨final.val, Reachable.base final.property⟩ : Subtype reach))
+      (fun _ _ h => Subtype.ext (congrArg (fun p : Subtype reach => p.val) h))).trans_lt hreach
   | snoc Δ domain ih =>
     rw [Cardinal.mk_congr (Reachable.snocEquiv _ _), Cardinal.mk_sigma]
     exact Cardinal.sum_lt_of_isRegular hκ.isRegular.lift ih fun current => by
       rw [ZFSet.cardinalMk_coe_sort]
-      exact Cardinal.lift_lt.mpr (card_lt_of_mem_vonNeumann hκ (domain current.1))
+      exact Cardinal.lift_lt.mpr (card_lt_of_mem_vonNeumann hκ (domain current.val))
 
 theorem Reachable.app_mem_of_base {Δ : SemTele a b} {γ : Slots a} {final : Slots b}
     {domain : Dom b} {fn : ZFSet} (h : Reachable reach Δ final)

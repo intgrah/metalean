@@ -80,7 +80,7 @@ theorem exists_closed_of_smallSupport {κ : Cardinal.{u}} (hκ : κ.IsInaccessib
     (ι := ⋃₀ Λ) (card_lt_of_mem_vonNeumann hκ (sUnion_mem_vonNeumann hΛ)) ?_
   intro X z hz
   obtain ⟨X₀, hX₀, ⟨i, hi, g, hg⟩, hz⟩ := hsupp X z hz
-  refine ⟨X₀, hX₀, ⟨fun j => g j.1, ?_⟩, hz⟩
+  refine ⟨X₀, hX₀, ⟨fun j => g j.val, ?_⟩, hz⟩
   intro x hx
   obtain ⟨j, hj, rfl⟩ := mem_image.mp (hg hx)
   exact mem_range.mpr ⟨⟨j, mem_sUnion.mpr ⟨i, hi, hj⟩⟩, rfl⟩

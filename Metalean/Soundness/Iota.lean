@@ -176,8 +176,9 @@ theorem Judgment.iota
   have d := iota_eliminate hE j hal hp hm hc hf hg w hl ha.eq
   have e := w.refl.name h
   unfold Inductive.iotaType Inductive.iotaLhs at e
-  rw [Inductive.iotaLhs, eval_eq, evaluate, recursor, ← Expr.subst_subst, ← eval_subst,
-    IndSig.recrBody_subst, e, d]
+  rw [Inductive.iotaLhs, eval_eq, evaluate]
+  simp only [recursor]
+  rw [← Expr.subst_subst, ← eval_subst, IndSig.recrBody_subst, e, d]
   exact hb.fixed w
 
 end Metalean

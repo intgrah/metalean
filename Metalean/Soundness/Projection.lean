@@ -196,7 +196,8 @@ theorem eval_projection (hE : EnvWF E) (j : Block E Δ (E.get η).block)
         exact hx)
     have ni := Fin.eq_zero_of_isEmpty h.no_indices
     rw [h.projTerm_eq_recr, eval_eq, evaluate]
-    rw [recursor, ← eval_subst, ← Expr.subst_subst, IndSig.recrBody_subst, ← h.projTerm_eq_recr,
+    simp only [recursor]
+    rw [← eval_subst, ← Expr.subst_subst, IndSig.recrBody_subst, ← h.projTerm_eq_recr,
       h.projTerm_subst, record_eliminate h hl _ _ _ hx (by simp)]
     simp only [Inductive.recrSubst_case,
       h.indices_eq (fun i => (h.indices i : Expr ζ ℓ m).subst σ),
@@ -226,7 +227,8 @@ theorem Judgment.etaStruct (hE : EnvWF E) (j : Block E Δ (E.get η).block)
   have ht := w.refl.sub ha.eq
   rw [eval_eq E Δ (.ind ..), evaluate] at hx
   simp only [Expr.subst, h.indices_eq (fun i => (is i).subst σ)] at ht hx
-  rw [Inductive.IsStructure.rebuildTerm, eval_eq, evaluate, constructorValue]
+  rw [Inductive.IsStructure.rebuildTerm, eval_eq, evaluate]
+  simp only [constructorValue]
   split
   · rename_i hl
     have v := w.comp (ψ := ps) (j.params ls).wf (fun i => by

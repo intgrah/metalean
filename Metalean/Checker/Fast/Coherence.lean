@@ -50,6 +50,7 @@ theorem SubstRel.extend {n m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ₁ σ₂ : Subst �
     rw [Subst.extend_last, Subst.extend_last]
     exact .inr ⟨_, hv⟩
 
+set_option linter.longDeclaration.maxLines 250 in
 theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     {e₁ e₂ : Expr E.1 ℓ n} :
     EnvWF E.2 →

@@ -31,11 +31,11 @@ noncomputable instance (b : ZFSet) : CompleteLattice (Set.Iic b) :=
       exact le_sInf fun y ⟨z, hz, heq⟩ => heq ▸ e.monotone (hx hz)
 
 @[expose] noncomputable def lfp (b : ZFSet) (Φ : ZFSet → ZFSet) : ZFSet :=
-  (sInf {x : Set.Iic b | Φ x ⊆ x}).1
+  (sInf {x : Set.Iic b | Φ x ⊆ x}).val
 
 variable {b : ZFSet} {Φ : ZFSet → ZFSet}
 
-theorem lfp_subset : lfp b Φ ⊆ b := (sInf {x : Set.Iic b | Φ x ⊆ x}).2
+theorem lfp_subset : lfp b Φ ⊆ b := (sInf {x : Set.Iic b | Φ x ⊆ x}).property
 
 theorem lfp_least {x : ZFSet} (hxb : x ⊆ b) (hcl : Φ x ⊆ x) : lfp b Φ ⊆ x :=
   sInf_le (a := (⟨x, hxb⟩ : Set.Iic b)) hcl
@@ -53,13 +53,13 @@ theorem mem_lfp {z : ZFSet} :
     fun ⟨hz, h⟩ => ?_⟩
   have hs : ({z} : ZFSet) ⊆ b := fun x hx => mem_singleton.mp hx ▸ hz
   have : (⟨{z}, hs⟩ : Set.Iic b) ≤ sInf {x : Set.Iic b | Φ x ⊆ x} :=
-    le_sInf fun x hx y hy => mem_singleton.mp hy ▸ h x (mem_powerset.mpr x.2) hx
+    le_sInf fun x hx y hy => mem_singleton.mp hy ▸ h x (mem_powerset.mpr x.property) hx
   exact this (mem_singleton.mpr rfl)
 
 theorem lfp_fixed (hmaps : Set.MapsTo Φ (Set.Iic b) (Set.Iic b))
     (hmono : MonotoneOn Φ (Set.Iic b)) : Φ (lfp b Φ) = lfp b Φ := by
   let f : Set.Iic b →o Set.Iic b :=
-    ⟨fun x => ⟨Φ x, hmaps x.2⟩, fun x y h => hmono x.2 y.2 h⟩
+    ⟨fun x => ⟨Φ x, hmaps x.property⟩, fun x y h => hmono x.property y.property h⟩
   exact congrArg Subtype.val f.map_lfp
 
 theorem lfp_closed (hmaps : Set.MapsTo Φ (Set.Iic b) (Set.Iic b))

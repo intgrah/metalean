@@ -83,7 +83,7 @@ theorem card_lt_of_mem_vonNeumann (hκ : κ.IsInaccessible) (hx : x ∈ V_ κ.or
 
 theorem image_mem_vonNeumann_of_lt_cof {f : ZFSet → ZFSet} (ho : Order.IsSuccLimit o)
     (hx : card x < o.cof) (hf : ∀ y ∈ x, f y ∈ V_ o) : image f x ∈ V_ o := by
-  let g : Shrink x → ZFSet := fun i => f ((equivShrink x).symm i).1
+  let g : Shrink x → ZFSet := fun i => f ((equivShrink x).symm i).val
   have himage : image f x = range g := by
     ext y
     rw [mem_image, mem_range]
@@ -91,12 +91,12 @@ theorem image_mem_vonNeumann_of_lt_cof {f : ZFSet → ZFSet} (ho : Order.IsSuccL
     · rintro ⟨z, hz, rfl⟩
       exact ⟨equivShrink x ⟨z, hz⟩, by simp [g]⟩
     · rintro ⟨i, rfl⟩
-      exact ⟨((equivShrink x).symm i).1, ((equivShrink x).symm i).2, rfl⟩
+      exact ⟨((equivShrink x).symm i).val, ((equivShrink x).symm i).property, rfl⟩
   rw [mem_vonNeumann, himage, rank_range]
   apply Ordinal.iSup_lt_of_lt_cof
   · exact hx
   · intro i
-    exact ho.succ_lt (mem_vonNeumann.mp (hf _ ((equivShrink x).symm i).2))
+    exact ho.succ_lt (mem_vonNeumann.mp (hf _ ((equivShrink x).symm i).property))
 
 theorem image_mem_vonNeumann {f : ZFSet → ZFSet} (hκ : κ.IsInaccessible)
     (hx : x ∈ V_ κ.ord) (hf : ∀ y ∈ x, f y ∈ V_ κ.ord) : image f x ∈ V_ κ.ord :=

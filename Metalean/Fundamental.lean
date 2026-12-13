@@ -221,7 +221,7 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
     simp only [Expr.subst, Expr.wkClosed_subst] at e
     have k := ih.fixed w
     simp only [eval_closed, Expr.wkClosed_subst] at k
-    rw [eval_eq E Δ (.const ..), evaluate, eval_closed, e]
+    simp only [eval_eq E Δ (.const ..), evaluate, eval_closed, e]
     have d : constant (fun _ => eval E Δ) ls (E.get η) =
         eval E Δ (E.get η).defValue{ls} Fin.elim0 ⊥ := by cases E.get η; rfl
     rwa [d]

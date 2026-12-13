@@ -81,12 +81,12 @@ def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
     pure (⟨l, ht, hOK⟩ : {l : Level ι.nlevels //
       (E[pre.params ++ (pre.ctors s c).ordinaryTeleAux f.val (Nat.le_of_lt f.isLt)] ⊢
         (pre.ctors s c).ordinary f : .sort l) ∧ Level.imax l pre.level ≤ pre.level})
-  let I := pre.withLevels fun s c f => (ordinary s c f).1
+  let I := pre.withLevels fun s c f => (ordinary s c f).val
   let ⟨hindices⟩ ← Fin.sequenceM fun s =>
     checkTele (P := fun _ => True) hE hΓp (I.indices s)
   let ⟨hctors⟩ ← Fin.sequenceM fun s => Fin.sequenceM fun c =>
     checkCtorDecl hE I hΓp s c fun f =>
-      ⟨by simpa [I] using (ordinary s c f).2.1, (ordinary s c f).2.2⟩
+      ⟨by simpa [I] using (ordinary s c f).property.1, (ordinary s c f).property.2⟩
   pure ⟨_, ⟨.inductive ⟨hparams, hindices, hctors⟩⟩⟩
 
 end Metalean.Checker.Slow

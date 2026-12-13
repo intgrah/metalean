@@ -19,13 +19,13 @@ instance [OrderBot Y] : OrderBot (X →𝒄 Y) where
 lemma ωScottContinuous.fromProd {f : X × Y → Z}
     (h₁ : ∀ x, ωScottContinuous fun y => f (x, y))
     (h₂ : ∀ y, ωScottContinuous fun x => f (x, y)) : ωScottContinuous f := by
-  apply ScottContinuousOn.fromProd _ _ (fun x => (h₁ x).monotone) (fun y => (h₂ y).monotone)
+  apply UpperScottContinuousOn.fromProd _ _ (fun x => (h₁ x).monotone) (fun y => (h₂ y).monotone)
   · intro x
-    apply ScottContinuousOn.mono _ (h₁ x)
+    apply UpperScottContinuousOn.mono _ (h₁ x)
     rintro _ ⟨_, ⟨c, rfl⟩, rfl⟩
     exact ⟨c.map OrderHom.snd, Set.range_comp Prod.snd c⟩
   · intro y
-    apply ScottContinuousOn.mono _ (h₂ y)
+    apply UpperScottContinuousOn.mono _ (h₂ y)
     rintro _ ⟨_, ⟨c, rfl⟩, rfl⟩
     exact ⟨c.map OrderHom.fst, Set.range_comp Prod.fst c⟩
 

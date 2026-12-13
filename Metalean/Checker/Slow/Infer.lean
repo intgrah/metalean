@@ -40,6 +40,7 @@ def etaStruct (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] ⊢ ok
     have ⟨_, hind⟩ := he.regular
     structure_eta hs hE hΓ (Defeq.ind_typed hE hind).1 he⟩
 
+set_option linter.longDeclaration.maxLines 600 in
 mutual
 
 partial def whnfType {n : Nat} {Γ : Ctx ζ ℓ 0 n}

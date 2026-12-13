@@ -45,7 +45,7 @@ def translateLevels (lps : List Name) (us : List Export.Level) :
     have hmem : (rs.map Subtype.val).toArray[i] ∈ rs.map Subtype.val :=
       List.getElem_mem (by simpa using i.isLt)
     have ⟨r, hr, hval⟩ := List.mem_map.mp hmem
-    exact hval ▸ r.2⟩
+    exact hval ▸ r.property⟩
 
 def ctorTargets (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (fctor : FCtor) :
     Except Failure (Fin fctor.recursive.size → Nat) := do
@@ -208,11 +208,11 @@ theorem mem_witnessed {ℓ n k : Nat} {args : List (Witnessed F ℓ n k)} {a : F
     (ha : a ∈ args.map Subtype.val) :
     WFSpec F ℓ n k a :=
   have ⟨r, _, hval⟩ := List.mem_map.mp ha
-  hval ▸ r.2
+  hval ▸ r.property
 
 def applyArgs {ℓ n k : Nat} (e : Witnessed F ℓ n k) (args : List (Witnessed F ℓ n k)) :
     Witnessed F ℓ n k :=
-  ⟨e.val.appList (args.map Subtype.val), WFSpec.appList _ e.2 fun _ => mem_witnessed F⟩
+  ⟨e.val.appList (args.map Subtype.val), WFSpec.appList _ e.property fun _ => mem_witnessed F⟩
 
 theorem teleWF_push {ℓ n : Nat} {Δ : Array FExpr} {t : FExpr}
     (hΔ : ∀ j (hj : j < Δ.size), WFSpec F ℓ (n + j) 0 Δ[j])
@@ -237,13 +237,13 @@ theorem arrWF_ofFn {ℓ n k m : Nat} {f : Fin m → Witnessed F ℓ n k} :
     ArrWF F ℓ n k (Array.ofFn fun i => (f i).val) := by
   intro i
   rw [Fin.getElem_fin, Array.getElem_ofFn]
-  exact (f _).2
+  exact (f _).property
 
 theorem arrWF_witnessed {ℓ n k : Nat} (a : Array (Witnessed F ℓ n k)) :
     ArrWF F ℓ n k (a.map Subtype.val) := by
   intro i
   rw [Fin.getElem_fin, Array.getElem_map]
-  exact (a[i.val]'(by simpa using i.isLt)).2
+  exact (a[i.val]'(by simpa using i.isLt)).property
 
 def natPos (t : Table) : Except Failure Nat :=
   (t.ind ``Nat).mapError fun _ => .decline .literal
@@ -349,7 +349,7 @@ def project (n k : Nat) (G : LocalScope) (name : Name) (idx : Nat)
     have hc : 0 < ι.nctors ⟨s, hs⟩ := by omega
     let ⟨hf⟩ ← guardProofOr (idx < (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nfields) (.reject .arity)
     if hstruct : fI.isStructure s 0 then
-      return ⟨.proj pos s idx e.val, WFSpec.proj hfe hs hc hstruct hf e.2⟩
+      return ⟨.proj pos s idx e.val, WFSpec.proj hfe hs hc hstruct hf e.property⟩
     let range := e.val.data.looseBVarRange.toNat
     if range ≠ 0 then
       let depth := if range < Data.maxRange then k - range else 0
@@ -415,19 +415,21 @@ def translateSpecial {n k : Nat} (us : List Export.Level)
       | .type, [u] =>
         saturate F 2 args
           (fun a h => pure ⟨.quot pos u a[0] a[1],
-            WFSpec.quot hfe u.2 a[0].2 a[1].2⟩) eta
+            WFSpec.quot hfe u.property a[0].property a[1].property⟩) eta
       | .ctor, [u] =>
         saturate F 3 args
           (fun a h => pure ⟨.quotMk pos u a[0] a[1] a[2],
-            WFSpec.quotMk hfe u.2 a[0].2 a[1].2 a[2].2⟩) eta
+            WFSpec.quotMk hfe u.property a[0].property a[1].property a[2].property⟩) eta
       | .lift, [u, v] =>
         saturate F 6 args
           (fun a h => pure ⟨.quotLift pos u v a[0] a[1] a[2] a[3] a[4] a[5],
-            WFSpec.quotLift hfe u.2 v.2 a[0].2 a[1].2 a[2].2 a[3].2 a[4].2 a[5].2⟩) eta
+            WFSpec.quotLift hfe u.property v.property a[0].property a[1].property
+              a[2].property a[3].property a[4].property a[5].property⟩) eta
       | .ind, [u] =>
         saturate F 5 args
           (fun a h => pure ⟨.quotInd pos u a[0] a[1] a[2] a[3] a[4],
-            WFSpec.quotInd hfe u.2 a[0].2 a[1].2 a[2].2 a[3].2 a[4].2⟩) eta
+            WFSpec.quotInd hfe u.property a[0].property a[1].property a[2].property
+              a[3].property a[4].property⟩) eta
       | _, _ => throw (.reject .arity)
     | _ => throw .internal
   | .ind pos s =>
@@ -521,12 +523,12 @@ def translateSpecial {n k : Nat} (us : List Export.Level)
           pure ⟨.recr pos s us l.val (raw.extract 0 np) (raw.extract np (np + ns))
               (Array.ofFn fun idx => (mins idx).val) (raw.extract (np + ns + nc) (np + ns + nc + ni))
               a[np + ns + nc + ni],
-            WFSpec.recr hfe hs hls hps hms Array.size_ofFn his hus l.2
+            WFSpec.recr hfe hs hls hps hms Array.size_ofFn his hus l.property
               (arrWF_extract F (arrWF_witnessed F a) _ _)
               (arrWF_extract F (arrWF_witnessed F a) _ _)
               (arrWF_ofFn F)
               (arrWF_extract F (arrWF_witnessed F a) _ _)
-              a[np + ns + nc + ni].2⟩)
+              a[np + ns + nc + ni].property⟩)
         fun _ => do witness F (← recrTerm ι fI pos s hs' us l.val metaOrders)
     | _ => throw .internal
 
@@ -583,7 +585,7 @@ partial def translateWith {n k : Nat} (G : LocalScope) (ρ : Scope n)
     (args : List (Witnessed F lps.length (n + k) k)) (e : Export.Expr) :
     TranslateM F lps n (Witnessed F lps.length (n + k) k) := do
   unless args.isEmpty do return ← translateCore G ρ args e
-  if let some w := (← get).closed.get? (exprAddr e) then return ⟨w.1, w.2.wkNOpen k⟩
+  if let some w := (← get).closed.get? (exprAddr e) then return ⟨w.val, w.property.wkNOpen k⟩
   let key := (exprAddr e, k)
   if let some ⟨k', w⟩ := (← get).cache.get? key then
     if h : k' = k then return h ▸ w
@@ -604,7 +606,8 @@ partial def translateWith {n k : Nat} (G : LocalScope) (ρ : Scope n)
     if hc : w.val.data.looseBVarRange.toNat = 0 then
       if hr : w.val.fvarRange = 0 then
         modify fun st =>
-          { st with closed := st.closed.insert (exprAddr e) ⟨w.val, w.2.ofClosed (by omega) hc⟩ }
+          { st with
+            closed := st.closed.insert (exprAddr e) ⟨w.val, w.property.ofClosed (by omega) hc⟩ }
       else modify fun st => { st with cache := st.cache.insert key ⟨k, w⟩ }
     else modify fun st => { st with cache := st.cache.insert key ⟨k, w⟩ }
   modify ({ · with reach := outer })

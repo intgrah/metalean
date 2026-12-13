@@ -60,7 +60,7 @@ theorem CtorCode.support_card_lt {code : CtorCode.{u} n}
     (Reachable.card_lt hκ hdoms.ordinary (hbase γ)) fun final => ?_
   exact Cardinal.sum_lt_lift_of_isRegular hreg
     (lt_of_lt_of_le (by simp) hreg.aleph0_le)
-    fun f => Reachable.card_lt hκ (hdoms.recursive f) (hbase final.1)
+    fun f => Reachable.card_lt hκ (hdoms.recursive f) (hbase final.val)
 
 theorem CtorCode.argSet_mem_type {code : CtorCode n}
     (hdoms : code.DomsIn level) {block : ZFSet}

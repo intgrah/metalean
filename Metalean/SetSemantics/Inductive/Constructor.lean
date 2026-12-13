@@ -175,11 +175,11 @@ noncomputable def argSet (block : ZFSet) (code : CtorCode n) : Dom n :=
 structure Support (code : CtorCode.{u} n) (γ : Slots.{u} n) : Type (u + 1) where
   ordinary : {s // Reachable (· = γ) code.ordinary s}
   field : Fin code.nrecFields
-  recursive : {s // Reachable (· = ordinary.1) (code.recursive field).tele s}
+  recursive : {s // Reachable (· = ordinary.val) (code.recursive field).tele s}
 
 private def Support.equiv (code : CtorCode.{u} n) (γ : Slots.{u} n) :
     code.Support γ ≃ (final : {s // Reachable (· = γ) code.ordinary s}) ×
-      (f : Fin code.nrecFields) × {s // Reachable (· = final.1) (code.recursive f).tele s} where
+      (f : Fin code.nrecFields) × {s // Reachable (· = final.val) (code.recursive f).tele s} where
   toFun p := ⟨p.ordinary, p.field, p.recursive⟩
   invFun p := ⟨p.1, p.2.1, p.2.2⟩
   left_inv _ := rfl
@@ -191,14 +191,14 @@ instance support_small (code : CtorCode.{u} n) (γ : Slots.{u} n) : Small.{u} (c
 theorem Support.cardinalMk (code : CtorCode.{u} n) (γ : Slots.{u} n) :
     Cardinal.mk (code.Support γ) = Cardinal.sum (fun final : {s // Reachable (· = γ) code.ordinary s} =>
       Cardinal.sum fun f : Fin code.nrecFields =>
-        Cardinal.mk {s // Reachable (· = final.1) (code.recursive f).tele s}) := by
+        Cardinal.mk {s // Reachable (· = final.val) (code.recursive f).tele s}) := by
   rw [Cardinal.mk_congr (Support.equiv code γ)]
   simp [Cardinal.mk_sigma]
 
 noncomputable def readSupport (code : CtorCode n) (γ : Slots n) (vargs : ZFSet)
     (point : code.Support γ) : ZFSet :=
   let f := code.recursive point.field
-  pair (f.index point.recursive.1) (SemTele.app f.tele point.recursive.1
+  pair (f.index point.recursive.val) (SemTele.app f.tele point.recursive.val
     (tupleValues code.nrecFields (code.ordinary.tail vargs) point.field))
 
 variable {blockW : ZFSet} {γ : Slots n} {vargs : ZFSet}

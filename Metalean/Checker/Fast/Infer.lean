@@ -91,10 +91,11 @@ def pushCtx (G : FCtx) (t : FExpr) : CheckM F ℓ {G' : FCtx // G' = G.push t} :
       modify fun c =>
         { c with
           push := c.push.insert (G, t') G'
-          ancestors := c.ancestors.insert G'.1 (a.push t' G'.1 G'.2) }
+          ancestors := c.ancestors.insert G'.val (a.push t' G'.val G'.property) }
       pure G'
-  return ⟨G'.1, by rw [G'.2, ht]⟩
+  return ⟨G'.val, by rw [G'.property, ht]⟩
 
+set_option linter.longDeclaration.maxLines 1600 in
 mutual
 partial def prefixInfer (G : FCtx) (fe : FExpr) :
     CheckM F ℓ (Option ((G₀ : FCtx) × (ft : FExpr) ×'
