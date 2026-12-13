@@ -5,8 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Fast.Acceleration.Base
-public import Metalean.Frontend.Table
+public import Metalean.Checker.Fast.Acceleration.Decide.Basic
 
 @[expose] public section
 
@@ -14,68 +13,53 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
+open Frontend (Failure Table)
+
+structure LiteralInfo (F : FEnv) (α : Type) [c : Literal α] where
+  pos : Nat
+  sig : ∃ I, F[pos]? = some (.inductive c.sig I)
+  typed : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → EnvWF E →
+    ∀ x : α, FEq E (c.encode pos x) (c.encode pos x) (c.type pos)
+
+class ResolveLiteral (α : Type) [Literal α] where
+  resolve (F : FEnv) (hints : PArray Export.Hints) (t : Table) :
+    EIO Failure (LiteralInfo F α)
+
+instance : ResolveLiteral Nat where
+  resolve F _ t := do
+    let p ← t.ind ``Nat
+    let ⟨h⟩ ← natAt F p
+    pure ⟨p, h.sig, fun _ _ hF _ => FEq.natLit hF h⟩
+
+instance : ResolveLiteral Bool where
+  resolve F hints t := do
+    let p ← t.ind ``Bool
+    let ⟨hs⟩ ← inductiveSig F Bool.sig p
+    let ⟨h⟩ ← Decide.checkBools fun v => (Decide.boolLitType p v).check F hints
+    pure ⟨p, hs, fun _ _ hF hE v => Schema.Spec.closed (h v) hF hE⟩
+
+@[fexpr_unfold] theorem Literal.type_nat (p : Nat) : Literal.type Nat p = nat p := rfl
+
+@[fexpr_unfold] theorem Literal.type_bool (p : Nat) : Literal.type Bool p = bool p := rfl
+
+@[fexpr_unfold] theorem Literal.encode_nat (p x : Nat) : Literal.encode p x = .natLit p x := rfl
+
+@[fexpr_unfold] theorem Literal.encode_bool (p : Nat) (x : Bool) :
+    Literal.encode p x = boolLit p x := rfl
+
 namespace LiteralRec
 
-variable (p b pos : Nat)
+variable {F : FEnv} {ζ : Sigs} {E : Env ζ} (hF : FEnv.Denotes F E)
 
-example (x : Nat) : Nat := Nat.succ x
+include hF in
+theorem Nat.succ.literalEq (c : LiteralInfo F Nat) (x : Nat) :
+    FEq E (succ c.pos (.natLit c.pos x)) (.natLit c.pos x.succ) (nat c.pos) :=
+  FEq.succLit hF ⟨c.sig⟩ x
 
-def succCongr : Schema :=
-  schema% (x : nat p) ⊢ succ p x : nat p
-
-example (f : Nat → Nat → Nat) (x y : Nat) : Nat := f x y
-
-def opCongr : Schema :=
-  schema% (x : nat p) (y : nat p) ⊢ op₂ pos x y : nat p
-
-example (f : Nat → Nat → Bool) (x y : Nat) : Bool := f x y
-
-def boolOpCongr : Schema :=
-  schema% (x : nat p) (y : nat p) ⊢ op₂ pos x y : bool b
-
-variable {F : FEnv} {p b pos} {ζ : Sigs} {E : Env ζ}
-  (hF : FEnv.Denotes F E) (hE : EnvWF E) (hn : NatSpec F p)
-
-include hF hE hn in
-theorem succ_natLit (h : (succCongr p).Spec F) {x : FExpr} (a : Nat) :
-    FEq E x (.natLit p a) (nat p) →
-    FEq E (succ p x) (.natLit p (a + 1)) (nat p) := by
-  intro hx
-  have c : FEq E (succ p x) (succ p (.natLit p a)) (nat p) := by
-    schema_inst h LiteralRec.succCongr #[x] #[.natLit p a] using hx
-  exact c.trans (FEq.succLit hF hn a)
-
-include hF hE hn in
-theorem natOp {f : Nat → Nat → Nat} (h : (opCongr p pos).Spec F)
-    (base : ∀ a, FEq E (op₂ pos (.natLit p a) (zero p)) (.natLit p (f a 0)) (nat p))
-    (step : ∀ c,
-      (∀ a, FEq E (op₂ pos (.natLit p a) (.natLit p c)) (.natLit p (f a c)) (nat p)) →
-      ∀ a, FEq E (op₂ pos (.natLit p a) (succ p (.natLit p c))) (.natLit p (f a (c + 1))) (nat p))
-    (a c : Nat) :
-    FEq E (op₂ pos (.natLit p a) (.natLit p c)) (.natLit p (f a c)) (nat p) := by
-  induction c generalizing a with
-  | zero =>
-    have hA := FEq.natLit hF hn a
-    have c₁ : FEq E (op₂ pos (.natLit p a) (.natLit p 0)) (op₂ pos (.natLit p a) (zero p))
-        (nat p) := by
-      schema_inst h LiteralRec.opCongr #[.natLit p a, .natLit p 0] #[.natLit p a, zero p]
-        using hA, (FEq.zeroLit hF hn).symm
-    exact c₁.trans (base a)
-  | succ c ih =>
-    have hA := FEq.natLit hF hn a
-    have c₁ : FEq E (op₂ pos (.natLit p a) (.natLit p (c + 1)))
-        (op₂ pos (.natLit p a) (succ p (.natLit p c))) (nat p) := by
-      schema_inst h LiteralRec.opCongr #[.natLit p a, .natLit p (c + 1)]
-        #[.natLit p a, succ p (.natLit p c)] using hA, (FEq.succLit hF hn c).symm
-    exact c₁.trans (step c ih a)
-
-include hF hE in
-theorem boolOp_congr (h : (boolOpCongr p b pos).Spec F) {x y : FExpr} (a c : Nat) :
-    FEq E (.natLit p a) x (nat p) →
-    FEq E (.natLit p c) y (nat p) →
-    FEq E (op₂ pos (.natLit p a) (.natLit p c)) (op₂ pos x y) (bool b) := by
-  intro hx hy
-  schema_inst h LiteralRec.boolOpCongr #[.natLit p a, .natLit p c] #[x, y] using hx, hy
+include hF in
+theorem Nat.zero.literalEq (c : LiteralInfo F Nat) :
+    FEq E (zero c.pos) (.natLit c.pos 0) (nat c.pos) :=
+  FEq.zeroLit hF ⟨c.sig⟩
 
 end LiteralRec
 

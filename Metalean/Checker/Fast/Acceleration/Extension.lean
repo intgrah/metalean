@@ -13,9 +13,9 @@ import Metalean.Typing.Context
 
 namespace Metalean.Checker.Fast
 
-open Acceleration
+open CategoryTheory
 
-variable {ζ : Sigs} {F : FEnv} {E : Env ζ} 
+variable {F : FEnv}
 
 theorem FEnv.Denotes.pushInv {F F₀ : FEnv} {fe : FEntry} {ζ : Sigs} {E : Env ζ}
     (h : FEnv.Denotes F E) (heq : F = F₀.push fe) :
@@ -26,14 +26,6 @@ theorem FEnv.Denotes.pushInv {F F₀ : FEnv} {fe : FEntry} {ζ : Sigs} {E : Env 
     have hfes : F₁ = F₀ := (PArray.push_inj heq).1
     exact ⟨ζ₁, E₁, .step .refl, hfes ▸ h₁⟩
 
-theorem FEnv.Denotes.restrict {F : FEnv} {ζ₀ : Sigs} {E₀ : Env ζ₀} {E : Env ζ}
-    (hF₀ : FEnv.Denotes F E₀) (pre : Env.Prefix E₀ E) {pos : Nat} (hpos : pos < F.size)
-    {sig : Sig} {η : Head ζ sig} (hη : ζ.lookup pos = some ⟨sig, η⟩) :
-    ∃ η₀ : Head ζ₀ sig, ζ₀.lookup pos = some ⟨sig, η₀⟩ ∧ η₀.map pre.sigs = η := by
-  have ⟨η₀, hη₀, _⟩ := hF₀.get (getElem?_pos F pos hpos)
-  cases hη.symm.trans (Sigs.lookup_map pre.sigs hη₀)
-  exact ⟨η₀, hη₀, rfl⟩
-
 theorem FEnv.lt_size_of_getElem? {F : FEnv} {pos : Nat} {fe : FEntry} (h : F[pos]? = some fe) :
     pos < F.size :=
   PArray.lt_size_of_getElem? h
@@ -43,68 +35,53 @@ theorem FEnv.getElem?_push_of_getElem? {F : FEnv} {pos : Nat} {fe fe₀ : FEntry
     (F.push fe)[pos]? = some fe₀ := by
   simp [PArray.getElem?_push, Nat.ne_of_lt (FEnv.lt_size_of_getElem? h), h]
 
-theorem NatOpSpec.push {nat pos : Nat} {f : Nat → Nat → Nat} (h : NatOpSpec F nat pos f)
-    (fe : FEntry) :
-    NatOpSpec (F.push fe) nat pos f where
-  natSig :=
-    have ⟨I, hI⟩ := h.natSig
-    ⟨I, FEnv.getElem?_push_of_getElem? hI⟩
-  opDef :=
-    have ⟨t, v, hop⟩ := h.opDef
-    ⟨t, v, FEnv.getElem?_push_of_getElem? hop⟩
-  eq := fun hF hE hη hηOp => by
-    have ⟨ζ₀, E₀, pre, hF₀⟩ := hF.pushInv rfl
-    have ⟨_, hI⟩ := h.natSig
-    have ⟨_, _, hop⟩ := h.opDef
-    have ⟨ηNat₀, hnat₀, hnat⟩ := hF₀.restrict pre (FEnv.lt_size_of_getElem? hI) hη
-    have ⟨ηOp₀, hop₀, hop⟩ := hF₀.restrict pre (FEnv.lt_size_of_getElem? hop) hηOp
-    subst hnat hop
-    exact (h.eq hF₀ (EnvWF.comap pre hE) hnat₀ hop₀).map pre
+variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂} {α : Type}
 
-theorem BoolOpSpec.push {nat bool pos : Nat} {f : Nat → Nat → Bool}
-    (h : BoolOpSpec F nat bool pos f) (fe : FEntry) :
-    BoolOpSpec (F.push fe) nat bool pos f where
-  natSig :=
-    have ⟨I, hI⟩ := h.natSig
-    ⟨I, FEnv.getElem?_push_of_getElem? hI⟩
-  boolSig :=
-    have ⟨I, hI⟩ := h.boolSig
-    ⟨I, FEnv.getElem?_push_of_getElem? hI⟩
-  opDef :=
-    have ⟨t, v, hop⟩ := h.opDef
-    ⟨t, v, FEnv.getElem?_push_of_getElem? hop⟩
-  eq := fun hF hE hη hηBool hηOp => by
-    have ⟨ζ₀, E₀, pre, hF₀⟩ := hF.pushInv rfl
-    have ⟨_, hI⟩ := h.natSig
-    have ⟨_, hIBool⟩ := h.boolSig
-    have ⟨_, _, hop⟩ := h.opDef
-    have ⟨ηNat₀, hnat₀, hnat⟩ := hF₀.restrict pre (FEnv.lt_size_of_getElem? hI) hη
-    have ⟨ηBool₀, hbool₀, hbool⟩ := hF₀.restrict pre (FEnv.lt_size_of_getElem? hIBool) hηBool
-    have ⟨ηOp₀, hop₀, hop⟩ := hF₀.restrict pre (FEnv.lt_size_of_getElem? hop) hηOp
-    subst hnat hbool hop
-    exact (h.eq hF₀ (EnvWF.comap pre hE) hnat₀ hbool₀ hop₀).map pre
+theorem FEq.map {a b t : FExpr} (pre : E₁.as ⟶ E₂.as) (h : FEq E₁ a b t) :
+    FEq E₂ a b t where
+  noProjLeft := h.noProjLeft
+  noProjRight := h.noProjRight
+  noProjType := h.noProjType
+  defeq {ℓ n} Γ := by
+    have ⟨_, _, _, ha, hb, ht, d⟩ := h.defeq (ℓ := ℓ) .nil
+    exact ⟨_, _, _, (ha.map pre).wkClosed n, (hb.map pre).wkClosed n, (ht.map pre).wkClosed n,
+      (d.map pre).wkClosed⟩
 
-def NatOp.push {f : Nat → Nat → Nat} (op : NatOp F f) (fe : FEntry) : NatOp (F.push fe) f :=
-  ⟨op.nat, op.pos, op.spec.push fe⟩
+theorem Signature.Valid.push {s : Signature α} {ps : s.Layout} (fe : FEntry)
+    (h : s.Valid F ps) : s.Valid (F.push fe) ps := by
+  induction h with
+  | result h =>
+    have ⟨_, hi⟩ := h
+    exact .result ⟨_, FEnv.getElem?_push_of_getElem? hi⟩
+  | arg h _ ih =>
+    have ⟨_, hi⟩ := h
+    exact .arg ⟨_, FEnv.getElem?_push_of_getElem? hi⟩ ih
 
-def BoolOp.push {f : Nat → Nat → Bool} (op : BoolOp F f) (fe : FEntry) :
-    BoolOp (F.push fe) f :=
-  ⟨op.nat, op.bool, op.pos, op.spec.push fe⟩
+theorem Signature.Simulates.map {s : Signature α} {ps : s.Layout} {e : FExpr} {f : α}
+    (pre : Env.Prefix E₁ E₂) (h : s.Simulates E₁ ps e f) : s.Simulates E₂ ps e f := by
+  induction s generalizing e with
+  | result => exact FEq.map pre h
+  | arg _ _ ih => exact fun x => ih (h x)
+
+def Op.push [Represented α] {f : α} (op : Op F f) (fe : FEntry) : Op (F.push fe) f where
+  layout := op.layout
+  pos := op.pos
+  spec := {
+    valid := op.spec.valid.push fe
+    opDef := by
+      have ⟨_, _, h⟩ := op.spec.opDef
+      exact ⟨_, _, FEnv.getElem?_push_of_getElem? h⟩
+    eq := by
+      intro ζ E hF hE
+      have ⟨_, _, pre, h₀⟩ := hF.pushInv rfl
+      exact (op.spec.eq h₀ (EnvWF.comap pre hE)).map pre }
 
 def Accel.push (accel : Accel F) (fe : FEntry) : Accel (F.push fe) where
-  Nat_add? := accel.Nat_add?.map (·.push fe)
-  Nat_sub? := accel.Nat_sub?.map (·.push fe)
-  Nat_mul? := accel.Nat_mul?.map (·.push fe)
-  Nat_pow? := accel.Nat_pow?.map (·.push fe)
-  Nat_beq? := accel.Nat_beq?.map (·.push fe)
-  Nat_ble? := accel.Nat_ble?.map (·.push fe)
-  Nat_div? := accel.Nat_div?.map (·.push fe)
-  Nat_mod? := accel.Nat_mod?.map (·.push fe)
-  Nat_gcd? := accel.Nat_gcd?.map (·.push fe)
-  Nat_land? := accel.Nat_land?.map (·.push fe)
-  Nat_lor? := accel.Nat_lor?.map (·.push fe)
-  Nat_xor? := accel.Nat_xor?.map (·.push fe)
-  Nat_shiftLeft? := accel.Nat_shiftLeft?.map (·.push fe)
-  Nat_shiftRight? := accel.Nat_shiftRight?.map (·.push fe)
+  entries := accel.entries
+  sound := by
+    intro pos op ho args r hr ζ E hF hE
+    have ⟨_, _, pre, h₀⟩ := hF.pushInv rfl
+    have ⟨t, h⟩ := accel.sound pos op ho args r hr h₀ (EnvWF.comap pre hE)
+    exact ⟨t, h.map pre⟩
 
 end Metalean.Checker.Fast

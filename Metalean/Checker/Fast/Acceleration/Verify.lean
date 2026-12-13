@@ -26,12 +26,12 @@ def need {α : Type} : Option α → Except Failure α
   | some a => pure a
   | none => throw .internal
 
-def verifyOp (accel : Accel F) (pos : Nat) (name : Name) : EIO Failure (Accel F) :=
-  dispatch% verifyAdd, verifySub, verifyMul, verifyPow, verifyBeq, verifyBle,
-    Div.verify, Mod.verify, Gcd.verify, Bitwise.verifyLand, Bitwise.verifyLor,
-    Bitwise.verifyXor, verifyShiftLeft, verifyShiftRight
+register_verifiers verifyAdd checking (fun a b => bounded (a + b)), verifyPred, verifySub,
+  verifyMul checking (fun a b => bounded (a * b)), verifyPow checking powBounded,
+  verifyBeq, verifyBle, Div.verify, Mod.verify, Gcd.verify, Bitwise.verifyLand,
+  Bitwise.verifyLor, Bitwise.verifyXor, verifyShiftLeft checking shiftLeftBounded, verifyShiftRight
 
-def verifyAccel (name : Name) (pos : Nat) (accel : Accel F) : EIO Failure (Accel F) :=
+def verifyAccel (name : Name) (pos : Nat) (accel : Registry F) : EIO Failure (Registry F) :=
   tryCatch (verifyOp F hints table accel pos name) fun f => do
     warnUnverified name f
     pure accel

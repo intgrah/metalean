@@ -139,46 +139,75 @@ elab_rules : command
     elabCommand (← `(def $check:ident $[($xs:ident : $tys)]* :
         EIO Frontend.Failure (PLift ($spec F $params*)) := $result))
 
-def opField (n : Name) : Ident := mkIdent (.mkSimple ("Nat_" ++ n.getString! ++ "?"))
+syntax "register_verifiers " (ident (" checking " term:max)?),+ : command
 
 set_option hygiene false in
-elab "dispatch% " ids:ident,* : term <= expected => do
-  let mut body ← `(pure accel)
-  for id in ids.getElems.reverse do
-    let info ← getConstInfo (← resolveGlobalConstNoOverload id)
-    let op := info.type.getForallBody.appArg!.appArg!.constName!
-    let mut args := #[]
-    let mut resolver := none
-    let mut ty := info.type
-    while ty.isForall do
-      let t := ty.bindingDomain!
-      let key := ty.bindingName!
-      let arg ← match key with
-        | `C =>
-          resolver := some (mkIdent (t.constName! ++ `resolve))
-          `(C)
-        | `t => `(table)
-        | `F | `hints | `pos => pure (mkIdent key : Term)
-        | _ =>
-          let n := t.getAppFn.constName!
-          if n.getPrefix == `Metalean.Checker.Fast.Decide then
-            let verify := mkIdent (n.getPrefix ++ .mkSimple ("verify" ++ n.getString!))
-            let deps ← match n.getString! with
-              | "DecEqBool" => pure #[]
-              | "DecLe" => pure #[← `((← need accel.Nat_ble?))]
-              | _ => pure #[← `((← need accel.Nat_beq?))]
-            `((← ($verify F hints C table $deps*)).down)
-          else
-            `((← need accel.$(opField t.appArg!.constName!):ident))
-      args := args.push arg
-      ty := ty.bindingBody!
-    let mut branch ← `(do pure { accel with $(opField op):ident := some (← ($id $args*)) })
-    if let some resolve := resolver then
-      branch ← `(do
-        let C ← ($resolve table)
-        ($branch))
-    body ← `(if name == $(quote op) then $branch else $body)
-  elabTerm body expected
+elab_rules : command
+  | `(register_verifiers $[$ids:ident $[checking $guards]?],*) => do
+    let mut dependencies : Array Name := #[]
+    let mut branches := #[]
+    for id in ids, bound in guards do
+      let info ← getConstInfo (← resolveGlobalConstNoOverload id)
+      let op := info.type.getForallBody.appArg!.appArg!.constName!
+      let mut args := #[]
+      let mut resolver := none
+      let mut ty := info.type
+      while ty.isForall do
+        let t := ty.bindingDomain!
+        let key := ty.bindingName!
+        let arg ← match key with
+          | `C =>
+            resolver := some (mkIdent (t.constName! ++ `resolve))
+            `(C)
+          | `t => `(table)
+          | `F | `hints | `pos => pure (mkIdent key : Term)
+          | _ =>
+            let n := t.getAppFn.constName!
+            if n == ``Op then
+              let dep := t.appArg!.constName!
+              dependencies := dependencies.push dep
+              `((← need accel.$(keyIdent dep):ident))
+            else
+              let verify := n.getPrefix ++ .mkSimple ("verify" ++ n.getString!)
+              let mut vt := (← getConstInfo verify).type
+              let mut deps := #[]
+              while vt.isForall do
+                if vt.bindingDomain!.isAppOf ``Op then
+                  let dep := vt.bindingDomain!.appArg!.constName!
+                  dependencies := dependencies.push dep
+                  deps := deps.push (← `((← need accel.$(keyIdent dep):ident)))
+                vt := vt.bindingBody!
+              `((← ($(mkIdent verify) F hints C table $deps*)).down)
+        args := args.push arg
+        ty := ty.bindingBody!
+      let mut call ← `($id $args*)
+      if let some resolve := resolver then
+        call ← `(do
+          let C ← ($resolve table)
+          ($call))
+      branches := branches.push (op, call, bound)
+    let deps := dependencies.toList.eraseDups.toArray
+    let fields := deps.map keyIdent
+    let ops := deps.map mkIdent
+    elabCommand (← `(structure Registry extends Accel F where
+      $[protected $fields:ident : Option (Op F $ops) := none]*))
+    elabCommand (← `(instance : CoeOut (Registry F) (Accel F) := ⟨Registry.toAccel⟩))
+    let values ← fields.mapM fun field => `((accel.$(field):ident).map (·.push fe))
+    elabCommand (← `(def Registry.push {F : FEnv} (accel : Registry F) (fe : FEntry) :
+        Registry (F.push fe) := { toAccel := accel.toAccel.push fe, $[$fields:ident := $values],* }))
+    let mut body ← `(pure accel)
+    for (op, call, bound) in branches.reverse do
+      let update ← if deps.contains op then
+          `({ accel with toAccel := table', $(keyIdent op):ident := some verified })
+        else `({ accel with toAccel := table' })
+      let checks := bound.toArray
+      let branch ← `(do
+        let verified ← ($call)
+        let table' := accel.toAccel.register verified $checks*
+        pure $update)
+      body ← `(if name == $(quote op) then $branch else $body)
+    elabCommand (← `(def verifyOp (accel : Registry F) (pos : Nat) (name : Name) :
+        EIO Failure (Registry F) := $body))
 
 structure Encoding where
   table : Term

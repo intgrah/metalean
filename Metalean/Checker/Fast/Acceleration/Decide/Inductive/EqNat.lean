@@ -97,7 +97,7 @@ theorem Spec.lit (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     exact ⟨c, hty⟩
 
 theorem Spec.eval (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
-    (hn : NatSpec F C.Nat) (hbeq : BoolOpSpec F C.Nat C.Bool C.«Nat.beq» Nat.beq) (a b : Nat) :
+    (hn : NatSpec F C.Nat) (hbeq : OpSpec F Nat.beq (C.Nat, C.Nat, C.Bool) C.«Nat.beq») (a b : Nat) :
     FEq E (FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b))
       (FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b)) prop ∧
     ∃ p : FExpr,
@@ -109,7 +109,7 @@ theorem Spec.eval (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
         (FExpr.Not C (FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b)))) := by
   have hA := FEq.natLit hF hn a
   have hB := FEq.natLit hF hn b
-  have hβ := FEq.boolOp hF hE hn hbeq a b
+  have hβ := hbeq.eq hF hE a b
   apply_schema hP := h.propType using hA, hB
   apply_schema hyes := h.yesType using hA, hB
   apply_schema hno := h.noType using hA, hB
@@ -121,7 +121,7 @@ theorem Spec.eval (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
   exact ⟨hP, _, c₁.trans (c₂.trans c₃), hp⟩
 
 theorem Spec.decEqNat (h : Spec F C) (hd : Dite.Spec F C) (hn : NatSpec F C.Nat)
-    (hbeq : BoolOpSpec F C.Nat C.Bool C.«Nat.beq» Nat.beq) :
+    (hbeq : OpSpec F Nat.beq (C.Nat, C.Nat, C.Bool) C.«Nat.beq») :
     DecEqNat F C.toEqNatConsts := by
   intro a b _ _ hF hE _ _ ht he
   have ⟨hP, p, hdec, hp⟩ := h.eval hF hE hn hbeq a b
@@ -132,18 +132,18 @@ end EqNat
 variable (F : FEnv) (hints : PArray Export.Hints)
 
 set_option linter.auxLemma false in
-def verifyDecEqNat (D : Decide.EqNatConsts) (t : Table) (beq : BoolOp F Nat.beq) :
+def verifyDecEqNat (D : Decide.EqNatConsts) (t : Table) (beq : Op F Nat.beq) :
     EIO Failure (PLift (DecEqNat F D)) := do
   let ⟨hn⟩ ← D.natSpec F
   let C : EqNat.Consts := { D with
-    Bool := beq.bool
+    Bool := beq.layout.2.2
     «Nat.beq» := beq.pos
     «Nat.decEq.match_1» := ← t.const ``Nat.decEq.match_1
     «Nat.eq_of_beq_eq_true» := ← t.const ``Nat.eq_of_beq_eq_true
     «Nat.ne_of_beq_eq_false» := ← t.const ``Nat.ne_of_beq_eq_false }
   let ⟨h⟩ ← EqNat.check F hints C
   let ⟨hd⟩ ← Dite.check F hints C
-  let ⟨hbeq⟩ ← beq.at F C.Nat C.Bool
+  let ⟨hbeq⟩ ← beq.at F (C.Nat, C.Nat, C.Bool)
   pure ⟨h.decEqNat hd hn hbeq⟩
 
 end Decide.Inductive

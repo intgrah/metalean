@@ -18,12 +18,12 @@ open Frontend (Failure Table)
 
 variable (F : FEnv) (hints : PArray Export.Hints)
 
-def verifyDecLe (D : LeConsts) (t : Table) (ble : BoolOp F Nat.ble) :
+def verifyDecLe (D : LeConsts) (t : Table) (ble : Op F Nat.ble) :
     EIO Failure (PLift (DecLe F D)) :=
   tryCatch (Inductive.verifyDecLe F hints D t ble) fun _ =>
     Structure.verifyDecLe F hints D t ble
 
-def verifyDecEqNat (D : EqNatConsts) (t : Table) (beq : BoolOp F Nat.beq) :
+def verifyDecEqNat (D : EqNatConsts) (t : Table) (beq : Op F Nat.beq) :
     EIO Failure (PLift (DecEqNat F D)) :=
   tryCatch (Inductive.verifyDecEqNat F hints D t beq) fun _ =>
     Structure.verifyDecEqNat F hints D t beq
@@ -32,7 +32,7 @@ def verifyDecEqBool (D : EqBoolConsts) (t : Table) : EIO Failure (PLift (DecEqBo
   tryCatch (Inductive.verifyDecEqBool F hints D t) fun _ =>
     Structure.verifyDecEqBool F hints D t
 
-def verifyDecideEqNat (D : DecideConsts) (t : Table) (beq : BoolOp F Nat.beq) :
+def verifyDecideEqNat (D : DecideConsts) (t : Table) (beq : Op F Nat.beq) :
     EIO Failure (PLift (DecideEqNat F D)) :=
   tryCatch (Inductive.verifyDecideEqNat F hints D t beq) fun _ =>
     Structure.verifyDecideEqNat F hints D t beq

@@ -34,15 +34,6 @@ def Hints.compare : Export.Hints → Export.Hints → Ordering
   | _, .abbrev => .gt
 
 variable (F : FEnv) (ℓ : Nat) (hints : PArray Export.Hints)
-  (accel : Accel F) (n : Nat)
-
-def accelOp (pos : Nat) : Bool :=
-  let nat {f : Nat → Nat → Nat} (op? : Option (NatOp F f)) := op?.any (·.pos == pos)
-  let bool {f : Nat → Nat → Bool} (op? : Option (BoolOp F f)) := op?.any (·.pos == pos)
-  nat accel.Nat_add? || nat accel.Nat_sub? || nat accel.Nat_mul? || nat accel.Nat_pow? ||
-    bool accel.Nat_beq? || bool accel.Nat_ble? || nat accel.Nat_div? || nat accel.Nat_mod? ||
-    nat accel.Nat_gcd? || nat accel.Nat_land? || nat accel.Nat_lor? || nat accel.Nat_xor? ||
-    nat accel.Nat_shiftLeft? || nat accel.Nat_shiftRight?
 
 def isBoolTrue : FExpr → Bool
   | .ctor b 0 1 #[] #[] #[] #[] =>
@@ -61,75 +52,30 @@ def shiftLeftBounded (base shift : Nat) : Except Failure Unit :=
   if base ≠ 0 && shift > 8 * natMaxSize then throw (.reject .natSize)
   else bounded (base <<< shift)
 
-def natOpAt {f : Nat → Nat → Nat} (G : FCtx) (pos nat₁ num₁ nat₂ num₂ : Nat) :
-    Option (NatOp F f) →
-    Option (PLift (RedSpec F ℓ G
-      (.appList (.const pos #[]) [.natLit nat₁ num₁, .natLit nat₂ num₂])
-      (.natLit nat₁ (f num₁ num₂))))
-  | some ⟨nat, pos', h⟩ =>
-    if hp : pos = pos' ∧ nat₁ = nat ∧ nat₂ = nat then
-      some ⟨by obtain ⟨rfl, rfl, rfl⟩ := hp; exact RedSpec.natOp num₁ num₂ h⟩
-    else none
-  | none => none
+variable (G : FCtx) (normalize : (e : FExpr) → CheckM F ℓ { r : FExpr // RedSpec F ℓ G e r })
 
-def boolOpAt {f : Nat → Nat → Bool} (G : FCtx) (pos nat₁ num₁ nat₂ num₂ : Nat) :
-    Option (BoolOp F f) →
-    Option ((bool : Nat) × PLift (RedSpec F ℓ G
-      (.appList (.const pos #[]) [.natLit nat₁ num₁, .natLit nat₂ num₂])
-      (FExpr.boolLit bool (f num₁ num₂))))
-  | some ⟨nat, bool, pos', h⟩ =>
-    if hp : pos = pos' ∧ nat₁ = nat ∧ nat₂ = nat then
-      some ⟨bool, ⟨by obtain ⟨rfl, rfl, rfl⟩ := hp; exact RedSpec.boolOp num₁ num₂ h⟩⟩
-    else none
-  | none => none
+def reduceArgs (f : FExpr) (inputs : List LiteralInput) :
+    (args : List FExpr) →
+    CheckM F ℓ (Option { xs : List FExpr // RedSpec F ℓ G (.appList f args) (.appList f xs) })
+  | [] => pure (some ⟨[], RedSpec.refl _⟩)
+  | a :: args => do
+    let accept :: rest := inputs | return none
+    let ⟨b, hb⟩ ← normalize a
+    let some ⟨x, hx⟩ := accept F ℓ G b | return none
+    let some ⟨xs, hxs⟩ ← reduceArgs (.app f x) rest args | return none
+    return some ⟨x :: xs, ((RedSpec.arg (hb.trans hx)).appList args).trans hxs⟩
 
-def foldOp (G : FCtx) (pos : Nat) (ls : Array FLevel) :
-    (x y : FExpr) →
-    OptionT (Except Failure)
-      {fe₂ : FExpr // RedSpec F ℓ G (.appList (.const pos ls) [x, y]) fe₂}
-  | .natLit nat₁ num₁, .natLit nat₂ num₂ => guardProof (#[] = ls) >>= fun ⟨rfl⟩ => do
-    let natOp {f : Nat → Nat → Nat} (op? : Option (NatOp F f)) :=
-      natOpAt F ℓ (f := f) G pos nat₁ num₁ nat₂ num₂ op?
-    let boolOp {f : Nat → Nat → Bool} (op? : Option (BoolOp F f)) :=
-      boolOpAt F ℓ (f := f) G pos nat₁ num₁ nat₂ num₂ op?
-    if let some ⟨h⟩ := natOp accel.Nat_add? then
-      bounded (Nat.add num₁ num₂)
-      return ⟨_, h⟩
-    if let some ⟨h⟩ := natOp accel.Nat_sub? then return ⟨_, h⟩
-    if let some ⟨h⟩ := natOp accel.Nat_mul? then
-      bounded (Nat.mul num₁ num₂)
-      return ⟨_, h⟩
-    if let some ⟨h⟩ := natOp accel.Nat_pow? then
-      powBounded num₁ num₂
-      return ⟨_, h⟩
-    if let some ⟨_, h⟩ := boolOp accel.Nat_beq? then return ⟨_, h.down⟩
-    if let some ⟨_, h⟩ := boolOp accel.Nat_ble? then return ⟨_, h.down⟩
-    if let some ⟨h⟩ := natOp accel.Nat_div? then return ⟨_, h⟩
-    if let some ⟨h⟩ := natOp accel.Nat_mod? then return ⟨_, h⟩
-    if let some ⟨h⟩ := natOp accel.Nat_gcd? then return ⟨_, h⟩
-    if let some ⟨h⟩ := natOp accel.Nat_land? then return ⟨_, h⟩
-    if let some ⟨h⟩ := natOp accel.Nat_lor? then return ⟨_, h⟩
-    if let some ⟨h⟩ := natOp accel.Nat_xor? then return ⟨_, h⟩
-    if let some ⟨h⟩ := natOp accel.Nat_shiftLeft? then
-      shiftLeftBounded num₁ num₂
-      return ⟨_, h⟩
-    if let some ⟨h⟩ := natOp accel.Nat_shiftRight? then return ⟨_, h⟩
-    failure
-  | _, _ => failure
-
-def natLitExt (G : FCtx) : (fe₁ : FExpr) →
-    Option ((nat num : Nat) × PLift (RedSpec F ℓ G fe₁ (.natLit nat num)))
-  | .natLit nat num => some ⟨nat, num, ⟨RedSpec.refl _⟩⟩
-  | .ctor pos s c ls ps fds recFds =>
-    if hzero : FExpr.ctor pos s c ls ps fds recFds = .ctor pos 0 0 #[] #[] #[] #[] then
-      match hfe : F[pos]? with
-      | some (.inductive ι _) =>
-        if hι : ι = Nat.sig then
-          some ⟨pos, 0, ⟨by subst hι; rw [hzero]; exact RedSpec.zeroLit hfe⟩⟩
-        else none
-      | _ => none
-    else none
-  | _ => none
+def Accel.reduce (accel : Accel F) (fe : FExpr) :
+    CheckM F ℓ (Option { r : FExpr // RedSpec F ℓ G fe r }) := do
+  let ⟨(.const pos #[], args), hfe⟩ := fe.spine | return none
+  let some ⟨op, hop⟩ := accel.entries[pos]?.attach | return none
+  unless op.inputs.length == args.length do return none
+  let some ⟨xs, hxs⟩ ← reduceArgs F ℓ G normalize (.const pos #[]) op.inputs args | return none
+  match hr : op.run xs with
+  | .error err => throw err
+  | .ok none => return none
+  | .ok (some r) =>
+    return some ⟨r, hfe ▸ hxs.trans ((accel.sound pos op hop).reduce hr)⟩
 
 def isNat (pos : Nat) : Bool :=
   match F[pos]? with

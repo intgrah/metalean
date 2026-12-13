@@ -6,7 +6,6 @@ public import Metalean.CategoryTheory.RelativeMonad
 public import Metalean.Checker.Acceleration.Decide
 public import Metalean.Checker.Acceleration.Literal
 public import Metalean.Checker.Acceleration.LiteralTyping
-public import Metalean.Checker.Acceleration.Operations
 public import Metalean.Checker.Acceleration.Prelude
 public import Metalean.Checker.Acceleration.Rule
 public import Metalean.Checker.Fast.Acceleration.Arithmetic

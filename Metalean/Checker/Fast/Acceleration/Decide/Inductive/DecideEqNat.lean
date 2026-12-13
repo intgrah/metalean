@@ -47,7 +47,7 @@ theorem Spec.reduces (h : Spec F D) (hF : FEnv.Denotes F E) (hE : EnvWF E)
 
 theorem Spec.decideEqNat {C : Consts} (h : Spec F C.toDecideConsts)
     (he : EqNat.Spec F C.toEqNat) (hn : NatSpec F C.Nat)
-    (hbeq : BoolOpSpec F C.Nat C.Bool C.«Nat.beq» Nat.beq) :
+    (hbeq : OpSpec F Nat.beq (C.Nat, C.Nat, C.Bool) C.«Nat.beq») :
     DecideEqNat F C.toDecideConsts := by
   intro _ _ hF hE a b
   have ⟨hP, _, hdec, hp⟩ := he.eval hF hE hn hbeq a b
@@ -58,10 +58,10 @@ end DecideEqNat
 variable (F : FEnv) (hints : PArray Export.Hints)
 
 set_option linter.auxLemma false in
-def verifyDecideEqNat (D : Decide.DecideConsts) (t : Table) (beq : BoolOp F Nat.beq) :
+def verifyDecideEqNat (D : Decide.DecideConsts) (t : Table) (beq : Op F Nat.beq) :
     EIO Failure (PLift (DecideEqNat F D)) := do
   let ⟨hn⟩ ← D.natSpec F
-  let ⟨hbeq⟩ ← beq.at F D.Nat D.Bool
+  let ⟨hbeq⟩ ← beq.at F (D.Nat, D.Nat, D.Bool)
   let C : DecideEqNat.Consts := { D with
     «Nat.beq» := beq.pos
     «Nat.decEq.match_1» := ← t.const ``Nat.decEq.match_1

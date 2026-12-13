@@ -108,12 +108,12 @@ schema_bundle Spec check [C] [propType C, unfold C, reflects C]
 variable {F C}
 
 theorem Spec.decLe (h : Spec F C) (hd : Dite.Spec F C) (hn : NatSpec F C.Nat)
-    (hble : BoolOpSpec F C.Nat C.Bool C.«Nat.ble» Nat.ble) :
+    (hble : OpSpec F Nat.ble (C.Nat, C.Nat, C.Bool) C.«Nat.ble») :
     DecLe F C.toLeConsts := by
   intro b a _ _ hF hE _ _ ht he
   have hB := FEq.natLit hF hn b
   have hA := FEq.natLit hF hn a
-  have hβ := FEq.boolOp hF hE hn hble b a
+  have hβ := hble.eq hF hE b a
   apply_schema hP := h.propType using hB, hA
   apply_schema hdec := h.unfold using hB, hA
   apply_schema hr := h.reflects using hB, hA
@@ -121,17 +121,17 @@ theorem Spec.decLe (h : Spec F C) (hd : Dite.Spec F C) (hn : NatSpec F C.Nat)
 
 end Le
 
-def verifyDecLe (D : Decide.LeConsts) (t : Table) (ble : BoolOp F Nat.ble) :
+def verifyDecLe (D : Decide.LeConsts) (t : Table) (ble : Op F Nat.ble) :
     EIO Failure (PLift (DecLe F D)) := do
   let ⟨hn⟩ ← D.natSpec F
   let C : Le.Consts := { D with
-    Bool := ble.bool
+    Bool := ble.layout.2.2
     «Nat.ble» := ble.pos
     «Bool.Reflects» := ← t.const ``Bool.Reflects
     «Decidable.reflects_decide» := ← t.const ``Decidable.reflects_decide }
   let ⟨h⟩ ← Le.check F hints C
   let ⟨hd⟩ ← Dite.check F hints C
-  let ⟨hble⟩ ← ble.at F C.Nat C.Bool
+  let ⟨hble⟩ ← ble.at F (C.Nat, C.Nat, C.Bool)
   pure ⟨h.decLe hd hn hble⟩
 
 namespace EqNat
@@ -152,12 +152,12 @@ schema_bundle Spec check [C] [propType C, unfold C, reflects C]
 variable {F C}
 
 theorem Spec.decEqNat (h : Spec F C) (hd : Dite.Spec F C) (hn : NatSpec F C.Nat)
-    (hbeq : BoolOpSpec F C.Nat C.Bool C.«Nat.beq» Nat.beq) :
+    (hbeq : OpSpec F Nat.beq (C.Nat, C.Nat, C.Bool) C.«Nat.beq») :
     DecEqNat F C.toEqNatConsts := by
   intro a b _ _ hF hE _ _ ht he
   have hA := FEq.natLit hF hn a
   have hB := FEq.natLit hF hn b
-  have hβ := FEq.boolOp hF hE hn hbeq a b
+  have hβ := hbeq.eq hF hE a b
   apply_schema hP := h.propType using hA, hB
   apply_schema hdec := h.unfold using hA, hB
   apply_schema hr := h.reflects using hA, hB
@@ -165,17 +165,17 @@ theorem Spec.decEqNat (h : Spec F C) (hd : Dite.Spec F C) (hn : NatSpec F C.Nat)
 
 end EqNat
 
-def verifyDecEqNat (D : Decide.EqNatConsts) (t : Table) (beq : BoolOp F Nat.beq) :
+def verifyDecEqNat (D : Decide.EqNatConsts) (t : Table) (beq : Op F Nat.beq) :
     EIO Failure (PLift (DecEqNat F D)) := do
   let ⟨hn⟩ ← D.natSpec F
   let C : EqNat.Consts := { D with
-    Bool := beq.bool
+    Bool := beq.layout.2.2
     «Nat.beq» := beq.pos
     «Bool.Reflects» := ← t.const ``Bool.Reflects
     «Decidable.reflects_decide» := ← t.const ``Decidable.reflects_decide }
   let ⟨h⟩ ← EqNat.check F hints C
   let ⟨hd⟩ ← Dite.check F hints C
-  let ⟨hbeq⟩ ← beq.at F C.Nat C.Bool
+  let ⟨hbeq⟩ ← beq.at F (C.Nat, C.Nat, C.Bool)
   pure ⟨h.decEqNat hd hn hbeq⟩
 
 namespace EqBool
@@ -235,20 +235,20 @@ schema_bundle Spec check [C] [unfold C]
 variable {F C}
 
 theorem Spec.decideEqNat (h : Spec F C) (hn : NatSpec F C.Nat)
-    (hbeq : BoolOpSpec F C.Nat C.Bool C.«Nat.beq» Nat.beq) :
+    (hbeq : OpSpec F Nat.beq (C.Nat, C.Nat, C.Bool) C.«Nat.beq») :
     DecideEqNat F C.toDecideConsts := by
   intro _ _ hF hE a b
   have hA := FEq.natLit hF hn a
   have hB := FEq.natLit hF hn b
   apply_schema c := h.unfold using hA, hB
-  exact c.trans (FEq.boolOp hF hE hn hbeq a b)
+  exact c.trans (hbeq.eq hF hE a b)
 
 end DecideEqNat
 
-def verifyDecideEqNat (D : Decide.DecideConsts) (_ : Table) (beq : BoolOp F Nat.beq) :
+def verifyDecideEqNat (D : Decide.DecideConsts) (_ : Table) (beq : Op F Nat.beq) :
     EIO Failure (PLift (DecideEqNat F D)) := do
   let ⟨hn⟩ ← D.natSpec F
-  let ⟨hbeq⟩ ← beq.at F D.Nat D.Bool
+  let ⟨hbeq⟩ ← beq.at F (D.Nat, D.Nat, D.Bool)
   let C : DecideEqNat.Consts := { D with «Nat.beq» := beq.pos }
   let ⟨h⟩ ← DecideEqNat.check F hints C
   pure ⟨h.decideEqNat hn hbeq⟩

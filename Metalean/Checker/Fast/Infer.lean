@@ -151,7 +151,7 @@ partial def whnf (G : FCtx) (fe₁ : FExpr) :
 partial def whnfLoop (G : FCtx) (fe₁ : FExpr) :
     CheckM F ℓ {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂} := do
   let ⟨fe₂, h₁⟩ ← whnfCore G false fe₁
-  if let some ⟨fe₃, h₂⟩ ← reduceNat G fe₂ then
+  if let some ⟨fe₃, h₂⟩ ← reduceLiteral G fe₂ then
     return ⟨fe₃, RedSpec.trans h₁ h₂⟩
   match ← unfoldHeadM G fe₂ with
   | some ⟨fe₃, h₂⟩ =>
@@ -159,22 +159,10 @@ partial def whnfLoop (G : FCtx) (fe₁ : FExpr) :
     pure ⟨fe₄, RedSpec.trans h₁ (RedSpec.trans (RedSpec.ofRed h₂) h₃)⟩
   | none => pure ⟨fe₂, h₁⟩
 
-partial def reduceNat (G : FCtx) :
+partial def reduceLiteral (G : FCtx) :
     (fe₁ : FExpr) → CheckM F ℓ (Option {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂})
-  | .appList (.const pos ls) [x, a] => do
-    unless accelOp F accel pos do return none
-    let ⟨x₂, hx₂⟩ ← whnf G x
-    let some ⟨nat₁, num₁, ⟨hx₃⟩⟩ := natLitExt F ℓ G x₂ | return none
-    let ⟨y₂, hy₂⟩ ← whnf G a
-    let some ⟨nat₂, num₂, ⟨hy₃⟩⟩ := natLitExt F ℓ G y₂ | return none
-    let hargs : RedSpec F ℓ G (.appList (.const pos ls) [x, a])
-        (.appList (.const pos ls) [.natLit nat₁ num₁, .natLit nat₂ num₂]) :=
-      RedSpec.trans (RedSpec.frame (.app a) (RedSpec.arg (RedSpec.trans hx₂ hx₃)))
-        (RedSpec.arg (RedSpec.trans hy₂ hy₃))
-    let some ⟨fe₂, hfold⟩ ←
-        liftM (foldOp F ℓ accel G pos ls (.natLit nat₁ num₁) (.natLit nat₂ num₂)).run
-      | return none
-    return some ⟨fe₂, RedSpec.trans hargs hfold⟩
+  | .app f a => accel.reduce F ℓ G (whnf G) (.app f a)
+  | .const pos ls => accel.reduce F ℓ G (whnf G) (.const pos ls)
   | .ctor pos s c ls ps fds recFds => do
     let some z := (recFds[0]? : Option FExpr) | return none
     match hfe : F[pos]?,
@@ -1372,10 +1360,10 @@ partial def lazyDelta (G : FCtx) (offsets : Bool) (fe₁ fe₂ : FExpr) :
   if offsets then
     if let some ⟨h⟩ ← isDefEqOffset G fe₁ fe₂ then return .eq h
   if offsets && !fe₁.data.hasFVar && !fe₂.data.hasFVar then
-    if let some ⟨fe₃, hr⟩ ← reduceNat G fe₁ then
+    if let some ⟨fe₃, hr⟩ ← reduceLiteral G fe₁ then
       let ⟨h⟩ ← isDefEq G fe₃ fe₂
       return .eq (h.ofRedSpec hr (RedSpec.refl _))
-    if let some ⟨fe₄, hr⟩ ← reduceNat G fe₂ then
+    if let some ⟨fe₄, hr⟩ ← reduceLiteral G fe₂ then
       let ⟨h⟩ ← isDefEq G fe₁ fe₄
       return .eq (h.ofRedSpec (RedSpec.refl _) hr)
   match isDelta F hints fe₁, isDelta F hints fe₂ with

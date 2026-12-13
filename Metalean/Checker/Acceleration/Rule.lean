@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Acceleration.Operations
+public import Metalean.Checker.Acceleration.LiteralTyping
 public import Metalean.Typing.Telescope
 import Metalean.Typing.InstLevel
 

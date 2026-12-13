@@ -58,7 +58,7 @@ structure FState where
   leanElim : Bool
   F : FEnv
   hints : PArray Export.Hints
-  accel : Accel F
+  accel : Registry F
   table : Table
   definitions : Export.Definitions
   pending : Array Pending

@@ -30,21 +30,12 @@ accel_constants Bitwise.XorConsts extends toBitwise : Bitwise.Consts
 
 namespace FExpr
 
-@[fexpr_unfold]
-protected def Nat.pred (pos : Nat) (x : FExpr) : FExpr :=
-  .app (.const pos #[]) x
-
 variable (M : Mod.Consts) (G : Gcd.Consts) (B : Bitwise.Consts)
-  (A : Bitwise.LandConsts) (O : Bitwise.LorConsts) (X : Bitwise.XorConsts)
 
 accel_builder Nat.modCore in M (x y)
 accel_builder Nat.mod_lt in G (x y h)
 accel_builder Nat.zero_lt_of_ne_zero in G (a h)
 accel_builder Nat.bitwise_rec_lemma in B (n h)
-accel_builder Bool.and in A ()
-accel_builder Bool.or in O ()
-accel_builder bne in X (α inst)
-accel_builder instBEqOfDecidableEq in X (α d)
 
 end FExpr
 
@@ -52,7 +43,8 @@ section
 
 variable (F : FEnv) (hints : PArray Export.Hints)
 
-literal_verifiers Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.shiftLeft, Nat.shiftRight, Nat.beq, Nat.ble
+literal_verifiers Nat.add, Nat.pred, Nat.sub, Nat.mul, Nat.pow, Nat.shiftLeft, Nat.shiftRight,
+  Nat.beq, Nat.ble
 
 end
 
@@ -70,11 +62,11 @@ def fuelRec (pos : Nat) : Fuel.Rec where
   step := succ C.Nat
   base _ := zero C.Nat
 
-def verify (hd : Decide.DecLe F C) (pos : Nat) (sub : NatOp F Nat.sub) :
-    EIO Failure (NatOp F Nat.div) := do
+def verify (hd : Decide.DecLe F C) (pos : Nat) (sub : Op F Nat.sub) :
+    EIO Failure (Op F Nat.div) := do
   let ⟨hop⟩ ← constDef F pos
   let ⟨h⟩ ← Fuel.verify F C hints hd (fuelRec C pos) sub (f := HDiv.hDiv) (by simulate_fuel Nat.div)
-  pure ⟨C.Nat, pos, NatOpSpec.ofFEq h.natSpec hop h.eq⟩
+  pure ⟨(C.Nat, C.Nat, C.Nat), pos, .arg h.natSpec.sig (.arg h.natSpec.sig (.result h.natSpec.sig)), hop, h.eq⟩
 
 end Div
 
@@ -90,8 +82,8 @@ def fuelRec : Fuel.Rec where
   step r := r
   base x := x
 
-def verify (hd : Decide.DecLe F C) (pos : Nat) (sub : NatOp F Nat.sub) :
-    EIO Failure (NatOp F Nat.mod) := do
+def verify (hd : Decide.DecLe F C) (pos : Nat) (sub : Op F Nat.sub) :
+    EIO Failure (Op F Nat.mod) := do
   let ⟨hop⟩ ← constDef F pos
   let ⟨hr⟩ ← Fuel.verify F C hints hd (fuelRec C) sub (f := HMod.hMod) (by simulate_fuel Nat.mod)
   verify_guard% Nat.mod
@@ -113,11 +105,11 @@ def functional : Except Failure FExpr :=
 variable (hints : PArray Export.Hints)
 
 def verify (hd : Decide.DecEqNat F C) (hdb : Decide.DecEqBool F C) (pos : Nat)
-    (beq : BoolOp F Nat.beq) (mod : NatOp F Nat.mod) :
-    EIO Failure (NatOp F Nat.gcd) := do
+    (beq : Op F Nat.beq) (mod : Op F Nat.mod) :
+    EIO Failure (Op F Nat.gcd) := do
   let ⟨hn⟩ ← natAt F C.Nat
-  let ⟨hbeq⟩ ← beq.at F C.Nat C.Bool
-  let ⟨hmod⟩ ← mod.at F C.Nat
+  let ⟨hbeq⟩ ← beq.at F (C.Nat, C.Nat, C.Bool)
+  let ⟨hmod⟩ ← mod.at F (C.Nat, C.Nat, C.Nat)
   let ⟨hop⟩ ← constDef F pos
   let ⟨hf⟩ ← Fuel.check F C hints
   let ⟨hfix⟩ ← NatFix.check F C hints beq.pos
@@ -150,25 +142,23 @@ variable (hints : PArray Export.Hints)
 
 def verify (f : FExpr) (fl : Bool → Bool → Bool) (hd : Decide.DecEqNat F C)
     (hdb : Decide.DecEqBool F C) (hde : Decide.DecideEqNat F C) (pos : Nat)
-    (beq : BoolOp F Nat.beq) (mod : NatOp F Nat.mod) (div : NatOp F Nat.div)
-    (add : NatOp F Nat.add) :
-    EIO Failure (NatOp F (Nat.bitwise fl)) := do
+    (beq : Op F Nat.beq) (mod : Op F Nat.mod) (div : Op F Nat.div)
+    (add : Op F Nat.add) :
+    EIO Failure (Op F (Nat.bitwise fl)) := do
   let ⟨hn⟩ ← natAt F C.Nat
-  let ⟨hbeq⟩ ← beq.at F C.Nat C.Bool
-  let ⟨hmod⟩ ← mod.at F C.Nat
-  let ⟨hdiv⟩ ← div.at F C.Nat
-  let ⟨hadd⟩ ← add.at F C.Nat
+  let ⟨hbeq⟩ ← beq.at F (C.Nat, C.Nat, C.Bool)
+  let ⟨hmod⟩ ← mod.at F (C.Nat, C.Nat, C.Nat)
+  let ⟨hdiv⟩ ← div.at F (C.Nat, C.Nat, C.Nat)
+  let ⟨hadd⟩ ← add.at F (C.Nat, C.Nat, C.Nat)
   let ⟨hop⟩ ← constDef F pos
   let ⟨hf⟩ ← Fuel.check F C hints
   let ⟨hfix⟩ ← NatFix.check F C hints beq.pos
   let fn ← functional F C
   verify_fix% Nat.bitwise (FExpr.app fn f)
 
-bitwise_verifier verifyLand LandConsts Nat.land (FExpr.Bool.and C) and
-bitwise_verifier verifyLor LorConsts Nat.lor (FExpr.Bool.or C) or
+bitwise_verifier verifyLand LandConsts Nat.land
+bitwise_verifier verifyLor LorConsts Nat.lor
 bitwise_verifier verifyXor XorConsts Nat.xor
-  (FExpr.bne C (bool C.Bool)
-    (FExpr.instBEqOfDecidableEq C (bool C.Bool) (.const C.instDecidableEqBool #[]))) bne
 
 end Bitwise
 

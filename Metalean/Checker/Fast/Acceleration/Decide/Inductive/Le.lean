@@ -101,7 +101,7 @@ theorem Spec.lit (h : Spec F C q) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     exact ⟨c, hty⟩
 
 theorem Spec.eval (h : Spec F C q) (hF : FEnv.Denotes F E) (hE : EnvWF E)
-    (hn : NatSpec F C.Nat) (hble : BoolOpSpec F C.Nat C.Bool C.«Nat.ble» Nat.ble) (b a : Nat) :
+    (hn : NatSpec F C.Nat) (hble : OpSpec F Nat.ble (C.Nat, C.Nat, C.Bool) C.«Nat.ble») (b a : Nat) :
     FEq E (FExpr.Nat.le C (.natLit C.Nat b) (.natLit C.Nat a)) (FExpr.Nat.le C (.natLit C.Nat b) (.natLit C.Nat a))
       prop ∧
     ∃ p : FExpr,
@@ -112,7 +112,7 @@ theorem Spec.eval (h : Spec F C q) (hF : FEnv.Denotes F E) (hE : EnvWF E)
         (FExpr.Not C (FExpr.Nat.le C (.natLit C.Nat b) (.natLit C.Nat a)))) := by
   have hB := FEq.natLit hF hn b
   have hA := FEq.natLit hF hn a
-  have hβ := FEq.boolOp hF hE hn hble b a
+  have hβ := hble.eq hF hE b a
   apply_schema hP := h.propType using hB, hA
   apply_schema hyes := h.yesType using hB, hA
   apply_schema hno := h.noType using hB, hA
@@ -125,7 +125,7 @@ theorem Spec.eval (h : Spec F C q) (hF : FEnv.Denotes F E) (hE : EnvWF E)
   exact ⟨hP, _, c₁.trans (c₂.trans c₃), hp⟩
 
 theorem Spec.decLe (h : Spec F C q) (hd : Dite.Spec F C) (hn : NatSpec F C.Nat)
-    (hble : BoolOpSpec F C.Nat C.Bool C.«Nat.ble» Nat.ble) :
+    (hble : OpSpec F Nat.ble (C.Nat, C.Nat, C.Bool) C.«Nat.ble») :
     DecLe F C.toLeConsts := by
   intro b a _ _ hF hE _ _ ht he
   have ⟨hP, p, hdec, hp⟩ := h.eval hF hE hn hble b a
@@ -135,11 +135,11 @@ end Le
 
 variable (F : FEnv) (hints : PArray Export.Hints)
 
-def verifyDecLe (D : Decide.LeConsts) (t : Table) (ble : BoolOp F Nat.ble) :
+def verifyDecLe (D : Decide.LeConsts) (t : Table) (ble : Op F Nat.ble) :
     EIO Failure (PLift (DecLe F D)) := do
   let ⟨hn⟩ ← D.natSpec F
   let C : Le.Consts := { D with
-    Bool := ble.bool
+    Bool := ble.layout.2.2
     «Nat.ble» := ble.pos
     instDecidableEqBool := ← t.const ``instDecidableEqBool
     «Nat.le_of_ble_eq_true» := ← t.const ``Nat.le_of_ble_eq_true
@@ -148,7 +148,7 @@ def verifyDecLe (D : Decide.LeConsts) (t : Table) (ble : BoolOp F Nat.ble) :
     (FExpr.instDecidableEqBool C.toEqBoolConsts (boolLit C.Bool false) (boolLit C.Bool true))
   let ⟨h⟩ ← Le.check F hints C q
   let ⟨hd⟩ ← Dite.check F hints C
-  let ⟨hble⟩ ← ble.at F C.Nat C.Bool
+  let ⟨hble⟩ ← ble.at F (C.Nat, C.Nat, C.Bool)
   pure ⟨h.decLe hd hn hble⟩
 
 end Decide.Inductive

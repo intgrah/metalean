@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Acceleration.Simulate
+public meta import Lean.Meta.Tactic.FunInd
 
 public meta section
 
@@ -47,109 +48,267 @@ partial def literal (fn : Name) (p : Term) (vars : Array Term) (pattern : Bool)
     return x
   if e.isConstOf ``Nat.zero || (pattern && e.nat? == some 0) then return ← `(FExpr.zero $p)
   if let some i := e.nat? then return ← `(FExpr.natLit $p $(quote i))
-  if e.isConstOf ``Bool.true || e.isConstOf ``Bool.false then
-    return ← `(FExpr.boolLit bool $(mkIdent e.constName!))
-  let op := operation e
-  let args := e.getAppArgs
-  let some b := args.back? | throwError "unsupported literal expression: {e}"
-  let y ← literal fn p vars pattern b
-  if op == ``Nat.succ then return ← `(FExpr.succ $p $y)
-  if op == ``Nat.pred then return ← `(FExpr.Nat.pred pred $y)
-  let some a := args.pop.back? | throwError "expected a binary application: {e}"
-  let x ← literal fn p vars pattern a
+  let e ← project e
+  let some op := e.getAppFn.constName? | throwError "unsupported literal expression: {e}"
+  let args ← e.getAppArgs.mapM (literal fn p vars pattern)
+  if let .ctorInfo info ← getConstInfo op then
+    return ← `(FExpr.ctor $p 0 $(quote info.cidx) #[] #[] #[] #[$args,*])
   let pos ← if op == fn then `(pos) else `(($(mkIdent (.mkSimple op.getString!))).pos)
-  `(FExpr.op₂ $pos $x $y)
+  `(FExpr.appList (.const $pos #[]) [$args,*])
 
-def literalChecks (fn : Name) (p ty : Term) (names : Array Name) : TermElabM Checks := do
+structure Shape where
+  inputs : Array Name
+  result : Name
+
+def shape (fn : Name) : TermElabM Shape := do
+  let mut t := (← getConstInfo fn).type
+  let mut inputs := #[]
+  while t.isForall do
+    let some n := t.bindingDomain!.consumeMData.constName? | throwError "expected a literal input in {t}"
+    inputs := inputs.push n
+    t := t.bindingBody!
+  let some result := t.constName? | throwError "expected a literal result in {t}"
+  return ⟨inputs, result⟩
+
+def localId (key : String) (n : Name) : Ident :=
+  mkIdent (.mkSimple (key ++ n.toString))
+
+def codec := localId "codec"
+
+def litType (n : Name) : TermElabM Term :=
+  `(Literal.type (α := $(mkIdent n)) $(codec n).pos)
+
+def Shape.layout (s : Shape) : TermElabM Term := do
+  s.inputs.foldrM (init := ← `($(codec s.result).pos)) fun n ps => `(($(codec n).pos, $ps))
+
+def Shape.valid (s : Shape) : TermElabM Term := do
+  s.inputs.foldrM (init := ← `(.result $(codec s.result).sig)) fun n h => `(.arg $(codec n).sig $h)
+
+structure Program where
+  types : Array Name := #[]
+  deps : Array Name := #[]
+  checks : Checks := #[]
+  code : Code := #[]
+  ihs : Array Ident := #[]
+
+abbrev Compile := StateT Program TermElabM
+
+def checkRule (id : Ident) (ctx : Array Name) (ty : Name) (lhs : Term)
+    (rhs : Option Term := none) : Compile Unit := do
+  if (← get).checks.any (·.1 == id.getId) then return
+  let r ← rule (← ctx.mapM fun n => liftM (litType n)) (← litType ty) lhs rhs
+  modify fun g => { g with checks := g.checks.push (id.getId, r) }
+
+def instantiate (field : Ident) (args : Array Term) : Compile Term := do
+  let h := mkIdent (.mkSimple s!"proof{(← get).code.size}")
+  let t ← `(tactic| apply_schema $h := $field using $args,*)
+  modify fun g => { g with code := g.code.push t }
+  return h
+
+structure Node extends Value where
+  raw : Term
+
+def variableNode (n : Name) (x : Term) (i : Nat) : TermElabM Node := do
+  return { val := x, proof := ← `($(codec n).typed hF hE $x), raw := ← free i }
+
+partial def visit (fn : Name) (vars : Array Node) (ty : Name) (expr : Lean.Expr)
+    (lhs : Bool := false) : Compile Node := do
+  let expr := expr.consumeMData
+  if let .letE _ _ v b _ := expr then return ← visit fn vars ty (b.instantiate1 v) lhs
+  if let .bvar i := expr then
+    let some v := vars.reverse[i]? | throwError "unexpected variable {i}"
+    return v
+  let c := codec ty
+  if let some i := expr.nat? then
+    let x ← `(($(Syntax.mkNumLit (toString i)) : $(mkIdent ty)))
+    return { val := x, proof := ← `(($c).typed hF hE $x), raw := ← `(Literal.encode ($c).pos $x) }
+  unless expr.getAppFn.isConst do throwError "expected a literal application: {expr}"
+  let e ← project expr
+  let some op := e.getAppFn.constName? | throwError "expected a literal operation: {e}"
+  let s ← shape op
+  unless s.result == ty && s.inputs.size == e.getAppNumArgs do
+    throwError "unexpected literal signature for {e}"
+  modify fun g => { g with types := g.types ++ s.inputs }
+  let args ← (s.inputs.zip e.getAppArgs).mapM fun (n, a) => visit fn vars n a
+  let xs := args.map (·.val)
+  let val ← `($(mkIdent op) $xs*)
+  let dep := localId "dep" op
+  let spec := localId "spec" op
+  let build (as : Array Term) : Compile Term := do
+    if let .ctorInfo info ← getConstInfo op then
+      let fields := (s.inputs.zip as).filterMap fun (n, a) => if n == ty then none else some a
+      let recFields := (s.inputs.zip as).filterMap fun (n, a) => if n == ty then some a else none
+      return ← `(FExpr.ctor ($c).pos 0 $(quote info.cidx) #[] #[] #[$fields,*] #[$recFields,*])
+    let p ← if op == fn then `(pos) else `(($dep).pos)
+    `(FExpr.appList (.const $p #[]) [$as,*])
+  let raw ← build (args.map (·.raw))
+  let congrArgProof : Compile Term := do
+    let h := localId "congr" op
+    let as ← (Array.range args.size).mapM fun i => liftM (free i)
+    checkRule h s.inputs ty (← build as)
+    instantiate h (args.map (·.proof))
+  if lhs then return { val, raw, proof := ← congrArgProof }
+  let mut proof ← if let .ctorInfo _ ← getConstInfo op then do
+      let law := `Metalean.Checker.Fast.LiteralRec ++ op ++ `literalEq
+      if (← getEnv).contains law then `($(mkIdent law) hF $c $xs*)
+      else `(($c).typed hF hE $val)
+    else if op == fn then do
+      let ih := mkIdent (.mkSimple s!"ih{(← get).ihs.size}")
+      modify fun g => { g with ihs := g.ihs.push ih }
+      pure (ih : Term)
+    else do
+      modify fun g => { g with deps := g.deps.push op }
+      `(($spec).eq hF hE $xs*)
+  if e.getAppArgs.any (fun a => !a.isBVar && a.nat?.isNone) then
+    proof ← `(FEq.trans $(← congrArgProof) $proof)
+  return { val, raw, proof }
+
+partial def patternVars (e : Lean.Expr) : Array Nat :=
+  if let .bvar i := e then #[i] else e.getAppArgs.flatMap patternVars
+
+def stuckParam? (fn eqn : Name) : MetaM (Option Nat) := do
+  let t := (← getConstInfo eqn).type
+  let defeq ← Meta.forallTelescope t fun _ target => do
+    let some (_, l, r) := target.eq? | throwError "expected an equation for {fn}"
+    Meta.isDefEq l r
+  if defeq then return none
+  let some v := (← getConstInfo fn).value? | return none
+  let (xs, _, target) ← Meta.forallMetaTelescope t (kind := .syntheticOpaque)
+  let some (_, l, _) := target.eq? | throwError "expected an equation for {fn}"
+  let lhs := (mkAppN v l.getAppArgs).headBeta
+  let some m ← Meta.getStuckMVar? (← Meta.whnf lhs) | return none
+  return xs.findIdx? (· == mkMVar m)
+
+def derive (fn eqn ty : Name) (ctx : Array (Name × Ident)) (l r : Lean.Expr) :
+    Compile (TSyntax `tactic) := do
+  modify fun g => { g with code := #[], ihs := #[] }
+  let vars ← ctx.zipIdx.mapM fun ((n, x), i) => liftM (variableNode n x i)
+  let left ← visit fn vars ty l true
+  let right ← visit fn vars ty r
+  let h := localId "equation" eqn
+  checkRule h (ctx.map (·.1)) ty left.raw right.raw
+  let step ← instantiate h (vars.map (·.proof))
+  let last ← `(tactic| exact FEq.trans (FEq.symm $(left.proof)) (FEq.trans $step $(right.proof)))
+  (← get).code.foldrM (fun t r => `(tactic| ($t:tactic; $r:tactic))) last
+
+def branch (fn eqn : Name) (ty : Name) (fixed : Array (Nat × Ident))
+    (caseTy : Option Lean.Expr := none) : Compile Term := do
+  let (l, r) ← equation eqn
+  let mut t := (← getConstInfo eqn).type
+  let mut ctx := #[]
+  let mut bindings := #[]
+  for (j, x) in fixed do
+    let some (.bvar i) := l.getAppArgs[j]? | throwError "expected a fixed parameter in {l}"
+    bindings := bindings.push (i, x)
+  let mut binders := #[]
+  if let some target := caseTy then
+    let patterns := l.getAppArgs.zipIdx.filterMap fun (a, i) =>
+      if fixed.any (·.1 == i) then none else some a
+    let is := patterns.flatMap patternVars
+    let js := target.getForallBody.getAppArgs.flatMap patternVars
+    unless is.size == js.size do throwError "incompatible patterns for {eqn} and {target}"
+    for (i, j) in (is.zip js).qsort (·.2 > ·.2) do
+      let x := mkIdent (.mkSimple s!"v{j}")
+      binders := binders.push x
+      bindings := bindings.push (i, x)
+  while t.isForall do
+    let some n := t.bindingDomain!.consumeMData.constName? | throwError "expected a literal binder in {t}"
+    let some (_, x) := bindings.find? (·.1 == t.getForallArity - 1)
+      | throwError "unbound pattern variable in {eqn}"
+    ctx := ctx.push (n, x)
+    t := t.bindingBody!
+  let steps ← if let some i ← stuckParam? fn eqn then do
+      let (n, x) := ctx[i]!
+      let info ← getConstInfoInduct n
+      let mut split ← `(tactic| cases $x:ident)
+      for ctor in info.ctors do
+        let fields := (← shape ctor).inputs
+        let ys := fields.zipIdx.map fun (_, j) => mkIdent (.mkSimple s!"field{j}")
+        let pat := mkAppN (mkConst ctor) ((Array.range ys.size).reverse.map mkBVar)
+        let subst := (Array.range ctx.size).map fun j =>
+          if j == i then pat else mkBVar (ctx.size - 1 - j + ys.size - (if j < i then 1 else 0))
+        let branchCtx := ctx.eraseIdx! i ++ fields.zip ys
+        let step ← derive fn (eqn ++ ctor) ty branchCtx (l.instantiateRev subst) (r.instantiateRev subst)
+        let names ← ys.mapM fun y => `(binderIdent| $y:ident)
+        split ← `(tactic| ($split:tactic; next $names* => $step:tactic))
+      pure split
+    else derive fn eqn ty ctx l r
+  let body ← if caseTy.isSome then `(tactic| (rw [($(mkIdent eqn))]; $steps:tactic))
+    else pure steps
+  let args := binders ++ (← get).ihs
+  if args.isEmpty then `(by $body:tactic) else `(fun $args:ident* => by $body:tactic)
+
+def simulation (fn : Name) (s : Shape) : Compile Term := do
   let eqns ← equations fn
-  unless eqns.size == names.size do throwError "unexpected equations for {fn}"
-  (names.zip eqns).mapM fun (name, eqn) => do
-    let (lhs, rhs) ← equation eqn
-    let n := (← getConstInfo eqn).type.getForallArity
-    let vars ← (Array.range n).mapM free
-    let l ← literal fn p vars true lhs
-    let r ← literal fn p vars (fn == ``Nat.pred) rhs
-    return (name, ← rule (Array.replicate n (← `(FExpr.nat $p))) ty l r)
-
-def verifyNat (id : Ident) (fn op dep : Name) (p : Term) : TermElabM Term := do
-  let ty ← `(FExpr.nat $p)
-  let mut checks := #[]
-  let mut proof ← `(tactic| simulate_nat $id)
-  if op == ``Nat.pred then
-    checks ← literalChecks op p ty #[`hpredBase, `hpredStep]
-    checks := checks.push (`hpredCongr, ← rule #[ty] ty (← `(FExpr.Nat.pred pred (.fvar 0))))
-    proof ← `(tactic| (
-      have hpred {x : FExpr} (a : Nat) :
-          FEq E x (.natLit $p a) (FExpr.nat $p) →
-          FEq E (FExpr.Nat.pred pred x) (.natLit $p (Nat.pred a)) (FExpr.nat $p) := by
-        simulate_cases Nat.pred [hpredBase, hpredStep]
-      $proof:tactic))
-  checks := checks ++ (← literalChecks fn p ty #[`hbase, `hstep])
-  checks := checks.push (`hopCongr, ← `(LiteralRec.opCongr $p pos))
-  if op == ``Nat.succ then
-    checks := checks.push (`hsuccCongr, ← `(LiteralRec.succCongr $p))
-  else if op != ``Nat.pred then
-    let .str _ key := dep | throwError "expected a named operation: {dep}"
-    let d := mkIdent (.mkSimple key)
-    let hd := mkIdent (.mkSimple ("h" ++ key))
-    if op != fn then
-      checks := checks.push (hd.getId.appendAfter "Congr", ← `(LiteralRec.opCongr $p ($d).pos))
-    proof ← `(tactic| (have $hd := ($d).spec; $proof:tactic))
-  checked checks (← `(pure ⟨$p, pos, NatOpSpec.ofFEq hn hop fun _ E hF hE a c => by $proof:tactic⟩))
-
-def verifyBool (id : Ident) (fn : Name) (p : Term) : TermElabM Term := do
-  let names := (Array.range (← equations fn).size).map fun i => Name.mkSimple s!"heqn{i}"
-  let checks ← literalChecks fn p (← `(FExpr.bool bool)) names
-  let fields := names.map mkIdent
-  checked (checks.push (`hopCongr, ← `(LiteralRec.boolOpCongr $p bool pos)))
-    (← `(pure ⟨$p, bool, pos, BoolOpSpec.ofFEq hn hbool hop fun _ _ hF hE a c => by
-      simulate_cases $id [$fields,*]⟩))
+  let xs := (Array.range s.inputs.size).map fun i => mkIdent (.mkSimple s!"x{i}")
+  let body ← if let #[eqn] := eqns then branch fn eqn s.result ((Array.range xs.size).zip xs)
+    else do
+      let info ← Meta.getFunIndInfo? false false fn
+      let some info ← if info.isSome then pure info else Meta.getFunIndInfo? true false fn
+        | throwError "missing induction principle for {fn}"
+      let mut targets := #[]
+      let mut params := #[]
+      let mut fixed := #[]
+      let mut args := #[]
+      for x in xs, n in s.inputs, k in info.params, i in [:xs.size] do
+        if let .target := k then targets := targets.push x
+        else fixed := fixed.push (i, x)
+        if let .param := k then params := params.push x
+        args := args.push (← `(Literal.encode $(codec n).pos $x))
+      let mut t := (← getConstInfo info.funIndName).type
+      for _ in [:params.size + 1] do t := t.bindingBody!
+      let mut cases := #[]
+      for eqn in eqns do
+        cases := cases.push (← branch fn eqn s.result fixed t.bindingDomain!)
+        t := t.bindingBody!
+      let result := codec s.result
+      let motive ← `(fun $targets:ident* => FEq E (FExpr.appList (.const pos #[]) [$args,*])
+        (Literal.encode ($result).pos ($(mkIdent fn) $xs*)) $(← litType s.result))
+      `($(mkIdent info.funIndName) $params* $motive $cases* $targets*)
+  `(fun _ E hF hE $xs:ident* => $body)
 
 elab "literal_verifiers " ids:ident,* : command => do
   for id in ids.getElems do
     let cmd ← Command.liftTermElabM do
       let fn ← resolveGlobalConstNoOverload id
       let name := mkIdent (.mkSimple ("verify" ++ fn.getString!.capitalize))
-      let ty := (← getConstInfo fn).type.getForallBody
-      if ty.isConstOf ``Bool then
-        let body ← verifyBool id fn (← `(p))
-        return ← `(def $name:ident (t : Table) (pos : Nat) : EIO Failure (BoolOp F $id) := do
-          let ⟨p, hn⟩ ← natSpec F t
-          let bool ← t.ind ``Bool
-          let ⟨hbool⟩ ← inductiveSig F Bool.sig bool
-          let ⟨hop⟩ ← constDef F pos
+      let s ← shape fn
+      let (proof, g) ← (simulation fn s).run { types := s.inputs.push s.result }
+      let mut body ← checked g.checks (← `(pure ⟨$(← s.layout), pos, $(← s.valid), hop, $proof⟩))
+      let deps := g.deps.toList.eraseDups.toArray
+      for op in deps.reverse do
+        let spec := localId "spec" op
+        let dep := localId "dep" op
+        let layout ← (← shape op).layout
+        body ← `(do
+          let ⟨$spec⟩ ← ($dep).at F $layout
           ($body))
-      let some #[_, step] ← Meta.getEqnsFor? fn | throwError "expected structural recursion for {fn}"
-      let (_, rhs) ← equation step
-      let op := operation rhs
-      let dep := if op == fn then operation rhs.getAppArgs[0]! else op
-      let generate := verifyNat id fn op dep
-      if op == ``Nat.pred || op == ``Nat.succ then
-        let body ← generate (← `(p))
-        let body ← if op == ``Nat.pred then `(do
-            let pred ← t.const ``Nat.pred
-            ($body))
-          else pure body
-        return ← `(def $name:ident (t : Table) (pos : Nat) : EIO Failure (NatOp F $id) := do
-          let ⟨p, hn⟩ ← natSpec F t
-          let ⟨hop⟩ ← constDef F pos
+      for ty in g.types.toList.eraseDups.reverse do
+        let c := codec ty
+        body ← `(do
+          let $c ← ResolveLiteral.resolve (α := $(mkIdent ty)) F hints t
           ($body))
-      let d := mkIdent (.mkSimple dep.getString!)
-      let p ← `(($d).nat)
-      let body ← generate p
-      `(def $name:ident (pos : Nat) ($d : NatOp F $(mkIdent dep)) : EIO Failure (NatOp F $id) := do
-        let ⟨hn⟩ ← natAt F $p
+      let ds := deps.map (localId "dep")
+      let ops := deps.map mkIdent
+      `(def $name:ident (t : Table) (pos : Nat)$[ ($ds : Op F $ops)]* : EIO Failure (Op F $id) := do
         let ⟨hop⟩ ← constDef F pos
         ($body))
     Command.elabCommand cmd
 
-macro "bitwise_verifier " id:ident c:ident op:ident ppSpace f:term:max fl:ident : command =>
-  `(@[no_expose] def $id:ident (C : $c) (hints : PArray Export.Hints) (hd : Decide.DecEqNat F C)
+elab "bitwise_verifier " id:ident c:ident op:ident : command => do
+  let cmd ← Command.liftTermElabM do
+    let n ← resolveGlobalConstNoOverload op
+    let some e := (← getConstInfo n).value? | throwError "missing definition of {n}"
+    unless e.isAppOfArity ``Nat.bitwise 1 do throwError "expected Nat.bitwise in {n}"
+    let f ← Reflection.encode { table := ← `(C) } e.appArg!
+    let fl ← PrettyPrinter.delab e.appArg!
+    `(@[no_expose] def $id:ident (C : $c) (hints : PArray Export.Hints) (hd : Decide.DecEqNat F C)
         (hdb : Decide.DecEqBool F C) (hde : Decide.DecideEqNat F C) (pos : Nat)
-        (beq : BoolOp F Nat.beq) (mod : NatOp F Nat.mod) (div : NatOp F Nat.div)
-        (add : NatOp F Nat.add) :
-        EIO Failure (NatOp F $op) :=
+        (beq : Op F Nat.beq) (mod : Op F Nat.mod) (div : Op F Nat.div)
+        (add : Op F Nat.add) :
+        EIO Failure (Op F $op) :=
       verify F C hints $f $fl hd hdb hde pos beq mod div add)
+  Command.elabCommand cmd
 
 def branchChecks (side : String) (ctx : Array Term) (ty prop value : Term) :
     TermElabM Checks := do
@@ -192,8 +351,8 @@ elab "verify_guard% " id:ident : term <= expected => do
   let branches ← #[("honTrue", prop, yes), ("honFalse", ← `(FExpr.Not C $prop), no)].mapM
     fun (side, t, e) => do branchChecks side ctx ty t (← branch x e)
   let checks := checks ++ (branches.map (·[0]!)) ++ (branches.map (·[1]!))
-  let body ← checked checks (← `(pure ⟨C.Nat, pos,
-    NatOpSpec.ofFEq (f := HMod.hMod) hr.natSpec hop fun _ _ hF hE a b => by
+  let body ← checked checks (← `(pure ⟨(C.Nat, C.Nat, C.Nat), pos,
+    .arg hr.natSpec.sig (.arg hr.natSpec.sig (.result hr.natSpec.sig)), hop, fun _ _ hF hE a b => by
       simulate_guard $id⟩))
   elabTerm body expected
 
@@ -219,9 +378,9 @@ partial def recursiveCall (fn : Name) (e : Lean.Expr) : TermElabM Lean.Expr := d
   return call
 
 def FixBody.decrease (b : FixBody) (x y h : Term) : TermElabM Term := do
-  match operation b.call.appFn!.appArg! with
-  | ``Nat.mod => `(FExpr.Nat.mod_lt C $y $x (FExpr.Nat.zero_lt_of_ne_zero C $x $h))
-  | ``Nat.div => `(FExpr.Nat.bitwise_rec_lemma C $x $h)
+  match (← project b.call.appFn!.appArg!).getAppFn.constName? with
+  | some ``Nat.mod => `(FExpr.Nat.mod_lt C $y $x (FExpr.Nat.zero_lt_of_ne_zero C $x $h))
+  | some ``Nat.div => `(FExpr.Nat.bitwise_rec_lemma C $x $h)
   | _ => throwError "unsupported recursive argument: {b.call}"
 
 def FixBody.next (b : FixBody) (x y : Term) : TermElabM Term := do
@@ -263,7 +422,7 @@ partial def FixBody.encode (b : FixBody) (s : Scope) (d : Nat) (e : Lean.Expr) :
   if e.isAppOf ``Decidable.decide then
     let some (_, a, c) := e.appFn!.appArg!.eq? | throwError "expected decidable equality"
     return ← decideEq (← visit a) (← visit c)
-  if operation e == ``Nat.add then
+  if (← project e).isAppOf ``Nat.add then
     return ← `(FExpr.op₂ add.pos $(← visit e.appFn!.appArg!) $(← visit e.appArg!))
   literal b.fn (← `(C.Nat)) #[x, y] false e
 
@@ -325,7 +484,8 @@ elab "verify_fix% " id:ident g:term:max : term <= expected => do
   let arr ← `(FExpr.forallE $ty (.forallE $ty $ty))
   let param ← if b.param then some <$> free 0 else pure none
   let mut checks ← b.checks (if b.param then #[arr] else #[]) param
-  let mut result ← `(pure ⟨C.Nat, pos, NatOpSpec.ofFEq hn hop fun _ _ hF hE =>
+  let mut result ← `(pure ⟨(C.Nat, C.Nat, C.Nat), pos,
+    .arg hn.sig (.arg hn.sig (.result hn.sig)), hop, fun _ _ hF hE =>
     hfix.fixEval hF hE hn hf hdb hbeq fix (by simulate_fix $id)⟩)
   if b.param then
     let nat ← `(FExpr.nat C.Nat)
@@ -334,7 +494,7 @@ elab "verify_fix% " id:ident g:term:max : term <= expected => do
     checks := checks ++ #[
       (`hfApp, ← rule #[arr, ty, ty] ty (← `(FExpr.appList $x [$y, .fvar 2]))),
       (`hdecideCongr, ← rule #[nat, nat] ty (← decideEq x y)),
-      (`haddCongr, ← `(LiteralRec.opCongr C.Nat add.pos)),
+      (`haddCongr, ← rule #[nat, nat] nat (← `(FExpr.op₂ add.pos $x $y))),
       (`hfType, ← rule #[] arr (← `(f)))]
     result ← boolFunction result
   let actual ← if b.param then some <$> `(f) else pure none

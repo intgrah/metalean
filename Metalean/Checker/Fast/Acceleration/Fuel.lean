@@ -95,7 +95,7 @@ section
 
 variable {F C} {R : Rec} (hd : Decide.DecLe F C) (hf : Spec F C) (h : RecSpec F C R)
   {ζ : Sigs} {E : Env ζ} (hF : FEnv.Denotes F E) (hE : EnvWF E) (hn : NatSpec F C.Nat)
-  (hsub : NatOpSpec F C.Nat C.«Nat.sub» Nat.sub) {f : Nat → Nat → Nat} (hc : R.Computes F C f)
+  (hsub : OpSpec F Nat.sub (C.Nat, C.Nat, C.Nat) C.«Nat.sub») {f : Nat → Nat → Nat} (hc : R.Computes F C f)
 
 include hd hf h hF hE hn hsub hc in
 theorem RecSpec.goEval {b : Nat} (hb : 0 < b) {hy : FExpr}
@@ -124,7 +124,7 @@ theorem RecSpec.goEval {b : Nat} (hb : 0 < b) {hy : FExpr}
     · simp only [hba, decide_true, Bool.cond_true] at hp c₂
       apply_schema c₃ := h.stepTrueBeta using hb', hhy, hk, ha', hh', hp unfolding R.instFVars_step
       apply_schema hp' := hf.fuelLemmaType using hb', hhy, hk, ha', hh', hp
-      have hs := FEq.natOp hF hE hn hsub a b
+      have hs := hsub.eq hF hE a b
       apply_schema hlt₂ := hf.ltCongr using hs, hk
       have c₄ : ∀ q,
           FEq E q q
@@ -167,11 +167,11 @@ theorem RecSpec.eval (a b : Nat) :
 
 end
 
-def verify (hd : Decide.DecLe F C) (R : Rec) (sub : NatOp F Nat.sub)
+def verify (hd : Decide.DecLe F C) (R : Rec) (sub : Op F Nat.sub)
     {f : Nat → Nat → Nat} (hc : R.Computes F C f) :
     EIO Failure (PLift (Eval F C R f)) := do
   let ⟨hn⟩ ← natAt F C.Nat
-  let ⟨hsub⟩ ← sub.at F C.Nat
+  let ⟨hsub⟩ ← sub.at F (C.Nat, C.Nat, C.Nat)
   if hs : sub.pos = C.«Nat.sub» then
     let ⟨hf⟩ ← check F C hints
     let ⟨h⟩ ← checkRec F C hints R

@@ -56,18 +56,7 @@ theorem FExpr.Denotes.sort_inv {E : Σ ζ, Env ζ} {ℓ n k : Nat} {l : FLevel}
 
 section
 
-variable {ζ : Sigs} (E : Env ζ)
-
-structure FEq (a b t : FExpr) : Prop where
-  noProjLeft : a.NoProj
-  noProjRight : b.NoProj
-  noProjType : t.NoProj
-  defeq : ∀ ⦃ℓ n : Nat⦄ (Γ : Ctx ζ ℓ 0 n),
-    ∃ ea eb et : Expr ζ ℓ n,
-      FExpr.Denotes ⟨ζ, E⟩ 0 a ea ∧ FExpr.Denotes ⟨ζ, E⟩ 0 b eb ∧
-        FExpr.Denotes ⟨ζ, E⟩ 0 t et ∧ E[Γ] ⊢ ea ≡ eb : et
-
-variable {E}
+variable {ζ : Sigs} {E : Env ζ}
 
 theorem FEq.trans {a b c t : FExpr} :
     FEq E a b t →

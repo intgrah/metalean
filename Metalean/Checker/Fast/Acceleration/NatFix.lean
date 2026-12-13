@@ -320,13 +320,13 @@ theorem Spec.goEval {G B : FExpr} {f : Nat → Nat → Nat} (hg : FEq E G G (fun
     exact c₁.trans (c₂.symm.trans (c₃.trans c₄))
 
 variable (hf : Fuel.Spec F C) (hdb : Decide.DecEqBool F C)
-  (hbeq : BoolOpSpec F C.Nat C.Bool beq Nat.beq)
+  (hbeq : OpSpec F Nat.beq (C.Nat, C.Nat, C.Bool) beq)
 
 include h hF hE hn hdb hbeq in
 theorem Spec.eagerLit (k : Nat) :
     FEq E (FExpr.WellFounded.Nat.eager C (.natLit C.Nat k)) (.natLit C.Nat k) (nat C.Nat) := by
   have hk := FEq.natLit hF hn k
-  have hβ := FEq.boolOp hF hE hn hbeq k k
+  have hβ := hbeq.eq hF hE k k
   rw [Nat.beq_refl] at hβ
   apply_schema c := h.eagerUnfold using hk
   exact c.trans (h.ifTrueEval hF hE hdb hβ hk hk)
