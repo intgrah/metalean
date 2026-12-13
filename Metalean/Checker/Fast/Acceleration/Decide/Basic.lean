@@ -5,8 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Fast.Acceleration.Base
-public import Metalean.Frontend.Table
+public import Metalean.Checker.Fast.Acceleration.Reflect
 
 @[expose] public section
 
@@ -20,50 +19,26 @@ open Frontend (Failure Table)
 
 namespace Decide
 
-structure Consts where
-  protected Nat_ : Nat
-  protected dite : Nat
-  protected Decidable_ : Nat
-  protected Eq_ : Nat
-  protected False_ : Nat
+accel_constants Consts [Nat, dite, Decidable, Eq, False] resolving []
 
-def Consts.resolve (t : Table) : Except Failure Consts := do
-  pure {
-    Nat_ := ← t.ind ``Nat
-    dite := ← t.const ``dite
-    Decidable_ := ← t.ind ``Decidable
-    Eq_ := ← t.ind ``Eq
-    False_ := ← t.ind ``False }
-
-structure LeConsts extends toConsts : Consts where
-  protected Nat_le_ : Nat
-  protected Nat_decLe : Nat
+accel_constants LeConsts extends toConsts : Consts [Nat.le, Nat.decLe] resolving []
 
 instance : CoeOut LeConsts Consts := ⟨LeConsts.toConsts⟩
 
-def LeConsts.resolve (t : Table) : Except Failure LeConsts := do
-  pure {
-    toConsts := ← Consts.resolve t
-    Nat_le_ := ← t.ind ``Nat.le
-    Nat_decLe := ← t.const ``Nat.decLe }
-
-structure EqNatConsts extends toConsts : Consts where
-  protected instDecidableEqNat : Nat
+accel_constants EqNatConsts extends toConsts : Consts [instDecidableEqNat]
 
 instance : CoeOut EqNatConsts Consts := ⟨EqNatConsts.toConsts⟩
 
-structure BoolConsts extends toConsts : Consts where
-  protected Bool_ : Nat
+accel_constants BoolConsts extends toConsts : Consts [Bool]
 
 instance : CoeOut BoolConsts Consts := ⟨BoolConsts.toConsts⟩
 
-structure EqBoolConsts extends toBoolConsts : BoolConsts where
-  protected instDecidableEqBool : Nat
+accel_constants EqBoolConsts extends toBoolConsts : BoolConsts [instDecidableEqBool]
 
 instance : CoeOut EqBoolConsts BoolConsts := ⟨EqBoolConsts.toBoolConsts⟩
 
-structure DecideConsts extends toEqNatConsts : EqNatConsts, toBoolConsts : BoolConsts where
-  protected Decidable_decide : Nat
+accel_constants DecideConsts extends toEqNatConsts : EqNatConsts, toBoolConsts : BoolConsts
+  [Decidable.decide]
 
 instance : CoeOut DecideConsts EqNatConsts := ⟨DecideConsts.toEqNatConsts⟩
 
@@ -75,55 +50,28 @@ section
 
 variable (D : Decide.Consts)
 
-/-- `False` -/
-@[fexpr_unfold]
-protected def False : FExpr :=
-  .ind D.False_ 0 #[] #[] #[]
+accel_builder False in D ()
 
 /-- `Not` -/
 @[fexpr_unfold]
 protected def Not (p : FExpr) : FExpr :=
   .forallE p (FExpr.False D)
 
-/-- `Eq` at `Sort 1` -/
-@[fexpr_unfold]
-protected def Eq (α a b : FExpr) : FExpr :=
-  .ind D.Eq_ 0 #[.succ .zero] #[α, a] #[b]
-
-@[fexpr_unfold]
-protected def Eq.refl (α a : FExpr) : FExpr :=
-  .ctor D.Eq_ 0 0 #[.succ .zero] #[α, a] #[] #[]
-
-@[fexpr_unfold]
-protected def Decidable (p : FExpr) : FExpr :=
-  .ind D.Decidable_ 0 #[] #[p] #[]
-
-/-- `dite` at `Sort 1` -/
-@[fexpr_unfold]
-protected def dite (α p d onTrue onFalse : FExpr) : FExpr :=
-  .appList (.const D.dite #[.succ .zero]) [α, p, d, onTrue, onFalse]
+accel_builder Eq in D (α a b)
+accel_builder Eq.refl in D (α a)
+accel_builder Decidable in D (p)
+accel_builder dite in D (α p d onTrue onFalse)
 
 end
 
-@[fexpr_unfold]
-protected def Nat.le (D : Decide.LeConsts) (a b : FExpr) : FExpr :=
-  .ind D.Nat_le_ 0 #[] #[a] #[b]
+variable (L : Decide.LeConsts) (N : Decide.EqNatConsts) (B : Decide.EqBoolConsts)
+  (D : Decide.DecideConsts)
 
-@[fexpr_unfold]
-protected def Nat.decLe (D : Decide.LeConsts) (a b : FExpr) : FExpr :=
-  op₂ D.Nat_decLe a b
-
-@[fexpr_unfold]
-protected def instDecidableEqNat (D : Decide.EqNatConsts) (a b : FExpr) : FExpr :=
-  op₂ D.instDecidableEqNat a b
-
-@[fexpr_unfold]
-protected def instDecidableEqBool (D : Decide.EqBoolConsts) (a b : FExpr) : FExpr :=
-  op₂ D.instDecidableEqBool a b
-
-@[fexpr_unfold]
-protected def Decidable.decide (D : Decide.DecideConsts) (p d : FExpr) : FExpr :=
-  .appList (.const D.Decidable_decide #[]) [p, d]
+accel_builder Nat.le in L (a b)
+accel_builder Nat.decLe in L (a b)
+accel_builder instDecidableEqNat in N (a b)
+accel_builder instDecidableEqBool in B (a b)
+accel_builder Decidable.decide in D (p d)
 
 end FExpr
 
@@ -131,8 +79,8 @@ namespace Decide
 
 variable (F : FEnv)
 
-def Consts.natSpec (D : Consts) : Except Failure (PLift (NatSpec F D.Nat_)) := do
-  natAt F D.Nat_
+def Consts.natSpec (D : Consts) : Except Failure (PLift (NatSpec F D.Nat)) := do
+  natAt F D.Nat
 
 def checkBools {P : Bool → Prop} (c : ∀ v, EIO Failure (PLift (P v))) :
     EIO Failure (PLift (∀ v, P v)) := do
@@ -150,25 +98,25 @@ def Reduces (D : Consts) (P d : FExpr) (holds : Bool) : Prop :=
   FEnv.Denotes F E →
   EnvWF E →
   ∀ ⦃t e : FExpr⦄,
-  FEq E t t (P ⟶ nat D.Nat_) →
-  FEq E e e (FExpr.Not D P ⟶ nat D.Nat_) →
+  FEq E t t (P ⟶ nat D.Nat) →
+  FEq E e e (FExpr.Not D P ⟶ nat D.Nat) →
   ∃ h : FExpr, FEq E h h (cond holds P (FExpr.Not D P)) ∧
-    FEq E (FExpr.dite D (nat D.Nat_) P d t e) (.app (cond holds t e) h) (nat D.Nat_)
+    FEq E (FExpr.dite D (nat D.Nat) P d t e) (.app (cond holds t e) h) (nat D.Nat)
 
 def DecLe (D : LeConsts) : Prop :=
   ∀ b a : Nat,
-  Reduces F D (FExpr.Nat.le D (.natLit D.Nat_ b) (.natLit D.Nat_ a))
-    (FExpr.Nat.decLe D (.natLit D.Nat_ b) (.natLit D.Nat_ a)) (decide (b ≤ a))
+  Reduces F D (FExpr.Nat.le D (.natLit D.Nat b) (.natLit D.Nat a))
+    (FExpr.Nat.decLe D (.natLit D.Nat b) (.natLit D.Nat a)) (decide (b ≤ a))
 
 def DecEqNat (D : EqNatConsts) : Prop :=
   ∀ a b : Nat,
-  Reduces F D (FExpr.Eq D (nat D.Nat_) (.natLit D.Nat_ a) (.natLit D.Nat_ b))
-    (FExpr.instDecidableEqNat D (.natLit D.Nat_ a) (.natLit D.Nat_ b)) (a == b)
+  Reduces F D (FExpr.Eq D (nat D.Nat) (.natLit D.Nat a) (.natLit D.Nat b))
+    (FExpr.instDecidableEqNat D (.natLit D.Nat a) (.natLit D.Nat b)) (a == b)
 
 def DecEqBool (D : EqBoolConsts) : Prop :=
   ∀ β γ : Bool,
-  Reduces F D (FExpr.Eq D (bool D.Bool_) (boolLit D.Bool_ β) (boolLit D.Bool_ γ))
-    (FExpr.instDecidableEqBool D (boolLit D.Bool_ β) (boolLit D.Bool_ γ)) (β == γ)
+  Reduces F D (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))
+    (FExpr.instDecidableEqBool D (boolLit D.Bool β) (boolLit D.Bool γ)) (β == γ)
 
 def DecideEqNat (D : DecideConsts) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
@@ -176,9 +124,9 @@ def DecideEqNat (D : DecideConsts) : Prop :=
   EnvWF E →
   ∀ a b : Nat,
   FEq E
-    (FExpr.Decidable.decide D (FExpr.Eq D (nat D.Nat_) (.natLit D.Nat_ a) (.natLit D.Nat_ b))
-      (FExpr.instDecidableEqNat D (.natLit D.Nat_ a) (.natLit D.Nat_ b)))
-    (boolLit D.Bool_ (a == b)) (bool D.Bool_)
+    (FExpr.Decidable.decide D (FExpr.Eq D (nat D.Nat) (.natLit D.Nat a) (.natLit D.Nat b))
+      (FExpr.instDecidableEqNat D (.natLit D.Nat a) (.natLit D.Nat b)))
+    (boolLit D.Bool (a == b)) (bool D.Bool)
 
 end Decide
 

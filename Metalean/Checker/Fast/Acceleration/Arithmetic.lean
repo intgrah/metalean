@@ -18,28 +18,15 @@ open FExpr
 
 open Frontend (Failure Table)
 
-structure Mod.Consts extends toFuel : Fuel.Consts where
-  protected Nat_modCore : Nat
-  protected Nat_modCore_go : Nat
-
-structure Gcd.Consts extends toNatFix : NatFix.Consts where
-  protected Nat_gcd__unary : Nat
-  protected Nat_mod_lt : Nat
-  protected Nat_zero_lt_of_ne_zero : Nat
-
-structure Bitwise.Consts extends toNatFix : NatFix.Consts, toDecideConsts : Decide.DecideConsts where
-  protected Nat_bitwise__unary : Nat
-  protected Nat_bitwise_rec_lemma : Nat
-
-structure Bitwise.LandConsts extends toBitwise : Bitwise.Consts where
-  protected Bool_and : Nat
-
-structure Bitwise.LorConsts extends toBitwise : Bitwise.Consts where
-  protected Bool_or : Nat
-
-structure Bitwise.XorConsts extends toBitwise : Bitwise.Consts where
-  protected bne : Nat
-  protected instBEqOfDecidableEq : Nat
+accel_constants Mod.Consts extends toFuel : Fuel.Consts [Nat.modCore, Nat.modCore.go] resolving []
+accel_constants Gcd.Consts extends toNatFix : NatFix.Consts
+  [Nat.gcd._unary, Nat.mod_lt, Nat.zero_lt_of_ne_zero] resolving []
+accel_constants Bitwise.Consts extends toNatFix : NatFix.Consts, toDecideConsts : Decide.DecideConsts
+  [Nat.bitwise._unary, Nat.bitwise_rec_lemma] resolving [Decidable.decide]
+accel_constants Bitwise.LandConsts extends toBitwise : Bitwise.Consts [Bool.and] resolving []
+accel_constants Bitwise.LorConsts extends toBitwise : Bitwise.Consts [Bool.or] resolving []
+accel_constants Bitwise.XorConsts extends toBitwise : Bitwise.Consts
+  [bne, instBEqOfDecidableEq] resolving []
 
 namespace FExpr
 
@@ -47,39 +34,17 @@ namespace FExpr
 protected def Nat.pred (pos : Nat) (x : FExpr) : FExpr :=
   .app (.const pos #[]) x
 
-@[fexpr_unfold]
-protected def Nat.modCore (C : Mod.Consts) (x y : FExpr) : FExpr :=
-  .appList (.const C.Nat_modCore #[]) [x, y]
+variable (M : Mod.Consts) (G : Gcd.Consts) (B : Bitwise.Consts)
+  (A : Bitwise.LandConsts) (O : Bitwise.LorConsts) (X : Bitwise.XorConsts)
 
-@[fexpr_unfold]
-protected def Nat.mod_lt (C : Gcd.Consts) (x y h : FExpr) : FExpr :=
-  .appList (.const C.Nat_mod_lt #[]) [x, y, h]
-
-@[fexpr_unfold]
-protected def Nat.zero_lt_of_ne_zero (C : Gcd.Consts) (a h : FExpr) : FExpr :=
-  .appList (.const C.Nat_zero_lt_of_ne_zero #[]) [a, h]
-
-@[fexpr_unfold]
-protected def Nat.bitwise_rec_lemma (C : Bitwise.Consts) (n h : FExpr) : FExpr :=
-  .appList (.const C.Nat_bitwise_rec_lemma #[]) [n, h]
-
-@[fexpr_unfold]
-protected def Bool.and (C : Bitwise.LandConsts) : FExpr :=
-  .const C.Bool_and #[]
-
-@[fexpr_unfold]
-protected def Bool.or (C : Bitwise.LorConsts) : FExpr :=
-  .const C.Bool_or #[]
-
-/-- `bne` at `Type` -/
-@[fexpr_unfold]
-protected def bne (C : Bitwise.XorConsts) (α inst : FExpr) : FExpr :=
-  .appList (.const C.bne #[.zero]) [α, inst]
-
-/-- `instBEqOfDecidableEq` at `Type` -/
-@[fexpr_unfold]
-protected def instBEqOfDecidableEq (C : Bitwise.XorConsts) (α d : FExpr) : FExpr :=
-  .appList (.const C.instBEqOfDecidableEq #[.zero]) [α, d]
+accel_builder Nat.modCore in M (x y)
+accel_builder Nat.mod_lt in G (x y h)
+accel_builder Nat.zero_lt_of_ne_zero in G (a h)
+accel_builder Nat.bitwise_rec_lemma in B (n h)
+accel_builder Bool.and in A ()
+accel_builder Bool.or in O ()
+accel_builder bne in X (α inst)
+accel_builder instBEqOfDecidableEq in X (α d)
 
 end FExpr
 
@@ -150,27 +115,23 @@ end
 
 namespace Div
 
-structure Consts extends toFuel : Fuel.Consts where
-  protected Nat_div_go : Nat
+accel_constants Consts extends toFuel : Fuel.Consts [Nat.div.go] resolving []
 
 instance : CoeOut Consts Fuel.Consts := ⟨Consts.toFuel⟩
-
-def Consts.resolve (t : Table) : Except Failure Consts := do
-  pure { toFuel := ← Fuel.Consts.resolve t, Nat_div_go := ← t.const ``Nat.div.go }
 
 variable (F : FEnv) (C : Consts) (hints : PArray Export.Hints)
 
 def fuelRec (pos : Nat) : Fuel.Rec where
-  pos := C.Nat_div_go
+  pos := C.«Nat.div.go»
   entry := op₂ pos
-  step := succ C.Nat_
-  base _ := zero C.Nat_
+  step := succ C.Nat
+  base _ := zero C.Nat
 
 def verify (hd : Decide.DecLe F C) (pos : Nat) (sub : NatOp F Nat.sub) :
     EIO Failure (NatOp F Nat.div) := do
   let ⟨hop⟩ ← constDef F pos
   let ⟨h⟩ ← Fuel.verify F C hints hd (fuelRec C pos) sub (f := HDiv.hDiv) (by simulate_fuel Nat.div)
-  pure ⟨C.Nat_, pos, NatOpSpec.ofFEq h.natSpec hop h.eq⟩
+  pure ⟨C.Nat, pos, NatOpSpec.ofFEq h.natSpec hop h.eq⟩
 
 end Div
 
@@ -178,16 +139,10 @@ namespace Mod
 
 instance : CoeOut Consts Fuel.Consts := ⟨Consts.toFuel⟩
 
-def Consts.resolve (t : Table) : Except Failure Consts := do
-  pure {
-    toFuel := ← Fuel.Consts.resolve t
-    Nat_modCore := ← t.const ``Nat.modCore
-    Nat_modCore_go := ← t.const ``Nat.modCore.go }
-
 variable (F : FEnv) (C : Consts) (hints : PArray Export.Hints)
 
 def fuelRec : Fuel.Rec where
-  pos := C.Nat_modCore_go
+  pos := C.«Nat.modCore.go»
   entry := FExpr.Nat.modCore C
   step r := r
   base x := x
@@ -204,18 +159,11 @@ namespace Gcd
 
 instance : CoeOut Consts NatFix.Consts := ⟨Consts.toNatFix⟩
 
-def Consts.resolve (t : Table) : Except Failure Consts := do
-  pure {
-    toNatFix := ← NatFix.Consts.resolve t
-    Nat_gcd__unary := ← t.const ``Nat.gcd._unary
-    Nat_mod_lt := ← t.const ``Nat.mod_lt
-    Nat_zero_lt_of_ne_zero := ← t.const ``Nat.zero_lt_of_ne_zero }
-
 variable (F : FEnv) (C : Consts)
 
 /-- The functional `G` of `Nat.gcd._unary = WellFounded.Nat.fix h G` -/
 def functional : Except Failure FExpr :=
-  match F[C.Nat_gcd__unary]? with
+  match F[C.«Nat.gcd._unary»]? with
   | some (.def 0 _ (.appList (.const _ _) [_, _, _, G])) => pure G
   | _ => throw .internal
 
@@ -224,9 +172,9 @@ variable (hints : PArray Export.Hints)
 def verify (hd : Decide.DecEqNat F C) (hdb : Decide.DecEqBool F C) (pos : Nat)
     (beq : BoolOp F Nat.beq) (mod : NatOp F Nat.mod) :
     EIO Failure (NatOp F Nat.gcd) := do
-  let ⟨hn⟩ ← natAt F C.Nat_
-  let ⟨hbeq⟩ ← beq.at F C.Nat_ C.Bool_
-  let ⟨hmod⟩ ← mod.at F C.Nat_
+  let ⟨hn⟩ ← natAt F C.Nat
+  let ⟨hbeq⟩ ← beq.at F C.Nat C.Bool
+  let ⟨hmod⟩ ← mod.at F C.Nat
   let ⟨hop⟩ ← constDef F pos
   let ⟨hf⟩ ← Fuel.check F C hints
   let ⟨hfix⟩ ← NatFix.check F C hints beq.pos
@@ -241,36 +189,17 @@ instance : CoeOut Consts NatFix.Consts := ⟨Consts.toNatFix⟩
 
 instance : CoeOut Consts Decide.DecideConsts := ⟨Consts.toDecideConsts⟩
 
-def Consts.resolve (t : Table) : Except Failure Consts := do
-  pure {
-    toNatFix := ← NatFix.Consts.resolve t
-    Decidable_decide := ← t.const ``Decidable.decide
-    Nat_bitwise__unary := ← t.const ``Nat.bitwise._unary
-    Nat_bitwise_rec_lemma := ← t.const ``Nat.bitwise_rec_lemma }
-
 instance : CoeOut LandConsts Consts := ⟨LandConsts.toBitwise⟩
-
-def LandConsts.resolve (t : Table) : Except Failure LandConsts := do
-  pure { toBitwise := ← Consts.resolve t, Bool_and := ← t.const ``Bool.and }
 
 instance : CoeOut LorConsts Consts := ⟨LorConsts.toBitwise⟩
 
-def LorConsts.resolve (t : Table) : Except Failure LorConsts := do
-  pure { toBitwise := ← Consts.resolve t, Bool_or := ← t.const ``Bool.or }
-
 instance : CoeOut XorConsts Consts := ⟨XorConsts.toBitwise⟩
-
-def XorConsts.resolve (t : Table) : Except Failure XorConsts := do
-  pure {
-    toBitwise := ← Consts.resolve t
-    bne := ← t.const ``bne
-    instBEqOfDecidableEq := ← t.const ``instBEqOfDecidableEq }
 
 variable (F : FEnv) (C : Consts)
 
 /-- The functional `fun f => G f` of `Nat.bitwise._unary = fun f => WellFounded.Nat.fix h (G f)` -/
 def functional : Except Failure FExpr :=
-  match F[C.Nat_bitwise__unary]? with
+  match F[C.«Nat.bitwise._unary»]? with
   | some (.def 0 _ (.lam t (.appList (.const _ _) [_, _, _, G]))) => pure (.lam t G)
   | _ => throw .internal
 
@@ -281,11 +210,11 @@ def verify (f : FExpr) (fl : Bool → Bool → Bool) (hd : Decide.DecEqNat F C)
     (beq : BoolOp F Nat.beq) (mod : NatOp F Nat.mod) (div : NatOp F Nat.div)
     (add : NatOp F Nat.add) :
     EIO Failure (NatOp F (Nat.bitwise fl)) := do
-  let ⟨hn⟩ ← natAt F C.Nat_
-  let ⟨hbeq⟩ ← beq.at F C.Nat_ C.Bool_
-  let ⟨hmod⟩ ← mod.at F C.Nat_
-  let ⟨hdiv⟩ ← div.at F C.Nat_
-  let ⟨hadd⟩ ← add.at F C.Nat_
+  let ⟨hn⟩ ← natAt F C.Nat
+  let ⟨hbeq⟩ ← beq.at F C.Nat C.Bool
+  let ⟨hmod⟩ ← mod.at F C.Nat
+  let ⟨hdiv⟩ ← div.at F C.Nat
+  let ⟨hadd⟩ ← add.at F C.Nat
   let ⟨hop⟩ ← constDef F pos
   let ⟨hf⟩ ← Fuel.check F C hints
   let ⟨hfix⟩ ← NatFix.check F C hints beq.pos
@@ -315,8 +244,8 @@ def verifyXor (C : XorConsts) (hints : PArray Export.Hints) (hd : Decide.DecEqNa
     (add : NatOp F Nat.add) :
     EIO Failure (NatOp F Nat.xor) :=
   verify F C hints
-    (FExpr.bne C (bool C.Bool_)
-      (FExpr.instBEqOfDecidableEq C (bool C.Bool_) (.const C.instDecidableEqBool #[])))
+    (FExpr.bne C (bool C.Bool)
+      (FExpr.instBEqOfDecidableEq C (bool C.Bool) (.const C.instDecidableEqBool #[])))
     bne hd hdb hde pos beq mod div add
 
 end Bitwise

@@ -132,7 +132,7 @@ elab "verify_guard% " id:ident : term <= expected => do
   let #[_, cond, _, yes, no] := rhs.getAppArgs | throwError "expected a conditional"
   unless rhs.isAppOf ``ite && cond.isAppOf ``LE.le && cond.appArg! == pat &&
       cond.appFn!.appArg! == arg do throwError "expected a comparison against the successor"
-  let p ← `(C.Nat_)
+  let p ← `(C.Nat)
   let ty ← `(FExpr.nat $p)
   let x ← free 0
   let y ← free 1
@@ -156,7 +156,7 @@ elab "verify_guard% " id:ident : term <= expected => do
   let branches ← #[("honTrue", prop, yes), ("honFalse", ← `(FExpr.Not C $prop), no)].mapM
     fun (side, t, e) => do branchChecks side ctx ty t (← branch x e)
   let checks := checks ++ (branches.map (·[0]!)) ++ (branches.map (·[1]!))
-  let body ← checked checks (← `(pure ⟨C.Nat_, pos,
+  let body ← checked checks (← `(pure ⟨C.Nat, pos,
     NatOpSpec.ofFEq (f := HMod.hMod) hr.natSpec hop fun _ _ hF hE a b => by
       simulate_guard $id⟩))
   elabTerm body expected
@@ -166,7 +166,7 @@ abbrev Ref := Nat → TermElabM Term
 def bound (i : Nat) : Ref := fun d => `(FExpr.bvar $(quote (i + d)))
 
 def decideEq (x y : Term) : TermElabM Term :=
-  `(FExpr.Decidable.decide C (FExpr.Eq C (FExpr.nat C.Nat_) $x $y)
+  `(FExpr.Decidable.decide C (FExpr.Eq C (FExpr.nat C.Nat) $x $y)
     (FExpr.instDecidableEqNat C $x $y))
 
 structure FixBody where
@@ -189,7 +189,7 @@ def FixBody.decrease (b : FixBody) (x y h : Term) : TermElabM Term := do
   | _ => throwError "unsupported recursive argument: {b.call}"
 
 def FixBody.next (b : FixBody) (x y : Term) : TermElabM Term := do
-  let arg := literal b.fn (← `(C.Nat_)) #[x, y] false
+  let arg := literal b.fn (← `(C.Nat)) #[x, y] false
   `(NatFix.pair C $(← arg b.call.appFn!.appArg!) $(← arg b.call.appArg!))
 
 structure Scope where
@@ -217,29 +217,29 @@ partial def FixBody.encode (b : FixBody) (s : Scope) (d : Nat) (e : Lean.Expr) :
     if ty.isConstOf ``Bool then return ← `(NatFix.ifTrue C $(← visit a) $u $v)
     let m ← visit a
     let n ← visit c
-    return ← `(NatFix.cdite C (FExpr.Eq C (FExpr.nat C.Nat_) $m $n)
+    return ← `(NatFix.cdite C (FExpr.Eq C (FExpr.nat C.Nat) $m $n)
       (FExpr.instDecidableEqNat C $m $n) $u $v)
   if e.getAppFn.isBVar && e.isApp then
     let some f := s.param | throwError "missing function parameter"
     return ← `(FExpr.appList $f [$(← visit e.appFn!.appArg!), $(← visit e.appArg!)])
   if e.isConstOf ``Bool.true || e.isConstOf ``Bool.false then
-    return ← `(FExpr.boolLit C.Bool_ $(mkIdent e.constName!))
+    return ← `(FExpr.boolLit C.Bool $(mkIdent e.constName!))
   if e.isAppOf ``Decidable.decide then
     let some (_, a, c) := e.appFn!.appArg!.eq? | throwError "expected decidable equality"
     return ← decideEq (← visit a) (← visit c)
   if operation e == ``Nat.add then
     return ← `(FExpr.op₂ add.pos $(← visit e.appFn!.appArg!) $(← visit e.appArg!))
-  literal b.fn (← `(C.Nat_)) #[x, y] false e
+  literal b.fn (← `(C.Nat)) #[x, y] false e
 
 def FixBody.lam (b : FixBody) (param : Option Term) : TermElabM Term := do
   let s : Scope := ⟨bound 2, bound 1, bound 0, fun d => bound 0 (d - 1), param⟩
   let body ← b.encode s 0 b.rhs
-  `(FExpr.lam (FExpr.nat C.Nat_) (.lam (FExpr.nat C.Nat_)
+  `(FExpr.lam (FExpr.nat C.Nat) (.lam (FExpr.nat C.Nat)
     (.lam (NatFix.recTy C (NatFix.pair C (.bvar 2) (.bvar 1))) $body)))
 
 def FixBody.checks (b : FixBody) (ctx : Array Term) (param : Option Term) :
     TermElabM Checks := do
-  let ty ← `(FExpr.nat C.Nat_)
+  let ty ← `(FExpr.nat C.Nat)
   let x ← free ctx.size
   let y ← free (ctx.size + 1)
   let r ← free (ctx.size + 2)
@@ -248,7 +248,7 @@ def FixBody.checks (b : FixBody) (ctx : Array Term) (param : Option Term) :
   let ctx := ctx ++ #[ty, ty, ← `(NatFix.recTy C (NatFix.pair C $x $y))]
   let app ← `(NatFix.app₃ $(← b.lam param) $x $y $r)
   let body ← b.encode s 0 b.rhs
-  let neg (v : Term) := `(FExpr.Not C (FExpr.Eq C $ty $v (.natLit C.Nat_ 0)))
+  let neg (v : Term) := `(FExpr.Not C (FExpr.Eq C $ty $v (.natLit C.Nat 0)))
   let prop ← neg x
   let lam ← `(FExpr.lam $prop $(← b.encode s 1 b.rhs.appArg!))
   let h ← free ctx.size
@@ -263,10 +263,10 @@ def FixBody.checks (b : FixBody) (ctx : Array Term) (param : Option Term) :
     (`hrecLemmaType, ← rule #[ty, ty, ← neg m] lt (← b.decrease m n (← free 2)))]
 
 def boolFunction (body : Term) : TermElabM Term := do
-  let ty ← `(FExpr.bool C.Bool_)
+  let ty ← `(FExpr.bool C.Bool)
   let eval (x y : Term) := do
-    let lhs ← `(FExpr.appList f [.boolLit C.Bool_ $x, .boolLit C.Bool_ $y])
-    rule #[] ty lhs (← `(FExpr.boolLit C.Bool_ (fl $x $y)))
+    let lhs ← `(FExpr.appList f [.boolLit C.Bool $x, .boolLit C.Bool $y])
+    rule #[] ty lhs (← `(FExpr.boolLit C.Bool (fl $x $y)))
   let mut table := #[]
   for x in #[false, true] do
     for y in #[false, true] do
@@ -285,20 +285,20 @@ elab "verify_fix% " id:ident g:term:max : term <= expected => do
   let (lhs, rhs) ← withoutExporting do equation (← definingEquation fn)
   unless rhs.isAppOf ``ite do throwError "expected a zero test: {rhs}"
   let b : FixBody := ⟨fn, rhs, ← recursiveCall fn rhs, lhs.getAppNumArgs == 3⟩
-  let ty ← `(FExpr.bool C.Bool_)
+  let ty ← `(FExpr.bool C.Bool)
   let arr ← `(FExpr.forallE $ty (.forallE $ty $ty))
   let param ← if b.param then some <$> free 0 else pure none
   let mut checks ← b.checks (if b.param then #[arr] else #[]) param
-  let mut result ← `(pure ⟨C.Nat_, pos, NatOpSpec.ofFEq hn hop fun _ _ hF hE =>
+  let mut result ← `(pure ⟨C.Nat, pos, NatOpSpec.ofFEq hn hop fun _ _ hF hE =>
     hfix.fixEval hF hE hn hf hdb hbeq fix (by simulate_fix $id)⟩)
   if b.param then
-    let nat ← `(FExpr.nat C.Nat_)
+    let nat ← `(FExpr.nat C.Nat)
     let x ← free 0
     let y ← free 1
     checks := checks ++ #[
       (`hfApp, ← rule #[arr, ty, ty] ty (← `(FExpr.appList $x [$y, .fvar 2]))),
       (`hdecideCongr, ← rule #[nat, nat] ty (← decideEq x y)),
-      (`haddCongr, ← `(LiteralRec.opCongr C.Nat_ add.pos)),
+      (`haddCongr, ← `(LiteralRec.opCongr C.Nat add.pos)),
       (`hfType, ← rule #[] arr (← `(f)))]
     result ← boolFunction result
   let actual ← if b.param then some <$> `(f) else pure none

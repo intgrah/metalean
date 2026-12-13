@@ -19,11 +19,9 @@ open Frontend (Failure Table)
 
 namespace Decide.Inductive.EqNat
 
-structure Consts extends toEqNatConsts : Decide.EqNatConsts, toBoolConsts : Decide.BoolConsts where
-  protected Nat_beq : Nat
-  protected Nat_decEq_match_1 : Nat
-  protected Nat_eq_of_beq_eq_true : Nat
-  protected Nat_ne_of_beq_eq_false : Nat
+set_option linter.auxLemma false in
+accel_constants Consts extends toEqNatConsts : Decide.EqNatConsts, toBoolConsts : Decide.BoolConsts
+  [Nat.beq, Nat.decEq.match_1, Nat.eq_of_beq_eq_true, Nat.ne_of_beq_eq_false]
 
 instance : CoeOut Consts Decide.EqNatConsts := ⟨Consts.toEqNatConsts⟩
 
@@ -33,13 +31,8 @@ namespace FExpr
 
 variable (C : Decide.Inductive.EqNat.Consts)
 
-@[fexpr_unfold]
-protected def Nat.eq_of_beq_eq_true (a b : FExpr) : FExpr :=
-  op₂ C.Nat_eq_of_beq_eq_true a b
-
-@[fexpr_unfold]
-protected def Nat.ne_of_beq_eq_false (a b : FExpr) : FExpr :=
-  op₂ C.Nat_ne_of_beq_eq_false a b
+accel_builder Nat.eq_of_beq_eq_true in C (a b)
+accel_builder Nat.ne_of_beq_eq_false in C (a b)
 
 end FExpr
 
@@ -49,67 +42,67 @@ variable (F : FEnv) (hints : PArray Export.Hints) (C : Consts)
 
 @[fexpr_unfold]
 def decEqMatch (P β yes no : FExpr) : FExpr :=
-  let motive := .lam (bool C.Bool_) (FExpr.Decidable C P)
-  let onTrue := .lam (FExpr.Eq C (bool C.Bool_) β (boolLit C.Bool_ true))
+  let motive := .lam (bool C.Bool) (FExpr.Decidable C P)
+  let onTrue := .lam (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true))
     (FExpr.Decidable.ofBool C true P (.app yes (.bvar 0)))
-  let onFalse := .lam (FExpr.Eq C (bool C.Bool_) β (boolLit C.Bool_ false))
+  let onFalse := .lam (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool false))
     (FExpr.Decidable.ofBool C false P (.app no (.bvar 0)))
-  .appList (.const C.Nat_decEq_match_1 #[.succ .zero]) [motive, β, onTrue, onFalse]
+  .appList (.const C.«Nat.decEq.match_1» #[.succ .zero]) [motive, β, onTrue, onFalse]
 
 def propType : Schema :=
-  schema% (y : nat C.Nat_) (x : nat C.Nat_) ⊢ FExpr.Eq C (nat C.Nat_) y x : prop
+  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢ FExpr.Eq C (nat C.Nat) y x : prop
 
 def unfold : Schema :=
-  schema% (y : nat C.Nat_) (x : nat C.Nat_) ⊢
+  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
     FExpr.instDecidableEqNat C y x ≡
-      decEqMatch C (FExpr.Eq C (nat C.Nat_) y x) (op₂ C.Nat_beq y x)
+      decEqMatch C (FExpr.Eq C (nat C.Nat) y x) (op₂ C.«Nat.beq» y x)
         (FExpr.Nat.eq_of_beq_eq_true C y x) (FExpr.Nat.ne_of_beq_eq_false C y x) :
-    FExpr.Decidable C (FExpr.Eq C (nat C.Nat_) y x)
+    FExpr.Decidable C (FExpr.Eq C (nat C.Nat) y x)
 
 def yesType : Schema :=
-  schema% (y : nat C.Nat_) (x : nat C.Nat_) ⊢
+  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
     FExpr.Nat.eq_of_beq_eq_true C y x :
-    FExpr.Eq C (bool C.Bool_) (op₂ C.Nat_beq y x) (boolLit C.Bool_ true) ⟶
-      FExpr.Eq C (nat C.Nat_) y x
+    FExpr.Eq C (bool C.Bool) (op₂ C.«Nat.beq» y x) (boolLit C.Bool true) ⟶
+      FExpr.Eq C (nat C.Nat) y x
 
 def noType : Schema :=
-  schema% (y : nat C.Nat_) (x : nat C.Nat_) ⊢
+  schema% (y : nat C.Nat) (x : nat C.Nat) ⊢
     FExpr.Nat.ne_of_beq_eq_false C y x :
-    FExpr.Eq C (bool C.Bool_) (op₂ C.Nat_beq y x) (boolLit C.Bool_ false) ⟶
-      FExpr.Not C (FExpr.Eq C (nat C.Nat_) y x)
+    FExpr.Eq C (bool C.Bool) (op₂ C.«Nat.beq» y x) (boolLit C.Bool false) ⟶
+      FExpr.Not C (FExpr.Eq C (nat C.Nat) y x)
 
 def yesCongr : Schema :=
-  schema% (y : nat C.Nat_) (x : nat C.Nat_) (β : bool C.Bool_) ⊢
-    (FExpr.Eq C (bool C.Bool_) β (boolLit C.Bool_ true) ⟶ FExpr.Eq C (nat C.Nat_) y x) : prop
+  schema% (y : nat C.Nat) (x : nat C.Nat) (β : bool C.Bool) ⊢
+    (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true) ⟶ FExpr.Eq C (nat C.Nat) y x) : prop
 
 def noCongr : Schema :=
-  schema% (y : nat C.Nat_) (x : nat C.Nat_) (β : bool C.Bool_) ⊢
-    (FExpr.Eq C (bool C.Bool_) β (boolLit C.Bool_ false) ⟶
-      FExpr.Not C (FExpr.Eq C (nat C.Nat_) y x)) :
+  schema% (y : nat C.Nat) (x : nat C.Nat) (β : bool C.Bool) ⊢
+    (FExpr.Eq C (bool C.Bool) β (boolLit C.Bool false) ⟶
+      FExpr.Not C (FExpr.Eq C (nat C.Nat) y x)) :
     prop
 
 def decideCongr : Schema :=
-  schema% (P : prop) (β : bool C.Bool_)
-      (yes : FExpr.Eq C (bool C.Bool_) β (boolLit C.Bool_ true) ⟶ P)
-      (no : FExpr.Eq C (bool C.Bool_) β (boolLit C.Bool_ false) ⟶ FExpr.Not C P) ⊢
+  schema% (P : prop) (β : bool C.Bool)
+      (yes : FExpr.Eq C (bool C.Bool) β (boolLit C.Bool true) ⟶ P)
+      (no : FExpr.Eq C (bool C.Bool) β (boolLit C.Bool false) ⟶ FExpr.Not C P) ⊢
     decEqMatch C P β yes no : FExpr.Decidable C P
 
 def decideLit (v : Bool) : Schema :=
   schema% (P : prop)
-      (yes : FExpr.Eq C (bool C.Bool_) (boolLit C.Bool_ v) (boolLit C.Bool_ true) ⟶ P)
-      (no : FExpr.Eq C (bool C.Bool_) (boolLit C.Bool_ v) (boolLit C.Bool_ false) ⟶
+      (yes : FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true) ⟶ P)
+      (no : FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool false) ⟶
         FExpr.Not C P) ⊢
-    decEqMatch C P (boolLit C.Bool_ v) yes no ≡
+    decEqMatch C P (boolLit C.Bool v) yes no ≡
       FExpr.Decidable.ofBool C v P
-        (.app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool_) (boolLit C.Bool_ v))) :
+        (.app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool) (boolLit C.Bool v))) :
     FExpr.Decidable C P
 
 def proofType (v : Bool) : Schema :=
   schema% (P : prop)
-      (yes : FExpr.Eq C (bool C.Bool_) (boolLit C.Bool_ v) (boolLit C.Bool_ true) ⟶ P)
-      (no : FExpr.Eq C (bool C.Bool_) (boolLit C.Bool_ v) (boolLit C.Bool_ false) ⟶
+      (yes : FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true) ⟶ P)
+      (no : FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool false) ⟶
         FExpr.Not C P) ⊢
-    .app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool_) (boolLit C.Bool_ v)) :
+    .app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool) (boolLit C.Bool v)) :
     cond v P (FExpr.Not C P)
 
 structure Spec : Prop where
@@ -141,15 +134,15 @@ variable {F C} {ζ : Sigs} {E : Env ζ}
 theorem Spec.lit (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     {P yes no : FExpr} (v : Bool) (hP : FEq E P P prop)
     (hyes : FEq E yes yes
-      (FExpr.Eq C (bool C.Bool_) (boolLit C.Bool_ v) (boolLit C.Bool_ true) ⟶ P))
+      (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true) ⟶ P))
     (hno : FEq E no no
-      (FExpr.Eq C (bool C.Bool_) (boolLit C.Bool_ v) (boolLit C.Bool_ false) ⟶ FExpr.Not C P)) :
-    FEq E (decEqMatch C P (boolLit C.Bool_ v) yes no)
+      (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool false) ⟶ FExpr.Not C P)) :
+    FEq E (decEqMatch C P (boolLit C.Bool v) yes no)
       (FExpr.Decidable.ofBool C v P
-        (.app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool_) (boolLit C.Bool_ v))))
+        (.app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool) (boolLit C.Bool v))))
       (FExpr.Decidable C P) ∧
-    FEq E (.app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool_) (boolLit C.Bool_ v)))
-      (.app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool_) (boolLit C.Bool_ v)))
+    FEq E (.app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool) (boolLit C.Bool v)))
+      (.app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool) (boolLit C.Bool v)))
       (cond v P (FExpr.Not C P)) := by
   have hd := h.decideLit v
   have hp := h.proofType v
@@ -159,46 +152,46 @@ theorem Spec.lit (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     exact ⟨c, hty⟩
 
 theorem Spec.eval (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
-    (hn : NatSpec F C.Nat_) (hbeq : BoolOpSpec F C.Nat_ C.Bool_ C.Nat_beq Nat.beq) (a b : Nat) :
-    FEq E (FExpr.Eq C (nat C.Nat_) (.natLit C.Nat_ a) (.natLit C.Nat_ b))
-      (FExpr.Eq C (nat C.Nat_) (.natLit C.Nat_ a) (.natLit C.Nat_ b)) prop ∧
+    (hn : NatSpec F C.Nat) (hbeq : BoolOpSpec F C.Nat C.Bool C.«Nat.beq» Nat.beq) (a b : Nat) :
+    FEq E (FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b))
+      (FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b)) prop ∧
     ∃ p : FExpr,
-      FEq E (FExpr.instDecidableEqNat C (.natLit C.Nat_ a) (.natLit C.Nat_ b))
-        (FExpr.Decidable.ofBool C (Nat.beq a b) (FExpr.Eq C (nat C.Nat_) (.natLit C.Nat_ a) (.natLit C.Nat_ b))
+      FEq E (FExpr.instDecidableEqNat C (.natLit C.Nat a) (.natLit C.Nat b))
+        (FExpr.Decidable.ofBool C (Nat.beq a b) (FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b))
           p)
-        (FExpr.Decidable C (FExpr.Eq C (nat C.Nat_) (.natLit C.Nat_ a) (.natLit C.Nat_ b))) ∧
-      FEq E p p (cond (Nat.beq a b) (FExpr.Eq C (nat C.Nat_) (.natLit C.Nat_ a) (.natLit C.Nat_ b))
-        (FExpr.Not C (FExpr.Eq C (nat C.Nat_) (.natLit C.Nat_ a) (.natLit C.Nat_ b)))) := by
+        (FExpr.Decidable C (FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b))) ∧
+      FEq E p p (cond (Nat.beq a b) (FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b))
+        (FExpr.Not C (FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b)))) := by
   have hA := FEq.natLit hF hn a
   have hB := FEq.natLit hF hn b
   have hβ := FEq.boolOp hF hE hn hbeq a b
-  schema_have hP := h.propType EqNat.propType #[.natLit C.Nat_ a, .natLit C.Nat_ b] #[.natLit C.Nat_ a, .natLit C.Nat_ b]
+  schema_have hP := h.propType EqNat.propType #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
     using hA, hB
-  schema_have hyes := h.yesType EqNat.yesType #[.natLit C.Nat_ a, .natLit C.Nat_ b] #[.natLit C.Nat_ a, .natLit C.Nat_ b]
+  schema_have hyes := h.yesType EqNat.yesType #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
     using hA, hB
-  schema_have hno := h.noType EqNat.noType #[.natLit C.Nat_ a, .natLit C.Nat_ b] #[.natLit C.Nat_ a, .natLit C.Nat_ b]
+  schema_have hno := h.noType EqNat.noType #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
     using hA, hB
   schema_have hyesT := h.yesCongr EqNat.yesCongr
-    #[.natLit C.Nat_ a, .natLit C.Nat_ b, op₂ C.Nat_beq (.natLit C.Nat_ a) (.natLit C.Nat_ b)]
-    #[.natLit C.Nat_ a, .natLit C.Nat_ b, boolLit C.Bool_ (Nat.beq a b)] using hA, hB, hβ
+    #[.natLit C.Nat a, .natLit C.Nat b, op₂ C.«Nat.beq» (.natLit C.Nat a) (.natLit C.Nat b)]
+    #[.natLit C.Nat a, .natLit C.Nat b, boolLit C.Bool (Nat.beq a b)] using hA, hB, hβ
   schema_have hnoT := h.noCongr EqNat.noCongr
-    #[.natLit C.Nat_ a, .natLit C.Nat_ b, op₂ C.Nat_beq (.natLit C.Nat_ a) (.natLit C.Nat_ b)]
-    #[.natLit C.Nat_ a, .natLit C.Nat_ b, boolLit C.Bool_ (Nat.beq a b)] using hA, hB, hβ
-  schema_have c₁ := h.unfold EqNat.unfold #[.natLit C.Nat_ a, .natLit C.Nat_ b] #[.natLit C.Nat_ a, .natLit C.Nat_ b]
+    #[.natLit C.Nat a, .natLit C.Nat b, op₂ C.«Nat.beq» (.natLit C.Nat a) (.natLit C.Nat b)]
+    #[.natLit C.Nat a, .natLit C.Nat b, boolLit C.Bool (Nat.beq a b)] using hA, hB, hβ
+  schema_have c₁ := h.unfold EqNat.unfold #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
     using hA, hB
   schema_have c₂ := h.decideCongr EqNat.decideCongr
-    #[FExpr.Eq C (nat C.Nat_) (.natLit C.Nat_ a) (.natLit C.Nat_ b), op₂ C.Nat_beq (.natLit C.Nat_ a) (.natLit C.Nat_ b),
-      FExpr.Nat.eq_of_beq_eq_true C (.natLit C.Nat_ a) (.natLit C.Nat_ b),
-      FExpr.Nat.ne_of_beq_eq_false C (.natLit C.Nat_ a) (.natLit C.Nat_ b)]
-    #[FExpr.Eq C (nat C.Nat_) (.natLit C.Nat_ a) (.natLit C.Nat_ b), boolLit C.Bool_ (Nat.beq a b),
-      FExpr.Nat.eq_of_beq_eq_true C (.natLit C.Nat_ a) (.natLit C.Nat_ b),
-      FExpr.Nat.ne_of_beq_eq_false C (.natLit C.Nat_ a) (.natLit C.Nat_ b)]
+    #[FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b), op₂ C.«Nat.beq» (.natLit C.Nat a) (.natLit C.Nat b),
+      FExpr.Nat.eq_of_beq_eq_true C (.natLit C.Nat a) (.natLit C.Nat b),
+      FExpr.Nat.ne_of_beq_eq_false C (.natLit C.Nat a) (.natLit C.Nat b)]
+    #[FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat b), boolLit C.Bool (Nat.beq a b),
+      FExpr.Nat.eq_of_beq_eq_true C (.natLit C.Nat a) (.natLit C.Nat b),
+      FExpr.Nat.ne_of_beq_eq_false C (.natLit C.Nat a) (.natLit C.Nat b)]
     using hP, hβ, hyes, hno
   have ⟨c₃, hp⟩ := h.lit hF hE (Nat.beq a b) hP (hyes.conv hyesT) (hno.conv hnoT)
   exact ⟨hP, _, c₁.trans (c₂.trans c₃), hp⟩
 
-theorem Spec.decEqNat (h : Spec F C) (hd : Dite.Spec F C) (hn : NatSpec F C.Nat_)
-    (hbeq : BoolOpSpec F C.Nat_ C.Bool_ C.Nat_beq Nat.beq) :
+theorem Spec.decEqNat (h : Spec F C) (hd : Dite.Spec F C) (hn : NatSpec F C.Nat)
+    (hbeq : BoolOpSpec F C.Nat C.Bool C.«Nat.beq» Nat.beq) :
     DecEqNat F C.toEqNatConsts := by
   intro a b _ _ hF hE _ _ ht he
   have ⟨hP, p, hdec, hp⟩ := h.eval hF hE hn hbeq a b
@@ -212,14 +205,14 @@ def verifyDecEqNat (D : Decide.EqNatConsts) (t : Table) (beq : BoolOp F Nat.beq)
     EIO Failure (PLift (DecEqNat F D)) := do
   let ⟨hn⟩ ← D.natSpec F
   let C : EqNat.Consts := { D with
-    Bool_ := beq.bool
-    Nat_beq := beq.pos
-    Nat_decEq_match_1 := ← t.const `Nat.decEq.match_1
-    Nat_eq_of_beq_eq_true := ← t.const ``Nat.eq_of_beq_eq_true
-    Nat_ne_of_beq_eq_false := ← t.const ``Nat.ne_of_beq_eq_false }
+    Bool := beq.bool
+    «Nat.beq» := beq.pos
+    «Nat.decEq.match_1» := ← t.const `Nat.decEq.match_1
+    «Nat.eq_of_beq_eq_true» := ← t.const ``Nat.eq_of_beq_eq_true
+    «Nat.ne_of_beq_eq_false» := ← t.const ``Nat.ne_of_beq_eq_false }
   let ⟨h⟩ ← EqNat.check F hints C
   let ⟨hd⟩ ← Dite.check F hints C
-  let ⟨hbeq⟩ ← beq.at F C.Nat_ C.Bool_
+  let ⟨hbeq⟩ ← beq.at F C.Nat C.Bool
   pure ⟨h.decEqNat hd hn hbeq⟩
 
 end Decide.Inductive

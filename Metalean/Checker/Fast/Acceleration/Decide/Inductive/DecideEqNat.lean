@@ -24,12 +24,12 @@ structure Consts extends toEqNat : EqNat.Consts, toDecideConsts : Decide.DecideC
 variable (F : FEnv) (hints : PArray Export.Hints) (D : Decide.DecideConsts)
 
 def congr : Schema :=
-  schema% (P : prop) (d : FExpr.Decidable D P) ⊢ FExpr.Decidable.decide D P d : bool D.Bool_
+  schema% (P : prop) (d : FExpr.Decidable D P) ⊢ FExpr.Decidable.decide D P d : bool D.Bool
 
 def lit (v : Bool) : Schema :=
   schema% (P : prop) (h : cond v P (FExpr.Not D P)) ⊢
-    FExpr.Decidable.decide D P (FExpr.Decidable.ofBool D v P h) ≡ boolLit D.Bool_ v :
-    bool D.Bool_
+    FExpr.Decidable.decide D P (FExpr.Decidable.ofBool D v P h) ≡ boolLit D.Bool v :
+    bool D.Bool
 
 structure Spec : Prop where
   congr : (congr D).Spec F
@@ -46,7 +46,7 @@ theorem Spec.reduces (h : Spec F D) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     {P d p : FExpr} (v : Bool) (hP : FEq E P P prop) :
     FEq E d (FExpr.Decidable.ofBool D v P p) (FExpr.Decidable D P) →
     FEq E p p (cond v P (FExpr.Not D P)) →
-    FEq E (FExpr.Decidable.decide D P d) (boolLit D.Bool_ v) (bool D.Bool_) := by
+    FEq E (FExpr.Decidable.decide D P d) (boolLit D.Bool v) (bool D.Bool) := by
   intro hd hp
   schema_have c₁ := h.congr DecideEqNat.congr #[P, d] #[P, FExpr.Decidable.ofBool D v P p]
     using hP, hd
@@ -56,8 +56,8 @@ theorem Spec.reduces (h : Spec F D) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     exact c₁.trans c₂
 
 theorem Spec.decideEqNat {C : Consts} (h : Spec F C.toDecideConsts)
-    (he : EqNat.Spec F C.toEqNat) (hn : NatSpec F C.Nat_)
-    (hbeq : BoolOpSpec F C.Nat_ C.Bool_ C.Nat_beq Nat.beq) :
+    (he : EqNat.Spec F C.toEqNat) (hn : NatSpec F C.Nat)
+    (hbeq : BoolOpSpec F C.Nat C.Bool C.«Nat.beq» Nat.beq) :
     DecideEqNat F C.toDecideConsts := by
   intro _ _ hF hE a b
   have ⟨hP, _, hdec, hp⟩ := he.eval hF hE hn hbeq a b
@@ -67,15 +67,16 @@ end DecideEqNat
 
 variable (F : FEnv) (hints : PArray Export.Hints)
 
+set_option linter.auxLemma false in
 def verifyDecideEqNat (D : Decide.DecideConsts) (t : Table) (beq : BoolOp F Nat.beq) :
     EIO Failure (PLift (DecideEqNat F D)) := do
   let ⟨hn⟩ ← D.natSpec F
-  let ⟨hbeq⟩ ← beq.at F D.Nat_ D.Bool_
+  let ⟨hbeq⟩ ← beq.at F D.Nat D.Bool
   let C : DecideEqNat.Consts := { D with
-    Nat_beq := beq.pos
-    Nat_decEq_match_1 := ← t.const `Nat.decEq.match_1
-    Nat_eq_of_beq_eq_true := ← t.const ``Nat.eq_of_beq_eq_true
-    Nat_ne_of_beq_eq_false := ← t.const ``Nat.ne_of_beq_eq_false }
+    «Nat.beq» := beq.pos
+    «Nat.decEq.match_1» := ← t.const ``Nat.decEq.match_1
+    «Nat.eq_of_beq_eq_true» := ← t.const ``Nat.eq_of_beq_eq_true
+    «Nat.ne_of_beq_eq_false» := ← t.const ``Nat.ne_of_beq_eq_false }
   let ⟨he⟩ ← EqNat.check F hints C.toEqNat
   let ⟨h⟩ ← DecideEqNat.check F hints D
   pure ⟨h.decideEqNat he hn hbeq⟩

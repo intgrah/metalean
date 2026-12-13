@@ -1,0 +1,109 @@
+/-
+Copyright (c) 2026 Jeremy Chen. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Jeremy Chen
+-/
+module
+
+public import Metalean.Checker.Fast.Acceleration.Base
+public import Metalean.Frontend.Table
+public meta import Lean.Elab.PreDefinition.Main
+
+public meta section
+
+namespace Metalean.Checker.Fast.Reflection
+
+open Lean Meta Elab Term Command
+
+def keyIdent (n : Name) : Ident := mkIdent (.mkSimple (n.toString (escape := false)))
+
+def index (n : Name) : CoreM (Name × Bool) := do
+  match (← getEnv).find? n with
+  | some (.ctorInfo v) => return (v.induct, true)
+  | some (.inductInfo _) => return (n, true)
+  | some _ => return (n, false)
+  | none => throwError "unknown declaration {n}"
+
+def constants (id : Ident) (parents bases : Array Ident) (names : Array Ident)
+    (inherited : Option (Array Ident)) : CommandElabM Unit := do
+  let mut fields : Array Ident := #[]
+  let mut values : Array Term := #[]
+  for name in names do
+    let (n, ind) ← liftCoreM <| index name.getId
+    let f := keyIdent n
+    unless fields.any (·.getId == f.getId) do
+      fields := fields.push f
+      values := values.push (← if ind then `((← t.ind $(quote n))) else `((← t.const $(quote n))))
+  if !parents.isEmpty then
+    elabCommand (← `(structure $id extends $[$parents:ident : $bases:ident],* where
+      $[protected $fields:ident : ℕ]*))
+  else
+    elabCommand (← `(structure $id where $[protected $fields:ident : ℕ]*))
+  if let some extra := inherited then
+    let mut keys : Array Ident := #[]
+    let mut vals : Array Term := #[]
+    if !parents.isEmpty then
+      let some parent := parents[0]? | throwUnsupportedSyntax
+      let some base := bases[0]? | throwUnsupportedSyntax
+      keys := keys.push parent
+      vals := vals.push (← `((← ($(mkIdent (base.getId ++ `resolve)) t))))
+    for e in extra do
+      let (n, ind) ← liftCoreM <| index e.getId
+      keys := keys.push (keyIdent n)
+      vals := vals.push (← if ind then `((← t.ind $(quote n))) else `((← t.const $(quote n))))
+    let allKeys := keys ++ fields
+    let allVals := vals ++ values
+    let resolve := mkIdent (id.getId ++ `resolve)
+    let body ← `(do pure { $[$allKeys:ident := $allVals],* })
+    elabCommand (← `(def $resolve:ident (t : Frontend.Table) : Except Frontend.Failure $id := $body))
+
+syntax "accel_constants " ident (" extends " (ident " : " ident),+)? " [" ident,* "]"
+  (" resolving " "[" ident,* "]")? : command
+
+elab_rules : command
+  | `(accel_constants $id $[extends $[$ps:ident : $bs:ident],*]? [$ns,*] $[resolving [$es,*]]?) =>
+    constants id (ps.getD #[]) (bs.getD #[]) ns.getElems (es.map (·.getElems))
+
+partial def level : Lean.Level → TermElabM Term
+  | .zero => `(FLevel.zero)
+  | .succ u => do `(FLevel.succ $(← level u))
+  | .max u v => do `(FLevel.max $(← level u) $(← level v))
+  | .imax u v => do `(FLevel.imax $(← level u) $(← level v))
+  | u => throwError "expected a closed universe: {u}"
+
+def constant (c : Term) (n : Name) (ls : List Lean.Level) (args : Array Term) :
+    TermElabM Term := do
+  let us ← ls.toArray.mapM level
+  let (key, _) ← index n
+  let p ← `(($c).$(keyIdent key):ident)
+  match ← getConstInfo n with
+  | .inductInfo v =>
+    unless v.numParams + v.numIndices == args.size && v.all.length == 1 do
+      throwError "expected a fully applied single inductive: {n}"
+    let ps := args.take v.numParams
+    let is := args.extract v.numParams args.size
+    `(FExpr.ind $p 0 #[$us,*] #[$ps,*] #[$is,*])
+  | .ctorInfo v =>
+    unless v.numParams + v.numFields == args.size do throwError "partial constructor: {n}"
+    let info ← getConstInfoInduct v.induct
+    unless info.all.length == 1 && (!info.isRec || v.numFields == 0) do
+      throwError "unsupported recursive constructor: {n}"
+    let ps := args.take v.numParams
+    let fs := args.extract v.numParams args.size
+    `(FExpr.ctor $p 0 $(quote v.cidx) #[$us,*] #[$ps,*] #[$fs,*] #[])
+  | .recInfo _ => throwError "unsupported recursor: {n}"
+  | .quotInfo _ => throwError "unsupported quotient: {n}"
+  | _ => `(FExpr.appList (.const $p #[$us,*]) [$args,*])
+
+elab "accel_builder " id:ident " in " c:ident " (" args:ident* ")" : command => do
+  let n := id.getId
+  let xs := args
+  let body ← liftTermElabM do
+    let info ← getConstInfo n
+    constant c n (info.levelParams.map fun _ => .succ .zero) (xs.map (fun a => (a : Term)))
+  if xs.isEmpty then
+    elabCommand (← `(@[fexpr_unfold] protected def $id : FExpr := $body))
+  else
+    elabCommand (← `(@[fexpr_unfold] protected def $id ($xs:ident* : FExpr) : FExpr := $body))
+
+end Metalean.Checker.Fast.Reflection

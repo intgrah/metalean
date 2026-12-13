@@ -24,25 +24,25 @@ variable (F : FEnv) (hints : PArray Export.Hints) (D : Decide.EqBoolConsts)
 
 def proofType (q : FExpr) : Schema :=
   schema% ⊢ q :
-    cond (β == γ) (FExpr.Eq D (bool D.Bool_) (boolLit D.Bool_ β) (boolLit D.Bool_ γ))
-      (FExpr.Not D (FExpr.Eq D (bool D.Bool_) (boolLit D.Bool_ β) (boolLit D.Bool_ γ)))
+    cond (β == γ) (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))
+      (FExpr.Not D (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ)))
 
 def reduce : Schema :=
-  schema% (h : cond (β == γ) (FExpr.Eq D (bool D.Bool_) (boolLit D.Bool_ β) (boolLit D.Bool_ γ))
-        (FExpr.Not D (FExpr.Eq D (bool D.Bool_) (boolLit D.Bool_ β) (boolLit D.Bool_ γ))))
-      (t : FExpr.Eq D (bool D.Bool_) (boolLit D.Bool_ β) (boolLit D.Bool_ γ) ⟶ nat D.Nat_)
-      (e : FExpr.Not D (FExpr.Eq D (bool D.Bool_) (boolLit D.Bool_ β) (boolLit D.Bool_ γ)) ⟶
-        nat D.Nat_) ⊢
-    FExpr.dite D (nat D.Nat_) (FExpr.Eq D (bool D.Bool_) (boolLit D.Bool_ β) (boolLit D.Bool_ γ))
-        (FExpr.instDecidableEqBool D (boolLit D.Bool_ β) (boolLit D.Bool_ γ)) t e ≡
+  schema% (h : cond (β == γ) (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))
+        (FExpr.Not D (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))))
+      (t : FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ) ⟶ nat D.Nat)
+      (e : FExpr.Not D (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ)) ⟶
+        nat D.Nat) ⊢
+    FExpr.dite D (nat D.Nat) (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))
+        (FExpr.instDecidableEqBool D (boolLit D.Bool β) (boolLit D.Bool γ)) t e ≡
       .app (cond (β == γ) t e) h :
-    nat D.Nat_
+    nat D.Nat
 
 variable {F D β γ}
 
 theorem reduces {q : FExpr} (hq : (proofType D β γ q).Spec F) (hr : (reduce D β γ).Spec F) :
-    Reduces F D (FExpr.Eq D (bool D.Bool_) (boolLit D.Bool_ β) (boolLit D.Bool_ γ))
-      (FExpr.instDecidableEqBool D (boolLit D.Bool_ β) (boolLit D.Bool_ γ)) (β == γ) := by
+    Reduces F D (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))
+      (FExpr.instDecidableEqBool D (boolLit D.Bool β) (boolLit D.Bool γ)) (β == γ) := by
   intro _ _ hF hE t e ht he
   have hq' := Schema.Spec.closed hq hF hE
   refine ⟨q, hq', ?_⟩
@@ -52,10 +52,10 @@ theorem reduces {q : FExpr} (hq : (proofType D β γ q).Spec F) (hr : (reduce D 
 variable (F D β γ)
 
 def check : EIO Failure (PLift (Reduces F D
-    (FExpr.Eq D (bool D.Bool_) (boolLit D.Bool_ β) (boolLit D.Bool_ γ))
-    (FExpr.instDecidableEqBool D (boolLit D.Bool_ β) (boolLit D.Bool_ γ)) (β == γ))) := do
+    (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))
+    (FExpr.instDecidableEqBool D (boolLit D.Bool β) (boolLit D.Bool γ)) (β == γ))) := do
   let q ← decidableProof F hints
-    (FExpr.instDecidableEqBool D (boolLit D.Bool_ β) (boolLit D.Bool_ γ))
+    (FExpr.instDecidableEqBool D (boolLit D.Bool β) (boolLit D.Bool γ))
   let ⟨hq⟩ ← (proofType D β γ q).check F hints
   let ⟨hr⟩ ← (reduce D β γ).check F hints
   pure ⟨reduces hq hr⟩
