@@ -6,11 +6,11 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Instantiate
-public import Metalean.Metatheory.SubjectReduction
-public import Metalean.Metatheory.Unique
+public import Metalean.SubjectReduction
+public import Metalean.Unique
 public import Metalean.Typing.Inversion
 public import Metalean.Typing.Env
-public import Metalean.Metatheory.Injectivity
+public import Metalean.Injectivity
 
 @[expose] public section
 

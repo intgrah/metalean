@@ -10,7 +10,7 @@ public import Metalean.Typing.Context
 public import Metalean.Control
 public import Metalean.Syntax.Reduction
 import Metalean.Meta.IfRfl
-import Metalean.Metatheory.SubjectReduction
+import Metalean.SubjectReduction
 
 @[expose] public section
 

@@ -11,9 +11,9 @@ public import Metalean.Decide
 public import Metalean.Control
 public import Metalean.Typing.Substitution
 public import Metalean.Typing.Telescope
-public import Metalean.Metatheory.Injectivity
-public import Metalean.Metatheory.SubjectReduction
-public import Metalean.Metatheory.Unique
+public import Metalean.Injectivity
+public import Metalean.SubjectReduction
+public import Metalean.Unique
 import Metalean.Typing.Env
 import Metalean.Typing.Inversion
 import Metalean.Meta.IfRfl

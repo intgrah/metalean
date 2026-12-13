@@ -8,7 +8,7 @@ module
 public import Metalean.Checker.Fast.Reduce
 public import Metalean.Checker.Fast.StrLit
 import Metalean.Checker.Slow.Eta
-public import Metalean.Metatheory.Unique
+public import Metalean.Unique
 public import Metalean.Typing.Structure
 import Metalean.Meta.IfRfl
 import Metalean.Typing.Env

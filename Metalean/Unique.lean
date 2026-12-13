@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Metatheory.Injectivity
+public import Metalean.Injectivity
 import Metalean.Typing.Inversion
 
 @[expose] public section

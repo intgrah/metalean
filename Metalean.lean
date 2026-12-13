@@ -72,6 +72,7 @@ public import Metalean.Frontend.Table
 public import Metalean.Frontend.Translate
 public import Metalean.Fundamental
 public import Metalean.Grind
+public import Metalean.Injectivity
 public import Metalean.Interpretation.Destructors
 public import Metalean.Interpretation.Expr
 public import Metalean.Interpretation.Fields
@@ -96,9 +97,6 @@ public import Metalean.Meta.IfRfl
 public import Metalean.Meta.InductionCases
 public import Metalean.Meta.Judgement
 public import Metalean.Meta.ZF
-public import Metalean.Metatheory.Injectivity
-public import Metalean.Metatheory.SubjectReduction
-public import Metalean.Metatheory.Unique
 public import Metalean.Order.OmegaCompletePartialOrder
 public import Metalean.Order.Tower
 public import Metalean.SetSemantics.Consistency.Axioms
@@ -152,6 +150,7 @@ public import Metalean.Soundness.Recursive
 public import Metalean.Soundness.Structure
 public import Metalean.Soundness.Telescope
 public import Metalean.Soundness.Valuation
+public import Metalean.SubjectReduction
 public import Metalean.Syntax.Ctx
 public import Metalean.Syntax.Env
 public import Metalean.Syntax.Eq
@@ -191,3 +190,4 @@ public import Metalean.Typing.Structure
 public import Metalean.Typing.Substitution
 public import Metalean.Typing.Telescope
 public import Metalean.Typing.TypeEq
+public import Metalean.Unique

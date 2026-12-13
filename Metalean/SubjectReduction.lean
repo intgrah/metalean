@@ -14,7 +14,7 @@ import Metalean.Typing.Env
 import Metalean.Typing.Structure
 import Metalean.Typing.Substitution
 import Metalean.Syntax.Substitution
-import Metalean.Metatheory.Unique
+import Metalean.Unique
 
 @[expose] public section
 
