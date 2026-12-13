@@ -5,18 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Fast.Acceleration.Add
-public import Metalean.Checker.Fast.Acceleration.Sub
-public import Metalean.Checker.Fast.Acceleration.Mul
-public import Metalean.Checker.Fast.Acceleration.Pow
-public import Metalean.Checker.Fast.Acceleration.ShiftLeft
-public import Metalean.Checker.Fast.Acceleration.ShiftRight
-public import Metalean.Checker.Fast.Acceleration.Beq
-public import Metalean.Checker.Fast.Acceleration.Ble
-public import Metalean.Checker.Fast.Acceleration.Div
-public import Metalean.Checker.Fast.Acceleration.Mod
-public import Metalean.Checker.Fast.Acceleration.Gcd
-public import Metalean.Checker.Fast.Acceleration.Bitwise
+public import Metalean.Checker.Fast.Acceleration.Arithmetic
 public import Metalean.Checker.Fast.Acceleration.Decide.Select
 
 @[expose] public section

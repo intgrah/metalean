@@ -39,11 +39,11 @@ structure Rec where
   step (r : FExpr) : FExpr
   base (x : FExpr) : FExpr
   instFVars_entry : ∀ args x y,
-    (entry x y).instFVars args = entry (x.instFVars args) (y.instFVars args)
+    (entry x y).instFVars args = entry (x.instFVars args) (y.instFVars args) := by intros; fexpr_simp
   instFVars_step : ∀ args r,
-    (step r).instFVars args = step (r.instFVars args)
+    (step r).instFVars args = step (r.instFVars args) := by intros; fexpr_simp
   instFVars_base : ∀ args x,
-    (base x).instFVars args = base (x.instFVars args)
+    (base x).instFVars args = base (x.instFVars args) := by intros; fexpr_simp
 
 @[fexpr_unfold]
 def Rec.go (R : Rec) (y hy fuel x h : FExpr) : FExpr :=

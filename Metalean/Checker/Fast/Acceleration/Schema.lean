@@ -5,10 +5,19 @@ Authors: Jeremy Chen
 -/
 module
 
+public meta import Lean.Meta.Tactic.Simp
+public import Lean.Meta.Tactic.Simp
 public import Metalean.Checker.Fast.Acceleration.Check
 public import Metalean.Checker.Acceleration.Rule
 import Metalean.Typing.InstLevel
 import Metalean.Typing.Telescope
+
+public meta section
+
+/-- FExpr builders unfolded by `fexpr_simp` -/
+register_simp_attr fexpr_unfold
+
+end
 
 @[expose] public section
 

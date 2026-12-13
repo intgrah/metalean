@@ -388,6 +388,23 @@ theorem Spec.cditeReduce {P d x y : FExpr} {holds : Bool}
     schema_have c' := h.constBeta NatFix.constBeta #[P, x, q] #[P, x, q] using hp, hx, hq
     exact c.trans c'
 
+include h hF hE hn in
+theorem Spec.ifZeroEval (hd : Decide.DecEqNat F C) (a : Nat) {x y : FExpr} {m n : Nat}
+    (hx : FEq E x (.natLit C.Nat_ m) (nat C.Nat_)) (hy : FEq E y (.natLit C.Nat_ n) (nat C.Nat_)) :
+    FEq E (cdite C (FExpr.Eq C (nat C.Nat_) (.natLit C.Nat_ a) (.natLit C.Nat_ 0))
+      (FExpr.instDecidableEqNat C (.natLit C.Nat_ a) (.natLit C.Nat_ 0)) x y)
+      (.natLit C.Nat_ (if a = 0 then m else n)) (nat C.Nat_) := by
+  schema_have hp := h.eqNatType NatFix.eqNatType #[.natLit C.Nat_ a, .natLit C.Nat_ 0]
+    #[.natLit C.Nat_ a, .natLit C.Nat_ 0] using FEq.natLit hF hn a, FEq.natLit hF hn 0
+  have c := h.cditeReduce hF hE (hd a 0) hp hx.left hy.left
+  by_cases ha : a = 0
+  · rw [ite_eq_left ha]
+    rw [beq_iff_eq.mpr ha, Bool.cond_true] at c
+    exact c.trans hx
+  · rw [ite_eq_right ha]
+    rw [beq_eq_false_iff_ne.mpr ha, Bool.cond_false] at c
+    exact c.trans hy
+
 include h hF hE in
 theorem Spec.ifTrueEval (hdb : Decide.DecEqBool F C) {t x y : FExpr} {v : Bool} {m n : Nat}
     (ht : FEq E t (boolLit C.Bool_ v) (bool C.Bool_))
