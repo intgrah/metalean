@@ -62,7 +62,7 @@ theorem semRules
       let mins := (ε₂[γ]⟦hstruct.projectionCases η ls ps f mot · ·⟧)
       have hiota := runRec_iota (level := I.level{ls}.eval ![]) (minors := mins)
         ha (fun _ h => model.mem_block.mp h)
-      rw [model.codeOf_targetIndex, htgt, entry_eq, he, CtorCode.applyMinor,
+      rw [model.codeOf_targetIndex, htgt, he, CtorCode.applyMinor,
         Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive),
         Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive)] at hiota
       rw [hstruct.projTerm_eq_recr, Expr.denote, hrecr,
@@ -80,7 +80,7 @@ theorem semRules
       simpa [SemTele.app_eq_apps, SemTele.lam, vfds] using
         (Reachable.app_lam (leaf := fun δ => δ (Fin.natAdd ι.nparams f)) ha.ordinary)
     rw [funext hfields, ctorResult, propVal_of_ne_zero hlevel, ← he]
-    exact congrArg (fun a : (model.codeOf s c).Args => entryValue (tagOf s c) (encode a))
+    exact congrArg (entryValue (tagOf s c))
       (Prod.ext rfl (funext hstruct.no_recursive.elim))
   exact ⟨hrebuild, hrebuild.symm ▸ hmaj.mem⟩
 

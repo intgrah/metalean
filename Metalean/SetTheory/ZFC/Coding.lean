@@ -5,44 +5,28 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetTheory.ZFC.Function
 public import Metalean.SetTheory.ZFC.Universe.Type
 import Metalean.Data.Fin
 
 public section
 
-universe u v w
+universe u
 
 namespace ZFSet
 
-variable {n : Nat} {α : Type v} {β : Type w}
+variable {n : Nat}
 
-class Encode (α : Type v) where
-  encode : α → ZFSet.{u}
-  injective : Function.Injective encode
+@[expose] noncomputable def encode : {n : Nat} → (Fin n → ZFSet.{u}) → ZFSet.{u}
+  | 0 => fun _ => ∅
+  | n + 1 => fun values => pair (encode (Fin.init values)) (values (Fin.last n))
 
-export Encode (encode)
-
-instance : Encode ZFSet where
-  encode := id
-  injective _ _ h := h
-
-instance [Encode α] [Encode β] : Encode (α × β) where
-  encode := fun (a, b) => pair (encode a) (encode b)
-  injective _ _ h :=
-    have ⟨hleft, hright⟩ := pair_inj.mp h
-    Prod.ext (Encode.injective hleft) (Encode.injective hright)
-
-instance [Encode α] : Encode (Fin n → α) := by
+theorem encode_injective {values₁ values₂ : Fin n → ZFSet}
+    (h : encode values₁ = encode values₂) : values₁ = values₂ := by
   induction n with
-  | zero => exact { encode _ := ∅, injective _ _ _ := Subsingleton.elim _ _ }
+  | zero => exact Subsingleton.elim _ _
   | succ n ih =>
-    exact
-      { encode v := encode (Fin.init v, v (Fin.last n))
-        injective v w h := by
-          have ⟨hinit, hlast⟩ : Fin.init v = Fin.init w ∧ v (Fin.last n) = w (Fin.last n) := by
-            simpa using Encode.injective h
-          rw [← Fin.snoc_init_self v, ← Fin.snoc_init_self w, hinit, hlast] }
+    have ⟨hinit, hlast⟩ := pair_inj.mp h
+    rw [← Fin.snoc_init_self values₁, ← Fin.snoc_init_self values₂, ih hinit, hlast]
 
 theorem encode_mem_type {level : Nat} {values : Fin n → ZFSet}
     (h : ∀ i, values i ∈ U_ level) : encode values ∈ U_ level := by
@@ -73,41 +57,5 @@ theorem numeral_mem_type (level tag : Nat) : numeral tag ∈ U_ level := by
   induction tag with
   | zero => exact empty_mem_type
   | succ tag ih => exact singleton_mem_type ih
-
-noncomputable instance : Encode Nat where
-  encode := numeral
-  injective _ _ h := numeral_injective h
-
-@[expose] noncomputable def sortKey (sortCode : Nat) (vis : ZFSet) : ZFSet :=
-  encode (sortCode, vis)
-
-@[expose] noncomputable def entry (key : ZFSet) (tag : Nat) (vargs : ZFSet) : ZFSet :=
-  encode (key, tag, vargs)
-
-@[expose] noncomputable def entryValue (tag : Nat) (vargs : ZFSet) : ZFSet :=
-  pair (numeral tag) vargs
-
-theorem entry_eq (key : ZFSet) (tag : Nat) (vargs : ZFSet) :
-    entry key tag vargs = pair key (entryValue tag vargs) := rfl
-
-theorem sortKey_injective {s s' : Nat} {i i' : ZFSet} (h : sortKey s i = sortKey s' i') :
-    (s, i) = (s', i') :=
-  Encode.injective h
-
-theorem entry_injective {k k' a a' : ZFSet} {t t' : Nat} (h : entry k t a = entry k' t' a') :
-    (k, t, a) = (k', t', a') :=
-  Encode.injective h
-
-theorem entry_tag_eq {k k' a a' : ZFSet} {t t' : Nat} (h : entry k t a = entry k' t' a') :
-    t = t' :=
-  congrArg (·.2.1) (entry_injective h)
-
-theorem entry_args_eq {k k' a a' : ZFSet} {t t' : Nat} (h : entry k t a = entry k' t' a') :
-    a = a' :=
-  congrArg (·.2.2) (entry_injective h)
-
-theorem entryValue_mem_fibre {key vargs X : ZFSet} {tag : Nat}
-    (h : entry key tag vargs ∈ X) : entryValue tag vargs ∈ fibreOp X key :=
-  mem_fibre.mpr (entry_eq key tag vargs ▸ h)
 
 end ZFSet

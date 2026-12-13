@@ -54,7 +54,7 @@ theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Eq.block
       simpa! [StrongInductiveModel.ctorResult, Inductive.map] using
         congrArg (fun level => propVal (level{fun _ : Fin sig.nlevels => l}.eval ![])
           (entryValue (tagOf (nctors := sig.nctors) 0 0)
-            (encode (model.ctorArgs 0 0 ![α, x] ![] ![])))) he
+            (model.ctorArgs 0 0 ![α, x] ![] ![]))) he
     rw [← hl, ← hc]
     simpa! [hblock, ctorDecl, Ctor.targetIndex, Fin.fun_vecEmpty, Fin.const_fin_one] using hctor.mem
 

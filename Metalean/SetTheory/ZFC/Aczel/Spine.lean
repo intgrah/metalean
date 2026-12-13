@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.SetTheory.ZFC.Aczel
-public import Metalean.SetTheory.ZFC.Coding
+import Metalean.Data.Fin
 
 @[expose] public noncomputable section
 
@@ -50,17 +50,5 @@ theorem Aczel.apps_mem_pis {domains : Fin k → ZFSet}
     change app (apps fn (Fin.init values)) (values (Fin.last k)) ∈
       leaf (Fin.snoc (Fin.init values) (values (Fin.last k))) at h
     simpa only [← apps_snoc, Fin.snoc_init_self] using h
-
-def Aczel.appTuple (f values : ZFSet) : Nat → ZFSet
-  | 0 => f
-  | k + 1 => app (appTuple f (fst values) k) (snd values)
-
-theorem Aczel.appTuple_encode (fn : ZFSet) (γ : Fin k → ZFSet) :
-    appTuple fn (encode γ) k = apps fn γ := by
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-    rw [appTuple, show encode γ = pair (encode (Fin.init γ)) (γ (Fin.last k)) from rfl,
-      fst_pair, snd_pair, ih, ← apps_snoc, Fin.snoc_init_self]
 
 end ZFSet

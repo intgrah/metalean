@@ -34,7 +34,7 @@ noncomputable abbrev code (ε₁ : Atom ζ₁ 0 → ZFSet.{u}) (ls : Fin ι.nlev
     CtorRecCode (ι.nparams + nfields) where
   arity := arity
   tele := Ctx.interpret ε₁ ![] Γ recFd.tele{ls}
-  index γ := sortKey s₁.val (encode (ε₁[γ]⟦recFd.indices{ls} ·⟧))
+  index γ := sortKey s₁ (ε₁[γ]⟦recFd.indices{ls} ·⟧)
 
 theorem instantiatedIndices_denote
     (recFd : RecField ζ₁ ι nfields arity s₁)
@@ -58,7 +58,7 @@ theorem type_denotes
     (hδ : ε₁[![]] ⊨ δ : Γ)
     (hσ : (ε₂[γ]⟦σ ·⟧) = δ)
     (hsort : ∀ vps vis, ε₂ (.ind η s₁ ls vps vis) =
-      propSet level (fibreOp (block vps) (sortKey s₁.val (encode vis)))) :
+      propSet level (fibreOp (block vps) (sortKey s₁ vis))) :
     ε₂[γ]⟦(recFd.map pre.sigs).instantiatedType η ls
         (fun param => σ (param.castAdd nfields)) σ⟧ =
       typedRecFieldSet (code ε₁ ls Γ recFd).tele (code ε₁ ls Γ recFd).index

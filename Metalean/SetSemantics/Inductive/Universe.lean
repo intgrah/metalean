@@ -75,13 +75,13 @@ noncomputable def bodyOp (codes : (s : Fin m) → Fin (nctors s) → CtorCode.{u
     (keys : ZFSet.{u}) (γ : Slots.{u} n) (body : ZFSet.{u}) : ZFSet.{u} :=
   ⋃₀ range fun s => ⋃₀ range fun c =>
     range fun a : {args // (codes s c).Valid (prod keys body) γ args} =>
-      entryValue (tagOf s c) (encode a.val)
+      entryValue (tagOf s c) a.val
 
 theorem mem_bodyOp {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
     {keys body value : ZFSet} {γ : Slots n} :
     value ∈ bodyOp codes keys γ body ↔
       ∃ s c args, (codes s c).Valid (prod keys body) γ args ∧
-        entryValue (tagOf s c) (encode args) = value := by
+        entryValue (tagOf s c) args = value := by
   simp [bodyOp, Subtype.exists]
 
 theorem bodyOp_mono {codes : (s : Fin m) → Fin (nctors s) → CtorCode n} {keys : ZFSet}

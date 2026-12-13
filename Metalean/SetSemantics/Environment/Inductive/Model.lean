@@ -49,7 +49,7 @@ noncomputable abbrev codeOf (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
   ordinary := Ctx.interpret model.atoms ![] I.params{ls} (I.ctors s c).ordinaryTele{ls}
   recursive f := RecField.code model.atoms ls (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})
     ((I.ctors s c).recursive f)
-  target γ := sortKey s.val (encode (model.targetValues s c γ))
+  target γ := sortKey s (model.targetValues s c γ)
 
 theorem ordinary (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     Realizes model.atoms ![] (fun ps => model.atoms[![]] ⊨ ps : I.params{ls})
@@ -121,12 +121,12 @@ theorem mem_block {vps : Slots ι.nparams} {x : ZFSet} :
 
 theorem entry_mem_block {vps : Slots ι.nparams} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     {args : (model.codeOf s c).Args} (ha : (model.codeOf s c).Valid (model.block vps) vps args) :
-    entry ((model.codeOf s c).targetIndex vps args) (tagOf s c) (encode args) ∈ model.block vps :=
+    pair ((model.codeOf s c).targetIndex vps args) (entryValue (tagOf s c) args) ∈ model.block vps :=
   model.mem_block.mpr (.ctor ha fun _ h => model.mem_block.mp h)
 
 noncomputable def sortValue (s : Fin ι.nsorts) (vps : Slots ι.nparams)
     (vis : Slots (ι.nindices s)) : ZFSet :=
-  propSet (I.level{ls}.eval ![]) (fibreOp (model.block vps) (sortKey s.val (encode vis)))
+  propSet (I.level{ls}.eval ![]) (fibreOp (model.block vps) (sortKey s vis))
 
 theorem fibre_mem_type (vps : Slots ι.nparams) (key : ZFSet) {l : Nat}
     (hl : I.level{ls}.eval ![] = l + 1) : fibreOp (model.block vps) key ∈ U_ l :=
@@ -146,27 +146,28 @@ noncomputable def ctorResult
     (vps : Slots ι.nparams) (vfds : Slots (ι.ctors s c).nfields)
     (vrecFds : Slots (ι.ctors s c).nrecFields) : ZFSet :=
   propVal (I.level{ls}.eval ![])
-    (entryValue (tagOf s c) (encode (model.ctorArgs s c vps vfds vrecFds)))
+    (entryValue (tagOf s c) (model.ctorArgs s c vps vfds vrecFds))
 
 theorem codeOf_targetIndex (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (vps : Slots ι.nparams) (args : (model.codeOf s c).Args) :
     (codeOf model s c).targetIndex vps args =
-      sortKey s.val (encode (model.targetValues s c (Fin.append vps args.1))) := rfl
+      sortKey s (model.targetValues s c (Fin.append vps args.1)) := rfl
 
 theorem fibre_cases {s : Fin ι.nsorts} {vps : Slots ι.nparams} {vis : Slots (ι.nindices s)}
-    {value : ZFSet} (h : value ∈ fibreOp (model.block vps) (sortKey s.val (encode vis))) :
+    {value : ZFSet} (h : value ∈ fibreOp (model.block vps) (sortKey s vis)) :
     ∃ c args, (model.codeOf s c).Valid (model.block vps) vps args ∧
       model.targetValues s c (Fin.append vps args.1) = vis ∧
-      entryValue (tagOf s c) (encode args) = value := by
+      entryValue (tagOf s c) args = value := by
   have hx := model.mem_block.mp (mem_fibre.mp h)
-  generalize he : pair (sortKey s.val (encode vis)) value = x at hx
+  generalize he : pair (sortKey s vis) value = x at hx
   cases hx with
   | @ctor t c args children ha hc =>
-    rw [model.codeOf_targetIndex, entry_eq] at he
-    have hk := sortKey_injective (pair_inj.mp he.symm).1
-    obtain rfl : s = t := Fin.ext (congrArg Prod.fst hk).symm
+    rw [model.codeOf_targetIndex] at he
+    have ⟨hk, hv⟩ := pair_inj.mp he.symm
+    have ⟨hs, his⟩ := pair_inj.mp hk
+    obtain rfl : t = s := Fin.ext (numeral_injective hs)
     exact ⟨c, args, ha.mono (fun x hx => model.mem_block.mpr (hc x hx)),
-      Encode.injective (congrArg Prod.snd hk), (pair_inj.mp he.symm).2⟩
+      encode_injective his, hv⟩
 
 theorem ordinarySemCtx {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {ps : Slots ι.nparams}
     (hp : model.atoms[![]] ⊨ ps : I.params{ls}) {δ : Slots (ι.nparams + (ι.ctors s c).nfields)}
