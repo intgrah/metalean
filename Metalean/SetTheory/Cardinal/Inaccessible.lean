@@ -50,9 +50,7 @@ theorem inaccessible_isInaccessible (n : Nat) :
     (inaccessible n).IsInaccessible :=
   exists_inaccessibles.choose_spec.2 n
 
-variable {n : Nat}
-
-theorem ord_inaccessible_isSuccLimit :
+theorem ord_inaccessible_isSuccLimit {n : Nat} :
     Order.IsSuccLimit (inaccessible n).ord :=
   isSuccLimit_ord (inaccessible_isInaccessible n).aleph0_lt.le
 
