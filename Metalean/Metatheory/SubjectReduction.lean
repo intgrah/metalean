@@ -121,11 +121,7 @@ private theorem Defeq.ctor_conv
   have ⟨_, ht⟩ := h.ctor_result.symm.sort_uniq hE hΓ
   obtain ⟨rfl, hps, _⟩ := ht.ind_inj hE hΓ
   have ⟨_, hf, hr⟩ := h.ctor_typed hE
-  have hB := (hE.entryWF η).block
-  exact h.ctor_result.symm.conv (.ctorDF hps hf hr
-    (fun f => (hB.ctors s c).ordinaryFieldExpr_congr hB.params f hps (fun g _ => hf g))
-    (fun f => ((hB.ctors s c).recursiveFieldExpr_congr hB.params rfl f hps hf).choose_spec)
-    ((hE.entryWF η).ctorType s c hps hf))
+  exact h.ctor_result.symm.conv (.ctor_congr (hE.entryWF η).block hps hf hr)
 
 theorem WHRed.iota_defeq
     {ι : IndSig} {η : Head ζ (.inductive ι)}
@@ -214,7 +210,7 @@ theorem Frame.plug_defeq (K : Frame ζ ℓ n) :
     have .recr ht ha hp hm hc hi hj hres := hty.generation
     have hj' := hj.trans (hred hj.right)
     exact ht.symm.conv ((Defeq.recrDF ha hp hm hc hi hj hres).symm.trans
-      (.recrDF ha hp hm hc hi hj' (Inductive.motiveResult_congr (hm s) hi hj')))
+      (.recr ha hp hm hc hi hj'))
   | quotLift η l₁ l₂ α r β f h =>
     have .quotLift ht hα hr hβ hf hh ha := hty.generation
     exact ht.symm.conv

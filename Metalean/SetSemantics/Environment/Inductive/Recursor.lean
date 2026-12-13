@@ -59,7 +59,7 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
   have ⟨hvalues, ht, _⟩ := CtorCode.mem_argSet.mp ha
   have hraw := (mem_tupleSet.mp ht).1
   have hord := (model.ordinary s c).mapInst pre hatoms
-  simp at hord
+  rw [Ctor.ordinaryTele, Ctor.ordinaryTeleAux_map] at hord
   have hminor := hmins s c
   simp only [Inductive.caseFnType, Inductive.caseTele, Ctor.fieldTele,
     Ctx.pi, Tele.foldr_append] at hminor

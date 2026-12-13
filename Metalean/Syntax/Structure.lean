@@ -52,36 +52,6 @@ def indices (h : I.IsStructure s c) {α : Sort _} : Fin (ι.nindices s) → α :
 def recursive (h : I.IsStructure s c) {α : Sort _} : Fin (ι.ctors s c).nrecFields → α :=
   h.no_recursive.elim
 
-def projTypeWith (I : Inductive ζ₁ ι) {n : Nat}
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (f : Fin (ι.ctors s c).nfields)
-    (previous : Fin f.val → Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
-  let C := I.ctors s c
-  (C.ordinary f).type{ls}.subst (Fin.append ps previous)
-
-@[simp] theorem projTypeWith_map
-    (pre : ζ₁ ⟶ ζ₂)
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (f : Fin (ι.ctors s c).nfields)
-    (previous : Fin f.val → Expr ζ₁ ℓ n) :
-    (projTypeWith I ls ps f previous).map pre =
-      projTypeWith (I.map pre) ls
-        (fun param => (ps param).map pre) f
-        fun prior => (previous prior).map pre := by
-  simp [projTypeWith, Inductive.map, Ctor.map, Field.map]
-
-@[simp] theorem projTypeWith_instL
-    (ls' : Param ℓ → Level ℓ')
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (f : Fin (ι.ctors s c).nfields)
-    (previous : Fin f.val → Expr ζ₁ ℓ n) :
-    (projTypeWith I ls ps f previous){ls'} =
-      projTypeWith I ls{ls'} ps{ls'} f previous{ls'} := by
-  simp [projTypeWith, InstLevel.inst_tuple, Fin.append_comp]
-
 def projection {n : Nat} (h : I.IsStructure s c)
     (η : Head ζ₁ (.inductive ι))
     (ls : Fin ι.nlevels → Level ℓ)
@@ -91,7 +61,7 @@ def projection {n : Nat} (h : I.IsStructure s c)
   let previous := fun previous : Fin f.val =>
     (projection h η ls ps
       (previous.castLT (previous.isLt.trans f.isLt)) maj).2
-  let type := projTypeWith I ls ps f previous
+  let type := (I.ctors s c).fieldType ls ps f previous
   let u := ((I.ctors s c).ordinary f).level{ls}
   let ms : Fin ι.nsorts → Expr ζ₁ ℓ n := fun other => by
     have hs := h.sort_unique other
@@ -103,7 +73,7 @@ def projection {n : Nat} (h : I.IsStructure s c)
         (previous.castLT (previous.isLt.trans f.isLt))
         (.var (Fin.last (n + ι.nindices s)))).2
     exact Ctx.lam
-      (projTypeWith I ls
+      ((I.ctors s c).fieldType ls
         (fun param => (ps param).wkN (ι.nindices s + 1)) f previous)
       (I.motiveTele η ls ps s)
   let mins : (other : Fin ι.nsorts) →
@@ -159,7 +129,7 @@ def projectionMotives : Fin ι.nsorts → Expr ζ₁ ℓ n := fun other => by
       (previous.castLT (previous.isLt.trans f.isLt))
       (.var (Fin.last (n + ι.nindices s)))
   exact Ctx.lam
-    (projTypeWith I ls
+    ((I.ctors s c).fieldType ls
       (fun param => (ps param).wkN (ι.nindices s + 1)) f previous)
     (I.motiveTele η ls ps s)
 
@@ -191,7 +161,7 @@ theorem projection_map :
     simp at ihMajorTerm ihMotiveTerm
     rw [projection, Prod.map]
     congr 1
-    · rw [projTypeWith_map]
+    · rw [Ctor.fieldType_map]
       congr 1
       funext previous
       exact ihMajorTerm previous
@@ -200,14 +170,14 @@ theorem projection_map :
       · funext other
         have hs := h.sort_unique other
         subst other
-        simp [ms, ihMotiveTerm]
+        simp [ms, ihMotiveTerm, Inductive.map]
       · funext other otherCtor
         have hs := h.sort_unique other
         subst other
         have hc := h.ctor_unique otherCtor
         subst otherCtor
         simp only [cases]
-        simp [ms, ihMotiveTerm]
+        simp [ms, ihMotiveTerm, Inductive.map]
       · exact funext h.no_indices.elim
 
 @[simp] theorem projTerm_map :
@@ -243,7 +213,7 @@ theorem projection_instL :
     simp at ihMajorTerm ihMotiveTerm
     rw [projection, Prod.map]
     congr 1
-    · rw [projTypeWith_instL]
+    · rw [Ctor.fieldType_instL]
       congr 1
       funext previous
       exact ihMajorTerm previous

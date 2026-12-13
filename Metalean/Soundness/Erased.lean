@@ -76,7 +76,8 @@ theorem erased_fields (hE : EnvWF E) (h : (E.get η).block.Subsingleton)
       · have ⟨j, hj⟩ := Ctor.recoveryIndex_exists (h.eligible s c) ls i e
         have r := (recovery_type hE hp hf hj).conv (d j)
         rwa [Ctor.targetIndex_recovery hj, Ctor.targetIndex_recovery hj] at r
-      · have a := (k.block.ctors s c).ordinaryFieldExpr i hp hf
+      · have a := (k.block.ctors s c).fieldType i (previous := fun j => fs (j.castLE i.isLt.le))
+          hp fun j => hf (j.castLE i.isLt.le)
         have b := (k.block.ctors s c).ordinaryFieldExpr_congr k.block.params i p ih
         simp at e
         rw [e] at a
@@ -143,7 +144,7 @@ theorem recovered_values (j : Block E Δ (E.get η).block) (h : (E.get η).block
     simp at e
     rw [e, eval_eq E Δ (.sort ..), evaluate, project_unfold] at d
     simp [next, reflect] at d
-    rw [Ctor.ordinaryFieldExpr, eval_subst]
+    rw [Ctor.ordinaryFieldExpr, Ctor.fieldType, eval_subst]
     exact d
 
 end Metalean

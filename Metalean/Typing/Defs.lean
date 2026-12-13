@@ -56,11 +56,9 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
 
   ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
   ∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
-    (((E.get η).block.ctors s c).ordinary f).type{ls}.subst
-      (Fin.append ps₁ fun previous : Fin f.val => fds₁ (previous.castLE f.isLt.le))
+    ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fds₁ f
   ∀ f, E[Γ] ⊢ recFds₁ f ≡ recFds₂ f :
-    (((E.get η).block.ctors s c).recursive f).instantiatedType
-      η ls ps₁ (Fin.append ps₁ fds₁)
+    ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps₁ fds₁ f
   ∀ f, E[Γ] ⊢ ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fds₁ f ≡
     ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₂ fds₂ f :
       .sort (fieldLevels f)
@@ -163,12 +161,9 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   ∀ s, E[Γ] ⊢ ms s : (E.get η).block.motiveType η ls ps u s
   ∀ s c, E[Γ] ⊢ mins s c : (E.get η).block.caseFnType η ls ps ms s c
   ∀ f, E[Γ] ⊢ fds f :
-    (((E.get η).block.ctors s c).ordinary f).type{ls}.subst
-      (Fin.append ps fun previous : Fin f.val =>
-        fds (previous.castLE f.isLt.le))
+    ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fds f
   ∀ f, E[Γ] ⊢ recFds f :
-    (((E.get η).block.ctors s c).recursive f).instantiatedType η ls ps
-      (Fin.append ps fds)
+    ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fds f
   E[Γ] ⊢ (E.get η).block.iotaType η ls ps ms s c fds recFds : .sort u
   E[Γ] ⊢ (E.get η).block.iotaLhs η ls u ps ms mins s c fds recFds :
     (E.get η).block.iotaType η ls ps ms s c fds recFds

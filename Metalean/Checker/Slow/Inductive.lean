@@ -86,7 +86,7 @@ def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
     checkTele (P := fun _ => True) hE hΓp (I.indices s)
   let ⟨hctors⟩ ← Fin.sequenceM fun s => Fin.sequenceM fun c =>
     checkCtorDecl hE I hΓp s c fun f =>
-      ⟨by simpa [I] using (ordinary s c f).property.1, (ordinary s c f).property.2⟩
+      ⟨(ordinary s c f).property.1, (ordinary s c f).property.2⟩
   pure ⟨_, ⟨.inductive ⟨hparams, hindices, hctors⟩⟩⟩
 
 end Metalean.Checker.Slow

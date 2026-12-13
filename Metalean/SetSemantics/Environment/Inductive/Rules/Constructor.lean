@@ -65,11 +65,10 @@ theorem fieldSlotsReachable
     Reachable (· = (ε₂[γ]⟦ps ·⟧)) (model.codeOf s c).ordinary
       (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧)) := by
   have hsourceMap := (model.ordinary s c).mapInst pre hatoms
-  simp [Ctor.ordinaryTele] at hsourceMap
   apply Reachable.fixed_append
   apply hsourceMap.reachable_subst ps fds hparamReach
   intro f
-  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctor.ordinaryTeleAux_entry]
+  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, ← Ctx.entry_map, Ctx.entry_ofEntries]
   exact (hfields f).mem
 
 include hatoms hsorts hparamReach hfieldsReach in

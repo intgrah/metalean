@@ -468,13 +468,8 @@ partial def inferCore (G : FCtx) :
         have hindD : FExpr.Denotes ⟨_, _⟩ 0 (.ind pos s ls ps (ctor.instTargetIndices ls ps fds)) _ :=
           .ind hls hps' hcd.instTargetIndices_size hη rfl hls' hepsD
             (hcd.instTargetIndices hls hls' hpsA hfdsA)
-        have hind' := Defeq.indDF hepsT fun i =>
-          hctor.targetIndex_congr hB.params i hepsT hefdsT
         exact ⟨_, _, .ctor hls hps' hfds' hrecFds' hη rfl rfl hls' hepsD hefdsD herecD, hindD,
-          .ctorDF (fieldLevels := fun f => (hefdsT f).regular.choose)
-            (recFieldLevels := fun r => (herecT r).regular.choose) hepsT hefdsT herecT
-            (fun f => (hefdsT f).regular.choose_spec) (fun r => (herecT r).regular.choose_spec)
-            hind'⟩⟩
+          .ctor_congr hB hepsT hefdsT herecT⟩⟩
     | _ => throw (.reject .shape)
   | .recr pos s ls l ps ms mins is maj =>
     match hfe : F[pos]? with
@@ -576,11 +571,10 @@ partial def inferCore (G : FCtx) :
           subst hx
           exact this
         have hresD := (hemsD ⟨s, hs⟩).motiveResult his' heisD hmajD
-        have hres' := Inductive.motiveResult_congr (hemsT ⟨s, hs⟩) heisT hmaj'
         exact ⟨.recr η₀ ⟨s, hs⟩ _ _ eps ems
             (fun t c => emins (Fin.encodeSigma ι.nctors ⟨t, c⟩)) eis _, _,
           .recr hls hps' hms' hmins' his' hη rfl hls' hl hepsD hemsD hminsD heisD hmajD, hresD,
-          .recrDF (hrec hls hI hls' hl) hepsT hemsT hminsT' heisT hmaj' hres'⟩⟩
+          .recr (hrec hls hI hls' hl) hepsT hemsT hminsT' heisT hmaj'⟩⟩
     | _ => throw (.reject .shape)
   | .quot pos l α r => do
     let ⟨hα⟩ ← checkTyped G α (.sort l)
@@ -1114,8 +1108,8 @@ partial def toCtorWhenK (G : FCtx) (pos s : Nat) (maj : FExpr) :
             have htyD : FExpr.Denotes ⟨_, _⟩ 0 ctorTy _ :=
               .ind hls hps' (hcd.instTargetIndices_size) hη rfl hls' hps''
                 (hcd.instTargetIndices hls hls' hpsA hfdsA)
-            have hctorT := Defeq.nullaryCtor (fds := fun f => hfE.elim f)
-              (recFds := fun r => hrE.elim r) hB hfE hrE hpsT
+            have hctorT := Defeq.ctor_congr (fds₁ := hfE.elim) (fds₂ := hfE.elim)
+              (recFds₁ := hrE.elim) (recFds₂ := hrE.elim) hB hpsT hfE.elim hrE.elim
             have ⟨_, hctorTyT⟩ := hctorT.regular
             have hcc := hc hS (.ind hls hps' his' hη rfl hls' hps'' his'') htyD hindTy hctorTyT
             have hctor₂ := (TypeEq.ofDefEq hcc).symm.conv hctorT
@@ -1486,7 +1480,7 @@ partial def isDefEqCtor (G : FCtx) (pos₁ s₁ c₁ : Nat) (ls₁ : Array FLeve
     obtain rfl := Fin.ext (hc₁'.trans hc₂'.symm)
     rw [← hl hls₁ hls₂ hls₁' hls₂'] at he₂ ⊢
     have hB := (hS.wf.entryWF η).block
-    have .ctor _ hpsw₁ hfdsw₁ hrecFdsw₁ hindw₁ := he₁.generation
+    have .ctor _ hpsw₁ hfdsw₁ hrecFdsw₁ _ := he₁.generation
     have .ctor _ hpsw₂ hfdsw₂ hrecFdsw₂ _ := he₂.generation
     have hps p := (hpsw₁ p).trans (hpsD.down ⟨p.val, by omega⟩ hS (hps₁'' p) (hps₂'' p)
       (hpsw₁ p).right (hpsw₂ p).right)
@@ -1494,14 +1488,8 @@ partial def isDefEqCtor (G : FCtx) (pos₁ s₁ c₁ : Nat) (ls₁ : Array FLeve
       (hfdsw₁ f).right (hfdsw₂ f).right)
     have hrecFds r := (hrecFdsw₁ r).trans (hrecFdsD.down ⟨r.val, by omega⟩ hS (hrecFds₁'' r)
       (hrecFds₂'' r) (hrecFdsw₁ r).right (hrecFdsw₂ r).right)
-    have hctor := hB.ctors s c
-    have hleft := hindw₁.ctorDF hpsw₁ hfdsw₁ hrecFdsw₁
-      (fun f => (hctor.ordinaryFieldExpr_congr hB.params f hpsw₁ (fun g _ => hfdsw₁ g)))
-      (fun r => (hctor.recursiveFieldExpr_congr hB.params rfl r hpsw₁ hfdsw₁).choose_spec)
-    have hright := (Defeq.indDF hps fun i =>
-      hctor.targetIndex_congr hB.params i hps hfds).ctorDF hps hfds hrecFds
-      (fun f => (hctor.ordinaryFieldExpr_congr hB.params f hps (fun g _ => hfds g)))
-      (fun r => (hctor.recursiveFieldExpr_congr hB.params rfl r hps hfds).choose_spec)
+    have hleft := Defeq.ctor_congr hB hpsw₁ hfdsw₁ hrecFdsw₁
+    have hright := Defeq.ctor_congr hB hps hfds hrecFds
     exact Defeq.retype hS.wf hS.ctxWF (hleft.symm.trans hright) he₁⟩
 
 partial def isDefEqRecr (G : FCtx) (pos₁ s₁ : Nat) (ls₁ : Array FLevel) (l₁ : FLevel) (ps₁ ms₁ mins₁ is₁ : FCtx)
@@ -1544,8 +1532,7 @@ partial def isDefEqRecr (G : FCtx) (pos₁ s₁ : Nat) (ls₁ : Array FLevel) (l
       (hisw₁ i).right (hisw₂ i).right)
     have hmaj := hmajw₁.trans (hmajD hS hmaj₁ hmaj₂ hmajw₁.right hmajw₂.right)
     have hleft := Defeq.recrDF hallowed hpsw₁ hmsw₁ hminsw₁ hisw₁ hmajw₁ hresw₁
-    have hright := Defeq.recrDF hallowed hps hms hmins his hmaj
-      (Inductive.motiveResult_congr (hms _) his hmaj)
+    have hright := Defeq.recr hallowed hps hms hmins his hmaj
     exact Defeq.retype hS.wf hS.ctxWF (hleft.symm.trans hright) he₁⟩
 
 partial def isDefEqCore (G : FCtx) :

@@ -81,10 +81,7 @@ theorem ctorType {ι : IndSig} {η : Head ζ (.inductive ι)} (h : EntryWF E (E.
     {fds₁ fds₂ : Fin (ι.ctors s c).nfields → Expr ζ ℓ n} :
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p :
       (E.get η).block.paramType ls ps₁ p) →
-    (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
-      (((E.get η).block.ctors s c).ordinary f).type{ls}.subst
-        (Fin.append ps₁ fun previous : Fin f.val =>
-          fds₁ (previous.castLE f.isLt.le))) →
+    (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fds₁ f) →
     E[Γ] ⊢ .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) ≡
       .ind η s ls ps₂ (((E.get η).block.ctors s c).targetIndex ls ps₂ fds₂) :
       .sort (E.get η).block.level{ls} := by

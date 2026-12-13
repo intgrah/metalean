@@ -45,7 +45,7 @@ theorem fieldSubst {β γ : Subst ζ ℓ m n}
     | right i =>
       rw [Ctx.get_subst _ _ _ (m + i.val) (by omega) rfl,
         Ctx.entry_append_right Γ _ (by omega) (by simp) (by omega)]
-      simpa [Ctor.ordinaryFieldTele, Ctor.ordinaryFieldExpr] using hf i
+      simpa [Ctor.ordinaryFieldTele, Ctor.ordinaryFieldExpr, Ctor.fieldType] using hf i
 
 theorem case_agrees (hE : EnvWF E) (j : Block E Δ (E.get η).block)
     {β γ : Args ζ ℓ n s} {ρ : Val ζ ℓ n (ι.recrEnd s)}

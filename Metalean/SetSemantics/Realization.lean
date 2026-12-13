@@ -79,7 +79,7 @@ theorem Expr.denote_pi_ofTypes {count : Nat} (types : Fin count → Expr ζ ℓ 
     ε[ν; γ]⟦(Ctx.ofTypes types).pi e⟧ =
       Aczel.pis (fun i => ε[ν; γ]⟦types i⟧) (fun values => ε[ν; Fin.append γ values]⟦e⟧) := by
   induction count with
-  | zero => simp [Ctx.pi, Aczel.pis]
+  | zero => simp [Ctx.pi, Ctx.ofTypes, Aczel.pis]
   | succ count ih =>
     change ε[ν; γ]⟦(Ctx.ofTypes fun i : Fin count => types i.castSucc).pi
       (.forallE ((types (Fin.last count)).wkN count) e)⟧ = _

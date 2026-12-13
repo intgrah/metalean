@@ -206,7 +206,7 @@ theorem RecFieldWF.instantiatedIndices {fd : RecField ζ ι nfields arity s} (h 
   have ⟨htele, his⟩ := h
   have htele := htele.instLevel (Q := fun _ => True) ls
     fun _ => trivial
-  have hσLift := SubstWF.liftN htele hσ
+  have hσLift := SubstEq.liftN htele hσ
   have his := his.instLevel ls
   rw [Ctx.instL_append] at his
   have hi := (his i).substitution hσLift
@@ -252,31 +252,28 @@ open Ctor
 
 theorem CtorWF.map (pre : E.as ⟶ E₂.as) (h : CtorWF E I ctor) :
     CtorWF E₂ (I.map pre.sigs) (ctor.map pre.sigs) where
-  ordinary f := by simpa [Inductive.map, Ctor.map] using (h.ordinary f).map pre
-  recursive f := by simpa [Inductive.map, Ctor.map] using (h.recursive f).map pre
+  ordinary f := by
+    simpa [Inductive.map, Ctor.map, Field.map, ordinaryTeleAux] using (h.ordinary f).map pre
+  recursive f := by
+    simpa [Inductive.map, Ctor.map, Field.map, ordinaryTele, ordinaryTeleAux] using (h.recursive f).map pre
   targetIndices := by
-    simpa [Inductive.map, Ctor.map] using h.targetIndices.map pre
+    simpa [Inductive.map, Ctor.map, Field.map, ordinaryTele, ordinaryTeleAux] using h.targetIndices.map pre
 
-theorem CtorWF.ordinaryFieldExpr (hctor : CtorWF E I ctor) (f : Fin csig.nfields) :
+theorem CtorWF.fieldType (hctor : CtorWF E I ctor) (f : Fin csig.nfields)
+    {previous : Fin f.val → Expr ζ ℓ n} :
     (∀ p, E[Γ] ⊢ ps p : I.paramType ls ps p) →
-    (∀ f, E[Γ] ⊢ fds f :
-      ((ctor.ordinary f).type{ls}).subst
-        (Fin.append ps fun previous : Fin f.val =>
-          fds (previous.castLE f.isLt.le))) →
-    E[Γ] ⊢ ctor.ordinaryFieldExpr ls ps fds f : .sort (ctor.ordinary f).level{ls} := by
+    (∀ g, E[Γ] ⊢ previous g :
+      ctor.fieldType ls ps (g.castLE f.isLt.le) fun i => previous (i.castLE g.isLt.le)) →
+    E[Γ] ⊢ ctor.fieldType ls ps f previous : .sort (ctor.ordinary f).level{ls} := by
   intro hps hfields
-  have hσ := Ctor.forall_ordinarySubst f.isLt.le hps
-    fun prior => hfields (prior.castLE f.isLt.le)
-  simpa! [Ctor.ordinaryFieldExpr] using ((hctor.ordinary f).typeExact.instLevel ls).substitution hσ
+  exact ((hctor.ordinary f).typeExact.instLevel ls).substitution
+    (Ctor.forall_ordinarySubst f.isLt.le hps hfields)
 
 theorem CtorWF.recursiveFieldExpr (hctor : CtorWF E I ctor) (hhead : (E.get η).block = I)
     (f : Fin csig.nrecFields) :
     E[Γ] ⊢ ok →
     (∀ p, E[Γ] ⊢ ps p : I.paramType ls ps p) →
-    (∀ f, E[Γ] ⊢ fds f :
-      ((ctor.ordinary f).type{ls}).subst
-        (Fin.append ps fun previous : Fin f.val =>
-          fds (previous.castLE f.isLt.le))) →
+    (∀ f, E[Γ] ⊢ fds f : ctor.ordinaryFieldExpr ls ps fds f) →
     E[Γ] ⊢ ctor.recursiveFieldExpr η ls ps fds f typ :=
   fun hΓ hps hfields =>
     (hctor.recursive f).instantiatedType hhead (by simp) hΓ hps
@@ -287,37 +284,21 @@ theorem Ctor.wfOrdinaryTeleAux (count : Nat) (hcount : count ≤ csig.nfields)
       FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val (by omega))
         (ctor.ordinary (f.castLE hcount))) :
     TeleWF E I.LevelOK I.params (ctor.ordinaryTeleAux count hcount) := by
-  induction count with
-  | zero => exact .nil
-  | succ count ih =>
-    have ⟨htype, hlevel⟩ := h ⟨count, by omega⟩
-    exact .snoc (ih (by omega) fun f => h (f.castSucc)) ⟨_, hlevel, htype⟩
+  apply TeleWF.ofEntries
+  intro i
+  exact ⟨_, (h i).levelOK, (h i).typeExact⟩
 
 theorem CtorWF.ordinaryTeleAux (h : CtorWF E I ctor) (count : Nat) (hcount : count ≤ csig.nfields) :
     TeleWF E I.LevelOK I.params (ctor.ordinaryTeleAux count hcount) :=
   wfOrdinaryTeleAux count hcount fun f => h.ordinary (f.castLE hcount)
-
-private theorem CtorWF.ordinaryTeleAux_get (h : CtorWF E I ctor) (count : Nat)
-    (hcount : count ≤ csig.nfields) (f : Fin count) :
-    E[I.params ++ ctor.ordinaryTeleAux count hcount] ⊢
-      Ctx.get (Fin.natAdd ι.nparams f)
-        (I.params ++ ctor.ordinaryTeleAux count hcount) :
-      .sort (ctor.ordinary (f.castLE hcount)).level := by
-  induction f using Fin.lastInduction with
-  | last count =>
-    rw [Ctor.ordinaryTeleAux, Tele.append_snoc, Fin.natAdd_last, Ctx.get_last]
-    exact (h.ordinary ((Fin.last count).castLE hcount)).typeExact.wk
-      ((ctor.ordinary ⟨count, hcount⟩).type)
-  | @cast count f ih =>
-    rw [Ctor.ordinaryTeleAux, Tele.append_snoc, Ctx.get_snoc _ _ _ (by simp; omega)]
-    exact (ih (by omega)).wk ((ctor.ordinary ⟨count, hcount⟩).type)
 
 theorem CtorWF.ordinaryTele_get (h : CtorWF E I ctor) (f : Fin csig.nfields) :
     E[I.params ++ ctor.ordinaryTele] ⊢
       Ctx.get (Fin.natAdd ι.nparams f)
         (I.params ++ ctor.ordinaryTele) :
       .sort (ctor.ordinary f).level :=
-  h.ordinaryTeleAux_get csig.nfields le_rfl f
+  Ctx.get_append_ofEntries (ts := fun i => (ctor.ordinary i).type)
+    (us := fun i => (ctor.ordinary i).level) (fun i => (h.ordinary i).typeExact) f
 
 theorem CtorWF.ordinaryFieldTele (h : CtorWF E I ctor)
     (hps : ∀ p, E[Γ] ⊢ ps p : I.paramType ls ps p) :
@@ -334,8 +315,8 @@ theorem CtorWF.boundOrdinarySubstWF (h : CtorWF E I ctor) :
   have hσ := (Inductive.paramSubstEq hps).left
   have hfields := (h.ordinaryTeleAux csig.nfields le_rfl).instLevel
     (Q := fun _ => True) ls fun _ => trivial
-  have hσ := SubstWF.liftN hfields hσ
-  simpa [Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux, Subst.liftN_eq_append] using hσ
+  have hσ := SubstEq.liftN hfields hσ
+  simpa [SubstWF, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux, Subst.liftN_eq_append] using hσ
 
 private theorem CtorWF.recursiveFieldType (h : CtorWF E I ctor) (hhead : (E.get η).block = I)
     (f : Fin csig.nrecFields) :
@@ -380,10 +361,7 @@ theorem CtorWF.targetIndex_congr (h : CtorWF E I ctor)
     (hBparams : TeleWF E (fun _ => True) .nil I.params) (i : Fin (ι.nindices s)) :
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p :
       I.paramType ls ps₁ p) →
-    (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
-      ((ctor.ordinary f).type{ls}).subst
-        (Fin.append ps₁ fun previous : Fin f.val =>
-          fds₁ (previous.castLE f.isLt.le))) →
+    (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f : ctor.ordinaryFieldExpr ls ps₁ fds₁ f) →
     E[Γ] ⊢ ctor.targetIndex ls ps₁ fds₁ i ≡
       ctor.targetIndex ls ps₂ fds₂ i :
       I.indexType ls s ps₁
@@ -456,36 +434,34 @@ section
 
 open Ctor
 
+theorem CtorWF.fieldType_congr (h : CtorWF E I ctor)
+    (hBparams : TeleWF E (fun _ => True) .nil I.params)
+    (f : Fin csig.nfields) {xs₁ xs₂ : Fin f.val → Expr ζ ℓ n}
+    (hps : ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p)
+    (hfields : ∀ g, E[Γ] ⊢ xs₁ g ≡ xs₂ g :
+      ctor.fieldType ls ps₁ (g.castLE f.isLt.le) fun i => xs₁ (i.castLE g.isLt.le)) :
+    E[Γ] ⊢ ctor.fieldType ls ps₁ f xs₁ ≡ ctor.fieldType ls ps₂ f xs₂ :
+      .sort (ctor.ordinary f).level{ls} := by
+  have ht := hBparams.append (Δ := I.params) (Θ := ctor.ordinaryTeleAux f.val f.isLt.le)
+    (by simpa using (h.ordinaryTeleAux f.val f.isLt.le).mono fun _ => trivial)
+  exact (ht.instLevel (Q := fun _ => True) ls fun _ => trivial).substitution_congr
+    (Ctor.forall_ordinarySubst f.isLt.le hps hfields) ((h.ordinary f).typeExact.instLevel ls)
+
 theorem CtorWF.ordinaryFieldExpr_congr (h : CtorWF E I ctor)
     (hBparams : TeleWF E (fun _ => True) .nil I.params)
     (f : Fin csig.nfields)
     (hps : ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p)
-    (hfields : ∀ g : Fin csig.nfields, g < f → E[Γ] ⊢ fds₁ g ≡ fds₂ g :
-      ((ctor.ordinary g).type{ls}).subst
-        (Fin.append ps₁ fun previous : Fin g.val =>
-          fds₁ (previous.castLE g.isLt.le))) :
+    (hfields : ∀ g, g < f → E[Γ] ⊢ fds₁ g ≡ fds₂ g : ctor.ordinaryFieldExpr ls ps₁ fds₁ g) :
     E[Γ] ⊢ ctor.ordinaryFieldExpr ls ps₁ fds₁ f ≡
-      ctor.ordinaryFieldExpr ls ps₂ fds₂ f : .sort (ctor.ordinary f).level{ls} := by
-  have hfieldsTele : TeleWF E (fun _ => True)
-      ((#t[] : Ctx ζ ι.nlevels 0 0) ++ I.params)
-      (ctor.ordinaryTeleAux f.val f.isLt.le) := by
-    simpa using (h.ordinaryTeleAux f.val f.isLt.le).mono fun _ => trivial
-  simpa! [Ctor.ordinaryFieldExpr] using
-    ((hBparams.append hfieldsTele).instLevel (Q := fun _ => True) ls
-      fun _ => trivial).substitution_congr
-        (Ctor.forall_ordinarySubst f.isLt.le hps fun g =>
-          hfields (g.castLE f.isLt.le) g.isLt)
-        ((h.ordinary f).typeExact.instLevel ls)
+      ctor.ordinaryFieldExpr ls ps₂ fds₂ f : .sort (ctor.ordinary f).level{ls} :=
+  h.fieldType_congr hBparams f hps fun g => hfields (g.castLE f.isLt.le) g.isLt
 
 theorem CtorWF.recursiveFieldExpr_congr (h : CtorWF E I ctor)
     (hBparams : TeleWF E (fun _ => True) .nil I.params) (hhead : (E.get η).block = I)
     (f : Fin csig.nrecFields) :
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p :
       I.paramType ls ps₁ p) →
-    (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
-      ((ctor.ordinary f).type{ls}).subst
-        (Fin.append ps₁ fun previous : Fin f.val =>
-          fds₁ (previous.castLE f.isLt.le))) →
+    (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f : ctor.ordinaryFieldExpr ls ps₁ fds₁ f) →
     ∃ u : Level ℓ, E[Γ] ⊢ ctor.recursiveFieldExpr η ls ps₁ fds₁ f ≡
       ctor.recursiveFieldExpr η ls ps₂ fds₂ f : .sort u :=
   fun hps hfields =>
@@ -545,15 +521,13 @@ theorem Inductive.paramType_congr (hB : InductiveWF E I) (p : Fin ι.nparams) :
     I.paramType_eq_get_subst ls ps₂ p] at h
   exact .ofDefEq h
 
-theorem Inductive.indexSubstEq (hB : InductiveWF E I) :
+theorem Inductive.indexSubstEq :
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p) →
     (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : I.indexType ls s ps₁ is₁ i) →
     E[Γ] ⊢ Fin.append ps₁ is₁ ≡ Fin.append ps₂ is₂ ⊣ (I.params ++ I.indices s){ls} := by
   intro hps his
-  have hindices := (hB.indices s).instLevel (Q := fun _ : Level ℓ => True)
-    ls fun _ => trivial
   rw [Ctx.instL_append]
-  exact SubstEq.extendFamily hindices (paramSubstEq hps) fun i => by
+  exact SubstEq.extendFamily (paramSubstEq hps) fun i => by
     simpa [Inductive.indexType, Ctx.proj_eq_entry] using his i
 
 theorem Inductive.indexType_congr (hB : InductiveWF E I) (i : Fin (ι.nindices s)) :
@@ -563,7 +537,7 @@ theorem Inductive.indexType_congr (hB : InductiveWF E I) (i : Fin (ι.nindices s
   intro hps his
   have hΘ : TeleWF E (fun _ : Level ι.nlevels => True) .nil (I.params ++ I.indices s) :=
     hB.params.append (by simpa using hB.indices s)
-  have ⟨u, h⟩ := hΘ.get_instL_subst_congr ls (Fin.natAdd ι.nparams i) (indexSubstEq hB hps his)
+  have ⟨u, h⟩ := hΘ.get_instL_subst_congr ls (Fin.natAdd ι.nparams i) (indexSubstEq hps his)
   rw [I.indexType_eq_get_subst ls s ps₁ is₁ i,
     I.indexType_eq_get_subst ls s ps₂ is₂ i] at h
   exact .ofDefEq h
@@ -664,28 +638,27 @@ theorem fieldCase (ctor : Ctor ζ ι s csig)
   simpa [Tele.append_assoc, Ctor.fieldTele] using
     (hmins s₁ c₁).wkN.wkN
 
+theorem boundOrdinary (hctor : CtorWF E (E.get η).block ctor) (f : Fin csig.nfields) :
+    (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
+    E[Γ ++ ctor.ordinaryFieldTele η ls ps] ⊢ Expr.boundVars n csig.nfields 0 f :
+      ctor.ordinaryFieldExpr ls (fun p => (ps p).wkN csig.nfields)
+        (Expr.boundVars n csig.nfields 0) f := by
+  intro hps
+  have hv := hctor.boundOrdinarySubstWF (η := η) hps (Fin.natAdd ι.nparams f)
+  rw [Ctx.get_subst _ _ _ _ (by omega) rfl, ← Ctx.entry_instL,
+    Ctx.entry_append_right (E.get η).block.params _ (by omega) (by simp) (by omega)] at hv
+  simpa [Ctor.ordinaryFieldExpr, Ctor.fieldType] using hv
+
 theorem fieldOrdinary (hctor : CtorWF E (E.get η).block ctor) (f : Fin csig.nfields) :
     (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
     E[Γ ++ ctor.fieldTele η ls ps] ⊢ csig.fieldOrdinary f :
-      ((ctor.ordinary f).type{ls}).subst
-        (Fin.append (csig.fieldParams ps) fun previous : Fin f.val =>
-          csig.fieldOrdinary (previous.castLE f.isLt.le)) := by
+      ctor.ordinaryFieldExpr ls (csig.fieldParams ps) csig.fieldOrdinary f := by
   intro hps
-  have hl := hctor.boundOrdinarySubstWF (η := η) hps (Fin.natAdd ι.nparams f)
-  rw [Ctx.get_subst _ _ _ _ (by omega) rfl, ← Ctx.entry_instL] at hl
-  have hb : ι.nparams ≤ (Fin.natAdd ι.nparams f).val := by
-    simp
-  rw [(E.get η).block.params.entry_append_right _ (by omega) hb (by omega)] at hl
-  have hl : E[Γ ++ ctor.ordinaryFieldTele η ls ps] ⊢ Expr.boundVars n csig.nfields 0 f :
-        ((ctor.ordinary f).type{ls}).subst
-          (Fin.append (fun p => (ps p).wkN csig.nfields)
-            fun previous => Expr.boundVars n csig.nfields 0
-              (previous.castLE f.isLt.le)) := by
-    simpa using hl
-  unfold CtorSig.fieldParams CtorSig.fieldOrdinary
-  have hl := hl.wkN (Δ := ctor.recursiveFieldTele η ls (fun p => (ps p).wkN csig.nfields)
+  have hl := (hctor.boundOrdinary f hps).wkN
+    (Δ := ctor.recursiveFieldTele η ls (fun p => (ps p).wkN csig.nfields)
       (Expr.boundVars n csig.nfields 0))
-  simpa [Tele.append_assoc, Expr.boundVars, Ctor.fieldTele] using hl
+  unfold CtorSig.fieldParams CtorSig.fieldOrdinary
+  simpa [Tele.append_assoc, Expr.boundVars, Ctor.fieldTele, Ctor.ordinaryFieldExpr] using hl
 
 theorem fieldTargetSubst (hctor : CtorWF E (E.get η).block ctor) :
     (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
@@ -722,19 +695,22 @@ theorem fieldRecursive (hctor : CtorWF E (E.get η).block ctor) (f : Fin csig.nr
 
 end CtorWF
 
-theorem Defeq.nullaryCtor {fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-    {recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
-    (hB : InductiveWF E (E.get η).block) (hf : IsEmpty (Fin (ι.ctors s c).nfields))
-    (hr : IsEmpty (Fin (ι.ctors s c).nrecFields)) :
-    (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
-    E[Γ] ⊢ .ctor η s c ls ps fds recFds :
-      .ind η s ls ps fun i => ((E.get η).block.ctors s c).targetIndex ls ps fds i := by
-  intro hps
-  have hσ := Ctor.forall_ordinarySubst le_rfl (ctor := (E.get η).block.ctors s c) (fds₁ := fds) (fds₂ := fds) hps
-    fun f => hf.elim f
-  exact .ctorDF (fieldLevels := hf.elim) (recFieldLevels := hr.elim)
-    hps hf.elim hr.elim hf.elim hr.elim
-    (.indDF hps fun i => (hB.ctors s c).targetIndex i hσ)
+theorem Defeq.ctor_congr {fds₁ fds₂ : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
+    {recFds₁ recFds₂ : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
+    (hB : InductiveWF E (E.get η).block) :
+    (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p) →
+    (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
+      ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fds₁ f) →
+    (∀ f, E[Γ] ⊢ recFds₁ f ≡ recFds₂ f :
+      ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps₁ fds₁ f) →
+    E[Γ] ⊢ .ctor η s c ls ps₁ fds₁ recFds₁ ≡ .ctor η s c ls ps₂ fds₂ recFds₂ :
+      .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) := by
+  intro hps hf hr
+  have hC := hB.ctors s c
+  exact .ctorDF hps hf hr
+    (fun f => hC.ordinaryFieldExpr_congr hB.params f hps (fun g _ => hf g))
+    (fun f => (hC.recursiveFieldExpr_congr hB.params rfl f hps hf).choose_spec)
+    (.indDF hps fun i => hC.targetIndex_congr hB.params i hps hf)
 
 section Recursor
 
@@ -764,6 +740,19 @@ theorem Inductive.motiveResult_congr {m₁ m₂ maj₁ maj₂ : Expr ζ ℓ n} :
   have hf := Ctx.pi_applyFamily (xs₁ := is₁) (xs₂ := is₂) hm fun i => by simpa using his i
   simp at hf
   simpa [motiveResult, Expr.inst] using hf.app hmaj
+
+theorem Defeq.recr {maj₁ maj₂ : Expr ζ ℓ n}
+    {mins₁ mins₂ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
+    (ha : (E.get η).block.RecAllowed ls l) :
+    (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p) →
+    (∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s : (E.get η).block.motiveType η ls ps₁ l s) →
+    (∀ s c, E[Γ] ⊢ mins₁ s c ≡ mins₂ s c : (E.get η).block.caseFnType η ls ps₁ ms₁ s c) →
+    (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps₁ is₁ i) →
+    E[Γ] ⊢ maj₁ ≡ maj₂ : .ind η s ls ps₁ is₁ →
+    E[Γ] ⊢ .recr η s ls l ps₁ ms₁ mins₁ is₁ maj₁ ≡ .recr η s ls l ps₂ ms₂ mins₂ is₂ maj₂ :
+      motiveResult (ms₁ s) is₁ maj₁ :=
+  fun hp hm hc hi hj =>
+    .recrDF ha hp hm hc hi hj (motiveResult_congr (hm s) hi hj)
 
 theorem Inductive.paramsWkN {Θ : Ctx ζ ℓ n (n + arity)}
     (hps : ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p :
@@ -828,8 +817,7 @@ theorem RecFieldWF.iotaIH (h : RecFieldWF E I Δ fd)
   have hmaj := Ctx.pi_applyBound hΓtele hr
   have hmsWk := Inductive.motivesWkN (Θ := fd.instantiatedTelescope ls σ) hms
   have hminsWk := Inductive.casesWkN (Θ := fd.instantiatedTelescope ls σ) hmins
-  have hresult := Inductive.motiveResult_congr (hmsWk target) his hmaj
-  exact Ctx.lam_congr hΓtele (.recrDF hallowed hpsWk hmsWk hminsWk his hmaj hresult)
+  exact Ctx.lam_congr hΓtele (.recr hallowed hpsWk hmsWk hminsWk his hmaj)
 
 section
 
@@ -894,14 +882,11 @@ theorem InductiveWF.caseOrdinary_typed (hB : InductiveWF E (E.get η).block)
     (f : Fin (ι.ctors s c).nfields) :
     (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
     E[Γ ++ (E.get η).block.caseTele η ls ps ms s c] ⊢ (ι.ctors s c).caseOrdinary f :
-        ((((E.get η).block.ctors s c).ordinary f).type{ls}).subst
-          (Fin.append ((ι.ctors s c).caseParams ps)
-            fun previous : Fin f.val =>
-              (ι.ctors s c).caseOrdinary
-                (previous.castLE f.isLt.le)) := by
+      ((E.get η).block.ctors s c).ordinaryFieldExpr ls ((ι.ctors s c).caseParams ps)
+        (ι.ctors s c).caseOrdinary f := by
   intro hps
   unfold CtorSig.caseOrdinary CtorSig.caseParams
-  simpa [Inductive.caseTele, Tele.append_assoc] using
+  simpa [Inductive.caseTele, Tele.append_assoc, Ctor.ordinaryFieldExpr] using
     ((hB.ctors s c).fieldOrdinary f hps).wkN
 
 theorem InductiveWF.caseFnType (hB : InductiveWF E (E.get η).block) :
@@ -915,8 +900,7 @@ theorem InductiveWF.caseFnType (hB : InductiveWF E (E.get η).block) :
   have hf := (hC.fieldOrdinary · hps)
   have hr := (hC.fieldRecursive · hΓ hps)
   have hi := (hC.targetIndex · (hC.fieldTargetSubst hps))
-  have hj := Defeq.ctorDF hp hf hr (fun f => hC.ordinaryFieldExpr f hp hf)
-    (fun f => (hr f).regular.choose_spec) (.indDF hp hi)
+  have hj := Defeq.ctor_congr (s := s) (c := c) hB hp hf hr
   have ht := motiveResult_congr (CtorWF.fieldMotive _ s hms) hi hj
   apply Ctx.pi_isType (l := l) ((hB.caseTele hΓ hps hms).appendCtxWF hΓ)
   have hw := ht.wkN (Δ := ((E.get η).block.ctors s c).ihTele ls ps ms)
@@ -945,7 +929,8 @@ theorem Inductive.caseFnType_congr (hB : InductiveWF E (E.get η).block) :
     E[Γ] ⊢ (E.get η).block.caseFnType η ls ps₁ ms₁ s c ≡
       (E.get η).block.caseFnType η ls ps₂ ms₂ s c typ := by
   intro hps hms
-  have hσ := SubstEq.extendFamily (hB.motiveBinders (l := l)) (xs₁ := ms₁) (xs₂ := ms₂)
+  have hσ := SubstEq.extendFamily (Δ := (E.get η).block.motiveBinders η ls l)
+    (xs₁ := ms₁) (xs₂ := ms₂)
     (paramSubstEq hps) fun i => by
       rw [motiveBinders, Ctx.entry_ofTypes, Expr.wkN_subst_append]
       simpa using hms i
@@ -986,26 +971,18 @@ theorem Inductive.iotaLhs_hasType
     (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
     (∀ s, E[Γ] ⊢ ms s : (E.get η).block.motiveType η ls ps l s) →
     (∀ s c, E[Γ] ⊢ mins s c : (E.get η).block.caseFnType η ls ps ms s c) →
-    (∀ f, E[Γ] ⊢ fds f :
-      ((((E.get η).block.ctors s c).ordinary f).type{ls}).subst
-        (Fin.append ps fun previous : Fin f.val =>
-          fds (previous.castLE f.isLt.le))) →
-    (∀ f, E[Γ] ⊢ recFds f :
-      (((E.get η).block.ctors s c).recursive f).instantiatedType
-        η ls ps (Fin.append ps fds)) →
-    E[Γ] ⊢ Fin.append ps fds ⊣
-      ((E.get η).block.params ++
-        ((E.get η).block.ctors s c).ordinaryTele){ls} →
-    E[Γ] ⊢ (E.get η).block.iotaType η ls ps ms s c fds recFds : .sort l →
+    (∀ f, E[Γ] ⊢ fds f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fds f) →
+    (∀ f, E[Γ] ⊢ recFds f : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fds f) →
     E[Γ] ⊢ (E.get η).block.iotaLhs η ls l ps ms mins s c fds recFds :
         (E.get η).block.iotaType η ls ps ms s c fds recFds := by
-  intro hΓ hps hms hmins hfields hrecFields hσ hresult
+  intro hΓ hps hms hmins hfields hrecFields
+  have hσ := Ctor.forall_ordinarySubst le_rfl hps hfields
   have his := fun i => hctor.targetIndex i hσ
   have hmaj := Defeq.ctorDF hps hfields hrecFields
-    (fun f => hctor.ordinaryFieldExpr f hps hfields)
+    (fun f => hctor.fieldType f hps fun g => hfields (g.castLE f.isLt.le))
     (fun f => (hctor.recursiveFieldExpr rfl f hΓ hps hfields).choose_spec)
     (Defeq.indDF hps his)
-  exact .recrDF hallowed hps hms hmins his hmaj hresult
+  exact .recr hallowed hps hms hmins his hmaj
 
 theorem InductiveWF.iotaRhs_hasType {η : Head ζ (.inductive ι)} (hB : InductiveWF E (E.get η).block)
     {mins : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → Expr ζ ℓ n}
@@ -1015,13 +992,8 @@ theorem InductiveWF.iotaRhs_hasType {η : Head ζ (.inductive ι)} (hB : Inducti
     (∀ s, E[Γ] ⊢ ms s : (E.get η).block.motiveType η ls ps l s) →
     (∀ s c, E[Γ] ⊢ mins s c :
       (E.get η).block.caseFnType η ls ps ms s c) →
-    (∀ f, E[Γ] ⊢ fds f :
-      ((((E.get η).block.ctors s c).ordinary f).type{ls}).subst
-        (Fin.append ps fun previous : Fin f.val =>
-          fds (previous.castLE f.isLt.le))) →
-    (∀ f, E[Γ] ⊢ recFds f :
-      (((E.get η).block.ctors s c).recursive f).instantiatedType
-        η ls ps (Fin.append ps fds)) →
+    (∀ f, E[Γ] ⊢ fds f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fds f) →
+    (∀ f, E[Γ] ⊢ recFds f : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fds f) →
     E[Γ] ⊢ (E.get η).block.iotaRhs η ls l ps ms mins s c fds recFds :
         (E.get η).block.iotaType η ls ps ms s c fds recFds := by
   intro hΓ hps hms hmins hfields hrecFields
@@ -1030,10 +1002,10 @@ theorem InductiveWF.iotaRhs_hasType {η : Head ζ (.inductive ι)} (hB : Inducti
   rw [Tele.foldr_append, Tele.foldr_append, ← Expr.subst_id (Tele.foldr ..)] at hfn
   have hord := Ctx.pi_applyFamily (xs₁ := fds) (xs₂ := fds) hfn fun p => by
     rw [Ctor.ordinaryFieldTele]
-    simpa [Expr.boundVars] using hfields p
+    simpa [Expr.boundVars, Ctor.ordinaryFieldExpr, Ctor.fieldType] using hfields p
   have hrec := Ctx.pi_applyFamily (xs₁ := recFds) (xs₂ := recFds) hord fun f => by
     rw [Ctor.recursiveFieldTeleAux, Ctx.entry_ofTypes, Expr.wkN_subst_append]
-    simpa [Expr.boundVars] using hrecFields f
+    simpa [Expr.boundVars, Ctor.recursiveFieldExpr] using hrecFields f
   let ihs := (E.get η).block.iotaIHs η ls l ps ms mins s c fds recFds
   have hC := Ctx.pi_applyFamily (xs₁ := ihs) (xs₂ := ihs) hrec fun f => by
     rw [Ctor.ihTele, Ctx.entry_ofTypes, Expr.wkN_subst_append, Ctor.ihType]
@@ -1060,6 +1032,7 @@ def Inductive.ctorTypeFn (I : Inductive ζ ι) (s : Fin ι.nsorts) (c : Fin (ι.
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     (I.ctorTypeFn s c).map pre = (I.map pre).ctorTypeFn s c := by
   simp! [ctorTypeFn, map]
+  rfl
 
 theorem InductiveWF.ctorTypeFn {I : Inductive ζ ι} (hI : InductiveWF E I)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :

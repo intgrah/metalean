@@ -54,13 +54,13 @@ theorem Block.ofMap {I : Inductive ζ₀ ι} {pre : E₀.as ⟶ E.as}
     simpa [Inductive.map] using j.context (hp.instLevel ls)
   · intro ls s c
     have hw := ((h.ctors s c).ordinaryTeleAux _ le_rfl).appendCtxWF hp
-    simpa [Inductive.map, Ctor.ordinaryTele] using j.context (hw.instLevel ls)
+    simpa [Inductive.map, Ctor.map, Field.map] using j.context (hw.instLevel ls)
   · intro s c ls f
     have hc := h.ctors s c
     have r := hc.recursive f
     have hw := (r.tele.appendCtxWF ((hc.ordinaryTeleAux _ le_rfl).appendCtxWF hp)).instLevel ls
     constructor
-    · simpa [Inductive.map, Ctor.map, RecField.map, Ctor.ordinaryTele] using j.context hw
+    · simpa [Inductive.map, Ctor.map, Field.map, RecField.map] using j.context hw
     intro i
     have k := j ((r.indices i).instLevel ls)
     simp [Inductive.map, Ctor.map, RecField.map, Ctor.ordinaryTele] at k ⊢

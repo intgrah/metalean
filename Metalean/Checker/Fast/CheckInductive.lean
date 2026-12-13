@@ -127,11 +127,9 @@ theorem Ctor.ordinaryTeleAux_congr {ι : IndSig} {s : Fin ι.nsorts} {csig : Cto
     {ctor₁ ctor₂ : Ctor ζ ι s csig} (count : Nat) (hcount : count ≤ csig.nfields)
     (h : ∀ f : Fin csig.nfields, f.val < count → ctor₁.ordinary f = ctor₂.ordinary f) :
     ctor₁.ordinaryTeleAux count hcount = ctor₂.ordinaryTeleAux count hcount := by
-  induction count with
-  | zero => rfl
-  | succ count ih =>
-    simp only [Ctor.ordinaryTeleAux]
-    rw [ih (by omega) fun f hf => h f (by omega), h ⟨count, by omega⟩ (Nat.lt_succ_self count)]
+  apply congrArg Ctx.ofEntries
+  funext f
+  exact congrArg Field.type (h (f.castLE hcount) f.isLt)
 
 theorem Inductive.paramVars_typed {E : Env ζ} {ι : IndSig} {I : Inductive ζ ι} {k : Nat}
     {Δ : Ctx ζ ι.nlevels ι.nparams (ι.nparams + k)} (hΓ : E[I.params] ⊢ ok)
@@ -337,22 +335,9 @@ def checkCtorDecl (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (
       (hS.append (hc.ordinaryTele (ι.ctors s c).nfields le_rfl) hwf) hI (hH.2 s)
       (fun i => FLevel.denotes_params i) (ArgsDenote.params (by omega))
       (fun p => Inductive.paramVars_typed hH.1 p) ⟨hc.targetSize, hc.targetIndices⟩
-    have hEq (k : Nat) (hk : k ≤ (ι.ctors s c).nfields) :
-        ({ ctor with recursive := rfs, targetIndices := is' } :
-          Ctor _ ι s (ι.ctors s c)).ordinaryTeleAux k hk = ctor.ordinaryTeleAux k hk :=
-      Ctor.ordinaryTeleAux_congr k hk fun _ _ => rfl
-    have hEq' :
-        ({ ctor with recursive := rfs, targetIndices := is' } :
-          Ctor _ ι s (ι.ctors s c)).ordinaryTele = ctor.ordinaryTele := hEq _ le_rfl
-    refine ⟨{ ctor with recursive := rfs, targetIndices := is' },
+    exact ⟨{ ctor with recursive := rfs, targetIndices := is' },
       ⟨hc.ordinarySize, hc.ordinary, hc.recursiveSize, hrfD, hc.targetSize, hisD.denotes⟩,
-      ⟨fun f => ?_, fun r => ?_, ?_⟩⟩
-    · rw [hEq]
-      exact hfields f
-    · rw [hEq']
-      exact hrfWF r
-    · rw [hEq']
-      exact hisT⟩
+      ⟨hfields, hrfWF, hisT⟩⟩⟩
 
 def InductiveWFSpec (ι : IndSig) (fI : FInductive) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃I₀ : Inductive ζ ι⦄,

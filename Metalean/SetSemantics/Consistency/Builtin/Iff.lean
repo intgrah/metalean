@@ -31,6 +31,7 @@ theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Iff.bloc
       (ps := ![a, b]) (by
         simpa [Ctx.instL] using ((.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc ha).snoc hb) hraw
     obtain rfl := Fin.eq_zero c
+    unfold Ctor.ordinaryTele Ctor.ordinaryTeleAux at hfields
     have hfirst : δ 0 = a := hbase 0
     have hsecond : δ 1 = b := hbase 1
     have himp (i : Fin 4) (x y : ZFSet.{u})
@@ -40,13 +41,9 @@ theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Iff.bloc
       rw [app_map hx] at hmem
       exact fun h => (notMem_empty _ (h ▸ hmem)).elim
     have hforward := himp ⟨2, by decide⟩ a b (by
-      simpa! [Ctor.ordinaryTeleAux, Ctx.instL, Expr.wk,
-        Fin.snoc, hfirst, hsecond] using
-        hfields ⟨2, by decide⟩)
+      simpa! [Ctx.instL, Expr.wk, Fin.snoc, hfirst, hsecond] using hfields ⟨2, by decide⟩)
     have hbackward := himp ⟨3, by decide⟩ b a (by
-      simpa! [Ctor.ordinaryTeleAux, Ctx.instL, Expr.wk,
-        hfirst, hsecond] using
-        hfields ⟨3, by decide⟩)
+      simpa! [Ctx.instL, Expr.wk, hfirst, hsecond] using hfields ⟨3, by decide⟩)
     rcases mem_truth.mp ha with rfl | rfl <;> rcases mem_truth.mp hb with rfl | rfl
     · rfl
     · exact (hbackward proof_mem_verum rfl).elim

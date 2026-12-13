@@ -31,6 +31,7 @@ theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Nonempty
       (ps := ![α]) (by simpa! [Ctx.instL] using (.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc hα) hraw
     obtain rfl := Fin.eq_zero c
     have hparam : δ 0 = α := hbase 0
-    exact ⟨δ 1, by simpa! [Ctor.ordinaryTeleAux, Ctx.instL, Expr.wk, hparam] using hfields 1⟩
+    unfold Ctor.ordinaryTele Ctor.ordinaryTeleAux at hfields
+    exact ⟨δ 1, by simpa! [Ctx.instL, Expr.wk, hparam] using hfields 1⟩
 
 end Metalean.Nonempty

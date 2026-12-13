@@ -74,28 +74,23 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
     have e : ((E₀.get η).block.ctors s c).map pre.sigs =
         (E.get (η.map pre.sigs)).block.ctors s c := by simp [Env.get_map, Inductive.map]
     rw [← dsimp% (Entry.blockNatTrans _).naturality_apply, ← Env.get_map pre] at ip
-    rw [e] at jt ju ji ⊢
+    rw [e] at jf jg jt ju ji ⊢
     rw [show (E₀.get η).block.level = (E.get (η.map pre.sigs)).block.level by
       simp [Env.get_map, Inductive.map]] at ji
-    have h := Defeq.ctorDF (fun i => (ip i).eq)
-      (by simpa [← e, Ctor.map, Field.map] using fun i => (jf i).eq)
-      (by simpa [← e, Ctor.map] using fun i => (jg i).eq)
+    have h := Defeq.ctorDF (fun i => (ip i).eq) (fun i => (jf i).eq) (fun i => (jg i).eq)
       (fun i => (jt i).eq) (fun i => (ju i).eq) ji.eq
     refine ⟨h, fun {σ τ ρ} w => ?_, fun {σ ρ} w => ?_⟩
     · have p (i) := w.sub (ip i).eq
       simp only [Inductive.paramType_subst] at p
-      have ef (i) := name_eq (w.type (jt i).eq) (w.sub (by
-        simpa [← e, Ctor.ordinaryFieldExpr, Ctor.map, Field.map] using (jf i).eq))
-      have eg (i) := name_eq (w.type (ju i).eq) (w.sub (by
-        simpa [← e, Ctor.recursiveFieldExpr, Ctor.map] using (jg i).eq))
+      have ef (i) := name_eq (w.type (jt i).eq) (w.sub (jf i).eq)
+      have eg (i) := name_eq (w.type (ju i).eq) (w.sub (jg i).eq)
       simp only [Ctor.ordinaryFieldExpr_subst, Ctor.recursiveFieldExpr_subst] at ef eg
       simp only [eval_eq E Δ (.ctor ..), evaluate, constructorValue,
         parameterNames_eq hE p, ef, eg, funext fun i => (jf i).agrees w, funext fun i => (jg i).agrees w]
     · let η' := η.map pre.sigs
       by_cases hl : (E.get η').block.level{ls}.rel
       · by_cases hs : (E.get η').block.IsStructure s c
-        · refine record_fixed hE (blocks _) hs hl w (fun i => (ip i).left) ?_ h.left
-          simpa [η', ← e, Ctor.ordinaryFieldExpr, Ctor.map, Field.map] using fun i => (jf i).left
+        · exact record_fixed hE (blocks _) hs hl w (fun i => (ip i).left) (fun i => (jf i).left) h.left
         have e : ¬ ∃ d, (E.get η').block.IsStructure s d := by
           rintro ⟨d, hd⟩
           exact hs ((hd.ctor_unique c).symm ▸ hd)
@@ -140,10 +135,9 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
     have al := (Inductive.recAllowed_map _ pre.sigs _ _).mpr hal
     rw [← dsimp% (Entry.blockNatTrans _).naturality_apply, ← Env.get_map pre]
       at al ip im ic it ia ib
-    simpa [Env.get_map] using Judgment.iota (s := s) (c := c) hE (blocks η) al ip im ic
-      (by simpa [Env.get_map, Inductive.map, Ctor.map, Field.map, Ctor.ordinaryFieldExpr] using jf)
-      (by simpa [Env.get_map, Inductive.map, Ctor.map, Ctor.recursiveFieldExpr] using jg)
-      it ia ib
+    rw [show ((E₀.get η).block.ctors s c).map pre.sigs =
+      (E.get (η.map pre.sigs)).block.ctors s c by simp [Env.get_map, Inductive.map]] at jf jg
+    simpa [Env.get_map] using Judgment.iota (s := s) (c := c) hE (blocks η) al ip im ic jf jg it ia ib
   | @quotDF _ _ η u _ _ _ _ _ _ iα ir =>
     have hα := iα.eq
     have hr := ir.eq

@@ -24,14 +24,6 @@ variable {ζ : Sigs} {ℓ n m : Nat} {ι : IndSig}
   (σ : Subst ζ ℓ n m)
   (cut : Nat)
 
-@[simp] theorem IsStructure.projTypeWith_subst
-    (previous : Fin f.val → Expr ζ ℓ n)
-    (σ : Subst ζ ℓ n m) :
-    (projTypeWith I ls ps f previous).subst σ =
-      projTypeWith I ls (fun param => (ps param).subst σ)
-        f fun prior => (previous prior).subst σ := by
-  simp [projTypeWith]
-
 include h
 
 theorem IsStructure.projection_subst :
@@ -46,7 +38,7 @@ theorem IsStructure.projection_subst :
     simp at ihMajorTerm ihMotiveTerm
     rw [projection, Prod.map]
     congr 1
-    · rw [projTypeWith_subst]
+    · rw [Ctor.fieldType_subst]
       congr 1
       funext previous
       exact ihMajorTerm previous
@@ -96,7 +88,7 @@ theorem IsStructure.foldr_indexTele
 
 theorem IsStructure.projectionMotiveLam :
     Ctx.lam
-        (projTypeWith I ls
+        ((I.ctors s c).fieldType ls
           (fun param => (ps param).wkN (ι.nindices s + 1)) f
           (fun previous => h.projTerm η ls
             (fun param => (ps param).wkN (ι.nindices s + 1))
@@ -104,20 +96,20 @@ theorem IsStructure.projectionMotiveLam :
             (.var (Fin.last (n + ι.nindices s)))))
         (I.motiveTele η ls ps s) =
       .lam (.ind η s ls ps h.indices)
-        (projTypeWith I ls (fun param => (ps param).wk) f
+        ((I.ctors s c).fieldType ls (fun param => (ps param).wk) f
           (fun previous => h.projTerm η ls
             (fun param => (ps param).wk)
             (previous.castLT (previous.isLt.trans f.isLt))
             (.var (Fin.last n)))) := by
   have hni := Fin.eq_zero_of_isEmpty h.no_indices
   have hbody :
-      projTypeWith I ls
+      (I.ctors s c).fieldType ls
           (fun param => (ps param).wkN (ι.nindices s + 1)) f
           (fun previous => h.projTerm η ls
             (fun param => (ps param).wkN (ι.nindices s + 1))
             (previous.castLT (previous.isLt.trans f.isLt))
             (.var (Fin.last (n + ι.nindices s)))) ≍
-        projTypeWith I ls (fun param => (ps param).wk) f
+        (I.ctors s c).fieldType ls (fun param => (ps param).wk) f
           (fun previous => h.projTerm η ls
             (fun param => (ps param).wk)
             (previous.castLT (previous.isLt.trans f.isLt))
@@ -189,13 +181,6 @@ theorem IsStructure.projectionCases_self :
   have hnr := Fin.eq_zero_of_isEmpty h.no_recursive
   eq_of_heq (congr(Ctx.lam (n := $(by omega))
     $(h.caseOrdinaryField f) $(h.caseTeleOrdinary η ls ps ms)))
-
-theorem IsStructure.projType_eq_projTypeWith :
-    h.projType η ls ps f maj =
-      projTypeWith I ls ps f fun prior =>
-        h.projTerm η ls ps (prior.castLE f.isLt.le) maj := by
-  rw [projType, projection]
-  rfl
 
 theorem IsStructure.projType_eq :
     h.projType η ls ps f maj =

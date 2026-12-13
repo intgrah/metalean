@@ -43,7 +43,7 @@ theorem Block.fieldType (j : Block E Δ (E.get η).block) (w : Admissible E Δ �
     fun k => hf (k.castLE i.isLt.le))
   unfold ψ at v
   rw [Subst.append_comp, Fin.append_comp _ _ (fun e => eval E Δ e σ ρ)] at v
-  dsimp only [Ctor.ordinaryFieldExpr]
+  dsimp only [Ctor.ordinaryFieldExpr, Ctor.fieldType]
   rw [eval_subst, Subst.append_comp,
     Fin.append_comp _ _ (fun e => eval E Δ e σ ρ)]
   exact t.agrees (h.related v (Ctor.forall_ordinarySubst i.isLt.le ep
@@ -67,7 +67,7 @@ theorem projectedFields (hE : EnvWF E) (h : (E.get η).block.IsStructure s c)
   rw [h.projType_eq] at q
   refine .defeqDF ((hb.ctors s c).ordinaryFieldExpr_congr hb.params i (fun p => (hp p).left) ?_) q
   intro k _
-  simpa [h.projType_eq, Ctor.ordinaryFieldExpr] using e k
+  simpa [h.projType_eq, Ctor.ordinaryFieldExpr, Ctor.fieldType] using e k
 
 theorem project_record (h : (E.get η).block.IsStructure s c)
     (hl : (E.get η).block.level{ls}.rel)

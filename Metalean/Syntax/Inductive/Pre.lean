@@ -30,17 +30,14 @@ structure PreInductive (ζ : Sigs) (ι : IndSig) where
   ctors (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     PreCtorDecl ζ ι s (ι.ctors s c)
 
-def PreCtorDecl.ordinaryTeleAux (pre : PreCtorDecl ζ ι s csig) (count : Nat)
+abbrev PreCtorDecl.ordinaryTeleAux (pre : PreCtorDecl ζ ι s csig) (count : Nat)
     (hcount : count ≤ csig.nfields) :
     Ctx ζ ι.nlevels ι.nparams (ι.nparams + count) :=
-  match count with
-  | 0 => .nil
-  | count + 1 =>
-    (pre.ordinaryTeleAux count (by omega)).snoc (pre.ordinary ⟨count, by omega⟩)
+  Ctx.ofEntries fun f => pre.ordinary (f.castLE hcount)
 
 def PreCtorDecl.ordinaryTele (pre : PreCtorDecl ζ ι s csig) :
     Ctx ζ ι.nlevels ι.nparams (ι.nparams + csig.nfields) :=
-  pre.ordinaryTeleAux csig.nfields le_rfl
+  Ctx.ofEntries pre.ordinary
 
 def PreCtorDecl.withLevels (pre : PreCtorDecl ζ ι s csig)
     (levels : Fin csig.nfields → Level ι.nlevels) : Ctor ζ ι s csig where
@@ -55,18 +52,6 @@ def PreInductive.withLevels (pre : PreInductive ζ ι)
   indices := pre.indices
   level := pre.level
   ctors s c := (pre.ctors s c).withLevels (levels s c)
-
-@[simp] theorem PreCtorDecl.withLevels_ordinaryTeleAux (pre : PreCtorDecl ζ ι s csig)
-    (levels : Fin csig.nfields → Level ι.nlevels) (count : Nat)
-    (hcount : count ≤ csig.nfields) :
-    (pre.withLevels levels).ordinaryTeleAux count hcount =
-      pre.ordinaryTeleAux count hcount := by
-  induction count with
-  | zero => rfl
-  | succ count ih =>
-    change (Ctor.ordinaryTeleAux _ count _).snoc _ = (pre.ordinaryTeleAux count _).snoc _
-    rw [ih (by omega)]
-    rfl
 
 @[simp] theorem PreCtorDecl.withLevels_ordinary (pre : PreCtorDecl ζ ι s csig)
     (levels : Fin csig.nfields → Level ι.nlevels) (f : Fin csig.nfields) :

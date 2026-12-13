@@ -96,27 +96,25 @@ theorem Defeq.substitution_congr (hΓ : E[Γ₁] ⊢ ok) {σ₁ σ₂ : Subst ζ
     E[Γ₂] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t.subst σ₁ :=
   TeleWF.substitution_congr hΓ.teleWF hσ
 
-theorem SubstWF.append {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ : Ctx ζ ℓ 0 b}
-    {Δ : Ctx ζ ℓ a (a + k)} {σ : Subst ζ ℓ a b} {xs : Fin k → Expr ζ ℓ b} :
-    E[Γ] ⊢ σ ⊣ Γ₀ →
-    (∀ p, E[Γ] ⊢ xs p :
+theorem SubstEq.extendFamily {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ₁ : Ctx ζ ℓ 0 b}
+    {Δ : Ctx ζ ℓ a (a + k)} {σ₁ σ₂ : Subst ζ ℓ a b}
+    {xs₁ xs₂ : Fin k → Expr ζ ℓ b} :
+    E[Γ₁] ⊢ σ₁ ≡ σ₂ ⊣ Γ₀ →
+    (∀ p, E[Γ₁] ⊢ xs₁ p ≡ xs₂ p :
       (Δ.entry (by omega) (by omega)).subst
-        (Fin.append σ fun previous : Fin p.val =>
-          xs (previous.castLE p.isLt.le))) →
-    E[Γ] ⊢ Fin.append σ xs ⊣ Γ₀ ++ Δ := by
-  intro hσ hxs
-  induction Δ using Tele.addInduction with
-  | nil => simpa using hσ
-  | snoc k Δ t ih =>
-    have hprefix (p : Fin k) : E[Γ] ⊢ xs p.castSucc :
-      (Ctx.entry Δ (by omega) (by omega)).subst
-        (Fin.append σ fun previous : Fin p.val =>
-          xs (previous.castLE p.castSucc.isLt.le)) := by
-      simpa using hxs p.castSucc
-    have hlast := hxs (Fin.last k)
-    simpa [Subst.extend, ← Fin.append_snoc,
-      show Fin.snoc (fun previous : Fin k => xs (previous.castLE (Nat.le_succ k))) (xs (Fin.last k)) = xs from Fin.snoc_init_self xs] using
-      (show E[Γ] ⊢ _ ⊣ _ from (ih hprefix).extend hlast)
+        (Fin.append σ₁ fun previous : Fin p.val =>
+          xs₁ (previous.castLE p.isLt.le))) →
+    E[Γ₁] ⊢ Fin.append σ₁ xs₁ ≡ Fin.append σ₂ xs₂ ⊣ Γ₀ ++ Δ := by
+  intro hσ hxs v
+  rw [Ctx.get_subst _ _ v v.val v.isLt rfl]
+  cases v using Fin.addCases with
+  | left p =>
+    have hp := hσ p
+    rw [Ctx.get_subst _ _ p p.val p.isLt rfl] at hp
+    simpa using hp
+  | right p =>
+    rw [Ctx.entry_append_right Γ₀ _ (by omega) (by simp) (by omega)]
+    simpa using hxs p
 
 theorem TeleWF.entry_isType {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ : Ctx ζ ℓ 0 b}
     {Δ : Ctx ζ ℓ a (a + k)} (hΔ : TeleWF E P Γ₀ Δ) {σ : Subst ζ ℓ a b}
@@ -148,7 +146,8 @@ theorem TeleWF.entry_isType {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ : Ctx ζ 
               xs (previous.castLE q.castSucc.isLt.le)) := by
         simpa using
           hxs q.castSucc (by simp)
-      have hfam := SubstWF.append (xs := fun q => xs q.castSucc) hσ hprefix
+      have hfam := SubstEq.extendFamily (Δ := Δ) (xs₁ := fun q => xs q.castSucc)
+        (xs₂ := fun q => xs q.castSucc) hσ hprefix
       have ⟨u, _, ht⟩ := hA
       refine ⟨u, ?_⟩
       have := ht.substitution hfam
@@ -179,51 +178,6 @@ theorem TeleWF.entry_isType_nil {m : Nat} {Θ : Ctx ζ ℓ 0 m}
         have := hxs q hq
         simpa! [show q ≠ m by omega] using this
       simpa! [hpm] using this
-
-theorem SubstEq.extendFamily {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ₁ : Ctx ζ ℓ 0 b}
-    {Δ : Ctx ζ ℓ a (a + k)} {P : Level ℓ → Prop} (hΔ : TeleWF E P Γ₀ Δ) {σ₁ σ₂ : Subst ζ ℓ a b}
-    {xs₁ xs₂ : Fin k → Expr ζ ℓ b} :
-    E[Γ₁] ⊢ σ₁ ≡ σ₂ ⊣ Γ₀ →
-    (∀ p, E[Γ₁] ⊢ xs₁ p ≡ xs₂ p :
-      (Δ.entry (by omega) (by omega)).subst
-        (Fin.append σ₁ fun previous : Fin p.val =>
-          xs₁ (previous.castLE p.isLt.le))) →
-    E[Γ₁] ⊢ Fin.append σ₁ xs₁ ≡ Fin.append σ₂ xs₂ ⊣ Γ₀ ++ Δ := by
-  intro hσ hxs
-  induction Δ using Tele.addInduction with
-  | nil => simpa using hσ
-  | snoc k Δ₀ t ih =>
-    have .snoc hΔ _ := hΔ
-    have hprefix (p : Fin k) : E[Γ₁] ⊢ xs₁ p.castSucc ≡ xs₂ p.castSucc :
-        (Ctx.entry Δ₀ (by omega) (by omega)).subst
-          (Fin.append σ₁ fun previous : Fin p.val =>
-            xs₁ (previous.castLE p.castSucc.isLt.le)) := by
-      simpa using hxs p.castSucc
-    have hlast := hxs (Fin.last k)
-    simpa [Subst.extend, ← Fin.append_snoc, ← Fin.init_def,
-      show Fin.snoc (fun previous : Fin k => xs₁ (previous.castLE (Nat.le_succ k))) (xs₁ (Fin.last k)) = xs₁ from Fin.snoc_init_self xs₁] using
-      (ih hΔ hprefix).extend hlast
-
-theorem SubstEq.lift {t : Expr ζ ℓ n} {σ₁ σ₂ : Subst ζ ℓ n m} :
-    E[Γ₁] ⊢ t typ →
-    E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁ →
-    E[Γ₂.snoc (t.subst σ₁)] ⊢ σ₁.lift ≡ σ₂.lift ⊣ Γ₁.snoc t := by
-  intro ht hσ v
-  cases v using Fin.lastCases with
-  | last => simpa using hσ.left.lift ht (Fin.last n)
-  | cast v =>
-    simpa using (hσ v).wk (t.subst σ₁)
-
-theorem SubstEq.liftN {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ n (n + k)} {σ₁ σ₂ : Subst ζ ℓ n m}
-    (hΔ : TeleWF E P Γ₁ Δ) :
-    E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁ →
-    E[Γ₂ ++ Ctx.substN σ₁ k Δ] ⊢ σ₁.liftN k ≡ σ₂.liftN k ⊣ Γ₁ ++ Δ := by
-  intro hσ
-  induction Δ using Tele.addInduction with
-  | nil => exact hσ
-  | snoc k Δ t ih =>
-    have .snoc hΔ ⟨u, _, ht⟩ := hΔ
-    exact (ih hΔ).lift ⟨u, ht⟩
 
 theorem Defeq.wkN {k : Nat} {Δ : Ctx ζ ℓ n (n + k)} {e₁ e₂ t : Expr ζ ℓ n} :
     E[Γ] ⊢ e₁ ≡ e₂ : t →
@@ -332,21 +286,42 @@ theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     have hlast := hxs (Fin.last k)
     simp at hlast
     have hfun := ih hΔ hprefix (.lamDF ht₁ ht ht he he)
-    have hσ := SubstWF.append (SubstWF.id hΓ) hprefix
+    have hσ := SubstEq.extendFamily (Δ := Δ₀) (xs₁ := xs₀) (xs₂ := xs₀) (SubstWF.id hΓ) hprefix
     have hbeta := (he.substitution (hσ.lift ⟨u₁, ht₁⟩)).beta_inst hlast
     rw [Expr.subst, Expr.subst] at hfun
     rw [Expr.apps_last]
     simpa! [xs₀, Ctx.lam, Expr.inst_subst_lift, Subst.extend, ← Fin.append_snoc,
       ← Fin.init_def] using (hfun.app hlast).trans hbeta
 
+theorem TeleWF.ofEntries {k : Nat} {ts : (i : Fin k) → Expr ζ ℓ (n + i.val)}
+    (hts : ∀ i, ∃ u, P u ∧
+      E[Γ ++ Ctx.ofEntries fun j : Fin i.val => ts (j.castLE i.isLt.le)] ⊢ ts i : .sort u) :
+    TeleWF E P Γ (Ctx.ofEntries ts) := by
+  induction k with
+  | zero => exact .nil
+  | succ k ih => exact .snoc (ih fun i => hts i.castSucc) (hts (Fin.last k))
+
+theorem Ctx.get_append_ofEntries {k : Nat} {ts : (i : Fin k) → Expr ζ ℓ (n + i.val)}
+    {us : Fin k → Level ℓ}
+    (hts : ∀ i, E[Γ ++ Ctx.ofEntries fun j : Fin i.val => ts (j.castLE i.isLt.le)] ⊢
+      ts i : .sort (us i)) (f : Fin k) :
+    E[Γ ++ Ctx.ofEntries ts] ⊢ (Γ ++ Ctx.ofEntries ts).get (Fin.natAdd n f) : .sort (us f) := by
+  induction f using Fin.lastInduction with
+  | last k =>
+    rw [Ctx.ofEntries, Tele.append_snoc, Fin.natAdd_last, Ctx.get_last]
+    exact (hts (Fin.last k)).wk _
+  | @cast k f ih =>
+    rw [Ctx.ofEntries, Tele.append_snoc, Ctx.get_snoc _ _ _ (by simp; omega)]
+    exact (ih (ts := fun i => ts i.castSucc) (us := fun i => us i.castSucc)
+      fun i => hts i.castSucc).wk _
+
 theorem TeleWF.ofTypes {k : Nat} {ts : Fin k → Expr ζ ℓ n}
     (hts : ∀ i, ∃ u, P u ∧ E[Γ] ⊢ ts i : .sort u) :
     TeleWF E P Γ (Ctx.ofTypes ts) := by
-  induction k with
-  | zero => exact .nil
-  | succ k ih =>
-    have ⟨u, hu, ht⟩ := hts (Fin.last k)
-    exact .snoc (ih fun i => hts i.castSucc) ⟨u, hu, by simpa using ht.wkN⟩
+  apply TeleWF.ofEntries
+  intro i
+  have ⟨u, hu, ht⟩ := hts i
+  exact ⟨u, hu, by simpa using ht.wkN⟩
 
 theorem Ctx.pi_ofTypes_congr {k : Nat} {ts₁ ts₂ : Fin k → Expr ζ ℓ n}
     {e₁ e₂ : Expr ζ ℓ (n + k)} {u : Level ℓ} :

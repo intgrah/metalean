@@ -171,7 +171,7 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     obtain rfl := Fin.ext (hc.trans hc₂.symm)
     obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
     have hB := (hE.entryWF ‹Head E.1 (Sig.inductive _)›).block
-    have .ctor _ hpsw₁ hfdsw₁ hrecFdsw₁ hindw₁ := he₁.generation
+    have .ctor _ hpsw₁ hfdsw₁ hrecFdsw₁ _ := he₁.generation
     have .ctor _ hpsw₂ hfdsw₂ hrecFdsw₂ _ := he₂.generation
     have hpsE p := (hpsw₁ p).trans
       (ihps p (hps₂d p) hΔ hσ (hpsw₁ p).right (hpsw₂ p).right)
@@ -179,14 +179,8 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
       (ihfds f (hfds₂d f) hΔ hσ (hfdsw₁ f).right (hfdsw₂ f).right)
     have hrecFdsE r := (hrecFdsw₁ r).trans
       (ihrecFds r (hrecFds₂d r) hΔ hσ (hrecFdsw₁ r).right (hrecFdsw₂ r).right)
-    have hctor := hB.ctors ‹Fin _› ‹Fin (IndSig.nctors _ _)›
-    have hleft := hindw₁.ctorDF hpsw₁ hfdsw₁ hrecFdsw₁
-      (fun f => (hctor.ordinaryFieldExpr_congr hB.params f hpsw₁ (fun g _ => hfdsw₁ g)))
-      (fun r => (hctor.recursiveFieldExpr_congr hB.params rfl r hpsw₁ hfdsw₁).choose_spec)
-    have hright := (Defeq.indDF hpsE fun i =>
-      hctor.targetIndex_congr hB.params i hpsE hfdsE).ctorDF hpsE hfdsE hrecFdsE
-      (fun f => (hctor.ordinaryFieldExpr_congr hB.params f hpsE (fun g _ => hfdsE g)))
-      (fun r => (hctor.recursiveFieldExpr_congr hB.params rfl r hpsE hfdsE).choose_spec)
+    have hleft := Defeq.ctor_congr hB hpsw₁ hfdsw₁ hrecFdsw₁
+    have hright := Defeq.ctor_congr hB hpsE hfdsE hrecFdsE
     exact Defeq.retype hE hΔ (hleft.symm.trans hright) he₁
   | recr hls hps hms hmins his hη hs hls' hl _ _ _ _ _ ihps ihms ihmins ihis ihmaj =>
     have .recr _ _ _ _ _ hη₂ hs₂ hls'₂ hl₂ hps₂d hms₂d hmins₂d his₂d hmaj₂d := h₂
@@ -207,8 +201,7 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
       (ihis i (his₂d i) hΔ hσ (hisw₁ i).right (hisw₂ i).right)
     have hmajE := hmajw₁.trans (ihmaj hmaj₂d hΔ hσ hmajw₁.right hmajw₂.right)
     have hleft := Defeq.recrDF hallowed hpsw₁ hmsw₁ hminsw₁ hisw₁ hmajw₁ hresw₁
-    have hright := Defeq.recrDF hallowed hpsE hmsE hminsE hisE hmajE
-      (Inductive.motiveResult_congr (hmsE _) hisE hmajE)
+    have hright := Defeq.recr hallowed hpsE hmsE hminsE hisE hmajE
     exact Defeq.retype hE hΔ (hleft.symm.trans hright) he₁
   | quot hη hl _ _ ihα ihr =>
     have .quot hη₂ hl₂ hα₂ hr₂ := h₂

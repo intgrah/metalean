@@ -41,7 +41,7 @@ theorem motive_agrees (hE : EnvWF E) (hw : E[Γ] ⊢ ok) (e : E[Δ] ⊢ σ ≡ �
       eval E Δ (Inductive.motiveResult (ms s) is a) τ ρ := by
   have hb := (hE.entryWF η).block
   have ht := hb.motiveTele (s := s) hw hp
-  have hj := SubstEq.extendFamily (hb.indexTele (s := s) hp) e.left
+  have hj := SubstEq.extendFamily (Δ := (E.get η).block.indexTele ls s ps) e.left
     (xs₁ := fun i => (is i).subst σ) (xs₂ := fun i => (is i).subst τ)
     (fun i => by
       rw [Inductive.indexTele_entry_subst _ _ s ps σ (fun i => (is i).subst σ) i]

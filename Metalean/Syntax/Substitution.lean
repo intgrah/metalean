@@ -63,9 +63,7 @@ theorem Expr.inst_subst (σ : Subst ζ ℓ n p) (t' : Expr ζ ℓ (n + 1)) (e : 
 @[simp] theorem Ctx.ofTypes_substN {k : Nat} (types : Fin k → Expr ζ ℓ n)
     (σ : Subst ζ ℓ n p) :
     Ctx.substN σ k (Ctx.ofTypes types) = Ctx.ofTypes fun i => (types i).subst σ := by
-  induction k with
-  | zero => rfl
-  | succ k ih => simp [Ctx.substN, ih]
+  simp [Ctx.ofTypes, Ctx.ofEntries_substN]
 
 @[simp] theorem Expr.wkN_subst_append (e : Expr ζ ℓ m) (σ : Subst ζ ℓ m n)
     (xs : Fin k → Expr ζ ℓ n) :
@@ -324,12 +322,18 @@ theorem Ctx.Lifts.lam {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : 
         (fieldSubst.comp σ) := by
   simp! [instantiatedType]
 
+@[simp] theorem Ctor.fieldType_subst (f : Fin csig.nfields)
+    (previous : Fin f.val → Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
+    (ctor.fieldType ls ps f previous).subst σ =
+      ctor.fieldType ls (fun i => (ps i).subst σ) f fun i => (previous i).subst σ := by
+  simp [fieldType]
+
 @[simp] theorem Ctor.ordinaryFieldExpr_subst (fds : Fin csig.nfields → Expr ζ ℓ m)
     (field : Fin csig.nfields) (σ : Subst ζ ℓ m n) :
     (ctor.ordinaryFieldExpr ls ps fds field).subst σ =
       ctor.ordinaryFieldExpr ls (fun i => (ps i).subst σ)
-        (fun i => (fds i).subst σ) field := by
-  simp [ordinaryFieldExpr]
+        (fun i => (fds i).subst σ) field :=
+  ctor.fieldType_subst ls ps field _ σ
 
 @[simp] theorem Ctor.recursiveFieldExpr_subst (fds : Fin csig.nfields → Expr ζ ℓ m)
     (field : Fin csig.nrecFields) (σ : Subst ζ ℓ m n) :
@@ -678,8 +682,7 @@ theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s csi
     {motive : Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop}
     (hps : ∀ p, motive (ps₁ p) (ps₂ p) (I.paramType ls ps₁ p))
     (hfds : ∀ f, motive (fds₁ f) (fds₂ f)
-      ((ctor.ordinary (f.castLE hcount)).type{ls}.subst
-        (Fin.append ps₁ fun g : Fin f.val => fds₁ (g.castLE f.isLt.le))))
+      (ctor.fieldType ls ps₁ (f.castLE hcount) fun g => fds₁ (g.castLE f.isLt.le)))
     (v : Fin (ι.nparams + count)) :
     motive (Fin.append ps₁ fds₁ v) (Fin.append ps₂ fds₂ v)
       ((((I.params ++ ctor.ordinaryTeleAux count hcount){ls}).get v).subst
@@ -689,7 +692,7 @@ theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s csi
   | left p => simpa [Inductive.paramType] using hps p
   | right f =>
     rw [Ctx.entry_append_right I.params _ (by omega) (by simp) (by omega)]
-    simpa using hfds f
+    simpa [fieldType] using hfds f
 
 theorem Ctor.forall_caseSubst {ctor : Ctor ζ ι s csig} {η : Head ζ (.inductive ι)}
     {ls : Fin ι.nlevels → Level ℓ} {Γ : Ctx ζ ℓ 0 n}
@@ -729,7 +732,7 @@ theorem Ctor.forall_caseSubst {ctor : Ctor ζ ι s csig} {η : Head ζ (.inducti
       | right f =>
         rw [Ctx.get_subst _ _ _ (n + f.val) (by omega) rfl,
           Ctx.entry_append_right Γ _ (by omega) (by simp) (by omega)]
-        simpa [Ctor.ordinaryFieldTele, Ctor.ordinaryFieldExpr, Subst.liftN_eq_append,
+        simpa [Ctor.ordinaryFieldTele, Ctor.ordinaryFieldExpr, Ctor.fieldType, Subst.liftN_eq_append,
           Subst.comp, Expr.boundVars] using hfds f
 
 theorem Inductive.indexType_eq_get_subst (s : Fin ι.nsorts)
@@ -863,9 +866,8 @@ namespace Ctor
 
 @[simp] theorem ordinaryFieldType_wkN (f : Fin csig.nfields)
     (previous : Fin f.val → Expr ζ ℓ m) (k : Nat) :
-    (((ctor.ordinary f).type{ls}).subst (Fin.append ps previous)).wkN k =
-      ((ctor.ordinary f).type{ls}).subst
-        (Fin.append (fun i => (ps i).wkN k) fun i => (previous i).wkN k) := by
+    (ctor.fieldType ls ps f previous).wkN k =
+      ctor.fieldType ls (fun i => (ps i).wkN k) f fun i => (previous i).wkN k := by
   simp [Expr.wkN_eq_subst]
 
 end Ctor

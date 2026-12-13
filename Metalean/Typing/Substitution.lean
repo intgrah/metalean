@@ -9,6 +9,7 @@ public import Metalean.Typing.Defs
 public import Metalean.Syntax.Substitution
 public import Metalean.Syntax.Weakening
 import Metalean.Syntax.Structure.Projection
+import Metalean.Meta.InductionCases
 
 @[expose] public section
 
@@ -40,45 +41,19 @@ private theorem substOf
     E[Γ₁] ⊢ e₁ ≡ e₂ : t →
     E[Γ₂] ⊢ e₁.subst σ ≡ e₂.subst σ : t.subst σ := by
   intro h
-  induction h generalizing m Γ₂ with
-    try simp! [Expr.inst_subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
+  induction_cases h generalizing m Γ₂ with c =>
+    simp! -failIfUnchanged [Expr.inst_subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
       Fin.const_fin_one] at *
+    apply c <;> solve_by_elim [lift]
   | var _ ih =>
+    simp! at *
     cases image hσ _ with
     | typed d => exact d
     | renamed w hw htype =>
       simpa [hw, ← htype] using .var
         (by simpa [htype] using ih hσ)
-  | symm _ ih => exact .symm (ih hσ)
-  | trans _ _ ih₁ ih₂ => exact .trans (ih₁ hσ) (ih₂ hσ)
-  | sortDF => exact .sortDF
-  | constDF _ ihtype =>
-    exact .constDF (ihtype hσ)
-  | indDF _ _ ihps ihis =>
-    exact .indDF (ihps · hσ) (ihis · hσ)
-  | ctorDF _ _ _ _ _ _ ihps ihfields ihrecFields ihfieldTypes ihrecFieldTypes ihtype =>
-    exact .ctorDF (ihps · hσ) (ihfields · hσ) (ihrecFields · hσ)
-      (ihfieldTypes · hσ) (ihrecFieldTypes · hσ) (ihtype hσ)
-  | @recrDF _ _ ι head target ls u ps _ ms₁ ms₂ mins₁ mins₂
-      is _ maj _ hallowed _ _ _ _ _ _ ihps ihms ihmins
-      ihis ihmaj ihresult =>
-    exact .recrDF hallowed (ihps · hσ) (ihms · hσ)
-      (ihmins · · hσ) (ihis · hσ) (ihmaj hσ) (ihresult hσ)
-  | appDF _ _ _ _ _ iht iht' ihf ihe ihres =>
-    exact .appDF
-      (iht hσ) (iht' (lift hσ)) (ihf hσ) (ihe hσ) (ihres hσ)
-  | lamDF _ _ _ _ _ iht iht' iht₂' ihbody ihbody' =>
-    exact .lamDF (iht hσ) (iht' (lift hσ)) (iht₂' (lift hσ))
-      (ihbody (lift hσ)) (ihbody' (lift hσ))
-  | forallEDF _ _ _ iht ihbody ihbody' =>
-    exact .forallEDF (iht hσ) (ihbody (lift hσ)) (ihbody' (lift hσ))
-  | defeqDF _ _ iht ihe => exact .defeqDF (iht hσ) (ihe hσ)
-  | beta _ _ _ _ _ _ iht iht' ihbody ihe ihres ihresult =>
-    exact .beta (iht hσ) (iht' (lift hσ)) (ihbody (lift hσ))
-      (ihe hσ) (ihres hσ) (ihresult hσ)
-  | zeta _ _ _ _ iht ihv ihr ihbody =>
-    exact .zeta (iht hσ) (ihv hσ) (ihr hσ) (ihbody hσ)
   | @eta n Γ₁ l₁ l₂ e t t' _ _ _ _ _ iht iht' ihtwk ihewk ihe =>
+    simp! at *
     have hlift : ((fun w => σ.lift.lift (Ren.wkFrom n w)) :
         Subst ζ ℓ (n + 1) (m + 2)) = fun v => (σ.lift v).wkFrom m := by
       funext w
@@ -95,29 +70,6 @@ private theorem substOf
         simp! [Expr.wkFrom_subst σ.lift.lift] at dewk
         rwa [hlift, ← Expr.subst_wkFrom σ.lift] at dewk)
       (ihe hσ)
-  | etaStruct h _ _ _ ihps ihmaj ihrebuild =>
-    exact .etaStruct h
-      (fun p => ihps p hσ)
-      (ihmaj hσ)
-      (ihrebuild hσ)
-  | proofIrrel _ _ _ ihp ihh ihh' =>
-    exact .proofIrrel (ihp hσ) (ihh hσ) (ihh' hσ)
-  | iota hallowed _ _ _ _ _ _ _ _ ihps ihms ihmins ihfields ihrecFields ihtype ihlhs ihrhs =>
-    exact .iota hallowed (ihps · hσ) (ihms · hσ) (ihmins · · hσ)
-      (ihfields · hσ) (ihrecFields · hσ) (ihtype hσ) (ihlhs hσ) (ihrhs hσ)
-  | quotDF _ _ iht ihr =>
-    exact .quotDF (iht hσ) (ihr hσ)
-  | quotMkDF _ _ _ ihα ihr iha =>
-    exact .quotMkDF (ihα hσ) (ihr hσ) (iha hσ)
-  | quotLiftDF _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
-    exact .quotLiftDF (ihα hσ) (ihr hσ) (ihβ hσ) (ihf hσ) (ihh hσ) (iha hσ)
-  | quotIndDF _ _ _ _ _ _ ihα ihr ihβ ihf iha ihresult =>
-    exact .quotIndDF (ihα hσ) (ihr hσ) (ihβ hσ) (ihf hσ) (iha hσ) (ihresult hσ)
-  | quotIota _ _ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha ihlhs ihrhs =>
-    exact .quotIota (ihα hσ) (ihr hσ) (ihβ hσ) (ihf hσ) (ihh hσ)
-      (iha hσ) (ihlhs hσ) (ihrhs hσ)
-  | delta _ _ ihtype ihvalue =>
-    exact .delta (ihtype hσ) (ihvalue hσ)
 
 theorem wkFrom {cut n : Nat} {e₁ e₂ t : Expr ζ ℓ n}
     (Γ₀ : Ctx ζ ℓ 0 cut) (Δ : Ctx ζ ℓ cut n) (t₁ : Expr ζ ℓ cut) :
@@ -151,13 +103,6 @@ private theorem SubstRen.lift {t : Expr ζ ℓ n} (h : SubstRen E Γ₁ Γ₂ σ
       · simp [hw, Expr.wk]
       · simp
         exact congrArg Expr.wk htype
-
-private theorem SubstRen.liftN (h : SubstRen E Γ₁ Γ₂ σ)
-    (k : Nat) (Δ : Ctx ζ ℓ n (n + k)) :
-    SubstRen E (Γ₁ ++ Δ) (Γ₂ ++ Ctx.substN σ k Δ) (σ.liftN k) := by
-  induction Δ using Tele.addInduction with
-  | nil => exact h
-  | snoc k Δ t ih => simpa! [Ctx.substN] using ih.lift
 
 private theorem SubstRen.inst
     {t e : Expr ζ ℓ m} (he : E[Γ] ⊢ e : t) :
@@ -257,6 +202,30 @@ theorem SubstEq.wk_comp {t : Expr ζ ℓ n} :
     E[Γ₂] ⊢ Subst.wk.comp σ₁' ≡ Subst.wk.comp σ₂' ⊣ Γ₁ :=
   fun hσ v => by simpa [Expr.wk_subst] using hσ v.castSucc
 
+theorem SubstEq.lift {t : Expr ζ ℓ n} :
+    E[Γ₁] ⊢ t typ →
+    E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁ →
+    E[Γ₂.snoc (t.subst σ₁)] ⊢ σ₁.lift ≡ σ₂.lift ⊣ Γ₁.snoc t := by
+  intro ⟨u, ht⟩ hσ v
+  cases v using Fin.lastCases with
+  | last =>
+    simp
+    rw [← Γ₂.get_last (t.subst σ₁)]
+    exact .var <| by
+      simpa [Expr.wk] using (ht.substitution hσ.left).wk (t.subst σ₁)
+  | cast v => simpa using (hσ v).wk (t.subst σ₁)
+
+theorem SubstEq.liftN {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ n (n + k)}
+    (hΔ : TeleWF E P Γ₁ Δ) :
+    E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁ →
+    E[Γ₂ ++ Ctx.substN σ₁ k Δ] ⊢ σ₁.liftN k ≡ σ₂.liftN k ⊣ Γ₁ ++ Δ := by
+  intro hσ
+  induction Δ using Tele.addInduction with
+  | nil => exact hσ
+  | snoc k Δ t ih =>
+    have .snoc hΔ ⟨u, _, ht⟩ := hΔ
+    exact (ih hΔ).lift ⟨u, ht⟩
+
 theorem TeleWF.substitution {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ n (n + k)} :
     E[Γ₂] ⊢ σ ⊣ Γ₁ →
     TeleWF E P Γ₁ Δ →
@@ -265,32 +234,7 @@ theorem TeleWF.substitution {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ 
   induction Δ using Tele.addInduction with
   | nil => exact .nil
   | snoc k Δ t ih =>
-    have hren : SubstRen E Γ₁ Γ₂ σ := fun v => .typed (hσ v)
     have .snoc hΔ ⟨u, hu, ht⟩ := hΔ
-    exact .snoc (ih hΔ) ⟨u, hu, ht.substRen (hren.liftN k Δ)⟩
-
-theorem SubstWF.lift {t : Expr ζ ℓ n} :
-    E[Γ₁] ⊢ t typ →
-    E[Γ₂] ⊢ σ ⊣ Γ₁ →
-    E[Γ₂.snoc (t.subst σ)] ⊢ σ.lift ⊣ Γ₁.snoc t := by
-  intro ⟨u, ht⟩ hσ v
-  cases v using Fin.lastCases with
-  | last =>
-    simp
-    rw [← Γ₂.get_last (t.subst σ)]
-    exact .var <| by
-      simpa [Expr.wk] using (ht.substitution hσ).wk (t.subst σ)
-  | cast v => simpa using (hσ v).wk (t.subst σ)
-
-theorem SubstWF.liftN {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ n (n + k)}
-    (hΔ : TeleWF E P Γ₁ Δ) :
-    E[Γ₂] ⊢ σ ⊣ Γ₁ →
-    E[Γ₂ ++ Ctx.substN σ k Δ] ⊢ σ.liftN k ⊣ Γ₁ ++ Δ := by
-  intro hσ
-  induction Δ using Tele.addInduction with
-  | nil => exact hσ
-  | snoc k Δ t ih =>
-    have .snoc hΔ ⟨u, _, ht⟩ := hΔ
-    exact (ih hΔ).lift ⟨u, ht⟩
+    exact .snoc (ih hΔ) ⟨u, hu, ht.substitution (SubstEq.liftN hΔ hσ)⟩
 
 end Metalean

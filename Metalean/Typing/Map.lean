@@ -31,14 +31,6 @@ theorem Defeq.map (pre : E₁.as ⟶ E₂.as) :
       ((E₁.get η).block.ctors s k).map pre.sigs =
         (E₂.get (η.map pre.sigs)).block.ctors s k := by
     simp [Env.get_map, Inductive.map]
-  have ordinary {ι} (η : Head ζ₁ (.inductive ι)) (s k f) :
-      (((E₁.get η).block.ctors s k).ordinary f).type.map pre.sigs =
-        (((E₂.get (η.map pre.sigs)).block.ctors s k).ordinary f).type := by
-    simp [Env.get_map, Inductive.map, Ctor.map, Field.map]
-  have recursive {ι} (η : Head ζ₁ (.inductive ι)) (s k f) :
-      (((E₁.get η).block.ctors s k).recursive f).map pre.sigs =
-        ((E₂.get (η.map pre.sigs)).block.ctors s k).recursive f := by
-    simp [Env.get_map, Inductive.map, Ctor.map]
   have allowed {ι} {η : Head ζ₁ (.inductive ι)} {ls : Fin ι.nlevels → Level ℓ} {l} :
       (E₁.get η).block.RecAllowed ls l →
       (E₂.get (η.map pre.sigs)).block.RecAllowed ls l := by
@@ -48,7 +40,7 @@ theorem Defeq.map (pre : E₁.as ⟶ E₂.as) :
       ← dsimp% (Entry.constTypeNatTrans _ _).naturality_apply,
       ← dsimp% (Entry.defValueNatTrans _).naturality_apply,
       ← dsimp% Entry.eqHeadNatTrans.naturality_apply, ← Entry.block_map, ← Env.get_map pre,
-      level, ctor, ordinary, recursive] at *
+      level, ctor] at *
     apply c <;> solve_by_elim [Env.IsStructure.map pre, allowed]
 
 theorem CtxWF.map (pre : E₁.as ⟶ E₂.as) :

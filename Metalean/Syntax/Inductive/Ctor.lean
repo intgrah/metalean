@@ -113,11 +113,21 @@ end CtorSig
 
 namespace Ctor
 
-def ordinaryFieldExpr
-    (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
-    (field : Fin csig.nfields) : Expr ζ₁ ℓ n :=
-  (ctor.ordinary field).type{ls}.subst
-    (Fin.append ps fun prior => fds (prior.castLE field.isLt.le))
+def fieldType (f : Fin csig.nfields) (previous : Fin f.val → Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
+  (ctor.ordinary f).type{ls}.subst (Fin.append ps previous)
+
+@[simp] theorem fieldType_map (f : Fin csig.nfields) (previous : Fin f.val → Expr ζ₁ ℓ n) :
+    (ctor.fieldType ls ps f previous).map pre =
+      (ctor.map pre).fieldType ls (fun i => (ps i).map pre) f fun i => (previous i).map pre := by
+  simp [fieldType, map, Field.map]
+
+@[simp] theorem fieldType_instL (f : Fin csig.nfields) (previous : Fin f.val → Expr ζ₁ ℓ n) :
+    (ctor.fieldType ls ps f previous){ls'} = ctor.fieldType ls{ls'} ps{ls'} f previous{ls'} := by
+  simp [fieldType, InstLevel.inst_tuple, Fin.append_comp]
+
+def ordinaryFieldExpr (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
+    (f : Fin csig.nfields) : Expr ζ₁ ℓ n :=
+  ctor.fieldType ls ps f fun prior => fds (prior.castLE f.isLt.le)
 
 def recursiveFieldExpr
     (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
@@ -130,8 +140,8 @@ def recursiveFieldExpr
     (ctor.ordinaryFieldExpr ls ps fds field).map pre =
       (ctor.map pre).ordinaryFieldExpr ls
         (fun i => (ps i).map pre)
-        (fun i => (fds i).map pre) field := by
-  simp [ordinaryFieldExpr, map, Field.map]
+        (fun i => (fds i).map pre) field :=
+  ctor.fieldType_map pre ls ps field _
 
 @[simp] theorem recursiveFieldExpr_map
     (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
@@ -146,9 +156,8 @@ def recursiveFieldExpr
     (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
     (field : Fin csig.nfields) :
     (ctor.ordinaryFieldExpr ls ps fds field){ls'} =
-      ctor.ordinaryFieldExpr ls{ls'} ps{ls'} fds{ls'} field := by
-  simp [ordinaryFieldExpr]
-  congr 1
+      ctor.ordinaryFieldExpr ls{ls'} ps{ls'} fds{ls'} field :=
+  ctor.fieldType_instL ls ps ls' field _
 
 @[simp] theorem recursiveFieldExpr_instL
     (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
@@ -224,13 +233,7 @@ def ordinaryFieldTele : Ctx ζ₁ ℓ n (n + csig.nfields) :=
         (by omega) (by omega) =
       (ctor.ordinary (f.castLE hcount)).type{ls}.subst
         (Subst.liftN ps f.val) := by
-  induction f using Fin.lastInduction with
-  | last count =>
-    change (ctor.ordinaryFieldTeleAux η ls ps (count + 1) hcount).entry _ _ =
-      (ctor.ordinary ⟨count, by omega⟩).type{ls}.subst (Subst.liftN ps count)
-    simp! [ordinaryFieldTeleAux, Ctx.substN]
-  | cast f ih =>
-    simpa [ordinaryFieldTeleAux, ordinaryTeleAux, Ctx.substN] using ih (by omega)
+  simp [ordinaryFieldTeleAux, ordinaryTeleAux, Ctx.ofEntries_substN]
 
 def recursiveFieldTeleAux (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
     (count : Nat) (hcount : count ≤ csig.nrecFields) : Ctx ζ₁ ℓ n (n + count) :=
@@ -289,7 +292,6 @@ def fieldTele
     (ctor.ordinaryFieldTeleAux η ls ps count hcount){ls'} =
       ctor.ordinaryFieldTeleAux η ls{ls'} ps{ls'} count hcount := by
   simp [ordinaryFieldTeleAux]
-  rfl
 
 @[simp] theorem ordinaryFieldTele_instL :
     (ctor.ordinaryFieldTele η ls ps){ls'} =

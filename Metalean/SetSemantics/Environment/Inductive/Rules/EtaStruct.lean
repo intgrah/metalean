@@ -62,7 +62,7 @@ theorem semRules
     let vfds := tupleValues (ι.ctors s c).nfields (fst args)
     have ⟨hf, ht, hp⟩ := CtorCode.mem_argSet.mp ha
     have hord := (model.ordinary s c).mapInst pre hatoms
-    simp at hord
+    rw [Ctor.ordinaryTele, Ctor.ordinaryTeleAux_map] at hord
     have hfields (f) : ε₂[γ]⟦hstruct.projTerm η ls ps f maj⟧ = vfds f := by
       let mot := hstruct.projectionMotives η ls ps f
       let mins := (ε₂[γ]⟦hstruct.projectionCases η ls ps f mot · ·⟧)

@@ -363,45 +363,63 @@ theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var
     Γ{(Level.param : Param ℓ → Level ℓ)} = Γ :=
   (levelFunctor ζ a b).map_id_apply ℓ Γ
 
-@[simp] def ofTypes : {k : Nat} → (Fin k → Expr ζ ℓ n) → Ctx ζ ℓ n (n + k)
+@[simp] def ofEntries : {k : Nat} → ((i : Fin k) → Expr ζ ℓ (n + i.val)) → Ctx ζ ℓ n (n + k)
   | 0 => fun _ => .nil
-  | k + 1 => fun types =>
-    (ofTypes fun i => types i.castSucc).snoc ((types (Fin.last k)).wkN k)
+  | k + 1 => fun ts =>
+    (ofEntries fun i => ts i.castSucc).snoc (ts (Fin.last k))
 
-@[simp] theorem ofTypes_map {k : Nat} (types : Fin k → Expr ζ₁ ℓ n)
+@[simp] theorem ofEntries_map (ts : (i : Fin k) → Expr ζ₁ ℓ (n + i.val))
     (pre : ζ₁ ⟶ ζ₂) :
-    (ofTypes types).map pre = ofTypes fun i => (types i).map pre := by
+    (ofEntries ts).map pre = ofEntries fun i => (ts i).map pre := by
   induction k with
   | zero => rfl
-  | succ k ih =>
-    exact congrArg₂ Tele.snoc (ih fun i => types i.castSucc)
-      (Expr.map_wkN pre (types (Fin.last k)) k)
+  | succ k ih => exact congrArg (Tele.snoc · _) (ih fun i => ts i.castSucc)
 
-@[simp] theorem ofTypes_instL {k : Nat} (types : Fin k → Expr ζ ℓ n)
+@[simp] theorem ofEntries_instL (ts : (i : Fin k) → Expr ζ ℓ (n + i.val))
     (ls : Param ℓ → Level ℓ') :
-    (ofTypes types){ls} = ofTypes types{ls} := by
+    (ofEntries ts){ls} = ofEntries fun i => (ts i){ls} := by
   induction k with
   | zero => rfl
-  | succ k ih =>
-    exact congrArg₂ Tele.snoc (ih fun i => types i.castSucc)
-      (Expr.wkN_instL ls (types (Fin.last k)) k)
+  | succ k ih => exact congrArg (Tele.snoc · _) (ih fun i => ts i.castSucc)
 
-@[simp] theorem entry_ofTypes {k : Nat} (types : Fin k → Expr ζ ℓ n) (f : Fin k) :
-    (ofTypes types).entry (p := n + f.val) (by omega) (by omega) =
-      (types f).wkN f.val := by
+@[simp] theorem entry_ofEntries (ts : (i : Fin k) → Expr ζ ℓ (n + i.val)) (f : Fin k) :
+    (ofEntries ts).entry (p := n + f.val) (by omega) (by omega) = ts f := by
   induction f using Fin.lastInduction with
   | last k => simp!
-  | cast f ih =>
-    simpa! [f.isLt.ne] using ih fun i => types i.castSucc
+  | cast f ih => simpa! [f.isLt.ne] using ih fun i => ts i.castSucc
+
+def ofTypes (types : Fin k → Expr ζ ℓ n) : Ctx ζ ℓ n (n + k) :=
+  ofEntries fun i => (types i).wkN i.val
+
+@[simp] theorem ofTypes_map (types : Fin k → Expr ζ₁ ℓ n)
+    (pre : ζ₁ ⟶ ζ₂) :
+    (ofTypes types).map pre = ofTypes fun i => (types i).map pre := by
+  simp [ofTypes]
+
+@[simp] theorem ofTypes_instL (types : Fin k → Expr ζ ℓ n)
+    (ls : Param ℓ → Level ℓ') :
+    (ofTypes types){ls} = ofTypes types{ls} := by
+  simp [ofTypes]
+
+@[simp] theorem entry_ofTypes (types : Fin k → Expr ζ ℓ n) (f : Fin k) :
+    (ofTypes types).entry (p := n + f.val) (by omega) (by omega) =
+      (types f).wkN f.val :=
+  entry_ofEntries _ f
 
 @[simp] theorem get_append_ofTypes {k : Nat} (Γ : Ctx ζ ℓ 0 n)
     (types : Fin k → Expr ζ ℓ n) (f : Fin k) :
     get (Fin.natAdd n f) (Γ ++ ofTypes types) = (types f).wkN k := by
   induction f using Fin.lastInduction with
-  | last k => simp!
+  | last k => simp! [ofTypes]
   | cast f ih =>
-    simp! [f.isLt.ne]
+    simp! [ofTypes, f.isLt.ne]
     exact congrArg Expr.wk (ih fun i => types i.castSucc)
+
+theorem ofEntries_substN (ts : (i : Fin k) → Expr ζ ℓ (n + i.val)) (σ : Subst ζ ℓ n m) :
+    substN σ k (ofEntries ts) = ofEntries fun i => (ts i).subst (σ.liftN i.val) := by
+  induction k with
+  | zero => rfl
+  | succ k ih => exact congrArg (Tele.snoc · _) (ih fun i => ts i.castSucc)
 
 end Ctx
 

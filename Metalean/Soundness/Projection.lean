@@ -152,9 +152,9 @@ theorem projection_case (hE : EnvWF E) (j : Block E Δ (E.get η).block)
     exact ⟨e.conv (ef i).right, (name_eq e (ef i)).symm, d ▸ q i⟩
   have r := j.fields w eq q f.val f.isLt.le
   have d := (j.ordinary ls f).2.agrees r
-  rw [name_eq (h.projType_congr hb f ep ht) (h.projTerm_congr hb f ep ht),
-    h.projType_eq, h.projType_eq_projTypeWith, Inductive.IsStructure.projTypeWith, eval_subst]
-  simp only [Subst.append_comp, h.projTerm_subst, Expr.wk_subst_extend, Expr.subst,
+  rw [name_eq (h.projType_congr hb f ep ht) (h.projTerm_congr hb f ep ht)]
+  simp only [h.projType_eq, Ctor.ordinaryFieldExpr, Ctor.fieldType, eval_subst,
+    Subst.append_comp, h.projTerm_subst, Expr.wk_subst_extend, Expr.subst,
     Subst.extend_last, Fin.append_comp _ _ (fun e => eval E Δ e (σ.extend t) (Fin.snoc ρ x)),
     eval_wk, fun k : Fin f.val => ih (k.castLE f.isLt.le) k.isLt]
   exact d ▸ q f

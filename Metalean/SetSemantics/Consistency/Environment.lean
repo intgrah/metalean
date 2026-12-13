@@ -187,7 +187,7 @@ theorem Inductive.Sound.invert {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
   · intro v
     have hfield := model.ordinarySemCtx (s := s) (c := c) hp hf v
     rw [← Expr.denote_map pre.sigs hε, ← Ctx.get_map] at hfield
-    simpa [Inductive.map] using hfield
+    simpa [Inductive.map, Ctor.map, Field.map] using hfield
   · intro i
     simpa [Inductive.map, Ctor.map] using (Expr.denote_map pre.sigs hε _ _).trans
       ((model.targetValues_denotes s c _ (Reachable.mono hf fun _ h => h ▸ hp) i).trans
