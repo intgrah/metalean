@@ -142,20 +142,16 @@ variable {E : Env ζ} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ n m}
 
 theorem TeleWF.domsIn (hdecl : SemDecls E ε ν)
     (hrule : SemDeclRules E ε ν) (hE : EnvWF E)
-    {P : Level ℓ → Prop} (hΔ : TeleWF E P Γ Δ) :
-    ∃ bound, (∀ k, (∀ l, P l → l.eval ν ≤ k + 1) → bound ≤ k) ∧
-      (Ctx.interpret ε ν Γ Δ).DomsIn bound := by
+    {k : Nat} (hΔ : TeleWF E (fun l => l.eval ν ≤ k + 1) Γ Δ) :
+    (Ctx.interpret ε ν Γ Δ).DomsIn k := by
   induction hΔ with
-  | nil => exact ⟨0, fun _ _ => Nat.zero_le _, .nil⟩
+  | nil => exact .nil
   | snoc _ hA ih =>
-    have ⟨level, hlevel, hdom⟩ := ih
     have ⟨l, hl, ht⟩ := hA
-    refine ⟨max level (l.eval ν - 1), fun k hk =>
-      max_le (hlevel k hk) (Nat.sub_le_iff_le_add.mpr (hk l hl)),
-      .snoc (hdom.mono (Nat.le_max_left _ _)) fun γ => ?_⟩
+    refine .snoc ih fun γ => ?_
     dsimp only
     split
-    · next hγ => exact mem_type_of_mem_sort (by omega) (soundness hdecl hrule hE ht γ hγ).mem
+    · next hγ => exact mem_type_of_mem_sort hl (soundness hdecl hrule hE ht γ hγ).mem
     · exact empty_mem_type
 
 end Metalean

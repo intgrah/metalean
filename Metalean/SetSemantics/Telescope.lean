@@ -197,21 +197,6 @@ theorem lam_app {cod : Dom b} (Δ : SemTele a b)
     intro δ hδ
     simpa [app, Slots.snoc] using Aczel.lam_app (Reachable.app_mem hδ hf)
 
-theorem app_empty (Δ : SemTele a b) (γ : Slots b) :
-    SemTele.app Δ γ ∅ = ∅ := by
-  induction Δ with
-  | nil => rfl
-  | snoc Δ domain ih => simp [app, ih, Aczel.app_empty]
-
-theorem lam_empty (Δ : SemTele a b) (γ : Slots a) :
-    Δ.lam (fun _ => ∅) γ = ∅ := by
-  induction Δ with
-  | nil => rfl
-  | snoc Δ domain ih =>
-    have h (s) : Aczel.lam (domain s) (fun _ => ∅) = ∅ :=
-      Aczel.lam_eq_empty fun _ _ => rfl
-    simpa [lam, fold, h] using ih
-
 theorem pi_mem_truth (Δ : SemTele a b) {cod : Dom b}
     (h : ∀ s, cod s ∈ truth) (γ : Slots a) : Δ.pi cod γ ∈ truth := by
   induction Δ with
@@ -224,10 +209,6 @@ variable {a b level : Nat} {reach : Slots.{u} a → Prop}
 
 abbrev SemTele.DomsIn (level : Nat) {a b : Nat} (Δ : SemTele a b) : Prop :=
   Tele.Forall (fun _ domain => ∀ γ, domain γ ∈ U_ level) Δ
-
-theorem SemTele.DomsIn.mono {level level' : Nat} (hle : level ≤ level')
-    {tele : SemTele a b} (h : tele.DomsIn level) : tele.DomsIn level' := by
-  induction h <;> constructor <;> solve_by_elim [type_mono]
 
 theorem SemTele.lam_mem_type {Δ : SemTele a b} (hdoms : Δ.DomsIn level)
     {leaf : Dom b} {γ : Slots a}

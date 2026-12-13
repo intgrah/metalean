@@ -65,83 +65,44 @@ theorem targetReachable (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
   simpa! [Inductive.indexType, Expr.denote_subst, Fin.append_comp, Expr.denote,
     targetValues, Fin.castAdd, Fin.castLE, -Expr.denote_instL] using h
 
-theorem codeBound (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    ∃ k, (∀ l, I.level{ls}.eval ![] = l + 1 → k ≤ l) ∧ (model.codeOf s c).DomsIn k := by
-  let P (l : Level 0) := ∀ k, I.level{ls}.eval ![] = k + 1 → l.eval ![] ≤ k + 1
+theorem domsIn (k : Nat) (hk : I.level{ls}.eval ![] = k + 1)
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : (model.codeOf s c).DomsIn k := by
+  let P (l : Level 0) := l.eval ![] ≤ k + 1
   have hlevel {l} (hl : I.LevelOK l) : P l{ls} := by
-    intro k hk
+    unfold P
     rw [← hk, Level.eval_inst, Level.eval_inst]
     exact Level.eval_le_of_imax_le hl (by rw [← Level.eval_inst, hk]; omega)
   have hctor := model.wf.ctors s c
-  have ⟨b, hb, hd⟩ := ((hctor.ordinaryTeleAux _ le_rfl).instLevel ls hlevel).domsIn
-    model.decls model.rules model.env
-  have extensions (f : Fin (ι.ctors s c).nrecFields) :
-      ∃ k, (∀ j, (∀ l, P l → l.eval ![] ≤ j + 1) → k ≤ j) ∧
-        ((model.codeOf s c).recursive f).tele.DomsIn k := by
+  constructor
+  · exact ((hctor.ordinaryTeleAux _ le_rfl).instLevel ls hlevel).domsIn
+      model.decls model.rules model.env
+  · intro f
     have htele := (hctor.recursive f).tele.instLevel ls hlevel
     rw [Ctx.instL_append] at htele
     exact htele.domsIn model.decls model.rules model.env
-  choose bounds hbounds exts using extensions
-  exact ⟨max b (Finset.univ.sup bounds), fun k hk => max_le (hb k fun _ h => h k hk)
-    (Finset.sup_le fun f _ => hbounds f k fun _ h => h k hk),
-    hd.mono (Nat.le_max_left _ _), fun f => (exts f).mono
-      ((Finset.le_sup (f := bounds) (Finset.mem_univ f)).trans (Nat.le_max_right _ _))⟩
-
-noncomputable def bodyLevel : Nat :=
-  Finset.univ.sup fun i : (s : Fin ι.nsorts) × Fin (ι.nctors s) =>
-    (model.codeBound i.1 i.2).choose
-
-theorem domsIn : CodesDomsIn model.bodyLevel model.codeOf :=
-  fun s c => (model.codeBound s c).choose_spec.2.mono
-    (Finset.le_sup (f := fun i : (s : Fin ι.nsorts) × Fin (ι.nctors s) =>
-      (model.codeBound i.1 i.2).choose) (Finset.mem_univ ⟨s, c⟩))
 
 noncomputable def block (vps : Slots ι.nparams) : ι.Key → ZFSet :=
   (exists_block model.domsIn vps).choose
 
 theorem mem_block {vps : Slots ι.nparams} {key : ι.Key} {x : ZFSet} :
-    x ∈ model.block vps key ↔ Generated model.codeOf vps key x :=
+    x ∈ model.block vps key ↔ Generated model.codeOf (I.level{ls}.eval ![]) vps key x :=
   (exists_block model.domsIn vps).choose_spec.1 key x
 
 theorem entry_mem_block {vps : Slots ι.nparams} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     {args : (model.codeOf s c).Args} (ha : (model.codeOf s c).Valid (model.block vps) vps args) :
-    entryValue s c args ∈ model.block vps ((model.codeOf s c).targetIndex vps args) :=
+    propVal (I.level{ls}.eval ![]) (entryValue s c args) ∈
+      model.block vps ((model.codeOf s c).targetIndex vps args) :=
   model.mem_block.mpr (.ctor ha.shape fun p => model.mem_block.mp (ha.child_mem p))
 
-noncomputable def sortValue (s : Fin ι.nsorts) (vps : Slots ι.nparams)
-    (vis : Slots (ι.nindices s)) : ZFSet :=
-  propSet (I.level{ls}.eval ![]) (model.block vps ⟨s, vis⟩)
-
-theorem fibre_mem_type (vps : Slots ι.nparams) (key : ι.Key) {l : Nat}
-    (hl : I.level{ls}.eval ![] = l + 1) : model.block vps key ∈ U_ l :=
-  type_mono (show model.bodyLevel ≤ l from
-    Finset.sup_le fun i _ => (model.codeBound i.1 i.2).choose_spec.1 l hl)
-    ((exists_block model.domsIn vps).choose_spec.2 key)
-
-noncomputable def ctorArgs
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (vps : Slots ι.nparams) (vfds : Slots (ι.ctors s c).nfields)
-    (vrecFds : Slots (ι.ctors s c).nrecFields) : (model.codeOf s c).Args :=
-  (model.codeOf s c).pack (model.block vps) (I.level{ls}.eval ![])
-    vps vfds vrecFds
-
-noncomputable def ctorResult
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (vps : Slots ι.nparams) (vfds : Slots (ι.ctors s c).nfields)
-    (vrecFds : Slots (ι.ctors s c).nrecFields) : ZFSet :=
-  propVal (I.level{ls}.eval ![])
-    (entryValue s c (model.ctorArgs s c vps vfds vrecFds))
-
-theorem codeOf_targetIndex (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (vps : Slots ι.nparams) (args : (model.codeOf s c).Args) :
-    (codeOf model s c).targetIndex vps args =
-      ⟨s, model.targetValues s c (Fin.append vps args.1)⟩ := rfl
+theorem fibre_mem_sort (vps : Slots ι.nparams) (key : ι.Key) :
+    model.block vps key ∈ S_ (I.level{ls}.eval ![]) :=
+  (exists_block model.domsIn vps).choose_spec.2 key
 
 theorem fibre_cases {s : Fin ι.nsorts} {vps : Slots ι.nparams} {vis : Slots (ι.nindices s)}
     {value : ZFSet} (h : value ∈ model.block vps ⟨s, vis⟩) :
     ∃ c args, (model.codeOf s c).Valid (model.block vps) vps args ∧
       model.targetValues s c (Fin.append vps args.1) = vis ∧
-      entryValue s c args = value := by
+      propVal (I.level{ls}.eval ![]) (entryValue s c args) = value := by
   have hx := model.mem_block.mp h
   cases hx with
   | ctor ha hc =>
@@ -194,6 +155,40 @@ theorem large_ordinary_eq
       simpa using hindex
     have h := congrFun htarget index
     simpa [targetValues, hvar, Expr.denote] using h
+
+theorem node_injective {ps : Slots ι.nparams} (hp : model.atoms[![]] ⊨ ps : I.params{ls})
+    (hlarge : I.level{ls}.eval ![] = 0 → I.Subsingleton) :
+    Function.Injective (Generated.Frame.node (codes := model.codeOf) (block := model.block ps)
+      (γ := ps) (I.level{ls}.eval ![])) := by
+  rintro ⟨s₁, c₁, args₁, ha₁⟩ ⟨s₂, c₂, args₂, ha₂⟩ h
+  have ⟨hk, hv⟩ := Prod.mk.inj h
+  change (⟨s₁, model.targetValues s₁ c₁ (Fin.append ps args₁.1)⟩ : ι.Key) =
+    ⟨s₂, model.targetValues s₂ c₂ (Fin.append ps args₂.1)⟩ at hk
+  have ⟨hs, his⟩ := Sigma.mk.inj hk
+  subst s₂
+  by_cases hz : I.level{ls}.eval ![] = 0
+  · have hsub := hlarge hz
+    obtain rfl := hsub.unique s₁ c₁ c₂
+    have ho := model.large_ordinary_eq (hsub.eligible s₁ c₁) ps hp
+      ha₁.ordinary ha₂.ordinary (eq_of_heq his)
+    have hr : args₁.2 = args₂.2 := by
+      funext f
+      have hf := ha₂.recursive f
+      rw [← ho] at hf
+      refine eq_of_mem_truth ?_ (ha₁.recursive f) hf
+      apply SemTele.pi_mem_truth
+      intro δ
+      have ht := model.fibre_mem_sort ps (((model.codeOf s₁ c₁).recursive f).index δ)
+      rw [hz] at ht
+      exact ht
+    cases Prod.ext ho hr
+    rfl
+  · simp only [propVal_of_ne_zero hz] at hv
+    have ⟨htag, ha⟩ := pair_inj.mp hv
+    obtain rfl := Fin.ext (numeral_injective (pair_inj.mp htag).2)
+    have ⟨ho, hr⟩ := pair_inj.mp ha
+    cases Prod.ext (encode_injective ho) (encode_injective hr)
+    rfl
 
 end StrongInductiveModel
 

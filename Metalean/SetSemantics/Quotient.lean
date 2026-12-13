@@ -91,8 +91,12 @@ theorem quotientMk_zero {α r a : ZFSet} (ha : α ∈ S_ 0) (hx : a ∈ α) :
 theorem quotientCarrier_representation {n : Nat} {α r c : ZFSet}
     (hc : c ∈ quotientCarrier n α r) :
     ∃ a ∈ α, c = quotientMk n α r a := by
-  have ⟨a, hx, he⟩ := mem_quotient.mp (propGet_mem (level := n) hc)
-  exact ⟨a, hx, (propVal_propGet hc).symm.trans (congrArg (propVal n) he)⟩
+  cases n with
+  | zero =>
+    have ⟨v, hv, he⟩ := mem_squash.mp hc
+    have ⟨a, hx, _⟩ := mem_quotient.mp hv
+    exact ⟨a, hx, he⟩
+  | succ _ => exact mem_quotient.mp hc
 
 noncomputable def quotientLift (n : Nat) (fn c : ZFSet) : ZFSet :=
   if n = 0 then [zf|fn c] else ZFSet.quotientLift (fun x => [zf|fn x]) c

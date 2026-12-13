@@ -48,14 +48,11 @@ theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Eq.block
     have hctor := h.rules.ctor (γ := ![α, x]) (s := 0) (c := 0)
       (ps₁ := Expr.var) (ps₂ := Expr.var)
       (fds₁ := ![]) (fds₂ := ![]) (recFds₁ := ![]) (recFds₂ := ![]) hp nofun nofun
-    have .intro _ model _ hb _ hc _ := h
-    have hl : model.ctorResult 0 0 ![α, x] ![] ![] = proof := by
-      have he := congrArg Inductive.level (hb.symm.trans hblock)
-      simpa! [StrongInductiveModel.ctorResult, Inductive.map] using
-        congrArg (fun level => propVal (level{fun _ : Fin sig.nlevels => l}.eval ![])
-          (entryValue (0 : Fin sig.nsorts) (0 : Fin (sig.nctors 0))
-            (model.ctorArgs 0 0 ![α, x] ![] ![]))) he
-    rw [← hl, ← hc]
+    have .intro (I := I) _ _ _ hb _ hc _ := h
+    have hl : I.level = .zero := congrArg Inductive.level (hb.symm.trans hblock)
+    have he := hc 0 0 ![α, x] ![] ![]
+    rw [hl] at he
+    rw [← show m.atoms (.ctor η 0 0 (fun _ => l) ![α, x] ![] ![]) = proof from he]
     simpa! [hblock, ctorDecl, Ctor.targetIndex, Fin.fun_vecEmpty, Fin.const_fin_one] using hctor.mem
 
 end Metalean.Eq

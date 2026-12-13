@@ -39,37 +39,6 @@ theorem propVal_mem_propSet {level : Nat} {carrier value : ZFSet} (h : value ∈
   | zero => exact mem_squash.mpr ⟨value, h, rfl⟩
   | succ _ => exact h
 
-noncomputable def propGet (level : Nat) (carrier value : ZFSet) : ZFSet :=
-  if level = 0 then Classical.epsilon (· ∈ carrier) else value
-
-theorem propGet_of_ne_zero {level : Nat} (h : level ≠ 0)
-    (carrier value : ZFSet) : propGet level carrier value = value := by
-  simp [propGet, h]
-
-theorem propGet_mem {level : Nat} {carrier value : ZFSet}
-    (h : value ∈ propSet level carrier) : propGet level carrier value ∈ carrier := by
-  cases level with
-  | zero =>
-    have ⟨raw, hraw, _⟩ := mem_squash.mp h
-    exact Classical.epsilon_spec ⟨raw, hraw⟩
-  | succ level => simpa [propGet] using h
-
-theorem propVal_propGet {level : Nat} {carrier value : ZFSet}
-    (h : value ∈ propSet level carrier) :
-    propVal level (propGet level carrier value) = value := by
-  cases level with
-  | zero =>
-    have ⟨_, _, hvalue⟩ := mem_squash.mp h
-    simpa using hvalue.symm
-  | succ level => simp [propGet]
-
-theorem propSet_mem_sort {level : Nat} {carrier : ZFSet}
-    (h : ∀ k : Nat, level = k + 1 → carrier ∈ U_ k) :
-    propSet level carrier ∈ S_ level := by
-  cases level with
-  | zero => exact squash_mem_truth carrier
-  | succ _ => exact h _ rfl
-
 theorem propVal_eq_self_of_mem {level : Nat} {carrier value : ZFSet}
     (hcarrier : carrier ∈ S_ level) (hvalue : value ∈ carrier) :
     propVal level value = value := by

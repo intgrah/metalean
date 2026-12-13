@@ -19,7 +19,7 @@ namespace Metalean
 
 open ZFSet
 
-variable {nfields arity level : Nat}
+variable {nfields arity : Nat}
   {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   {ε₁ : Atom ζ₁ 0 → ZFSet.{u}} {ε₂ : Atom ζ₂ 0 → ZFSet.{u}}
   {ι : IndSig} {I : Inductive ζ₁ ι} {η : Head ζ₂ (.inductive ι)}
@@ -57,12 +57,11 @@ theorem type_denotes
     (γ : Slots n) (δ : Slots (ι.nparams + nfields))
     (hδ : ε₁[![]] ⊨ δ : Γ)
     (hσ : (ε₂[γ]⟦σ ·⟧) = δ)
-    (hsort : ∀ vps vis, ε₂ (.ind η s₁ ls vps vis) =
-      propSet level (block vps ⟨s₁, vis⟩)) :
+    (hsort : ∀ vps vis, ε₂ (.ind η s₁ ls vps vis) = block vps ⟨s₁, vis⟩) :
     ε₂[γ]⟦(recFd.map pre.sigs).instantiatedType η ls
         (fun param => σ (param.castAdd nfields)) σ⟧ =
-      typedRecFieldSet (code ε₁ ls Γ recFd).tele (code ε₁ ls Γ recFd).index
-        (block fun p => δ (p.castAdd nfields)) level δ := by
+      recFieldSet (code ε₁ ls Γ recFd).tele (code ε₁ ls Γ recFd).index
+        (block fun p => δ (p.castAdd nfields)) δ := by
   refine Ctx.denotes_fold_subst recFd.tele ls hatoms
     Expr.forallE Aczel.pi (fun _ _ _ => rfl) (fun _ _ _ h => Aczel.pi_congr h)
     σ γ δ hδ hσ (e := .ind η s₁ ls (fun p => (σ (p.castAdd nfields)).wkN arity)
@@ -77,34 +76,29 @@ theorem recMap_mem_ihType
     (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
     {n : Nat} {σ : Subst ζ₂ 0 (ι.nparams + nfields) n}
     {ms : Fin ι.nsorts → Expr ζ₂ 0 n}
-    {e : Expr ζ₂ 0 n} {raw : ZFSet} {run : ZFSet → ZFSet}
+    {e : Expr ζ₂ 0 n} {value : ZFSet} {run : ι.Key → ZFSet → ZFSet}
     (γ : Slots n) (δ : Slots (ι.nparams + nfields))
     (hδ : ε₁[![]] ⊨ δ : Γ)
     (hσ : (ε₂[γ]⟦σ ·⟧) = δ)
-    (he : ε₂[γ]⟦e⟧ = propVal level raw)
+    (he : ε₂[γ]⟦e⟧ = value)
     (hrun : ∀ ξ, Reachable (· = δ) (code ε₁ ls Γ recFd).tele ξ →
-      run (SemTele.app (code ε₁ ls Γ recFd).tele ξ raw) ∈
-        ι.applyMotive level (ε₂[γ]⟦ms ·⟧) ((code ε₁ ls Γ recFd).index ξ)
-          (SemTele.app (code ε₁ ls Γ recFd).tele ξ raw)) :
-    recMap (code ε₁ ls Γ recFd).tele run δ raw ∈
+      run ((code ε₁ ls Γ recFd).index ξ) (SemTele.app (code ε₁ ls Γ recFd).tele ξ value) ∈
+        ι.applyMotive (ε₂[γ]⟦ms ·⟧) ((code ε₁ ls Γ recFd).index ξ)
+          (SemTele.app (code ε₁ ls Γ recFd).tele ξ value)) :
+    (code ε₁ ls Γ recFd).recMap run δ value ∈
       ε₂[γ]⟦(recFd.map pre.sigs).ihType ls ms σ e⟧ := by
-  let motive := ι.applyMotive level (ε₂[γ]⟦ms ·⟧)
+  let motive := ι.applyMotive (ε₂[γ]⟦ms ·⟧)
   let Δ := (code ε₁ ls Γ recFd).tele
   have hden := Ctx.denotes_fold_subst recFd.tele ls hatoms
     Expr.forallE Aczel.pi (fun _ _ _ => rfl) (fun _ _ _ h => Aczel.pi_congr h)
     σ γ δ hδ hσ
     (e := Inductive.motiveResult ((ms s₁).wkN arity)
       ((recFd.map pre.sigs).instantiatedIndices ls σ) (e.applyBound arity))
-    (leaf := fun final => motive ((code ε₁ ls Γ recFd).index final) (SemTele.app Δ final raw))
+    (leaf := fun final => motive ((code ε₁ ls Γ recFd).index final) (SemTele.app Δ final value))
     (fun values _ => by
       have his := recFd.instantiatedIndices_denote (ls := ls) pre hatoms hσ values
-      have hv : SemTele.app Δ (Fin.append δ values) ε₂[γ]⟦e⟧ =
-          propVal level (SemTele.app Δ (Fin.append δ values) raw) := by
-        rw [he]
-        cases level <;> simp [SemTele.app_empty]
-      simp only [SemTele.app_eq_apps, Fin.append_right] at hv
       simp [Expr.denote, his, -Expr.denote_instL, motive, code,
-        SemTele.app_eq_apps, IndSig.applyMotive, hv])
+        SemTele.app_eq_apps, IndSig.applyMotive, he])
   simp only [RecField.ihType, Ctx.pi, instantiatedTelescope, RecField.map] at hden ⊢
   rw [hden]
   exact Reachable.lam_mem_pi hrun δ rfl

@@ -19,12 +19,7 @@ namespace Metalean
 
 open ZFSet
 
-structure RecSlots (ι : IndSig) (s : Fin ι.nsorts) : Type (u + 1) where
-  params : Slots.{u} ι.nparams
-  motives : Slots.{u} ι.nsorts
-  cases : (s : Fin ι.nsorts) → Slots.{u} (ι.nctors s)
-  indices : Slots.{u} (ι.nindices s)
-  major : ZFSet.{u}
+namespace StrongInductiveModel
 
 variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   {ε₂ : Atom ζ₂ 0 → ZFSet.{u}}
@@ -32,29 +27,66 @@ variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   {ls : Fin ι.nlevels → Level 0}
   (model : StrongInductiveModel.{u} E₁ I ls)
   (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs model.atoms ε₂)
-  (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.sortValue s vps vis)
+  (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.block vps ⟨s, vis⟩)
   (hctors : ∀ s c vps vfds vrecFds,
-    ε₂ (.ctor η s c ls vps vfds vrecFds) = model.ctorResult s c vps vfds vrecFds)
+    ε₂ (.ctor η s c ls vps vfds vrecFds) =
+        propVal (I.level{ls}.eval ![]) (entryValue s c (vfds, vrecFds)))
+
+open scoped Classical in
+noncomputable def run (l : Level 0) (ps : Slots ι.nparams)
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)) : ι.Key → ZFSet → ZFSet :=
+  if h : l.eval ![] ≠ 0 ∧ Function.Injective (Generated.Frame.node (codes := model.codeOf)
+      (block := model.block ps) (γ := ps) (I.level{ls}.eval ![])) then
+    Generated.Frame.run mins h.2 (fun _ _ => model.mem_block)
+  else fun _ _ => proof
+
+theorem run_eq {l : Level 0} {ps : Slots ι.nparams}
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
+    (hp : model.atoms[![]] ⊨ ps : I.params{ls})
+    (hlarge : l.eval ![] ≠ 0 → I.level{ls}.eval ![] = 0 → I.Subsingleton)
+    {s c} {args : (model.codeOf s c).Args}
+    (ha : (model.codeOf s c).Valid (model.block ps) ps args) :
+    model.run l ps mins ((model.codeOf s c).targetIndex ps args)
+      (propVal (I.level{ls}.eval ![]) (entryValue s c args)) =
+    propVal (l.eval ![]) ((model.codeOf s c).applyMinor (model.run l ps mins) ps (mins s c) args) := by
+  by_cases hl : l.eval ![] = 0
+  · simp [run, hl]
+  have hi := model.node_injective hp (hlarge hl)
+  rw [propVal_of_ne_zero hl, run, dite_eq_left ⟨hl, hi⟩]
+  exact Generated.Frame.run_eq hi (fun _ _ => model.mem_block) mins ⟨s, c, args, ha⟩
+
+def StepSound (l : Level 0) (ps : Slots ι.nparams) (ms : Slots ι.nsorts)
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)) : Prop :=
+  ∀ s c (args : (model.codeOf s c).Args),
+    (model.codeOf s c).Valid (model.block ps) ps args →
+    (∀ p : (model.codeOf s c).Branch (Fin.append ps args.1),
+      model.run l ps mins ((model.codeOf s c).childKey p) ((model.codeOf s c).child args.2 p) ∈
+        ι.applyMotive ms ((model.codeOf s c).childKey p) ((model.codeOf s c).child args.2 p)) →
+    let key := (model.codeOf s c).targetIndex ps args
+    let x := propVal (I.level{ls}.eval ![]) (entryValue s c args)
+    model.run l ps mins key x =
+      (model.codeOf s c).applyMinor (model.run l ps mins) ps (mins s c) args ∧
+    model.run l ps mins key x ∈ ι.applyMotive ms key x
 
 include hatoms hsorts hctors in
-theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
+theorem stepSound {n : Nat} (γ : Slots n) (l : Level 0) (hallowed : I.RecAllowed ls l)
     (ps : Fin ι.nparams → Expr ζ₂ 0 n) (ms : Fin ι.nsorts → Expr ζ₂ 0 n)
     (mins : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ₂ 0 n)
     (hps : model.atoms[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls})
+    (hms : ∀ s, ε₂[γ]⟦ms s⟧ ∈ ε₂[γ]⟦(I.map pre.sigs).motiveType η ls ps l s⟧)
     (hmins : ∀ s c, ε₂[γ]⟦mins s c⟧ ∈ ε₂[γ]⟦(I.map pre.sigs).caseFnType η ls ps ms s c⟧) :
-    StepSound model.codeOf
-      (ι.applyMotive (I.level{ls}.eval ![]) (ε₂[γ]⟦ms ·⟧))
-      (I.level{ls}.eval ![]) (ε₂[γ]⟦mins · ·⟧) (ε₂[γ]⟦ps ·⟧) := by
-  intro s c args ha hc run hrun
+    model.StepSound l (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦ms ·⟧) (ε₂[γ]⟦mins · ·⟧) := by
+  intro s c args ha hrun
   let sig := ι.ctors s c
   let C := I.ctors s c
   let code := model.codeOf s c
   let vps := (ε₂[γ]⟦ps ·⟧)
   let vms := (ε₂[γ]⟦ms ·⟧)
   let values := args.1
-  let raw := args.2
-  let fields : Slots (ι.ctors s c).nrecFields := fun f => propVal (I.level{ls}.eval ![]) (raw f)
-  have ⟨hvalues, hraw⟩ := ha.valid fun p => model.mem_block.mpr (hc p)
+  let fields := args.2
+  let vmins := (ε₂[γ]⟦mins · ·⟧)
+  let run := model.run l vps vmins
+  have ⟨hvalues, hfields⟩ := ha
   have hminor := hmins s c
   simp only [Inductive.caseFnType, Inductive.caseTele, Ctor.fieldTele,
     Ctx.pi, Tele.foldr_append, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux,
@@ -69,11 +101,10 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
       ε₂[ξ]⟦((C.map pre.sigs).recursive f).instantiatedType η ls
         (fun p => (ps p).wkN sig.nfields) (Fin.append (fun p => (ps p).wkN sig.nfields)
           (Expr.boundVars n sig.nfields 0))⟧ =
-      typedRecFieldSet (code.recursive f).tele (code.recursive f).index
-        (model.block vps) (I.level{ls}.eval ![]) δ := by
+      recFieldSet (code.recursive f).tele (code.recursive f).index (model.block vps) δ := by
     have h := RecField.type_denotes (C.recursive f)
       pre hatoms (σ := Subst.liftN ps sig.nfields)
-      (block := model.block) (level := (I.level{ls}.eval ![]))
+      (block := model.block)
       ξ δ hδ (by
         rw [Expr.denote_substLiftN]
         simp [ξ, δ, vps])
@@ -83,15 +114,11 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
   change _ ∈ ε₂[ξ]⟦(Ctx.ofTypes _).pi ((Ctx.ofTypes _).pi _)⟧ at hfirst
   rw [Expr.denote_pi_ofTypes] at hfirst
   simp only [Fin.castLE_refl] at hfirst
-  have hfields (f : Fin sig.nrecFields) :
-      fields f ∈ typedRecFieldSet (code.recursive f).tele (code.recursive f).index
-        (model.block vps) (I.level{ls}.eval ![]) δ :=
-    eraseRecField_mem _ _ (hraw f)
   have hsecond := Aczel.apps_mem_pis hfirst (values := fields) fun f =>
     (hrec f).symm ▸ hfields f
   rw [Expr.denote_pi_ofTypes] at hsecond
   let ihs : Slots (ι.ctors s c).nrecFields :=
-    fun f => recMap (code.recursive f).tele run δ (raw f)
+    fun f => (code.recursive f).recMap run δ (fields f)
   have hresult := Aczel.apps_mem_pis hsecond (values := ihs) fun f => by
     change _ ∈ ε₂[Fin.append ξ fields]⟦(C.map pre.sigs).ihType ls ps ms f⟧
     let σ := Fin.append (sig.fieldParams ps)
@@ -99,7 +126,7 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
     apply RecField.recMap_mem_ihType (C.recursive f)
       pre hatoms (Fin.append ξ fields) δ hδ (σ := σ)
       (ms := fun s => ((ms s).wkN sig.nfields).wkN sig.nrecFields)
-      (e := sig.fieldRecursive f) (raw := raw f) (level := (I.level{ls}.eval ![]))
+      (e := sig.fieldRecursive f) (value := fields f)
       (by
         funext v
         cases v using Fin.addCases <;>
@@ -120,149 +147,42 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
     CtorSig.caseParams, CtorSig.caseOrdinary, CtorSig.caseRecursive,
     CtorSig.fieldParams, CtorSig.fieldOrdinary, CtorSig.fieldRecursive] at hresult
   simp only [ξ, Expr.denote_wkN, Expr.denote, Fin.append_left, Fin.append_right] at hresult
-  have hmaj : model.ctorResult s c vps values fields =
-      propVal (I.level{ls}.eval ![]) (entryValue s c args) := by
-    unfold ctorResult ctorArgs CtorCode.pack fields
-    cases I.level{ls}.eval ![] <;> rfl
-  rw [model.codeOf_targetIndex, IndSig.applyMotive, ← hmaj]
   change _ ∈ Aczel.app (Aczel.apps (vms s) fun i =>
     ε₂[Fin.append (Fin.append ξ fields) ihs]⟦(C.map pre.sigs).targetIndex ls
       (sig.caseParams ps) sig.caseOrdinary i⟧) (ε₂ (.ctor η s c ls vps values fields)) at hresult
   rw [funext htarget, hctors] at hresult
-  exact hresult
-
-namespace StrongInductiveModel
-
-section
-
-variable (s : Fin ι.nsorts) (l : Level 0) (γ : RecSlots.{u} ι s)
-
-structure RecArgs : Prop where
-  params : model.atoms[![]] ⊨ γ.params : I.params{ls}
-  major : γ.major ∈ model.sortValue s γ.params γ.indices
-  result : [zf|$(γ.motives s) $(γ.indices)... $(γ.major)] ∈ S_ (l.eval ![])
-  step : StepSound model.codeOf
-    (ι.applyMotive (I.level{ls}.eval ![]) γ.motives) (I.level{ls}.eval ![]) γ.cases γ.params
-
-include hatoms hsorts hctors in
-theorem recrArgs_reachable {n : Nat} {γ : Slots n} {s : Fin ι.nsorts}
-    {ps : Fin ι.nparams → Expr ζ₂ 0 n} {ms : Fin ι.nsorts → Expr ζ₂ 0 n}
-    {mins : (target : Fin ι.nsorts) → Fin (ι.nctors target) → Expr ζ₂ 0 n}
-    {is : Fin (ι.nindices s) → Expr ζ₂ 0 n} {maj : Expr ζ₂ 0 n}
-    (hp : model.atoms[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls})
-    (hms : ∀ target, ε₂[γ]⟦ms target⟧ ∈ ε₂[γ]⟦(I.map pre.sigs).motiveType η ls ps l target⟧)
-    (hmins : ∀ target ctor, ε₂[γ]⟦mins target ctor⟧ ∈
-      ε₂[γ]⟦(I.map pre.sigs).caseFnType η ls ps ms target ctor⟧)
-    (hmaj : ε₂[γ]⟦maj⟧ ∈ ε₂[γ]⟦.ind η s ls ps is⟧) :
-    model.RecArgs s l
-      (RecSlots.mk (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦ms ·⟧) (ε₂[γ]⟦mins · ·⟧) (ε₂[γ]⟦is ·⟧) ε₂[γ]⟦maj⟧) := by
-  let vps := (ε₂[γ]⟦ps ·⟧)
-  let vis := (ε₂[γ]⟦is ·⟧)
-  have hm : ε₂[γ]⟦maj⟧ ∈ model.sortValue s vps vis := by
-    rwa [← hsorts]
-  refine ⟨hp, hm, ?_, model.stepSound pre hatoms hsorts hctors γ ps ms mins hp hmins⟩
-  have ⟨c, args, ha, ht, _⟩ := model.fibre_cases (s := s) (propGet_mem hm)
-  have hi := model.targetReachable s c _ (Reachable.mono ha.ordinary fun _ h => h ▸ hp)
-  simp only [Fin.append_left, ht] at hi
-  have hmot := Ctx.apps_mem_pi_subst (I.indices s) ls hatoms ps γ vps hp rfl
+  have hi := model.targetReachable s c δ (Reachable.mono hvalues fun _ h => h ▸ hps)
+  simp only [δ, Fin.append_left] at hi
+  have hmot := Ctx.apps_mem_pi_subst (I.indices s) ls hatoms ps γ vps hps rfl
     (Reachable.fixed_append hi)
     (e := .forallE (.ind η s ls (fun i => (ps i).wkN (ι.nindices s))
       fun i => .var (i.natAdd n)) (.sort l)) (hms s)
   simp only [Expr.denote, Expr.denote_wkN, Fin.append_left, Fin.append_right, hsorts] at hmot
-  exact Aczel.app_mem hmot hm
+  have ht := Aczel.app_mem hmot (model.entry_mem_block ha)
+  have he := model.run_eq (l := l) vmins hps hallowed.subsingleton ha
+  have heq := he.trans (propVal_eq_self_of_mem ht hresult)
+  refine ⟨heq, ?_⟩
+  rw [heq]
+  exact hresult
 
-noncomputable def recrMajorOf : ZFSet :=
-  propGet (I.level{ls}.eval ![]) (model.block γ.params ⟨s, γ.indices⟩) γ.major
+variable {model} {l : Level 0} {ps : Slots ι.nparams} {ms : Slots ι.nsorts}
+  {mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)}
 
-noncomputable def run : ZFSet → ZFSet :=
-  runRec model.codeOf (I.level{ls}.eval ![]) γ.cases γ.params
+theorem StepSound.mem (h : model.StepSound l ps ms mins) {key : ι.Key} {x : ZFSet}
+    (hx : x ∈ model.block ps key) :
+    model.run l ps mins key x ∈ ι.applyMotive ms key x := by
+  induction model.mem_block.mp hx with
+  | ctor ha hc ih =>
+    exact (h _ _ _ (ha.valid fun p => model.mem_block.mpr (hc p))
+      (fun p => ih p (model.mem_block.mpr (hc p)))).2
 
-variable (hγ : model.RecArgs s l γ)
-
-include hγ
-
-theorem recrMajor_generated :
-    Generated model.codeOf γ.params ⟨s, γ.indices⟩ (model.recrMajorOf s γ) :=
-  model.mem_block.mp (propGet_mem (level := (I.level{ls}.eval ![])) hγ.major)
-
-theorem propVal_recrMajorOf :
-    propVal (I.level{ls}.eval ![]) (model.recrMajorOf s γ) = RecSlots.major γ :=
-  propVal_propGet hγ.major
-
-end
-
-theorem run_congr_key
-    (hsubsingleton : I.Subsingleton) (hlevel : (I.level{ls}.eval ![]) = 0)
-    (s : Fin ι.nsorts) (l : Level 0) (γ : RecSlots ι s)
-    (hγ : model.RecArgs s l γ)
-    {key : ι.Key} {left right : ZFSet}
-    (hleft : Generated model.codeOf γ.params key left)
-    (hright : Generated model.codeOf γ.params key right) :
-    model.run s γ left = model.run s γ right := by
-  induction hleft generalizing right with
-  | @ctor s₁ c₁ args₁ hargs₁ hchildren ih =>
-    generalize hkeys : (model.codeOf s₁ c₁).targetIndex γ.params args₁ = key at hright
-    have .ctor (s := s₂) (c := c₂) (args := args₂) hargs₂ hchildren₂ := hright
-    rw [model.codeOf_targetIndex, model.codeOf_targetIndex] at hkeys
-    have ⟨hs, his⟩ := Sigma.mk.inj hkeys
-    subst s₂
-    obtain rfl : c₁ = c₂ := hsubsingleton.unique s₁ c₁ c₂
-    have hfields := model.large_ordinary_eq (hsubsingleton.eligible s₁ c₁) γ.params hγ.params
-      hargs₁.ordinary hargs₂.ordinary (eq_of_heq his)
-    rw [run, runRec_iota hargs₁ hchildren, runRec_iota hargs₂ hchildren₂]
-    unfold run at ih
-    rw [hlevel] at ih ⊢
-    rw [← hfields] at hchildren₂
-    simp only [CtorCode.applyMinor, ← hfields, propVal_zero]
-    congr 1
-    funext f
-    apply SemTele.fold_congr _ Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
-    exact fun δ hδ => ih ⟨f, δ, hδ⟩ (hchildren₂ ⟨f, δ, hδ⟩)
-
-noncomputable def recLeaf (s : Fin ι.nsorts) (γ : RecSlots ι s) : ZFSet :=
-  model.run s γ (model.recrMajorOf s γ)
-
-theorem recLeaf_mem (s : Fin ι.nsorts) (l : Level 0) (γ : RecSlots ι s)
-    (hγ : model.RecArgs s l γ) :
-    model.recLeaf s γ ∈ [zf|$(γ.motives s) $(γ.indices)... $(γ.major)] := by
-  have h := (model.recrMajor_generated s l γ hγ).runRec_mem hγ.step
-  rw [IndSig.applyMotive, model.propVal_recrMajorOf s l γ hγ] at h
-  exact h
-
-theorem recLeaf_iota
-    (s : Fin ι.nsorts) (l : Level 0)
-    (hallowed : I.RecAllowed ls l) (γ : RecSlots ι s)
-    (hγ : model.RecArgs s l γ)
-    (c : Fin (ι.nctors s)) {vargs : (model.codeOf s c).Args}
-    (hargs : (model.codeOf s c).Valid (model.block γ.params) γ.params vargs)
-    (htarget : (model.codeOf s c).targetIndex (RecSlots.params γ) vargs =
-      ⟨s, γ.indices⟩)
-    (hmaj : RecSlots.major γ =
-      propVal (I.level{ls}.eval ![]) (entryValue s c vargs)) :
-    model.recLeaf s γ =
-      (model.codeOf s c).applyMinor (I.level{ls}.eval ![]) (model.run s γ) γ.params
-        (γ.cases s c)
-        vargs := by
-  have hentry := model.mem_block.mp (model.entry_mem_block hargs)
-  rw [htarget] at hentry
-  rw [recLeaf]
-  refine Eq.trans ?_ (runRec_iota (level := I.level{ls}.eval ![]) (minors := γ.cases)
-    hargs.shape fun p => model.mem_block.mp (hargs.child_mem p))
-  by_cases hresult : l.eval ![] = 0
-  · have hsorted := hγ.result
-    rw [hresult] at hsorted
-    have h := hentry.runRec_mem hγ.step
-    rw [IndSig.applyMotive, ← hmaj] at h
-    exact eq_of_mem_truth hsorted (model.recLeaf_mem s l γ hγ) h
-  by_cases hlevel : (I.level{ls}.eval ![]) = 0
-  · exact model.run_congr_key
-      (hallowed.subsingleton hresult hlevel) hlevel s l γ hγ
-      (model.recrMajor_generated s l γ hγ) hentry
-  rw [show model.recrMajorOf s γ = entryValue s c vargs from by
-    have h := model.propVal_recrMajorOf s l γ hγ
-    rw [hmaj] at h
-    simpa [propVal_of_ne_zero hlevel] using h]
-  rfl
+theorem StepSound.iota (h : model.StepSound l ps ms mins) {s c}
+    {args : (model.codeOf s c).Args}
+    (ha : (model.codeOf s c).Valid (model.block ps) ps args) :
+    model.run l ps mins ((model.codeOf s c).targetIndex ps args)
+      (propVal (I.level{ls}.eval ![]) (entryValue s c args)) =
+    (model.codeOf s c).applyMinor (model.run l ps mins) ps (mins s c) args :=
+  (h s c args ha fun p => h.mem (ha.child_mem p)).1
 
 end StrongInductiveModel
 

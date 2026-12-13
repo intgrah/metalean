@@ -28,70 +28,50 @@ namespace StrongInductiveModel
 theorem recursorRules
     (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs model.atoms ε₂)
     (hsorts : ∀ s vps vis,
-      ε₂ (.ind η s ls vps vis) = model.sortValue s vps vis)
+      ε₂ (.ind η s ls vps vis) = model.block vps ⟨s, vis⟩)
     (hctors : ∀ s c vps vfds vrecFds,
-      ε₂ (.ctor η s c ls vps vfds vrecFds) = model.ctorResult s c vps vfds vrecFds)
+      ε₂ (.ctor η s c ls vps vfds vrecFds) =
+        propVal (I.level{ls}.eval ![]) (entryValue s c (vfds, vrecFds)))
     (hrecr : ∀ s l vps vms vmins vis vmaj,
-      ε₂ (.recr η s ls l vps vms vmins vis vmaj) = model.recLeaf s
-        (RecSlots.mk vps vms vmins vis vmaj)) :
+      ε₂ (.recr η s ls l vps vms vmins vis vmaj) = model.run l vps vmins ⟨s, vis⟩ vmaj) :
     Inductive.SemRecursor ε₂ ![] (I.map pre.sigs) η ls := by
   have hf := model.formation pre hatoms hsorts hctors
   refine ⟨hf, ?_, ?_⟩
-  · intro n γ s u ps₁ ps₂ ms₁ ms₂ cases₁ cases₂ is₁ is₂ maj₁ maj₂ _ hps hms hmins his hmaj
+  · intro n γ s u ps₁ ps₂ ms₁ ms₂ cases₁ cases₂ is₁ is₂ maj₁ maj₂ hallowed hps hms hmins his hmaj
     refine ⟨?_, ?_⟩
     · simp only [Expr.denote]
       rw [funext fun p => (hps p).eq, funext fun s => (hms s).eq,
         funext₂ fun s c => (hmins s c).eq, funext fun i => (his i).eq, hmaj.eq]
     · simp only [Expr.denote, Expr.denote_apps, hrecr]
       have hp := model.paramsReachable pre hatoms hps
-      exact model.recLeaf_mem s u _
-        (model.recrArgs_reachable pre hatoms hsorts hctors u hp (fun i => (hms i).mem)
-          (fun i j => (hmins i j).mem) hmaj.mem)
+      have hstep := model.stepSound pre hatoms hsorts hctors γ u
+        ((I.recAllowed_map pre.sigs ls u).mp hallowed) ps₁ ms₁ cases₁ hp
+        (fun i => (hms i).mem) (fun i j => (hmins i j).mem)
+      have hm := hmaj.mem
+      simp only [Expr.denote, hsorts] at hm
+      exact hstep.mem hm
   intro n γ l ps ms mins s c fds recFds hallowed hps hms hmins hfields hrecFields
-  have hmajInterp := hf.ctor hps hfields hrecFields
+  let vps := (ε₂[γ]⟦ps ·⟧)
   have hparamReach := model.paramsReachable pre hatoms hps
   let vfds : Fin (ι.ctors s c).nfields → ZFSet := (ε₂[γ]⟦fds ·⟧)
   let vrecFds := (ε₂[γ]⟦recFds ·⟧)
   have hfieldsReach := model.fieldSlotsReachable pre hatoms hparamReach hfields
-  let outer := RecSlots.mk (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦ms ·⟧) (ε₂[γ]⟦mins · ·⟧)
-    (ε₂[γ]⟦((I.map pre.sigs).ctors s c).targetIndex ls ps fds ·⟧)
-    ε₂[γ]⟦.ctor η s c ls ps fds recFds⟧
-  have houter : model.RecArgs s l outer :=
-    model.recrArgs_reachable pre hatoms hsorts hctors l hparamReach
-      (fun s => (hms s).mem) (fun s c => (hmins s c).mem) hmajInterp.mem
-  have hrecFieldsMem := model.recFieldsMem pre hatoms hsorts
-    hparamReach hfieldsReach hrecFields
-  have hargs := (model.codeOf s c).pack_mem hfieldsReach hrecFieldsMem
-  have htarget : (model.codeOf s c).targetIndex (ε₂[γ]⟦ps ·⟧)
-      (model.ctorArgs s c (ε₂[γ]⟦ps ·⟧) vfds vrecFds) =
-      ⟨s, outer.indices⟩ := by
-    rw [model.codeOf_targetIndex]
-    exact congrArg (Sigma.mk s) (funext (model.targetIndexDenotes pre hatoms
-      (s := s) (c := c) (γ := γ) (ps := ps) (fds := fds))).symm
-  have hmajEntry : RecSlots.major outer =
-      propVal (I.level{ls}.eval ![]) (entryValue s c
-        (model.ctorArgs s c (ε₂[γ]⟦ps ·⟧) vfds vrecFds)) :=
-    hctors s c _ vfds vrecFds
-  have hleaf := model.recLeaf_iota s l
-    ((I.recAllowed_map pre.sigs ls l).mp hallowed) outer houter c hargs htarget hmajEntry
-  have hlhsDen : ε₂[γ]⟦(I.map pre.sigs).iotaLhs η ls l ps ms mins s c fds recFds⟧ = _ :=
-    (show ε₂[γ]⟦(I.map pre.sigs).iotaLhs η ls l ps ms mins s c fds recFds⟧ =
-      model.recLeaf s outer by rw [Inductive.iotaLhs, Expr.denote, hrecr]).trans hleaf
-  have hrhsDen : ε₂[γ]⟦(I.map pre.sigs).iotaRhs η ls l ps ms mins s c fds recFds⟧ =
-      (model.codeOf s c).applyMinor (I.level{ls}.eval ![]) (model.run s outer) outer.params
-        (RecSlots.cases outer s c)
-        (model.ctorArgs s c (RecSlots.params outer) vfds vrecFds) := by
-    let fieldSlots := Fin.append (RecSlots.params outer) vfds
+  let run := model.run l vps (ε₂[γ]⟦mins · ·⟧)
+  have hstep := model.stepSound pre hatoms hsorts hctors γ l
+    ((I.recAllowed_map pre.sigs ls l).mp hallowed) ps ms mins hparamReach
+    (fun i => (hms i).mem) (fun i j => (hmins i j).mem)
+  have ha := model.ctorValid pre hatoms hsorts hparamReach hfieldsReach hrecFields
+  have ht := funext (model.targetIndexDenotes pre hatoms
+    (s := s) (c := c) (γ := γ) (ps := ps) (fds := fds))
+  constructor
+  · rw [Inductive.iotaLhs, Expr.denote, hrecr, Expr.denote, hctors, ht]
+    refine (hstep.iota ha).trans ?_
+    let fieldSlots := Fin.append vps vfds
     have hih (f) : ε₂[γ]⟦(I.map pre.sigs).iotaIHs η ls l ps ms mins
           s c fds recFds f⟧ =
-        recMap ((model.codeOf s c).recursive f).tele (model.run s outer) fieldSlots
-          (recoverRecField ((model.codeOf s c).recursive f).tele ((model.codeOf s c).recursive f).index
-            (model.block (RecSlots.params outer)) (I.level{ls}.eval ![])
-            fieldSlots (vrecFds f)) := by
+        ((model.codeOf s c).recursive f).recMap run fieldSlots (vrecFds f) := by
       let recFd := (I.ctors s c).recursive f
       let code := (model.codeOf s c).recursive f
-      let recovered := recoverRecField code.tele code.index (model.block outer.params)
-        (I.level{ls}.eval ![]) fieldSlots (vrecFds f)
       have hfields := Reachable.semCtx (Δ := (I.ctors s c).ordinaryTele{ls})
         (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach)
       have hσ : (ε₂[γ]⟦Fin.append ps fds ·⟧) = fieldSlots :=
@@ -104,29 +84,18 @@ theorem recursorRules
           (fun s c => (mins s c).wkN code.arity)
           ((recFd.map pre.sigs).instantiatedIndices ls (Fin.append ps fds))
           ((recFds f).applyBound code.arity))
-        (leaf := fun final => model.run s outer
-          [zf|recovered $(fun i => final (Fin.natAdd (ι.nparams + (ι.ctors s c).nfields) i))...])
-        (fun values hvalues => by
+        (leaf := fun final => run (code.index final) (SemTele.app code.tele final (vrecFds f)))
+        (fun values _ => by
           have hindices := recFd.instantiatedIndices_denote (ls := ls) pre hatoms hσ values
-          simp only [Expr.denote, hindices, hrecr, code, Expr.denote_wkN,
-            Expr.denote_applyBound, Fin.append_left, Fin.append_right]
-          apply congrArg (model.run s outer)
-          have h := recoverRecField_apps (index := code.index) (block := model.block outer.params)
-            (level := (I.level{ls}.eval ![])) (value := vrecFds f) hvalues
-          simp only [Fin.append_right] at h
-          exact h.symm)
-      simp only [recMap, SemTele.lam, SemTele.app_eq_apps]
+          simp [Expr.denote, hindices, hrecr, code, run, vps, vrecFds, RecField.code,
+            SemTele.app_eq_apps, -Expr.denote_instL]
+          rfl)
       exact hden
-    simp only [ctorArgs]
-    rw [(model.codeOf s c).applyMinor_pack (model.block outer.params)
-      (model.run s outer) (I.level{ls}.eval ![]) outer.params vfds vrecFds
-      hrecFieldsMem (outer.cases s c)]
-    simp [Inductive.iotaRhs, hih]
+    simp [Inductive.iotaRhs, CtorCode.applyMinor, hih]
     rfl
-  refine ⟨hlhsDen.trans hrhsDen.symm, ?_⟩
-  simp only [Inductive.iotaLhs, Inductive.iotaType, Inductive.motiveResult, Expr.denote,
-    Expr.denote_apps, hrecr]
-  exact model.recLeaf_mem s l outer houter
+  · simp only [Inductive.iotaLhs, Inductive.iotaType, Inductive.motiveResult, Expr.denote,
+      Expr.denote_apps, hrecr, hctors, ht]
+    exact hstep.mem (model.entry_mem_block ha)
 
 end StrongInductiveModel
 

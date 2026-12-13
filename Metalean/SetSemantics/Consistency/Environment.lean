@@ -25,10 +25,10 @@ inductive Inductive.Sound (E : Env ζ) (ε : Atom ζ 0 → ZFSet.{u}) {ι : IndS
     (pre : E₀.as ⟶ E.as) (model : StrongInductiveModel.{u} E₀ I ls) :
     AtomsMap pre.sigs model.atoms ε →
     (E.get η).block = I.map pre.sigs →
-    (∀ s ps is, ε (.ind η s ls ps is) = model.sortValue s ps is) →
-    (∀ s c ps fs gs, ε (.ctor η s c ls ps fs gs) = model.ctorResult s c ps fs gs) →
-    (∀ s l ps ms cs is a, ε (.recr η s ls l ps ms cs is a) =
-      model.recLeaf s (RecSlots.mk ps ms cs is a)) →
+    (∀ s ps is, ε (.ind η s ls ps is) = model.block ps ⟨s, is⟩) →
+    (∀ s c ps fs gs, ε (.ctor η s c ls ps fs gs) =
+      propVal (I.level{ls}.eval ![]) (entryValue s c (fs, gs))) →
+    (∀ s l ps ms cs is a, ε (.recr η s ls l ps ms cs is a) = model.run l ps cs ⟨s, is⟩ a) →
     Inductive.Sound E ε η ls
 
 theorem Inductive.Sound.map {ζ₂ : Sigs} {E : Env ζ} {E₂ : Env ζ₂}
@@ -158,8 +158,8 @@ theorem Inductive.Sound.invert {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
   obtain rfl := hb.symm.trans hblock
   have hp := hps
   simp only [Inductive.map, ← Ctx.map_instL, SemCtx, Ctx.get_map, Expr.denote_map pre.sigs hε] at hp
-  rw [hs, StrongInductiveModel.sortValue] at ha
-  have ⟨c, args, hargs, hv, _⟩ := model.fibre_cases (s := s) (propGet_mem ha)
+  rw [hs] at ha
+  have ⟨c, args, hargs, hv, _⟩ := model.fibre_cases (s := s) ha
   have hf := hargs.ordinary
   refine ⟨c, Fin.append ps args.1, Fin.append_left ps args.1, ?_, ?_⟩
   · intro v

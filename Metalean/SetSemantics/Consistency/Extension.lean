@@ -28,10 +28,10 @@ noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
   let model (ls) : StrongInductiveModel.{u} pre I ls :=
     ⟨m.atoms, hE, hblock, m.semDecls, m.semDeclRules⟩
   let fresh : Atom (.snoc ζ (.inductive ι)) 0 → ZFSet.{u}
-    | .ind .here s ls vps vis => (model ls).sortValue s vps vis
-    | .ctor .here s c ls vps vfds vrecFds => (model ls).ctorResult s c vps vfds vrecFds
-    | .recr .here s ls _ vps vms vmins vis vmaj =>
-      (model ls).recLeaf s (RecSlots.mk vps vms vmins vis vmaj)
+    | .ind .here s ls vps vis => (model ls).block vps ⟨s, vis⟩
+    | .ctor .here s c ls _ vfds vrecFds =>
+      propVal (I.level{ls}.eval ![]) (entryValue s c (vfds, vrecFds))
+    | .recr .here s ls l vps _ vmins vis vmaj => (model ls).run l vps vmins ⟨s, vis⟩ vmaj
     | _ => ∅
   let step : pre.as ⟶ (pre.snoc (.inductive I)).as := .step .refl
   exact m.snoc fresh (.inductive fun ls =>

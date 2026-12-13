@@ -30,12 +30,13 @@ namespace StrongInductiveModel
 
 theorem semRules
     (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs model.atoms ε₂)
-    (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.sortValue s vps vis)
+    (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.block vps ⟨s, vis⟩)
     (hctors : ∀ s c vps vfds vrecFds,
-      ε₂ (.ctor η s c ls vps vfds vrecFds) = model.ctorResult s c vps vfds vrecFds)
+      ε₂ (.ctor η s c ls vps vfds vrecFds) =
+        propVal (I.level{ls}.eval ![]) (entryValue s c (vfds, vrecFds)))
     (hrecr : ∀ s l vps vms vmins vis vmaj,
       ε₂ (.recr η s ls l vps vms vmins vis vmaj) =
-        model.recLeaf s (RecSlots.mk vps vms vmins vis vmaj)) :
+        model.run l vps vmins ⟨s, vis⟩ vmaj) :
     Inductive.SemRules ε₂ ![] (I.map pre.sigs) η ls := by
   refine ⟨model.recursorRules pre hatoms hsorts hctors hrecr, ?_⟩
   intro n γ s c ps is maj hstruct hps hmaj
@@ -47,26 +48,28 @@ theorem semRules
   have hrebuild : ε₂[γ]⟦hstruct.rebuildTerm η ls ps maj⟧ = ε₂[γ]⟦maj⟧ := by
     simp only [Inductive.IsStructure.rebuildTerm, Expr.denote]
     rw [hctors]
+    have ⟨d, args, ha, ht, he⟩ := model.fibre_cases (s := s) hmajMem
     by_cases hlevel : (I.level{ls}.eval ![]) = 0
-    · rw [sortValue, hlevel] at hmajMem
-      have ⟨_, _, hproof⟩ := mem_squash.mp hmajMem
-      rw [ctorResult, hlevel, propVal_zero, hproof]
-    rw [sortValue, propSet, ite_eq_right hlevel] at hmajMem
-    have ⟨d, args, ha, _, he⟩ := model.fibre_cases (s := s) hmajMem
+    · rw [← he, hlevel, propVal_zero, propVal_zero]
     obtain rfl := (hstruct.ctor_unique d).symm
     let vfds := args.1
     have hfields (f) : ε₂[γ]⟦hstruct.projTerm η ls ps f maj⟧ = vfds f := by
       let mot := hstruct.projectionMotives η ls ps f
       let mins := (ε₂[γ]⟦hstruct.projectionCases η ls ps f mot · ·⟧)
-      have hiota := runRec_iota (level := I.level{ls}.eval ![]) (minors := mins)
-        ha.shape (fun p => hstruct.no_recursive.elim p.1)
-      rw [he, CtorCode.applyMinor,
+      have hp := model.paramsReachable pre hatoms hps
+      let l := ((I.ctors s c).ordinary f).level{ls}
+      have hiota := model.run_eq (l := l) mins hp (fun _ hz => (hlevel hz).elim) ha
+      have hk : (model.codeOf s c).targetIndex vps args = ⟨s, vis⟩ := congrArg (Sigma.mk s) ht
+      rw [hk, he, CtorCode.applyMinor,
         Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive),
         Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive)] at hiota
       rw [hstruct.projTerm_eq_recr, Expr.denote, hrecr,
-        show (ε₂[γ]⟦hstruct.indices ·⟧) = vis from funext hstruct.no_indices.elim,
-        recLeaf, recrMajorOf, propGet_of_ne_zero hlevel]
+        show (ε₂[γ]⟦hstruct.indices ·⟧) = vis from funext hstruct.no_indices.elim]
       refine hiota.trans ?_
+      by_cases hl : l.eval ![] = 0
+      · rw [hl, propVal_zero]
+        simpa [vfds] using (model.ordinary_eq_proof s c vps hp _ ha.ordinary f hl).symm
+      rw [propVal_of_ne_zero hl]
       change Aczel.apps ε₂[γ]⟦hstruct.projectionCases η ls ps f mot s c⟧ vfds = _
       rw [hstruct.projectionCases_self]
       have hden := Ctx.denotes_fold_subst (I.ctors s c).ordinaryTele ls hatoms
@@ -79,7 +82,7 @@ theorem semRules
       refine (congrArg (fun fn => Aczel.apps fn vfds) hden).trans ?_
       simpa [SemTele.app_eq_apps, SemTele.lam, vfds] using
         (Reachable.app_lam (leaf := fun δ => δ (Fin.natAdd ι.nparams f)) ha.ordinary)
-    rw [funext hfields, ctorResult, propVal_of_ne_zero hlevel, ← he]
+    rw [funext hfields, ← he, propVal_of_ne_zero hlevel, propVal_of_ne_zero hlevel]
     exact congrArg (entryValue s c)
       (Prod.ext rfl (funext hstruct.no_recursive.elim))
   exact ⟨hrebuild, hrebuild.symm ▸ hmaj.mem⟩

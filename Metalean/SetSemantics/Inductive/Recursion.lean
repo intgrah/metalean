@@ -17,89 +17,98 @@ open ZFSet
 
 abbrev Codes (ι : IndSig) := (s : Fin ι.nsorts) → Fin (ι.nctors s) → CtorCode ι
 
-variable {ι : IndSig} {level : Nat} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {key : ι.Key} {z : ZFSet} {motive : ι.Key → ZFSet → ZFSet}
-  {minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet}
-  {γ : Slots ι.nparams} {codes : Codes ι}
+variable {ι : IndSig} {level : Nat} {γ : Slots ι.nparams} {codes : Codes ι}
+  {block : ι.Key → ZFSet}
 
 noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
     (args : Slots n × Slots k) : ZFSet :=
   pair (pair (numeral s.val) (numeral c.val)) (pair (encode args.1) (encode args.2))
 
-inductive Generated (codes : Codes ι) (γ : Slots ι.nparams) : ι.Key → ZFSet → Prop where
+inductive Generated (codes : Codes ι) (level : Nat) (γ : Slots ι.nparams) :
+    ι.Key → ZFSet → Prop where
   | ctor {s c args} :
     (codes s c).Shape γ args →
     (∀ p : (codes s c).Branch (Fin.append γ args.1),
-      Generated codes γ ((codes s c).childKey p) ((codes s c).child args.2 p)) →
-    Generated codes γ ((codes s c).targetIndex γ args) (entryValue s c args)
+      Generated codes level γ ((codes s c).childKey p) ((codes s c).child args.2 p)) →
+    Generated codes level γ ((codes s c).targetIndex γ args) (propVal level (entryValue s c args))
 
-inductive Evaluates (codes : Codes ι)
-    (level : Nat) (minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet)
-    (γ : Slots ι.nparams) : ZFSet → ZFSet → Prop where
-  | ctor {s c args x} {run : ZFSet → ZFSet} :
-    entryValue s c args = x →
-    (codes s c).Shape γ args →
-    (∀ p : (codes s c).Branch (Fin.append γ args.1),
-      Evaluates codes level minors γ ((codes s c).child args.2 p)
-        (run ((codes s c).child args.2 p))) →
-    Evaluates codes level minors γ x ((codes s c).applyMinor level run γ (minors s c) args)
+namespace Generated
 
-theorem Evaluates.unique {v₁ v₂ : ZFSet}
-    (h₁ : Evaluates codes level minors γ z v₁) (h₂ : Evaluates codes level minors γ z v₂) :
-    v₁ = v₂ := by
-  induction h₁ generalizing v₂ with
-  | @ctor s c args x _ he _ _ ih =>
-    subst x
-    have .ctor he₂ _ hrec := h₂
-    have ⟨htag, ha⟩ := pair_inj.mp he₂
-    have ⟨hs, hc⟩ := pair_inj.mp htag
-    cases Fin.ext (numeral_injective hs)
-    cases Fin.ext (numeral_injective hc)
-    have ⟨ho, hr⟩ := pair_inj.mp ha
-    cases Prod.ext (encode_injective ho) (encode_injective hr)
-    exact CtorCode.applyMinor_congr _ fun p => ih p (hrec p)
+structure Frame (codes : Codes ι) (block : ι.Key → ZFSet) (γ : Slots ι.nparams) where
+  s : Fin ι.nsorts
+  c : Fin (ι.nctors s)
+  args : (codes s c).Args
+  valid : (codes s c).Valid block γ args
 
-noncomputable def runRec (codes : Codes ι)
-    (level : Nat) (minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet)
-    (γ : Slots ι.nparams) (x : ZFSet) : ZFSet :=
-  Classical.epsilon (Evaluates codes level minors γ x)
+namespace Frame
 
-theorem Generated.evaluates (h : Generated codes γ key z) :
-    Evaluates codes level minors γ z (runRec codes level minors γ z) := by
-  induction h with
-  | ctor hargs _ ih => exact Classical.epsilon_spec ⟨_, .ctor rfl hargs ih⟩
+noncomputable def node (level : Nat) (a : Frame codes block γ) : ι.Key × ZFSet :=
+  ((codes a.s a.c).targetIndex γ a.args, propVal level (entryValue a.s a.c a.args))
 
-theorem runRec_iota {args : (codes s c).Args} (ha : (codes s c).Shape γ args)
-    (hc : ∀ p : (codes s c).Branch (Fin.append γ args.1),
-      Generated codes γ ((codes s c).childKey p) ((codes s c).child args.2 p)) :
-    runRec codes level minors γ (entryValue s c args) =
-      (codes s c).applyMinor level (runRec codes level minors γ) γ (minors s c) args :=
-  (Generated.ctor ha hc).evaluates.unique
-    (.ctor rfl ha fun p => (hc p).evaluates)
+inductive Child (codes : Codes ι) (level : Nat) (block : ι.Key → ZFSet) (γ : Slots ι.nparams) :
+    ι.Key × ZFSet → ι.Key × ZFSet → Prop where
+  | intro (a : Frame codes block γ) (p : (codes a.s a.c).Branch (Fin.append γ a.args.1)) :
+    Child codes level block γ
+      ((codes a.s a.c).childKey p, (codes a.s a.c).child a.args.2 p) (a.node level)
 
-def StepSound (codes : Codes ι)
-    (motive : ι.Key → ZFSet → ZFSet) (level : Nat)
-    (minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet) (γ : Slots ι.nparams) : Prop :=
-  ∀ s c (args : (codes s c).Args), (codes s c).Shape γ args →
-  (∀ p : (codes s c).Branch (Fin.append γ args.1),
-      Generated codes γ ((codes s c).childKey p) ((codes s c).child args.2 p)) →
-  ∀ run : ZFSet → ZFSet,
-  (∀ p : (codes s c).Branch (Fin.append γ args.1),
-    run ((codes s c).child args.2 p) ∈
-      motive ((codes s c).childKey p) ((codes s c).child args.2 p)) →
-  (codes s c).applyMinor level run γ (minors s c) args ∈
-    motive ((codes s c).targetIndex γ args) (entryValue s c args)
+variable (hi : Function.Injective (node (codes := codes) (block := block) (γ := γ) level))
+  (hm : ∀ key x, x ∈ block key ↔ Generated codes level γ key x)
 
-theorem Generated.runRec_mem (h : Generated codes γ key z)
-    (hstep : StepSound codes motive level minors γ) :
-    runRec codes level minors γ z ∈ motive key z := by
-  induction h with
-  | ctor ha hc ih =>
-    rw [runRec_iota ha hc]
-    exact hstep _ _ _ ha hc _ ih
+include hi hm in
+theorem wellFounded : WellFounded (Child codes level block γ) := by
+  have acc {key x} (hx : Generated codes level γ key x) : Acc (Child codes level block γ) (key, x) := by
+    induction hx with
+    | @ctor s c args ha hc ih =>
+      let a : Frame codes block γ := ⟨s, c, args, ha.valid fun p => (hm _ _).mpr (hc p)⟩
+      change Acc _ (a.node level)
+      constructor
+      intro y hy
+      generalize he : a.node level = z at hy
+      have .intro b p := hy
+      obtain rfl := hi he
+      exact ih p
+  constructor
+  rintro ⟨key, x⟩
+  constructor
+  intro y hy
+  have .intro a p := hy
+  exact acc ((hm _ _).mp (a.valid.child_mem p))
 
-noncomputable def IndSig.applyMotive (ι : IndSig) (level : Nat) (vms : Fin ι.nsorts → ZFSet)
+variable (minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet)
+
+open scoped Classical in
+noncomputable def step (codes : Codes ι) (level : Nat) (block : ι.Key → ZFSet)
+    (γ : Slots ι.nparams) (x : ι.Key × ZFSet)
+    (rec : ∀ y, Child codes level block γ y x → ZFSet) : ZFSet :=
+  Function.extend (node level) (fun a : Frame codes block γ =>
+    (codes a.s a.c).applyMinor
+      (fun k v => if h : Child codes level block γ (k, v) x then rec (k, v) h else ∅)
+      γ (minors a.s a.c) a.args) (fun _ => ∅) x
+
+noncomputable def run
+    (hi : Function.Injective (node (codes := codes) (block := block) (γ := γ) level))
+    (hm : ∀ key x, x ∈ block key ↔ Generated codes level γ key x)
+    (key : ι.Key) (x : ZFSet) : ZFSet :=
+  (wellFounded hi hm).fix (C := fun _ => ZFSet) (step minors codes level block γ) (key, x)
+
+theorem run_eq (a : Frame codes block γ) :
+    run minors hi hm (a.node level).1 (a.node level).2 =
+      (codes a.s a.c).applyMinor (run minors hi hm) γ (minors a.s a.c) a.args := by
+  classical
+  unfold run
+  rw [Prod.mk.eta, WellFounded.fix_eq]
+  unfold step
+  rw [hi.extend_apply]
+  apply CtorCode.applyMinor_congr
+  intro p
+  exact dite_eq_left (Child.intro a p)
+
+end Frame
+
+end Generated
+
+noncomputable def IndSig.applyMotive (ι : IndSig) (vms : Fin ι.nsorts → ZFSet)
     (key : ι.Key) (value : ZFSet) : ZFSet :=
-  [zf|$(vms key.1) $(key.2)... $(propVal level value)]
+  [zf|$(vms key.1) $(key.2)... value]
 
 end Metalean
