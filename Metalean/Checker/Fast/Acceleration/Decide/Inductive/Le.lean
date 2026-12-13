@@ -131,9 +131,8 @@ theorem Spec.lit (h : Spec F C q) (hF : FEnv.Denotes F E) (hE : EnvWF E)
   have hd := h.decideLit v
   have hp := h.proofType v
   cases v <;>
-  · schema_have c := hd Le.decideLit #[P, yes, no, r] #[P, yes, no, r] using hP, hyes, hno, hr
-    schema_have hty := hp Le.proofType #[P, yes, no, r] #[P, yes, no, r]
-      using hP, hyes, hno, hr
+  · apply_schema c := hd using hP, hyes, hno, hr
+    apply_schema hty := hp using hP, hyes, hno, hr
     exact ⟨c, hty⟩
 
 theorem Spec.eval (h : Spec F C q) (hF : FEnv.Denotes F E) (hE : EnvWF E)
@@ -149,28 +148,13 @@ theorem Spec.eval (h : Spec F C q) (hF : FEnv.Denotes F E) (hE : EnvWF E)
   have hB := FEq.natLit hF hn b
   have hA := FEq.natLit hF hn a
   have hβ := FEq.boolOp hF hE hn hble b a
-  schema_have hP := h.propType Le.propType #[.natLit C.Nat b, .natLit C.Nat a] #[.natLit C.Nat b, .natLit C.Nat a]
-    using hB, hA
-  schema_have hyes := h.yesType Le.yesType #[.natLit C.Nat b, .natLit C.Nat a] #[.natLit C.Nat b, .natLit C.Nat a]
-    using hB, hA
-  schema_have hno := h.noType Le.noType #[.natLit C.Nat b, .natLit C.Nat a] #[.natLit C.Nat b, .natLit C.Nat a]
-    using hB, hA
-  schema_have hyesT := h.yesCongr Le.yesCongr
-    #[.natLit C.Nat b, .natLit C.Nat a, op₂ C.«Nat.ble» (.natLit C.Nat b) (.natLit C.Nat a)]
-    #[.natLit C.Nat b, .natLit C.Nat a, boolLit C.Bool (Nat.ble b a)] using hB, hA, hβ
-  schema_have hnoT := h.noCongr Le.noCongr
-    #[.natLit C.Nat b, .natLit C.Nat a, op₂ C.«Nat.ble» (.natLit C.Nat b) (.natLit C.Nat a)]
-    #[.natLit C.Nat b, .natLit C.Nat a, boolLit C.Bool (Nat.ble b a)] using hB, hA, hβ
-  schema_have c₁ := h.unfold Le.unfold #[.natLit C.Nat b, .natLit C.Nat a] #[.natLit C.Nat b, .natLit C.Nat a]
-    using hB, hA
-  schema_have c₂ := h.decideCongr Le.decideCongr
-    #[FExpr.Nat.le C (.natLit C.Nat b) (.natLit C.Nat a), op₂ C.«Nat.ble» (.natLit C.Nat b) (.natLit C.Nat a),
-      FExpr.Nat.le_of_ble_eq_true C (.natLit C.Nat b) (.natLit C.Nat a),
-      FExpr.Nat.not_le_of_not_ble_eq_true C (.natLit C.Nat b) (.natLit C.Nat a)]
-    #[FExpr.Nat.le C (.natLit C.Nat b) (.natLit C.Nat a), boolLit C.Bool (Nat.ble b a),
-      FExpr.Nat.le_of_ble_eq_true C (.natLit C.Nat b) (.natLit C.Nat a),
-      FExpr.Nat.not_le_of_not_ble_eq_true C (.natLit C.Nat b) (.natLit C.Nat a)]
-    using hP, hβ, hyes, hno
+  apply_schema hP := h.propType using hB, hA
+  apply_schema hyes := h.yesType using hB, hA
+  apply_schema hno := h.noType using hB, hA
+  apply_schema hyesT := h.yesCongr using hB, hA, hβ
+  apply_schema hnoT := h.noCongr using hB, hA, hβ
+  apply_schema c₁ := h.unfold using hB, hA
+  apply_schema c₂ := h.decideCongr using hP, hβ, hyes, hno
   have hr := Schema.Spec.closed (h.witness (Nat.ble b a)) hF hE
   have ⟨c₃, hp⟩ := h.lit hF hE (Nat.ble b a) hP (hyes.conv hyesT) (hno.conv hnoT) hr
   exact ⟨hP, _, c₁.trans (c₂.trans c₃), hp⟩

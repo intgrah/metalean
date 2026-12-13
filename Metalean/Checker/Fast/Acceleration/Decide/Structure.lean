@@ -83,21 +83,15 @@ theorem Spec.reduces (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     (hβ : FEq E β (boolLit C.Bool v) (bool C.Bool)) :
     ∃ p : FExpr, FEq E p p (cond v P (FExpr.Not C P)) ∧
       FEq E (FExpr.dite C (nat C.Nat) P d t e) (.app (cond v t e) p) (nat C.Nat) := by
-  schema_have c₁ := h.congr Dite.congr #[P, d, t, e]
-    #[P, FExpr.Decidable.intro C P β (FExpr.Decidable.reflects_decide C P d), t, e]
-    using hP, hd, ht, he
-  schema_have c₂ := h.intro Dite.intro #[P, β, FExpr.Decidable.reflects_decide C P d, t, e]
-    #[P, boolLit C.Bool v, FExpr.Decidable.reflects_decide C P d, t, e]
-    using hP, hβ, hr, ht, he
-  schema_have hty := h.reflectsCongr Dite.reflectsCongr #[P, β] #[P, boolLit C.Bool v]
-    using hP, hβ
+  apply_schema c₁ := h.congr using hP, hd, ht, he
+  apply_schema c₂ := h.intro using hP, hβ, hr, ht, he
+  apply_schema hty := h.reflectsCongr using hP, hβ
   have hr' := hr.conv hty
   have hlit := h.lit v
   have hreflects := h.reflectsLit v
   cases v <;>
-  · schema_have hty' := hreflects Dite.reflectsLit #[P] #[P] using hP
-    schema_have c₃ := hlit Dite.lit #[P, FExpr.Decidable.reflects_decide C P d, t, e]
-      #[P, FExpr.Decidable.reflects_decide C P d, t, e] using hP, hr', ht, he
+  · apply_schema hty' := hreflects using hP
+    apply_schema c₃ := hlit using hP, hr', ht, he
     exact ⟨_, hr'.conv hty', c₁.trans (c₂.trans c₃)⟩
 
 end Dite
@@ -138,12 +132,9 @@ theorem Spec.decLe (h : Spec F C) (hd : Dite.Spec F C) (hn : NatSpec F C.Nat)
   have hB := FEq.natLit hF hn b
   have hA := FEq.natLit hF hn a
   have hβ := FEq.boolOp hF hE hn hble b a
-  schema_have hP := h.propType Le.propType #[.natLit C.Nat b, .natLit C.Nat a] #[.natLit C.Nat b, .natLit C.Nat a]
-    using hB, hA
-  schema_have hdec := h.unfold Le.unfold #[.natLit C.Nat b, .natLit C.Nat a] #[.natLit C.Nat b, .natLit C.Nat a]
-    using hB, hA
-  schema_have hr := h.reflects Le.reflects #[.natLit C.Nat b, .natLit C.Nat a] #[.natLit C.Nat b, .natLit C.Nat a]
-    using hB, hA
+  apply_schema hP := h.propType using hB, hA
+  apply_schema hdec := h.unfold using hB, hA
+  apply_schema hr := h.reflects using hB, hA
   exact hd.reduces hF hE hP ht he hdec hr hβ
 
 end Le
@@ -199,12 +190,9 @@ theorem Spec.decEqNat (h : Spec F C) (hd : Dite.Spec F C) (hn : NatSpec F C.Nat)
   have hA := FEq.natLit hF hn a
   have hB := FEq.natLit hF hn b
   have hβ := FEq.boolOp hF hE hn hbeq a b
-  schema_have hP := h.propType EqNat.propType #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
-    using hA, hB
-  schema_have hdec := h.unfold EqNat.unfold #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
-    using hA, hB
-  schema_have hr := h.reflects EqNat.reflects #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
-    using hA, hB
+  apply_schema hP := h.propType using hA, hB
+  apply_schema hdec := h.unfold using hA, hB
+  apply_schema hr := h.reflects using hA, hB
   exact hd.reduces hF hE hP ht he hdec hr hβ
 
 end EqNat
@@ -300,8 +288,7 @@ theorem Spec.decideEqNat (h : Spec F C) (hn : NatSpec F C.Nat)
   intro _ _ hF hE a b
   have hA := FEq.natLit hF hn a
   have hB := FEq.natLit hF hn b
-  schema_have c := h.unfold DecideEqNat.unfold #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
-    using hA, hB
+  apply_schema c := h.unfold using hA, hB
   exact c.trans (FEq.boolOp hF hE hn hbeq a b)
 
 end DecideEqNat

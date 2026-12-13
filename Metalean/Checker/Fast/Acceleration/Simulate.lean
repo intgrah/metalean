@@ -16,25 +16,6 @@ open Lean Meta Elab Tactic
 
 set_option hygiene false
 
-elab "apply_schema " c:ident " := " h:term:max " using " hs:term,* : tactic =>
-  withMainContext do
-    let spec ← inferType (← elabTerm h none)
-    let some s := spec.getAppArgs.back? | throwError "expected a schema: {spec}"
-    let name ← if s.isFVar then pure (← s.fvarId!.getDecl).userName
-      else if let some n := s.getAppFn.constName? then pure n
-      else throwError "expected a schema binding: {s}"
-    let mut as := #[]
-    let mut bs := #[]
-    for arg in hs.getElems do
-      let t ← instantiateMVars (← inferType (← elabTerm arg none))
-      unless t.isAppOfArity ``FEq 5 do throwErrorAt arg "expected FEq: {t}"
-      as := as.push (← Term.exprToSyntax t.getAppArgs[2]!)
-      bs := bs.push (← Term.exprToSyntax t.getAppArgs[3]!)
-    if as.isEmpty then
-      evalTactic (← `(tactic| have $c := Schema.Spec.closed $h hF hE))
-    else
-      evalTactic (← `(tactic| schema_have $c := $h $(mkIdent name) #[$as,*] #[$bs,*] using $hs,*))
-
 def definingEquation (fn : Name) : MetaM Name := do
   let name := fn.appendAfter "_def"
   if (← getEnv).contains name then return name

@@ -41,11 +41,10 @@ theorem Spec.reduces (h : Spec F D) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     FEq E p p (cond v P (FExpr.Not D P)) →
     FEq E (FExpr.Decidable.decide D P d) (boolLit D.Bool v) (bool D.Bool) := by
   intro hd hp
-  schema_have c₁ := h.congr DecideEqNat.congr #[P, d] #[P, FExpr.Decidable.ofBool D v P p]
-    using hP, hd
+  apply_schema c₁ := h.congr using hP, hd
   have hlit := h.lit v
   cases v <;>
-  · schema_have c₂ := hlit DecideEqNat.lit #[P, p] #[P, p] using hP, hp
+  · apply_schema c₂ := hlit using hP, hp
     exact c₁.trans c₂
 
 theorem Spec.decideEqNat {C : Consts} (h : Spec F C.toDecideConsts)

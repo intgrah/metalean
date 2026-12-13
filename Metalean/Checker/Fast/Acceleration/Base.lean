@@ -7,6 +7,7 @@ module
 
 public import Metalean.Checker.Fast.Operations
 public import Metalean.Checker.Fast.Acceleration.Schema
+public meta import Lean.Elab.PreDefinition.Main
 
 @[expose] public section
 
@@ -58,17 +59,33 @@ macro_rules
       fexpr_simp [$s:ident] at this ⊢
       exact this))
 
-syntax "schema_have " ident " := " term:max ident term:max term:max " using " term,*
-  (" unfolding " ident,*)? : tactic
+open Lean Meta Elab Tactic in
+syntax "apply_schema " ident " := " term:max " using " term,* (" unfolding " ident,*)? : tactic
 
+open Lean Meta Elab Tactic in
 set_option hygiene false in
-macro_rules
-  | `(tactic| schema_have $c := $h $s $as $bs using $hs,* $[unfolding $us,*]?) => do
-    let us := (us.map (·.getElems)).getD #[]
-    `(tactic| (
-      have $c := ($h).inst hF hE (as := $as) (bs := $bs) rfl rfl
-        (by schema_args $s using $hs,*)
-      fexpr_simp [$s:ident, $[$us:ident],*] at $c:ident))
+elab_rules : tactic
+  | `(tactic| apply_schema $c := $h using $hs,* $[unfolding $us,*]?) => withMainContext do
+    let some s := spec.getAppArgs.back? | throwError "expected a schema: {spec}"
+    let name ← if s.isFVar then pure (← s.fvarId!.getDecl).userName
+      else if let some n := s.getAppFn.constName? then pure n
+      else throwError "expected a schema binding: {s}"
+    let mut as := #[]
+    let mut bs := #[]
+    for arg in hs.getElems do
+      let t ← instantiateMVars (← inferType (← elabTerm arg none))
+      unless t.isAppOfArity ``FEq 5 do throwErrorAt arg "expected FEq: {t}"
+      as := as.push (← Term.exprToSyntax t.getAppArgs[2]!)
+      bs := bs.push (← Term.exprToSyntax t.getAppArgs[3]!)
+    if as.isEmpty then
+      evalTactic (← `(tactic| have $c := Schema.Spec.closed $h hF hE))
+    else
+      let extra := us.map (fun u => u.raw[1].getSepArgs.map (fun i => (⟨i⟩ : Ident))) |>.getD #[]
+      let extra := (us.map (·.getElems)).getD #[]
+      evalTactic (← `(tactic| (
+        have $c := ($h).inst hF hE (as := #[$as,*]) (bs := #[$bs,*]) rfl rfl
+          (by schema_args $id using $hs,*)
+        fexpr_simp [$id:ident, $[$extra:ident],*] at $c:ident)))
 
 variable {F : FEnv} {ζ : Sigs} {E : Env ζ} {p : Nat}
 

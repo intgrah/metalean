@@ -139,4 +139,45 @@ elab_rules : command
     elabCommand (← `(def $check:ident $[($xs:ident : $tys)]* :
         EIO Frontend.Failure (PLift ($spec F $params*)) := $result))
 
+def opField (n : Name) : Ident := mkIdent (.mkSimple ("Nat_" ++ n.getString! ++ "?"))
+
+set_option hygiene false in
+elab "dispatch% " ids:ident,* : term <= expected => do
+  let mut body ← `(pure accel)
+  for id in ids.getElems.reverse do
+    let info ← getConstInfo (← resolveGlobalConstNoOverload id)
+    let op := info.type.getForallBody.appArg!.appArg!.constName!
+    let mut args := #[]
+    let mut resolver := none
+    let mut ty := info.type
+    while ty.isForall do
+      let t := ty.bindingDomain!
+      let key := ty.bindingName!
+      let arg ← match key with
+        | `C =>
+          resolver := some (mkIdent (t.constName! ++ `resolve))
+          `(C)
+        | `t => `(table)
+        | `F | `hints | `pos => pure (mkIdent key : Term)
+        | _ =>
+          let n := t.getAppFn.constName!
+          if n.getPrefix == `Metalean.Checker.Fast.Decide then
+            let verify := mkIdent (n.getPrefix ++ .mkSimple ("verify" ++ n.getString!))
+            let deps ← match n.getString! with
+              | "DecEqBool" => pure #[]
+              | "DecLe" => pure #[← `((← need accel.Nat_ble?))]
+              | _ => pure #[← `((← need accel.Nat_beq?))]
+            `((← ($verify F hints C table $deps*)).down)
+          else
+            `((← need accel.$(opField t.appArg!.constName!):ident))
+      args := args.push arg
+      ty := ty.bindingBody!
+    let mut branch ← `(do pure { accel with $(opField op):ident := some (← ($id $args*)) })
+    if let some resolve := resolver then
+      branch ← `(do
+        let C ← ($resolve table)
+        ($branch))
+    body ← `(if name == $(quote op) then $branch else $body)
+  elabTerm body expected
+
 end Metalean.Checker.Fast.Reflection

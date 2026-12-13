@@ -278,18 +278,16 @@ theorem Spec.cditeReduce {P d x y : FExpr} {holds : Bool}
     (hr : Decide.Reduces F C P d holds) (hp : FEq E P P prop)
     (hx : FEq E x x (nat C.Nat)) (hy : FEq E y y (nat C.Nat)) :
     FEq E (cdite C P d x y) (cond holds x y) (nat C.Nat) := by
-  schema_have ht := h.constLamType NatFix.constLamType #[P, x] #[P, x] using hp, hx
-  schema_have hnp := h.notType NatFix.notType #[P] #[P] using hp
-  schema_have he := h.constLamType NatFix.constLamType #[FExpr.Not C P, y] #[FExpr.Not C P, y]
-    using hnp, hy
+  apply_schema ht := h.constLamType using hp, hx
+  apply_schema hnp := h.notType using hp
+  apply_schema he := h.constLamType using hnp, hy
   have ⟨q, hq, c⟩ := hr hF hE ht he
   cases holds with
   | false =>
-    schema_have c' := h.constBeta NatFix.constBeta #[FExpr.Not C P, y, q] #[FExpr.Not C P, y, q]
-      using hnp, hy, hq
+    apply_schema c' := h.constBeta using hnp, hy, hq
     exact c.trans c'
   | true =>
-    schema_have c' := h.constBeta NatFix.constBeta #[P, x, q] #[P, x, q] using hp, hx, hq
+    apply_schema c' := h.constBeta using hp, hx, hq
     exact c.trans c'
 
 include h hF hE hn in
@@ -298,8 +296,7 @@ theorem Spec.ifZeroEval (hd : Decide.DecEqNat F C) (a : Nat) {x y : FExpr} {m n 
     FEq E (cdite C (FExpr.Eq C (nat C.Nat) (.natLit C.Nat a) (.natLit C.Nat 0))
       (FExpr.instDecidableEqNat C (.natLit C.Nat a) (.natLit C.Nat 0)) x y)
       (.natLit C.Nat (if a = 0 then m else n)) (nat C.Nat) := by
-  schema_have hp := h.eqNatType NatFix.eqNatType #[.natLit C.Nat a, .natLit C.Nat 0]
-    #[.natLit C.Nat a, .natLit C.Nat 0] using FEq.natLit hF hn a, FEq.natLit hF hn 0
+  apply_schema hp := h.eqNatType using FEq.natLit hF hn a, FEq.natLit hF hn 0
   have c := h.cditeReduce hF hE (hd a 0) hp hx.left hy.left
   by_cases ha : a = 0
   · rw [ite_eq_left ha]
@@ -315,16 +312,9 @@ theorem Spec.ifTrueEval (hdb : Decide.DecEqBool F C) {t x y : FExpr} {v : Bool} 
     (hx : FEq E x (.natLit C.Nat m) (nat C.Nat)) (hy : FEq E y (.natLit C.Nat n) (nat C.Nat)) :
     FEq E (ifTrue C t x y) (.natLit C.Nat (cond v m n)) (nat C.Nat) := by
   have htrue := Schema.Spec.closed h.trueType hF hE
-  schema_have hp := h.eqBoolType NatFix.eqBoolType #[t, boolLit C.Bool true]
-    #[boolLit C.Bool v, boolLit C.Bool true] using ht, htrue
-  schema_have hd := h.decEqBoolType NatFix.decEqBoolType #[t, boolLit C.Bool true]
-    #[boolLit C.Bool v, boolLit C.Bool true] using ht, htrue
-  schema_have c₁ := h.cditeCongr NatFix.cditeCongr
-    #[FExpr.Eq C (bool C.Bool) t (boolLit C.Bool true),
-      FExpr.instDecidableEqBool C t (boolLit C.Bool true), x, y]
-    #[FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true),
-      FExpr.instDecidableEqBool C (boolLit C.Bool v) (boolLit C.Bool true), x, y]
-    using hp, hd, hx.left, hy.left
+  apply_schema hp := h.eqBoolType using ht, htrue
+  apply_schema hd := h.decEqBoolType using ht, htrue
+  apply_schema c₁ := h.cditeCongr using hp, hd, hx.left, hy.left
   have c₂ := h.cditeReduce hF hE (hdb v true) hp.symm.left hx.left hy.left
   cases v
   · exact c₁.trans (c₂.trans hy)
@@ -341,23 +331,16 @@ theorem Spec.goSucc {G x q : FExpr} (hg : FEq E G G (funTy C)) (hx : FEq E x x (
           FEq E (.appList R [y₁, r]) (go C G (.natLit C.Nat k) y₂ s) (nat C.Nat) := by
   have hk := FEq.natLit hF hn k
   have hk₁ := (FEq.succLit hF hn k).symm
-  schema_have hlt := h.ltCongr NatFix.ltCongr #[x, .natLit C.Nat (k + 1)] #[x, succ C.Nat (.natLit C.Nat k)]
-    using hx, hk₁
+  apply_schema hlt := h.ltCongr using hx, hk₁
   have hq' := hq.conv hlt
-  schema_have c₀ := h.goCongr NatFix.goCongr #[G, .natLit C.Nat (k + 1), x, q]
-    #[G, succ C.Nat (.natLit C.Nat k), x, q] using hg, hk₁, hx, hq
-  schema_have c₁ := h.goStep NatFix.goStep #[G, .natLit C.Nat k, x, q] #[G, .natLit C.Nat k, x, q]
-    using hg, hk, hx, hq'
-  schema_have hr := h.recursionType NatFix.recursionType #[G, .natLit C.Nat k, x, q]
-    #[G, .natLit C.Nat k, x, q] using hg, hk, hx, hq'
+  apply_schema c₀ := h.goCongr using hg, hk₁, hx, hq
+  apply_schema c₁ := h.goStep using hg, hk, hx, hq'
+  apply_schema hr := h.recursionType using hg, hk, hx, hq'
   refine ⟨_, hr, c₀.trans c₁, fun y₁ y₂ r hy hr => ?_⟩
-  schema_have hs := h.recProofType NatFix.recProofType #[.natLit C.Nat k, x, q, y₁, r]
-    #[.natLit C.Nat k, x, q, y₁, r] using hk, hx, hq', hy.left, hr
-  schema_have hlt' := h.ltCongr NatFix.ltCongr #[y₁, .natLit C.Nat k] #[y₂, .natLit C.Nat k] using hy, hk
-  schema_have c₂ := h.recursionBeta NatFix.recursionBeta #[G, .natLit C.Nat k, x, q, y₁, r]
-    #[G, .natLit C.Nat k, x, q, y₁, r] using hg, hk, hx, hq', hy.left, hr
-  schema_have c₃ := h.goCongr NatFix.goCongr #[G, .natLit C.Nat k, y₁, recProof C (.natLit C.Nat k) x q y₁ r]
-    #[G, .natLit C.Nat k, y₂, recProof C (.natLit C.Nat k) x q y₁ r] using hg, hk, hy, hs
+  apply_schema hs := h.recProofType using hk, hx, hq', hy.left, hr
+  apply_schema hlt' := h.ltCongr using hy, hk
+  apply_schema c₂ := h.recursionBeta using hg, hk, hx, hq', hy.left, hr
+  apply_schema c₃ := h.goCongr using hg, hk, hy, hs
   exact ⟨_, hs.conv hlt', c₂.trans c₃⟩
 
 include h hF hE hn in
@@ -372,13 +355,10 @@ theorem Spec.goEval {G B : FExpr} {f : Nat → Nat → Nat} (hg : FEq E G G (fun
   | succ k ih =>
     have ha := FEq.natLit hF hn a
     have hb := FEq.natLit hF hn b
-    schema_have hp := h.pairCongr NatFix.pairCongr #[.natLit C.Nat a, .natLit C.Nat b]
-      #[.natLit C.Nat a, .natLit C.Nat b] using ha, hb
+    apply_schema hp := h.pairCongr using ha, hb
     have ⟨R, hr, c₁, hrec⟩ := h.goSucc hF hE hn hg hp k hq
-    schema_have c₂ := h.stepBeta NatFix.stepBeta #[G, .natLit C.Nat a, .natLit C.Nat b, R]
-      #[G, .natLit C.Nat a, .natLit C.Nat b, R] using hg, ha, hb, hr
-    schema_have c₃ := h.stepCongr NatFix.stepCongr #[stepLam C G, .natLit C.Nat a, .natLit C.Nat b, R]
-      #[B, .natLit C.Nat a, .natLit C.Nat b, R] using hstep, ha, hb, hr
+    apply_schema c₂ := h.stepBeta using hg, ha, hb, hr
+    apply_schema c₃ := h.stepCongr using hstep, ha, hb, hr
     have c₄ := hbody a b R hr fun y r a' b' ha' hy hr =>
       have ⟨s, hs, c⟩ := hrec hy hr
       c.trans (ih a' b' s (Nat.lt_of_lt_of_le ha' (Nat.le_of_lt_succ hak)) hs)
@@ -393,7 +373,7 @@ theorem Spec.eagerLit (k : Nat) :
   have hk := FEq.natLit hF hn k
   have hβ := FEq.boolOp hF hE hn hbeq k k
   rw [Nat.beq_refl] at hβ
-  schema_have c := h.eagerUnfold NatFix.eagerUnfold #[.natLit C.Nat k] #[.natLit C.Nat k] using hk
+  apply_schema c := h.eagerUnfold using hk
   exact c.trans (h.ifTrueEval hF hE hdb hβ hk hk)
 
 include h hf hF hE hn hdb hbeq in
@@ -404,39 +384,19 @@ theorem Spec.fixEval {pos : Nat} {G B : FExpr} {f : Nat → Nat → Nat}
   have hb := FEq.natLit hF hn b
   have hg := Schema.Spec.closed hfix.funType hF hE
   have hsa := FEq.succLit hF hn a
-  schema_have hs := h.eagerCongr NatFix.eagerCongr #[succ C.Nat (.natLit C.Nat a)] #[.natLit C.Nat (a + 1)]
-    using hsa
+  apply_schema hs := h.eagerCongr using hsa
   have hs := hs.trans (h.eagerLit hF hE hn hdb hbeq (a + 1))
-  schema_have hπ₀ := hf.ltSuccSelfType Fuel.ltSuccSelfType #[.natLit C.Nat a] #[.natLit C.Nat a] using ha
-  schema_have hlt₁ := hf.ltCongr Fuel.ltCongr #[.natLit C.Nat a, succ C.Nat (.natLit C.Nat a)]
-    #[.natLit C.Nat a, FExpr.WellFounded.Nat.eager C (succ C.Nat (.natLit C.Nat a))]
-    using ha, hsa.trans hs.symm
+  apply_schema hπ₀ := hf.ltSuccSelfType using ha
+  apply_schema hlt₁ := hf.ltCongr using ha, hsa.trans hs.symm
   have hπ := hπ₀.conv hlt₁
-  schema_have hp := h.pairCongr NatFix.pairCongr #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
-    using ha, hb
-  schema_have c₁ := hfix.opLamBeta NatFix.opLamBeta
-    #[.natLit C.Nat a, .natLit C.Nat b, FExpr.Nat.lt_succ_self C (.natLit C.Nat a)]
-    #[.natLit C.Nat a, .natLit C.Nat b, FExpr.Nat.lt_succ_self C (.natLit C.Nat a)] using ha, hb, hπ
-  schema_have c₂ := h.fuelCongr NatFix.fuelCongr
-    #[opLam C pos, .natLit C.Nat a, .natLit C.Nat b, FExpr.Nat.lt_succ_self C (.natLit C.Nat a)]
-    #[goLam C G, .natLit C.Nat a, .natLit C.Nat b, FExpr.Nat.lt_succ_self C (.natLit C.Nat a)]
-    using Schema.Spec.closed hfix.unfold hF hE, ha, hb, hπ
-  schema_have c₃ := h.goLamBeta NatFix.goLamBeta
-    #[G, .natLit C.Nat a, .natLit C.Nat b, FExpr.Nat.lt_succ_self C (.natLit C.Nat a)]
-    #[G, .natLit C.Nat a, .natLit C.Nat b, FExpr.Nat.lt_succ_self C (.natLit C.Nat a)] using hg, ha, hb, hπ
-  schema_have hm := h.ltMeasure NatFix.ltMeasure
-    #[.natLit C.Nat a, .natLit C.Nat b, FExpr.WellFounded.Nat.eager C (succ C.Nat (.natLit C.Nat a))]
-    #[.natLit C.Nat a, .natLit C.Nat b, FExpr.WellFounded.Nat.eager C (succ C.Nat (.natLit C.Nat a))]
-    using ha, hb, hs.left
+  apply_schema hp := h.pairCongr using ha, hb
+  apply_schema c₁ := hfix.opLamBeta using ha, hb, hπ
+  apply_schema c₂ := h.fuelCongr using Schema.Spec.closed hfix.unfold hF hE, ha, hb, hπ
+  apply_schema c₃ := h.goLamBeta using hg, ha, hb, hπ
+  apply_schema hm := h.ltMeasure using ha, hb, hs.left
   have hπ' := hπ.conv hm.symm
-  schema_have c₄ := h.goCongr NatFix.goCongr
-    #[G, FExpr.WellFounded.Nat.eager C (succ C.Nat (.natLit C.Nat a)), pair C (.natLit C.Nat a) (.natLit C.Nat b),
-      FExpr.Nat.lt_succ_self C (.natLit C.Nat a)]
-    #[G, .natLit C.Nat (a + 1), pair C (.natLit C.Nat a) (.natLit C.Nat b), FExpr.Nat.lt_succ_self C (.natLit C.Nat a)]
-    using hg, hs, hp, hπ'
-  schema_have hlt₂ := h.ltCongr NatFix.ltCongr
-    #[pair C (.natLit C.Nat a) (.natLit C.Nat b), FExpr.WellFounded.Nat.eager C (succ C.Nat (.natLit C.Nat a))]
-    #[pair C (.natLit C.Nat a) (.natLit C.Nat b), .natLit C.Nat (a + 1)] using hp, hs
+  apply_schema c₄ := h.goCongr using hg, hs, hp, hπ'
+  apply_schema hlt₂ := h.ltCongr using hp, hs
   have c₅ := h.goEval hF hE hn hg (Schema.Spec.closed hfix.step hF hE) hbody (a + 1) a b _
     (Nat.lt_succ_self a) (hπ'.conv hlt₂)
   exact c₁.symm.trans (c₂.trans (c₃.trans (c₄.trans c₅)))

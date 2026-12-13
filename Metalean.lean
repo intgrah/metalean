@@ -26,6 +26,7 @@ public import Metalean.Checker.Fast.Acceleration.Generate
 public import Metalean.Checker.Fast.Acceleration.LiteralRec
 public import Metalean.Checker.Fast.Acceleration.NatFix
 public import Metalean.Checker.Fast.Acceleration.Operations
+public import Metalean.Checker.Fast.Acceleration.Reflect
 public import Metalean.Checker.Fast.Acceleration.Schema
 public import Metalean.Checker.Fast.Acceleration.Simulate
 public import Metalean.Checker.Fast.Acceleration.Verify

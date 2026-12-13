@@ -199,36 +199,21 @@ theorem RecSpec.goEval {b : Nat} (hb : 0 < b) {hy : FExpr}
     have ha' := FEq.natLit hF hn a
     have hk := FEq.natLit hF hn k
     have hk₁ := (FEq.succLit hF hn k).symm
-    schema_have hlt := hf.ltCongr Fuel.ltCongr #[.natLit C.Nat a, .natLit C.Nat (k + 1)]
-      #[.natLit C.Nat a, succ C.Nat (.natLit C.Nat k)] using ha', hk₁
+    apply_schema hlt := hf.ltCongr using ha', hk₁
     have hh' := hh.conv hlt
-    schema_have c₀ := h.goCongr Fuel.goCongr
-      #[.natLit C.Nat b, hy, .natLit C.Nat (k + 1), .natLit C.Nat a, hfuel]
-      #[.natLit C.Nat b, hy, succ C.Nat (.natLit C.Nat k), .natLit C.Nat a, hfuel] using hb', hhy, hk₁, ha', hh
-    schema_have c₁ := h.step Fuel.step #[.natLit C.Nat b, hy, .natLit C.Nat k, .natLit C.Nat a, hfuel]
-      #[.natLit C.Nat b, hy, .natLit C.Nat k, .natLit C.Nat a, hfuel] using hb', hhy, hk, ha', hh'
+    apply_schema c₀ := h.goCongr using hb', hhy, hk₁, ha', hh
+    apply_schema c₁ := h.step using hb', hhy, hk, ha', hh'
       unfolding stepTrue, stepFalse, R.instFVars_step, R.instFVars_base
-    schema_have ht := h.stepTrueType Fuel.stepTrueType
-      #[.natLit C.Nat b, hy, .natLit C.Nat k, .natLit C.Nat a, hfuel]
-      #[.natLit C.Nat b, hy, .natLit C.Nat k, .natLit C.Nat a, hfuel] using hb', hhy, hk, ha', hh'
+    apply_schema ht := h.stepTrueType using hb', hhy, hk, ha', hh'
       unfolding stepTrue, R.instFVars_step
-    schema_have he := h.stepFalseType Fuel.stepFalseType #[.natLit C.Nat b, .natLit C.Nat a]
-      #[.natLit C.Nat b, .natLit C.Nat a] using hb', ha' unfolding stepFalse, R.instFVars_base
+    apply_schema he := h.stepFalseType using hb', ha' unfolding stepFalse, R.instFVars_base
     have ⟨p, hp, c₂⟩ := hd b a hF hE ht he
     by_cases hba : b ≤ a
     · simp only [hba, decide_true, Bool.cond_true] at hp c₂
-      schema_have c₃ := h.stepTrueBeta Fuel.stepTrueBeta
-        #[.natLit C.Nat b, hy, .natLit C.Nat k, .natLit C.Nat a, hfuel, p]
-        #[.natLit C.Nat b, hy, .natLit C.Nat k, .natLit C.Nat a, hfuel, p]
-        using hb', hhy, hk, ha', hh', hp unfolding stepTrue, R.instFVars_step
-      schema_have hp' := hf.fuelLemmaType Fuel.fuelLemmaType
-        #[.natLit C.Nat b, hy, .natLit C.Nat k, .natLit C.Nat a, hfuel, p]
-        #[.natLit C.Nat b, hy, .natLit C.Nat k, .natLit C.Nat a, hfuel, p]
-        using hb', hhy, hk, ha', hh', hp
+      apply_schema c₃ := h.stepTrueBeta using hb', hhy, hk, ha', hh', hp unfolding stepTrue, R.instFVars_step
+      apply_schema hp' := hf.fuelLemmaType using hb', hhy, hk, ha', hh', hp
       have hs := FEq.natOp hF hE hn hsub a b
-      schema_have hlt₂ := hf.ltCongr Fuel.ltCongr
-        #[op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b), .natLit C.Nat k] #[.natLit C.Nat (a - b), .natLit C.Nat k]
-        using hs, hk
+      apply_schema hlt₂ := hf.ltCongr using hs, hk
       have c₄ : ∀ q,
           FEq E q q
             (FExpr.Nat.le C (succ C.Nat (op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b))) (.natLit C.Nat k)) →
@@ -236,18 +221,13 @@ theorem RecSpec.goEval {b : Nat} (hb : 0 < b) {hy : FExpr}
             (R.step (R.go (.natLit C.Nat b) hy (.natLit C.Nat k) (op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b)) q))
             (.natLit C.Nat (f a b)) (nat C.Nat) := by
         intro q hq
-        schema_have c₅ := h.goCongr Fuel.goCongr
-          #[.natLit C.Nat b, hy, .natLit C.Nat k, op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b), q]
-          #[.natLit C.Nat b, hy, .natLit C.Nat k, .natLit C.Nat (a - b), q] using hb', hhy, hk, hs, hq
-        schema_have c₆ := h.stepCongr Fuel.stepCongr
-          #[R.go (.natLit C.Nat b) hy (.natLit C.Nat k) (op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b)) q]
-          #[.natLit C.Nat (f (a - b) b)] using c₅.trans (ih (by omega) (hq.conv hlt₂))
+        apply_schema c₅ := h.goCongr using hb', hhy, hk, hs, hq
+        apply_schema c₆ := h.stepCongr using c₅.trans (ih (by omega) (hq.conv hlt₂))
           unfolding R.instFVars_step
         exact c₆.trans (hc.step hF hn a b hb hba)
       exact c₀.trans (c₁.trans (c₂.trans (c₃.trans (c₄ _ hp'))))
     · simp only [hba, decide_false, Bool.cond_false] at hp c₂
-      schema_have c₃ := h.stepFalseBeta Fuel.stepFalseBeta #[.natLit C.Nat b, .natLit C.Nat a, p]
-        #[.natLit C.Nat b, .natLit C.Nat a, p] using hb', ha', hp unfolding stepFalse, R.instFVars_base
+      apply_schema c₃ := h.stepFalseBeta using hb', ha', hp unfolding stepFalse, R.instFVars_base
       exact c₀.trans (c₁.trans (c₂.trans (c₃.trans
         (hc.base hF hn a b (.inr (Nat.lt_of_not_le hba))))))
 
@@ -256,30 +236,21 @@ theorem RecSpec.eval (a b : Nat) :
     FEq E (R.entry (.natLit C.Nat a) (.natLit C.Nat b)) (.natLit C.Nat (f a b)) (nat C.Nat) := by
   have ha' := FEq.natLit hF hn a
   have hb' := FEq.natLit hF hn b
-  schema_have c₁ := h.unfold Fuel.unfold #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
-    using ha', hb' unfolding onTrue, onFalse, R.instFVars_entry, R.instFVars_base
-  schema_have ht := h.onTrueType Fuel.onTrueType #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
-    using ha', hb' unfolding onTrue
-  schema_have he := h.onFalseType Fuel.onFalseType #[.natLit C.Nat a, .natLit C.Nat b] #[.natLit C.Nat a, .natLit C.Nat b]
-    using ha', hb' unfolding onFalse, R.instFVars_base
+  apply_schema c₁ := h.unfold using ha', hb' unfolding onTrue, onFalse, R.instFVars_entry, R.instFVars_base
+  apply_schema ht := h.onTrueType using ha', hb' unfolding onTrue
+  apply_schema he := h.onFalseType using ha', hb' unfolding onFalse, R.instFVars_base
   have ⟨p, hp, c₂⟩ := hd 1 b hF hE ht he
   by_cases hb : 1 ≤ b
   · simp only [hb, decide_true, Bool.cond_true] at hp c₂
-    schema_have c₃ := h.onTrueBeta Fuel.onTrueBeta #[.natLit C.Nat a, .natLit C.Nat b, p]
-      #[.natLit C.Nat a, .natLit C.Nat b, p] using ha', hb', hp unfolding onTrue
+    apply_schema c₃ := h.onTrueBeta using ha', hb', hp unfolding onTrue
     have ha₁ := FEq.succLit hF hn a
-    schema_have hlt := hf.ltSuccSelfType Fuel.ltSuccSelfType #[.natLit C.Nat a] #[.natLit C.Nat a] using ha'
-    schema_have hlt₂ := hf.ltCongr Fuel.ltCongr #[.natLit C.Nat a, succ C.Nat (.natLit C.Nat a)]
-      #[.natLit C.Nat a, .natLit C.Nat (a + 1)] using ha', ha₁
-    schema_have c₄ := h.goCongr Fuel.goCongr
-      #[.natLit C.Nat b, p, succ C.Nat (.natLit C.Nat a), .natLit C.Nat a, FExpr.Nat.lt_succ_self C (.natLit C.Nat a)]
-      #[.natLit C.Nat b, p, .natLit C.Nat (a + 1), .natLit C.Nat a, FExpr.Nat.lt_succ_self C (.natLit C.Nat a)]
-      using hb', hp, ha₁, ha', hlt
+    apply_schema hlt := hf.ltSuccSelfType using ha'
+    apply_schema hlt₂ := hf.ltCongr using ha', ha₁
+    apply_schema c₄ := h.goCongr using hb', hp, ha₁, ha', hlt
     have c₅ := h.goEval hd hf hF hE hn hsub hc hb hp (Nat.lt_succ_self a) (hlt.conv hlt₂)
     exact c₁.trans (c₂.trans (c₃.trans (c₄.trans c₅)))
   · simp only [hb, decide_false, Bool.cond_false] at hp c₂
-    schema_have c₃ := h.onFalseBeta Fuel.onFalseBeta #[.natLit C.Nat a, .natLit C.Nat b, p]
-      #[.natLit C.Nat a, .natLit C.Nat b, p] using ha', hb', hp unfolding onFalse, R.instFVars_base
+    apply_schema c₃ := h.onFalseBeta using ha', hb', hp unfolding onFalse, R.instFVars_base
     exact c₁.trans (c₂.trans (c₃.trans (hc.base hF hn a b (.inl (by omega)))))
 
 end
