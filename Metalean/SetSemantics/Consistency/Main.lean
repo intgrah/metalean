@@ -25,15 +25,15 @@ noncomputable def Env.Model.classical : Model.{u} ClassicalEnv.E :=
   let pre : Env.nil.as ⟶ env₄.as := Prefix.refl.step.step.step.step
   have hfree : pre.Forall fun entry => ¬ IsAxiom entry := by
     (repeat constructor) <;> nofun
-  let m := Model.nil
-  let m₄ := m.extend pre hfree wf₄
-  let m₅ := m₄.addAxiom
+  let m₄ : Model.{u} env₄ := Model.nil.extend pre hfree wf₄
+  let m₅ : Model.{u} env₅ := m₄.addAxiom
+    (type := quotSoundType Head.here.there.there.there Head.here.there.there)
     (quotSound_valid m₄ (by simp! [Env.get, Entry.block]))
-  let m₆ := m₅.addAxiom
+  let m₆ : Model.{u} env₆ := m₅.addAxiom
+    (type := propextType Head.here.there.there.there.there Head.here.there.there)
     (propext_valid m₅ (by simp! [Env.get, Entry.block]) (by simp! [Env.get, Entry.block]))
-  let m₇ := m₆.addAxiom
+  m₆.addAxiom (type := classicalChoiceType Head.here.there.there)
     (classicalChoice_valid m₆ (by simp! [Env.get, Entry.block]))
-  m₇
 
 def Con : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ (pre : ClassicalEnv.E.as ⟶ E.as),

@@ -53,12 +53,12 @@ theorem type_denotes
     (recFd : RecField ζ₁ ι nfields arity s₁)
     (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
     {n : Nat} {σ : Subst ζ₂ 0 (ι.nparams + nfields) n}
-    {block : Dom ι.nparams}
+    {block : Slots ι.nparams → ZFSet → ZFSet}
     (γ : Slots n) (δ : Slots (ι.nparams + nfields))
     (hδ : ε₁[![]] ⊨ δ : Γ)
     (hσ : (ε₂[γ]⟦σ ·⟧) = δ)
     (hsort : ∀ vps vis, ε₂ (.ind η s₁ ls vps vis) =
-      propSet level (fibreOp (block vps) (sortKey s₁ vis))) :
+      propSet level (block vps (sortKey s₁ vis))) :
     ε₂[γ]⟦(recFd.map pre.sigs).instantiatedType η ls
         (fun param => σ (param.castAdd nfields)) σ⟧ =
       typedRecFieldSet (code ε₁ ls Γ recFd).tele (code ε₁ ls Γ recFd).index
@@ -77,14 +77,16 @@ theorem recMap_mem_ihType
     (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
     {n : Nat} {σ : Subst ζ₂ 0 (ι.nparams + nfields) n}
     {ms : Fin ι.nsorts → Expr ζ₂ 0 n}
-    {e : Expr ζ₂ 0 n} {raw children : ZFSet} {run : ZFSet → ZFSet}
+    {e : Expr ζ₂ 0 n} {raw : ZFSet} {run : ZFSet → ZFSet}
     (γ : Slots n) (δ : Slots (ι.nparams + nfields))
     (hδ : ε₁[![]] ⊨ δ : Γ)
     (hσ : (ε₂[γ]⟦σ ·⟧) = δ)
     (he : ε₂[γ]⟦e⟧ = propVal level raw)
-    (hraw : raw ∈ recFieldSet (code ε₁ ls Γ recFd).tele (code ε₁ ls Γ recFd).index children δ)
-    (hrun : ∀ x ∈ children, run x ∈ bundleMotive level ι.nindices (ε₂[γ]⟦ms ·⟧) x) :
-    recMap (code ε₁ ls Γ recFd).tele (code ε₁ ls Γ recFd).index run δ raw ∈
+    (hrun : ∀ ξ, Reachable (· = δ) (code ε₁ ls Γ recFd).tele ξ →
+      run (SemTele.app (code ε₁ ls Γ recFd).tele ξ raw) ∈
+        bundleMotive level ι.nindices (ε₂[γ]⟦ms ·⟧) ((code ε₁ ls Γ recFd).index ξ)
+          (SemTele.app (code ε₁ ls Γ recFd).tele ξ raw)) :
+    recMap (code ε₁ ls Γ recFd).tele run δ raw ∈
       ε₂[γ]⟦(recFd.map pre.sigs).ihType ls ms σ e⟧ := by
   let motive := bundleMotive level ι.nindices (ε₂[γ]⟦ms ·⟧)
   let Δ := (code ε₁ ls Γ recFd).tele
@@ -93,8 +95,7 @@ theorem recMap_mem_ihType
     σ γ δ hδ hσ
     (e := Inductive.motiveResult ((ms s₁).wkN arity)
       ((recFd.map pre.sigs).instantiatedIndices ls σ) (e.applyBound arity))
-    (leaf := fun final => motive (pair ((code ε₁ ls Γ recFd).index final)
-      (SemTele.app Δ final raw)))
+    (leaf := fun final => motive ((code ε₁ ls Γ recFd).index final) (SemTele.app Δ final raw))
     (fun values _ => by
       have his := recFd.instantiatedIndices_denote (ls := ls) pre hatoms hσ values
       have hv : SemTele.app Δ (Fin.append δ values) ε₂[γ]⟦e⟧ =
@@ -106,8 +107,7 @@ theorem recMap_mem_ihType
         SemTele.app_eq_apps, bundleMotive_apply, hv])
   simp only [RecField.ihType, Ctx.pi, instantiatedTelescope, RecField.map] at hden ⊢
   rw [hden]
-  exact Reachable.lam_mem_pi (reach := (· = δ))
-    (fun _ hf => hrun _ (mem_fibre.mp (Reachable.app_mem hf hraw))) δ rfl
+  exact Reachable.lam_mem_pi hrun δ rfl
 
 end RecField
 

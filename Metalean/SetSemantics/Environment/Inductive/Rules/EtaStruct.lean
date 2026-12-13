@@ -52,7 +52,7 @@ theorem semRules
       have ⟨_, _, hproof⟩ := mem_squash.mp hmajMem
       rw [ctorResult, hlevel, propVal_zero, hproof]
     rw [sortValue, propSet, ite_eq_right hlevel] at hmajMem
-    have ⟨d, args, ha, htgt, he⟩ := model.fibre_cases (s := s) hmajMem
+    have ⟨d, args, ha, _, he⟩ := model.fibre_cases (s := s) hmajMem
     obtain rfl := (hstruct.ctor_unique d).symm
     let vfds := args.1
     have hord := (model.ordinary s c).mapInst pre hatoms
@@ -61,13 +61,13 @@ theorem semRules
       let mot := hstruct.projectionMotives η ls ps f
       let mins := (ε₂[γ]⟦hstruct.projectionCases η ls ps f mot · ·⟧)
       have hiota := runRec_iota (level := I.level{ls}.eval ![]) (minors := mins)
-        ha (fun _ h => model.mem_block.mp h)
-      rw [model.codeOf_targetIndex, htgt, he, CtorCode.applyMinor,
+        ha.shape (fun f => hstruct.no_recursive.elim f)
+      rw [he, CtorCode.applyMinor,
         Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive),
         Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive)] at hiota
       rw [hstruct.projTerm_eq_recr, Expr.denote, hrecr,
         show (ε₂[γ]⟦hstruct.indices ·⟧) = vis from funext hstruct.no_indices.elim,
-        recLeaf, recrState, recrMajorOf, propGet_of_ne_zero hlevel]
+        recLeaf, recrMajorOf, propGet_of_ne_zero hlevel]
       refine hiota.trans ?_
       change Aczel.apps ε₂[γ]⟦hstruct.projectionCases η ls ps f mot s c⟧ vfds = _
       rw [hstruct.projectionCases_self]

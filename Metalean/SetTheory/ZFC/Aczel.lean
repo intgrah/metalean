@@ -14,27 +14,28 @@ universe u
 
 namespace ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 namespace Aczel
 
-def app (fn x : ZFSet) : ZFSet := image snd (fn.sep fun p => fst p = x)
+def app (fn x : ZFSet) : ZFSet :=
+  range fun p : ↥(fn.sep fun p => fst p = x) => snd p.val
 
-def lam (a : ZFSet) (fn : ZFSet → ZFSet) : ZFSet := ⋃₀ image (fun x => image (pair x) (fn x)) a
+def lam (a : ZFSet) (fn : ZFSet → ZFSet) : ZFSet :=
+  ⋃ x : a, range fun y : fn x.val => pair x.val y.val
 
-def pi (a : ZFSet) (b : ZFSet → ZFSet) : ZFSet :=
+@[no_expose] def pi (a : ZFSet) (b : ZFSet → ZFSet) : ZFSet :=
   (powerset (lam a fun x => ⋃₀ b x)).sep fun z =>
     ∃ f, (∀ x ∈ a, f x ∈ b x) ∧ z = lam a f
 
+theorem pi_subset (a : ZFSet) (b : ZFSet → ZFSet) :
+    pi a b ⊆ powerset (lam a fun x => ⋃₀ b x) :=
+  sep_subset
+
 theorem mem_app {fn x z : ZFSet} : z ∈ app fn x ↔ ∃ p ∈ fn, fst p = x ∧ z = snd p := by
-  rw [app, mem_image]
-  exact exists_congr fun p =>
-    ⟨fun ⟨hp, hz⟩ => ⟨(mem_sep.mp hp).1, (mem_sep.mp hp).2, hz.symm⟩,
-      fun ⟨hp, h₂, hz⟩ => ⟨mem_sep.mpr ⟨hp, h₂⟩, hz.symm⟩⟩
+  simp [app, Subtype.exists, and_assoc, eq_comm]
 
 theorem mem_lam {a z : ZFSet} {fn : ZFSet → ZFSet} :
-    z ∈ lam a fn ↔ ∃ x ∈ a, ∃ y ∈ fn x, z = pair x y :=
-  mem_sUnion_image.trans (exists_congr fun _ => and_congr_right fun _ => mem_image')
+    z ∈ lam a fn ↔ ∃ x ∈ a, ∃ y ∈ fn x, z = pair x y := by
+  simp [lam, Subtype.exists, eq_comm]
 
 theorem app_lam {a x : ZFSet} {fn : ZFSet → ZFSet} (hx : x ∈ a) :
     app (lam a fn) x = fn x := by
@@ -110,10 +111,11 @@ theorem pi_truth_id_eq_falsum : pi truth (fun x => x) = falsum :=
 
 end Aczel
 
-def squash (s : ZFSet) : ZFSet := image (fun _ => proof) s
+def squash (s : ZFSet) : ZFSet := range fun _ : s => proof
 
-theorem mem_squash {s z : ZFSet} : z ∈ squash s ↔ ∃ w, w ∈ s ∧ z = proof :=
-  mem_image'
+theorem mem_squash {s z : ZFSet} : z ∈ squash s ↔ ∃ w, w ∈ s ∧ z = proof := by
+  rw [squash, mem_range]
+  exact ⟨fun ⟨w, h⟩ => ⟨w, w.property, h.symm⟩, fun ⟨w, hw, h⟩ => ⟨⟨w, hw⟩, h.symm⟩⟩
 
 theorem proof_mem_squash {s x : ZFSet} (hx : x ∈ s) : proof ∈ squash s :=
   mem_squash.mpr ⟨x, hx, rfl⟩

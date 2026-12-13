@@ -102,17 +102,6 @@ noncomputable def Reachable.snocEquiv (Δ : SemTele a b) (domain : Dom b) :
       Fin.init_snoc (α := fun _ => ZFSet.{u}) (p := current) (x := value)))
     simp [Slots.snoc, Subtype.heq_iff_coe_eq]
 
-instance Reachable.small (Δ : SemTele.{u} a b) [Small.{u} (Subtype reach)] :
-    Small.{u} {s // Reachable reach Δ s} := by
-  induction Δ with
-  | nil =>
-    exact small_of_injective (f := fun final : {s // Reachable reach (.nil : SemTele a a) s} =>
-        (⟨final.val, Reachable.base final.property⟩ : Subtype reach))
-      (fun _ _ h => Subtype.ext (congrArg (fun p : Subtype reach => p.val) h))
-  | snoc Δ domain ih =>
-    have := ih
-    exact small_of_injective (Reachable.snocEquiv Δ domain).injective
-
 theorem Reachable.card_lt {κ : Cardinal.{u}} (hκ : κ.IsInaccessible)
     {Δ : SemTele a b}
     (hdoms : Tele.Forall (fun _ domain => ∀ γ, domain γ ∈ V_ κ.ord) Δ)
@@ -196,27 +185,17 @@ theorem fold_congr (Δ : SemTele a b) (F : ZFSet → (ZFSet → ZFSet) → ZFSet
     refine ih fun current hcurrent => hF _ _ _ fun value hvalue => ?_
     exact h (current.snoc value) (.snoc (by simpa using hcurrent) (by simpa using hvalue))
 
-theorem pi_mem_iff {source target : Dom b} (Δ : SemTele a b)
-    (γ : Slots a) (fn : ZFSet) (hf : fn ∈ Δ.pi source γ) :
-    fn ∈ Δ.pi target γ ↔
-      ∀ final, Reachable (· = γ) Δ final → SemTele.app Δ final fn ∈ target final := by
-  constructor
-  · exact fun h _ hfinal => Reachable.app_mem hfinal h
-  · intro h
-    induction Δ with
-    | nil => exact h γ (.nil rfl)
-    | snoc Δ domain ih =>
-      refine ih (source := fun current => Aczel.pi (domain current)
-        fun value => source (current.snoc value)) hf fun current hcurrent => ?_
-      rw [← Aczel.lam_app (Reachable.app_mem hcurrent hf)]
-      refine Aczel.lam_mem_pi fun value hvalue => ?_
-      simpa [SemTele.app] using h (current.snoc value)
-        (.snoc (by simpa using hcurrent) (by simpa using hvalue))
-
-theorem pi_mono_cod {cod cod' : Dom b} (Δ : SemTele a b)
-    (h : ∀ γ : Slots b, cod γ ⊆ cod' γ) (γ : Slots a) :
-    Δ.pi cod γ ⊆ Δ.pi cod' γ := fun f hf =>
-  (Δ.pi_mem_iff γ f hf).mpr fun final hfinal => h final (Reachable.app_mem hfinal hf)
+theorem lam_app {cod : Dom b} (Δ : SemTele a b)
+    (γ : Slots a) (fn : ZFSet) (hf : fn ∈ Δ.pi cod γ) :
+    Δ.lam (fun δ => SemTele.app Δ δ fn) γ = fn := by
+  induction Δ with
+  | nil => rfl
+  | snoc Δ domain ih =>
+    refine Eq.trans ?_ (ih (cod := fun δ => Aczel.pi (domain δ)
+      fun x => cod (δ.snoc x)) hf)
+    apply fold_congr Δ Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
+    intro δ hδ
+    simpa [app, Slots.snoc] using Aczel.lam_app (Reachable.app_mem hδ hf)
 
 theorem app_empty (Δ : SemTele a b) (γ : Slots b) :
     SemTele.app Δ γ ∅ = ∅ := by
@@ -250,13 +229,16 @@ theorem SemTele.DomsIn.mono {level level' : Nat} (hle : level ≤ level')
     {tele : SemTele a b} (h : tele.DomsIn level) : tele.DomsIn level' := by
   induction h <;> constructor <;> solve_by_elim [type_mono]
 
-theorem SemTele.pi_mem_type {Δ : SemTele a b} (hdoms : Δ.DomsIn level)
-    {cod : Dom b} (hcod : ∀ γ : Slots b, cod γ ∈ U_ level) (γ : Slots a) :
-    Δ.pi cod γ ∈ U_ level := by
+theorem SemTele.lam_mem_type {Δ : SemTele a b} (hdoms : Δ.DomsIn level)
+    {leaf : Dom b} {γ : Slots a}
+    (h : ∀ δ, Reachable (· = γ) Δ δ → leaf δ ∈ U_ level) :
+    Δ.lam leaf γ ∈ U_ level := by
   induction hdoms with
-  | nil => exact hcod γ
+  | nil => exact h γ (.nil rfl)
   | snoc _ hdomain ih =>
-    exact ih fun s => Aczel.pi_mem_type (hdomain s) fun _ _ => hcod _
+    refine ih fun δ hδ => Aczel.lam_mem_vonNeumann
+      (Cardinal.inaccessible_isInaccessible level) (hdomain δ) fun x hx => ?_
+    exact h _ (.snoc (by simpa using hδ) (by simpa using hx))
 
 theorem Reachable.mem_type_of_domsIn {Δ : SemTele a b} {γ : Slots b} {level : Nat}
     (h : Reachable reach Δ γ) (hdoms : Δ.DomsIn level) (v : Fin b) (hv : a ≤ v.val) :

@@ -14,8 +14,6 @@ universe u
 
 namespace ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 /-- Denotation of `Type u` -/
 @[expose] noncomputable def type (n : Nat) : ZFSet.{u} :=
   V_ (Cardinal.inaccessible n).ord
@@ -52,10 +50,6 @@ theorem sUnion_mem_type (hx : x ∈ U_ n) : ⋃₀ x ∈ U_ n := sUnion_mem_vonN
 
 theorem mem_type_of_subset (hy : y ∈ U_ n) (hxy : x ⊆ y) : x ∈ U_ n :=
   mem_vonNeumann_of_subset hxy hy
-
-theorem image_mem_type {f : ZFSet → ZFSet}
-    (hx : x ∈ U_ n) (hf : ∀ y ∈ x, f y ∈ U_ n) : image f x ∈ U_ n :=
-  image_mem_vonNeumann (Cardinal.inaccessible_isInaccessible n) hx hf
 
 theorem range_mem_type {ι : Type*} [Small.{u} ι] {f : ι → ZFSet.{u}}
     (hι : Cardinal.mk (Shrink.{u} ι) < Cardinal.inaccessible n)

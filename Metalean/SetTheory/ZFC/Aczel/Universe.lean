@@ -15,18 +15,18 @@ namespace ZFSet
 
 theorem Aczel.lam_mem_vonNeumann {κ : Cardinal} (hκ : κ.IsInaccessible)
     {a : ZFSet} {f : ZFSet → ZFSet} (ha : a ∈ V_ κ.ord)
-    (hf : ∀ x ∈ a, f x ∈ V_ κ.ord) : Aczel.lam a f ∈ V_ κ.ord := by
-  refine sUnion_mem_vonNeumann (image_mem_vonNeumann hκ ha ?_)
-  intro x hx
-  exact image_mem_vonNeumann hκ (hf x hx) fun y hy =>
-    pair_mem_vonNeumann (Cardinal.isSuccLimit_ord hκ.aleph0_lt.le)
-      (isTransitive_vonNeumann _ _ ha hx) (isTransitive_vonNeumann _ _ (hf x hx) hy)
+    (hf : ∀ x ∈ a, f x ∈ V_ κ.ord) : Aczel.lam a f ∈ V_ κ.ord :=
+  sUnion_mem_vonNeumann <| range_mem_of_mem_vonNeumann hκ ha fun x =>
+    range_mem_of_mem_vonNeumann hκ (hf x x.property) fun y =>
+      pair_mem_vonNeumann (Cardinal.isSuccLimit_ord hκ.aleph0_lt.le)
+        (isTransitive_vonNeumann _ _ ha x.property)
+        (isTransitive_vonNeumann _ _ (hf x x.property) y.property)
 
 theorem Aczel.pi_mem_type {n : Nat} {a : ZFSet} {b : ZFSet → ZFSet} (ha : a ∈ U_ n)
     (hb : ∀ x ∈ a, b x ∈ U_ n) : pi a b ∈ U_ n :=
   mem_type_of_subset (powerset_mem_type
     (lam_mem_vonNeumann (Cardinal.inaccessible_isInaccessible n) ha fun x hx =>
-      sUnion_mem_type (hb x hx))) sep_subset
+      sUnion_mem_type (hb x hx))) (pi_subset a b)
 
 theorem pi_mem_sort_imax {lA lB : Nat} {a : ZFSet} {b : ZFSet → ZFSet} (ha : a ∈ S_ lA)
     (hb : ∀ x ∈ a, b x ∈ S_ lB) :

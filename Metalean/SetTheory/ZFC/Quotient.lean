@@ -12,8 +12,6 @@ public import Metalean.SetTheory.ZFC.Function
 
 namespace ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 variable {a c x y v : ZFSet} {r : ZFSet → ZFSet → Prop}
 
 def equivClosure (a : ZFSet) (r : ZFSet → ZFSet → Prop) (x : ZFSet) : ZFSet :=
@@ -43,20 +41,20 @@ theorem eq_of_mem_equivClosure {β : Sort*} {f : ZFSet → β}
       _ _ (mem_sep.mp hv).2)).symm
 
 noncomputable def quotient (a : ZFSet) (r : ZFSet → ZFSet → Prop) : ZFSet :=
-  image (equivClosure a r) a
+  range fun x : a => equivClosure a r x.val
 
-@[simp] theorem mem_quotient : c ∈ quotient a r ↔ ∃ x ∈ a, c = equivClosure a r x :=
-  mem_image'
+@[simp] theorem mem_quotient : c ∈ quotient a r ↔ ∃ x ∈ a, c = equivClosure a r x := by
+  simp [quotient, Subtype.exists, eq_comm]
 
 noncomputable def quotientLift (f : ZFSet → ZFSet) (c : ZFSet) : ZFSet :=
-  ⋃₀ image f c
+  ⋃ x : c, f x.val
 
 theorem quotientLift_equivClosure {f : ZFSet → ZFSet} (hx : x ∈ a)
     (hcompat : ∀ x ∈ a, ∀ y ∈ a, r x y → f x = f y) :
     quotientLift f (equivClosure a r x) = f x := by
   ext z
-  rw [quotientLift, mem_sUnion_image]
-  exact ⟨fun ⟨y, hy, hz⟩ => eq_of_mem_equivClosure hcompat hy ▸ hz,
-    fun hz => ⟨x, self_mem_equivClosure hx, hz⟩⟩
+  rw [quotientLift, mem_iUnion]
+  exact ⟨fun ⟨y, hz⟩ => eq_of_mem_equivClosure hcompat y.property ▸ hz,
+    fun hz => ⟨⟨x, self_mem_equivClosure hx⟩, hz⟩⟩
 
 end ZFSet

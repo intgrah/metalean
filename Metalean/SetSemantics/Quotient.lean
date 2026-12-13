@@ -80,9 +80,9 @@ theorem quotientCarrier_mem_sort {n : Nat} {α r : ZFSet} (ha : α ∈ S_ n) :
   cases n with
   | zero => exact squash_mem_truth _
   | succ k =>
-    exact image_mem_type (mem_type_pred ha) fun _ hx =>
-      mem_type_of_mem (powerset_mem_type (mem_type_pred ha))
-        (ZFSet.mem_powerset.mpr equivClosure_subset)
+    refine mem_type_of_subset (powerset_mem_type (mem_type_pred ha)) fun c hc => ?_
+    obtain ⟨x, _, rfl⟩ := mem_quotient.mp hc
+    exact mem_powerset.mpr equivClosure_subset
 
 theorem quotientMk_zero {α r a : ZFSet} (ha : α ∈ S_ 0) (hx : a ∈ α) :
     quotientMk 0 α r a = a := by

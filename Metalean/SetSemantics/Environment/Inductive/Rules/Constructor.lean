@@ -92,16 +92,13 @@ theorem recFieldsMem
   rw [hdomain] at hmem
   exact hmem
 
-include hatoms hparamReach hfieldsReach in
+include hatoms in
 theorem targetIndexDenotes (index : Fin (ι.nindices s)) :
     ε₂[γ]⟦((I.map pre.sigs).ctors s c).targetIndex ls ps fds index⟧ =
       model.targetValues s c (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧)) index := by
-  simpa [Inductive.map, Ctor.map, Ctor.targetIndex, StrongInductiveModel.targetValues] using
-    (Expr.denote_subst γ (Fin.append ps fds) _).trans
-      ((congrArg (fun δ => ε₂[δ]⟦_⟧) (Fin.append_comp ps fds fun e => ε₂[γ]⟦e⟧)).trans
-        ((Expr.denote_map pre.sigs hatoms _ _).trans (model.targetValues_denotes s c
-          (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧))
-          (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach) index)))
+  simp only [Inductive.map, Ctor.map, Ctor.targetIndex, Expr.denote_subst, Fin.append_comp,
+    ← Expr.map_instL]
+  exact Expr.denote_map pre.sigs hatoms _ _
 
 include hatoms hsorts in
 theorem formation
@@ -127,11 +124,11 @@ theorem formation
       funext fun f => (hrecFields f).eq]
   · change ε₂ (.ctor η s c ls vps vfds vrecFds) ∈ ε₂ (.ind η s ls vps _)
     rw [hctors, funext fun index =>
-      model.targetIndexDenotes pre hatoms hparamReach hfieldsReach index, hsorts]
+      model.targetIndexDenotes pre hatoms index, hsorts]
     have hrec := model.recFieldsMem pre hatoms hsorts hparamReach hfieldsReach hrecFields
     have hentry := model.entry_mem_block ((model.codeOf s c).pack_mem hfieldsReach hrec)
     rw [model.codeOf_targetIndex] at hentry
-    exact propVal_mem_propSet (mem_fibre.mpr hentry)
+    exact propVal_mem_propSet hentry
 
 end
 

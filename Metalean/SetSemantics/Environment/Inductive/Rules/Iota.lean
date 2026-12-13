@@ -44,12 +44,9 @@ theorem recursorRules
         funext₂ fun s c => (hmins s c).eq, funext fun i => (his i).eq, hmaj.eq]
     · simp only [Expr.denote, Expr.denote_apps, hrecr]
       have hp := model.paramsReachable pre hatoms hps
-      have hi := (Realizes.interpret (ν := ![]) I.params{ls} (I.indices s){ls}).mapInst pre hatoms
       exact model.recLeaf_mem s u _
         (model.recrArgs_reachable pre hatoms hsorts hctors u hp (fun i => (hms i).mem)
-          (fun i j => (hmins i j).mem)
-          (Inductive.indexValuesReachable (I := I.map pre.sigs) hi ps₁ is₁ γ hp
-            fun i => ⟨rfl, (his i).mem⟩) hmaj.mem)
+          (fun i j => (hmins i j).mem) hmaj.mem)
   intro n γ l ps ms mins s c fds recFds hallowed hps hms hmins hfields hrecFields
   have hmajInterp := hf.ctor hps hfields hrecFields
   have hparamReach := model.paramsReachable pre hatoms hps
@@ -59,13 +56,9 @@ theorem recursorRules
   let outer := RecSlots.mk (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦ms ·⟧) (ε₂[γ]⟦mins · ·⟧)
     (ε₂[γ]⟦((I.map pre.sigs).ctors s c).targetIndex ls ps fds ·⟧)
     ε₂[γ]⟦.ctor η s c ls ps fds recFds⟧
-  have ht := model.targetReachable s c _
-    (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach)
-  have hindices := funext (model.targetIndexDenotes pre hatoms hparamReach hfieldsReach)
-  simp only [Fin.append_left, ← hindices] at ht
   have houter : model.RecArgs s l outer :=
     model.recrArgs_reachable pre hatoms hsorts hctors l hparamReach
-      (fun s => (hms s).mem) (fun s c => (hmins s c).mem) ht hmajInterp.mem
+      (fun s => (hms s).mem) (fun s c => (hmins s c).mem) hmajInterp.mem
   have hrecFieldsMem := model.recFieldsMem pre hatoms hsorts
     hparamReach hfieldsReach hrecFields
   have hargs := (model.codeOf s c).pack_mem hfieldsReach hrecFieldsMem
@@ -73,7 +66,8 @@ theorem recursorRules
       (model.ctorArgs s c (ε₂[γ]⟦ps ·⟧) vfds vrecFds) =
       sortKey s outer.indices := by
     rw [model.codeOf_targetIndex]
-    exact congrArg (sortKey s) hindices.symm
+    exact congrArg (sortKey s) (funext (model.targetIndexDenotes pre hatoms
+      (s := s) (c := c) (γ := γ) (ps := ps) (fds := fds))).symm
   have hmajEntry : RecSlots.major outer =
       propVal (I.level{ls}.eval ![]) (entryValue (tagOf s c)
         (model.ctorArgs s c (ε₂[γ]⟦ps ·⟧) vfds vrecFds)) :=
@@ -90,8 +84,7 @@ theorem recursorRules
     let fieldSlots := Fin.append (RecSlots.params outer) vfds
     have hih (f) : ε₂[γ]⟦(I.map pre.sigs).iotaIHs η ls l ps ms mins
           s c fds recFds f⟧ =
-        recMap ((model.codeOf s c).recursive f).tele ((model.codeOf s c).recursive f).index
-          (model.run s outer) fieldSlots
+        recMap ((model.codeOf s c).recursive f).tele (model.run s outer) fieldSlots
           (recoverRecField ((model.codeOf s c).recursive f).tele ((model.codeOf s c).recursive f).index
             (model.block (RecSlots.params outer)) (I.level{ls}.eval ![])
             fieldSlots (vrecFds f)) := by
@@ -113,25 +106,17 @@ theorem recursorRules
           (fun s c => (mins s c).wkN code.arity)
           ((recFd.map pre.sigs).instantiatedIndices ls (Fin.append ps fds))
           ((recFds f).applyBound code.arity))
-        (leaf := fun final => model.run s outer (pair (code.index final)
-          [zf|recovered $(fun i => final (Fin.natAdd (ι.nparams + (ι.ctors s c).nfields) i))...]))
+        (leaf := fun final => model.run s outer
+          [zf|recovered $(fun i => final (Fin.natAdd (ι.nparams + (ι.ctors s c).nfields) i))...])
         (fun values hvalues => by
-          let final := Fin.append fieldSlots values
-          let indices := (model.atoms[final]⟦recFd.indices{ls} ·⟧)
-          have heq : model.recLeaf _ (RecSlots.mk outer.params outer.motives outer.cases
-              indices (Aczel.apps (vrecFds f) values)) =
-              model.run s outer (pair (code.index final) (Aczel.apps recovered values)) := by
-            apply congrArg (model.run s outer)
-            change pair (code.index final)
-              (propGet (I.level{ls}.eval ![]) (fibreOp (model.block outer.params) (code.index final))
-                (Aczel.apps (vrecFds f) values)) = _
-            simpa only [Fin.append_right] using congrArg (pair (code.index final))
-              (recoverRecField_apps (index := code.index) (block := model.block outer.params)
-                (level := (I.level{ls}.eval ![])) (value := vrecFds f) hvalues).symm
           have hindices := recFd.instantiatedIndices_denote (ls := ls) pre hatoms hσ values
           simp only [Expr.denote, hindices, hrecr, code, Expr.denote_wkN,
             Expr.denote_applyBound, Fin.append_left, Fin.append_right]
-          exact heq)
+          apply congrArg (model.run s outer)
+          have h := recoverRecField_apps (index := code.index) (block := model.block outer.params)
+            (level := (I.level{ls}.eval ![])) (value := vrecFds f) hvalues
+          simp only [Fin.append_right] at h
+          exact h.symm)
       simp only [recMap, SemTele.lam, SemTele.app_eq_apps]
       exact hden
     simp only [ctorArgs]

@@ -45,9 +45,7 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
     StepSound model.codeOf
       (bundleMotive (I.level{ls}.eval ![]) ι.nindices (ε₂[γ]⟦ms ·⟧))
       (I.level{ls}.eval ![]) (ε₂[γ]⟦mins · ·⟧) (ε₂[γ]⟦ps ·⟧) := by
-  intro children hchildren run hrun s c args ha
-  have hsub : children ⊆ model.block (ε₂[γ]⟦ps ·⟧) := fun x hx =>
-    model.mem_block.mpr (hchildren x hx)
+  intro s c args ha hc run hrun
   let sig := ι.ctors s c
   let C := I.ctors s c
   let code := model.codeOf s c
@@ -56,7 +54,7 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
   let values := args.1
   let raw := args.2
   let fields : Slots (ι.ctors s c).nrecFields := fun f => propVal (I.level{ls}.eval ![]) (raw f)
-  have ⟨hvalues, hraw⟩ := ha
+  have ⟨hvalues, hraw⟩ := ha.valid fun f δ h => model.mem_block.mpr (hc f δ h)
   have hord := (model.ordinary s c).mapInst pre hatoms
   rw [Ctor.ordinaryTele, Ctor.ordinaryTeleAux_map] at hord
   have hminor := hmins s c
@@ -88,12 +86,12 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
   have hfields (f : Fin sig.nrecFields) :
       fields f ∈ typedRecFieldSet (code.recursive f).tele (code.recursive f).index
         (model.block vps) (I.level{ls}.eval ![]) δ :=
-    eraseRecField_mem _ _ (recFieldSet_mono _ _ hsub _ (hraw f))
+    eraseRecField_mem _ _ (hraw f)
   have hsecond := Aczel.apps_mem_pis hfirst (values := fields) fun f =>
     (hrec f).symm ▸ hfields f
   rw [Expr.denote_pi_ofTypes] at hsecond
   let ihs : Slots (ι.ctors s c).nrecFields :=
-    fun f => recMap (code.recursive f).tele (code.recursive f).index run δ (raw f)
+    fun f => recMap (code.recursive f).tele run δ (raw f)
   have hresult := Aczel.apps_mem_pis hsecond (values := ihs) fun f => by
     change _ ∈ ε₂[Fin.append ξ fields]⟦(C.map pre.sigs).ihType ls ps ms f⟧
     let σ := Fin.append (sig.fieldParams ps)
@@ -106,13 +104,12 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
         funext v
         cases v using Fin.addCases <;>
           simp [Expr.denote, σ, δ, ξ, vps, sig, CtorSig.fieldParams, CtorSig.fieldOrdinary])
-      (by simp [CtorSig.fieldRecursive, Expr.denote, sig, fields]) (hraw f)
-    simpa [ξ, sig] using hrun
+      (by simp [CtorSig.fieldRecursive, Expr.denote, sig, fields])
+    simpa [ξ, sig] using hrun f
   have htarget (i : Fin (ι.nindices s)) :
       ε₂[Fin.append (Fin.append ξ fields) ihs]⟦(C.map pre.sigs).targetIndex ls
         (sig.caseParams ps) sig.caseOrdinary i⟧ = model.targetValues s c δ i := by
-    have h := (Expr.denote_map pre.sigs hatoms _ _).trans
-      (model.targetValues_denotes s c δ (Reachable.mono hvalues fun _ h => h ▸ hps) i)
+    have h := Expr.denote_map pre.sigs hatoms (ν := ![]) δ ((C.targetIndices i){ls})
     rw [Expr.map_instL] at h
     simp only [Ctor.targetIndex, Expr.denote_subst, Fin.append_comp, CtorSig.caseParams,
       CtorSig.fieldParams, CtorSig.caseOrdinary, CtorSig.fieldOrdinary, Expr.var_wkN]
@@ -155,9 +152,6 @@ theorem recrArgs_reachable {n : Nat} {γ : Slots n} {s : Fin ι.nsorts}
     (hms : ∀ target, ε₂[γ]⟦ms target⟧ ∈ ε₂[γ]⟦(I.map pre.sigs).motiveType η ls ps l target⟧)
     (hmins : ∀ target ctor, ε₂[γ]⟦mins target ctor⟧ ∈
       ε₂[γ]⟦(I.map pre.sigs).caseFnType η ls ps ms target ctor⟧)
-    (hi : Reachable (fun vps => model.atoms[![]] ⊨ vps : I.params{ls})
-      (Ctx.interpret model.atoms ![] I.params{ls} (I.indices s){ls})
-      (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦is ·⟧)))
     (hmaj : ε₂[γ]⟦maj⟧ ∈ ε₂[γ]⟦.ind η s ls ps is⟧) :
     model.RecArgs s l
       (RecSlots.mk (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦ms ·⟧) (ε₂[γ]⟦mins · ·⟧) (ε₂[γ]⟦is ·⟧) ε₂[γ]⟦maj⟧) := by
@@ -166,6 +160,9 @@ theorem recrArgs_reachable {n : Nat} {γ : Slots n} {s : Fin ι.nsorts}
   have hm : ε₂[γ]⟦maj⟧ ∈ model.sortValue s vps vis := by
     rwa [← hsorts]
   refine ⟨hp, hm, ?_, model.stepSound pre hatoms hsorts hctors γ ps ms mins hp hmins⟩
+  have ⟨c, args, ha, ht, _⟩ := model.fibre_cases (s := s) (propGet_mem hm)
+  have hi := model.targetReachable s c _ (Reachable.mono ha.ordinary fun _ h => h ▸ hp)
+  simp only [Fin.append_left, ht] at hi
   have htele := (Realizes.interpret (ν := ![]) I.params{ls} (I.indices s){ls}).mapInst pre hatoms
   have hmot := htele.apps_mem_pi_subst ps γ vps hp rfl hi
     (e := .forallE (.ind η s ls (fun i => (ps i).wkN (ι.nindices s))
@@ -174,11 +171,7 @@ theorem recrArgs_reachable {n : Nat} {γ : Slots n} {s : Fin ι.nsorts}
   exact Aczel.app_mem hmot hm
 
 noncomputable def recrMajorOf : ZFSet :=
-  propGet (I.level{ls}.eval ![]) (fibreOp (model.block (RecSlots.params γ))
-    (sortKey s γ.indices)) γ.major
-
-noncomputable def recrState : ZFSet :=
-  pair (sortKey s γ.indices) (model.recrMajorOf s γ)
+  propGet (I.level{ls}.eval ![]) (model.block γ.params (sortKey s γ.indices)) γ.major
 
 noncomputable def run : ZFSet → ZFSet :=
   runRec model.codeOf (I.level{ls}.eval ![]) γ.cases γ.params
@@ -187,8 +180,9 @@ variable (hγ : model.RecArgs s l γ)
 
 include hγ
 
-theorem recrState_generated : Generated model.codeOf γ.params (model.recrState s γ) :=
-  model.mem_block.mp (mem_fibre.mp (propGet_mem (level := (I.level{ls}.eval ![])) hγ.major))
+theorem recrMajor_generated :
+    Generated model.codeOf γ.params (sortKey s γ.indices) (model.recrMajorOf s γ) :=
+  model.mem_block.mp (propGet_mem (level := (I.level{ls}.eval ![])) hγ.major)
 
 theorem propVal_recrMajorOf :
     propVal (I.level{ls}.eval ![]) (model.recrMajorOf s γ) = RecSlots.major γ :=
@@ -200,15 +194,15 @@ theorem run_congr_key
     (hsubsingleton : I.Subsingleton) (hlevel : (I.level{ls}.eval ![]) = 0)
     (s : Fin ι.nsorts) (l : Level 0) (γ : RecSlots ι s)
     (hγ : model.RecArgs s l γ)
-    {left right : ZFSet}
-    (hleft : Generated model.codeOf γ.params left)
-    (hright : Generated model.codeOf γ.params right)
-    (hkeys : fst left = fst right) :
+    {key left right : ZFSet}
+    (hleft : Generated model.codeOf γ.params key left)
+    (hright : Generated model.codeOf γ.params key right) :
     model.run s γ left = model.run s γ right := by
   induction hleft generalizing right with
-  | @ctor s₁ c₁ args₁ children hargs₁ hchildren ih =>
+  | @ctor s₁ c₁ args₁ hargs₁ hchildren ih =>
+    generalize hkeys : (model.codeOf s₁ c₁).targetIndex γ.params args₁ = key at hright
     have .ctor (s := s₂) (c := c₂) (args := args₂) hargs₂ hchildren₂ := hright
-    rw [fst_pair, fst_pair, model.codeOf_targetIndex, model.codeOf_targetIndex] at hkeys
+    rw [model.codeOf_targetIndex, model.codeOf_targetIndex] at hkeys
     have ⟨hs, his⟩ := pair_inj.mp hkeys
     obtain rfl : s₁ = s₂ := Fin.ext (numeral_injective hs)
     obtain rfl : c₁ = c₂ := hsubsingleton.unique s₁ c₁ c₂
@@ -217,17 +211,21 @@ theorem run_congr_key
     rw [run, runRec_iota hargs₁ hchildren, runRec_iota hargs₂ hchildren₂]
     unfold run at ih
     rw [hlevel] at ih ⊢
-    exact (model.codeOf s₁ c₁).applyMinor_zero_congr
-      (fun _ _ _ h₁ h₂ => ih _ h₁ (hchildren₂ _ h₂) (by simp)) hargs₁ hargs₂ hfields _
+    rw [← hfields] at hchildren₂
+    simp only [CtorCode.applyMinor, ← hfields, propVal_zero]
+    congr 1
+    funext f
+    apply SemTele.fold_congr _ Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
+    exact fun δ hδ => ih f δ hδ (hchildren₂ f δ hδ)
 
 noncomputable def recLeaf (s : Fin ι.nsorts) (γ : RecSlots ι s) : ZFSet :=
-  model.run s γ (model.recrState s γ)
+  model.run s γ (model.recrMajorOf s γ)
 
 theorem recLeaf_mem (s : Fin ι.nsorts) (l : Level 0) (γ : RecSlots ι s)
     (hγ : model.RecArgs s l γ) :
     model.recLeaf s γ ∈ [zf|$(γ.motives s) $(γ.indices)... $(γ.major)] := by
-  have h := (model.recrState_generated s l γ hγ).runRec_mem hγ.step
-  rw [recrState, bundleMotive_apply, model.propVal_recrMajorOf s l γ hγ] at h
+  have h := (model.recrMajor_generated s l γ hγ).runRec_mem hγ.step
+  rw [bundleMotive_apply, model.propVal_recrMajorOf s l γ hγ] at h
   exact h
 
 theorem recLeaf_iota
@@ -244,13 +242,11 @@ theorem recLeaf_iota
       (model.codeOf s c).applyMinor (I.level{ls}.eval ![]) (model.run s γ) γ.params
         (γ.cases s c)
         vargs := by
-  have hchildren : ∀ x ∈ model.block γ.params, Generated model.codeOf γ.params x :=
-    fun _ h => model.mem_block.mp h
-  have hentry := Generated.ctor hargs hchildren
-  have hiota := runRec_iota (level := I.level{ls}.eval ![]) (minors := γ.cases) hargs hchildren
-  rw [htarget] at hentry hiota
+  have hentry := model.mem_block.mp (model.entry_mem_block hargs)
+  rw [htarget] at hentry
   rw [recLeaf]
-  refine Eq.trans ?_ hiota
+  refine Eq.trans ?_ (runRec_iota (level := I.level{ls}.eval ![]) (minors := γ.cases)
+    hargs.shape fun f _ h => model.mem_block.mp (Reachable.app_mem h (hargs.recursive f)))
   by_cases hresult : l.eval ![] = 0
   · have hsorted := hγ.result
     rw [hresult] at hsorted
@@ -260,8 +256,8 @@ theorem recLeaf_iota
   by_cases hlevel : (I.level{ls}.eval ![]) = 0
   · exact model.run_congr_key
       (hallowed.subsingleton hresult hlevel) hlevel s l γ hγ
-      (model.recrState_generated s l γ hγ) hentry (by rw [recrState, fst_pair, fst_pair])
-  rw [recrState, show model.recrMajorOf s γ = entryValue (tagOf s c) vargs from by
+      (model.recrMajor_generated s l γ hγ) hentry
+  rw [show model.recrMajorOf s γ = entryValue (tagOf s c) vargs from by
     have h := model.propVal_recrMajorOf s l γ hγ
     rw [hmaj] at h
     simpa [propVal_of_ne_zero hlevel] using h]

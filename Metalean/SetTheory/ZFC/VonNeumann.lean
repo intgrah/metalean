@@ -14,8 +14,6 @@ universe u v
 
 namespace ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 variable {o : Ordinal.{u}} {κ : Cardinal.{u}} {x y : ZFSet.{u}}
 
 theorem empty_mem_vonNeumann (ho : 0 < o) : (∅ : ZFSet) ∈ V_ o := by
@@ -58,27 +56,11 @@ theorem card_lt_of_mem_vonNeumann (hκ : κ.IsInaccessible) (hx : x ∈ V_ κ.or
   rw [card_vonNeumann, ← hκ.preBeth_ord]
   exact Cardinal.preBeth_strictMono (mem_vonNeumann.mp hx)
 
-theorem image_mem_vonNeumann_of_lt_cof {f : ZFSet → ZFSet} (ho : Order.IsSuccLimit o)
-    (hx : card x < o.cof) (hf : ∀ y ∈ x, f y ∈ V_ o) : image f x ∈ V_ o := by
-  let g : Shrink x → ZFSet := fun i => f ((equivShrink x).symm i).val
-  have himage : image f x = range g := by
-    ext y
-    rw [mem_image, mem_range]
-    constructor
-    · rintro ⟨z, hz, rfl⟩
-      exact ⟨equivShrink x ⟨z, hz⟩, by simp [g]⟩
-    · rintro ⟨i, rfl⟩
-      exact ⟨((equivShrink x).symm i).val, ((equivShrink x).symm i).property, rfl⟩
-  rw [mem_vonNeumann, himage, rank_range]
-  apply Ordinal.iSup_lt_of_lt_cof
-  · exact hx
-  · intro i
-    exact ho.succ_lt (mem_vonNeumann.mp (hf _ ((equivShrink x).symm i).property))
-
-theorem image_mem_vonNeumann {f : ZFSet → ZFSet} (hκ : κ.IsInaccessible)
-    (hx : x ∈ V_ κ.ord) (hf : ∀ y ∈ x, f y ∈ V_ κ.ord) : image f x ∈ V_ κ.ord :=
-  image_mem_vonNeumann_of_lt_cof (Cardinal.isSuccLimit_ord hκ.aleph0_lt.le)
-    (by simpa [hκ.isRegular.cof_ord] using card_lt_of_mem_vonNeumann hκ hx) hf
+theorem range_mem_of_mem_vonNeumann (hκ : κ.IsInaccessible) (hx : x ∈ V_ κ.ord)
+    {f : x → ZFSet.{u}} (hf : ∀ i, f i ∈ V_ κ.ord) : range f ∈ V_ κ.ord := by
+  refine range_mem_vonNeumann (Cardinal.isSuccLimit_ord hκ.aleph0_lt.le) ?_ hf
+  rw [Cardinal.lift_ord, hκ.isRegular.lift.cof_ord, cardinalMk_coe_sort, Cardinal.lift_id'.{u, u + 1}]
+  exact Cardinal.lift_lt.mpr (card_lt_of_mem_vonNeumann hκ hx)
 
 theorem prod_mem_vonNeumann (ho : Order.IsSuccLimit o)
     (hx : x ∈ V_ o) (hy : y ∈ V_ o) : prod x y ∈ V_ o := by

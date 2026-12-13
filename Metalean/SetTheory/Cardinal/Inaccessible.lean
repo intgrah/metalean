@@ -14,6 +14,15 @@ universe u
 
 namespace Cardinal
 
+theorem IsInaccessible.lift {κ : Cardinal.{u}} (hκ : κ.IsInaccessible) :
+    (Cardinal.lift.{u + 1} κ).IsInaccessible := by
+  refine ⟨by simpa using hκ.aleph0_lt, hκ.isRegular.lift.le_cof_ord, ?_⟩
+  intro x hx
+  obtain ⟨a, ha, rfl⟩ := lt_lift_iff.mp hx
+  have h := lift_lt.{u, u + 1}.mpr (hκ.isStrongPrelimit ha)
+  rw [lift_power, lift_ofNat] at h
+  exact h
+
 theorem IsInaccessible.wType_lt {κ : Cardinal.{u}} (hκ : κ.IsInaccessible)
     {α : Type u} {β : α → Type u} (hα : Cardinal.mk α < κ) (hβ : ∀ a, Cardinal.mk (β a) < κ) :
     Cardinal.mk (WType β) < κ := by
