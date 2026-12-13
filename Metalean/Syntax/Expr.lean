@@ -8,9 +8,6 @@ module
 public import Metalean.Syntax.Sig
 public import Metalean.Syntax.Ren
 public import Metalean.Level.Quot.Basic
-public import Mathlib.CategoryTheory.Whiskering
-public import Mathlib.CategoryTheory.Pi.Basic
-public import Metalean.CategoryTheory.RelativeMonad
 import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
@@ -703,64 +700,5 @@ end Expr
   induction e generalizing n p with
   | var => rfl
   | _ => simp [*]
-
-namespace Expr
-
-attribute [local instance] Ren.category in
-@[reducible] def relativeMonad (ζ : Sigs) (ℓ : Nat) : RelativeMonad Ren.functor where
-  obj n := Expr ζ ℓ n
-  unit _ := ↾var
-  bind σ := ↾subst σ
-  unit_bind _ := rfl
-  bind_unit _ := ConcreteCategory.hom_ext _ _ subst_id
-  bind_bind σ₁ σ₂ := ConcreteCategory.hom_ext _ _ fun e => subst_subst σ₁ σ₂ e
-
-attribute [local instance] Ren.category in
-@[reducible] def relativeFunctor : Sigs ⥤ @Functor Nat Level.category (RelativeMonad Ren.functor) _ where
-  obj ζ :=
-    letI := Level.category
-    { obj ℓ := relativeMonad ζ ℓ
-      map σ :=
-        letI := Ren.category
-        { app _ := ↾instL σ
-          unit_app _ := rfl
-          bind_app τ := ConcreteCategory.hom_ext _ _ fun e => instL_subst σ τ e }
-      map_id _ := by
-        let := Ren.category
-        ext n e
-        exact instL_param e
-      map_comp σ₁ σ₂ := by
-        let := Ren.category
-        ext n e
-        exact (instL_instL σ₁ σ₂ e).symm }
-  map ε :=
-    letI := Level.category
-    { app _ :=
-        letI := Ren.category
-        { app _ := ↾map ε
-          unit_app _ := rfl
-          bind_app τ := ConcreteCategory.hom_ext _ _ fun e => map_subst ε τ e }
-      naturality _ _ σ := by
-        let := Ren.category
-        ext n e
-        exact map_instL ε σ e }
-  map_id ζ := by
-    apply NatTrans.ext
-    funext ℓ
-    let := Ren.category
-    ext n e
-    exact (functor ℓ n).map_id_apply ζ e
-  map_comp ε₁ ε₂ := by
-    apply NatTrans.ext
-    funext ℓ
-    let := Ren.category
-    ext n e
-    exact (functor ℓ n).map_comp_apply ε₁ ε₂ e
-
-attribute [local instance] Ren.category in
-abbrev trifunctor : Sigs ⥤ @Functor Nat Level.category (@Functor Nat Ren.category Type _) _ :=
-  relativeFunctor ⋙ (@Functor.whiskeringRight Nat Level.category _ _ _ _).obj RelativeMonad.forget
-
-end Expr
 
 end Metalean

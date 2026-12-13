@@ -27,15 +27,12 @@ variable {ζ : Sigs} {ℓ : Nat}
   comp_id σ := funext fun v => Expr.subst_id (σ v)
   assoc σ₁ σ₂ σ₃ := funext fun v => Expr.subst_subst σ₂ σ₃ (σ₁ v)
 
-attribute [local instance] Ren.category in
-@[reducible] def kleisli (ζ : Sigs) (ℓ : Nat) : @Functor Nat (category ζ ℓ) (Expr.relativeMonad ζ ℓ).Kleisli _ :=
+@[reducible] def functor (ζ : Sigs) (ℓ : Nat) : @Functor Nat (category ζ ℓ) Type _ :=
   letI := category ζ ℓ
-  { obj n := letI := Ren.category; ⟨n⟩
-    map σ := letI := Ren.category; ⟨↾σ⟩ }
-
-abbrev functor (ζ : Sigs) (ℓ : Nat) : @Functor Nat (category ζ ℓ) Type _ :=
-  letI := category ζ ℓ
-  kleisli ζ ℓ ⋙ @RelativeMonad.extension _ _ Ren.category _ _ (Expr.relativeMonad ζ ℓ)
+  { obj n := Expr ζ ℓ n
+    map σ := ↾Expr.subst σ
+    map_id _ := ConcreteCategory.hom_ext _ _ Expr.subst_id
+    map_comp σ₁ σ₂ := ConcreteCategory.hom_ext _ _ fun e => (Expr.subst_subst σ₁ σ₂ e).symm }
 
 @[reducible] def shift (k : Nat) : @Functor Nat (category ζ ℓ) Nat (category ζ ℓ) :=
   letI := category ζ ℓ
@@ -62,8 +59,13 @@ namespace Expr
 variable {ζ : Sigs} {ℓ : Nat}
 
 attribute [local instance] Level.category in
-abbrev family (n : Nat) : Sigs ⥤ @Functor Nat Level.category Type _ :=
-  trifunctor ⋙ (Functor.whiskeringRight _ _ _).obj letI := Ren.category; (evaluation Nat Type).obj n
+@[reducible] def family (n : Nat) : Sigs ⥤ @Functor Nat Level.category Type _ where
+  obj ζ := levelFunctor ζ n
+  map pre :=
+    { app ℓ := (functor ℓ n).map pre
+      naturality _ _ ls := ConcreteCategory.hom_ext _ _ (map_instL pre ls) }
+  map_id ζ := NatTrans.ext (funext fun ℓ => (functor ℓ n).map_id ζ)
+  map_comp pre₁ pre₂ := NatTrans.ext (funext fun ℓ => (functor ℓ n).map_comp pre₁ pre₂)
 
 attribute [local instance] Level.category in
 @[reducible] def forallHom (n : Nat) : family n ⊗ family (n + 1) ⟶ family n where

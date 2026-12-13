@@ -2,7 +2,6 @@ module
 
 public import Metalean.Builtin.Env
 public import Metalean.CategoryTheory.Functor.Fold
-public import Metalean.CategoryTheory.RelativeMonad
 public import Metalean.Checker.Acceleration.Decide
 public import Metalean.Checker.Acceleration.Literal
 public import Metalean.Checker.Acceleration.LiteralTyping
