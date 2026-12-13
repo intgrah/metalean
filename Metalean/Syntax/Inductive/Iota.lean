@@ -14,10 +14,9 @@ namespace Metalean
 open CategoryTheory
 
 variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n nfields arity : Nat}
-  {ι : IndSig} {s target : Fin ι.nsorts} {csig : CtorSig ι.nsorts}
+  {ι : IndSig} {target : Fin ι.nsorts}
 
 variable (recFd : RecField ζ₁ ι nfields arity target)
-  (ctor : Ctor ζ₁ ι s csig)
   (I : Inductive ζ₁ ι)
   (pre : ζ₁ ⟶ ζ₂)
   (η : Head ζ₁ (.inductive ι))
@@ -62,39 +61,6 @@ def iotaIH : Expr ζ₁ ℓ n :=
 
 end RecField
 
-namespace Ctor
-
-def iotaIH
-    (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin csig.nrecFields → Expr ζ₁ ℓ n)
-    (f : Fin csig.nrecFields) : Expr ζ₁ ℓ n :=
-  (ctor.recursive f).iotaIH η ls l
-    ps ms mins (Fin.append ps fds) (recFds f)
-
-@[simp] theorem iotaIH_map
-    (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin csig.nrecFields → Expr ζ₁ ℓ n)
-    (f : Fin csig.nrecFields) :
-    (ctor.iotaIH η ls l ps ms mins fds recFds f).map pre =
-      (ctor.map pre).iotaIH (η.map pre) ls l
-        (fun i => (ps i).map pre)
-        (fun s => (ms s).map pre)
-        (fun s c => (mins s c).map pre)
-        (fun i => (fds i).map pre)
-        (fun i => (recFds i).map pre) f := by
-  simp [iotaIH, map]
-
-@[simp] theorem iotaIH_instL
-    (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin csig.nrecFields → Expr ζ₁ ℓ n)
-    (f : Fin csig.nrecFields) :
-    (ctor.iotaIH η ls l ps ms mins fds recFds f){ls'} =
-      ctor.iotaIH η ls{ls'} l{ls'} ps{ls'} ms{ls'}
-        (fun s c => (mins s c){ls'}) fds{ls'} recFds{ls'} f := by
-  simp [iotaIH]
-
-end Ctor
-
 namespace Inductive
 
 def iotaIHs
@@ -102,7 +68,7 @@ def iotaIHs
     (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
     (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) :
     Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n :=
-  (I.ctors s c).iotaIH η ls l ps ms mins fds recFds
+  fun f => ((I.ctors s c).recursive f).iotaIH η ls l ps ms mins (Fin.append ps fds) (recFds f)
 
 theorem iotaIHs_map
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
@@ -116,7 +82,7 @@ theorem iotaIHs_map
         (fun s c => (mins s c).map pre) s c
         (fun i => (fds i).map pre)
         fun i => (recFds i).map pre :=
-  funext <| Ctor.iotaIH_map _ pre η ls l ps ms mins fds recFds
+  funext <| by simp [iotaIHs, map, Ctor.map]
 
 @[simp] theorem iotaIHs_instL
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s))

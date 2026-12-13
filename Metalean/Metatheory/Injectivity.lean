@@ -78,29 +78,4 @@ theorem TypeEq.quot_inj
   apply quotName_inj h.left h.right
   simpa [eval_eq E Γ (.quot ..), evaluate, Layer.head, quotName] using h.observe hE hΓ
 
-theorem TypeEq.forallE_congr {t : Expr ζ ℓ n} {l : Level ℓ}
-    {t₁' t₂' : Expr ζ ℓ (n + 1)} :
-    E[Γ] ⊢ t : .sort l →
-    E[Γ.snoc t] ⊢ t₁' ≡ t₂' typ →
-    E[Γ] ⊢ .forallE t t₁' ≡ .forallE t t₂' typ := by
-  intro ht h
-  induction h using Relation.TransGen.trans_induction_on with
-  | single h =>
-    have ⟨_, h⟩ := h
-    exact .ofDefEq (.forallEDF ht h h)
-  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
-
-theorem TypeEq.instCongr {t v : Expr ζ ℓ n}
-    {t₁' t₂' : Expr ζ ℓ (n + 1)} :
-    E[Γ] ⊢ ok →
-    E[Γ] ⊢ v : t →
-    E[Γ.snoc t] ⊢ t₁' ≡ t₂' typ →
-    E[Γ] ⊢ t₁'.inst v ≡ t₂'.inst v typ := by
-  intro hΓ hv h
-  induction h using Relation.TransGen.trans_induction_on with
-  | single h =>
-    have ⟨_, h⟩ := h
-    exact .ofDefEq (h.substitution (SubstWF.inst hΓ hv))
-  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
-
 end Metalean

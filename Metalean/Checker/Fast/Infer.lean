@@ -576,7 +576,7 @@ partial def inferCore (G : FCtx) :
           subst hx
           exact this
         have hresD := (hemsD ⟨s, hs⟩).motiveResult his' heisD hmajD
-        have hres' := hB.motiveResult_congr hS.ctxWF hepsT hemsT heisT hmaj'
+        have hres' := Inductive.motiveResult_congr (hemsT ⟨s, hs⟩) heisT hmaj'
         exact ⟨.recr η₀ ⟨s, hs⟩ _ _ eps ems
             (fun t c => emins (Fin.encodeSigma ι.nctors ⟨t, c⟩)) eis _, _,
           .recr hls hps' hms' hmins' his' hη rfl hls' hl hepsD hemsD hminsD heisD hmajD, hresD,
@@ -703,10 +703,9 @@ partial def inferOnlyCore (G : FCtx) :
         have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
         cases hη.symm.trans hη₀
         have ⟨_, hl, hleq⟩ := hI.levelInst hls hls'
-        have ⟨_, _, _, _, ht⟩ := he.ind_inv
         refine ⟨_, .sort hl, ?_⟩
         rw [hleq]
-        exact ht.conv he⟩
+        exact he.ind_result.conv he⟩
     | _ => throw (.reject .shape)
   | .ctor pos s c ls ps fds recFds =>
     match hfe : F[pos]? with
@@ -729,25 +728,15 @@ partial def inferOnlyCore (G : FCtx) :
         have hcd := hI.ctors ⟨s, hs⟩ ⟨c, hc⟩
         have hpsA : ArgsDenote ⟨_, _⟩ ps _ := ⟨hps', hps''⟩
         have hfdsA : ArgsDenote ⟨_, _⟩ fds _ := ⟨hfds', hfds''⟩
-        have hB := (hS.wf.entryWF η₀).block
-        have ⟨_, _, _, hpsw, hfdsw, _, _, ht⟩ := he.ctor_inv
-        have hind := Defeq.indDF hpsw fun i =>
-          (hB.ctors _ _).targetIndex_congr hB.params i hpsw hfdsw
         exact ⟨_, .ind hls hps' hcd.instTargetIndices_size hη rfl hls' hps''
-            (hcd.instTargetIndices hls hls' hpsA hfdsA),
-          (ht.trans (.ofDefEq hind)).conv he⟩⟩
+          (hcd.instTargetIndices hls hls' hpsA hfdsA), he.ctor_result.conv he⟩⟩
     | _ => throw (.reject .shape)
   | .recr pos s ls l ps ms mins is maj => do
     let ⟨hsLt⟩ ← guardProofOr (s < ms.size) (.reject .shape)
-    pure ⟨FExpr.motiveResult (ms[s]'hsLt) is maj, fun {_ _ _ _ _ _} hS hden he => by
-      have .recr (η := η) (s' := s') hls hps' hms' hmins' his' hη hs' hls' hl hps'' hms'' hmins''
-        his'' hmajd := hden
+    pure ⟨FExpr.motiveResult (ms[s]'hsLt) is maj, fun {_ _ _ _ _ _} _ hden he => by
+      have .recr (s' := s') _ _ _ _ his' _ hs' _ _ _ hms'' _ his'' hmajd := hden
       subst hs'
-      have hB := (hS.wf.entryWF η).block
-      have ⟨_, _, _, _, _, _, hpsw, hmsw, _, hisw, hmajw, _, ht⟩ := he.recr_inv
-      have hres := hB.motiveResult_congr hS.ctxWF hpsw hmsw hisw hmajw
-      exact ⟨_, (hms'' s').motiveResult his' his'' hmajd,
-        (ht.trans (.ofDefEq hres)).conv he⟩⟩
+      exact ⟨_, (hms'' s').motiveResult his' his'' hmajd, he.recr_result.conv he⟩⟩
   | .quot pos l α r =>
     pure ⟨.sort l, fun {_ _ _ _ _ _} _ (.quot _ hl _ _) he =>
       ⟨_, .sort hl, he.quot_inv.conv he⟩⟩
@@ -759,8 +748,7 @@ partial def inferOnlyCore (G : FCtx) :
       ⟨_, hβd, he.quotLift_inv.conv he⟩⟩
   | .quotInd pos l α r β f a =>
     pure ⟨.app β a, fun {_ _ _ _ _ _} _ (.quotInd _ _ _ _ hβd _ had) he =>
-      have ⟨_, _, _, _, _, _, _, _, _, _, hres, ht⟩ := he.quotInd_prem
-      ⟨_, .app hβd had, (ht.trans (.ofDefEq hres)).conv he⟩⟩
+      ⟨_, .app hβd had, he.quotInd_inv.conv he⟩⟩
   | .proj pos s idx e => do
     let ⟨te, hte⟩ ← inferOnly G e
     let ⟨t, ht⟩ ← whnf G te
@@ -834,9 +822,7 @@ partial def inferOnlyLamTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
       subst hn
       have .lam htd hbd := hden
       have hd := htd.openBVars (base := G.size - k) (by omega)
-      have ⟨_, hb', hchain⟩ := he.lam_inv hS.ctxWF
-      have ⟨_, hpi⟩ := hchain.right
-      have ⟨_, hts⟩ := hpi.forallE_inv.1
+      have ⟨_, ⟨_, hts⟩, hb', _⟩ := he.lam_inv
       have ⟨_, htb', hbty⟩ := hr (hS.snoc hd hts) hbd hb'
       have ⟨_, htb''⟩ := hbty.regular
       simp only [Array.size_push] at htb'
@@ -919,22 +905,13 @@ partial def isDefEqLamTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
       subst hn
       have .lam hdt₁ hb₁ := hd₁
       have .lam hdt₂ hb₂ := hd₂
-      have ⟨_, hb₁', hchain₁⟩ := he₁.lam_inv hS.ctxWF
-      have ⟨_, hb₂', hchain₂⟩ := he₂.lam_inv hS.ctxWF
-      have ⟨_, hpi₁⟩ := hchain₁.right
-      have ⟨_, hpi₂⟩ := hchain₂.right
-      have ht₁ := hpi₁.forallE_inv.1
-      have ht₂ := hpi₂.forallE_inv.1
+      have ⟨_, ht₁, hb₁', hchain₁⟩ := he₁.lam_inv
+      have ⟨_, ht₂, hb₂', _⟩ := he₂.lam_inv
       have hd := hdom hS hdt₁ hdt₂ ht₁ ht₂
       have ⟨_, ht₁'⟩ := ht₁
       have hb₂'' := Defeq.snocConvTy hd.symm hb₂'
       have hb := hbody (hS.snoc (hdt₁.openBVars (by omega)) ht₁') hb₁ hb₂ hb₁' hb₂''
-      have ⟨_, hdl⟩ := hd.sort_uniq hS.wf hS.ctxWF
-      have ⟨_, htb⟩ := hb₁'.regular
-      have htb₂ := Defeq.snocConvTy hd htb
-      have hb₂ := Defeq.snocConvTy hd hb
-      have hlam := Defeq.lamDF hdl htb htb₂ hb hb₂
-      exact hchain₁.symm.conv hlam⟩
+      exact hchain₁.symm.conv (hd.lam_congr hb)⟩
   | fe₁, fe₂ => do
     let ⟨h⟩ ← isDefEq G (fe₁.openBVars (G.size - k) k) (fe₂.openBVars (G.size - k) k)
     pure ⟨fun {_ _ _ _ _ _ _ _} hS hd₁ hd₂ he₁ he₂ => by
@@ -1570,7 +1547,7 @@ partial def isDefEqRecr (G : FCtx) (pos₁ s₁ : Nat) (ls₁ : Array FLevel) (l
     have hmaj := hmajw₁.trans (hmajD hS hmaj₁ hmaj₂ hmajw₁.right hmajw₂.right)
     have hleft := Defeq.recrDF hallowed hpsw₁ hmsw₁ hminsw₁ hisw₁ hmajw₁ hresw₁
     have hright := Defeq.recrDF hallowed hps hms hmins his hmaj
-      (hB.motiveResult_congr hS.ctxWF hps hms his hmaj)
+      (Inductive.motiveResult_congr (hms _) his hmaj)
     exact Defeq.retype hS.wf hS.ctxWF (hleft.symm.trans hright) he₁⟩
 
 partial def isDefEqCore (G : FCtx) :

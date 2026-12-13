@@ -12,7 +12,6 @@ public import Metalean.Typing.Inversion
 public import Metalean.Control
 public import Metalean.Export.Basic
 public import Metalean.Frontend.Failure
-public import Metalean.Metatheory.Conversion
 public import Metalean.Metatheory.Injectivity
 public import Metalean.Metatheory.SubjectReduction
 public import Metalean.Typing.Context
@@ -533,7 +532,7 @@ theorem InferOnlySpec.letE {G : FCtx} {t v b r : FExpr} :
     InferOnlySpec F ℓ G (FExpr.instAt v 0 b) r →
     InferOnlySpec F ℓ G (.letE t v b) r :=
   fun hr {_ _ _ _ _ _} hS (.letE _ hvd hbd) he =>
-    have ⟨_, ⟨_, hts⟩, hvty, hbody, _⟩ := he.letE_inv hS.ctxWF
+    have ⟨_, ⟨_, hts⟩, hvty, hbody, _⟩ := he.letE_inv
     have ⟨_, hr', hbty⟩ := hr hS (hbd.inst hvd) hbody
     have ⟨_, hrs⟩ := hbty.regular
     ⟨_, hr', (Defeq.zeta hts hvty hrs hbty).left⟩
@@ -725,7 +724,7 @@ theorem TypeEqTeleSpec.forallE {G : FCtx} {k : Nat} {ft₁ ft₂ b₁ b₂ : FEx
   have ⟨_, ht₁⟩ := hinv₁.1
   have ⟨u, hcl⟩ := hinv₂.2
   have hcod₁ : IsType _ _ _ := ⟨u, hcl.snocConvTy hd.symm⟩
-  exact hd.forallE_congr' hS.wf hS.ctxWF
+  exact hd.forallE_congr
     (hcod (hS.snoc (hdt₁.openBVars (by omega)) ht₁) hb₁ hb₂ hinv₁.2 hcod₁)
 
 theorem TypeEqTeleSpec.toDefEq {G : FCtx} {ft₁ ft₂ b₁ b₂ : FExpr} :

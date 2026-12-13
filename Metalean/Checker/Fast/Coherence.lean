@@ -10,7 +10,6 @@ public import Metalean.Metatheory.SubjectReduction
 public import Metalean.Metatheory.Unique
 public import Metalean.Typing.Inversion
 public import Metalean.Typing.Env
-public import Metalean.Metatheory.Conversion
 public import Metalean.Metatheory.Injectivity
 
 @[expose] public section
@@ -103,26 +102,15 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     have hteq := Defeq.uniqTy hE hΔ hfg.right hg'
     have ⟨hdom, _⟩ := TypeEq.forallE_inj hE hΔ hteq
     have hab := iha ha₂ hΔ hσ ha' (hdom.symm.conv hb')
-    have ⟨_, hpi⟩ := hf'.regular
-    have ⟨⟨_, ht⟩, ⟨_, ht'⟩⟩ := hpi.forallE_inv
-    exact hty₁.symm.conv (Defeq.appDF ht ht' hfg hab (ht'.inst_congr hab))
+    exact hty₁.symm.conv (hfg.app hab)
   | lam _ _ iht ihb =>
     have .lam ht₂d hb₂d := h₂
-    have ⟨_, hb₁', hchain₁⟩ := he₁.lam_inv hΔ
-    have ⟨_, hb₂', hchain₂⟩ := he₂.lam_inv hΔ
-    have ⟨_, hpi₁⟩ := hchain₁.right
-    have ⟨_, hpi₂⟩ := hchain₂.right
-    have ⟨ht₁@⟨_, ht₁'⟩, _⟩ := hpi₁.forallE_inv
-    have ⟨ht₂@⟨_, ht₂'⟩, _⟩ := hpi₂.forallE_inv
+    have ⟨_, ht₁@⟨_, ht₁'⟩, hb₁', hchain₁⟩ := he₁.lam_inv
+    have ⟨_, ⟨_, ht₂'⟩, hb₂', _⟩ := he₂.lam_inv
     have hd : E.2[Δ] ⊢ _ ≡ _ typ := .ofDefEq (iht ht₂d hΔ hσ ht₁' ht₂')
     have hb₂'' := Defeq.snocConvTy hd.symm hb₂'
     have hb := ihb hb₂d (hΔ.snoc ht₁) (hσ.lift _) hb₁' hb₂''
-    have ⟨_, hdl⟩ := hd.sort_uniq hE hΔ
-    have ⟨_, htb⟩ := hb₁'.regular
-    have htb₂ := Defeq.snocConvTy hd htb
-    have hb₂ := Defeq.snocConvTy hd hb
-    have hlam := Defeq.lamDF hdl htb htb₂ hb hb₂
-    exact hchain₁.symm.conv hlam
+    exact hchain₁.symm.conv (hd.lam_congr hb)
   | forallE _ _ iht ihb =>
     have .forallE ht₂d hb₂d := h₂
     have hinv₁ := he₁.forallE_inv
@@ -135,12 +123,12 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     have hc₂' := Defeq.snocConvTy hd.symm hc₂
     have hcod : E.2[Δ.snoc _] ⊢ _ ≡ _ typ :=
       .ofDefEq (ihb hb₂d (hΔ.snoc hinv₁.1) (hσ.lift _) hc₁ hc₂')
-    have ⟨_, hpi⟩ := (hd.forallE_congr' hE hΔ hcod).sort_uniq hE hΔ
+    have ⟨_, hpi⟩ := (hd.forallE_congr hcod).sort_uniq hE hΔ
     exact Defeq.retype hE hΔ hpi he₁
   | letE _ _ _ iht ihv ihb =>
     have .letE ht₂d hv₂d hb₂d := h₂
-    have ⟨_, ⟨_, hts₁⟩, hv₁, hbody₁, _⟩ := he₁.letE_inv hΔ
-    have ⟨_, ⟨_, hts₂⟩, hv₂, hbody₂, _⟩ := he₂.letE_inv hΔ
+    have ⟨_, ⟨_, hts₁⟩, hv₁, hbody₁, _⟩ := he₁.letE_inv
+    have ⟨_, ⟨_, hts₂⟩, hv₂, hbody₂, _⟩ := he₂.letE_inv
     have hv := ihv hv₂d hΔ hσ hv₁ hv₂
     rw [Expr.inst_subst_lift] at hbody₁ hbody₂
     have hb := ihb hb₂d hΔ (hσ.extend hv) hbody₁ hbody₂
@@ -222,7 +210,7 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     have hmajE := hmajw₁.trans (ihmaj hmaj₂d hΔ hσ hmajw₁.right hmajw₂.right)
     have hleft := Defeq.recrDF hallowed hpsw₁ hmsw₁ hminsw₁ hisw₁ hmajw₁ hresw₁
     have hright := Defeq.recrDF hallowed hpsE hmsE hminsE hisE hmajE
-      (hB.motiveResult_congr hΔ hpsE hmsE hisE hmajE)
+      (Inductive.motiveResult_congr (hmsE _) hisE hmajE)
     exact Defeq.retype hE hΔ (hleft.symm.trans hright) he₁
   | quot hη hl _ _ ihα ihr =>
     have .quot hη₂ hl₂ hα₂ hr₂ := h₂

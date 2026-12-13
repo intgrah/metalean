@@ -52,11 +52,6 @@ judgement WHRed (E : Env ζ) {ℓ : Nat} :
   ──────────────────── delta {n nlevels : Nat} {η : Head ζ (.const .def nlevels)} {ls}
   E ⊢ .const η (n := n) ls ⤳ (E.get η).defValue{ls}.wkClosed
 
-  E ⊢ maj₁ ⤳ maj₂
-  ──────────────────── recrMajor {n ι} {η : Head ζ (.inductive ι)}
-    {s ls l ps ms mins is} {maj₁ maj₂ : Expr ζ ℓ n}
-  E ⊢ .recr η s ls l ps ms mins is maj₁ ⤳ .recr η s ls l ps ms mins is maj₂
-
   ──────────────────── iota {n : Nat} {ι : IndSig}
     {η : Head ζ (.inductive ι)}
     {ls₁ ls₂ : Fin ι.nlevels → Level ℓ} {l : Level ℓ}

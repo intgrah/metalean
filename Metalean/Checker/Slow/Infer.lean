@@ -11,7 +11,6 @@ public import Metalean.Decide
 public import Metalean.Control
 public import Metalean.Typing.Substitution
 public import Metalean.Typing.Telescope
-public import Metalean.Metatheory.Conversion
 public import Metalean.Metatheory.Injectivity
 public import Metalean.Metatheory.SubjectReduction
 public import Metalean.Metatheory.Unique
@@ -116,7 +115,7 @@ partial def infer (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] �
     let ⟨hmaj⟩ ← checkAgainst hE hΓ maj (.ind η s ls ps is) ⟨_, .indDF hps his⟩
     pure ⟨Inductive.motiveResult (ms s) is maj,
       .recrDF hrec hps hms hmins his hmaj
-        (hB.motiveResult_congr hΓ hps hms his hmaj)⟩
+        (Inductive.motiveResult_congr (hms s) his hmaj)⟩
   | .quot _ l α r => do
     let ⟨hα⟩ ← checkAgainst hE hΓ α (.sort l) ⟨_, .sortDF⟩
     let ⟨hr⟩ ← checkAgainst hE hΓ r (Quot.relType α) ⟨_, Quot.relType_congr hα⟩
@@ -195,33 +194,35 @@ partial def inferTyped (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[�
     pure ⟨(E.get η).constType{ls}.wkClosed,
       have ⟨_, htype⟩ := (hE.entryWF η).constType (Γ := Γ) ls
       .constDF htype⟩
-  | .ind η _ ls _ _ => fun he => pure ⟨.sort (E.get η).block.level{ls}, UniqTyFrom.typed UniqTyFrom.ind he⟩
+  | .ind η _ ls _ _ => fun he =>
+    pure ⟨.sort (E.get η).block.level{ls}, have ⟨_, h⟩ := he; h.ind_result.conv h⟩
   | .ctor η s c ls ps fds _ => fun he =>
-    pure ⟨.ind η s ls ps (((E.get η).block.ctors s c).targetIndex ls ps fds), UniqTyFrom.typed UniqTyFrom.ctor he⟩
+    pure ⟨.ind η s ls ps (((E.get η).block.ctors s c).targetIndex ls ps fds),
+      have ⟨_, h⟩ := he; h.ctor_result.conv h⟩
   | .recr _ s _ _ _ ms _ is maj => fun he =>
-    pure ⟨Inductive.motiveResult (ms s) is maj, UniqTyFrom.typed UniqTyFrom.recr he⟩
-  | .quot _ l _ _ => fun he => pure ⟨.sort l, UniqTyFrom.typed UniqTyFrom.quot he⟩
-  | .quotMk η l α r _ => fun he => pure ⟨.quot η l α r, UniqTyFrom.typed UniqTyFrom.quotMk he⟩
-  | .quotLift _ _ _ _ _ β _ _ _ => fun he => pure ⟨β, UniqTyFrom.typed UniqTyFrom.quotLift he⟩
-  | .quotInd _ _ _ _ β _ a => fun he => pure ⟨.app β a, UniqTyFrom.typed UniqTyFrom.quotInd he⟩
+    pure ⟨Inductive.motiveResult (ms s) is maj, have ⟨_, h⟩ := he; h.recr_result.conv h⟩
+  | .quot _ l _ _ => fun he => pure ⟨.sort l, have ⟨_, h⟩ := he; h.quot_inv.conv h⟩
+  | .quotMk η l α r _ => fun he =>
+    pure ⟨.quot η l α r, have ⟨_, h⟩ := he; h.quotMk_inv.conv h⟩
+  | .quotLift _ _ _ _ _ β _ _ _ => fun he => pure ⟨β, have ⟨_, h⟩ := he; h.quotLift_inv.conv h⟩
+  | .quotInd _ _ _ _ β _ a => fun he =>
+    pure ⟨.app β a, have ⟨_, h⟩ := he; h.quotInd_inv.conv h⟩
   | .app f a => fun he => do
     let ⟨_, hf⟩ ← inferTyped hE hΓ f
       (have ⟨_, h⟩ := he; have ⟨_, _, hf, _⟩ := h.app_inv; ⟨_, hf⟩)
     let ⟨_, t', hpi⟩ ← ensureForall hE hΓ hf
     pure ⟨t'.inst a, by
       have ⟨_, h⟩ := he
-      have ⟨_, _, hf', ha, _⟩ := h.app_inv
-      have ⟨hdom, _⟩ := TypeEq.forallE_inj hE hΓ (Defeq.uniqTy hE hΓ hf' hpi)
-      exact UniqTyFrom.typed (UniqTyFrom.app rfl hE hΓ (fun h => Defeq.uniqTy hE hΓ hpi h)
-        (hdom.conv ha)) he⟩
+      have ⟨_, _, hf', ha, ht⟩ := h.app_inv
+      have ⟨_, hc, _⟩ := TypeEq.forallE_inj hE hΓ (Defeq.uniqTy hE hΓ hf' hpi)
+      exact (ht.trans (hc.inst_congr₂ ha)).conv h⟩
   | .lam t b => fun he => do
     have ht : E[Γ] ⊢ t typ :=
       have ⟨_, h⟩ := he
-      have ⟨_, _, hT⟩ := h.lam_inv hΓ
-      have ⟨_, hpi⟩ := hT.right
-      hpi.forallE_inv.1
+      have ⟨_, ht, _⟩ := h.lam_inv
+      ht
     let ⟨tb, hb⟩ ← inferTyped hE (hΓ.snoc ht) b
-      (have ⟨_, h⟩ := he; have ⟨_, hb, _⟩ := h.lam_inv hΓ; ⟨_, hb⟩)
+      (have ⟨_, h⟩ := he; have ⟨_, _, hb, _⟩ := h.lam_inv; ⟨_, hb⟩)
     pure ⟨.forallE t tb, by
       have ⟨_, ht⟩ := ht
       have ⟨_, htb⟩ := hb.regular
@@ -234,10 +235,10 @@ partial def inferTyped (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[�
     pure ⟨.sort (.imax l l₁), .forallEDF ht ht' ht'⟩
   | .letE _ v b => fun he => do
     let ⟨r, hb⟩ ← inferTyped hE hΓ (b.inst v)
-      (have ⟨_, h⟩ := he; have ⟨_, _, _, hb, _⟩ := h.letE_inv hΓ; ⟨_, hb⟩)
+      (have ⟨_, h⟩ := he; have ⟨_, _, _, hb, _⟩ := h.letE_inv; ⟨_, hb⟩)
     pure ⟨r, by
       have ⟨_, h⟩ := he
-      have ⟨_, ⟨_, ht⟩, hv, _, _⟩ := h.letE_inv hΓ
+      have ⟨_, ⟨_, ht⟩, hv, _, _⟩ := h.letE_inv
       have ⟨_, hr⟩ := hb.regular
       exact (Defeq.zeta ht hv hr hb).left⟩
 
@@ -298,7 +299,7 @@ partial def isForallEq (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     have ⟨u, hcl⟩ := ht₂.2
     ⟨u, Defeq.snocConvTy hdom.symm hcl⟩
   let ⟨hcod⟩ ← checkTypeEq hE (hΓ.snoc ht₁.1) t₁' t₂' ht₁.2 hcod₂
-  pure ⟨TypeEq.forallE_congr' hE hΓ hdom hcod⟩
+  pure ⟨hdom.forallE_congr hcod⟩
 
 partial def isDefEq (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] ⊢ ok)
     (t e₁ e₂ : Expr ζ ℓ n) (he₁ : E[Γ] ⊢ e₁ : t) (he₂ : E[Γ] ⊢ e₂ : t) :
@@ -387,7 +388,7 @@ partial def isDefEqStruct (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     (e₁ : Expr ζ ℓ n) → E[Γ] ⊢ e₁ : t →
     Except Failure (PLift (E[Γ] ⊢ e₁ ≡ e₂ : t))
   | .ctor η s c ls ps fds recFds => fun he₁ => do
-    have hT := UniqTyFrom.ctor he₁
+    have hT := he₁.ctor_result.symm
     let ⟨e₃, hη⟩ ← etaStruct hE hΓ η s ls ps _ e₂ (hT.symm.conv he₂)
     let ⟨hc⟩ ← isDefEqCore hE hΓ t (.ctor η s c ls ps fds recFds) e₃ he₁ (hT.conv hη.right)
     pure ⟨hc.trans (hT.conv hη).symm⟩
@@ -476,24 +477,14 @@ partial def isDefEqCore (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[
       have ⟨_, hpi⟩ := hpi.sort_uniq hE hΓ
       exact Defeq.retype hE hΓ hpi he⟩
   | .lam t₂ b, .lam t₃ b₁ => fun he he₁ => do
-    have ht₂ : E[Γ] ⊢ t₂ typ :=
-      have ⟨_, _, hchain⟩ := Defeq.lam_inv he hΓ
-      have ⟨_, hpi⟩ := hchain.right
-      hpi.forallE_inv.1
-    have ht₃ : E[Γ] ⊢ t₃ typ :=
-      have ⟨_, _, hchain⟩ := Defeq.lam_inv he₁ hΓ
-      have ⟨_, hpi⟩ := hchain.right
-      hpi.forallE_inv.1
+    have ht₂ : E[Γ] ⊢ t₂ typ := have ⟨_, ht, _⟩ := he.lam_inv; ht
+    have ht₃ : E[Γ] ⊢ t₃ typ := have ⟨_, ht, _⟩ := he₁.lam_inv; ht
     let ⟨hdom⟩ ← checkTypeEq hE hΓ t₂ t₃ ht₂ ht₃
     let ⟨tb, hb⟩ ← inferTyped hE (hΓ.snoc ht₂) b
-      (have ⟨_, hb, _⟩ := Defeq.lam_inv he hΓ; ⟨_, hb⟩)
+      (have ⟨_, _, hb, _⟩ := he.lam_inv; ⟨_, hb⟩)
     let ⟨hbEq⟩ ← isDefEqTyped hE (hΓ.snoc ht₂) tb b b₁ hb
-      (have ⟨_, hb₁, _⟩ := Defeq.lam_inv he₁ hΓ; ⟨_, Defeq.snocConvTy hdom.symm hb₁⟩)
-    pure ⟨by
-      have ⟨_, hdom_sort⟩ := hdom.sort_uniq hE hΓ
-      have ⟨_, htb⟩ := hb.regular
-      exact Defeq.retype hE hΓ
-        (.lamDF hdom_sort htb (hdom_sort.snocConv htb) hbEq (hdom_sort.snocConv hbEq)) he⟩
+      (have ⟨_, _, hb₁, _⟩ := he₁.lam_inv; ⟨_, Defeq.snocConvTy hdom.symm hb₁⟩)
+    pure ⟨Defeq.retype hE hΓ (hdom.lam_congr hbEq) he⟩
   | .const (kind := kind) (nlevels := nlevels) η ls,
       .const (kind := kind₁) (nlevels := nlevels₁) η₁ ls₁ => fun he _ => do
     let ⟨rfl⟩ ← guardProofOr (kind = kind₁) (.reject .notDefEq)
@@ -561,7 +552,7 @@ partial def isDefEqCore (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[
     let ⟨hmaj⟩ ← isDefEqTyped hE hΓ (.ind η s ls ps is) maj maj₁ hmajl ⟨_, hmajr⟩
     pure ⟨Defeq.retype hE hΓ
       (.recrDF hrec hps hms hmins his hmaj
-        ((hE.entryWF η).block.motiveResult_congr hΓ hps hms his hmaj)) he⟩
+        (Inductive.motiveResult_congr (hms s) his hmaj)) he⟩
   | .quot η l₁ α r, .quot η₁ l₂ α₁ r₁ => fun he he₁ => do
     let ⟨rfl⟩ ← guardProofOr (l₁ = l₂) (.reject .notDefEq)
     let ⟨rfl⟩ ← guardProofOr (η = η₁) (.reject .notDefEq)

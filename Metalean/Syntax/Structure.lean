@@ -331,6 +331,17 @@ variable {ℓ n : Nat} {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   intro h'
   rfl
 
+@[simp high] theorem rebuildTerm_map {E₁ E₂ : Σ ζ, Env ζ} (pre : E₁ ⟶ E₂)
+    {η : Head E₁.1 (.inductive ι)} (h : (E₁.2.get η).block.IsStructure s c)
+    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr E₁.1 ℓ n)
+    (maj : Expr E₁.1 ℓ n) :
+    (h.rebuildTerm η ls ps maj).map pre.sigs =
+      (map pre h).rebuildTerm (η.map pre.sigs) ls
+        (fun p => (ps p).map pre.sigs) (maj.map pre.sigs) := by
+  simp only [Inductive.IsStructure.rebuildTerm, Expr.map, projTerm_map]
+  congr 1
+  exact funext h.no_recursive.elim
+
 end Env.IsStructure
 
 end Metalean

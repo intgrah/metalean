@@ -253,20 +253,15 @@ theorem Expr.inst_subst_lift (σ : Subst ζ ℓ n p) (e' : Expr ζ ℓ (n + 1)) 
   funext v
   cases v using Fin.addCases <;> simp [Subst.comp]
 
-@[simp] theorem Ctx.substN₂_append (Γ : Ctx ζ ℓ m (m + a))
-    (Δ : Ctx ζ ℓ (m + a) (m + a + b)) :
-    Ctx.substN₂ σ a b (Γ ++ Δ) =
-      Ctx.substN σ a Γ ++ Ctx.substN (σ.liftN a) b Δ :=
-  congrArg (fun ⟨Γ, Δ⟩ => Ctx.substN σ a Γ ++ Ctx.substN (σ.liftN a) b Δ)
-    (Tele.split_append (Nat.le_add_right m a) Γ Δ)
+theorem Ctx.Lifts.pi {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : Ctx ζ ℓ n b}
+    {τ : Subst ζ ℓ a b} (h : Ctx.Lifts σ Δ₁ Δ₂ τ) (e : Expr ζ ℓ a) :
+    (Δ₁.pi e).subst σ = Δ₂.pi (e.subst τ) :=
+  h.foldr Expr.forallSubstHom e
 
-@[simp] theorem Ctx.substN₃_append (Γ : Ctx ζ ℓ m (m + a + b))
-    (Δ : Ctx ζ ℓ (m + a + b) (m + a + b + k)) :
-    Ctx.substN₃ σ a b k (Γ ++ Δ) =
-      Ctx.substN₂ σ a b Γ ++
-        Ctx.substN ((σ.liftN a).liftN b) k Δ :=
-  congrArg (fun ⟨Γ, Δ⟩ => Ctx.substN₂ σ a b Γ ++ Ctx.substN ((σ.liftN a).liftN b) k Δ)
-    (Tele.split_append ((Nat.le_add_right m a).trans (Nat.le_add_right _ b)) Γ Δ)
+theorem Ctx.Lifts.lam {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : Ctx ζ ℓ n b}
+    {τ : Subst ζ ℓ a b} (h : Ctx.Lifts σ Δ₁ Δ₂ τ) (e : Expr ζ ℓ a) :
+    (Δ₁.lam e).subst σ = Δ₂.lam (e.subst τ) :=
+  h.foldr Expr.lamSubstHom e
 
 @[simp] theorem Ctx.pi_subst {k : Nat} (Δ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k)) :
     (Ctx.pi e Δ).subst σ =
@@ -274,34 +269,11 @@ theorem Expr.inst_subst_lift (σ : Subst ζ ℓ n p) (e' : Expr ζ ℓ (n + 1)) 
   letI := Subst.category ζ ℓ
   ((Ctx.foldSubstHom Expr.forallSubstHom k).naturality_apply σ ⟨Δ, e⟩).symm
 
-@[simp] theorem Ctx.pi_subst₂ (Δ : Ctx ζ ℓ m (m + a + b)) (e : Expr ζ ℓ (m + a + b)) :
-    (Ctx.pi e Δ).subst σ =
-      Ctx.pi (e.subst ((σ.liftN a).liftN b))
-        (Ctx.substN₂ σ a b Δ) :=
-  letI := Subst.category ζ ℓ
-  ((Ctx.foldSubstHom₂ Expr.forallSubstHom a b).naturality_apply σ ⟨Δ, e⟩).symm
-
-@[simp] theorem Ctx.pi_subst₃ (Δ : Ctx ζ ℓ m (m + a + b + k))
-    (e : Expr ζ ℓ (m + a + b + k)) :
-    (Ctx.pi e Δ).subst σ =
-      Ctx.pi (e.subst (((σ.liftN a).liftN b).liftN k))
-        (Ctx.substN₃ σ a b k Δ) :=
-  letI := Subst.category ζ ℓ
-  ((Ctx.foldSubstHom₃ Expr.forallSubstHom a b k).naturality_apply σ ⟨Δ, e⟩).symm
-
 @[simp] theorem Ctx.lam_subst {k : Nat} (Δ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k)) :
     (Δ.lam e).subst σ =
       (Ctx.substN σ k Δ).lam (e.subst (σ.liftN k)) :=
   letI := Subst.category ζ ℓ
   ((Ctx.foldSubstHom Expr.lamSubstHom k).naturality_apply σ ⟨Δ, e⟩).symm
-
-@[simp] theorem Ctx.lam_subst₃ (Δ : Ctx ζ ℓ m (m + a + b + k))
-    (e : Expr ζ ℓ (m + a + b + k)) :
-    (Δ.lam e).subst σ =
-      (Ctx.substN₃ σ a b k Δ).lam
-        (e.subst (((σ.liftN a).liftN b).liftN k)) :=
-  letI := Subst.category ζ ℓ
-  ((Ctx.foldSubstHom₃ Expr.lamSubstHom a b k).naturality_apply σ ⟨Δ, e⟩).symm
 
 @[simp] theorem Inductive.paramType_subst (f : Fin ι.nparams) (σ : Subst ζ ℓ m n) :
     (I.paramType ls ps f).subst σ =
@@ -390,13 +362,14 @@ theorem Subst.liftN_eq_append {a : Nat} (σ : Subst ζ ℓ a m) (count : Nat) :
         (fun i => (fds i).subst σ) count hcount := by
   simp [recursiveFieldTeleAux]
 
-@[simp] theorem Ctor.fieldTele_subst
+theorem Ctor.fieldTele_subst
     (stop : Fin (csig.nrecFields + 1) := ⟨csig.nrecFields, Nat.lt_succ_self _⟩) :
-    Ctx.substN₂ σ csig.nfields stop.val
-        (ctor.fieldTele η ls ps stop) =
-      ctor.fieldTele η ls (fun i => (ps i).subst σ) stop := by
-  unfold Ctor.fieldTele Ctor.ordinaryFieldTele
-  rw [Ctx.substN₂_append, Ctor.recursiveFieldTeleAux_subst]
+    Ctx.Lifts σ (ctor.fieldTele η ls ps stop)
+      (ctor.fieldTele η ls (fun i => (ps i).subst σ) stop)
+      ((σ.liftN csig.nfields).liftN stop.val) := by
+  refine (Ctx.Lifts.substN (ctor.ordinaryFieldTeleAux_subst η ls ps _ le_rfl σ)).append
+    (.substN ?_)
+  rw [Ctor.recursiveFieldTeleAux_subst]
   have h := Expr.boundVars_subst σ csig.nfields 0
   simp only [Subst.liftN] at h
   rw [h]
@@ -539,18 +512,6 @@ theorem Subst.liftN_eq_append {a : Nat} (σ : Subst ζ ℓ a m) (count : Nat) :
       exact csig.fieldOrdinary_subst σ fds
   · exact csig.fieldRecursive_subst σ f
 
-@[simp] theorem Ctor.iotaIH_subst (fds : Fin csig.nfields → Expr ζ ℓ m)
-    (recFds : Fin csig.nrecFields → Expr ζ ℓ m) (f : Fin csig.nrecFields)
-    (σ : Subst ζ ℓ m n) :
-    (ctor.iotaIH η ls l ps ms mins fds recFds f).subst σ =
-      ctor.iotaIH η ls l (fun i => (ps i).subst σ)
-        (fun s => (ms s).subst σ)
-        (fun s c => (mins s c).subst σ)
-        (fun i => (fds i).subst σ)
-        (fun i => (recFds i).subst σ) f := by
-  unfold Ctor.iotaIH
-  simp
-
 @[simp] theorem Inductive.iotaIHs_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ m)
     (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ m)
@@ -560,8 +521,8 @@ theorem Subst.liftN_eq_append {a : Nat} (σ : Subst ζ ℓ a m) (count : Nat) :
         (fun s => (ms s).subst σ)
         (fun s c => (mins s c).subst σ) s c
         (fun i => (fds i).subst σ)
-        (fun i => (recFds i).subst σ) f :=
-  Ctor.iotaIH_subst _ η ls l ps ms mins fds recFds f σ
+        (fun i => (recFds i).subst σ) f := by
+  simp [Inductive.iotaIHs]
 
 @[simp] theorem Inductive.iotaRhs_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ m)
@@ -582,21 +543,13 @@ theorem Subst.liftN_eq_append {a : Nat} (σ : Subst ζ ℓ a m) (count : Nat) :
         fun s => (ms s).subst σ := by
   simp [Ctor.ihTele]
 
-@[simp] theorem Inductive.caseTele_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+theorem Inductive.caseTele_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (σ : Subst ζ ℓ m n) :
-    Ctx.substN₃ σ (ι.ctors s c).nfields
-        (ι.ctors s c).nrecFields
-        (ι.ctors s c).nrecFields
-        (I.caseTele η ls ps ms s c) =
-      I.caseTele η ls (fun i => (ps i).subst σ)
-        (fun s => (ms s).subst σ) s c := by
-  unfold Inductive.caseTele
-  rw [Ctx.substN₃_append, Ctor.fieldTele_subst]
-  change
-    (I.ctors s c).fieldTele η ls (fun i => (ps i).subst σ) ++
-      Ctx.substN ((ι.ctors s c).liftFieldSubst σ)
-        (ι.ctors s c).nrecFields ((I.ctors s c).ihTele ls ps ms) = _
-  rw [Ctor.ihTele_subst]
+    Ctx.Lifts σ (I.caseTele η ls ps ms s c)
+      (I.caseTele η ls (fun i => (ps i).subst σ) (fun s => (ms s).subst σ) s c)
+      ((ι.ctors s c).liftCaseSubst σ) :=
+  ((I.ctors s c).fieldTele_subst η ls ps σ).append
+    (.substN ((I.ctors s c).ihTele_subst ls ps ms σ))
 
 @[simp] theorem Inductive.indexTele_subst (s : Fin ι.nsorts)
     (ps : Fin ι.nparams → Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
@@ -682,18 +635,8 @@ theorem Subst.liftN_eq_append {a : Nat} (σ : Subst ζ ℓ a m) (count : Nat) :
 @[simp] theorem Inductive.motiveType_subst (l : Level ℓ) (s : Fin ι.nsorts)
     (σ : Subst ζ ℓ m n) :
     (I.motiveType η ls ps l s).subst σ =
-      I.motiveType η ls (fun i => (ps i).subst σ) l s := by
-  unfold Inductive.motiveType
-  rw [Ctx.pi_subst₂]
-  change Ctx.pi (.sort l)
-      ((Ctx.substN σ (ι.nindices s)
-        (I.indexTele ls s ps)).snoc _) = _
-  rw [indexTele_subst]
-  congr 1
-  refine congr(Tele.snoc (I.indexTele ls s fun i => (ps i).subst σ)
-    (Expr.ind η s ls
-      $(funext fun param => Expr.wkN_subst σ (ps param) _)
-      $(funext (Subst.liftN_var σ))))
+      I.motiveType η ls (fun i => (ps i).subst σ) l s :=
+  (Ctx.Lifts.substN (I.motiveTele_subst η ls ps s σ)).pi (.sort l)
 
 @[simp] theorem Inductive.caseType_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (σ : Subst ζ ℓ m n) :
@@ -720,12 +663,8 @@ theorem Subst.liftN_eq_append {a : Nat} (σ : Subst ζ ℓ a m) (count : Nat) :
     (I.caseFnType η ls ps ms s c).subst σ =
       I.caseFnType η ls (fun i => (ps i).subst σ)
         (fun s => (ms s).subst σ) s c := by
-  unfold Inductive.caseFnType
-  rw [Ctx.pi_subst₃, Inductive.caseTele_subst]
-  change Ctx.pi
-      ((I.caseType η ls ps ms s c).subst
-        ((ι.ctors s c).liftCaseSubst σ)) _ = _
-  rw [Inductive.caseType_subst]
+  rw [caseFnType, (I.caseTele_subst η ls ps ms s c σ).pi, caseType_subst]
+  rfl
 
 theorem Inductive.paramType_eq_get_subst (ps : Fin ι.nparams → Expr ζ ℓ n)
     (f : Fin ι.nparams) :

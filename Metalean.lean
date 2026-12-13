@@ -96,7 +96,6 @@ public import Metalean.Meta.IfRfl
 public import Metalean.Meta.InductionCases
 public import Metalean.Meta.Judgement
 public import Metalean.Meta.ZF
-public import Metalean.Metatheory.Conversion
 public import Metalean.Metatheory.Injectivity
 public import Metalean.Metatheory.SubjectReduction
 public import Metalean.Metatheory.Unique

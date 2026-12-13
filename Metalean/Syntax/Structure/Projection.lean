@@ -39,7 +39,7 @@ theorem IsStructure.projection_subst :
       h.projection η ls (fun param => (ps param).subst σ)
         f (maj.subst σ) := by
   fun_induction h.projection η ls ps f maj generalizing m with
-  | case1 η ps f maj previous type u ms cases ihMajor ihMotive =>
+  | case1 n ps f maj previous type u ms cases ihMajor ihMotive =>
     have ihMajorTerm := fun previous => congrArg Prod.snd (ihMajor previous σ)
     have ihMotiveTerm := fun previous => congrArg Prod.snd
       (ihMotive previous (σ.liftN (ι.nindices s + 1)))
@@ -61,10 +61,7 @@ theorem IsStructure.projection_subst :
         subst other
         have hc := h.ctor_unique otherCtor
         subst otherCtor
-        rw [Ctx.lam_subst₃]
-        change Ctx.lam
-            (((ι.ctors s c).caseOrdinary f).subst
-              ((ι.ctors s c).liftCaseSubst σ)) _ = _
+        rw [(I.caseTele_subst η ls ps ms s c σ).lam]
         simp [ms, ihMotiveTerm]
       · exact funext h.no_indices.elim
 

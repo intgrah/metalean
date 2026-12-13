@@ -185,25 +185,29 @@ theorem substitution {e₁ e₂ t : Expr ζ ℓ n} :
     E[Γ₂] ⊢ e₁.subst σ ≡ e₂.subst σ : t.subst σ :=
   fun hσ h => h.substRen fun v => .typed (hσ v)
 
-theorem inst_congr {e₁ e₂ t : Expr ζ ℓ m} {e' t' : Expr ζ ℓ (m + 1)} :
+theorem beta_inst {e t : Expr ζ ℓ m} {e' t' : Expr ζ ℓ (m + 1)} :
     E[Γ.snoc t] ⊢ e' : t' →
-    E[Γ] ⊢ e₁ ≡ e₂ : t →
-    E[Γ] ⊢ e'.inst e₁ ≡ e'.inst e₂ : t'.inst e₁ := by
+    E[Γ] ⊢ e : t →
+    E[Γ] ⊢ .app (.lam t e') e ≡ e'.inst e : t'.inst e := by
   intro he' he
-  have ⟨u, ht⟩ := he.regular
-  have ⟨v, ht'⟩ := he'.regular
-  have he₁ := he.left
-  have he₂ := he.right
-  have hte₁' : E[Γ] ⊢ t'.inst e₁ : .sort v := ht'.substRen (SubstRen.inst he₁)
-  have hte₂' : E[Γ] ⊢ t'.inst e₂ : .sort v := ht'.substRen (SubstRen.inst he₂)
-  have hte' :=
-    (Defeq.beta ht .sortDF ht' he₁ .sortDF hte₁').symm.trans
-      ((Defeq.appDF ht .sortDF (.lamDF ht .sortDF .sortDF ht' ht') he .sortDF).trans
-        (.beta ht .sortDF ht' he₂ .sortDF hte₂'))
-  exact (Defeq.beta ht ht' he' he₁ hte₁' (he'.substRen (SubstRen.inst he₁))).symm.trans
+  have ⟨_, ht⟩ := he.regular
+  have ⟨_, ht'⟩ := he'.regular
+  have hσ := SubstRen.inst he
+  exact .beta ht ht' he' he (ht'.substRen hσ) (he'.substRen hσ)
+
+theorem inst_congr {e₁ e₂ t : Expr ζ ℓ m} {e₁' e₂' t' : Expr ζ ℓ (m + 1)} :
+    E[Γ.snoc t] ⊢ e₁' ≡ e₂' : t' →
+    E[Γ] ⊢ e₁ ≡ e₂ : t →
+    E[Γ] ⊢ e₁'.inst e₁ ≡ e₂'.inst e₂ : t'.inst e₁ := by
+  intro he' he
+  have ⟨_, ht⟩ := he.regular
+  have ⟨_, ht'⟩ := he'.regular
+  have hte' := (ht'.beta_inst he.left).symm.trans
+    ((Defeq.appDF ht .sortDF (.lamDF ht .sortDF .sortDF ht' ht') he .sortDF).trans
+      (ht'.beta_inst he.right))
+  exact (he'.left.beta_inst he.left).symm.trans
     ((Defeq.appDF ht ht' (.lamDF ht ht' ht' he' he') he hte').trans
-      (.defeqDF hte'.symm (.beta ht ht' he' he₂ hte₂'
-        (he'.substRen (SubstRen.inst he₂)))))
+      (.defeqDF hte'.symm (he'.right.beta_inst he.right)))
 
 theorem snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
     {e₁' e₂' t' : Expr ζ ℓ (m + 1)} :
@@ -235,13 +239,6 @@ theorem IsType.substitution {t : Expr ζ ℓ n} :
     E[Γ₂] ⊢ σ ⊣ Γ₁ →
     E[Γ₂] ⊢ t.subst σ typ :=
   fun ⟨u, ht⟩ hσ => ⟨u, ht.substitution hσ⟩
-
-theorem Defeq.inst_congr₂ {t e₁ e₂ : Expr ζ ℓ m} {e₁' e₂' t' : Expr ζ ℓ (m + 1)} :
-    E[Γ.snoc t] ⊢ e₁' ≡ e₂' : t' →
-    E[Γ] ⊢ e₁ ≡ e₂ : t →
-    E[Γ] ⊢ e₁'.inst e₁ ≡ e₂'.inst e₂ : t'.inst e₁ :=
-  fun he' h => (he'.substRen (SubstRen.inst h.left)).trans
-    (he'.right.inst_congr h)
 
 theorem SubstEq.nil {σ₁ σ₂ : Subst ζ ℓ 0 m} :
     E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ #t[] := nofun

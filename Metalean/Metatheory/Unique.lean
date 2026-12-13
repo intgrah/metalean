@@ -7,7 +7,6 @@ module
 
 public import Metalean.Metatheory.Injectivity
 import Metalean.Typing.Inversion
-import Metalean.Syntax.Substitution
 
 @[expose] public section
 
@@ -16,190 +15,41 @@ namespace Metalean
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {e t t₁ t₂ : Expr ζ ℓ n}
 
-abbrev UniqTyFrom (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (e t₁ : Expr ζ ℓ n) : Prop :=
-  ∀ {t₂}, E[Γ] ⊢ e : t₂ → E[Γ] ⊢ t₁ ≡ t₂ typ
-
-local notation:65 E "[" Γ "]" " ⊢ " e " !: " t:lead => UniqTyFrom E Γ e t
-
-namespace UniqTyFrom
-
-theorem conv {l : Level ℓ} :
-    E[Γ] ⊢ t₁ ≡ t₂ : .sort l →
-    E[Γ] ⊢ e !: t₂ →
-    E[Γ] ⊢ e !: t₁ :=
-  fun ht h _ hc => (TypeEq.ofDefEq ht).trans (h hc)
-
-theorem var {v : Var n} : E[Γ] ⊢ .var v !: Γ.get v :=
-  fun hc => hc.var_inv.symm
-
-theorem sort {l : Level ℓ} : E[Γ] ⊢ .sort l !: .sort (.succ l) :=
-  fun hc => hc.sort_inv.symm
-
-theorem const {kind : ConstKind} {k : Nat} {η : Head ζ (.const kind k)}
-    {ls : Fin k → Level ℓ} :
-    E[Γ] ⊢ .const η ls !: (E.get η).constType{ls}.wkClosed :=
-  fun hc => hc.const_inv.symm
-
-section
-
-variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
-  {c : Fin (ι.nctors s)} {ls : Fin ι.nlevels → Level ℓ} {l : Level ℓ}
-  {ps : Fin ι.nparams → Expr ζ ℓ n} {ms : Fin ι.nsorts → Expr ζ ℓ n}
-  {mins : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-  {is : Fin (ι.nindices s) → Expr ζ ℓ n} {maj : Expr ζ ℓ n}
-  {fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-  {recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
-
-theorem ind : E[Γ] ⊢ .ind η s ls ps is !: .sort (E.get η).block.level{ls} :=
-  fun hc =>
-    have ⟨_, _, _, _, ht⟩ := Defeq.ind_inv hc
-    ht.symm
-
-theorem ctor :
-    E[Γ] ⊢ .ctor η s c ls ps fds recFds !:
-      .ind η s ls ps (((E.get η).block.ctors s c).targetIndex ls ps fds) :=
-  fun hc =>
-    have ⟨_, _, _, _, _, _, hresult, ht⟩ := Defeq.ctor_inv hc
-    (ht.trans (.ofDefEq hresult)).symm
-
-theorem recr :
-    E[Γ] ⊢ .recr η s ls l ps ms mins is maj !: Inductive.motiveResult (ms s) is maj :=
-  fun hc =>
-    have ⟨_, _, _, _, _, _, _, _, _, _, _, hresult, ht⟩ := Defeq.recr_inv hc
-    (ht.trans (.ofDefEq hresult)).symm
-
-end
-
-section
-
-variable {η : Head ζ .quot} {l l₁ l₂ : Level ℓ} {α r β f h a : Expr ζ ℓ n}
-
-theorem quot : E[Γ] ⊢ .quot η l α r !: .sort l :=
-  fun hc => hc.quot_inv.symm
-
-theorem quotMk : E[Γ] ⊢ .quotMk η l α r a !: .quot η l α r :=
-  fun hc => hc.quotMk_inv.symm
-
-theorem quotLift : E[Γ] ⊢ .quotLift η l₁ l₂ α r β f h a !: β :=
-  fun hc => hc.quotLift_inv.symm
-
-theorem quotInd : E[Γ] ⊢ .quotInd η l α r β f a !: .app β a :=
-  fun hc =>
-    have ⟨_, _, _, _, _, _, _, _, _, _, hresult, ht⟩ := Defeq.quotInd_prem hc
-    (ht.trans (.ofDefEq hresult)).symm
-
-end
-
-section
-
-variable {l l₁ l₂ : Level ℓ} {e' t' : Expr ζ ℓ (n + 1)}
-
-theorem lam :
-    E[Γ] ⊢ ok →
-    E[Γ] ⊢ t : .sort l →
-    E[Γ.snoc t] ⊢ e' !: t' →
-    E[Γ] ⊢ .lam t e' !: .forallE t t' :=
-  fun hΓ ht hl _ hc =>
-    have ⟨_, he', hres⟩ := hc.lam_inv hΓ
-    (TypeEq.forallE_congr ht (hl he')).trans hres.symm
-
-theorem letE {v r : Expr ζ ℓ n} :
-    E[Γ] ⊢ ok →
-    E[Γ] ⊢ e'.inst v !: r →
-    E[Γ] ⊢ .letE t v e' !: r :=
-  fun hΓ hl _ hc =>
-    have ⟨_, _, _, he, hres⟩ := hc.letE_inv hΓ
-    (hl he).trans hres.symm
-
-theorem app {f a : Expr ζ ℓ n} (hinst : t'.inst a = t₂) :
-    EnvWF E →
-    E[Γ] ⊢ ok →
-    E[Γ] ⊢ f !: .forallE t₁ t' →
-    E[Γ] ⊢ a : t₁ →
-    E[Γ] ⊢ .app f a !: t₂ := by
-  subst hinst
-  intro hE hΓ hl ha _ hc
-  have ⟨_, _, hf, _, ht⟩ := hc.app_inv
-  have ⟨_, hcod, _⟩ := TypeEq.forallE_inj hE hΓ (hl hf)
-  exact (TypeEq.instCongr hΓ ha hcod).trans ht.symm
-
-theorem forallE :
-    EnvWF E →
-    E[Γ] ⊢ ok →
-    E[Γ] ⊢ t !: .sort l₁ →
-    E[Γ.snoc t] ⊢ t' !: .sort l₂ →
-    E[Γ] ⊢ .forallE t t' !: .sort (.imax l₁ l₂) := by
-  intro hE hΓ ht ht' _ hc
-  have ⟨_, _, hu, hv, hres⟩ := hc.forallE_ty_inv
-  obtain rfl := TypeEq.sort_inj hE hΓ (ht hu)
-  obtain rfl := TypeEq.sort_inj hE (hΓ.snoc ⟨_, hu⟩) (ht' hv)
-  exact hres.symm
-
-end
-
-theorem typed :
-    E[Γ] ⊢ e !: t →
-    (∃ t₁, E[Γ] ⊢ e : t₁) →
-    E[Γ] ⊢ e : t :=
-  fun hu ⟨_, h⟩ => (hu h).symm.conv h
-
-end UniqTyFrom
-
-open UniqTyFrom in
 theorem Defeq.uniqTy :
     EnvWF E →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ e : t₁ →
     E[Γ] ⊢ e : t₂ →
     E[Γ] ⊢ t₁ ≡ t₂ typ := by
-  intro hE hΓ
-  suffices huniq : ∀ {e₁ e₂ t},
-      E[Γ] ⊢ e₁ ≡ e₂ : t →
-      E[Γ] ⊢ e₁ !: t ∧ E[Γ] ⊢ e₂ !: t from
-    fun h₁ => (huniq h₁).1
-  clear uniqTy e t₁ t₂
-  intro e₁ e₂ t h
-  induction h with
-  | var => exact ⟨UniqTyFrom.var, UniqTyFrom.var⟩
-  | symm _ ih => exact (ih hΓ).symm
-  | trans _ _ ih₁ ih₂ => exact ⟨(ih₁ hΓ).1, (ih₂ hΓ).2⟩
-  | sortDF => exact ⟨sort, sort⟩
-  | constDF => exact ⟨const, const⟩
-  | indDF => exact ⟨ind, ind⟩
-  | ctorDF _ _ _ _ _ hresult => exact ⟨ctor, conv hresult ctor⟩
-  | recrDF _ _ _ _ _ _ hresult => exact ⟨recr, conv hresult recr⟩
-  | appDF _ _ _ ha hresult _ _ ihf _ _ =>
-    have ⟨hfl, hfr⟩ := ihf hΓ
-    exact ⟨app rfl hE hΓ hfl ha.left, conv hresult (app rfl hE hΓ hfr ha.right)⟩
-  | lamDF ht ht' ht₂' _ _ _ _ _ ihe' ihbody' =>
-    exact ⟨lam hΓ ht.left (ihe' (hΓ.snoc ⟨_, ht.left⟩)).1,
-      conv (.forallEDF ht ht'.left ht₂'.left) (lam hΓ ht.right (ihbody' (hΓ.snoc ⟨_, ht.right⟩)).2)⟩
-  | forallEDF ht _ _ iht ihe' ihbody' =>
-    have ⟨htl, htr⟩ := iht hΓ
-    exact ⟨forallE hE hΓ htl (ihe' (hΓ.snoc ⟨_, ht.left⟩)).1,
-      forallE hE hΓ htr (ihbody' (hΓ.snoc ⟨_, ht.right⟩)).2⟩
-  | defeqDF ht _ _ ih =>
-    have ⟨hl, hr⟩ := ih hΓ
-    exact ⟨conv ht.symm hl, conv ht.symm hr⟩
-  | beta ht _ _ ha _ _ _ _ ihe' _ _ ihbody =>
-    exact ⟨app rfl hE hΓ (lam hΓ ht (ihe' (hΓ.snoc ⟨_, ht⟩)).1) ha, (ihbody hΓ).1⟩
-  | zeta _ _ _ _ _ _ _ ihbody =>
-    have ⟨hr, _⟩ := ihbody hΓ
-    exact ⟨letE hΓ hr, hr⟩
-  | @eta _ Γ _ _ _ _ _ ht _ _ _ _ _ _ _ ihfn ihe =>
-    have hΓt : E[Γ.snoc _] ⊢ ok := hΓ.snoc ⟨_, ht⟩
-    have hvar := hΓt.var (Fin.last _)
-    rw [Ctx.get_last] at hvar
-    exact ⟨lam hΓ ht (app (Expr.inst_wkFrom_last _) hE hΓt (ihfn hΓt).1 hvar), (ihe hΓ).1⟩
-  | proofIrrel _ _ _ _ ih₁ ih₂ => exact ⟨(ih₁ hΓ).1, (ih₂ hΓ).1⟩
-  | iota _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihlhs ihrhs => exact ⟨(ihlhs hΓ).1, (ihrhs hΓ).1⟩
-  | etaStruct _ _ _ _ _ ihmaj ihrebuild => exact ⟨(ihrebuild hΓ).1, (ihmaj hΓ).1⟩
-  | quotDF => exact ⟨quot, quot⟩
-  | quotMkDF hα hr => exact ⟨quotMk, conv (.quotDF hα hr) quotMk⟩
-  | quotLiftDF _ _ hβ => exact ⟨quotLift, conv hβ quotLift⟩
-  | quotIndDF _ _ _ _ _ hresult => exact ⟨quotInd, conv hresult quotInd⟩
-  | quotIota _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihlhs ihrhs => exact ⟨(ihlhs hΓ).1, (ihrhs hΓ).1⟩
-  | delta _ _ _ ihvalue => exact ⟨const, (ihvalue hΓ).1⟩
+  intro hE hΓ h₁ h₂
+  induction h₁.generation with
+  | var ht => exact ht.trans h₂.var_inv.symm
+  | sort ht => exact ht.trans h₂.sort_inv.symm
+  | const ht => exact ht.trans h₂.const_inv.symm
+  | ind ht => exact ht.trans h₂.ind_result.symm
+  | ctor ht _ _ _ hres => exact (ht.trans (.ofDefEq hres)).trans h₂.ctor_result.symm
+  | recr ht _ _ _ _ _ _ hres => exact (ht.trans (.ofDefEq hres)).trans h₂.recr_result.symm
+  | quot ht => exact ht.trans h₂.quot_inv.symm
+  | quotMk ht hα hr => exact (ht.trans (.ofDefEq (.quotDF hα hr))).trans h₂.quotMk_inv.symm
+  | quotLift ht _ _ hβ => exact (ht.trans (.ofDefEq hβ)).trans h₂.quotLift_inv.symm
+  | quotInd ht _ _ _ _ _ hres => exact (ht.trans (.ofDefEq hres)).trans h₂.quotInd_inv.symm
+  | app ht hf ha _ ih =>
+    have ⟨_, _, hf₂, _, ht₂⟩ := h₂.app_inv
+    have ⟨_, hc, _⟩ := (ih hΓ hf hf₂).forallE_inj hE hΓ
+    exact ht.trans ((hc.inst_congr₂ ha).trans ht₂.symm)
+  | lam ht hd hb _ ih =>
+    have ⟨_, _, hb₂, ht₂⟩ := h₂.lam_inv
+    have ⟨_, hd⟩ := hd
+    exact ht.trans ((TypeEq.forallE_cod hd (ih (hΓ.snoc ⟨_, hd⟩) hb hb₂)).trans ht₂.symm)
+  | forallE ht hd hc _ _ ihd ihc =>
+    have ⟨_, _, hd₂, hc₂, ht₂⟩ := h₂.forallE_ty_inv
+    obtain rfl := (ihd hΓ hd hd₂).sort_inj hE hΓ
+    have hΓ' := hΓ.snoc ⟨_, hd⟩
+    obtain rfl := (ihc hΓ' hc hc₂).sort_inj hE hΓ'
+    exact ht.trans ht₂.symm
+  | letE ht _ _ hb _ ih =>
+    have ⟨_, _, _, hb₂, ht₂⟩ := h₂.letE_inv
+    exact ht.trans ((ih hΓ hb hb₂).trans ht₂.symm)
 
 theorem TypeEq.sort_uniq :
     EnvWF E →

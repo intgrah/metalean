@@ -175,12 +175,7 @@ theorem projection_spec {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ps : Fin ι.nparams →
       E[Δ] ⊢ .app (h.projectionMotives η ls qs f s) t ≡
         h.projType η ls qs f t : .sort u := by
     rw [h.projectionMotives_self]
-    have hb := Defeq.beta (h.indType hqs) .sortDF (hsnoc hΔ hqs) ht
-      (by simpa [Expr.inst] using Defeq.sortDF)
-      ((hsnoc hΔ hqs).substitution (SubstWF.inst hΔ ht.left))
-    convert hb using 1
-    · simp [Expr.inst, Expr.wk_subst_extend]
-    · simp [Expr.inst]
+    simpa [Expr.inst, Expr.wk_subst_extend] using (hsnoc hΔ hqs).beta_inst ht
   have hiotaType {m : Nat} {Δ : Ctx ζ ℓ 0 m} {qs : Fin ι.nparams → Expr ζ ℓ m}
       {gds : Fin (ι.ctors s c).nfields → Expr ζ ℓ m} (hΔ : E[Δ] ⊢ ok)
       (hqs : ∀ p, E[Δ] ⊢ qs p : (E.get η).block.paramType ls qs p)
@@ -257,8 +252,7 @@ theorem projection_spec {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ps : Fin ι.nparams →
     rw [Inductive.motiveResult, hmsDef, Expr.apps_eq_self_of_zero hni]
     exact hbeta hΓ hps hmaj
   have hresultTy : E[Γ] ⊢ Inductive.motiveResult (ms s) h.indices maj : .sort u :=
-    hB.motiveResult_congr hΓ (fun p => (hps p).left)
-      (fun target => (hms target).left) h.no_indices.elim hmaj.left
+    Inductive.motiveResult_congr (hms s) h.no_indices.elim hmaj
   have hterm : E[Γ] ⊢ h.projTerm η ls ps f maj :
       h.projType η ls ps f maj := by
     rw [h.projTerm_eq_recr]

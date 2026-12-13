@@ -76,37 +76,19 @@ theorem TeleWF.substitution_congr {m : Nat}
       have ⟨l, hp⟩ := (TeleWF.appendCtxWF hΔ .nil).get p
       simp at hp
       exact .defeqDF (ih hσ' hp) (hσ' p).right
-    have ht₁σ := ht₁.substitution hσ'.left
-    have ht₁σ' := ht₁.substitution hprefix'
     have hlast' : E[Γ] ⊢ σ₂ (Fin.last m) : t₁.subst (Subst.wk.comp σ₂) :=
       .defeqDF (ih hσ' ht₁) hlast.right
     have hprefixLift := hσ'.left.lift ⟨u₁, ht₁⟩
     have hprefixLift' := hprefix'.lift ⟨u₁, ht₁⟩
-    have hσfull : E[Γ] ⊢ Subst.extend (Subst.wk.comp σ₁) (σ₁ (Fin.last m)) ⊣ Δ.snoc t₁ :=
-      hσ'.left.extend hlast.left
-    have hσfull' : E[Γ] ⊢ Subst.extend (Subst.wk.comp σ₂) (σ₂ (Fin.last m)) ⊣ Δ.snoc t₁ :=
-      hprefix'.extend hlast'
-    have htinst : E[Γ] ⊢ (t.subst (Subst.wk.comp σ₁).lift).inst (σ₁ (Fin.last m)) : .sort u := by
-      simpa [Expr.inst] using ht.substitution hσfull
-    have htinst' : E[Γ] ⊢ (t.subst (Subst.wk.comp σ₂).lift).inst (σ₂ (Fin.last m)) : .sort u := by
-      simpa [Expr.inst] using ht.substitution hσfull'
-    have htapp := Defeq.appDF ht₁σ .sortDF
-      (ih hσ' (.lamDF ht₁ .sortDF .sortDF ht ht)) hlast .sortDF
-    have htbeta := Defeq.beta ht₁σ .sortDF (ht.substitution hprefixLift) hlast.left .sortDF
-      (by simpa [Expr.inst] using htinst)
-    have htbeta' := Defeq.beta ht₁σ' .sortDF (ht.substitution hprefixLift') hlast' .sortDF
-      (by simpa [Expr.inst] using htinst')
-    have hteq := htbeta.symm.trans (htapp.trans htbeta')
-    have heapp := Defeq.appDF ht₁σ (ht.substitution hprefixLift)
-      (ih hσ' (.lamDF ht₁ ht ht he he)) hlast ((ht.substitution hprefixLift).inst_congr hlast)
-    have hebeta := Defeq.beta ht₁σ (ht.substitution hprefixLift)
-      (he.left.substitution hprefixLift) hlast.left htinst
-      (by simpa [Expr.inst] using he.left.substitution hσfull)
-    have hebeta' := Defeq.beta ht₁σ' (ht.substitution hprefixLift')
-      (he.right.substitution hprefixLift') hlast' htinst'
-      (by simpa [Expr.inst] using he.right.substitution hσfull')
+    have htapp := ih hσ' (.lamDF ht₁ .sortDF .sortDF ht ht)
+    have heapp := ih hσ' (.lamDF ht₁ ht ht he he)
+    rw [Expr.subst, Expr.subst, Expr.subst] at htapp heapp
+    have hteq := ((ht.substitution hprefixLift).beta_inst hlast.left).symm.trans
+      ((htapp.app hlast).trans ((ht.substitution hprefixLift').beta_inst hlast'))
+    have hbeta₁ := (he.left.substitution hprefixLift).beta_inst hlast.left
+    have hbeta₂ := (he.right.substitution hprefixLift').beta_inst hlast'
     simpa [Expr.inst] using
-      hebeta.symm.trans (heapp.trans (.defeqDF hteq.symm hebeta'))
+      hbeta₁.symm.trans ((heapp.app hlast).trans (.defeqDF hteq.symm hbeta₂))
 
 theorem Defeq.substitution_congr (hΓ : E[Γ₁] ⊢ ok) {σ₁ σ₂ : Subst ζ ℓ n m}
     (hσ : E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁) {e₁ e₂ t : Expr ζ ℓ n} :
@@ -288,66 +270,40 @@ theorem Ctx.lam_congr {e₁ e₂ t : Expr ζ ℓ m} :
     exact ih hΓΔ (.lamDF ht₁ ht ht he he)
 
 theorem Ctx.pi_applyBound {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
-    {e : Expr ζ ℓ n} {t : Expr ζ ℓ (n + k)} {l : Level ℓ} :
+    {e : Expr ζ ℓ n} {t : Expr ζ ℓ (n + k)} :
     E[Γ ++ Δ] ⊢ ok →
-    E[Γ ++ Δ] ⊢ t : .sort l →
     E[Γ] ⊢ e : Δ.pi t →
     E[Γ ++ Δ] ⊢ e.applyBound k : t := by
-  intro hΓΔ ht he
-  induction Δ using Tele.addInduction generalizing l with
+  intro hΓΔ he
+  induction Δ using Tele.addInduction with
   | nil => exact he
   | snoc k Δ t₁ ih =>
-    have .snoc (hΓΔ : E[Γ ++ Δ] ⊢ ok) ⟨v, (ht' : E[Γ ++ Δ] ⊢ t₁ : .sort v)⟩ := hΓΔ
-    simpa! [Expr.inst_wkFrom_last] using
-      Defeq.appDF (ht'.wk t₁) (ht.wkFrom (Γ ++ Δ) #t[t₁] t₁)
-        (by simpa [Expr.wk] using (ih hΓΔ (.forallEDF ht' ht ht) he).wk t₁)
-        (by simpa using CtxWF.var (Fin.last (n + k)) (hΓΔ.snoc ⟨v, ht'⟩))
-        (show E[(Γ ++ Δ).snoc t₁] ⊢ (t.wkFrom (n + k)).inst (.var (Fin.last (n + k))) : .sort l by
-          simpa [Expr.inst_wkFrom_last])
+    have .snoc (hΓΔ : E[Γ ++ Δ] ⊢ ok) ht₁ := hΓΔ
+    have hf : E[(Γ ++ Δ).snoc t₁] ⊢ (e.applyBound k).wk :
+        .forallE t₁.wk (t.wkFrom (n + k)) := by
+      simpa [Expr.wk] using (ih (t := .forallE t₁ t) hΓΔ he).wk t₁
+    simpa! [Expr.inst_wkFrom_last] using hf.app (CtxWF.varLast (hΓΔ.snoc ht₁))
 
-theorem Ctx.pi_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
-    {e₁ e₂ : Expr ζ ℓ n} {t : Expr ζ ℓ (n + k)}
+theorem Ctx.pi_applyFamily {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {σ : Subst ζ ℓ m n}
+    {e₁ e₂ : Expr ζ ℓ n} {t : Expr ζ ℓ (m + k)}
     {xs₁ xs₂ : Fin k → Expr ζ ℓ n} :
-    E[Γ] ⊢ ok →
-    TeleWF E P Γ Δ →
-    E[Γ ++ Δ] ⊢ t typ →
+    E[Γ] ⊢ e₁ ≡ e₂ : (Δ.pi t).subst σ →
     (∀ p, E[Γ] ⊢ xs₁ p ≡ xs₂ p :
       (Δ.entry (by omega) (by omega)).subst
-        (Fin.append Subst.id fun previous => xs₁ (previous.castLE p.isLt.le))) →
-    E[Γ] ⊢ e₁ ≡ e₂ : Δ.pi t →
-    E[Γ] ⊢ e₁.apps xs₁ ≡ e₂.apps xs₂ : t.subst (Fin.append Subst.id xs₁) := by
-  intro hΓ hΔ ht hxs he
+        (Fin.append σ fun previous => xs₁ (previous.castLE p.isLt.le))) →
+    E[Γ] ⊢ e₁.apps xs₁ ≡ e₂.apps xs₂ : t.subst (Fin.append σ xs₁) := by
+  intro he hxs
   induction Δ using Tele.addInduction with
-  | nil => simpa using he
-  | snoc k Δ₀ t₁ ih =>
-    have .snoc hΔ ⟨u₁, _, ht₁⟩ := hΔ
-    have ⟨_, ht⟩ := ht
-    let init₁ : Fin k → Expr ζ ℓ n := fun p => xs₁ p.castSucc
-    let init₂ : Fin k → Expr ζ ℓ n := fun p => xs₂ p.castSucc
-    have hprefix (p : Fin k) : E[Γ] ⊢ init₁ p ≡ init₂ p :
-        (Ctx.entry (p := n + p.val) Δ₀ (by omega) (by omega)).subst
-          (Fin.append Subst.id fun previous =>
-            init₁ (previous.castLE p.isLt.le)) := by
-      simpa [init₁] using hxs p.castSucc
-    have hlast : E[Γ] ⊢ xs₁ (Fin.last k) ≡ xs₂ (Fin.last k) :
-        t₁.subst (Fin.append Subst.id init₁) := by
-      have h := hxs (Fin.last k)
-      simp at h
-      exact h
-    have hid : E[Γ] ⊢ Subst.id ⊣ Γ := fun v => by
-      simp
-      exact hΓ.var v
-    have hσ := SubstWF.append hid fun p => (hprefix p).left
-    have hΔt₁ : TeleWF E (fun _ => True) (Γ ++ Δ₀) #t[t₁] :=
-      .snoc .nil ⟨u₁, trivial, ht₁⟩
-    have htσ := ht.substitution (hσ.liftN hΔt₁)
+  | nil => simpa [Ctx.pi] using he
+  | snoc k Δ t₁ ih =>
+    have hprefix := ih (xs₁ := fun i => xs₁ i.castSucc) (xs₂ := fun i => xs₂ i.castSucc)
+      (t := .forallE t₁ t) he (fun i => by simpa using hxs i.castSucc)
+    have hlast := hxs (Fin.last k)
+    simp at hlast
+    rw [Expr.subst] at hprefix
     rw [Expr.apps_last, Expr.apps_last]
-    simpa! [init₁, init₂, Expr.inst_subst_lift, Subst.extend,
-      ← Fin.append_snoc, ← Fin.init_def] using Defeq.appDF
-      (ht₁.substitution hσ) htσ
-      (ih hΔ ⟨_, .forallEDF ht₁ ht ht⟩ hprefix he)
-      hlast
-      (htσ.inst_congr hlast)
+    simpa! [Expr.inst_subst_lift, Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using
+      hprefix.app hlast
 
 theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     {e t : Expr ζ ℓ (n + k)} {xs : Fin k → Expr ζ ℓ n} :
@@ -373,31 +329,15 @@ theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
           (Fin.append Subst.id fun previous =>
             xs₀ (previous.castLE p.isLt.le)) := by
       simpa [xs₀] using hxs p.castSucc
-    have hlast : E[Γ] ⊢ xs (Fin.last k) :
-        t₁.subst (Fin.append Subst.id xs₀) := by
-      have h := hxs (Fin.last k)
-      simp at h
-      exact h
-    have hlam : E[Γ ++ Δ₀] ⊢ .lam t₁ e : .forallE t₁ t :=
-      .lamDF ht₁ ht ht he he
-    have hfun := ih hΔ hprefix hlam
-    have hid : E[Γ] ⊢ Subst.id ⊣ Γ := fun v => by
-      rw [Expr.subst_id]
-      exact hΓ.var v
-    have hσ := SubstWF.append hid hprefix
-    have ht₁σ := ht₁.substitution hσ
-    have hΔt₁ : TeleWF E (fun _ => True) (Γ ++ Δ₀) #t[t₁] :=
-      .snoc .nil ⟨u₁, trivial, ht₁⟩
-    have hσlift := hσ.liftN hΔt₁
-    have htσ := ht.substitution hσlift
-    have he₀ := he.substitution hσlift
-    have hresult := htσ.inst_congr hlast
-    have heresult := he₀.inst_congr hlast
-    have happ := Defeq.appDF ht₁σ htσ hfun hlast hresult
-    have hbeta := Defeq.beta ht₁σ htσ he₀ hlast hresult heresult
+    have hlast := hxs (Fin.last k)
+    simp at hlast
+    have hfun := ih hΔ hprefix (.lamDF ht₁ ht ht he he)
+    have hσ := SubstWF.append (SubstWF.id hΓ) hprefix
+    have hbeta := (he.substitution (hσ.lift ⟨u₁, ht₁⟩)).beta_inst hlast
+    rw [Expr.subst, Expr.subst] at hfun
     rw [Expr.apps_last]
-    simpa! [xs₀, Ctx.lam, Expr.inst_subst_lift,
-      Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using happ.trans hbeta
+    simpa! [xs₀, Ctx.lam, Expr.inst_subst_lift, Subst.extend, ← Fin.append_snoc,
+      ← Fin.init_def] using (hfun.app hlast).trans hbeta
 
 theorem TeleWF.ofTypes {k : Nat} {ts : Fin k → Expr ζ ℓ n}
     (hts : ∀ i, ∃ u, P u ∧ E[Γ] ⊢ ts i : .sort u) :

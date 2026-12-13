@@ -72,7 +72,7 @@ initialize registerBuiltinAttribute {
         functors.add (head, decl) kind
 }
 
-def findFunctor (category source target type : Expr) : MetaM Expr := do
+def findFunctor? (category source target type : Expr) : MetaM (Option Expr) := do
   let type ← whnf type
   let candidates := type.getAppFn.constName?.bind (functors.getState (← getEnv)).find? |>.getD #[]
   let mut found : Option Expr := none
@@ -91,9 +91,7 @@ def findFunctor (category source target type : Expr) : MetaM Expr := do
       if found.isSome then
         throwError "derive_functor: ambiguous field functor for {type}"
       found := some f
-  let some f := found |
-    throwError "derive_functor: no registered functor for field type {type}"
-  return f
+  return found
 
 partial def mapField (name : Name) (param : Nat) (recur category source target f value : Expr) :
     MetaM Expr := do
@@ -110,13 +108,14 @@ partial def mapField (name : Name) (param : Nat) (recur category source target f
     let args := type.getAppArgs
     let next := args[param]!
     let (target, f) ← if ← isDefEq next source then pure (target, f) else do
-      let shift ← findFunctor category source target next
+      let some shift ← findFunctor? category source target next |
+        throwError "derive_functor: no registered functor for recursive index {next}"
       unless ← isDefEq (← inferType shift).getAppArgs[3]! category do
         throwError "derive_functor: recursive indices require an endofunctor"
       pure (← functorApp ``CategoryTheory.Functor.obj shift #[some target],
         ← withTransparency .instances <| whnf (← functorApp ``CategoryTheory.Functor.map shift #[none, none, some f]))
     return mkAppN recur (#[next, target, f] ++ args.eraseIdx! param |>.push value)
-  if let some functor ← observing? (findFunctor category source target type) then
+  if let some functor ← findFunctor? category source target type then
     let map ← functorApp ``CategoryTheory.Functor.map functor #[none, none, some f]
     let hom ← mkAppM ``CategoryTheory.ConcreteCategory.hom #[map]
     let fn ← mkAppM ``DFunLike.coe #[hom]
@@ -182,12 +181,14 @@ def transportSimps : MetaM Simp.Context := do
   Simp.mkContext (config := { failIfUnchanged := false })
     (simpTheorems := #[theorems]) (congrTheorems := ← getSimpCongrTheorems)
 
+def applyExact (goal : MVarId) (proof : Expr) : MetaM Bool :=
+  commitWhen (return (← observing? (goal.apply proof)) matches some [])
+
 def close (goal : MVarId) : MetaM Bool := do
   let (_, goal) ← goal.intros
   goal.withContext do
     for h in ← getLocalHyps do
-      if ← commitWhen (return (← observing? (goal.apply h)) matches some []) then
-        return true
+      if ← applyExact goal h then return true
     return false
 
 def carry (simps : Simp.Context) (goal : MVarId) : MetaM Unit := do
@@ -206,23 +207,41 @@ def carry (simps : Simp.Context) (goal : MVarId) : MetaM Unit := do
   if ← attempt simplified then return
   throwError "derive_functor: no hypothesis or transport proves{indentExpr (← simplified.getType)}"
 
-def deriveMap (info : InductiveVal) (name : Name) (param : Nat) (source : Expr)
-    (args : Array Expr) (category : Expr) : TermElabM Expr := do
+def deriveTransport (info : InductiveVal) (name : Name) (type : Expr) : TermElabM Expr := do
+  let proof ← mkFreshExprSyntheticOpaqueMVar type
+  let (binders, goal) ← proof.mvarId!.intros
+  let simps ← transportSimps
+  let branches ← goal.induction binders.back! (mkRecName info.name)
+  for branch in branches, ctorName in info.ctors.toArray do
+    let (_, goal) ← branch.mvarId.intros
+    let ctor ← mkConstWithFreshMVarLevels ctorName
+    let premises ← match ← observing? (goal.apply ctor) with
+      | some premises => pure premises
+      | none =>
+        let some (_, simplified) := (← simpGoal goal simps).1 | pure []
+        simplified.apply ctor
+    for premise in premises do
+      unless ← premise.isAssigned do carry simps premise
+  addDecl (.thmDecl { name, levelParams := info.levelParams, type, value := ← instantiateMVars proof })
+  transports.add name .global
+  return mkConst name (info.levelParams.map Level.param)
+
+def deriveMap (info : InductiveVal) (name : Name) (param : Nat) (args : Array Expr)
+    (category : Expr) (carried : Bool) : TermElabM Expr := do
+  let source := args[param]!
   let levels := info.levelParams.map Level.param
   withLocalDecl `target .implicit (← inferType source) fun target => do
-    let homType ← hom category source target
-    withLocalDeclD `f homType fun f => do
+    withLocalDeclD `f (← hom category source target) fun f => do
+      let mapArgs (recur source target f : Expr) (xs : Array Expr) :=
+        xs.mapM fun a => do
+          if a == source then return target
+          mapField info.name param recur category source target f a
       let input := mkAppN (mkConst info.name levels) args
-      let outArgs ← args.mapIdxM fun i a => do
-        if i == param then pure target
-        else if source.occurs (← inferType a) then
-          mapField info.name param (mkConst name levels) category source target f a
-        else pure a
-      let output := mkAppN (mkConst info.name levels) outArgs
-      let rest := args.eraseIdx! param
-      let outer := #[source, target, f]
-      withImplicitBinderInfos (← rest.filterM fun x => return !(← x.fvarId!.getBinderInfo).isInstImplicit) do
-        let mapType ← mkForallFVars (outer ++ rest) (← mkArrow input output)
+      let output := mkAppN input.getAppFn (← mapArgs (mkConst name levels) source target f args)
+      let binders := #[source, target, f] ++ args.eraseIdx! param
+      withImplicitBinderInfos (← args.filterM fun x => return !(← x.fvarId!.getBinderInfo).isInstImplicit) do
+        let mapType ← mkForallFVars binders (← mkArrow input output)
+        if carried then return ← deriveTransport info name mapType
         withDeclName name <| withAuxDecl `map mapType name fun recur => do
           withLocalDeclD `x input fun x => do
             let indices := args.extract info.numParams args.size
@@ -233,15 +252,9 @@ def deriveMap (info : InductiveVal) (name : Name) (param : Nat) (source : Expr)
                 throwError "derive_functor: constructor result must have a variable in the selected position"
               withLocalDecl `target .implicit (← inferType source) fun target₂ => do
                 withLocalDeclD `f (← hom category source target₂) fun f₂ => do
-                  let params ← (result.getAppArgs.extract 0 info.numParams).mapM fun a => do
-                    if a == source then pure target₂
-                    else if source.occurs (← inferType a) then
-                      mapField info.name param recur category source target₂ f₂ a
-                    else pure (a.replaceFVar source target₂)
-                  let fields ← fields.mapM fun field => do
-                    if field == source then pure target₂ else
-                      mapField info.name param recur category source target₂ f₂ field
-                  mkLambdaFVars #[target₂, f₂] (mkAppN (mkConst ctor levels) (params ++ fields))
+                  let params := result.getAppArgs.extract 0 info.numParams
+                  let xs ← mapArgs recur source target₂ f₂ (params ++ fields)
+                  mkLambdaFVars #[target₂, f₂] (mkAppN (mkConst ctor levels) xs)
             let body ← if isStructure (← getEnv) info.name then do
               let ctor ← getConstInfoCtor info.ctors.head!
               rebuild ctor.name ((Array.range ctor.numFields).map (mkProj info.name · x)) input
@@ -252,7 +265,7 @@ def deriveMap (info : InductiveVal) (name : Name) (param : Nat) (source : Expr)
             let attr ← `(attr| implicit_reducible)
             let simpAttr : Attribute := { name := `simp, stx := ← `(attr| simp) }
             let value ← addDefinition info name mapType
-              (← mkLambdaFVars (outer ++ rest |>.push x) body)
+              (← mkLambdaFVars (binders.push x) body)
               (if info.isRec then #[simpAttr] else
                 #[{ name := `implicit_reducible, stx := attr }]) info.isRec
             maps.add name .global
@@ -286,8 +299,7 @@ partial def proveLaw (goal : MVarId) (category source target : Expr) (law : Name
   else pure (some goal)
   let some goal := goal? | return
   for ih in ihs do
-    if (← observing? do
-      let [] ← goal.apply ih | failure).isSome then return
+    if ← applyExact goal ih then return
   let some (type, lhs, rhs) := (← goal.getType).eq? |
     throwError "derive_functor: expected an equality"
   let type ← whnf type
@@ -296,13 +308,13 @@ partial def proveLaw (goal : MVarId) (category source target : Expr) (law : Name
     let (_, goal) ← goal.intro1P
     proveLaw goal category source target law ihs simps
     return
-  if (← observing? do
-    let f ← findFunctor category target source type
-    let proof := mkAppN (← mkConstWithFreshMVarLevels law) ((← inferType f).getAppArgs.push f)
+  if let some f ← findFunctor? category target source type then
+    let args := (← inferType f).getAppArgs.push f
+    let proof := mkAppN (← mkConstWithFreshMVarLevels law) args
     check proof
-    let (args, binders, _) ← forallMetaTelescope (← inferType proof)
-    synthAppInstances `derive_functor goal args binders true false
-    let [] ← goal.apply (mkAppN proof args) | failure).isSome then return
+    let (xs, bis, _) ← forallMetaTelescope (← inferType proof)
+    synthAppInstances `derive_functor goal xs bis true false
+    if ← applyExact goal (mkAppN proof xs) then return
   let lhs ← whnf lhs
   let rhs ← whnf rhs
   unless lhs.getAppFn == rhs.getAppFn && (← isConstructorApp lhs) do
@@ -355,88 +367,26 @@ def derive (family expected category map : Expr) : TermElabM Expr := do
       intro x
       derive_functor_law x X Z CategoryTheory.Functor.map_comp_apply ($category) [Y, Z])) (some expected)
 
-/-- Rebind the telescope with the selected parameter replaced -/
-partial def withSubstitutedTelescope {α : Type} (args : Array Expr) (param : Nat) (source : Expr)
-    (k : Array Expr → TermElabM α) : TermElabM α :=
-  let rec go (i : Nat) (substituted : Array Expr) : TermElabM α := do
-    if h : i < args.size then
-      if i == param then go (i + 1) (substituted.push source)
-      else
-        let arg := args[i]
-        let type := (← inferType arg).replaceFVars (args.extract 0 i) substituted
-        withLocalDecl (← arg.fvarId!.getUserName) (← arg.fvarId!.getBinderInfo) type fun x =>
-          go (i + 1) (substituted.push x)
-    else k substituted
-  go 0 #[]
-
-/-- Derive the map of a family whose indices change -/
-def deriveTransport (info : InductiveVal) (name : Name) (param : Nat) (source : Expr)
-    (args : Array Expr) (category : Expr) : TermElabM Unit := do
-  let levels := info.levelParams.map Level.param
-  withLocalDecl `target .implicit (← inferType source) fun target => do
-    withLocalDeclD `f (← hom category source target) fun f => do
-      let input := mkAppN (mkConst info.name levels) args
-      let outArgs ← args.mapIdxM fun i a => do
-        if i == param then pure target
-        else if source.occurs (← inferType a) then
-          mapField info.name param (mkConst name levels) category source target f a
-        else pure a
-      let output := mkAppN (mkConst info.name levels) outArgs
-      let rest := args.eraseIdx! param
-      withImplicitBinderInfos (← rest.filterM fun x =>
-          return !(← x.fvarId!.getBinderInfo).isInstImplicit) do
-        let type ← mkForallFVars (#[source, target, f] ++ rest) (← mkArrow input output)
-        let proof ← mkFreshExprSyntheticOpaqueMVar type
-        let (binders, goal) ← proof.mvarId!.intros
-        let simps ← transportSimps
-        let branches ← goal.induction binders.back! (mkRecName info.name)
-        for branch in branches, ctorName in info.ctors.toArray do
-          let (_, goal) ← branch.mvarId.intros
-          let ctor ← mkConstWithFreshMVarLevels ctorName
-          let premises ← match ← observing? (goal.apply ctor) with
-            | some premises => pure premises
-            | none =>
-              let some (_, simplified) := (← simpGoal goal simps).1 | pure []
-              simplified.apply ctor
-          premises.forM fun premise => do
-            unless ← premise.isAssigned do carry simps premise
-        addDecl (.thmDecl {
-          name
-          levelParams := info.levelParams
-          type
-          value := ← instantiateMVars proof })
-
-/-- Derive at one parameter with others constant -/
 def deriveAt (info : InductiveVal) (args : Array Expr) (param : Nat)
     (mapName functorName : Name) (category? : Option Expr) : TermElabM Unit := do
-  let parameter := args[param]!
-  let carried ← (args.eraseIdx! param).anyM fun arg => return parameter.occurs (← inferType arg)
-  let domain ← inferType parameter
-  withLocalDecl `source .implicit domain fun source => do
-    if carried then
-      let category ← match category? with
-        | some category => pure category
-        | none => do
-          let category ← synthInstance (mkApp (mkConst ``CategoryTheory.Category
-            [← mkFreshLevelMVar, ← getDecLevel domain]) domain)
-          instantiateMVars category
-      withSubstitutedTelescope args param source fun args =>
-        deriveTransport info mapName param source args category
-      transports.add mapName .global
-      return
-    let args := args.set! param source
-    let family ← mkLambdaFVars #[source]
-      (mkAppN (mkConst info.name (info.levelParams.map Level.param)) args)
-    let codomain ← forallTelescope (← inferType family) fun _ type => pure type
-    let type ← mkAppOptM ``CategoryTheory.Functor #[some domain, category?, some codomain, none]
-    let category := type.getAppArgs[1]!
-    let map ← deriveMap info mapName param source
-      args category
+  let source := args[param]!
+  let domain ← inferType source
+  let params := args.eraseIdx! param
+  let carried ← params.anyM fun arg => return source.occurs (← inferType arg)
+  let category ← match category? with
+    | some category => pure category
+    | none => synthInstance (mkApp (mkConst ``CategoryTheory.Category
+        [← mkFreshLevelMVar, ← getDecLevel domain]) domain)
+  withLCtx' ((← getLCtx).setUserName source.fvarId! `source) do
+    let map ← deriveMap info mapName param args category carried
+    if carried then return
+    let input := mkAppN (mkConst info.name (info.levelParams.map Level.param)) args
+    let family ← mkLambdaFVars #[source] input
+    let type ← mkAppOptM ``CategoryTheory.Functor #[some domain, some category, some (← inferType input), none]
     let value ← withDeclName functorName do
       let value ← derive family type category map
       synthesizeSyntheticMVarsNoPostponing
       instantiateMVars value
-    let params := args.eraseIdx! param
     discard <| addDefinition info functorName
       (← mkForallFVars params type) (← mkLambdaFVars params value)
       #[{ name := `reducible, stx := ← `(attr| reducible) },

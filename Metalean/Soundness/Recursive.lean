@@ -81,7 +81,7 @@ theorem recursive_agrees
     (ei : ∀ i, eval E Δ (is i) σ ρ = eval E Δ (is i) τ ρ)
     (ea : eval E Δ a σ ρ = eval E Δ a τ ρ) :
     eval E Δ (.recr η s ls l ps ms cs is a) σ ρ = eval E Δ (.recr η s ls l ps ms cs is a) τ ρ := by
-  have ht := (hE.entryWF η).block.motiveResult_congr hw hp hm hi ha
+  have ht := Inductive.motiveResult_congr (hm s) hi ha
   have h := Defeq.recrDF hal hp hm hc hi ha ht
   have en := name_eq (.ofDefEq (ht.substitution_congr hw e)) (h.substitution_congr hw e)
   have d := motive_agrees hE hw e hp hi ha hf (em s) ei ea
@@ -113,7 +113,7 @@ theorem ih_agrees {k r : Nat} {Ξ : Ctx ζ ι.nlevels 0 (ι.nparams + k)}
   have hΓ := ((h.tele.instLevel (Q := fun _ => True) ls fun _ => trivial).substitution hψ).appendCtxWF hw
   have hi := (h.instantiatedIndices he · hψ)
   have p := Inductive.paramsWkN (Θ := F.instantiatedTelescope ls ψ) hp
-  have b := Ctx.pi_applyBound hΓ (Defeq.indDF p hi) ha
+  have b := Ctx.pi_applyBound hΓ ha
   refine lam_agree v e j.1 _ ?_ hy hy'
   intro ts xs w d
   refine recursive_agrees (t := t) hE hΓ d hal p (Inductive.motivesWkN hm)
@@ -157,7 +157,7 @@ theorem rhs_agrees {c : Fin (ι.nctors s)} {fs : Fin (ι.ctors s c).nfields → 
       ((hb.ctors s c).recursive i) (j.recursive ls i) hψ he (hg i) d (eg i) v hy (by
         rw [hy, Fin.append_comp _ _ (fun t => eval E Δ t σ ρ),
           Fin.append_comp _ _ (fun t => eval E Δ t τ ρ), funext ep, funext ef])
-  have hhs (i) := ((hb.ctors s c).recursive i).iotaIH (σ := Fin.append ps fs) hb rfl hal he hw hp hm hc hψ (hg i)
+  have hhs (i) := ((hb.ctors s c).recursive i).iotaIH (σ := Fin.append ps fs) rfl hal he hw hp hm hc hψ (hg i)
   have hsub : E[Γ] ⊢ (ι.ctors s c).caseSubst fs gs hs ⊣
       Γ ++ (E.get η).block.caseTele η ls ps ms s c :=
     Ctor.forall_caseSubst (motive := fun _ a A => E[Γ] ⊢ a : A) hw.var hf hg hhs

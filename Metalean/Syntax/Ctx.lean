@@ -60,29 +60,47 @@ def substN (σ : Subst ζ ℓ m n) : (k : Nat) →
       | snoc k Δ t ih =>
         exact congrArg₂ Tele.snoc ih ((Subst.shift k ⋙ Subst.functor ζ ℓ).map_comp_apply σ₁ σ₂ t) }
 
-@[reducible] def substFunctor₂ (a b : Nat) : @Functor Nat (Subst.category ζ ℓ) Type _ :=
-  letI := Subst.category ζ ℓ
-  { __ := (substFunctor a ⊗ (Subst.shift a ⋙ substFunctor b)).copyObj
-      (fun n => Ctx ζ ℓ n (n + a + b))
-      (fun n => Tele.appendIso (Nat.le_add_right n a) b)
-    obj n := Ctx ζ ℓ n (n + a + b) }
+inductive Lifts (σ : Subst ζ ℓ m n) :
+    {a b : Nat} → Ctx ζ ℓ m a → Ctx ζ ℓ n b → Subst ζ ℓ a b → Prop where
+  | nil : Lifts σ .nil .nil σ
+  | snoc {a b : Nat} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : Ctx ζ ℓ n b} {τ : Subst ζ ℓ a b}
+    {t : Expr ζ ℓ a} :
+    Lifts σ Δ₁ Δ₂ τ → Lifts σ (Δ₁.snoc t) (Δ₂.snoc (t.subst τ)) τ.lift
 
-def substN₂ (σ : Subst ζ ℓ m n) (a b : Nat) :
-    Ctx ζ ℓ m (m + a + b) → Ctx ζ ℓ n (n + a + b) :=
-  letI := Subst.category ζ ℓ
-  (substFunctor₂ a b).map σ
+namespace Lifts
 
-@[reducible] def substFunctor₃ (a b k : Nat) : @Functor Nat (Subst.category ζ ℓ) Type _ :=
-  letI := Subst.category ζ ℓ
-  { __ := (substFunctor₂ a b ⊗ (Subst.shift a ⋙ Subst.shift b ⋙ substFunctor k)).copyObj
-      (fun n => Ctx ζ ℓ n (n + a + b + k))
-      (fun n => Tele.appendIso ((Nat.le_add_right n a).trans (Nat.le_add_right _ b)) k)
-    obj n := Ctx ζ ℓ n (n + a + b + k) }
+variable {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : Ctx ζ ℓ n b} {τ : Subst ζ ℓ a b}
 
-def substN₃ (σ : Subst ζ ℓ m n) (a b k : Nat) :
-    Ctx ζ ℓ m (m + a + b + k) → Ctx ζ ℓ n (n + a + b + k) :=
-  letI := Subst.category ζ ℓ
-  (substFunctor₃ a b k).map σ
+theorem substN {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {Θ : Ctx ζ ℓ n (n + k)}
+    (h : Δ.substN σ k = Θ) :
+    Lifts σ Δ Θ (σ.liftN k) := by
+  subst Θ
+  induction Δ using Tele.addInduction with
+  | nil => exact .nil
+  | snoc k Δ t ih => exact .snoc ih
+
+theorem append {Θ₁ : Ctx ζ ℓ a p} {Θ₂ : Ctx ζ ℓ b d} {υ : Subst ζ ℓ p d}
+    (hΔ : Lifts σ Δ₁ Δ₂ τ) (hΘ : Lifts τ Θ₁ Θ₂ υ) :
+    Lifts σ (Δ₁ ++ Θ₁) (Δ₂ ++ Θ₂) υ := by
+  induction hΘ with
+  | nil => exact hΔ
+  | snoc _ ih => exact .snoc ih
+
+theorem foldr (h : Lifts σ Δ₁ Δ₂ τ)
+    (α : letI := Subst.category ζ ℓ; Subst.functor ζ ℓ ⊗ (Subst.shift 1 ⋙ Subst.functor ζ ℓ) ⟶ Subst.functor ζ ℓ)
+    (e : Expr ζ ℓ a) :
+    letI := Subst.category ζ ℓ
+    (Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e Δ₁).subst σ =
+      Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) (e.subst τ) Δ₂ := by
+  let _ := Subst.category ζ ℓ
+  induction h with
+  | nil => rfl
+  | @snoc a b Δ₁ Δ₂ τ t _ ih =>
+    exact (ih (α.app a ⟨t, e⟩)).trans
+      (congrArg (fun e => Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e Δ₂)
+        (α.naturality_apply τ ⟨t, e⟩).symm)
+
+end Lifts
 
 abbrev nil : Ctx ζ ℓ a a := #t[]
 
@@ -190,62 +208,7 @@ def proj : {k : Nat} → (f : Fin k) → Ctx ζ ℓ a (a + k) → Expr ζ ℓ (a
     naturality := by
       intro m n σ
       ext ⟨Δ, e⟩
-      induction Δ using Tele.addInduction with
-      | nil => rfl
-      | snoc k Δ t ih =>
-        exact (congrArg
-          (fun e => Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e (substN σ k Δ))
-          (α.naturality_apply ((Subst.shift k).map σ) ⟨t, e⟩)).trans (ih (α.app _ ⟨t, e⟩)) }
-
-@[reducible] def foldSubstHom₂
-    (α : letI := Subst.category ζ ℓ; Subst.functor ζ ℓ ⊗ (Subst.shift 1 ⋙ Subst.functor ζ ℓ) ⟶ Subst.functor ζ ℓ)
-    (a b : Nat) :
-    letI := Subst.category ζ ℓ
-    substFunctor₂ a b ⊗ (Subst.shift a ⋙ Subst.shift b ⋙ Subst.functor ζ ℓ) ⟶ Subst.functor ζ ℓ := by
-  letI := Subst.category ζ ℓ
-  let β :=
-    ((substFunctor a ⊗ (Subst.shift a ⋙ substFunctor b)).isoCopyObj
-      (fun n => Ctx ζ ℓ n (n + a + b))
-      (fun n => Tele.appendIso (Nat.le_add_right n a) b)).inv ▷
-        (Subst.shift a ⋙ Subst.shift b ⋙ Subst.functor ζ ℓ) ≫
-      (α_ _ _ _).hom ≫
-      substFunctor a ◁ Functor.whiskerLeft (Subst.shift a) (foldSubstHom α b) ≫
-      foldSubstHom α a
-  have h (n) : β.app n = ↾fun ⟨Δ, e⟩ => Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e Δ := by
-    ext ⟨Δ, e⟩
-    let parts := Tele.split (Nat.le_add_right n a) b Δ
-    exact (Tele.foldr_append (fun {d} t e => α.app d ⟨t, e⟩) e parts.1 parts.2).symm.trans
-      (congrArg (Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e) (Tele.append_split (Nat.le_add_right n a) Δ))
-  exact
-    { app _ := ↾fun ⟨Δ, e⟩ => Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e Δ
-      naturality X Y σ :=
-        (congr(_ ≫ $((h Y).symm))).trans ((β.naturality σ).trans congr($(h X) ≫ _)) }
-
-@[reducible] def foldSubstHom₃
-    (α : letI := Subst.category ζ ℓ; Subst.functor ζ ℓ ⊗ (Subst.shift 1 ⋙ Subst.functor ζ ℓ) ⟶ Subst.functor ζ ℓ)
-    (a b k : Nat) :
-    letI := Subst.category ζ ℓ
-    substFunctor₃ a b k ⊗ (Subst.shift a ⋙ Subst.shift b ⋙ Subst.shift k ⋙ Subst.functor ζ ℓ) ⟶
-      Subst.functor ζ ℓ := by
-  letI := Subst.category ζ ℓ
-  let β :=
-    ((substFunctor₂ a b ⊗ (Subst.shift a ⋙ Subst.shift b ⋙ substFunctor k)).isoCopyObj
-      (fun n => Ctx ζ ℓ n (n + a + b + k))
-      (fun n => Tele.appendIso ((Nat.le_add_right n a).trans (Nat.le_add_right _ b)) k)).inv ▷
-        (Subst.shift a ⋙ Subst.shift b ⋙ Subst.shift k ⋙ Subst.functor ζ ℓ) ≫
-      (α_ _ _ _).hom ≫
-      substFunctor₂ a b ◁ Functor.whiskerLeft (Subst.shift a ⋙ Subst.shift b) (foldSubstHom α k) ≫
-      foldSubstHom₂ α a b
-  have h (n) : β.app n = ↾fun ⟨Δ, e⟩ => Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e Δ := by
-    ext ⟨Δ, e⟩
-    let parts := Tele.split ((Nat.le_add_right n a).trans (Nat.le_add_right _ b)) k Δ
-    exact (Tele.foldr_append (fun {d} t e => α.app d ⟨t, e⟩) e parts.1 parts.2).symm.trans
-      (congrArg (Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e)
-        (Tele.append_split ((Nat.le_add_right n a).trans (Nat.le_add_right _ b)) Δ))
-  exact
-    { app _ := ↾fun ⟨Δ, e⟩ => Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e Δ
-      naturality X Y σ :=
-        (congr(_ ≫ $((h Y).symm))).trans ((β.naturality σ).trans congr($(h X) ≫ _)) }
+      exact ((Lifts.substN (σ := σ) (Δ := Δ) rfl).foldr α e).symm }
 
 abbrev pi : Expr ζ ℓ n → Ctx ζ ℓ a n → Expr ζ ℓ a := Tele.foldr Expr.forallE
 abbrev lam : Expr ζ ℓ n → Ctx ζ ℓ a n → Expr ζ ℓ a := Tele.foldr Expr.lam
