@@ -24,8 +24,6 @@ noncomputable def Env.Model.addQuotient {pre : Env ζ}
   have heq : Eq.Sem m.atoms ηeq :=
     have .quot hblock := hwf
     Eq.Sem.of_model m hblock
-  let equality : Level 0 → ZFSet → ZFSet → ZFSet → ZFSet :=
-    fun l α x y => m.atoms (.ind ηeq ⟨0, by decide⟩ (fun _ => l) ![α, x] ![y])
   let fresh : Atom (.snoc ζ .quot) 0 → ZFSet.{u}
     | .quot .here l a r => quotientCarrier (l.eval ![]) a r
     | .quotMk .here l a r x => quotientMk (l.eval ![]) a r x
@@ -33,18 +31,10 @@ noncomputable def Env.Model.addQuotient {pre : Env ζ}
       quotientLiftResult (l₁.eval ![]) (l₂.eval ![]) fn c
     | .quotInd .here _ _ _ _ _ _ => proof
     | _ => ∅
-  have hatoms := atomBelow.map m.atoms fresh
-  have hseparates (l) : EqualitySeparates (l.eval ![]) (equality l) := by
-    simpa [equality] using heq.separates l
-  have hequality (u b x y) : atomBelow m.atoms fresh
-        (.ind (pre.snoc (.quot ηeq) |>.get .here).eqHead
-          ⟨0, by decide⟩ (fun _ => u) ![b, x] ![y])
-      = equality u b x y :=
-    congrFun hatoms (.ind ηeq ⟨0, by decide⟩ (fun _ => u) ![b, x] ![y])
-  refine m.snoc fresh (.quot (Quot.RulesSound.ofValues .here equality
-    hseparates hequality ?_ ?_ ?_ ?_))
-  all_goals intros
-  all_goals simp! [atomBelow, fresh, Head.unstep]
+  refine m.snoc fresh (.quot ⟨?_, ?_, ?_, ?_, ?_⟩)
+  · intro l
+    exact heq.separates l
+  all_goals intros; simp! [atomBelow, fresh, Head.unstep]
 
 inductive IsAxiom : {ζ : Sigs} → {sig : Sig} → Entry ζ sig → Prop
   | intro {ζ : Sigs} {ℓ : Nat} (t : Expr ζ ℓ 0) : IsAxiom (.axiom t)

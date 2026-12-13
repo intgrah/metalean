@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Environment.Inductive.Model
+public import Metalean.SetSemantics.Environment.Inductive.Rules.EtaStruct
 public import Metalean.SetSemantics.Environment.Quotient
 public import Metalean.Typing.InstLevel
 
@@ -18,6 +18,41 @@ namespace Metalean
 open CategoryTheory ZFSet
 
 variable {ζ : Sigs}
+
+inductive Inductive.Sound (E : Env ζ) (ε : Atom ζ 0 → ZFSet.{u}) {ι : IndSig}
+    (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level 0) : Prop where
+  | intro {ζ₀ : Sigs} {E₀ : Env ζ₀} {I : Inductive ζ₀ ι}
+    (pre : E₀.as ⟶ E.as) (model : StrongInductiveModel.{u} E₀ I ls) :
+    AtomsMap pre.sigs model.atoms ε →
+    (E.get η).block = I.map pre.sigs →
+    (∀ s ps is, ε (.ind η s ls ps is) = model.sortValue s ps is) →
+    (∀ s c ps fs gs, ε (.ctor η s c ls ps fs gs) = model.ctorResult s c ps fs gs) →
+    (∀ s l ps ms cs is a, ε (.recr η s ls l ps ms cs is a) =
+      model.recLeaf s (RecSlots.mk ps ms cs is a)) →
+    Inductive.Sound E ε η ls
+
+theorem Inductive.Sound.map {ζ₂ : Sigs} {E : Env ζ} {E₂ : Env ζ₂}
+    {ε : Atom ζ 0 → ZFSet.{u}} {ε₂ : Atom ζ₂ 0 → ZFSet.{u}}
+    {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
+    (h : Inductive.Sound E ε η ls) (pre : E.as ⟶ E₂.as) (ha : AtomsMap pre.sigs ε ε₂) :
+    Inductive.Sound E₂ ε₂ (η.map pre.sigs) ls := by
+  have .intro p model hε hb hs hc hu := h
+  refine .intro (p ≫ pre) model ?_ ?_
+    (fun s ps is => (congrFun ha (.ind η s ls ps is)).trans (hs s ps is))
+    (fun s c ps fs gs => (congrFun ha (.ctor η s c ls ps fs gs)).trans (hc s c ps fs gs))
+    (fun s l ps ms cs is a =>
+      (congrFun ha (.recr η s ls l ps ms cs is a)).trans (hu s l ps ms cs is a))
+  · simpa [dsimp% Env.forget.map_comp p pre] using hε.trans ha
+  · rw [dsimp% (Env.lookup _).naturality_apply pre η, Entry.block_map, hb]
+    exact ((Env.forget ⋙ Inductive.functor ι).map_comp_apply p pre _).symm
+
+theorem Inductive.Sound.rules {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
+    {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
+    (h : Inductive.Sound E ε η ls) :
+    Inductive.SemRules ε ![] (E.get η).block η ls := by
+  have .intro pre model hε hb hs hc hu := h
+  rw [hb]
+  exact model.semRules pre hε hs hc hu
 
 def atomBelow {sig : Sig} (previous : Atom ζ 0 → ZFSet.{u}) :
     (Atom (.snoc ζ sig) 0 → ZFSet.{u}) →
@@ -39,9 +74,7 @@ inductive Entry.Sound (pre : Env ζ) : {sig : Sig} → Entry ζ sig →
     (unfolds : ∀ ls, ε (.const .here ls) = ε[![]]⟦(value.map (.step .refl)){ls}⟧) :
     Sound pre (.def type value) ε
   | inductive {ι : IndSig} {block : Inductive ζ ι} {ε}
-    (sound : ∀ ls, ∃ w : InductiveModel.{u} ι,
-      w.Sound (pre.snoc (.inductive block)) ε
-        (block.map (.step .refl)) .here ls) :
+    (sound : ∀ ls, Inductive.Sound (pre.snoc (.inductive block)) ε .here ls) :
     Sound pre (.inductive block) ε
   | quot {eqHead : Head ζ (.inductive Eq.sig)} {ε}
     (sound : Quot.RulesSound (pre.snoc (.quot eqHead)) ε .here) :
@@ -73,98 +106,92 @@ def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
     (h : Entry.Sound pre entry (atomBelow m.atoms fresh)) : Model.{u} (pre.snoc entry) :=
   ⟨atomBelow m.atoms fresh, .snoc m.sound h⟩
 
-theorem Env.Sound.constMem {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}} (h : Env.Sound E ε)
-    {kind : ConstKind} {nlevels : Nat} (η : Head ζ (.const kind nlevels))
+namespace Env.Sound
+
+variable {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}} (h : Env.Sound E ε)
+
+include h
+
+theorem lookup {sig : Sig} (η : Head ζ sig) :
+    ∃ (ζ₁ : Sigs) (E₁ : Env ζ₁) (entry : Entry ζ₁ sig)
+      (ε₁ : Atom (ζ₁.snoc sig) 0 → ZFSet.{u}) (pre : (E₁.snoc entry).as ⟶ E.as),
+      η = Head.map pre.sigs .here ∧ AtomsMap pre.sigs ε₁ ε ∧ Entry.Sound E₁ entry ε₁ := by
+  induction h with
+  | nil => nomatch η
+  | @snoc ζ sig pre entry ε fresh _ latest ih =>
+    cases η with
+    | here =>
+      refine ⟨_, pre, entry, _, .refl, rfl, ?_, latest⟩
+      funext a
+      exact congrArg _ ((Atom.functor 0).map_id_apply _ a)
+    | there η =>
+      obtain ⟨_, E₁, e, ε₁, p, rfl, ha, he⟩ := ih η
+      exact ⟨_, E₁, e, ε₁, .step p, rfl, ha.trans (atomBelow.map ε fresh), he⟩
+
+theorem constMem {kind : ConstKind} {nlevels : Nat} (η : Head ζ (.const kind nlevels))
     (ls : Fin nlevels → Level 0) :
     ε (.const η ls) ∈ ε[![]]⟦(E.get η).constType{ls}⟧ := by
-  induction h with
-  | nil => nomatch η
-  | @snoc ζ sig pre entry ε fresh previous latest ih =>
-    cases η with
-    | here =>
-      cases latest with
-      | «axiom» hmem => exact hmem ls
-      | «opaque» hmem => exact hmem ls
-      | «def» hmem _ => exact hmem ls
-    | there η =>
-      let step : pre.as ⟶ (pre.snoc entry).as := .step .refl
-      have hatoms : AtomsMap step.sigs ε (atomBelow ε fresh) := atomBelow.map ε fresh
-      change ε (.const η ls) ∈
-        (atomBelow ε fresh)[![]]⟦((pre.get η).map step.sigs).constType{ls}⟧
-      rw [show ((pre.get η).map step.sigs).constType = (pre.get η).constType.map step.sigs from
-        (Entry.constTypeNatTrans _ _).naturality_apply step.sigs (pre.get η),
-        ← Expr.map_instL, Expr.denote_map _ hatoms]
-      exact ih η
+  obtain ⟨_, _, _, ε₁, p, rfl, ha, he⟩ := h.lookup η
+  rw [Env.get_map p, dsimp% (Entry.constTypeNatTrans _ _).naturality_apply p.sigs _,
+    ← Expr.map_instL, Expr.denote_map _ ha,
+    show ε (.const (.map p.sigs .here) ls) = ε₁ (.const .here ls) from congrFun ha (.const .here ls)]
+  cases he with
+  | «axiom» hm | «opaque» hm | «def» hm _ => exact hm ls
 
-theorem Env.Sound.defEq {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}} (h : Env.Sound E ε)
-    {nlevels : Nat} (η : Head ζ (.const .def nlevels)) (ls : Fin nlevels → Level 0) :
+theorem defEq {nlevels : Nat} (η : Head ζ (.const .def nlevels)) (ls : Fin nlevels → Level 0) :
     ε (.const η ls) = ε[![]]⟦(E.get η).defValue{ls}⟧ := by
-  induction h with
-  | nil => nomatch η
-  | @snoc ζ sig pre entry ε fresh previous latest ih =>
-    cases η with
-    | here =>
-      have .def _ hunfolds := latest
-      exact hunfolds ls
-    | there η =>
-      let step : pre.as ⟶ (pre.snoc entry).as := .step .refl
-      have hatoms : AtomsMap step.sigs ε (atomBelow ε fresh) := atomBelow.map ε fresh
-      change ε (.const η ls) =
-        (atomBelow ε fresh)[![]]⟦((pre.get η).map step.sigs).defValue{ls}⟧
-      rw [show ((pre.get η).map step.sigs).defValue = (pre.get η).defValue.map step.sigs from
-        (Entry.defValueNatTrans _).naturality_apply step.sigs (pre.get η),
-        ← Expr.map_instL, Expr.denote_map _ hatoms]
-      exact ih η
+  obtain ⟨_, _, _, _, p, rfl, ha, he⟩ := h.lookup η
+  rw [Env.get_map p, dsimp% (Entry.defValueNatTrans _).naturality_apply p.sigs _,
+    ← Expr.map_instL, Expr.denote_map _ ha]
+  cases he with
+  | «def» _ hunfolds => exact (congrFun ha (.const .here ls)).trans (hunfolds ls)
 
-theorem Env.Sound.quotientRules {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
-    (h : Env.Sound E ε) (η : Head ζ .quot) :
-    Quot.RulesSound E ε η := by
-  induction h with
-  | nil => nomatch η
-  | @snoc ζ sig pre entry ε fresh previous latest ih =>
-    cases η with
-    | here =>
-      have .quot hsound := latest
-      exact hsound
-    | there η => exact (ih η).map (.step .refl) (atomBelow.map ε fresh)
+theorem quotientRules (η : Head ζ .quot) : Quot.RulesSound E ε η := by
+  obtain ⟨_, _, _, _, p, rfl, ha, he⟩ := h.lookup η
+  cases he with
+  | quot hs => exact hs.map p ha
 
-theorem Env.Sound.inductiveModel {E : Env ζ} {ι : IndSig} {ε : Atom ζ 0 → ZFSet.{u}}
-    (h : Env.Sound E ε) (η : Head ζ (.inductive ι))
-    (ls : Fin ι.nlevels → Level 0) :
-    ∃ w : InductiveModel.{u} ι,
-      InductiveModel.Sound E ε (E.get η).block η ls w := by
-  induction h with
-  | nil => nomatch η
-  | @snoc ζ sig pre entry ε fresh previous latest ih =>
-    cases η with
-    | here =>
-      have .inductive hsound := latest
-      exact hsound ls
-    | there η =>
-      have ⟨w, hmodel⟩ := ih η
-      rw [Env.get, Entry.block_map]
-      exact ⟨w, hmodel.map (.step .refl) (atomBelow.map ε fresh)⟩
+theorem inductiveModel {ι : IndSig} (η : Head ζ (.inductive ι))
+    (ls : Fin ι.nlevels → Level 0) : Inductive.Sound E ε η ls := by
+  obtain ⟨_, _, _, _, p, rfl, ha, he⟩ := h.lookup η
+  cases he with
+  | «inductive» hs => exact (hs ls).map p ha
 
-theorem Env.Sound.inductiveRules {E : Env ζ} {ι : IndSig} {ε : Atom ζ 0 → ZFSet.{u}}
-    (h : Env.Sound E ε) (η : Head ζ (.inductive ι))
-    (ls : Fin ι.nlevels → Level 0) :
-    Inductive.RulesSound E ε η ls :=
-  have ⟨_, hmodel⟩ := h.inductiveModel η ls
-  hmodel.rules
+end Env.Sound
 
-theorem InductiveModel.Sound.uniqueCtor_of_mem_sort {ι : IndSig} {E : Env ζ}
-    {ε : Atom ζ 0 → ZFSet.{u}} {I : Inductive ζ ι} {η : Head ζ (.inductive ι)}
-    {ls : Fin ι.nlevels → Level 0} {w : InductiveModel.{u} ι}
-    (h : InductiveModel.Sound E ε I η ls w) (hlevel : w.level = 0)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (hs : ∀ s₁ : Fin ι.nsorts, s₁ = s) (hc : ∀ c₁ : Fin (ι.nctors s), c₁ = c)
-    {vps : Slots ι.nparams} {vis : Slots (ι.nindices s)} {raw : ZFSet.{u}}
-    (hraw : raw ∈ ε (.ind η s ls vps vis)) :
-    ∃ vargs, vargs ∈ (w.codes s c).argSet (w.block vps) vps ∧
-      (w.codes s c).targetIndex vps vargs = sortKey s.val (encode vis) := by
-  rw [h.sortAtom, InductiveModel.sortValue, hlevel] at hraw
-  have ⟨value, hvalue, _⟩ := mem_squash.mp hraw
-  exact h.uniqueCtor_of_mem_fibre s c hs hc vps hvalue
+theorem Inductive.Sound.invert {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
+    {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
+    {I : Inductive ζ ι} {s : Fin ι.nsorts} {ps : Slots ι.nparams}
+    {is : Slots (ι.nindices s)} {a : ZFSet}
+    (h : Inductive.Sound E ε η ls) (hb : (E.get η).block = I)
+    (hps : ε[![]] ⊨ ps : I.params{ls}) (ha : a ∈ ε (.ind η s ls ps is)) :
+    ∃ c, ∃ δ : Slots (ι.nparams + (ι.ctors s c).nfields),
+      (∀ i, δ (i.castAdd (ι.ctors s c).nfields) = ps i) ∧
+      (ε[![]] ⊨ δ : (I.params ++ (I.ctors s c).ordinaryTele){ls}) ∧
+      ∀ i, ε[δ]⟦((I.ctors s c).targetIndices i){ls}⟧ = is i := by
+  have .intro pre model hε hblock hs _ _ := h
+  obtain rfl := hb.symm.trans hblock
+  have hp := hps
+  simp only [Inductive.map, ← Ctx.map_instL, SemCtx, Ctx.get_map, Expr.denote_map pre.sigs hε] at hp
+  rw [hs, StrongInductiveModel.sortValue] at ha
+  have hx := mem_fibre.mp (propGet_mem ha)
+  rw [StrongInductiveModel.block, ← indSet_unfold (model.mapsTo ps)] at hx
+  have ⟨t, c, args, hargs, he⟩ := mem_indOp.mp hx
+  rw [model.codeOf_targetIndex, entry_eq] at he
+  have hk := sortKey_injective (pair_inj.mp he).1
+  obtain rfl : s = t := Fin.ext (congrArg Prod.fst hk).symm
+  have hv := Encode.injective (congrArg Prod.snd hk)
+  have hf := (CtorCode.mem_argSet.mp hargs).1
+  refine ⟨c, (model.codeOf s c).values ps args,
+    fun i => congrFun (Reachable.base (reach := (· = ps)) hf) i, ?_, ?_⟩
+  · intro v
+    have hfield := model.ordinarySemCtx (s := s) (c := c) hp hf v
+    rw [← Expr.denote_map pre.sigs hε, ← Ctx.get_map] at hfield
+    simpa [Inductive.map] using hfield
+  · intro i
+    simpa [Inductive.map, Ctor.map] using (Expr.denote_map pre.sigs hε _ _).trans
+      ((model.targetValues_denotes s c _ (Reachable.mono hf fun _ h => h ▸ hp) i).trans
+        (congrFun hv i))
 
 theorem Env.Model.semDecls {E : Env ζ} (m : Env.Model.{u} E) :
     SemDecls E m.atoms ![] :=
@@ -172,10 +199,8 @@ theorem Env.Model.semDecls {E : Env ζ} (m : Env.Model.{u} E) :
 
 theorem Env.Model.semDeclRules {E : Env ζ} (m : Env.Model.{u} E) :
     SemDeclRules E m.atoms ![] :=
-  have hatoms : AtomsMap (𝟙 ζ) m.atoms m.atoms :=
-    funext fun a => congrArg m.atoms ((Atom.functor _).map_id_apply _ a)
-  { inductiveRules := fun _ {ι} η ls => m.sound.inductiveRules η ls .refl hatoms
-    quotientRules := fun _ η => (m.sound.quotientRules η).rules .refl hatoms
+  { inductiveRules := fun _ {ι} η ls => (m.sound.inductiveModel η ls).rules
+    quotientRules := fun _ η => (m.sound.quotientRules η).rules
     delta := fun {_ _ _ η ls} _ =>
       ⟨by simpa! using m.sound.defEq η ls, by simpa! using m.sound.constMem η ls⟩ }
 

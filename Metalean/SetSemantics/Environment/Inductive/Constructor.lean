@@ -7,6 +7,7 @@ module
 
 public import Metalean.SetSemantics.Environment.Telescope
 public import Metalean.SetSemantics.Inductive.Universe
+public import Metalean.SetSemantics.Inductive.Motive
 import Metalean.Typing.Inductive
 import Metalean.Typing.InstLevel
 import Metalean.Syntax.Substitution
@@ -30,275 +31,114 @@ variable {nfields arity bound bound₁ level : Nat}
   {ls : Fin ι.nlevels → Level 0}
   {s s₁ : Fin ι.nsorts} {csig : CtorSig ι.nsorts} {ctor : Ctor ζ₁ ι s csig}
   {recFd : RecField ζ₁ ι nfields arity s₁}
-  {Γ : Ctx ζ₁ 0 0 (ι.nparams + nfields)} {base : StrongTeleModel E₁ ε₁ ![] Γ}
-  {params : StrongTeleModel E₁ ε₁ ![] I.params{ls}}
+  {Γ : Ctx ζ₁ 0 0 (ι.nparams + nfields)}
 
-structure StrongRecursiveFieldSource (E : Env ζ₁) (ε : Atom ζ₁ 0 → ZFSet.{u})
-    (I : Inductive ζ₁ ι) (ls : Fin ι.nlevels → Level 0)
-    (base : StrongTeleModel E ε ![] Γ)
-    (bound : Nat) (recFd : RecField ζ₁ ι nfields arity s₁) : Type (u + 1) where
-  extension : StrongTeleExtension E ε ![] base recFd.tele{ls} bound
-  mem (γ : Slots (ι.nparams + nfields + arity))
-    (hγ : Reachable (Reachable ⊤ base.sem) extension.sem γ)
-    (index : Fin (ι.nindices s₁)) :
-    ε[γ]⟦(recFd.indices index){ls}⟧ ∈
-      ε[γ]⟦I.indexType ls s₁ (fun param => .var ⟨param.val, by omega⟩)
-        recFd.indices{ls} index⟧
+namespace RecField
 
-namespace StrongRecursiveFieldSource
-
-noncomputable abbrev code (recFd : RecField ζ₁ ι nfields arity s₁)
-    (source : StrongRecursiveFieldSource E₁ ε₁ I ls base bound recFd) :
+noncomputable abbrev code (ε₁ : Atom ζ₁ 0 → ZFSet.{u}) (ls : Fin ι.nlevels → Level 0)
+    (Γ : Ctx ζ₁ 0 0 (ι.nparams + nfields)) (recFd : RecField ζ₁ ι nfields arity s₁) :
     CtorRecCode (ι.nparams + nfields) where
   arity := arity
-  tele := source.extension.sem
+  tele := Ctx.interpret ε₁ ![] Γ recFd.tele{ls}
   index γ := sortKey s₁.val (encode (ε₁[γ]⟦recFd.indices{ls} ·⟧))
 
-@[simp] theorem code_index (recFd : RecField ζ₁ ι nfields arity s₁)
-    (source : StrongRecursiveFieldSource E₁ ε₁ I ls base bound recFd)
-    (γ : Slots (ι.nparams + nfields + arity)) :
-    (code recFd source).index γ =
-      sortKey s₁.val (encode (ε₁[γ]⟦recFd.indices{ls} ·⟧)) :=
-  rfl
+theorem instantiatedIndices_denote
+    (recFd : RecField ζ₁ ι nfields arity s₁)
+    (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
+    {n : Nat} {σ : Subst ζ₂ 0 (ι.nparams + nfields) n}
+    {γ : Slots n} {δ : Slots (ι.nparams + nfields)}
+    (hσ : (ε₂[γ]⟦σ ·⟧) = δ) (values : Slots arity) (i : Fin (ι.nindices s₁)) :
+    ε₂[Fin.append γ values]⟦(recFd.map pre.sigs).instantiatedIndices ls σ i⟧ =
+      ε₁[Fin.append δ values]⟦(recFd.indices i){ls}⟧ := by
+  rw [instantiatedIndices, Expr.denote_substLiftN_append, hσ]
+  simp only [RecField.map]
+  rw [← Expr.map_instL]
+  exact Expr.denote_map pre.sigs hatoms _ _
 
 theorem type_denotes
     (recFd : RecField ζ₁ ι nfields arity s₁)
-    (source : StrongRecursiveFieldSource E₁ ε₁ I ls base bound recFd)
     (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
     {n : Nat} {σ : Subst ζ₂ 0 (ι.nparams + nfields) n}
-    {block : Dom (ι.nparams + nfields)}
-    {sortValue : Slots ι.nparams → Slots (ι.nindices s₁) → ZFSet}
+    {block : Dom ι.nparams}
     (γ : Slots n) (δ : Slots (ι.nparams + nfields))
-    (hδ : Reachable ⊤ base.sem δ)
+    (hδ : ε₁[![]] ⊨ δ : Γ)
     (hσ : (ε₂[γ]⟦σ ·⟧) = δ)
-    (hsort : ∀ vps vis, ε₂ (.ind η s₁ ls vps vis) = sortValue vps vis)
-    (happly : ∀ final, Reachable (· = δ) (code recFd source).tele final →
-      sortValue (fun param : Fin ι.nparams => final (param.castLE (by omega)))
-        (ε₁[final]⟦recFd.indices{ls} ·⟧) =
-        propSet level (fibreOp
-          (block fun current => final (current.castLE (code recFd source).tele.le))
-          ((code recFd source).index final))) :
+    (hsort : ∀ vps vis, ε₂ (.ind η s₁ ls vps vis) =
+      propSet level (fibreOp (block vps) (sortKey s₁.val (encode vis)))) :
     ε₂[γ]⟦(recFd.map pre.sigs).instantiatedType η ls
         (fun param => σ (param.castAdd nfields)) σ⟧ =
-      typedRecFieldSet (code recFd source).tele (code recFd source).index (block δ) level δ := by
-  have htype := RecField.instantiatedType_subst (recFd.map pre.sigs) η ls
-    (fun param => .var (param.castAdd nfields)) Subst.id σ
-  simp only [Expr.subst, Subst.id_comp] at htype
-  rw [← htype, Expr.denote_subst, hσ]
-  unfold typedRecFieldSet
-  rw [← (code recFd source).tele.pi_base
-    (fun current final => propSet level (fibreOp (block current) ((code recFd source).index final))) δ]
-  simp only [RecField.map, RecField.instantiatedType, RecField.instantiatedTelescope_id]
-  apply Realizes.denotes_pi (reach := (· = δ)) rfl
-  · intro final hfinal
-    have his (index : Fin (ι.nindices s₁)) :=
-      Expr.denote_map (ν := ![]) pre.sigs hatoms final (recFd.indices index){ls}
-    simp only [Expr.map_instL] at his
-    simp! only [RecField.instantiatedIndices_id, InstLevel.inst_apply, Expr.denote_wkN]
-    rw [funext his, hsort]
-    exact happly final hfinal
-  · exact Realizes.mapInst
-      (source.extension.realizes.monoReach (reach₂ := (· = δ)) fun _ h => h ▸ hδ) pre hatoms
+      typedRecFieldSet (code ε₁ ls Γ recFd).tele (code ε₁ ls Γ recFd).index
+        (block fun p => δ (p.castAdd nfields)) level δ := by
+  refine (Realizes.mapInst (Realizes.interpret Γ recFd.tele{ls}) pre hatoms).denotes_fold_subst
+    Expr.forallE Aczel.pi (fun _ _ _ => rfl) (fun _ _ _ h => Aczel.pi_congr h)
+    σ γ δ hδ hσ (e := .ind η s₁ ls (fun p => (σ (p.castAdd nfields)).wkN arity)
+      ((recFd.map pre.sigs).instantiatedIndices ls σ)) ?_
+  intro values _
+  simp only [Expr.denote, Expr.denote_wkN, Fin.append_left, hsort,
+    recFd.instantiatedIndices_denote pre hatoms hσ, ← hσ]
+  rfl
 
-theorem ihType_denotes
+theorem recMap_mem_ihType
     (recFd : RecField ζ₁ ι nfields arity s₁)
-    (source : StrongRecursiveFieldSource E₁ ε₁ I ls base bound recFd)
     (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
     {n : Nat} {σ : Subst ζ₂ 0 (ι.nparams + nfields) n}
     {ms : Fin ι.nsorts → Expr ζ₂ 0 n}
-    {motive : ZFSet} {e : Expr ζ₂ 0 n}
-    {domain : Dom (ι.nparams + nfields + arity)}
+    {e : Expr ζ₂ 0 n} {raw children : ZFSet} {run : ZFSet → ZFSet}
     (γ : Slots n) (δ : Slots (ι.nparams + nfields))
-    (hδ : Reachable ⊤ base.sem δ)
+    (hδ : ε₁[![]] ⊨ δ : Γ)
     (hσ : (ε₂[γ]⟦σ ·⟧) = δ)
-    (hvalue : ε₂[γ]⟦e⟧ ∈ (code recFd source).tele.pi domain δ)
-    (hleaf : ∀ final,
-      (∀ v : Fin (ι.nparams + nfields), final (v.castAdd arity) = δ v) →
-      ∀ value, value ∈ domain final →
-      [zf|$(ε₂[γ]⟦ms s₁⟧) $((ε₁[final]⟦recFd.indices{ls} ·⟧))... value] =
-        fibreOp motive (pair (code recFd source |>.index final) value)) :
-    ε₂[γ]⟦(recFd.map pre.sigs).ihType ls ms σ e⟧ =
-      ihType (code recFd source).tele (code recFd source).index motive δ ε₂[γ]⟦e⟧ := by
-  have hden := (Realizes.mapInst source.extension.realizes pre hatoms).denotes_fold_subst
+    (he : ε₂[γ]⟦e⟧ = propVal level raw)
+    (hraw : raw ∈ recFieldSet (code ε₁ ls Γ recFd).tele (code ε₁ ls Γ recFd).index children δ)
+    (hrun : ∀ x ∈ children, run x ∈ bundleMotive level ι.nindices (ε₂[γ]⟦ms ·⟧) x) :
+    recMap (code ε₁ ls Γ recFd).tele (code ε₁ ls Γ recFd).index run δ raw ∈
+      ε₂[γ]⟦(recFd.map pre.sigs).ihType ls ms σ e⟧ := by
+  let motive := bundleMotive level ι.nindices (ε₂[γ]⟦ms ·⟧)
+  let Δ := (code ε₁ ls Γ recFd).tele
+  have hden := (Realizes.mapInst (Realizes.interpret Γ recFd.tele{ls}) pre hatoms).denotes_fold_subst
     Expr.forallE Aczel.pi (fun _ _ _ => rfl) (fun _ _ _ h => Aczel.pi_congr h)
     σ γ δ hδ hσ
     (e := Inductive.motiveResult ((ms s₁).wkN arity)
       ((recFd.map pre.sigs).instantiatedIndices ls σ) (e.applyBound arity))
-    (leaf := fun final => fibreOp motive (pair ((code recFd source).index final)
-      [zf|$(ε₂[γ]⟦e⟧) $(fun f => final (Fin.natAdd (ι.nparams + nfields) f))...]))
-    (fun values hvalues => by
-      have his (index : Fin (ι.nindices s₁)) :
-          ε₂[Fin.append γ values]⟦(recFd.map pre.sigs).instantiatedIndices ls σ index⟧ =
-            ε₁[Fin.append δ values]⟦(recFd.indices index){ls}⟧ := by
-        rw [RecField.instantiatedIndices, Expr.denote_substLiftN_append, hσ]
-        simp only [RecField.map]
-        rw [← Expr.map_instL]
-        exact Expr.denote_map pre.sigs hatoms _ _
-      simpa [Inductive.motiveResult, Expr.denote, his, -Expr.denote_instL] using
-        hleaf (Fin.append δ values) (fun _ => by simp) _
-          (Reachable.apps_mem_of_base hvalues (fun _ => by simp) hvalue))
-  simp only [ihType, SemTele.piAt, SemTele.foldAt, SemTele.app_eq_apps]
-  exact hden
+    (leaf := fun final => motive (pair ((code ε₁ ls Γ recFd).index final)
+      (SemTele.app Δ final raw)))
+    (fun values _ => by
+      have his := recFd.instantiatedIndices_denote (ls := ls) pre hatoms hσ values
+      have hv : SemTele.app Δ (Fin.append δ values) ε₂[γ]⟦e⟧ =
+          propVal level (SemTele.app Δ (Fin.append δ values) raw) := by
+        rw [he]
+        cases level <;> simp [SemTele.app_empty]
+      simp only [SemTele.app_eq_apps, Fin.append_right] at hv
+      simp [Inductive.motiveResult, Expr.denote, his, -Expr.denote_instL,
+        motive, code, SemTele.app_eq_apps, bundleMotive_apply, hv])
+  simp only [RecField.ihType, Ctx.pi, instantiatedTelescope, RecField.map] at hden ⊢
+  rw [hden]
+  exact Reachable.lam_mem_pi (reach := (· = δ))
+    (fun _ hf => hrun _ (mem_fibre.mp (Reachable.app_mem hf hraw))) δ rfl
 
-end StrongRecursiveFieldSource
+end RecField
 
-theorem RecFieldWF.recursiveSourceOf
-    (hdecl : SemDecls E₁ ε₁ ![])
-    (hrule : SemDeclRules E₁ ε₁ ![]) (hE : EnvWF E₁)
-    {Δ : Ctx ζ₁ ι.nlevels ι.nparams (ι.nparams + nfields)}
-    (hfield : RecFieldWF E₁ I (I.params ++ Δ) recFd)
-    (params : StrongTeleModel E₁ ε₁ ![] I.params{ls})
-    (extension : StrongTeleExtension E₁ ε₁ ![] params Δ{ls} bound₁)
-    (fieldExtension : StrongTeleExtension E₁ ε₁ ![] (params.append extension)
-      recFd.tele{ls} bound) :
-    Nonempty (StrongRecursiveFieldSource E₁ ε₁ I ls (params.append extension) bound recFd) := by
-  have his (index : Fin (ι.nindices s₁)) := hfield.recursiveIndex (ls := ls) index
-  rw [Ctx.instL_append] at his
-  exact ⟨fieldExtension, fun γ hγ index =>
-    (soundness hdecl hrule hE (his index) γ (fieldExtension.semCtx γ hγ)).mem⟩
-
-structure StrongCtorSource (E : Env ζ₁) (ε : Atom ζ₁ 0 → ZFSet.{u})
-    (I : Inductive ζ₁ ι) (ls : Fin ι.nlevels → Level 0) (ctor : Ctor ζ₁ ι s csig)
-    (params : StrongTeleModel E ε ![] I.params{ls})
-    (bound : Nat) : Type (u + 1) where
-  ordinary : StrongTeleExtension E ε ![] params ctor.ordinaryTele{ls} bound
-  recursive (f : Fin csig.nrecFields) :
-    StrongRecursiveFieldSource E ε I ls (params.append ordinary) bound (ctor.recursive f)
-
-theorem CtorWF.sourceAt (hdecl : SemDecls E₁ ε₁ ![])
-    (hrule : SemDeclRules E₁ ε₁ ![]) (hE : EnvWF E₁) (hctor : CtorWF E₁ I ctor)
-    (params : StrongTeleModel E₁ ε₁ ![] I.params{ls})
-    (hblock : I.level{ls}.eval ![] = bound + 1) :
-    Nonempty (StrongCtorSource E₁ ε₁ I ls ctor params bound) := by
-  have hnz : I.level.eval (Level.eval ![] ∘ ls) ≠ 0 := by
-    rw [← Level.eval_inst]
-    omega
-  have ⟨fields⟩ := ((hctor.ordinaryTeleAux _ le_rfl).instLevel
-    (Q := fun l => l.eval ![] ≤ bound + 1) ls fun hl => by
-      rw [Level.eval_inst, ← hblock, Level.eval_inst]
-      exact Level.eval_le_of_imax_le hl hnz).modelExtensionAt hdecl hrule hE (fun hl => hl) params
-  refine ⟨⟨fields, fun f => Classical.choice ?_⟩⟩
-  have htele := (hctor.recursive f).teleAt (ls := ls) hblock
-  rw [Ctx.instL_append] at htele
-  have ⟨fieldExtension⟩ :=
-    htele.modelExtensionAt hdecl hrule hE (fun hl => hl) (params.append fields)
-  exact (hctor.recursive f).recursiveSourceOf hdecl hrule hE params fields fieldExtension
-
-theorem CtorWF.source (hdecl : SemDecls E₁ ε₁ ![])
-    (hrule : SemDeclRules E₁ ε₁ ![]) (hE : EnvWF E₁) (hctor : CtorWF E₁ I ctor)
-    (params : StrongTeleModel E₁ ε₁ ![] I.params{ls}) :
-    Nonempty (Σ bound, StrongCtorSource E₁ ε₁ I ls ctor params bound) := by
-  have ⟨fieldBound, fields⟩ := ((hctor.ordinaryTeleAux _ le_rfl).instLevel
-    (Q := fun _ => True) ls fun _ => trivial).modelExtension hdecl hrule hE params
-  have hsources (f : Fin csig.nrecFields) :
-      Nonempty (Σ bound₂, StrongTeleExtension E₁ ε₁ ![] (params.append fields)
-        (ctor.recursive f).tele{ls} bound₂) := by
-    have htele := (hctor.recursive f).tele.instLevel (Q := fun _ => True) ls fun _ => trivial
-    rw [Ctx.instL_append] at htele
-    exact htele.modelExtension hdecl hrule hE (params.append fields)
-  let recFieldBound (f : Fin csig.nrecFields) : Nat := (Classical.choice (hsources f)).1
-  let bound := max fieldBound (Finset.univ.sup recFieldBound)
-  have hrecField (f : Fin csig.nrecFields) : recFieldBound f ≤ bound :=
-    (Finset.le_sup (f := recFieldBound) (Finset.mem_univ f)).trans (Nat.le_max_right _ _)
-  exact ⟨bound, fields.mono (Nat.le_max_left _ _), fun f => Classical.choice <|
-    (hctor.recursive f).recursiveSourceOf hdecl hrule hE params _
-      ((Classical.choice (hsources f)).2.mono (hrecField f))⟩
+theorem RecFieldWF.index_mem
+    (hdecl : SemDecls E₁ ε₁ ![]) (hrule : SemDeclRules E₁ ε₁ ![]) (hE : EnvWF E₁)
+    {Θ : Ctx ζ₁ ι.nlevels 0 (ι.nparams + nfields)}
+    (hfield : RecFieldWF E₁ I Θ recFd)
+    (γ : Slots (ι.nparams + nfields + arity))
+    (hγ : ε₁[![]] ⊨ γ : (Θ{ls} ++ recFd.tele{ls})) (i : Fin (ι.nindices s₁)) :
+    ε₁[γ]⟦(recFd.indices i){ls}⟧ ∈ ε₁[γ]⟦I.indexType ls s₁
+      (fun param => .var ⟨param.val, by omega⟩) recFd.indices{ls} i⟧ :=
+  (soundness hdecl hrule hE (hfield.recursiveIndex i) γ hγ).mem
 
 theorem Inductive.indexValuesReachable {m : Nat}
-    {paramsSem : SemTele 0 ι.nparams}
+    {reach : Slots ι.nparams → Prop}
     {indicesSem : SemTele ι.nparams (ι.nparams + ι.nindices s)}
-    (his : Realizes ε₁ ![] (Reachable ⊤ paramsSem) (I.indices s){ls} indicesSem)
+    (his : Realizes ε₁ ![] reach (I.indices s){ls} indicesSem)
     (ps : Fin ι.nparams → Expr ζ₁ 0 m) (is : Fin (ι.nindices s) → Expr ζ₁ 0 m) (γ : Slots m)
-    (hps : Reachable ⊤ paramsSem (ε₁[γ]⟦ps ·⟧))
+    (hps : reach (ε₁[γ]⟦ps ·⟧))
     (interp : ∀ index, ε₁[γ] ⊨ is index ≡ is index : I.indexType ls s ps is index) :
-    Reachable (Reachable ⊤ paramsSem) indicesSem
+    Reachable reach indicesSem
       (Fin.append (ε₁[γ]⟦ps ·⟧) (ε₁[γ]⟦is ·⟧)) := by
   apply his.reachable_subst ps is hps
   intro index
   rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, ← Ctx.proj_eq_entry]
   exact (interp index).mem
-
-namespace StrongCtorSource
-
-open scoped Classical in
-noncomputable def targetValues (source : StrongCtorSource E₁ ε₁ I ls ctor params bound)
-    (γ : Slots (ι.nparams + csig.nfields)) (i : Fin (ι.nindices s)) : ZFSet :=
-  if Reachable ⊤ (params.append source.ordinary).sem γ then
-    ε₁[γ]⟦(ctor.targetIndices i){ls}⟧ else ∅
-
-theorem targetValues_denotes (source : StrongCtorSource E₁ ε₁ I ls ctor params bound)
-    (γ : Slots (ι.nparams + csig.nfields))
-    (hγ : Reachable ⊤ (params.append source.ordinary).sem γ) (i : Fin (ι.nindices s)) :
-    ε₁[γ]⟦(ctor.targetIndices i){ls}⟧ = source.targetValues γ i := by
-  simp [targetValues, hγ]
-
-noncomputable def targetIndex (source : StrongCtorSource E₁ ε₁ I ls ctor params bound) :
-    Dom (ι.nparams + csig.nfields) :=
-  fun γ => sortKey s.val (encode (source.targetValues γ))
-
-noncomputable abbrev code (source : StrongCtorSource E₁ ε₁ I ls ctor params bound) :
-    CtorCode ι.nparams :=
-  ⟨csig.nfields, csig.nrecFields, source.ordinary.sem,
-    fun f => StrongRecursiveFieldSource.code (ctor.recursive f) (source.recursive f), source.targetIndex⟩
-
-theorem codeDomsIn (source : StrongCtorSource E₁ ε₁ I ls ctor params bound) :
-    source.code.DomsIn bound :=
-  ⟨source.ordinary.bounded, fun f => (source.recursive f).extension.bounded⟩
-
-theorem code_targetIndex_mem_type (source : StrongCtorSource E₁ ε₁ I ls ctor params bound)
-    (hvalues : ∀ γ i, source.targetValues γ i ∈ U_ level)
-    (γ : Slots ι.nparams) (vargs : ZFSet) :
-    source.code.targetIndex γ vargs ∈ U_ level :=
-  sortKey_mem_type (encode_fin_mem_type (hvalues _))
-
-end StrongCtorSource
-
-structure StrongCtorModel (E : Env ζ₁) (ε : Atom ζ₁ 0 → ZFSet.{u})
-    (I : Inductive ζ₁ ι) (ls : Fin ι.nlevels → Level 0) (ctor : Ctor ζ₁ ι s csig)
-    (params : StrongTeleModel E ε ![] I.params{ls}) : Type (u + 1) where
-  bound : Nat
-  source : StrongCtorSource E ε I ls ctor params bound
-  targetInterp : ∀ γ, Reachable ⊤ (params.append source.ordinary).sem γ →
-    ∀ i, ε[γ] ⊨ (ctor.targetIndices i){ls} ≡ (ctor.targetIndices i){ls} :
-      I.indexType ls s (fun param => .var ⟨param.val, by omega⟩) ctor.targetIndices{ls} i
-  targetBounded : ∃ level, ∀ γ i, source.targetValues γ i ∈ U_ level
-  localDoms : ∀ level,
-    I.level{ls}.eval ![] = level + 1 → source.code.DomsIn level
-
-open scoped Classical in
-theorem CtorWF.model (hdecl : SemDecls E₁ ε₁ ![])
-    (hrule : SemDeclRules E₁ ε₁ ![]) (hE : EnvWF E₁) (hctor : CtorWF E₁ I ctor)
-    (params : StrongTeleModel E₁ ε₁ ![] I.params{ls})
-    (indices : StrongTeleExtension E₁ ε₁ ![] params (I.indices s){ls} bound₁) :
-    Nonempty (StrongCtorModel E₁ ε₁ I ls ctor params) := by
-  have make {bound : Nat} (source : StrongCtorSource E₁ ε₁ I ls ctor params bound)
-      (hlocal : ∀ level, I.level{ls}.eval ![] = level + 1 → source.code.DomsIn level) :
-      Nonempty (StrongCtorModel E₁ ε₁ I ls ctor params) := by
-    have htarget (i : Fin (ι.nindices s)) := (hctor.targetIndices i).instLevel ls
-    rw [Ctx.instL_append] at htarget
-    have interp (γ : Slots (ι.nparams + csig.nfields))
-        (hγ : Reachable ⊤ (params.append source.ordinary).sem γ) (i : Fin (ι.nindices s)) :
-        ε₁[γ] ⊨ (ctor.targetIndices i){ls} ≡ (ctor.targetIndices i){ls} :
-          I.indexType ls s (fun param => .var ⟨param.val, by omega⟩) ctor.targetIndices{ls} i := by
-      simpa! using soundness hdecl hrule hE (htarget i) γ
-        ((params.append source.ordinary).semCtx γ hγ)
-    refine ⟨bound, source, interp, ⟨bound₁, fun γ i => ?_⟩, hlocal⟩
-    by_cases hγ : Reachable ⊤ (params.append source.ordinary).sem γ
-    · have hreach := Inductive.indexValuesReachable indices.realizes
-        (fun param => .var (param.castAdd csig.nfields)) ctor.targetIndices{ls} γ
-        (by exact Reachable.base (Reachable.of_append hγ)) (interp γ hγ)
-      simpa [StrongCtorSource.targetValues, hγ] using
-        Reachable.mem_type_of_domsIn hreach indices.bounded (Fin.natAdd ι.nparams i) (by simp)
-    · simpa [StrongCtorSource.targetValues, hγ] using empty_mem_type
-  cases hlevel : I.level{ls}.eval ![] with
-  | zero =>
-    have ⟨bound, source⟩ := hctor.source hdecl hrule hE params
-    exact make source fun _ _ => by omega
-  | succ level =>
-    have ⟨source⟩ : Nonempty (StrongCtorSource E₁ ε₁ I ls ctor params level) :=
-      hctor.sourceAt hdecl hrule hE params (by simpa using hlevel)
-    refine make source fun level₁ hlevel₁ => ?_
-    obtain rfl : level₁ = level := by omega
-    exact source.codeDomsIn
 
 end Metalean

@@ -16,9 +16,7 @@ namespace Metalean.Nonempty
 
 open ZFSet
 
-variable {ζ : Sigs} {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
-  {η : Head ζ (.inductive sig)} {l : Level 0}
-  {w : InductiveModel.{u} Nonempty.sig}
+variable {ζ : Sigs} {E : Env ζ} {η : Head ζ (.inductive sig)}
 
 structure Sem (ε : Atom ζ 0 → ZFSet.{u})
     (η : Head ζ (.inductive sig)) : Prop where
@@ -26,33 +24,13 @@ structure Sem (ε : Atom ζ 0 → ZFSet.{u})
     (hh : h ∈ ε (.ind η ⟨0, by decide⟩ (fun _ => l) ![α] ![])) :
     ∃ x, x ∈ α
 
-namespace Sem
-
-private theorem reachable (h : InductiveModel.Sound E ε Nonempty.block η (fun _ => l) w)
-    {α : ZFSet.{u}} (hα : α ∈ S_ (l.eval ![])) :
-    Reachable ⊤ w.paramsSem ![α] :=
-  h.realizes.params.reachable_of_semCtx ![α]
-    (by simpa! [Ctx.instL] using (.nil : ε[![]] ⊨ ![] : #t[]).snoc hα) trivial
-
-theorem ofSound (h : ∀ level, ∃ w : InductiveModel.{u} Nonempty.sig,
-      InductiveModel.Sound E ε Nonempty.block η (fun _ => level) w) :
-    Sem ε η where
-  exists_mem {level α raw} hα hraw := by
-    have ⟨w, hclause⟩ := h level
-    have ⟨vargs, hargs, _⟩ := hclause.uniqueCtor_of_mem_sort hclause.realizes.level_eq
-      ⟨0, by decide⟩ ⟨0, by decide⟩ Fin.eq_zero Fin.eq_zero hraw
-    have hparam : w.ordinaryOf 0 0 ![α] vargs 0 = α :=
-      hclause.realizes.ordinaryOf_castLE ⟨0, by decide⟩ ⟨0, by decide⟩ ![α] vargs 0
-    exact ⟨_, by
-      simpa! [Ctor.ordinaryTeleAux, Ctx.instL, Expr.wk, hparam] using
-        hclause.realizes.fieldsRealize ⟨0, by decide⟩ ⟨0, by decide⟩ ![α]
-          (reachable hclause hα) vargs hargs ⟨1, by decide⟩⟩
-
-theorem of_model (m : Env.Model.{u} E)
-    (hblock : (E.get η).block = Nonempty.block) :
-    Sem m.atoms η :=
-  ofSound fun l => by simpa [hblock] using m.sound.inductiveModel η fun _ => l
-
-end Sem
+theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Nonempty.block) :
+    Sem m.atoms η where
+  exists_mem {l α raw} hα hraw := by
+    have ⟨c, δ, hbase, hfields, _⟩ := (m.sound.inductiveModel η (fun _ => l)).invert hblock
+      (ps := ![α]) (by simpa! [Ctx.instL] using (.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc hα) hraw
+    obtain rfl := Fin.eq_zero c
+    have hparam : δ 0 = α := hbase 0
+    exact ⟨δ 1, by simpa! [Ctor.ordinaryTeleAux, Ctx.instL, Expr.wk, hparam] using hfields 1⟩
 
 end Metalean.Nonempty

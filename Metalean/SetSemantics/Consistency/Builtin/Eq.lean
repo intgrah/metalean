@@ -16,9 +16,7 @@ namespace Metalean.Eq
 
 open ZFSet
 
-variable {ζ : Sigs} {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
-  {η : Head ζ (.inductive sig)} {l : Level 0}
-  {w : InductiveModel.{u} Eq.sig}
+variable {ζ : Sigs} {E : Env ζ} {η : Head ζ (.inductive sig)}
 
 structure Sem (ε : Atom ζ 0 → ZFSet.{u})
     (η : Head ζ (.inductive sig)) : Prop where
@@ -28,77 +26,35 @@ structure Sem (ε : Atom ζ 0 → ZFSet.{u})
   refl {l : Level 0} {α x : ZFSet.{u}} (hα : α ∈ S_ (l.eval ![])) (hx : x ∈ α) :
     proof ∈ ε (.ind η ⟨0, by decide⟩ (fun _ => l) ![α, x] ![x])
 
-namespace Sem
-
-private theorem reachable (h : InductiveModel.Sound E ε Eq.block η (fun _ => l) w)
-    {α x : ZFSet.{u}} (hα : α ∈ S_ (l.eval ![])) (hx : x ∈ α) :
-    Reachable ⊤ w.paramsSem ![α, x] :=
-  h.realizes.params.reachable_of_semCtx ![α, x]
-    (by
-      simpa [Ctx.instL] using
-        ((.nil : ε[![]] ⊨ ![] : #t[]).snoc hα).snoc
-          hx)
-    trivial
-
-private theorem target (h : InductiveModel.Sound E ε Eq.block η (fun _ => l) w)
-    {α x key : ZFSet.{u}} (hps : Reachable ⊤ w.paramsSem ![α, x])
-    {vargs : _} (hargs : vargs ∈ (w.codes ⟨0, by decide⟩ ⟨0, by decide⟩).argSet
-      (w.block ![α, x]) ![α, x])
-    (hkey : (w.codes ⟨0, by decide⟩ ⟨0, by decide⟩).targetIndex ![α, x] vargs = key) :
-    key = sortKey 0 (encode ![x]) := by
-  let vfds := w.ordinaryOf ⟨0, by decide⟩ ⟨0, by decide⟩ ![α, x] vargs
-  have htargetValue : w.targetValues ⟨0, by decide⟩ ⟨0, by decide⟩
-      vfds ⟨0, by decide⟩ = vfds ⟨1, by decide⟩ := by
-    simpa! [Eq.ctorDecl, vfds] using (h.realizes.targetRealizes ⟨0, by decide⟩ ⟨0, by decide⟩
-      ![α, x] hps vargs hargs ⟨0, by decide⟩).symm
-  have hvalues : w.targetValues ⟨0, by decide⟩ ⟨0, by decide⟩ vfds = ![x] := by
-    funext index
-    obtain rfl := Fin.eq_zero index
-    simpa using htargetValue.trans
-      (h.realizes.ordinaryOf_castLE ⟨0, by decide⟩ ⟨0, by decide⟩ ![α, x] vargs ⟨1, by decide⟩)
-  rw [← hkey, h.realizes.targetIndex_eq, hvalues]
-
-theorem ofSound (h : ∀ level, ∃ w : InductiveModel.{u} Eq.sig,
-      InductiveModel.Sound E ε Eq.block η (fun _ => level) w) :
-    Sem ε η where
-  separates level α hα x hx y hy raw hraw := by
-    have ⟨w, hclause⟩ := h level
-    have ⟨vargs, hargs, hkeyEq⟩ := hclause.uniqueCtor_of_mem_sort
-      (by simpa using hclause.realizes.level_eq)
-      ⟨0, by decide⟩ ⟨0, by decide⟩ Fin.eq_zero Fin.eq_zero hraw
-    have hvis : ![y] = ![x] := Encode.injective <| congrArg Prod.snd <| sortKey_injective <|
-      target hclause (reachable hclause hα hx) hargs hkeyEq
-    exact (congrFun hvis ⟨0, by decide⟩).symm
-  refl {level α x} hα hx := by
-    have ⟨w, hclause⟩ := h level
-    have hps (p : Fin 2) : ε[![α, x]] ⊨
+theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Eq.block) :
+    Sem m.atoms η where
+  separates l α hα x hx y _ _ hraw := by
+    have ⟨c, δ, hbase, _, ht⟩ := (m.sound.inductiveModel η (fun _ => l)).invert hblock
+      (ps := ![α, x]) (by
+        simpa [Ctx.instL] using ((.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc hα).snoc hx) hraw
+    obtain rfl := Fin.eq_zero c
+    exact (hbase 1).symm.trans (by simpa! [Eq.ctorDecl] using ht 0)
+  refl {l α x} hα hx := by
+    have h := m.sound.inductiveModel η fun _ => l
+    have hp (p : Fin 2) : m.atoms[![α, x]] ⊨
         (Expr.var p : Expr ζ 0 2) ≡ .var p :
-        (E.get η).block.paramType (fun _ => level) Expr.var p := by
-      rw [hclause.block_eq]
+        (E.get η).block.paramType (fun _ => l) Expr.var p := by
+      rw [hblock]
       refine Fin.cases ?_ ?_ p
       · exact ⟨rfl, hα⟩
       · intro p
         obtain rfl := Fin.eq_zero p
         exact ⟨rfl, hx⟩
-    have hctor := (hclause.rules (E₂ := E) (ε₂ := ε) .refl
-      (funext fun a => congrArg ε ((Atom.functor _).map_id_apply _ a))).ctor
-      (γ := ![α, x]) (s := ⟨0, by decide⟩) (c := ⟨0, by decide⟩)
+    have hctor := h.rules.ctor (γ := ![α, x]) (s := 0) (c := 0)
       (ps₁ := Expr.var) (ps₂ := Expr.var)
-      (fds₁ := ![]) (fds₂ := ![]) (recFds₁ := ![]) (recFds₂ := ![])
-      hps nofun nofun
-    have hmem : ε (.ctor η 0 0 (fun _ => level) ![α, x] ![] ![]) ∈
-        ε (.ind η 0 (fun _ => level) ![α, x] ![x]) := by
-      simpa! [Env.Prefix.sigs, Head.map, hclause.block_eq, ctorDecl, Ctor.targetIndex,
-        Fin.fun_vecEmpty, Fin.const_fin_one] using hctor.mem
-    rw [hclause.sortAtom, InductiveModel.sortValue,
-      show w.level = 0 by simpa using hclause.realizes.level_eq] at hmem ⊢
-    exact propVal_mem_propSet (level := 0) (propGet_mem hmem)
-
-theorem of_model (m : Env.Model.{u} E)
-    (hblock : (E.get η).block = Eq.block) :
-    Sem m.atoms η :=
-  ofSound fun l => by simpa [hblock] using m.sound.inductiveModel η fun _ => l
-
-end Sem
+      (fds₁ := ![]) (fds₂ := ![]) (recFds₁ := ![]) (recFds₂ := ![]) hp nofun nofun
+    have .intro _ model _ hb _ hc _ := h
+    have hl : model.ctorResult 0 0 ![α, x] ![] ![] = proof := by
+      have he := congrArg Inductive.level (hb.symm.trans hblock)
+      simpa! [StrongInductiveModel.ctorResult, Inductive.map] using
+        congrArg (fun level => propVal (level{fun _ : Fin sig.nlevels => l}.eval ![])
+          (entryValue (tagOf (nctors := sig.nctors) 0 0) (model.ctorArgs 0 0 ![α, x] ![] ![]))) he
+    rw [← hl, ← hc]
+    simpa! [hblock, ctorDecl, Ctor.targetIndex, Fin.fun_vecEmpty, Fin.const_fin_one] using hctor.mem
 
 end Metalean.Eq

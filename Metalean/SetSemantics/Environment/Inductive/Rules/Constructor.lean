@@ -19,7 +19,7 @@ open ZFSet
 
 variable {n : Nat}
   {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
-  {ε₁ : Atom ζ₁ 0 → ZFSet.{u}} {ε₂ : Atom ζ₂ 0 → ZFSet.{u}}
+  {ε₂ : Atom ζ₂ 0 → ZFSet.{u}}
   {ι : IndSig} {I : Inductive ζ₁ ι} {η : Head ζ₂ (.inductive ι)}
   {ls : Fin ι.nlevels → Level 0}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {γ : Slots n}
@@ -28,31 +28,32 @@ variable {n : Nat}
 
 namespace StrongInductiveModel
 
-variable (model : StrongInductiveModel E₁ ε₁ I ls)
+variable (model : StrongInductiveModel.{u} E₁ I ls)
 
 noncomputable def recFieldSet
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (f : Fin (ι.ctors s c).nrecFields) (vps : Slots ι.nparams)
     (fieldSlots : Slots (ι.nparams + (ι.ctors s c).nfields)) :=
   typedRecFieldSet ((model.codeOf s c).recursive f).tele ((model.codeOf s c).recursive f).index
-    (model.toModel.block vps) model.toModel.level fieldSlots
+    (model.block vps) (I.level{ls}.eval ![]) fieldSlots
 
 section
 
-variable (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
-  (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.toModel.sortValue s vps vis)
-  (hparamReach : Reachable ⊤ model.paramsSem (ε₂[γ]⟦ps ·⟧))
-  (hfieldsReach : Reachable (· = (ε₂[γ]⟦ps ·⟧)) (model.ctors s c).source.ordinary.sem
+variable (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs model.atoms ε₂)
+  (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.sortValue s vps vis)
+  (hparamReach : model.atoms[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls})
+  (hfieldsReach : Reachable (· = (ε₂[γ]⟦ps ·⟧)) (model.codeOf s c).ordinary
     (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧)))
 
 include hatoms in
 theorem paramsReachable {ps₂ : Fin ι.nparams → Expr ζ₂ 0 n}
     (hps : ∀ param, ε₂[γ] ⊨ ps param ≡ ps₂ param :
       (I.map pre.sigs).paramType ls ps param) :
-    Reachable ⊤ model.paramsSem (ε₂[γ]⟦ps ·⟧) :=
-  SemDefeq.reachable (model.realizes pre hatoms).params fun param => by
-    rw [Ctx.get_subst _ _ param param.val param.isLt rfl]
-    simpa [Inductive.paramType] using hps param
+    model.atoms[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls} := by
+  intro param
+  rw [← Expr.denote_map pre.sigs hatoms, ← Ctx.get_map, Ctx.map_instL,
+    ← Expr.denote_subst, Ctx.get_subst _ _ param param.val param.isLt rfl]
+  simpa [Inductive.paramType, Inductive.map] using (hps param).mem
 
 include hatoms hparamReach in
 theorem fieldSlotsReachable
@@ -61,12 +62,12 @@ theorem fieldSlotsReachable
       ((((I.map pre.sigs).ctors s c).ordinary f).type{ls}).subst
         (Fin.append ps fun previous : Fin f.val =>
           fds (previous.castLE f.isLt.le))) :
-    Reachable (· = (ε₂[γ]⟦ps ·⟧)) (model.ctors s c).source.ordinary.sem
+    Reachable (· = (ε₂[γ]⟦ps ·⟧)) (model.codeOf s c).ordinary
       (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧)) := by
-  have hsourceMap := (model.ctors s c).source.ordinary.realizes.mapInst pre hatoms
+  have hsourceMap := (model.ordinary s c).mapInst pre hatoms
   simp [Ctor.ordinaryTele] at hsourceMap
-  apply (hsourceMap.monoReach (reach₂ := (· = (ε₂[γ]⟦ps ·⟧))) fun _ h => h ▸ hparamReach).reachable_subst
-    ps fds rfl
+  apply Reachable.fixed_append
+  apply hsourceMap.reachable_subst ps fds hparamReach
   intro f
   rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctor.ordinaryTeleAux_entry]
   exact (hfields f).mem
@@ -80,22 +81,12 @@ theorem recFieldsMem
     ∀ f, ε₂[γ]⟦recFds₁ f⟧ ∈ model.recFieldSet s c f (ε₂[γ]⟦ps ·⟧)
       (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧)) := by
   intro f
-  have hdomain := StrongRecursiveFieldSource.type_denotes ((I.ctors s c).recursive f)
-    ((model.ctors s c).source.recursive f) pre hatoms
-    (block := fun _ => model.toModel.block (ε₂[γ]⟦ps ·⟧)) (level := model.toModel.level)
+  have hdomain := RecField.type_denotes ((I.ctors s c).recursive f)
+    pre hatoms
+    (block := model.block) (level := (I.level{ls}.eval ![]))
     (σ := Fin.append ps fds) γ (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧))
-    (Reachable.append (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach))
+    ((model.ordinary s c).semCtx _ (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach))
     (Fin.append_comp ps fds fun e => ε₂[γ]⟦e⟧) (hsorts _)
-    (fun δ hδ => by
-      have hpsEq : (fun param : Fin ι.nparams => δ (param.castLE (by omega))) =
-          (ε₂[γ]⟦ps ·⟧) := by
-        funext param
-        have h := congrFun (Reachable.base (reach := (· = _)) hδ)
-          (param.castAdd (ι.ctors s c).nfields)
-        rw [Fin.append_left] at h
-        exact h
-      rw [← hpsEq]
-      exact model.recursiveField_apply s c f δ)
   simp only [Fin.append_left] at hdomain
   have hmem := (hrecFields f).mem
   simp only [Inductive.map, Ctor.map] at hmem
@@ -109,82 +100,23 @@ theorem targetIndexDenotes (index : Fin (ι.nindices s)) :
   simpa [Inductive.map, Ctor.map, Ctor.targetIndex, StrongInductiveModel.targetValues] using
     (Expr.denote_subst γ (Fin.append ps fds) _).trans
       ((congrArg (fun δ => ε₂[δ]⟦_⟧) (Fin.append_comp ps fds fun e => ε₂[γ]⟦e⟧)).trans
-        ((Expr.denote_map pre.sigs hatoms _ _).trans ((model.ctors s c).source.targetValues_denotes
+        ((Expr.denote_map pre.sigs hatoms _ _).trans (model.targetValues_denotes s c
           (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧))
-          (Reachable.append
-            (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach)) index)))
+          (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach) index)))
 
-include hatoms hparamReach hfieldsReach in
-theorem targetIndexInterp (index : Fin (ι.nindices s)) :
-    ε₂[γ] ⊨ ((I.map pre.sigs).ctors s c).targetIndex ls ps fds index ≡
-      ((I.map pre.sigs).ctors s c).targetIndex ls ps fds index :
-      (I.map pre.sigs).indexType ls s ps
-        (fun i => ((I.map pre.sigs).ctors s c).targetIndex ls ps fds i) index := by
-  let fields := Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧)
-  have hmem := ((model.ctors s c).targetInterp fields
-    (Reachable.append (Reachable.mono hfieldsReach
-      fun _ h => h ▸ hparamReach)) index).mem
-  rw [← Expr.denote_map pre.sigs hatoms] at hmem
-  refine ⟨rfl, ?_⟩
-  have hsubst := Expr.denote_subst (ε := ε₂) (ν := ![]) γ (Fin.append ps fds)
-    ((I.indexType ls s (fun param => .var (param.castAdd (ι.ctors s c).nfields))
-      (I.ctors s c).targetIndices{ls} index).map pre.sigs)
-  simp [Expr.map_instL, Fin.append_comp] at hsubst
-  have hvalue := (model.targetIndexDenotes pre hatoms hparamReach hfieldsReach index).trans
-    ((model.ctors s c).source.targetValues_denotes fields
-      (Reachable.append (Reachable.mono hfieldsReach
-        fun _ h => h ▸ hparamReach)) index).symm
-  rw [← hvalue] at hmem
-  simp only [Inductive.indexType_map, InstLevel.inst_apply, Expr.map_instL, Expr.map] at hmem
-  dsimp only [fields] at hmem
-  simp only [Fin.castAdd, Fin.castLE] at hsubst
-  rw [← hsubst] at hmem
-  simpa [Ctor.targetIndex, Inductive.map, Ctor.map] using hmem
-
-end
-
-theorem indRuleSound
-    (pre : E₁.as ⟶ E₂.as)
-    (hblock : (E₂.get η).block = I.map pre.sigs)
-    (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.toModel.sortValue s vps vis)
-    {ps₁ ps₂ : Fin ι.nparams → Expr ζ₂ 0 n}
-    {is₁ is₂ : Fin (ι.nindices s) → Expr ζ₂ 0 n} :
-    (∀ param, ε₂[γ] ⊨ ps₁ param ≡ ps₂ param : (E₂.get η).block.paramType ls ps₁ param) →
-    (∀ index, ε₂[γ] ⊨ is₁ index ≡ is₂ index : (E₂.get η).block.indexType ls s ps₁ is₁ index) →
-    ε₂[γ] ⊨ .ind η s ls ps₁ is₁ ≡
-      .ind η s ls ps₂ is₂ :
-      .sort (E₂.get η).block.level{ls} := by
-  intro hps his
-  refine ⟨?_, ?_⟩
-  · simp only [Expr.denote]
-    rw [funext fun p => (hps p).eq, funext fun i => (his i).eq]
-  · change ε₂ (.ind η s ls _ _) ∈ S_ ((E₂.get η).block.level{ls}.eval ![])
-    rw [hsorts, hblock]
-    exact propSet_mem_sort fun k hk =>
-      fibreOp_indSet_mem_type (fun s c => model.codeOf_localDoms s c hk) (model.mapsTo _) _
-
-theorem ctorRuleSound
-    (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
-    (hblock : (E₂.get η).block = I.map pre.sigs)
-    (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.toModel.sortValue s vps vis)
+include hatoms hsorts in
+theorem formation
     (hctors : ∀ s c vps vfds vrecFds,
-      ε₂ (.ctor η s c ls vps vfds vrecFds) = model.ctorResult s c vps vfds vrecFds)
-    {ps₁ ps₂ : Fin ι.nparams → Expr ζ₂ 0 n}
-    {fds₁ fds₂ : Fin (ι.ctors s c).nfields → Expr ζ₂ 0 n}
-    {recFds₁ recFds₂ : Fin (ι.ctors s c).nrecFields → Expr ζ₂ 0 n} :
-    (∀ param, ε₂[γ] ⊨ ps₁ param ≡ ps₂ param : (E₂.get η).block.paramType ls ps₁ param) →
-    (∀ f, ε₂[γ] ⊨ fds₁ f ≡ fds₂ f :
-      ((((E₂.get η).block.ctors s c).ordinary f).type{ls}).subst
-        (Fin.append ps₁ fun previous : Fin f.val => fds₁ (previous.castLE f.isLt.le))) →
-    (∀ f, ε₂[γ] ⊨ recFds₁ f ≡ recFds₂ f :
-      (((E₂.get η).block.ctors s c).recursive f).instantiatedType η ls ps₁
-        (Fin.append ps₁ fds₁)) →
-    ε₂[γ] ⊨ .ctor η s c ls ps₁ fds₁ recFds₁ ≡
-      .ctor η s c ls ps₂ fds₂ recFds₂ :
-      .ind η s ls ps₁ fun index =>
-        ((E₂.get η).block.ctors s c).targetIndex ls ps₁ fds₁ index := by
-  intro hps hfields hrecFields
-  rw [hblock] at hps hfields hrecFields
+      ε₂ (.ctor η s c ls vps vfds vrecFds) = model.ctorResult s c vps vfds vrecFds) :
+    Inductive.SemFormation ε₂ ![] (I.map pre.sigs) η ls := by
+  constructor
+  · intro n γ s ps₁ ps₂ is₁ is₂ hps his
+    refine ⟨?_, ?_⟩
+    · simp only [Expr.denote]
+      rw [funext fun p => (hps p).eq, funext fun i => (his i).eq]
+    · simp only [Expr.denote, hsorts]
+      exact propSet_mem_sort fun _ hk => model.fibre_mem_type _ _ hk
+  intro n γ s c ps₁ ps₂ fds₁ fds₂ recFds₁ recFds₂ hps hfields hrecFields
   let vps : Slots ι.nparams := (ε₂[γ]⟦ps₁ ·⟧)
   let vfds : Fin (ι.ctors s c).nfields → ZFSet := (ε₂[γ]⟦fds₁ ·⟧)
   let vrecFds : Fin (ι.ctors s c).nrecFields → ZFSet := (ε₂[γ]⟦recFds₁ ·⟧)
@@ -194,12 +126,16 @@ theorem ctorRuleSound
   · simp only [Expr.denote]
     rw [funext fun p => (hps p).eq, funext fun f => (hfields f).eq,
       funext fun f => (hrecFields f).eq]
-  · rw [hblock]
-    change ε₂ (.ctor η s c ls vps vfds vrecFds) ∈ ε₂ (.ind η s ls vps _)
+  · change ε₂ (.ctor η s c ls vps vfds vrecFds) ∈ ε₂ (.ind η s ls vps _)
     rw [hctors, funext fun index =>
       model.targetIndexDenotes pre hatoms hparamReach hfieldsReach index, hsorts]
-    exact model.ctorResult_mem_sortValue s c vps vfds hfieldsReach vrecFds
-      (model.recFieldsMem pre hatoms hsorts hparamReach hfieldsReach hrecFields)
+    have hrec := model.recFieldsMem pre hatoms hsorts hparamReach hfieldsReach hrecFields
+    have hentry := entry_mem_indSet (model.mapsTo vps)
+      ((model.codeOf s c).pack_mem hfieldsReach hrec)
+    rw [model.codeOf_targetIndex, CtorCode.values_pack] at hentry
+    exact propVal_mem_propSet (entryValue_mem_fibre hentry)
+
+end
 
 end StrongInductiveModel
 

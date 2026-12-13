@@ -27,7 +27,7 @@ def SemDecls (E : Env ζ) (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat) 
     (ls : Fin nlevels → Level ℓ),
   ε (.const η ls) ∈ ε[ν; ![]]⟦(E.get η).constType{ls}⟧
 
-structure Inductive.SemRules (ε : Atom ζ ℓ → ZFSet.{u}) (ν : Param ℓ → Nat)
+structure Inductive.SemFormation (ε : Atom ζ ℓ → ZFSet.{u}) (ν : Param ℓ → Nat)
     {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
     (ls : Fin ι.nlevels → Level ℓ) : Prop where
   ind : ∀ {n : Nat} {γ : Slots n} {s ps₁ ps₂ is₁ is₂},
@@ -43,6 +43,10 @@ structure Inductive.SemRules (ε : Atom ζ ℓ → ZFSet.{u}) (ν : Param ℓ �
       ((I.ctors s c).recursive f).instantiatedType η ls ps₁ (Fin.append ps₁ fds₁)) →
     ε[ν; γ] ⊨ .ctor η s c ls ps₁ fds₁ recFds₁ ≡ .ctor η s c ls ps₂ fds₂ recFds₂ :
       .ind η s ls ps₁ (fun i => (I.ctors s c).targetIndex ls ps₁ fds₁ i)
+
+structure Inductive.SemRecursor (ε : Atom ζ ℓ → ZFSet.{u}) (ν : Param ℓ → Nat)
+    {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
+    (ls : Fin ι.nlevels → Level ℓ) : Prop extends Inductive.SemFormation ε ν I η ls where
   recr : ∀ {n : Nat} {γ : Slots n}
       {s l ps₁ ps₂ ms₁ ms₂ mins₁ mins₂ is₁ is₂ maj₁ maj₂},
     I.RecAllowed ls l →
@@ -65,6 +69,10 @@ structure Inductive.SemRules (ε : Atom ζ ℓ → ZFSet.{u}) (ν : Param ℓ �
     ε[ν; γ] ⊨ I.iotaLhs η ls l ps ms mins s c fds recFds ≡
       I.iotaRhs η ls l ps ms mins s c fds recFds :
       I.iotaType η ls ps ms s c fds recFds
+
+structure Inductive.SemRules (ε : Atom ζ ℓ → ZFSet.{u}) (ν : Param ℓ → Nat)
+    {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
+    (ls : Fin ι.nlevels → Level ℓ) : Prop extends Inductive.SemRecursor ε ν I η ls where
   etaStruct : ∀ {n : Nat} {γ : Slots n}
       {s c ps is maj} (h : I.IsStructure s c),
     (∀ p, ε[ν; γ] ⊨ ps p ≡ ps p : I.paramType ls ps p) →

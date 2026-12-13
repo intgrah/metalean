@@ -106,16 +106,10 @@ theorem quotientMk_zero {α r a : ZFSet} (ha : α ∈ S_ 0) (hx : a ∈ α) :
   simp [quotientMk, ← mem_verum.mp (eq_verum_of_mem ha hx ▸ hx)]
 
 theorem quotientCarrier_representation {n : Nat} {α r c : ZFSet}
-    (ha : α ∈ S_ n) (hc : c ∈ quotientCarrier n α r) :
+    (hc : c ∈ quotientCarrier n α r) :
     ∃ a ∈ α, c = quotientMk n α r a := by
-  cases n with
-  | zero =>
-    rw [quotientCarrier_zero ha] at hc
-    exact ⟨c, hc, (quotientMk_zero ha hc).symm⟩
-  | succ k =>
-    rw [quotientCarrier] at hc
-    have ⟨a, hx, hc⟩ := mem_quotient.mp hc
-    exact ⟨a, hx, by simpa [quotientMk, quotientClass] using hc⟩
+  have ⟨a, hx, he⟩ := mem_quotient.mp (propGet_mem (level := n) hc)
+  exact ⟨a, hx, (propVal_propGet hc).symm.trans (congrArg (propVal n) he)⟩
 
 noncomputable def quotientLift (n : Nat) (fn c : ZFSet) : ZFSet :=
   if n = 0 then [zf|fn c] else ZFSet.quotientLift (fun x => [zf|fn x]) c
@@ -134,28 +128,20 @@ theorem quotientLift_mem {n : Nat} {α r β fn c : ZFSet}
     (hcompat : ∀ a₁ ∈ α, ∀ a₂ ∈ α, [zf|r a₁ a₂] = verum → [zf|fn a₁] = [zf|fn a₂])
     (hc : c ∈ quotientCarrier n α r) :
     quotientLift n fn c ∈ β := by
-  cases n with
-  | zero =>
-    rw [quotientCarrier_zero ha] at hc
-    have h := Aczel.app_mem hf hc
-    rwa [app_map hc] at h
-  | succ k =>
-    rw [quotientCarrier] at hc
-    rw [quotientLift]
-    have ⟨a, hx, hc⟩ := mem_quotient.mp hc
-    rw [hc, quotientLift_equivClosure hx hcompat]
-    have h := Aczel.app_mem hf hx
-    rwa [app_map hx] at h
+  obtain ⟨a, hx, rfl⟩ := quotientCarrier_representation hc
+  rw [quotientLift_mk ha hcompat hx]
+  have h := Aczel.app_mem hf hx
+  rwa [app_map hx] at h
 
 noncomputable def quotientLiftResult (n m : Nat) (fn c : ZFSet) : ZFSet :=
   propVal m (quotientLift n fn c)
 
-theorem quotientIndResult_mem {n : Nat} {α r motive minor c : ZFSet} (ha : α ∈ S_ n)
+theorem quotientIndResult_mem {n : Nat} {α r motive minor c : ZFSet}
     (hmotive : motive ∈ quotientArrow (quotientCarrier n α r) quotientProp)
     (hminor : minor ∈ [zf|(a : α) → motive $(quotientMk n α r a)])
     (hc : c ∈ quotientCarrier n α r) :
     proof ∈ [zf|motive c] := by
-  have ⟨a, hx, hc⟩ := quotientCarrier_representation ha hc
+  have ⟨a, hx, hc⟩ := quotientCarrier_representation hc
   have hminorApp := Aczel.app_mem hminor hx
   rw [app_map hx] at hminorApp
   have hmotiveApp := Aczel.app_mem hmotive (quotientMk_mem hx)
@@ -170,15 +156,8 @@ theorem quotientLiftResult_mem {n m : Nat} {equality : ZFSet → ZFSet → ZFSet
     (hf : fn ∈ quotientArrow α β) (hh : h ∈ quotientCompat equality α r β fn)
     (hc : c ∈ quotientCarrier n α r) :
     quotientLiftResult n m fn c ∈ β := by
-  cases m with
-  | zero =>
-    have ⟨a, hx, _⟩ := quotientCarrier_representation ha hc
-    have hfx := Aczel.app_mem hf hx
-    rw [app_map hx] at hfx
-    rw [eq_verum_of_mem hb hfx]
-    exact proof_mem_verum
-  | succ k =>
-    exact quotientLift_mem ha hf (quotientCompat_respects hseparates hb hf hh) hc
+  have h := quotientLift_mem ha hf (quotientCompat_respects hseparates hb hf hh) hc
+  rwa [quotientLiftResult, propVal_eq_self_of_mem hb h]
 
 theorem quotientLiftResult_mk {n m : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
     {α r β fn h a : ZFSet}
@@ -187,14 +166,7 @@ theorem quotientLiftResult_mk {n m : Nat} {equality : ZFSet → ZFSet → ZFSet 
     (hf : fn ∈ quotientArrow α β) (hh : h ∈ quotientCompat equality α r β fn)
     (hx : a ∈ α) :
     quotientLiftResult n m fn (quotientMk n α r a) = [zf|fn a] := by
-  cases m with
-  | zero =>
-    have hleft := quotientLiftResult_mem hseparates ha hb hf hh (quotientMk_mem hx)
-    have hright := Aczel.app_mem hf hx
-    rw [app_map hx] at hright
-    exact (mem_verum.mp (eq_verum_of_mem hb hleft ▸ hleft)).trans
-      (mem_verum.mp (eq_verum_of_mem hb hright ▸ hright)).symm
-  | succ k =>
-    exact quotientLift_mk ha (quotientCompat_respects hseparates hb hf hh) hx
+  rw [quotientLiftResult, quotientLift_mk ha (quotientCompat_respects hseparates hb hf hh) hx]
+  exact propVal_eq_self_of_mem hb (by simpa [app_map hx] using Aczel.app_mem hf hx)
 
 end Metalean

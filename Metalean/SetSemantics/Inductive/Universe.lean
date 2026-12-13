@@ -23,11 +23,6 @@ attribute [local instance 2000] Classical.allZFSetDefinable
 
 variable {a b n m level : Nat} {nctors : Fin m → Nat}
 
-theorem fibreOp_subset_type {block : ZFSet} (h : block ⊆ U_ level) (key : ZFSet) :
-    fibreOp block key ⊆ U_ level := fun _ he => by
-  have h' := snd_mem_type (h (mem_fibre.mp he))
-  rwa [snd_pair] at h'
-
 structure CtorCode.DomsIn (level : Nat) (code : CtorCode n) : Prop where
   ordinary : code.ordinary.DomsIn level
   recursive : ∀ f, (code.recursive f).tele.DomsIn level
@@ -35,11 +30,6 @@ structure CtorCode.DomsIn (level : Nat) (code : CtorCode n) : Prop where
 theorem CtorCode.DomsIn.mono {level₁ level₂ : Nat} (hle : level₁ ≤ level₂)
     {code : CtorCode n} (h : code.DomsIn level₁) : code.DomsIn level₂ :=
   ⟨h.ordinary.mono hle, fun f => (h.recursive f).mono hle⟩
-
-theorem recFieldSet_subset_type {Δ : SemTele n b} (hdoms : Δ.DomsIn level)
-    {index : Dom b} {block : ZFSet} (hblock : ∀ key, fibreOp block key ⊆ U_ level)
-    (γ : Slots n) : recFieldSet Δ index block γ ⊆ U_ level :=
-  Δ.pi_subset_type hdoms (fun s => hblock (index s)) γ
 
 theorem recFieldSet_mem_type {Δ : SemTele n b} (hdoms : Δ.DomsIn level)
     {index : Dom b} {block : ZFSet} (hblock : ∀ key, fibreOp block key ∈ U_ level)
@@ -55,20 +45,33 @@ theorem CtorCode.support_card_lt {code : CtorCode.{u} n}
       Cardinal.mk {s // s = δ} < Cardinal.lift.{u + 1} (Cardinal.inaccessible.{u} level) := by
     rw [Cardinal.mk_eq_one]
     exact Cardinal.one_lt_aleph0.trans_le hreg.aleph0_le
-  rw [CtorCode.Support.cardinalMk]
+  simp only [CtorCode.Support, Cardinal.mk_sigma]
   refine Cardinal.sum_lt_of_isRegular hreg
     (Reachable.card_lt hκ hdoms.ordinary (hbase γ)) fun final => ?_
   exact Cardinal.sum_lt_lift_of_isRegular hreg
     (lt_of_lt_of_le (by simp) hreg.aleph0_le)
     fun f => Reachable.card_lt hκ (hdoms.recursive f) (hbase final.val)
 
-theorem CtorCode.argSet_mem_type {code : CtorCode n}
+theorem CtorCode.argSet_mem_type {code : CtorCode.{u} n}
     (hdoms : code.DomsIn level) {block : ZFSet}
     (hblock : ∀ key, fibreOp block key ∈ U_ level) (γ : Slots n) :
-    code.argSet block γ ∈ U_ level :=
-  code.ordinary.sigma_mem_type hdoms.ordinary
-    (fun final => tupleSet_mem_vonNeumann Cardinal.ord_inaccessible_isSuccLimit
-      fun f => recFieldSet_mem_type (hdoms.recursive f) hblock final) γ
+    code.argSet block γ ∈ U_ level := by
+  have hκ := Cardinal.inaccessible_isInaccessible.{u} level
+  refine sUnion_mem_type (range_mem_type ?_ fun final => ?_)
+  · apply Cardinal.lift_lt.{u, u + 1}.mp
+    rw [Cardinal.lift_mk_shrink'']
+    exact Reachable.card_lt hκ hdoms.ordinary (by
+      rw [Cardinal.mk_eq_one]
+      exact Cardinal.one_lt_aleph0.trans_le hκ.isRegular.lift.aleph0_le)
+  · refine image_mem_type ?_ fun tail ht => pair_mem_type
+      (tuple_mem_vonNeumann Cardinal.ord_inaccessible_isSuccLimit fun f => ?_) ?_
+    · exact tupleSet_mem_vonNeumann Cardinal.ord_inaccessible_isSuccLimit fun f =>
+        recFieldSet_mem_type (hdoms.recursive f) hblock final.val
+    · exact Reachable.mem_type_of_domsIn final.property hdoms.ordinary _ (by simp)
+    · have ⟨hfields, heq⟩ := mem_tupleSet.mp ht
+      rw [← heq]
+      exact tuple_mem_vonNeumann Cardinal.ord_inaccessible_isSuccLimit fun f =>
+        mem_type_of_mem (recFieldSet_mem_type (hdoms.recursive f) hblock final.val) (hfields f)
 
 abbrev CodesDomsIn (level : Nat) (codes : (s : Fin m) → Fin (nctors s) → CtorCode n) : Prop :=
   ∀ s c, (codes s c).DomsIn level
@@ -127,7 +130,8 @@ theorem exists_bodyOp_closed {codes : (s : Fin m) → Fin (nctors s) → CtorCod
       (lt_of_lt_of_le (by simp) hκ.isRegular.lift.aleph0_le) fun s => ?_
     exact Cardinal.sum_lt_lift_of_isRegular hκ.isRegular.lift
       (lt_of_lt_of_le (by simp) hκ.isRegular.lift.aleph0_le)
-      fun c => CtorCode.support_card_lt (hdoms s c) γ
+      fun c => by simpa [CtorCode.Support, Cardinal.mk_sigma] using
+        CtorCode.support_card_lt (hdoms s c) γ
   have hsmall : Cardinal.lift.{u + 1} (Cardinal.mk (Shrink.{u} I)) <
       Cardinal.lift.{u + 1} (Cardinal.inaccessible.{u} level) := by
     rwa [Cardinal.lift_mk_shrink'' I]
@@ -150,47 +154,21 @@ theorem exists_bodyOp_closed {codes : (s : Fin m) → Fin (nctors s) → CtorCod
   exact mem_prod.mpr ⟨key, hkey, member,
     mem_sep.mpr ⟨hsnd ▸ mem_range_self (f := read) ⟨s, c, point⟩, hmember⟩, hpair⟩
 
-theorem fibreOp_indSet_mem_type {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
-    (hdoms : CodesDomsIn level codes)
-    {slots : Slots n}
-    (hmaps : Set.MapsTo (indOp codes slots) (Set.Iic (U_ b)) (Set.Iic (U_ b)))
-    (key : ZFSet) : fibreOp (indSet codes (U_ b) slots) key ∈ U_ level := by
-  have ⟨body, hbody, hclosed⟩ := exists_bodyOp_closed hdoms (U_ b) slots
-  have hind : indSet codes (U_ b) slots ⊆ prod (U_ b) body :=
-    lfp_le_of_inter hmaps (fun _ _ h => indOp_mono h) fun entry' hentry => by
-      have ⟨hentry, hbound⟩ := mem_inter.mp hentry
-      have hpair : entry' = pair (fst entry') (snd entry') := by
-        obtain ⟨_, _, _, _, rfl⟩ := mem_indOp.mp hentry
-        simp [entry_eq]
-      have hbody' := hclosed (mem_image.mpr ⟨entry', hentry, rfl⟩)
-      rw [hpair]
-      exact pair_mem_prod.mpr ⟨fst_mem_type hbound, hbody'⟩
-  exact mem_type_of_subset hbody fun _ hvalue =>
-    (pair_mem_prod.mp (hind (mem_fibre.mp hvalue))).2
-
-theorem CtorCode.argSet_subset_type {code : CtorCode n}
-    (hdoms : code.DomsIn level)
-    {block : ZFSet} (hblock : ∀ key, fibreOp block key ⊆ U_ level) (γ : Slots n) :
-    code.argSet block γ ⊆ U_ level :=
-  code.ordinary.sigma_subset_type hdoms.ordinary (fun final _ hv =>
-    let ⟨hvalues, heq⟩ := mem_tupleSet.mp hv
-    heq ▸ tuple_mem_vonNeumann Cardinal.ord_inaccessible_isSuccLimit
-      (fun f => recFieldSet_subset_type (hdoms.recursive f) hblock final (hvalues f))) γ
-
-theorem indOp_subset_type {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
-    (hdoms : CodesDomsIn level codes)
-    {block : ZFSet} (hblock : ∀ key, fibreOp block key ⊆ U_ level)
-    (hindex : ∀ s c (γ : Slots n) vargs, (codes s c).targetIndex γ vargs ∈ U_ level)
-    (γ : Slots n) : indOp codes γ block ⊆ U_ level := fun _ hz => by
-  obtain ⟨s, c, vargs, hargs, rfl⟩ := mem_indOp.mp hz
-  exact entry_mem_type (hindex s c γ vargs)
-    (CtorCode.argSet_subset_type (hdoms s c) hblock γ hargs)
-
-theorem indOp_mapsTo {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
-    (hdoms : CodesDomsIn level codes)
-    (hindex : ∀ s c (γ : Slots n) vargs, (codes s c).targetIndex γ vargs ∈ U_ level)
-    (γ : Slots n) :
-    Set.MapsTo (indOp codes γ) (Set.Iic (U_ level)) (Set.Iic (U_ level)) := fun _ hblock =>
-  indOp_subset_type hdoms (fun key => fibreOp_subset_type hblock key) hindex γ
+theorem exists_indSet_bound {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
+    (hdoms : CodesDomsIn level codes) (γ : Slots n) :
+    ∃ bound, Set.MapsTo (indOp codes γ) (Set.Iic bound) (Set.Iic bound) ∧
+      ∀ key, fibreOp bound key ∈ U_ level := by
+  let key : ((s : Fin m) × (c : Fin (nctors s)) ×
+      {δ // Reachable (· = γ) (codes s c).ordinary δ}) → ZFSet :=
+    fun p => (codes p.1 p.2.1).target p.2.2.val
+  let keys := range key
+  have ⟨body, hbody, hclosed⟩ := exists_bodyOp_closed hdoms keys γ
+  refine ⟨prod keys body, fun block hblock _ hx => ?_, fun key =>
+    mem_type_of_subset hbody fun _ hv => (pair_mem_prod.mp (mem_fibre.mp hv)).2⟩
+  have h := hclosed (mem_image.mpr ⟨_, indOp_mono (Set.mem_Iic.mp hblock) hx, rfl⟩)
+  obtain ⟨s, c, args, ha, rfl⟩ := mem_indOp.mp hx
+  rw [entry_eq, snd_pair] at h
+  exact pair_mem_prod.mpr ⟨mem_range_self (f := key)
+    ⟨s, c, ⟨_, (CtorCode.mem_argSet.mp ha).1⟩⟩, h⟩
 
 end Metalean

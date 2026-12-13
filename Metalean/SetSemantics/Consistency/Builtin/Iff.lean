@@ -16,8 +16,7 @@ namespace Metalean.Iff
 
 open ZFSet
 
-variable {ζ : Sigs} {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}} {η : Head ζ (.inductive sig)}
-  {w : InductiveModel.{u} Iff.sig}
+variable {ζ : Sigs} {E : Env ζ} {η : Head ζ (.inductive sig)}
 
 structure Sem (ε : Atom ζ 0 → ZFSet.{u})
     (η : Head ζ (.inductive sig)) : Prop where
@@ -25,34 +24,17 @@ structure Sem (ε : Atom ζ 0 → ZFSet.{u})
     (hh : h ∈ ε (.ind η ⟨0, by decide⟩ ![] ![a, b] ![])) :
     a = b
 
-namespace Sem
-
-private theorem reachable (h : InductiveModel.Sound E ε Iff.block η ![] w)
-    {a b : ZFSet.{u}} (ha : a ∈ truth) (hb : b ∈ truth) :
-    Reachable ⊤ w.paramsSem ![a, b] :=
-  h.realizes.params.reachable_of_semCtx ![a, b]
-    (by
-      simpa [Ctx.instL] using
-        ((.nil : ε[![]] ⊨ ![] : #t[]).snoc ha).snoc
-          hb)
-    trivial
-
-theorem ofSound (h : ∃ w : InductiveModel.{u} Iff.sig,
-      InductiveModel.Sound E ε Iff.block η ![] w) :
-    Sem ε η where
+theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Iff.block) :
+    Sem m.atoms η where
   sound {a b raw} ha hb hraw := by
-    have ⟨w, hclause⟩ := h
-    have ⟨vargs, hargs, _⟩ := hclause.uniqueCtor_of_mem_sort
-      (by simpa using hclause.realizes.level_eq)
-      ⟨0, by decide⟩ ⟨0, by decide⟩ Fin.eq_zero Fin.eq_zero hraw
-    have hfields := hclause.realizes.fieldsRealize ⟨0, by decide⟩ ⟨0, by decide⟩ ![a, b]
-      (reachable hclause ha hb) vargs hargs
-    have hfirst : w.ordinaryOf 0 0 ![a, b] vargs 0 = a :=
-      hclause.realizes.ordinaryOf_castLE ⟨0, by decide⟩ ⟨0, by decide⟩ ![a, b] vargs 0
-    have hsecond : w.ordinaryOf 0 0 ![a, b] vargs 1 = b :=
-      hclause.realizes.ordinaryOf_castLE ⟨0, by decide⟩ ⟨0, by decide⟩ ![a, b] vargs 1
+    have ⟨c, δ, hbase, hfields, _⟩ := (m.sound.inductiveModel η ![]).invert hblock
+      (ps := ![a, b]) (by
+        simpa [Ctx.instL] using ((.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc ha).snoc hb) hraw
+    obtain rfl := Fin.eq_zero c
+    have hfirst : δ 0 = a := hbase 0
+    have hsecond : δ 1 = b := hbase 1
     have himp (i : Fin 4) (x y : ZFSet.{u})
-        (hi : w.ordinaryOf ⟨0, by decide⟩ ⟨0, by decide⟩ ![a, b] vargs i ∈ [zf|x → y])
+        (hi : δ i ∈ [zf|x → y])
         (hx : proof ∈ x) : y ≠ ∅ := by
       have hmem := Aczel.app_mem hi hx
       rw [app_map hx] at hmem
@@ -70,12 +52,5 @@ theorem ofSound (h : ∃ w : InductiveModel.{u} Iff.sig,
     · exact (hbackward proof_mem_verum rfl).elim
     · exact (hforward proof_mem_verum rfl).elim
     · rfl
-
-theorem of_model (m : Env.Model.{u} E)
-    (hblock : (E.get η).block = Iff.block) :
-    Sem m.atoms η :=
-  ofSound (by simpa [hblock] using m.sound.inductiveModel η ![])
-
-end Sem
 
 end Metalean.Iff

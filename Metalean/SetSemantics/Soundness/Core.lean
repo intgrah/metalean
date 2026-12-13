@@ -35,32 +35,31 @@ theorem SemCtx.snoc {t : Expr ζ ℓ n} {x : ZFSet}
   | last => simpa using hx
   | cast v => simpa using hΓ v
 
-theorem Realizes.semCtx {reach : Slots 0 → Prop} {Δ : SemTele 0 n}
-    (h : Realizes ε ν reach Γ Δ) (γ : Slots n) (hγ : Reachable reach Δ γ) :
-    ε[ν] ⊨ γ : Γ := fun v => by
-  rw [Ctx.get_eq_entry_rename _ _ v.val v.isLt rfl, Expr.denote_rename]
-  exact ((h.reachable_iff γ).mp hγ).2 v (Nat.zero_le _)
+theorem Realizes.semCtx {m : Nat} {Δ : Ctx ζ ℓ n m} {Θ : SemTele n m}
+    (h : Realizes ε ν (fun γ => ε[ν] ⊨ γ : Γ) Δ Θ) (δ : Slots m)
+    (hδ : Reachable (fun γ => ε[ν] ⊨ γ : Γ) Θ δ) :
+    ε[ν] ⊨ δ : (Γ ++ Δ) := by
+  induction h with
+  | nil =>
+    have .nil hγ := hδ
+    exact hγ
+  | snoc _ hd ih =>
+    have .snoc hp hx := hδ
+    rw [← hd _ hp] at hx
+    simpa using (ih _ hp).snoc hx
 
-theorem Realizes.reachable_of_semCtx
-    {a b : Nat} {Γ : Ctx ζ ℓ 0 a} {reach : Slots a → Prop}
-    {Δsyn : Ctx ζ ℓ a b} {Δsem : SemTele a b}
-    (h : Realizes ε ν reach Δsyn Δsem)
-    (γ : Slots b) (hγ : ε[ν] ⊨ γ : (Γ ++ Δsyn))
-    (hbase : reach fun base => γ (base.castLE Δsem.le)) :
-    Reachable reach Δsem γ :=
-  (h.reachable_iff γ).mpr ⟨hbase, fun v hv => by
-    have hmem := hγ v
-    rw [Ctx.get_eq_entry_rename _ _ v.val v.isLt rfl,
-      Ctx.entry_append_right _ _ (Nat.zero_le _) hv v.isLt, Expr.denote_rename] at hmem
-    exact hmem⟩
-
+attribute [local instance 2000] Classical.allZFSetDefinable in
 theorem Expr.denote_lam_mem_pi {b : Nat} {Δ : Ctx ζ ℓ n b} {body leaf : Expr ζ ℓ b}
     (hleaf : ∀ slots, Reachable (· = γ) (Δ.denote ε ν) slots →
       ε[ν; slots]⟦body⟧ ∈ ε[ν; slots]⟦leaf⟧) :
     ε[ν; γ]⟦Ctx.lam body Δ⟧ ∈ ε[ν; γ]⟦Ctx.pi leaf Δ⟧ := by
-  rw [Realizes.denotes_lam rfl (fun _ _ => rfl) Realizes.denote,
-    Realizes.denotes_pi rfl (fun _ _ => rfl) Realizes.denote]
-  exact Reachable.lam_mem_pi hleaf γ rfl
+  induction Δ with
+  | nil => exact hleaf γ (.nil rfl)
+  | snoc Δ A ih =>
+    refine ih (body := .lam A body) (leaf := .forallE A leaf) fun δ hδ => ?_
+    refine Aczel.lam_mem_piMap fun value hv => ?_
+    rw [app_map hv]
+    exact hleaf (δ.snoc value) (.snoc (by simpa [Ctx.denote] using hδ) (by simpa using hv))
 
 structure SemDefeq (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat) (γ : Slots n)
     (e₁ e₂ t : Expr ζ ℓ n) : Prop where
@@ -85,29 +84,6 @@ theorem trans :
     ε[ν; γ] ⊨ e₁ ≡ e₃ : t
   | ⟨heq₁, hmem₁⟩, ⟨heq₂, _⟩ => ⟨heq₁.trans heq₂, hmem₁⟩
 
-theorem reachable {m : Nat} {Δsyn : Ctx ζ ℓ 0 m}
-    {Δsem : SemTele 0 m} {left right : Fin m → Expr ζ ℓ n}
-    (hrealizes : Realizes ε ν ⊤ Δsyn Δsem)
-    (hargs : ∀ f, ε[ν; γ] ⊨ left f ≡ right f : (Ctx.get f Δsyn).subst left) :
-    Reachable ⊤ Δsem (ε[ν; γ]⟦left ·⟧) :=
-  hrealizes.reachable_of_semCtx (Γ := #t[]) _
-    (fun f => by simpa only [Expr.denote_subst, Tele.nil_append] using (hargs f).mem) trivial
-
 end SemDefeq
-
-theorem Realizes.slot_interp
-    {a b : Nat} {Γ : Ctx ζ ℓ 0 a} {reach : Slots a → Prop}
-    {Δsyn : Ctx ζ ℓ a b} {Δsem : SemTele a b}
-    (h : Realizes ε ν reach Δsyn Δsem)
-    {n : Nat} {γ₂ : Slots n} (σ₁ : Subst ζ ℓ b n) (γ₁ : Slots b)
-    (hreach : Reachable reach Δsem γ₁)
-    (hσ : ∀ v, ε[ν; γ₂]⟦σ₁ v⟧ = γ₁ v)
-    (v : Fin b) (hv : a ≤ v.val) :
-    ε[ν; γ₂] ⊨ σ₁ v ≡ σ₁ v : (Ctx.get v (Γ ++ Δsyn)).subst σ₁ := by
-  refine ⟨rfl, ?_⟩
-  rw [Expr.denote_subst, funext hσ, hσ,
-    Ctx.get_eq_entry_rename _ _ v.val v.isLt rfl,
-    Ctx.entry_append_right _ _ (Nat.zero_le _) hv v.isLt, Expr.denote_rename]
-  exact ((h.reachable_iff γ₁).mp hreach).2 v hv
 
 end Metalean
