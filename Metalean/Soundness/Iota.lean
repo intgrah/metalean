@@ -104,7 +104,7 @@ theorem iota_eliminate (w : Admissible E Δ Γ σ ρ) (hl : l ≠ .zero)
   let ψ := Inductive.recrSubst ps ms cs is a
   let β := canonical E Δ η s ls l (ψ.comp σ)
   let y := fun i => eval E Δ (ψ i) σ ρ
-  have ⟨_, _, _, _, hi, ht⟩ := Defeq.recr_typed hE w.source ha
+  have ⟨_, _, _, _, hi, ht⟩ := Defeq.recr_typed hE ha
   have t := w.refl.sub ht
   simp only [Expr.subst, Ctor.targetIndex_subst] at t
   have u := canonical_at (η := η) (ls := ls) (E := E) (Δ := Δ) l ps ms cs is a σ

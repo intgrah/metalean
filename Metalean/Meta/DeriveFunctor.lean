@@ -93,7 +93,8 @@ def findFunctor? (category source target type : Expr) : MetaM (Option Expr) := d
       found := some f
   return found
 
-partial def mapField (name : Name) (param : Nat) (recur category source target f value : Expr) :
+partial def mapField (name : Name) (param : Nat) (shifts : IO.Ref NameSet)
+    (recur category source target f value : Expr) :
     MetaM Expr := do
   let type ← inferType value
   if !source.occurs type then return value
@@ -102,7 +103,7 @@ partial def mapField (name : Name) (param : Nat) (recur category source target f
     if source.occurs domain then
       throwError "derive_functor: function domain depends on the mapped object: {domain}"
     return ← withLocalDecl n bi domain fun x => do
-      let result ← mapField name param recur category source target f (mkApp value x)
+      let result ← mapField name param shifts recur category source target f (mkApp value x)
       mkLambdaFVars #[x] result
   if type.isAppOf name then
     let args := type.getAppArgs
@@ -112,6 +113,7 @@ partial def mapField (name : Name) (param : Nat) (recur category source target f
         throwError "derive_functor: no registered functor for recursive index {next}"
       unless ← isDefEq (← inferType shift).getAppArgs[3]! category do
         throwError "derive_functor: recursive indices require an endofunctor"
+      shifts.modify (·.insert shift.getAppFn.constName!)
       pure (← functorApp ``CategoryTheory.Functor.obj shift #[some target],
         ← withTransparency .instances <| whnf (← functorApp ``CategoryTheory.Functor.map shift #[none, none, some f]))
     return mkAppN recur (#[next, target, f] ++ args.eraseIdx! param |>.push value)
@@ -227,7 +229,7 @@ def deriveTransport (info : InductiveVal) (name : Name) (type : Expr) : TermElab
   return mkConst name (info.levelParams.map Level.param)
 
 def deriveMap (info : InductiveVal) (name : Name) (param : Nat) (args : Array Expr)
-    (category : Expr) (carried : Bool) : TermElabM Expr := do
+    (category : Expr) (carried : Bool) (shifts : IO.Ref NameSet) : TermElabM Expr := do
   let source := args[param]!
   let levels := info.levelParams.map Level.param
   withLocalDecl `target .implicit (← inferType source) fun target => do
@@ -235,7 +237,7 @@ def deriveMap (info : InductiveVal) (name : Name) (param : Nat) (args : Array Ex
       let mapArgs (recur source target f : Expr) (xs : Array Expr) :=
         xs.mapM fun a => do
           if a == source then return target
-          mapField info.name param recur category source target f a
+          mapField info.name param shifts recur category source target f a
       let input := mkAppN (mkConst info.name levels) args
       let output := mkAppN input.getAppFn (← mapArgs (mkConst name levels) source target f args)
       let binders := #[source, target, f] ++ args.eraseIdx! param
@@ -271,25 +273,21 @@ def deriveMap (info : InductiveVal) (name : Name) (param : Nat) (args : Array Ex
             maps.add name .global
             return value
 
-def shiftSimps (category : Expr) : MetaM (Option Simp.Context) := do
+def shiftSimps (shifts : Array Name) : MetaM (Option Simp.Context) := do
+  if shifts.isEmpty then return none
   let mut thms : SimpTheorems := {}
-  for (_, names) in (functors.getState (← getEnv)).toArray do
-    for name in names do
-      let f ← mkConstWithFreshMVarLevels name
-      let proofs ← forallTelescope (← inferType f) fun params type => do
-        unless (← isDefEq type.getAppArgs[1]! category) && (← isDefEq type.getAppArgs[3]! category) do
-          return #[]
-        #[``CategoryTheory.Functor.map_id, ``CategoryTheory.Functor.map_comp].mapM fun law => do
-          let proof ← functorApp law (mkAppN f params) #[]
-          let type ← forallTelescope (← inferType proof) fun args type => do
-            let some (_, lhs, rhs) := type.eq? | failure
-            let eq ← mkEq (← withTransparency .instances <| whnf lhs)
-              (← withTransparency .instances <| whnf rhs)
-            mkForallFVars args eq
-          mkLambdaFVars params (mkExpectedPropHint proof type)
-      for proof in proofs do
-        thms ← thms.add (.other (← mkFreshUserName name)) #[] proof
-  if thms.lemmaNames.isEmpty then return none
+  for name in shifts do
+    let f ← mkConstWithFreshMVarLevels name
+    for law in #[``CategoryTheory.Functor.map_id, ``CategoryTheory.Functor.map_comp] do
+      let proof ← forallTelescope (← inferType f) fun params _ => do
+        let proof ← functorApp law (mkAppN f params) #[]
+        let type ← forallTelescope (← inferType proof) fun args type => do
+          let some (_, lhs, rhs) := type.eq? | failure
+          let eq ← mkEq (← withTransparency .instances <| whnf lhs)
+            (← withTransparency .instances <| whnf rhs)
+          mkForallFVars args eq
+        mkLambdaFVars params (mkExpectedPropHint proof type)
+      thms ← thms.add (.other (← mkFreshUserName name)) #[] proof
   return some (← Simp.mkContext (config := { failIfUnchanged := false }) (simpTheorems := #[thms]))
 
 partial def proveLaw (goal : MVarId) (category source target : Expr) (law : Name) (ihs : Array Expr) (simps : Option Simp.Context) : MetaM Unit := goal.withContext do
@@ -323,7 +321,8 @@ partial def proveLaw (goal : MVarId) (category source target : Expr) (law : Name
   for goal in ← goal.congrN 1 do
     proveLaw goal category source target law ihs simps
 
-elab "derive_functor_law " value:ident source:ident target:ident law:ident " (" category:term ")" " [" vars:ident,* "]" : tactic => withMainContext do
+elab "derive_functor_law " value:ident source:ident target:ident law:ident " (" category:term ")"
+    " [" vars:ident,* "]" " [" shifts:ident,* "]" : tactic => withMainContext do
   let value ← getFVarId value
   let source ← getFVarId source
   let target ← getFVarId target
@@ -331,7 +330,7 @@ elab "derive_functor_law " value:ident source:ident target:ident law:ident " (" 
   let category ← Tactic.elabTerm category none
   let type ← whnf (← value.getType)
   let info ← getConstInfoInduct type.getAppFn.constName!
-  let simps ← shiftSimps category
+  let simps ← shiftSimps (shifts.getElems.map (·.getId))
   let generalized ← if (type.getAppArgs.extract info.numParams type.getAppNumArgs).contains (mkFVar source) then
     vars.getElems.mapM getFVarId
   else pure #[]
@@ -347,7 +346,8 @@ elab "derive_functor_law " value:ident source:ident target:ident law:ident " (" 
   replaceMainGoal []
 
 /-- Derive map map_id map_comp -/
-def derive (family expected category map : Expr) : TermElabM Expr := do
+def derive (family expected category map : Expr) (shifts : NameSet) : TermElabM Expr := do
+  let shifts := shifts.toList.toArray.map mkIdent
   let obj ← exprToSyntax family
   let category ← exprToSyntax category
   let map ← exprToSyntax map
@@ -361,11 +361,11 @@ def derive (family expected category map : Expr) : TermElabM Expr := do
     · intro X
       apply CategoryTheory.ConcreteCategory.hom_ext
       intro x
-      derive_functor_law x X X CategoryTheory.Functor.map_id_apply ($category) []
+      derive_functor_law x X X CategoryTheory.Functor.map_id_apply ($category) [] [$shifts,*]
     · intro X Y Z f g
       apply CategoryTheory.ConcreteCategory.hom_ext
       intro x
-      derive_functor_law x X Z CategoryTheory.Functor.map_comp_apply ($category) [Y, Z])) (some expected)
+      derive_functor_law x X Z CategoryTheory.Functor.map_comp_apply ($category) [Y, Z] [$shifts,*])) (some expected)
 
 def deriveAt (info : InductiveVal) (args : Array Expr) (param : Nat)
     (mapName functorName : Name) (category? : Option Expr) : TermElabM Unit := do
@@ -378,13 +378,14 @@ def deriveAt (info : InductiveVal) (args : Array Expr) (param : Nat)
     | none => synthInstance (mkApp (mkConst ``CategoryTheory.Category
         [← mkFreshLevelMVar, ← getDecLevel domain]) domain)
   withLCtx' ((← getLCtx).setUserName source.fvarId! `source) do
-    let map ← deriveMap info mapName param args category carried
+    let shifts ← IO.mkRef ({} : NameSet)
+    let map ← deriveMap info mapName param args category carried shifts
     if carried then return
     let input := mkAppN (mkConst info.name (info.levelParams.map Level.param)) args
     let family ← mkLambdaFVars #[source] input
     let type ← mkAppOptM ``CategoryTheory.Functor #[some domain, some category, some (← inferType input), none]
     let value ← withDeclName functorName do
-      let value ← derive family type category map
+      let value ← derive family type category map (← shifts.get)
       synthesizeSyntheticMVarsNoPostponing
       instantiateMVars value
     discard <| addDefinition info functorName

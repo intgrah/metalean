@@ -303,15 +303,10 @@ def recrTele (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ) (l : Level 
   letI casesEnd := ι.nparams + ι.nsorts + Fin.sum ι.nctors
   let ps : Fin ι.nparams → Expr ζ₁ ℓ casesEnd :=
     fun param => .var (param.castLE (by omega))
-  let maj := Expr.ind η s ls
-    (fun param => (ps param).wkN (ι.nindices s))
-    fun index : Fin (ι.nindices s) =>
-      .var ⟨casesEnd + index.val, by omega⟩
   I.params{ls} ++
     I.motiveBinders η ls l ++
     I.caseBinders η ls ++
-    I.indexTele ls s ps |>.snoc
-    maj
+    I.motiveTele η ls ps s
 
 end Inductive
 

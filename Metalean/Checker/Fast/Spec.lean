@@ -237,7 +237,7 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
   have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
   cases hη.symm.trans hη₀
   have ⟨_, hindTy⟩ := hety.regular
-  have ⟨_, _, hpsw, _, _⟩ := hindTy.ind_inv
+  have .ind _ hpsw _ := hindTy.generation
   have hB := (hS.wf.entryWF η₀).block
   have hpsT := fun p => Inductive.paramType_conv hB p hpsw
   have hind : E[Γ] ⊢ .ind η₀ s' (⟦ls' ·⟧) ps' is' ≡
@@ -588,17 +588,16 @@ theorem RedSpec.frame {G : FCtx} {fe₁ fe₂ : FExpr} (K : FFrame) :
       have ⟨_, _, hf, _, _⟩ := he.app_inv
       exact ⟨_, hf⟩
     | recr =>
-      have ⟨_, _, _, _, _, _, _, _, _, _, hmaj, _, _⟩ := he.recr_inv
+      have .recr _ _ _ _ _ _ hmaj _ := he.generation
       exact ⟨_, hmaj.right⟩
     | quotLift =>
-      have ⟨_, _, _, _, _, _, _, _, _, _, _, ha, _⟩ := he.quotLift_prem
+      have .quotLift _ _ _ _ _ _ ha := he.generation
       exact ⟨_, ha.right⟩
     | quotInd =>
-      have ⟨_, _, _, _, _, _, _, _, _, ha, _, _⟩ := he.quotInd_prem
+      have .quotInd _ _ _ _ _ ha _ := he.generation
       exact ⟨_, ha.right⟩
   have ⟨e₂, hd₂, hc₀⟩ := h hS hd₁ ht₁
-  exact ⟨_, hK hd₂, K'.plug_defeq hS.wf hS.ctxWF
-    (fun hf => Defeq.retype hS.wf hS.ctxWF hc₀ hf) he⟩
+  exact ⟨_, hK hd₂, K'.plug_defeq (fun hf => Defeq.retype hS.wf hS.ctxWF hc₀ hf) he⟩
 
 theorem RedSpec.appList {G : FCtx} {fe₁ fe₂ : FExpr} (as : List FExpr) :
     RedSpec F ℓ G fe₁ fe₂ →

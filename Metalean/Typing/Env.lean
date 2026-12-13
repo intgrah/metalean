@@ -188,7 +188,7 @@ theorem ind_typed :
     (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) ∧
     ∀ i, E[Γ] ⊢ is i : (E.get η).block.indexType ls s ps is i := by
   intro hE h
-  have ⟨_, _, hps, his, _⟩ := h.ind_inv
+  have .ind _ hps his := h.generation
   have hB := (hE.entryWF η).block
   exact ⟨fun p => Inductive.paramType_conv hB p hps,
     fun i => Inductive.indexType_conv hB i hps his⟩
@@ -200,7 +200,7 @@ theorem ctor_typed :
     (∀ f, E[Γ] ⊢ fds f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fds f) ∧
     ∀ f, E[Γ] ⊢ recFds f : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fds f := by
   intro hE h
-  have ⟨_, _, _, hps, hfds, hrecFds, _, _⟩ := h.ctor_inv
+  have .ctor _ hps hfds hrecFds _ := h.generation
   have hB := (hE.entryWF η).block
   refine ⟨fun p => Inductive.paramType_conv hB p hps, fun f => ?_, fun f => ?_⟩
   · exact (TypeEq.ofDefEq ((hB.ctors s c).ordinaryFieldExpr_congr hB.params f hps
@@ -210,7 +210,6 @@ theorem ctor_typed :
 
 theorem recr_typed :
     EnvWF E →
-    E[Γ] ⊢ ok →
     E[Γ] ⊢ .recr η s ls l ps ms mins is maj : t →
     (E.get η).block.RecAllowed ls l ∧
     (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) ∧
@@ -218,12 +217,12 @@ theorem recr_typed :
     (∀ s₁ c₁, E[Γ] ⊢ mins s₁ c₁ : (E.get η).block.caseFnType η ls ps ms s₁ c₁) ∧
     (∀ i, E[Γ] ⊢ is i : (E.get η).block.indexType ls s ps is i) ∧
     E[Γ] ⊢ maj : .ind η s ls ps is := by
-  intro hE hΓ h
-  have ⟨_, _, _, _, _, hrec, hps, hms, hmins, his, hmaj, _, _⟩ := h.recr_inv
+  intro hE h
+  have .recr _ hrec hps hms hmins his hmaj _ := h.generation
   have hB := (hE.entryWF η).block
   exact ⟨hrec, fun p => Inductive.paramType_conv hB p hps,
-    fun s₁ => (Inductive.motiveType_congr hB hΓ hps).conv (hms s₁).right,
-    fun s₁ c₁ => Inductive.caseFnType_conv hB hΓ hps hms (hmins s₁ c₁),
+    fun s₁ => (Inductive.motiveType_congr hB hps).conv (hms s₁).right,
+    fun s₁ c₁ => (Inductive.caseFnType_congr hB hps hms).conv (hmins s₁ c₁).right,
     fun i => Inductive.indexType_conv hB i hps his,
     (TypeEq.ofDefEq (.indDF hps his)).conv hmaj.right⟩
 

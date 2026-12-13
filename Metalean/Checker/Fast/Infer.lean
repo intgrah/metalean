@@ -536,7 +536,7 @@ partial def inferCore (G : FCtx) :
           (fts := fun t => I.motiveType pos ls ps G.size t.val (by omega) l)
           (fun _ t => (E.get η₀).block.motiveType η₀ (⟦ls' ·⟧) eps ⟦l'⟧ t) hms''
           (fun _ _ t => hI.motiveType hls hls' hpsA hη t hl)
-          (fun _ t _ => (Inductive.motiveType_congr hB hS.ctxWF hepsT).left)
+          (fun _ t _ => (Inductive.motiveType_congr hB hepsT).left)
           (fun t => hmsT.down t)
         have ⟨emins, heminsD, heminsT⟩ := TypedSpec.fixArgs hS hmins'
           (fts := fun j => caseFnTypeOf ι I pos ls ps ms G.size hctorsLt hctorLt hrecs hmsLt
@@ -548,7 +548,7 @@ partial def inferCore (G : FCtx) :
             simpa using hmins'' (Fin.decodeSigma ι.nctors j).1 (Fin.decodeSigma ι.nctors j).2)
           (fun _ _ j => (hI.ctors _ _).caseFnType hls hls' hpsA hη (fun r => rfl)
             (fun r => hemsD _) (hemsD _))
-          (fun _ j _ => (Inductive.caseFnType_congr hB hS.ctxWF hepsT hemsT).left)
+          (fun _ j _ => (Inductive.caseFnType_congr hB hepsT hemsT).left)
           (fun j => by
             simpa [minorIndex] using hminsT (Fin.decodeSigma ι.nctors j).1 (Fin.decodeSigma ι.nctors j).2)
         have ⟨eis, heisD, heisT⟩ := TypedSpec.fixArgs hS his'
@@ -766,7 +766,7 @@ partial def inferOnlyCore (G : FCtx) :
           obtain ⟨rfl, rfl⟩ := hsame
           have he' := he
           rw [Inductive.IsStructure.projTerm_eq_recr] at he'
-          have ⟨_, _, _, _, _, _, _, _, _, _, hmajw, _, _⟩ := he'.recr_inv
+          have .recr _ _ _ _ _ _ hmajw _ := he'.generation
           have ⟨_, hted, hety⟩ := hte hS hed hmajw.right
           have ⟨_, hu⟩ := hety.regular
           have hred : RedSpec F ℓ G te (.ind pos₂ s₂ ls₂ ps₂ is₂) := hq ▸ ht
@@ -1099,7 +1099,7 @@ partial def toCtorWhenK (G : FCtx) (pos s : Nat) (maj : FExpr) :
               ⟨fun r => (hK.recFields ▸ r : Fin 0).elim0⟩
             have hmajT := (TypeEq.ofDefEq hTc).conv hty
             have ⟨_, hindTy⟩ := hmajT.regular
-            have ⟨_, _, hpsw, _, hsortEq⟩ := hindTy.ind_inv
+            have .ind hsortEq hpsw _ := hindTy.generation
             have hB := (hS.wf.entryWF η₀).block
             have hpsT p := Inductive.paramType_conv hB p hpsw
             have hpsA : ArgsDenote ⟨_, _⟩ ps _ := ⟨hps', hps''⟩
@@ -1191,7 +1191,7 @@ partial def etaStructCore (G : FCtx) (fe₁ : FExpr) :
           have hpsA : ArgsDenote ⟨_, _⟩ ps _ := ⟨hps', hps''⟩
           have hind := (TypeEq.ofDefEq hc).conv hty
           have ⟨_, hindTy⟩ := hind.regular
-          have ⟨_, _, hpsw, _, _⟩ := hindTy.ind_inv
+          have .ind _ hpsw _ := hindTy.generation
           have hpsT' p := Inductive.paramType_conv (hS.wf.entryWF η₀).block p hpsw
           have heta := Slow.structure_eta hstruct' hS.wf hS.ctxWF hpsT' hind
           exact ⟨_, FCtor.Denotes.rebuildTerm hls hls' hpsA hη hstruct' hd₁ hcd,
@@ -1254,7 +1254,7 @@ partial def isDefEqUnitLike (G : FCtx) (fe₁ fe₂ : FExpr) :
           ⟨fun f => absurd f.isLt (by omega)⟩
         have hind₁ := (TypeEq.ofDefEq hc).conv hty₁
         have ⟨_, hindTy⟩ := hind₁.regular
-        have ⟨_, _, hpsw, _, _⟩ := hindTy.ind_inv
+        have .ind _ hpsw _ := hindTy.generation
         have hpsT' p := Inductive.paramType_conv (hS.wf.entryWF η₀).block p hpsw
         have hteq' := hteq hS hdt₁ hdt₂ hty₁.regular hty₂.regular
         have hind₂ := (TypeEq.ofDefEq hc).conv (hteq'.symm.conv hty₂)
@@ -1456,8 +1456,8 @@ partial def isDefEqInd (G : FCtx) (pos₁ s₁ : Nat) (ls₁ : Array FLevel) (ps
     cases hη₁.symm.trans hη₂
     obtain rfl := Fin.ext (hs₁'.trans hs₂'.symm)
     rw [← hl hls₁ hls₂ hls₁' hls₂'] at he₂ ⊢
-    have ⟨_, _, hpsw₁, hisw₁, _⟩ := he₁.ind_inv
-    have ⟨_, _, hpsw₂, hisw₂, _⟩ := he₂.ind_inv
+    have .ind _ hpsw₁ hisw₁ := he₁.generation
+    have .ind _ hpsw₂ hisw₂ := he₂.generation
     have hps p := (hpsw₁ p).trans (hpsD.down ⟨p.val, by omega⟩ hS (hps₁'' p) (hps₂'' p)
       (hpsw₁ p).right (hpsw₂ p).right)
     have his i := (hisw₁ i).trans (hisD.down ⟨i.val, by omega⟩ hS (his₁'' i) (his₂'' i)
@@ -1486,8 +1486,8 @@ partial def isDefEqCtor (G : FCtx) (pos₁ s₁ c₁ : Nat) (ls₁ : Array FLeve
     obtain rfl := Fin.ext (hc₁'.trans hc₂'.symm)
     rw [← hl hls₁ hls₂ hls₁' hls₂'] at he₂ ⊢
     have hB := (hS.wf.entryWF η).block
-    have ⟨_, _, _, hpsw₁, hfdsw₁, hrecFdsw₁, hindw₁, _⟩ := he₁.ctor_inv
-    have ⟨_, _, _, hpsw₂, hfdsw₂, hrecFdsw₂, _, _⟩ := he₂.ctor_inv
+    have .ctor _ hpsw₁ hfdsw₁ hrecFdsw₁ hindw₁ := he₁.generation
+    have .ctor _ hpsw₂ hfdsw₂ hrecFdsw₂ _ := he₂.generation
     have hps p := (hpsw₁ p).trans (hpsD.down ⟨p.val, by omega⟩ hS (hps₁'' p) (hps₂'' p)
       (hpsw₁ p).right (hpsw₂ p).right)
     have hfds f := (hfdsw₁ f).trans (hfdsD.down ⟨f.val, by omega⟩ hS (hfds₁'' f) (hfds₂'' f)
@@ -1530,10 +1530,8 @@ partial def isDefEqRecr (G : FCtx) (pos₁ s₁ : Nat) (ls₁ : Array FLevel) (l
     obtain rfl := Fin.ext (hs₁'.trans hs₂'.symm)
     rw [← hl hls₁ hls₂ hls₁' hls₂', ← hlv hl₁ hl₂] at he₂ ⊢
     have hB := (hS.wf.entryWF η).block
-    have ⟨_, _, _, _, _, hallowed, hpsw₁, hmsw₁, hminsw₁, hisw₁, hmajw₁, hresw₁, _⟩ :=
-      he₁.recr_inv
-    have ⟨_, _, _, _, _, _, hpsw₂, hmsw₂, hminsw₂, hisw₂, hmajw₂, _, _⟩ :=
-      he₂.recr_inv
+    have .recr _ hallowed hpsw₁ hmsw₁ hminsw₁ hisw₁ hmajw₁ hresw₁ := he₁.generation
+    have .recr _ _ hpsw₂ hmsw₂ hminsw₂ hisw₂ hmajw₂ _ := he₂.generation
     have hps p := (hpsw₁ p).trans (hpsD.down ⟨p.val, by omega⟩ hS (hps₁'' p) (hps₂'' p)
       (hpsw₁ p).right (hpsw₂ p).right)
     have hms t := (hmsw₁ t).trans (hmsD.down ⟨t.val, by omega⟩ hS (hms₁'' t) (hms₂'' t)
@@ -1624,8 +1622,8 @@ partial def isDefEqCore (G : FCtx) :
       have .quotMk hη₂ hl₂ hα₂ hr₂ ha₂ := hd₂
       cases hη₁.symm.trans hη₂
       rw [← hl hl₁ hl₂] at he₂ ⊢
-      have ⟨_, _, _, hαw₁, hrw₁, haw₁, _⟩ := he₁.quotMk_prem
-      have ⟨_, _, _, hαw₂, hrw₂, haw₂, _⟩ := he₂.quotMk_prem
+      have .quotMk _ hαw₁ hrw₁ haw₁ := he₁.generation
+      have .quotMk _ hαw₂ hrw₂ haw₂ := he₂.generation
       have hleft := Defeq.quotMkDF (η := η) hαw₁ hrw₁ haw₁
       have hright := Defeq.quotMkDF (η := η)
         (hαw₁.trans (hα hS hα₁ hα₂ hαw₁.right hαw₂.right))
@@ -1647,10 +1645,8 @@ partial def isDefEqCore (G : FCtx) :
       have .quotLift hη₂ hl₁' hl₂' hα₂ hr₂ hβ₂ hf₂ hh₂ ha₂ := hd₂
       cases hη₁.symm.trans hη₂
       rw [← hlv₁ hl₁ hl₁', ← hlv₂ hl₂ hl₂'] at he₂ ⊢
-      have ⟨_, _, _, _, _, _, hαw₁, hrw₁, hβw₁, hfw₁, hhw₁, haw₁, _⟩ :=
-        he₁.quotLift_prem
-      have ⟨_, _, _, _, _, _, hαw₂, hrw₂, hβw₂, hfw₂, hhw₂, haw₂, _⟩ :=
-        he₂.quotLift_prem
+      have .quotLift _ hαw₁ hrw₁ hβw₁ hfw₁ hhw₁ haw₁ := he₁.generation
+      have .quotLift _ hαw₂ hrw₂ hβw₂ hfw₂ hhw₂ haw₂ := he₂.generation
       have hleft := Defeq.quotLiftDF (η := η) hαw₁ hrw₁ hβw₁ hfw₁ hhw₁ haw₁
       have hright := Defeq.quotLiftDF (η := η)
         (hαw₁.trans (hα hS hα₁ hα₂ hαw₁.right hαw₂.right))
@@ -1673,10 +1669,8 @@ partial def isDefEqCore (G : FCtx) :
       have .quotInd hη₂ hl₂ hα₂ hr₂ hβ₂ hf₂ ha₂ := hd₂
       cases hη₁.symm.trans hη₂
       rw [← hl hl₁ hl₂] at he₂ ⊢
-      have ⟨_, _, _, _, _, hαw₁, hrw₁, hβw₁, hfw₁, haw₁, hresw₁, _⟩ :=
-        he₁.quotInd_prem
-      have ⟨_, _, _, _, _, hαw₂, hrw₂, hβw₂, hfw₂, haw₂, _, _⟩ :=
-        he₂.quotInd_prem
+      have .quotInd _ hαw₁ hrw₁ hβw₁ hfw₁ haw₁ hresw₁ := he₁.generation
+      have .quotInd _ hαw₂ hrw₂ hβw₂ hfw₂ haw₂ _ := he₂.generation
       have hleft := Defeq.quotIndDF (η := η) hαw₁ hrw₁ hβw₁ hfw₁ haw₁ hresw₁
       have hβ' := hβw₁.trans (hβ hS hβ₁ hβ₂ hβw₁.right hβw₂.right)
       have ha' := haw₁.trans (ha hS ha₁ ha₂ haw₁.right haw₂.right)

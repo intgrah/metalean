@@ -80,8 +80,7 @@ theorem WHRed.quotIota_defeq
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .quotLift η l₁ l₂ α r β f h (.quotMk η lq αq rq a) : t ⤳ .app f a := by
   intro hE hΓ hty
-  have ⟨α', r', β', f', h', maj, hα, hr, hβ, hf, hh, hmaj, ht⟩ :=
-    Defeq.quotLift_prem hty
+  have .quotLift (β₁ := β') (f₁ := f') ht hα hr hβ hf hh hmaj := hty.generation
   have ⟨ha, hmk⟩ := hmaj.right.quotMk_conv hE hΓ
   have hleft := Defeq.quotLiftDF hα hr hβ hf hh hmaj
   have hredex := Defeq.quotLiftDF hα.left hr.left hβ.left hf.left hh.left (hmaj.trans hmk)
@@ -96,8 +95,8 @@ theorem WHRed.quotIndIota_defeq {η : Head ζ .quot}
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .quotInd η l α r β f (.quotMk η lq αq rq a) : t ⤳ .app f a := by
   intro hE hΓ hty
-  have ⟨α', r', β', f', maj, hα, hr, hβ, hf, hmaj, hresult, ht⟩ :=
-    Defeq.quotInd_prem hty
+  have .quotInd (α₁ := α') (r₁ := r') (β₁ := β') (a₁ := maj)
+    ht hα hr hβ hf hmaj hresult := hty.generation
   have ⟨haa, hmk⟩ := hmaj.right.quotMk_conv hE hΓ
   have hmaj' := hmaj.trans hmk
   have hmotiveApp : E[Γ] ⊢ .app β' maj ≡ .app β' (.quotMk η l α' r' a) : .prop :=
@@ -143,7 +142,7 @@ theorem WHRed.iota_defeq
       (E.get η).block.iotaRhs η ls₁ u ps₁ ms mins s c fds recFds := by
   intro hE hΓ hty
   have hB := (hE.entryWF η).block
-  have ⟨ha, hp, hm, hc, _, hj⟩ := hty.recr_typed hE hΓ
+  have ⟨ha, hp, hm, hc, _, hj⟩ := hty.recr_typed hE
   have hj' := hj.ctor_conv hE hΓ
   have ⟨_, ht⟩ := hj'.right.ctor_result.sort_uniq hE hΓ
   have ⟨_, _, hi⟩ := ht.ind_inj hE hΓ
@@ -167,7 +166,7 @@ theorem Inductive.IsStructure.projTerm_ctor_defeq
   have hB := (hE.entryWF η).block
   have hty' := hty
   rw [Inductive.IsStructure.projTerm_eq_recr] at hty'
-  have ⟨_, hps, _, _, _, hmaj⟩ := hty'.recr_typed hE hΓ
+  have ⟨_, hps, _, _, _, hmaj⟩ := hty'.recr_typed hE
   have hctor := hmaj.ctor_conv hE hΓ
   obtain rfl : recFds = h.recursive := funext h.no_recursive.elim
   have ⟨_, hf, _⟩ := hctor.right.ctor_typed hE
@@ -195,8 +194,8 @@ theorem Inductive.IsStructure.projTerm_congr_defeq
   have hty₁' := hty₁
   have hty₂' := hty₂
   rw [Inductive.IsStructure.projTerm_eq_recr] at hty₁' hty₂'
-  have ⟨_, _, _, _, _, hmaj₁⟩ := hty₁'.recr_typed hE hΓ
-  have ⟨_, _, _, _, _, hmaj₂⟩ := hty₂'.recr_typed hE hΓ
+  have ⟨_, _, _, _, _, hmaj₁⟩ := hty₁'.recr_typed hE
+  have ⟨_, _, _, _, _, hmaj₂⟩ := hty₂'.recr_typed hE
   have hm := hmajD hmaj₁ hmaj₂
   have ⟨_, hindEq⟩ := (Defeq.uniqTy hE hΓ hm.right hmaj₂).sort_uniq hE hΓ
   obtain ⟨rfl, hps, _⟩ := hindEq.ind_inj hE hΓ
@@ -204,27 +203,25 @@ theorem Inductive.IsStructure.projTerm_congr_defeq
   exact Defeq.retype hE hΓ hcongr hty₁
 
 theorem Frame.plug_defeq (K : Frame ζ ℓ n) :
-    EnvWF E →
-    E[Γ] ⊢ ok →
     (∀ {t₁}, E[Γ] ⊢ e₁ : t₁ ⤳ e₂) →
     E[Γ] ⊢ K.plug e₁ : t ⤳ K.plug e₂ := by
-  intro hE hΓ hred hty
+  intro hred hty
   cases K with
   | app a =>
     have ⟨_, _, hf, he, ht⟩ := hty.app_inv
     exact ht.symm.conv ((hred hf).app he)
   | recr η s ls l ps ms mins is =>
-    have ⟨ha, hp, hm, hc, hi, hj⟩ := hty.recr_typed hE hΓ
-    have hj' := hred hj
-    exact hty.recr_result.symm.conv
-      (.recrDF ha hp hm hc hi hj' (Inductive.motiveResult_congr (hm s) hi hj'))
+    have .recr ht ha hp hm hc hi hj hres := hty.generation
+    have hj' := hj.trans (hred hj.right)
+    exact ht.symm.conv ((Defeq.recrDF ha hp hm hc hi hj hres).symm.trans
+      (.recrDF ha hp hm hc hi hj' (Inductive.motiveResult_congr (hm s) hi hj')))
   | quotLift η l₁ l₂ α r β f h =>
-    have ⟨_, _, _, _, _, _, hα, hr, hβ, hf, hh, ha, ht⟩ := hty.quotLift_prem
+    have .quotLift ht hα hr hβ hf hh ha := hty.generation
     exact ht.symm.conv
       ((Defeq.quotLiftDF hα hr hβ hf hh ha).symm.trans
         (.quotLiftDF hα hr hβ hf hh (ha.trans (hred ha.right))))
   | quotInd η l α r β f =>
-    have ⟨_, _, _, _, _, hα, hr, hβ, hf, ha, hresult, ht⟩ := hty.quotInd_prem
+    have .quotInd ht hα hr hβ hf ha hresult := hty.generation
     have ha₂ := ha.trans (hred ha.right)
     exact ht.symm.conv
       ((Defeq.quotIndDF hα hr hβ hf ha hresult).symm.trans
@@ -237,7 +234,7 @@ theorem WHRed.defeq :
     E[Γ] ⊢ e₁ : t ⤳ e₂ := by
   intro hE hred hΔ h
   induction hred generalizing Γ t with
-  | @frame _ _ K _ ih => exact K.plug_defeq hE hΔ (ih hΔ) h
+  | @frame _ _ K _ ih => exact K.plug_defeq (ih hΔ) h
   | beta => exact WHRed.beta_defeq hE hΔ h
   | zeta => exact WHRed.zeta_defeq h
   | delta => exact WHRed.delta_defeq hE h
@@ -274,7 +271,7 @@ theorem WHRed.klike_defeq
       (E.get η).block.iotaRhs η ls l ps ms mins s c fds recFds := by
   intro hE hΓ hprop hmaj hctor hrec
   have hm := Defeq.proofIrrel hprop hmaj hctor
-  have hr := (Frame.recr η s ls l ps ms mins is).plug_defeq hE hΓ (hm.retype hE hΓ) hrec
+  have hr := (Frame.recr η s ls l ps ms mins is).plug_defeq (hm.retype hE hΓ) hrec
   exact hr.trans (WHRed.iota_defeq hE hΓ hr.right)
 
 end Metalean

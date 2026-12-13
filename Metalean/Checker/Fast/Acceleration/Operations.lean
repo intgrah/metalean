@@ -258,7 +258,7 @@ theorem RedSpec.succArg {G : FCtx} {p : Nat} {I : FInductive} {x y : FExpr}
     rw [hls0, hps0, hfds0]
     exact congr(Expr.ctor ηNat 0 1 ![] ![] ![] $hrec0)
   rw [heq] at he ⊢
-  have ⟨ps₁, fds₁, _, _, _, hrecTy, _⟩ := he.ctor_inv
+  have .ctor (ps₁ := ps₁) (fds₁ := fds₁) _ _ _ hrecTy _ := he.generation
   obtain rfl : ps₁ = ![] := funext nofun
   obtain rfl : fds₁ = ![] := funext nofun
   have hx : E[Γ] ⊢ recFds' ⟨0, by decide⟩ : Expr.nat ηNat := by

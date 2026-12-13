@@ -182,7 +182,7 @@ theorem generation :
     Generation E Γ e t :=
   fun h => (h.generation_pair (IsType.typeEq h.regular)).1
 
-variable {t₁ α r β f a α₂ r₂ β₂ f₂ h₂ a₂ : Expr ζ ℓ n}
+variable {t₁ α r β f a f₂ a₂ : Expr ζ ℓ n}
   {e' t' : Expr ζ ℓ (n + 1)} {η : Head ζ .quot} {l l₁ l₂ u : Level ℓ}
 
 theorem var_inv {v : Var n} :
@@ -231,63 +231,6 @@ variable {ι : IndSig} {η : Head ζ (.inductive ι)}
   {mins₂ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
   {maj₂ : Expr ζ ℓ n}
 
-theorem ctor_inv :
-    E[Γ] ⊢ .ctor η s c ls ps₂ fds₂ recFds₂ : t →
-    ∃ (ps₁ : Fin ι.nparams → Expr ζ ℓ n)
-      (fds₁ : Fin (ι.ctors s c).nfields → Expr ζ ℓ n)
-      (recFds₁ : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n),
-      (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p) ∧
-      (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fds₁ f) ∧
-      (∀ f, E[Γ] ⊢ recFds₁ f ≡ recFds₂ f :
-        ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps₁ fds₁ f) ∧
-      E[Γ] ⊢ .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) ≡
-        .ind η s ls ps₂ (((E.get η).block.ctors s c).targetIndex ls ps₂ fds₂) :
-          .sort (E.get η).block.level{ls} ∧
-      E[Γ] ⊢ t ≡ .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) typ := by
-  intro h
-  cases h.generation with
-  | ctor ht hp hf hr hres => exact ⟨_, _, _, hp, hf, hr, hres, ht⟩
-
-theorem recr_inv :
-    E[Γ] ⊢ .recr η s ls l ps₂ ms₂ mins₂ is₂ maj₂ : t →
-    ∃ (ps₁ : Fin ι.nparams → Expr ζ ℓ n)
-      (ms₁ : Fin ι.nsorts → Expr ζ ℓ n)
-      (mins₁ : (s : Fin ι.nsorts) →
-        Fin (ι.nctors s) → Expr ζ ℓ n)
-      (is₁ : Fin (ι.nindices s) → Expr ζ ℓ n)
-      (maj₁ : Expr ζ ℓ n),
-      (E.get η).block.RecAllowed ls l ∧
-      (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p :
-        (E.get η).block.paramType ls ps₁ p) ∧
-      (∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s :
-        (E.get η).block.motiveType η ls ps₁ l s) ∧
-      (∀ s c,
-        E[Γ] ⊢ mins₁ s c ≡ mins₂ s c :
-          (E.get η).block.caseFnType η ls ps₁ ms₁ s c) ∧
-      (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
-        (E.get η).block.indexType ls s ps₁ is₁ i) ∧
-      E[Γ] ⊢ maj₁ ≡ maj₂ : .ind η s ls ps₁ is₁ ∧
-      E[Γ] ⊢ Inductive.motiveResult (ms₁ s) is₁ maj₁ ≡
-        Inductive.motiveResult (ms₂ s) is₂ maj₂ : .sort l ∧
-      E[Γ] ⊢ t ≡
-        Inductive.motiveResult (ms₁ s) is₁ maj₁ typ := by
-  intro h
-  cases h.generation with
-  | recr ht ha hp hm hc hi hj hres => exact ⟨_, _, _, _, _, ha, hp, hm, hc, hi, hj, hres, ht⟩
-
-theorem ind_inv :
-    E[Γ] ⊢ .ind η s ls ps₂ is₂ : t →
-    ∃ (ps₁ : Fin ι.nparams → Expr ζ ℓ n)
-      (is₁ : Fin (ι.nindices s) → Expr ζ ℓ n),
-      (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p :
-        (E.get η).block.paramType ls ps₁ p) ∧
-      (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
-        (E.get η).block.indexType ls s ps₁ is₁ i) ∧
-      E[Γ] ⊢ t ≡ .sort (E.get η).block.level{ls} typ := by
-  intro h
-  cases h.generation with
-  | ind ht hp hi => exact ⟨_, _, hp, hi, ht⟩
-
 theorem ind_result :
     E[Γ] ⊢ .ind η s ls ps₂ is₂ : t →
     E[Γ] ⊢ t ≡ .sort (E.get η).block.level{ls} typ := by
@@ -317,46 +260,6 @@ theorem quot_inv :
   intro h
   cases h.generation with
   | quot ht => exact ht
-
-theorem quotInd_prem :
-    E[Γ] ⊢ .quotInd η l α₂ r₂ β₂ f₂ a₂ : t →
-    ∃ α₁ r₁ β₁ f₁ a₁ : Expr ζ ℓ n,
-      E[Γ] ⊢ α₁ ≡ α₂ : .sort l ∧
-      E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁ ∧
-      E[Γ] ⊢ β₁ ≡ β₂ : Quot.motiveType η l α₁ r₁ ∧
-      E[Γ] ⊢ f₁ ≡ f₂ : Quot.minorType η l α₁ r₁ β₁ ∧
-      E[Γ] ⊢ a₁ ≡ a₂ : .quot η l α₁ r₁ ∧
-      E[Γ] ⊢ .app β₁ a₁ ≡ .app β₂ a₂ : .prop ∧
-      E[Γ] ⊢ t ≡ .app β₁ a₁ typ := by
-  intro h
-  cases h.generation with
-  | quotInd ht hα hr hβ hf ha hres => exact ⟨_, _, _, _, _, hα, hr, hβ, hf, ha, hres, ht⟩
-
-theorem quotMk_prem :
-    E[Γ] ⊢ .quotMk η l α₂ r₂ a₂ : t →
-    ∃ α₁ r₁ a₁ : Expr ζ ℓ n,
-      E[Γ] ⊢ α₁ ≡ α₂ : .sort l ∧
-      E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁ ∧
-      E[Γ] ⊢ a₁ ≡ a₂ : α₁ ∧
-      E[Γ] ⊢ t ≡ .quot η l α₁ r₁ typ := by
-  intro h
-  cases h.generation with
-  | quotMk ht hα hr ha => exact ⟨_, _, _, hα, hr, ha, ht⟩
-
-theorem quotLift_prem :
-    E[Γ] ⊢ .quotLift η l₁ l₂ α₂ r₂ β₂ f₂ h₂ a₂ : t →
-    ∃ α₁ r₁ β₁ f₁ h₁ a₁ : Expr ζ ℓ n,
-      E[Γ] ⊢ α₁ ≡ α₂ : .sort l₁ ∧
-      E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁ ∧
-      E[Γ] ⊢ β₁ ≡ β₂ : .sort l₂ ∧
-      E[Γ] ⊢ f₁ ≡ f₂ : .forallE α₁ β₁.wk ∧
-      E[Γ] ⊢ h₁ ≡ h₂ :
-        Quot.compatType (E.get η).eqHead l₂ α₁ r₁ β₁ f₁ ∧
-      E[Γ] ⊢ a₁ ≡ a₂ : .quot η l₁ α₁ r₁ ∧
-      E[Γ] ⊢ t ≡ β₁ typ := by
-  intro h
-  cases h.generation with
-  | quotLift ht hα hr hβ hf hh ha => exact ⟨_, _, _, _, _, _, hα, hr, hβ, hf, hh, ha, ht⟩
 
 theorem quotMk_inv :
     E[Γ] ⊢ .quotMk η l α r a : t →
@@ -443,7 +346,7 @@ theorem quotMk_typed :
     E[Γ] ⊢ r : Quot.relType α ∧
     E[Γ] ⊢ a : α := by
   intro hq
-  have ⟨_, _, _, hα, hr, ha, _⟩ := hq.quotMk_prem
+  have .quotMk _ hα hr ha := hq.generation
   exact ⟨hα.right, (TypeEq.ofDefEq (Quot.relType_congr hα)).conv hr.right,
     (TypeEq.ofDefEq hα).conv ha.right⟩
 
@@ -456,7 +359,7 @@ theorem quotLift_typed :
     (∃ t₁, E[Γ] ⊢ h : t₁) ∧
     E[Γ] ⊢ a : .quot η l₁ α r := by
   intro hq
-  have ⟨α₁, _, _, _, _, _, hα, hr, hβ, hf, hh, ha, _⟩ := hq.quotLift_prem
+  have .quotLift (α₁ := α₁) _ hα hr hβ hf hh ha := hq.generation
   have hβ₁ : E[Γ.snoc α₁] ⊢ _ ≡ β.wk : .sort l₂ := hβ.wk α₁
   have hβ₂ : E[Γ.snoc α] ⊢ _ ≡ β.wk : .sort l₂ := hβ.wk α
   exact ⟨hα.right, (TypeEq.ofDefEq (Quot.relType_congr hα)).conv hr.right, hβ.right,
@@ -471,7 +374,7 @@ theorem quotInd_typed :
     (∃ t₁, E[Γ] ⊢ f : t₁) ∧
     E[Γ] ⊢ a : .quot η l α r := by
   intro hq
-  have ⟨_, _, _, _, _, hα, hr, hβ, hf, ha, _, _⟩ := hq.quotInd_prem
+  have .quotInd _ hα hr hβ hf ha _ := hq.generation
   have hquot := Defeq.quotDF (η := η) hα hr
   exact ⟨hα.right, (TypeEq.ofDefEq (Quot.relType_congr hα)).conv hr.right,
     (TypeEq.ofDefEq (.forallEDF hquot .sortDF .sortDF)).conv hβ.right, ⟨_, hf.right⟩,

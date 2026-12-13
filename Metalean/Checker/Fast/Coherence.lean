@@ -157,8 +157,8 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     cases hη.symm.trans hη₂
     obtain rfl := Fin.ext (hs.trans hs₂.symm)
     obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
-    have ⟨_, _, hpsw₁, hisw₁, _⟩ := he₁.ind_inv
-    have ⟨_, _, hpsw₂, hisw₂, _⟩ := he₂.ind_inv
+    have .ind _ hpsw₁ hisw₁ := he₁.generation
+    have .ind _ hpsw₂ hisw₂ := he₂.generation
     have hpsE p := (hpsw₁ p).trans
       (ihps p (hps₂d p) hΔ hσ (hpsw₁ p).right (hpsw₂ p).right)
     have hisE i := (hisw₁ i).trans
@@ -171,8 +171,8 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     obtain rfl := Fin.ext (hc.trans hc₂.symm)
     obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
     have hB := (hE.entryWF ‹Head E.1 (Sig.inductive _)›).block
-    have ⟨_, _, _, hpsw₁, hfdsw₁, hrecFdsw₁, hindw₁, _⟩ := he₁.ctor_inv
-    have ⟨_, _, _, hpsw₂, hfdsw₂, hrecFdsw₂, _, _⟩ := he₂.ctor_inv
+    have .ctor _ hpsw₁ hfdsw₁ hrecFdsw₁ hindw₁ := he₁.generation
+    have .ctor _ hpsw₂ hfdsw₂ hrecFdsw₂ _ := he₂.generation
     have hpsE p := (hpsw₁ p).trans
       (ihps p (hps₂d p) hΔ hσ (hpsw₁ p).right (hpsw₂ p).right)
     have hfdsE f := (hfdsw₁ f).trans
@@ -195,10 +195,8 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
     obtain rfl := hl.unique hl₂
     have hB := (hE.entryWF ‹Head E.1 (Sig.inductive _)›).block
-    have ⟨_, _, _, _, _, hallowed, hpsw₁, hmsw₁, hminsw₁, hisw₁, hmajw₁, hresw₁, _⟩ :=
-      he₁.recr_inv
-    have ⟨_, _, _, _, _, _, hpsw₂, hmsw₂, hminsw₂, hisw₂, hmajw₂, _, _⟩ :=
-      he₂.recr_inv
+    have .recr _ hallowed hpsw₁ hmsw₁ hminsw₁ hisw₁ hmajw₁ hresw₁ := he₁.generation
+    have .recr _ _ hpsw₂ hmsw₂ hminsw₂ hisw₂ hmajw₂ _ := he₂.generation
     have hpsE p := (hpsw₁ p).trans
       (ihps p (hps₂d p) hΔ hσ (hpsw₁ p).right (hpsw₂ p).right)
     have hmsE t := (hmsw₁ t).trans
@@ -223,8 +221,8 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     have .quotMk hη₂ hl₂ hα₂ hr₂ ha₂ := h₂
     cases hη.symm.trans hη₂
     obtain rfl := hl.unique hl₂
-    have ⟨_, _, _, hαw₁, hrw₁, haw₁, _⟩ := he₁.quotMk_prem
-    have ⟨_, _, _, hαw₂, hrw₂, haw₂, _⟩ := he₂.quotMk_prem
+    have .quotMk _ hαw₁ hrw₁ haw₁ := he₁.generation
+    have .quotMk _ hαw₂ hrw₂ haw₂ := he₂.generation
     have hleft := Defeq.quotMkDF (η := ‹Head E.1 .quot›) hαw₁ hrw₁ haw₁
     have hright := Defeq.quotMkDF (η := ‹Head E.1 .quot›)
       (hαw₁.trans (ihα hα₂ hΔ hσ hαw₁.right hαw₂.right))
@@ -236,10 +234,8 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     cases hη.symm.trans hη₂
     obtain rfl := hl₁.unique hl₁'
     obtain rfl := hl₂.unique hl₂'
-    have ⟨_, _, _, _, _, _, hαw₁, hrw₁, hβw₁, hfw₁, hhw₁, haw₁, _⟩ :=
-      he₁.quotLift_prem
-    have ⟨_, _, _, _, _, _, hαw₂, hrw₂, hβw₂, hfw₂, hhw₂, haw₂, _⟩ :=
-      he₂.quotLift_prem
+    have .quotLift _ hαw₁ hrw₁ hβw₁ hfw₁ hhw₁ haw₁ := he₁.generation
+    have .quotLift _ hαw₂ hrw₂ hβw₂ hfw₂ hhw₂ haw₂ := he₂.generation
     have hleft := Defeq.quotLiftDF hαw₁ hrw₁ hβw₁ hfw₁ hhw₁ haw₁
     have hright := Defeq.quotLiftDF
       (hαw₁.trans (ihα hα₂ hΔ hσ hαw₁.right hαw₂.right))
@@ -253,10 +249,8 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     have .quotInd hη₂ hl₂ hα₂ hr₂ hβ₂ hf₂ ha₂ := h₂
     cases hη.symm.trans hη₂
     obtain rfl := hl.unique hl₂
-    have ⟨_, _, _, _, _, hαw₁, hrw₁, hβw₁, hfw₁, haw₁, hresw₁, _⟩ :=
-      he₁.quotInd_prem
-    have ⟨_, _, _, _, _, hαw₂, hrw₂, hβw₂, hfw₂, haw₂, _, _⟩ :=
-      he₂.quotInd_prem
+    have .quotInd _ hαw₁ hrw₁ hβw₁ hfw₁ haw₁ hresw₁ := he₁.generation
+    have .quotInd _ hαw₂ hrw₂ hβw₂ hfw₂ haw₂ _ := he₂.generation
     have hleft := Defeq.quotIndDF hαw₁ hrw₁ hβw₁ hfw₁ haw₁ hresw₁
     have hβ' := hβw₁.trans (ihβ hβ₂ hΔ hσ hβw₁.right hβw₂.right)
     have ha' := haw₁.trans (iha ha₂ hΔ hσ haw₁.right haw₂.right)

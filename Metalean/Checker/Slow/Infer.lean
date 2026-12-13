@@ -105,10 +105,10 @@ partial def infer (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] �
         (Inductive.paramType_isType hB p hlt)
     let ⟨hms⟩ ← Fin.sequenceM fun t =>
       checkAgainst hE hΓ (ms t) ((E.get η).block.motiveType η ls ps l t)
-        (Inductive.motiveType_congr hB hΓ hps).left
+        (Inductive.motiveType_congr hB hps).left
     let ⟨hmins⟩ ← Fin.sequenceM fun t => Fin.sequenceM fun c =>
       checkAgainst hE hΓ (mins t c) ((E.get η).block.caseFnType η ls ps ms t c)
-        (Inductive.caseFnType_congr hB hΓ hps hms).left
+        (Inductive.caseFnType_congr hB hps hms).left
     let ⟨his⟩ ← Fin.sequenceLtM fun i hlt =>
       checkAgainst hE hΓ (is i) ((E.get η).block.indexType ls s ps is i)
         (Inductive.indexType_isType (hB.indices s) i hΓ hps hlt)
@@ -349,12 +349,12 @@ partial def whnfStep (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     let ⟨f₂, hr⟩ ← whnf hE hΓ f₁
       (have ⟨_, h⟩ := he; have ⟨_, _, hf, _⟩ := h.app_inv; ⟨_, hf⟩)
     if f₁.decEq? f₂ matches .ok _ then throw (.reject .notDefEq)
-    pure ⟨.app f₂ a, fun h => (Frame.app a).plug_defeq hE hΓ hr h⟩
+    pure ⟨.app f₂ a, fun h => (Frame.app a).plug_defeq hr h⟩
   | .recr η s ls l ps ms mins is maj₁ => fun he =>
     kLikeStep hE hΓ (.recr η s ls l ps ms mins is maj₁) he <|> do
       have hmaj : E[Γ] ⊢ maj₁ : .ind η s ls ps is :=
         have ⟨_, h⟩ := he
-        (Defeq.recr_typed hE hΓ h).2.2.2.2.2
+        (Defeq.recr_typed hE h).2.2.2.2.2
       let ⟨maj₂, hm⟩ ← whnf hE hΓ maj₁ ⟨_, hmaj⟩
       let ⟨maj₃, hη⟩ ←
         (do
@@ -364,23 +364,23 @@ partial def whnfStep (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
       if maj₁.decEq? maj₃ matches .ok _ then throw (.reject .notDefEq)
       have hmajor := (hm hmaj).trans hη
       pure ⟨.recr η s ls l ps ms mins is maj₃,
-        fun h => (Frame.recr η s ls l ps ms mins is).plug_defeq hE hΓ (hmajor.retype hE hΓ) h⟩
+        fun h => (Frame.recr η s ls l ps ms mins is).plug_defeq (hmajor.retype hE hΓ) h⟩
   | .quotLift η l₁ l₂ α r β f h a₁ => fun he => do
     let ⟨a₂, hr⟩ ← whnf hE hΓ a₁
       (have ⟨_, hq⟩ := he
-       have ⟨_, _, _, _, _, _, _, _, _, _, _, ha, _⟩ := hq.quotLift_prem
+       have .quotLift _ _ _ _ _ _ ha := hq.generation
        ⟨_, ha.right⟩)
     if a₁.decEq? a₂ matches .ok _ then throw (.reject .notDefEq)
     pure ⟨.quotLift η l₁ l₂ α r β f h a₂,
-      fun hq => (Frame.quotLift η l₁ l₂ α r β f h).plug_defeq hE hΓ hr hq⟩
+      fun hq => (Frame.quotLift η l₁ l₂ α r β f h).plug_defeq hr hq⟩
   | .quotInd η l α r β f a₁ => fun he => do
     let ⟨a₂, hr⟩ ← whnf hE hΓ a₁
       (have ⟨_, hq⟩ := he
-       have ⟨_, _, _, _, _, _, _, _, _, ha, _, _⟩ := hq.quotInd_prem
+       have .quotInd _ _ _ _ _ ha _ := hq.generation
        ⟨_, ha.right⟩)
     if a₁.decEq? a₂ matches .ok _ then throw (.reject .notDefEq)
     pure ⟨.quotInd η l α r β f a₂,
-      fun hq => (Frame.quotInd η l α r β f).plug_defeq hE hΓ hr hq⟩
+      fun hq => (Frame.quotInd η l α r β f).plug_defeq hr hq⟩
   | _ => fun _ => throw (.reject .notDefEq)
 
 partial def isDefEqStruct (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
@@ -444,7 +444,7 @@ partial def kLikeStep (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     let ⟨hr⟩ ← guardProofOr ((ι.ctors s c).nrecFields = 0) (.reject .notDefEq)
     let fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ n := fun f => by omega
     let recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n := fun f => by omega
-    have hrecr := have ⟨_, h⟩ := he; Defeq.recr_typed hE hΓ h
+    have hrecr := have ⟨_, h⟩ := he; Defeq.recr_typed hE h
     have ⟨_, hps, _, _, his, hmaj⟩ := hrecr
     have hfields : IsEmpty (Fin (ι.ctors s c).nfields) := by
       rw [hf]
@@ -535,8 +535,8 @@ partial def isDefEqCore (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[
     let ⟨rfl⟩ ← guardProofOr (s = s₁) (.reject .notDefEq)
     let ⟨rfl⟩ ← guardProofOr (l = l₁) (.reject .notDefEq)
     let ⟨rfl⟩ ← guardProofOr (ls = ls₁) (.reject .notDefEq)
-    have ⟨hrec, hpsl, hmsl, hminsl, hisl, hmajl⟩ := Defeq.recr_typed hE hΓ he
-    have ⟨_, hpsr, hmsr, hminsr, hisr, hmajr⟩ := Defeq.recr_typed hE hΓ he₁
+    have ⟨hrec, hpsl, hmsl, hminsl, hisl, hmajl⟩ := Defeq.recr_typed hE he
+    have ⟨_, hpsr, hmsr, hminsr, hisr, hmajr⟩ := Defeq.recr_typed hE he₁
     let ⟨hps⟩ ← Fin.sequenceM fun p =>
       isDefEqTyped hE hΓ ((E.get η).block.paramType ls ps p) (ps p) (ps₁ p)
         (hpsl p) ⟨_, hpsr p⟩

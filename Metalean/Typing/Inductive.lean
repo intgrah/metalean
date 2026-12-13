@@ -598,37 +598,24 @@ theorem InductiveWF.motiveTele
           rw [Inductive.indexTele_get] at hv
           simpa [Fin.natAdd] using hv⟩
 
+theorem InductiveWF.paramVars (hB : InductiveWF E I) (ls : Fin ι.nlevels → Level ℓ)
+    (p : Fin ι.nparams) :
+    E[I.params{ls}] ⊢ Expr.var p : I.paramType ls Expr.var p := by
+  simpa using (hB.paramClosedWF ls).var p
+
+theorem InductiveWF.motiveType (hB : InductiveWF E (E.get η).block) :
+    E[(E.get η).block.params{ls}] ⊢ (E.get η).block.motiveType η ls Expr.var l s typ :=
+  Ctx.pi_isType ((hB.motiveTele (hB.paramClosedWF ls) (hB.paramVars ls)).appendCtxWF
+    (hB.paramClosedWF ls)) .sortDF
+
 theorem Inductive.motiveType_congr (hB : InductiveWF E (E.get η).block) :
-    E[Γ] ⊢ ok →
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p :
       (E.get η).block.paramType ls ps₁ p) →
     E[Γ] ⊢ (E.get η).block.motiveType η ls ps₁ l s ≡
       (E.get η).block.motiveType η ls ps₂ l s typ := by
-  intro hΓ hps
-  have hpsSelf (p) := (hps p).left
-  have hΓindices : E[Γ ++
-      (E.get η).block.indexTele ls s ps₁] ⊢ ok :=
-    (hB.indexTele hpsSelf).appendCtxWF hΓ
-  have hind : E[Γ ++ (E.get η).block.indexTele ls s ps₁] ⊢
-      .ind η s ls (fun p => (ps₁ p).wkN (ι.nindices s))
-        (fun i => .var (Fin.natAdd n i)) ≡
-      .ind η s ls (fun p => (ps₂ p).wkN (ι.nindices s))
-        (fun i => .var (Fin.natAdd n i)) :
-      .sort (E.get η).block.level{ls} :=
-    Defeq.indDF
-      (fun p => by simpa using (hps p).wkN)
-      fun i => by
-        have hv := hΓindices.var (Fin.natAdd n i)
-        rw [Inductive.indexTele_get] at hv
-        exact hv
-  have hsort : E[(Γ ++ (E.get η).block.indexTele ls s ps₁).snoc
-      (.ind η s ls (fun p => (ps₁ p).wkN (ι.nindices s))
-        fun i => .var (Fin.natAdd n i))] ⊢ Expr.sort l ≡ .sort l : .sort l.succ :=
-    .sortDF
-  have hforall := Defeq.forallEDF hind hsort (hind.snocConv hsort)
-  have ⟨u, hpi⟩ := TeleWF.pi_instL_substN_congr
-    hB.params (hB.indices s) ls (paramSubstEq hps) hforall
-  exact .ofDefEq hpi
+  intro hps
+  have ⟨_, ht⟩ := hB.motiveType (ls := ls) (l := l) (s := s)
+  simpa using TypeEq.ofDefEq (ht.substitution_congr (hB.paramClosedWF ls) (paramSubstEq hps))
 
 end
 
@@ -819,54 +806,6 @@ theorem RecFieldWF.ihType (h : RecFieldWF E I Δ fd)
   exact Ctx.pi_isType hΓtele
     (Inductive.motiveResult_congr (hmsWk target) his (Ctx.pi_applyBound hΓtele hr))
 
-theorem RecFieldWF.ihType_congr (h : RecFieldWF E I Δ fd)
-    (hΔ : TeleWF E (fun _ => True) .nil Δ) (hhead : (E.get η).block = I)
-    {ms₁ ms₂ : Fin ι.nsorts → Expr ζ ℓ n} {l : Level ℓ}
-    {σ₁ σ₂ : Subst ζ ℓ (ι.nparams + nfields) n}
-    (hσparams : ∀ p, σ₁ (p.castAdd nfields) = ps₁ p) :
-    E[Γ] ⊢ ok →
-    (∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s : I.motiveType η ls ps₁ l s) →
-    E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Δ{ls} →
-    E[Γ] ⊢ r : fd.instantiatedType η ls ps₁ σ₁ →
-    ∃ u : Level ℓ,
-    E[Γ] ⊢ fd.ihType ls ms₁ σ₁ r ≡
-      fd.ihType ls ms₂ σ₂ r : .sort u := by
-  intro hΓ hms hσ hr
-  cases hhead
-  have ⟨telescope, is⟩ := fd
-  have ⟨htele, his⟩ := h
-  have htele : TeleWF E (fun _ => True) Δ telescope :=
-    htele.mono fun _ => trivial
-  have hteleL := htele.instLevel (Q := fun _ => True) ls fun _ => trivial
-  have hΓtele := (hteleL.substitution hσ.left).appendCtxWF hΓ
-  have hsource : TeleWF E (fun _ => True) .nil (Δ ++ telescope) :=
-    hΔ.append (by simpa using htele)
-  have hsourceL := hsource.instLevel (Q := fun _ => True) ls fun _ => trivial
-  have hlift : E[Γ ++ Ctx.substN σ₁ arity telescope{ls}] ⊢
-      σ₁.liftN arity ≡ σ₂.liftN arity ⊣ (Δ ++ telescope){ls} := by
-    simpa using SubstEq.liftN hteleL hσ
-  have hpsEq :
-      (fun p : Fin ι.nparams =>
-        σ₁.liftN arity ⟨p.val, by omega⟩) =
-        fun p => (ps₁ p).wkN arity := by
-    funext p
-    rw [show (⟨p.val, by omega⟩ :
-      Fin (ι.nparams + nfields + arity)) =
-        (p.castAdd nfields).castAdd arity by ext; rfl,
-      Subst.liftN_castAdd, hσparams]
-  have hisWk (i) : E[Γ ++ Ctx.substN σ₁ arity telescope{ls}] ⊢
-      (is i){ls}.subst (σ₁.liftN arity) ≡
-      (is i){ls}.subst (σ₂.liftN arity) :
-      (E.get η).block.indexType ls target
-        (fun p => (ps₁ p).wkN arity)
-        (fun i => (is i){ls}.subst (σ₁.liftN arity)) i := by
-    simpa [hpsEq] using
-      hsourceL.substitution_congr hlift ((his i).instLevel ls)
-  have hmsWk := Inductive.motivesWkN
-    (Θ := Ctx.substN σ₁ arity telescope{ls}) hms
-  exact TeleWF.pi_instL_substN_congr hΔ htele ls hσ
-    (Inductive.motiveResult_congr (hmsWk target) hisWk (Ctx.pi_applyBound hΓtele hr))
-
 theorem RecFieldWF.iotaIH (h : RecFieldWF E I Δ fd)
     (hhead : (E.get η).block = I)
     (hallowed : I.RecAllowed ls l)
@@ -896,77 +835,18 @@ section
 
 open Inductive
 
-theorem InductiveWF.caseType_congr
-    (hB : InductiveWF E (E.get η).block)
-    {Γcase : Ctx ζ ℓ 0
-      (n + (ι.ctors s c).nfields +
-        (ι.ctors s c).nrecFields +
-        (ι.ctors s c).nrecFields)} :
-    (∀ p, E[Γcase] ⊢ (ι.ctors s c).caseParams ps₁ p ≡
-      (ι.ctors s c).caseParams ps₂ p :
-      (E.get η).block.paramType ls
-        ((ι.ctors s c).caseParams ps₁) p) →
-    (∀ s₁, E[Γcase] ⊢ (((ms₁ s₁).wkN (ι.ctors s c).nfields).wkN
-          (ι.ctors s c).nrecFields).wkN
-        (ι.ctors s c).nrecFields ≡
-      (((ms₂ s₁).wkN (ι.ctors s c).nfields).wkN
-          (ι.ctors s c).nrecFields).wkN
-        (ι.ctors s c).nrecFields :
-      (E.get η).block.motiveType η ls
-        ((ι.ctors s c).caseParams ps₁) l s₁) →
-    (∀ f, E[Γcase] ⊢ (ι.ctors s c).caseOrdinary f :
-        (((E.get η).block.ctors s c).ordinary f).type{ls}.subst (Fin.append
-            ((ι.ctors s c).caseParams ps₁)
-            fun previous : Fin f.val =>
-              (ι.ctors s c).caseOrdinary
-                (previous.castLE f.isLt.le))) →
-    (∀ f, E[Γcase] ⊢ (ι.ctors s c).caseRecursive f :
-        (((E.get η).block.ctors s c).recursive f).instantiatedType
-          η ls ((ι.ctors s c).caseParams ps₁)
-            (Fin.append
-              ((ι.ctors s c).caseParams ps₁)
-              (ι.ctors s c).caseOrdinary)) →
-    E[Γcase] ⊢ (E.get η).block.caseType η ls ps₁ ms₁ s c ≡
-      (E.get η).block.caseType η ls ps₂ ms₂ s c : .sort l := by
-  intro hps hms hfields hrecFields
-  have his := fun i =>
-    (hB.ctors s c).targetIndex_congr hB.params i hps hfields
-  have htarget := Defeq.indDF hps his
-  have hordinary := fun f =>
-    (hB.ctors s c).ordinaryFieldExpr_congr hB.params f hps (fun g _ => hfields g)
-  have hrecursive := fun f =>
-    (hB.ctors s c).recursiveFieldExpr_congr hB.params rfl f hps hfields
-  have hmaj := Defeq.ctorDF hps hfields hrecFields
-    hordinary
-    (fun f => (hrecursive f).choose_spec)
-    htarget
-  simpa [caseType] using motiveResult_congr (hms s) his hmaj
-
-theorem InductiveWF.motiveBinders
-    {Γ : Ctx ζ ℓ 0 ι.nparams}
-    (hB : InductiveWF E (E.get η).block)
-    (hΓ : E[Γ] ⊢ ok)
-    (hps : ∀ p, E[Γ] ⊢ Expr.var p :
-      (E.get η).block.paramType ls Expr.var p) :
-    TeleWF E (fun _ => True) Γ ((E.get η).block.motiveBinders η ls l) := by
+theorem InductiveWF.motiveBinders (hB : InductiveWF E (E.get η).block) :
+    TeleWF E (fun _ => True) (E.get η).block.params{ls}
+      ((E.get η).block.motiveBinders η ls l) := by
   apply TeleWF.ofTypes
   intro s
-  have htele := hB.motiveTele (s := s) hΓ hps
-  have ⟨v, ht⟩ := Ctx.pi_isType (htele.appendCtxWF hΓ) (Defeq.sortDF (l := l))
+  have ⟨v, ht⟩ := hB.motiveType (ls := ls) (l := l) (s := s)
   exact ⟨v, trivial, ht⟩
 
-theorem InductiveWF.motiveBinders_var {Γ : Ctx ζ ℓ 0 ι.nparams} (hB : InductiveWF E (E.get η).block)
-    (s : Fin ι.nsorts) :
-    E[Γ] ⊢ ok →
-    (∀ p, E[Γ] ⊢ Expr.var p :
-      (E.get η).block.paramType ls Expr.var p) →
-    E[Γ ++ (E.get η).block.motiveBinders η ls l] ⊢ Expr.var ⟨ι.nparams + s.val, by omega⟩ :
-        (E.get η).block.motiveType η ls
-          (fun p => Expr.var (p.castLE (by omega))) l s := by
-  intro hΓ hps
-  have hv := ((hB.motiveBinders (l := l) hΓ hps).appendCtxWF hΓ).var (Fin.natAdd ι.nparams s)
-  simp [Inductive.motiveBinders] at hv
-  simpa [Inductive.motiveBinders, Fin.natAdd, Fin.castAdd] using hv
+theorem InductiveWF.motiveCtx (hB : InductiveWF E (E.get η).block) :
+    E[(E.get η).block.params{ls} ++ (E.get η).block.motiveBinders η ls l] ⊢ ok :=
+  hB.motiveBinders.appendCtxWF (hB.paramClosedWF ls)
+
 
 end
 
@@ -984,33 +864,6 @@ theorem CtorWF.ihTele (hctor : CtorWF E (E.get η).block ctor)
     (CtorWF.fieldMotive ctor · hms) (hctor.fieldTargetSubst hps)
     (hctor.fieldRecursive f hΓ hps)
   exact ⟨u, trivial, ht⟩
-
-theorem CtorWF.ihType_congr (hctor : CtorWF E (E.get η).block ctor)
-    (hB : InductiveWF E (E.get η).block) (f : Fin csig.nrecFields) :
-    E[Γ] ⊢ ok →
-    (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p :
-      (E.get η).block.paramType ls ps₁ p) →
-    (∀ s₁, E[Γ] ⊢ ms₁ s₁ ≡ ms₂ s₁ :
-      (E.get η).block.motiveType η ls ps₁ l s₁) →
-    ∃ u : Level ℓ,
-    E[Γ ++ ctor.fieldTele η ls ps₁] ⊢
-      ctor.ihType ls ps₁ ms₁ f ≡ ctor.ihType ls ps₂ ms₂ f : .sort u := by
-  intro hΓ hps hms
-  have hpsSelf (p) := (hps p).left
-  have hΓfield := (hctor.fieldTele rfl hΓ hpsSelf).appendCtxWF hΓ
-  have hordinaryTele : TeleWF E (fun _ => True)
-      ((#t[] : Ctx ζ ι.nlevels 0 0) ++ (E.get η).block.params)
-      ctor.ordinaryTele := by
-    simpa using
-      (hctor.ordinaryTeleAux csig.nfields le_rfl).mono fun _ => trivial
-  have hΔ := hB.params.append hordinaryTele
-  have ⟨u, hih⟩ := (hctor.recursive f).ihType_congr hΔ rfl (by simp) hΓfield
-    (CtorWF.fieldMotive ctor · hms)
-    (Ctor.forall_ordinarySubst le_rfl
-      (CtorWF.fieldParams ctor · hps)
-      (hctor.fieldOrdinary · hpsSelf))
-    (hctor.fieldRecursive f hΓ hpsSelf)
-  exact ⟨u, by simpa [Ctor.ihType, Ctor.ihTypeWith] using hih⟩
 
 section
 
@@ -1032,44 +885,10 @@ theorem Inductive.caseParams_congr
         (E.get η).block.paramType ls
           ((ι.ctors s c).caseParams ps₁) p := by
   intro hps
-  have hp := (hps p).wkN
-    (Δ := ((E.get η).block.ctors s c).ordinaryFieldTele η ls ps₁)
-  have hp := hp.wkN
-    (Δ := ((E.get η).block.ctors s c).recursiveFieldTele η ls
-      (fun p => (ps₁ p).wkN (ι.ctors s c).nfields)
-      (Expr.boundVars n (ι.ctors s c).nfields 0))
-  have hp := hp.wkN
+  have hp := (CtorWF.fieldParams ((E.get η).block.ctors s c) p hps).wkN
     (Δ := ((E.get η).block.ctors s c).ihTele ls ps₁ ms)
-  change E[Γ ++ (E.get η).block.caseTele η ls ps₁ ms s c] ⊢
-    (((ps₁ p).wkN (ι.ctors s c).nfields).wkN
-      (ι.ctors s c).nrecFields).wkN (ι.ctors s c).nrecFields ≡
-      (((ps₂ p).wkN (ι.ctors s c).nfields).wkN
-        (ι.ctors s c).nrecFields).wkN (ι.ctors s c).nrecFields :
-    (E.get η).block.paramType ls
-      (fun p => (((ps₁ p).wkN (ι.ctors s c).nfields).wkN
-        (ι.ctors s c).nrecFields).wkN (ι.ctors s c).nrecFields) p
-  simpa [Tele.append_assoc, Inductive.caseTele, Ctor.fieldTele] using hp
-
-theorem Inductive.caseMotives_congr
-    (s₁ : Fin ι.nsorts) :
-    (∀ s₁, E[Γ] ⊢ ms₁ s₁ ≡ ms₂ s₁ :
-      (E.get η).block.motiveType η ls ps l s₁) →
-    E[Γ ++ (E.get η).block.caseTele η ls ps ms₁ s c] ⊢ (((ms₁ s₁).wkN (ι.ctors s c).nfields).wkN
-        (ι.ctors s c).nrecFields).wkN (ι.ctors s c).nrecFields ≡
-      (((ms₂ s₁).wkN (ι.ctors s c).nfields).wkN
-        (ι.ctors s c).nrecFields).wkN (ι.ctors s c).nrecFields :
-        (E.get η).block.motiveType η ls
-          ((ι.ctors s c).caseParams ps) l s₁ := by
-  intro hms
-  change E[Γ ++ (E.get η).block.caseTele η ls ps ms₁ s c] ⊢
-    (((ms₁ s₁).wkN (ι.ctors s c).nfields).wkN
-      (ι.ctors s c).nrecFields).wkN (ι.ctors s c).nrecFields ≡
-      (((ms₂ s₁).wkN (ι.ctors s c).nfields).wkN
-        (ι.ctors s c).nrecFields).wkN (ι.ctors s c).nrecFields :
-    (E.get η).block.motiveType η ls
-      (fun p => (((ps p).wkN (ι.ctors s c).nfields).wkN
-        (ι.ctors s c).nrecFields).wkN (ι.ctors s c).nrecFields) l s₁
-  simpa [Tele.append_assoc, Inductive.caseTele, Ctor.fieldTele] using (hms s₁).wkN.wkN.wkN
+  unfold CtorSig.caseParams
+  simpa [Inductive.caseTele, Tele.append_assoc] using hp
 
 theorem InductiveWF.caseOrdinary_typed (hB : InductiveWF E (E.get η).block)
     (f : Fin (ι.ctors s c).nfields) :
@@ -1085,190 +904,71 @@ theorem InductiveWF.caseOrdinary_typed (hB : InductiveWF E (E.get η).block)
   simpa [Inductive.caseTele, Tele.append_assoc] using
     ((hB.ctors s c).fieldOrdinary f hps).wkN
 
-theorem InductiveWF.caseRecursive_typed (hB : InductiveWF E (E.get η).block)
-    (f : Fin (ι.ctors s c).nrecFields) :
+theorem InductiveWF.caseFnType (hB : InductiveWF E (E.get η).block) :
     E[Γ] ⊢ ok →
     (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
-    E[Γ ++ (E.get η).block.caseTele η ls ps ms s c] ⊢ (ι.ctors s c).caseRecursive f :
-        (((E.get η).block.ctors s c).recursive f).instantiatedType η ls
-          ((ι.ctors s c).caseParams ps)
-          (Fin.append
-            ((ι.ctors s c).caseParams ps)
-            (ι.ctors s c).caseOrdinary) := by
-  intro hΓ hps
-  have hrecFieldsField := (hB.ctors s c).fieldRecursive f hΓ hps
-  have hv := hrecFieldsField.wkN
-    (Δ := ((E.get η).block.ctors s c).ihTele ls ps ms)
-  rw [RecField.instantiatedType_wkN] at hv
-  have hpsEq :
-      (fun p => ((ι.ctors s c).fieldParams ps p).wkN
-        (ι.ctors s c).nrecFields) =(ι.ctors s c).caseParams ps := rfl
-  have hsubstEq :
-      (fun v => (Fin.append
-        ((ι.ctors s c).fieldParams ps)
-        (ι.ctors s c).fieldOrdinary v).wkN (ι.ctors s c).nrecFields) =
-        Fin.append ((ι.ctors s c).caseParams ps) (ι.ctors s c).caseOrdinary := by
-    funext v
-    cases v using Fin.addCases with
-    | left p => simp [CtorSig.caseParams]
-    | right fds => simp [CtorSig.caseOrdinary]
-  rw [hpsEq, hsubstEq] at hv
-  simpa [Tele.append_assoc, Inductive.caseTele, CtorSig.caseRecursive] using hv
+    (∀ i, E[Γ] ⊢ ms i : (E.get η).block.motiveType η ls ps l i) →
+    E[Γ] ⊢ (E.get η).block.caseFnType η ls ps ms s c typ := by
+  intro hΓ hps hms
+  have hC := hB.ctors s c
+  have hp := (CtorWF.fieldParams ((E.get η).block.ctors s c) · hps)
+  have hf := (hC.fieldOrdinary · hps)
+  have hr := (hC.fieldRecursive · hΓ hps)
+  have hi := (hC.targetIndex · (hC.fieldTargetSubst hps))
+  have hj := Defeq.ctorDF hp hf hr (fun f => hC.ordinaryFieldExpr f hp hf)
+    (fun f => (hr f).regular.choose_spec) (.indDF hp hi)
+  have ht := motiveResult_congr (CtorWF.fieldMotive _ s hms) hi hj
+  apply Ctx.pi_isType (l := l) ((hB.caseTele hΓ hps hms).appendCtxWF hΓ)
+  have hw := ht.wkN (Δ := ((E.get η).block.ctors s c).ihTele ls ps ms)
+  rw [Tele.append_assoc, Expr.wkN_eq_subst, motiveResult_subst] at hw
+  simp only [Ctor.targetIndex_subst, Expr.subst, ← Expr.wkN_eq_subst] at hw
+  unfold Inductive.caseType Inductive.caseTele CtorSig.caseParams CtorSig.caseOrdinary CtorSig.caseRecursive
+  simpa using hw
+
+theorem InductiveWF.caseBinder (hB : InductiveWF E (E.get η).block) :
+    E[(E.get η).block.params{ls} ++ (E.get η).block.motiveBinders η ls l] ⊢
+      (E.get η).block.caseFnType η ls
+        (fun p => .var (p.castAdd ι.nsorts))
+        (fun i => .var (Fin.natAdd ι.nparams i)) s c typ := by
+  apply hB.caseFnType (l := l) hB.motiveCtx
+  · intro p
+    simpa using (hB.paramVars ls p).wkN (Δ := (E.get η).block.motiveBinders η ls l)
+  · intro i
+    simpa [Inductive.motiveBinders] using
+      (hB.motiveCtx (ls := ls) (l := l)).var (Fin.natAdd ι.nparams i)
 
 theorem Inductive.caseFnType_congr (hB : InductiveWF E (E.get η).block) :
-    E[Γ] ⊢ ok →
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p :
       (E.get η).block.paramType ls ps₁ p) →
     (∀ s₁, E[Γ] ⊢ ms₁ s₁ ≡ ms₂ s₁ :
       (E.get η).block.motiveType η ls ps₁ l s₁) →
     E[Γ] ⊢ (E.get η).block.caseFnType η ls ps₁ ms₁ s c ≡
       (E.get η).block.caseFnType η ls ps₂ ms₂ s c typ := by
-  intro hΓ hps hms
-  have hpsSelf (p) := (hps p).left
-  have hcaseType := hB.caseType_congr (c := c) (ms₁ := ms₁)
-    (fun p => caseParams_congr p hps)
-    (fun s₁ => caseMotives_congr s₁ hms)
-    (hB.caseOrdinary_typed · hpsSelf)
-    (hB.caseRecursive_typed · hΓ hpsSelf)
-  rw [caseTele, ← Tele.append_assoc] at hcaseType
-  have ⟨u, hihs⟩ := Ctx.pi_ofTypes_congr
-    (fun f => (hB.ctors s c).ihType_congr hB f hΓ hps hms) hcaseType
-  have hpsWk (p) : E[Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele
-      η ls ps₁] ⊢ (ps₁ p).wkN (ι.ctors s c).nfields ≡
-        (ps₂ p).wkN (ι.ctors s c).nfields :
-      (E.get η).block.paramType ls
-        (fun i => (ps₁ i).wkN (ι.ctors s c).nfields) p := by
-    simpa using (hps p).wkN
-      (Δ := ((E.get η).block.ctors s c).ordinaryFieldTele η ls ps₁)
-  have hfields (f) : E[Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele
-      η ls ps₁] ⊢ Expr.boundVars n (ι.ctors s c).nfields 0 f :
-        ((((E.get η).block.ctors s c).ordinary f).type{ls}).subst
-          (Fin.append
-            (fun p => (ps₁ p).wkN (ι.ctors s c).nfields)
-            fun previous => Expr.boundVars n (ι.ctors s c).nfields 0
-              (previous.castLE f.isLt.le)) := by
-    have hv := (hB.ctors s c).boundOrdinarySubstWF (η := η) hpsSelf (Fin.natAdd ι.nparams f)
-    rw [Ctx.get_subst _ _ _ _ (by omega) rfl, ← Ctx.entry_instL] at hv
-    have hb : ι.nparams ≤ (Fin.natAdd ι.nparams f).val := by
-      simp
-    rw [Ctx.entry_append_right (E.get η).block.params _
-      (by omega) hb (by omega)] at hv
-    simpa using hv
-  rw [Ctor.fieldTele, ← Tele.append_assoc] at hihs
-  have ⟨v, hrec⟩ := Ctx.pi_ofTypes_congr
-    (fun f => (hB.ctors s c).recursiveFieldExpr_congr hB.params rfl f hpsWk hfields) hihs
-  have ⟨_, hpi⟩ := TeleWF.pi_instL_substN_congr hB.params
-    (((hB.ctors s c).ordinaryTeleAux (ι.ctors s c).nfields le_rfl).mono fun _ => trivial)
-    ls (paramSubstEq hps) hrec
-  exact TypeEq.ofDefEq <| by
-    simpa [caseFnType, caseTele, Ctor.fieldTele, Ctx.pi, Tele.foldr_append]
+  intro hps hms
+  have hσ := SubstEq.extendFamily (hB.motiveBinders (l := l)) (xs₁ := ms₁) (xs₂ := ms₂)
+    (paramSubstEq hps) fun i => by
+      rw [motiveBinders, Ctx.entry_ofTypes, Expr.wkN_subst_append]
+      simpa using hms i
+  have ⟨_, ht⟩ := hB.caseBinder (ls := ls) (l := l) (s := s) (c := c)
+  simpa using TypeEq.ofDefEq (ht.substitution_congr hB.motiveCtx hσ)
 
-theorem Inductive.caseFnType_conv
-    (hB : InductiveWF E (E.get η).block) {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n} {ms₁ ms₂ : Fin ι.nsorts → Expr ζ ℓ n}
-    {mins₁ mins₂ : Expr ζ ℓ n} :
-    E[Γ] ⊢ ok →
-    (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p) →
-    (∀ s₁, E[Γ] ⊢ ms₁ s₁ ≡ ms₂ s₁ : (E.get η).block.motiveType η ls ps₁ l s₁) →
-    E[Γ] ⊢ mins₁ ≡ mins₂ : (E.get η).block.caseFnType η ls ps₁ ms₁ s c →
-    E[Γ] ⊢ mins₂ : (E.get η).block.caseFnType η ls ps₂ ms₂ s c :=
-  fun hΓ hps hms hmin => (caseFnType_congr hB hΓ hps hms).conv hmin.right
-
-theorem InductiveWF.caseBinders
-    {Γ : Ctx ζ ℓ 0 (ι.nparams + ι.nsorts)}
-    (hB : InductiveWF E (E.get η).block)
-    (hΓ : E[Γ] ⊢ ok)
-    (hps : ∀ p, E[Γ] ⊢ Expr.var (p.castLE (by omega)) :
-      (E.get η).block.paramType ls
-        (fun p => Expr.var (p.castLE (by omega))) p)
-    (hms : ∀ s, E[Γ] ⊢ Expr.var ⟨ι.nparams + s.val, by omega⟩ :
-        (E.get η).block.motiveType η ls
-          (fun p => Expr.var (p.castLE (by omega))) l s) :
-    TeleWF E (fun _ => True) Γ ((E.get η).block.caseBinders η ls) := by
+theorem InductiveWF.caseBinders (hB : InductiveWF E (E.get η).block) (l : Level ℓ) :
+    TeleWF E (fun _ => True)
+      ((E.get η).block.params{ls} ++ (E.get η).block.motiveBinders η ls l)
+      ((E.get η).block.caseBinders η ls) := by
   apply TeleWF.ofTypes
   intro tag
-  obtain ⟨⟨s, c⟩, rfl⟩ : ∃ point, Fin.encodeSigma ι.nctors point = tag :=
-    ⟨_, Fin.encodeSigma_decodeSigma ..⟩
-  have ⟨v, ht⟩ := (caseFnType_congr hB (c := c) hΓ hps hms).left
-  rw [Fin.decodeSigma_encodeSigma]
+  have ⟨s, c⟩ := Fin.decodeSigma ι.nctors tag
+  have ⟨v, ht⟩ := hB.caseBinder (ls := ls) (l := l) (s := s) (c := c)
   exact ⟨v, trivial, ht⟩
 
 theorem InductiveWF.recrTele {s : Fin ι.nsorts} (hB : InductiveWF E (E.get η).block) :
     TeleWF E (fun _ => True) .nil ((E.get η).block.recrTele η s ls l) := by
-  have hps := hB.params.instLevel (Q := fun _ => True) ls
-    fun _ => trivial
-  have hpsTele : TeleWF E (fun _ => True) .nil (E.get η).block.params{ls} := by
-    simpa using hps
-  have hΓparams : E[(E.get η).block.params{ls}] ⊢ ok := by
-    simpa using hpsTele.appendCtxWF .nil
-  have hparamVars (p : Fin ι.nparams) :
-      E[(E.get η).block.params{ls}] ⊢ Expr.var p :
-        (E.get η).block.paramType ls Expr.var p := by
-    simpa using hΓparams.var p
-  have hms := hB.motiveBinders (l := l) hΓparams hparamVars
-  have hΓmotives := hms.appendCtxWF hΓparams
-  have hparamMotives (p : Fin ι.nparams) :
-      E[(E.get η).block.params{ls} ++
-          (E.get η).block.motiveBinders η ls l] ⊢ Expr.var (p.castLE (by omega)) :
-          (E.get η).block.paramType ls
-            (fun p => Expr.var (p.castLE (by omega))) p := by
-    simpa [Fin.castAdd] using (hparamVars p).wkN
-      (Δ := (E.get η).block.motiveBinders η ls l)
-  have hmins := hB.caseBinders hΓmotives hparamMotives
-    (hB.motiveBinders_var · hΓparams hparamVars)
-  have hΓcases := hmins.appendCtxWF hΓmotives
-  let casesEnd := ι.nparams + ι.nsorts + Fin.sum ι.nctors
-  let ps : Fin ι.nparams → Expr ζ ℓ casesEnd :=
-    fun p => .var (p.castLE (by omega))
-  have hparamCases (p : Fin ι.nparams) :
-      E[(E.get η).block.params{ls} ++
-          (E.get η).block.motiveBinders η ls l ++
-          (E.get η).block.caseBinders η ls] ⊢ ps p : (E.get η).block.paramType ls ps p := by
-    simpa [Fin.castAdd] using (hparamMotives p).wkN
-      (Δ := (E.get η).block.caseBinders η ls)
-  have his := hB.indexTele (s := s) hparamCases
-  have hΓindices := his.appendCtxWF hΓcases
-  have hparamIndices (p : Fin ι.nparams) :
-      E[(E.get η).block.params{ls} ++
-          (E.get η).block.motiveBinders η ls l ++
-          (E.get η).block.caseBinders η ls ++
-          (E.get η).block.indexTele ls s ps] ⊢ (ps p).wkN (ι.nindices s) :
-          (E.get η).block.paramType ls
-            (fun p => (ps p).wkN (ι.nindices s)) p := by
-    simpa using (hparamCases p).wkN
-  have hindexVars (i : Fin (ι.nindices s)) :
-      E[(E.get η).block.params{ls} ++
-          (E.get η).block.motiveBinders η ls l ++
-          (E.get η).block.caseBinders η ls ++
-          (E.get η).block.indexTele ls s ps] ⊢ Expr.var ⟨casesEnd + i.val, by omega⟩ :
-          (E.get η).block.indexType ls s
-            (fun p => (ps p).wkN (ι.nindices s))
-            (fun i => Expr.var ⟨casesEnd + i.val, by omega⟩) i := by
-    have hv := hΓindices.var (Fin.natAdd casesEnd i)
-    rw [Inductive.indexTele_get] at hv
-    simpa [Fin.natAdd] using hv
-  have hmaj := Defeq.indDF hparamIndices hindexVars
-  have hpsMotives : TeleWF E (fun _ => True) .nil
-      ((E.get η).block.params{ls} ++
-        (E.get η).block.motiveBinders η ls l) :=
-    hpsTele.append <| by simpa using hms
-  have hminsTele : TeleWF E (fun _ => True)
-      ((#t[] : Ctx ζ ℓ 0 0) ++
-        ((E.get η).block.params{ls} ++
-          (E.get η).block.motiveBinders η ls l))
-      ((E.get η).block.caseBinders η ls) := by
-    simpa using hmins
-  have hpsMotivesCases := hpsMotives.append hminsTele
-  have hisTele : TeleWF E (fun _ => True)
-      ((#t[] : Ctx ζ ℓ 0 0) ++
-        ((E.get η).block.params{ls} ++
-        (E.get η).block.motiveBinders η ls l ++
-          (E.get η).block.caseBinders η ls))
-      ((E.get η).block.indexTele ls s ps) := by
-    simpa using his
-  exact .snoc (hpsMotivesCases.append hisTele)
-    ⟨(E.get η).block.level{ls}, trivial, by
-      simpa [casesEnd, ps] using hmaj⟩
+  have hΓ := (hB.caseBinders (ls := ls) l).appendCtxWF hB.motiveCtx
+  have hps := paramsWkN (Θ := (E.get η).block.motiveBinders η ls l) (hB.paramVars ls)
+  have hps' := paramsWkN (Θ := (E.get η).block.caseBinders η ls) hps
+  have ht := (hB.motiveTele (s := s) hΓ hps').appendCtxWF hΓ
+  simpa [Inductive.recrTele, Fin.castAdd] using ht.teleWF
 
 theorem InductiveWF.map (pre : E.as ⟶ E₂.as) (h : InductiveWF E I) :
     InductiveWF E₂ (I.map pre.sigs) where

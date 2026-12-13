@@ -70,13 +70,13 @@ theorem Inductive.recrTele_get_subst (b : IndSig.RecrBinder ι s) :
   cases b with
   | param param =>
     dsimp only [IndSig.RecrBinder.resolve, recrBinderType]
-    simp! [recrTele, Expr.wk_subst, Expr.wkN_eq_subst, Ren.wkN]
+    simp! [recrTele, motiveTele, Expr.wk_subst, Expr.wkN_eq_subst, Ren.wkN]
   | motive s₁ =>
     dsimp only [IndSig.RecrBinder.resolve, recrBinderType]
-    simp! [recrTele, motiveBinders, Expr.wk_subst, Expr.wkN_eq_subst, Ren.wkN]
+    simp! [recrTele, motiveTele, motiveBinders, Expr.wk_subst, Expr.wkN_eq_subst, Ren.wkN]
   | case s₁ c =>
     dsimp only [IndSig.RecrBinder.resolve, recrBinderType]
-    unfold recrTele
+    simp only [recrTele, motiveTele, Tele.append_snoc]
     rw [Ctx.get_snoc _ _ _ (Nat.ne_of_lt
       ((Fin.natAdd (ι.nparams + ι.nsorts) (Fin.encodeSigma ι.nctors ⟨s₁, c⟩)).castAdd
         (ι.nindices s)).isLt),
@@ -85,7 +85,7 @@ theorem Inductive.recrTele_get_subst (b : IndSig.RecrBinder ι s) :
     simp! [Expr.wk_subst, Expr.wkN_eq_subst, Ren.wkN]
   | index index =>
     dsimp only [IndSig.RecrBinder.resolve, recrBinderType]
-    unfold recrTele
+    simp only [recrTele, motiveTele, Tele.append_snoc]
     rw [
       Ctx.get_snoc _ _ _ (Nat.ne_of_lt (Fin.natAdd (ι.nparams + ι.nsorts + Fin.sum ι.nctors) index).isLt),
       Expr.wk_subst, Fin.castLT_castSucc, I.indexTele_get]
@@ -97,7 +97,7 @@ theorem Inductive.recrTele_get_subst (b : IndSig.RecrBinder ι s) :
     · exact funext (recrSubst_index ps ms mins is maj)
   | major =>
     dsimp only [IndSig.RecrBinder.resolve, recrBinderType]
-    unfold recrTele
+    simp only [recrTele, motiveTele, Tele.append_snoc]
     rw [Ctx.get_last, Expr.wk_subst]
     simp only [Expr.subst, Expr.wkN_eq_rename]
     congr 2
