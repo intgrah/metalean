@@ -24,7 +24,7 @@ theorem emptyFun {α : Sort u} (f g : Fin 0 → α) : f = g :=
   funext nofun
 
 theorem fun_vecEmpty {α : Type u} {β : Type v} (f : α → β) :
-    (fun i => f (Matrix.vecEmpty i)) = Matrix.vecEmpty := funext nofun
+    (fun i => f (![] i)) = ![] := funext nofun
 
 theorem const_fin_one {α : Type u} (a : α) : (fun _ : Fin 1 => a) = ![a] :=
   funext fun i => by rw [Fin.fin_one_eq_zero i]; rfl

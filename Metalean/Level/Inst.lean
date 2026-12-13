@@ -33,7 +33,7 @@ theorem inst_tuple {n : Nat} [InstLevel σ α β]
     (ls : σ) (a : Fin n → α) (i : Fin n) : a{ls} i = (a i){ls} := rfl
 
 @[simp] theorem inst_vecEmpty [InstLevel σ α β] (ls : σ) :
-    (Matrix.vecEmpty : Fin 0 → α){ls} = Matrix.vecEmpty :=
+    (![] : Fin 0 → α){ls} = ![] :=
   funext nofun
 
 @[simp] theorem inst_vecCons {n : Nat} [InstLevel σ α β] (ls : σ) (a : α) (v : Fin n → α) :
