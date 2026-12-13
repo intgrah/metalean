@@ -19,8 +19,6 @@ namespace Metalean
 
 open ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 structure RecSlots (ι : IndSig) (s : Fin ι.nsorts) : Type (u + 1) where
   params : Slots.{u} ι.nparams
   motives : Slots.{u} ι.nsorts

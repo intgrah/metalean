@@ -18,12 +18,8 @@ namespace Metalean
 
 open ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
-section
-
-variable {ζ : Sigs} {ℓ : Nat} {ε : Atom ζ ℓ → ZFSet} {ν : Param ℓ → Nat}
-  {n : Nat} {Γ : Ctx ζ ℓ 0 n} {γ : Slots n}
+variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {ε : Atom ζ ℓ → ZFSet} {ν : Param ℓ → Nat}
+  {n : Nat} {Γ : Ctx ζ ℓ 0 n} {γ : Slots n} {e₁ e₂ e₃ t : Expr ζ ℓ n}
 
 def SemCtx (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat)
     (γ : Slots n) (Γ : Ctx ζ ℓ 0 n) : Prop :=
@@ -51,8 +47,6 @@ notation:65 ε:max "[" γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead => SemDefeq
 
 namespace SemDefeq
 
-variable {e₁ e₂ e₃ t : Expr ζ ℓ n}
-
 theorem symm :
     ε[ν; γ] ⊨ e₁ ≡ e₂ : t →
     ε[ν; γ] ⊨ e₂ ≡ e₁ : t
@@ -65,11 +59,6 @@ theorem trans :
   | ⟨heq₁, hmem₁⟩, ⟨heq₂, _⟩ => ⟨heq₁.trans heq₂, hmem₁⟩
 
 end SemDefeq
-
-end
-
-variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {ε : Atom ζ ℓ → ZFSet}
-  {ν : Param ℓ → Nat} {n : Nat} {Γ : Ctx ζ ℓ 0 n} {e₁ e₂ t : Expr ζ ℓ n}
 
 def SemDecls (E : Env ζ) (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat) : Prop :=
   ∀ {kind : ConstKind} {nlevels : Nat} (η : Head ζ (.const kind nlevels))

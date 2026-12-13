@@ -14,8 +14,6 @@ universe u
 
 namespace ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 theorem exists_closed_of_indexed_support {κ : Cardinal.{u}} (hκ : κ.IsInaccessible)
     {Φ : ZFSet.{u} → ZFSet.{u}} (hmono : Monotone Φ)
     (hΦ : ∀ X, X ∈ V_ κ.ord → Φ X ∈ V_ κ.ord)

@@ -18,8 +18,6 @@ namespace Metalean
 
 open ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 variable {a b n m level : Nat} {nctors : Fin m → Nat}
 
 structure CtorCode.DomsIn (level : Nat) (code : CtorCode n) : Prop where

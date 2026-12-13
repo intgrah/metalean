@@ -20,8 +20,6 @@ namespace Metalean
 
 open ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 abbrev Slots (n : Nat) : Type (u + 1) := Fin n → ZFSet.{u}
 abbrev Dom (n : Nat) : Type (u + 1) := Slots n → ZFSet.{u}
 abbrev SemTele := Tele Dom

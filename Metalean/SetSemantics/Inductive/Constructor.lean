@@ -18,8 +18,6 @@ namespace Metalean
 
 open ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 variable {n b : Nat} {block block₁ block₂ : ZFSet}
   {run run₁ run₂ : ZFSet → ZFSet}
 

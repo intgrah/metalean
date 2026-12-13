@@ -17,8 +17,6 @@ namespace Metalean
 
 open ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 @[expose] noncomputable def quotientArrow (α β : ZFSet) : ZFSet := [zf|α → β]
 
 @[expose] noncomputable def quotientProp : ZFSet := S_ 0

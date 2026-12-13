@@ -13,8 +13,6 @@ public section
 
 namespace ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 theorem Aczel.lam_mem_vonNeumann {κ : Cardinal} (hκ : κ.IsInaccessible)
     {a : ZFSet} {f : ZFSet → ZFSet} (ha : a ∈ V_ κ.ord)
     (hf : ∀ x ∈ a, f x ∈ V_ κ.ord) : Aczel.lam a f ∈ V_ κ.ord := by

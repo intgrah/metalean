@@ -15,8 +15,6 @@ namespace Metalean
 
 open ZFSet
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 variable {ζ : Sigs} {ℓ : Nat}
   {ε : Atom ζ ℓ → ZFSet} {ν : Param ℓ → Nat}
   {a b : Nat} {reach : Slots a → Prop} {Δsem : SemTele a b}

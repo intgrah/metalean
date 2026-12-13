@@ -20,8 +20,6 @@ open CategoryTheory ZFSet
 
 universe u
 
-attribute [local instance 2000] Classical.allZFSetDefinable
-
 @[derive_functor ζ, derive_functor ℓ instL levelFunctor via Level.category]
 inductive Atom (ζ : Sigs) (ℓ : Nat) : Type (u + 1) where
   | const {kind : ConstKind} {nlevels : Nat}
