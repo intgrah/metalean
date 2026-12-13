@@ -29,31 +29,9 @@ variable (recFd : RecField ζ₁ ι nfields arity target)
   (r : Expr ζ₁ ℓ n)
   (ls' : Param ℓ → Level ℓ')
 
-namespace Inductive
-
-def motiveResult (motive : Expr ζ₁ ℓ n)
+abbrev Inductive.motiveResult (motive : Expr ζ₁ ℓ n)
     (is : Fin k → Expr ζ₁ ℓ n) (maj : Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
   .app (motive.apps is) maj
-
-@[simp] theorem motiveResult_map
-    (motive : Expr ζ₁ ℓ n) (is : Fin k → Expr ζ₁ ℓ n)
-    (maj : Expr ζ₁ ℓ n) :
-    (motiveResult motive is maj).map pre =
-      motiveResult (motive.map pre)
-        (fun i => (is i).map pre) (maj.map pre) :=
-  congrArg (Expr.app · (maj.map pre))
-    ((Expr.appHom.finFold k).naturality_apply pre ⟨motive, is⟩).symm
-
-attribute [local instance] Level.category in
-@[simp] theorem motiveResult_instL
-    (motive : Expr ζ₁ ℓ n)
-    (is : Fin k → Expr ζ₁ ℓ n) (maj : Expr ζ₁ ℓ n) :
-    (motiveResult motive is maj){ls'} =
-      motiveResult motive{ls'} is{ls'} maj{ls'} :=
-  congrArg (Expr.app · maj{ls'})
-    ((Expr.appLevelHom.finFold k).naturality_apply ls' ⟨motive, is⟩).symm
-
-end Inductive
 
 namespace RecField
 

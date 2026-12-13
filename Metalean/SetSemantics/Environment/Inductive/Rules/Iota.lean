@@ -42,7 +42,7 @@ theorem recursorRules
     · simp only [Expr.denote]
       rw [funext fun p => (hps p).eq, funext fun s => (hms s).eq,
         funext₂ fun s c => (hmins s c).eq, funext fun i => (his i).eq, hmaj.eq]
-    · simp only [Inductive.motiveResult, Expr.denote, Expr.denote_apps, hrecr]
+    · simp only [Expr.denote, Expr.denote_apps, hrecr]
       have hp := model.paramsReachable pre hatoms hps
       have hi := (Realizes.interpret (ν := ![]) I.params{ls} (I.indices s){ls}).mapInst pre hatoms
       exact model.recLeaf_mem s u _

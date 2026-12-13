@@ -31,8 +31,7 @@ variable (σ : Subst ζ ℓ m n)
 @[simp] theorem Expr.subst_apps (e : Expr ζ ℓ m) (args : Fin k → Expr ζ ℓ m) :
     (e.apps args).subst σ =
       (e.subst σ).apps fun i => (args i).subst σ :=
-  letI := Subst.category ζ ℓ
-  (Expr.appSubstHom.finFold k).naturality_apply σ ⟨e, args⟩ |>.symm
+  Expr.apps_hom (Expr.subst σ) (fun _ _ => rfl) e args
 
 @[simp] theorem Expr.inst_wk (e₁ e₂ : Expr ζ ℓ n) : e₁.wk.inst e₂ = e₁ := by
   change (e₁.wkFrom n).subst _ = e₁

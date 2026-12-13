@@ -107,8 +107,8 @@ theorem recMap_mem_ihType
         rw [he]
         cases level <;> simp [SemTele.app_empty]
       simp only [SemTele.app_eq_apps, Fin.append_right] at hv
-      simp [Inductive.motiveResult, Expr.denote, his, -Expr.denote_instL,
-        motive, code, SemTele.app_eq_apps, bundleMotive_apply, hv])
+      simp [Expr.denote, his, -Expr.denote_instL, motive, code,
+        SemTele.app_eq_apps, bundleMotive_apply, hv])
   simp only [RecField.ihType, Ctx.pi, instantiatedTelescope, RecField.map] at hden ⊢
   rw [hden]
   exact Reachable.lam_mem_pi (reach := (· = δ))
