@@ -27,7 +27,7 @@ structure Sem (ε : Atom ζ 0 → ZFSet.{u})
 theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Nonempty.block) :
     Sem m.atoms η where
   exists_mem {l α raw} hα hraw := by
-    have ⟨c, δ, hbase, hfields, _⟩ := (m.sound.inductiveModel η (fun _ => l)).invert hblock
+    have ⟨c, δ, hbase, hfields, _⟩ := (m.inductiveModel η (fun _ => l)).invert hblock
       (ps := ![α]) (by simpa! [Ctx.instL] using (.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc hα) hraw
     obtain rfl := Fin.eq_zero c
     have hparam : δ 0 = α := hbase 0

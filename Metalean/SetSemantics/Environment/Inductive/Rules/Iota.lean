@@ -64,12 +64,12 @@ theorem recursorRules
   have hargs := (model.codeOf s c).pack_mem hfieldsReach hrecFieldsMem
   have htarget : (model.codeOf s c).targetIndex (ε₂[γ]⟦ps ·⟧)
       (model.ctorArgs s c (ε₂[γ]⟦ps ·⟧) vfds vrecFds) =
-      sortKey s outer.indices := by
+      ⟨s, outer.indices⟩ := by
     rw [model.codeOf_targetIndex]
-    exact congrArg (sortKey s) (funext (model.targetIndexDenotes pre hatoms
+    exact congrArg (Sigma.mk s) (funext (model.targetIndexDenotes pre hatoms
       (s := s) (c := c) (γ := γ) (ps := ps) (fds := fds))).symm
   have hmajEntry : RecSlots.major outer =
-      propVal (I.level{ls}.eval ![]) (entryValue (tagOf s c)
+      propVal (I.level{ls}.eval ![]) (entryValue s c
         (model.ctorArgs s c (ε₂[γ]⟦ps ·⟧) vfds vrecFds)) :=
     hctors s c _ vfds vrecFds
   have hleaf := model.recLeaf_iota s l
@@ -92,13 +92,11 @@ theorem recursorRules
       let code := (model.codeOf s c).recursive f
       let recovered := recoverRecField code.tele code.index (model.block outer.params)
         (I.level{ls}.eval ![]) fieldSlots (vrecFds f)
-      have hfields := (model.ordinary s c).semCtx fieldSlots
+      have hfields := Reachable.semCtx (Δ := (I.ctors s c).ordinaryTele{ls})
         (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach)
       have hσ : (ε₂[γ]⟦Fin.append ps fds ·⟧) = fieldSlots :=
         Fin.append_comp ps fds fun e => ε₂[γ]⟦e⟧
-      have htele := Realizes.interpret (ε := model.atoms) (ν := ![])
-        (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls}) recFd.tele{ls}
-      have hden := (htele.mapInst pre hatoms).denotes_fold_subst
+      have hden := Ctx.denotes_fold_subst recFd.tele ls hatoms
         Expr.lam Aczel.lam (fun _ _ _ => rfl) (fun _ _ _ h => Aczel.lam_congr h)
         (Fin.append ps fds) γ fieldSlots hfields hσ
         (e := .recr η ((ι.ctors s c).recursiveTarget f) ls l

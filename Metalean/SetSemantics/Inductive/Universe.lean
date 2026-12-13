@@ -16,28 +16,27 @@ namespace Metalean
 
 open ZFSet
 
-variable {a b n m level : Nat} {nctors : Fin m → Nat}
+variable {ι : IndSig} {level : Nat}
 
-structure CtorCode.DomsIn (level : Nat) (code : CtorCode n) : Prop where
+structure CtorCode.DomsIn (level : Nat) (code : CtorCode ι) : Prop where
   ordinary : code.ordinary.DomsIn level
   recursive : ∀ f, (code.recursive f).tele.DomsIn level
 
 theorem CtorCode.DomsIn.mono {level₁ level₂ : Nat} (hle : level₁ ≤ level₂)
-    {code : CtorCode n} (h : code.DomsIn level₁) : code.DomsIn level₂ :=
+    {code : CtorCode ι} (h : code.DomsIn level₁) : code.DomsIn level₂ :=
   ⟨h.ordinary.mono hle, fun f => (h.recursive f).mono hle⟩
 
-abbrev CodesDomsIn (level : Nat) (codes : (s : Fin m) → Fin (nctors s) → CtorCode n) : Prop :=
+abbrev CodesDomsIn (level : Nat) (codes : Codes ι) : Prop :=
   ∀ s c, (codes s c).DomsIn level
 
-theorem exists_block {codes : (s : Fin m) → Fin (nctors s) → CtorCode.{u} n}
-    (hdoms : CodesDomsIn level codes) (γ : Slots n) :
-    ∃ block : ZFSet → ZFSet, (∀ key x, x ∈ block key ↔ Generated codes γ key x) ∧
+theorem exists_block {codes : Codes.{u} ι}
+    (hdoms : CodesDomsIn level codes) (γ : Slots ι.nparams) :
+    ∃ block : ι.Key → ZFSet, (∀ key x, x ∈ block key ↔ Generated codes γ key x) ∧
       ∀ key, block key ∈ U_ level := by
   classical
-  let Label := (s : Fin m) × (c : Fin (nctors s)) ×
+  let Label := (s : Fin ι.nsorts) × (c : Fin (ι.nctors s)) ×
     {δ // Reachable (· = γ) (codes s c).ordinary δ}
-  let Branch (a : Label) := (f : Fin (codes a.1 a.2.1).nrecFields) ×
-    {δ // Reachable (· = a.2.2.val) ((codes a.1 a.2.1).recursive f).tele δ}
+  let Branch (a : Label) := (codes a.1 a.2.1).Branch a.2.2.val
   have hκ := Cardinal.inaccessible_isInaccessible.{u} level
   have hbase {k : Nat} (δ : Slots.{u} k) :
       Cardinal.mk {s // s = δ} < Cardinal.lift.{u + 1} (Cardinal.inaccessible.{u} level) := by
@@ -62,7 +61,7 @@ theorem exists_block {codes : (s : Fin m) → Fin (nctors s) → CtorCode.{u} n}
   let node (a : Label) (children : Branch a → ZFSet) :=
     let code := codes a.1 a.2.1
     let δ := a.2.2.val
-    entryValue (tagOf a.1 a.2.1) ((fun f : Fin code.nfields => δ (Fin.natAdd n f)),
+    entryValue a.1 a.2.1 ((fun f : Fin code.nfields => δ (Fin.natAdd ι.nparams f)),
       fun f : Fin code.nrecFields => (code.recursive f).tele.lam (fun ξ =>
         if h : Reachable (· = δ) (code.recursive f).tele ξ then children ⟨f, ξ, h⟩ else ∅) δ)
   let value : WType Branch → ZFSet := WType.elim _ fun p => node p.1 p.2
@@ -73,7 +72,8 @@ theorem exists_block {codes : (s : Fin m) → Fin (nctors s) → CtorCode.{u} n}
     induction t with
     | mk a children ih =>
       rw [show value (.mk a children) = node a (fun p => value (children p)) from rfl]
-      refine pair_mem_type (numeral_mem_type level _) (pair_mem_type
+      refine pair_mem_type (pair_mem_type (numeral_mem_type level _) (numeral_mem_type level _))
+        (pair_mem_type
         (encode_mem_type fun f => ?_) (encode_mem_type fun f => ?_))
       · exact Reachable.mem_type_of_domsIn a.2.2.property (hdoms a.1 a.2.1).ordinary _ (by simp)
       · refine SemTele.lam_mem_type ((hdoms a.1 a.2.1).recursive f) fun δ hδ => ?_
@@ -85,15 +85,15 @@ theorem exists_block {codes : (s : Fin m) → Fin (nctors s) → CtorCode.{u} n}
   induction h with
   | @ctor s c args ha _ ih =>
     let a : Label := ⟨s, c, _, ha.ordinary⟩
-    let children : Branch a → WType Branch := fun p => (mem_range.mp (ih p.1 _ p.2.property)).choose
+    let children : Branch a → WType Branch := fun p => (mem_range.mp (ih p)).choose
     refine mem_range.mpr ⟨.mk a children, ?_⟩
     change node a (fun p => value (children p)) = _
-    apply congrArg (entryValue (tagOf s c))
+    apply congrArg (entryValue s c)
     refine Prod.ext (funext (Fin.append_right γ args.1)) (funext fun f => ?_)
     refine Eq.trans ?_ (ha.canonical f)
     apply SemTele.fold_congr _ Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
     intro δ hδ
     rw [dite_eq_left hδ]
-    exact (mem_range.mp (ih f δ hδ)).choose_spec
+    exact (mem_range.mp (ih ⟨f, δ, hδ⟩)).choose_spec
 
 end Metalean

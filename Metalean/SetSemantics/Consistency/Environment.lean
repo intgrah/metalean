@@ -87,77 +87,62 @@ theorem atomBelow.map {sig : Sig} (ε : Atom ζ 0 → ZFSet.{u})
   change atomBelow ε fresh (a.map (.step .refl)) = _
   rw [atomBelow, Atom.unstep_map_step]
 
-inductive Env.Sound : {ζ : Sigs} → Env ζ → (Atom ζ 0 → ZFSet.{u}) → Prop
-  | nil {ε} : Sound .nil ε
-  | snoc {ζ : Sigs} {sig : Sig} {pre : Env ζ} {entry : Entry ζ sig}
-    {ε : Atom ζ 0 → ZFSet.{u}} {fresh : Atom (.snoc ζ sig) 0 → ZFSet.{u}}
-    (previous : Sound pre ε)
-    (latest : Entry.Sound pre entry (atomBelow ε fresh)) :
-    Sound (pre.snoc entry) (atomBelow ε fresh)
-
 structure Env.Model (E : Env ζ) where
   atoms : Atom ζ 0 → ZFSet.{u}
-  sound : E.Sound atoms
+  semDecls : SemDecls E atoms ![]
+  defEq : ∀ {nlevels} (η : Head ζ (.const .def nlevels)) ls,
+    atoms (.const η ls) = atoms[![]]⟦(E.get η).defValue{ls}⟧
+  quotientRules : ∀ η, Quot.RulesSound E atoms η
+  inductiveModel : ∀ {ι} (η : Head ζ (.inductive ι)) ls, Inductive.Sound E atoms η ls
 
-def Env.Model.nil : Model.{u} .nil := ⟨fun _ => ∅, .nil⟩
+def Env.Model.nil : Model.{u} .nil where
+  atoms _ := ∅
+  semDecls := fun η => nomatch η
+  defEq := fun η => nomatch η
+  quotientRules := fun η => nomatch η
+  inductiveModel := fun η => nomatch η
 
 def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
     (m : Model.{u} pre) (fresh : Atom (.snoc ζ sig) 0 → ZFSet.{u})
-    (h : Entry.Sound pre entry (atomBelow m.atoms fresh)) : Model.{u} (pre.snoc entry) :=
-  ⟨atomBelow m.atoms fresh, .snoc m.sound h⟩
-
-namespace Env.Sound
-
-variable {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}} (h : Env.Sound E ε)
-
-include h
-
-theorem lookup {sig : Sig} (η : Head ζ sig) :
-    ∃ (ζ₁ : Sigs) (E₁ : Env ζ₁) (entry : Entry ζ₁ sig)
-      (ε₁ : Atom (ζ₁.snoc sig) 0 → ZFSet.{u}) (pre : (E₁.snoc entry).as ⟶ E.as),
-      η = Head.map pre.sigs .here ∧ AtomsMap pre.sigs ε₁ ε ∧ Entry.Sound E₁ entry ε₁ := by
-  induction h with
-  | nil => nomatch η
-  | @snoc ζ sig pre entry ε fresh _ latest ih =>
+    (h : Entry.Sound pre entry (atomBelow m.atoms fresh)) : Model.{u} (pre.snoc entry) := by
+  have ha := atomBelow.map m.atoms fresh
+  let p : pre.as ⟶ (pre.snoc entry).as := .step .refl
+  refine ⟨atomBelow m.atoms fresh, ?_, ?_, ?_, ?_⟩
+  · intro kind n η ls
     cases η with
     | here =>
-      refine ⟨_, pre, entry, _, .refl, rfl, ?_, latest⟩
-      funext a
-      exact congrArg _ ((Atom.functor 0).map_id_apply _ a)
+      cases h with
+      | «axiom» hm | «opaque» hm | «def» hm _ => exact hm ls
     | there η =>
-      obtain ⟨_, E₁, e, ε₁, p, rfl, ha, he⟩ := ih η
-      exact ⟨_, E₁, e, ε₁, .step p, rfl, ha.trans (atomBelow.map ε fresh), he⟩
-
-theorem constMem {kind : ConstKind} {nlevels : Nat} (η : Head ζ (.const kind nlevels))
-    (ls : Fin nlevels → Level 0) :
-    ε (.const η ls) ∈ ε[![]]⟦(E.get η).constType{ls}⟧ := by
-  obtain ⟨_, _, _, ε₁, p, rfl, ha, he⟩ := h.lookup η
-  rw [Env.get_map p, dsimp% (Entry.constTypeNatTrans _ _).naturality_apply p.sigs _,
-    ← Expr.map_instL, Expr.denote_map _ ha,
-    show ε (.const (.map p.sigs .here) ls) = ε₁ (.const .here ls) from congrFun ha (.const .here ls)]
-  cases he with
-  | «axiom» hm | «opaque» hm | «def» hm _ => exact hm ls
-
-theorem defEq {nlevels : Nat} (η : Head ζ (.const .def nlevels)) (ls : Fin nlevels → Level 0) :
-    ε (.const η ls) = ε[![]]⟦(E.get η).defValue{ls}⟧ := by
-  obtain ⟨_, _, _, _, p, rfl, ha, he⟩ := h.lookup η
-  rw [Env.get_map p, dsimp% (Entry.defValueNatTrans _).naturality_apply p.sigs _,
-    ← Expr.map_instL, Expr.denote_map _ ha]
-  cases he with
-  | «def» _ hunfolds => exact (congrFun ha (.const .here ls)).trans (hunfolds ls)
-
-theorem quotientRules (η : Head ζ .quot) : Quot.RulesSound E ε η := by
-  obtain ⟨_, _, _, _, p, rfl, ha, he⟩ := h.lookup η
-  cases he with
-  | quot hs => exact hs.map p ha
-
-theorem inductiveModel {ι : IndSig} (η : Head ζ (.inductive ι))
-    (ls : Fin ι.nlevels → Level 0) : Inductive.Sound E ε η ls := by
-  obtain ⟨_, _, _, _, p, rfl, ha, he⟩ := h.lookup η
-  cases he with
-  | «inductive» hs => exact (hs ls).map p ha
-
-end Env.Sound
+      change m.atoms (.const η ls) ∈ _
+      have hm := m.semDecls η ls
+      rw [Env.get]
+      cases he : pre.get η <;> rw [he] at hm <;>
+        simpa [Entry.map, Entry.constType, ← Expr.map_instL, Expr.denote_map _ ha] using hm
+  · intro n η ls
+    cases η with
+    | here =>
+      have .def _ he := h
+      exact he ls
+    | there η =>
+      change m.atoms (.const η ls) = _
+      have hd := m.defEq η ls
+      rw [Env.get]
+      cases he : pre.get η
+      rw [he] at hd
+      simpa [Entry.map, Entry.defValue, ← Expr.map_instL, Expr.denote_map _ ha] using hd
+  · intro η
+    cases η with
+    | here =>
+      have .quot hq := h
+      exact hq
+    | there η => exact (m.quotientRules η).map p ha
+  · intro ι η ls
+    cases η with
+    | here =>
+      have .inductive hi := h
+      exact hi ls
+    | there η => exact (m.inductiveModel η ls).map p ha
 
 theorem Inductive.Sound.invert {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
     {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
@@ -185,16 +170,12 @@ theorem Inductive.Sound.invert {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
     simpa [Inductive.map, Ctor.map, StrongInductiveModel.targetValues] using
       (Expr.denote_map pre.sigs hε _ _).trans (congrFun hv i)
 
-theorem Env.Model.semDecls {E : Env ζ} (m : Env.Model.{u} E) :
-    SemDecls E m.atoms ![] :=
-  fun η ls => m.sound.constMem η ls
-
 theorem Env.Model.semDeclRules {E : Env ζ} (m : Env.Model.{u} E) :
     SemDeclRules E m.atoms ![] :=
-  { inductiveRules := fun _ {ι} η ls => (m.sound.inductiveModel η ls).rules
-    quotientRules := fun _ η => (m.sound.quotientRules η).rules
+  { inductiveRules := fun _ {ι} η ls => (m.inductiveModel η ls).rules
+    quotientRules := fun _ η => (m.quotientRules η).rules
     delta := fun {_ _ _ η ls} _ =>
-      ⟨by simpa! using m.sound.defEq η ls, by simpa! using m.sound.constMem η ls⟩ }
+      ⟨by simpa! using m.defEq η ls, by simpa! using m.semDecls η ls⟩ }
 
 def Env.Model.addConst {pre : Env ζ} {kind : ConstKind} {nlevels : Nat}
     {entry : Entry ζ (.const kind nlevels)} (m : Model.{u} pre)

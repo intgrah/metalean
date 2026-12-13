@@ -40,18 +40,13 @@ noncomputable def targetValues (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
   model.atoms[γ]⟦((I.ctors s c).targetIndices i){ls}⟧
 
 noncomputable abbrev codeOf (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    CtorCode ι.nparams where
+    CtorCode ι where
   nfields := (ι.ctors s c).nfields
   nrecFields := (ι.ctors s c).nrecFields
   ordinary := Ctx.interpret model.atoms ![] I.params{ls} (I.ctors s c).ordinaryTele{ls}
   recursive f := RecField.code model.atoms ls (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})
     ((I.ctors s c).recursive f)
-  target γ := sortKey s (model.targetValues s c γ)
-
-theorem ordinary (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    Realizes model.atoms ![] (fun ps => model.atoms[![]] ⊨ ps : I.params{ls})
-      (I.ctors s c).ordinaryTele{ls} (model.codeOf s c).ordinary :=
-  Realizes.interpret _ _
+  target γ := ⟨s, model.targetValues s c γ⟩
 
 theorem targetReachable (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (γ : Slots (ι.nparams + (ι.ctors s c).nfields))
@@ -60,15 +55,15 @@ theorem targetReachable (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     Reachable (fun ps => model.atoms[![]] ⊨ ps : I.params{ls})
       (Ctx.interpret model.atoms ![] I.params{ls} (I.indices s){ls})
       (Fin.append (fun p => γ (p.castAdd (ι.ctors s c).nfields)) (model.targetValues s c γ)) := by
-  refine Inductive.indexValuesReachable (I := I)
-    (Realizes.interpret I.params{ls} (I.indices s){ls})
-    (fun p => .var (p.castAdd (ι.ctors s c).nfields)) (I.ctors s c).targetIndices{ls} γ
-    (Reachable.base hγ) ?_
+  apply Ctx.reachable_append _ _ (Reachable.base hγ)
   intro i
   have ht := ((model.wf.ctors s c).targetIndices i).instLevel ls
   rw [Ctx.instL_append] at ht
-  simpa! [Fin.castAdd, Fin.castLE] using
-    soundness model.decls model.rules model.env ht γ ((model.ordinary s c).semCtx γ hγ)
+  have h := (soundness model.decls model.rules model.env ht γ
+    (Reachable.semCtx (Δ := (I.ctors s c).ordinaryTele{ls}) hγ)).mem
+  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, ← Ctx.proj_eq_entry]
+  simpa! [Inductive.indexType, Expr.denote_subst, Fin.append_comp, Expr.denote,
+    targetValues, Fin.castAdd, Fin.castLE, -Expr.denote_instL] using h
 
 theorem codeBound (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     ∃ k, (∀ l, I.level{ls}.eval ![] = l + 1 → k ≤ l) ∧ (model.codeOf s c).DomsIn k := by
@@ -101,24 +96,23 @@ theorem domsIn : CodesDomsIn model.bodyLevel model.codeOf :=
     (Finset.le_sup (f := fun i : (s : Fin ι.nsorts) × Fin (ι.nctors s) =>
       (model.codeBound i.1 i.2).choose) (Finset.mem_univ ⟨s, c⟩))
 
-noncomputable def block (vps : Slots ι.nparams) : ZFSet → ZFSet :=
+noncomputable def block (vps : Slots ι.nparams) : ι.Key → ZFSet :=
   (exists_block model.domsIn vps).choose
 
-theorem mem_block {vps : Slots ι.nparams} {key x : ZFSet} :
+theorem mem_block {vps : Slots ι.nparams} {key : ι.Key} {x : ZFSet} :
     x ∈ model.block vps key ↔ Generated model.codeOf vps key x :=
   (exists_block model.domsIn vps).choose_spec.1 key x
 
 theorem entry_mem_block {vps : Slots ι.nparams} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     {args : (model.codeOf s c).Args} (ha : (model.codeOf s c).Valid (model.block vps) vps args) :
-    entryValue (tagOf s c) args ∈ model.block vps ((model.codeOf s c).targetIndex vps args) :=
-  model.mem_block.mpr (.ctor ha.shape fun f _ h =>
-    model.mem_block.mp (Reachable.app_mem h (ha.recursive f)))
+    entryValue s c args ∈ model.block vps ((model.codeOf s c).targetIndex vps args) :=
+  model.mem_block.mpr (.ctor ha.shape fun p => model.mem_block.mp (ha.child_mem p))
 
 noncomputable def sortValue (s : Fin ι.nsorts) (vps : Slots ι.nparams)
     (vis : Slots (ι.nindices s)) : ZFSet :=
-  propSet (I.level{ls}.eval ![]) (model.block vps (sortKey s vis))
+  propSet (I.level{ls}.eval ![]) (model.block vps ⟨s, vis⟩)
 
-theorem fibre_mem_type (vps : Slots ι.nparams) (key : ZFSet) {l : Nat}
+theorem fibre_mem_type (vps : Slots ι.nparams) (key : ι.Key) {l : Nat}
     (hl : I.level{ls}.eval ![] = l + 1) : model.block vps key ∈ U_ l :=
   type_mono (show model.bodyLevel ≤ l from
     Finset.sup_le fun i _ => (model.codeBound i.1 i.2).choose_spec.1 l hl)
@@ -136,33 +130,29 @@ noncomputable def ctorResult
     (vps : Slots ι.nparams) (vfds : Slots (ι.ctors s c).nfields)
     (vrecFds : Slots (ι.ctors s c).nrecFields) : ZFSet :=
   propVal (I.level{ls}.eval ![])
-    (entryValue (tagOf s c) (model.ctorArgs s c vps vfds vrecFds))
+    (entryValue s c (model.ctorArgs s c vps vfds vrecFds))
 
 theorem codeOf_targetIndex (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (vps : Slots ι.nparams) (args : (model.codeOf s c).Args) :
     (codeOf model s c).targetIndex vps args =
-      sortKey s (model.targetValues s c (Fin.append vps args.1)) := rfl
+      ⟨s, model.targetValues s c (Fin.append vps args.1)⟩ := rfl
 
 theorem fibre_cases {s : Fin ι.nsorts} {vps : Slots ι.nparams} {vis : Slots (ι.nindices s)}
-    {value : ZFSet} (h : value ∈ model.block vps (sortKey s vis)) :
+    {value : ZFSet} (h : value ∈ model.block vps ⟨s, vis⟩) :
     ∃ c args, (model.codeOf s c).Valid (model.block vps) vps args ∧
       model.targetValues s c (Fin.append vps args.1) = vis ∧
-      entryValue (tagOf s c) args = value := by
+      entryValue s c args = value := by
   have hx := model.mem_block.mp h
-  generalize he : sortKey s vis = key at hx
   cases hx with
-  | @ctor t c args ha hc =>
-    rw [model.codeOf_targetIndex] at he
-    have ⟨hs, his⟩ := pair_inj.mp he.symm
-    obtain rfl : t = s := Fin.ext (numeral_injective hs)
-    exact ⟨c, args, ha.valid (fun f δ h => model.mem_block.mpr (hc f δ h)),
-      encode_injective his, rfl⟩
+  | ctor ha hc =>
+    exact ⟨_, _, ha.valid (fun p => model.mem_block.mpr (hc p)), rfl, rfl⟩
 
 theorem ordinarySemCtx {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {ps : Slots ι.nparams}
     (hp : model.atoms[![]] ⊨ ps : I.params{ls}) {δ : Slots (ι.nparams + (ι.ctors s c).nfields)}
     (hδ : Reachable (· = ps) (model.codeOf s c).ordinary δ) :
     model.atoms[![]] ⊨ δ : (I.params ++ (I.ctors s c).ordinaryTele){ls} :=
-  Ctx.instL_append .. ▸ (model.ordinary s c).semCtx δ (Reachable.mono hδ fun _ h => h ▸ hp)
+  Ctx.instL_append .. ▸ Reachable.semCtx (Δ := (I.ctors s c).ordinaryTele{ls})
+    (Reachable.mono hδ fun _ h => h ▸ hp)
 
 theorem ordinary_eq_proof
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (vps : Slots ι.nparams)

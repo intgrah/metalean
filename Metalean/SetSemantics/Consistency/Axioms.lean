@@ -90,7 +90,7 @@ theorem quotSoundValue_mem {ε : Atom ζ 0 → ZFSet.{u}}
 theorem quotSound_valid (m : Env.Model.{u} E) (heq : (E.get ηeq).block = Eq.block)
     (ls : Fin 1 → Level 0) :
     ∃ v, v ∈ m.atoms[![]]⟦(quotSoundType ηeq ηquot){ls}⟧ :=
-  ⟨quotSoundValue (ls 0), quotSoundValue_mem (m.sound.quotientRules ηquot) (.of_model m heq) ls⟩
+  ⟨quotSoundValue (ls 0), quotSoundValue_mem (m.quotientRules ηquot) (.of_model m heq) ls⟩
 
 end
 

@@ -64,12 +64,14 @@ theorem fieldSlotsReachable
           fds (previous.castLE f.isLt.le))) :
     Reachable (· = (ε₂[γ]⟦ps ·⟧)) (model.codeOf s c).ordinary
       (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧)) := by
-  have hsourceMap := (model.ordinary s c).mapInst pre hatoms
   apply Reachable.fixed_append
-  apply hsourceMap.reachable_subst ps fds hparamReach
+  apply Ctx.reachable_append (I.ctors s c).ordinaryTele{ls} _ hparamReach
   intro f
-  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, ← Ctx.entry_map, Ctx.entry_ofEntries]
-  exact (hfields f).mem
+  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctx.entry_ofEntries, ← Expr.denote_map pre.sigs hatoms,
+    Expr.map_instL]
+  have hf := (hfields f).mem
+  rw [Expr.denote_subst, Fin.append_comp] at hf
+  exact hf
 
 include hatoms hsorts hparamReach hfieldsReach in
 theorem recFieldsMem
@@ -84,7 +86,8 @@ theorem recFieldsMem
     pre hatoms
     (block := model.block) (level := (I.level{ls}.eval ![]))
     (σ := Fin.append ps fds) γ (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧))
-    ((model.ordinary s c).semCtx _ (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach))
+    (Reachable.semCtx (Δ := (I.ctors s c).ordinaryTele{ls})
+      (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach))
     (Fin.append_comp ps fds fun e => ε₂[γ]⟦e⟧) (hsorts _)
   simp only [Fin.append_left] at hdomain
   have hmem := (hrecFields f).mem

@@ -55,13 +55,11 @@ theorem semRules
     have ⟨d, args, ha, _, he⟩ := model.fibre_cases (s := s) hmajMem
     obtain rfl := (hstruct.ctor_unique d).symm
     let vfds := args.1
-    have hord := (model.ordinary s c).mapInst pre hatoms
-    rw [Ctor.ordinaryTele, Ctor.ordinaryTeleAux_map] at hord
     have hfields (f) : ε₂[γ]⟦hstruct.projTerm η ls ps f maj⟧ = vfds f := by
       let mot := hstruct.projectionMotives η ls ps f
       let mins := (ε₂[γ]⟦hstruct.projectionCases η ls ps f mot · ·⟧)
       have hiota := runRec_iota (level := I.level{ls}.eval ![]) (minors := mins)
-        ha.shape (fun f => hstruct.no_recursive.elim f)
+        ha.shape (fun p => hstruct.no_recursive.elim p.1)
       rw [he, CtorCode.applyMinor,
         Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive),
         Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive)] at hiota
@@ -71,16 +69,18 @@ theorem semRules
       refine hiota.trans ?_
       change Aczel.apps ε₂[γ]⟦hstruct.projectionCases η ls ps f mot s c⟧ vfds = _
       rw [hstruct.projectionCases_self]
-      have hden := hord.denotes_fold_subst Expr.lam Aczel.lam (fun _ _ _ => rfl)
+      have hden := Ctx.denotes_fold_subst (I.ctors s c).ordinaryTele ls hatoms
+        Expr.lam Aczel.lam (fun _ _ _ => rfl)
         (fun _ _ _ h => Aczel.lam_congr h) ps γ vps (model.paramsReachable pre hatoms hps) rfl
         (e := Expr.boundVars n (ι.ctors s c).nfields 0 f)
         (leaf := fun δ => δ (Fin.natAdd ι.nparams f))
         (fun values _ => by simp [Expr.boundVars, Expr.denote])
+      rw [Ctor.ordinaryTele, Ctor.ordinaryTeleAux_map] at hden
       refine (congrArg (fun fn => Aczel.apps fn vfds) hden).trans ?_
       simpa [SemTele.app_eq_apps, SemTele.lam, vfds] using
         (Reachable.app_lam (leaf := fun δ => δ (Fin.natAdd ι.nparams f)) ha.ordinary)
     rw [funext hfields, ctorResult, propVal_of_ne_zero hlevel, ← he]
-    exact congrArg (entryValue (tagOf s c))
+    exact congrArg (entryValue s c)
       (Prod.ext rfl (funext hstruct.no_recursive.elim))
   exact ⟨hrebuild, hrebuild.symm ▸ hmaj.mem⟩
 

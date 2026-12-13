@@ -29,13 +29,13 @@ structure Sem (ε : Atom ζ 0 → ZFSet.{u})
 theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Eq.block) :
     Sem m.atoms η where
   separates l α hα x hx y _ _ hraw := by
-    have ⟨c, δ, hbase, _, ht⟩ := (m.sound.inductiveModel η (fun _ => l)).invert hblock
+    have ⟨c, δ, hbase, _, ht⟩ := (m.inductiveModel η (fun _ => l)).invert hblock
       (ps := ![α, x]) (by
         simpa [Ctx.instL] using ((.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc hα).snoc hx) hraw
     obtain rfl := Fin.eq_zero c
     exact (hbase 1).symm.trans (by simpa! [Eq.ctorDecl] using ht 0)
   refl {l α x} hα hx := by
-    have h := m.sound.inductiveModel η fun _ => l
+    have h := m.inductiveModel η fun _ => l
     have hp (p : Fin 2) : m.atoms[![α, x]] ⊨
         (Expr.var p : Expr ζ 0 2) ≡ .var p :
         (E.get η).block.paramType (fun _ => l) Expr.var p := by
@@ -53,7 +53,7 @@ theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Eq.block
       have he := congrArg Inductive.level (hb.symm.trans hblock)
       simpa! [StrongInductiveModel.ctorResult, Inductive.map] using
         congrArg (fun level => propVal (level{fun _ : Fin sig.nlevels => l}.eval ![])
-          (entryValue (tagOf (nctors := sig.nctors) 0 0)
+          (entryValue (0 : Fin sig.nsorts) (0 : Fin (sig.nctors 0))
             (model.ctorArgs 0 0 ![α, x] ![] ![]))) he
     rw [← hl, ← hc]
     simpa! [hblock, ctorDecl, Ctor.targetIndex, Fin.fun_vecEmpty, Fin.const_fin_one] using hctor.mem

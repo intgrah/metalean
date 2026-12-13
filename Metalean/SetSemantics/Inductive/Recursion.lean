@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Batteries.Data.Fin.Coding
 public import Metalean.SetSemantics.Inductive.Constructor
 
 @[expose] public section
@@ -16,44 +15,33 @@ namespace Metalean
 
 open ZFSet
 
-variable {n m level : Nat} {nctors : Fin m → Nat} {s : Fin m} {c : Fin (nctors s)}
-  {key z : ZFSet} {motive : ZFSet → ZFSet → ZFSet}
-  {minors : (s : Fin m) → Fin (nctors s) → ZFSet}
-  {γ : Slots n} {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
+abbrev Codes (ι : IndSig) := (s : Fin ι.nsorts) → Fin (ι.nctors s) → CtorCode ι
 
-def tagOf (s : Fin m) (c : Fin (nctors s)) : Nat :=
-  (Fin.encodeSigma nctors ⟨s, c⟩).val
+variable {ι : IndSig} {level : Nat} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+  {key : ι.Key} {z : ZFSet} {motive : ι.Key → ZFSet → ZFSet}
+  {minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet}
+  {γ : Slots ι.nparams} {codes : Codes ι}
 
-theorem tagOf_injective {s₁ s₂ : Fin m} {c₁ : Fin (nctors s₁)} {c₂ : Fin (nctors s₂)}
-    (h : tagOf s₁ c₁ = tagOf s₂ c₂) :
-    (⟨s₁, c₁⟩ : (s : Fin m) × Fin (nctors s)) = ⟨s₂, c₂⟩ := by
-  simpa using congrArg (Fin.decodeSigma nctors)
-    (Fin.ext h : Fin.encodeSigma nctors ⟨s₁, c₁⟩ = Fin.encodeSigma nctors ⟨s₂, c₂⟩)
+noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
+    (args : Slots n × Slots k) : ZFSet :=
+  pair (pair (numeral s.val) (numeral c.val)) (pair (encode args.1) (encode args.2))
 
-noncomputable def sortKey (s : Fin m) (vis : Slots n) : ZFSet :=
-  pair (numeral s.val) (encode vis)
-
-noncomputable def entryValue {k : Nat} (tag : Nat) (args : Slots n × Slots k) : ZFSet :=
-  pair (numeral tag) (pair (encode args.1) (encode args.2))
-
-inductive Generated (codes : (s : Fin m) → Fin (nctors s) → CtorCode n)
-    (γ : Slots n) : ZFSet → ZFSet → Prop where
+inductive Generated (codes : Codes ι) (γ : Slots ι.nparams) : ι.Key → ZFSet → Prop where
   | ctor {s c args} :
     (codes s c).Shape γ args →
-    (∀ f δ, Reachable (· = Fin.append γ args.1) ((codes s c).recursive f).tele δ →
-      Generated codes γ (((codes s c).recursive f).index δ)
-        (SemTele.app ((codes s c).recursive f).tele δ (args.2 f))) →
-    Generated codes γ ((codes s c).targetIndex γ args) (entryValue (tagOf s c) args)
+    (∀ p : (codes s c).Branch (Fin.append γ args.1),
+      Generated codes γ ((codes s c).childKey p) ((codes s c).child args.2 p)) →
+    Generated codes γ ((codes s c).targetIndex γ args) (entryValue s c args)
 
-inductive Evaluates (codes : (s : Fin m) → Fin (nctors s) → CtorCode n)
-    (level : Nat) (minors : (s : Fin m) → Fin (nctors s) → ZFSet)
-    (γ : Slots n) : ZFSet → ZFSet → Prop where
+inductive Evaluates (codes : Codes ι)
+    (level : Nat) (minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet)
+    (γ : Slots ι.nparams) : ZFSet → ZFSet → Prop where
   | ctor {s c args x} {run : ZFSet → ZFSet} :
-    entryValue (tagOf s c) args = x →
+    entryValue s c args = x →
     (codes s c).Shape γ args →
-    (∀ f δ, Reachable (· = Fin.append γ args.1) ((codes s c).recursive f).tele δ →
-      Evaluates codes level minors γ (SemTele.app ((codes s c).recursive f).tele δ (args.2 f))
-        (run (SemTele.app ((codes s c).recursive f).tele δ (args.2 f)))) →
+    (∀ p : (codes s c).Branch (Fin.append γ args.1),
+      Evaluates codes level minors γ ((codes s c).child args.2 p)
+        (run ((codes s c).child args.2 p))) →
     Evaluates codes level minors γ x ((codes s c).applyMinor level run γ (minors s c) args)
 
 theorem Evaluates.unique {v₁ v₂ : ZFSet}
@@ -64,14 +52,16 @@ theorem Evaluates.unique {v₁ v₂ : ZFSet}
     subst x
     have .ctor he₂ _ hrec := h₂
     have ⟨htag, ha⟩ := pair_inj.mp he₂
-    cases tagOf_injective (numeral_injective htag)
+    have ⟨hs, hc⟩ := pair_inj.mp htag
+    cases Fin.ext (numeral_injective hs)
+    cases Fin.ext (numeral_injective hc)
     have ⟨ho, hr⟩ := pair_inj.mp ha
     cases Prod.ext (encode_injective ho) (encode_injective hr)
-    exact CtorCode.applyMinor_congr _ fun f δ hδ => ih f δ hδ (hrec f δ hδ)
+    exact CtorCode.applyMinor_congr _ fun p => ih p (hrec p)
 
-noncomputable def runRec (codes : (s : Fin m) → Fin (nctors s) → CtorCode n)
-    (level : Nat) (minors : (s : Fin m) → Fin (nctors s) → ZFSet)
-    (γ : Slots n) (x : ZFSet) : ZFSet :=
+noncomputable def runRec (codes : Codes ι)
+    (level : Nat) (minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet)
+    (γ : Slots ι.nparams) (x : ZFSet) : ZFSet :=
   Classical.epsilon (Evaluates codes level minors γ x)
 
 theorem Generated.evaluates (h : Generated codes γ key z) :
@@ -80,28 +70,25 @@ theorem Generated.evaluates (h : Generated codes γ key z) :
   | ctor hargs _ ih => exact Classical.epsilon_spec ⟨_, .ctor rfl hargs ih⟩
 
 theorem runRec_iota {args : (codes s c).Args} (ha : (codes s c).Shape γ args)
-    (hc : ∀ f δ, Reachable (· = Fin.append γ args.1) ((codes s c).recursive f).tele δ →
-      Generated codes γ (((codes s c).recursive f).index δ)
-        (SemTele.app ((codes s c).recursive f).tele δ (args.2 f))) :
-    runRec codes level minors γ (entryValue (tagOf s c) args) =
+    (hc : ∀ p : (codes s c).Branch (Fin.append γ args.1),
+      Generated codes γ ((codes s c).childKey p) ((codes s c).child args.2 p)) :
+    runRec codes level minors γ (entryValue s c args) =
       (codes s c).applyMinor level (runRec codes level minors γ) γ (minors s c) args :=
   (Generated.ctor ha hc).evaluates.unique
-    (.ctor rfl ha fun f δ hδ => (hc f δ hδ).evaluates)
+    (.ctor rfl ha fun p => (hc p).evaluates)
 
-def StepSound (codes : (s : Fin m) → Fin (nctors s) → CtorCode n)
-    (motive : ZFSet → ZFSet → ZFSet) (level : Nat)
-    (minors : (s : Fin m) → Fin (nctors s) → ZFSet) (γ : Slots n) : Prop :=
+def StepSound (codes : Codes ι)
+    (motive : ι.Key → ZFSet → ZFSet) (level : Nat)
+    (minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet) (γ : Slots ι.nparams) : Prop :=
   ∀ s c (args : (codes s c).Args), (codes s c).Shape γ args →
-  (∀ f δ, Reachable (· = Fin.append γ args.1) ((codes s c).recursive f).tele δ →
-    Generated codes γ (((codes s c).recursive f).index δ)
-      (SemTele.app ((codes s c).recursive f).tele δ (args.2 f))) →
+  (∀ p : (codes s c).Branch (Fin.append γ args.1),
+      Generated codes γ ((codes s c).childKey p) ((codes s c).child args.2 p)) →
   ∀ run : ZFSet → ZFSet,
-  (∀ f δ, Reachable (· = Fin.append γ args.1) ((codes s c).recursive f).tele δ →
-    run (SemTele.app ((codes s c).recursive f).tele δ (args.2 f)) ∈
-      motive (((codes s c).recursive f).index δ)
-        (SemTele.app ((codes s c).recursive f).tele δ (args.2 f))) →
+  (∀ p : (codes s c).Branch (Fin.append γ args.1),
+    run ((codes s c).child args.2 p) ∈
+      motive ((codes s c).childKey p) ((codes s c).child args.2 p)) →
   (codes s c).applyMinor level run γ (minors s c) args ∈
-    motive ((codes s c).targetIndex γ args) (entryValue (tagOf s c) args)
+    motive ((codes s c).targetIndex γ args) (entryValue s c args)
 
 theorem Generated.runRec_mem (h : Generated codes γ key z)
     (hstep : StepSound codes motive level minors γ) :
@@ -111,24 +98,8 @@ theorem Generated.runRec_mem (h : Generated codes γ key z)
     rw [runRec_iota ha hc]
     exact hstep _ _ _ ha hc _ ih
 
-variable {count : Nat} {arities : Fin count → Nat}
-  {vms : Fin count → ZFSet.{u}} {value : ZFSet.{u}}
-
-noncomputable def bundleMotive (level : Nat) (arities : Fin count → Nat)
-    (vms : Fin count → ZFSet) (key value : ZFSet) : ZFSet :=
-  Function.extend (fun p : (s : Fin count) × Slots (arities s) => sortKey p.1 p.2)
-    (fun p => [zf|$(vms p.1) $(p.2)... $(propVal level value)]) (fun _ => ∅) key
-
-theorem bundleMotive_apply (s : Fin count) (vis : Slots (arities s)) :
-    bundleMotive level arities vms (sortKey s vis) value =
-      [zf|$(vms s) vis... $(propVal level value)] := by
-  have hi : Function.Injective
-      (fun p : (s : Fin count) × Slots.{u} (arities s) => sortKey p.1 p.2) := by
-    intro ⟨s₁, is₁⟩ ⟨s₂, is₂⟩ h
-    have ⟨hs, his⟩ := pair_inj.mp h
-    obtain rfl : s₁ = s₂ := Fin.ext (numeral_injective hs)
-    exact congrArg (Sigma.mk s₁) (encode_injective his)
-  unfold bundleMotive
-  exact hi.extend_apply _ _ ⟨s, vis⟩
+noncomputable def IndSig.applyMotive (ι : IndSig) (level : Nat) (vms : Fin ι.nsorts → ZFSet)
+    (key : ι.Key) (value : ZFSet) : ZFSet :=
+  [zf|$(vms key.1) $(key.2)... $(propVal level value)]
 
 end Metalean
