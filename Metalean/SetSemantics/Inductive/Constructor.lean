@@ -92,13 +92,6 @@ noncomputable def recMap (Δ : SemTele n b) (index : Dom b) (run : ZFSet → ZFS
     (γ : Slots n) (value : ZFSet) : ZFSet :=
   Δ.lam (fun final => run (pair (index final) (SemTele.app Δ final value))) γ
 
-theorem recMap_congr (Δ : SemTele n b) (index : Dom b)
-    (h : ∀ value ∈ block, run₁ value = run₂ value) (γ : Slots n) (value : ZFSet)
-    (hfield : value ∈ recFieldSet Δ index block γ) :
-    recMap Δ index run₁ γ value = recMap Δ index run₂ γ value :=
-  Δ.fold_congr Aczel.lam (fun _ _ _ h => Aczel.lam_congr h) γ fun _ hf =>
-    h _ (mem_fibre.mp (Reachable.app_mem hf hfield))
-
 structure CtorRecCode (n : Nat) : Type (u + 1) where
   arity : Nat
   tele : SemTele n (n + arity)
@@ -113,123 +106,55 @@ structure CtorCode (n : Nat) : Type (u + 1) where
 
 namespace CtorCode
 
-noncomputable def values (code : CtorCode n) (γ : Slots n) (args : ZFSet) :
-    Slots (n + code.nfields) :=
-  Fin.append γ (tupleValues code.nfields (fst args))
+abbrev Args (code : CtorCode.{u} n) := Slots.{u} code.nfields × Slots.{u} code.nrecFields
 
-noncomputable def argSet (block : ZFSet) (code : CtorCode n) (γ : Slots n) : ZFSet :=
-  ⋃₀ range fun final : {s // Reachable (· = γ) code.ordinary s} =>
-    image (pair (tuple fun f : Fin code.nfields => final.val (Fin.natAdd n f))) (tupleSet fun f =>
-      recFieldSet (code.recursive f).tele (code.recursive f).index block final.val)
+structure Valid (code : CtorCode n) (block : ZFSet) (γ : Slots n) (args : code.Args) : Prop where
+  ordinary : Reachable (· = γ) code.ordinary (Fin.append γ args.1)
+  recursive : ∀ f, args.2 f ∈ recFieldSet (code.recursive f).tele
+    (code.recursive f).index block (Fin.append γ args.1)
 
-theorem mem_argSet {code : CtorCode n} {γ : Slots n} {args : ZFSet} :
-    args ∈ code.argSet block γ ↔
-      Reachable (· = γ) code.ordinary (code.values γ args) ∧
-      snd args ∈ (tupleSet fun f =>
-        recFieldSet (code.recursive f).tele (code.recursive f).index block (code.values γ args)) ∧
-      pair (tuple (tupleValues code.nfields (fst args))) (snd args) = args := by
-  constructor
-  · intro h
-    have ⟨_, ht, ha⟩ := mem_sUnion.mp h
-    obtain ⟨⟨final, hf⟩, rfl⟩ := mem_range.mp ht
-    obtain ⟨tail, htail, rfl⟩ := mem_image.mp ha
-    have hbase := Reachable.base hf
-    change (fun i => final (Fin.castAdd code.nfields i)) = γ at hbase
-    subst γ
-    simp only [values, fst_pair, snd_pair, tupleValues_tuple, Fin.append_castAdd_natAdd]
-    exact ⟨hf, htail, trivial⟩
-  · rintro ⟨hf, ht, he⟩
-    refine mem_sUnion.mpr ⟨_, mem_range_self ⟨_, hf⟩, mem_image.mpr ⟨_, ht, ?_⟩⟩
-    simpa [values] using he
+variable {code : CtorCode n} {γ : Slots n} {args : code.Args}
+
+theorem Valid.mono (ha : code.Valid block₁ γ args) (h : block₁ ⊆ block₂) :
+    code.Valid block₂ γ args :=
+  ⟨ha.ordinary, fun f => recFieldSet_mono _ _ h _ (ha.recursive f)⟩
 
 abbrev Support (code : CtorCode.{u} n) (γ : Slots.{u} n) :=
   (final : {s // Reachable (· = γ) code.ordinary s}) ×
     (f : Fin code.nrecFields) × {s // Reachable (· = final.val) (code.recursive f).tele s}
 
-noncomputable def readSupport (code : CtorCode n) (γ : Slots n) (vargs : ZFSet)
-    (point : code.Support γ) : ZFSet :=
-  let ⟨_, field, final⟩ := point
-  let f := code.recursive field
-  pair (f.index final.val) (SemTele.app f.tele final.val
-    (tupleValues code.nrecFields (snd vargs) field))
-
-variable {blockW : ZFSet} {γ : Slots n} {vargs : ZFSet}
-
-theorem argSet_mono (h : block₁ ⊆ block₂) (code : CtorCode n) (γ : Slots n) :
-    code.argSet block₁ γ ⊆ code.argSet block₂ γ := by
-  intro args ha
-  have ⟨hf, ht, hp⟩ := mem_argSet.mp ha
-  have ⟨hfields, heq⟩ := mem_tupleSet.mp ht
-  exact mem_argSet.mpr ⟨hf, mem_tupleSet.mpr
-    ⟨fun f => recFieldSet_mono _ _ h _ (hfields f), heq⟩, hp⟩
-
-theorem argSet_inter (hw : ∀ value ∈ block₁, value ∈ block₂ → value ∈ blockW)
-    (code : CtorCode n) (γ : Slots n) (vargs : ZFSet)
-    (h₁ : vargs ∈ code.argSet block₁ γ) (h₂ : vargs ∈ code.argSet block₂ γ) :
-    vargs ∈ code.argSet blockW γ := by
-  have ⟨hf, ht, hp⟩ := mem_argSet.mp h₁
-  have ⟨hfields, heq⟩ := mem_tupleSet.mp ht
-  have hfields₂ := (mem_tupleSet.mp (mem_argSet.mp h₂).2.1).1
-  exact mem_argSet.mpr ⟨hf, mem_tupleSet.mpr ⟨fun f => (code.recursive f).tele.pi_inter_cod
-    (fun _ _ hv₁ hv₂ => mem_fibre.mpr (hw _ (mem_fibre.mp hv₁) (mem_fibre.mp hv₂)))
-    _ _ (hfields f) (hfields₂ f), heq⟩, hp⟩
-
-theorem argSet_mem_of_support
-    (code : CtorCode n) (γ : Slots n) (vargs : ZFSet)
-    (hargs : vargs ∈ code.argSet block₁ γ)
-    (hsupport : ∀ point : code.Support γ,
-      code.readSupport γ vargs point ∈ block₁ → code.readSupport γ vargs point ∈ block₂) :
-    vargs ∈ code.argSet block₂ γ := by
-  obtain ⟨hfinal, htail, hpack⟩ := CtorCode.mem_argSet.mp hargs
-  obtain ⟨hfields, htuple⟩ := mem_tupleSet.mp htail
-  refine CtorCode.mem_argSet.mpr ⟨hfinal, mem_tupleSet.mpr ⟨fun f => ?_, htuple⟩, hpack⟩
-  refine ((code.recursive f).tele.pi_mem_iff _ _ (hfields f)).mpr fun final hreach => ?_
-  exact mem_fibre.mpr (hsupport ⟨⟨_, hfinal⟩, f, ⟨final, hreach⟩⟩
-    (mem_fibre.mp (Reachable.app_mem hreach (hfields f))))
-
 noncomputable def applyMinor (level : Nat) (run : ZFSet → ZFSet) (code : CtorCode n)
-    (γ : Slots n) (minor vargs : ZFSet) : ZFSet :=
-  let final := code.values γ vargs
-  let fields := tupleValues code.nrecFields (snd vargs)
-  [zf|$(SemTele.app code.ordinary final minor)
-    $(fun f => propVal level (fields f))...
-    $(fun f => recMap (code.recursive f).tele (code.recursive f).index run final (fields f))...]
+    (γ : Slots n) (minor : ZFSet) (args : code.Args) : ZFSet :=
+  [zf|minor $(args.1)... $(fun f => propVal level (args.2 f))...
+    $(fun f => recMap (code.recursive f).tele (code.recursive f).index run
+      (Fin.append γ args.1) (args.2 f))...]
 
-theorem applyMinor_congr {level : Nat} (h : ∀ value ∈ block, run₁ value = run₂ value)
-    (code : CtorCode n) (γ : Slots n) (minor vargs : ZFSet)
-    (hargs : vargs ∈ code.argSet block γ) :
-    code.applyMinor level run₁ γ minor vargs = code.applyMinor level run₂ γ minor vargs := by
-  dsimp only [applyMinor]
+theorem applyMinor_congr {level : Nat} (h : ∀ value ∈ block₁, value ∈ block₂ →
+    run₁ value = run₂ value) (minor : ZFSet)
+    (h₁ : code.Valid block₁ γ args) (h₂ : code.Valid block₂ γ args) :
+    code.applyMinor level run₁ γ minor args = code.applyMinor level run₂ γ minor args := by
+  unfold applyMinor
   congr 1
   funext f
-  exact recMap_congr _ _ h _ _ ((mem_tupleSet.mp (CtorCode.mem_argSet.mp hargs).2.1).1 f)
+  apply SemTele.fold_congr _ Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
+  exact fun _ hf => h _ (mem_fibre.mp (Reachable.app_mem hf (h₁.recursive f)))
+    (mem_fibre.mp (Reachable.app_mem hf (h₂.recursive f)))
 
-noncomputable def targetIndex (code : CtorCode n) (γ : Slots n) (vargs : ZFSet) : ZFSet :=
-  code.target (code.values γ vargs)
-
-variable {code : CtorCode n}
+noncomputable def targetIndex (code : CtorCode n) (γ : Slots n) (args : code.Args) : ZFSet :=
+  code.target (Fin.append γ args.1)
 
 noncomputable def pack (block : ZFSet) (level : Nat) (code : CtorCode n)
-    (γ : Slots n) (values : Slots code.nfields) (fields : Slots code.nrecFields) : ZFSet :=
-  pair (tuple values) (tuple fun f => recoverRecField (code.recursive f).tele
+    (γ : Slots n) (values : Slots code.nfields) (fields : Slots code.nrecFields) : code.Args :=
+  (values, fun f => recoverRecField (code.recursive f).tele
     (code.recursive f).index block level (Fin.append γ values) (fields f))
-
-@[simp] theorem values_pack (code : CtorCode n) (block : ZFSet) (level : Nat)
-    (γ : Slots n) (values : Slots code.nfields) (fields : Slots code.nrecFields) :
-    code.values γ (code.pack block level γ values fields) = Fin.append γ values := by
-  simp [CtorCode.values, pack]
 
 theorem pack_mem {reach : Slots n → Prop} {γ : Slots n} {values : Slots code.nfields}
     {fields : Slots code.nrecFields} {level : Nat}
     (hfinal : Reachable reach code.ordinary (Fin.append γ values))
     (hfields : ∀ f, fields f ∈ typedRecFieldSet
       (code.recursive f).tele (code.recursive f).index block level (Fin.append γ values)) :
-    code.pack block level γ values fields ∈ code.argSet block γ := by
-  apply mem_argSet.mpr
-  rw [values_pack]
-  simp only [pack, fst_pair, snd_pair, tupleValues_tuple]
-  exact ⟨Reachable.fixed_append hfinal,
-    tuple_mem_tupleSet fun f => recoverRecField_mem _ _ (hfields f), trivial⟩
+    code.Valid block γ (code.pack block level γ values fields) :=
+  ⟨Reachable.fixed_append hfinal, fun f => recoverRecField_mem _ _ (hfields f)⟩
 
 theorem applyMinor_pack (code : CtorCode n) (block : ZFSet) (run : ZFSet → ZFSet) (level : Nat)
     (γ : Slots n) (values : Slots code.nfields) (fields : Slots code.nrecFields)
@@ -241,36 +166,22 @@ theorem applyMinor_pack (code : CtorCode n) (block : ZFSet) (run : ZFSet → ZFS
         $(fun f => recMap (code.recursive f).tele (code.recursive f).index run (Fin.append γ values)
           (recoverRecField (code.recursive f).tele (code.recursive f).index block level
             (Fin.append γ values) (fields f)))...] := by
-  simp only [applyMinor, values_pack]
-  simp only [pack, snd_pair, tupleValues_tuple, SemTele.app_eq_apps, Fin.append_right]
+  unfold applyMinor pack
   congr 2
   funext f
   exact propVal_recoverRecField _ _ _ _ _ (hfields f)
 
-theorem pack_erase (code : CtorCode n) {γ : Slots n} {vargs : ZFSet}
-    (hargs : vargs ∈ code.argSet block γ) (level tag : Nat) :
-    propVal level (entryValue tag (code.pack block level γ
-      (fun f => code.values γ vargs (Fin.natAdd n f))
-      (fun f => propVal level (tupleValues code.nrecFields (snd vargs) f)))) =
-      propVal level (entryValue tag vargs) := by
-  obtain ⟨_, htail, hpack⟩ := CtorCode.mem_argSet.mp hargs
-  have htuple := (mem_tupleSet.mp htail).2
-  cases level with
-  | zero => simp
-  | succ level =>
-    simp [values, pack, recoverRecField, htuple, hpack]
-
 theorem applyMinor_zero_congr (code : CtorCode n)
-    {γ : Slots n} {left right : ZFSet} {run : ZFSet → ZFSet}
+    {γ : Slots n} {left right : code.Args} {run : ZFSet → ZFSet}
     (hrun : ∀ key value₁ value₂,
       pair key value₁ ∈ block₁ → pair key value₂ ∈ block₂ →
       run (pair key value₁) = run (pair key value₂))
-    (hleft : left ∈ code.argSet block₁ γ) (hright : right ∈ code.argSet block₂ γ)
-    (hordinary : code.values γ left = code.values γ right)
+    (hleft : code.Valid block₁ γ left) (hright : code.Valid block₂ γ right)
+    (hordinary : left.1 = right.1)
     (minor : ZFSet) :
     code.applyMinor 0 run γ minor left = code.applyMinor 0 run γ minor right := by
-  have hl := (mem_tupleSet.mp (CtorCode.mem_argSet.mp hleft).2.1).1
-  have hr := (mem_tupleSet.mp (CtorCode.mem_argSet.mp hright).2.1).1
+  have hl := hleft.recursive
+  have hr := hright.recursive
   rw [hordinary] at hl
   simp only [applyMinor, hordinary, propVal_zero]
   congr 1

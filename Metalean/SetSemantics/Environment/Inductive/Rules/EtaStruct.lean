@@ -56,8 +56,7 @@ theorem semRules
     rw [sortValue, propSet, ite_eq_right hlevel] at hmajMem
     have ⟨d, args, ha, htgt, he⟩ := model.fibre_cases (s := s) hmajMem
     obtain rfl := (hstruct.ctor_unique d).symm
-    let vfds := tupleValues (ι.ctors s c).nfields (fst args)
-    have ⟨hf, ht, hp⟩ := CtorCode.mem_argSet.mp ha
+    let vfds := args.1
     have hord := (model.ordinary s c).mapInst pre hatoms
     rw [Ctor.ordinaryTele, Ctor.ordinaryTeleAux_map] at hord
     have hfields (f) : ε₂[γ]⟦hstruct.projTerm η ls ps f maj⟧ = vfds f := by
@@ -72,24 +71,19 @@ theorem semRules
         show (ε₂[γ]⟦hstruct.indices ·⟧) = vis from funext hstruct.no_indices.elim,
         recLeaf, recrState, recrMajorOf, propGet_of_ne_zero hlevel]
       refine hiota.trans ?_
-      change SemTele.app (model.codeOf s c).ordinary (Fin.append vps vfds)
-        ε₂[γ]⟦hstruct.projectionCases η ls ps f mot s c⟧ = _
+      change Aczel.apps ε₂[γ]⟦hstruct.projectionCases η ls ps f mot s c⟧ vfds = _
       rw [hstruct.projectionCases_self]
       have hden := hord.denotes_fold_subst Expr.lam Aczel.lam (fun _ _ _ => rfl)
         (fun _ _ _ h => Aczel.lam_congr h) ps γ vps (model.paramsReachable pre hatoms hps) rfl
         (e := Expr.boundVars n (ι.ctors s c).nfields 0 f)
         (leaf := fun δ => δ (Fin.natAdd ι.nparams f))
         (fun values _ => by simp [Expr.boundVars, Expr.denote])
-      refine (congrArg (SemTele.app (model.codeOf s c).ordinary (Fin.append vps vfds)) hden).trans ?_
-      exact (Reachable.app_lam (leaf := fun δ => δ (Fin.natAdd ι.nparams f)) hf).trans
-        (Fin.append_right vps vfds f)
-    have htail := (mem_tupleSet.mp ht).2
-    rw [tuple_of_isEmpty hstruct.no_recursive] at htail
-    rw [funext hfields, ctorResult, propVal_of_ne_zero hlevel, ctorArgs, CtorCode.pack,
-      tuple_of_isEmpty hstruct.no_recursive, htail]
-    unfold vfds
-    rw [hp]
-    exact he
+      refine (congrArg (fun fn => Aczel.apps fn vfds) hden).trans ?_
+      simpa [SemTele.app_eq_apps, SemTele.lam, vfds] using
+        (Reachable.app_lam (leaf := fun δ => δ (Fin.natAdd ι.nparams f)) ha.ordinary)
+    rw [funext hfields, ctorResult, propVal_of_ne_zero hlevel, ← he]
+    exact congrArg (fun a : (model.codeOf s c).Args => entryValue (tagOf s c) (encode a))
+      (Prod.ext rfl (funext hstruct.no_recursive.elim))
   exact ⟨hrebuild, hrebuild.symm ▸ hmaj.mem⟩
 
 end StrongInductiveModel

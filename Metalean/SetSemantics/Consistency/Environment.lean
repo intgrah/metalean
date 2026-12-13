@@ -175,9 +175,8 @@ theorem Inductive.Sound.invert {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
   simp only [Inductive.map, ← Ctx.map_instL, SemCtx, Ctx.get_map, Expr.denote_map pre.sigs hε] at hp
   rw [hs, StrongInductiveModel.sortValue] at ha
   have ⟨c, args, hargs, hv, _⟩ := model.fibre_cases (s := s) (propGet_mem ha)
-  have hf := (CtorCode.mem_argSet.mp hargs).1
-  refine ⟨c, (model.codeOf s c).values ps args,
-    fun i => congrFun (Reachable.base (reach := (· = ps)) hf) i, ?_, ?_⟩
+  have hf := hargs.ordinary
+  refine ⟨c, Fin.append ps args.1, Fin.append_left ps args.1, ?_, ?_⟩
   · intro v
     have hfield := model.ordinarySemCtx (s := s) (c := c) hp hf v
     rw [← Expr.denote_map pre.sigs hε, ← Ctx.get_map] at hfield

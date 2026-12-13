@@ -55,11 +55,10 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
   let code := model.codeOf s c
   let vps := (ε₂[γ]⟦ps ·⟧)
   let vms := (ε₂[γ]⟦ms ·⟧)
-  let values : Slots (ι.ctors s c).nfields := tupleValues sig.nfields (fst args)
-  let raw := tupleValues sig.nrecFields (snd args)
+  let values := args.1
+  let raw := args.2
   let fields : Slots (ι.ctors s c).nrecFields := fun f => propVal (I.level{ls}.eval ![]) (raw f)
-  have ⟨hvalues, ht, _⟩ := CtorCode.mem_argSet.mp ha
-  have hraw := (mem_tupleSet.mp ht).1
+  have ⟨hvalues, hraw⟩ := ha
   have hord := (model.ordinary s c).mapInst pre hatoms
   rw [Ctor.ordinaryTele, Ctor.ordinaryTeleAux_map] at hord
   have hminor := hmins s c
@@ -126,12 +125,10 @@ theorem StrongInductiveModel.stepSound {n : Nat} (γ : Slots n)
     CtorSig.fieldParams, CtorSig.fieldOrdinary, CtorSig.fieldRecursive] at hresult
   simp only [ξ, Expr.denote_wkN, Expr.denote, Fin.append_left, Fin.append_right] at hresult
   have hmaj : model.ctorResult s c vps values fields =
-      propVal (I.level{ls}.eval ![]) (entryValue (tagOf s c) args) := by
-    have h := code.pack_erase (CtorCode.argSet_mono hsub _ _ ha) (I.level{ls}.eval ![]) (tagOf s c)
-    simp only [CtorCode.values, Fin.append_right] at h
-    exact h
+      propVal (I.level{ls}.eval ![]) (entryValue (tagOf s c) (encode args)) := by
+    unfold ctorResult ctorArgs CtorCode.pack fields
+    cases I.level{ls}.eval ![] <;> rfl
   rw [model.codeOf_targetIndex, entry_eq, bundleMotive_apply, ← hmaj]
-  simp only [CtorCode.applyMinor, SemTele.app_eq_apps, CtorCode.values, Fin.append_right]
   change _ ∈ Aczel.app (Aczel.apps (vms s) fun i =>
     ε₂[Fin.append (Fin.append ξ fields) ihs]⟦(C.map pre.sigs).targetIndex ls
       (sig.caseParams ps) sig.caseOrdinary i⟧) (ε₂ (.ctor η s c ls vps values fields)) at hresult
@@ -219,7 +216,7 @@ theorem run_congr_key
     obtain rfl : s₁ = s₂ := Fin.ext (congrArg Prod.fst hk)
     obtain rfl : c₁ = c₂ := hsubsingleton.unique s₁ c₁ c₂
     have hfields := model.large_ordinary_eq (hsubsingleton.eligible s₁ c₁) γ.params hγ.params
-      (CtorCode.mem_argSet.mp hargs₁).1 (CtorCode.mem_argSet.mp hargs₂).1
+      hargs₁.ordinary hargs₂.ordinary
       (Encode.injective (congrArg Prod.snd hk))
     rw [run, runRec_iota hargs₁ hchildren, runRec_iota hargs₂ hchildren₂]
     unfold run at ih
@@ -241,13 +238,12 @@ theorem recLeaf_iota
     (s : Fin ι.nsorts) (l : Level 0)
     (hallowed : I.RecAllowed ls l) (γ : RecSlots ι s)
     (hγ : model.RecArgs s l γ)
-    (c : Fin (ι.nctors s)) {vargs : ZFSet}
-    (hargs : vargs ∈ (model.codeOf s c).argSet
-      (model.block (RecSlots.params γ)) (RecSlots.params γ))
+    (c : Fin (ι.nctors s)) {vargs : (model.codeOf s c).Args}
+    (hargs : (model.codeOf s c).Valid (model.block γ.params) γ.params vargs)
     (htarget : (model.codeOf s c).targetIndex (RecSlots.params γ) vargs =
       sortKey s.val (encode (RecSlots.indices γ)))
     (hmaj : RecSlots.major γ =
-      propVal (I.level{ls}.eval ![]) (entryValue (tagOf s c) vargs)) :
+      propVal (I.level{ls}.eval ![]) (entryValue (tagOf s c) (encode vargs))) :
     model.recLeaf s γ =
       (model.codeOf s c).applyMinor (I.level{ls}.eval ![]) (model.run s γ) γ.params
         (γ.cases s c)
@@ -270,7 +266,7 @@ theorem recLeaf_iota
   · exact model.run_congr_key
       (hallowed.subsingleton hresult hlevel) hlevel s l γ hγ
       (model.recrState_generated s l γ hγ) hentry (by rw [recrState, fst_pair, fst_pair])
-  rw [recrState, show model.recrMajorOf s γ = entryValue (tagOf s c) vargs from by
+  rw [recrState, show model.recrMajorOf s γ = entryValue (tagOf s c) (encode vargs) from by
     have h := model.propVal_recrMajorOf s l γ hγ
     rw [hmaj] at h
     simpa [propVal_of_ne_zero hlevel] using h]

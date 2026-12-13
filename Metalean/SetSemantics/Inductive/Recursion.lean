@@ -17,7 +17,7 @@ namespace Metalean
 open ZFSet
 
 variable {n m level : Nat} {nctors : Fin m → Nat} {s : Fin m} {c : Fin (nctors s)}
-  {block z vargs : ZFSet} {motive : ZFSet → ZFSet}
+  {block z : ZFSet} {motive : ZFSet → ZFSet}
   {minors : (s : Fin m) → Fin (nctors s) → ZFSet}
   {γ : Slots n} {codes : (s : Fin m) → Fin (nctors s) → CtorCode n}
 
@@ -33,16 +33,16 @@ theorem tagOf_injective {s₁ s₂ : Fin m} {c₁ : Fin (nctors s₁)} {c₂ : F
 inductive Generated (codes : (s : Fin m) → Fin (nctors s) → CtorCode n)
     (γ : Slots n) : ZFSet → Prop where
   | ctor {s c args children} :
-    args ∈ (codes s c).argSet children γ →
+    (codes s c).Valid children γ args →
     (∀ x ∈ children, Generated codes γ x) →
-    Generated codes γ (entry ((codes s c).targetIndex γ args) (tagOf s c) args)
+    Generated codes γ (entry ((codes s c).targetIndex γ args) (tagOf s c) (encode args))
 
 inductive Evaluates (codes : (s : Fin m) → Fin (nctors s) → CtorCode n)
     (level : Nat) (minors : (s : Fin m) → Fin (nctors s) → ZFSet)
     (γ : Slots n) : ZFSet → ZFSet → Prop where
   | ctor {s c args children x} {run : ZFSet → ZFSet} :
-    entry ((codes s c).targetIndex γ args) (tagOf s c) args = x →
-    args ∈ (codes s c).argSet children γ →
+    entry ((codes s c).targetIndex γ args) (tagOf s c) (encode args) = x →
+    (codes s c).Valid children γ args →
     (∀ y ∈ children, Evaluates codes level minors γ y (run y)) →
     Evaluates codes level minors γ x ((codes s c).applyMinor level run γ (minors s c) args)
 
@@ -52,12 +52,10 @@ theorem Evaluates.unique {v₁ v₂ : ZFSet}
   induction h₁ generalizing v₂ with
   | @ctor s c args children x _ he hargs _ ih =>
     subst x
-    have @Evaluates.ctor _ _ _ _ _ _ _ _ _ _ children₂ _ _ he₂ hargs₂ hrec := h₂
+    have .ctor he₂ hargs₂ hrec := h₂
     cases tagOf_injective (entry_tag_eq he₂)
-    cases entry_args_eq he₂
-    exact CtorCode.applyMinor_congr (block := children ∩ children₂)
-      (fun y hy => ih y (mem_inter.mp hy).1 (hrec y (mem_inter.mp hy).2)) _ _ _ _
-      (CtorCode.argSet_inter (fun _ h₁ h₂ => mem_inter.mpr ⟨h₁, h₂⟩) _ _ _ hargs hargs₂)
+    cases Encode.injective (entry_args_eq he₂)
+    exact CtorCode.applyMinor_congr (fun y h₁ h₂ => ih y h₁ (hrec y h₂)) _ hargs hargs₂
 
 noncomputable def runRec (codes : (s : Fin m) → Fin (nctors s) → CtorCode n)
     (level : Nat) (minors : (s : Fin m) → Fin (nctors s) → ZFSet)
@@ -69,9 +67,9 @@ theorem Generated.evaluates (h : Generated codes γ z) :
   induction h with
   | ctor hargs _ ih => exact Classical.epsilon_spec ⟨_, .ctor rfl hargs ih⟩
 
-theorem runRec_iota (hargs : vargs ∈ (codes s c).argSet block γ)
+theorem runRec_iota {vargs : (codes s c).Args} (hargs : (codes s c).Valid block γ vargs)
     (hchildren : ∀ x ∈ block, Generated codes γ x) :
-    runRec codes level minors γ (entry ((codes s c).targetIndex γ vargs) (tagOf s c) vargs) =
+    runRec codes level minors γ (entry ((codes s c).targetIndex γ vargs) (tagOf s c) (encode vargs)) =
       (codes s c).applyMinor level (runRec codes level minors γ) γ (minors s c) vargs :=
   (Generated.ctor hargs hchildren).evaluates.unique
     (.ctor rfl hargs fun x hx => (hchildren x hx).evaluates)
@@ -81,9 +79,9 @@ def StepSound (codes : (s : Fin m) → Fin (nctors s) → CtorCode n)
     (minors : (s : Fin m) → Fin (nctors s) → ZFSet) (γ : Slots n) : Prop :=
   ∀ inner, (∀ x ∈ inner, Generated codes γ x) →
   ∀ run : ZFSet → ZFSet, (∀ value ∈ inner, run value ∈ motive value) →
-  ∀ s c, ∀ vargs ∈ (codes s c).argSet inner γ,
+  ∀ s c vargs, (codes s c).Valid inner γ vargs →
   (codes s c).applyMinor level run γ (minors s c) vargs ∈
-    motive (entry ((codes s c).targetIndex γ vargs) (tagOf s c) vargs)
+    motive (entry ((codes s c).targetIndex γ vargs) (tagOf s c) (encode vargs))
 
 theorem Generated.runRec_mem (h : Generated codes γ z)
     (hstep : StepSound codes motive level minors γ) :

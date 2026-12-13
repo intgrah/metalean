@@ -72,11 +72,11 @@ theorem recursorRules
   have htarget : (model.codeOf s c).targetIndex (ε₂[γ]⟦ps ·⟧)
       (model.ctorArgs s c (ε₂[γ]⟦ps ·⟧) vfds vrecFds) =
       sortKey s.val (encode (RecSlots.indices outer)) := by
-    rw [model.codeOf_targetIndex, ctorArgs, CtorCode.values_pack]
+    rw [model.codeOf_targetIndex]
     exact congrArg (fun is => sortKey s.val (encode is)) hindices.symm
   have hmajEntry : RecSlots.major outer =
       propVal (I.level{ls}.eval ![]) (entryValue (tagOf s c)
-        (model.ctorArgs s c (ε₂[γ]⟦ps ·⟧) vfds vrecFds)) :=
+        (encode (model.ctorArgs s c (ε₂[γ]⟦ps ·⟧) vfds vrecFds))) :=
     hctors s c _ vfds vrecFds
   have hleaf := model.recLeaf_iota s l
     ((I.recAllowed_map pre.sigs ls l).mp hallowed) outer houter c hargs htarget hmajEntry

@@ -220,14 +220,6 @@ theorem pi_mono_cod {cod cod' : Dom b} (Δ : SemTele a b)
     Δ.pi cod γ ⊆ Δ.pi cod' γ := fun f hf =>
   (Δ.pi_mem_iff γ f hf).mpr fun final hfinal => h final (Reachable.app_mem hfinal hf)
 
-theorem pi_inter_cod {cod cod' codW : Dom b} (Δ : SemTele a b)
-    (h : ∀ (γ : Slots b) (value : ZFSet),
-      value ∈ cod γ → value ∈ cod' γ → value ∈ codW γ)
-    (γ : Slots a) (value : ZFSet) (hv : value ∈ Δ.pi cod γ)
-    (hv' : value ∈ Δ.pi cod' γ) : value ∈ Δ.pi codW γ :=
-  (Δ.pi_mem_iff γ value hv).mpr fun final hfinal =>
-    h final _ (Reachable.app_mem hfinal hv) (Reachable.app_mem hfinal hv')
-
 theorem app_empty (Δ : SemTele a b) (γ : Slots b) :
     SemTele.app Δ γ ∅ = ∅ := by
   induction Δ with

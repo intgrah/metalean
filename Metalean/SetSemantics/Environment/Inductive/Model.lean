@@ -120,8 +120,8 @@ theorem mem_block {vps : Slots ι.nparams} {x : ZFSet} :
   (exists_block model.domsIn vps).choose_spec.1 x
 
 theorem entry_mem_block {vps : Slots ι.nparams} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    {args : ZFSet} (ha : args ∈ (model.codeOf s c).argSet (model.block vps) vps) :
-    entry ((model.codeOf s c).targetIndex vps args) (tagOf s c) args ∈ model.block vps :=
+    {args : (model.codeOf s c).Args} (ha : (model.codeOf s c).Valid (model.block vps) vps args) :
+    entry ((model.codeOf s c).targetIndex vps args) (tagOf s c) (encode args) ∈ model.block vps :=
   model.mem_block.mpr (.ctor ha fun _ h => model.mem_block.mp h)
 
 noncomputable def sortValue (s : Fin ι.nsorts) (vps : Slots ι.nparams)
@@ -137,7 +137,7 @@ theorem fibre_mem_type (vps : Slots ι.nparams) (key : ZFSet) {l : Nat}
 noncomputable def ctorArgs
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (vps : Slots ι.nparams) (vfds : Slots (ι.ctors s c).nfields)
-    (vrecFds : Slots (ι.ctors s c).nrecFields) : ZFSet :=
+    (vrecFds : Slots (ι.ctors s c).nrecFields) : (model.codeOf s c).Args :=
   (model.codeOf s c).pack (model.block vps) (I.level{ls}.eval ![])
     vps vfds vrecFds
 
@@ -146,18 +146,18 @@ noncomputable def ctorResult
     (vps : Slots ι.nparams) (vfds : Slots (ι.ctors s c).nfields)
     (vrecFds : Slots (ι.ctors s c).nrecFields) : ZFSet :=
   propVal (I.level{ls}.eval ![])
-    (entryValue (tagOf s c) (model.ctorArgs s c vps vfds vrecFds))
+    (entryValue (tagOf s c) (encode (model.ctorArgs s c vps vfds vrecFds)))
 
 theorem codeOf_targetIndex (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (vps : Slots ι.nparams) (vargs : ZFSet) :
-    (codeOf model s c).targetIndex vps vargs =
-      sortKey s.val (encode (model.targetValues s c ((model.codeOf s c).values vps vargs))) := rfl
+    (vps : Slots ι.nparams) (args : (model.codeOf s c).Args) :
+    (codeOf model s c).targetIndex vps args =
+      sortKey s.val (encode (model.targetValues s c (Fin.append vps args.1))) := rfl
 
 theorem fibre_cases {s : Fin ι.nsorts} {vps : Slots ι.nparams} {vis : Slots (ι.nindices s)}
     {value : ZFSet} (h : value ∈ fibreOp (model.block vps) (sortKey s.val (encode vis))) :
-    ∃ c, ∃ args ∈ (model.codeOf s c).argSet (model.block vps) vps,
-      model.targetValues s c ((model.codeOf s c).values vps args) = vis ∧
-      entryValue (tagOf s c) args = value := by
+    ∃ c args, (model.codeOf s c).Valid (model.block vps) vps args ∧
+      model.targetValues s c (Fin.append vps args.1) = vis ∧
+      entryValue (tagOf s c) (encode args) = value := by
   have hx := model.mem_block.mp (mem_fibre.mp h)
   generalize he : pair (sortKey s.val (encode vis)) value = x at hx
   cases hx with
@@ -165,7 +165,7 @@ theorem fibre_cases {s : Fin ι.nsorts} {vps : Slots ι.nparams} {vis : Slots (�
     rw [model.codeOf_targetIndex, entry_eq] at he
     have hk := sortKey_injective (pair_inj.mp he.symm).1
     obtain rfl : s = t := Fin.ext (congrArg Prod.fst hk).symm
-    exact ⟨c, args, CtorCode.argSet_mono (fun x hx => model.mem_block.mpr (hc x hx)) _ _ ha,
+    exact ⟨c, args, ha.mono (fun x hx => model.mem_block.mpr (hc x hx)),
       Encode.injective (congrArg Prod.snd hk), (pair_inj.mp he.symm).2⟩
 
 theorem ordinarySemCtx {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {ps : Slots ι.nparams}
@@ -195,37 +195,27 @@ theorem large_ordinary_eq
     (heligible : (I.ctors s c).Eligible I.level)
     (vps : Slots ι.nparams)
     (hps : model.atoms[![]] ⊨ vps : I.params{ls})
-    {δ₁ δ₂ : Slots (ι.nparams + (ι.ctors s c).nfields)}
-    (h₁ : Reachable (· = vps) (model.codeOf s c).ordinary δ₁)
-    (h₂ : Reachable (· = vps) (model.codeOf s c).ordinary δ₂)
-    (htarget : model.targetValues s c δ₁ = model.targetValues s c δ₂) :
-    δ₁ = δ₂ := by
-  funext slot
-  cases slot using Fin.addCases with
-  | left param =>
-    have heq (δ : Slots (ι.nparams + (ι.ctors s c).nfields))
-        (hδ : Reachable (· = vps) (model.codeOf s c).ordinary δ) :=
-      congrFun (Reachable.base (reach := (· = vps)) hδ) param
-    exact (heq δ₁ h₁).trans (heq δ₂ h₂).symm
-  | right f =>
-    cases heligible.ordinary f with
-    | inl hzero =>
-      have hz : ((I.ctors s c).ordinary f).level{ls}.eval ![] = 0 := by simp [hzero]
-      exact (model.ordinary_eq_proof s c vps hps δ₁ h₁ f hz).trans
-        (model.ordinary_eq_proof s c vps hps δ₂ h₂ f hz).symm
-    | inr hindex =>
-      have ⟨index, hindex⟩ := hindex
-      have hvar : (I.ctors s c).targetIndices index =
-          .var (Fin.natAdd ι.nparams f) := by
-        apply Expr.eq_var_of_isVar
-        simpa using hindex
-      have heq (δ : Slots (ι.nparams + (ι.ctors s c).nfields))
-          (hδ : Reachable (· = vps) (model.codeOf s c).ordinary δ) :
-          δ (Fin.natAdd ι.nparams f) = model.targetValues s c δ index := by
-        rw [← model.targetValues_denotes s c δ
-          (Reachable.mono hδ fun _ h => h ▸ hps) index, hvar]
-        rfl
-      exact (heq δ₁ h₁).trans ((congrFun htarget index).trans (heq δ₂ h₂).symm)
+    {values₁ values₂ : Slots (ι.ctors s c).nfields}
+    (h₁ : Reachable (· = vps) (model.codeOf s c).ordinary (Fin.append vps values₁))
+    (h₂ : Reachable (· = vps) (model.codeOf s c).ordinary (Fin.append vps values₂))
+    (htarget : model.targetValues s c (Fin.append vps values₁) =
+      model.targetValues s c (Fin.append vps values₂)) :
+    values₁ = values₂ := by
+  funext f
+  cases heligible.ordinary f with
+  | inl hzero =>
+    have hz : ((I.ctors s c).ordinary f).level{ls}.eval ![] = 0 := by simp [hzero]
+    simpa using (model.ordinary_eq_proof s c vps hps _ h₁ f hz).trans
+      (model.ordinary_eq_proof s c vps hps _ h₂ f hz).symm
+  | inr hindex =>
+    have ⟨index, hindex⟩ := hindex
+    have hvar : (I.ctors s c).targetIndices index = .var (Fin.natAdd ι.nparams f) := by
+      apply Expr.eq_var_of_isVar
+      simpa using hindex
+    have h := congrFun htarget index
+    rw [← model.targetValues_denotes s c _ (Reachable.mono h₁ fun _ h => h ▸ hps) index,
+      ← model.targetValues_denotes s c _ (Reachable.mono h₂ fun _ h => h ▸ hps) index, hvar] at h
+    simpa [Expr.denote] using h
 
 end StrongInductiveModel
 
