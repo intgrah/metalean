@@ -106,4 +106,37 @@ elab "accel_builder " id:ident " in " c:ident " (" args:ident* ")" : command => 
   else
     elabCommand (← `(@[fexpr_unfold] protected def $id ($xs:ident* : FExpr) : FExpr := $body))
 
+syntax "schema_bundle " ident ident "[" ident,* "]" (" (" ident " : " term ")")*
+  " [" term,* "]" : command
+
+set_option hygiene false in
+elab_rules : command
+  | `(schema_bundle $spec:ident $check:ident [$vs,*] $[($xs:ident : $tys)]* [$rules,*]) => do
+    let mut names : Array Ident := #[]
+    let mut props := #[]
+    let mut tests := #[]
+    for t in rules.getElems do
+      let mut r := t
+      let mut bs := #[]
+      if let `(fun $ys:ident* => $body) := t then
+        bs := ys
+        r := body
+      let `($name:ident $_*) := r | throwErrorAt r "expected a schema application"
+      names := names.push name
+      let mut prop ← `(Schema.Spec F $r)
+      let mut test ← `(Schema.check F hints $r)
+      for b in bs.reverse do
+        prop ← `(∀ $b:ident : Bool, $prop)
+        test ← `(checkBools fun $b:ident => $test)
+      props := props.push prop
+      tests := tests.push test
+    elabCommand (← `(structure $spec $[($xs:ident : $tys)]* : Prop where
+      $[$names:ident : $props]*))
+    let params := vs.getElems ++ xs
+    let result ← `(do
+      $[let ⟨$names:ident⟩ ← ($tests:term)]*
+      pure ⟨⟨$names,*⟩⟩)
+    elabCommand (← `(def $check:ident $[($xs:ident : $tys)]* :
+        EIO Frontend.Failure (PLift ($spec F $params*)) := $result))
+
 end Metalean.Checker.Fast.Reflection

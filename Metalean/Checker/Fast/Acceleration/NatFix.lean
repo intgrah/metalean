@@ -245,72 +245,16 @@ def unfold (pos : Nat) (G : FExpr) : Schema :=
 def step (G B : FExpr) : Schema :=
   schema% ⊢ stepLam C G ≡ B : stepTy C
 
-structure Spec (beq : Nat) : Prop where
-  goStep : (goStep C).Spec F
-  recursionType : (recursionType C).Spec F
-  recursionBeta : (recursionBeta C).Spec F
-  recProofType : (recProofType C).Spec F
-  goCongr : (goCongr C).Spec F
-  pairCongr : (pairCongr C).Spec F
-  ltCongr : (ltCongr C).Spec F
-  ltMeasure : (ltMeasure C).Spec F
-  eagerUnfold : (eagerUnfold C beq).Spec F
-  eagerCongr : (eagerCongr C).Spec F
-  cditeCongr : (cditeCongr C).Spec F
-  constLamType : (constLamType C).Spec F
-  constBeta : (constBeta C).Spec F
-  notType : (notType C).Spec F
-  eqNatType : (eqNatType C).Spec F
-  eqBoolType : (eqBoolType C).Spec F
-  decEqBoolType : (decEqBoolType C).Spec F
-  trueType : (trueType C).Spec F
-  stepBeta : (stepBeta C).Spec F
-  stepCongr : (stepCongr C).Spec F
-  goLamBeta : (goLamBeta C).Spec F
-  fuelCongr : (fuelCongr C).Spec F
-
-/-- `op` at `pos` unfolds to `WellFounded.Nat.fix` of `G`, whose step is `B` -/
-structure FixSpec (pos : Nat) (G B : FExpr) : Prop where
-  funType : (funType C G).Spec F
-  unfold : (unfold C pos G).Spec F
-  opLamBeta : (opLamBeta C pos).Spec F
-  step : (step C G B).Spec F
-
 variable (hints : PArray Export.Hints)
 
-def check (beq : Nat) : EIO Failure (PLift (Spec F C beq)) := do
-  let ⟨goStep⟩ ← (goStep C).check F hints
-  let ⟨recursionType⟩ ← (recursionType C).check F hints
-  let ⟨recursionBeta⟩ ← (recursionBeta C).check F hints
-  let ⟨recProofType⟩ ← (recProofType C).check F hints
-  let ⟨goCongr⟩ ← (goCongr C).check F hints
-  let ⟨pairCongr⟩ ← (pairCongr C).check F hints
-  let ⟨ltCongr⟩ ← (ltCongr C).check F hints
-  let ⟨ltMeasure⟩ ← (ltMeasure C).check F hints
-  let ⟨eagerUnfold⟩ ← (eagerUnfold C beq).check F hints
-  let ⟨eagerCongr⟩ ← (eagerCongr C).check F hints
-  let ⟨cditeCongr⟩ ← (cditeCongr C).check F hints
-  let ⟨constLamType⟩ ← (constLamType C).check F hints
-  let ⟨constBeta⟩ ← (constBeta C).check F hints
-  let ⟨notType⟩ ← (notType C).check F hints
-  let ⟨eqNatType⟩ ← (eqNatType C).check F hints
-  let ⟨eqBoolType⟩ ← (eqBoolType C).check F hints
-  let ⟨decEqBoolType⟩ ← (decEqBoolType C).check F hints
-  let ⟨trueType⟩ ← (trueType C).check F hints
-  let ⟨stepBeta⟩ ← (stepBeta C).check F hints
-  let ⟨stepCongr⟩ ← (stepCongr C).check F hints
-  let ⟨goLamBeta⟩ ← (goLamBeta C).check F hints
-  let ⟨fuelCongr⟩ ← (fuelCongr C).check F hints
-  pure ⟨⟨goStep, recursionType, recursionBeta, recProofType, goCongr, pairCongr, ltCongr,
-    ltMeasure, eagerUnfold, eagerCongr, cditeCongr, constLamType, constBeta, notType, eqNatType,
-    eqBoolType, decEqBoolType, trueType, stepBeta, stepCongr, goLamBeta, fuelCongr⟩⟩
+schema_bundle Spec check [C] (beq : Nat)
+  [goStep C, recursionType C, recursionBeta C, recProofType C, goCongr C, pairCongr C,
+    ltCongr C, ltMeasure C, eagerUnfold C beq, eagerCongr C, cditeCongr C, constLamType C,
+    constBeta C, notType C, eqNatType C, eqBoolType C, decEqBoolType C, trueType C, stepBeta C,
+    stepCongr C, goLamBeta C, fuelCongr C]
 
-def checkFix (pos : Nat) (G B : FExpr) : EIO Failure (PLift (FixSpec F C pos G B)) := do
-  let ⟨funType⟩ ← (funType C G).check F hints
-  let ⟨unfold⟩ ← (unfold C pos G).check F hints
-  let ⟨opLamBeta⟩ ← (opLamBeta C pos).check F hints
-  let ⟨step⟩ ← (step C G B).check F hints
-  pure ⟨⟨funType, unfold, opLamBeta, step⟩⟩
+schema_bundle FixSpec checkFix [C] (pos : Nat) (G : FExpr) (B : FExpr)
+  [funType C G, unfold C pos G, opLamBeta C pos, step C G B]
 
 variable {ζ : Sigs} (E : Env ζ)
 

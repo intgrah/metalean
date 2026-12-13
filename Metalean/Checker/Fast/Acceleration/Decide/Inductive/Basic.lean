@@ -47,14 +47,7 @@ def lit (v : Bool) : Schema :=
     FExpr.dite D (nat D.Nat) P (FExpr.Decidable.ofBool D v P h) t e ≡ .app (cond v t e) h :
     nat D.Nat
 
-structure Spec : Prop where
-  congr : (congr D).Spec F
-  lit : ∀ v, (lit D v).Spec F
-
-def check : EIO Failure (PLift (Spec F D)) := do
-  let ⟨congr⟩ ← (congr D).check F hints
-  let ⟨lit⟩ ← checkBools fun v => (lit D v).check F hints
-  pure ⟨⟨congr, lit⟩⟩
+schema_bundle Spec check [D] [congr D, fun v => lit D v]
 
 variable {F D} {ζ : Sigs} {E : Env ζ}
 

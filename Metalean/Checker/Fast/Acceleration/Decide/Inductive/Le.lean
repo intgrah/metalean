@@ -109,31 +109,9 @@ def proofType (v : Bool) : Schema :=
         (FExpr.Not C (FExpr.Eq C (bool C.Bool) (boolLit C.Bool v) (boolLit C.Bool true)))) ⊢
     .app (cond v yes no) r : cond v P (FExpr.Not C P)
 
-structure Spec (q : FExpr) : Prop where
-  propType : (propType C).Spec F
-  unfold : (unfold C).Spec F
-  yesType : (yesType C).Spec F
-  noType : (noType C).Spec F
-  yesCongr : (yesCongr C).Spec F
-  noCongr : (noCongr C).Spec F
-  decideCongr : (decideCongr C).Spec F
-  witness : ∀ v, (witness C q v).Spec F
-  decideLit : ∀ v, (decideLit C v).Spec F
-  proofType : ∀ v, (proofType C v).Spec F
-
-def check (q : FExpr) : EIO Failure (PLift (Spec F C q)) := do
-  let ⟨propType⟩ ← (propType C).check F hints
-  let ⟨unfold⟩ ← (unfold C).check F hints
-  let ⟨yesType⟩ ← (yesType C).check F hints
-  let ⟨noType⟩ ← (noType C).check F hints
-  let ⟨yesCongr⟩ ← (yesCongr C).check F hints
-  let ⟨noCongr⟩ ← (noCongr C).check F hints
-  let ⟨decideCongr⟩ ← (decideCongr C).check F hints
-  let ⟨witness⟩ ← checkBools fun v => (witness C q v).check F hints
-  let ⟨decideLit⟩ ← checkBools fun v => (decideLit C v).check F hints
-  let ⟨proofType⟩ ← checkBools fun v => (proofType C v).check F hints
-  pure ⟨⟨propType, unfold, yesType, noType, yesCongr, noCongr, decideCongr, witness, decideLit,
-    proofType⟩⟩
+schema_bundle Spec check [C] (q : FExpr)
+  [propType C, unfold C, yesType C, noType C, yesCongr C, noCongr C, decideCongr C,
+    fun v => witness C q v, fun v => decideLit C v, fun v => proofType C v]
 
 variable {F C} {q : FExpr} {ζ : Sigs} {E : Env ζ}
 

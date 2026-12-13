@@ -68,20 +68,8 @@ def reflectsLit (v : Bool) : Schema :=
   schema% (P : prop) ⊢
     FExpr.Bool.Reflects C (boolLit C.Bool v) P ≡ cond v P (FExpr.Not C P) : prop
 
-structure Spec : Prop where
-  congr : (congr C).Spec F
-  intro : (intro C).Spec F
-  reflectsCongr : (reflectsCongr C).Spec F
-  lit : ∀ v, (lit C v).Spec F
-  reflectsLit : ∀ v, (reflectsLit C v).Spec F
-
-def check : EIO Failure (PLift (Spec F C)) := do
-  let ⟨congr⟩ ← (congr C).check F hints
-  let ⟨intro⟩ ← (intro C).check F hints
-  let ⟨reflectsCongr⟩ ← (reflectsCongr C).check F hints
-  let ⟨lit⟩ ← checkBools fun v => (lit C v).check F hints
-  let ⟨reflectsLit⟩ ← checkBools fun v => (reflectsLit C v).check F hints
-  pure ⟨⟨congr, intro, reflectsCongr, lit, reflectsLit⟩⟩
+schema_bundle Spec check [C]
+  [congr C, intro C, reflectsCongr C, fun v => lit C v, fun v => reflectsLit C v]
 
 variable {F C} {ζ : Sigs} {E : Env ζ}
 
@@ -139,16 +127,7 @@ def reflects : Schema :=
     FExpr.Decidable.reflects_decide C (FExpr.Nat.le C y x) (FExpr.Nat.decLe C y x) :
     FExpr.Bool.Reflects C (op₂ C.«Nat.ble» y x) (FExpr.Nat.le C y x)
 
-structure Spec : Prop where
-  propType : (propType C).Spec F
-  unfold : (unfold C).Spec F
-  reflects : (reflects C).Spec F
-
-def check : EIO Failure (PLift (Spec F C)) := do
-  let ⟨propType⟩ ← (propType C).check F hints
-  let ⟨unfold⟩ ← (unfold C).check F hints
-  let ⟨reflects⟩ ← (reflects C).check F hints
-  pure ⟨⟨propType, unfold, reflects⟩⟩
+schema_bundle Spec check [C] [propType C, unfold C, reflects C]
 
 variable {F C}
 
@@ -209,16 +188,7 @@ def reflects : Schema :=
       (FExpr.instDecidableEqNat C y x) :
     FExpr.Bool.Reflects C (op₂ C.«Nat.beq» y x) (FExpr.Eq C (nat C.Nat) y x)
 
-structure Spec : Prop where
-  propType : (propType C).Spec F
-  unfold : (unfold C).Spec F
-  reflects : (reflects C).Spec F
-
-def check : EIO Failure (PLift (Spec F C)) := do
-  let ⟨propType⟩ ← (propType C).check F hints
-  let ⟨unfold⟩ ← (unfold C).check F hints
-  let ⟨reflects⟩ ← (reflects C).check F hints
-  pure ⟨⟨propType, unfold, reflects⟩⟩
+schema_bundle Spec check [C] [propType C, unfold C, reflects C]
 
 variable {F C}
 
@@ -283,18 +253,9 @@ def reflects (β γ : Bool) : Schema :=
     FExpr.Bool.Reflects C (boolLit C.Bool (β == γ))
       (FExpr.Eq C (bool C.Bool) (boolLit C.Bool β) (boolLit C.Bool γ))
 
-structure Spec : Prop where
-  propType : ∀ β γ, (propType C β γ).Spec F
-  unfold : ∀ β γ, (unfold C β γ).Spec F
-  reflects : ∀ β γ, (reflects C β γ).Spec F
-  boolLitType : ∀ v, (boolLitType C.Bool v).Spec F
-
-def check : EIO Failure (PLift (Spec F C)) := do
-  let ⟨propType⟩ ← checkBools fun β => checkBools fun γ => (propType C β γ).check F hints
-  let ⟨unfold⟩ ← checkBools fun β => checkBools fun γ => (unfold C β γ).check F hints
-  let ⟨reflects⟩ ← checkBools fun β => checkBools fun γ => (reflects C β γ).check F hints
-  let ⟨boolLitType⟩ ← checkBools fun v => (boolLitType C.Bool v).check F hints
-  pure ⟨⟨propType, unfold, reflects, boolLitType⟩⟩
+schema_bundle Spec check [C]
+  [fun β γ => propType C β γ, fun β γ => unfold C β γ, fun β γ => reflects C β γ,
+    fun v => boolLitType C.Bool v]
 
 variable {F C}
 
@@ -329,12 +290,7 @@ def unfold : Schema :=
       op₂ C.«Nat.beq» y x :
     bool C.Bool
 
-structure Spec : Prop where
-  unfold : (unfold C).Spec F
-
-def check : EIO Failure (PLift (Spec F C)) := do
-  let ⟨unfold⟩ ← (unfold C).check F hints
-  pure ⟨⟨unfold⟩⟩
+schema_bundle Spec check [C] [unfold C]
 
 variable {F C}
 

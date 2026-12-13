@@ -69,16 +69,7 @@ def fuelLemmaType : Schema :=
     FExpr.Nat.div_rec_fuel_lemma C x y fuel hy hle h :
     FExpr.Nat.le C (succ C.Nat (op₂ C.«Nat.sub» x y)) fuel
 
-structure Spec : Prop where
-  ltCongr : (ltCongr C).Spec F
-  ltSuccSelfType : (ltSuccSelfType C).Spec F
-  fuelLemmaType : (fuelLemmaType C).Spec F
-
-def check : EIO Failure (PLift (Spec F C)) := do
-  let ⟨ltCongr⟩ ← (ltCongr C).check F hints
-  let ⟨ltSuccSelfType⟩ ← (ltSuccSelfType C).check F hints
-  let ⟨fuelLemmaType⟩ ← (fuelLemmaType C).check F hints
-  pure ⟨⟨ltCongr, ltSuccSelfType, fuelLemmaType⟩⟩
+schema_bundle Spec check [C] [ltCongr C, ltSuccSelfType C, fuelLemmaType C]
 
 section
 
@@ -162,35 +153,10 @@ def goCongr : Schema :=
 def stepCongr : Schema :=
   schema% (r : nat C.Nat) ⊢ R.step r : nat C.Nat
 
-structure RecSpec : Prop where
-  unfold : (unfold C R).Spec F
-  onTrueType : (onTrueType C R).Spec F
-  onFalseType : (onFalseType C R).Spec F
-  onTrueBeta : (onTrueBeta C R).Spec F
-  onFalseBeta : (onFalseBeta C R).Spec F
-  step : (step C R).Spec F
-  stepTrueType : (stepTrueType C R).Spec F
-  stepFalseType : (stepFalseType C R).Spec F
-  stepTrueBeta : (stepTrueBeta C R).Spec F
-  stepFalseBeta : (stepFalseBeta C R).Spec F
-  goCongr : (goCongr C R).Spec F
-  stepCongr : (stepCongr C R).Spec F
-
-def checkRec : EIO Failure (PLift (RecSpec F C R)) := do
-  let ⟨unfold⟩ ← (unfold C R).check F hints
-  let ⟨onTrueType⟩ ← (onTrueType C R).check F hints
-  let ⟨onFalseType⟩ ← (onFalseType C R).check F hints
-  let ⟨onTrueBeta⟩ ← (onTrueBeta C R).check F hints
-  let ⟨onFalseBeta⟩ ← (onFalseBeta C R).check F hints
-  let ⟨step⟩ ← (step C R).check F hints
-  let ⟨stepTrueType⟩ ← (stepTrueType C R).check F hints
-  let ⟨stepFalseType⟩ ← (stepFalseType C R).check F hints
-  let ⟨stepTrueBeta⟩ ← (stepTrueBeta C R).check F hints
-  let ⟨stepFalseBeta⟩ ← (stepFalseBeta C R).check F hints
-  let ⟨goCongr⟩ ← (goCongr C R).check F hints
-  let ⟨stepCongr⟩ ← (stepCongr C R).check F hints
-  pure ⟨⟨unfold, onTrueType, onFalseType, onTrueBeta, onFalseBeta, step, stepTrueType,
-    stepFalseType, stepTrueBeta, stepFalseBeta, goCongr, stepCongr⟩⟩
+schema_bundle RecSpec checkRec [C, R]
+  [unfold C R, onTrueType C R, onFalseType C R, onTrueBeta C R, onFalseBeta C R,
+   step C R, stepTrueType C R, stepFalseType C R, stepTrueBeta C R, stepFalseBeta C R,
+   goCongr C R, stepCongr C R]
 
 structure Rec.Computes (f : Nat → Nat → Nat) : Prop where
   step : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,

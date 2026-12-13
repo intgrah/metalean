@@ -105,29 +105,9 @@ def proofType (v : Bool) : Schema :=
     .app (cond v yes no) (FExpr.Eq.refl C (bool C.Bool) (boolLit C.Bool v)) :
     cond v P (FExpr.Not C P)
 
-structure Spec : Prop where
-  propType : (propType C).Spec F
-  unfold : (unfold C).Spec F
-  yesType : (yesType C).Spec F
-  noType : (noType C).Spec F
-  yesCongr : (yesCongr C).Spec F
-  noCongr : (noCongr C).Spec F
-  decideCongr : (decideCongr C).Spec F
-  decideLit : ∀ v, (decideLit C v).Spec F
-  proofType : ∀ v, (proofType C v).Spec F
-
-def check : EIO Failure (PLift (Spec F C)) := do
-  let ⟨propType⟩ ← (propType C).check F hints
-  let ⟨unfold⟩ ← (unfold C).check F hints
-  let ⟨yesType⟩ ← (yesType C).check F hints
-  let ⟨noType⟩ ← (noType C).check F hints
-  let ⟨yesCongr⟩ ← (yesCongr C).check F hints
-  let ⟨noCongr⟩ ← (noCongr C).check F hints
-  let ⟨decideCongr⟩ ← (decideCongr C).check F hints
-  let ⟨decideLit⟩ ← checkBools fun v => (decideLit C v).check F hints
-  let ⟨proofType⟩ ← checkBools fun v => (proofType C v).check F hints
-  pure ⟨⟨propType, unfold, yesType, noType, yesCongr, noCongr, decideCongr, decideLit,
-    proofType⟩⟩
+schema_bundle Spec check [C]
+  [propType C, unfold C, yesType C, noType C, yesCongr C, noCongr C, decideCongr C,
+    fun v => decideLit C v, fun v => proofType C v]
 
 variable {F C} {ζ : Sigs} {E : Env ζ}
 
@@ -201,13 +181,14 @@ end EqNat
 
 variable (F : FEnv) (hints : PArray Export.Hints)
 
+set_option linter.auxLemma false in
 def verifyDecEqNat (D : Decide.EqNatConsts) (t : Table) (beq : BoolOp F Nat.beq) :
     EIO Failure (PLift (DecEqNat F D)) := do
   let ⟨hn⟩ ← D.natSpec F
   let C : EqNat.Consts := { D with
     Bool := beq.bool
     «Nat.beq» := beq.pos
-    «Nat.decEq.match_1» := ← t.const `Nat.decEq.match_1
+    «Nat.decEq.match_1» := ← t.const ``Nat.decEq.match_1
     «Nat.eq_of_beq_eq_true» := ← t.const ``Nat.eq_of_beq_eq_true
     «Nat.ne_of_beq_eq_false» := ← t.const ``Nat.ne_of_beq_eq_false }
   let ⟨h⟩ ← EqNat.check F hints C
