@@ -17,8 +17,6 @@ open Frontend (Failure Table)
 
 namespace Decide.Inductive.DecideEqNat
 
-structure Consts extends toEqNat : EqNat.Consts, toDecideConsts : Decide.DecideConsts
-
 variable (F : FEnv) (hints : PArray Export.Hints) (D : Decide.DecideConsts)
 
 def congr : Schema :=
@@ -29,7 +27,14 @@ def lit (v : Bool) : Schema :=
     FExpr.Decidable.decide D P (FExpr.Decidable.ofBool D v P h) ≡ boolLit D.Bool v :
     bool D.Bool
 
-schema_bundle Spec check [D] [congr D, fun v => lit D v]
+structure Spec : Prop where
+  congr : Schema.Spec F (congr D)
+  lit : ∀ v, Schema.Spec F (lit D v)
+
+def check : EIO Failure (PLift (Spec F D)) := do
+  let ⟨hc⟩ ← Schema.check F hints (congr D)
+  let ⟨hl⟩ ← checkBools fun v => Schema.check F hints (lit D v)
+  pure ⟨hc, hl⟩
 
 variable {F D} {ζ : Sigs} {E : Env ζ}
 
@@ -45,31 +50,18 @@ theorem Spec.reduces (h : Spec F D) (hF : FEnv.Denotes F E) (hE : EnvWF E)
   · apply_schema c₂ := hlit using hP, hp
     exact c₁.trans c₂
 
-theorem Spec.decideEqNat {C : Consts} (h : Spec F C.toDecideConsts)
-    (he : EqNat.Spec F C.toEqNat) (hn : NatSpec F C.Nat)
-    (hbeq : OpSpec F Nat.beq (C.Nat, C.Nat, C.Bool) C.«Nat.beq») :
-    DecideEqNat F C.toDecideConsts := by
-  intro _ _ hF hE a b
-  have ⟨hP, _, hdec, hp⟩ := he.eval hF hE hn hbeq a b
-  exact h.reduces hF hE (Nat.beq a b) hP hdec hp
-
 end DecideEqNat
 
 variable (F : FEnv) (hints : PArray Export.Hints)
 
-set_option linter.auxLemma false in
 def verifyDecideEqNat (D : Decide.DecideConsts) (t : Table) (beq : Op F Nat.beq) :
     EIO Failure (PLift (DecideEqNat F D)) := do
-  let ⟨hn⟩ ← D.natSpec F
-  let ⟨hbeq⟩ ← beq.at F (D.Nat, D.Nat, D.Bool)
-  let C : DecideEqNat.Consts := { D with
-    «Nat.beq» := beq.pos
-    «Nat.decEq.match_1» := ← t.const ``Nat.decEq.match_1
-    «Nat.eq_of_beq_eq_true» := ← t.const ``Nat.eq_of_beq_eq_true
-    «Nat.ne_of_beq_eq_false» := ← t.const ``Nat.ne_of_beq_eq_false }
-  let ⟨he⟩ ← EqNat.check F hints C.toEqNat
+  let ⟨he⟩ ← evaluateEqNat F hints D t beq D.Bool
   let ⟨h⟩ ← DecideEqNat.check F hints D
-  pure ⟨h.decideEqNat he hn hbeq⟩
+  pure ⟨by
+    intro _ _ hF hE a b
+    have ⟨hP, _, hdec, hp⟩ := he a b hF hE
+    exact h.reduces hF hE (Nat.beq a b) hP hdec hp⟩
 
 end Decide.Inductive
 

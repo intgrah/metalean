@@ -72,37 +72,6 @@ def checkTele (G : FCtx) (P : Level ℓ → Prop) (Q : FLevel → Bool)
   let ⟨h⟩ ← checkTeleEntries F ℓ hints accel G Q ts
   pure ⟨TeleWFSpec.of hQ h⟩
 
-def IdxSpec (G : FCtx) (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts)
-    (us : Array FLevel) (ps is : FCtx) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃I : Inductive ζ ι⦄
-    ⦃ls' : Fin ι.nlevels → RawLevel ℓ⦄ ⦃σ : Subst ζ ℓ ι.nparams n⦄
-    ⦃is₀ : Fin (ι.nindices s) → Expr ζ ℓ n⦄ (hus : us.size = ι.nlevels),
-  Sem F G E Γ →
-  (hI : FInductive.Denotes ⟨ζ, E⟩ fI I) →
-  Metalean.TeleWF E (fun _ => True) I.params (I.indices s) →
-  (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (ls' i)) →
-  ArgsDenote ⟨ζ, E⟩ ps σ →
-  (∀ p, E[Γ] ⊢ σ p : I.paramType (⟦ls' ·⟧) σ p) →
-  ArgsDenote ⟨ζ, E⟩ is is₀ →
-  ∃ is' : Fin (ι.nindices s) → Expr ζ ℓ n,
-    ArgsDenote ⟨ζ, E⟩ is is' ∧ I.IdxWF E Γ s (⟦ls' ·⟧) σ is'
-
-def checkIdx (G : FCtx) (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts)
-    (us : Array FLevel) (ps is : FCtx) (hsI : s.val < fI.indices.size)
-    (his : ∀ i : Fin (ι.nindices s), i.val < is.size)
-    (hrow : ∀ i : Fin (ι.nindices s), i.val < fI.indices[s.val].size) :
-    CheckM F ℓ (PLift (IdxSpec F ℓ G ι fI s us ps is)) := do
-  let ⟨h⟩ ← Fin.sequenceM fun i : Fin (ι.nindices s) =>
-    checkAgainst F ℓ hints accel G (is[i.val]'(his i))
-      (fI.indexType us ps s.val hsI is i.val (hrow i))
-  pure ⟨fun {_ _ _ _ I ls' σ _} hus hS hI hidx hus' hps hσ his₀ =>
-    have ⟨is', hisD, hisT⟩ := CheckSpec.fixArgs hS his₀.size
-      (fun e i => I.indexType (⟦ls' ·⟧) s σ e i) his₀.denotes
-      (fun _ he i => hI.indexType hus hus' hps s ⟨his₀.size, he⟩ i)
-      (fun _ i he => Inductive.indexType_isType hidx i hS.ctxWF hσ he)
-      h
-    ⟨is', ⟨his₀.size, hisD⟩, hisT⟩⟩
-
 def levelOKB (ι : IndSig) (fI : FInductive) (l : FLevel) : Bool :=
   match l.toRaw ι.nlevels, fI.level.toRaw ι.nlevels with
   | some a, some b => decide (Level.imax ⟦a⟧ ⟦b⟧ ≤ (⟦b⟧ : Level ι.nlevels))
@@ -226,23 +195,17 @@ def RecFieldSpec (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (�
     FRecField.Denotes ⟨ζ, E⟩ (fctor.recursive[r.val]'(hc.recursiveSize.symm ▸ r.isLt)) fd ∧
     Metalean.RecFieldWF E I (I.params ++ ctor.ordinaryTele) fd
 
-def checkRecField (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fctor : FCtor) (hrec : ∀ r : Fin (ι.ctors s c).nrecFields, r.val < fctor.recursive.size)
-    (hindicesLt : ∀ t : Fin ι.nsorts, t.val < fI.indices.size)
-    (hindexLt : ∀ (t : Fin ι.nsorts) (i : Fin (ι.nindices t)),
-      i.val < (fI.indices[t.val]'(hindicesLt t)).size)
+def checkRecField (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (r : Fin (ι.ctors s c).nrecFields) :
-    CheckM F ι.nlevels (PLift (RecFieldSpec F ι fI s c fctor r)) := do
+    CheckM F ι.nlevels (PLift (RecFieldSpec F ι fI s c (fI.ctor s c) r)) := do
   let target := (ι.ctors s c).recursiveTarget r
-  let ⟨htele⟩ ← checkTeleEntries F ι.nlevels hints accel (fctor.ordinaryContext ι fI s c)
-    (levelOKB ι fI) (fctor.recursive[r.val]'(hrec r)).tele
-  let ⟨hsize⟩ ← guardProofOr
-    ((fctor.recursive[r.val]'(hrec r)).indices.size = ι.nindices target) (Failure.reject .arity)
-  let ⟨hidx⟩ ← checkIdx F ι.nlevels hints accel
-    (fctor.ordinaryContext ι fI s c ++ (fctor.recursive[r.val]'(hrec r)).tele) ι fI target
-    (FLevel.params ι.nlevels) (FExpr.fvars 0 ι.nparams)
-    (fctor.recursive[r.val]'(hrec r)).indices (hindicesLt target)
-    (fun i => Nat.lt_of_lt_of_eq i.isLt hsize.symm) (hindexLt target)
+  let G := (fI.ctor s c).ordinaryContext ι fI s c
+  have shape := fI.arity s c
+  let fd := (fI.ctor s c).recursive[r.cast shape.recursive.symm]
+  let ⟨htele⟩ ← checkTeleEntries F ι.nlevels hints accel G (levelOKB ι fI) fd.tele
+  have hsize := shape.indices r
+  let ⟨hidx⟩ ← checkIdx F ι.nlevels hints accel (G ++ fd.tele) ι fI target
+    (FLevel.params ι.nlevels) (FExpr.fvars 0 ι.nparams) fd.indices hsize
   pure ⟨fun {_ E I ctor} hS hI hH hc hwf => by
     have hfd := hc.recursive r
     have hS₀ := hS.append (hc.ordinaryTele (ι.ctors s c).nfields le_rfl) hwf
@@ -267,22 +230,14 @@ def CtorDeclSpec (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (�
   FCtor.Denotes ⟨ζ, E⟩ fctor ctor₀ →
   ∃ ctor : Ctor ζ ι s (ι.ctors s c), FCtor.Denotes ⟨ζ, E⟩ fctor ctor ∧ Metalean.CtorWF E I ctor
 
-def checkCtorDecl (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fctor : FCtor) (hindicesLt : ∀ t : Fin ι.nsorts, t.val < fI.indices.size)
-    (hindexLt : ∀ (t : Fin ι.nsorts) (i : Fin (ι.nindices t)),
-      i.val < (fI.indices[t.val]'(hindicesLt t)).size) :
-    CheckM F ι.nlevels (PLift (CtorDeclSpec F ι fI s c fctor)) := do
-  let ⟨hordSize⟩ ← guardProofOr (fctor.ordinary.size = (ι.ctors s c).nfields) (Failure.reject .arity)
-  let ⟨hrecSize⟩ ← guardProofOr (fctor.recursive.size = (ι.ctors s c).nrecFields)
-    (Failure.reject .arity)
-  let ⟨htgtSize⟩ ← guardProofOr (fctor.targetIndices.size = ι.nindices s) (Failure.reject .arity)
-  let ⟨hord⟩ ← checkOrdFields F hints accel ι fI s c fctor hordSize
-  let ⟨hrec⟩ ← Fin.sequenceM fun r =>
-    checkRecField F hints accel ι fI s c fctor
-      (fun r => Nat.lt_of_lt_of_eq r.isLt hrecSize.symm) hindicesLt hindexLt r
+def checkCtorDecl (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
+    CheckM F ι.nlevels (PLift (CtorDeclSpec F ι fI s c (fI.ctor s c))) := do
+  let fctor := fI.ctor s c
+  have shape := fI.arity s c
+  let ⟨hord⟩ ← checkOrdFields F hints accel ι fI s c fctor shape.ordinary
+  let ⟨hrec⟩ ← Fin.sequenceM (checkRecField F hints accel ι fI s c)
   let ⟨htgt⟩ ← checkIdx F ι.nlevels hints accel (fctor.ordinaryContext ι fI s c) ι fI s
-    (FLevel.params ι.nlevels) (FExpr.fvars 0 ι.nparams) fctor.targetIndices (hindicesLt s)
-    (fun i => Nat.lt_of_lt_of_eq i.isLt htgtSize.symm) (hindexLt s)
+    (FLevel.params ι.nlevels) (FExpr.fvars 0 ι.nparams) fctor.targetIndices shape.target
   pure ⟨fun {_ _ _ _} hS hI hH hc₀ => by
     have ⟨ctor, hc, hpre⟩ := hord hS hI hc₀
     have hfields := fun f => hpre f f.isLt
@@ -304,42 +259,20 @@ def InductiveWFSpec (ι : IndSig) (fI : FInductive) : Prop :=
   FInductive.Denotes ⟨ζ, E⟩ fI I₀ →
   ∃ I : Inductive ζ ι, FInductive.Denotes ⟨ζ, E⟩ fI I ∧ Metalean.InductiveWF E I
 
-def checkInductive (ι : IndSig) (fI : FInductive) :
+def checkInductive (ι : IndSig) (fI : FBlock ι) :
     CheckM F ι.nlevels (PLift (InductiveWFSpec F ι fI)) := do
   let ⟨hparams⟩ ← checkTele F ι.nlevels hints accel #[] (fun _ => True) (fun _ => true)
     (fun _ _ => trivial) fI.params
-  let ⟨hindicesSize⟩ ← guardProofOr (fI.indices.size = ι.nsorts) (Failure.reject .arity)
-  have hindicesLt : ∀ t : Fin ι.nsorts, t.val < fI.indices.size :=
-    fun t => Nat.lt_of_lt_of_eq t.isLt hindicesSize.symm
-  let ⟨hrows⟩ ← Fin.sequenceM fun t : Fin ι.nsorts =>
-    guardProofOr ((fI.indices[t.val]'(hindicesLt t)).size = ι.nindices t) (Failure.reject .arity)
-  have hindexLt : ∀ (t : Fin ι.nsorts) (i : Fin (ι.nindices t)),
-      i.val < (fI.indices[t.val]'(hindicesLt t)).size :=
-    fun t i => Nat.lt_of_lt_of_eq i.isLt (hrows t).symm
-  let ⟨hindices⟩ ← Fin.sequenceM fun t : Fin ι.nsorts =>
-    checkTele F ι.nlevels hints accel fI.params
-      (fun _ => True)
-      (fun _ => true)
-      (fun _ _ => trivial)
-      (fI.indices[t.val]'(hindicesLt t))
-  let ⟨hctorsSize⟩ ← guardProofOr (fI.ctors.size = ι.nsorts) (Failure.reject .arity)
-  have hctorsLt : ∀ t : Fin ι.nsorts, t.val < fI.ctors.size :=
-    fun t => Nat.lt_of_lt_of_eq t.isLt hctorsSize.symm
-  let ⟨hctorRows⟩ ← Fin.sequenceM fun t : Fin ι.nsorts =>
-    guardProofOr ((fI.ctors[t.val]'(hctorsLt t)).size = ι.nctors t) (Failure.reject .arity)
-  have hctorLt : ∀ (t : Fin ι.nsorts) (c : Fin (ι.nctors t)),
-      c.val < (fI.ctors[t.val]'(hctorsLt t)).size :=
-    fun t c => Nat.lt_of_lt_of_eq c.isLt (hctorRows t).symm
-  let ⟨hctors⟩ ← Fin.sequenceM fun t : Fin ι.nsorts =>
-    Fin.sequenceM fun c : Fin (ι.nctors t) =>
-      checkCtorDecl F hints accel ι fI t c ((fI.ctors[t.val]'(hctorsLt t))[c.val]'(hctorLt t c))
-        hindicesLt hindexLt
+  let hindices ← Fin.sequenceM fun t : Fin ι.nsorts =>
+    checkTele F ι.nlevels hints accel fI.params (fun _ => True) (fun _ => true)
+      (fun _ _ => trivial) fI.indices[t.cast fI.indicesSize.symm]
+  let ⟨hctors⟩ ← Fin.sequenceM fun t => Fin.sequenceM (checkCtorDecl F hints accel ι fI t)
   pure ⟨fun {ζ E I₀} hF hE hI₀ => by
     have hSnil := Sem.nil (ℓ := ι.nlevels) hF hE
     have ⟨Δp, hΔp, hwfp⟩ := hparams (E := ⟨ζ, E⟩) hSnil hI₀.params
     have hSp : Sem F fI.params E Δp := by
       simpa using hSnil.append hΔp hwfp
-    choose Δi hΔi hwfi using fun t => hindices t (E := ⟨ζ, E⟩) hSp (hI₀.indices t)
+    choose Δi hΔi hwfi using fun t => hindices.down t (E := ⟨ζ, E⟩) hSp (hI₀.indices t)
     have hI₁ : FInductive.Denotes ⟨ζ, E⟩ fI { I₀ with params := Δp, indices := Δi } :=
       ⟨hΔp, hI₀.indicesSize, hΔi, hI₀.level, hI₀.ctorsSize, hI₀.ctorsRow, hI₀.ctors⟩
     have hH : HeaderWF E ({ I₀ with params := Δp, indices := Δi } : Inductive ζ ι) :=

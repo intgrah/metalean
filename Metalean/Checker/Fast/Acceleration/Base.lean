@@ -47,21 +47,9 @@ macro_rules
         | succ i => $split:tactic))
     `(tactic| (intro i hi; $split:tactic))
 
-syntax "schema_inst " term:max ident term:max term:max " using " term,* : tactic
-
-set_option hygiene false in
-macro_rules
-  | `(tactic| schema_inst $h $s:ident $as $bs using $hs,*) =>
-    `(tactic| (
-      have this := ($h).inst hF hE (as := $as) (bs := $bs) rfl rfl
-        (by schema_args $s using $hs,*)
-      fexpr_simp [$s:ident] at this ⊢
-      exact this))
-
 syntax "apply_schema " ident " := " term:max " using " term,* (" unfolding " ident,*)? : tactic
 
 open Lean Meta Elab Tactic in
-set_option hygiene false in
 elab_rules : tactic
   | `(tactic| apply_schema $c := $h using $hs,* $[unfolding $us,*]?) => withMainContext do
     let spec ← inferType (← elabTerm h none)
@@ -77,12 +65,12 @@ elab_rules : tactic
       as := as.push (← Term.exprToSyntax t.getAppArgs[2]!)
       bs := bs.push (← Term.exprToSyntax t.getAppArgs[3]!)
     if as.isEmpty then
-      evalTactic (← `(tactic| have $c := Schema.Spec.closed $h hF hE))
+      evalTactic (← `(tactic| have $c := Schema.Spec.closed $h (by assumption) (by assumption)))
     else
       let id := mkIdent name
       let extra := (us.map (·.getElems)).getD #[]
       evalTactic (← `(tactic| (
-        have $c := ($h).inst hF hE (as := #[$as,*]) (bs := #[$bs,*]) rfl rfl
+        have $c := ($h).inst (by assumption) (by assumption) (as := #[$as,*]) (bs := #[$bs,*]) rfl rfl
           (by schema_args $id using $hs,*)
         fexpr_simp [$id:ident, $[$extra:ident],*] at $c:ident)))
 

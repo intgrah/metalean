@@ -15,6 +15,9 @@ namespace Metalean.Checker.Fast
 
 abbrev FCtx := Array FExpr
 
+def FCtx.instTele (ts : FCtx) (us : Array FLevel) (args : FCtx) (n : Nat) : FCtx :=
+  Array.ofFn fun j : Fin ts.size => ts[j]{us}.instFVars (args ++ FExpr.fvars n j)
+
 instance (priority := high) : DecidableEq FCtx :=
   fun G₁ G₂ => withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) G₁ G₂ fun _ => inferInstance
 
@@ -178,8 +181,7 @@ theorem instTele {a m n k : Nat} {ts : Array FExpr} {Δ : Ctx E.1 a m (m + k)} {
     FCtx.Denotes E ts Δ →
     (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (ls' i)) →
     ArgsDenote E args σ →
-    FCtx.Denotes E
-      (Array.ofFn fun j : Fin ts.size => ts[j]{us}.instFVars (args ++ FExpr.fvars n j.val))
+    FCtx.Denotes E (FCtx.instTele ts us args n)
       (Δ{fun i => (⟦ls' i⟧ : Level ℓ)}.substN σ k) := fun h hus' hargs =>
   FCtx.Denotes.ofFn (by have := h.size; lia) _ _ fun i => by
     have := h.size

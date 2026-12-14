@@ -59,17 +59,16 @@ judgement FWHRed : FExpr → FExpr → Prop where
   FWHRed (.quotInd pos₁ l₁ α₁ r₁ β f (.quotMk pos₂ l₂ α₂ r₂ a)) (.app f a)
 
   F[pos]? = some (.inductive ι I)
-  I.ctors[s]?.bind (·[c]?) = some ctor
   pos₂ = pos
   s₂ = s
-  ──────────────────── iota {pos pos₂ s s₂ c : Nat} {ι : IndSig} {I : FInductive} {ctor : FCtor}
+  ──────────────────── iota {pos pos₂ s s₂ c : Nat} {ι : IndSig} {I : FBlock ι}
     {ls ls₂ : Array FLevel} {l : FLevel} {ps ms mins is ps₂ fds recFds : Array FExpr}
     (hs : s < ι.nsorts) (hc : c < ι.nctors ⟨s, hs⟩)
-    (hrec : ctor.recursive.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nrecFields)
-    (hrecFds : recFds.size = ctor.recursive.size) (hmins : mins.size = Fin.sum ι.nctors)
+    (hrecFds : recFds.size = (I.ctor ⟨s, hs⟩ ⟨c, hc⟩).recursive.size)
+    (hmins : mins.size = Fin.sum ι.nctors)
   FWHRed (.recr pos s ls l ps ms mins is (.ctor pos₂ s₂ c ls₂ ps₂ fds recFds))
-    (ctor.iotaRhs pos ls ps fds n
-      (fun r => ((ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).recursiveTarget (r.cast hrec)).val) l ms mins
+    ((I.ctor ⟨s, hs⟩ ⟨c, hc⟩).iotaRhs pos ls ps fds n
+      (fun r => (I.target ⟨s, hs⟩ ⟨c, hc⟩ r).val) l ms mins
       (mins[(minorIndex ι ⟨s, hs⟩ ⟨c, hc⟩).val]'(hmins.symm ▸ (minorIndex ι ⟨s, hs⟩ ⟨c, hc⟩).isLt))
       recFds hrecFds)
 
@@ -152,8 +151,8 @@ theorem FWHRed.denotes {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
     have .quotMk hη₂ _ _ _ ha := ha
     cases hη.symm.trans hη₂
     exact ⟨_, .app hf ha, .single .quotIndIota⟩
-  | @iota pos pos₂ s s₂ c ι I ctor ls ls₂ l ps ms mins is ps₂ fds recFds hs hc hrec hrecFds hmins
-      hfe hctor hpos hs₂ =>
+  | @iota pos pos₂ s s₂ c ι I ls ls₂ l ps ms mins is ps₂ fds recFds hs hc hrecFds hmins
+      hfe hpos hs₂ =>
     subst pos₂ s₂
     have .recr hls hps hms hmins' his hη hs' hls' hl hps' hms' hmins'' his' hmaj := he
     have .ctor hls₂ hps₂ hfds hrecFds' hη₂ hs₂' hc' hls₂' hps₂' hfds' hrecFds'' := hmaj
@@ -163,11 +162,6 @@ theorem FWHRed.denotes {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
     obtain rfl : _ = (⟨s, hs⟩ : Fin ι.nsorts) := Fin.ext hs'
     obtain rfl : _ = (⟨s, hs⟩ : Fin ι.nsorts) := Fin.ext hs₂'
     obtain rfl : _ = (⟨c, hc⟩ : Fin (ι.nctors ⟨s, hs⟩)) := Fin.ext hc'
-    have hctor' : ctor = (I.ctors[s]'(hI.ctorsLt ⟨s, hs⟩))[c]'(hI.ctorLt ⟨s, hs⟩ ⟨c, hc⟩) := by
-      rw [Array.getElem?_eq_getElem (hI.ctorsLt ⟨s, hs⟩), Option.bind_some,
-        Array.getElem?_eq_getElem (hI.ctorLt ⟨s, hs⟩ ⟨c, hc⟩), Option.some.injEq] at hctor
-      exact hctor.symm
-    subst hctor'
     refine ⟨_, ?_, .single .iota⟩
     exact (hI.ctors ⟨s, hs⟩ ⟨c, hc⟩).iotaRhs hls hls'
       ⟨hps, hps'⟩
@@ -248,13 +242,9 @@ def iotaStep (pos s : Nat) (ls : Array FLevel) (l : FLevel) (ps ms mins is : Arr
       let ⟨rfl⟩ ← guardProof (s = s₂)
       let ⟨hs⟩ ← guardProof (s < ι.nsorts)
       let ⟨hc⟩ ← guardProof (c < ι.nctors ⟨s, hs⟩)
-      match hctor : I.ctors[s]?.bind (·[c]?) with
-      | some ctor => do
-        let ⟨hrec⟩ ← guardProof (ctor.recursive.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nrecFields)
-        let ⟨hrecFds⟩ ← guardProof (recFds.size = ctor.recursive.size)
-        let ⟨hmins⟩ ← guardProof (mins.size = Fin.sum ι.nctors)
-        pure ⟨_, .iota hs hc hrec hrecFds hmins hfe hctor rfl rfl⟩
-      | none => none
+      let ⟨hrecFds⟩ ← guardProof (recFds.size = (I.ctor ⟨s, hs⟩ ⟨c, hc⟩).recursive.size)
+      let ⟨hmins⟩ ← guardProof (mins.size = Fin.sum ι.nctors)
+      pure ⟨_, .iota hs hc hrecFds hmins hfe rfl rfl⟩
     | _ => none
   | _ => none
 

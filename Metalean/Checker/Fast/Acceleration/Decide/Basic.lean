@@ -17,26 +17,40 @@ open Frontend (Failure Table)
 
 namespace Decide
 
-accel_constants Consts [Nat, dite, Decidable, Eq, False] resolving []
+structure Consts where
+  protected Nat : ℕ
+  protected dite : ℕ
+  protected Decidable : ℕ
+  protected Eq : ℕ
+  protected False : ℕ
 
-accel_constants LeConsts extends toConsts : Consts [Nat.le, Nat.decLe] resolving []
+structure LeConsts extends Consts where
+  protected «Nat.le» : ℕ
+  protected «Nat.decLe» : ℕ
+
+def LeConsts.resolve (t : Table) : Except Failure LeConsts := do
+  pure ⟨⟨← t.ind ``Nat, ← t.const ``dite, ← t.ind ``Decidable, ← t.ind ``Eq, ← t.ind ``False⟩,
+    ← t.ind ``Nat.le, ← t.const ``Nat.decLe⟩
 
 instance : CoeOut LeConsts Consts := ⟨LeConsts.toConsts⟩
 
-accel_constants EqNatConsts extends toConsts : Consts [instDecidableEqNat]
+structure EqNatConsts extends Consts where
+  protected instDecidableEqNat : ℕ
 
 instance : CoeOut EqNatConsts Consts := ⟨EqNatConsts.toConsts⟩
 
-accel_constants BoolConsts extends toConsts : Consts [Bool]
+structure BoolConsts extends Consts where
+  protected Bool : ℕ
 
 instance : CoeOut BoolConsts Consts := ⟨BoolConsts.toConsts⟩
 
-accel_constants EqBoolConsts extends toBoolConsts : BoolConsts [instDecidableEqBool]
+structure EqBoolConsts extends BoolConsts where
+  protected instDecidableEqBool : ℕ
 
 instance : CoeOut EqBoolConsts BoolConsts := ⟨EqBoolConsts.toBoolConsts⟩
 
-accel_constants DecideConsts extends toEqNatConsts : EqNatConsts, toBoolConsts : BoolConsts
-  [Decidable.decide]
+structure DecideConsts extends EqNatConsts, BoolConsts where
+  protected «Decidable.decide» : ℕ
 
 instance : CoeOut DecideConsts EqNatConsts := ⟨DecideConsts.toEqNatConsts⟩
 
@@ -48,28 +62,38 @@ section
 
 variable (D : Decide.Consts)
 
-accel_builder False in D ()
-
 /-- `Not` -/
 @[fexpr_unfold]
 protected def Not (p : FExpr) : FExpr :=
-  .forallE p (FExpr.False D)
+  .forallE p (.ind D.False 0 #[] #[] #[])
 
-accel_builder Eq in D (α a b)
-accel_builder Eq.refl in D (α a)
-accel_builder Decidable in D (p)
-accel_builder dite in D (α p d onTrue onFalse)
+@[fexpr_unfold] protected def Eq (α a b : FExpr) : FExpr :=
+  .ind D.Eq 0 #[.succ .zero] #[α, a] #[b]
+
+@[fexpr_unfold] protected def Eq.refl (α a : FExpr) : FExpr :=
+  .ctor D.Eq 0 0 #[.succ .zero] #[α, a] #[] #[]
+
+@[fexpr_unfold] protected def Decidable (p : FExpr) : FExpr :=
+  .ind D.Decidable 0 #[] #[p] #[]
+
+@[fexpr_unfold] protected def dite (α p d onTrue onFalse : FExpr) : FExpr :=
+  .appList (.const D.dite #[.succ .zero]) [α, p, d, onTrue, onFalse]
 
 end
 
 variable (L : Decide.LeConsts) (N : Decide.EqNatConsts) (B : Decide.EqBoolConsts)
   (D : Decide.DecideConsts)
 
-accel_builder Nat.le in L (a b)
-accel_builder Nat.decLe in L (a b)
-accel_builder instDecidableEqNat in N (a b)
-accel_builder instDecidableEqBool in B (a b)
-accel_builder Decidable.decide in D (p d)
+@[fexpr_unfold] protected def Nat.le (a b : FExpr) : FExpr :=
+  .ind L.«Nat.le» 0 #[] #[a] #[b]
+
+@[fexpr_unfold] protected def Nat.decLe := op₂ L.«Nat.decLe»
+
+@[fexpr_unfold] protected def instDecidableEqNat := op₂ N.instDecidableEqNat
+
+@[fexpr_unfold] protected def instDecidableEqBool := op₂ B.instDecidableEqBool
+
+@[fexpr_unfold] protected def Decidable.decide := op₂ D.«Decidable.decide»
 
 end FExpr
 

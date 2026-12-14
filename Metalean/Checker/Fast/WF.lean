@@ -107,10 +107,105 @@ theorem WFSpec.bvar {ℓ n k j : Nat} (hj : j < k) (hn : j < n) : WFSpec F ℓ n
 theorem WFSpec.fvar {ℓ n k i : Nat} (hi : i + k < n) : WFSpec F ℓ n k (.fvar i) :=
   fun {_} _ => ⟨_, .fvar hi⟩
 
-theorem WFSpec.sort {ℓ n k : Nat} {l : FLevel} :
-    LevelWF ℓ l →
-    WFSpec F ℓ n k (.sort l) :=
-  fun ⟨_, hl⟩ {_} _ => ⟨_, .sort hl⟩
+namespace WFSpec
+
+variable {ℓ n k pos : Nat} {l l₁ l₂ : FLevel} {t v b f a α r β h : FExpr}
+
+theorem sort (hl : LevelWF ℓ l) : WFSpec F ℓ n k (.sort l) :=
+  fun {_} _ => ⟨_, .sort hl.choose_spec⟩
+
+theorem app (hf : WFSpec F ℓ n k f) (ha : WFSpec F ℓ n k a) : WFSpec F ℓ n k (.app f a) :=
+  fun {_} hE => ⟨_, .app (hf hE).choose_spec (ha hE).choose_spec⟩
+
+theorem lam (ht : WFSpec F ℓ n k t) (hb : WFSpec F ℓ (n + 1) (k + 1) b) :
+    WFSpec F ℓ n k (.lam t b) :=
+  fun {_} hE => ⟨_, .lam (ht hE).choose_spec (hb hE).choose_spec⟩
+
+theorem forallE (ht : WFSpec F ℓ n k t) (hb : WFSpec F ℓ (n + 1) (k + 1) b) :
+    WFSpec F ℓ n k (.forallE t b) :=
+  fun {_} hE => ⟨_, .forallE (ht hE).choose_spec (hb hE).choose_spec⟩
+
+theorem letE (ht : WFSpec F ℓ n k t) (hv : WFSpec F ℓ n k v) (hb : WFSpec F ℓ (n + 1) (k + 1) b) :
+    WFSpec F ℓ n k (.letE t v b) :=
+  fun {_} hE => ⟨_, .letE (ht hE).choose_spec (hv hE).choose_spec (hb hE).choose_spec⟩
+
+section
+
+variable {eqPos : Nat} (hpos : F[pos]? = some (.quot eqPos))
+
+include hpos
+
+theorem quot (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r) :
+    WFSpec F ℓ n k (.quot pos l α r) :=
+  fun {_} hE =>
+    have ⟨η, hη, _⟩ := hE.get hpos
+    ⟨_, .quot (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec⟩
+
+theorem quotMk (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r)
+    (ha : WFSpec F ℓ n k a) : WFSpec F ℓ n k (.quotMk pos l α r a) :=
+  fun {_} hE =>
+    have ⟨η, hη, _⟩ := hE.get hpos
+    ⟨_, .quotMk (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec (ha hE).choose_spec⟩
+
+theorem quotLift (hl₁ : LevelWF ℓ l₁) (hl₂ : LevelWF ℓ l₂)
+    (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r) (hβ : WFSpec F ℓ n k β)
+    (hf : WFSpec F ℓ n k f) (hh : WFSpec F ℓ n k h) (ha : WFSpec F ℓ n k a) :
+    WFSpec F ℓ n k (.quotLift pos l₁ l₂ α r β f h a) :=
+  fun {_} hE =>
+    have ⟨η, hη, _⟩ := hE.get hpos
+    ⟨_, .quotLift (η := η) hη hl₁.choose_spec hl₂.choose_spec (hα hE).choose_spec
+      (hr hE).choose_spec (hβ hE).choose_spec (hf hE).choose_spec (hh hE).choose_spec (ha hE).choose_spec⟩
+
+theorem quotInd (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r)
+    (hβ : WFSpec F ℓ n k β) (hf : WFSpec F ℓ n k f) (ha : WFSpec F ℓ n k a) :
+    WFSpec F ℓ n k (.quotInd pos l α r β f a) :=
+  fun {_} hE =>
+    have ⟨η, hη, _⟩ := hE.get hpos
+    ⟨_, .quotInd (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec
+      (hβ hE).choose_spec (hf hE).choose_spec (ha hE).choose_spec⟩
+
+end
+
+variable {ι : IndSig} {I : FBlock ι} {s c : Nat} {ls : Array FLevel} {ps is fds recFds ms mins : FCtx}
+  (hpos : F[pos]? = some (.inductive ι I)) (hs : s < ι.nsorts)
+
+include hpos hs
+
+theorem ind (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams)
+    (his : is.size = ι.nindices ⟨s, hs⟩) (hus : ∀ i : Fin ls.size, LevelWF ℓ ls[i])
+    (hp : ArrWF F ℓ n k ps) (hi : ArrWF F ℓ n k is) :
+    WFSpec F ℓ n k (.ind pos s ls ps is) :=
+  fun {_} hE =>
+    have ⟨η, hη, _⟩ := hE.inductive hpos
+    ⟨_, .ind (η := η) (s' := ⟨s, hs⟩) hls hps his hη rfl (LevelWF.choose hls hus).choose_spec
+      (hp.choose hps hE).choose_spec (hi.choose his hE).choose_spec⟩
+
+theorem ctor (hc : c < ι.nctors ⟨s, hs⟩) (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams)
+    (hfds : fds.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nfields)
+    (hrec : recFds.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nrecFields)
+    (hus : ∀ i : Fin ls.size, LevelWF ℓ ls[i]) (hp : ArrWF F ℓ n k ps)
+    (hf : ArrWF F ℓ n k fds) (hr : ArrWF F ℓ n k recFds) :
+    WFSpec F ℓ n k (.ctor pos s c ls ps fds recFds) :=
+  fun {_} hE =>
+    have ⟨η, hη, _⟩ := hE.inductive hpos
+    ⟨_, .ctor (η := η) (s' := ⟨s, hs⟩) (c' := ⟨c, hc⟩) hls hps hfds hrec hη rfl rfl
+      (LevelWF.choose hls hus).choose_spec (hp.choose hps hE).choose_spec
+      (hf.choose hfds hE).choose_spec (hr.choose hrec hE).choose_spec⟩
+
+theorem recr {maj : FExpr} (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams)
+    (hms : ms.size = ι.nsorts) (hmins : mins.size = Fin.sum ι.nctors)
+    (his : is.size = ι.nindices ⟨s, hs⟩) (hus : ∀ i : Fin ls.size, LevelWF ℓ ls[i])
+    (hl : LevelWF ℓ l) (hp : ArrWF F ℓ n k ps) (hm : ArrWF F ℓ n k ms)
+    (hc : ArrWF F ℓ n k mins) (hi : ArrWF F ℓ n k is) (hmaj : WFSpec F ℓ n k maj) :
+    WFSpec F ℓ n k (.recr pos s ls l ps ms mins is maj) :=
+  fun {_} hE =>
+    have ⟨η, hη, _⟩ := hE.inductive hpos
+    ⟨_, .recr (η := η) (s' := ⟨s, hs⟩) hls hps hms hmins his hη rfl
+      (LevelWF.choose hls hus).choose_spec hl.choose_spec (hp.choose hps hE).choose_spec
+      (hm.choose hms hE).choose_spec (hc.chooseMinors hmins hE).choose_spec
+      (hi.choose his hE).choose_spec (hmaj hE).choose_spec⟩
+
+end WFSpec
 
 theorem WFSpec.const {ℓ n k pos : Nat} {fe : FEntry} {kind : ConstKind} {nlevels : Nat}
     {ls : Array FLevel} (hfe : F[pos]? = some fe) (hsig : fe.sig = .const kind nlevels)
@@ -122,115 +217,7 @@ theorem WFSpec.const {ℓ n k pos : Nat} {fe : FEntry} {kind : ConstKind} {nleve
   have ⟨_, hls'⟩ := LevelWF.choose hls hls'
   exact ⟨_, .const hls hη hls'⟩
 
-theorem WFSpec.ind {ℓ n k pos s : Nat} {ι : IndSig} {fI : FInductive} {ls : Array FLevel}
-    {ps is : FCtx} (hfe : F[pos]? = some (.inductive ι fI)) (hs : s < ι.nsorts)
-    (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams) (his : is.size = ι.nindices ⟨s, hs⟩) :
-    (∀ i : Fin ls.size, LevelWF ℓ ls[i]) →
-    ArrWF F ℓ n k ps →
-    ArrWF F ℓ n k is →
-    WFSpec F ℓ n k (.ind pos s ls ps is) := by
-  intro hls' hps' his' _ hE
-  have ⟨η, hη, _⟩ := hE.get hfe
-  have ⟨_, hls'⟩ := LevelWF.choose hls hls'
-  have ⟨_, hps'⟩ := hps'.choose hps hE
-  have ⟨_, his'⟩ := his'.choose his hE
-  exact ⟨_, .ind (η := η) (s' := ⟨s, hs⟩) hls hps his hη rfl hls' hps' his'⟩
-
-theorem WFSpec.ctor {ℓ n k pos s c : Nat} {ι : IndSig} {fI : FInductive} {ls : Array FLevel}
-    {ps fds recFds : FCtx} (hfe : F[pos]? = some (.inductive ι fI)) (hs : s < ι.nsorts)
-    (hc : c < ι.nctors ⟨s, hs⟩) (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams)
-    (hfds : fds.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nfields)
-    (hrecFds : recFds.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nrecFields) :
-    (∀ i : Fin ls.size, LevelWF ℓ ls[i]) →
-    ArrWF F ℓ n k ps →
-    ArrWF F ℓ n k fds →
-    ArrWF F ℓ n k recFds →
-    WFSpec F ℓ n k (.ctor pos s c ls ps fds recFds) := by
-  intro hls' hps' hfds' hrecFds' _ hE
-  have ⟨η, hη, _⟩ := hE.get hfe
-  have ⟨_, hls'⟩ := LevelWF.choose hls hls'
-  have ⟨_, hps'⟩ := hps'.choose hps hE
-  have ⟨_, hfds'⟩ := hfds'.choose hfds hE
-  have ⟨_, hrecFds'⟩ := hrecFds'.choose hrecFds hE
-  exact ⟨_, .ctor (η := η) (s' := ⟨s, hs⟩) (c' := ⟨c, hc⟩) hls hps hfds hrecFds hη rfl rfl hls'
-    hps' hfds' hrecFds'⟩
-
-theorem WFSpec.recr {ℓ n k pos s : Nat} {ι : IndSig} {fI : FInductive} {ls : Array FLevel}
-    {l : FLevel} {ps ms mins is : FCtx} {maj : FExpr}
-    (hfe : F[pos]? = some (.inductive ι fI)) (hs : s < ι.nsorts) (hls : ls.size = ι.nlevels)
-    (hps : ps.size = ι.nparams) (hms : ms.size = ι.nsorts) (hmins : mins.size = Fin.sum ι.nctors)
-    (his : is.size = ι.nindices ⟨s, hs⟩) :
-    (∀ i : Fin ls.size, LevelWF ℓ ls[i]) →
-    LevelWF ℓ l →
-    ArrWF F ℓ n k ps →
-    ArrWF F ℓ n k ms →
-    ArrWF F ℓ n k mins →
-    ArrWF F ℓ n k is →
-    WFSpec F ℓ n k maj →
-    WFSpec F ℓ n k (.recr pos s ls l ps ms mins is maj) := by
-  intro hls' ⟨_, hl⟩ hps' hms' hmins' his' hmaj _ hE
-  have ⟨η, hη, _⟩ := hE.get hfe
-  have ⟨_, hls'⟩ := LevelWF.choose hls hls'
-  have ⟨_, hps'⟩ := hps'.choose hps hE
-  have ⟨_, hms'⟩ := hms'.choose hms hE
-  have ⟨_, hmins'⟩ := hmins'.chooseMinors hmins hE
-  have ⟨_, his'⟩ := his'.choose his hE
-  have ⟨_, hmaj⟩ := hmaj hE
-  exact ⟨_, .recr (η := η) (s' := ⟨s, hs⟩) hls hps hms hmins his hη rfl hls' hl hps' hms' hmins'
-    his' hmaj⟩
-
-theorem WFSpec.quot {ℓ n k pos eqPos : Nat} {l : FLevel} {α r : FExpr}
-    (hfe : F[pos]? = some (.quot eqPos)) :
-    LevelWF ℓ l →
-    WFSpec F ℓ n k α →
-    WFSpec F ℓ n k r →
-    WFSpec F ℓ n k (.quot pos l α r) := by
-  intro ⟨_, hl⟩ hα hr _ hE
-  have ⟨η, hη, _⟩ := hE.get hfe
-  exact ⟨_, .quot (η := η) hη hl (hα hE).choose_spec (hr hE).choose_spec⟩
-
-theorem WFSpec.quotMk {ℓ n k pos eqPos : Nat} {l : FLevel} {α r a : FExpr}
-    (hfe : F[pos]? = some (.quot eqPos)) :
-    LevelWF ℓ l →
-    WFSpec F ℓ n k α →
-    WFSpec F ℓ n k r →
-    WFSpec F ℓ n k a →
-    WFSpec F ℓ n k (.quotMk pos l α r a) := by
-  intro ⟨_, hl⟩ hα hr ha _ hE
-  have ⟨η, hη, _⟩ := hE.get hfe
-  exact ⟨_, .quotMk (η := η) hη hl (hα hE).choose_spec (hr hE).choose_spec (ha hE).choose_spec⟩
-
-theorem WFSpec.quotLift {ℓ n k pos eqPos : Nat} {l₁ l₂ : FLevel} {α r β f h a : FExpr}
-    (hfe : F[pos]? = some (.quot eqPos)) :
-    LevelWF ℓ l₁ →
-    LevelWF ℓ l₂ →
-    WFSpec F ℓ n k α →
-    WFSpec F ℓ n k r →
-    WFSpec F ℓ n k β →
-    WFSpec F ℓ n k f →
-    WFSpec F ℓ n k h →
-    WFSpec F ℓ n k a →
-    WFSpec F ℓ n k (.quotLift pos l₁ l₂ α r β f h a) := by
-  intro ⟨_, hl₁⟩ ⟨_, hl₂⟩ hα hr hβ hf hh ha _ hE
-  have ⟨η, hη, _⟩ := hE.get hfe
-  exact ⟨_, .quotLift (η := η) hη hl₁ hl₂ (hα hE).choose_spec (hr hE).choose_spec
-    (hβ hE).choose_spec (hf hE).choose_spec (hh hE).choose_spec (ha hE).choose_spec⟩
-
-theorem WFSpec.quotInd {ℓ n k pos eqPos : Nat} {l : FLevel} {α r β f a : FExpr}
-    (hfe : F[pos]? = some (.quot eqPos)) :
-    LevelWF ℓ l →
-    WFSpec F ℓ n k α →
-    WFSpec F ℓ n k r →
-    WFSpec F ℓ n k β →
-    WFSpec F ℓ n k f →
-    WFSpec F ℓ n k a →
-    WFSpec F ℓ n k (.quotInd pos l α r β f a) := by
-  intro ⟨_, hl⟩ hα hr hβ hf ha _ hE
-  have ⟨η, hη, _⟩ := hE.get hfe
-  exact ⟨_, .quotInd (η := η) hη hl (hα hE).choose_spec (hr hE).choose_spec
-    (hβ hE).choose_spec (hf hE).choose_spec (ha hE).choose_spec⟩
-
-theorem WFSpec.proj {ℓ n k pos s idx : Nat} {ι : IndSig} {fI : FInductive} {e : FExpr}
+theorem WFSpec.proj {ℓ n k pos s idx : Nat} {ι : IndSig} {fI : FBlock ι} {e : FExpr}
     (hfe : F[pos]? = some (.inductive ι fI)) (hs : s < ι.nsorts)
     (hc : 0 < ι.nctors ⟨s, hs⟩) (hstruct : fI.isStructure s 0 = true)
     (hidx : idx < (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nfields) :
@@ -240,24 +227,6 @@ theorem WFSpec.proj {ℓ n k pos s idx : Nat} {ι : IndSig} {fI : FInductive} {e
   exact ⟨_, .proj (η := η) (s' := ⟨s, hs⟩) (c' := ⟨0, hc⟩) (f' := ⟨idx, hidx⟩)
     (ls' := fun _ => .zero) (ps' := fun _ => .sort ⟦.zero⟧)
     (hI.isStructure ⟨s, hs⟩ ⟨0, hc⟩ hstruct) hη rfl rfl (he hE).choose_spec⟩
-
-theorem WFSpec.app {ℓ n k : Nat} {f a : FExpr} :
-    WFSpec F ℓ n k f →
-    WFSpec F ℓ n k a →
-    WFSpec F ℓ n k (.app f a) :=
-  fun hf ha {_} hE => ⟨_, .app (hf hE).choose_spec (ha hE).choose_spec⟩
-
-theorem WFSpec.lam {ℓ n k : Nat} {ft b : FExpr} :
-    WFSpec F ℓ n k ft →
-    WFSpec F ℓ (n + 1) (k + 1) b →
-    WFSpec F ℓ n k (.lam ft b) :=
-  fun ht hb {_} hE => ⟨_, .lam (ht hE).choose_spec (hb hE).choose_spec⟩
-
-theorem WFSpec.forallE {ℓ n k : Nat} {ft b : FExpr} :
-    WFSpec F ℓ n k ft →
-    WFSpec F ℓ (n + 1) (k + 1) b →
-    WFSpec F ℓ n k (.forallE ft b) :=
-  fun ht hb {_} hE => ⟨_, .forallE (ht hE).choose_spec (hb hE).choose_spec⟩
 
 theorem EntryWF.axiom {nlevels : Nat} {ft : FExpr} :
     WFSpec F nlevels 0 0 ft →
@@ -275,7 +244,7 @@ theorem EntryWF.def {nlevels : Nat} {ft v : FExpr} :
     EntryWF F (.def nlevels ft v) :=
   fun ht hv {_} hE => ⟨.def _ _, .def (ht hE).choose_spec (hv hE).choose_spec⟩
 
-theorem EntryWF.inductive {ι : IndSig} {fI : FInductive} :
+theorem EntryWF.inductive {ι : IndSig} {fI : FBlock ι} :
     InductiveWF F ι fI →
     EntryWF F (.inductive ι fI) :=
   fun hI {_} hE => ⟨.inductive _, .inductive (hI hE).choose_spec⟩
@@ -337,9 +306,7 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
   | .fvar i => do
     let ⟨hi⟩ ← guardProofOr (i + k < n) (.reject .unboundVariable)
     pure ⟨WFSpec.fvar hi⟩
-  | .sort l => do
-    let ⟨_, hl⟩ ← checkLevel ℓ l
-    pure ⟨WFSpec.sort ⟨_, hl⟩⟩
+  | .sort l => do pure ⟨WFSpec.sort ⟨_, (← checkLevel ℓ l).property⟩⟩
   | .const pos ls =>
     match hfe : F[pos]? with
     | some (.axiom nlevels _) | some (.opaque nlevels _) | some (.def nlevels _ _) => do
@@ -348,35 +315,30 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
       pure ⟨WFSpec.const hfe rfl hls hls'⟩
     | _ => throw .internal
   | .ind pos s ls ps is =>
-    match hfe : F[pos]? with
+    match hpos : F[pos]? with
     | some (.inductive ι _) => do
       let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .arity)
       let ⟨hls⟩ ← guardProofOr (ls.size = ι.nlevels) (.reject .arity)
       let ⟨hps⟩ ← guardProofOr (ps.size = ι.nparams) (.reject .arity)
       let ⟨his⟩ ← guardProofOr (is.size = ι.nindices ⟨s, hs⟩) (.reject .arity)
-      let ⟨hls'⟩ ← checkLevels ℓ ls
-      let ⟨hps'⟩ ← wfArrM ℓ n k ps
-      let ⟨his'⟩ ← wfArrM ℓ n k is
-      pure ⟨WFSpec.ind hfe hs hls hps his hls' hps' his'⟩
+      pure ⟨WFSpec.ind hpos hs hls hps his (← checkLevels ℓ ls).down
+        (← wfArrM ℓ n k ps).down (← wfArrM ℓ n k is).down⟩
     | _ => throw .internal
   | .ctor pos s c ls ps fds recFds =>
-    match hfe : F[pos]? with
+    match hpos : F[pos]? with
     | some (.inductive ι _) => do
       let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .arity)
       let ⟨hc⟩ ← guardProofOr (c < ι.nctors ⟨s, hs⟩) (.reject .arity)
+      let csig := ι.ctors ⟨s, hs⟩ ⟨c, hc⟩
       let ⟨hls⟩ ← guardProofOr (ls.size = ι.nlevels) (.reject .arity)
       let ⟨hps⟩ ← guardProofOr (ps.size = ι.nparams) (.reject .arity)
-      let ⟨hfds⟩ ← guardProofOr (fds.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nfields) (.reject .arity)
-      let ⟨hrecFds⟩ ← guardProofOr (recFds.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nrecFields)
-        (.reject .arity)
-      let ⟨hls'⟩ ← checkLevels ℓ ls
-      let ⟨hps'⟩ ← wfArrM ℓ n k ps
-      let ⟨hfds'⟩ ← wfArrM ℓ n k fds
-      let ⟨hrecFds'⟩ ← wfArrM ℓ n k recFds
-      pure ⟨WFSpec.ctor hfe hs hc hls hps hfds hrecFds hls' hps' hfds' hrecFds'⟩
+      let ⟨hf⟩ ← guardProofOr (fds.size = csig.nfields) (.reject .arity)
+      let ⟨hr⟩ ← guardProofOr (recFds.size = csig.nrecFields) (.reject .arity)
+      pure ⟨WFSpec.ctor hpos hs hc hls hps hf hr (← checkLevels ℓ ls).down
+        (← wfArrM ℓ n k ps).down (← wfArrM ℓ n k fds).down (← wfArrM ℓ n k recFds).down⟩
     | _ => throw .internal
   | .recr pos s ls l ps ms mins is maj =>
-    match hfe : F[pos]? with
+    match hpos : F[pos]? with
     | some (.inductive ι _) => do
       let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .arity)
       let ⟨hls⟩ ← guardProofOr (ls.size = ι.nlevels) (.reject .arity)
@@ -384,55 +346,33 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
       let ⟨hms⟩ ← guardProofOr (ms.size = ι.nsorts) (.reject .arity)
       let ⟨hmins⟩ ← guardProofOr (mins.size = Fin.sum ι.nctors) (.reject .arity)
       let ⟨his⟩ ← guardProofOr (is.size = ι.nindices ⟨s, hs⟩) (.reject .arity)
-      let ⟨hls'⟩ ← checkLevels ℓ ls
-      let ⟨_, hl⟩ ← checkLevel ℓ l
-      let ⟨hps'⟩ ← wfArrM ℓ n k ps
-      let ⟨hms'⟩ ← wfArrM ℓ n k ms
-      let ⟨hmins'⟩ ← wfArrM ℓ n k mins
-      let ⟨his'⟩ ← wfArrM ℓ n k is
-      let ⟨hmaj⟩ ← wfM ℓ n k maj
-      pure ⟨WFSpec.recr hfe hs hls hps hms hmins his hls' ⟨_, hl⟩ hps' hms' hmins' his' hmaj⟩
+      pure ⟨WFSpec.recr hpos hs hls hps hms hmins his (← checkLevels ℓ ls).down
+        ⟨_, (← checkLevel ℓ l).property⟩ (← wfArrM ℓ n k ps).down (← wfArrM ℓ n k ms).down
+        (← wfArrM ℓ n k mins).down (← wfArrM ℓ n k is).down (← wfM ℓ n k maj).down⟩
     | _ => throw .internal
   | .quot pos l α r =>
-    match hfe : F[pos]? with
+    match hpos : F[pos]? with
     | some (.quot _) => do
-      let ⟨_, hl⟩ ← checkLevel ℓ l
-      let ⟨hα⟩ ← wfM ℓ n k α
-      let ⟨hr⟩ ← wfM ℓ n k r
-      pure ⟨WFSpec.quot hfe ⟨_, hl⟩ hα hr⟩
+      pure ⟨WFSpec.quot hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down (← wfM ℓ n k r).down⟩
     | _ => throw .internal
   | .quotMk pos l α r a =>
-    match hfe : F[pos]? with
+    match hpos : F[pos]? with
     | some (.quot _) => do
-      let ⟨_, hl⟩ ← checkLevel ℓ l
-      let ⟨hα⟩ ← wfM ℓ n k α
-      let ⟨hr⟩ ← wfM ℓ n k r
-      let ⟨ha⟩ ← wfM ℓ n k a
-      pure ⟨WFSpec.quotMk hfe ⟨_, hl⟩ hα hr ha⟩
+      pure ⟨WFSpec.quotMk hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down
+        (← wfM ℓ n k r).down (← wfM ℓ n k a).down⟩
     | _ => throw .internal
   | .quotLift pos l₁ l₂ α r β f h a =>
-    match hfe : F[pos]? with
+    match hpos : F[pos]? with
     | some (.quot _) => do
-      let ⟨_, hl₁⟩ ← checkLevel ℓ l₁
-      let ⟨_, hl₂⟩ ← checkLevel ℓ l₂
-      let ⟨hα⟩ ← wfM ℓ n k α
-      let ⟨hr⟩ ← wfM ℓ n k r
-      let ⟨hβ⟩ ← wfM ℓ n k β
-      let ⟨hf⟩ ← wfM ℓ n k f
-      let ⟨hh⟩ ← wfM ℓ n k h
-      let ⟨ha⟩ ← wfM ℓ n k a
-      pure ⟨WFSpec.quotLift hfe ⟨_, hl₁⟩ ⟨_, hl₂⟩ hα hr hβ hf hh ha⟩
+      pure ⟨WFSpec.quotLift hpos ⟨_, (← checkLevel ℓ l₁).property⟩ ⟨_, (← checkLevel ℓ l₂).property⟩
+        (← wfM ℓ n k α).down (← wfM ℓ n k r).down (← wfM ℓ n k β).down
+        (← wfM ℓ n k f).down (← wfM ℓ n k h).down (← wfM ℓ n k a).down⟩
     | _ => throw .internal
   | .quotInd pos l α r β f a =>
-    match hfe : F[pos]? with
+    match hpos : F[pos]? with
     | some (.quot _) => do
-      let ⟨_, hl⟩ ← checkLevel ℓ l
-      let ⟨hα⟩ ← wfM ℓ n k α
-      let ⟨hr⟩ ← wfM ℓ n k r
-      let ⟨hβ⟩ ← wfM ℓ n k β
-      let ⟨hf⟩ ← wfM ℓ n k f
-      let ⟨ha⟩ ← wfM ℓ n k a
-      pure ⟨WFSpec.quotInd hfe ⟨_, hl⟩ hα hr hβ hf ha⟩
+      pure ⟨WFSpec.quotInd hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down
+        (← wfM ℓ n k r).down (← wfM ℓ n k β).down (← wfM ℓ n k f).down (← wfM ℓ n k a).down⟩
     | _ => throw .internal
   | .proj pos s idx e =>
     match hfe : F[pos]? with
@@ -444,24 +384,11 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
       let ⟨he⟩ ← wfM ℓ n k e
       pure ⟨WFSpec.proj hfe hs hc hstruct hidx he⟩
     | _ => throw .internal
-  | .app f a => do
-    let ⟨hf⟩ ← wfM ℓ n k f
-    let ⟨ha⟩ ← wfM ℓ n k a
-    pure ⟨WFSpec.app hf ha⟩
-  | .lam ft b => do
-    let ⟨ht⟩ ← wfM ℓ n k ft
-    let ⟨hb⟩ ← wfM ℓ (n + 1) (k + 1) b
-    pure ⟨WFSpec.lam ht hb⟩
-  | .forallE ft b => do
-    let ⟨ht⟩ ← wfM ℓ n k ft
-    let ⟨hb⟩ ← wfM ℓ (n + 1) (k + 1) b
-    pure ⟨WFSpec.forallE ht hb⟩
-  | .letE ft v b => do
-    let ⟨ht⟩ ← wfM ℓ n k ft
-    let ⟨hv⟩ ← wfM ℓ n k v
-    let ⟨hb⟩ ← wfM ℓ (n + 1) (k + 1) b
-    pure ⟨fun {_} hE =>
-      ⟨_, .letE (ht hE).choose_spec (hv hE).choose_spec (hb hE).choose_spec⟩⟩
+  | .app f a => do pure ⟨WFSpec.app (← wfM ℓ n k f).down (← wfM ℓ n k a).down⟩
+  | .lam t b => do pure ⟨WFSpec.lam (← wfM ℓ n k t).down (← wfM ℓ (n + 1) (k + 1) b).down⟩
+  | .forallE t b => do pure ⟨WFSpec.forallE (← wfM ℓ n k t).down (← wfM ℓ (n + 1) (k + 1) b).down⟩
+  | .letE t v b => do
+    pure ⟨WFSpec.letE (← wfM ℓ n k t).down (← wfM ℓ n k v).down (← wfM ℓ (n + 1) (k + 1) b).down⟩
   | .natLit p _ =>
     match hNat : F[p]? with
     | some (.inductive ι _) => do
@@ -492,69 +419,5 @@ end
 
 def FExpr.wf (ℓ n k : Nat) (fe : FExpr) : Except Failure (PLift (WFSpec F ℓ n k fe)) :=
   (FExpr.wfM F ℓ n k fe).run' ∅
-
-def FExpr.wfArr (ℓ n k : Nat) (es : FCtx) : Except Failure (PLift (ArrWF F ℓ n k es)) :=
-  (FExpr.wfArrM F ℓ n k es).run' ∅
-
-def FExpr.wfTele (ℓ a : Nat) (ts : FCtx) : Except Failure (PLift (TeleWF F ℓ a ts)) := do
-  let h ← Fin.sequenceM fun j : Fin ts.size => FExpr.wf F ℓ (a + j) 0 ts[j]
-  pure ⟨TeleWF.of h.down⟩
-
-def FField.wf (ι : IndSig) (nfields : Nat) (ffd : FField) :
-    Except Failure (PLift (FieldWF F ι nfields ffd)) := do
-  let ⟨ht⟩ ← FExpr.wf F ι.nlevels (ι.nparams + nfields) 0 ffd.type
-  let ⟨l, hl⟩ ← checkLevel ι.nlevels ffd.level
-  pure ⟨fun {_} hE => ⟨⟨_, ⟦l⟧⟩, (ht hE).choose_spec, l, hl, rfl⟩⟩
-
-def FRecField.wf (ι : IndSig) (nfields arity : Nat) (target : Fin ι.nsorts) (ffd : FRecField) :
-    Except Failure (PLift (RecFieldWF F ι nfields arity target ffd)) := do
-  let ⟨harity⟩ ← guardProofOr (ffd.tele.size = arity) (.reject .arity)
-  let ⟨htele⟩ ← FExpr.wfTele F ι.nlevels (ι.nparams + nfields) ffd.tele
-  let ⟨hsize⟩ ← guardProofOr (ffd.indices.size = ι.nindices target) (.reject .arity)
-  let ⟨hindices⟩ ← FExpr.wfArr F ι.nlevels (ι.nparams + nfields + arity) 0 ffd.indices
-  pure ⟨fun {_} hE =>
-    have ⟨Δ, hΔ⟩ := htele hE (b := ι.nparams + nfields + arity) (by omega)
-    have ⟨is, his⟩ := hindices.choose hsize hE
-    ⟨⟨Δ, is⟩, hΔ, hsize, his⟩⟩
-
-def FCtor.wf (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (fctor : FCtor) :
-    Except Failure (PLift (CtorWF F ι s c fctor)) := do
-  let ⟨hord⟩ ← guardProofOr (fctor.ordinary.size = (ι.ctors s c).nfields) (Failure.reject .arity)
-  let hord' ← Fin.sequenceM fun f : Fin (ι.ctors s c).nfields =>
-    FField.wf F ι f fctor.ordinary[f.cast hord.symm]
-  let ⟨hrec⟩ ← guardProofOr (fctor.recursive.size = (ι.ctors s c).nrecFields) (Failure.reject .arity)
-  let hrec' ← Fin.sequenceM fun r : Fin (ι.ctors s c).nrecFields =>
-    FRecField.wf F ι (ι.ctors s c).nfields ((ι.ctors s c).recursiveArity r)
-      ((ι.ctors s c).recursiveTarget r) fctor.recursive[r.cast hrec.symm]
-  let ⟨htarget⟩ ← guardProofOr (fctor.targetIndices.size = ι.nindices s) (Failure.reject .arity)
-  let ⟨htarget'⟩ ← FExpr.wfArr F ι.nlevels (ι.nparams + (ι.ctors s c).nfields) 0
-    fctor.targetIndices
-  pure ⟨fun {_} hE => by
-    choose ordinary ho using fun f => hord'.down f hE
-    choose recursive hr using fun r => hrec'.down r hE
-    have ⟨is, his⟩ := htarget'.choose htarget hE
-    exact ⟨⟨ordinary, recursive, is⟩, hord, ho, hrec, hr, htarget, his⟩⟩
-
-def FInductive.wf (ι : IndSig) (fI : FInductive) : Except Failure (PLift (InductiveWF F ι fI)) := do
-  let ⟨hparams⟩ ← guardProofOr (fI.params.size = ι.nparams) (Failure.reject .arity)
-  let ⟨hparams'⟩ ← FExpr.wfTele F ι.nlevels 0 fI.params
-  let ⟨hindices⟩ ← guardProofOr (fI.indices.size = ι.nsorts) (Failure.reject .arity)
-  let hrows ← Fin.sequenceM fun s : Fin ι.nsorts =>
-    guardProofOr (fI.indices[s.cast hindices.symm].size = ι.nindices s) (Failure.reject .arity)
-  let hindices' ← Fin.sequenceM fun s : Fin ι.nsorts =>
-    FExpr.wfTele F ι.nlevels ι.nparams fI.indices[s.cast hindices.symm]
-  let ⟨l, hlevel⟩ ← checkLevel ι.nlevels fI.level
-  let ⟨hctors⟩ ← guardProofOr (fI.ctors.size = ι.nsorts) (Failure.reject .arity)
-  let hctorRows ← Fin.sequenceM fun s : Fin ι.nsorts =>
-    guardProofOr (fI.ctors[s.cast hctors.symm].size = ι.nctors s) (Failure.reject .arity)
-  let hctors' ← Fin.sequenceM fun s : Fin ι.nsorts =>
-    Fin.sequenceM fun c : Fin (ι.nctors s) =>
-      FCtor.wf F ι s c fI.ctors[s.cast hctors.symm][c.cast (hctorRows.down s).symm]
-  pure ⟨fun {_} hE => by
-    have ⟨params, hp⟩ := hparams' hE (b := ι.nparams) (by omega)
-    choose indices hi using fun s =>
-      hindices'.down s hE (b := ι.nparams + ι.nindices s) (by rw [hrows.down s])
-    choose ctors hc using fun s c => hctors'.down s c hE
-    exact ⟨⟨params, indices, ⟦l⟧, ctors⟩, hp, hindices, hi, ⟨l, hlevel, rfl⟩, hctors, hctorRows.down, hc⟩⟩
 
 end Metalean.Checker.Fast

@@ -91,6 +91,21 @@ theorem FEq.symm {a b t : FExpr} :
   have ⟨ea, eb, et, hda, hdb, hdt, d⟩ := h.defeq Γ
   exact ⟨eb, ea, et, hdb, hda, hdt, d.symm⟩
 
+theorem FEq.instFVars {e e' t : FExpr}
+    (h : FEq E e e' t) (args : Array FExpr) : e.instFVars args = e := by
+  have ⟨_, _, _, hd, _⟩ := h.defeq (ℓ := 0) .nil
+  have hr : e.fvarRange ≤ 0 := hd.fvarRange_le
+  have hp := h.noProjLeft
+  clear h hd
+  induction hp <;> rw [FExpr.instFVars, FExpr.rewrite] <;>
+    simp only [FExpr.fvarRange, FExpr.fold_fvarRange, max_le_iff] at hr <;>
+    simp_all [FExpr.instFVars, FExpr.instFVarsStep, FExpr.rewriteCore] <;>
+    repeat' apply And.intro
+  all_goals
+    refine (Array.map_congr_left (g := id) ?_).trans (Array.map_id _)
+    intros
+    solve_by_elim
+
 end
 
 section

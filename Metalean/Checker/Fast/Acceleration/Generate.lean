@@ -41,8 +41,8 @@ def equations (fn : Name) : TermElabM (Array Name) := do
   let some eqns ← Meta.getEqnsFor? fn | throwError "missing equations for {fn}"
   return eqns
 
-partial def literal (fn : Name) (p : Term) (vars : Array Term) (pattern : Bool)
-    (e : Lean.Expr) : TermElabM Term := do
+def literalNode (fn : Name) (p : Term) (vars : Array Term) (pattern : Bool)
+    (visit : Lean.Expr → TermElabM Term) (e : Lean.Expr) : TermElabM Term := do
   if let .bvar i := e then
     let some x := vars.reverse[i]? | throwError "unexpected variable {i}"
     return x
@@ -50,11 +50,15 @@ partial def literal (fn : Name) (p : Term) (vars : Array Term) (pattern : Bool)
   if let some i := e.nat? then return ← `(FExpr.natLit $p $(quote i))
   let e ← project e
   let some op := e.getAppFn.constName? | throwError "unsupported literal expression: {e}"
-  let args ← e.getAppArgs.mapM (literal fn p vars pattern)
+  let args ← e.getAppArgs.mapM visit
   if let .ctorInfo info ← getConstInfo op then
     return ← `(FExpr.ctor $p 0 $(quote info.cidx) #[] #[] #[] #[$args,*])
   let pos ← if op == fn then `(pos) else `(($(mkIdent (.mkSimple op.getString!))).pos)
   `(FExpr.appList (.const $pos #[]) [$args,*])
+
+partial def literal (fn : Name) (p : Term) (vars : Array Term) (pattern : Bool)
+    (e : Lean.Expr) : TermElabM Term :=
+  literalNode fn p vars pattern (literal fn p vars pattern) e
 
 structure Shape where
   inputs : Array Name
@@ -290,7 +294,8 @@ elab "literal_verifiers " ids:ident,* : command => do
           ($body))
       let ds := deps.map (localId "dep")
       let ops := deps.map mkIdent
-      `(def $name:ident (t : Table) (pos : Nat)$[ ($ds : Op F $ops)]* : EIO Failure (Op F $id) := do
+      `(def $name:ident (F : FEnv) (hints : PArray Export.Hints) (t : Table) (pos : Nat)$[ ($ds : Op F $ops)]* :
+          EIO Failure (Op F $id) := do
         let ⟨hop⟩ ← constDef F pos
         ($body))
     Command.elabCommand cmd
@@ -302,7 +307,8 @@ elab "bitwise_verifier " id:ident c:ident op:ident : command => do
     unless e.isAppOfArity ``Nat.bitwise 1 do throwError "expected Nat.bitwise in {n}"
     let f ← Reflection.encode { table := ← `(C) } e.appArg!
     let fl ← PrettyPrinter.delab e.appArg!
-    `(@[no_expose] def $id:ident (C : $c) (hints : PArray Export.Hints) (hd : Decide.DecEqNat F C)
+    `(@[no_expose] def $id:ident (F : FEnv) (C : $c) (hints : PArray Export.Hints)
+        (hd : Decide.DecEqNat F C)
         (hdb : Decide.DecEqBool F C) (hde : Decide.DecideEqNat F C) (pos : Nat)
         (beq : Op F Nat.beq) (mod : Op F Nat.mod) (div : Op F Nat.div)
         (add : Op F Nat.add) :
@@ -318,7 +324,7 @@ def branchChecks (side : String) (ctx : Array Term) (ty prop value : Term) :
     (.mkSimple (side ++ "Type"), ← rule ctx (← `(FExpr.forallE $prop $ty)) lam),
     (.mkSimple (side ++ "Beta"), ← rule (ctx.push prop) ty app value)]
 
-elab "verify_guard% " id:ident : term <= expected => do
+elab "verify_guard% " id:ident recursor:ident : term <= expected => do
   let fn ← resolveGlobalConstNoOverload id
   let #[base, step] ← equations fn | throwError "expected two equations for {fn}"
   let (l, r) ← equation base
@@ -334,7 +340,7 @@ elab "verify_guard% " id:ident : term <= expected => do
   let branch (v : Term) (e : Lean.Expr) : TermElabM Term := do
     if e == pat then return v
     if e.isAppOf (fn.appendAfter "Core") && e.getAppArgs == #[pat, arg] then
-      return ← `($(mkIdent (`FExpr ++ fn.appendAfter "Core")) C $v $y)
+      return ← Reflection.constant (← `(C)) (fn.appendAfter "Core") [] #[v, y]
     throwError "unsupported branch: {e}"
   let guardTerm (v : Term) : TermElabM Term := do
     let prop ← `(FExpr.Nat.le C $y $v)
@@ -351,10 +357,14 @@ elab "verify_guard% " id:ident : term <= expected => do
   let branches ← #[("honTrue", prop, yes), ("honFalse", ← `(FExpr.Not C $prop), no)].mapM
     fun (side, t, e) => do branchChecks side ctx ty t (← branch x e)
   let checks := checks ++ (branches.map (·[0]!)) ++ (branches.map (·[1]!))
+  let proof ← guardProof fn r yes no
   let body ← checked checks (← `(pure ⟨(C.Nat, C.Nat, C.Nat), pos,
-    .arg hr.natSpec.sig (.arg hr.natSpec.sig (.result hr.natSpec.sig)), hop, fun _ _ hF hE a b => by
-      simulate_guard $id⟩))
-  elabTerm body expected
+    .arg hr.natSpec.sig (.arg hr.natSpec.sig (.result hr.natSpec.sig)), hop, $proof⟩))
+  let fuel ← fuelProof fn
+  elabTerm (← `(fun F C hints hd pos sub => do
+    let ⟨hop⟩ ← constDef F pos
+    let ⟨hr⟩ ← Fuel.verify F C hints hd ($recursor C) sub (f := HMod.hMod) $fuel
+    ($body))) expected
 
 abbrev Ref := Nat → TermElabM Term
 
@@ -378,9 +388,10 @@ partial def recursiveCall (fn : Name) (e : Lean.Expr) : TermElabM Lean.Expr := d
   return call
 
 def FixBody.decrease (b : FixBody) (x y h : Term) : TermElabM Term := do
+  let call := fun name args => do Reflection.constant (← `(C)) name [] args
   match (← project b.call.appFn!.appArg!).getAppFn.constName? with
-  | some ``Nat.mod => `(FExpr.Nat.mod_lt C $y $x (FExpr.Nat.zero_lt_of_ne_zero C $x $h))
-  | some ``Nat.div => `(FExpr.Nat.bitwise_rec_lemma C $x $h)
+  | some ``Nat.mod => call ``Nat.mod_lt #[y, x, ← call ``Nat.zero_lt_of_ne_zero #[x, h]]
+  | some ``Nat.div => call ``Nat.bitwise_rec_lemma #[x, h]
   | _ => throwError "unsupported recursive argument: {b.call}"
 
 def FixBody.next (b : FixBody) (x y : Term) : TermElabM Term := do
@@ -416,21 +427,13 @@ partial def FixBody.encode (b : FixBody) (s : Scope) (d : Nat) (e : Lean.Expr) :
       (FExpr.instDecidableEqNat C $m $n) $u $v)
   if e.getAppFn.isBVar && e.isApp then
     let some f := s.param | throwError "missing function parameter"
-    return ← `(FExpr.appList $f [$(← visit e.appFn!.appArg!), $(← visit e.appArg!)])
+    return ← `(FExpr.appList $f [$(← e.getAppArgs.mapM visit),*])
   if e.isConstOf ``Bool.true || e.isConstOf ``Bool.false then
     return ← `(FExpr.boolLit C.Bool $(mkIdent e.constName!))
   if e.isAppOf ``Decidable.decide then
     let some (_, a, c) := e.appFn!.appArg!.eq? | throwError "expected decidable equality"
     return ← decideEq (← visit a) (← visit c)
-  if (← project e).isAppOf ``Nat.add then
-    return ← `(FExpr.op₂ add.pos $(← visit e.appFn!.appArg!) $(← visit e.appArg!))
-  literal b.fn (← `(C.Nat)) #[x, y] false e
-
-def FixBody.lam (b : FixBody) (param : Option Term) : TermElabM Term := do
-  let s : Scope := ⟨bound 2, bound 1, bound 0, fun d => bound 0 (d - 1), param⟩
-  let body ← b.encode s 0 b.rhs
-  `(FExpr.lam (FExpr.nat C.Nat) (.lam (FExpr.nat C.Nat)
-    (.lam (NatFix.recTy C (NatFix.pair C (.bvar 2) (.bvar 1))) $body)))
+  literalNode b.fn (← `(C.Nat)) #[x, y] false visit e
 
 def FixBody.checks (b : FixBody) (ctx : Array Term) (param : Option Term) :
     TermElabM Checks := do
@@ -441,8 +444,9 @@ def FixBody.checks (b : FixBody) (ctx : Array Term) (param : Option Term) :
   let s : Scope := ⟨fun _ => pure x, fun _ => pure y, fun _ => pure r,
     fun d => bound 0 (d - 1), param⟩
   let ctx := ctx ++ #[ty, ty, ← `(NatFix.recTy C (NatFix.pair C $x $y))]
-  let app ← `(NatFix.app₃ $(← b.lam param) $x $y $r)
-  let body ← b.encode s 0 b.rhs
+  let app ← `(FExpr.appList stepFn [NatFix.pair C $x $y, $r])
+  let actual ← if b.param then some <$> `(f) else pure none
+  let body ← b.encode {s with param := actual} 0 b.rhs
   let neg (v : Term) := `(FExpr.Not C (FExpr.Eq C $ty $v (.natLit C.Nat 0)))
   let prop ← neg x
   let lam ← `(FExpr.lam $prop $(← b.encode s 1 b.rhs.appArg!))
@@ -475,18 +479,20 @@ def boolFunction (body : Term) : TermElabM Term := do
       | true, true => htruetrue
     ($body)))
 
-elab "verify_fix% " id:ident g:term:max : term <= expected => do
+elab "verify_fix% " id:ident : term <= expected => do
   let fn ← resolveGlobalConstNoOverload id
-  let (lhs, rhs) ← withoutExporting do equation (← definingEquation fn)
+  let eqn ← withoutExporting do definingEquation fn
+  let (lhs, rhs) ← withoutExporting do equation eqn
   unless rhs.isAppOf ``ite do throwError "expected a zero test: {rhs}"
   let b : FixBody := ⟨fn, rhs, ← recursiveCall fn rhs, lhs.getAppNumArgs == 3⟩
   let ty ← `(FExpr.bool C.Bool)
   let arr ← `(FExpr.forallE $ty (.forallE $ty $ty))
   let param ← if b.param then some <$> free 0 else pure none
   let mut checks ← b.checks (if b.param then #[arr] else #[]) param
+  let proof ← fixProof fn eqn lhs rhs
   let mut result ← `(pure ⟨(C.Nat, C.Nat, C.Nat), pos,
     .arg hn.sig (.arg hn.sig (.result hn.sig)), hop, fun _ _ hF hE =>
-    hfix.fixEval hF hE hn hf hdb hbeq fix (by simulate_fix $id)⟩)
+    hfix.fixEval hF hE hn hf hdb hbeq fix $proof⟩)
   if b.param then
     let nat ← `(FExpr.nat C.Nat)
     let x ← free 0
@@ -497,11 +503,32 @@ elab "verify_fix% " id:ident g:term:max : term <= expected => do
       (`haddCongr, ← rule #[nat, nat] nat (← `(FExpr.op₂ add.pos $x $y))),
       (`hfType, ← rule #[] arr (← `(f)))]
     result ← boolFunction result
-  let actual ← if b.param then some <$> `(f) else pure none
-  let lam ← b.lam actual
   let body ← checked checks result
-  elabTerm (← `(do
-    let ⟨fix⟩ ← NatFix.checkFix F C hints pos $g $lam
+  let unary := Reflection.keyIdent (fn ++ `_unary)
+  let pat ← `(FExpr.appList (.const _ _) [_, _, _, G])
+  let pat ← if b.param then `(FExpr.lam t $pat) else pure pat
+  let g ← if b.param then `(FExpr.app (.lam t G) f) else `(G)
+  let mut deps := #[]
+  let mut ty := expected
+  while ty.isForall do
+    let t := ty.bindingDomain!
+    if t.isAppOf ``Op then
+      let op := t.appArg!.constName!
+      if op != ``Nat.beq then deps := deps.push (mkIdent (.mkSimple op.getString!))
+    ty := ty.bindingBody!
+  let proofs := deps.map fun d => mkIdent (d.getId.appendBefore "h")
+  let params := if b.param then #[mkIdent `f, mkIdent `fl] else #[]
+  let dec := if b.param then #[mkIdent `hde] else #[]
+  elabTerm (← `(fun F C hints $params:ident* hd hdb $dec:ident* pos beq $deps:ident* => do
+    let ⟨hn⟩ ← natAt F C.Nat
+    let ⟨hbeq⟩ ← beq.at F (C.Nat, C.Nat, C.Bool)
+    $[let ⟨$proofs⟩ ← ($deps).at F (C.Nat, C.Nat, C.Nat)]*
+    let ⟨hop⟩ ← constDef F pos
+    let ⟨hf⟩ ← Fuel.check F C hints
+    let ⟨hfix⟩ ← NatFix.check F C hints beq.pos
+    let some (.def 0 _ $pat) := F[C.$unary:ident]? | throw .internal
+    let stepFn := $g
+    let ⟨fix⟩ ← NatFix.checkFix F C hints pos stepFn
     ($body))) expected
 
 end Metalean.Checker.Fast.Simulation

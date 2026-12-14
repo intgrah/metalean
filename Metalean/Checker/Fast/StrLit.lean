@@ -100,10 +100,10 @@ theorem FExpr.listChar_noProj (P : StrPos) : (FExpr.listChar P).NoProj :=
     (by simp)
 
 theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : String}
-    {cod : FExpr} {IChar : FInductive}
+    {cod : FExpr} {IList : FBlock List.sig} {IChar : FBlock Char.sig}
     (hOfNat : InferSpec F ℓ G (.const P.ofNat #[]) (.forallE (FExpr.nat P.nat) (FExpr.char P.char)))
     (hOfList : InferSpec F ℓ G (.const P.ofList #[]) (.forallE (FExpr.listChar P) cod))
-    (hList : F[P.list]? = some (.inductive List.sig FList.raw))
+    (hList : F[P.list]? = some (.inductive List.sig IList)) (hraw : IList.toFInductive = FList.raw)
     (hChar : F[P.char]? = some (.inductive Char.sig IChar))
     (hCharLevel : IChar.level = .succ .zero)
     (hcod : cod.NoProj) (hc : cod.data.looseBVarRange.toNat = 0) (hr : cod.fvarRange ≤ G.size) :
@@ -121,6 +121,7 @@ theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : S
   obtain rfl := hdom.unique (.listChar hηList hηChar) (FExpr.listChar_noProj P)
   have ⟨ηL, hηL, hI⟩ := hS.env.inductive hList
   cases hηList.symm.trans hηL
+  rw [hraw] at hI
   have hL : (E.get ηList).block = List.block := hI.unique FList.denotes FList.noProj
   have ⟨ηC, hηC, hIC⟩ := hS.env.inductive hChar
   cases hηChar.symm.trans hηC

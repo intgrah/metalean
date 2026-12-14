@@ -189,11 +189,9 @@ def stepInductive (st : FState) (ds : Declarations) (d : Declaration)
       let some order := result.metaOrders[s]?.bind (·[c]?) | throw .internal
       bindings := (name, .ctor pos s c order) :: bindings
   st.checkFresh (bindings.map (·.1))
-  let levels ← (inferOrdLevels st.F st.hints st.accel result.ι result.pre).eval
-  let I := result.pre.withLevels levels
-  let ⟨hI⟩ ← FInductive.wf st.F result.ι I
+  let ⟨I, hI⟩ ← result.pre.eval
   let wf ← later ds d (checkInductiveEntry st.F st.hints st.accel result.ι I).eval
-  pure (.add ⟨bindings, none, _, .opaque, EntryWF.inductive hI, wf⟩)
+  pure (.add ⟨bindings, none, _, .opaque, EntryWF.inductive (fI := I) hI, wf⟩)
 
 def change (st : FState) (ds : Declarations) (d : Declaration) : EIO Failure (Change st.F) :=
   match d.decl with

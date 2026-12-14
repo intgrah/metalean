@@ -20,13 +20,13 @@ variable (F : FEnv)
 
 /-- `p` is the position of `Nat` -/
 structure NatSpec (p : Nat) : Prop where
-  sig : ∃ I : FInductive, F[p]? = some (.inductive Nat.sig I)
+  sig : ∃ I, F[p]? = some (.inductive Nat.sig I)
 
 def inductiveSig (ι : IndSig) (pos : Nat) :
-    Except Failure (PLift (∃ I : FInductive, F[pos]? = some (.inductive ι I))) :=
+    Except Failure (PLift (∃ I, F[pos]? = some (.inductive ι I))) :=
   match F[pos]? with
   | some (.inductive ι' I) =>
-    if hι : ι' = ι then pure ⟨I, by rw [hι]⟩ else throw .internal
+    if hι : ι' = ι then pure ⟨by subst ι'; exact ⟨I, rfl⟩⟩ else throw .internal
   | _ => throw .internal
 
 def natAt (p : Nat) : Except Failure (PLift (NatSpec F p)) := do

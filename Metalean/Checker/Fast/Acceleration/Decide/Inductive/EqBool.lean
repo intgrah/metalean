@@ -45,7 +45,8 @@ theorem reduces {q : FExpr} (hq : (proofType D β γ q).Spec F) (hr : (reduce D 
   have hq' := Schema.Spec.closed hq hF hE
   refine ⟨q, hq', ?_⟩
   cases β <;> cases γ <;>
-    schema_inst hr EqBool.reduce #[q, t, e] #[q, t, e] using hq', ht, he
+  · apply_schema c := hr using hq', ht, he
+    exact c
 
 variable (F D β γ)
 

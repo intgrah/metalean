@@ -170,7 +170,7 @@ theorem Sem.snoc {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
   ⟨hS.env, hS.wf, hS.ctx.snoc ht, hS.ctxWF.snoc ⟨l, hty⟩⟩
 
 theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
-    (hS : Sem F G E Γ) {pos s idx : Nat} {ι : IndSig} {I : FInductive}
+    (hS : Sem F G E Γ) {pos s idx : Nat} {ι : IndSig} {I : FBlock ι}
     {ls : Array FLevel} {ps is : FCtx} {fe : FExpr} {e₀ e T : Expr ζ ℓ n}
     (hfe : F[pos]? = some (.inductive ι I)) (hsc : s < I.ctors.size)
     (hcc : 0 < (I.ctors[s]'hsc).size)
@@ -181,7 +181,7 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     E[Γ] ⊢ e : T →
     ∃ e' t, FExpr.Denotes ⟨ζ, E⟩ 0 (.proj pos s idx fe) e' ∧
       FExpr.Denotes ⟨ζ, E⟩ 0
-        (((I.ctors[s]'hsc)[0]'hcc).projType pos s ls ps idx hidx fe) t ∧ E[Γ] ⊢ e' : t := by
+        (((I.ctors[s]'hsc)[0]'hcc).projType pos s ls ps ⟨idx, hidx⟩ fe) t ∧ E[Γ] ⊢ e' : t := by
   intro hproj he ht hety
   have .proj (η := η) (s' := s') (c' := c') (f' := f') hstruct hη hs hidx' _ := hproj
   subst hs hidx'
@@ -204,52 +204,37 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     hη hstruct he f'
   exact ⟨_, _, .proj (ls' := ls') (ps' := ps') hstruct hη rfl rfl he, hd, hty⟩
 
-theorem InferSpec.push {G : FCtx} {fe ft : FExpr} (t : FExpr)
-    (hr : fe.fvarRange ≤ G.size) (hc : fe.data.looseBVarRange.toNat = 0) :
-    InferSpec F ℓ G fe ft →
-    InferSpec F ℓ (G.push t) fe ft := by
-  intro h ζ E n Γ e₀ hS hden
-  have hwf := hS.ctxWF
-  revert e₀ hwf
-  refine hS.ctx.push_elim ?_
-  intro b₀ Γ₀ t' hΓ₀ _ e₀ hden hwf
-  have .snoc hwf _ := hwf
-  have hb := hΓ₀.size
-  have ⟨e₁, he₁⟩ := hden.strengthen (by omega) hc
-  have ⟨e, t₀, he, htd, hty⟩ := h ⟨hS.env, hS.wf, hΓ₀, hwf⟩ he₁
-  exact ⟨e.wk, t₀.wk, he.wk, htd.wk, hty.wk t'⟩
+@[elab_as_elim]
+theorem Sem.prefix_elim {G₀ G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
+    {motive : {m : Nat} → Ctx ζ ℓ 0 m → Prop}
+    (hS : Sem F G E Γ) (hx : FCtx.Extends G₀ G)
+    (step : ∀ {m k : Nat} (Γ₀ : Ctx ζ ℓ 0 m) (Δ : Ctx ζ ℓ m (m + k)),
+      Sem F G₀ E Γ₀ → motive (Γ₀ ++ Δ)) :
+    motive Γ := by
+  induction hx generalizing n motive with
+  | refl => exact step (k := 0) Γ .nil hS
+  | @push G t hx ih =>
+    have hwf := hS.ctxWF
+    revert hwf
+    refine hS.ctx.push_elim ?_
+    intro m Γ₁ t' hΓ₁ _ hwf
+    have .snoc hwf _ := hwf
+    refine ih (motive := fun Γ₁ => ∀ t', motive (Γ₁.snoc t')) ⟨hS.env, hS.wf, hΓ₁, hwf⟩ ?_ t'
+    intro m k Γ₀ Δ hS₀ t'
+    exact step (k := k + 1) Γ₀ (Δ.snoc t') hS₀
 
 theorem InferSpec.extend {G₀ G : FCtx} {fe ft : FExpr}
     (hr : fe.fvarRange ≤ G₀.size) (hc : fe.data.looseBVarRange.toNat = 0) :
     FCtx.Extends G₀ G →
     InferSpec F ℓ G₀ fe ft →
     InferSpec F ℓ G fe ft := by
-  intro hx h
-  induction hx with
-  | refl => exact h
-  | push t hx ih =>
-    have := hx.size_le
-    exact ih.push t (by omega) hc
-
-theorem RedSpec.push {G : FCtx} {fe₁ fe₂ ft : FExpr} (t : FExpr)
-    (hr : fe₁.fvarRange ≤ G.size) (hc : fe₁.data.looseBVarRange.toNat = 0)
-    (hinf : InferSpec F ℓ G fe₁ ft) :
-    RedSpec F ℓ G fe₁ fe₂ →
-    RedSpec F ℓ (G.push t) fe₁ fe₂ := by
-  intro h ζ E n Γ e₁ ty hS hd hty
-  have hwf := hS.ctxWF
-  revert hwf e₁ ty hd hty
-  refine hS.ctx.push_elim ?_
-  intro b₀ Γ₀ t' hΓ₀ _ e₁ ty hd hty hwf
-  have .snoc hwf hwft := hwf
-  have hb := hΓ₀.size
-  have ⟨e', he'⟩ := hd.strengthen (by omega) hc
-  have hS₀ : Sem F G E Γ₀ := ⟨hS.env, hS.wf, hΓ₀, hwf⟩
-  have ⟨e'', _, he'', _, hty''⟩ := hinf hS₀ he'
-  have ⟨e₂, he₂, heq⟩ := h hS₀ he'' hty''
-  have hΓ : E[Γ₀.snoc t'] ⊢ ok := hwf.snoc hwft
-  have hco := FExpr.Denotes.defeq hS.wf hΓ hd he''.wk hty (hty''.wk t')
-  exact ⟨e₂.wk, he₂.wk, hco.trans (Defeq.retype hS.wf hΓ (heq.wk t') hco.right)⟩
+  intro hx h ζ E n Γ e₀ hS hd
+  revert e₀
+  refine hS.prefix_elim hx ?_
+  intro m k Γ₀ Δ hS₀ e₀ hd
+  have ⟨_, he₀⟩ := hd.strengthenN (hS₀.size ▸ hr) hc
+  have ⟨e, t, he, ht, hty⟩ := h hS₀ he₀
+  exact ⟨e.wkN k, t.wkN k, he.wkN k, ht.wkN k, hty.wkN⟩
 
 theorem RedSpec.extend {G₀ G : FCtx} {fe₁ fe₂ ft : FExpr}
     (hr : fe₁.fvarRange ≤ G₀.size) (hc : fe₁.data.looseBVarRange.toNat = 0)
@@ -257,37 +242,16 @@ theorem RedSpec.extend {G₀ G : FCtx} {fe₁ fe₂ ft : FExpr}
     FCtx.Extends G₀ G →
     RedSpec F ℓ G₀ fe₁ fe₂ →
     RedSpec F ℓ G fe₁ fe₂ := by
-  intro hx h
-  induction hx with
-  | refl => exact h
-  | push t hx ih =>
-    have := hx.size_le
-    exact ih.push t (by omega) hc (hinf.extend hr hc hx)
-
-theorem DefEqSpec.push {G : FCtx} {fe₁ fe₂ ft₁ ft₂ : FExpr} (t : FExpr)
-    (hr₁ : fe₁.fvarRange ≤ G.size) (hr₂ : fe₂.fvarRange ≤ G.size)
-    (hc₁ : fe₁.data.looseBVarRange.toNat = 0) (hc₂ : fe₂.data.looseBVarRange.toNat = 0)
-    (hinf₁ : InferSpec F ℓ G fe₁ ft₁) (hinf₂ : InferSpec F ℓ G fe₂ ft₂) :
-    DefEqSpec F ℓ G fe₁ fe₂ →
-    DefEqSpec F ℓ (G.push t) fe₁ fe₂ := by
-  intro h ζ E n Γ e₁ e₂ ty₁ ty₂ hS hd₁ hd₂ hty₁ hty₂
+  intro hx h ζ E n Γ e₁ ty hS hd hty
   have hwf := hS.ctxWF
-  revert hwf e₁ e₂ ty₁ ty₂ hd₁ hd₂ hty₁ hty₂
-  refine hS.ctx.push_elim ?_
-  intro b₀ Γ₀ t' hΓ₀ _ e₁ e₂ ty₁ ty₂ hd₁ hd₂ hty₁ hty₂ hwf
-  have .snoc hwf _ := hwf
-  have hb := hΓ₀.size
-  have ⟨u₁, hu₁⟩ := hd₁.strengthen (by omega) hc₁
-  have ⟨u₂, hu₂⟩ := hd₂.strengthen (by omega) hc₂
-  have hS₀ : Sem F G E Γ₀ := ⟨hS.env, hS.wf, hΓ₀, hwf⟩
-  have ⟨v₁, _, hv₁, _, htv₁⟩ := hinf₁ hS₀ hu₁
-  have ⟨v₂, _, hv₂, _, htv₂⟩ := hinf₂ hS₀ hu₂
-  have heq := h hS₀ hv₁ hv₂ htv₁ htv₂
-  have hΓ : E[Γ₀.snoc t'] ⊢ ok := hwf.snoc ‹_›
-  have hco₁ := FExpr.Denotes.defeq hS.wf hΓ hd₁ hv₁.wk hty₁ (htv₁.wk t')
-  have hco₂ := FExpr.Denotes.defeq hS.wf hΓ hd₂ hv₂.wk hty₂ (htv₂.wk t')
-  have hmid := Defeq.retype hS.wf hΓ (heq.wk t') hco₁.right
-  exact hco₁.trans (hmid.trans (Defeq.retype hS.wf hΓ hco₂.symm hmid.right))
+  revert hwf e₁ ty
+  refine hS.prefix_elim hx ?_
+  intro m k Γ₀ Δ hS₀ e₁ ty hd hty hwf
+  have ⟨_, he₀⟩ := hd.strengthenN (hS₀.size ▸ hr) hc
+  have ⟨_, _, he, _, ht⟩ := hinf hS₀ he₀
+  have ⟨e₂, he₂, heq⟩ := h hS₀ he ht
+  have hco := FExpr.Denotes.defeq hS.wf hwf hd (he.wkN k) hty ht.wkN
+  exact ⟨e₂.wkN k, he₂.wkN k, hco.trans (heq.wkN.retype hS.wf hwf hco.right)⟩
 
 theorem DefEqSpec.extend {G₀ G : FCtx} {fe₁ fe₂ ft₁ ft₂ : FExpr}
     (hr₁ : fe₁.fvarRange ≤ G₀.size) (hr₂ : fe₂.fvarRange ≤ G₀.size)
@@ -296,13 +260,20 @@ theorem DefEqSpec.extend {G₀ G : FCtx} {fe₁ fe₂ ft₁ ft₂ : FExpr}
     FCtx.Extends G₀ G →
     DefEqSpec F ℓ G₀ fe₁ fe₂ →
     DefEqSpec F ℓ G fe₁ fe₂ := by
-  intro hx h
-  induction hx with
-  | refl => exact h
-  | push t hx ih =>
-    have := hx.size_le
-    exact ih.push t (by omega) (by omega) hc₁ hc₂
-      (hinf₁.extend hr₁ hc₁ hx) (hinf₂.extend hr₂ hc₂ hx)
+  intro hx h ζ E n Γ e₁ e₂ ty₁ ty₂ hS hd₁ hd₂ hty₁ hty₂
+  have hwf := hS.ctxWF
+  revert hwf e₁ e₂ ty₁ ty₂
+  refine hS.prefix_elim hx ?_
+  intro m k Γ₀ Δ hS₀ e₁ e₂ ty₁ ty₂ hd₁ hd₂ hty₁ hty₂ hwf
+  have ⟨_, hu₁⟩ := hd₁.strengthenN (hS₀.size ▸ hr₁) hc₁
+  have ⟨_, hu₂⟩ := hd₂.strengthenN (hS₀.size ▸ hr₂) hc₂
+  have ⟨_, _, hv₁, _, htv₁⟩ := hinf₁ hS₀ hu₁
+  have ⟨_, _, hv₂, _, htv₂⟩ := hinf₂ hS₀ hu₂
+  have heq := h hS₀ hv₁ hv₂ htv₁ htv₂
+  have hco₁ := FExpr.Denotes.defeq hS.wf hwf hd₁ (hv₁.wkN k) hty₁ htv₁.wkN
+  have hco₂ := FExpr.Denotes.defeq hS.wf hwf hd₂ (hv₂.wkN k) hty₂ htv₂.wkN
+  have hmid := heq.wkN.retype hS.wf hwf hco₁.right
+  exact hco₁.trans (hmid.trans (hco₂.symm.retype hS.wf hwf hmid.right))
 
 theorem InferSpec.fvar {G : FCtx} {i : Nat} (hi : i < G.size) :
     InferSpec F ℓ G (.fvar i) G[i] := by

@@ -6,12 +6,57 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.FExpr
+meta import Lean.Elab.Term
 
 @[expose] public section
 
 namespace Metalean.Checker.Fast
 
 namespace FExpr
+
+open Lean Elab Term Parser.Term in
+set_option hygiene false in
+local elab "map_fexpr " fe:ident " using " mode:ident : term <= expected => do
+  let shared := mode.getId == `replace
+  let inst := mode.getId == `instL
+  let mut alts := #[]
+  for name in (← getConstInfoInduct ``FExpr).ctors do
+    let ctor := mkIdent name
+    let mut args : Array Term := #[]
+    let mut mapped : Array Term := #[]
+    let mut binds : Array (Ident × Term) := #[]
+    let mut same ← `(true)
+    for (n, ty, binder) in ← fields name do
+      let x := mkIdent n
+      args := args.push x
+      let arr := ty.isAppOf ``Array
+      let elem := if arr then ty.appArg! else ty
+      if elem.isConstOf ``FExpr then
+        if shared then
+          let y := mkIdent (n.appendAfter "'")
+          let k ← if binder then `(off + 1) else `(off)
+          binds := binds.push (y, ← if arr then `(replaceArray pre $k $x) else `(replaceCached pre $k $x))
+          same ← `($same && ptrAddrUnsafe $x == ptrAddrUnsafe $y)
+          mapped := mapped.push y
+        else if inst then
+          mapped := mapped.push (← if arr then `((← instLArray us $x)) else `((← instLCached us $x)))
+        else
+          let k ← if binder then `(under d) else `(d)
+          let f ← `(rewrite under pre level $k)
+          mapped := mapped.push (← if arr then `(Array.map $f $x) else `($f $x))
+      else if elem.isConstOf ``FLevel && !shared then
+        mapped := mapped.push (← if inst then `($x{us}) else if arr then `(Array.map level $x) else `(level $x))
+      else
+        mapped := mapped.push x
+    let mut rhs ← `($ctor $mapped*)
+    if shared then
+      rhs ← if binds.isEmpty then `(pure $fe) else `(if $same then pure $fe else pure $rhs)
+      for (y, v) in binds.reverse do
+        rhs ← `(do let $y ← ($v); ($rhs))
+    else if inst then
+      rhs ← if args == mapped then `(pure $fe) else `(do pure $rhs)
+    alts := alts.push (← `(matchAltExpr| | $ctor $args* => $rhs))
+  elabTerm (← `(match $fe:ident with $alts:matchAlt*)) expected
 
 def ReplaceCache.key (addr : USize) (off : Nat) : USize × Nat :=
   (addr, off)
@@ -30,7 +75,7 @@ unsafe def ReplaceCache.record (c : ReplaceCache) (off : Nat) (fe r : @& FExpr) 
   match c.span with
   | none => c
   | some k =>
-    if !fe.data.hasFVar ∧ fe.data.looseBVarRange.toNat ≤ off + k
+    if fe.fvarRange = 0 ∧ fe.data.looseBVarRange.toNat ≤ off + k
         ∧ fe.data.looseBVarRange.toNat < Data.maxRange then
       { c with inverse := c.inverse.insert (ReplaceCache.key (ptrAddrUnsafe r) off) fe, alive := c.alive.push r }
     else c
@@ -64,78 +109,8 @@ mutual
   return if changed then ys else xs
 
 @[specialize] unsafe def replaceCoreShared (pre : Nat → FExpr → Option FExpr) (off : Nat) (fe : @& FExpr) :
-    ReplaceM ω FExpr := do
-  match fe with
-  | .ind pos s ls ps is =>
-    let ps' ← replaceArray pre off ps
-    let is' ← replaceArray pre off is
-    if _root_.ptrEq ps ps' && _root_.ptrEq is is' then pure fe else pure (.ind pos s ls ps' is')
-  | .ctor pos s c ls ps fds recFds =>
-    let ps' ← replaceArray pre off ps
-    let fds' ← replaceArray pre off fds
-    let recFds' ← replaceArray pre off recFds
-    if _root_.ptrEq ps ps' && _root_.ptrEq fds fds' && _root_.ptrEq recFds recFds' then pure fe
-    else pure (.ctor pos s c ls ps' fds' recFds')
-  | .recr pos s ls l ps ms mins is maj =>
-    let ps' ← replaceArray pre off ps
-    let ms' ← replaceArray pre off ms
-    let mins' ← replaceArray pre off mins
-    let is' ← replaceArray pre off is
-    let maj' ← replaceCached pre off maj
-    if _root_.ptrEq ps ps' && _root_.ptrEq ms ms' && _root_.ptrEq mins mins' && _root_.ptrEq is is'
-        && _root_.ptrEq maj maj' then pure fe
-    else pure (.recr pos s ls l ps' ms' mins' is' maj')
-  | .quot pos l α r =>
-    let α' ← replaceCached pre off α
-    let r' ← replaceCached pre off r
-    if _root_.ptrEq α α' && _root_.ptrEq r r' then pure fe else pure (.quot pos l α' r')
-  | .quotMk pos l α r y =>
-    let α' ← replaceCached pre off α
-    let r' ← replaceCached pre off r
-    let y' ← replaceCached pre off y
-    if _root_.ptrEq α α' && _root_.ptrEq r r' && _root_.ptrEq y y' then pure fe
-    else pure (.quotMk pos l α' r' y')
-  | .quotLift pos l₁ l₂ α r β f h y =>
-    let α' ← replaceCached pre off α
-    let r' ← replaceCached pre off r
-    let β' ← replaceCached pre off β
-    let f' ← replaceCached pre off f
-    let h' ← replaceCached pre off h
-    let y' ← replaceCached pre off y
-    if _root_.ptrEq α α' && _root_.ptrEq r r' && _root_.ptrEq β β' && _root_.ptrEq f f'
-        && _root_.ptrEq h h' && _root_.ptrEq y y' then pure fe
-    else pure (.quotLift pos l₁ l₂ α' r' β' f' h' y')
-  | .quotInd pos l α r β f y =>
-    let α' ← replaceCached pre off α
-    let r' ← replaceCached pre off r
-    let β' ← replaceCached pre off β
-    let f' ← replaceCached pre off f
-    let y' ← replaceCached pre off y
-    if _root_.ptrEq α α' && _root_.ptrEq r r' && _root_.ptrEq β β' && _root_.ptrEq f f'
-        && _root_.ptrEq y y' then pure fe
-    else pure (.quotInd pos l α' r' β' f' y')
-  | .proj pos s idx y =>
-    let y' ← replaceCached pre off y
-    if _root_.ptrEq y y' then pure fe else pure (.proj pos s idx y')
-  | .app f y =>
-    let f' ← replaceCached pre off f
-    let y' ← replaceCached pre off y
-    if _root_.ptrEq f f' && _root_.ptrEq y y' then pure fe else pure (.app f' y')
-  | .lam t b =>
-    let t' ← replaceCached pre off t
-    let b' ← replaceCached pre (off + 1) b
-    if _root_.ptrEq t t' && _root_.ptrEq b b' then pure fe else pure (.lam t' b')
-  | .forallE t b =>
-    let t' ← replaceCached pre off t
-    let b' ← replaceCached pre (off + 1) b
-    if _root_.ptrEq t t' && _root_.ptrEq b b' then pure fe else pure (.forallE t' b')
-  | .letE t v b =>
-    let t' ← replaceCached pre off t
-    let v' ← replaceCached pre off v
-    let b' ← replaceCached pre (off + 1) b
-    if _root_.ptrEq t t' && _root_.ptrEq v v' && _root_.ptrEq b b' then pure fe
-    else pure (.letE t' v' b')
-  | _ => pure fe
+    ReplaceM ω FExpr :=
+  map_fexpr fe using replace
 
 end
 
@@ -188,48 +163,9 @@ def rewrite (under : δ → δ) (pre : δ → FExpr → Option FExpr) (level : F
 termination_by (sizeOf fe, 1)
 
 def rewriteCore (under : δ → δ) (pre : δ → FExpr → Option FExpr) (level : FLevel → FLevel)
-    (d : δ) : FExpr → FExpr
-  | .bvar i => .bvar i
-  | .fvar i => .fvar i
-  | .sort l => .sort (level l)
-  | .const pos ls => .const pos (ls.map level)
-  | .ind pos s ls ps is =>
-    .ind pos s (ls.map level)
-      (ps.map (rewrite under pre level d)) (is.map (rewrite under pre level d))
-  | .ctor pos s c ls ps fds recFds =>
-    .ctor pos s c (ls.map level)
-      (ps.map (rewrite under pre level d))
-      (fds.map (rewrite under pre level d))
-      (recFds.map (rewrite under pre level d))
-  | .recr pos s ls l ps ms mins is maj =>
-    .recr pos s (ls.map level) (level l)
-      (ps.map (rewrite under pre level d))
-      (ms.map (rewrite under pre level d))
-      (mins.map (rewrite under pre level d))
-      (is.map (rewrite under pre level d))
-      (rewrite under pre level d maj)
-  | .quot pos l α r => .quot pos (level l) (rewrite under pre level d α) (rewrite under pre level d r)
-  | .quotMk pos l α r a =>
-    .quotMk pos (level l)
-      (rewrite under pre level d α) (rewrite under pre level d r) (rewrite under pre level d a)
-  | .quotLift pos l₁ l₂ α r β f h a =>
-    .quotLift pos (level l₁) (level l₂)
-      (rewrite under pre level d α) (rewrite under pre level d r) (rewrite under pre level d β)
-      (rewrite under pre level d f) (rewrite under pre level d h) (rewrite under pre level d a)
-  | .quotInd pos l α r β f a =>
-    .quotInd pos (level l)
-      (rewrite under pre level d α) (rewrite under pre level d r) (rewrite under pre level d β)
-      (rewrite under pre level d f) (rewrite under pre level d a)
-  | .proj pos s idx a => .proj pos s idx (rewrite under pre level d a)
-  | .app f a => .app (rewrite under pre level d f) (rewrite under pre level d a)
-  | .lam t b => .lam (rewrite under pre level d t) (rewrite under pre level (under d) b)
-  | .forallE t b => .forallE (rewrite under pre level d t) (rewrite under pre level (under d) b)
-  | .letE t v b =>
-    .letE (rewrite under pre level d t) (rewrite under pre level d v)
-      (rewrite under pre level (under d) b)
-  | .natLit p num => .natLit p num
-  | .strLit P str => .strLit P str
-termination_by fe => (sizeOf fe, 0)
+    (d : δ) (fe : FExpr) : FExpr :=
+  map_fexpr fe using rewrite
+termination_by (sizeOf fe, 0)
 
 end
 
@@ -306,35 +242,8 @@ unsafe def instLCached (us : Array FLevel) (fe : @& FExpr) : InstLM ω FExpr := 
 unsafe def instLArray (us : Array FLevel) (xs : Array FExpr) : InstLM ω (Array FExpr) :=
   xs.mapM (instLCached us)
 
-unsafe def instLCoreShared (us : Array FLevel) : (@& FExpr) → InstLM ω FExpr
-  | .sort l => pure (.sort l{us})
-  | .const pos ls => pure (.const pos ls{us})
-  | .ind pos s ls ps is => do
-    pure (.ind pos s ls{us} (← instLArray us ps) (← instLArray us is))
-  | .ctor pos s c ls ps fds recFds => do
-    pure (.ctor pos s c ls{us} (← instLArray us ps) (← instLArray us fds)
-      (← instLArray us recFds))
-  | .recr pos s ls l ps ms mins is maj => do
-    pure (.recr pos s ls{us} l{us} (← instLArray us ps) (← instLArray us ms)
-      (← instLArray us mins) (← instLArray us is) (← instLCached us maj))
-  | .quot pos l α r => do
-    pure (.quot pos l{us} (← instLCached us α) (← instLCached us r))
-  | .quotMk pos l α r a => do
-    pure (.quotMk pos l{us} (← instLCached us α) (← instLCached us r) (← instLCached us a))
-  | .quotLift pos l₁ l₂ α r β f h a => do
-    pure (.quotLift pos l₁{us} l₂{us} (← instLCached us α) (← instLCached us r)
-      (← instLCached us β) (← instLCached us f) (← instLCached us h) (← instLCached us a))
-  | .quotInd pos l α r β f a => do
-    pure (.quotInd pos l{us} (← instLCached us α) (← instLCached us r)
-      (← instLCached us β) (← instLCached us f) (← instLCached us a))
-  | .proj pos s idx a => do
-    pure (.proj pos s idx (← instLCached us a))
-  | .app f a => do pure (.app (← instLCached us f) (← instLCached us a))
-  | .lam t b => do pure (.lam (← instLCached us t) (← instLCached us b))
-  | .forallE t b => do pure (.forallE (← instLCached us t) (← instLCached us b))
-  | .letE t v b => do
-    pure (.letE (← instLCached us t) (← instLCached us v) (← instLCached us b))
-  | fe => pure fe
+unsafe def instLCoreShared (us : Array FLevel) (fe : @& FExpr) : InstLM ω FExpr :=
+  map_fexpr fe using instL
 
 end
 
@@ -492,10 +401,6 @@ theorem LamBody.instAt {m : Nat} {f b : FExpr} (a : FExpr) (d : Nat) :
     rw [show d + 1 + m = d + (m + 1) by omega] at this
     exact .succ this
 
-theorem abstractAt_of_not_hasFVar (x d : Nat) {fe : FExpr} (h : fe.data.hasFVar = false) :
-    abstractAt x d fe = fe := by
-  simp [abstractAt, replace, rewrite, abstractAtStep, (hasFVar_eq_false_iff fe).mp h]
-
 theorem instL_of_not_hasLevelParam (us : Array FLevel) {fe : FExpr}
     (h : fe.data.hasLevelParam = false) :
     instL us fe = fe := by
@@ -529,7 +434,7 @@ def instFVarsStep (args : Array FExpr) (_ : Unit) (fe : FExpr) : Option FExpr :=
   | _ => none
 
 def instFVarsPre (args : Array FExpr) (_ : Nat) (fe : FExpr) : Option FExpr :=
-  if fe.data.hasFVar then instFVarsStep args () fe else some fe
+  if fe.fvarRange = 0 then some fe else instFVarsStep args () fe
 
 def instFVarsShared (args : Array FExpr) (fe : FExpr) : FExpr :=
   replace (instFVarsPre args) 0 fe

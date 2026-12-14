@@ -13,6 +13,7 @@ import Metalean.Meta.Judgement
 import Metalean.Meta.DeriveFunctor
 import Std.Tactic.BVDecide
 meta import Std.Tactic.BVDecide.Reflect
+meta import Lean.Elab.Term
 
 @[expose] public section
 
@@ -23,13 +24,10 @@ Similar to `Lean.Expr.Data`
 
 - [0..31], `hash`: hash truncated to 32 bits
 - [32..39], `approxDepth`: term depth, saturating at 255
-- [40], `hasFVar`: contains some subterm is a free variable
-- [41..42], unused: `hasExprMVar` and `hasLevelMVar` in Lean, always 0 here because no mvars
 - [43], `hasLevelParam`: some universe level mentions a parameter
 - [44..63], `looseBVarRange`: one more than largest loose de Bruijn index, saturating at
   `maxRange`
 
-`15 <<< 40` in `mkApp` is the mask for the flag 40..43
 A `looseBVarRange` of `maxRange` stands for any range of `maxRange` or more, so `binderRange` does not decrement it.
 -/
 abbrev Data := UInt64
@@ -38,10 +36,10 @@ namespace Data
 
 def maxRange : Nat := 2 ^ 20 - 1
 
-def mk (h : UInt64) (looseBVarRange : Nat) (approxDepth : UInt32) (hasFVar hasLevelParam : Bool) :
+def mk (h : UInt64) (looseBVarRange : Nat) (approxDepth : UInt32) (hasLevelParam : Bool) :
     Data :=
   h.toUInt32.toUInt64 ||| ((if approxDepth ≤ 255 then approxDepth else 255).toUInt64 <<< 32) |||
-    (hasFVar.toUInt64 <<< 40) ||| (hasLevelParam.toUInt64 <<< 43) |||
+    (hasLevelParam.toUInt64 <<< 43) |||
     ((min looseBVarRange maxRange).toUInt64 <<< 44)
 
 def hash (d : Data) : UInt64 := d.toUInt32.toUInt64
@@ -49,8 +47,6 @@ def hash (d : Data) : UInt64 := d.toUInt32.toUInt64
 def approxDepth (d : Data) : UInt32 := ((d >>> 32) &&& 255).toUInt32
 
 def looseBVarRange (d : Data) : UInt32 := (d >>> 44).toUInt32
-
-def hasFVar (d : Data) : Bool := ((d >>> 40) &&& 1) == 1
 
 def hasLevelParam (d : Data) : Bool := ((d >>> 43) &&& 1) == 1
 
@@ -61,7 +57,7 @@ def mkApp (fData aData : Data) : Data :=
   let range :=
     if fData.looseBVarRange ≤ aData.looseBVarRange then aData.looseBVarRange
     else fData.looseBVarRange
-  ((fData ||| aData) &&& ((15 : UInt64) <<< 40)) |||
+  ((fData ||| aData) &&& ((1 : UInt64) <<< 43)) |||
     (mixHash fData aData).toUInt32.toUInt64 ||| (depth.toUInt64 <<< 32) |||
     (range.toUInt64 <<< 44)
 
@@ -73,21 +69,20 @@ def mkBinder (tData bData : Data) : Data :=
   let d :=
     (if tData.approxDepth ≤ bData.approxDepth then bData.approxDepth else tData.approxDepth) + 1
   mk (mixHash d.toUInt64 (mixHash tData.hash bData.hash)) (binderRange tData bData) d
-    (tData.hasFVar || bData.hasFVar) (tData.hasLevelParam || bData.hasLevelParam)
+    (tData.hasLevelParam || bData.hasLevelParam)
 
 def mkLet (tData vData bData : Data) : Data :=
   let d := (mkApp tData vData).approxDepth
   let d := (if d ≤ bData.approxDepth then bData.approxDepth else d) + 1
   mk (mixHash d.toUInt64 (mixHash tData.hash (mixHash vData.hash bData.hash)))
     (binderRange (mkApp tData vData) bData) d
-    (tData.hasFVar || vData.hasFVar || bData.hasFVar)
     (tData.hasLevelParam || vData.hasLevelParam || bData.hasLevelParam)
 
 def levelsHash (init : UInt64) (ls : Array FLevel) : UInt64 :=
   ls.foldl (fun h l => mixHash h (Hashable.hash l)) init
 
-theorem toNat_looseBVarRange_mk (h : UInt64) (r : Nat) (dep : UInt32) (fv lp : Bool) :
-    (mk h r dep fv lp).looseBVarRange.toNat = min r maxRange := by
+theorem toNat_looseBVarRange_mk (h : UInt64) (r : Nat) (dep : UInt32) (lp : Bool) :
+    (mk h r dep lp).looseBVarRange.toNat = min r maxRange := by
   have hlt : min r maxRange < 1048576 := by
     unfold maxRange
     omega
@@ -99,17 +94,12 @@ theorem toNat_looseBVarRange_mk (h : UInt64) (r : Nat) (dep : UInt32) (fv lp : B
     rw [UInt64.lt_iff_toNat_lt, hr]
     exact hlt
   have hshift : (h.toUInt32.toUInt64 ||| (if dep ≤ 255 then dep else 255).toUInt64 <<< 32 |||
-      fv.toUInt64 <<< 40 ||| lp.toUInt64 <<< 43 ||| ru <<< 44) >>> 44 = ru := by
+      lp.toUInt64 <<< 43 ||| ru <<< 44) >>> 44 = ru := by
     bv_decide
   rw [hshift, UInt64.toNat_toUInt32, Nat.mod_eq_of_lt (by omega), hr]
 
-theorem hasFVar_mk (h : UInt64) (r : Nat) (dep : UInt32) (fv lp : Bool) :
-    (mk h r dep fv lp).hasFVar = fv := by
-  unfold mk hasFVar
-  bv_decide
-
-theorem hasLevelParam_mk (h : UInt64) (r : Nat) (dep : UInt32) (fv lp : Bool) :
-    (mk h r dep fv lp).hasLevelParam = lp := by
+theorem hasLevelParam_mk (h : UInt64) (r : Nat) (dep : UInt32) (lp : Bool) :
+    (mk h r dep lp).hasLevelParam = lp := by
   unfold mk hasLevelParam
   bv_decide
 
@@ -121,10 +111,6 @@ theorem toNat_looseBVarRange_mkApp (f a : Data) :
     bv_decide
   simp [h, apply_ite UInt32.toNat, UInt32.le_iff_toNat_le, max_def]
 
-theorem hasFVar_mkApp (f a : Data) : (mkApp f a).hasFVar = (f.hasFVar || a.hasFVar) := by
-  unfold mkApp hasFVar looseBVarRange approxDepth
-  bv_decide
-
 theorem hasLevelParam_mkApp (f a : Data) :
     (mkApp f a).hasLevelParam = (f.hasLevelParam || a.hasLevelParam) := by
   unfold mkApp hasLevelParam looseBVarRange approxDepth
@@ -134,9 +120,6 @@ theorem toNat_looseBVarRange_mkBinder (t b : Data) :
     (mkBinder t b).looseBVarRange.toNat = min (binderRange t b) maxRange :=
   toNat_looseBVarRange_mk ..
 
-theorem hasFVar_mkBinder (t b : Data) : (mkBinder t b).hasFVar = (t.hasFVar || b.hasFVar) :=
-  hasFVar_mk ..
-
 theorem hasLevelParam_mkBinder (t b : Data) :
     (mkBinder t b).hasLevelParam = (t.hasLevelParam || b.hasLevelParam) :=
   hasLevelParam_mk ..
@@ -144,10 +127,6 @@ theorem hasLevelParam_mkBinder (t b : Data) :
 theorem toNat_looseBVarRange_mkLet (t v b : Data) :
     (mkLet t v b).looseBVarRange.toNat = min (binderRange (mkApp t v) b) maxRange :=
   toNat_looseBVarRange_mk ..
-
-theorem hasFVar_mkLet (t v b : Data) :
-    (mkLet t v b).hasFVar = (t.hasFVar || v.hasFVar || b.hasFVar) :=
-  hasFVar_mk ..
 
 theorem hasLevelParam_mkLet (t v b : Data) :
     (mkLet t v b).hasLevelParam = (t.hasLevelParam || v.hasLevelParam || b.hasLevelParam) :=
@@ -214,48 +193,48 @@ inductive FExpr where
   | strLit (pos : StrPos) (str : String)
 with
   @[computed_field, simp low] data : FExpr → Data
-    | .bvar i => .mk (mixHash 7 (hash i)) (i + 1) 0 false false
-    | .fvar i => .mk (mixHash 13 (hash i)) 0 0 true false
-    | .sort l => .mk (mixHash 11 (hash l)) 0 0 false l.hasParam
+    | .bvar i => .mk (mixHash 7 (hash i)) (i + 1) 0 false
+    | .fvar i => .mk (mixHash 13 (hash i)) 0 0 false
+    | .sort l => .mk (mixHash 11 (hash l)) 0 0 l.hasParam
     | .const pos ls =>
-      .mk (mixHash 5 (Data.levelsHash (hash pos) ls)) 0 0 false (ls.any FLevel.hasParam)
+      .mk (mixHash 5 (Data.levelsHash (hash pos) ls)) 0 0 (ls.any FLevel.hasParam)
     | .ind pos s ls ps is =>
       is.foldl (fun d x => Data.mkApp d x.data) (ps.foldl (fun d x => Data.mkApp d x.data)
-        (.mk (mixHash 19 (Data.levelsHash (mixHash (hash pos) (hash s)) ls)) 0 0 false
+        (.mk (mixHash 19 (Data.levelsHash (mixHash (hash pos) (hash s)) ls)) 0 0
           (ls.any FLevel.hasParam)))
     | .ctor pos s c ls ps fds recFds =>
       recFds.foldl (fun d x => Data.mkApp d x.data) (fds.foldl (fun d x => Data.mkApp d x.data)
         (ps.foldl (fun d x => Data.mkApp d x.data)
           (.mk (mixHash 23 (Data.levelsHash (mixHash (hash pos) (mixHash (hash s) (hash c))) ls))
-            0 0 false (ls.any FLevel.hasParam))))
+            0 0 (ls.any FLevel.hasParam))))
     | .recr pos s ls l ps ms mins is maj =>
       Data.mkApp (is.foldl (fun d x => Data.mkApp d x.data) (mins.foldl (fun d x => Data.mkApp d x.data)
         (ms.foldl (fun d x => Data.mkApp d x.data) (ps.foldl (fun d x => Data.mkApp d x.data)
           (.mk (mixHash 29 (Data.levelsHash (mixHash (hash pos) (mixHash (hash s) (hash l))) ls))
-            0 0 false (ls.any FLevel.hasParam || l.hasParam)))))) maj.data
+            0 0 (ls.any FLevel.hasParam || l.hasParam)))))) maj.data
     | .quot pos l α r =>
-      Data.mkApp (Data.mkApp (.mk (mixHash 31 (mixHash (hash pos) (hash l))) 0 0 false l.hasParam)
+      Data.mkApp (Data.mkApp (.mk (mixHash 31 (mixHash (hash pos) (hash l))) 0 0 l.hasParam)
         α.data) r.data
     | .quotMk pos l α r a =>
       Data.mkApp (Data.mkApp (Data.mkApp
-        (.mk (mixHash 37 (mixHash (hash pos) (hash l))) 0 0 false l.hasParam) α.data) r.data) a.data
+        (.mk (mixHash 37 (mixHash (hash pos) (hash l))) 0 0 l.hasParam) α.data) r.data) a.data
     | .quotLift pos l₁ l₂ α r β f h a =>
       Data.mkApp (Data.mkApp (Data.mkApp (Data.mkApp (Data.mkApp (Data.mkApp
-        (.mk (mixHash 41 (mixHash (hash pos) (mixHash (hash l₁) (hash l₂)))) 0 0 false
+        (.mk (mixHash 41 (mixHash (hash pos) (mixHash (hash l₁) (hash l₂)))) 0 0
           (l₁.hasParam || l₂.hasParam)) α.data) r.data) β.data) f.data) h.data) a.data
     | .quotInd pos l α r β f a =>
       Data.mkApp (Data.mkApp (Data.mkApp (Data.mkApp (Data.mkApp
-        (.mk (mixHash 43 (mixHash (hash pos) (hash l))) 0 0 false l.hasParam) α.data) r.data)
+        (.mk (mixHash 43 (mixHash (hash pos) (hash l))) 0 0 l.hasParam) α.data) r.data)
         β.data) f.data) a.data
     | .proj pos s idx e =>
-      Data.mkApp (.mk (mixHash 47 (mixHash (hash pos) (mixHash (hash s) (hash idx)))) 0 0 false false)
+      Data.mkApp (.mk (mixHash 47 (mixHash (hash pos) (mixHash (hash s) (hash idx)))) 0 0 false)
         e.data
     | .app f a => Data.mkApp f.data a.data
     | .lam t b => Data.mkBinder t.data b.data
     | .forallE t b => Data.mkBinder t.data b.data
     | .letE t v b => Data.mkLet t.data v.data b.data
-    | .natLit _ num => .mk (mixHash 3 (hash num)) 0 0 false false
-    | .strLit _ str => .mk (mixHash 3 (hash str)) 0 0 false false
+    | .natLit _ num => .mk (mixHash 3 (hash num)) 0 0 false
+    | .strLit _ str => .mk (mixHash 3 (hash str)) 0 0 false
   @[computed_field, simp low] fvarRange : FExpr → Nat
     | .bvar _ => 0
     | .fvar i => i + 1
@@ -310,12 +289,6 @@ theorem fold_looseBVarRange_lt (d : Data) (es : Array FExpr) (k : Nat) :
   foldl_iff _ (fun a : Data => a.looseBVarRange.toNat < k) (fun e => e.data.looseBVarRange.toNat < k)
     (by simp [Data.toNat_looseBVarRange_mkApp]) d es
 
-theorem fold_hasFVar (d : Data) (es : Array FExpr) :
-    (es.foldl (fun a e => Data.mkApp a e.data) d).hasFVar = false ↔
-      d.hasFVar = false ∧ ∀ e ∈ es, e.data.hasFVar = false :=
-  foldl_iff _ (fun a : Data => a.hasFVar = false) (fun e => e.data.hasFVar = false)
-    (by simp [Data.hasFVar_mkApp]) d es
-
 theorem fold_hasLevelParam (d : Data) (es : Array FExpr) :
     (es.foldl (fun a e => Data.mkApp a e.data) d).hasLevelParam = false ↔
       d.hasLevelParam = false ∧ ∀ e ∈ es, e.data.hasLevelParam = false :=
@@ -332,22 +305,6 @@ theorem fold_fvarRange (n : Nat) (es : Array FExpr) (k : Nat) :
     es.foldl (fun a e => max a e.fvarRange) n ≤ k ↔ n ≤ k ∧ ∀ e ∈ es, e.fvarRange ≤ k :=
   foldl_iff _ (fun a => a ≤ k) (fun e => e.fvarRange ≤ k) (by simp) n es
 
-theorem fold_fvarRange_zero (n : Nat) (es : Array FExpr) :
-    es.foldl (fun a e => max a e.fvarRange) n = 0 ↔ n = 0 ∧ ∀ e ∈ es, e.fvarRange = 0 := by
-  simpa using fold_fvarRange n es 0
-
-theorem hasFVar_eq_false_iff (fe : FExpr) :
-    fe.data.hasFVar = false ↔ fe.fvarRange = 0 := by
-  induction fe using FExpr.rec
-      (motive_2 := fun es => ∀ e ∈ es, e.data.hasFVar = false ↔ e.fvarRange = 0)
-      (motive_3 := fun es => ∀ e ∈ es, e.data.hasFVar = false ↔ e.fvarRange = 0) with
-    simp_all [Data.hasFVar_mk, Data.hasFVar_mkApp, Data.hasFVar_mkBinder,
-      Data.hasFVar_mkLet, fold_hasFVar, fold_fvarRange_zero, and_assoc]
-  | cons head tail ih₁ ih₂ e he =>
-    rcases he with rfl | he
-    · exact ih₁
-    · exact ih₂ e he
-
 abbrev EqM (ω : Type) := StateRefT (Std.HashSet (USize × USize)) (ST ω)
 
 variable {ω : Type}
@@ -356,22 +313,63 @@ unsafe def eqSeen (a b : @& FExpr) : EqM ω Bool := do
   if isExclusiveUnsafe a || isExclusiveUnsafe b then return false
   modifyGet (·.containsThenInsert (ptrAddrUnsafe a, ptrAddrUnsafe b))
 
+open Lean in
+meta def fields (ctor : Name) : CoreM (Array (Name × Lean.Expr × Bool)) := do
+  let mut type := (← getConstInfoCtor ctor).type
+  let mut result := #[]
+  while let .forallE n ty body _ := type do
+    let binder := n == `b && [``lam, ``forallE, ``letE].contains ctor
+    result := result.push (n, ty, binder)
+    type := body
+  return result
+
+open Lean Elab Term Parser.Term in
+set_option hygiene false in
+local elab "eq_fexpr " a:ident b:ident : term <= expected => do
+  let mut alts := #[]
+  for name in (← getConstInfoInduct ``FExpr).ctors do
+    let ctor := mkIdent name
+    let fs ← fields name
+    let xs := fs.map fun (n, _, _) => mkIdent (n.appendAfter "₁")
+    let ys := fs.map fun (n, _, _) => mkIdent (n.appendAfter "₂")
+    let mut children := #[]
+    let mut tests := #[]
+    for (_, ty, _) in fs, x in xs, y in ys do
+      if ty.isConstOf ``FExpr then
+        children := children.push (← `(eqCached false $x $y))
+      else if ty.isAppOf ``Array && ty.appArg!.isConstOf ``FExpr then
+        children := children.push (← `(eqArray $x $y))
+      else
+        tests := tests.push (← `($x == $y))
+    if [``natLit, ``strLit].contains name then tests := tests.reverse
+    let test ← tests.foldrM (fun t r => `($t && $r)) (← `(true))
+    let mut rhs ← `(pure $test)
+    if name == ``app then
+      rhs ← `(do
+        unless ← eqCached false a₁ a₂ do return false
+        eqSpine f₁ f₂)
+    else
+      if tests.isEmpty then children := children.reverse
+      for check in children do
+        rhs ← `(do
+          unless ← ($check) do return false
+          ($rhs))
+    if !children.isEmpty then
+      rhs ← `(do
+        if !root && ($a).data.approxDepth > 4 then
+          if ← eqSeen $a $b then return true
+        ($rhs))
+    alts := alts.push (← `(matchAltExpr| | $ctor $xs*, $ctor $ys* => $rhs))
+  alts := alts.push (← `(matchAltExpr| | _, _ => pure false))
+  elabTerm (← `(match $a:ident, $b:ident with $alts:matchAlt*)) expected
+
 mutual
 
 unsafe def eqCached (root : Bool) (a b : @& FExpr) : EqM ω Bool := do
   if ptrAddrUnsafe a == ptrAddrUnsafe b then return true
   if a.data.hash != b.data.hash then return false
   if a.ctorIdx != b.ctorIdx then return false
-  match a, b with
-  | .bvar i₁, .bvar i₂ | .fvar i₁, .fvar i₂ => return i₁ == i₂
-  | .natLit p₁ n₁, .natLit p₂ n₂ => return n₁ == n₂ && p₁ == p₂
-  | .strLit p₁ s₁, .strLit p₂ s₂ => return s₁ == s₂ && p₁ == p₂
-  | .sort l₁, .sort l₂ => return l₁ == l₂
-  | .const p₁ ls₁, .const p₂ ls₂ => return p₁ == p₂ && ls₁ == ls₂
-  | _, _ => pure ()
-  if !root && a.data.approxDepth > 4 then
-    if ← eqSeen a b then return true
-  eqCore a b
+  eq_fexpr a b
 
 unsafe def eqArrayFrom (xs ys : @& Array FExpr) : Nat → EqM ω Bool
   | 0 => pure true
@@ -383,39 +381,6 @@ unsafe def eqArray (xs ys : @& Array FExpr) : EqM ω Bool := do
   if ptrAddrUnsafe xs == ptrAddrUnsafe ys then return true
   unless xs.size == ys.size do return false
   eqArrayFrom xs ys xs.size
-
-unsafe def eqCore : (@& FExpr) → (@& FExpr) → EqM ω Bool
-  | .ind p₁ s₁ ls₁ ps₁ is₁, .ind p₂ s₂ ls₂ ps₂ is₂ => do
-    pure ((← eqArray is₁ is₂) && (← eqArray ps₁ ps₂) && p₁ == p₂ && s₁ == s₂ && ls₁ == ls₂)
-  | .ctor p₁ s₁ c₁ ls₁ ps₁ fds₁ rs₁, .ctor p₂ s₂ c₂ ls₂ ps₂ fds₂ rs₂ => do
-    pure ((← eqArray rs₁ rs₂) && (← eqArray fds₁ fds₂) && (← eqArray ps₁ ps₂) &&
-      p₁ == p₂ && s₁ == s₂ && c₁ == c₂ && ls₁ == ls₂)
-  | .recr p₁ s₁ ls₁ l₁ ps₁ ms₁ mins₁ is₁ maj₁, .recr p₂ s₂ ls₂ l₂ ps₂ ms₂ mins₂ is₂ maj₂ => do
-    pure ((← eqCached false maj₁ maj₂) && (← eqArray is₁ is₂) && (← eqArray mins₁ mins₂) &&
-      (← eqArray ms₁ ms₂) && (← eqArray ps₁ ps₂) &&
-      p₁ == p₂ && s₁ == s₂ && ls₁ == ls₂ && l₁ == l₂)
-  | .quot p₁ l₁ α₁ r₁, .quot p₂ l₂ α₂ r₂ => do
-    pure ((← eqCached false r₁ r₂) && (← eqCached false α₁ α₂) && p₁ == p₂ && l₁ == l₂)
-  | .quotMk p₁ l₁ α₁ r₁ a₁, .quotMk p₂ l₂ α₂ r₂ a₂ => do
-    pure ((← eqCached false a₁ a₂) && (← eqCached false r₁ r₂) && (← eqCached false α₁ α₂) &&
-      p₁ == p₂ && l₁ == l₂)
-  | .quotLift p₁ u₁ v₁ α₁ r₁ β₁ f₁ h₁ a₁, .quotLift p₂ u₂ v₂ α₂ r₂ β₂ f₂ h₂ a₂ => do
-    pure ((← eqCached false a₁ a₂) && (← eqCached false h₁ h₂) && (← eqCached false f₁ f₂) &&
-      (← eqCached false β₁ β₂) && (← eqCached false r₁ r₂) && (← eqCached false α₁ α₂) &&
-      p₁ == p₂ && u₁ == u₂ && v₁ == v₂)
-  | .quotInd p₁ l₁ α₁ r₁ β₁ f₁ a₁, .quotInd p₂ l₂ α₂ r₂ β₂ f₂ a₂ => do
-    pure ((← eqCached false a₁ a₂) && (← eqCached false f₁ f₂) && (← eqCached false β₁ β₂) &&
-      (← eqCached false r₁ r₂) && (← eqCached false α₁ α₂) && p₁ == p₂ && l₁ == l₂)
-  | .proj p₁ s₁ i₁ e₁, .proj p₂ s₂ i₂ e₂ => do
-    pure ((← eqCached false e₁ e₂) && p₁ == p₂ && s₁ == s₂ && i₁ == i₂)
-  | .app f₁ a₁, .app f₂ a₂ => do
-    unless ← eqCached false a₁ a₂ do return false
-    eqSpine f₁ f₂
-  | .lam t₁ b₁, .lam t₂ b₂ | .forallE t₁ b₁, .forallE t₂ b₂ => do
-    pure ((← eqCached false t₁ t₂) && (← eqCached false b₁ b₂))
-  | .letE t₁ v₁ b₁, .letE t₂ v₂ b₂ => do
-    pure ((← eqCached false t₁ t₂) && (← eqCached false v₁ v₂) && (← eqCached false b₁ b₂))
-  | _, _ => pure false
 
 unsafe def eqSpine : (@& FExpr) → (@& FExpr) → EqM ω Bool
   | e₁@(.app f₁ a₁), e₂@(.app f₂ a₂) => do

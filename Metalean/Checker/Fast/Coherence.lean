@@ -215,15 +215,6 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     · rw [← heq]
       exact he₁
     · exact Defeq.retype hE hΔ hT he₁
-  | sort hl =>
-    have .sort hl₂ := h₂
-    obtain rfl := hl.unique hl₂
-    exact he₁
-  | const hls hη hls' =>
-    have .const _ hη₂ hls'₂ := h₂
-    cases hη.symm.trans hη₂
-    obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
-    exact he₁
   | proj hstruct hη hs hidx _ ihe =>
     have .proj hstruct₂ hη₂ hs₂ hidx₂ he₂d := h₂
     cases hη.symm.trans hη₂
@@ -231,10 +222,6 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     simp only [Inductive.IsStructure.projTerm_subst] at he₁ he₂ ⊢
     exact Inductive.IsStructure.projTerm_congr_defeq hstruct hstruct₂ _ _
       (hidx.trans hidx₂.symm) hE hΔ he₁ he₂ fun ht₁ ht₂ => ihe he₂d hΔ hσ ht₁ ht₂
-  | app _ _ ihf iha =>
-    have .app hf₂ ha₂ := h₂
-    exact EqWhenTyped.app hE hΔ (fun {_ _} => ihf hf₂ hΔ hσ)
-      (fun {_ _} => iha ha₂ hΔ hσ) he₁ he₂
   | lam _ _ iht ihb =>
     have .lam ht₂d hb₂d := h₂
     have ⟨_, ht₁@⟨_, ht₁'⟩, hb₁', hchain₁⟩ := he₁.lam_inv
@@ -271,76 +258,19 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     rw [Expr.inst_subst_lift] at hz₁ hz₂
     have hchain := hz₁.trans (hb.trans (Defeq.retype hE hΔ hz₂.symm hb.right))
     exact Defeq.retype hE hΔ hchain he₁
-  | natLit hNat =>
-    have .natLit hNat₂ := h₂
-    cases hNat.symm.trans hNat₂
-    simp only [Expr.natLit_subst] at he₁ ⊢
-    exact he₁
-  | strLit hNat hList hChar hOfNat hString =>
-    have .strLit hNat₂ hList₂ hChar₂ hOfNat₂ hString₂ := h₂
-    cases hNat.symm.trans hNat₂
-    cases hList.symm.trans hList₂
-    cases hChar.symm.trans hChar₂
-    cases hOfNat.symm.trans hOfNat₂
-    cases hString.symm.trans hString₂
+  | sort | const | natLit | strLit =>
+    cases h₂
+    align_denotations
     simpa using he₁
-  | ind hls hps his hη hs hls' _ _ ihps ihis =>
-    have .ind _ _ _ hη₂ hs₂ hls'₂ hps₂d his₂d := h₂
-    cases hη.symm.trans hη₂
-    obtain rfl := Fin.ext (hs.trans hs₂.symm)
-    obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
-    exact EqWhenTyped.ind hE hΔ (fun p {_ _} => ihps p (hps₂d p) hΔ hσ)
-      (fun i {_ _} => ihis i (his₂d i) hΔ hσ) he₁ he₂
-  | ctor hls hps hfds hrecFds hη hs hc hls' _ _ _ ihps ihfds ihrecFds =>
-    have .ctor _ _ _ _ hη₂ hs₂ hc₂ hls'₂ hps₂d hfds₂d hrecFds₂d := h₂
-    cases hη.symm.trans hη₂
-    obtain rfl := Fin.ext (hs.trans hs₂.symm)
-    obtain rfl := Fin.ext (hc.trans hc₂.symm)
-    obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
-    exact EqWhenTyped.ctor hE hΔ (fun p {_ _} => ihps p (hps₂d p) hΔ hσ)
-      (fun f {_ _} => ihfds f (hfds₂d f) hΔ hσ)
-      (fun r {_ _} => ihrecFds r (hrecFds₂d r) hΔ hσ) he₁ he₂
-  | recr hls hps hms hmins his hη hs hls' hl _ _ _ _ _ ihps ihms ihmins ihis ihmaj =>
-    have .recr _ _ _ _ _ hη₂ hs₂ hls'₂ hl₂ hps₂d hms₂d hmins₂d his₂d hmaj₂d := h₂
-    cases hη.symm.trans hη₂
-    obtain rfl := Fin.ext (hs.trans hs₂.symm)
-    obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
-    obtain rfl := hl.unique hl₂
-    exact EqWhenTyped.recr hE hΔ (fun p {_ _} => ihps p (hps₂d p) hΔ hσ)
-      (fun t {_ _} => ihms t (hms₂d t) hΔ hσ)
-      (fun t c {_ _} => ihmins t c (hmins₂d t c) hΔ hσ)
-      (fun i {_ _} => ihis i (his₂d i) hΔ hσ)
-      (fun {_ _} => ihmaj hmaj₂d hΔ hσ) he₁ he₂
-  | quot hη hl _ _ ihα ihr =>
-    have .quot hη₂ hl₂ hα₂ hr₂ := h₂
-    cases hη.symm.trans hη₂
-    obtain rfl := hl.unique hl₂
-    exact EqWhenTyped.quot hE hΔ
-      (fun {_ _} => ihα hα₂ hΔ hσ) (fun {_ _} => ihr hr₂ hΔ hσ) he₁ he₂
-  | quotMk hη hl _ _ _ ihα ihr iha =>
-    have .quotMk hη₂ hl₂ hα₂ hr₂ ha₂ := h₂
-    cases hη.symm.trans hη₂
-    obtain rfl := hl.unique hl₂
-    exact EqWhenTyped.quotMk hE hΔ
-      (fun {_ _} => ihα hα₂ hΔ hσ) (fun {_ _} => ihr hr₂ hΔ hσ)
-      (fun {_ _} => iha ha₂ hΔ hσ) he₁ he₂
-  | quotLift hη hl₁ hl₂ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
-    have .quotLift hη₂ hl₁' hl₂' hα₂ hr₂ hβ₂ hf₂ hh₂ ha₂ := h₂
-    cases hη.symm.trans hη₂
-    obtain rfl := hl₁.unique hl₁'
-    obtain rfl := hl₂.unique hl₂'
-    exact EqWhenTyped.quotLift hE hΔ
-      (fun {_ _} => ihα hα₂ hΔ hσ) (fun {_ _} => ihr hr₂ hΔ hσ)
-      (fun {_ _} => ihβ hβ₂ hΔ hσ) (fun {_ _} => ihf hf₂ hΔ hσ)
-      (fun {_ _} => ihh hh₂ hΔ hσ) (fun {_ _} => iha ha₂ hΔ hσ) he₁ he₂
-  | quotInd hη hl _ _ _ _ _ ihα ihr ihβ ihf iha =>
-    have .quotInd hη₂ hl₂ hα₂ hr₂ hβ₂ hf₂ ha₂ := h₂
-    cases hη.symm.trans hη₂
-    obtain rfl := hl.unique hl₂
-    exact EqWhenTyped.quotInd hE hΔ
-      (fun {_ _} => ihα hα₂ hΔ hσ) (fun {_ _} => ihr hr₂ hΔ hσ)
-      (fun {_ _} => ihβ hβ₂ hΔ hσ) (fun {_ _} => ihf hf₂ hΔ hσ)
-      (fun {_ _} => iha ha₂ hΔ hσ) he₁ he₂
+  | _ =>
+    cases h₂
+    align_denotations
+    refine (show EqWhenTyped E.2 Δ _ _ from ?_) he₁ he₂
+    simp only [Expr.subst]
+    apply_assumption only [EqWhenTyped.app hE hΔ, EqWhenTyped.ind hE hΔ, EqWhenTyped.ctor hE hΔ,
+      EqWhenTyped.recr hE hΔ, EqWhenTyped.quot hE hΔ, EqWhenTyped.quotMk hE hΔ,
+      EqWhenTyped.quotLift hE hΔ, EqWhenTyped.quotInd hE hΔ] <;>
+      unfold EqWhenTyped <;> intros <;> apply_assumption only [*] <;> solve_by_elim
 
 theorem FExpr.Denotes.defeq {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     {e₁ e₂ t₁ t₂ : Expr E.1 ℓ n} {Γ : Ctx E.1 ℓ 0 n} :

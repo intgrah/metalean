@@ -120,14 +120,13 @@ def checkQuot (eqPos : Nat) :
   match hfe : F[eqPos]? with
   | some (.inductive ι I) => do
     let ⟨hι⟩ ← guardProofOr (ι = Eq.sig) (Failure.reject .eqShape)
-    let ⟨hI⟩ ← guardProofOr (I = FEq.raw) (Failure.reject .eqShape)
+    let ⟨hI⟩ ← guardProofOr (I.toFInductive = FEq.raw) (Failure.reject .eqShape)
     let hex : EntryWF F (.quot eqPos) := fun {_} hF => by
       obtain rfl : ι = Eq.sig := hι
       have ⟨η, hη, _⟩ := hF.get hfe
       exact ⟨.quot η, .quot hη⟩
     pure ⟨⟨hex⟩, ⟨fun {ζ E _} hF _ hd => by
       obtain rfl : ι = Eq.sig := hι
-      obtain rfl : I = FEq.raw := hI
       have .quot (η := η) hη := hd
       have ⟨η', hη', hden⟩ := hF.get hfe
       have hη'' : ζ.lookup eqPos = some ⟨Sig.inductive Eq.sig, η'⟩ := hη'
@@ -136,23 +135,16 @@ def checkQuot (eqPos : Nat) :
       have hentry'' : E.get (sig := Sig.inductive Eq.sig) η' = Entry.inductive I' := hentry'
       refine ⟨_, .quot hη, .quot ?_⟩
       rw [hentry'']
+      rw [hI] at hI'
       exact hI'.unique FEq.denotes FEq.noProj⟩⟩
   | _ => throw (Failure.reject .eqShape)
 
-def checkInductiveEntry (ι : IndSig) (I : FInductive) :
+def checkInductiveEntry (ι : IndSig) (I : FBlock ι) :
     CheckM F ι.nlevels (PLift (EntryWFSpec F (.inductive ι I))) := do
   let ⟨h⟩ ← checkInductive F hints accel ι I
   pure ⟨fun {_ E _} hF hE hd => by
     obtain ⟨I', hI', rfl⟩ := hd.inductive_inv
     have ⟨_, hI, hwf⟩ := h hF hE hI'
     exact ⟨_, .inductive hI, .inductive hwf⟩⟩
-
-def inferOrdLevels (ι : IndSig) (pre : FInductive FExpr) :
-    CheckM F ι.nlevels ((s : Fin pre.ctors.size) → (c : Fin pre.ctors[s].size) →
-      Fin pre.ctors[s][c].ordinary.size → FLevel) :=
-  Fin.mapM fun s => Fin.mapM fun c => Fin.mapM fun f => do
-    let r ← inferSortedLevel F ι.nlevels hints accel
-      (pre.params ++ pre.ctors[s][c].ordinary.extract 0 f.val) pre.ctors[s][c].ordinary[f]
-    pure r.val
 
 end Metalean.Checker.Fast

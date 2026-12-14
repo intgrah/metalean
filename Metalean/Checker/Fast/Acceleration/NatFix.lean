@@ -17,10 +17,27 @@ open Frontend (Failure Table)
 
 namespace NatFix
 
-accel_constants Consts extends toFuel : Fuel.Consts, toEqNatConsts : Decide.EqNatConsts,
-    toEqBoolConsts : Decide.EqBoolConsts
-  [PSigma, PSigma.casesOn, WellFounded.Nat.fix.go, WellFounded.Nat.eager,
-    Nat.lt_of_lt_of_le, Nat.le_of_lt_succ] resolving [instDecidableEqNat, Bool, instDecidableEqBool]
+structure Consts extends toFuel : Fuel.Consts, Decide.EqNatConsts, Decide.EqBoolConsts where
+  protected PSigma : ℕ
+  protected «PSigma.casesOn» : ℕ
+  protected «WellFounded.Nat.fix.go» : ℕ
+  protected «WellFounded.Nat.eager» : ℕ
+  protected «Nat.lt_of_lt_of_le» : ℕ
+  protected «Nat.le_of_lt_succ» : ℕ
+
+def Consts.resolve (t : Table) : Except Failure Consts := do
+  pure {
+    toFuel := ← Fuel.Consts.resolve t
+    instDecidableEqNat := ← t.const ``instDecidableEqNat
+    Bool := ← t.ind ``Bool
+    instDecidableEqBool := ← t.const ``instDecidableEqBool
+    PSigma := ← t.ind ``PSigma
+    «PSigma.casesOn» := ← t.const ``PSigma.casesOn
+    «WellFounded.Nat.fix.go» := ← t.const ``WellFounded.Nat.fix.go
+    «WellFounded.Nat.eager» := ← t.const ``WellFounded.Nat.eager
+    «Nat.lt_of_lt_of_le» := ← t.const ``Nat.lt_of_lt_of_le
+    «Nat.le_of_lt_succ» := ← t.const ``Nat.le_of_lt_succ
+  }
 
 instance : CoeOut Consts Fuel.Consts := ⟨Consts.toFuel⟩
 
@@ -34,9 +51,8 @@ namespace FExpr
 
 variable (C : NatFix.Consts)
 
-accel_builder PSigma.mk in C (α β a b)
-accel_builder WellFounded.Nat.fix.go in C (α motive h F fuel x hx)
-accel_builder WellFounded.Nat.eager in C (n)
+@[fexpr_unfold] protected def WellFounded.Nat.eager (n : FExpr) : FExpr :=
+  .app (.const C.«WellFounded.Nat.eager» #[]) n
 
 end FExpr
 
@@ -54,7 +70,8 @@ def sig := accel_expr% C (Σℕ)
 
 @[fexpr_unfold]
 def pair (m n : FExpr) : FExpr :=
-  FExpr.PSigma.mk C (nat C.Nat) (.lam (nat C.Nat) (nat C.Nat)) m n
+  .ctor C.PSigma 0 0 #[.succ .zero, .succ .zero]
+    #[nat C.Nat, .lam (nat C.Nat) (nat C.Nat)] #[m, n] #[]
 
 @[fexpr_unfold]
 def measure := accel_expr% C (μ₀)
@@ -80,7 +97,8 @@ def funTy := accel_expr% C StepFn
 
 @[fexpr_unfold]
 def go (G fuel x h : FExpr) : FExpr :=
-  FExpr.WellFounded.Nat.fix.go C (sig C) (.lam (sig C) (nat C.Nat)) (measure C) G fuel x h
+  .appList (.const C.«WellFounded.Nat.fix.go» #[.succ .zero, .succ .zero])
+    [sig C, .lam (sig C) (nat C.Nat), measure C, G, fuel, x, h]
 
 /-- `dite P d (fun _ => x) (fun _ => y)` at `Nat` -/
 @[fexpr_unfold]
@@ -92,38 +110,6 @@ def cdite (P d x y : FExpr) : FExpr :=
 def ifTrue (t x y : FExpr) : FExpr :=
   cdite C (FExpr.Eq C (bool C.Bool) t (boolLit C.Bool true))
     (FExpr.instDecidableEqBool C t (boolLit C.Bool true)) x y
-
-/-- `fun m n R => G ⟨m, n⟩ R` -/
-@[fexpr_unfold]
-def stepLam (G : FExpr) : FExpr :=
-  .lam (nat C.Nat) (.lam (nat C.Nat) (.lam (recTy C (pair C (.bvar 2) (.bvar 1)))
-    (.appList G [pair C (.bvar 2) (.bvar 1), .bvar 0])))
-
-@[fexpr_unfold]
-def stepTy := accel_expr% C
-  (∀ m n : Nat, (∀ y : Σℕ, μ₀ y < μ₀ ⟨m, n⟩ → Nat) → Nat)
-
-@[fexpr_unfold]
-def fuelTy := accel_expr% C (∀ m : Nat, Nat → m < WellFounded.Nat.eager m.succ → Nat)
-
-/-- `fun m n _ => op m n` -/
-@[fexpr_unfold]
-def opLam (pos : Nat) : FExpr :=
-  .lam (nat C.Nat) (.lam (nat C.Nat)
-    (.lam (lt C (.bvar 1) (FExpr.WellFounded.Nat.eager C (succ C.Nat (.bvar 1))))
-      (op₂ pos (.bvar 2) (.bvar 1))))
-
-/-- `fun m n π => go G (eager (m + 1)) ⟨m, n⟩ π` -/
-@[fexpr_unfold]
-def goLam (G : FExpr) : FExpr :=
-  .lam (nat C.Nat) (.lam (nat C.Nat)
-    (.lam (lt C (.bvar 1) (FExpr.WellFounded.Nat.eager C (succ C.Nat (.bvar 1))))
-      (go C G (FExpr.WellFounded.Nat.eager C (succ C.Nat (.bvar 2)))
-        (pair C (.bvar 2) (.bvar 1)) (.bvar 0))))
-
-@[fexpr_unfold]
-def app₃ (f a b c : FExpr) : FExpr :=
-  .appList f [a, b, c]
 
 recursion_rules C
   (fun (G : StepFn) (k : Nat) (x : Σℕ) (hx : μ₀ x < k.succ) =>
@@ -166,62 +152,69 @@ def decEqBoolType := accel_rule% C (fun a b : Bool => instDecidableEqBool a b)
 
 def trueType := accel_rule% C true
 
-def stepBeta : Schema :=
-  schema% (G : funTy C) (m : nat C.Nat) (n : nat C.Nat) (R : recTy C (pair C m n)) ⊢
-    app₃ (stepLam C G) m n R ≡ (.appList G [pair C m n, R]) : nat C.Nat
-
-def stepCongr : Schema :=
-  schema% (f : stepTy C) (m : nat C.Nat) (n : nat C.Nat) (R : recTy C (pair C m n)) ⊢
-    app₃ f m n R : nat C.Nat
-
-def goLamBeta : Schema :=
-  schema% (G : funTy C) (m : nat C.Nat) (n : nat C.Nat)
-      (π : lt C m (FExpr.WellFounded.Nat.eager C (succ C.Nat m))) ⊢
-    app₃ (goLam C G) m n π ≡
-      go C G (FExpr.WellFounded.Nat.eager C (succ C.Nat m)) (pair C m n) π :
-    nat C.Nat
-
-def fuelCongr : Schema :=
-  schema% (f : fuelTy C) (m : nat C.Nat) (n : nat C.Nat)
-      (π : lt C m (FExpr.WellFounded.Nat.eager C (succ C.Nat m))) ⊢
-    app₃ f m n π : nat C.Nat
-
-def opLamBeta (pos : Nat) : Schema :=
-  schema% (m : nat C.Nat) (n : nat C.Nat)
-      (π : lt C m (FExpr.WellFounded.Nat.eager C (succ C.Nat m))) ⊢
-    app₃ (opLam C pos) m n π ≡ op₂ pos m n : nat C.Nat
-
 def funType (G : FExpr) : Schema :=
   schema% ⊢ G : funTy C
 
 def unfold (pos : Nat) (G : FExpr) : Schema :=
-  schema% ⊢ opLam C pos ≡ goLam C G : fuelTy C
-
-def step (G B : FExpr) : Schema :=
-  schema% ⊢ stepLam C G ≡ B : stepTy C
+  schema% (m : nat C.Nat) (n : nat C.Nat)
+      (π : lt C m (FExpr.WellFounded.Nat.eager C (succ C.Nat m))) ⊢
+    op₂ pos m n ≡ go C G (FExpr.WellFounded.Nat.eager C (succ C.Nat m)) (pair C m n) π : nat C.Nat
 
 variable (hints : PArray Export.Hints)
 
-schema_bundle Spec check [C] (beq : Nat)
-  [goStep C, recursionType C, recursionBeta C, recProofType C, goCongr C, pairCongr C,
-    ltCongr C, ltMeasure C, eagerUnfold C beq, eagerCongr C, cditeCongr C, constLamType C,
-    constBeta C, notType C, eqNatType C, eqBoolType C, decEqBoolType C, trueType C, stepBeta C,
-    stepCongr C, goLamBeta C, fuelCongr C]
+structure Spec (beq : Nat) : Prop where
+  goStep : Schema.Spec F (goStep C)
+  recursionType : Schema.Spec F (recursionType C)
+  recursionBeta : Schema.Spec F (recursionBeta C)
+  recProofType : Schema.Spec F (recProofType C)
+  goCongr : Schema.Spec F (goCongr C)
+  pairCongr : Schema.Spec F (pairCongr C)
+  ltCongr : Schema.Spec F (ltCongr C)
+  ltMeasure : Schema.Spec F (ltMeasure C)
+  eagerUnfold : Schema.Spec F (eagerUnfold C beq)
+  eagerCongr : Schema.Spec F (eagerCongr C)
+  cditeCongr : Schema.Spec F (cditeCongr C)
+  constLamType : Schema.Spec F (constLamType C)
+  constBeta : Schema.Spec F (constBeta C)
+  notType : Schema.Spec F (notType C)
+  eqNatType : Schema.Spec F (eqNatType C)
+  eqBoolType : Schema.Spec F (eqBoolType C)
+  decEqBoolType : Schema.Spec F (decEqBoolType C)
+  trueType : Schema.Spec F (trueType C)
 
-schema_bundle FixSpec checkFix [C] (pos : Nat) (G : FExpr) (B : FExpr)
-  [funType C G, unfold C pos G, opLamBeta C pos, step C G B]
+def check (beq : Nat) : EIO Failure (PLift (Spec F C beq)) := do
+  let test := Schema.check F hints
+  pure ⟨(← test (goStep C)).down, (← test (recursionType C)).down,
+    (← test (recursionBeta C)).down, (← test (recProofType C)).down,
+    (← test (goCongr C)).down, (← test (pairCongr C)).down,
+    (← test (ltCongr C)).down, (← test (ltMeasure C)).down,
+    (← test (eagerUnfold C beq)).down, (← test (eagerCongr C)).down,
+    (← test (cditeCongr C)).down, (← test (constLamType C)).down,
+    (← test (constBeta C)).down, (← test (notType C)).down,
+    (← test (eqNatType C)).down, (← test (eqBoolType C)).down,
+    (← test (decEqBoolType C)).down, (← test (trueType C)).down⟩
+
+structure FixSpec (pos : Nat) (G : FExpr) : Prop where
+  funType : Schema.Spec F (funType C G)
+  unfold : Schema.Spec F (unfold C pos G)
+
+def checkFix (pos : Nat) (G : FExpr) : EIO Failure (PLift (FixSpec F C pos G)) := do
+  let ⟨ht⟩ ← Schema.check F hints (funType C G)
+  let ⟨hu⟩ ← Schema.check F hints (unfold C pos G)
+  pure ⟨ht, hu⟩
 
 variable {ζ : Sigs} (E : Env ζ)
 
-/-- `B` computes `f` on literals when `R` computes `f` on pairs of smaller measure -/
-def BodyEval (B : FExpr) (f : Nat → Nat → Nat) : Prop :=
+def BodyEval (G : FExpr) (f : Nat → Nat → Nat) : Prop :=
+  FEq E G G (funTy C) →
   ∀ a b R,
   FEq E R R (recTy C (pair C (.natLit C.Nat a) (.natLit C.Nat b))) →
   (∀ ⦃y hy : FExpr⦄ ⦃a' b' : Nat⦄, a' < a →
     FEq E y (pair C (.natLit C.Nat a') (.natLit C.Nat b')) (sig C) →
     FEq E hy hy (lt C (μ C y) (μ C (pair C (.natLit C.Nat a) (.natLit C.Nat b)))) →
     FEq E (.appList R [y, hy]) (.natLit C.Nat (f a' b')) (nat C.Nat)) →
-  FEq E (app₃ B (.natLit C.Nat a) (.natLit C.Nat b) R) (.natLit C.Nat (f a b)) (nat C.Nat)
+  FEq E (.appList G [pair C (.natLit C.Nat a) (.natLit C.Nat b), R])
+    (.natLit C.Nat (f a b)) (nat C.Nat)
 
 section
 
@@ -299,8 +292,8 @@ theorem Spec.goSucc {G x q : FExpr} (hg : FEq E G G (funTy C)) (hx : FEq E x x (
   exact ⟨_, hs.conv hlt', c₂.trans c₃⟩
 
 include h hF hE hn in
-theorem Spec.goEval {G B : FExpr} {f : Nat → Nat → Nat} (hg : FEq E G G (funTy C))
-    (hstep : FEq E (stepLam C G) B (stepTy C)) (hbody : BodyEval C E B f)
+theorem Spec.goEval {G : FExpr} {f : Nat → Nat → Nat} (hg : FEq E G G (funTy C))
+    (hbody : BodyEval C E G f)
     (k a b : Nat) (q : FExpr) (hak : a < k)
     (hq : FEq E q q (lt C (μ C (pair C (.natLit C.Nat a) (.natLit C.Nat b))) (.natLit C.Nat k))) :
     FEq E (go C G (.natLit C.Nat k) (pair C (.natLit C.Nat a) (.natLit C.Nat b)) q) (.natLit C.Nat (f a b))
@@ -312,12 +305,10 @@ theorem Spec.goEval {G B : FExpr} {f : Nat → Nat → Nat} (hg : FEq E G G (fun
     have hb := FEq.natLit hF hn b
     apply_schema hp := h.pairCongr using ha, hb
     have ⟨R, hr, c₁, hrec⟩ := h.goSucc hF hE hn hg hp k hq
-    apply_schema c₂ := h.stepBeta using hg, ha, hb, hr
-    apply_schema c₃ := h.stepCongr using hstep, ha, hb, hr
-    have c₄ := hbody a b R hr fun y r a' b' ha' hy hr =>
+    have c₂ := hbody hg a b R hr fun y r a' b' ha' hy hr =>
       have ⟨s, hs, c⟩ := hrec hy hr
       c.trans (ih a' b' s (Nat.lt_of_lt_of_le ha' (Nat.le_of_lt_succ hak)) hs)
-    exact c₁.trans (c₂.symm.trans (c₃.trans c₄))
+    exact c₁.trans c₂
 
 variable (hf : Fuel.Spec F C) (hdb : Decide.DecEqBool F C)
   (hbeq : OpSpec F Nat.beq (C.Nat, C.Nat, C.Bool) beq)
@@ -332,8 +323,8 @@ theorem Spec.eagerLit (k : Nat) :
   exact c.trans (h.ifTrueEval hF hE hdb hβ hk hk)
 
 include h hf hF hE hn hdb hbeq in
-theorem Spec.fixEval {pos : Nat} {G B : FExpr} {f : Nat → Nat → Nat}
-    (hfix : FixSpec F C pos G B) (hbody : BodyEval C E B f) (a b : Nat) :
+theorem Spec.fixEval {pos : Nat} {G : FExpr} {f : Nat → Nat → Nat}
+    (hfix : FixSpec F C pos G) (hbody : BodyEval C E G f) (a b : Nat) :
     FEq E (op₂ pos (.natLit C.Nat a) (.natLit C.Nat b)) (.natLit C.Nat (f a b)) (nat C.Nat) := by
   have ha := FEq.natLit hF hn a
   have hb := FEq.natLit hF hn b
@@ -345,16 +336,15 @@ theorem Spec.fixEval {pos : Nat} {G B : FExpr} {f : Nat → Nat → Nat}
   apply_schema hlt₁ := hf.ltCongr using ha, hsa.trans hs.symm
   have hπ := hπ₀.conv hlt₁
   apply_schema hp := h.pairCongr using ha, hb
-  apply_schema c₁ := hfix.opLamBeta using ha, hb, hπ
-  apply_schema c₂ := h.fuelCongr using Schema.Spec.closed hfix.unfold hF hE, ha, hb, hπ
-  apply_schema c₃ := h.goLamBeta using hg, ha, hb, hπ
+  have hG := hg.instFVars
+  apply_schema c₁ := hfix.unfold using ha, hb, hπ unfolding hG
   apply_schema hm := h.ltMeasure using ha, hb, hs.left
   have hπ' := hπ.conv hm.symm
-  apply_schema c₄ := h.goCongr using hg, hs, hp, hπ'
+  apply_schema c₂ := h.goCongr using hg, hs, hp, hπ'
   apply_schema hlt₂ := h.ltCongr using hp, hs
-  have c₅ := h.goEval hF hE hn hg (Schema.Spec.closed hfix.step hF hE) hbody (a + 1) a b _
+  have c₃ := h.goEval hF hE hn hg hbody (a + 1) a b _
     (Nat.lt_succ_self a) (hπ'.conv hlt₂)
-  exact c₁.symm.trans (c₂.trans (c₃.trans (c₄.trans c₅)))
+  exact c₁.trans (c₂.trans c₃)
 
 end
 

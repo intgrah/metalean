@@ -17,8 +17,14 @@ open Frontend (Failure Table)
 
 namespace Fuel
 
-accel_constants Consts extends toLeConsts : Decide.LeConsts
-  [Nat.sub, Nat.lt_succ_self, Nat.div_rec_fuel_lemma] resolving []
+structure Consts extends Decide.LeConsts where
+  protected «Nat.sub» : ℕ
+  protected «Nat.lt_succ_self» : ℕ
+  protected «Nat.div_rec_fuel_lemma» : ℕ
+
+def Consts.resolve (t : Table) : Except Failure Consts := do
+  pure ⟨← Decide.LeConsts.resolve t, ← t.const ``Nat.sub, ← t.const ``Nat.lt_succ_self,
+    ← t.const ``Nat.div_rec_fuel_lemma⟩
 
 instance : CoeOut Consts Decide.LeConsts := ⟨Consts.toLeConsts⟩
 
@@ -48,7 +54,15 @@ def fuelLemmaType := accel_rule% C
   (fun (y : Nat) (hy : 0 < y) (fuel x : Nat) (h : x < fuel.succ) (hle : y ≤ x) =>
     Nat.div_rec_fuel_lemma hy hle h)
 
-schema_bundle Spec check [C] [ltCongr C, ltSuccSelfType C, fuelLemmaType C]
+structure Spec : Prop where
+  ltCongr : Schema.Spec F (ltCongr C)
+  ltSuccSelfType : Schema.Spec F (ltSuccSelfType C)
+  fuelLemmaType : Schema.Spec F (fuelLemmaType C)
+
+def check : EIO Failure (PLift (Spec F C)) := do
+  let test := Schema.check F hints
+  pure ⟨(← test (ltCongr C)).down, (← test (ltSuccSelfType C)).down,
+    (← test (fuelLemmaType C)).down⟩
 
 section
 
@@ -65,10 +79,29 @@ def goCongr : Schema :=
 def stepCongr : Schema :=
   schema% (r : nat C.Nat) ⊢ R.step r : nat C.Nat
 
-schema_bundle RecSpec checkRec [C, R]
-  [unfold C R, onTrueType C R, onFalseType C R, onTrueBeta C R, onFalseBeta C R,
-   step C R, stepTrueType C R, stepFalseType C R, stepTrueBeta C R, stepFalseBeta C R,
-   goCongr C R, stepCongr C R]
+structure RecSpec : Prop where
+  unfold : Schema.Spec F (unfold C R)
+  onTrueType : Schema.Spec F (onTrueType C R)
+  onFalseType : Schema.Spec F (onFalseType C R)
+  onTrueBeta : Schema.Spec F (onTrueBeta C R)
+  onFalseBeta : Schema.Spec F (onFalseBeta C R)
+  step : Schema.Spec F (step C R)
+  stepTrueType : Schema.Spec F (stepTrueType C R)
+  stepFalseType : Schema.Spec F (stepFalseType C R)
+  stepTrueBeta : Schema.Spec F (stepTrueBeta C R)
+  stepFalseBeta : Schema.Spec F (stepFalseBeta C R)
+  goCongr : Schema.Spec F (goCongr C R)
+  stepCongr : Schema.Spec F (stepCongr C R)
+
+def checkRec : EIO Failure (PLift (RecSpec F C R)) := do
+  let test := Schema.check F hints
+  pure ⟨(← test (unfold C R)).down,
+    (← test (onTrueType C R)).down, (← test (onFalseType C R)).down,
+    (← test (onTrueBeta C R)).down, (← test (onFalseBeta C R)).down,
+    (← test (step C R)).down,
+    (← test (stepTrueType C R)).down, (← test (stepFalseType C R)).down,
+    (← test (stepTrueBeta C R)).down, (← test (stepFalseBeta C R)).down,
+    (← test (goCongr C R)).down, (← test (stepCongr C R)).down⟩
 
 structure Rec.Computes (f : Nat → Nat → Nat) : Prop where
   step : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,

@@ -12,7 +12,7 @@ public meta section
 
 namespace Metalean.Checker.Fast.Simulation
 
-open Lean Meta Elab Tactic
+open Lean Meta Elab Term
 
 set_option hygiene false
 
@@ -29,15 +29,15 @@ def equation (name : Name) : MetaM (Lean.Expr × Lean.Expr) := do
 
 abbrev Code := Array (TSyntax `tactic)
 
-def seq (ts : Code) (last : TSyntax `tactic) : TacticM (TSyntax `tactic) := do
+def seq (ts : Code) (last : TSyntax `tactic) : TermElabM (TSyntax `tactic) := do
   ts.foldrM (fun t r => `(tactic| ($t:tactic; $r:tactic))) last
 
-def schema (field : Term) (args : Array Term) : StateT Code TacticM Term := do
+def schema (field : Term) (args : Array Term) : StateT Code TermElabM Term := do
   let id := mkIdent (.mkSimple s!"inst{(← get).size}")
   modify (·.push (← `(tactic| apply_schema $id := $field using $args,*)))
   return id
 
-def transChain (hs : Array Term) (tail : Term) : TacticM Term :=
+def transChain (hs : Array Term) (tail : Term) : TermElabM Term :=
   hs.foldrM (fun h r => `(FEq.trans $h $r)) tail
 
 def project (expr : Lean.Expr) : MetaM Lean.Expr := do
@@ -54,57 +54,44 @@ structure Value where
   val : Term
   proof : Term
 
-partial def emitNat (vars : Array Term) (e : Lean.Expr) :
-    StateT Code TacticM Value := do
-  if let .bvar i := e then
-    let some x := vars.reverse[i]? | throwError "unbound index {i}"
-    return ⟨x, ← `(FEq.natLit hF hn $x)⟩
-  if let some i := e.nat? then
-    let x := Syntax.mkNumLit (toString i)
-    return ⟨x, ← `(FEq.natLit hF hn $x)⟩
-  let e ← project e
-  let some (.str _ key) := e.getAppFn.constName? | throwError "expected a named operation: {e}"
-  let args ← e.getAppArgs.mapM (emitNat vars)
-  let xs := args.map (·.val)
-  let val ← `($(mkIdent e.getAppFn.constName!) $xs*)
-  let h := mkIdent (.mkSimple ("h" ++ key))
-  let proof ← `(($h).eq hF hE $xs*)
-  if e.getAppArgs.all (fun a => a.isBVar || a.nat?.isSome) then return ⟨val, proof⟩
-  let c ← schema (mkIdent (h.getId.appendAfter "Congr")) (args.map (·.proof))
-  return ⟨val, ← `(FEq.trans $c $proof)⟩
-
-def emitTest (e : Lean.Expr) : StateT Code TacticM Value := do
-  let #[x, y] := e.getAppArgs | throwError "expected a binary boolean application"
-  if x.isConst && y.isConst then
-    return ⟨← `(fl $(mkIdent x.constName!) $(mkIdent y.constName!)),
-      ← `(hfl $(mkIdent x.constName!) $(mkIdent y.constName!))⟩
+def emitTest (visit : Lean.Expr → StateT Code TermElabM Value) (e : Lean.Expr) :
+    StateT Code TermElabM Value := do
+  let args := e.getAppArgs
+  if args.all (·.isConst) then
+    let xs := args.map fun x => mkIdent x.constName!
+    return ⟨← `(fl $xs*), ← `(hfl $xs*)⟩
   let mut hs := #[← `(hf)]
   let mut vs := #[]
-  for t in #[x, y] do
+  for t in args do
     let #[p, _] := t.getAppArgs | throwError "expected a decision: {t}"
     let some (_, m, n) := p.eq? | throwError "expected decidable equality"
-    let vars := #[← `(a), ← `(b)]
-    let u ← emitNat vars m
-    let v ← emitNat vars n
+    let u ← visit m
+    let v ← visit n
     let c ← schema (← `(hdecideCongr)) #[u.proof, v.proof]
     hs := hs.push (← `(FEq.trans $c (hde hF hE $(u.val) $(v.val))))
     vs := vs.push (← `($(u.val) == $(v.val)))
   let d ← schema (← `(hfApp)) hs
   return ⟨← `(fl $vs*), ← `(FEq.trans $d (hfl $vs*))⟩
 
-partial def emitFix (fn : Name) (e : Lean.Expr) : StateT Code TacticM Value := do
+partial def emitFix (fn : Name) (e : Lean.Expr) : StateT Code TermElabM Value := do
   if let .letE _ _ v b _ := e then return ← emitFix fn (b.instantiate1 v)
-  let vars := #[← `(a), ← `(b)]
+  let visit := emitFix fn
+  if let .bvar i := e then
+    let some x := #[← `(b), ← `(a)][i]? | throwError "unbound index {i}"
+    return ⟨x, ← `(FEq.natLit hF hn $x)⟩
+  if let some i := e.nat? then
+    let x := Syntax.mkNumLit (toString i)
+    return ⟨x, ← `(FEq.natLit hF hn $x)⟩
   if let #[_, p, _, x, y] := e.getAppArgs then
     if e.isAppOf ``ite then
       let some (ty, test, _) := p.eq? | throwError "expected equality"
-      let u ← emitFix fn x
-      let v ← emitFix fn y
+      let u ← visit x
+      let v ← visit y
       if ty.isConstOf ``Nat then
-        let t ← emitNat vars test
+        let t ← visit test
         return ⟨← `(if $(t.val) = 0 then $(u.val) else $(v.val)),
           ← `(hfix.ifZeroEval hF hE hn hd $(t.val) $(u.proof) $(v.proof))⟩
-      let t ← emitTest test
+      let t ← emitTest visit test
       let id := mkIdent (.mkSimple s!"cond{(← get).size}")
       modify (·.push (← `(tactic| (
         have $id := hfix.ifTrueEval hF hE hdb $(t.proof) $(u.proof) $(v.proof)
@@ -114,8 +101,8 @@ partial def emitFix (fn : Name) (e : Lean.Expr) : StateT Code TacticM Value := d
     let args := e.getAppArgs
     let some x := args.pop.back? | throwError "expected a binary recursive call: {e}"
     let some y := args.back? | throwError "expected a binary recursive call: {e}"
-    let u ← emitNat vars x
-    let v ← emitNat vars y
+    let u ← visit x
+    let v ← visit y
     let pair ← schema (← `(hfix.pairCongr)) #[u.proof, v.proof]
     let lt ← schema (← `(hrecLemmaType)) #[← `(ha), ← `(hb), ← `(hp)]
     let decrease ← match (← project x).getAppFn.constName? with
@@ -124,25 +111,31 @@ partial def emitFix (fn : Name) (e : Lean.Expr) : StateT Code TacticM Value := d
       | _ => throwError "unsupported decreasing argument for {fn}"
     let op ← if args.size == 3 then `($(mkIdent fn) fl) else `($(mkIdent fn))
     return ⟨← `($op $(u.val) $(v.val)), ← `(hrec $decrease $pair $lt)⟩
-  let app ← project e
-  if app.isAppOf ``Nat.add then
-    let #[x, y] := app.getAppArgs | throwError "expected a sum: {e}"
-    let u ← emitFix fn x
-    let v ← if x == y then pure u else emitFix fn y
-    let c ← schema (← `(haddCongr)) #[u.proof, v.proof]
-    return ⟨← `($(u.val) + $(v.val)),
-      ← `(FEq.trans $c (hadd.eq hF hE $(u.val) $(v.val)))⟩
-  emitNat vars e
+  let e ← project e
+  let some (.str _ key) := e.getAppFn.constName? | throwError "expected a named operation: {e}"
+  let mut args : Array Value := #[]
+  for a in e.getAppArgs do
+    let v ← match args[e.getAppArgs.idxOf a]? with
+      | some v => pure v
+      | none => visit a
+    args := args.push v
+  let xs := args.map (·.val)
+  let val ← `($(mkIdent e.getAppFn.constName!) $xs*)
+  let h := mkIdent (.mkSimple ("h" ++ key))
+  let proof ← `(($h).eq hF hE $xs*)
+  if e.getAppArgs.all (fun a => a.isBVar || a.nat?.isSome) then return ⟨val, proof⟩
+  let c ← schema (mkIdent (h.getId.appendAfter "Congr")) (args.map (·.proof))
+  return ⟨val, ← `(FEq.trans $c $proof)⟩
 
-elab "simulate_fix " id:ident : tactic => withMainContext do
-  let fn ← resolveGlobalConstNoOverload id
-  let eqn ← definingEquation fn
-  let (lhs, rhs) ← equation eqn
+def fixProof (fn eqn : Name) (lhs rhs : Lean.Expr) : TermElabM Term := do
   let #[_, _, _, x, y] := rhs.getAppArgs | throwError "expected a conditional: {rhs}"
   let mut args := #[]
   let mut ts := #[]
+  let mut closed := #[mkIdent `hG]
   if lhs.getAppNumArgs == 3 then
     ts := ts.push (← `(tactic| have hf := Schema.Spec.closed hfType hF hE))
+    ts := ts.push (← `(tactic| have hfClosed := hf.instFVars))
+    closed := closed.push (mkIdent `hfClosed)
     ts := ts.push (← `(tactic| have hfl (β γ : Bool) := Schema.Spec.closed (hfEval β γ) hF hE))
     args := args.push (← `(hf))
   args := args ++ #[← `(ha), ← `(hb), ← `(hr)]
@@ -151,7 +144,7 @@ elab "simulate_fix " id:ident : tactic => withMainContext do
   let chain := #[← `(c₁), ← `(c₂), ← `(c₃)]
   let finish ← seq rest (← `(tactic| exact $(← transChain chain v.proof)))
   let main ← seq start (← `(tactic| (
-    apply_schema c₁ := hbodyBeta using $args,*
+    apply_schema c₁ := hbodyBeta using $args,* unfolding $closed,*
     apply_schema heq := hfix.eqNatType using ha, FEq.natLit hF hn 0
     apply_schema ht := hfix.constLamType using heq, FEq.left $(u.proof)
     apply_schema he := honFalseType using $args,*
@@ -166,43 +159,43 @@ elab "simulate_fix " id:ident : tactic => withMainContext do
       rw [beq_eq_false_iff_ne.mpr ha₀, Bool.cond_false] at hp c₂
       apply_schema c₃ := honFalseBeta using $args,*, hp
       $finish:tactic)))
-  evalTactic (← `(tactic| (
-    intro a b R hr hrec
+  `(by
+    intro hg a b R hr hrec
+    have hG := hg.instFVars
     have ha := FEq.natLit hF hn a
     have hb := FEq.natLit hF hn b
-    $main:tactic)))
+    $main:tactic)
 
-def litProof (rhs : Lean.Expr) : TacticM Term := do
+def litProof (rhs : Lean.Expr) : TermElabM Term := do
   if rhs.nat? == some 0 then return ← `(FEq.zeroLit hF hn)
   if (← project rhs).isAppOf ``Nat.add then return ← `(FEq.succLit hF hn _)
   `(FEq.natLit hF hn _)
 
-def fuelLemma (fn : Name) (suffix : String) : TacticM (Ident × Lean.Expr) := do
+def fuelLemma (fn : Name) (suffix : String) : TermElabM (Ident × Lean.Expr) := do
   let n := fn.appendAfter suffix
   let (_, rhs) ← equation n
   return (mkIdent n, rhs)
 
-elab "simulate_fuel " id:ident : tactic => withMainContext do
-  let fn ← resolveGlobalConstNoOverload id
+def fuelProof (fn : Name) : TermElabM Term := do
   let (step, rhs) ← fuelLemma fn ("_eq_sub_" ++ fn.getString!)
   let (zero, rhs₀) ← fuelLemma fn "_zero"
   let (lt, rhs₁) ← fuelLemma fn "_eq_of_lt"
-  let rule ← if (← getConstInfo step.getId).type.getForallArity == 4 then
-      `($step hb hba)
-    else `($step hba)
-  evalTactic (← `(tactic| (
+  `(by
     constructor
     · intro _ _ hF hn a b hb hba
-      rw [($rule)]
+      simp (disch := assumption) only [$step:ident]
       exact $(← litProof rhs)
     · intro _ _ hF hn a b h
       rcases h with rfl | h
       · rw [($zero)]
         exact $(← litProof rhs₀)
       · rw [$lt h]
-        exact $(← litProof rhs₁))))
+        exact $(← litProof rhs₁))
 
-def guardBranch (fn : Name) (e : Lean.Expr) (holds : Bool) : TacticM (TSyntax `tactic) := do
+elab "fuel_proof% " id:ident : term <= expected => do
+  elabTerm (← fuelProof (← resolveGlobalConstNoOverload id)) expected
+
+def guardBranch (fn : Name) (e : Lean.Expr) (holds : Bool) : TermElabM (TSyntax `tactic) := do
   let side := if holds then "onTrue" else "onFalse"
   let beta := mkIdent (.mkSimple ("h" ++ side ++ "Beta"))
   let decision ← if holds then `(tactic| simp only [hle, decide_true, Bool.cond_true] at hp guardEq)
@@ -222,17 +215,12 @@ def guardBranch (fn : Name) (e : Lean.Expr) (holds : Bool) : TacticM (TSyntax `t
     refine FEq.trans guardEq ?_
     $tail:tactic))
 
-elab "simulate_guard " id:ident : tactic => withMainContext do
-  let fn ← resolveGlobalConstNoOverload id
-  let some #[base, step] ← getEqnsFor? fn | throwError "expected two equations for {fn}"
-  let (_, rhs₀) ← equation base
-  let (_, rhs) ← equation step
-  let #[_, _, _, x, y] := rhs.getAppArgs | throwError "expected a guarded step"
+def guardProof (fn : Name) (rhs₀ x y : Lean.Expr) : TermElabM Term := do
   let yes ← guardBranch fn x true
   let no ← guardBranch fn y false
   let congr := mkIdent (.mkSimple ("h" ++ fn.getString! ++ "Congr"))
   let result ← transChain #[← `(conversion), ← `(reduction)] (← litProof rhs₀)
-  evalTactic (← `(tactic| (
+  `(fun _ _ hF hE a b => by
     have hn := hr.natSpec
     have hb := FEq.natLit hF hn b
     cases a with
@@ -252,6 +240,6 @@ elab "simulate_guard " id:ident : tactic => withMainContext do
       refine FEq.trans conversion (FEq.trans reduction (FEq.trans normalize ?_))
       by_cases hle : b ≤ a + 1
       · $yes:tactic
-      · $no:tactic)))
+      · $no:tactic)
 
 end Metalean.Checker.Fast.Simulation

@@ -192,7 +192,7 @@ theorem Accelerator.Sound.reduce {pos : Nat} {op : Accelerator} {G : FCtx} {args
   obtain rfl := ha.unique hd eq.noProjLeft
   exact ⟨_, hb, Defeq.retype hS.wf hS.ctxWF d he⟩
 
-theorem RedSpec.zeroLit {G : FCtx} {p : Nat} {I : FInductive}
+theorem RedSpec.zeroLit {G : FCtx} {p : Nat} {I : FBlock Nat.sig}
     (hfe : F[p]? = some (.inductive Nat.sig I)) :
     RedSpec F ℓ G (.ctor p 0 0 #[] #[] #[] #[]) (.natLit p 0) := by
   intro ζ E n Γ e₁ t hS hd he
@@ -226,7 +226,7 @@ instance : Literal Nat where
     guard (p == q)
     return ⟨.natLit q n, h⟩
 
-theorem RedSpec.succLit {G : FCtx} {p : Nat} {I : FInductive}
+theorem RedSpec.succLit {G : FCtx} {p : Nat} {I : FBlock Nat.sig}
     (hfe : F[p]? = some (.inductive Nat.sig I)) (num : Nat) :
     RedSpec F ℓ G (.ctor p 0 1 #[] #[] #[] #[.natLit p num]) (.natLit p (num + 1)) := by
   intro ζ E n Γ e₁ t hS hd he
@@ -237,7 +237,7 @@ theorem RedSpec.succLit {G : FCtx} {p : Nat} {I : FInductive}
       exact .natLit p num)] at he ⊢
   exact ⟨_, .natLit hη, he⟩
 
-theorem RedSpec.succArg {G : FCtx} {p : Nat} {I : FInductive} {x y : FExpr}
+theorem RedSpec.succArg {G : FCtx} {p : Nat} {I : FBlock Nat.sig} {x y : FExpr}
     (hfe : F[p]? = some (.inductive Nat.sig I)) :
     RedSpec F ℓ G x y →
     RedSpec F ℓ G (.ctor p 0 1 #[] #[] #[] #[x])

@@ -28,37 +28,46 @@ structure FRecField where
   indices : Array FExpr
 deriving DecidableEq
 
-structure FCtor (α : Type := FField) where
-  ordinary : Array α
+structure FCtor where
+  ordinary : Array FField
   recursive : Array FRecField
   targetIndices : Array FExpr
 deriving DecidableEq
 
-structure FInductive (α : Type := FField) where
+structure FInductive where
   params : FCtx
   indices : Array FCtx
   level : FLevel
-  ctors : Array (Array (FCtor α))
+  ctors : Array (Array FCtor)
 deriving DecidableEq
 
-def FCtor.withLevels (pre : FCtor FExpr) (levels : Fin pre.ordinary.size → FLevel) : FCtor where
-  ordinary := Array.ofFn fun f => ⟨pre.ordinary[f], levels f⟩
-  recursive := pre.recursive
-  targetIndices := pre.targetIndices
+structure FCtor.Shape (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (ctor : FCtor) : Prop where
+  ordinary : ctor.ordinary.size = (ι.ctors s c).nfields
+  recursive : ctor.recursive.size = (ι.ctors s c).nrecFields
+  target : ctor.targetIndices.size = ι.nindices s
+  indices : ∀ r : Fin (ι.ctors s c).nrecFields,
+    ctor.recursive[r.cast recursive.symm].indices.size = ι.nindices ((ι.ctors s c).recursiveTarget r)
 
-def FInductive.withLevels (pre : FInductive FExpr)
-    (levels : (s : Fin pre.ctors.size) → (c : Fin pre.ctors[s].size) →
-      Fin pre.ctors[s][c].ordinary.size → FLevel) : FInductive where
-  params := pre.params
-  indices := pre.indices
-  level := pre.level
-  ctors := Array.ofFn fun s => Array.ofFn fun c => pre.ctors[s][c].withLevels (levels s c)
+structure FBlock (ι : IndSig) extends FInductive where
+  paramsSize : params.size = ι.nparams
+  indicesSize : indices.size = ι.nsorts
+  indexSize : ∀ s : Fin ι.nsorts, indices[s.cast indicesSize.symm].size = ι.nindices s
+  ctorsSize : ctors.size = ι.nsorts
+  rowSize : ∀ s : Fin ι.nsorts, ctors[s.cast ctorsSize.symm].size = ι.nctors s
+  arity : ∀ (s : Fin ι.nsorts) (c : Fin (ι.nctors s)),
+    FCtor.Shape ι s c ctors[s.cast ctorsSize.symm][c.cast (rowSize s).symm]
+
+instance {ι : IndSig} : CoeOut (FBlock ι) FInductive := ⟨FBlock.toFInductive⟩
+
+def FBlock.ctor {ι : IndSig} (I : FBlock ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : FCtor :=
+  I.ctors[s.cast I.ctorsSize.symm][c.cast (I.rowSize s).symm]
 
 inductive FEntry where
   | axiom (nlevels : Nat) (ft : FExpr)
   | opaque (nlevels : Nat) (ft : FExpr)
   | def (nlevels : Nat) (ft fv : FExpr)
-  | inductive (ι : IndSig) (I : FInductive)
+  | inductive (ι : IndSig) (I : FBlock ι)
   | quot (eqPos : Nat)
 
 def FEntry.sig : FEntry → Sig
@@ -141,7 +150,7 @@ judgement FEntry.Denotes (E : Σ ζ, Env ζ) :
   Denotes E (.def nlevels ft fv) (.def t v)
 
   FInductive.Denotes E fI I
-  ──────────────────── «inductive» {ι : IndSig} {fI : FInductive} {I : Inductive E.1 ι}
+  ──────────────────── «inductive» {ι : IndSig} {fI : FBlock ι} {I : Inductive E.1 ι}
   Denotes E (.inductive ι fI) (.inductive I)
 
   E.1.lookup eqPos = some ⟨.inductive Eq.sig, η⟩
@@ -196,7 +205,7 @@ theorem FEnv.Denotes.lookup {E : Σ ζ, Env ζ} {F : FEnv} (hE : FEnv.Denotes F 
   subst hsig
   exact ⟨η, hη⟩
 
-theorem FEnv.Denotes.inductive {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig} {I : FInductive}
+theorem FEnv.Denotes.inductive {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig} {I : FBlock ι}
     (hfe : F[pos]? = some (.inductive ι I)) :
     FEnv.Denotes F E →
     ∃ η : Head ζ (.inductive ι), ζ.lookup pos = some ⟨.inductive ι, η⟩ ∧
@@ -247,7 +256,7 @@ section
 
 variable {E : Env ζ}
 
-theorem FEntry.Denotes.inductive_inv {ι : IndSig} {I : FInductive}
+theorem FEntry.Denotes.inductive_inv {ι : IndSig} {I : FBlock ι}
     {entry : Entry ζ (.inductive ι)} :
     FEntry.Denotes ⟨ζ, E⟩ (.inductive ι I) entry →
     ∃ I', FInductive.Denotes ⟨ζ, E⟩ I I' ∧ entry = .inductive I'
