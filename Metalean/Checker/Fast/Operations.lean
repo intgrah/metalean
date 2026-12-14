@@ -23,7 +23,7 @@ structure ReplaceCache where
   keep : Bool := false
   span : Option Nat := none
 
-unsafe def ReplaceCache.record (c : ReplaceCache) (off : Nat) (fe r : FExpr) : ReplaceCache :=
+unsafe def ReplaceCache.record (c : ReplaceCache) (off : Nat) (fe r : @& FExpr) : ReplaceCache :=
   let c := { c with map := c.map.insert (ReplaceCache.key (ptrAddrUnsafe fe) off) r }
   if !c.keep then c else
   let c := { c with alive := c.alive.push fe }
@@ -35,14 +35,17 @@ unsafe def ReplaceCache.record (c : ReplaceCache) (off : Nat) (fe r : FExpr) : R
       { c with inverse := c.inverse.insert (ReplaceCache.key (ptrAddrUnsafe r) off) fe, alive := c.alive.push r }
     else c
 
-abbrev ReplaceM := StateM ReplaceCache
+abbrev ReplaceM (ω : Type) := StateRefT ReplaceCache (ST ω)
+
+variable {ω : Type}
 
 mutual
 
-@[specialize] unsafe def replaceCached (pre : Nat → FExpr → Option FExpr) (off : Nat) (fe : FExpr) :
-    ReplaceM FExpr := do
+@[specialize] unsafe def replaceCached (pre : Nat → FExpr → Option FExpr) (off : Nat) (fe : @& FExpr) :
+    ReplaceM ω FExpr := do
   if let some r := pre off fe then return r
-  if (← get).span.isNone && isExclusiveUnsafe fe then return ← replaceCoreShared pre off fe
+  if (← get).span.isNone && (fe.data.approxDepth ≤ 3 || isExclusiveUnsafe fe) then
+    return ← replaceCoreShared pre off fe
   match (← get).map.get? (ReplaceCache.key (ptrAddrUnsafe fe) off) with
   | some cached => return cached
   | none =>
@@ -50,8 +53,8 @@ mutual
     modify (·.record off fe r)
     return r
 
-@[specialize] unsafe def replaceArray (pre : Nat → FExpr → Option FExpr) (off : Nat) (xs : Array FExpr) :
-    ReplaceM (Array FExpr) := do
+@[specialize] unsafe def replaceArray (pre : Nat → FExpr → Option FExpr) (off : Nat) (xs : @& Array FExpr) :
+    ReplaceM ω (Array FExpr) := do
   let mut ys := Array.mkEmpty xs.size
   let mut changed := false
   for x in xs do
@@ -60,8 +63,8 @@ mutual
     ys := ys.push y
   return if changed then ys else xs
 
-@[specialize] unsafe def replaceCoreShared (pre : Nat → FExpr → Option FExpr) (off : Nat) (fe : FExpr) :
-    ReplaceM FExpr := do
+@[specialize] unsafe def replaceCoreShared (pre : Nat → FExpr → Option FExpr) (off : Nat) (fe : @& FExpr) :
+    ReplaceM ω FExpr := do
   match fe with
   | .ind pos s ls ps is =>
     let ps' ← replaceArray pre off ps
@@ -136,24 +139,6 @@ mutual
 
 end
 
-@[specialize] unsafe def replaceShared (pre : Nat → FExpr → Option FExpr) (fe : FExpr) : FExpr :=
-  (replaceCached pre 0 fe).run' {}
-
-unsafe def instAtShared (fa : FExpr) (d : Nat) : FExpr → FExpr :=
-  replaceShared fun off fe =>
-    let d' := d + off
-    if fe.data.looseBVarRange.toNat ≤ d' ∧ fe.data.looseBVarRange.toNat < Data.maxRange then some fe
-    else match fe with
-      | .bvar i => some (if i < d' then fe else if i = d' then fa else .bvar (i - 1))
-      | _ => none
-
-unsafe def abstractAtShared (x d : Nat) : FExpr → FExpr :=
-  replaceShared fun off fe =>
-    if fe.fvarRange ≤ x then some fe
-    else match fe with
-      | .fvar i => some (if i = x then .bvar (d + off) else fe)
-      | _ => none
-
 def openStep (base k off : Nat) (fe : FExpr) : Option FExpr :=
   if fe.data.looseBVarRange.toNat ≤ off ∧ fe.data.looseBVarRange.toNat < Data.maxRange then some fe
   else match fe with
@@ -176,7 +161,7 @@ structure OpenClose where
 unsafe def OpenClose.openShared (base k : Nat) (fe : FExpr) : OpenClose → FExpr × OpenClose
   | ⟨opens, closes⟩ =>
     if k = 0 then (fe, ⟨opens, closes⟩) else
-    let (r, opens) := (replaceCached (openStep base k) 0 fe).run
+    let (r, opens) := runST fun _ => (replaceCached (openStep base k) 0 fe).run
       { opens with keep := true, span := some k }
     (r, ⟨opens, closes⟩)
 
@@ -188,11 +173,8 @@ unsafe def OpenClose.closeShared (base k : Nat) (fe : FExpr) : OpenClose → FEx
       match closeStep base k off fe with
       | some r => some r
       | none => inverse.get? (ReplaceCache.key (ptrAddrUnsafe fe) off)
-    let (r, closes) := (replaceCached step 0 fe).run { closes with keep := true }
+    let (r, closes) := runST fun _ => (replaceCached step 0 fe).run { closes with keep := true }
     (r, ⟨opens, closes⟩)
-
-opaque closeFVars (base k : Nat) (fe : FExpr) : FExpr :=
-  if k = 0 then fe else unsafe replaceShared (closeStep base k) fe
 
 variable {δ : Type*}
 
@@ -249,6 +231,16 @@ termination_by fe => (sizeOf fe, 0)
 
 end
 
+@[specialize] unsafe def replaceShared (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) : FExpr :=
+  runST fun _ => (replaceCached pre d fe).run' {}
+
+@[implemented_by replaceShared]
+def replace (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) : FExpr :=
+  rewrite Nat.succ pre id d fe
+
+opaque closeFVars (base k : Nat) (fe : FExpr) : FExpr :=
+  if k = 0 then fe else replace (closeStep base k) 0 fe
+
 def instAtStep (fa : FExpr) (d : Nat) (fe : FExpr) : Option FExpr :=
   if fe.data.looseBVarRange.toNat ≤ d ∧ fe.data.looseBVarRange.toNat < Data.maxRange then some fe
   else match fe with
@@ -256,9 +248,8 @@ def instAtStep (fa : FExpr) (d : Nat) (fe : FExpr) : Option FExpr :=
     | .fvar _ => some fe
     | _ => none
 
-@[implemented_by instAtShared]
 def instAt (fa : FExpr) (d : Nat) (fe : FExpr) : FExpr :=
-  rewrite Nat.succ (instAtStep fa) id d fe
+  replace (instAtStep fa) d fe
 
 def abstractAtStep (x d : Nat) (fe : FExpr) : Option FExpr :=
   if fe.fvarRange ≤ x then some fe
@@ -266,13 +257,11 @@ def abstractAtStep (x d : Nat) (fe : FExpr) : Option FExpr :=
     | .fvar i => some (if i = x then .bvar d else fe)
     | _ => none
 
-@[implemented_by abstractAtShared]
 def abstractAt (x d : Nat) (fe : FExpr) : FExpr :=
-  rewrite Nat.succ (abstractAtStep x) id d fe
+  replace (abstractAtStep x) d fe
 
-
-unsafe def openBVarsShared (base : Nat) (fe : FExpr) (k : Nat) : FExpr :=
-  if k = 0 then fe else replaceShared (openStep base k) fe
+def openBVarsShared (base : Nat) (fe : FExpr) (k : Nat) : FExpr :=
+  if k = 0 then fe else replace (openStep base k) 0 fe
 
 @[implemented_by openBVarsShared]
 def openBVars (base : Nat) (fe : FExpr) : (k : Nat) → FExpr
@@ -299,11 +288,11 @@ def mkPi (m : Nat) (ty : FExpr) : List FExpr → FExpr
   | [] => ty
   | d :: ds => .forallE d (abstractAt m 0 (mkPi (m + 1) ty ds))
 
-abbrev InstLM := StateM (Std.HashMap USize FExpr)
+abbrev InstLM (ω : Type) := StateRefT (Std.HashMap USize FExpr) (ST ω)
 
 mutual
 
-unsafe def instLCached (us : Array FLevel) (fe : FExpr) : InstLM FExpr := do
+unsafe def instLCached (us : Array FLevel) (fe : @& FExpr) : InstLM ω FExpr := do
   if !fe.data.hasLevelParam then return fe
   if isExclusiveUnsafe fe then return ← instLCoreShared us fe
   let key := ptrAddrUnsafe fe
@@ -312,10 +301,10 @@ unsafe def instLCached (us : Array FLevel) (fe : FExpr) : InstLM FExpr := do
   modify (·.insert key r)
   return r
 
-unsafe def instLArray (us : Array FLevel) (xs : Array FExpr) : InstLM (Array FExpr) :=
+unsafe def instLArray (us : Array FLevel) (xs : Array FExpr) : InstLM ω (Array FExpr) :=
   xs.mapM (instLCached us)
 
-unsafe def instLCoreShared (us : Array FLevel) : FExpr → InstLM FExpr
+unsafe def instLCoreShared (us : Array FLevel) : (@& FExpr) → InstLM ω FExpr
   | .sort l => pure (.sort l{us})
   | .const pos ls => pure (.const pos ls{us})
   | .ind pos s ls ps is => do
@@ -348,7 +337,7 @@ unsafe def instLCoreShared (us : Array FLevel) : FExpr → InstLM FExpr
 end
 
 unsafe def instLShared (us : Array FLevel) (fe : FExpr) : FExpr :=
-  (instLCached us fe).run' ∅
+  if fe.data.hasLevelParam then runST fun _ => (instLCached us fe).run' ∅ else fe
 
 def instLStep (_ : Unit) : FExpr → Option FExpr
   | fe@(.bvar _) | fe@(.fvar _) => some fe
@@ -364,7 +353,7 @@ instance : InstLevel (Array FLevel) FExpr FExpr := ⟨FExpr.instL⟩
 theorem instAt_of_closed (a : FExpr) (d : Nat) {fe : FExpr}
     (h : fe.data.looseBVarRange.toNat ≤ d ∧ fe.data.looseBVarRange.toNat < Data.maxRange) :
     instAt a d fe = fe := by
-  simp [instAt, rewrite, instAtStep, h]
+  simp [instAt, replace, rewrite, instAtStep, h]
 
 theorem instAt_lam (a : FExpr) (d : Nat) (t b : FExpr) :
     instAt a d (.lam t b) = .lam (instAt a d t) (instAt a (d + 1) b) := by
@@ -374,7 +363,7 @@ theorem instAt_lam (a : FExpr) (d : Nat) (t b : FExpr) :
     rw [data_lam] at hc'
     have ⟨ht, hb⟩ := Data.closed_of_mkBinder hc'.1 hc'.2
     rw [instAt_of_closed a d hc, instAt_of_closed a d ht, instAt_of_closed a (d + 1) hb]
-  · unfold instAt
+  · unfold instAt replace
     rw [rewrite]
     simp only [instAtStep, ite_eq_right hc]
     simp [rewriteCore]
@@ -387,7 +376,7 @@ theorem instAt_forallE (a : FExpr) (d : Nat) (t b : FExpr) :
     rw [data_forallE] at hc'
     have ⟨ht, hb⟩ := Data.closed_of_mkBinder hc'.1 hc'.2
     rw [instAt_of_closed a d hc, instAt_of_closed a d ht, instAt_of_closed a (d + 1) hb]
-  · unfold instAt
+  · unfold instAt replace
     rw [rewrite]
     simp only [instAtStep, ite_eq_right hc]
     simp [rewriteCore]
@@ -424,7 +413,7 @@ theorem instAt_letE (a : FExpr) (d : Nat) (t v b : FExpr) :
     have ⟨ht, hv, hb⟩ := Data.closed_of_mkLet hc'.1 hc'.2
     rw [instAt_of_closed a d hc, instAt_of_closed a d ht, instAt_of_closed a d hv,
       instAt_of_closed a (d + 1) hb]
-  · unfold instAt
+  · unfold instAt replace
     rw [rewrite]
     simp only [instAtStep, ite_eq_right hc]
     simp [rewriteCore]
@@ -441,12 +430,14 @@ theorem instManyAt_letE (d : Nat) (as : List FExpr) (t v b : FExpr) :
 def instManyIter (as : List FExpr) (b : FExpr) : FExpr :=
   instManyAt 0 b as
 
-unsafe def instManyShared (as : List FExpr) (b : FExpr) : FExpr :=
+def instManyShared (as : List FExpr) (b : FExpr) : FExpr :=
+  if b.data.looseBVarRange == 0 then b else
+  if let [a] := as then instAt a 0 b else
   let args := as.toArray
   let m := args.size
   if m = 0 then b
   else if args.all (·.data.looseBVarRange == 0) then
-    replaceShared (fun off fe =>
+    replace (fun off fe =>
       if fe.data.looseBVarRange.toNat ≤ off ∧ fe.data.looseBVarRange.toNat < Data.maxRange then
         some fe
       else match fe with
@@ -454,19 +445,15 @@ unsafe def instManyShared (as : List FExpr) (b : FExpr) : FExpr :=
           some (if i < off then fe
             else if h : i - off < m then args[m - 1 - (i - off)]
             else .bvar (i - m))
-        | _ => none) b
+        | _ => none) 0 b
   else instManyIter as b
 
 @[implemented_by instManyShared]
 def instMany (as : List FExpr) (b : FExpr) : FExpr :=
   instManyIter as b
 
-unsafe def instManyRevShared (rev : List FExpr) (b : FExpr) : FExpr :=
-  instManyShared rev.reverse b
-
-@[implemented_by instManyRevShared]
 def instManyRev (rev : List FExpr) (b : FExpr) : FExpr :=
-  instManyAt 0 b rev.reverse
+  instMany rev.reverse b
 
 theorem instManyRev_cons_forallE (rev : List FExpr) (a t b : FExpr) :
     ∃ t', instManyRev rev (.forallE t b) = .forallE t' (instManyAt 1 b rev.reverse) ∧
@@ -505,7 +492,7 @@ theorem LamBody.instAt {m : Nat} {f b : FExpr} (a : FExpr) (d : Nat) :
 
 theorem abstractAt_of_not_hasFVar (x d : Nat) {fe : FExpr} (h : fe.data.hasFVar = false) :
     abstractAt x d fe = fe := by
-  simp [abstractAt, rewrite, abstractAtStep, (hasFVar_eq_false_iff fe).mp h]
+  simp [abstractAt, replace, rewrite, abstractAtStep, (hasFVar_eq_false_iff fe).mp h]
 
 theorem instL_of_not_hasLevelParam (us : Array FLevel) {fe : FExpr}
     (h : fe.data.hasLevelParam = false) :
@@ -529,18 +516,17 @@ theorem instL_of_not_hasLevelParam (us : Array FLevel) {fe : FExpr}
   all_goals intro i hi hi'
   all_goals simp_all [FLevel.inst_of_not_hasParam, Array.getElem_mem]
 
-unsafe def instFVarsShared (args : Array FExpr) (fe : FExpr) : FExpr :=
-  replaceShared (fun _ fe =>
-    if !fe.data.hasFVar then some fe
-    else match fe with
-      | .fvar i => some (args[i]?.getD fe)
-      | _ => none) fe
-
 def instFVarsStep (args : Array FExpr) (_ : Unit) (fe : FExpr) : Option FExpr :=
   match fe with
   | .bvar _ => some fe
   | .fvar i => some (args[i]?.getD fe)
   | _ => none
+
+def instFVarsPre (args : Array FExpr) (_ : Nat) (fe : FExpr) : Option FExpr :=
+  if fe.data.hasFVar then instFVarsStep args () fe else some fe
+
+def instFVarsShared (args : Array FExpr) (fe : FExpr) : FExpr :=
+  replace (instFVarsPre args) 0 fe
 
 @[reducible, implemented_by instFVarsShared]
 def instFVars (args : Array FExpr) (fe : FExpr) : FExpr :=
@@ -583,11 +569,7 @@ theorem teleAux_push (binder : FExpr → FExpr → FExpr) (n : Nat) (tys : Array
 
 unsafe def ReplaceCache.instFVarsShared (args : Array FExpr) (fe : FExpr) (c : ReplaceCache) :
     FExpr × ReplaceCache :=
-  (replaceCached (fun _ fe =>
-    if !fe.data.hasFVar then some fe
-    else match fe with
-      | .fvar i => some (args[i]?.getD fe)
-      | _ => none) 0 fe).run { c with keep := true }
+  runST fun _ => (replaceCached (instFVarsPre args) 0 fe).run { c with keep := true }
 
 @[implemented_by ReplaceCache.instFVarsShared]
 def ReplaceCache.instFVars (args : Array FExpr) (fe : FExpr) (c : ReplaceCache) :
@@ -616,6 +598,12 @@ def spine (e : FExpr) : {p : FExpr × List FExpr // appList p.1 p.2 = e} :=
 def appHead : FExpr → FExpr
   | .app f _ => appHead f
   | fe => fe
+
+theorem appList_appHead (e : FExpr) (acc : List FExpr) :
+    appList e.appHead (spineAux acc e).2 = appList e acc := by
+  fun_induction spineAux acc e with
+  | case1 f a acc ih => exact ih
+  | case2 f acc h => cases f <;> simp_all [appHead]
 
 def appArity : FExpr → Nat
   | .app f _ => appArity f + 1

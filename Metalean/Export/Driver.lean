@@ -84,7 +84,11 @@ def scan (lines : Lines) (verbose : Bool) : DriverM Scan := do
   for line in lines do
     if verbose && line.number % progressEvery == 0 then
       IO.eprint s!"\rscanned {line.number} lines"
-    lastUse := noteRefs lastUse line.bytes line.number
+    let note := noteRef line.number
+    if let some (id, f, a) := compactApp? line.bytes then
+      lastUse := note (note (note lastUse false a) false f) true id
+      continue
+    lastUse := foldIds line.bytes note 0 lastUse
     match scanLine tables line.bytes with
     | .error _ => throw ⟨line.number, .reject .parse⟩
     | .ok (t, names) =>

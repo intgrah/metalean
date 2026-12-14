@@ -594,18 +594,17 @@ run_meta Lean.mkCasesOnSameCtor `Metalean.Checker.Fast.FExpr.match_on_same_ctor 
 def decOfEq {P Q : Prop} (h : P = Q) [Decidable Q] : Decidable P :=
   decidable_of_decidable_of_eq h.symm
 
-abbrev EqM := StateM (Option (Std.HashSet (USize × USize)))
+abbrev EqM (ω : Type) := StateRefT (Std.HashSet (USize × USize)) (ST ω)
 
-unsafe def eqSeen (a b : FExpr) : EqM Bool := do
+variable {ω : Type}
+
+unsafe def eqSeen (a b : @& FExpr) : EqM ω Bool := do
   if isExclusiveUnsafe a || isExclusiveUnsafe b then return false
-  let key := (ptrAddrUnsafe a, ptrAddrUnsafe b)
-  if (← get).any (·.contains key) then return true
-  modify fun s => some ((s.getD ∅).insert key)
-  return false
+  modifyGet (·.containsThenInsert (ptrAddrUnsafe a, ptrAddrUnsafe b))
 
 mutual
 
-unsafe def eqCached (root : Bool) (a b : FExpr) : EqM Bool := do
+unsafe def eqCached (root : Bool) (a b : @& FExpr) : EqM ω Bool := do
   if ptrAddrUnsafe a == ptrAddrUnsafe b then return true
   if a.data.hash != b.data.hash then return false
   if a.ctorIdx != b.ctorIdx then return false
@@ -614,23 +613,24 @@ unsafe def eqCached (root : Bool) (a b : FExpr) : EqM Bool := do
   | .natLit p₁ n₁, .natLit p₂ n₂ => return n₁ == n₂ && p₁ == p₂
   | .strLit p₁ s₁, .strLit p₂ s₂ => return s₁ == s₂ && p₁ == p₂
   | .sort l₁, .sort l₂ => return l₁ == l₂
+  | .const p₁ ls₁, .const p₂ ls₂ => return p₁ == p₂ && ls₁ == ls₂
   | _, _ => pure ()
-  if !root && (← eqSeen a b) then return true
+  if !root && a.data.approxDepth > 4 then
+    if ← eqSeen a b then return true
   eqCore a b
 
-unsafe def eqArrayFrom (xs ys : Array FExpr) : Nat → EqM Bool
+unsafe def eqArrayFrom (xs ys : @& Array FExpr) : Nat → EqM ω Bool
   | 0 => pure true
   | i + 1 => do
     unless ← eqCached false xs[i]! ys[i]! do return false
     eqArrayFrom xs ys i
 
-unsafe def eqArray (xs ys : Array FExpr) : EqM Bool := do
+unsafe def eqArray (xs ys : @& Array FExpr) : EqM ω Bool := do
   if ptrAddrUnsafe xs == ptrAddrUnsafe ys then return true
   unless xs.size == ys.size do return false
   eqArrayFrom xs ys xs.size
 
-unsafe def eqCore : FExpr → FExpr → EqM Bool
-  | .const p₁ ls₁, .const p₂ ls₂ => pure (p₁ == p₂ && ls₁ == ls₂)
+unsafe def eqCore : (@& FExpr) → (@& FExpr) → EqM ω Bool
   | .ind p₁ s₁ ls₁ ps₁ is₁, .ind p₂ s₂ ls₂ ps₂ is₂ => do
     pure ((← eqArray is₁ is₂) && (← eqArray ps₁ ps₂) && p₁ == p₂ && s₁ == s₂ && ls₁ == ls₂)
   | .ctor p₁ s₁ c₁ ls₁ ps₁ fds₁ rs₁, .ctor p₂ s₂ c₂ ls₂ ps₂ fds₂ rs₂ => do
@@ -663,8 +663,9 @@ unsafe def eqCore : FExpr → FExpr → EqM Bool
     pure ((← eqCached false t₁ t₂) && (← eqCached false v₁ v₂) && (← eqCached false b₁ b₂))
   | _, _ => pure false
 
-unsafe def eqSpine : FExpr → FExpr → EqM Bool
-  | .app f₁ a₁, .app f₂ a₂ => do
+unsafe def eqSpine : (@& FExpr) → (@& FExpr) → EqM ω Bool
+  | e₁@(.app f₁ a₁), e₂@(.app f₂ a₂) => do
+    if ptrAddrUnsafe e₁ == ptrAddrUnsafe e₂ then return true
     unless ← eqCached false a₁ a₂ do return false
     eqSpine f₁ f₂
   | .app _ _, _ => pure false
@@ -676,20 +677,11 @@ unsafe def decEqShared (a b : FExpr) : Decidable (a = b) :=
   if ptrEq a b then isTrue lcProof
   else if a.data.hash != b.data.hash then isFalse lcProof
   else
-    let same : Bool := Id.run ((eqCached true a b).run' none)
+    let same := runST fun _ => (eqCached true a b).run' ∅
     if same then isTrue lcProof else isFalse lcProof
-
-@[inline]
-unsafe def withPtrEqImpl (a b : FExpr) (k : Unit → Bool) (h : a = b → k () = true) : Bool :=
-  withPtrEqUnsafe a b k h
-
-@[implemented_by withPtrEqImpl]
-def withPtrEq (a b : FExpr) (k : Unit → Bool) (_h : a = b → k () = true) : Bool :=
-  k ()
 
 @[implemented_by decEqShared]
 def decEq (a b : FExpr) : Decidable (a = b) :=
-  withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) a b fun () =>
   if hh : a.data.hash ≠ b.data.hash then isFalse fun e => hh (e ▸ rfl)
   else if h : a.ctorIdx = b.ctorIdx then
     match_on_same_ctor (motive := fun a b _ => Decidable (a = b)) a b h

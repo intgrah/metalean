@@ -67,15 +67,21 @@ def reduceArgs (f : FExpr) (inputs : List LiteralInput) :
 
 def Accel.reduce (accel : Accel F) (fe : FExpr) :
     CheckM F ℓ (Option { r : FExpr // RedSpec F ℓ G fe r }) := do
-  let ⟨(.const pos #[], args), hfe⟩ := fe.spine | return none
-  let some ⟨op, hop⟩ := accel.entries[pos]?.attach | return none
-  unless op.inputs.length == args.length do return none
-  let some ⟨xs, hxs⟩ ← reduceArgs F ℓ G normalize (.const pos #[]) op.inputs args | return none
-  match hr : op.run xs with
-  | .error err => throw err
-  | .ok none => return none
-  | .ok (some r) =>
-    return some ⟨r, hfe ▸ hxs.trans ((accel.sound pos op hop).reduce hr)⟩
+  match hhead : fe.appHead with
+  | .const pos #[] =>
+    let some ⟨op, hop⟩ := accel.entries[pos]?.attach | return none
+    let args := (FExpr.spineAux [] fe).2
+    unless op.inputs.length == args.length do return none
+    let some ⟨xs, hxs⟩ ← reduceArgs F ℓ G normalize (.const pos #[]) op.inputs args | return none
+    match hr : op.run xs with
+    | .error err => throw err
+    | .ok none => return none
+    | .ok (some r) =>
+      have hfe : FExpr.appList (.const pos #[]) args = fe := by
+        rw [← hhead]
+        exact fe.appList_appHead []
+      return some ⟨r, hfe ▸ hxs.trans ((accel.sound pos op hop).reduce hr)⟩
+  | _ => return none
 
 def isNat (pos : Nat) : Bool :=
   match F[pos]? with

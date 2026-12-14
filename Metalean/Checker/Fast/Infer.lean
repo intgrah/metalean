@@ -135,8 +135,11 @@ partial def prefixDefEq (G : FCtx) (fe₁ fe₂ : FExpr) :
 
 partial def whnf (G : FCtx) (fe₁ : FExpr) :
     CheckM F ℓ {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂} := do
-  if fe₁ matches .bvar _ | .fvar _ | .sort _ | .forallE .. | .natLit .. | .strLit .. then
+  if fe₁ matches .bvar _ | .fvar _ | .sort _ | .forallE .. | .lam .. | .ind .. | .quot .. |
+      .quotMk .. | .natLit .. | .strLit .. then
     return ⟨fe₁, RedSpec.refl fe₁⟩
+  if let .ctor _ _ _ _ _ _ recFds := fe₁ then
+    if recFds.isEmpty then return ⟨fe₁, RedSpec.refl fe₁⟩
   if let some ⟨G₀, _, hx, hr, hc, hinf⟩ ← prefixInfer G fe₁ then
     let ⟨fe₂, h⟩ ← whnf G₀ fe₁
     return ⟨fe₂, h.extend hr hc hinf hx⟩
@@ -186,6 +189,8 @@ partial def reduceLiteral (G : FCtx) :
 partial def whnfCore (G : FCtx) (cheapProj : Bool) (fe₁ : FExpr) :
     CheckM F ℓ {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂} := do
   if fe₁ matches .app .. | .recr .. | .letE .. | .quotLift .. | .quotInd .. | .proj .. then
+    if fe₁.appHead matches .const .. | .fvar _ | .bvar _ then
+      return ⟨fe₁, RedSpec.refl fe₁⟩
     if !cheapProj then
       if let some ⟨G₀, _, hx, hr, hc, hinf⟩ ← prefixInfer G fe₁ then
         let ⟨fe₂, h⟩ ← whnfCore G₀ cheapProj fe₁
@@ -297,6 +302,7 @@ partial def unfoldDefinition (G : FCtx) (fe₁ : FExpr) :
 
 partial def infer (G : FCtx) (fe : FExpr) :
     CheckM F ℓ {ft : FExpr // InferSpec F ℓ G fe ft} := do
+  if fe matches .fvar _ then return ← inferCore G fe
   if hc : fe.data.looseBVarRange.toNat = 0 then
     if fe.fvarRange < G.size then
       if let some a := (← get).ancestors.get? G then
@@ -656,6 +662,7 @@ partial def inferCore (G : FCtx) :
 
 partial def inferOnly (G : FCtx) (fe : FExpr) :
     CheckM F ℓ {ft : FExpr // InferOnlySpec F ℓ G fe ft} := do
+  if fe matches .fvar _ then return ← inferOnlyCore G fe
   match (← get).inferOnly.get? (G, fe) with
   | some r => return r
   | none => pure ()
@@ -959,9 +966,11 @@ partial def checkTypeEq (G : FCtx) (ft₁ ft₂ : FExpr) :
 
 partial def isDefEq (G : FCtx) (fe₁ fe₂ : FExpr) :
     CheckM F ℓ (PLift (DefEqSpec F ℓ G fe₁ fe₂)) := do
+  if heq : fe₁ = fe₂ then return ⟨heq ▸ DefEqSpec.refl fe₁⟩
   if let some ⟨G₀, _, _, hx, hr₁, hr₂, hc₁, hc₂, hi₁, hi₂⟩ ← prefixDefEq G fe₁ fe₂ then
     let ⟨h⟩ ← isDefEq G₀ fe₁ fe₂
     return ⟨h.extend hr₁ hr₂ hc₁ hc₂ hi₁ hi₂ hx⟩
+  if let some h ← succeededBefore G fe₁ fe₂ then return h
   let r ← isDefEqMain G fe₁ fe₂
   modify fun c =>
     { c with defEq := c.defEq.insert (G, fe₁, fe₂) r }
@@ -978,6 +987,8 @@ partial def quickDefEqKind (G : FCtx) :
   | .lam t₁ b₁, .lam t₂ b₂ => some <$> isDefEqCore G (.lam t₁ b₁) (.lam t₂ b₂)
   | .forallE t₁ b₁, .forallE t₂ b₂ => some <$> isDefEqCore G (.forallE t₁ b₁) (.forallE t₂ b₂)
   | .sort l₁, .sort l₂ => some <$> isDefEqCore G (.sort l₁) (.sort l₂)
+  | .ind pos₁ s₁ ls₁ ps₁ is₁, .ind pos₂ s₂ ls₂ ps₂ is₂ =>
+    some <$> isDefEqInd G pos₁ s₁ ls₁ ps₁ is₁ pos₂ s₂ ls₂ ps₂ is₂
   | .natLit p₁ num₁, .natLit p₂ num₂ => do
     if h : p₁ = p₂ ∧ num₁ = num₂ then return some ⟨h.1 ▸ h.2 ▸ DefEqSpec.refl _⟩
     throw (.reject .notDefEq)
@@ -988,7 +999,7 @@ partial def quickDefEqKind (G : FCtx) :
 
 partial def isDefEqMain (G : FCtx) (fe₁ fe₂ : FExpr) :
     CheckM F ℓ (PLift (DefEqSpec F ℓ G fe₁ fe₂)) := do
-  if let some h ← quickDefEq G fe₁ fe₂ then return h
+  if let some h ← quickDefEqKind G fe₁ fe₂ then return h
   if !fe₁.data.hasFVar && isBoolTrue F fe₂ then
     let ⟨fe₃, hr⟩ ← whnf G fe₁
     if heq : fe₃ = fe₂ then

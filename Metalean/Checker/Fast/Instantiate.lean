@@ -763,7 +763,7 @@ theorem FExpr.Denotes.instAt {q m k : Nat} {fa fb : FExpr} {a : Expr E.1 ℓ q}
         have ⟨w, hw, hwv⟩ := hσ.free ⟨i, by omega⟩ (by simp; omega)
         simpa [hw, show w = ⟨i, by omega⟩ by ext; simpa using hwv] using .fvar (by omega)
       | _ => simp at hp
-  simpa only [FExpr.instAt, show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
+  simpa only [FExpr.instAt, FExpr.replace, show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
     Expr.instL_param] using hb.rewrite (under := Nat.succ) (pre := FExpr.instAtStep fa) (level := id)
     (P := P) (υ := RawLevel.param) hlift
     (fun h => by simpa using h)
@@ -834,7 +834,7 @@ theorem FExpr.Denotes.abstractAt {m d x : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
         · simp [hix]
           exact .fvar (by omega)
       | _ => simp at hp
-  simpa only [FExpr.abstractAt, show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
+  simpa only [FExpr.abstractAt, FExpr.replace, show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
     Expr.instL_param] using h.rewrite_sameScope (under := Nat.succ) (pre := FExpr.abstractAtStep x) (level := id)
     (υ := RawLevel.param)
     (Q := fun m k k₂ d => x + d + 1 = m ∧ k = d ∧ k₂ = d + 1)

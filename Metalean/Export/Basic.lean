@@ -105,7 +105,7 @@ def Decl.name : Decl → Name
     c.name
   | .inductive types _ _ => (types.head?.map (·.name)).getD .anonymous
 
-def isDigit (c : UInt8) : Bool := 48 ≤ c && c ≤ 57
+@[inline] def isDigit (c : UInt8) : Bool := 48 ≤ c && c ≤ 57
 
 partial def skipWs (b : ByteArray) (i : Nat) : Nat :=
   if h : i < b.size then
@@ -413,10 +413,22 @@ def growTo (a : Array UInt32) (n : Nat) : Array UInt32 :=
   if a.size < n then growTo (a.push 0) n else a
 termination_by n - a.size
 
-def noteRefs (lastUse : Array UInt32) (b : ByteArray) (lineNo : Nat) : Array UInt32 :=
-  foldIds b (fun a isDef i =>
-    if isDef then (growTo a (i + 1)).set! i lineNo.toUInt32
-    else if i < a.size then a.set! i lineNo.toUInt32 else a) 0 lastUse
+@[inline] def noteRef (lineNo : Nat) (a : Array UInt32) (isDef : Bool) (i : Nat) : Array UInt32 :=
+  if isDef then (growTo a (i + 1)).set! i lineNo.toUInt32
+  else if i < a.size then a.set! i lineNo.toUInt32 else a
+
+@[inline] def fieldNat (b : ByteArray) (i : Nat) (lit : ByteArray) : Option (Nat × Nat) := do
+  unless literalAt b i lit do none
+  let j := i + lit.size
+  unless j < b.size && isDigit b[j]! do none
+  return digits b j 0
+
+def compactApp? (b : ByteArray) : Option (Nat × Nat × Nat) := do
+  let (a, i) ← fieldNat b 0 "{\"app\":{\"arg\":".toUTF8
+  let (f, j) ← fieldNat b i ",\"fn\":".toUTF8
+  let (id, k) ← fieldNat b j "},\"ie\":".toUTF8
+  unless k + 1 == b.size && b[k]! == 125 do none
+  return (id, f, a)
 
 def evictId (lastUse : Array UInt32) (lineNo : Nat) (exprs : Array (Option Expr)) (i : Nat) :
     Array (Option Expr) :=
@@ -590,6 +602,8 @@ partial def fastItem (t : Tables) (b : ByteArray) (i : Nat) (id : Option (Nat ×
   else none
 
 def fastLine (t : Tables) (b : ByteArray) : Option (Nat × Nat × Item) := do
+  if let some (id, f, a) := compactApp? b then
+    return (2, id, .expr (.app (← t.getExpr? f) (← t.getExpr? a)) [f, a])
   unless 0 < b.size && b[0]! == 123 do none
   fastItem t b (skipWs b 1) none none
 
