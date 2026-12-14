@@ -360,7 +360,7 @@ theorem instAt_lam (a : FExpr) (d : Nat) (t b : FExpr) :
   by_cases hc : (FExpr.lam t b).data.looseBVarRange.toNat ≤ d ∧
       (FExpr.lam t b).data.looseBVarRange.toNat < Data.maxRange
   · have hc' := hc
-    rw [data_lam] at hc'
+    simp only [data] at hc'
     have ⟨ht, hb⟩ := Data.closed_of_mkBinder hc'.1 hc'.2
     rw [instAt_of_closed a d hc, instAt_of_closed a d ht, instAt_of_closed a (d + 1) hb]
   · unfold instAt replace
@@ -373,7 +373,7 @@ theorem instAt_forallE (a : FExpr) (d : Nat) (t b : FExpr) :
   by_cases hc : (FExpr.forallE t b).data.looseBVarRange.toNat ≤ d ∧
       (FExpr.forallE t b).data.looseBVarRange.toNat < Data.maxRange
   · have hc' := hc
-    rw [data_forallE] at hc'
+    simp only [data] at hc'
     have ⟨ht, hb⟩ := Data.closed_of_mkBinder hc'.1 hc'.2
     rw [instAt_of_closed a d hc, instAt_of_closed a d ht, instAt_of_closed a (d + 1) hb]
   · unfold instAt replace
@@ -409,7 +409,7 @@ theorem instAt_letE (a : FExpr) (d : Nat) (t v b : FExpr) :
   by_cases hc : (FExpr.letE t v b).data.looseBVarRange.toNat ≤ d ∧
       (FExpr.letE t v b).data.looseBVarRange.toNat < Data.maxRange
   · have hc' := hc
-    rw [data_letE] at hc'
+    simp only [data] at hc'
     have ⟨ht, hv, hb⟩ := Data.closed_of_mkLet hc'.1 hc'.2
     rw [instAt_of_closed a d hc, instAt_of_closed a d ht, instAt_of_closed a d hv,
       instAt_of_closed a (d + 1) hb]
@@ -499,22 +499,23 @@ theorem instL_of_not_hasLevelParam (us : Array FLevel) {fe : FExpr}
     instL us fe = fe := by
   induction fe using FExpr.rec
       (motive_2 := fun es => ∀ e ∈ es, e.data.hasLevelParam = false → instL us e = e)
-      (motive_3 := fun es => ∀ e ∈ es, e.data.hasLevelParam = false → instL us e = e)
-  case mk es ih e he hp => exact ih e (Array.mem_def.mp he) hp
-  case nil e he hp => cases he
-  case cons head tail ih₁ ih₂ e he hp =>
+      (motive_3 := fun es => ∀ e ∈ es, e.data.hasLevelParam = false → instL us e = e) with
+  | mk es ih e he hp => exact ih e (Array.mem_def.mp he) hp
+  | nil e he hp => cases he
+  | cons head tail ih₁ ih₂ e he hp =>
     rcases List.mem_cons.mp he with rfl | he
     · exact ih₁ hp
     · exact ih₂ e he hp
-  all_goals simp only [instL] at *
-  all_goals rw [rewrite]
-  all_goals simp_all [instLStep, rewriteCore, Data.hasLevelParam_mk,
-    Data.hasLevelParam_mkApp, Data.hasLevelParam_mkBinder, Data.hasLevelParam_mkLet,
-    Data.hasLevelParam_mkArr_eq_false, FLevel.inst_of_not_hasParam, or_imp, forall_and]
-  all_goals repeat' apply And.intro
-  all_goals apply Array.ext (by simp)
-  all_goals intro i hi hi'
-  all_goals simp_all [FLevel.inst_of_not_hasParam, Array.getElem_mem]
+  | _ =>
+    simp only [instL] at *
+    rw [rewrite]
+    simp_all [instLStep, rewriteCore, Data.hasLevelParam_mk,
+      Data.hasLevelParam_mkApp, Data.hasLevelParam_mkBinder, Data.hasLevelParam_mkLet,
+      Data.hasLevelParam_mkArr_eq_false, FLevel.inst_of_not_hasParam, or_imp, forall_and] <;>
+      (repeat' apply And.intro) <;>
+      (apply Array.ext (by simp)
+       intro i hi hi'
+       simp_all [FLevel.inst_of_not_hasParam, Array.getElem_mem])
 
 def instFVarsStep (args : Array FExpr) (_ : Unit) (fe : FExpr) : Option FExpr :=
   match fe with

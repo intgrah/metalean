@@ -242,19 +242,10 @@ partial def whnfCoreNode (G : FCtx) (cheapProj : Bool) :
     | _ => pure ⟨.quotInd pos l α r β f a₁, RedSpec.refl _⟩
   | .proj pos s idx e₁ => do
     let r ← if cheapProj then whnfCore G cheapProj e₁ else whnf G e₁
-    let struct : {e₃ : FExpr // RedSpec F ℓ G e₁ e₃} ← match r with
-      | ⟨.strLit P str, h₁⟩ => do
-        let ⟨e₃, h₂⟩ ← whnf G (FExpr.strLitExpand P str)
-        pure ⟨e₃, RedSpec.trans h₁ (RedSpec.trans RedSpec.strLit h₂)⟩
-      | ⟨e₂, h₁⟩ => pure ⟨e₂, h₁⟩
-    match struct with
-    | ⟨.ctor pos₂ s₂ _ _ _ fds _, h₁⟩ =>
-      if hsel : pos₂ = pos ∧ s₂ = s ∧ idx < fds.size then
-        let ⟨fe₃, h₃⟩ ← whnfCore G cheapProj (fds[idx]'hsel.2.2)
-        pure ⟨fe₃, RedSpec.trans (RedSpec.frame (.proj pos s idx) h₁)
-          (RedSpec.trans (RedSpec.projCtor hsel.1 hsel.2.1 hsel.2.2) h₃)⟩
-      else pure ⟨.proj pos s idx e₁, RedSpec.refl _⟩
-    | _ => pure ⟨.proj pos s idx e₁, RedSpec.refl _⟩
+    let some ⟨f, hf⟩ ← reduceProjCore G pos s idx r
+      | return ⟨.proj pos s idx e₁, RedSpec.refl _⟩
+    let ⟨f', hf'⟩ ← whnfCore G cheapProj f
+    pure ⟨f', hf.trans hf'⟩
   | fe₁ => pure ⟨fe₁, RedSpec.refl _⟩
 
 partial def whnfApp (G : FCtx) (cheapProj : Bool) (fe : FExpr) :
@@ -318,6 +309,29 @@ partial def infer (G : FCtx) (fe : FExpr) :
     { c with infer := c.infer.insert (G, fe) r }
   pure r
 
+partial def inferProj (G : FCtx) (pos s idx : Nat) (e te : FExpr) (checkStruct : Bool) :
+    CheckM F ℓ {ft : FExpr // ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄
+      ⦃e₀ a t : Expr ζ ℓ n⦄, Sem F G E Γ →
+      FExpr.Denotes ⟨ζ, E⟩ 0 (.proj pos s idx e) e₀ →
+      FExpr.Denotes ⟨ζ, E⟩ 0 e a → FExpr.Denotes ⟨ζ, E⟩ 0 te t → E[Γ] ⊢ a : t →
+      ∃ b u, FExpr.Denotes ⟨ζ, E⟩ 0 (.proj pos s idx e) b ∧
+        FExpr.Denotes ⟨ζ, E⟩ 0 ft u ∧ E[Γ] ⊢ b : u} := do
+  let ⟨.ind pos₂ s₂ ls ps is, ht⟩ ← whnf G te | throw (.reject .shape)
+  match hfe : F[pos]? with
+  | some (.inductive ι I) =>
+    let ⟨hsame⟩ ← guardProofOr (pos₂ = pos ∧ s₂ = s) (.reject .shape)
+    if checkStruct && !I.isStructure s 0 then throw (.reject .shape)
+    let ⟨hsc⟩ ← guardProofOr (s < I.ctors.size) (.reject .shape)
+    let ⟨hcc⟩ ← guardProofOr (0 < (I.ctors[s]'hsc).size) (.reject .shape)
+    let ⟨hidx⟩ ← guardProofOr (idx < ((I.ctors[s]'hsc)[0]'hcc).ordinary.size) (.reject .shape)
+    pure ⟨((I.ctors[s]'hsc)[0]'hcc).projType pos s ls ps idx hidx e,
+      fun {_ _ _ _ _ _ _} hS hden hed hted hety => by
+      obtain ⟨rfl, rfl⟩ := hsame
+      have ⟨_, hu⟩ := hety.regular
+      have ⟨_, htype, hc⟩ := ht hS hted hu
+      exact hS.proj hfe hsc hcc hidx hden hed htype ((TypeEq.ofDefEq hc).conv hety)⟩
+  | _ => throw (.reject .shape)
+
 partial def inferCore (G : FCtx) :
     (fe : FExpr) → CheckM F ℓ {t : FExpr // InferSpec F ℓ G fe t}
   | .bvar _ => throw .internal
@@ -339,27 +353,11 @@ partial def inferCore (G : FCtx) :
     | none => throw .internal
   | .proj pos s idx e => do
     let ⟨te, hte⟩ ← infer G e
-    let ⟨t, ht⟩ ← whnf G te
-    match hq : t with
-    | .ind pos₂ s₂ ls₂ ps₂ is₂ =>
-      match hfe : F[pos]? with
-      | some (.inductive ι I) => do
-        let ⟨hsame⟩ ← guardProofOr (pos₂ = pos ∧ s₂ = s) (.reject .shape)
-        let ⟨hstruct⟩ ← guardProofOr (I.isStructure s 0 = true) (.reject .shape)
-        let ⟨hsc⟩ ← guardProofOr (s < I.ctors.size) (.reject .shape)
-        let ⟨hcc⟩ ← guardProofOr (0 < (I.ctors[s]'hsc).size) (.reject .shape)
-        let ⟨hidx⟩ ← guardProofOr (idx < ((I.ctors[s]'hsc)[0]'hcc).ordinary.size) (.reject .shape)
-        pure ⟨((I.ctors[s]'hsc)[0]'hcc).projType pos s ls₂ ps₂ idx hidx e,
-          fun {ζ E n Γ _} hS hden => by
-          have .proj _ _ _ _ hed := hden
-          obtain ⟨rfl, rfl⟩ := hsame
-          have ⟨_, _, hed', hted, hety⟩ := hte hS hed
-          have ⟨_, hu⟩ := hety.regular
-          have hred : RedSpec F ℓ G te (.ind pos₂ s₂ ls₂ ps₂ is₂) := hq ▸ ht
-          have ⟨_, htype, hc⟩ := hred hS hted hu
-          exact hS.proj hfe hsc hcc hidx hden hed' htype ((TypeEq.ofDefEq hc).conv hety)⟩
-      | _ => throw (.reject .shape)
-    | _ => throw (.reject .shape)
+    let ⟨ft, hp⟩ ← inferProj G pos s idx e te true
+    pure ⟨ft, fun {_ _ _ _ _} hS hden => by
+      have .proj _ _ _ _ hed := hden
+      have ⟨_, _, hed', hted, hety⟩ := hte hS hed
+      exact hp hS hden hed' hted hety⟩
   | .app f a => do
     let ⟨tf, hf⟩ ← infer G f
     let ⟨ft₁, b, hpi⟩ ← ensureForall G tf
@@ -367,10 +365,10 @@ partial def inferCore (G : FCtx) :
     pure ⟨FExpr.instAt a 0 b, hf.app hpi ha⟩
   | .lam t b => do
     let ⟨(ds, ty), h⟩ ← inferLamTele G 0 (Nat.zero_le _) (.lam t b)
-    pure ⟨FExpr.mkPi G.size ty ds, fun {_ _ _ _ _} hS hden => h hS hden⟩
+    pure ⟨FExpr.mkPi G.size ty ds, h⟩
   | .forallE t b => do
     let ⟨l, h⟩ ← inferPiTele G 0 (Nat.zero_le _) (.forallE t b)
-    pure ⟨.sort l, fun {_ _ _ _ _} hS hden => h hS hden⟩
+    pure ⟨.sort l, h⟩
   | .letE _ _ _ => throw .internal
   | .ind pos s ls ps is =>
     match hfe : F[pos]? with
@@ -691,10 +689,10 @@ partial def inferOnlyCore (G : FCtx) :
     pure ⟨t, hfe ▸ h⟩
   | .lam t b => do
     let ⟨(ds, ty), h⟩ ← inferOnlyLamTele G 0 (Nat.zero_le _) (.lam t b)
-    pure ⟨FExpr.mkPi G.size ty ds, fun {_ _ _ _ _ _} hS hden he => h hS hden he⟩
+    pure ⟨FExpr.mkPi G.size ty ds, h⟩
   | .forallE t b => do
     let ⟨l, h⟩ ← inferOnlyPiTele G 0 (Nat.zero_le _) (.forallE t b)
-    pure ⟨.sort l, fun {_ _ _ _ _ _} hS hden he => h hS hden he⟩
+    pure ⟨.sort l, h⟩
   | .letE t v b => inferOnlyLetTele G [] (.letE t v b)
   | .ind pos s ls ps is =>
     match hfe : F[pos]? with
@@ -752,33 +750,16 @@ partial def inferOnlyCore (G : FCtx) :
       ⟨_, .app hβd had, he.quotInd_inv.conv he⟩⟩
   | .proj pos s idx e => do
     let ⟨te, hte⟩ ← inferOnly G e
-    let ⟨t, ht⟩ ← whnf G te
-    match hq : t with
-    | .ind pos₂ s₂ ls₂ ps₂ is₂ =>
-      match hfe : F[pos]? with
-      | some (.inductive ι I) => do
-        let ⟨hsame⟩ ← guardProofOr (pos₂ = pos ∧ s₂ = s) (.reject .shape)
-        let ⟨hsc⟩ ← guardProofOr (s < I.ctors.size) (.reject .shape)
-        let ⟨hcc⟩ ← guardProofOr (0 < (I.ctors[s]'hsc).size) (.reject .shape)
-        let ⟨hidx⟩ ← guardProofOr (idx < ((I.ctors[s]'hsc)[0]'hcc).ordinary.size) (.reject .shape)
-        pure ⟨((I.ctors[s]'hsc)[0]'hcc).projType pos s ls₂ ps₂ idx hidx e,
-          fun {ζ E n Γ _ _} hS hden he => by
-          have .proj (ls' := ls') (ps' := ps') hstruct hη hs hidx' hed := hden
-          obtain ⟨rfl, rfl⟩ := hsame
-          have he' := he
-          rw [Inductive.IsStructure.projTerm_eq_recr] at he'
-          have .recr _ _ _ _ _ _ hmajw _ := he'.generation
-          have ⟨_, hted, hety⟩ := hte hS hed hmajw.right
-          have ⟨_, hu⟩ := hety.regular
-          have hred : RedSpec F ℓ G te (.ind pos₂ s₂ ls₂ ps₂ is₂) := hq ▸ ht
-          have ⟨_, htype, hc⟩ := hred hS hted hu
-          have ⟨_, _, hproj, htd, hty⟩ :=
-            hS.proj hfe hsc hcc hidx hden hed htype ((TypeEq.ofDefEq hc).conv hety)
-          have hden' := FExpr.Denotes.proj (ls' := ls') (ps' := ps') hstruct hη hs hidx' hed
-          have hco := hden'.defeq hS.wf hS.ctxWF hproj he hty
-          exact ⟨_, htd, (Defeq.retype hS.wf hS.ctxWF hco.symm hty).right⟩⟩
-      | _ => throw (.reject .shape)
-    | _ => throw (.reject .shape)
+    let ⟨ft, hp⟩ ← inferProj G pos s idx e te false
+    pure ⟨ft, fun {_ _ _ _ _ _} hS hden he => by
+      have .proj (ls' := ls') (ps' := ps') hstruct hη hs hidx hed := hden
+      have he' := he
+      rw [Inductive.IsStructure.projTerm_eq_recr] at he'
+      have .recr _ _ _ _ _ _ hmajw _ := he'.generation
+      have ⟨_, hted, hety⟩ := hte hS hed hmajw.right
+      have ⟨_, _, hproj, htd, hty⟩ := hp hS hden hed hted hety
+      have hd := FExpr.Denotes.proj (ls' := ls') (ps' := ps') hstruct hη hs hidx hed
+      exact ⟨_, htd, (FExpr.Denotes.defeq hS.wf hS.ctxWF hproj hd hty he).right⟩⟩
   | fe => do
     let ⟨ft, h⟩ ← inferCore G fe
     pure ⟨ft, h.toOnly⟩
@@ -786,34 +767,34 @@ partial def inferOnlyCore (G : FCtx) :
 partial def inferLamTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
     (fe : FExpr) →
     CheckM F ℓ {r : List FExpr × FExpr //
-      InferTeleSpec F ℓ G k fe (FExpr.mkPi G.size r.2 r.1)}
+      InferSpec F ℓ G fe (FExpr.mkPi G.size r.2 r.1) k}
   | .lam t b => do
     let ⟨tt, htt⟩ ← infer G (t.openBVars (G.size - k) k)
     let ⟨_, hl⟩ ← ensureSort G tt
     let ⟨G', hG'⟩ ← pushCtx F ℓ G (t.openBVars (G.size - k) k)
     let ⟨(ds, ty), hr⟩ ← inferLamTele G' (k + 1) (by subst hG'; simp; omega) b
-    pure ⟨(t.openBVars (G.size - k) k :: ds, ty), InferTeleSpec.lam hk htt hl (hG' ▸ hr)⟩
+    pure ⟨(t.openBVars (G.size - k) k :: ds, ty), InferSpec.lam hk htt hl (hG' ▸ hr)⟩
   | fe => do
     let ⟨ty, h⟩ ← infer G (fe.openBVars (G.size - k) k)
-    pure ⟨([], ty), InferTeleSpec.base hk h⟩
+    pure ⟨([], ty), InferSpec.base hk h⟩
 
 partial def inferPiTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
-    (fe : FExpr) → CheckM F ℓ {l : FLevel // InferTeleSpec F ℓ G k fe (.sort l)}
+    (fe : FExpr) → CheckM F ℓ {l : FLevel // InferSpec F ℓ G fe (.sort l) k}
   | .forallE t b => do
     let ⟨tt, htt⟩ ← infer G (t.openBVars (G.size - k) k)
     let ⟨l₁, hl₁⟩ ← ensureSort G tt
     let ⟨G', hG'⟩ ← pushCtx F ℓ G (t.openBVars (G.size - k) k)
     let ⟨l₂, hr⟩ ← inferPiTele G' (k + 1) (by subst hG'; simp; omega) b
-    pure ⟨.imax l₁ l₂, InferTeleSpec.pi hk htt hl₁ (hG' ▸ hr)⟩
+    pure ⟨.imax l₁ l₂, InferSpec.pi hk htt hl₁ (hG' ▸ hr)⟩
   | fe => do
     let ⟨tb, htb⟩ ← infer G (fe.openBVars (G.size - k) k)
     let ⟨l, hl⟩ ← ensureSort G tb
-    pure ⟨l, InferTeleSpec.baseSort hk htb hl⟩
+    pure ⟨l, InferSpec.baseSort hk htb hl⟩
 
 partial def inferOnlyLamTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
     (fe : FExpr) →
     CheckM F ℓ {r : List FExpr × FExpr //
-      InferOnlyTeleSpec F ℓ G k fe (FExpr.mkPi G.size r.2 r.1)}
+      InferOnlySpec F ℓ G fe (FExpr.mkPi G.size r.2 r.1) k}
   | .lam t b => do
     let ⟨G', hG'⟩ ← pushCtx F ℓ G (t.openBVars (G.size - k) k)
     let ⟨(ds, ty), hr⟩ ← inferOnlyLamTele G' (k + 1) (by subst hG'; simp; omega) b
@@ -844,7 +825,7 @@ partial def inferOnlyLetTele (G : FCtx) (rev : List FExpr) :
   | fe => inferOnly G (FExpr.instManyRev rev fe)
 
 partial def inferOnlyPiTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
-    (fe : FExpr) → CheckM F ℓ {l : FLevel // InferOnlyTeleSpec F ℓ G k fe (.sort l)}
+    (fe : FExpr) → CheckM F ℓ {l : FLevel // InferOnlySpec F ℓ G fe (.sort l) k}
   | .forallE t b => do
     let ⟨tt, htt⟩ ← inferOnly G (t.openBVars (G.size - k) k)
     let ⟨l₁, hl₁⟩ ← ensureSort G tt
@@ -874,7 +855,7 @@ partial def inferOnlyPiTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
       exact ⟨_, .sort hl', hconv.conv hbty⟩⟩
 
 partial def isTypeEqOpen (G : FCtx) (k : Nat) (hk : k ≤ G.size) (ft₁ ft₂ : FExpr) :
-    CheckM F ℓ (PLift (TypeEqTeleSpec F ℓ G k ft₁ ft₂)) := do
+    CheckM F ℓ (PLift (TypeEqSpec F ℓ G ft₁ ft₂ k)) := do
   if heq : ft₁ = ft₂ then
     return ⟨fun {_ _ _ _ _ _} hS hd₁ hd₂ ⟨_, ht₁⟩ ⟨_, ht₂⟩ => by
       subst heq
@@ -886,16 +867,16 @@ partial def isTypeEqOpen (G : FCtx) (k : Nat) (hk : k ≤ G.size) (ft₁ ft₂ :
     exact h hS (hd₁.openBVars (by omega)) (hd₂.openBVars (by omega)) ht₁ ht₂⟩
 
 partial def isDefEqPiTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
-    (fe₁ fe₂ : FExpr) → CheckM F ℓ (PLift (TypeEqTeleSpec F ℓ G k fe₁ fe₂))
+    (fe₁ fe₂ : FExpr) → CheckM F ℓ (PLift (TypeEqSpec F ℓ G fe₁ fe₂ k))
   | .forallE t₁ b₁, .forallE t₂ b₂ => do
     let ⟨hdom⟩ ← isTypeEqOpen G k hk t₁ t₂
     let ⟨G', hG'⟩ ← pushCtx F ℓ G (t₁.openBVars (G.size - k) k)
     let ⟨hcod⟩ ← isDefEqPiTele G' (k + 1) (by subst hG'; simp; omega) b₁ b₂
-    pure ⟨TypeEqTeleSpec.forallE hk hdom (hG' ▸ hcod)⟩
+    pure ⟨TypeEqSpec.forallE hk hdom (hG' ▸ hcod)⟩
   | fe₁, fe₂ => isTypeEqOpen G k hk fe₁ fe₂
 
 partial def isDefEqLamTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
-    (fe₁ fe₂ : FExpr) → CheckM F ℓ (PLift (DefEqTeleSpec F ℓ G k fe₁ fe₂))
+    (fe₁ fe₂ : FExpr) → CheckM F ℓ (PLift (DefEqSpec F ℓ G fe₁ fe₂ k))
   | .lam t₁ b₁, .lam t₂ b₂ => do
     let ⟨hdom⟩ ← isTypeEqOpen G k hk t₁ t₂
     let ⟨G', hG'⟩ ← pushCtx F ℓ G (t₁.openBVars (G.size - k) k)
@@ -922,25 +903,17 @@ partial def isDefEqLamTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
 
 partial def ensureSort (G : FCtx) (ft : FExpr) :
     CheckM F ℓ {l : FLevel // SortSpec F ℓ G ft l} := do
-  let ⟨ft₂, hred⟩ ← whnf G ft
-  match ht : ft₂ with
-  | .sort l =>
-    pure ⟨l, fun {_ _ _ _ _} hS htd ⟨_, htu⟩ =>
-      have hred' : RedSpec F ℓ G ft (.sort l) := ht ▸ hred
-      have ⟨_, .sort hl, hr⟩ := hred' hS htd htu
-      ⟨_, hl, .ofDefEq hr⟩⟩
-  | _ => throw (Failure.reject .notSort)
+  let ⟨.sort l, hred⟩ ← whnf G ft | throw (.reject .notSort)
+  pure ⟨l, fun {_ _ _ _ _} hS htd ⟨_, htu⟩ =>
+    have ⟨_, .sort hl, hr⟩ := hred hS htd htu
+    ⟨_, hl, .ofDefEq hr⟩⟩
 
 partial def ensureForall (G : FCtx) (ft : FExpr) :
     CheckM F ℓ ((ft₁ : FExpr) × {b : FExpr // ForallSpec F ℓ G ft ft₁ b}) := do
-  let ⟨ft₂, hred⟩ ← whnf G ft
-  match ht : ft₂ with
-  | .forallE ft₁ b =>
-    pure ⟨ft₁, b, fun {_ _ _ _ _} hS htd ⟨_, htu⟩ =>
-      have hred' : RedSpec F ℓ G ft (.forallE ft₁ b) := ht ▸ hred
-      have ⟨_, .forallE ht₁ hb, hr⟩ := hred' hS htd htu
-      ⟨_, _, ht₁, hb, .ofDefEq hr⟩⟩
-  | _ => throw (Failure.reject .notForall)
+  let ⟨.forallE ft₁ b, hred⟩ ← whnf G ft | throw (.reject .notForall)
+  pure ⟨ft₁, b, fun {_ _ _ _ _} hS htd ⟨_, htu⟩ =>
+    have ⟨_, .forallE ht₁ hb, hr⟩ := hred hS htd htu
+    ⟨_, _, ht₁, hb, .ofDefEq hr⟩⟩
 
 partial def checkAgainst (G : FCtx) (fe ft : FExpr) :
     CheckM F ℓ (PLift (CheckSpec F ℓ G fe ft)) := do
@@ -957,10 +930,6 @@ partial def checkTyped (G : FCtx) (fe ft : FExpr) :
 
 partial def checkTypeEq (G : FCtx) (ft₁ ft₂ : FExpr) :
     CheckM F ℓ (PLift (TypeEqSpec F ℓ G ft₁ ft₂)) := do
-  if heq : ft₁ = ft₂ then
-    return ⟨fun {_ _ _ _ _ _} hS hd₁ hd₂ ⟨_, ht₁⟩ ⟨_, ht₂⟩ => by
-      subst heq
-      exact .ofDefEq (FExpr.Denotes.defeq hS.wf hS.ctxWF hd₁ hd₂ ht₁ ht₂)⟩
   let ⟨hc⟩ ← isDefEq G ft₁ ft₂
   pure ⟨fun {_ _ _ _ _ _} hS hd₁ hd₂ ⟨_, ht₁⟩ ⟨_, ht₂⟩ => .ofDefEq (hc hS hd₁ hd₂ ht₁ ht₂)⟩
 
@@ -1032,23 +1001,23 @@ partial def reduceProjCtor (G : FCtx) (pos s idx : Nat) {e₁ : FExpr} :
     else none
   | _ => none
 
-partial def reduceProjCore (G : FCtx) (pos s idx : Nat) :
-    (e₁ : FExpr) → CheckM F ℓ (Option {fe : FExpr // RedSpec F ℓ G (.proj pos s idx e₁) fe})
-  | .strLit P str => do
+partial def reduceProjCore (G : FCtx) (pos s idx : Nat) {e₁ : FExpr} :
+    {e₂ : FExpr // RedSpec F ℓ G e₁ e₂} →
+    CheckM F ℓ (Option {fe : FExpr // RedSpec F ℓ G (.proj pos s idx e₁) fe})
+  | ⟨.strLit P str, hr⟩ => do
     let ⟨e₂, h⟩ ← whnf G (FExpr.strLitExpand P str)
-    pure (reduceProjCtor G pos s idx ⟨e₂, RedSpec.trans RedSpec.strLit h⟩)
-  | e₁ => pure (reduceProjCtor G pos s idx ⟨e₁, RedSpec.refl _⟩)
+    pure (reduceProjCtor G pos s idx ⟨e₂, hr.trans (RedSpec.trans RedSpec.strLit h)⟩)
+  | r => pure (reduceProjCtor G pos s idx r)
 
 partial def lazyDeltaProj (G : FCtx) (pos s idx : Nat) (e₁ e₂ : FExpr) :
     CheckM F ℓ (PLift (DefEqSpec F ℓ G (.proj pos s idx e₁) (.proj pos s idx e₂))) := do
   match ← lazyDelta G false e₁ e₂ with
   | .eq h => pure ⟨h.proj⟩
   | .stuck e₃ e₄ hr₁ hr₂ => do
-    if let some ⟨f₁, hf₁⟩ ← reduceProjCore G pos s idx e₃ then
-      if let some ⟨f₂, hf₂⟩ ← reduceProjCore G pos s idx e₄ then
+    if let some ⟨f₁, hf₁⟩ ← reduceProjCore G pos s idx ⟨e₃, hr₁⟩ then
+      if let some ⟨f₂, hf₂⟩ ← reduceProjCore G pos s idx ⟨e₄, hr₂⟩ then
         let ⟨h⟩ ← isDefEq G f₁ f₂
-        return ⟨h.ofRedSpec (RedSpec.trans (RedSpec.frame (.proj pos s idx) hr₁) hf₁)
-          (RedSpec.trans (RedSpec.frame (.proj pos s idx) hr₂) hf₂)⟩
+        return ⟨h.ofRedSpec hf₁ hf₂⟩
     let ⟨h⟩ ← isDefEq G e₃ e₄
     pure ⟨(h.ofRedSpec hr₁ hr₂).proj⟩
 
@@ -1210,17 +1179,12 @@ partial def isDefEqStruct (G : FCtx) (fe₁ fe₂ : FExpr) :
     unless fe₁ matches .ctor .. do throw (.reject .notDefEq)
     let ⟨fe₃, hη⟩ ← etaStructCore G fe₂
     let ⟨hc⟩ ← isDefEq G fe₁ fe₃
-    pure ⟨fun {_ _ _ _ _ _ _ _} hS hd₁ hd₂ he₁ he₂ =>
-      have ⟨_, hd₃, hred⟩ := hη hS hd₂ he₂
-      have hc' := hc hS hd₁ hd₃ he₁ hred.right
-      hc'.trans (Defeq.retype hS.wf hS.ctxWF hred.symm hc'.right)⟩) <|>
+    pure ⟨hc.ofRedSpec (RedSpec.refl _) hη⟩) <|>
   do
     unless fe₂ matches .ctor .. do throw (.reject .notDefEq)
     let ⟨fe₃, hη⟩ ← etaStructCore G fe₁
     let ⟨hc⟩ ← isDefEq G fe₃ fe₂
-    pure ⟨fun {_ _ _ _ _ _ _ _} hS hd₁ hd₂ he₁ he₂ =>
-      have ⟨_, hd₃, hred⟩ := hη hS hd₁ he₁
-      hred.trans (hc hS hd₃ hd₂ hred.right he₂)⟩
+    pure ⟨hc.ofRedSpec hη (RedSpec.refl _)⟩
 
 partial def isDefEqUnitLike (G : FCtx) (fe₁ fe₂ : FExpr) :
     CheckM F ℓ (PLift (DefEqSpec F ℓ G fe₁ fe₂)) := do

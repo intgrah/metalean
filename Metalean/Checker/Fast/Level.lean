@@ -94,8 +94,9 @@ variable {ℓ' : Nat}
 
 theorem toRaw_eq_some_iff {l : FLevel} {l' : RawLevel ℓ} :
     toRaw ℓ l = some l' ↔ Denotes l l' := by
-  induction l generalizing l' <;> simp_all [toRaw, Option.bind_eq_some_iff]
-  all_goals
+  induction l generalizing l' with
+  | _ =>
+    simp_all [toRaw, Option.bind_eq_some_iff]
     constructor
     · aesop (add safe constructors Denotes)
     · intro h

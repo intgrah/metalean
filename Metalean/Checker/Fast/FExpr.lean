@@ -13,7 +13,6 @@ import Metalean.Meta.Judgement
 import Metalean.Meta.DeriveFunctor
 import Std.Tactic.BVDecide
 meta import Std.Tactic.BVDecide.Reflect
-meta import Lean.Meta.Constructions.CasesOnSameCtor
 
 @[expose] public section
 
@@ -259,6 +258,10 @@ theorem maxArr_le {xs : Array Nat} {b : Nat} (h : ∀ x ∈ xs, x ≤ b) : maxAr
   Array.foldl_induction (motive := fun _ (acc : Nat) => acc ≤ b) (Nat.zero_le _)
     (fun _ _ ih => Nat.max_le.mpr ⟨ih, h _ (Array.getElem_mem _)⟩)
 
+theorem maxArr_le_iff {xs : Array Nat} {b : Nat} :
+    maxArr xs ≤ b ↔ ∀ x ∈ xs, x ≤ b :=
+  ⟨fun h _ hx => (le_maxArr hx).trans h, maxArr_le⟩
+
 @[simp] theorem maxArr_eq_zero {xs : Array Nat} :
     maxArr xs = 0 ↔ ∀ x ∈ xs, x = 0 := by
   constructor
@@ -300,7 +303,7 @@ inductive FExpr where
   | natLit (nat num : Nat)
   | strLit (pos : StrPos) (str : String)
 with
-  @[computed_field] data : FExpr → Data
+  @[computed_field, simp low] data : FExpr → Data
     | .bvar i => .mk (mixHash 7 (hash i)) (i + 1) 0 false false
     | .fvar i => .mk (mixHash 13 (hash i)) 0 0 true false
     | .sort l => .mk (mixHash 11 (hash l)) 0 0 false l.hasParam
@@ -343,7 +346,7 @@ with
     | .letE t v b => Data.mkLet t.data v.data b.data
     | .natLit _ num => .mk (mixHash 3 (hash num)) 0 0 false false
     | .strLit _ str => .mk (mixHash 3 (hash str)) 0 0 false false
-  @[computed_field] fvarRange : FExpr → Nat
+  @[computed_field, simp low] fvarRange : FExpr → Nat
     | .bvar _ => 0
     | .fvar i => i + 1
     | .sort _ => 0
@@ -380,23 +383,6 @@ namespace FExpr
 
 @[simp] theorem appList_cons (f a : FExpr) (args : List FExpr) :
     f.appList (a :: args) = (f.app a).appList args := rfl
-
-@[simp] theorem data_bvar (i : Nat) :
-    (bvar i).data = .mk (mixHash 7 (hash i)) (i + 1) 0 false false := by
-  simp [data]
-
-@[simp] theorem data_fvar (i : Nat) :
-    (fvar i).data = .mk (mixHash 13 (hash i)) 0 0 true false := by
-  simp [data]
-
-@[simp] theorem data_sort (l : FLevel) :
-    (sort l).data = .mk (mixHash 11 (hash l)) 0 0 false l.hasParam := by
-  simp [data]
-
-@[simp] theorem data_const (pos : Nat) (ls : Array (FLevel)) :
-    (const pos ls).data =
-      .mk (mixHash 5 (Data.levelsHash (hash pos) ls)) 0 0 false (ls.any FLevel.hasParam) := by
-  simp [data]
 
 @[simp] theorem data_ind (pos s : Nat) (ls : Array (FLevel)) (ps is : Array (FExpr)) :
     (ind pos s ls ps is).data =
@@ -454,43 +440,6 @@ namespace FExpr
   simp [data]
   rfl
 
-@[simp] theorem data_app (f a : FExpr) : (app f a).data = Data.mkApp f.data a.data := by
-  simp [data]
-
-@[simp] theorem data_lam (t b : FExpr) : (lam t b).data = Data.mkBinder t.data b.data := by
-  simp [data]
-
-@[simp] theorem data_forallE (t b : FExpr) :
-    (forallE t b).data = Data.mkBinder t.data b.data := by
-  simp [data]
-
-@[simp] theorem data_letE (t v b : FExpr) :
-    (letE t v b).data = Data.mkLet t.data v.data b.data := by
-  simp [data]
-
-@[simp] theorem data_natLit (nat num : Nat) :
-    (natLit nat num).data = .mk (mixHash 3 (hash num)) 0 0 false false := by
-  simp [data]
-
-@[simp] theorem fvarRange_bvar (i : Nat) : (bvar i).fvarRange = 0 := by
-  simp [fvarRange]
-
-@[simp] theorem fvarRange_sort (l : FLevel) : (sort l).fvarRange = 0 := by
-  simp [fvarRange]
-
-@[simp] theorem fvarRange_const (pos : Nat) (ls : Array FLevel) : (const pos ls).fvarRange = 0 := by
-  simp [fvarRange]
-
-@[simp] theorem fvarRange_natLit (nat num : Nat) : (natLit nat num).fvarRange = 0 := by
-  simp [fvarRange]
-
-@[simp] theorem fvarRange_strLit (pos : StrPos) (str : String) :
-    (strLit pos str).fvarRange = 0 := by
-  simp [fvarRange]
-
-@[simp] theorem fvarRange_fvar (i : Nat) : (fvar i).fvarRange = i + 1 := by
-  simp [fvarRange]
-
 @[simp] theorem fvarRange_ind (pos s : Nat) (ls : Array FLevel) (ps is : Array FExpr) :
     (ind pos s ls ps is).fvarRange = Data.maxArr (ps.map fvarRange ++ is.map fvarRange) := by
   simp [fvarRange, Data.maxArr, Array.foldl_map, -Array.size_map]
@@ -535,22 +484,6 @@ namespace FExpr
   simp only [fvarRange]
   rfl
 
-@[simp] theorem fvarRange_app (f a : FExpr) :
-    (app f a).fvarRange = max f.fvarRange a.fvarRange := by
-  simp [fvarRange]
-
-@[simp] theorem fvarRange_lam (t b : FExpr) :
-    (lam t b).fvarRange = max t.fvarRange b.fvarRange := by
-  simp [fvarRange]
-
-@[simp] theorem fvarRange_forallE (t b : FExpr) :
-    (forallE t b).fvarRange = max t.fvarRange b.fvarRange := by
-  simp [fvarRange]
-
-@[simp] theorem fvarRange_letE (t v b : FExpr) :
-    (letE t v b).fvarRange = max t.fvarRange (max v.fvarRange b.fvarRange) := by
-  simp [fvarRange]
-
 theorem fvarRange_mem_map {xs : Array FExpr} {i : Nat} (h : i < xs.size) :
     xs[i].fvarRange ∈ xs.map fvarRange :=
   Array.mem_map.mpr ⟨_, Array.getElem_mem h, rfl⟩
@@ -563,36 +496,13 @@ theorem hasFVar_eq_false_iff (fe : FExpr) :
     fe.data.hasFVar = false ↔ fe.fvarRange = 0 := by
   induction fe using FExpr.rec
       (motive_2 := fun es => ∀ e ∈ es, e.data.hasFVar = false ↔ e.fvarRange = 0)
-      (motive_3 := fun es => ∀ e ∈ es, e.data.hasFVar = false ↔ e.fvarRange = 0) <;>
+      (motive_3 := fun es => ∀ e ∈ es, e.data.hasFVar = false ↔ e.fvarRange = 0) with
     simp_all [Data.hasFVar_mk, Data.hasFVar_mkApp, Data.hasFVar_mkBinder,
       Data.hasFVar_mkLet, Data.hasFVar_mkArr_eq_false, or_imp, forall_and, and_assoc]
-  case strLit => simp [data, Data.hasFVar_mk]
-  case cons head tail ih₁ ih₂ e he =>
+  | cons head tail ih₁ ih₂ e he =>
     rcases he with rfl | he
     · exact ih₁
     · exact ih₂ e he
-
-def listDecEqOf {α : Type _} : (xs ys : List α) → (∀ x ∈ xs, ∀ y, Decidable (x = y)) →
-    Decidable (xs = ys)
-  | [], [], _ => isTrue rfl
-  | [], _ :: _, _ => isFalse nofun
-  | _ :: _, [], _ => isFalse nofun
-  | x :: xs, y :: ys, f =>
-    match f x (List.mem_cons_self ..) y, listDecEqOf xs ys fun x hx y => f x (List.mem_cons_of_mem _ hx) y with
-    | isTrue h₁, isTrue h₂ => isTrue (h₁ ▸ h₂ ▸ rfl)
-    | isFalse h₁, _ => isFalse fun h => h₁ (List.cons.inj h).1
-    | _, isFalse h₂ => isFalse fun h => h₂ (List.cons.inj h).2
-
-def arrDecEqOf {α : Type _} (xs ys : Array α) (f : ∀ x ∈ xs, ∀ y, Decidable (x = y)) :
-    Decidable (xs = ys) :=
-  match listDecEqOf xs.toList ys.toList fun x hx y => f x (Array.mem_def.mpr hx) y with
-  | isTrue h => isTrue (Array.toList_inj.mp h)
-  | isFalse h => isFalse fun h' => h (h' ▸ rfl)
-
-run_meta Lean.mkCasesOnSameCtor `Metalean.Checker.Fast.FExpr.match_on_same_ctor ``FExpr
-
-def decOfEq {P Q : Prop} (h : P = Q) [Decidable Q] : Decidable P :=
-  decidable_of_decidable_of_eq h.symm
 
 abbrev EqM (ω : Type) := StateRefT (Std.HashSet (USize × USize)) (ST ω)
 
@@ -683,75 +593,15 @@ unsafe def decEqShared (a b : FExpr) : Decidable (a = b) :=
 @[implemented_by decEqShared]
 def decEq (a b : FExpr) : Decidable (a = b) :=
   if hh : a.data.hash ≠ b.data.hash then isFalse fun e => hh (e ▸ rfl)
-  else if h : a.ctorIdx = b.ctorIdx then
-    match_on_same_ctor (motive := fun a b _ => Decidable (a = b)) a b h
-    (fun _ _ => decOfEq (bvar.injEq ..))
-    (fun _ _ => decOfEq (fvar.injEq ..))
-    (fun _ _ => decOfEq (sort.injEq ..))
-    (fun _ _ _ _ => decOfEq (const.injEq ..))
-    (fun _ _ _ ps₁ is₁ _ _ _ ps₂ is₂ =>
-      have hps := arrDecEqOf ps₁ ps₂ fun x _ y => decEq x y
-      have his := arrDecEqOf is₁ is₂ fun x _ y => decEq x y
-      decOfEq (ind.injEq ..))
-    (fun _ _ _ _ ps₁ fds₁ recFds₁ _ _ _ _ ps₂ fds₂ recFds₂ =>
-      have hps := arrDecEqOf ps₁ ps₂ fun x _ y => decEq x y
-      have hfds := arrDecEqOf fds₁ fds₂ fun x _ y => decEq x y
-      have hrecFds := arrDecEqOf recFds₁ recFds₂ fun x _ y => decEq x y
-      decOfEq (ctor.injEq ..))
-    (fun _ _ _ _ ps₁ ms₁ mins₁ is₁ maj₁ _ _ _ _ ps₂ ms₂ mins₂ is₂ maj₂ =>
-      have hps := arrDecEqOf ps₁ ps₂ fun x _ y => decEq x y
-      have hms := arrDecEqOf ms₁ ms₂ fun x _ y => decEq x y
-      have hmins := arrDecEqOf mins₁ mins₂ fun x _ y => decEq x y
-      have his := arrDecEqOf is₁ is₂ fun x _ y => decEq x y
-      have hmaj := decEq maj₁ maj₂
-      decOfEq (recr.injEq ..))
-    (fun _ _ α₁ r₁ _ _ α₂ r₂ =>
-      have hα := decEq α₁ α₂
-      have hr := decEq r₁ r₂
-      decOfEq (quot.injEq ..))
-    (fun _ _ α₁ r₁ a₁ _ _ α₂ r₂ a₂ =>
-      have hα := decEq α₁ α₂
-      have hr := decEq r₁ r₂
-      have ha := decEq a₁ a₂
-      decOfEq (quotMk.injEq ..))
-    (fun _ _ _ α₁ r₁ β₁ f₁ h₁ a₁ _ _ _ α₂ r₂ β₂ f₂ h₂ a₂ =>
-      have hα := decEq α₁ α₂
-      have hr := decEq r₁ r₂
-      have hβ := decEq β₁ β₂
-      have hf := decEq f₁ f₂
-      have hh := decEq h₁ h₂
-      have ha := decEq a₁ a₂
-      decOfEq (quotLift.injEq ..))
-    (fun _ _ α₁ r₁ β₁ f₁ a₁ _ _ α₂ r₂ β₂ f₂ a₂ =>
-      have hα := decEq α₁ α₂
-      have hr := decEq r₁ r₂
-      have hβ := decEq β₁ β₂
-      have hf := decEq f₁ f₂
-      have ha := decEq a₁ a₂
-      decOfEq (quotInd.injEq ..))
-    (fun _ _ _ e₁ _ _ _ e₂ =>
-      have he := decEq e₁ e₂
-      decOfEq (proj.injEq ..))
-    (fun f₁ a₁ f₂ a₂ =>
-      have hf := decEq f₁ f₂
-      have ha := decEq a₁ a₂
-      decOfEq (app.injEq ..))
-    (fun t₁ b₁ t₂ b₂ =>
-      have ht := decEq t₁ t₂
-      have hb := decEq b₁ b₂
-      decOfEq (lam.injEq ..))
-    (fun t₁ b₁ t₂ b₂ =>
-      have ht := decEq t₁ t₂
-      have hb := decEq b₁ b₂
-      decOfEq (forallE.injEq ..))
-    (fun t₁ v₁ b₁ t₂ v₂ b₂ =>
-      have ht := decEq t₁ t₂
-      have hv := decEq v₁ v₂
-      have hb := decEq b₁ b₂
-      decOfEq (letE.injEq ..))
-    (fun _ _ _ _ => decOfEq (natLit.injEq ..))
-    (fun _ _ _ _ => decOfEq (strLit.injEq ..))
-  else isFalse fun e => h (congrArg FExpr.ctorIdx e)
+  else by
+    clear hh
+    induction a using FExpr.rec
+        (motive_2 := fun xs => ∀ ys, Decidable (xs = ys))
+        (motive_3 := fun xs => ∀ ys, Decidable (xs = ys)) generalizing b with
+    | mk xs ih ys => cases ys; simp; infer_instance
+    | nil ys => cases ys <;> simp <;> infer_instance
+    | cons x xs ih ihs ys => cases ys <;> simp <;> infer_instance
+    | _ => cases b <;> simp <;> infer_instance
 
 def ptrEq (fe₁ fe₂ : FExpr) : Bool :=
   unsafe _root_.ptrEq fe₁ fe₂

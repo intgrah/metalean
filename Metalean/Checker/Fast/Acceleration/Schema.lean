@@ -32,14 +32,14 @@ theorem FExpr.NoProj.instFVars {args : Array FExpr} (hargs : ∀ a ∈ args, a.N
   intro h
   apply h.rewrite (under := id) (level := id) (d := ())
   rintro d fe r h hp
-  cases fe <;> simp only [FExpr.instFVarsStep] at hp
-  case bvar i => cases hp; exact h
-  case fvar i =>
+  cases fe with simp only [FExpr.instFVarsStep] at hp
+  | bvar i => cases hp; exact h
+  | fvar i =>
     cases hp
     cases hi : args[i]? with
     | none => simpa [hi] using h
     | some a => simpa [hi] using hargs a (Array.mem_of_getElem? hi)
-  all_goals contradiction
+  | _ => contradiction
 
 theorem FExpr.Denotes.levelFree {E : Σ ζ, Env ζ} {n k : Nat} {fe : FExpr}
     {e : Expr E.1 0 n} (ℓ : Nat) (hl : fe.data.hasLevelParam = false) :

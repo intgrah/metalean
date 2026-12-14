@@ -38,51 +38,19 @@ structure Sem (G : FCtx) {ζ : Sigs} {ℓ : Nat} (E : Env ζ) {n : Nat} (Γ : Ct
   ctx : FCtx.Denotes ⟨ζ, E⟩ G Γ
   ctxWF : E[Γ] ⊢ ok
 
-def InferSpec (G : FCtx) (fe ft : FExpr) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e₀ : Expr ζ ℓ n⦄,
-  Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 fe e₀ →
-  ∃ e t : Expr ζ ℓ n, FExpr.Denotes ⟨ζ, E⟩ 0 fe e ∧ FExpr.Denotes ⟨ζ, E⟩ 0 ft t ∧
-    E[Γ] ⊢ e : t
-
-def InferOnlySpec (G : FCtx) (fe ft : FExpr) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e t : Expr ζ ℓ n⦄,
-  Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 fe e →
-  E[Γ] ⊢ e : t →
-  ∃ t', FExpr.Denotes ⟨ζ, E⟩ 0 ft t' ∧ E[Γ] ⊢ e : t'
-
-def InferTeleSpec (G : FCtx) (k : Nat) (fe ft : FExpr) : Prop :=
+def InferSpec (G : FCtx) (fe ft : FExpr) (k : Nat := 0) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e₀ : Expr ζ ℓ n⦄,
   Sem F G E Γ →
   FExpr.Denotes ⟨ζ, E⟩ k fe e₀ →
   ∃ e t : Expr ζ ℓ n, FExpr.Denotes ⟨ζ, E⟩ k fe e ∧ FExpr.Denotes ⟨ζ, E⟩ 0 ft t ∧
     E[Γ] ⊢ e : t
 
-def InferOnlyTeleSpec (G : FCtx) (k : Nat) (fe ft : FExpr) : Prop :=
+def InferOnlySpec (G : FCtx) (fe ft : FExpr) (k : Nat := 0) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e t : Expr ζ ℓ n⦄,
   Sem F G E Γ →
   FExpr.Denotes ⟨ζ, E⟩ k fe e →
   E[Γ] ⊢ e : t →
   ∃ t', FExpr.Denotes ⟨ζ, E⟩ 0 ft t' ∧ E[Γ] ⊢ e : t'
-
-def TypeEqTeleSpec (G : FCtx) (k : Nat) (ft₁ ft₂ : FExpr) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃t₁ t₂ : Expr ζ ℓ n⦄,
-  Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ k ft₁ t₁ →
-  FExpr.Denotes ⟨ζ, E⟩ k ft₂ t₂ →
-  E[Γ] ⊢ t₁ typ →
-  E[Γ] ⊢ t₂ typ →
-  E[Γ] ⊢ t₁ ≡ t₂ typ
-
-def DefEqTeleSpec (G : FCtx) (k : Nat) (fe₁ fe₂ : FExpr) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e₁ e₂ t₁ t₂ : Expr ζ ℓ n⦄,
-  Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ k fe₁ e₁ →
-  FExpr.Denotes ⟨ζ, E⟩ k fe₂ e₂ →
-  E[Γ] ⊢ e₁ : t₁ →
-  E[Γ] ⊢ e₂ : t₂ →
-  E[Γ] ⊢ e₁ ≡ e₂ : t₁
 
 def SortSpec (G : FCtx) (ft : FExpr) (l : FLevel) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃t : Expr ζ ℓ n⦄,
@@ -107,20 +75,20 @@ def CheckSpec (G : FCtx) (fe ft : FExpr) : Prop :=
   E[Γ] ⊢ t typ →
   ∃ e : Expr ζ ℓ n, FExpr.Denotes ⟨ζ, E⟩ 0 fe e ∧ E[Γ] ⊢ e : t
 
-def TypeEqSpec (G : FCtx) (ft₁ ft₂ : FExpr) : Prop :=
+def TypeEqSpec (G : FCtx) (ft₁ ft₂ : FExpr) (k : Nat := 0) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃t₁ t₂ : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 ft₁ t₁ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 ft₂ t₂ →
+  FExpr.Denotes ⟨ζ, E⟩ k ft₁ t₁ →
+  FExpr.Denotes ⟨ζ, E⟩ k ft₂ t₂ →
   E[Γ] ⊢ t₁ typ →
   E[Γ] ⊢ t₂ typ →
   E[Γ] ⊢ t₁ ≡ t₂ typ
 
-def DefEqSpec (G : FCtx) (fe₁ fe₂ : FExpr) : Prop :=
+def DefEqSpec (G : FCtx) (fe₁ fe₂ : FExpr) (k : Nat := 0) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e₁ e₂ t₁ t₂ : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 fe₁ e₁ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 fe₂ e₂ →
+  FExpr.Denotes ⟨ζ, E⟩ k fe₁ e₁ →
+  FExpr.Denotes ⟨ζ, E⟩ k fe₂ e₂ →
   E[Γ] ⊢ e₁ : t₁ →
   E[Γ] ⊢ e₂ : t₂ →
   E[Γ] ⊢ e₁ ≡ e₂ : t₁
@@ -396,20 +364,20 @@ theorem InferSpec.app {G : FCtx} {f a tf t b : FExpr} :
     have ⟨_, ht'⟩ := hinv.2
     ⟨_, _, .app hfd' had', hb.inst had', .appDF ht ht' hfty' haty (ht'.inst_congr haty)⟩
 
-theorem InferTeleSpec.base {G : FCtx} {k : Nat} {fe ty : FExpr} (hk : k ≤ G.size) :
+theorem InferSpec.base {G : FCtx} {k : Nat} {fe ty : FExpr} (hk : k ≤ G.size) :
     InferSpec F ℓ G (fe.openBVars (G.size - k) k) ty →
-    InferTeleSpec F ℓ G k fe ty := by
+    InferSpec F ℓ G fe ty k := by
   intro h ζ E n Γ e₀ hS hden
   have hn := hS.size
   subst hn
   have ⟨_, _, he, hty, hety⟩ := h hS (hden.openBVars (by omega))
   exact ⟨_, _, hden.unopenBVars (by omega) he, hty, hety⟩
 
-theorem InferTeleSpec.baseSort {G : FCtx} {k : Nat} {fe tb : FExpr} {l : FLevel}
+theorem InferSpec.baseSort {G : FCtx} {k : Nat} {fe tb : FExpr} {l : FLevel}
     (hk : k ≤ G.size) :
     InferSpec F ℓ G (fe.openBVars (G.size - k) k) tb →
     SortSpec F ℓ G tb l →
-    InferTeleSpec F ℓ G k fe (.sort l) := by
+    InferSpec F ℓ G fe (.sort l) k := by
   intro h hl ζ E n Γ e₀ hS hden
   have hn := hS.size
   subst hn
@@ -417,14 +385,14 @@ theorem InferTeleSpec.baseSort {G : FCtx} {k : Nat} {fe tb : FExpr} {l : FLevel}
   have ⟨_, hl', hconv⟩ := hl hS htb hety.regular
   exact ⟨_, _, hden.unopenBVars (by omega) he, .sort hl', hconv.conv hety⟩
 
-theorem InferTeleSpec.lam {G : FCtx} {k : Nat} {t b tt ty : FExpr} {l : FLevel}
+theorem InferSpec.lam {G : FCtx} {k : Nat} {t b tt ty : FExpr} {l : FLevel}
     {ds : List FExpr} (hk : k ≤ G.size) :
     InferSpec F ℓ G (t.openBVars (G.size - k) k) tt →
     SortSpec F ℓ G tt l →
-    InferTeleSpec F ℓ (G.push (t.openBVars (G.size - k) k)) (k + 1) b
-      (FExpr.mkPi (G.push (t.openBVars (G.size - k) k)).size ty ds) →
-    InferTeleSpec F ℓ G k (.lam t b)
-      (FExpr.mkPi G.size ty (t.openBVars (G.size - k) k :: ds)) := by
+    InferSpec F ℓ (G.push (t.openBVars (G.size - k) k)) b
+      (FExpr.mkPi (G.push (t.openBVars (G.size - k) k)).size ty ds) (k + 1) →
+    InferSpec F ℓ G (.lam t b)
+      (FExpr.mkPi G.size ty (t.openBVars (G.size - k) k :: ds)) k := by
   intro htt hl hr ζ E n Γ e₀ hS hden
   have hn := hS.size
   subst hn
@@ -438,12 +406,12 @@ theorem InferTeleSpec.lam {G : FCtx} {k : Nat} {t b tt ty : FExpr} {l : FLevel}
   exact ⟨_, _, .lam (htd.unopenBVars (by omega) hd') hb',
     .forallE hd' (htb'.abstractAt (by omega)), .lamDF hts htb'' htb'' hbty hbty⟩
 
-theorem InferTeleSpec.pi {G : FCtx} {k : Nat} {t b tt : FExpr} {l₁ l₂ : FLevel}
+theorem InferSpec.pi {G : FCtx} {k : Nat} {t b tt : FExpr} {l₁ l₂ : FLevel}
     (hk : k ≤ G.size) :
     InferSpec F ℓ G (t.openBVars (G.size - k) k) tt →
     SortSpec F ℓ G tt l₁ →
-    InferTeleSpec F ℓ (G.push (t.openBVars (G.size - k) k)) (k + 1) b (.sort l₂) →
-    InferTeleSpec F ℓ G k (.forallE t b) (.sort (.imax l₁ l₂)) := by
+    InferSpec F ℓ (G.push (t.openBVars (G.size - k) k)) b (.sort l₂) (k + 1) →
+    InferSpec F ℓ G (.forallE t b) (.sort (.imax l₁ l₂)) k := by
   intro htt hl₁ hr ζ E n Γ e₀ hS hden
   have hn := hS.size
   subst hn
@@ -707,11 +675,11 @@ theorem Sem.append {G ts : FCtx} {E : Env ζ} {n b : Nat} {Γ : Ctx ζ ℓ 0 n}
     Sem F (G ++ ts) E (Γ ++ Δ) := fun hS hΔ hwf =>
   ⟨hS.env, hS.wf, hS.ctx.append hΔ, hwf.appendCtxWF hS.ctxWF⟩
 
-theorem TypeEqTeleSpec.forallE {G : FCtx} {k : Nat} {ft₁ ft₂ b₁ b₂ : FExpr}
+theorem TypeEqSpec.forallE {G : FCtx} {k : Nat} {ft₁ ft₂ b₁ b₂ : FExpr}
     (hk : k ≤ G.size) :
-    TypeEqTeleSpec F ℓ G k ft₁ ft₂ →
-    TypeEqTeleSpec F ℓ (G.push (ft₁.openBVars (G.size - k) k)) (k + 1) b₁ b₂ →
-    TypeEqTeleSpec F ℓ G k (.forallE ft₁ b₁) (.forallE ft₂ b₂) := by
+    TypeEqSpec F ℓ G ft₁ ft₂ k →
+    TypeEqSpec F ℓ (G.push (ft₁.openBVars (G.size - k) k)) b₁ b₂ (k + 1) →
+    TypeEqSpec F ℓ G (.forallE ft₁ b₁) (.forallE ft₂ b₂) k := by
   intro hdom hcod ζ E n Γ t₁ t₂ hS hd₁ hd₂ ⟨_, he₁⟩ ⟨_, he₂⟩
   have hn := hS.size
   subst hn
@@ -726,8 +694,8 @@ theorem TypeEqTeleSpec.forallE {G : FCtx} {k : Nat} {ft₁ ft₂ b₁ b₂ : FEx
   exact hd.forallE_congr
     (hcod (hS.snoc (hdt₁.openBVars (by omega)) ht₁) hb₁ hb₂ hinv₁.2 hcod₁)
 
-theorem TypeEqTeleSpec.toDefEq {G : FCtx} {ft₁ ft₂ b₁ b₂ : FExpr} :
-    TypeEqTeleSpec F ℓ G 0 (.forallE ft₁ b₁) (.forallE ft₂ b₂) →
+theorem TypeEqSpec.toDefEq {G : FCtx} {ft₁ ft₂ b₁ b₂ : FExpr} :
+    TypeEqSpec F ℓ G (.forallE ft₁ b₁) (.forallE ft₂ b₂) →
     DefEqSpec F ℓ G (.forallE ft₁ b₁) (.forallE ft₂ b₂) := by
   intro h ζ E n Γ e₁ e₂ t₁ t₂ hS hd₁ hd₂ he₁ he₂
   have .forallE hdt₁ hb₁ := hd₁
