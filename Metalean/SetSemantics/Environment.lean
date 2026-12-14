@@ -55,11 +55,11 @@ structure Env.Model (E : Env ζ) where
   inductiveModel : ∀ {ι} (η : Head ζ (.inductive ι)) ls, Inductive.Sound E interp η ls
 
 def Env.Model.nil : Model.{u} .nil where
-  interp := ⟨fun η => nomatch η⟩
-  semDecls := fun η => nomatch η
-  defEq := fun η => nomatch η
-  separates := fun η => nomatch η
-  inductiveModel := fun η => nomatch η
+  interp := ⟨nofun⟩
+  semDecls := nofun
+  defEq := nofun
+  separates := nofun
+  inductiveModel := nofun
 
 def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
     (m : Model.{u} pre) (fresh : (Fin sig.levels → Level 0) → sig.Value.{u})
