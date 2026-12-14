@@ -26,21 +26,18 @@ open ZFSet
     (α r β fn : ZFSet) : ZFSet :=
   [zf|(a₁ a₂ : α) → r a₁ a₂ → $(equality β [zf|fn a₁] [zf|fn a₂])]
 
-@[expose] def EqualitySeparates (n : Nat) (equality : ZFSet → ZFSet → ZFSet → ZFSet) : Prop :=
-  ∀ β ∈ S_ n, ∀ b₁ ∈ β, ∀ b₂ ∈ β, ∀ w, w ∈ equality β b₁ b₂ → b₁ = b₂
+@[expose] def EqualitySeparates (equality : ZFSet → ZFSet → ZFSet → ZFSet) : Prop :=
+  ∀ β x y w, w ∈ equality β x y → x = y
 
-theorem quotientCompat_respects {n : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
+theorem quotientCompat_respects {equality : ZFSet → ZFSet → ZFSet → ZFSet}
     {α r β fn h : ZFSet}
-    (hseparates : EqualitySeparates n equality) (hb : β ∈ S_ n)
-    (hf : fn ∈ [zf|α → β])
+    (hseparates : EqualitySeparates equality)
     (hh : h ∈ quotientCompat equality α r β fn) :
     ∀ a₁ ∈ α, ∀ a₂ ∈ α, [zf|r a₁ a₂] = verum → [zf|fn a₁] = [zf|fn a₂] := by
   intro a₁ hx a₂ hy hr
   have hrel : proof ∈ [zf|r a₁ a₂] := hr ▸ proof_mem_verum
-  have hhx := Aczel.app_mem hh hx
-  have hhxy := Aczel.app_mem hhx hy
-  have heq := Aczel.app_mem hhxy hrel
-  exact hseparates β hb _ (Aczel.app_mem hf hx) _ (Aczel.app_mem hf hy) _ heq
+  have heq := Aczel.app_mem (Aczel.app_mem (Aczel.app_mem hh hx) hy) hrel
+  exact hseparates β _ _ _ heq
 
 theorem quotientMk_eq_of_rel {n : Nat} {α r a₁ a₂ : ZFSet}
     (hx : a₁ ∈ α) (hy : a₂ ∈ α)
@@ -95,25 +92,14 @@ theorem quotientIndResult_mem {n : Nat} {α r motive minor c : ZFSet}
   rw [hc, eq_verum_of_mem hm h]
   exact proof_mem_verum
 
-theorem quotientLiftResult_mk {n m : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
-    {α r β fn h a : ZFSet}
-    (hseparates : EqualitySeparates m equality)
-    (ha : α ∈ S_ n) (hb : β ∈ S_ m)
-    (hf : fn ∈ [zf|α → β]) (hh : h ∈ quotientCompat equality α r β fn)
-    (hx : a ∈ α) :
-    propVal m (quotientLift n fn (quotientMk n α r a)) = [zf|fn a] := by
-  rw [quotientLift_mk ha (quotientCompat_respects hseparates hb hf hh) hx]
-  exact propVal_eq_self_of_mem hb (Aczel.app_mem hf hx)
-
-theorem quotientLiftResult_mem {n m : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
+theorem quotientLiftResult_mem {n : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
     {α r β fn h c : ZFSet}
-    (hseparates : EqualitySeparates m equality)
-    (ha : α ∈ S_ n) (hb : β ∈ S_ m)
+    (hseparates : EqualitySeparates equality) (ha : α ∈ S_ n)
     (hf : fn ∈ [zf|α → β]) (hh : h ∈ quotientCompat equality α r β fn)
     (hc : c ∈ quotientCarrier n α r) :
-    propVal m (quotientLift n fn c) ∈ β := by
+    quotientLift n fn c ∈ β := by
   obtain ⟨a, hx, rfl⟩ := quotientCarrier_representation hc
-  rw [quotientLiftResult_mk hseparates ha hb hf hh hx]
+  rw [quotientLift_mk ha (quotientCompat_respects hseparates hh) hx]
   exact Aczel.app_mem hf hx
 
 variable {ζ : Sigs} {ε : SemEnv.{v} ζ 0}
@@ -156,34 +142,31 @@ theorem quotInd :
   exact ⟨rfl, quotientIndResult_mem hm hn hx⟩
 
 variable {eqHead : Head ζ (.inductive Eq.sig)}
-  (hsep : EqualitySeparates (l₂.eval ![]) fun b x y =>
+  (hsep : EqualitySeparates fun b x y =>
     (ε.get eqHead (fun _ => l₂)).block ![b, x] ⟨0, ![y]⟩)
 
 include hsep in
 theorem quotLift :
     ε[γ] ⊨ α₁ ≡ α₂ : .sort l₁ →
-    ε[γ] ⊨ β₁ ≡ β₂ : .sort l₂ →
     ε[γ] ⊨ f₁ ≡ f₂ : .forallE α₁ β₁.wk →
     ε[γ] ⊨ h₁ ≡ h₂ : Quot.compatType eqHead l₂ α₁ r₁ β₁ f₁ →
     ε[γ] ⊨ a₁ ≡ a₂ : .quot η l₁ α₁ r₁ →
     ε[γ] ⊨ .quotLift η l₁ l₂ α₁ r₁ β₁ f₁ h₁ a₁ ≡
       .quotLift η l₁ l₂ α₂ r₂ β₂ f₂ h₂ a₂ : β₁ := by
-  intro hα hβ hf ⟨_, hp⟩ ha
+  intro hα hf ⟨_, hp⟩ ha
   rw [denote_compatType] at hp
   exact ⟨by simp! [hf.eq, ha.eq],
-    quotientLiftResult_mem hsep hα.mem hβ.mem (by simpa! using hf.mem) hp ha.mem⟩
+    quotientLiftResult_mem hsep hα.mem (by simpa! using hf.mem) hp ha.mem⟩
 
 include hsep in
 theorem quotIota {α r β f h a : Expr ζ 0 n} :
     ε[γ] ⊨ α ≡ α : .sort l₁ →
-    ε[γ] ⊨ β ≡ β : .sort l₂ →
-    ε[γ] ⊨ f ≡ f : .forallE α β.wk →
     ε[γ] ⊨ h ≡ h : Quot.compatType eqHead l₂ α r β f →
     ε[γ] ⊨ a ≡ a : α →
     ε[γ]⟦.quotLift η l₁ l₂ α r β f h (.quotMk η l₁ α r a)⟧ = ε[γ]⟦.app f a⟧ := by
-  intro hα hβ hf ⟨_, hp⟩ ha
+  intro hα ⟨_, hp⟩ ha
   rw [denote_compatType] at hp
-  exact quotientLiftResult_mk hsep hα.mem hβ.mem (by simpa! using hf.mem) hp ha.mem
+  exact quotientLift_mk hα.mem (quotientCompat_respects hsep hp) ha.mem
 
 end SemDefeq
 

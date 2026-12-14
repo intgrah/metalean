@@ -41,7 +41,7 @@ noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
 structure IndSig.Interp (ι : IndSig) where
   level : Nat
   block : Slots.{u} ι.nparams → ι.Key → ZFSet.{u}
-  run (level : Nat) (ps : Slots.{u} ι.nparams)
+  run (ps : Slots.{u} ι.nparams)
     (mins : (s : Fin ι.nsorts) → Slots.{u} (ι.nctors s)) : ι.Key → ZFSet.{u} → ZFSet.{u}
 
 abbrev Sig.levels : Sig → Nat
@@ -91,15 +91,15 @@ noncomputable def denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
     (ε.get η ls).block (ε[ν; γ]⟦ps ·⟧) ⟨s, (ε[ν; γ]⟦is ·⟧)⟩
   | .ctor η s c ls _ fds recFds =>
     propVal (ε.get η ls).level (entryValue s c ((ε[ν; γ]⟦fds ·⟧), (ε[ν; γ]⟦recFds ·⟧)))
-  | .recr η s ls l ps _ mins is maj =>
-    (ε.get η ls).run (l.eval ν) (ε[ν; γ]⟦ps ·⟧) (ε[ν; γ]⟦mins · ·⟧)
+  | .recr η s ls _ ps _ mins is maj =>
+    (ε.get η ls).run (ε[ν; γ]⟦ps ·⟧) (ε[ν; γ]⟦mins · ·⟧)
       ⟨s, (ε[ν; γ]⟦is ·⟧)⟩ ε[ν; γ]⟦maj⟧
   | .quot _ l α r =>
     quotientCarrier (l.eval ν) ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧
   | .quotMk _ l α r a =>
     quotientMk (l.eval ν) ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧ ε[ν; γ]⟦a⟧
-  | .quotLift _ l₁ l₂ _ _ _ f _ a =>
-    propVal (l₂.eval ν) (quotientLift (l₁.eval ν) ε[ν; γ]⟦f⟧ ε[ν; γ]⟦a⟧)
+  | .quotLift _ l₁ _ _ _ _ f _ a =>
+    quotientLift (l₁.eval ν) ε[ν; γ]⟦f⟧ ε[ν; γ]⟦a⟧
   | .quotInd _ _ _ _ _ _ _ => proof
   | .app f a =>
     Aczel.app ε[ν; γ]⟦f⟧ ε[ν; γ]⟦a⟧

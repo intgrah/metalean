@@ -39,13 +39,4 @@ theorem propVal_mem_propSet {level : Nat} {carrier value : ZFSet} (h : value ∈
   | zero => exact mem_squash.mpr ⟨value, h, rfl⟩
   | succ _ => exact h
 
-theorem propVal_eq_self_of_mem {level : Nat} {carrier value : ZFSet}
-    (hcarrier : carrier ∈ S_ level) (hvalue : value ∈ carrier) :
-    propVal level value = value := by
-  cases level with
-  | zero =>
-    rw [propVal_zero]
-    exact (mem_verum.mp (eq_verum_of_mem hcarrier hvalue ▸ hvalue)).symm
-  | succ level => simp
-
 end Metalean

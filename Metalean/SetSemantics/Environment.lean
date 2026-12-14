@@ -40,7 +40,7 @@ inductive Entry.Sound (pre : Env ζ) (ε : SemEnv.{u} ζ 0) :
       (ε.snoc (sig := .inductive ι) v) .here ls) :
     Sound pre ε (.inductive block) v
   | quot {eqHead : Head ζ (.inductive Eq.sig)}
-    (separates : ∀ l : Level 0, EqualitySeparates (l.eval ![]) fun b x y =>
+    (separates : ∀ l : Level 0, EqualitySeparates fun b x y =>
       (ε.get eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩) :
     Sound pre ε (.quot eqHead) (fun _ => PUnit.unit)
 
@@ -50,7 +50,7 @@ structure Env.Model (E : Env ζ) where
     interp.get η ls ∈ interp[![]]⟦(E.get η).constType{ls}⟧
   defEq : ∀ {nlevels} (η : Head ζ (.const .def nlevels)) ls,
     interp.get η ls = interp[![]]⟦(E.get η).defValue{ls}⟧
-  separates : ∀ (η : Head ζ .quot) (l : Level 0), EqualitySeparates (l.eval ![]) fun b x y =>
+  separates : ∀ (η : Head ζ .quot) (l : Level 0), EqualitySeparates fun b x y =>
     (interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩
   inductiveModel : ∀ {ι} (η : Head ζ (.inductive ι)) ls, Inductive.Sound E interp η ls
 

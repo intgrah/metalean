@@ -38,12 +38,11 @@ noncomputable def Env.Model.addQuotient {pre : Env ζ}
     Env.Model.{u} (pre.snoc (.quot ηeq)) := by
   refine m.snoc (fun _ => PUnit.unit) (.quot ?_)
   have .quot hblock := hwf
-  intro l α hα x hx y _ _ hraw
-  have ⟨c, δ, hbase, _, ht⟩ := (m.inductiveModel ηeq (fun _ => l)).invert hblock
-    (ps := ![α, x]) (by
-      simpa [Ctx.instL] using ((.nil : m.interp[![]] ⊨ ![] : #t[]).snoc hα).snoc hx) hraw
+  intro l α x y _ hraw
+  have ⟨c, _, _, ht⟩ := (m.inductiveModel ηeq (fun _ => l)).invert hblock
+    (ps := ![α, x]) hraw
   obtain rfl := Fin.eq_zero c
-  exact (hbase 1).symm.trans (by simpa! [Eq.ctorDecl] using ht 0)
+  simpa! [Eq.ctorDecl, Fin.append] using ht 0
 
 inductive IsAxiom : {ζ : Sigs} → {sig : Sig} → Entry ζ sig → Prop
   | intro {ζ : Sigs} {ℓ : Nat} (t : Expr ζ ℓ 0) : IsAxiom (.axiom t)
@@ -98,12 +97,9 @@ theorem classicalChoice_valid (m : Env.Model.{u} E) (hblock : (E.get η).block =
     (_h : $((m.interp.get η ![ls 0]).block ![α] ⟨0, ![]⟩)) => $(Classical.epsilon (· ∈ α))], ?_⟩
   simp! [classicalChoiceType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
   refine lam_mem_pi fun α hα => lam_mem_pi fun witness hwitness => Classical.epsilon_spec ?_
-  have ⟨c, δ, hbase, hfields, _⟩ := (m.inductiveModel η ![ls 0]).invert hblock
-    (ps := ![α]) (by simpa! [Ctx.instL] using (.nil : m.interp[![]] ⊨ ![] : #t[]).snoc hα) hwitness
+  have ⟨c, xs, hfields, _⟩ := (m.inductiveModel η ![ls 0]).invert hblock (ps := ![α]) hwitness
   obtain rfl := Fin.eq_zero c
-  have hparam : δ 0 = α := hbase 0
-  unfold Ctor.ordinaryTele Ctor.ordinaryTeleAux at hfields
-  exact ⟨δ 1, by simpa! [Ctx.instL, Expr.wk, hparam] using hfields 1⟩
+  exact ⟨xs 0, by simpa! [Fin.append] using hfields 0⟩
 
 end
 
@@ -161,17 +157,11 @@ theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.bl
     (_h : $((m.interp.get ηiff ![]).block ![a₁, a₂] ⟨0, ![]⟩)) => proof], ?_⟩
   simp! [propextType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
   refine lam_mem_pi fun a ha => lam_mem_pi fun b hb => lam_mem_pi fun witness hwitness => ?_
-  have ⟨c, δ, hbase, hfields, _⟩ := (m.inductiveModel ηiff ![]).invert hiff
-    (ps := ![a, b]) (by
-      simpa [Ctx.instL] using ((.nil : m.interp[![]] ⊨ ![] : #t[]).snoc ha).snoc hb) hwitness
+  have ⟨c, xs, hfields, _⟩ := (m.inductiveModel ηiff ![]).invert hiff (ps := ![a, b]) hwitness
   obtain rfl := Fin.eq_zero c
-  unfold Ctor.ordinaryTele Ctor.ordinaryTeleAux at hfields
-  have hfirst : δ 0 = a := hbase 0
-  have hsecond : δ 1 = b := hbase 1
-  have hforward : δ 2 ∈ [zf|a → b] := by
-    simpa! [Ctx.instL, Expr.wk, Fin.snoc, hfirst, hsecond] using hfields ⟨2, by decide⟩
-  have hbackward : δ 3 ∈ [zf|b → a] := by
-    simpa! [Ctx.instL, Expr.wk, hfirst, hsecond] using hfields ⟨3, by decide⟩
+  have hforward : xs 0 ∈ [zf|a → b] := by simpa! [Fin.append, Fin.snoc] using hfields 0
+  have hbackward : xs 1 ∈ [zf|b → a] := by
+    simpa! [Fin.append, Fin.addCases, Fin.snoc] using hfields 1
   have hab : a = b := by
     ext x
     constructor

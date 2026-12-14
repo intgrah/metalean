@@ -95,37 +95,36 @@ theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
   | ctorDF _ _ _ _ _ _ ihps ihfields ihrecFields _ _ _ =>
     exact (m.inductiveModel _ _).ctor (fun p => ihps p γ hρ) (fun f => ihfields f γ hρ)
       fun f => ihrecFields f γ hρ
-  | @recrDF _ _ _ η _ ls l ps _ ms _ mins _ _ _ _ _ hallowed _ _ _ _ _ _
-      ihps ihms ihmins ihis ihmaj _ =>
+  | @recrDF _ _ _ η _ ls _ _ _ ms _ mins _ _ _ _ _ _ _ _ _ _ _ _
+      ihps _ ihmins ihis ihmaj _ =>
     have .intro (I := I) pre model hmap hb hdecl := m.inductiveModel η ls
     constructor
     · simp only [Expr.denote]
       rw [funext fun p => (ihps p γ hρ).eq,
         funext₂ fun s c => (ihmins s c γ hρ).eq, funext fun i => (ihis i γ hρ).eq,
         (ihmaj γ hρ).eq]
-    · rw [hb] at ihps ihms ihmins hallowed
+    · rw [hb] at ihps ihmins
       simp only [Expr.denote, Expr.denote_apps, hdecl, StrongInductiveModel.meaning]
       have hp := model.paramsReachable pre hmap fun p => ihps p γ hρ
       have hm := (ihmaj γ hρ).mem
       simp only [Expr.denote, hdecl, StrongInductiveModel.meaning] at hm
-      exact model.run_mem l ((I.recAllowed_map pre.sigs ls l).mp hallowed)
-        (m.interp[γ]⟦ms ·⟧) (m.interp[γ]⟦mins · ·⟧) hp
-        (fun s => model.denote_motiveType pre hmap hdecl l hp s ▸ (ihms s γ hρ).mem)
+      exact model.run_mem (m.interp[γ]⟦ms ·⟧) (m.interp[γ]⟦mins · ·⟧)
         (fun s c => model.denote_caseFnType pre hmap hdecl ms hp s c ▸
           (ihmins s c γ hρ).mem) hm
   | quotDF _ _ ihα ihr => exact .quot (ihα γ hρ) (ihr γ hρ)
   | quotMkDF _ _ _ ihα ihr iha => exact .quotMk (ihα γ hρ) (ihr γ hρ) (iha γ hρ)
-  | @quotLiftDF _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ ihβ ihf ihh iha =>
-    exact .quotLift (m.separates η _) (ihα γ hρ) (ihβ γ hρ) (ihf γ hρ) (ihh γ hρ) (iha γ hρ)
+  | @quotLiftDF _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ ihf ihh iha =>
+    exact .quotLift (m.separates η _) (ihα γ hρ) (ihf γ hρ) (ihh γ hρ) (iha γ hρ)
   | quotIndDF _ _ _ _ _ _ _ _ ihβ ihf iha _ =>
     exact .quotInd (ihβ γ hρ) (ihf γ hρ) (iha γ hρ)
-  | @quotIota _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ ihβ ihf ihh iha ihlift _ =>
-    exact ⟨SemDefeq.quotIota (m.separates η _) (ihα γ hρ) (ihβ γ hρ) (ihf γ hρ)
-      (ihh γ hρ) (iha γ hρ), (ihlift γ hρ).mem⟩
+  | @quotIota _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ _ ihh iha ihlift _ =>
+    exact ⟨SemDefeq.quotIota (m.separates η _) (ihα γ hρ) (ihh γ hρ) (iha γ hρ),
+      (ihlift γ hρ).mem⟩
   | iota hallowed _ _ _ _ _ _ _ _ ihps _ _ ihfields ihrecFields iht ihlhs ihrhs =>
+    have hlhs := (ihlhs γ hρ).mem
     exact ⟨(m.inductiveModel _ _).iota hallowed (fun p => ihps p γ hρ)
-      (fun f => ihfields f γ hρ) (fun f => ihrecFields f γ hρ) (iht γ hρ).mem (ihrhs γ hρ).mem,
-      (ihlhs γ hρ).mem⟩
+      (fun f => ihfields f γ hρ) (fun f => ihrecFields f γ hρ) (iht γ hρ).mem hlhs
+      (ihrhs γ hρ).mem, hlhs⟩
   | etaStruct h _ _ _ ihps ihmaj _ =>
     have heq := (m.inductiveModel _ _).etaStruct h (fun p => ihps p γ hρ) (ihmaj γ hρ)
     exact ⟨heq, heq.symm ▸ (ihmaj γ hρ).mem⟩

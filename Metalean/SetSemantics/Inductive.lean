@@ -187,52 +187,25 @@ theorem entry_mem_block {args : (ι.ctors s c).Args} (ha : model.Valid ps s c ar
   refine model.mem_block.mpr ⟨.mk (C := model.container ps) ⟨s, c, args.1, ha.ordinary⟩ ts, ?_⟩
   exact congrArg (fun args => propVal (I.level{ls}.eval ![]) (entryValue s c args)) he
 
-theorem block_induction {P : ι.Key → ZFSet → Prop} {key : ι.Key} {x : ZFSet}
-    (hx : x ∈ model.block ps key)
-    (ctor : ∀ s c args, model.Valid ps s c args →
-      (∀ f xs, (model.recursive s c f (Fin.append ps args.1)).Fits xs →
-        P (model.index s c f (Fin.append ps args.1) xs) (Aczel.apps (args.2 f) xs)) →
-      P ⟨s, model.targetValues s c (Fin.append ps args.1)⟩
-        (propVal (I.level{ls}.eval ![]) (entryValue s c args))) :
-    P key x := by
-  replace hx := model.mem_block.mp hx
-  obtain ⟨t, rfl⟩ := hx
-  induction t with
-  | mk a ts ih =>
-    let xs := fun p => model.value ps (ts p)
-    refine ctor a.1 a.2.1 (a.2.2.val, model.pack ps a xs) ⟨a.2.2.property, fun f => ?_⟩ ?_
-    · unfold foldRec pack
-      apply Domains.lam_mem_pi
-      intro ys hys
-      rw [dite_eq_left hys]
-      exact model.mem_block.mpr ⟨ts ⟨f, ys, hys⟩, rfl⟩
-    · intro f ys hys
-      exact (model.apps_pack a xs ⟨f, ys, hys⟩).symm ▸ ih ⟨f, ys, hys⟩
-
-theorem targetReachable (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    {ps : Slots ι.nparams} {values : Slots (ι.ctors s c).nfields}
-    (hp : model.interp[![]] ⊨ ps : I.params{ls})
-    (hδ : model.interp[![]] ⊨ Fin.append ps values :
-      (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})) :
-    (Ctx.domains model.interp ![] I.params{ls} (I.indices s){ls} ps).Fits
-      (model.targetValues s c (Fin.append ps values)) := by
-  intro i
-  have ht := ((model.wf.ctors s c).targetIndices i).instLevel ls
-  rw [Ctx.instL_append] at ht
-  have h := (model.sound ht _ hδ).mem
-  simp only [Ctx.domains, ite_eq_left hp]
-  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, ← Ctx.proj_eq_entry]
-  simpa! [Inductive.indexType, Expr.denote_subst, Fin.append_comp, Expr.denote, targetValues,
-    show (fun i : Fin ι.nparams => Fin.append ps values ⟨i.val, by omega⟩) = ps from
-      funext (Fin.append_left ps values), -Expr.denote_instL] using h
+theorem node_valid (a : (model.container ps).Label)
+    (ts : (p : (model.container ps).Branch a) →
+      (model.container ps).Tree ((model.container ps).index a p)) :
+    model.Valid ps a.1 a.2.1 (a.2.2.val, model.pack ps a fun p => model.value ps (ts p)) := by
+  refine ⟨a.2.2.property, fun f => ?_⟩
+  unfold foldRec pack
+  apply Domains.lam_mem_pi
+  intro ys hys
+  rw [dite_eq_left hys]
+  exact model.mem_block.mpr ⟨ts ⟨f, ys, hys⟩, rfl⟩
 
 theorem fibre_cases {vps : Slots ι.nparams} {key : ι.Key}
     {value : ZFSet} (h : value ∈ model.block vps key) :
     ∃ c args, model.Valid vps key.1 c args ∧
       model.targetValues key.1 c (Fin.append vps args.1) = key.2 ∧
       propVal (I.level{ls}.eval ![]) (entryValue key.1 c args) = value := by
-  apply model.block_induction h
-  exact fun _ c args ha _ => ⟨c, args, ha, rfl, rfl⟩
+  obtain ⟨t, rfl⟩ := model.mem_block.mp h
+  cases t with
+  | mk a ts => exact ⟨a.2.1, _, model.node_valid a ts, rfl, rfl⟩
 
 end
 
@@ -329,30 +302,28 @@ noncomputable def treeRun (ps : Slots ι.nparams)
     [zf|$(mins a.1 a.2.1) $(a.2.2.val)...
       $(model.pack ps a fun p => model.value ps (ts p))... $(model.pack ps a ih)...]) t
 
-noncomputable def run (level : Nat) (ps : Slots ι.nparams)
+noncomputable def run (ps : Slots ι.nparams)
     (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)) (key : ι.Key) (x : ZFSet) : ZFSet :=
-  propVal level (Function.extend (model.value ps (key := key)) (model.treeRun ps mins) (fun _ => ∅) x)
+  Function.extend (model.value ps (key := key)) (model.treeRun ps mins) (fun _ => ∅) x
 
 noncomputable def meaning : ι.Interp :=
   ⟨I.level{ls}.eval ![], model.block, model.run⟩
 
-theorem run_eq {l : Nat} {ps : Slots ι.nparams}
+theorem run_eq {ps : Slots ι.nparams}
     (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
     (hp : model.interp[![]] ⊨ ps : I.params{ls})
-    (hlarge : l ≠ 0 → I.level{ls}.eval ![] = 0 → I.Subsingleton)
+    (hlarge : I.level{ls}.eval ![] = 0 → I.Subsingleton)
     {s c} {args : (ι.ctors s c).Args} (ha : model.Valid ps s c args) :
-    model.run l ps mins ⟨s, model.targetValues s c (Fin.append ps args.1)⟩
+    model.run ps mins ⟨s, model.targetValues s c (Fin.append ps args.1)⟩
       (propVal (I.level{ls}.eval ![]) (entryValue s c args)) =
-    propVal l (model.applyMinor ps s c args (mins s c) (model.run l ps mins)) := by
-  by_cases hl : l = 0
-  · simp [run, hl]
+    model.applyMinor ps s c args (mins s c) (model.run ps mins) := by
   have hrun {key} (t : (model.container ps).Tree key) :
-      model.run l ps mins key (model.value ps t) = model.treeRun ps mins t := by
-    rw [run, propVal_of_ne_zero hl, (model.value_injective hp (hlarge hl) key).extend_apply]
+      model.run ps mins key (model.value ps t) = model.treeRun ps mins t :=
+    (model.value_injective hp hlarge key).extend_apply _ _ _
   have ⟨ts, he⟩ := model.exists_children ha
   let a : (model.container ps).Label := ⟨s, c, args.1, ha.ordinary⟩
   let xs := fun p => model.value ps (ts p)
-  rw [← he, propVal_of_ne_zero hl]
+  rw [← he]
   refine (hrun (.mk a ts)).trans ?_
   change Aczel.apps _ (model.pack ps a fun p => model.treeRun ps mins (ts p)) = _
   unfold applyMinor
@@ -363,7 +334,7 @@ theorem run_eq {l : Nat} {ps : Slots ι.nparams}
   intro zs hzs
   rw [dite_eq_left hzs]
   exact (hrun (ts ⟨f, zs, hzs⟩)).symm.trans
-    (congrArg (model.run l ps mins _) (model.apps_pack a xs ⟨f, zs, hzs⟩).symm)
+    (congrArg (model.run ps mins _) (model.apps_pack a xs ⟨f, zs, hzs⟩).symm)
 
 noncomputable def minorType (ps : Slots ι.nparams) (ms : Slots ι.nsorts)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : ZFSet :=
@@ -376,32 +347,38 @@ noncomputable def minorType (ps : Slots ι.nparams) (ms : Slots ι.nsorts)
     ι.applyMotive ms ⟨s, model.targetValues s c δ⟩
       (propVal (I.level{ls}.eval ![]) (entryValue s c (values, fields)))
 
-noncomputable def motiveType (ps : Slots ι.nparams) (l : Level 0) (s : Fin ι.nsorts) : ZFSet :=
-  (Ctx.domains model.interp ![] I.params{ls} (I.indices s){ls} ps).fold Aczel.pi fun is =>
-    Aczel.pi (model.block ps ⟨s, is⟩) fun _ => S_ (l.eval ![])
+theorem treeRun_mem {ps : Slots ι.nparams} (ms : Slots ι.nsorts)
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
+    (hmins : ∀ s c, mins s c ∈ model.minorType ps ms s c)
+    {key : ι.Key} (t : (model.container ps).Tree key) :
+    model.treeRun ps mins t ∈ ι.applyMotive ms key (model.value ps t) := by
+  induction t with
+  | mk a ts ih =>
+    have ha := model.node_valid a ts
+    have hfields := Domains.apps_mem (Domains.apps_mem (hmins a.1 a.2.1) ha.ordinary)
+      (xs := model.pack ps a fun p => model.value ps (ts p)) ha.recursive
+    refine Domains.apps_mem hfields (xs := model.pack ps a fun p => model.treeRun ps mins (ts p))
+      fun f => ?_
+    unfold foldRec pack
+    apply Domains.lam_mem_pi
+    intro ys hys
+    rw [dite_eq_left hys]
+    have he := model.apps_pack a (fun p => model.value ps (ts p)) ⟨f, ys, hys⟩
+    have h := ih ⟨f, ys, hys⟩
+    rw [← he] at h
+    exact h
 
-theorem run_mem (l : Level 0) (hallowed : I.RecAllowed ls l)
-    {ps : Slots ι.nparams} (ms : Slots ι.nsorts) (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
-    (hps : model.interp[![]] ⊨ ps : I.params{ls})
-    (hms : ∀ s, ms s ∈ model.motiveType ps l s)
+theorem run_mem {ps : Slots ι.nparams} (ms : Slots ι.nsorts)
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
     (hmins : ∀ s c, mins s c ∈ model.minorType ps ms s c)
     {key : ι.Key} {x : ZFSet} (hx : x ∈ model.block ps key) :
-    model.run (l.eval ![]) ps mins key x ∈ ι.applyMotive ms key x := by
-  apply model.block_induction hx
-  intro s c args ha ih
-  have hfields := Domains.apps_mem (Domains.apps_mem (hmins s c) ha.ordinary)
-    (xs := args.2) ha.recursive
-  have hresult : model.applyMinor ps s c args (mins s c) (model.run (l.eval ![]) ps mins) ∈
-      ι.applyMotive ms ⟨s, model.targetValues s c (Fin.append ps args.1)⟩
-        (propVal (I.level{ls}.eval ![]) (entryValue s c args)) := by
-    unfold applyMinor
-    apply Domains.apps_mem hfields
-    exact fun f => Domains.lam_mem_pi (ih f)
-  have hδ := hps.append (Δ := (I.ctors s c).ordinaryTele{ls}) ha.ordinary
-  have ht := Domains.apps_mem (hms s) (model.targetReachable s c hps hδ)
-  have hsort := Aczel.app_mem ht (model.entry_mem_block ha)
-  rw [model.run_eq mins hps hallowed.subsingleton ha, propVal_eq_self_of_mem hsort hresult]
-  exact hresult
+    model.run ps mins key x ∈ ι.applyMotive ms key x := by
+  classical
+  have ht := model.mem_block.mp hx
+  rw [run, Function.extend_def, dite_eq_left ht]
+  have h := model.treeRun_mem ms mins hmins ht.choose
+  rw [ht.choose_spec] at h
+  exact h
 
 variable {ζ₂ : Sigs} {E₂ : Env ζ₂} {ε₂ : SemEnv.{u} ζ₂ 0}
   {η : Head ζ₂ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
@@ -512,15 +489,6 @@ theorem targetIndexDenotes (index : Fin (ι.nindices s)) :
   exact Expr.denote_map pre.sigs hmap _ _
 
 include hmap hdecl in
-theorem denote_motiveType (l : Level 0)
-    (hps : model.interp[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls}) (s : Fin ι.nsorts) :
-    ε₂[γ]⟦(I.map pre.sigs).motiveType η ls ps l s⟧ = model.motiveType (ε₂[γ]⟦ps ·⟧) l s := by
-  refine (Ctx.denote_pi_subst (I.indices s) ls hmap ps γ _ hps rfl
-    (.forallE (.ind η s ls (fun i => (ps i).wkN (ι.nindices s))
-      fun i => .var (i.natAdd n)) (.sort l))).trans ?_
-  simp [Expr.denote, hdecl, meaning, motiveType]
-
-include hmap hdecl in
 theorem denote_caseFnType (ms : Fin ι.nsorts → Expr ζ₂ 0 n)
     (hps : model.interp[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls})
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
@@ -610,24 +578,24 @@ theorem Inductive.Sound.invert {E : Env ζ} {ε : SemEnv.{u} ζ 0}
     {I : Inductive ζ ι} {s : Fin ι.nsorts} {ps : Slots ι.nparams}
     {is : Slots (ι.nindices s)} {a : ZFSet}
     (h : Inductive.Sound E ε η ls) (hb : (E.get η).block = I)
-    (hps : ε[![]] ⊨ ps : I.params{ls}) (ha : a ∈ (ε.get η ls).block ps ⟨s, is⟩) :
-    ∃ c, ∃ δ : Slots (ι.nparams + (ι.ctors s c).nfields),
-      (∀ i, δ (i.castAdd (ι.ctors s c).nfields) = ps i) ∧
-      (ε[![]] ⊨ δ : (I.params ++ (I.ctors s c).ordinaryTele){ls}) ∧
-      ∀ i, ε[δ]⟦((I.ctors s c).targetIndices i){ls}⟧ = is i := by
+    (ha : a ∈ (ε.get η ls).block ps ⟨s, is⟩) :
+    ∃ c, ∃ xs : Slots (ι.ctors s c).nfields,
+      (∀ f, xs f ∈ ε[Fin.append ps (fun i : Fin f.val => xs (i.castLE f.isLt.le))]⟦
+        ((I.ctors s c).ordinary f).type{ls}⟧) ∧
+      ∀ i, ε[Fin.append ps xs]⟦((I.ctors s c).targetIndices i){ls}⟧ = is i := by
   have .intro (I := I₀) pre model hε hblock hdecl := h
   obtain rfl := hb.symm.trans hblock
-  have hp := hps
-  simp only [Inductive.map, ← Ctx.map_instL, SemCtx, Ctx.get_map, Expr.denote_map pre.sigs hε] at hp
   rw [hdecl] at ha
   have ⟨c, args, hargs, hv, _⟩ := model.fibre_cases ha
-  have hf := SemCtx.append (Δ := (I₀.ctors s c).ordinaryTele{ls}) hp hargs.ordinary
-  rw [← Ctx.instL_append] at hf
-  refine ⟨c, Fin.append ps args.1, Fin.append_left ps args.1, ?_, ?_⟩
-  · intro v
-    have hfield := hf v
-    rw [← Expr.denote_map pre.sigs hε, ← Ctx.get_map] at hfield
-    simpa [Inductive.map, Ctor.map, Field.map] using hfield
+  refine ⟨c, args.1, ?_, ?_⟩
+  · intro f
+    have hf := hargs.ordinary f
+    simp only [Ctx.domains] at hf
+    split at hf
+    · rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctx.entry_ofEntries,
+        ← Expr.denote_map pre.sigs hε, Expr.map_instL] at hf
+      exact hf
+    · simp at hf
   · intro i
     simpa [Inductive.map, Ctor.map, StrongInductiveModel.targetValues] using
       (Expr.denote_map pre.sigs hε _ _).trans (congrFun hv i)
@@ -665,26 +633,30 @@ theorem Inductive.Sound.iota (h : Inductive.Sound E₂ ε₂ η ls)
     (∀ f, ε₂[γ] ⊨ recFds f ≡ recFds f :
       ((E₂.get η).block.ctors s c).recursiveFieldExpr η ls ps fds f) →
     ε₂[γ]⟦(E₂.get η).block.iotaType η ls ps ms s c fds recFds⟧ ∈ S_ (l.eval ![]) →
+    ε₂[γ]⟦(E₂.get η).block.iotaLhs η ls l ps ms mins s c fds recFds⟧ ∈
+      ε₂[γ]⟦(E₂.get η).block.iotaType η ls ps ms s c fds recFds⟧ →
     ε₂[γ]⟦(E₂.get η).block.iotaRhs η ls l ps ms mins s c fds recFds⟧ ∈
       ε₂[γ]⟦(E₂.get η).block.iotaType η ls ps ms s c fds recFds⟧ →
     ε₂[γ]⟦(E₂.get η).block.iotaLhs η ls l ps ms mins s c fds recFds⟧ =
       ε₂[γ]⟦(E₂.get η).block.iotaRhs η ls l ps ms mins s c fds recFds⟧ := by
   have .intro (I := I) pre model hmap hb hdecl := h
   rw [hb]
-  intro hallowed hps hfields hrecFields htype hrhs
+  intro hallowed hps hfields hrecFields ht hlhs hrhs
+  by_cases hl : l.eval ![] = 0
+  · rw [hl] at ht
+    exact eq_of_mem_truth ht hlhs hrhs
   let vps := (ε₂[γ]⟦ps ·⟧)
   have hparamReach := model.paramsReachable pre hmap hps
   let vfds : Fin (ι.ctors s c).nfields → ZFSet := (ε₂[γ]⟦fds ·⟧)
   let vrecFds := (ε₂[γ]⟦recFds ·⟧)
   have hfieldsReach := model.fieldSlotsReachable pre hmap hparamReach hfields
-  let run := model.run (l.eval ![]) vps (ε₂[γ]⟦mins · ·⟧)
+  let run := model.run vps (ε₂[γ]⟦mins · ·⟧)
   have ha := model.ctorValid pre hmap hdecl hparamReach hfieldsReach hrecFields
   have ht := funext (model.targetIndexDenotes pre hmap
     (s := s) (c := c) (γ := γ) (ps := ps) (fds := fds))
   rw [Inductive.iotaLhs, Expr.denote, Expr.denote, hdecl, ht]
-  have he := model.run_eq (l := l.eval ![]) (ε₂[γ]⟦mins · ·⟧) hparamReach
-    ((I.recAllowed_map pre.sigs ls l).mp hallowed).subsingleton ha
-  refine he.trans (Eq.trans (congrArg (propVal _) ?_) (propVal_eq_self_of_mem htype hrhs))
+  refine (model.run_eq (ε₂[γ]⟦mins · ·⟧) hparamReach
+    (((I.recAllowed_map pre.sigs ls l).mp hallowed).subsingleton hl) ha).trans ?_
   let fieldSlots := Fin.append vps vfds
   have hih (f) : ε₂[γ]⟦(I.map pre.sigs).iotaIHs η ls l ps ms mins
         s c fds recFds f⟧ =
@@ -724,18 +696,13 @@ theorem Inductive.Sound.etaStruct (h : Inductive.Sound E₂ ε₂ η ls) {s c ps
     let mot := hstruct.projectionMotives η ls ps f
     let mins := (ε₂[γ]⟦hstruct.projectionCases η ls ps f mot · ·⟧)
     have hp := model.paramsReachable pre hmap hps
-    let l := ((I.ctors s c).ordinary f).level{ls}
-    have hiota := model.run_eq (l := l.eval ![]) mins hp (fun _ hz => (hlevel hz).elim) ha
+    have hiota := model.run_eq mins hp (fun hz => (hlevel hz).elim) ha
     rw [ht, he, StrongInductiveModel.applyMinor,
       Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive),
       Aczel.apps_of_zero (Fin.eq_zero_of_isEmpty hstruct.no_recursive)] at hiota
     rw [hstruct.projTerm_eq_recr, Expr.denote, hdecl,
       show (ε₂[γ]⟦hstruct.indices ·⟧) = vis from funext hstruct.no_indices.elim]
     refine hiota.trans ?_
-    by_cases hl : l.eval ![] = 0
-    · rw [hl, propVal_zero]
-      exact (model.ordinary_eq_proof s c vps hp _ ha.ordinary f hl).symm
-    rw [propVal_of_ne_zero hl]
     change Aczel.apps ε₂[γ]⟦hstruct.projectionCases η ls ps f mot s c⟧ vfds = _
     rw [hstruct.projectionCases_self]
     have hden := Ctx.denotes_fold_subst (I.ctors s c).ordinaryTele ls hmap
