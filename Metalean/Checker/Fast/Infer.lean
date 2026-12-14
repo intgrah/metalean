@@ -190,9 +190,9 @@ partial def whnfCore (G : FCtx) (cheapProj : Bool) (fe₁ : FExpr) :
       if let some ⟨G₀, _, hx, hr, hc, hinf⟩ ← prefixInfer G fe₁ then
         let ⟨fe₂, h⟩ ← whnfCore G₀ cheapProj fe₁
         return ⟨fe₂, h.extend hr hc hinf hx⟩
-      match (← get).whnfCore.get? (G, fe₁) with
-      | some r => return r
-      | none => pure ()
+    match (← get).whnfCore.get? (G, fe₁) with
+    | some r => return r
+    | none => pure ()
     let r ← whnfCoreNode G cheapProj fe₁
     if !cheapProj then
       modify fun c =>
