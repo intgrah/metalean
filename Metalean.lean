@@ -61,6 +61,7 @@ public import Metalean.Domain
 public import Metalean.Export.Basic
 public import Metalean.Export.Driver
 public import Metalean.Export.Normalize
+public import Metalean.Export.Parser
 public import Metalean.Frontend.Failure
 public import Metalean.Frontend.Inductive
 public import Metalean.Frontend.Rename

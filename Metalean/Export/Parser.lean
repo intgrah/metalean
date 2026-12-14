@@ -1,0 +1,236 @@
+module
+
+public import Metalean.Export.Basic
+public import Lean.Data.Json.Parser
+
+@[expose] public section
+
+namespace Metalean.Export
+
+open Lean (Name Json)
+
+def natAt (o : Json) (key : String) : Except String Nat := do
+  (← o.getObjVal? key).getNat?
+
+def boolAt (o : Json) (key : String) : Except String Bool := do
+  (← o.getObjVal? key).getBool?
+
+def stringAt (o : Json) (key : String) : Except String String := do
+  (← o.getObjVal? key).getStr?
+
+def arrayAt (o : Json) (key : String) : Except String (List Json) := do
+  pure (← (← o.getObjVal? key).getArr?).toList
+
+inductive Record where
+  | «meta»
+  | name (id : Nat) (key : String) (value : Json)
+  | level (id : Nat) (key : String) (value : Json)
+  | expr (id : Nat) (key : String) (value : Json)
+  | app (id fn arg : Nat)
+  | decl (key : String) (value : Json)
+
+namespace Record
+
+def ofJson (j : Json) : Except String Record := do
+  let fields ← j.getObj?
+  let indexed (tag : String) : Except String (Nat × String × Json) := do
+    let [(key, value)] := (fields.erase tag).toList | throw "payload"
+    pure (← natAt j tag, key, value)
+  if fields.contains "in" then
+    let (i, k, v) ← indexed "in"
+    return .name i k v
+  if fields.contains "il" then
+    let (i, k, v) ← indexed "il"
+    return .level i k v
+  if fields.contains "ie" then
+    let (i, k, v) ← indexed "ie"
+    if k == "app" then return .app i (← natAt v "fn") (← natAt v "arg")
+    return .expr i k v
+  let [(k, v)] := fields.toList | throw "declaration"
+  if k == "meta" then return .meta
+  return .decl k v
+
+open Std.Internal.Parsec String in
+def compactApp : Parser Record := do
+  skipString "{\"app\":{\"arg\":"
+  let arg ← Json.Parser.nat
+  skipString ",\"fn\":"
+  let fn ← Json.Parser.nat
+  skipString "},\"ie\":"
+  let id ← Json.Parser.nat
+  skipChar '}'
+  eof
+  pure (.app id fn arg)
+
+def parse (line : ByteArray) : Except String Record := do
+  let some s := String.fromUTF8? line | throw "utf8"
+  if let .success _ r := compactApp ⟨s, s.startPos⟩ then return r
+  ofJson (← Json.parse s)
+
+def refs (keys : List String) : Json → List Nat
+  | .obj fields => keys.filterMap fun key => (fields.get? key).bind (·.getNat?.toOption)
+  | _ => []
+
+def exprIds : Record → List Nat
+  | .app id fn arg => [id, fn, arg]
+  | .expr id _ o => id :: refs ["type", "body", "value", "struct", "expr"] o
+  | .decl "inductive" o =>
+    ["types", "ctors"].flatMap fun key =>
+      match o.getObjValD key with
+      | .arr entries => entries.toList.flatMap (refs ["type"])
+      | _ => []
+  | .decl _ o => refs ["type", "value"] o
+  | .meta | .name .. | .level .. => []
+
+end Record
+
+def put {α : Type} (a : Array (Option α)) (i : Nat) (v : α) : Array (Option α) :=
+  if i < a.size then a.set! i (some v) else put (a.push none) i v
+termination_by i + 1 - a.size
+
+structure Tables where
+  names : Array (Option Name) := #[]
+  levels : Array (Option Level) := #[]
+  exprs : Array (Option Expr) := #[]
+
+namespace Tables
+
+def getName? (t : Tables) (i : Nat) : Option Name :=
+  if i = 0 then some .anonymous else t.names[i]?.join
+
+def getLevel? (t : Tables) (i : Nat) : Option Level :=
+  if i = 0 then some .zero else t.levels[i]?.join
+
+def getExpr? (t : Tables) (i : Nat) : Option Expr :=
+  t.exprs[i]?.join
+
+def name? (t : Tables) (j : Json) : Except String Name := do
+  let some n := t.getName? (← j.getNat?) | throw "name"
+  pure n
+
+def expr? (t : Tables) (j : Json) : Except String Expr := do
+  let some e := t.getExpr? (← j.getNat?) | throw "expr"
+  pure e
+
+def nameAt (t : Tables) (o : Json) (key : String) : Except String Name := do
+  t.name? (← o.getObjVal? key)
+
+def namesAt (t : Tables) (o : Json) (key : String) : Except String (List Name) := do
+  (← (← o.getObjVal? key).getArr?).toList.mapM t.name?
+
+def exprAt (t : Tables) (o : Json) (key : String) : Except String Expr := do
+  t.expr? (← o.getObjVal? key)
+
+def parseConstant (t : Tables) (o : Json) : Except String ConstantDecl := do
+  pure {
+    name := ← t.nameAt o "name"
+    levelParams := ← t.namesAt o "levelParams"
+    type := ← t.exprAt o "type" }
+
+def parseSafety (o : Json) : Except String Safety := do
+  match ← stringAt o "safety" with
+  | "safe" => pure .safe
+  | "unsafe" => pure .unsafe
+  | "partial" => pure .partial
+  | _ => throw "safety"
+
+def parseHints (o : Json) : Except String Hints := do
+  let h ← o.getObjVal? "hints"
+  match h with
+  | .str "opaque" => pure .opaque
+  | .str "abbrev" => pure .abbrev
+  | .obj _ => pure (.regular (← natAt h "regular"))
+  | _ => throw "hints"
+
+def parseQuotKind (o : Json) : Except String QuotKind := do
+  match ← stringAt o "kind" with
+  | "type" => pure .type
+  | "ctor" => pure .ctor
+  | "lift" => pure .lift
+  | "ind" => pure .ind
+  | _ => throw "quot kind"
+
+def parseInductiveType (t : Tables) (o : Json) : Except String InductiveType := do
+  let ⟨name, levelParams, type⟩ ← t.parseConstant o
+  pure {
+    name, levelParams, type
+    numParams := ← natAt o "numParams"
+    numIndices := ← natAt o "numIndices"
+    ctors := ← t.namesAt o "ctors"
+    numNested := ← natAt o "numNested"
+    isUnsafe := ← boolAt o "isUnsafe" }
+
+def parseConstructor (t : Tables) (o : Json) : Except String Constructor := do
+  let ⟨name, levelParams, type⟩ ← t.parseConstant o
+  pure ⟨name, levelParams, type⟩
+
+def parseDecl (t : Tables) (o : Json) : String → Except String Decl
+  | "axiom" => do pure (.axiom (← parseConstant t o) (← boolAt o "isUnsafe"))
+  | "def" => do
+    pure (.def (← parseConstant t o) (← t.exprAt o "value") (← parseSafety o) (← parseHints o))
+  | "thm" => do pure (.theorem (← parseConstant t o) (← t.exprAt o "value"))
+  | "opaque" => do
+    pure (.opaque (← parseConstant t o) (← t.exprAt o "value") (← boolAt o "isUnsafe"))
+  | "quot" => do pure (.quot (← parseConstant t o) (← parseQuotKind o))
+  | "inductive" => do
+    let types ← (← arrayAt o "types").mapM (parseInductiveType t)
+    let ctors ← (← arrayAt o "ctors").mapM (parseConstructor t)
+    let recs ← (← arrayAt o "recs").mapM fun r => t.nameAt r "name"
+    pure (.inductive types ctors recs)
+  | _ => throw "declaration"
+
+def level? (t : Tables) (j : Json) : Except String Level := do
+  let some l := t.getLevel? (← j.getNat?) | throw "level"
+  pure l
+
+def parseName (t : Tables) (o : Json) : String → Except String Name
+  | "str" => do pure (.str (← t.nameAt o "pre") (← stringAt o "str"))
+  | "num" => do pure (.num (← t.nameAt o "pre") (← natAt o "i"))
+  | _ => throw "name"
+
+def parseLevel (t : Tables) (o : Json) : String → Except String Level
+  | "succ" => .succ <$> t.level? o
+  | "param" => .param <$> t.name? o
+  | "max" => pair .max
+  | "imax" => pair .imax
+  | _ => throw "level"
+where
+  pair (mk : Level → Level → Level) : Except String Level := do
+    let #[a, b] ← o.getArr? | throw "level pair"
+    pure (mk (← t.level? a) (← t.level? b))
+
+def parseExpr (t : Tables) (o : Json) : String → Except String Expr
+  | "bvar" => .bvar <$> o.getNat?
+  | "sort" => .sort <$> t.level? o
+  | "const" => do pure (.const (← t.nameAt o "name") (← (← arrayAt o "us").mapM t.level?))
+  | "lam" => do pure (.lam (← t.exprAt o "type") (← t.exprAt o "body"))
+  | "forallE" => do pure (.forallE (← t.exprAt o "type") (← t.exprAt o "body"))
+  | "letE" => do pure (.letE (← t.exprAt o "type") (← t.exprAt o "value") (← t.exprAt o "body"))
+  | "proj" => do pure (.proj (← t.nameAt o "typeName") (← natAt o "idx") (← t.exprAt o "struct"))
+  | "natVal" => do
+    let some n := (← o.getStr?).toNat? | throw "natVal"
+    pure (.natLit n)
+  | "strVal" => .stringLit <$> o.getStr?
+  | "mdata" => t.exprAt o "expr"
+  | _ => throw "expr"
+
+def resolve (t : Tables) : Record → Except String (Tables × Option Decl)
+  | .meta => pure (t, none)
+  | .name i k o => do
+    let n ← t.parseName o k
+    pure ({ t with names := put t.names i n }, none)
+  | .level i k o => do
+    let l ← t.parseLevel o k
+    pure ({ t with levels := put t.levels i l }, none)
+  | .expr i k o => do
+    let e ← t.parseExpr o k
+    pure ({ t with exprs := put t.exprs i e }, none)
+  | .app i fn arg => do
+    let some f := t.getExpr? fn | throw "fn"
+    let some a := t.getExpr? arg | throw "arg"
+    pure ({ t with exprs := put t.exprs i (.app f a) }, none)
+  | .decl k o => do pure (t, some (← t.parseDecl o k))
+
+end Tables
+
+end Metalean.Export

@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Export.Basic
+public import Metalean.Export.Parser
 public import Metalean.Frontend.Failure
 public import Std.Sync.Channel
 
@@ -31,7 +31,7 @@ def readSize : USize := 1048576
 def trimEnd (b : ByteArray) (s e : Nat) : Nat :=
   if s < e then
     let c := b[e - 1]!
-    if c == 32 || c == 9 || c == 13 then trimEnd b s (e - 1) else e
+    if c == ' '.toUInt8 || c == '\t'.toUInt8 || c == '\r'.toUInt8 then trimEnd b s (e - 1) else e
   else e
 termination_by e - s
 
@@ -49,7 +49,7 @@ instance : ForIn DriverM Lines Line where
     let mut number := 0
     let mut b := init
     repeat
-      match buf.findIdx? (· == 10) start with
+      match buf.findIdx? (· == '\n'.toUInt8) start with
       | some j =>
         number := number + 1
         let s := start
@@ -74,6 +74,22 @@ instance : ForIn DriverM Lines Line where
 structure Scan where
   decls : Nat
   lastUse : Array UInt32
+  failure : Option LineFailure
+
+def growTo (a : Array UInt32) (n : Nat) : Array UInt32 :=
+  if a.size < n then growTo (a.push 0) n else a
+termination_by n - a.size
+
+def noteUses (lastUse : Array UInt32) (line : Nat) (r : Record) : Array UInt32 :=
+  let a := match r with
+    | .app i .. | .expr i .. => growTo lastUse (i + 1)
+    | _ => lastUse
+  r.exprIds.foldl (fun a i => if h : i < a.size then a.set i line.toUInt32 else a) a
+
+def Tables.evict (t : Tables) (lastUse : Array UInt32) (line : Nat) (r : Record) : Tables :=
+  let exprs := r.exprIds.foldl (fun a i =>
+    if lastUse[i]? == some line.toUInt32 then a.setIfInBounds i none else a) t.exprs
+  { t with exprs }
 
 def progressEvery : Nat := 4096
 
@@ -83,14 +99,12 @@ def scan (lines : Lines) (verbose : Bool) : DriverM Scan := do
   for line in lines do
     if verbose && line.number % progressEvery == 0 then
       IO.eprint s!"\rscanned {line.number} lines"
-    let note := noteRef line.number
-    if let some (id, f, a) := compactApp? line.bytes then
-      lastUse := note (note (note lastUse false a) false f) true id
-      continue
-    lastUse := foldIds line.bytes note 0 lastUse
-    if isDecl line.bytes then decls := decls + 1
+    let .ok r := Record.parse line.bytes |
+      return ⟨decls, lastUse, some ⟨line.number, .reject .parse⟩⟩
+    lastUse := noteUses lastUse line.number r
+    if r matches .decl .. then decls := decls + 1
   if verbose then IO.eprintln s!"\rscanned {decls} declarations"
-  return ⟨decls, lastUse⟩
+  return ⟨decls, lastUse, none⟩
 
 structure Declaration where
   index : Nat
@@ -102,18 +116,19 @@ def Declaration.check {α : Type} (d : Declaration) (act : EIO Failure α) : Dri
   | .ok a => pure a
   | .error f => throw ⟨d.line, f⟩
 
-def produce (lines : Lines) (lastUse : Array UInt32)
+def produce (lines : Lines) (s : Scan)
     (channel : Std.CloseableChannel.Sync Declaration) : DriverM Unit := do
   let mut tables : Tables := {}
   let mut index := 0
   for line in lines do
-    match parseLine tables lastUse line.number line.bytes with
-    | .error _ => throw ⟨line.number, .reject .parse⟩
-    | .ok (t, decl) =>
-      tables := t
-      if let some decl := decl then
-        index := index + 1
-        if (← (channel.send ⟨index, line.number, decl⟩).toBaseIO) matches .error .closed then break
+    if let some e := s.failure then
+      if e.line == line.number then throw e
+    let .ok r := Record.parse line.bytes | throw ⟨line.number, .reject .parse⟩
+    let .ok (t, decl) := tables.resolve r | throw ⟨line.number, .reject .parse⟩
+    tables := t.evict s.lastUse line.number r
+    if let some decl := decl then
+      index := index + 1
+      if (← (channel.send ⟨index, line.number, decl⟩).toBaseIO) matches .error .closed then break
 
 def close {α : Type} (channel : Std.CloseableChannel.Sync α) : IO Unit := do
   match ← channel.close.toBaseIO with
@@ -166,7 +181,7 @@ def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM 
   handle.rewind
   let channel ← Std.CloseableChannel.Sync.new (some 1024)
   let producer ← IO.asTask (prio := .dedicated) do
-    try (produce lines s.lastUse channel).run finally close channel
+    try (produce lines s channel).run finally close channel
   let pool ← Pool.start (max opts.jobs 1)
   let checked : Except LineFailure Unit ←
     try (check ⟨s.decls, opts.verbose, pool, channel⟩ |>.run : IO _)
