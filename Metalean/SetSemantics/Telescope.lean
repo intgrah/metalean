@@ -107,13 +107,13 @@ noncomputable def fold (F : ZFSet → (ZFSet → ZFSet) → ZFSet) :
 
 variable {D : Domains n} {xs : Slots n} {leaf cod : Slots n → ZFSet}
 
-theorem Fits.apps_mem (h : D.Fits xs) {fn : ZFSet} (hf : fn ∈ D.fold Aczel.pi cod) :
+theorem apps_mem {fn : ZFSet} (hf : fn ∈ D.fold Aczel.pi cod) (h : D.Fits xs) :
     Aczel.apps fn xs ∈ cod xs := by
   induction n with
   | zero => rw [Subsingleton.elim xs ![]]; exact hf
   | succ n ih =>
-    have hx := Aczel.app_mem (ih h.init (cod := fun ys =>
-      Aczel.pi (D (Fin.last n) ys) fun y => cod (ys.snoc y)) hf) h.last
+    have hx := Aczel.app_mem (ih (cod := fun ys =>
+      Aczel.pi (D (Fin.last n) ys) fun y => cod (ys.snoc y)) hf h.init) h.last
     simpa [Slots.snoc, ← Aczel.apps_snoc] using hx
 
 theorem Fits.apps_lam (h : D.Fits xs) :
@@ -154,7 +154,7 @@ theorem lam_apps {fn : ZFSet} (hf : fn ∈ D.fold Aczel.pi cod) :
     refine Eq.trans ?_ (ih hf)
     apply fold_congr Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
     intro xs hxs
-    simpa [Slots.snoc] using Aczel.lam_app (hxs.apps_mem hf)
+    simpa [Slots.snoc] using Aczel.lam_app (apps_mem hf hxs)
 
 theorem pi_mem_truth (h : ∀ xs, cod xs ∈ truth) : D.fold Aczel.pi cod ∈ truth := by
   induction n with

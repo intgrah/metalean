@@ -30,25 +30,4 @@ theorem Aczel.apps_of_zero (hk : k = 0) (f : ZFSet) (args : Fin k → ZFSet) :
   subst hk
   rfl
 
-def Aczel.pis : {k : Nat} → (Fin k → ZFSet) → ((Fin k → ZFSet) → ZFSet) → ZFSet
-  | 0, _, leaf => leaf ![]
-  | k + 1, domains, leaf =>
-    pis (Fin.init domains) fun values => pi (domains (Fin.last k)) fun value =>
-      leaf (Fin.snoc values value)
-
-theorem Aczel.apps_mem_pis {domains : Fin k → ZFSet}
-    {leaf : (Fin k → ZFSet) → ZFSet} {fn : ZFSet} {values : Fin k → ZFSet}
-    (hfn : fn ∈ pis domains leaf) (hvalues : ∀ i, values i ∈ domains i) :
-    apps fn values ∈ leaf values := by
-  induction k with
-  | zero =>
-    have : values = ![] := Subsingleton.elim _ _
-    subst values
-    exact hfn
-  | succ k ih =>
-    have h := app_mem (ih hfn (fun i => hvalues i.castSucc)) (hvalues (Fin.last k))
-    change app (apps fn (Fin.init values)) (values (Fin.last k)) ∈
-      leaf (Fin.snoc (Fin.init values) (values (Fin.last k))) at h
-    simpa only [← apps_snoc, Fin.snoc_init_self] using h
-
 end ZFSet

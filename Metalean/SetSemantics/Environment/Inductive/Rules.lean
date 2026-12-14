@@ -137,9 +137,9 @@ theorem Inductive.Sound.iota (h : Inductive.Sound E₂ ε₂ η ls)
   let fieldSlots := Fin.append vps vfds
   have hih (f) : ε₂[γ]⟦(I.map pre.sigs).iotaIHs η ls l ps ms mins
         s c fds recFds f⟧ =
-      ((model.codeOf s c).recursive f).recMap run fieldSlots (vrecFds f) := by
+      (model.codeOf s c).recMap f run fieldSlots (vrecFds f) := by
     let recFd := (I.ctors s c).recursive f
-    let code := (model.codeOf s c).recursive f
+    let arity := (ι.ctors s c).recursiveArity f
     have hfields := hparamReach.append (Δ := (I.ctors s c).ordinaryTele{ls}) hfieldsReach
     have hσ : (ε₂[γ]⟦Fin.append ps fds ·⟧) = fieldSlots :=
       Fin.append_comp ps fds fun e => ε₂[γ]⟦e⟧
@@ -147,14 +147,14 @@ theorem Inductive.Sound.iota (h : Inductive.Sound E₂ ε₂ η ls)
       Expr.lam Aczel.lam (fun _ _ _ => rfl)
       (Fin.append ps fds) γ fieldSlots hfields hσ
       (e := .recr η ((ι.ctors s c).recursiveTarget f) ls l
-        (fun p => (ps p).wkN code.arity) (fun s => (ms s).wkN code.arity)
-        (fun s c => (mins s c).wkN code.arity)
+        (fun p => (ps p).wkN arity) (fun s => (ms s).wkN arity)
+        (fun s c => (mins s c).wkN arity)
         ((recFd.map pre.sigs).instantiatedIndices ls (Fin.append ps fds))
-        ((recFds f).applyBound code.arity))
-      (leaf := fun xs => run (code.index fieldSlots xs) (Aczel.apps (vrecFds f) xs))
+        ((recFds f).applyBound arity))
+      (leaf := fun xs => run ((model.codeOf s c).index f fieldSlots xs) (Aczel.apps (vrecFds f) xs))
       (fun values => by
         have hindices := recFd.instantiatedIndices_denote (ls := ls) pre hatoms hσ values
-        simp [Expr.denote, hindices, hrecr, code, run, vps, vrecFds, fieldSlots, vfds,
+        simp [Expr.denote, hindices, hrecr, arity, run, vps, vrecFds, fieldSlots, vfds,
           -Expr.denote_instL]
         rfl)
     exact hden

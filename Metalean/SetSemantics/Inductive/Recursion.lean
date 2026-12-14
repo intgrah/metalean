@@ -15,7 +15,8 @@ namespace Metalean
 
 open ZFSet
 
-abbrev Codes (ι : IndSig) := (s : Fin ι.nsorts) → Fin (ι.nctors s) → CtorCode ι
+abbrev Codes (ι : IndSig) :=
+  (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → CtorCode ι (ι.ctors s c)
 
 variable {ι : IndSig} {level : Nat} {γ : Slots ι.nparams} {codes : Codes ι}
   {block : ι.Key → ZFSet}
@@ -26,18 +27,19 @@ noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
 
 inductive Generated (codes : Codes ι) (level : Nat) (γ : Slots ι.nparams) :
     ι.Key → ZFSet → Prop where
-  | ctor {s c args} :
-    (codes s c).Shape γ args →
-    (∀ p : (codes s c).Branch (Fin.append γ args.1),
-      Generated codes level γ ((codes s c).childKey p) ((codes s c).child args.2 p)) →
-    Generated codes level γ ((codes s c).targetIndex γ args) (propVal level (entryValue s c args))
+  | ctor {s c} {values : Slots (ι.ctors s c).nfields}
+    {children : (codes s c).Branch (Fin.append γ values) → ZFSet} :
+    ((codes s c).ordinary γ).Fits values →
+    (∀ p, Generated codes level γ ((codes s c).childKey p) (children p)) →
+    Generated codes level γ ((codes s c).target (Fin.append γ values))
+      (propVal level (entryValue s c ((codes s c).pack γ values children)))
 
 namespace Generated
 
 structure Frame (codes : Codes ι) (block : ι.Key → ZFSet) (γ : Slots ι.nparams) where
   s : Fin ι.nsorts
   c : Fin (ι.nctors s)
-  args : (codes s c).Args
+  args : (ι.ctors s c).Args
   valid : (codes s c).Valid block γ args
 
 namespace Frame
@@ -58,15 +60,16 @@ include hi hm in
 theorem wellFounded : WellFounded (Child codes level block γ) := by
   have acc {key x} (hx : Generated codes level γ key x) : Acc (Child codes level block γ) (key, x) := by
     induction hx with
-    | @ctor s c args ha hc ih =>
-      let a : Frame codes block γ := ⟨s, c, args, ha.valid fun p => (hm _ _).mpr (hc p)⟩
+    | @ctor s c values children hv hc ih =>
+      let a : Frame codes block γ := ⟨s, c, (codes s c).pack γ values children,
+        CtorCode.valid_pack hv fun p => (hm _ _).mpr (hc p)⟩
       change Acc _ (a.node level)
       constructor
       intro y hy
       generalize he : a.node level = z at hy
       have .intro b p := hy
       obtain rfl := hi he
-      exact ih p
+      exact ((codes s c).child_pack children p).symm ▸ ih p
   constructor
   rintro ⟨key, x⟩
   constructor

@@ -44,7 +44,7 @@ theorem run_eq {l : Level 0} {ps : Slots ι.nparams}
     (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
     (hp : model.atoms[![]] ⊨ ps : I.params{ls})
     (hlarge : l.eval ![] ≠ 0 → I.level{ls}.eval ![] = 0 → I.Subsingleton)
-    {s c} {args : (model.codeOf s c).Args}
+    {s c} {args : (ι.ctors s c).Args}
     (ha : (model.codeOf s c).Valid (model.block ps) ps args) :
     model.run l ps mins ((model.codeOf s c).targetIndex ps args)
       (propVal (I.level{ls}.eval ![]) (entryValue s c args)) =
@@ -66,14 +66,15 @@ theorem run_mem {n : Nat} (γ : Slots n) (l : Level 0) (hallowed : I.RecAllowed 
     model.run l (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦mins · ·⟧) key x ∈ ι.applyMotive (ε₂[γ]⟦ms ·⟧) key x := by
   replace hx := model.mem_block.mp hx
   induction hx with
-  | @ctor s c args hshape hc hrun =>
-    have ha := hshape.valid fun p => model.mem_block.mpr (hc p)
+  | @ctor s c values children hv hc hrun =>
     let sig := ι.ctors s c
     let C := I.ctors s c
     let code := model.codeOf s c
     let vps := (ε₂[γ]⟦ps ·⟧)
     let vms := (ε₂[γ]⟦ms ·⟧)
-    let values := args.1
+    let args := code.pack vps values children
+    have ha : code.Valid (model.block vps) vps args :=
+      CtorCode.valid_pack hv fun p => model.mem_block.mpr (hc p)
     let fields := args.2
     let vmins := (ε₂[γ]⟦mins · ·⟧)
     let run := model.run l vps vmins
@@ -91,7 +92,7 @@ theorem run_mem {n : Nat} (γ : Slots n) (l : Level 0) (hallowed : I.RecAllowed 
         ε₂[ξ]⟦((C.map pre.sigs).recursive f).instantiatedType η ls
           (fun p => (ps p).wkN sig.nfields) (Fin.append (fun p => (ps p).wkN sig.nfields)
             (Expr.boundVars n sig.nfields 0))⟧ =
-        (code.recursive f).domain (model.block vps) δ := by
+        code.domain f (model.block vps) δ := by
       have h := RecField.type_denotes (C.recursive f)
         pre hatoms (σ := Subst.liftN ps sig.nfields)
         (block := model.block)
@@ -104,12 +105,12 @@ theorem run_mem {n : Nat} (γ : Slots n) (l : Level 0) (hallowed : I.RecAllowed 
     change _ ∈ ε₂[ξ]⟦(Ctx.ofTypes _).pi ((Ctx.ofTypes _).pi _)⟧ at hfirst
     rw [Expr.denote_pi_ofTypes] at hfirst
     simp only [Fin.castLE_refl] at hfirst
-    have hsecond := Aczel.apps_mem_pis hfirst (values := fields) fun f =>
+    have hsecond := Domains.apps_mem hfirst (xs := fields) fun f =>
       (hrec f).symm ▸ hfields f
     rw [Expr.denote_pi_ofTypes] at hsecond
     let ihs : Slots (ι.ctors s c).nrecFields :=
-      fun f => (code.recursive f).recMap run δ (fields f)
-    have hresult := Aczel.apps_mem_pis hsecond (values := ihs) fun f => by
+      fun f => code.recMap f run δ (fields f)
+    have hresult := Domains.apps_mem hsecond (xs := ihs) fun f => by
       change _ ∈ ε₂[Fin.append ξ fields]⟦(C.map pre.sigs).ihType ls ps ms f⟧
       let σ := Fin.append (sig.fieldParams ps)
         (sig.fieldOrdinary (n := n))
@@ -123,7 +124,9 @@ theorem run_mem {n : Nat} (γ : Slots n) (l : Level 0) (hallowed : I.RecAllowed 
             simp [Expr.denote, σ, δ, ξ, vps, sig, CtorSig.fieldParams, CtorSig.fieldOrdinary])
         (by simp [CtorSig.fieldRecursive, Expr.denote, sig, fields])
       intro ξ₁ hξ
-      simpa [ξ, sig, CtorCode.child, CtorCode.childKey] using hrun ⟨f, ξ₁, hξ⟩
+      have h := hrun ⟨f, ξ₁, hξ⟩
+      rw [← code.child_pack children ⟨f, ξ₁, hξ⟩] at h
+      simpa [ξ, sig, CtorCode.child, CtorCode.childKey] using h
     have htarget (i : Fin (ι.nindices s)) :
         ε₂[Fin.append (Fin.append ξ fields) ihs]⟦(C.map pre.sigs).targetIndex ls
           (sig.caseParams ps) sig.caseOrdinary i⟧ = model.targetValues s c δ i := by
@@ -148,8 +151,7 @@ theorem run_mem {n : Nat} (γ : Slots n) (l : Level 0) (hallowed : I.RecAllowed 
     simp only [Expr.denote, Expr.denote_wkN, Fin.append_left, Fin.append_right, hsorts] at hmot
     have ht := Aczel.app_mem hmot (model.entry_mem_block ha)
     have he := model.run_eq (l := l) vmins hps hallowed.subsingleton ha
-    rw [he.trans (propVal_eq_self_of_mem ht hresult)]
-    exact hresult
+    exact (he.trans (propVal_eq_self_of_mem ht hresult)).symm ▸ hresult
 
 end StrongInductiveModel
 

@@ -41,12 +41,11 @@ noncomputable def targetValues (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
   model.atoms[γ]⟦((I.ctors s c).targetIndices i){ls}⟧
 
 noncomputable abbrev codeOf (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    CtorCode ι where
-  nfields := (ι.ctors s c).nfields
-  nrecFields := (ι.ctors s c).nrecFields
+    CtorCode ι (ι.ctors s c) where
   ordinary := Ctx.domains model.atoms ![] I.params{ls} (I.ctors s c).ordinaryTele{ls}
-  recursive f := RecField.code model.atoms ls (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})
-    ((I.ctors s c).recursive f)
+  recursive f := Ctx.domains model.atoms ![] (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})
+    ((I.ctors s c).recursive f).tele{ls}
+  index f := ((I.ctors s c).recursive f).key model.atoms ls
   target γ := ⟨s, model.targetValues s c γ⟩
 
 theorem targetReachable (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
@@ -90,10 +89,16 @@ theorem mem_block {vps : Slots ι.nparams} {key : ι.Key} {x : ZFSet} :
   (exists_block model.domsIn vps).choose_spec.1 key x
 
 theorem entry_mem_block {vps : Slots ι.nparams} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    {args : (model.codeOf s c).Args} (ha : (model.codeOf s c).Valid (model.block vps) vps args) :
+    {args : (ι.ctors s c).Args} (ha : (model.codeOf s c).Valid (model.block vps) vps args) :
     propVal (I.level{ls}.eval ![]) (entryValue s c args) ∈
-      model.block vps ((model.codeOf s c).targetIndex vps args) :=
-  model.mem_block.mpr (.ctor ha.shape fun p => model.mem_block.mp (ha.child_mem p))
+      model.block vps ((model.codeOf s c).targetIndex vps args) := by
+  apply model.mem_block.mpr
+  have h := Generated.ctor (codes := model.codeOf) (level := I.level{ls}.eval ![])
+    (s := s) (c := c) (γ := vps) (values := args.1)
+    (children := fun p => (model.codeOf s c).child args.2 p) ha.ordinary
+    (fun p => model.mem_block.mp (ha.child_mem p))
+  rw [ha.pack_child] at h
+  exact h
 
 theorem fibre_mem_sort (vps : Slots ι.nparams) (key : ι.Key) :
     model.block vps key ∈ S_ (I.level{ls}.eval ![]) :=
@@ -106,8 +111,9 @@ theorem fibre_cases {s : Fin ι.nsorts} {vps : Slots ι.nparams} {vis : Slots (�
       propVal (I.level{ls}.eval ![]) (entryValue s c args) = value := by
   have hx := model.mem_block.mp h
   cases hx with
-  | ctor ha hc =>
-    exact ⟨_, _, ha.valid (fun p => model.mem_block.mpr (hc p)), rfl, rfl⟩
+  | @ctor _ c values children hv hc =>
+    exact ⟨c, (model.codeOf s c).pack vps values children,
+      CtorCode.valid_pack hv (fun p => model.mem_block.mpr (hc p)), rfl, rfl⟩
 
 theorem ordinary_eq_proof
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (vps : Slots ι.nparams)
@@ -175,7 +181,7 @@ theorem node_injective {ps : Slots ι.nparams} (hp : model.atoms[![]] ⊨ ps : I
       apply Domains.pi_mem_truth
       intro xs
       have ht := model.fibre_mem_sort ps
-        (((model.codeOf s₁ c₁).recursive f).index (Fin.append ps args₁.1) xs)
+        ((model.codeOf s₁ c₁).index f (Fin.append ps args₁.1) xs)
       rw [hz] at ht
       exact ht
     cases Prod.ext ho hr
@@ -218,7 +224,7 @@ theorem fieldSlotsReachable
           fds (previous.castLE f.isLt.le))) :
     ((model.codeOf s c).ordinary (ε₂[γ]⟦ps ·⟧)).Fits (ε₂[γ]⟦fds ·⟧) := by
   intro f
-  simp only [codeOf, Ctx.domains, ite_eq_left hparamReach]
+  simp only [Ctx.domains, ite_eq_left hparamReach]
   rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctx.entry_ofEntries, ← Expr.denote_map pre.sigs hatoms,
     Expr.map_instL]
   have hf := (hfields f).mem

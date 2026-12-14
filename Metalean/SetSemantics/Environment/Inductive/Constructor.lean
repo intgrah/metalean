@@ -29,12 +29,10 @@ variable {nfields arity : Nat}
 
 namespace RecField
 
-noncomputable abbrev code (ε₁ : Atom ζ₁ 0 → ZFSet.{u}) (ls : Fin ι.nlevels → Level 0)
-    (Γ : Ctx ζ₁ 0 0 (ι.nparams + nfields)) (recFd : RecField ζ₁ ι nfields arity s₁) :
-    CtorRecCode ι (ι.nparams + nfields) where
-  arity := arity
-  domains := Ctx.domains ε₁ ![] Γ recFd.tele{ls}
-  index δ xs := ⟨s₁, (ε₁[Fin.append δ xs]⟦recFd.indices{ls} ·⟧)⟩
+noncomputable abbrev key (recFd : RecField ζ₁ ι nfields arity s₁)
+    (ε₁ : Atom ζ₁ 0 → ZFSet.{u}) (ls : Fin ι.nlevels → Level 0)
+    (δ : Slots (ι.nparams + nfields)) (xs : Slots arity) : ι.Key :=
+  ⟨s₁, (ε₁[Fin.append δ xs]⟦recFd.indices{ls} ·⟧)⟩
 
 theorem instantiatedIndices_denote
     (recFd : RecField ζ₁ ι nfields arity s₁)
@@ -60,7 +58,8 @@ theorem type_denotes
     (hsort : ∀ vps vis, ε₂ (.ind η s₁ ls vps vis) = block vps ⟨s₁, vis⟩) :
     ε₂[γ]⟦(recFd.map pre.sigs).instantiatedType η ls
         (fun param => σ (param.castAdd nfields)) σ⟧ =
-      (code ε₁ ls Γ recFd).domain (block fun p => δ (p.castAdd nfields)) δ := by
+      ((Ctx.domains ε₁ ![] Γ recFd.tele{ls} δ).fold Aczel.pi fun xs =>
+        block (fun p => δ (p.castAdd nfields)) (recFd.key ε₁ ls δ xs)) := by
   refine Ctx.denotes_fold_subst recFd.tele ls hatoms Expr.forallE Aczel.pi (fun _ _ _ => rfl)
     σ γ δ hδ hσ (e := .ind η s₁ ls (fun p => (σ (p.castAdd nfields)).wkN arity)
       ((recFd.map pre.sigs).instantiatedIndices ls σ)) ?_
@@ -79,17 +78,18 @@ theorem recMap_mem_ihType
     (hδ : ε₁[![]] ⊨ δ : Γ)
     (hσ : (ε₂[γ]⟦σ ·⟧) = δ)
     (he : ε₂[γ]⟦e⟧ = value)
-    (hrun : ∀ xs, ((code ε₁ ls Γ recFd).domains δ).Fits xs →
-      run ((code ε₁ ls Γ recFd).index δ xs) (Aczel.apps value xs) ∈
-        ι.applyMotive (ε₂[γ]⟦ms ·⟧) ((code ε₁ ls Γ recFd).index δ xs) (Aczel.apps value xs)) :
-    (code ε₁ ls Γ recFd).recMap run δ value ∈
+    (hrun : ∀ xs, (Ctx.domains ε₁ ![] Γ recFd.tele{ls} δ).Fits xs →
+      run (recFd.key ε₁ ls δ xs) (Aczel.apps value xs) ∈
+        ι.applyMotive (ε₂[γ]⟦ms ·⟧) (recFd.key ε₁ ls δ xs) (Aczel.apps value xs)) :
+    ((Ctx.domains ε₁ ![] Γ recFd.tele{ls} δ).fold Aczel.lam fun xs =>
+      run (recFd.key ε₁ ls δ xs) (Aczel.apps value xs)) ∈
       ε₂[γ]⟦(recFd.map pre.sigs).ihType ls ms σ e⟧ := by
   let motive := ι.applyMotive (ε₂[γ]⟦ms ·⟧)
   have hden := Ctx.denotes_fold_subst recFd.tele ls hatoms
     Expr.forallE Aczel.pi (fun _ _ _ => rfl) σ γ δ hδ hσ
     (e := Inductive.motiveResult ((ms s₁).wkN arity)
       ((recFd.map pre.sigs).instantiatedIndices ls σ) (e.applyBound arity))
-    (leaf := fun xs => motive ((code ε₁ ls Γ recFd).index δ xs) (Aczel.apps value xs))
+    (leaf := fun xs => motive (recFd.key ε₁ ls δ xs) (Aczel.apps value xs))
     (fun values => by
       have his := recFd.instantiatedIndices_denote (ls := ls) pre hatoms hσ values
       simp [Expr.denote, his, -Expr.denote_instL, motive, IndSig.applyMotive, he])

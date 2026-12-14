@@ -140,23 +140,24 @@ theorem Ctx.apps_mem_pi_subst {n count : Nat}
     σ γ δ hδ hσ (e := e) (leaf := fun values => ε[ν; Fin.append γ values]⟦e⟧) (fun _ => rfl)
   unfold Ctx.pi at hf
   rw [he] at hf
-  exact hv.apps_mem hf
+  exact Domains.apps_mem hf hv
 
 end
 
 theorem Expr.denote_pi_ofTypes {count : Nat} (types : Fin count → Expr ζ ℓ a)
     (e : Expr ζ ℓ (a + count)) (γ : Slots a) :
     ε[ν; γ]⟦(Ctx.ofTypes types).pi e⟧ =
-      Aczel.pis (fun i => ε[ν; γ]⟦types i⟧) (fun values => ε[ν; Fin.append γ values]⟦e⟧) := by
+      Domains.fold Aczel.pi (n := count) (fun i _ => ε[ν; γ]⟦types i⟧)
+        (fun values => ε[ν; Fin.append γ values]⟦e⟧) := by
   induction count with
-  | zero => simp [Ctx.pi, Ctx.ofTypes, Aczel.pis]
+  | zero => simp [Ctx.pi, Ctx.ofTypes, Domains.fold]
   | succ count ih =>
     change ε[ν; γ]⟦(Ctx.ofTypes fun i : Fin count => types i.castSucc).pi
       (.forallE ((types (Fin.last count)).wkN count) e)⟧ = _
-    rw [ih]
+    rw [ih, Domains.fold]
     congr 1
     funext values
-    simp [Expr.denote, Fin.append_snoc]
+    simp [Expr.denote, Fin.append_snoc, Slots.snoc]
 
 theorem TeleWF.domsIn {E : Env ζ} {Δ : Ctx ζ ℓ a (a + k)} {level : Nat}
     (hsound : SemSound E ε ν) (hΔ : TeleWF E (fun l => l.eval ν ≤ level + 1) Γ Δ)

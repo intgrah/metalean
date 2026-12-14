@@ -18,9 +18,9 @@ open ZFSet
 
 variable {ι : IndSig} {level : Nat}
 
-structure CtorCode.DomsIn (level : Nat) (code : CtorCode ι) : Prop where
+structure CtorCode.DomsIn {sig : CtorSig ι.nsorts} (level : Nat) (code : CtorCode ι sig) : Prop where
   ordinary : ∀ γ, (code.ordinary γ).Bounded (U_ level)
-  recursive : ∀ f δ, ((code.recursive f).domains δ).Bounded (U_ level)
+  recursive : ∀ f δ, (code.recursive f δ).Bounded (U_ level)
 
 theorem exists_block {codes : Codes.{u} ι}
     (hdoms : ∀ k, level = k + 1 → ∀ s c, (codes s c).DomsIn k) (γ : Slots ι.nparams) :
@@ -57,11 +57,7 @@ theorem exists_block {codes : Codes.{u} ι}
     have : Small.{u} (WType Branch) :=
       Cardinal.small_of_lift_mk_le_lift (by rw [Cardinal.lift_id'.{u, u + 1}]; exact htree.le)
     let node (a : Label) (children : Branch a → ZFSet) :=
-      let code := codes a.1 a.2.1
-      let δ := Fin.append γ a.2.2.val
-      entryValue a.1 a.2.1 (a.2.2.val, fun f : Fin code.nrecFields =>
-        let D := (code.recursive f).domains δ
-        D.fold Aczel.lam fun xs => if h : D.Fits xs then children ⟨f, xs, h⟩ else ∅)
+      entryValue a.1 a.2.1 ((codes a.1 a.2.1).pack γ a.2.2.val children)
     let value : WType Branch → ZFSet := WType.elim _ fun p => node p.1 p.2
     have hsmall : range value ∈ U_ level := by
       refine range_mem_type ?_ fun t => ?_
@@ -80,17 +76,10 @@ theorem exists_block {codes : Codes.{u} ι}
       fun key x => ⟨fun h => (mem_sep.mp h).2, fun h => mem_sep.mpr ⟨?_, h⟩⟩,
       fun _ => mem_type_of_subset hsmall sep_subset⟩
     induction h with
-    | @ctor s c args ha _ ih =>
-      let a : Label := ⟨s, c, _, ha.ordinary⟩
-      let children : Branch a → WType Branch := fun p => (mem_range.mp (ih p)).choose
-      refine mem_range.mpr ⟨.mk a children, ?_⟩
-      change node a (fun p => value (children p)) = _
-      apply congrArg (entryValue s c)
-      refine Prod.ext rfl (funext fun f => ?_)
-      refine Eq.trans ?_ (ha.canonical f)
-      apply Domains.fold_congr Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
-      intro δ hδ
-      rw [dite_eq_left hδ]
-      exact (mem_range.mp (ih ⟨f, δ, hδ⟩)).choose_spec
+    | @ctor s c values children hv _ ih =>
+      let a : Label := ⟨s, c, values, hv⟩
+      let ts : Branch a → WType Branch := fun p => (mem_range.mp (ih p)).choose
+      refine mem_range.mpr ⟨.mk a ts, ?_⟩
+      exact congrArg (node a) (funext fun p => (mem_range.mp (ih p)).choose_spec)
 
 end Metalean
