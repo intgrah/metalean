@@ -24,17 +24,12 @@ section
 
 variable {η : Head ζ (.inductive Nonempty.sig)}
 
-noncomputable def classicalChoiceValue (ε : Atom ζ 0 → ZFSet.{u})
-    (η : Head ζ (.inductive Nonempty.sig)) (l : Level 0) : ZFSet.{u} :=
-  [zf|fun (α : $(S_ (l.eval ![]))) (_h : $(ε (.ind η 0 (fun _ => l) ![α] ![]))) =>
-    $(Classical.epsilon (· ∈ α))]
-
 theorem classicalChoice_valid (m : Env.Model.{u} E) (hblock : (E.get η).block = Nonempty.block)
     (ls : Fin 1 → Level 0) :
     ∃ v, v ∈ m.atoms[![]]⟦(classicalChoiceType η){ls}⟧ := by
-  refine ⟨classicalChoiceValue m.atoms η (ls 0), ?_⟩
-  simp! [classicalChoiceType, classicalChoiceValue, Fin.fun_vecCons, Fin.fun_vecEmpty,
-    Fin.const_fin_one]
+  refine ⟨[zf|fun (α : $(S_ ((ls 0).eval ![])))
+    (_h : $(m.atoms (.ind η 0 ![ls 0] ![α] ![]))) => $(Classical.epsilon (· ∈ α))], ?_⟩
+  simp! [classicalChoiceType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
   refine lam_mem_pi fun α hα => lam_mem_pi fun witness hwitness => Classical.epsilon_spec ?_
   have ⟨c, δ, hbase, hfields, _⟩ := (m.inductiveModel η ![ls 0]).invert hblock
     (ps := ![α]) (by simpa! [Ctx.instL] using (.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc hα) hwitness
@@ -73,13 +68,11 @@ section
 
 variable {ηeq : Head ζ (.inductive Eq.sig)} {ηquot : Head ζ .quot}
 
-noncomputable def quotSoundValue (l : Level 0) : ZFSet.{u} :=
-  [zf|fun (α : $(S_ (l.eval ![]))) (r : $(quotientRel α)) (a₁ a₂ : α) (_h : r a₁ a₂) => proof]
-
 theorem quotSound_valid (m : Env.Model.{u} E) (heq : (E.get ηeq).block = Eq.block)
     (ls : Fin 1 → Level 0) :
     ∃ v, v ∈ m.atoms[![]]⟦(quotSoundType ηeq ηquot){ls}⟧ := by
-  refine ⟨quotSoundValue (ls 0), ?_⟩
+  refine ⟨[zf|fun (α : $(S_ ((ls 0).eval ![]))) (r : α → α → $(S_ 0))
+    (a₁ a₂ : α) (_h : r a₁ a₂) => proof], ?_⟩
   have hquot := m.quotientRules ηquot
   simp! [quotSoundType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one,
     hquot.quotAtom, hquot.quotMkAtom]
@@ -97,14 +90,12 @@ section
 
 variable {ηeq : Head ζ (.inductive Eq.sig)} {ηiff : Head ζ (.inductive Iff.sig)}
 
-noncomputable def propextValue (ε : Atom ζ 0 → ZFSet.{u}) (ηiff : Head ζ (.inductive Iff.sig)) : ZFSet.{u} :=
-  [zf|fun (a₁ a₂ : $(S_ 0)) (_h : $(ε <| .ind ηiff 0 ![] ![a₁, a₂] ![])) => proof]
-
 theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.block)
     (heq : (E.get ηeq).block = Eq.block) (ls : Fin 0 → Level 0) :
     ∃ v, v ∈ m.atoms[![]]⟦(propextType ηeq ηiff){ls}⟧ := by
-  refine ⟨propextValue m.atoms ηiff, ?_⟩
-  simp! [propextType, propextValue, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
+  refine ⟨[zf|fun (a₁ a₂ : $(S_ 0))
+    (_h : $(m.atoms (.ind ηiff 0 ![] ![a₁, a₂] ![]))) => proof], ?_⟩
+  simp! [propextType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
   refine lam_mem_pi fun a ha => lam_mem_pi fun b hb => lam_mem_pi fun witness hwitness => ?_
   have ⟨c, δ, hbase, hfields, _⟩ := (m.inductiveModel ηiff ![]).invert hiff
     (ps := ![a, b]) (by

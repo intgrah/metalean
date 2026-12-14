@@ -22,12 +22,6 @@ namespace Metalean
 
 open ZFSet
 
-@[expose] noncomputable def quotientArrow (α β : ZFSet) : ZFSet := [zf|α → β]
-
-@[expose] noncomputable def quotientProp : ZFSet := S_ 0
-
-@[expose] noncomputable def quotientRel (α : ZFSet) : ZFSet := [zf|α → α → quotientProp]
-
 @[expose] noncomputable def quotientCompat (equality : ZFSet → ZFSet → ZFSet → ZFSet)
     (α r β fn : ZFSet) : ZFSet :=
   [zf|(a₁ a₂ : α) → r a₁ a₂ → $(equality β [zf|fn a₁] [zf|fn a₂])]
@@ -38,7 +32,7 @@ open ZFSet
 theorem quotientCompat_respects {n : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
     {α r β fn h : ZFSet}
     (hseparates : EqualitySeparates n equality) (hb : β ∈ S_ n)
-    (hf : fn ∈ quotientArrow α β)
+    (hf : fn ∈ [zf|α → β])
     (hh : h ∈ quotientCompat equality α r β fn) :
     ∀ a₁ ∈ α, ∀ a₂ ∈ α, [zf|r a₁ a₂] = verum → [zf|fn a₁] = [zf|fn a₂] := by
   intro a₁ hx a₂ hy hr
@@ -48,33 +42,22 @@ theorem quotientCompat_respects {n : Nat} {equality : ZFSet → ZFSet → ZFSet 
   have heq := Aczel.app_mem hhxy hrel
   exact hseparates β hb _ (Aczel.app_mem hf hx) _ (Aczel.app_mem hf hy) _ heq
 
-noncomputable abbrev quotientClass (α r a : ZFSet) : ZFSet :=
-  equivClosure α (fun x y => [zf|r x y] = verum) a
-
-noncomputable abbrev quotientClasses (α r : ZFSet) : ZFSet := quotient α (fun x y => [zf|r x y] = verum)
-
 noncomputable def quotientCarrier (n : Nat) (α r : ZFSet) : ZFSet :=
-  propSet n (quotientClasses α r)
+  propSet n (quotient α fun x y => [zf|r x y] = verum)
 
 noncomputable def quotientMk (n : Nat) (α r a : ZFSet) : ZFSet :=
-  propVal n (quotientClass α r a)
+  propVal n (equivClosure α (fun x y => [zf|r x y] = verum) a)
 
 private theorem mem_type_pred {n : Nat} {α : ZFSet} (ha : α ∈ S_ n) : α ∈ U_ (n - 1) := by
   cases n with
   | zero => exact mem_type_of_mem_sort (by decide) ha
   | succ _ => exact ha
 
-theorem quotientClass_eq_of_rel {α r a₁ a₂ : ZFSet}
-    (hx : a₁ ∈ α) (hy : a₂ ∈ α)
-    (hr : [zf|r a₁ a₂] = verum) :
-    quotientClass α r a₁ = quotientClass α r a₂ :=
-  equivClosure_eq_of_rel hx hy hr
-
 theorem quotientMk_eq_of_rel {n : Nat} {α r a₁ a₂ : ZFSet}
     (hx : a₁ ∈ α) (hy : a₂ ∈ α)
     (hr : [zf|r a₁ a₂] = verum) :
-    quotientMk n α r a₁ = quotientMk n α r a₂ := by
-  simp [quotientMk, quotientClass_eq_of_rel hx hy hr]
+    quotientMk n α r a₁ = quotientMk n α r a₂ :=
+  congrArg (propVal n) (equivClosure_eq_of_rel hx hy hr)
 
 theorem quotientMk_mem {n : Nat} {α r a : ZFSet} (hx : a ∈ α) :
     quotientMk n α r a ∈ quotientCarrier n α r :=
@@ -116,7 +99,7 @@ theorem quotientLift_mk {n : Nat} {α r fn a : ZFSet} (ha : α ∈ S_ n)
     exact quotientLift_equivClosure hx hcompat
 
 theorem quotientLift_mem {n : Nat} {α r β fn c : ZFSet}
-    (ha : α ∈ S_ n) (hf : fn ∈ quotientArrow α β)
+    (ha : α ∈ S_ n) (hf : fn ∈ [zf|α → β])
     (hcompat : ∀ a₁ ∈ α, ∀ a₂ ∈ α, [zf|r a₁ a₂] = verum → [zf|fn a₁] = [zf|fn a₂])
     (hc : c ∈ quotientCarrier n α r) :
     quotientLift n fn c ∈ β := by
@@ -128,7 +111,7 @@ noncomputable def quotientLiftResult (n m : Nat) (fn c : ZFSet) : ZFSet :=
   propVal m (quotientLift n fn c)
 
 theorem quotientIndResult_mem {n : Nat} {α r motive minor c : ZFSet}
-    (hmotive : motive ∈ quotientArrow (quotientCarrier n α r) quotientProp)
+    (hmotive : motive ∈ [zf|$(quotientCarrier n α r) → $(S_ 0)])
     (hminor : minor ∈ [zf|(a : α) → motive $(quotientMk n α r a)])
     (hc : c ∈ quotientCarrier n α r) :
     proof ∈ [zf|motive c] := by
@@ -142,7 +125,7 @@ theorem quotientLiftResult_mem {n m : Nat} {equality : ZFSet → ZFSet → ZFSet
     {α r β fn h c : ZFSet}
     (hseparates : EqualitySeparates m equality)
     (ha : α ∈ S_ n) (hb : β ∈ S_ m)
-    (hf : fn ∈ quotientArrow α β) (hh : h ∈ quotientCompat equality α r β fn)
+    (hf : fn ∈ [zf|α → β]) (hh : h ∈ quotientCompat equality α r β fn)
     (hc : c ∈ quotientCarrier n α r) :
     quotientLiftResult n m fn c ∈ β := by
   have h := quotientLift_mem ha hf (quotientCompat_respects hseparates hb hf hh) hc
@@ -152,7 +135,7 @@ theorem quotientLiftResult_mk {n m : Nat} {equality : ZFSet → ZFSet → ZFSet 
     {α r β fn h a : ZFSet}
     (hseparates : EqualitySeparates m equality)
     (ha : α ∈ S_ n) (hb : β ∈ S_ m)
-    (hf : fn ∈ quotientArrow α β) (hh : h ∈ quotientCompat equality α r β fn)
+    (hf : fn ∈ [zf|α → β]) (hh : h ∈ quotientCompat equality α r β fn)
     (hx : a ∈ α) :
     quotientLiftResult n m fn (quotientMk n α r a) = [zf|fn a] := by
   rw [quotientLiftResult, quotientLift_mk ha (quotientCompat_respects hseparates hb hf hh) hx]

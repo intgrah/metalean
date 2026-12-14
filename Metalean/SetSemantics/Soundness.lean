@@ -140,7 +140,7 @@ theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
     rw [denote_compatType] at hp
     simp only [Expr.denote, h.liftAtom]
     exact quotientLiftResult_mem (h.separates _) hα.mem hβ.mem
-      (by simpa! [quotientArrow] using hf.mem) hp (by simpa! [h.quotAtom] using ha.mem)
+      (by simpa! using hf.mem) hp (by simpa! [h.quotAtom] using ha.mem)
   | @quotIndDF _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα ihr ihβ ihf iha _ =>
     have h := m.quotientRules η
     have hα := ihα γ hρ
@@ -168,7 +168,7 @@ theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
     rw [denote_compatType] at hp
     simp only [Expr.denote, h.quotMkAtom, h.liftAtom]
     exact quotientLiftResult_mk (h.separates _) hα.mem hβ.mem
-      (by simpa! [quotientArrow] using hf.mem) hp ha.mem
+      (by simpa! using hf.mem) hp ha.mem
   | iota hallowed _ _ _ _ _ _ _ _ ihps ihms ihmins ihfields ihrecFields _ ihlhs _ =>
     exact ⟨(m.inductiveModel _ _).iota hallowed (fun p => ihps p γ hρ) (fun s => ihms s γ hρ)
       (fun s c => ihmins s c γ hρ) (fun f => ihfields f γ hρ) (fun f => ihrecFields f γ hρ),

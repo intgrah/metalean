@@ -77,28 +77,22 @@ theorem wellFounded : WellFounded (Child codes level block γ) := by
 variable (minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet)
 
 open scoped Classical in
-noncomputable def step (codes : Codes ι) (level : Nat) (block : ι.Key → ZFSet)
-    (γ : Slots ι.nparams) (x : ι.Key × ZFSet)
-    (rec : ∀ y, Child codes level block γ y x → ZFSet) : ZFSet :=
-  Function.extend (node level) (fun a : Frame codes block γ =>
-    (codes a.s a.c).applyMinor
-      (fun k v => if h : Child codes level block γ (k, v) x then rec (k, v) h else ∅)
-      γ (minors a.s a.c) a.args) (fun _ => ∅) x
-
 noncomputable def run
     (hi : Function.Injective (node (codes := codes) (block := block) (γ := γ) level))
     (hm : ∀ key x, x ∈ block key ↔ Generated codes level γ key x)
     (key : ι.Key) (x : ZFSet) : ZFSet :=
-  (wellFounded hi hm).fix (C := fun _ => ZFSet) (step minors codes level block γ) (key, x)
+  (wellFounded hi hm).fix (C := fun _ => ZFSet) (fun p rec =>
+    Function.extend (node level) (fun a : Frame codes block γ =>
+      (codes a.s a.c).applyMinor
+        (fun k v => if h : Child codes level block γ (k, v) p then rec (k, v) h else ∅)
+        γ (minors a.s a.c) a.args) (fun _ => ∅) p) (key, x)
 
 theorem run_eq (a : Frame codes block γ) :
     run minors hi hm (a.node level).1 (a.node level).2 =
       (codes a.s a.c).applyMinor (run minors hi hm) γ (minors a.s a.c) a.args := by
   classical
   unfold run
-  rw [Prod.mk.eta, WellFounded.fix_eq]
-  unfold step
-  rw [hi.extend_apply]
+  rw [Prod.mk.eta, WellFounded.fix_eq, hi.extend_apply]
   apply CtorCode.applyMinor_congr
   intro p
   exact dite_eq_left (Child.intro a p)
