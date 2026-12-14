@@ -5,10 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Consistency.Environment
+public import Metalean.SetSemantics.Environment
 public import Metalean.Typing.InstLevel
 import Metalean.SetTheory.ZFC.Aczel.Universe
-import Metalean.SetSemantics.Inductive.Recursion
 
 public section
 
@@ -114,50 +113,15 @@ theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
         (fun s => model.denote_motiveType pre hmap hdecl l hp s ▸ (ihms s γ hρ).mem)
         (fun s c => model.denote_caseFnType pre hmap hdecl ms hp s c ▸
           (ihmins s c γ hρ).mem) hm
-  | quotDF _ _ ihα ihr =>
-    have hα := ihα γ hρ
-    have hr := ihr γ hρ
-    refine ⟨by simp! [hα.eq, hr.eq], ?_⟩
-    exact quotientCarrier_mem_sort hα.mem
-  | @quotMkDF _ _ _ _ _ _ _ _ _ _ _ _ _ ihα ihr iha =>
-    have hα := ihα γ hρ
-    have hr := ihr γ hρ
-    have ha := iha γ hρ
-    refine ⟨by simp! [hα.eq, hr.eq, ha.eq], ?_⟩
-    exact quotientMk_mem ha.mem
+  | quotDF _ _ ihα ihr => exact .quot (ihα γ hρ) (ihr γ hρ)
+  | quotMkDF _ _ _ ihα ihr iha => exact .quotMk (ihα γ hρ) (ihr γ hρ) (iha γ hρ)
   | @quotLiftDF _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ ihβ ihf ihh iha =>
-    have hα := ihα γ hρ
-    have hβ := ihβ γ hρ
-    have hf := ihf γ hρ
-    have hh := ihh γ hρ
-    have ha := iha γ hρ
-    refine ⟨by simp! [hf.eq, ha.eq], ?_⟩
-    have hp := hh.mem
-    rw [denote_compatType] at hp
-    exact quotientLiftResult_mem (m.separates η _) hα.mem hβ.mem
-      (by simpa! using hf.mem) hp ha.mem
-  | @quotIndDF _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihβ ihf iha _ =>
-    have hβ := ihβ γ hρ
-    have hf := ihf γ hρ
-    have ha := iha γ hρ
-    refine ⟨rfl, ?_⟩
-    have hm := hβ.mem
-    have hn := hf.mem
-    have hx := ha.mem
-    simp! [Quot.motiveType, Quot.minorType, Quot.minorQuotMk] at hm hn hx
-    exact quotientIndResult_mem hm hn hx
+    exact .quotLift (m.separates η _) (ihα γ hρ) (ihβ γ hρ) (ihf γ hρ) (ihh γ hρ) (iha γ hρ)
+  | quotIndDF _ _ _ _ _ _ _ _ ihβ ihf iha _ =>
+    exact .quotInd (ihβ γ hρ) (ihf γ hρ) (iha γ hρ)
   | @quotIota _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ ihβ ihf ihh iha ihlift _ =>
-    have hα := ihα γ hρ
-    have hβ := ihβ γ hρ
-    have hf := ihf γ hρ
-    have hh := ihh γ hρ
-    have ha := iha γ hρ
-    have hlift := ihlift γ hρ
-    refine ⟨?_, hlift.mem⟩
-    have hp := hh.mem
-    rw [denote_compatType] at hp
-    exact quotientLiftResult_mk (m.separates η _) hα.mem hβ.mem
-      (by simpa! using hf.mem) hp ha.mem
+    exact ⟨SemDefeq.quotIota (m.separates η _) (ihα γ hρ) (ihβ γ hρ) (ihf γ hρ)
+      (ihh γ hρ) (iha γ hρ), (ihlift γ hρ).mem⟩
   | iota hallowed _ _ _ _ _ _ _ _ ihps _ _ ihfields ihrecFields iht ihlhs ihrhs =>
     exact ⟨(m.inductiveModel _ _).iota hallowed (fun p => ihps p γ hρ)
       (fun f => ihfields f γ hρ) (fun f => ihrecFields f γ hρ) (iht γ hρ).mem (ihrhs γ hρ).mem,

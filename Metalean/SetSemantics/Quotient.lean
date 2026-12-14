@@ -9,7 +9,7 @@ public import Metalean.SetTheory.ZFC.Quotient
 public import Metalean.SetTheory.ZFC.Aczel
 public import Metalean.Meta.ZF
 public import Metalean.SetTheory.ZFC.Universe.Sort
-public import Metalean.SetSemantics.Denotation
+public import Metalean.SetSemantics.Realization
 public import Metalean.Syntax.Quot
 public import Metalean.SetSemantics.Telescope
 public import Metalean.SetTheory.ZFC.Erasure
@@ -124,5 +124,67 @@ theorem denote_compatType {n : Nat} (γ : Slots n) (eqHead : Head ζ (.inductive
       quotientCompat (fun b x y => (ε.get eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩)
         ε[γ]⟦α⟧ ε[γ]⟦r⟧ ε[γ]⟦β⟧ ε[γ]⟦f⟧ := by
   simp! [quotientCompat, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
+
+namespace SemDefeq
+
+variable {n : Nat} {γ : Slots n} {η : Head ζ .quot}
+  {α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ a₁ a₂ : Expr ζ 0 n}
+  {l l₁ l₂ : Level 0}
+
+theorem quot :
+    ε[γ] ⊨ α₁ ≡ α₂ : .sort l →
+    ε[γ] ⊨ r₁ ≡ r₂ : Quot.relType α₁ →
+    ε[γ] ⊨ .quot η l α₁ r₁ ≡ .quot η l α₂ r₂ : .sort l := by
+  intro hα hr
+  exact ⟨by simp! [hα.eq, hr.eq], quotientCarrier_mem_sort hα.mem⟩
+
+theorem quotMk :
+    ε[γ] ⊨ α₁ ≡ α₂ : .sort l →
+    ε[γ] ⊨ r₁ ≡ r₂ : Quot.relType α₁ →
+    ε[γ] ⊨ a₁ ≡ a₂ : α₁ →
+    ε[γ] ⊨ .quotMk η l α₁ r₁ a₁ ≡ .quotMk η l α₂ r₂ a₂ : .quot η l α₁ r₁ := by
+  intro hα hr ha
+  exact ⟨by simp! [hα.eq, hr.eq, ha.eq], quotientMk_mem ha.mem⟩
+
+theorem quotInd :
+    ε[γ] ⊨ β₁ ≡ β₂ : Quot.motiveType η l α₁ r₁ →
+    ε[γ] ⊨ f₁ ≡ f₂ : Quot.minorType η l α₁ r₁ β₁ →
+    ε[γ] ⊨ a₁ ≡ a₂ : .quot η l α₁ r₁ →
+    ε[γ] ⊨ .quotInd η l α₁ r₁ β₁ f₁ a₁ ≡ .quotInd η l α₂ r₂ β₂ f₂ a₂ : .app β₁ a₁ := by
+  intro ⟨_, hm⟩ ⟨_, hn⟩ ⟨_, hx⟩
+  simp! [Quot.motiveType, Quot.minorType, Quot.minorQuotMk] at hm hn hx
+  exact ⟨rfl, quotientIndResult_mem hm hn hx⟩
+
+variable {eqHead : Head ζ (.inductive Eq.sig)}
+  (hsep : EqualitySeparates (l₂.eval ![]) fun b x y =>
+    (ε.get eqHead (fun _ => l₂)).block ![b, x] ⟨0, ![y]⟩)
+
+include hsep in
+theorem quotLift :
+    ε[γ] ⊨ α₁ ≡ α₂ : .sort l₁ →
+    ε[γ] ⊨ β₁ ≡ β₂ : .sort l₂ →
+    ε[γ] ⊨ f₁ ≡ f₂ : .forallE α₁ β₁.wk →
+    ε[γ] ⊨ h₁ ≡ h₂ : Quot.compatType eqHead l₂ α₁ r₁ β₁ f₁ →
+    ε[γ] ⊨ a₁ ≡ a₂ : .quot η l₁ α₁ r₁ →
+    ε[γ] ⊨ .quotLift η l₁ l₂ α₁ r₁ β₁ f₁ h₁ a₁ ≡
+      .quotLift η l₁ l₂ α₂ r₂ β₂ f₂ h₂ a₂ : β₁ := by
+  intro hα hβ hf ⟨_, hp⟩ ha
+  rw [denote_compatType] at hp
+  exact ⟨by simp! [hf.eq, ha.eq],
+    quotientLiftResult_mem hsep hα.mem hβ.mem (by simpa! using hf.mem) hp ha.mem⟩
+
+include hsep in
+theorem quotIota {α r β f h a : Expr ζ 0 n} :
+    ε[γ] ⊨ α ≡ α : .sort l₁ →
+    ε[γ] ⊨ β ≡ β : .sort l₂ →
+    ε[γ] ⊨ f ≡ f : .forallE α β.wk →
+    ε[γ] ⊨ h ≡ h : Quot.compatType eqHead l₂ α r β f →
+    ε[γ] ⊨ a ≡ a : α →
+    ε[γ]⟦.quotLift η l₁ l₂ α r β f h (.quotMk η l₁ α r a)⟧ = ε[γ]⟦.app f a⟧ := by
+  intro hα hβ hf ⟨_, hp⟩ ha
+  rw [denote_compatType] at hp
+  exact quotientLiftResult_mk hsep hα.mem hβ.mem (by simpa! using hf.mem) hp ha.mem
+
+end SemDefeq
 
 end Metalean

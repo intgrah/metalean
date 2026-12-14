@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Environment.Inductive.Rules
+public import Metalean.SetSemantics.Inductive
 public import Metalean.SetSemantics.Quotient
 
 @[expose] public section
