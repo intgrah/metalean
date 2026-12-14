@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.SetTheory.ZFC.Aczel
-public import Metalean.SetTheory.ZFC.Universe.Sort
 
 public section
 

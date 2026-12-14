@@ -144,5 +144,4 @@ theorem Env.Model.soundness_inst {E : Env ζ} (m : Env.Model.{u} E)
     ε[ν; γ]⟦.falseTy⟧ = ∅ :=
   Aczel.pi_truth_id_eq_falsum
 
-
 end Metalean

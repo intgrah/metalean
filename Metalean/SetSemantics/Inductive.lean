@@ -209,6 +209,64 @@ theorem fibre_cases {vps : Slots ι.nparams} {key : ι.Key}
 
 end
 
+noncomputable def treeRun (ps : Slots ι.nparams)
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)) {key : ι.Key}
+    (t : (model.container ps).Tree key) : ZFSet :=
+  IndexedContainer.Tree.rec (C := model.container ps) (motive := fun _ _ => ZFSet) (fun a ts ih =>
+    [zf|$(mins a.1 a.2.1) $(a.2.2.val)...
+      $(model.pack ps a fun p => model.value ps (ts p))... $(model.pack ps a ih)...]) t
+
+noncomputable def run (ps : Slots ι.nparams)
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)) (key : ι.Key) (x : ZFSet) : ZFSet :=
+  Function.extend (model.value ps (key := key)) (model.treeRun ps mins) (fun _ => ∅) x
+
+noncomputable def meaning : ι.Interp :=
+  ⟨I.level{ls}.eval ![], model.block, model.run⟩
+
+noncomputable def minorType (ps : Slots ι.nparams) (ms : Slots ι.nsorts)
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : ZFSet :=
+  (model.ordinary s c ps).fold Aczel.pi fun values =>
+    let δ := Fin.append ps values
+    Domains.fold Aczel.pi (fun f _ => model.foldRec s c f δ Aczel.pi
+      fun key _ => model.block ps key) fun fields =>
+    Domains.fold Aczel.pi (fun f _ => model.foldRec s c f δ Aczel.pi
+      fun key xs => ι.applyMotive ms key (Aczel.apps (fields f) xs)) fun _ =>
+    ι.applyMotive ms ⟨s, model.targetValues s c δ⟩
+      (propVal (I.level{ls}.eval ![]) (entryValue s c (values, fields)))
+
+theorem treeRun_mem {ps : Slots ι.nparams} (ms : Slots ι.nsorts)
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
+    (hmins : ∀ s c, mins s c ∈ model.minorType ps ms s c)
+    {key : ι.Key} (t : (model.container ps).Tree key) :
+    model.treeRun ps mins t ∈ ι.applyMotive ms key (model.value ps t) := by
+  induction t with
+  | mk a ts ih =>
+    have ha := model.node_valid a ts
+    have hfields := Domains.apps_mem (Domains.apps_mem (hmins a.1 a.2.1) ha.ordinary)
+      (xs := model.pack ps a fun p => model.value ps (ts p)) ha.recursive
+    refine Domains.apps_mem hfields (xs := model.pack ps a fun p => model.treeRun ps mins (ts p))
+      fun f => ?_
+    unfold foldRec pack
+    apply Domains.lam_mem_pi
+    intro ys hys
+    rw [dite_eq_left hys]
+    have he := model.apps_pack a (fun p => model.value ps (ts p)) ⟨f, ys, hys⟩
+    have h := ih ⟨f, ys, hys⟩
+    rw [← he] at h
+    exact h
+
+theorem run_mem {ps : Slots ι.nparams} (ms : Slots ι.nsorts)
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
+    (hmins : ∀ s c, mins s c ∈ model.minorType ps ms s c)
+    {key : ι.Key} {x : ZFSet} (hx : x ∈ model.block ps key) :
+    model.run ps mins key x ∈ ι.applyMotive ms key x := by
+  classical
+  have ht := model.mem_block.mp hx
+  rw [run, Function.extend_def, dite_eq_left ht]
+  have h := model.treeRun_mem ms mins hmins ht.choose
+  rw [ht.choose_spec] at h
+  exact h
+
 theorem ordinary_eq_proof
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (vps : Slots ι.nparams)
     (hps : model.interp[![]] ⊨ vps : I.params{ls})
@@ -295,20 +353,6 @@ noncomputable def applyMinor (ps : Slots ι.nparams) (s : Fin ι.nsorts) (c : Fi
     $(fun f => model.foldRec s c f (Fin.append ps args.1) Aczel.lam
       fun key xs => run key (Aczel.apps (args.2 f) xs))...]
 
-noncomputable def treeRun (ps : Slots ι.nparams)
-    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)) {key : ι.Key}
-    (t : (model.container ps).Tree key) : ZFSet :=
-  IndexedContainer.Tree.rec (C := model.container ps) (motive := fun _ _ => ZFSet) (fun a ts ih =>
-    [zf|$(mins a.1 a.2.1) $(a.2.2.val)...
-      $(model.pack ps a fun p => model.value ps (ts p))... $(model.pack ps a ih)...]) t
-
-noncomputable def run (ps : Slots ι.nparams)
-    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)) (key : ι.Key) (x : ZFSet) : ZFSet :=
-  Function.extend (model.value ps (key := key)) (model.treeRun ps mins) (fun _ => ∅) x
-
-noncomputable def meaning : ι.Interp :=
-  ⟨I.level{ls}.eval ![], model.block, model.run⟩
-
 theorem run_eq {ps : Slots ι.nparams}
     (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
     (hp : model.interp[![]] ⊨ ps : I.params{ls})
@@ -335,50 +379,6 @@ theorem run_eq {ps : Slots ι.nparams}
   rw [dite_eq_left hzs]
   exact (hrun (ts ⟨f, zs, hzs⟩)).symm.trans
     (congrArg (model.run ps mins _) (model.apps_pack a xs ⟨f, zs, hzs⟩).symm)
-
-noncomputable def minorType (ps : Slots ι.nparams) (ms : Slots ι.nsorts)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : ZFSet :=
-  (model.ordinary s c ps).fold Aczel.pi fun values =>
-    let δ := Fin.append ps values
-    Domains.fold Aczel.pi (fun f _ => model.foldRec s c f δ Aczel.pi
-      fun key _ => model.block ps key) fun fields =>
-    Domains.fold Aczel.pi (fun f _ => model.foldRec s c f δ Aczel.pi
-      fun key xs => ι.applyMotive ms key (Aczel.apps (fields f) xs)) fun _ =>
-    ι.applyMotive ms ⟨s, model.targetValues s c δ⟩
-      (propVal (I.level{ls}.eval ![]) (entryValue s c (values, fields)))
-
-theorem treeRun_mem {ps : Slots ι.nparams} (ms : Slots ι.nsorts)
-    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
-    (hmins : ∀ s c, mins s c ∈ model.minorType ps ms s c)
-    {key : ι.Key} (t : (model.container ps).Tree key) :
-    model.treeRun ps mins t ∈ ι.applyMotive ms key (model.value ps t) := by
-  induction t with
-  | mk a ts ih =>
-    have ha := model.node_valid a ts
-    have hfields := Domains.apps_mem (Domains.apps_mem (hmins a.1 a.2.1) ha.ordinary)
-      (xs := model.pack ps a fun p => model.value ps (ts p)) ha.recursive
-    refine Domains.apps_mem hfields (xs := model.pack ps a fun p => model.treeRun ps mins (ts p))
-      fun f => ?_
-    unfold foldRec pack
-    apply Domains.lam_mem_pi
-    intro ys hys
-    rw [dite_eq_left hys]
-    have he := model.apps_pack a (fun p => model.value ps (ts p)) ⟨f, ys, hys⟩
-    have h := ih ⟨f, ys, hys⟩
-    rw [← he] at h
-    exact h
-
-theorem run_mem {ps : Slots ι.nparams} (ms : Slots ι.nsorts)
-    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s))
-    (hmins : ∀ s c, mins s c ∈ model.minorType ps ms s c)
-    {key : ι.Key} {x : ZFSet} (hx : x ∈ model.block ps key) :
-    model.run ps mins key x ∈ ι.applyMotive ms key x := by
-  classical
-  have ht := model.mem_block.mp hx
-  rw [run, Function.extend_def, dite_eq_left ht]
-  have h := model.treeRun_mem ms mins hmins ht.choose
-  rw [ht.choose_spec] at h
-  exact h
 
 variable {ζ₂ : Sigs} {E₂ : Env ζ₂} {ε₂ : SemEnv.{u} ζ₂ 0}
   {η : Head ζ₂ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
