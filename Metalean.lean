@@ -97,9 +97,6 @@ public import Metalean.Meta.ZF
 public import Metalean.Order.OmegaCompletePartialOrder
 public import Metalean.Order.Tower
 public import Metalean.SetSemantics.Consistency.Axioms
-public import Metalean.SetSemantics.Consistency.Builtin.Eq
-public import Metalean.SetSemantics.Consistency.Builtin.Iff
-public import Metalean.SetSemantics.Consistency.Builtin.Nonempty
 public import Metalean.SetSemantics.Consistency.Environment
 public import Metalean.SetSemantics.Consistency.Extension
 public import Metalean.SetSemantics.Consistency.Main
@@ -107,10 +104,7 @@ public import Metalean.SetSemantics.Denotation
 public import Metalean.SetSemantics.Environment.Inductive.Constructor
 public import Metalean.SetSemantics.Environment.Inductive.Model
 public import Metalean.SetSemantics.Environment.Inductive.Recursor
-public import Metalean.SetSemantics.Environment.Inductive.Rules.Constructor
-public import Metalean.SetSemantics.Environment.Inductive.Rules.EtaStruct
-public import Metalean.SetSemantics.Environment.Inductive.Rules.Iota
-public import Metalean.SetSemantics.Environment.Quotient
+public import Metalean.SetSemantics.Environment.Inductive.Rules
 public import Metalean.SetSemantics.Inductive.Constructor
 public import Metalean.SetSemantics.Inductive.Recursion
 public import Metalean.SetSemantics.Inductive.Universe
