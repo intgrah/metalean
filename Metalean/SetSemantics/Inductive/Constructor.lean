@@ -5,7 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Telescope
+public import Metalean.SetSemantics.Realization
+public import Metalean.Typing.Inductive
+public import Metalean.Typing.InstLevel
 public import Metalean.SetTheory.ZFC.Erasure
 public import Metalean.SetTheory.ZFC.Coding
 public import Metalean.Syntax.Sig
@@ -23,98 +25,67 @@ abbrev IndSig.Key (ι : IndSig) := (s : Fin ι.nsorts) × Slots (ι.nindices s)
 abbrev CtorSig.Args {nsorts : Nat} (sig : CtorSig nsorts) :=
   Slots.{u} sig.nfields × Slots.{u} sig.nrecFields
 
-structure CtorCode (ι : IndSig) (sig : CtorSig ι.nsorts) : Type (u + 1) where
-  ordinary : Slots.{u} ι.nparams → Domains.{u} sig.nfields
-  recursive (f : Fin sig.nrecFields) (δ : Slots.{u} (ι.nparams + sig.nfields)) :
-    Domains.{u} (sig.recursiveArity f)
-  index (f : Fin sig.nrecFields) (δ : Slots.{u} (ι.nparams + sig.nfields))
-    (xs : Slots.{u} (sig.recursiveArity f)) : ι.Key
-  target (δ : Slots.{u} (ι.nparams + sig.nfields)) : ι.Key
+noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
+    (args : Slots n × Slots k) : ZFSet :=
+  pair (pair (numeral s.val) (numeral c.val)) (pair (encode args.1) (encode args.2))
 
-namespace CtorCode
+noncomputable def IndSig.applyMotive (ι : IndSig) (vms : Fin ι.nsorts → ZFSet)
+    (key : ι.Key) (value : ZFSet) : ZFSet :=
+  [zf|$(vms key.1) $(key.2)... value]
 
-variable {ι : IndSig} {sig : CtorSig ι.nsorts} {block : ι.Key → ZFSet}
-  {run₁ run₂ : ι.Key → ZFSet → ZFSet}
+variable {ζ₁ : Sigs} {E₁ : Env ζ₁} {ι : IndSig} {I : Inductive ζ₁ ι}
+  {ls : Fin ι.nlevels → Level 0}
 
-noncomputable def domain (code : CtorCode ι sig) (f : Fin sig.nrecFields)
-    (block : ι.Key → ZFSet) (δ : Slots (ι.nparams + sig.nfields)) : ZFSet :=
-  (code.recursive f δ).fold Aczel.pi fun xs => block (code.index f δ xs)
+structure StrongInductiveModel (E₁ : Env ζ₁) (I : Inductive ζ₁ ι)
+    (ls : Fin ι.nlevels → Level 0) where
+  atoms : Atom ζ₁ 0 → ZFSet.{u}
+  env : EnvWF E₁
+  wf : InductiveWF E₁ I
+  sound : SemSound E₁ atoms ![]
 
-noncomputable def recMap (code : CtorCode ι sig) (f : Fin sig.nrecFields)
-    (run : ι.Key → ZFSet → ZFSet) (δ : Slots (ι.nparams + sig.nfields)) (value : ZFSet) : ZFSet :=
-  (code.recursive f δ).fold Aczel.lam fun xs => run (code.index f δ xs) (Aczel.apps value xs)
+namespace StrongInductiveModel
 
-abbrev Branch (code : CtorCode ι sig) (δ : Slots (ι.nparams + sig.nfields)) :=
-  (f : Fin sig.nrecFields) × Subtype (code.recursive f δ).Fits
+variable (model : StrongInductiveModel.{u} E₁ I ls)
 
-noncomputable def child (code : CtorCode ι sig) (fields : Slots sig.nrecFields)
-    {δ : Slots (ι.nparams + sig.nfields)} (p : code.Branch δ) : ZFSet :=
-  Aczel.apps (fields p.1) p.2.val
+noncomputable def targetValues (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (γ : Slots (ι.nparams + (ι.ctors s c).nfields)) (i : Fin (ι.nindices s)) : ZFSet :=
+  model.atoms[γ]⟦((I.ctors s c).targetIndices i){ls}⟧
 
-def childKey (code : CtorCode ι sig) {δ : Slots (ι.nparams + sig.nfields)}
-    (p : code.Branch δ) : ι.Key :=
-  code.index p.1 δ p.2.val
+noncomputable abbrev ordinary (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :=
+  Ctx.domains model.atoms ![] I.params{ls} (I.ctors s c).ordinaryTele{ls}
+
+noncomputable abbrev recursive (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (f : Fin (ι.ctors s c).nrecFields) :=
+  Ctx.domains model.atoms ![] (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})
+    ((I.ctors s c).recursive f).tele{ls}
+
+noncomputable def index (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (f : Fin (ι.ctors s c).nrecFields) (δ : Slots (ι.nparams + (ι.ctors s c).nfields))
+    (xs : Slots ((ι.ctors s c).recursiveArity f)) : ι.Key :=
+  ⟨(ι.ctors s c).recursiveTarget f,
+    (model.atoms[Fin.append δ xs]⟦((I.ctors s c).recursive f).indices{ls} ·⟧)⟩
+
+abbrev Branch (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (δ : Slots (ι.nparams + (ι.ctors s c).nfields)) :=
+  (f : Fin (ι.ctors s c).nrecFields) × Subtype (model.recursive s c f δ).Fits
 
 open scoped Classical in
-noncomputable def pack (code : CtorCode ι sig) (γ : Slots ι.nparams) (values : Slots sig.nfields)
-    (children : code.Branch (Fin.append γ values) → ZFSet) : sig.Args :=
+noncomputable def pack (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (γ : Slots ι.nparams) (values : Slots (ι.ctors s c).nfields)
+    (children : model.Branch s c (Fin.append γ values) → ZFSet) : (ι.ctors s c).Args :=
   (values, fun f =>
-    let D := code.recursive f (Fin.append γ values)
+    let D := model.recursive s c f (Fin.append γ values)
     D.fold Aczel.lam fun xs => if h : D.Fits xs then children ⟨f, xs, h⟩ else ∅)
 
-structure Valid (code : CtorCode ι sig) (block : ι.Key → ZFSet)
-    (γ : Slots ι.nparams) (args : sig.Args) : Prop where
-  ordinary : (code.ordinary γ).Fits args.1
-  recursive : ∀ f, args.2 f ∈ code.domain f block (Fin.append γ args.1)
+inductive Generated (model : StrongInductiveModel.{u} E₁ I ls) (level : Nat)
+    (γ : Slots ι.nparams) : ι.Key → ZFSet → Prop where
+  | ctor {s c} {values : Slots (ι.ctors s c).nfields}
+    {children : model.Branch s c (Fin.append γ values) → ZFSet} :
+    (model.ordinary s c γ).Fits values →
+    (∀ p, Generated model level γ (model.index s c p.1 (Fin.append γ values) p.2.val) (children p)) →
+    Generated model level γ ⟨s, model.targetValues s c (Fin.append γ values)⟩
+      (propVal level (entryValue s c (model.pack s c γ values children)))
 
-variable {code : CtorCode ι sig} {γ : Slots ι.nparams} {args : sig.Args}
-
-theorem Valid.child_mem (ha : code.Valid block γ args) (p : code.Branch (Fin.append γ args.1)) :
-    code.child args.2 p ∈ block (code.childKey p) :=
-  Domains.apps_mem (ha.recursive p.1) p.2.property
-
-theorem Valid.pack_child (ha : code.Valid block γ args) :
-    code.pack γ args.1 (fun p => code.child args.2 p) = args := by
-  refine Prod.ext rfl (funext fun f => ?_)
-  refine Eq.trans ?_ (Domains.lam_apps (ha.recursive f))
-  apply Domains.fold_congr Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
-  intro xs hxs
-  simp [hxs, child]
-
-variable {values : Slots sig.nfields} {children : code.Branch (Fin.append γ values) → ZFSet}
-
-theorem valid_pack (hv : (code.ordinary γ).Fits values)
-    (hc : ∀ p, children p ∈ block (code.childKey p)) :
-    code.Valid block γ (code.pack γ values children) := by
-  unfold pack
-  refine ⟨hv, fun f => ?_⟩
-  apply Domains.lam_mem_pi
-  intro xs hxs
-  simpa [hxs, childKey] using hc ⟨f, xs, hxs⟩
-
-theorem child_pack (code : CtorCode ι sig) (children : code.Branch (Fin.append γ values) → ZFSet)
-    (p : code.Branch (Fin.append γ values)) :
-    code.child (code.pack γ values children).2 p = children p := by
-  simp [child, pack, p.2.property.apps_lam, p.2.property]
-
-noncomputable def applyMinor (run : ι.Key → ZFSet → ZFSet) (code : CtorCode ι sig)
-    (γ : Slots ι.nparams) (minor : ZFSet) (args : sig.Args) : ZFSet :=
-  [zf|minor $(args.1)... $(args.2)...
-    $(fun f => code.recMap f run (Fin.append γ args.1) (args.2 f))...]
-
-theorem applyMinor_congr (minor : ZFSet)
-    (h : ∀ p : code.Branch (Fin.append γ args.1),
-      run₁ (code.childKey p) (code.child args.2 p) = run₂ (code.childKey p) (code.child args.2 p)) :
-    code.applyMinor run₁ γ minor args = code.applyMinor run₂ γ minor args := by
-  unfold applyMinor
-  congr 1
-  funext f
-  exact Domains.fold_congr Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
-    fun xs hxs => h ⟨f, xs, hxs⟩
-
-noncomputable def targetIndex (code : CtorCode ι sig) (γ : Slots ι.nparams) (args : sig.Args) : ι.Key :=
-  code.target (Fin.append γ args.1)
-
-end CtorCode
+end StrongInductiveModel
 
 end Metalean

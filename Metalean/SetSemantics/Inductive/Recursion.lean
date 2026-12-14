@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Inductive.Constructor
+public import Metalean.SetSemantics.Inductive.Universe
 
 @[expose] public section
 
@@ -15,97 +15,103 @@ namespace Metalean
 
 open ZFSet
 
-abbrev Codes (ι : IndSig) :=
-  (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → CtorCode ι (ι.ctors s c)
+namespace StrongInductiveModel
 
-variable {ι : IndSig} {level : Nat} {γ : Slots ι.nparams} {codes : Codes ι}
-  {block : ι.Key → ZFSet}
+variable {ζ₁ : Sigs} {E₁ : Env ζ₁} {ι : IndSig} {I : Inductive ζ₁ ι}
+  {ls : Fin ι.nlevels → Level 0} (model : StrongInductiveModel.{u} E₁ I ls)
+  {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {ps : Slots ι.nparams}
 
-noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
-    (args : Slots n × Slots k) : ZFSet :=
-  pair (pair (numeral s.val) (numeral c.val)) (pair (encode args.1) (encode args.2))
+noncomputable def foldRec (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (f : Fin (ι.ctors s c).nrecFields) (δ : Slots (ι.nparams + (ι.ctors s c).nfields))
+    (F : ZFSet → (ZFSet → ZFSet) → ZFSet)
+    (leaf : ι.Key → Slots ((ι.ctors s c).recursiveArity f) → ZFSet) : ZFSet :=
+  (model.recursive s c f δ).fold F fun xs => leaf (model.index s c f δ xs) xs
 
-inductive Generated (codes : Codes ι) (level : Nat) (γ : Slots ι.nparams) :
-    ι.Key → ZFSet → Prop where
-  | ctor {s c} {values : Slots (ι.ctors s c).nfields}
-    {children : (codes s c).Branch (Fin.append γ values) → ZFSet} :
-    ((codes s c).ordinary γ).Fits values →
-    (∀ p, Generated codes level γ ((codes s c).childKey p) (children p)) →
-    Generated codes level γ ((codes s c).target (Fin.append γ values))
-      (propVal level (entryValue s c ((codes s c).pack γ values children)))
+structure Valid (model : StrongInductiveModel.{u} E₁ I ls) (ps : Slots ι.nparams)
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (args : (ι.ctors s c).Args) : Prop where
+  ordinary : (model.ordinary s c ps).Fits args.1
+  recursive : ∀ f, args.2 f ∈ model.foldRec s c f (Fin.append ps args.1) Aczel.pi
+    (fun key _ => model.block ps key)
 
-namespace Generated
+theorem entry_mem_block {args : (ι.ctors s c).Args} (ha : model.Valid ps s c args) :
+    propVal (I.level{ls}.eval ![]) (entryValue s c args) ∈
+      model.block ps ⟨s, model.targetValues s c (Fin.append ps args.1)⟩ := by
+  let children (p : model.Branch s c (Fin.append ps args.1)) := Aczel.apps (args.2 p.1) p.2.val
+  have he : model.pack s c ps args.1 children = args := by
+    refine Prod.ext rfl (funext fun f => ?_)
+    refine Eq.trans ?_ (Domains.lam_apps (ha.recursive f))
+    apply Domains.fold_congr Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
+    intro xs hxs
+    simp [hxs, children]
+  apply model.mem_block.mpr
+  rw [← he]
+  exact .ctor ha.ordinary fun p =>
+    model.mem_block.mp (Domains.apps_mem (ha.recursive p.1) p.2.property)
 
-structure Frame (codes : Codes ι) (block : ι.Key → ZFSet) (γ : Slots ι.nparams) where
+theorem block_induction {P : ι.Key → ZFSet → Prop} {key : ι.Key} {x : ZFSet}
+    (hx : x ∈ model.block ps key)
+    (ctor : ∀ s c args, model.Valid ps s c args →
+      (∀ f xs, (model.recursive s c f (Fin.append ps args.1)).Fits xs →
+        P (model.index s c f (Fin.append ps args.1) xs) (Aczel.apps (args.2 f) xs)) →
+      P ⟨s, model.targetValues s c (Fin.append ps args.1)⟩
+        (propVal (I.level{ls}.eval ![]) (entryValue s c args))) :
+    P key x := by
+  replace hx := model.mem_block.mp hx
+  induction hx with
+  | @ctor s c values children hv hc ih =>
+    refine ctor s c (model.pack s c ps values children) ⟨hv, fun f => ?_⟩ ?_
+    · unfold foldRec pack
+      apply Domains.lam_mem_pi
+      intro xs hxs
+      simpa [hxs] using model.mem_block.mpr (hc ⟨f, xs, hxs⟩)
+    · intro f xs hxs
+      simp only [pack] at hxs ⊢
+      rw [hxs.apps_lam, dite_eq_left hxs]
+      exact ih ⟨f, xs, hxs⟩
+
+structure Frame (model : StrongInductiveModel.{u} E₁ I ls) (ps : Slots ι.nparams) where
   s : Fin ι.nsorts
   c : Fin (ι.nctors s)
   args : (ι.ctors s c).Args
-  valid : (codes s c).Valid block γ args
+  valid : model.Valid ps s c args
 
-namespace Frame
+noncomputable def Frame.node {model : StrongInductiveModel.{u} E₁ I ls}
+    (a : model.Frame ps) : ι.Key × ZFSet :=
+  (⟨a.s, model.targetValues a.s a.c (Fin.append ps a.args.1)⟩,
+    propVal (I.level{ls}.eval ![]) (entryValue a.s a.c a.args))
 
-noncomputable def node (level : Nat) (a : Frame codes block γ) : ι.Key × ZFSet :=
-  ((codes a.s a.c).targetIndex γ a.args, propVal level (entryValue a.s a.c a.args))
+noncomputable def applyMinor (ps : Slots ι.nparams) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (args : (ι.ctors s c).Args) (minor : ZFSet) (run : ι.Key → ZFSet → ZFSet) : ZFSet :=
+  [zf|minor $(args.1)... $(args.2)...
+    $(fun f => model.foldRec s c f (Fin.append ps args.1) Aczel.lam
+      fun key xs => run key (Aczel.apps (args.2 f) xs))...]
 
-inductive Child (codes : Codes ι) (level : Nat) (block : ι.Key → ZFSet) (γ : Slots ι.nparams) :
-    ι.Key × ZFSet → ι.Key × ZFSet → Prop where
-  | intro (a : Frame codes block γ) (p : (codes a.s a.c).Branch (Fin.append γ a.args.1)) :
-    Child codes level block γ
-      ((codes a.s a.c).childKey p, (codes a.s a.c).child a.args.2 p) (a.node level)
+inductive Eval (model : StrongInductiveModel.{u} E₁ I ls) (ps : Slots ι.nparams)
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)) : ι.Key × ZFSet → ZFSet → Prop where
+  | ctor (a : model.Frame ps) (run : ι.Key → ZFSet → ZFSet) :
+    (∀ f xs, (model.recursive a.s a.c f (Fin.append ps a.args.1)).Fits xs →
+      let key := model.index a.s a.c f (Fin.append ps a.args.1) xs
+      let x := Aczel.apps (a.args.2 f) xs
+      Eval model ps mins (key, x) (run key x)) →
+    Eval model ps mins a.node (model.applyMinor ps a.s a.c a.args (mins a.s a.c) run)
 
-variable (hi : Function.Injective (node (codes := codes) (block := block) (γ := γ) level))
-  (hm : ∀ key x, x ∈ block key ↔ Generated codes level γ key x)
+variable {model : StrongInductiveModel.{u} E₁ I ls}
+  {mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)}
 
-include hi hm in
-theorem wellFounded : WellFounded (Child codes level block γ) := by
-  have acc {key x} (hx : Generated codes level γ key x) : Acc (Child codes level block γ) (key, x) := by
-    induction hx with
-    | @ctor s c values children hv hc ih =>
-      let a : Frame codes block γ := ⟨s, c, (codes s c).pack γ values children,
-        CtorCode.valid_pack hv fun p => (hm _ _).mpr (hc p)⟩
-      change Acc _ (a.node level)
-      constructor
-      intro y hy
-      generalize he : a.node level = z at hy
-      have .intro b p := hy
-      obtain rfl := hi he
-      exact ((codes s c).child_pack children p).symm ▸ ih p
-  constructor
-  rintro ⟨key, x⟩
-  constructor
-  intro y hy
-  have .intro a p := hy
-  exact acc ((hm _ _).mp (a.valid.child_mem p))
+theorem Eval.unique (hi : Function.Injective (Frame.node (model := model) (ps := ps)))
+    {p : ι.Key × ZFSet} {y₁ y₂ : ZFSet}
+    (h₁ : model.Eval ps mins p y₁) (h₂ : model.Eval ps mins p y₂) : y₁ = y₂ := by
+  induction h₁ generalizing y₂ with
+  | ctor a run _ ih =>
+    generalize he : a.node = p at h₂
+    have .ctor b _ h := h₂
+    obtain rfl := hi he
+    unfold applyMinor
+    congr 1
+    funext f
+    exact Domains.fold_congr Aczel.lam (fun _ _ _ e => Aczel.lam_congr e)
+      fun xs hxs => ih f xs hxs (h f xs hxs)
 
-variable (minors : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet)
-
-open scoped Classical in
-noncomputable def run
-    (hi : Function.Injective (node (codes := codes) (block := block) (γ := γ) level))
-    (hm : ∀ key x, x ∈ block key ↔ Generated codes level γ key x)
-    (key : ι.Key) (x : ZFSet) : ZFSet :=
-  (wellFounded hi hm).fix (C := fun _ => ZFSet) (fun p rec =>
-    Function.extend (node level) (fun a : Frame codes block γ =>
-      (codes a.s a.c).applyMinor
-        (fun k v => if h : Child codes level block γ (k, v) p then rec (k, v) h else ∅)
-        γ (minors a.s a.c) a.args) (fun _ => ∅) p) (key, x)
-
-theorem run_eq (a : Frame codes block γ) :
-    run minors hi hm (a.node level).1 (a.node level).2 =
-      (codes a.s a.c).applyMinor (run minors hi hm) γ (minors a.s a.c) a.args := by
-  classical
-  unfold run
-  rw [Prod.mk.eta, WellFounded.fix_eq, hi.extend_apply]
-  apply CtorCode.applyMinor_congr
-  intro p
-  exact dite_eq_left (Child.intro a p)
-
-end Frame
-
-end Generated
-
-noncomputable def IndSig.applyMotive (ι : IndSig) (vms : Fin ι.nsorts → ZFSet)
-    (key : ι.Key) (value : ZFSet) : ZFSet :=
-  [zf|$(vms key.1) $(key.2)... value]
+end StrongInductiveModel
 
 end Metalean

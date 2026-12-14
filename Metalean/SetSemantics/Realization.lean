@@ -127,20 +127,16 @@ theorem Ctx.denotes_fold_subst {n count : Nat}
     funext x
     simpa [Fin.append_snoc, Slots.snoc] using he (Fin.snoc values x)
 
-theorem Ctx.apps_mem_pi_subst {n count : Nat}
+theorem Ctx.denote_pi_subst {n count : Nat}
     (Δ : Ctx ζ₁ ℓ₁ a (a + count)) (ls : Param ℓ₁ → Level ℓ)
     (hatoms : AtomsMap pre ε₁ ε)
     (σ : Subst ζ ℓ a n) (γ : Slots n) (δ : Slots a)
     (hδ : ε₁[ν] ⊨ δ : Γ₁) (hσ : (ε[ν; γ]⟦σ ·⟧) = δ)
-    {e : Expr ζ ℓ (n + count)} {fn : ZFSet} {values : Slots count}
-    (hv : (Ctx.domains ε₁ ν Γ₁ Δ{ls} δ).Fits values)
-    (hf : fn ∈ ε[ν; γ]⟦(Ctx.substN σ count (Δ.map pre){ls}).pi e⟧) :
-    Aczel.apps fn values ∈ ε[ν; Fin.append γ values]⟦e⟧ := by
-  have he := Ctx.denotes_fold_subst Δ ls hatoms Expr.forallE Aczel.pi (fun _ _ _ => rfl)
+    (e : Expr ζ ℓ (n + count)) :
+    ε[ν; γ]⟦(Ctx.substN σ count (Δ.map pre){ls}).pi e⟧ =
+      (Ctx.domains ε₁ ν Γ₁ Δ{ls} δ).fold Aczel.pi fun values => ε[ν; Fin.append γ values]⟦e⟧ :=
+  Ctx.denotes_fold_subst Δ ls hatoms Expr.forallE Aczel.pi (fun _ _ _ => rfl)
     σ γ δ hδ hσ (e := e) (leaf := fun values => ε[ν; Fin.append γ values]⟦e⟧) (fun _ => rfl)
-  unfold Ctx.pi at hf
-  rw [he] at hf
-  exact Domains.apps_mem hf hv
 
 end
 

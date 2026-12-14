@@ -5,8 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Realization
-public import Metalean.SetSemantics.Inductive.Universe
+public import Metalean.SetSemantics.Inductive.Recursion
 import Metalean.Syntax.Substitution
 
 /-! # Semantic models for constructors -/
@@ -19,84 +18,53 @@ namespace Metalean
 
 open ZFSet
 
-variable {nfields arity : Nat}
-  {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
-  {ε₁ : Atom ζ₁ 0 → ZFSet.{u}} {ε₂ : Atom ζ₂ 0 → ZFSet.{u}}
-  {ι : IndSig} {I : Inductive ζ₁ ι} {η : Head ζ₂ (.inductive ι)}
-  {ls : Fin ι.nlevels → Level 0}
-  {s s₁ : Fin ι.nsorts}
-  {Γ : Ctx ζ₁ 0 0 (ι.nparams + nfields)}
+namespace StrongInductiveModel
 
-namespace RecField
+variable {ζ₁ : Sigs} {E₁ : Env ζ₁} {ι : IndSig} {I : Inductive ζ₁ ι}
+  {ls : Fin ι.nlevels → Level 0} (model : StrongInductiveModel.{u} E₁ I ls)
+  {ζ₂ : Sigs} {E₂ : Env ζ₂} {ε₂ : Atom ζ₂ 0 → ZFSet.{u}}
+  {η : Head ζ₂ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+  (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs model.atoms ε₂)
+  {n : Nat} {γ : Slots n} {ps : Slots ι.nparams} {values : Slots (ι.ctors s c).nfields}
+  {σ : Subst ζ₂ 0 (ι.nparams + (ι.ctors s c).nfields) n}
+  (hδ : model.atoms[![]] ⊨ Fin.append ps values :
+    (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls}))
+  (hσ : (ε₂[γ]⟦σ ·⟧) = Fin.append ps values)
 
-noncomputable abbrev key (recFd : RecField ζ₁ ι nfields arity s₁)
-    (ε₁ : Atom ζ₁ 0 → ZFSet.{u}) (ls : Fin ι.nlevels → Level 0)
-    (δ : Slots (ι.nparams + nfields)) (xs : Slots arity) : ι.Key :=
-  ⟨s₁, (ε₁[Fin.append δ xs]⟦recFd.indices{ls} ·⟧)⟩
-
-theorem instantiatedIndices_denote
-    (recFd : RecField ζ₁ ι nfields arity s₁)
-    (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
-    {n : Nat} {σ : Subst ζ₂ 0 (ι.nparams + nfields) n}
-    {γ : Slots n} {δ : Slots (ι.nparams + nfields)}
-    (hσ : (ε₂[γ]⟦σ ·⟧) = δ) (values : Slots arity) (i : Fin (ι.nindices s₁)) :
-    ε₂[Fin.append γ values]⟦(recFd.map pre.sigs).instantiatedIndices ls σ i⟧ =
-      ε₁[Fin.append δ values]⟦(recFd.indices i){ls}⟧ := by
-  rw [instantiatedIndices, Expr.denote_substLiftN_append, hσ]
+include hatoms hδ hσ in
+theorem denote_foldRec (f : Fin (ι.ctors s c).nrecFields)
+    (K : {n : Nat} → Expr ζ₂ 0 n → Expr ζ₂ 0 (n + 1) → Expr ζ₂ 0 n)
+    (F : ZFSet → (ZFSet → ZFSet) → ZFSet)
+    (hK : ∀ {n} (γ : Slots n) t e,
+      ε₂[γ]⟦K t e⟧ = F ε₂[γ]⟦t⟧ (fun x => ε₂[γ.snoc x]⟦e⟧))
+    {e : Expr ζ₂ 0 (n + (ι.ctors s c).recursiveArity f)}
+    {leaf : ι.Key → Slots ((ι.ctors s c).recursiveArity f) → ZFSet}
+    (he : ∀ xs, (∀ i,
+        ε₂[Fin.append γ xs]⟦(((I.ctors s c).recursive f).map pre.sigs).instantiatedIndices ls σ i⟧ =
+        model.atoms[Fin.append (Fin.append ps values) xs]⟦(((I.ctors s c).recursive f).indices i){ls}⟧) →
+      ε₂[Fin.append γ xs]⟦e⟧ = leaf (model.index s c f (Fin.append ps values) xs) xs) :
+    ε₂[γ]⟦Tele.foldr K e ((((I.ctors s c).recursive f).map pre.sigs).instantiatedTelescope ls σ)⟧ =
+      model.foldRec s c f (Fin.append ps values) F leaf := by
+  refine Ctx.denotes_fold_subst ((I.ctors s c).recursive f).tele ls hatoms K F hK
+    σ γ _ hδ hσ (e := e) fun xs => he xs fun i => ?_
+  rw [RecField.instantiatedIndices, Expr.denote_substLiftN_append, hσ]
   simp only [RecField.map]
   rw [← Expr.map_instL]
   exact Expr.denote_map pre.sigs hatoms _ _
 
-theorem type_denotes
-    (recFd : RecField ζ₁ ι nfields arity s₁)
-    (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
-    {n : Nat} {σ : Subst ζ₂ 0 (ι.nparams + nfields) n}
-    {block : Slots ι.nparams → ι.Key → ZFSet}
-    (γ : Slots n) (δ : Slots (ι.nparams + nfields))
-    (hδ : ε₁[![]] ⊨ δ : Γ)
-    (hσ : (ε₂[γ]⟦σ ·⟧) = δ)
-    (hsort : ∀ vps vis, ε₂ (.ind η s₁ ls vps vis) = block vps ⟨s₁, vis⟩) :
-    ε₂[γ]⟦(recFd.map pre.sigs).instantiatedType η ls
-        (fun param => σ (param.castAdd nfields)) σ⟧ =
-      ((Ctx.domains ε₁ ![] Γ recFd.tele{ls} δ).fold Aczel.pi fun xs =>
-        block (fun p => δ (p.castAdd nfields)) (recFd.key ε₁ ls δ xs)) := by
-  refine Ctx.denotes_fold_subst recFd.tele ls hatoms Expr.forallE Aczel.pi (fun _ _ _ => rfl)
-    σ γ δ hδ hσ (e := .ind η s₁ ls (fun p => (σ (p.castAdd nfields)).wkN arity)
-      ((recFd.map pre.sigs).instantiatedIndices ls σ)) ?_
-  intro values
-  simp only [Expr.denote, Expr.denote_wkN, Fin.append_left, hsort,
-    recFd.instantiatedIndices_denote pre hatoms hσ, ← hσ]
-  rfl
+include hatoms hδ hσ in
+theorem type_denotes (f : Fin (ι.ctors s c).nrecFields)
+    (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.block vps ⟨s, vis⟩) :
+    ε₂[γ]⟦(((I.ctors s c).recursive f).map pre.sigs).instantiatedType η ls
+      (fun p => σ (p.castAdd (ι.ctors s c).nfields)) σ⟧ =
+    model.foldRec s c f (Fin.append ps values) Aczel.pi (fun key _ => model.block ps key) := by
+  unfold RecField.instantiatedType Ctx.pi
+  apply model.denote_foldRec pre hatoms hδ hσ f Expr.forallE Aczel.pi (fun _ _ _ => rfl)
+  intro xs his
+  have hp (p : Fin ι.nparams) : ε₂[γ]⟦σ (p.castAdd (ι.ctors s c).nfields)⟧ = ps p :=
+    (congrFun hσ _).trans (Fin.append_left ps values p)
+  simp [Expr.denote, hp, hsorts, his, index, -Expr.denote_instL]
 
-theorem recMap_mem_ihType
-    (recFd : RecField ζ₁ ι nfields arity s₁)
-    (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs ε₁ ε₂)
-    {n : Nat} {σ : Subst ζ₂ 0 (ι.nparams + nfields) n}
-    {ms : Fin ι.nsorts → Expr ζ₂ 0 n}
-    {e : Expr ζ₂ 0 n} {value : ZFSet} {run : ι.Key → ZFSet → ZFSet}
-    (γ : Slots n) (δ : Slots (ι.nparams + nfields))
-    (hδ : ε₁[![]] ⊨ δ : Γ)
-    (hσ : (ε₂[γ]⟦σ ·⟧) = δ)
-    (he : ε₂[γ]⟦e⟧ = value)
-    (hrun : ∀ xs, (Ctx.domains ε₁ ![] Γ recFd.tele{ls} δ).Fits xs →
-      run (recFd.key ε₁ ls δ xs) (Aczel.apps value xs) ∈
-        ι.applyMotive (ε₂[γ]⟦ms ·⟧) (recFd.key ε₁ ls δ xs) (Aczel.apps value xs)) :
-    ((Ctx.domains ε₁ ![] Γ recFd.tele{ls} δ).fold Aczel.lam fun xs =>
-      run (recFd.key ε₁ ls δ xs) (Aczel.apps value xs)) ∈
-      ε₂[γ]⟦(recFd.map pre.sigs).ihType ls ms σ e⟧ := by
-  let motive := ι.applyMotive (ε₂[γ]⟦ms ·⟧)
-  have hden := Ctx.denotes_fold_subst recFd.tele ls hatoms
-    Expr.forallE Aczel.pi (fun _ _ _ => rfl) σ γ δ hδ hσ
-    (e := Inductive.motiveResult ((ms s₁).wkN arity)
-      ((recFd.map pre.sigs).instantiatedIndices ls σ) (e.applyBound arity))
-    (leaf := fun xs => motive (recFd.key ε₁ ls δ xs) (Aczel.apps value xs))
-    (fun values => by
-      have his := recFd.instantiatedIndices_denote (ls := ls) pre hatoms hσ values
-      simp [Expr.denote, his, -Expr.denote_instL, motive, IndSig.applyMotive, he])
-  simp only [RecField.ihType, Ctx.pi, instantiatedTelescope, RecField.map] at hden ⊢
-  rw [hden]
-  exact Domains.lam_mem_pi hrun
-
-end RecField
+end StrongInductiveModel
 
 end Metalean

@@ -109,9 +109,11 @@ theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
       have hp := model.paramsReachable pre hatoms fun p => ihps p γ hρ
       have hm := (ihmaj γ hρ).mem
       simp only [Expr.denote, hsorts] at hm
-      exact model.run_mem pre hatoms hsorts hctors γ l
-        ((I.recAllowed_map pre.sigs ls l).mp hallowed) ps ms mins hp
-        (fun i => (ihms i γ hρ).mem) (fun i j => (ihmins i j γ hρ).mem) hm
+      exact model.run_mem l ((I.recAllowed_map pre.sigs ls l).mp hallowed)
+        (m.atoms[γ]⟦ms ·⟧) (m.atoms[γ]⟦mins · ·⟧) hp
+        (fun s => model.denote_motiveType pre hatoms hsorts l hp s ▸ (ihms s γ hρ).mem)
+        (fun s c => model.denote_caseFnType pre hatoms hsorts hctors ms hp s c ▸
+          (ihmins s c γ hρ).mem) hm
   | @quotDF _ _ η _ _ _ _ _ _ _ ihα ihr =>
     have h := m.quotientRules η
     have hα := ihα γ hρ
