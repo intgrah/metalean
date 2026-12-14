@@ -40,8 +40,9 @@ def Con : Prop :=
     (pre.Forall fun entry => ¬ IsAxiom entry) → EnvWF E → E.Con
 
 theorem consistency : Con := by
-  intro ζ E pre hax hE
+  intro ζ E pre hax hE hall
   have m := Env.Model.classical.{0}.extend pre hax hE
-  exact con_wf ![] m.soundness
+  have ⟨e, he⟩ := hall .falseTy (Expr.falseTy_isType E)
+  simpa using (m.soundness he ![] .nil).mem
 
 end Metalean

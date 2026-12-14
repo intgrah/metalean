@@ -192,11 +192,5 @@ theorem Env.Model.soundness_inst {E : Env ζ} (m : Env.Model.{u} E)
     ε[ν; γ]⟦.falseTy⟧ = ∅ :=
   Aczel.pi_truth_id_eq_falsum
 
-theorem con_wf {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}} (ν : Param 0 → Nat) :
-    SemSound E ε ν → E.Con := by
-  intro hsound hall
-  have ⟨e, he⟩ := hall .falseTy (Expr.falseTy_isType E)
-  have hi := hsound he ![] SemCtx.nil
-  simpa using hi.mem
 
 end Metalean

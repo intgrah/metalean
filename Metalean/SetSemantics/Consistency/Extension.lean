@@ -17,22 +17,6 @@ open ZFSet
 
 variable {ζ ζ₁ ζ₂ : Sigs}
 
-noncomputable def Env.Model.addOpaque {pre : Env ζ} {ℓ : Nat}
-    {t : Expr ζ ℓ 0} (m : Model.{u} pre)
-    (hwf : EntryWF pre (.opaque t)) : Model.{u} (pre.snoc (.opaque t)) := by
-  have hex : ∃ e, pre[.nil] ⊢ e : t :=
-    have @EntryWF.opaque _ _ _ e _ heq _ := hwf
-    ⟨e, heq⟩
-  refine m.snoc (constAtoms (m.atoms[![]]⟦hex.choose{·}⟧)) (.opaque fun ls => ?_)
-  exact (m.soundness (hex.choose_spec.instLevel ls) ![] .nil).mem
-
-noncomputable def Env.Model.addDef {pre : Env ζ} {ℓ : Nat}
-    {t e : Expr ζ ℓ 0} (m : Model.{u} pre)
-    (hwf : EntryWF pre (.def t e)) : Model.{u} (pre.snoc (.def t e)) := by
-  refine m.snoc (constAtoms (m.atoms[![]]⟦e{·}⟧)) (.def (fun ls => ?_) fun _ => rfl)
-  have .def _ htyped := hwf
-  exact (m.soundness (htyped.instLevel ls) ![] .nil).mem
-
 noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
     {I : Inductive ζ ι} (m : Env.Model.{u} pre) (hE : EnvWF pre)
     (hwf : EntryWF pre (.inductive I)) :
@@ -60,7 +44,7 @@ noncomputable def Env.Model.addQuotient {pre : Env ζ}
     | .quot .here l a r => quotientCarrier (l.eval ![]) a r
     | .quotMk .here l a r x => quotientMk (l.eval ![]) a r x
     | .quotLift .here l₁ l₂ _ _ _ fn _ c =>
-      quotientLiftResult (l₁.eval ![]) (l₂.eval ![]) fn c
+      propVal (l₂.eval ![]) (quotientLift (l₁.eval ![]) fn c)
     | .quotInd .here _ _ _ _ _ _ => proof
     | _ => ∅
   refine m.snoc fresh (.quot ⟨?_, ?_, ?_, ?_, ?_⟩)
@@ -94,8 +78,16 @@ noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     let m := ih hprefix hpre m
     cases entry with
     | «axiom» type => exact (have .step _ hfree := h; hfree (.intro type)).elim
-    | «opaque» => exact m.addOpaque hwf
-    | «def» => exact m.addDef hwf
+    | «opaque» t =>
+      have hex : ∃ e, E₂[.nil] ⊢ e : t :=
+        have @EntryWF.opaque _ _ _ e _ heq _ := hwf
+        ⟨e, heq⟩
+      refine m.snoc (constAtoms (m.atoms[![]]⟦hex.choose{·}⟧)) (.opaque fun ls => ?_)
+      exact (m.soundness (hex.choose_spec.instLevel ls) ![] .nil).mem
+    | «def» t e =>
+      refine m.snoc (constAtoms (m.atoms[![]]⟦e{·}⟧)) (.def (fun ls => ?_) fun _ => rfl)
+      have .def _ htyped := hwf
+      exact (m.soundness (htyped.instLevel ls) ![] .nil).mem
     | «inductive» => exact m.addInductive hpre hwf
     | quot => exact m.addQuotient hwf
 

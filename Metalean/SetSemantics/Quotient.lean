@@ -12,7 +12,7 @@ public import Metalean.SetTheory.ZFC.Universe.Sort
 public import Metalean.SetSemantics.Denotation
 public import Metalean.Syntax.Quot
 public import Metalean.SetSemantics.Telescope
-import Metalean.SetTheory.ZFC.Erasure
+public import Metalean.SetTheory.ZFC.Erasure
 
 public section
 
@@ -48,11 +48,6 @@ noncomputable def quotientCarrier (n : Nat) (α r : ZFSet) : ZFSet :=
 noncomputable def quotientMk (n : Nat) (α r a : ZFSet) : ZFSet :=
   propVal n (equivClosure α (fun x y => [zf|r x y] = verum) a)
 
-private theorem mem_type_pred {n : Nat} {α : ZFSet} (ha : α ∈ S_ n) : α ∈ U_ (n - 1) := by
-  cases n with
-  | zero => exact mem_type_of_mem_sort (by decide) ha
-  | succ _ => exact ha
-
 theorem quotientMk_eq_of_rel {n : Nat} {α r a₁ a₂ : ZFSet}
     (hx : a₁ ∈ α) (hy : a₂ ∈ α)
     (hr : [zf|r a₁ a₂] = verum) :
@@ -68,7 +63,7 @@ theorem quotientCarrier_mem_sort {n : Nat} {α r : ZFSet} (ha : α ∈ S_ n) :
   cases n with
   | zero => exact squash_mem_truth _
   | succ k =>
-    refine mem_type_of_subset (powerset_mem_type (mem_type_pred ha)) fun c hc => ?_
+    refine mem_type_of_subset (powerset_mem_type (n := k) ha) fun c hc => ?_
     obtain ⟨x, _, rfl⟩ := mem_quotient.mp hc
     exact mem_powerset.mpr equivClosure_subset
 
@@ -98,18 +93,6 @@ theorem quotientLift_mk {n : Nat} {α r fn a : ZFSet} (ha : α ∈ S_ n)
   | succ k =>
     exact quotientLift_equivClosure hx hcompat
 
-theorem quotientLift_mem {n : Nat} {α r β fn c : ZFSet}
-    (ha : α ∈ S_ n) (hf : fn ∈ [zf|α → β])
-    (hcompat : ∀ a₁ ∈ α, ∀ a₂ ∈ α, [zf|r a₁ a₂] = verum → [zf|fn a₁] = [zf|fn a₂])
-    (hc : c ∈ quotientCarrier n α r) :
-    quotientLift n fn c ∈ β := by
-  obtain ⟨a, hx, rfl⟩ := quotientCarrier_representation hc
-  rw [quotientLift_mk ha hcompat hx]
-  exact Aczel.app_mem hf hx
-
-noncomputable def quotientLiftResult (n m : Nat) (fn c : ZFSet) : ZFSet :=
-  propVal m (quotientLift n fn c)
-
 theorem quotientIndResult_mem {n : Nat} {α r motive minor c : ZFSet}
     (hmotive : motive ∈ [zf|$(quotientCarrier n α r) → $(S_ 0)])
     (hminor : minor ∈ [zf|(a : α) → motive $(quotientMk n α r a)])
@@ -121,25 +104,26 @@ theorem quotientIndResult_mem {n : Nat} {α r motive minor c : ZFSet}
   rw [hc, eq_verum_of_mem hm h]
   exact proof_mem_verum
 
-theorem quotientLiftResult_mem {n m : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
-    {α r β fn h c : ZFSet}
-    (hseparates : EqualitySeparates m equality)
-    (ha : α ∈ S_ n) (hb : β ∈ S_ m)
-    (hf : fn ∈ [zf|α → β]) (hh : h ∈ quotientCompat equality α r β fn)
-    (hc : c ∈ quotientCarrier n α r) :
-    quotientLiftResult n m fn c ∈ β := by
-  have h := quotientLift_mem ha hf (quotientCompat_respects hseparates hb hf hh) hc
-  rwa [quotientLiftResult, propVal_eq_self_of_mem hb h]
-
 theorem quotientLiftResult_mk {n m : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
     {α r β fn h a : ZFSet}
     (hseparates : EqualitySeparates m equality)
     (ha : α ∈ S_ n) (hb : β ∈ S_ m)
     (hf : fn ∈ [zf|α → β]) (hh : h ∈ quotientCompat equality α r β fn)
     (hx : a ∈ α) :
-    quotientLiftResult n m fn (quotientMk n α r a) = [zf|fn a] := by
-  rw [quotientLiftResult, quotientLift_mk ha (quotientCompat_respects hseparates hb hf hh) hx]
+    propVal m (quotientLift n fn (quotientMk n α r a)) = [zf|fn a] := by
+  rw [quotientLift_mk ha (quotientCompat_respects hseparates hb hf hh) hx]
   exact propVal_eq_self_of_mem hb (Aczel.app_mem hf hx)
+
+theorem quotientLiftResult_mem {n m : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
+    {α r β fn h c : ZFSet}
+    (hseparates : EqualitySeparates m equality)
+    (ha : α ∈ S_ n) (hb : β ∈ S_ m)
+    (hf : fn ∈ [zf|α → β]) (hh : h ∈ quotientCompat equality α r β fn)
+    (hc : c ∈ quotientCarrier n α r) :
+    propVal m (quotientLift n fn c) ∈ β := by
+  obtain ⟨a, hx, rfl⟩ := quotientCarrier_representation hc
+  rw [quotientLiftResult_mk hseparates ha hb hf hh hx]
+  exact Aczel.app_mem hf hx
 
 open CategoryTheory
 
@@ -153,7 +137,7 @@ structure Quot.RulesSound (E : Env ζ) (ε : Atom ζ 0 → ZFSet.{v}) (η : Head
   quotAtom : ∀ l a r, ε (.quot η l a r) = quotientCarrier (l.eval ![]) a r
   quotMkAtom : ∀ l a r x, ε (.quotMk η l a r x) = quotientMk (l.eval ![]) a r x
   liftAtom : ∀ l₁ l₂ a r b f h c, ε (.quotLift η l₁ l₂ a r b f h c) =
-    quotientLiftResult (l₁.eval ![]) (l₂.eval ![]) f c
+    propVal (l₂.eval ![]) (quotientLift (l₁.eval ![]) f c)
   indAtom : ∀ l a r b f c, ε (.quotInd η l a r b f c) = proof
 
 theorem Quot.RulesSound.map (h : Quot.RulesSound E ε η)
