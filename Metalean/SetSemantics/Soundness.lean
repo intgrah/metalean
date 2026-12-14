@@ -19,11 +19,19 @@ open ZFSet
 
 variable {ζ : Sigs}
 
-theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
+section
+
+variable {E : Env ζ} (m : Env.Model.{u} E)
+  (hsep : ∀ (η : Head ζ .quot) (l : Level 0), EqualitySeparates fun b x y =>
+    (m.interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩)
+
+include hsep
+
+theorem Env.Model.soundness :
     SemSound E m.interp ![] := by
   intro n Γ e₁ e₂ t h γ hρ
   induction h with
-  | @var n Γ v _ _ _ => exact ⟨rfl, hρ v⟩
+  | @var n Γ v _ _ _ => exact ⟨rfl, hρ.get v⟩
   | symm _ ih => exact (ih γ hρ).symm
   | trans _ _ ih₁ ih₂ => exact (ih₁ γ hρ).trans (ih₂ γ hρ)
   | @sortDF n Γ l =>
@@ -91,7 +99,7 @@ theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
     · simp only [Expr.denote]
       rw [funext fun p => (ihps p γ hρ).eq, funext fun i => (ihis i γ hρ).eq]
     · simp only [Expr.denote, hs, hb]
-      exact model.fibre_mem_sort _ _
+      exact (model.family _).small _
   | ctorDF _ _ _ _ _ _ ihps ihfields ihrecFields _ _ _ =>
     exact (m.inductiveModel _ _).ctor (fun p => ihps p γ hρ) (fun f => ihfields f γ hρ)
       fun f => ihrecFields f γ hρ
@@ -108,17 +116,16 @@ theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
       have hp := model.paramsReachable pre hmap fun p => ihps p γ hρ
       have hm := (ihmaj γ hρ).mem
       simp only [Expr.denote, hdecl, StrongInductiveModel.meaning] at hm
-      exact model.run_mem (m.interp[γ]⟦ms ·⟧) (m.interp[γ]⟦mins · ·⟧)
-        (fun s c => model.denote_caseFnType pre hmap hdecl ms hp s c ▸
-          (ihmins s c γ hρ).mem) hm
+      exact model.run_mem pre hmap hdecl hp ms (m.interp[γ]⟦mins · ·⟧)
+        (fun s c => (ihmins s c γ hρ).mem) hm
   | quotDF _ _ ihα ihr => exact .quot (ihα γ hρ) (ihr γ hρ)
   | quotMkDF _ _ _ ihα ihr iha => exact .quotMk (ihα γ hρ) (ihr γ hρ) (iha γ hρ)
   | @quotLiftDF _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ ihf ihh iha =>
-    exact .quotLift (m.separates η _) (ihα γ hρ) (ihf γ hρ) (ihh γ hρ) (iha γ hρ)
+    exact .quotLift (hsep η _) (ihα γ hρ) (ihf γ hρ) (ihh γ hρ) (iha γ hρ)
   | quotIndDF _ _ _ _ _ _ _ _ ihβ ihf iha _ =>
     exact .quotInd (ihβ γ hρ) (ihf γ hρ) (iha γ hρ)
   | @quotIota _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ _ ihh iha ihlift _ =>
-    exact ⟨SemDefeq.quotIota (m.separates η _) (ihα γ hρ) (ihh γ hρ) (iha γ hρ),
+    exact ⟨SemDefeq.quotIota (hsep η _) (ihα γ hρ) (ihh γ hρ) (iha γ hρ),
       (ihlift γ hρ).mem⟩
   | iota hallowed _ _ _ _ _ _ _ _ ihps _ _ ihfields ihrecFields iht ihlhs ihrhs =>
     have hlhs := (ihlhs γ hρ).mem
@@ -131,13 +138,15 @@ theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
   | @delta _ _ _ η ls _ _ _ _ _ =>
     exact ⟨by simpa! using m.defEq η ls, by simpa! using m.semDecls η ls⟩
 
-theorem Env.Model.soundness_inst {E : Env ζ} (m : Env.Model.{u} E)
-    {ℓ : Nat} (ls : Param ℓ → Level 0) :
+theorem Env.Model.soundness_inst {ℓ : Nat} (ls : Param ℓ → Level 0) :
     SemSound E (m.interp.instL ls) (Level.eval ![] ∘ ls) := by
   intro n Γ e₁ e₂ t h γ hγ
-  have hγ' : m.interp[![]] ⊨ γ : Γ{ls} := by simpa [SemCtx, ← Ctx.get_instL] using hγ
-  have hs := m.soundness (h.instLevel ls) γ hγ'
+  have hγ' : m.interp[![]] ⊨ γ : Γ{ls} := by
+    simpa [SemCtx, Domains.Fits, ← Ctx.entry_instL] using hγ
+  have hs := m.soundness hsep (h.instLevel ls) γ hγ'
   exact ⟨by simpa using hs.eq, by simpa using hs.mem⟩
+
+end
 
 @[simp] theorem Expr.denote_falseTy {ν : Param 0 → Nat}
     {ε : SemEnv ζ 0} {γ : Slots 0} :

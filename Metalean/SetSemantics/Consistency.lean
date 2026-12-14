@@ -28,21 +28,10 @@ noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
     have .inductive hblock := hwf
     hblock
   let model (ls) : StrongInductiveModel.{u} pre I ls :=
-    ⟨m.interp, hE, hblock, m.soundness⟩
+    ⟨m.interp, hE, hblock, m.soundness (m.separates hE)⟩
   let step : pre.as ⟶ (pre.snoc (.inductive I)).as := .step .refl
   exact m.snoc (fun ls => (model ls).meaning) (.inductive fun ls =>
     .intro step (model ls) (fun _ _ => rfl) rfl rfl)
-
-noncomputable def Env.Model.addQuotient {pre : Env ζ}
-    {ηeq : Head ζ (.inductive Eq.sig)} (m : Env.Model.{u} pre) (hwf : EntryWF pre (.quot ηeq)) :
-    Env.Model.{u} (pre.snoc (.quot ηeq)) := by
-  refine m.snoc (fun _ => PUnit.unit) (.quot ?_)
-  have .quot hblock := hwf
-  intro l α x y _ hraw
-  have ⟨c, _, _, ht⟩ := (m.inductiveModel ηeq (fun _ => l)).invert hblock
-    (ps := ![α, x]) hraw
-  obtain rfl := Fin.eq_zero c
-  simpa! [Eq.ctorDecl, Fin.append] using ht 0
 
 inductive IsAxiom : {ζ : Sigs} → {sig : Sig} → Entry ζ sig → Prop
   | intro {ζ : Sigs} {ℓ : Nat} (t : Expr ζ ℓ 0) : IsAxiom (.axiom t)
@@ -63,6 +52,7 @@ noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
       hprefix
     have hpre : EnvWF E₂ := hE.comap (.step .refl)
     let m := ih hprefix hpre m
+    have sound : SemSound E₂ m.interp ![] := m.soundness (m.separates hpre)
     cases entry with
     | «axiom» type => exact (have .step _ hfree := h; hfree (.intro type)).elim
     | «opaque» t =>
@@ -70,13 +60,13 @@ noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
         have @EntryWF.opaque _ _ _ e _ heq _ := hwf
         ⟨e, heq⟩
       refine m.snoc (m.interp[![]]⟦hex.choose{·}⟧) (.opaque fun ls => ?_)
-      exact (m.soundness (hex.choose_spec.instLevel ls) ![] .nil).mem
+      exact (sound (hex.choose_spec.instLevel ls) ![] .nil).mem
     | «def» t e =>
       refine m.snoc (m.interp[![]]⟦e{·}⟧) (.def fun ls => ?_)
       have .def _ htyped := hwf
-      exact (m.soundness (htyped.instLevel ls) ![] .nil).mem
+      exact (sound (htyped.instLevel ls) ![] .nil).mem
     | «inductive» => exact m.addInductive hpre hwf
-    | quot => exact m.addQuotient hwf
+    | quot => exact m.snoc (fun _ => PUnit.unit) .quot
 
 end
 
@@ -200,6 +190,6 @@ theorem consistency : Con := by
   intro ζ E pre hax hE hall
   have m := Env.Model.classical.{0}.extend pre hax hE
   have ⟨e, he⟩ := hall .falseTy (Expr.falseTy_isType E)
-  simpa using (m.soundness he ![] .nil).mem
+  simpa using (m.soundness (m.separates hE) he ![] .nil).mem
 
 end Metalean

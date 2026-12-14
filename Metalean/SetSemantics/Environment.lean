@@ -7,6 +7,7 @@ module
 
 public import Metalean.SetSemantics.Inductive
 public import Metalean.SetSemantics.Quotient
+import Metalean.Typing.Env
 
 @[expose] public section
 
@@ -39,9 +40,7 @@ inductive Entry.Sound (pre : Env ζ) (ε : SemEnv.{u} ζ 0) :
     (sound : ∀ ls, Inductive.Sound (pre.snoc (.inductive block))
       (ε.snoc (sig := .inductive ι) v) .here ls) :
     Sound pre ε (.inductive block) v
-  | quot {eqHead : Head ζ (.inductive Eq.sig)}
-    (separates : ∀ l : Level 0, EqualitySeparates fun b x y =>
-      (ε.get eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩) :
+  | quot {eqHead : Head ζ (.inductive Eq.sig)} :
     Sound pre ε (.quot eqHead) (fun _ => PUnit.unit)
 
 structure Env.Model (E : Env ζ) where
@@ -50,15 +49,12 @@ structure Env.Model (E : Env ζ) where
     interp.get η ls ∈ interp[![]]⟦(E.get η).constType{ls}⟧
   defEq : ∀ {nlevels} (η : Head ζ (.const .def nlevels)) ls,
     interp.get η ls = interp[![]]⟦(E.get η).defValue{ls}⟧
-  separates : ∀ (η : Head ζ .quot) (l : Level 0), EqualitySeparates fun b x y =>
-    (interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩
   inductiveModel : ∀ {ι} (η : Head ζ (.inductive ι)) ls, Inductive.Sound E interp η ls
 
 def Env.Model.nil : Model.{u} .nil where
   interp := ⟨nofun⟩
   semDecls := nofun
   defEq := nofun
-  separates := nofun
   inductiveModel := nofun
 
 def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
@@ -67,7 +63,7 @@ def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
   let p : pre.as ⟶ (pre.snoc entry).as := .step .refl
   have ha : SemEnv.Agrees (.step .refl : ζ ⟶ ζ.snoc sig) m.interp (m.interp.snoc fresh) :=
     fun _ _ => rfl
-  refine ⟨m.interp.snoc fresh, ?_, ?_, ?_, ?_⟩
+  refine ⟨m.interp.snoc fresh, ?_, ?_, ?_⟩
   · intro kind n η ls
     cases η <;> rw [Env.get, dsimp% (Entry.constTypeNatTrans _ _).naturality_apply,
       ← Expr.map_instL, Expr.denote_map _ ha]
@@ -80,20 +76,22 @@ def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
     · cases h
       rfl
     · exact m.defEq _ ls
-  · intro η
-    cases η with
-    | here =>
-      have .quot hq := h
-      exact hq
-    | there η =>
-      rw [Env.get, dsimp% Entry.eqHeadNatTrans.naturality_apply]
-      exact m.separates η
   · intro ι η ls
     cases η with
     | here =>
       have .inductive hi := h
       exact hi ls
     | there η => exact (m.inductiveModel η ls).map p ha
+
+theorem Env.Model.separates {E : Env ζ} (m : Model.{u} E) (hE : EnvWF E)
+    (η : Head ζ .quot) (l : Level 0) :
+    EqualitySeparates fun b x y =>
+      (m.interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩ := by
+  intro α x y _ hraw
+  have ⟨c, _, _, ht⟩ := (m.inductiveModel (E.get η).eqHead (fun _ => l)).invert
+    (hE.eqBlock η) (ps := ![α, x]) hraw
+  obtain rfl := Fin.eq_zero c
+  simpa! [Eq.ctorDecl, Fin.append] using ht 0
 
 noncomputable def Env.Model.addAxiom {pre : Env ζ} {nlevels : Nat}
     {type : Expr ζ nlevels 0} (m : Model.{u} pre)

@@ -68,32 +68,106 @@ variable (C : IndexedContainer.{u + 1} K) (level : Nat)
 noncomputable def value {i : K} (t : C.Tree i) : ZFSet.{u} :=
   t.fold fun a xs => propVal level (node a xs)
 
-theorem exists_fibre (i : K)
+structure Family where
+  carrier (i : K) : ZFSet.{u}
+  small : ∀ i, carrier i ∈ S_ level
+  mem : ∀ {i x}, x ∈ carrier i ↔ ∃ t : C.Tree i, C.value level node t = x
+
+noncomputable def family
     (hsize : ∀ n, level = n + 1 →
       Cardinal.mk C.Label < Cardinal.lift.{u + 1} (Cardinal.inaccessible.{u} n) ∧
       ∀ a, Cardinal.mk (C.Branch a) < Cardinal.lift.{u + 1} (Cardinal.inaccessible.{u} n))
     (hnode : ∀ n, level = n + 1 → ∀ a xs, (∀ p, xs p ∈ U_ n) → node a xs ∈ U_ n) :
-    ∃ X ∈ S_ level, ∀ x, x ∈ X ↔ ∃ t : C.Tree i, C.value level node t = x := by
+    C.Family level node := by
   cases level with
   | zero =>
-    refine ⟨verum.sep (fun x => ∃ t : C.Tree i, C.value 0 node t = x),
-      mem_powerset.mpr sep_subset, fun x => ⟨fun h => (mem_sep.mp h).2,
+    refine ⟨fun i => verum.sep (fun x => ∃ t : C.Tree i, C.value 0 node t = x),
+      fun _ => mem_powerset.mpr sep_subset, fun {_ _} => ⟨fun h => (mem_sep.mp h).2,
         fun h => mem_sep.mpr ⟨?_, h⟩⟩⟩
     obtain ⟨t, rfl⟩ := h
     cases t
     exact proof_mem_verum
   | succ n =>
     have ⟨ha, hb⟩ := hsize n rfl
-    have ht := Tree.card_lt (i := i) (Cardinal.inaccessible_isInaccessible n).lift ha hb
-    have : Small.{u} (C.Tree i) :=
-      Cardinal.small_of_lift_mk_le_lift (by rw [Cardinal.lift_id'.{u, u + 1}]; exact ht.le)
-    refine ⟨range (C.value (i := i) (n + 1) node), ?_, fun _ => mem_range⟩
+    have ht (i : K) := Tree.card_lt (i := i) (Cardinal.inaccessible_isInaccessible n).lift ha hb
+    letI (i : K) : Small.{u} (C.Tree i) :=
+      Cardinal.small_of_lift_mk_le_lift (c := Cardinal.inaccessible n)
+        (by rw [Cardinal.lift_id'.{u, u + 1}]; exact (ht i).le)
+    refine ⟨fun i => range (C.value (i := i) (n + 1) node), fun i => ?_, fun {_ _} => mem_range⟩
     refine range_mem_type ?_ fun t => ?_
     · apply Cardinal.lift_lt.{u, u + 1}.mp
-      rwa [Cardinal.lift_mk_shrink'']
-    clear this ht
+      rw [Cardinal.lift_mk_shrink'']
+      exact ht i
     induction t with
     | mk a ts ih => exact hnode n rfl a _ ih
+
+namespace Family
+
+variable {C : IndexedContainer.{u + 1} K} {level : Nat}
+  {node : (a : C.Label) → (C.Branch a → ZFSet.{u}) → ZFSet.{u}}
+  (W : C.Family level node)
+
+theorem cases {P : K → ZFSet.{u} → Prop} {x} (hx : x ∈ W.carrier i)
+    (h : ∀ a xs, (∀ p, xs p ∈ W.carrier (C.index a p)) →
+      P (C.target a) (propVal level (node a xs))) :
+    P i x := by
+  obtain ⟨t, rfl⟩ := W.mem.mp hx
+  cases t with
+  | mk a ts => exact h a (fun p => C.value level node (ts p)) fun p => W.mem.mpr ⟨ts p, rfl⟩
+
+variable {a : C.Label} {xs : C.Branch a → ZFSet.{u}}
+  (hxs : ∀ p, xs p ∈ W.carrier (C.index a p))
+
+include hxs in
+theorem intro : propVal level (node a xs) ∈ W.carrier (C.target a) := by
+  have ht := fun p => W.mem.mp (hxs p)
+  exact W.mem.mpr ⟨.mk a fun p => (ht p).choose,
+    congrArg (fun ys => propVal level (node a ys)) (funext fun p => (ht p).choose_spec)⟩
+
+variable (step : (a : C.Label) → (C.Branch a → ZFSet.{u}) → (C.Branch a → ZFSet.{u}) → ZFSet.{u})
+
+noncomputable def treeRec (t : C.Tree i) : ZFSet.{u} :=
+  Tree.rec (C := C) (motive := fun _ _ => ZFSet) (fun a ts ih =>
+    step a (fun p => C.value level node (ts p)) ih) t
+
+noncomputable def run (i : K) : ZFSet.{u} → ZFSet.{u} :=
+  Function.extend (C.value level node (i := i)) (treeRec (level := level) (node := node) step)
+    (fun _ => ∅)
+
+theorem run_mem (P : K → ZFSet.{u} → ZFSet.{u})
+    (hs : ∀ a xs ih, (∀ p, xs p ∈ W.carrier (C.index a p)) →
+      (∀ p, ih p ∈ P (C.index a p) (xs p)) →
+      step a xs ih ∈ P (C.target a) (propVal level (node a xs)))
+    {x} (hx : x ∈ W.carrier i) :
+    run (level := level) (node := node) step i x ∈ P i x := by
+  classical
+  have ht {j} (t : C.Tree j) :
+      treeRec (level := level) (node := node) step t ∈ P j (C.value level node t) := by
+    induction t with
+    | mk a ts ih =>
+      exact hs a (fun p => C.value level node (ts p)) _ (fun p => W.mem.mpr ⟨ts p, rfl⟩) ih
+  have h := W.mem.mp hx
+  rw [run, Function.extend_def, dite_eq_left h]
+  have hm := ht h.choose
+  rw [h.choose_spec] at hm
+  exact hm
+
+include hxs in
+theorem run_eq (hinj : ∀ j, Function.Injective (C.value level node (i := j))) :
+    run (level := level) (node := node) step (C.target a) (propVal level (node a xs)) =
+      step a xs (fun p => run (level := level) (node := node) step (C.index a p) (xs p)) := by
+  have ht := fun p => W.mem.mp (hxs p)
+  have he : (fun p => C.value level node (ht p).choose) = xs :=
+    funext fun p => (ht p).choose_spec
+  rw [← he]
+  have hr {j} (t : C.Tree j) :
+      run (level := level) (node := node) step j (C.value level node t) =
+        treeRec (level := level) (node := node) step t :=
+    (hinj j).extend_apply _ _ _
+  refine (hr (.mk a fun p => (ht p).choose)).trans ?_
+  exact congrArg (step a _) (funext fun p => (hr (ht p).choose).symm)
+
+end Family
 
 end IndexedContainer
 

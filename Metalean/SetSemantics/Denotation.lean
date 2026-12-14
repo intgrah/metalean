@@ -35,8 +35,8 @@ noncomputable def quotientLift (n : Nat) (fn c : ZFSet) : ZFSet :=
 abbrev IndSig.Key (ι : IndSig) := (s : Fin ι.nsorts) × Slots (ι.nindices s)
 
 noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
-    (args : Slots n × Slots k) : ZFSet :=
-  pair (pair (numeral s.val) (numeral c.val)) (pair (encode args.1) (encode args.2))
+    (fields : Slots n) (recFields : Slots k) : ZFSet :=
+  pair (pair (numeral s.val) (numeral c.val)) (pair (encode fields) (encode recFields))
 
 structure IndSig.Interp (ι : IndSig) where
   level : Nat
@@ -90,7 +90,7 @@ noncomputable def denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
   | .ind η s ls ps is =>
     (ε.get η ls).block (ε[ν; γ]⟦ps ·⟧) ⟨s, (ε[ν; γ]⟦is ·⟧)⟩
   | .ctor η s c ls _ fds recFds =>
-    propVal (ε.get η ls).level (entryValue s c ((ε[ν; γ]⟦fds ·⟧), (ε[ν; γ]⟦recFds ·⟧)))
+    propVal (ε.get η ls).level (entryValue s c (ε[ν; γ]⟦fds ·⟧) (ε[ν; γ]⟦recFds ·⟧))
   | .recr η s ls _ ps _ mins is maj =>
     (ε.get η ls).run (ε[ν; γ]⟦ps ·⟧) (ε[ν; γ]⟦mins · ·⟧)
       ⟨s, (ε[ν; γ]⟦is ·⟧)⟩ ε[ν; γ]⟦maj⟧

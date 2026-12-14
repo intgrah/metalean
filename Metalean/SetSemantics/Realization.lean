@@ -24,7 +24,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {ε : SemEnv ζ ℓ} {ν : Param �
 
 def SemCtx (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
     (γ : Slots n) (Γ : Ctx ζ ℓ 0 n) : Prop :=
-  ∀ v, γ v ∈ ε[ν; γ]⟦Γ.get v⟧
+  Domains.Fits (fun i xs => ε[ν; xs]⟦Γ.entry (Nat.zero_le i.val) i.isLt⟧) γ
 
 notation:65 ε:max "[" ν "]" " ⊨ " γ " : " Γ:lead => SemCtx ε ν γ Γ
 
@@ -33,10 +33,16 @@ theorem SemCtx.nil {γ : Slots 0} : ε[ν] ⊨ γ : #t[] := nofun
 theorem SemCtx.snoc {t : Expr ζ ℓ n} {x : ZFSet}
     (hΓ : ε[ν] ⊨ γ : Γ) (hx : x ∈ ε[ν; γ]⟦t⟧) :
     ε[ν] ⊨ γ.snoc x : Γ.snoc t := by
-  intro v
-  cases v using Fin.lastCases with
-  | last => simpa using hx
-  | cast v => simpa using hΓ v
+  apply Domains.Fits.snoc
+  · intro i
+    simp only [Fin.init, Ctx.entry_snoc_of_lt _ _ _ _ i.isLt]
+    exact hΓ i
+  · simpa using hx
+
+theorem SemCtx.get (hΓ : ε[ν] ⊨ γ : Γ) (v : Var n) :
+    γ v ∈ ε[ν; γ]⟦Γ.get v⟧ := by
+  rw [Ctx.get_eq_entry_rename Γ v v.val v.isLt rfl, Expr.denote_rename]
+  exact hΓ v
 
 structure SemDefeq (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) (γ : Slots n)
     (e₁ e₂ t : Expr ζ ℓ n) : Prop where
