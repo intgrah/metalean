@@ -171,23 +171,9 @@ def stepQuot (st : FState) (c : Export.ConstantDecl) :
 def stepInductive (st : FState) (ds : Declarations) (d : Declaration)
     (types : List Export.InductiveType) (ctors : List Export.Constructor) (recNames : List Name) :
     EIO Failure (Change st.F) := do
-  let sortNames := types.map (·.name)
-  let result ←
-    tryCatch (analyzeBlock st.leanElim st.F st.table st.hints st.accel types ctors recNames st.definitions)
-      fun
-        | .reject (.unknownName n) =>
-          if sortNames.contains n then throw (.reject .positivity)
-          else throw (.reject (.unknownName n))
-        | f => throw f
-  let pos := st.F.size
-  let mut bindings : List (Name × Binding) := []
-  for (name, s) in result.sortNames.zipIdx do
-    bindings := (Name.str name "rec", .recr pos s result.metaOrders) :: (name, .ind pos s) ::
-      bindings
-  for (names, s) in result.ctorNames.zipIdx do
-    for (name, c) in names.zipIdx do
-      let some order := result.metaOrders[s]?.bind (·[c]?) | throw .internal
-      bindings := (name, .ctor pos s c order) :: bindings
+  let result ← tryCatch (analyzeBlock st.leanElim st.F st.table st.hints st.accel
+    types ctors recNames st.definitions) (throw ∘ Frontend.blockFailure types)
+  let bindings := result.bindings
   st.checkFresh (bindings.map (·.1))
   let ⟨I, hI⟩ ← result.pre.eval
   let wf ← later ds d (checkInductiveEntry st.F st.hints st.accel result.ι I).eval

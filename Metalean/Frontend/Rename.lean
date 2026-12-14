@@ -55,26 +55,26 @@ end Expr
 
 namespace Ctx
 
-def permuteMap? (a j : Nat) (πinv : Fin k → Option (Fin k)) (o : Fin k) :
+def permuteMap? (a j : Nat) (π : Equiv.Perm (Fin k)) (o : Fin k) :
     Fin (a + o.val) → Option (Fin (a + j)) := fun v =>
   if h : v.val < a then some ⟨v.val, by omega⟩
   else do
-    let j' ← πinv ⟨v.val - a, by omega⟩
+    let j' := π.symm ⟨v.val - a, by omega⟩
     if h' : j'.val < j then some ⟨a + j'.val, by omega⟩ else none
 
-def permuteAux? {b : Nat} (hb : b = a + k) (π πinv : Fin k → Option (Fin k))
+def permuteAux? {b : Nat} (hb : b = a + k) (π : Equiv.Perm (Fin k))
     (Δ : Ctx ζ ℓ a b) : (j : Nat) → j ≤ k → Option (Ctx ζ ℓ a (a + j))
   | 0 => fun _ => some .nil
   | j + 1 => fun hj => do
-    let Γ ← permuteAux? hb π πinv Δ j (by omega)
-    let o ← π ⟨j, by omega⟩
+    let Γ ← permuteAux? hb π Δ j (by omega)
+    let o := π ⟨j, by omega⟩
     let t := Δ.entry (p := a + o.val) (by omega) (by omega)
-    let t' ← t.rename? (permuteMap? a j πinv o)
+    let t' ← t.rename? (permuteMap? a j π o)
     some (Γ.snoc t')
 
-def permute? {b : Nat} (hb : b = a + k) (π πinv : Fin k → Option (Fin k))
+def permute? {b : Nat} (hb : b = a + k) (π : Equiv.Perm (Fin k))
     (Δ : Ctx ζ ℓ a b) : Option (Ctx ζ ℓ a (a + k)) :=
-  permuteAux? hb π πinv Δ k (Nat.le_refl k)
+  permuteAux? hb π Δ k (Nat.le_refl k)
 
 end Ctx
 

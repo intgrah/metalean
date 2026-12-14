@@ -89,26 +89,12 @@ def stepQuot (st : State) (c : Export.ConstantDecl) : Export.QuotKind → Except
 
 def stepInductive (st : State) (types : List Export.InductiveType)
     (ctors : List Export.Constructor) (recNames : List Name) : Except Failure State := do
-  let sortNames := types.map (·.name)
-  let result ←
-    match analyzeBlock st.leanElim st.env st.table (project st.env st.table) types ctors recNames
-      st.definitions with
-    | .error (.reject (.unknownName n)) =>
-      if sortNames.contains n then throw (.reject .positivity)
-      else throw (.reject (.unknownName n))
-    | r => r
-  let pos := st.ζ.length
+  let result ← tryCatch (analyzeBlock st.leanElim st.env st.table (project st.env st.table)
+    types ctors recNames st.definitions) (throw ∘ blockFailure types)
   let mut table := st.table
-  for (name, s) in result.sortNames.zipIdx do
+  for (name, binding) in result.bindings do
     if table.contains name then throw (.reject .duplicateName)
-    table := table.insert name (.ind pos s)
-    if table.contains (Name.str name "rec") then throw (.reject .duplicateName)
-    table := table.insert (Name.str name "rec") (.recr pos s result.metaOrders)
-  for (names, s) in result.ctorNames.zipIdx do
-    for (name, c) in names.zipIdx do
-      let some order := result.metaOrders[s]?.bind (·[c]?) | throw .internal
-      if table.contains name then throw (.reject .duplicateName)
-      table := table.insert name (.ctor pos s c order)
+    table := table.insert name binding
   let ⟨levels, ⟨hwf⟩⟩ ← checkPreInductive st.wf result.pre
   pure (extend { st with table } (.inductive (result.pre.withLevels levels)) hwf)
 

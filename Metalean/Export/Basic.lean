@@ -116,13 +116,15 @@ partial def skipWs (b : ByteArray) (i : Nat) : Nat :=
 partial def digits (b : ByteArray) (i n : Nat) : Nat × Nat :=
   if h : i < b.size then
     let c := b[i]
-    if isDigit c then digits b (i + 1) (n * 10 + (c - 48).toNat) else (n, i)
+    if n == 0 && c == 48 then (0, i + 1)
+    else if isDigit c then digits b (i + 1) (n * 10 + (c - 48).toNat) else (n, i)
   else (n, i)
 
 partial def stringEnd (b : ByteArray) (i : Nat) (escaped : Bool) : Option (Nat × Bool) :=
   if h : i < b.size then
     let c := b[i]
-    if c == 34 then some (i, escaped)
+    if c < 32 then none
+    else if c == 34 then some (i, escaped)
     else if c == 92 then stringEnd b (i + 2) true
     else stringEnd b (i + 1) escaped
   else none
@@ -136,7 +138,8 @@ partial def spanIs (b : ByteArray) (s e : Nat) (lit : ByteArray) (k : Nat := 0) 
 partial def keyCode (b : ByteArray) (s e : Nat) (k : Nat := 0) (acc : UInt64 := 0) : UInt64 :=
   if 8 < e - s then 0
   else if h : s + k < e ∧ s + k < b.size then
-    keyCode b s e (k + 1) (acc ||| (b[s + k].toUInt64 <<< (8 * k).toUInt64))
+    if b[s + k] == 0 then 0
+    else keyCode b s e (k + 1) (acc ||| (b[s + k].toUInt64 <<< (8 * k).toUInt64))
   else acc
 
 def code (key : String) : UInt64 :=
@@ -178,67 +181,6 @@ partial def foldIds {σ : Type} (b : ByteArray) (f : σ → Bool → Nat → σ)
 def literalAt (b : ByteArray) (i : Nat) (lit : ByteArray) : Bool :=
   i + lit.size ≤ b.size && spanIs b i (i + lit.size) lit
 
-def jsonString (b : ByteArray) (s e : Nat) : Option String :=
-  String.fromUTF8? (b.extract s e)
-
-mutual
-
-partial def jsonValue (b : ByteArray) (i : Nat) : Option (Json × Nat) :=
-  let i := skipWs b i
-  if h : i < b.size then
-    let c := b[i]
-    if c == 123 then jsonObject b (skipWs b (i + 1)) []
-    else if c == 91 then jsonArray b (skipWs b (i + 1)) #[]
-    else if c == 34 then do
-      let (e, escaped) ← stringEnd b (i + 1) false
-      if escaped then none
-      pure (.str (← jsonString b (i + 1) e), e + 1)
-    else if isDigit c then
-      let (n, e) := digits b i 0
-      if e < b.size && (b[e]! == 46 || b[e]! == 101 || b[e]! == 69) then none
-      else some ((n : Json), e)
-    else if literalAt b i "true".toUTF8 then some (.bool true, i + 4)
-    else if literalAt b i "false".toUTF8 then some (.bool false, i + 5)
-    else if literalAt b i "null".toUTF8 then some (.null, i + 4)
-    else none
-  else none
-
-partial def jsonObject (b : ByteArray) (i : Nat) (acc : List (String × Json)) :
-    Option (Json × Nat) := do
-  if acc.isEmpty && i < b.size && b[i]! == 125 then return (Json.mkObj [], i + 1)
-  unless i < b.size && b[i]! == 34 do none
-  let (e, escaped) ← stringEnd b (i + 1) false
-  if escaped then none
-  let key ← jsonString b (i + 1) e
-  let k := skipWs b (e + 1)
-  unless k < b.size && b[k]! == 58 do none
-  let (v, j) ← jsonValue b (k + 1)
-  let acc := (key, v) :: acc
-  let j := skipWs b j
-  if j < b.size && b[j]! == 44 then jsonObject b (skipWs b (j + 1)) acc
-  else if j < b.size && b[j]! == 125 then some (Json.mkObj acc.reverse, j + 1)
-  else none
-
-partial def jsonArray (b : ByteArray) (i : Nat) (acc : Array Json) : Option (Json × Nat) := do
-  if acc.isEmpty && i < b.size && b[i]! == 93 then return (.arr #[], i + 1)
-  let (v, j) ← jsonValue b i
-  let acc := acc.push v
-  let j := skipWs b j
-  if j < b.size && b[j]! == 44 then jsonArray b (skipWs b (j + 1)) acc
-  else if j < b.size && b[j]! == 93 then some (.arr acc, j + 1)
-  else none
-
-end
-
-def parseJson (b : ByteArray) : Except String Json :=
-  match jsonValue b 0 with
-  | some (j, e) => if skipWs b e = b.size then pure j else fallback
-  | none => fallback
-where
-  fallback : Except String Json := do
-    let some line := String.fromUTF8? b | throw "utf8"
-    Json.parse line
-
 def put {α : Type} (a : Array (Option α)) (i : Nat) (v : α) : Array (Option α) :=
   if i < a.size then a.set! i (some v) else put (a.push none) i v
 termination_by i + 1 - a.size
@@ -263,10 +205,6 @@ def name? (t : Tables) (j : Json) : Except String Name := do
   let some n := t.getName? (← j.getNat?) | throw "name"
   pure n
 
-def level? (t : Tables) (j : Json) : Except String Level := do
-  let some l := t.getLevel? (← j.getNat?) | throw "level"
-  pure l
-
 def expr? (t : Tables) (j : Json) : Except String Expr := do
   let some e := t.getExpr? (← j.getNat?) | throw "expr"
   pure e
@@ -277,15 +215,8 @@ def nameAt (t : Tables) (o : Json) (key : String) : Except String Name := do
 def namesAt (t : Tables) (o : Json) (key : String) : Except String (List Name) := do
   (← (← o.getObjVal? key).getArr?).toList.mapM t.name?
 
-def levelsAt (t : Tables) (o : Json) (key : String) : Except String (List Level) := do
-  (← (← o.getObjVal? key).getArr?).toList.mapM t.level?
-
 def exprAt (t : Tables) (o : Json) (key : String) : Except String Expr := do
   t.expr? (← o.getObjVal? key)
-
-def levelPair (t : Tables) (o : Json) : Except String (Level × Level) := do
-  let [a, b] := (← o.getArr?).toList | throw "level pair"
-  pure (← t.level? a, ← t.level? b)
 
 end Tables
 
@@ -297,55 +228,6 @@ def boolAt (o : Json) (key : String) : Except String Bool := do
 
 def stringAt (o : Json) (key : String) : Except String String := do
   (← o.getObjVal? key).getStr?
-
-def payload (idKey : String) (j : Json) : Except String (Nat × String × Json) := do
-  let kvs ← j.getObj?
-  let some id := kvs.get? idKey | throw idKey
-  let [(key, o)] := (kvs.erase idKey).toList | throw "payload"
-  pure (← id.getNat?, key, o)
-
-def parseName (t : Tables) (j : Json) : Except String Tables := do
-  let (i, key, o) ← payload "in" j
-  let pre ← t.nameAt o "pre"
-  let n ← match key with
-    | "str" => Name.str pre <$> stringAt o "str"
-    | "num" => Name.num pre <$> natAt o "i"
-    | _ => throw "name"
-  have ⟨names, levels, exprs⟩ := t
-  pure ⟨put names i n, levels, exprs⟩
-
-def parseLevel (t : Tables) (j : Json) : Except String Tables := do
-  let (i, key, o) ← payload "il" j
-  let l ← match key with
-    | "succ" => Level.succ <$> t.level? o
-    | "max" => do let (a, b) ← t.levelPair o; pure (.max a b)
-    | "imax" => do let (a, b) ← t.levelPair o; pure (.imax a b)
-    | "param" => Level.param <$> t.name? o
-    | _ => throw "level"
-  have ⟨names, levels, exprs⟩ := t
-  pure ⟨names, put levels i l, exprs⟩
-
-def parseExpr (t : Tables) (j : Json) : Except String Tables := do
-  let (i, key, o) ← payload "ie" j
-  let e ← match key with
-    | "bvar" => Expr.bvar <$> o.getNat?
-    | "sort" => Expr.sort <$> t.level? o
-    | "const" => do pure (.const (← t.nameAt o "name") (← t.levelsAt o "us"))
-    | "app" => do pure (.app (← t.exprAt o "fn") (← t.exprAt o "arg"))
-    | "lam" => do pure (.lam (← t.exprAt o "type") (← t.exprAt o "body"))
-    | "forallE" => do pure (.forallE (← t.exprAt o "type") (← t.exprAt o "body"))
-    | "letE" => do
-      pure (.letE (← t.exprAt o "type") (← t.exprAt o "value") (← t.exprAt o "body"))
-    | "proj" => do
-      pure (.proj (← t.nameAt o "typeName") (← natAt o "idx") (← t.exprAt o "struct"))
-    | "natVal" => do
-      let some n := (← o.getStr?).toNat? | throw "natVal"
-      pure (.natLit n)
-    | "strVal" => Expr.stringLit <$> o.getStr?
-    | "mdata" => t.exprAt o "expr"
-    | _ => throw "expr"
-  have ⟨names, levels, exprs⟩ := t
-  pure ⟨names, levels, put exprs i e⟩
 
 def parseConstant (t : Tables) (o : Json) : Except String ConstantDecl := do
   pure {
@@ -444,13 +326,6 @@ def evict (exprs : Array (Option Expr)) (lastUse : Array UInt32) (b : ByteArray)
     Array (Option Expr) :=
   foldIds b (fun m _ i => evictId lastUse lineNo m i) 0 exprs
 
-def fieldCodes : Array UInt64 :=
-  #["pre", "i", "name", "fn", "arg", "type", "body", "value", "idx", "struct", "typeName",
-    "expr"].map code
-
-def exprFields : List Nat := [3, 4, 5, 6, 7, 9, 11]
-
-
 partial def numArray (b : ByteArray) (i : Nat) (acc : Array Nat) : Option (Array Nat × Nat) :=
   if acc.isEmpty && i < b.size && b[i]! == 93 then some (acc, i + 1)
   else if i < b.size && isDigit b[i]! then
@@ -461,145 +336,142 @@ partial def numArray (b : ByteArray) (i : Nat) (acc : Array Nat) : Option (Array
     else none
   else none
 
-def usCode : UInt64 := code "us"
-def strCode : UInt64 := code "str"
-def numCode : UInt64 := code "num"
-def succCode : UInt64 := code "succ"
-def maxCode : UInt64 := code "max"
-def imaxCode : UInt64 := code "imax"
-def paramCode : UInt64 := code "param"
-def bvarCode : UInt64 := code "bvar"
-def sortCode : UInt64 := code "sort"
-def constCode : UInt64 := code "const"
-def appCode : UInt64 := code "app"
-def lamCode : UInt64 := code "lam"
-def forallCode : UInt64 := code "forallE"
-def letCode : UInt64 := code "letE"
-def projCode : UInt64 := code "proj"
-def mdataCode : UInt64 := code "mdata"
-
 structure Fields where
-  nums : Array (Option Nat) := .replicate fieldCodes.size none
+  nums : List (UInt64 × Nat) := []
   str : Option String := none
   us : Option (Array Nat) := none
 
-def Fields.get? (f : Fields) (k : Nat) : Option Nat := f.nums[k]?.join
+@[inline] def Fields.get? (f : Fields) (key : String) : Option Nat :=
+  f.nums.lookup (code key)
 
-partial def fieldsObject (b : ByteArray) (i : Nat) (f : Fields) : Option (Fields × Nat) := do
+inductive Payload where
+  | num (n : Nat)
+  | pair (a b : Nat)
+  | obj (f : Fields)
+  | text (s : String)
+
+def Payload.ofJson : Json → Option Payload
+  | .str s => some (.text s)
+  | .arr #[a, b] => do pure (.pair (← a.getNat?.toOption) (← b.getNat?.toOption))
+  | .obj kvs => do
+    let mut f : Fields := {}
+    for (key, value) in kvs.toList do
+      if let .ok n := value.getNat? then
+        f := { f with nums := (code key, n) :: f.nums }
+      else if key == "str" then
+        f := { f with str := value.getStr?.toOption }
+      else if key == "us" then
+        let us ← value.getArr?.toOption
+        f := { f with us := some (← us.mapM fun u => u.getNat?.toOption) }
+    pure (.obj f)
+  | j => .num <$> j.getNat?.toOption
+
+def keyAt (b : ByteArray) (i : Nat) : Option (UInt64 × Nat) := do
   unless i < b.size && b[i]! == 34 do none
   let (e, escaped) ← stringEnd b (i + 1) false
   if escaped then none
   let k := skipWs b (e + 1)
   unless k < b.size && b[k]! == 58 do none
-  let v := skipWs b (k + 1)
-  let c := keyCode b (i + 1) e
+  pure (keyCode b (i + 1) e, skipWs b (k + 1))
+
+partial def fieldsObject (b : ByteArray) (i : Nat) (f : Fields) : Option (Payload × Nat) := do
+  let (key, v) ← keyAt b i
+  unless v < b.size do none
   let (f, j) ←
-    if v < b.size && isDigit b[v]! then
+    if isDigit b[v]! then
       let (n, j) := digits b v 0
-      match fieldCodes.idxOf? c with
-      | some x => pure ({ f with nums := f.nums.set! x (some n) }, j)
-      | none => pure (f, j)
-    else if c == usCode && v < b.size && b[v]! == 91 then do
+      pure ({ f with nums := (key, n) :: f.nums }, j)
+    else if key == code "us" && b[v]! == 91 then do
       let (us, j) ← numArray b (skipWs b (v + 1)) #[]
       pure ({ f with us := some us }, j)
-    else if c == strCode && v < b.size && b[v]! == 34 then do
-      let (se, escaped) ← stringEnd b (v + 1) false
+    else if b[v]! == 34 then do
+      let (e, escaped) ← stringEnd b (v + 1) false
       if escaped then none
-      pure ({ f with str := some (← jsonString b (v + 1) se) }, se + 1)
-    else do
-      let (_, j) ← jsonValue b v
-      pure (f, j)
+      let s ← String.fromUTF8? (b.extract (v + 1) e)
+      pure (if key == code "str" then { f with str := some s } else f, e + 1)
+    else if literalAt b v "true".toUTF8 then pure (f, v + 4)
+    else if literalAt b v "false".toUTF8 then pure (f, v + 5)
+    else none
   let j := skipWs b j
   if j < b.size && b[j]! == 44 then fieldsObject b (skipWs b (j + 1)) f
-  else if j < b.size && b[j]! == 125 then some (f, j + 1)
+  else if j < b.size && b[j]! == 125 then some (.obj f, j + 1)
   else none
+
+def fastPayload (b : ByteArray) (v : Nat) : Option (Payload × Nat) := do
+  unless v < b.size do none
+  if isDigit b[v]! then
+    let (n, j) := digits b v 0
+    return (.num n, j)
+  if b[v]! == 123 then return ← fieldsObject b (skipWs b (v + 1)) {}
+  unless b[v]! == 91 do none
+  let (#[a, c], j) ← numArray b (skipWs b (v + 1)) #[] | none
+  pure (.pair a c, j)
 
 inductive Item where
   | name (n : Name)
   | level (l : Level)
   | expr (e : Expr) (refs : List Nat)
 
-def fastPayload (t : Tables) (b : ByteArray) (s e v : Nat) : Option (Item × Nat) := do
-  let c := keyCode b s e
-  let num : Option (Nat × Nat) :=
-    if v < b.size && isDigit b[v]! then some (digits b v 0) else none
-  let obj : Option (Fields × Nat) :=
-    if v < b.size && b[v]! == 123 then fieldsObject b (skipWs b (v + 1)) {} else none
-  let pair : Option (Nat × Nat × Nat) := do
-    unless v < b.size && b[v]! == 91 do none
-    let (#[a, c], j) ← numArray b (skipWs b (v + 1)) #[] | none
-    pure (a, c, j)
-  let exprItem (x : Expr) (f : Fields) (j : Nat) : Item × Nat :=
-    (.expr x (exprFields.filterMap f.get?), j)
-  if c == strCode then
-    let (f, j) ← obj
-    pure (.name (.str (← t.getName? (← f.get? 0)) (← f.str)), j)
-  else if c == numCode then
-    let (f, j) ← obj
-    pure (.name (.num (← t.getName? (← f.get? 0)) (← f.get? 1)), j)
-  else if c == succCode then
-    let (n, j) ← num
-    pure (.level (.succ (← t.getLevel? n)), j)
-  else if c == maxCode then
-    let (a, c, j) ← pair
-    pure (.level (.max (← t.getLevel? a) (← t.getLevel? c)), j)
-  else if c == imaxCode then
-    let (a, c, j) ← pair
-    pure (.level (.imax (← t.getLevel? a) (← t.getLevel? c)), j)
-  else if c == paramCode then
-    let (n, j) ← num
-    pure (.level (.param (← t.getName? n)), j)
-  else if c == bvarCode then
-    let (n, j) ← num
-    pure (.expr (.bvar n) [], j)
-  else if c == sortCode then
-    let (n, j) ← num
-    pure (.expr (.sort (← t.getLevel? n)) [], j)
-  else if c == constCode then
-    let (f, j) ← obj
-    pure (.expr (.const (← t.getName? (← f.get? 2)) (← (← f.us).toList.mapM t.getLevel?)) [], j)
-  else if c == appCode then
-    let (f, j) ← obj
-    pure (exprItem (.app (← t.getExpr? (← f.get? 3)) (← t.getExpr? (← f.get? 4))) f j)
-  else if c == lamCode then
-    let (f, j) ← obj
-    pure (exprItem (.lam (← t.getExpr? (← f.get? 5)) (← t.getExpr? (← f.get? 6))) f j)
-  else if c == forallCode then
-    let (f, j) ← obj
-    pure (exprItem (.forallE (← t.getExpr? (← f.get? 5)) (← t.getExpr? (← f.get? 6))) f j)
-  else if c == letCode then
-    let (f, j) ← obj
-    pure (exprItem (.letE (← t.getExpr? (← f.get? 5)) (← t.getExpr? (← f.get? 7))
-      (← t.getExpr? (← f.get? 6))) f j)
-  else if c == projCode then
-    let (f, j) ← obj
-    pure (exprItem (.proj (← t.getName? (← f.get? 10)) (← f.get? 8)
-      (← t.getExpr? (← f.get? 9))) f j)
-  else if c == mdataCode then
-    let (f, j) ← obj
-    pure (exprItem (← t.getExpr? (← f.get? 11)) f j)
-  else none
+def Tables.appItem (t : Tables) (f a : Nat) : Option Item := do
+  pure (.expr (.app (← t.getExpr? f) (← t.getExpr? a)) [f, a])
+
+def Tables.decode (t : Tables) (key : UInt64) : Payload → Option Item
+  | .num n => do
+    if key == code "succ" then return .level (.succ (← t.getLevel? n))
+    if key == code "param" then return .level (.param (← t.getName? n))
+    if key == code "bvar" then return .expr (.bvar n) []
+    if key == code "sort" then return .expr (.sort (← t.getLevel? n)) []
+    none
+  | .pair a b => do
+    let l₁ ← t.getLevel? a
+    let l₂ ← t.getLevel? b
+    if key == code "max" then return .level (.max l₁ l₂)
+    if key == code "imax" then return .level (.imax l₁ l₂)
+    none
+  | .text s => do
+    if key == code "natVal" then return .expr (.natLit (← s.toNat?)) []
+    if key == code "strVal" then return .expr (.stringLit s) []
+    none
+  | .obj f => do
+    if key == code "str" then return .name (.str (← t.getName? (← f.get? "pre")) (← f.str))
+    if key == code "num" then return .name (.num (← t.getName? (← f.get? "pre")) (← f.get? "i"))
+    if key == code "const" then
+      let name ← t.getName? (← f.get? "name")
+      return .expr (.const name (← (← f.us).toList.mapM t.getLevel?)) []
+    if key == code "app" then return ← t.appItem (← f.get? "fn") (← f.get? "arg")
+    if key == code "proj" then
+      let name ← t.getName? (← f.get? "typeName")
+      let e ← f.get? "struct"
+      return .expr (.proj name (← f.get? "idx") (← t.getExpr? e)) [e]
+    if key == code "mdata" then
+      let e ← f.get? "expr"
+      return .expr (← t.getExpr? e) [e]
+    let a ← f.get? "type"
+    let b ← f.get? "body"
+    let type ← t.getExpr? a
+    let body ← t.getExpr? b
+    if key == code "lam" then return .expr (.lam type body) [a, b]
+    if key == code "forallE" then return .expr (.forallE type body) [a, b]
+    if key == code "letE" then
+      let v ← f.get? "value"
+      return .expr (.letE type (← t.getExpr? v) body) [a, v, b]
+    none
 
 def idCodes : Array UInt64 := #["in", "il", "ie"].map code
 
 partial def fastItem (t : Tables) (b : ByteArray) (i : Nat) (id : Option (Nat × Nat))
     (item : Option Item) : Option (Nat × Nat × Item) := do
-  unless i < b.size && b[i]! == 34 do none
-  let (e, escaped) ← stringEnd b (i + 1) false
-  if escaped then none
-  let k := skipWs b (e + 1)
-  unless k < b.size && b[k]! == 58 do none
-  let v := skipWs b (k + 1)
+  let (key, v) ← keyAt b i
   let (id, item, j) ←
-    if let some tag := idCodes.idxOf? (keyCode b (i + 1) e) then do
+    if let some tag := idCodes.idxOf? key then do
       if id.isSome then none
       unless v < b.size && isDigit b[v]! do none
       let (n, j) := digits b v 0
       pure (some (tag, n), item, j)
     else do
       if item.isSome then none
-      let (x, j) ← fastPayload t b (i + 1) e v
-      pure (id, some x, j)
+      let (payload, j) ← fastPayload b v
+      pure (id, some (← t.decode key payload), j)
   let j := skipWs b j
   if j < b.size && b[j]! == 44 then fastItem t b (skipWs b (j + 1)) id item
   else if j < b.size && b[j]! == 125 && skipWs b (j + 1) = b.size then
@@ -610,7 +482,7 @@ partial def fastItem (t : Tables) (b : ByteArray) (i : Nat) (id : Option (Nat ×
 
 def fastLine (t : Tables) (b : ByteArray) : Option (Nat × Nat × Item) := do
   if let some (id, f, a) := compactApp? b then
-    return (2, id, .expr (.app (← t.getExpr? f) (← t.getExpr? a)) [f, a])
+    return (2, id, ← t.appItem f a)
   unless 0 < b.size && b[0]! == 123 do none
   fastItem t b (skipWs b 1) none none
 
@@ -626,16 +498,17 @@ def Tables.add (t : Tables) (lastUse : Array UInt32) (lineNo : Nat) :
 def parseLine (t : Tables) (lastUse : Array UInt32) (lineNo : Nat) (line : ByteArray) :
     Except String (Tables × Option Decl) := do
   if let some x := fastLine t line then return (← t.add lastUse lineNo x, none)
-  let j ← parseJson line
+  let some str := String.fromUTF8? line | throw "utf8"
+  let j ← Json.parse str
   let kvs ← j.getObj?
-  if kvs.contains "in" then pure (← parseName t j, none)
-  else if kvs.contains "il" then pure (← parseLevel t j, none)
-  else
-    let (t, d) ←
-      if kvs.contains "ie" then pure (← parseExpr t j, none)
-      else pure (t, ← parseDecl t j)
-    have ⟨names, levels, exprs⟩ := t
-    pure (⟨names, levels, evict exprs lastUse line lineNo⟩, d)
+  for (idKey, id) in kvs.toList do
+    if let some tag := idCodes.idxOf? (code idKey) then
+      let [(key, value)] := (kvs.erase idKey).toList | throw "payload"
+      let some item := (Payload.ofJson value).bind (t.decode (code key)) | throw key
+      return (← t.add lastUse lineNo (tag, ← id.getNat?, item), none)
+  let d ← parseDecl t j
+  have ⟨names, levels, exprs⟩ := t
+  pure (⟨names, levels, evict exprs lastUse line lineNo⟩, d)
 
 def declCodes : Array UInt64 :=
   #["def", "thm", "axiom", "opaque", "quot"].map code

@@ -67,6 +67,8 @@ structure RecField (nsorts : Nat) where
   indices : List Export.Expr
 
 structure CtorShape (nsorts : Nat) where
+  name : Name
+  order : FieldOrder
   ords : List OrdField
   recs : List (RecField nsorts)
   resultIndices : List Export.Expr
@@ -117,9 +119,9 @@ def classifyField (defs : Export.Definitions) (sortIdx? : Name → Option (Fin n
   return .inl { leanPos, type }
 
 def shapeCtor (defs : Export.Definitions) (sortIdx? : Name → Option (Fin nsorts)) (lps : List Name)
-    (nparams nindices : Nat) (s : Fin nsorts) (ctorType : Export.Expr) :
+    (nparams nindices : Nat) (s : Fin nsorts) (ctor : Export.Constructor) :
     Except Failure (CtorShape nsorts) := do
-  let (binders, codomain) := peelForalls ctorType
+  let (binders, codomain) := peelForalls ctor.type
   if binders.length < nparams then throw (.reject .arity)
   let fieldTypes := binders.drop nparams
   let fields ← fieldTypes.zipIdx.mapM fun (type, leanPos) =>
@@ -132,17 +134,16 @@ def shapeCtor (defs : Export.Definitions) (sortIdx? : Name → Option (Fin nsort
     else if !levelArgsOk lps us then throw (.reject .shape)
     else if !paramArgsOk nparams fieldTypes.length args then throw (.reject .shape)
     else if args.length != nparams + nindices then throw (.reject .arity)
-    else pure { ords, recs, resultIndices := args.drop nparams }
+    else
+      let order ← FieldOrder.ofPositions (ords.map (·.leanPos) ++ recs.map (·.leanPos)).toArray
+      pure { name := ctor.name, order, ords, recs, resultIndices := args.drop nparams }
   | _ => throw (.reject .shape)
 
-def metaOrderOf (shape : CtorShape nsorts) : List Nat :=
-  shape.ords.map (·.leanPos) ++ shape.recs.map (·.leanPos)
-
-def fieldScope (ords : List OrdField) (nparams leanPos target : Nat) : Scope target :=
+def fieldScope (order : FieldOrder) (nparams leanPos target : Nat) : Scope target :=
   fun k =>
     if k < leanPos then
       let q := leanPos - 1 - k
-      match ords.findFinIdx? fun field => field.leanPos == q with
+      match order.toMeta[q]? with
       | some o =>
         if h : nparams + o.val < target then some ⟨nparams + o.val, h⟩ else none
       | none => none
@@ -185,9 +186,20 @@ def indSigOfCached (nlevels nparams nsorts : Nat) (sd : Fin nsorts → SortData 
 structure BlockResult (P : IndSig → Type) where
   ι : IndSig
   pre : P ι
-  sortNames : List Name
-  ctorNames : List (List Name)
-  metaOrders : List (List (List Nat))
+  bindings : List (Name × Binding)
+
+def blockBindings (pos : Nat) (types : List Export.InductiveType)
+    (sd : Fin types.length → SortData types.length) : List (Name × Binding) :=
+  let orders := Array.ofFn fun s => ((sd s).shapes.map (·.order)).toArray
+  types.zipIdx.flatMap (fun (ty, s) =>
+    [(ty.name, .ind pos s), (ty.name.str "rec", .recr pos s orders)]) ++
+    (List.finRange types.length).flatMap fun s =>
+      (sd s).shapes.zipIdx.map fun (ctor, c) => (ctor.name, .ctor pos s c ctor.order)
+
+def blockFailure (types : List Export.InductiveType) : Failure → Failure
+  | .reject (.unknownName name) =>
+    if types.any (·.name == name) then .reject .positivity else .reject (.unknownName name)
+  | f => f
 
 variable (leanElim : Bool) (E : Env ζ) (table : Table) (lps : List Name) (project : Projector ζ)
 
@@ -206,11 +218,11 @@ def buildFrom {m : Nat} (base : Ctx ζ lps.length 0 m) (ρ : Scope m) :
     let t' ← translate leanElim E table lps project (base ++ Γ) (ρ.pushN rest.length) t
     pure (Γ.snoc t')
 
-def preRecField (nparams : Nat) (sd : Fin nsorts → SortData nsorts) (ords : List OrdField)
+def preRecField (nparams : Nat) (sd : Fin nsorts → SortData nsorts) (order : FieldOrder)
     (nfields : Nat) (Γ : Ctx ζ lps.length 0 (nparams + nfields)) (rf : RecField nsorts) :
     Except Failure (Metalean.RecField ζ (indSigOf lps.length nparams nsorts sd) nfields
       rf.bindersRev.length rf.target) := do
-  let ρ := fieldScope ords nparams rf.leanPos (nparams + nfields)
+  let ρ := fieldScope order nparams rf.leanPos (nparams + nfields)
   let telescope ← buildFrom leanElim E table lps project Γ ρ rf.bindersRev
   let is ← rf.indices.mapM (translate leanElim E table lps project (Γ ++ telescope) (ρ.pushN rf.bindersRev.length))
   pure ⟨telescope, ← tupleOf (sd rf.target).indicesRev.length is⟩
@@ -224,7 +236,7 @@ def ordinaryFields (nparams : Nat) (params : Ctx ζ lps.length 0 nparams)
     let Δ ← ordinaryFields nparams params shape count (by omega)
     let field := shape.ords[count]'(by omega)
     let t ← translate leanElim E table lps project (params ++ Δ)
-      (fieldScope shape.ords nparams field.leanPos (nparams + count)) field.type
+      (fieldScope shape.order nparams field.leanPos (nparams + count)) field.type
     pure (Δ.snoc t)
 
 def preCtorOf (nparams : Nat) (params : Ctx ζ lps.length 0 nparams)
@@ -239,10 +251,10 @@ def preCtorOf (nparams : Nat) (params : Ctx ζ lps.length 0 nparams)
         (shape.recs[r.val]'r.isLt).bindersRev.length
         (shape.recs[r.val]'r.isLt).target ←
     Fin.mapM fun r =>
-      preRecField leanElim E table lps project nparams sd shape.ords shape.ords.length (params ++ fields)
+      preRecField leanElim E table lps project nparams sd shape.order shape.ords.length (params ++ fields)
         (shape.recs[r.val]'r.isLt)
   let tis ← shape.resultIndices.mapM (translate leanElim E table lps project (params ++ fields)
-    (fieldScope shape.ords nparams (shape.ords.length + shape.recs.length) (nparams + shape.ords.length)))
+    (fieldScope shape.order nparams shape.order.size (nparams + shape.ords.length)))
   let targetIndices ← tupleOf (sd s).indicesRev.length tis
   pure { ordinary, recursive, targetIndices }
 
@@ -263,10 +275,9 @@ def shapeBlock (types : List Export.InductiveType) (ctors : List Export.Construc
     if types.any (·.levelParams != lps) then throw (.reject .shape)
     if ctors.any (·.levelParams != lps) then throw (.reject .shape)
     if types.any (·.numParams != first.numParams) then throw (.reject .arity)
-    let allCtorNames := types.flatMap (·.ctors)
-    if ctors.length != allCtorNames.length then throw (.reject .shape)
-    if allCtorNames.any fun cname => (ctors.find? (·.name == cname)).isNone then
-      throw (.reject .shape)
+    if ctors.length != (types.map (·.ctors.length)).sum then throw (.reject .shape)
+    let byName := Std.HashMap.ofList (ctors.map fun c => (c.name, c))
+    if byName.size != ctors.length then throw (.reject .duplicateName)
     let sortIdx? : Name → Option (Fin types.length) := fun nm =>
       types.findFinIdx? (·.name == nm)
     let (paramBindersRev, _) ← takeForallsRevWhnf defs first.type first.numParams
@@ -276,8 +287,8 @@ def shapeBlock (types : List Export.InductiveType) (ctors : List Export.Construc
       let (indicesRev, .sort level) ← takeForallsRevWhnf defs rest ty.numIndices
         | throw (.reject .shape)
       let shapes ← ty.ctors.mapM fun cname => do
-        let some c := ctors.find? (·.name == cname) | throw (.reject .shape)
-        shapeCtor defs sortIdx? lps paramBindersRev.length ty.numIndices s c.type
+        let some c := byName.get? cname | throw (.reject .shape)
+        shapeCtor defs sortIdx? lps paramBindersRev.length ty.numIndices s c
       pure ({ indicesRev, level, shapes } : SortData types.length)
     pure ⟨hpos, paramBindersRev, sd⟩
   else throw (.reject .shape)
@@ -299,9 +310,6 @@ def analyzeBlock (leanElim : Bool) (E : Env ζ) (table : Table) (project : Proje
   pure {
     ι := indSigOf lps.length paramBindersRev.length types.length sd
     pre := { params, indices, level, ctors := preCtors }
-    sortNames := types.map (·.name)
-    ctorNames := types.map (·.ctors)
-    metaOrders := List.ofFn fun s : Fin types.length =>
-      (sd s).shapes.map fun shape => metaOrderOf shape }
+    bindings := blockBindings ζ.length types sd }
 
 end Metalean.Frontend
