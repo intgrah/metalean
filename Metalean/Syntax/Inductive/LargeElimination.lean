@@ -30,6 +30,14 @@ structure Eligible (ctor : Ctor ζ ι s csig)
   recursive (f : Fin csig.nrecFields) :
     l = .zero
 
+instance Eligible.instDecidable (ctor : Ctor ζ ι s csig)
+    (l : Level ι.nlevels) : Decidable (ctor.Eligible l) :=
+  decidable_of_iff
+    ((∀ f, (ctor.ordinary f).level = .zero ∨
+      ∃ i, (ctor.targetIndices i).isVar = some (ι.nparams + f.val)) ∧
+    ∀ _ : Fin csig.nrecFields, l = .zero)
+    ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.ordinary, h.recursive⟩⟩
+
 @[simp] theorem eligible_map (ctor : Ctor ζ₁ ι s csig)
     (pre : ζ₁ ⟶ ζ₂) (l : Level ι.nlevels) :
     (ctor.map pre).Eligible l ↔ ctor.Eligible l := by
@@ -75,6 +83,21 @@ theorem nctors_eq_one (h : I.Subsingleton) {s : Fin ι.nsorts} (c : Fin (ι.ncto
   simp at h01
 
 end Subsingleton
+
+instance Subsingleton.instDecidable (I : Inductive ζ ι) : Decidable I.Subsingleton :=
+  decidable_of_iff
+    ((∀ s, ∀ c c' : Fin (ι.nctors s), c = c') ∧ ∀ s c, (I.ctors s c).Eligible I.level)
+    ⟨fun h => .intro h.1 h.2, fun h => ⟨h.unique, h.eligible⟩⟩
+
+instance LargeElim.instDecidable (I : Inductive ζ ι) : Decidable I.LargeElim := by
+  unfold LargeElim
+  infer_instance
+
+instance RecAllowed.instDecidable (I : Inductive ζ ι) {ℓ : Nat}
+    (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ) :
+    Decidable (I.RecAllowed ls l) := by
+  unfold Inductive.RecAllowed
+  infer_instance
 
 theorem RecAllowed.subsingleton {ls : Fin ι.nlevels → Level ℓ} {l : Level ℓ}
     (h : I.RecAllowed ls l) (hl : l.eval ν ≠ 0) (hI : I.level{ls}.eval ν = 0) :

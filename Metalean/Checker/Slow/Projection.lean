@@ -8,7 +8,6 @@ module
 public import Metalean.Checker.Slow.Whnf
 public import Metalean.Frontend.Translate
 public import Metalean.Syntax.Structure
-public import Metalean.Decide
 public import Metalean.Control
 
 @[expose] public section

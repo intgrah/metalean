@@ -32,6 +32,16 @@ structure IsStructure (I : Inductive ζ₁ ι)
 
 namespace IsStructure
 
+instance instDecidable (I : Inductive ζ₁ ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
+    Decidable (I.IsStructure s c) :=
+  decidable_of_iff
+    ((∀ other : Fin ι.nsorts, other = s) ∧ (∀ other : Fin (ι.nctors s), other = c) ∧
+      (∀ _ : Fin (ι.nindices s), False) ∧ (∀ _ : Fin (ι.ctors s c).nrecFields, False) ∧
+      I.LargeElim)
+    ⟨fun ⟨hs, hc, hi, hf, hl⟩ => ⟨hs, hc, ⟨hi⟩, ⟨hf⟩, hl⟩,
+      fun h => ⟨h.sort_unique, h.ctor_unique, h.no_indices.elim, h.no_recursive.elim,
+        h.largeElim⟩⟩
+
 variable {I : Inductive ζ₁ ι}
 
 theorem map (h : I.IsStructure s c) (pre : ζ₁ ⟶ ζ₂) :

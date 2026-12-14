@@ -7,7 +7,6 @@ module
 
 public import Metalean.Checker.Slow.Whnf
 public import Metalean.Checker.Slow.Eta
-public import Metalean.Decide
 public import Metalean.Control
 public import Metalean.Typing.Substitution
 public import Metalean.Typing.Telescope

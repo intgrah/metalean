@@ -57,7 +57,6 @@ public import Metalean.Control
 public import Metalean.Data.Fin
 public import Metalean.Data.List
 public import Metalean.Data.Tele
-public import Metalean.Decide
 public import Metalean.Domain
 public import Metalean.Export.Basic
 public import Metalean.Export.Driver

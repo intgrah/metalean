@@ -5,13 +5,14 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Decide
 public import Metalean.Control
 public import Metalean.Export.Normalize
 public import Metalean.Frontend.Failure
 public import Metalean.Frontend.Lookup
 public import Metalean.Frontend.Rename
 public import Metalean.Frontend.Table
+public import Metalean.Syntax.Quot
+public import Metalean.Syntax.Structure
 
 @[expose] public section
 

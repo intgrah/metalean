@@ -14,6 +14,10 @@ namespace Metalean
 
 abbrev Param ℓ := Fin ℓ
 
+instance {ℓ : Nat} (p : Param ℓ → Prop) [DecidablePred p] :
+    Decidable (∀ x, p x) :=
+  inferInstanceAs (Decidable (∀ x : Fin ℓ, p x))
+
 inductive RawLevel (ℓ : Nat) where
   | zero
   | succ (l : RawLevel ℓ)
