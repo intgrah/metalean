@@ -19,8 +19,8 @@ open ZFSet
 variable {ι : IndSig} {level : Nat}
 
 structure CtorCode.DomsIn (level : Nat) (code : CtorCode ι) : Prop where
-  ordinary : code.ordinary.DomsIn level
-  recursive : ∀ f, (code.recursive f).tele.DomsIn level
+  ordinary : ∀ γ, (code.ordinary γ).Bounded (U_ level)
+  recursive : ∀ f δ, ((code.recursive f).domains δ).Bounded (U_ level)
 
 theorem exists_block {codes : Codes.{u} ι}
     (hdoms : ∀ k, level = k + 1 → ∀ s c, (codes s c).DomsIn k) (γ : Slots ι.nparams) :
@@ -37,13 +37,9 @@ theorem exists_block {codes : Codes.{u} ι}
   | succ level =>
     specialize hdoms level rfl
     let Label := (s : Fin ι.nsorts) × (c : Fin (ι.nctors s)) ×
-      {δ // Reachable (· = γ) (codes s c).ordinary δ}
-    let Branch (a : Label) := (codes a.1 a.2.1).Branch a.2.2.val
+      Subtype ((codes s c).ordinary γ).Fits
+    let Branch (a : Label) := (codes a.1 a.2.1).Branch (Fin.append γ a.2.2.val)
     have hκ := Cardinal.inaccessible_isInaccessible.{u} level
-    have hbase {k : Nat} (δ : Slots.{u} k) :
-        Cardinal.mk {s // s = δ} < Cardinal.lift.{u + 1} (Cardinal.inaccessible.{u} level) := by
-      rw [Cardinal.mk_eq_one]
-      exact Cardinal.one_lt_aleph0.trans_le hκ.lift.isRegular.aleph0_le
     have htree : Cardinal.mk (WType Branch) <
         Cardinal.lift.{u + 1} (Cardinal.inaccessible.{u} level) := by
       apply hκ.lift.wType_lt
@@ -52,20 +48,20 @@ theorem exists_block {codes : Codes.{u} ι}
           (lt_of_lt_of_le (by simp) hκ.lift.isRegular.aleph0_le) fun s => ?_
         exact Cardinal.sum_lt_lift_of_isRegular hκ.lift.isRegular
           (lt_of_lt_of_le (by simp) hκ.lift.isRegular.aleph0_le)
-          fun c => Reachable.card_lt hκ (hdoms s c).ordinary (hbase γ)
+          fun c => Domains.card_lt hκ ((hdoms s c).ordinary γ)
       · intro a
         rw [Cardinal.mk_sigma]
         exact Cardinal.sum_lt_lift_of_isRegular hκ.lift.isRegular
           (lt_of_lt_of_le (by simp) hκ.lift.isRegular.aleph0_le)
-          fun f => Reachable.card_lt hκ ((hdoms a.1 a.2.1).recursive f) (hbase a.2.2.val)
+          fun f => Domains.card_lt hκ ((hdoms a.1 a.2.1).recursive f (Fin.append γ a.2.2.val))
     have : Small.{u} (WType Branch) :=
       Cardinal.small_of_lift_mk_le_lift (by rw [Cardinal.lift_id'.{u, u + 1}]; exact htree.le)
     let node (a : Label) (children : Branch a → ZFSet) :=
       let code := codes a.1 a.2.1
-      let δ := a.2.2.val
-      entryValue a.1 a.2.1 ((fun f : Fin code.nfields => δ (Fin.natAdd ι.nparams f)),
-        fun f : Fin code.nrecFields => (code.recursive f).tele.lam (fun ξ =>
-          if h : Reachable (· = δ) (code.recursive f).tele ξ then children ⟨f, ξ, h⟩ else ∅) δ)
+      let δ := Fin.append γ a.2.2.val
+      entryValue a.1 a.2.1 (a.2.2.val, fun f : Fin code.nrecFields =>
+        let D := (code.recursive f).domains δ
+        D.fold Aczel.lam fun xs => if h : D.Fits xs then children ⟨f, xs, h⟩ else ∅)
     let value : WType Branch → ZFSet := WType.elim _ fun p => node p.1 p.2
     have hsmall : range value ∈ U_ level := by
       refine range_mem_type ?_ fun t => ?_
@@ -76,8 +72,8 @@ theorem exists_block {codes : Codes.{u} ι}
         rw [show value (.mk a children) = node a (fun p => value (children p)) from rfl]
         refine pair_mem_type (pair_mem_type (numeral_mem_type level _) (numeral_mem_type level _))
           (pair_mem_type (encode_mem_type fun f => ?_) (encode_mem_type fun f => ?_))
-        · exact Reachable.mem_type_of_domsIn a.2.2.property (hdoms a.1 a.2.1).ordinary _ (by simp)
-        · refine SemTele.lam_mem_type ((hdoms a.1 a.2.1).recursive f) fun δ hδ => ?_
+        · exact a.2.2.property.mem_type ((hdoms a.1 a.2.1).ordinary γ) f
+        · refine Domains.lam_mem_type ((hdoms a.1 a.2.1).recursive f _) fun δ hδ => ?_
           rw [dite_eq_left hδ]
           exact ih ⟨f, δ, hδ⟩
     refine ⟨fun key => (range value).sep (Generated codes (level + 1) γ key),
@@ -90,9 +86,9 @@ theorem exists_block {codes : Codes.{u} ι}
       refine mem_range.mpr ⟨.mk a children, ?_⟩
       change node a (fun p => value (children p)) = _
       apply congrArg (entryValue s c)
-      refine Prod.ext (funext (Fin.append_right γ args.1)) (funext fun f => ?_)
+      refine Prod.ext rfl (funext fun f => ?_)
       refine Eq.trans ?_ (ha.canonical f)
-      apply SemTele.fold_congr _ Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
+      apply Domains.fold_congr Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
       intro δ hδ
       rw [dite_eq_left hδ]
       exact (mem_range.mp (ih ⟨f, δ, hδ⟩)).choose_spec

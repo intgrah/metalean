@@ -44,27 +44,27 @@ noncomputable abbrev codeOf (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     CtorCode ι where
   nfields := (ι.ctors s c).nfields
   nrecFields := (ι.ctors s c).nrecFields
-  ordinary := Ctx.interpret model.atoms ![] I.params{ls} (I.ctors s c).ordinaryTele{ls}
+  ordinary := Ctx.domains model.atoms ![] I.params{ls} (I.ctors s c).ordinaryTele{ls}
   recursive f := RecField.code model.atoms ls (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})
     ((I.ctors s c).recursive f)
   target γ := ⟨s, model.targetValues s c γ⟩
 
 theorem targetReachable (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (γ : Slots (ι.nparams + (ι.ctors s c).nfields))
-    (hγ : Reachable (fun ps => model.atoms[![]] ⊨ ps : I.params{ls})
-      (model.codeOf s c).ordinary γ) :
-    Reachable (fun ps => model.atoms[![]] ⊨ ps : I.params{ls})
-      (Ctx.interpret model.atoms ![] I.params{ls} (I.indices s){ls})
-      (Fin.append (fun p => γ (p.castAdd (ι.ctors s c).nfields)) (model.targetValues s c γ)) := by
-  apply Ctx.reachable_append _ _ (Reachable.base hγ)
+    {ps : Slots ι.nparams} {values : Slots (ι.ctors s c).nfields}
+    (hp : model.atoms[![]] ⊨ ps : I.params{ls})
+    (hδ : model.atoms[![]] ⊨ Fin.append ps values :
+      (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})) :
+    (Ctx.domains model.atoms ![] I.params{ls} (I.indices s){ls} ps).Fits
+      (model.targetValues s c (Fin.append ps values)) := by
   intro i
   have ht := ((model.wf.ctors s c).targetIndices i).instLevel ls
   rw [Ctx.instL_append] at ht
-  have h := (model.sound ht γ
-    (Reachable.semCtx (Δ := (I.ctors s c).ordinaryTele{ls}) hγ)).mem
+  have h := (model.sound ht _ hδ).mem
+  simp only [Ctx.domains, ite_eq_left hp]
   rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, ← Ctx.proj_eq_entry]
-  simpa! [Inductive.indexType, Expr.denote_subst, Fin.append_comp, Expr.denote,
-    targetValues, Fin.castAdd, Fin.castLE, -Expr.denote_instL] using h
+  simpa! [Inductive.indexType, Expr.denote_subst, Fin.append_comp, Expr.denote, targetValues,
+    show (fun i : Fin ι.nparams => Fin.append ps values ⟨i.val, by omega⟩) = ps from
+      funext (Fin.append_left ps values), -Expr.denote_instL] using h
 
 theorem domsIn (k : Nat) (hk : I.level{ls}.eval ![] = k + 1)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : (model.codeOf s c).DomsIn k := by
@@ -109,27 +109,22 @@ theorem fibre_cases {s : Fin ι.nsorts} {vps : Slots ι.nparams} {vis : Slots (�
   | ctor ha hc =>
     exact ⟨_, _, ha.valid (fun p => model.mem_block.mpr (hc p)), rfl, rfl⟩
 
-theorem ordinarySemCtx {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {ps : Slots ι.nparams}
-    (hp : model.atoms[![]] ⊨ ps : I.params{ls}) {δ : Slots (ι.nparams + (ι.ctors s c).nfields)}
-    (hδ : Reachable (· = ps) (model.codeOf s c).ordinary δ) :
-    model.atoms[![]] ⊨ δ : (I.params ++ (I.ctors s c).ordinaryTele){ls} :=
-  Ctx.instL_append .. ▸ Reachable.semCtx (Δ := (I.ctors s c).ordinaryTele{ls})
-    (Reachable.mono hδ fun _ h => h ▸ hp)
-
 theorem ordinary_eq_proof
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (vps : Slots ι.nparams)
     (hps : model.atoms[![]] ⊨ vps : I.params{ls})
-    (slots : Slots (ι.nparams + (ι.ctors s c).nfields))
-    (hslots : Reachable (· = vps) (model.codeOf s c).ordinary slots)
+    (values : Slots (ι.ctors s c).nfields)
+    (hslots : ((model.codeOf s c).ordinary vps).Fits values)
     (f : Fin (ι.ctors s c).nfields)
     (hzero : ((I.ctors s c).ordinary f).level{ls}.eval ![] = 0) :
-    slots (Fin.natAdd ι.nparams f) = proof := by
-  have hrealises := model.ordinarySemCtx (s := s) (c := c) hps hslots
+    values f = proof := by
+  have hrealises := hps.append (Δ := (I.ctors s c).ordinaryTele{ls}) hslots
+  rw [← Ctx.instL_append] at hrealises
   have hsorted := (model.sound
-    (((model.wf.ctors s c).ordinaryTele_get f).instLevel ls) slots hrealises).mem
+    (((model.wf.ctors s c).ordinaryTele_get f).instLevel ls) _ hrealises).mem
   have hslot := hrealises (Fin.natAdd ι.nparams f)
   simp only [Ctx.get_instL, Expr.inst_sort, Expr.denote] at hsorted hslot
   rw [hzero] at hsorted
+  rw [Fin.append_right] at hslot
   exact mem_verum.mp (eq_verum_of_mem hsorted hslot ▸ hslot)
 
 theorem large_ordinary_eq
@@ -138,8 +133,8 @@ theorem large_ordinary_eq
     (vps : Slots ι.nparams)
     (hps : model.atoms[![]] ⊨ vps : I.params{ls})
     {values₁ values₂ : Slots (ι.ctors s c).nfields}
-    (h₁ : Reachable (· = vps) (model.codeOf s c).ordinary (Fin.append vps values₁))
-    (h₂ : Reachable (· = vps) (model.codeOf s c).ordinary (Fin.append vps values₂))
+    (h₁ : ((model.codeOf s c).ordinary vps).Fits values₁)
+    (h₂ : ((model.codeOf s c).ordinary vps).Fits values₂)
     (htarget : model.targetValues s c (Fin.append vps values₁) =
       model.targetValues s c (Fin.append vps values₂)) :
     values₁ = values₂ := by
@@ -147,7 +142,7 @@ theorem large_ordinary_eq
   cases heligible.ordinary f with
   | inl hzero =>
     have hz : ((I.ctors s c).ordinary f).level{ls}.eval ![] = 0 := by simp [hzero]
-    simpa using (model.ordinary_eq_proof s c vps hps _ h₁ f hz).trans
+    exact (model.ordinary_eq_proof s c vps hps _ h₁ f hz).trans
       (model.ordinary_eq_proof s c vps hps _ h₂ f hz).symm
   | inr hindex =>
     have ⟨index, hindex⟩ := hindex
@@ -177,9 +172,10 @@ theorem node_injective {ps : Slots ι.nparams} (hp : model.atoms[![]] ⊨ ps : I
       have hf := ha₂.recursive f
       rw [← ho] at hf
       refine eq_of_mem_truth ?_ (ha₁.recursive f) hf
-      apply SemTele.pi_mem_truth
-      intro δ
-      have ht := model.fibre_mem_sort ps (((model.codeOf s₁ c₁).recursive f).index δ)
+      apply Domains.pi_mem_truth
+      intro xs
+      have ht := model.fibre_mem_sort ps
+        (((model.codeOf s₁ c₁).recursive f).index (Fin.append ps args₁.1) xs)
       rw [hz] at ht
       exact ht
     cases Prod.ext ho hr
@@ -201,8 +197,7 @@ variable {n : Nat} {ζ₂ : Sigs} {E₂ : Env ζ₂}
 variable (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs model.atoms ε₂)
   (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.block vps ⟨s, vis⟩)
   (hparamReach : model.atoms[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls})
-  (hfieldsReach : Reachable (· = (ε₂[γ]⟦ps ·⟧)) (model.codeOf s c).ordinary
-    (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧)))
+  (hfieldsReach : ((model.codeOf s c).ordinary (ε₂[γ]⟦ps ·⟧)).Fits (ε₂[γ]⟦fds ·⟧))
 
 include hatoms in
 theorem paramsReachable {ps₂ : Fin ι.nparams → Expr ζ₂ 0 n}
@@ -221,11 +216,9 @@ theorem fieldSlotsReachable
       ((((I.map pre.sigs).ctors s c).ordinary f).type{ls}).subst
         (Fin.append ps fun previous : Fin f.val =>
           fds (previous.castLE f.isLt.le))) :
-    Reachable (· = (ε₂[γ]⟦ps ·⟧)) (model.codeOf s c).ordinary
-      (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧)) := by
-  apply Reachable.fixed_append
-  apply Ctx.reachable_append (I.ctors s c).ordinaryTele{ls} _ hparamReach
+    ((model.codeOf s c).ordinary (ε₂[γ]⟦ps ·⟧)).Fits (ε₂[γ]⟦fds ·⟧) := by
   intro f
+  simp only [codeOf, Ctx.domains, ite_eq_left hparamReach]
   rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctx.entry_ofEntries, ← Expr.denote_map pre.sigs hatoms,
     Expr.map_instL]
   have hf := (hfields f).mem
@@ -245,8 +238,7 @@ theorem ctorValid
     pre hatoms
     (block := model.block)
     (σ := Fin.append ps fds) γ (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧))
-    (Reachable.semCtx (Δ := (I.ctors s c).ordinaryTele{ls})
-      (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach))
+    (hparamReach.append (Δ := (I.ctors s c).ordinaryTele{ls}) hfieldsReach)
     (Fin.append_comp ps fds fun e => ε₂[γ]⟦e⟧) (hsorts _)
   simp only [Fin.append_left] at hdomain
   have hmem := (hrecFields f).mem

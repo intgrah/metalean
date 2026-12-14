@@ -107,12 +107,11 @@ theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
     · rw [hb] at ihps ihms ihmins hallowed
       simp only [Expr.denote, Expr.denote_apps, hrecr]
       have hp := model.paramsReachable pre hatoms fun p => ihps p γ hρ
-      have hstep := model.stepSound pre hatoms hsorts hctors γ l
-        ((I.recAllowed_map pre.sigs ls l).mp hallowed) ps ms mins hp
-        (fun i => (ihms i γ hρ).mem) (fun i j => (ihmins i j γ hρ).mem)
       have hm := (ihmaj γ hρ).mem
       simp only [Expr.denote, hsorts] at hm
-      exact hstep.mem hm
+      exact model.run_mem pre hatoms hsorts hctors γ l
+        ((I.recAllowed_map pre.sigs ls l).mp hallowed) ps ms mins hp
+        (fun i => (ihms i γ hρ).mem) (fun i j => (ihmins i j γ hρ).mem) hm
   | @quotDF _ _ η _ _ _ _ _ _ _ ihα ihr =>
     have h := m.quotientRules η
     have hα := ihα γ hρ
@@ -169,9 +168,9 @@ theorem Env.Model.soundness {E : Env ζ} (m : Env.Model.{u} E) :
     simp only [Expr.denote, h.quotMkAtom, h.liftAtom]
     exact quotientLiftResult_mk (h.separates _) hα.mem hβ.mem
       (by simpa! using hf.mem) hp ha.mem
-  | iota hallowed _ _ _ _ _ _ _ _ ihps ihms ihmins ihfields ihrecFields _ ihlhs _ =>
-    exact ⟨(m.inductiveModel _ _).iota hallowed (fun p => ihps p γ hρ) (fun s => ihms s γ hρ)
-      (fun s c => ihmins s c γ hρ) (fun f => ihfields f γ hρ) (fun f => ihrecFields f γ hρ),
+  | iota hallowed _ _ _ _ _ _ _ _ ihps _ _ ihfields ihrecFields iht ihlhs ihrhs =>
+    exact ⟨(m.inductiveModel _ _).iota hallowed (fun p => ihps p γ hρ)
+      (fun f => ihfields f γ hρ) (fun f => ihrecFields f γ hρ) (iht γ hρ).mem (ihrhs γ hρ).mem,
       (ihlhs γ hρ).mem⟩
   | etaStruct h _ _ _ ihps ihmaj _ =>
     have heq := (m.inductiveModel _ _).etaStruct h (fun p => ihps p γ hρ) (ihmaj γ hρ)

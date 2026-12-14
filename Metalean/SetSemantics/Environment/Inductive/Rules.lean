@@ -59,16 +59,17 @@ theorem Inductive.Sound.invert {E : Env ζ} {ε : Atom ζ 0 → ZFSet.{u}}
       (∀ i, δ (i.castAdd (ι.ctors s c).nfields) = ps i) ∧
       (ε[![]] ⊨ δ : (I.params ++ (I.ctors s c).ordinaryTele){ls}) ∧
       ∀ i, ε[δ]⟦((I.ctors s c).targetIndices i){ls}⟧ = is i := by
-  have .intro pre model hε hblock hs _ _ := h
+  have .intro (I := I₀) pre model hε hblock hs _ _ := h
   obtain rfl := hb.symm.trans hblock
   have hp := hps
   simp only [Inductive.map, ← Ctx.map_instL, SemCtx, Ctx.get_map, Expr.denote_map pre.sigs hε] at hp
   rw [hs] at ha
   have ⟨c, args, hargs, hv, _⟩ := model.fibre_cases (s := s) ha
-  have hf := hargs.ordinary
+  have hf := SemCtx.append (Δ := (I₀.ctors s c).ordinaryTele{ls}) hp hargs.ordinary
+  rw [← Ctx.instL_append] at hf
   refine ⟨c, Fin.append ps args.1, Fin.append_left ps args.1, ?_, ?_⟩
   · intro v
-    have hfield := model.ordinarySemCtx (s := s) (c := c) hp hf v
+    have hfield := hf v
     rw [← Expr.denote_map pre.sigs hε, ← Ctx.get_map] at hfield
     simpa [Inductive.map, Ctor.map, Field.map] using hfield
   · intro i
@@ -109,53 +110,52 @@ theorem Inductive.Sound.iota (h : Inductive.Sound E₂ ε₂ η ls)
     {l ps ms mins s c fds recFds} :
     (E₂.get η).block.RecAllowed ls l →
     (∀ p, ε₂[γ] ⊨ ps p ≡ ps p : (E₂.get η).block.paramType ls ps p) →
-    (∀ s, ε₂[γ] ⊨ ms s ≡ ms s : (E₂.get η).block.motiveType η ls ps l s) →
-    (∀ s c, ε₂[γ] ⊨ mins s c ≡ mins s c : (E₂.get η).block.caseFnType η ls ps ms s c) →
     (∀ f, ε₂[γ] ⊨ fds f ≡ fds f : ((E₂.get η).block.ctors s c).ordinaryFieldExpr ls ps fds f) →
     (∀ f, ε₂[γ] ⊨ recFds f ≡ recFds f :
       ((E₂.get η).block.ctors s c).recursiveFieldExpr η ls ps fds f) →
+    ε₂[γ]⟦(E₂.get η).block.iotaType η ls ps ms s c fds recFds⟧ ∈ S_ (l.eval ![]) →
+    ε₂[γ]⟦(E₂.get η).block.iotaRhs η ls l ps ms mins s c fds recFds⟧ ∈
+      ε₂[γ]⟦(E₂.get η).block.iotaType η ls ps ms s c fds recFds⟧ →
     ε₂[γ]⟦(E₂.get η).block.iotaLhs η ls l ps ms mins s c fds recFds⟧ =
       ε₂[γ]⟦(E₂.get η).block.iotaRhs η ls l ps ms mins s c fds recFds⟧ := by
   have .intro (I := I) pre model hatoms hb hsorts hctors hrecr := h
   rw [hb]
-  intro hallowed hps hms hmins hfields hrecFields
+  intro hallowed hps hfields hrecFields htype hrhs
   let vps := (ε₂[γ]⟦ps ·⟧)
   have hparamReach := model.paramsReachable pre hatoms hps
   let vfds : Fin (ι.ctors s c).nfields → ZFSet := (ε₂[γ]⟦fds ·⟧)
   let vrecFds := (ε₂[γ]⟦recFds ·⟧)
   have hfieldsReach := model.fieldSlotsReachable pre hatoms hparamReach hfields
   let run := model.run l vps (ε₂[γ]⟦mins · ·⟧)
-  have hstep := model.stepSound pre hatoms hsorts hctors γ l
-    ((I.recAllowed_map pre.sigs ls l).mp hallowed) ps ms mins hparamReach
-    (fun i => (hms i).mem) (fun i j => (hmins i j).mem)
   have ha := model.ctorValid pre hatoms hsorts hparamReach hfieldsReach hrecFields
   have ht := funext (model.targetIndexDenotes pre hatoms
     (s := s) (c := c) (γ := γ) (ps := ps) (fds := fds))
   rw [Inductive.iotaLhs, Expr.denote, hrecr, Expr.denote, hctors, ht]
-  refine (hstep.iota ha).trans ?_
+  have he := model.run_eq (l := l) (ε₂[γ]⟦mins · ·⟧) hparamReach
+    ((I.recAllowed_map pre.sigs ls l).mp hallowed).subsingleton ha
+  refine he.trans (Eq.trans (congrArg (propVal _) ?_) (propVal_eq_self_of_mem htype hrhs))
   let fieldSlots := Fin.append vps vfds
   have hih (f) : ε₂[γ]⟦(I.map pre.sigs).iotaIHs η ls l ps ms mins
         s c fds recFds f⟧ =
       ((model.codeOf s c).recursive f).recMap run fieldSlots (vrecFds f) := by
     let recFd := (I.ctors s c).recursive f
     let code := (model.codeOf s c).recursive f
-    have hfields := Reachable.semCtx (Δ := (I.ctors s c).ordinaryTele{ls})
-      (Reachable.mono hfieldsReach fun _ h => h ▸ hparamReach)
+    have hfields := hparamReach.append (Δ := (I.ctors s c).ordinaryTele{ls}) hfieldsReach
     have hσ : (ε₂[γ]⟦Fin.append ps fds ·⟧) = fieldSlots :=
       Fin.append_comp ps fds fun e => ε₂[γ]⟦e⟧
     have hden := Ctx.denotes_fold_subst recFd.tele ls hatoms
-      Expr.lam Aczel.lam (fun _ _ _ => rfl) (fun _ _ _ h => Aczel.lam_congr h)
+      Expr.lam Aczel.lam (fun _ _ _ => rfl)
       (Fin.append ps fds) γ fieldSlots hfields hσ
       (e := .recr η ((ι.ctors s c).recursiveTarget f) ls l
         (fun p => (ps p).wkN code.arity) (fun s => (ms s).wkN code.arity)
         (fun s c => (mins s c).wkN code.arity)
         ((recFd.map pre.sigs).instantiatedIndices ls (Fin.append ps fds))
         ((recFds f).applyBound code.arity))
-      (leaf := fun final => run (code.index final) (SemTele.app code.tele final (vrecFds f)))
-      (fun values _ => by
+      (leaf := fun xs => run (code.index fieldSlots xs) (Aczel.apps (vrecFds f) xs))
+      (fun values => by
         have hindices := recFd.instantiatedIndices_denote (ls := ls) pre hatoms hσ values
-        simp [Expr.denote, hindices, hrecr, code, run, vps, vrecFds, RecField.code,
-          SemTele.app_eq_apps, -Expr.denote_instL]
+        simp [Expr.denote, hindices, hrecr, code, run, vps, vrecFds, fieldSlots, vfds,
+          -Expr.denote_instL]
         rfl)
     exact hden
   simp [Inductive.iotaRhs, CtorCode.applyMinor, hih]
@@ -196,20 +196,18 @@ theorem Inductive.Sound.etaStruct (h : Inductive.Sound E₂ ε₂ η ls) {s c ps
     refine hiota.trans ?_
     by_cases hl : l.eval ![] = 0
     · rw [hl, propVal_zero]
-      simpa [vfds] using (model.ordinary_eq_proof s c vps hp _ ha.ordinary f hl).symm
+      exact (model.ordinary_eq_proof s c vps hp _ ha.ordinary f hl).symm
     rw [propVal_of_ne_zero hl]
     change Aczel.apps ε₂[γ]⟦hstruct.projectionCases η ls ps f mot s c⟧ vfds = _
     rw [hstruct.projectionCases_self]
     have hden := Ctx.denotes_fold_subst (I.ctors s c).ordinaryTele ls hatoms
-      Expr.lam Aczel.lam (fun _ _ _ => rfl)
-      (fun _ _ _ h => Aczel.lam_congr h) ps γ vps (model.paramsReachable pre hatoms hps) rfl
+      Expr.lam Aczel.lam (fun _ _ _ => rfl) ps γ vps hp rfl
       (e := Expr.boundVars n (ι.ctors s c).nfields 0 f)
-      (leaf := fun δ => δ (Fin.natAdd ι.nparams f))
-      (fun values _ => by simp [Expr.boundVars, Expr.denote])
+      (leaf := fun values => values f)
+      (fun values => by simp [Expr.boundVars, Expr.denote])
     rw [Ctor.ordinaryTele, Ctor.ordinaryTeleAux_map] at hden
     refine (congrArg (fun fn => Aczel.apps fn vfds) hden).trans ?_
-    simpa [SemTele.app_eq_apps, SemTele.lam, vfds] using
-      (Reachable.app_lam (leaf := fun δ => δ (Fin.natAdd ι.nparams f)) ha.ordinary)
+    exact ha.ordinary.apps_lam (leaf := fun values => values f)
   rw [funext hfields, ← he, propVal_of_ne_zero hlevel, propVal_of_ne_zero hlevel]
   exact congrArg (entryValue s c)
     (Prod.ext rfl (funext hstruct.no_recursive.elim))
