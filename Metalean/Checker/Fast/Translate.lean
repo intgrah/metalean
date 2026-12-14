@@ -759,7 +759,7 @@ def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constr
   let level := levels ⟨0, hpos⟩
   let some rawLevels := Fin.mapM fun s : Fin types.length => (levels s).toRaw lps.length
     | throw (.reject .unknownLevelParam)
-  if ∃ s, (rawLevels s).normalize ≠ (rawLevels ⟨0, hpos⟩).normalize then throw (.reject .shape)
+  if ∃ s, ¬rawLevels s ≈ rawLevels ⟨0, hpos⟩ then throw (.reject .shape)
   let nparams := paramBindersRev.length
   let ⟨params, hparamsSize, hparamsWF⟩ ← buildFrom leanElim F table lps hints accel #[] Scope.empty
     paramBindersRev

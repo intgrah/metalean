@@ -51,11 +51,6 @@ def isDefEqLevel (ℓ : Nat) (l₁ l₂ : FLevel) : Except Failure (PLift (Level
     return ⟨fun h₁ h₂ => by subst h; rw [h₁.unique h₂]⟩
   let ⟨l₁', h₁⟩ ← checkLevel ℓ l₁
   let ⟨l₂', h₂⟩ ← checkLevel ℓ l₂
-  if hn : l₁'.normalize = l₂'.normalize then
-    return ⟨fun h₁' h₂' => by
-      rw [← h₁.unique h₁', ← h₂.unique h₂']
-      exact Quotient.sound
-        ((RawLevel.normalize_equiv l₁').symm.trans (hn ▸ RawLevel.normalize_equiv l₂'))⟩
   let ⟨heq⟩ ← guardProofOr ((⟦l₁'⟧ : Level ℓ) = ⟦l₂'⟧) (.reject .notDefEq)
   pure ⟨fun h₁' h₂' => by rw [h₁.unique h₁', h₂.unique h₂'] at heq; exact heq⟩
 end Metalean.Checker.Fast
