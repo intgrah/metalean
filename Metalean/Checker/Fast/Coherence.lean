@@ -49,7 +49,144 @@ theorem SubstRel.extend {n m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ₁ σ₂ : Subst �
     rw [Subst.extend_last, Subst.extend_last]
     exact .inr ⟨_, hv⟩
 
-set_option linter.longDeclaration.maxLines 250 in
+section
+
+variable {n : Nat} {Γ : Ctx ζ ℓ 0 n}
+
+def EqWhenTyped (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a b : Expr ζ ℓ n) : Prop :=
+  ∀ ⦃t₁ t₂⦄, E[Γ] ⊢ a : t₁ → E[Γ] ⊢ b : t₂ → E[Γ] ⊢ a ≡ b : t₁
+
+namespace EqWhenTyped
+
+theorem extend {a₁ a₂ b₁ b₂ t₁ t₂ : Expr ζ ℓ n} :
+    EqWhenTyped E Γ a₂ b₂ →
+    E[Γ] ⊢ a₁ ≡ a₂ : t₁ →
+    E[Γ] ⊢ b₁ ≡ b₂ : t₂ →
+    E[Γ] ⊢ a₁ ≡ b₂ : t₁ :=
+  fun h ha hb => ha.trans (h ha.right hb.right)
+
+variable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+include hE hΓ
+
+theorem app {f₁ f₂ a₁ a₂ : Expr ζ ℓ n} :
+    EqWhenTyped E Γ f₁ f₂ →
+    EqWhenTyped E Γ a₁ a₂ →
+    EqWhenTyped E Γ (.app f₁ a₁) (.app f₂ a₂) := by
+  intro hf ha _ _ he₁ he₂
+  have ⟨_, _, hf₁, ha₁, hty⟩ := he₁.app_inv
+  have ⟨_, _, hf₂, ha₂, _⟩ := he₂.app_inv
+  have hfg := hf hf₁ hf₂
+  have ⟨hdom, _⟩ := TypeEq.forallE_inj hE hΓ (Defeq.uniqTy hE hΓ hfg.right hf₂)
+  exact hty.symm.conv (hfg.app (ha ha₁ (hdom.symm.conv ha₂)))
+
+section
+
+variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
+  {ls : Fin ι.nlevels → Level ℓ} {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n}
+  {is₁ is₂ : Fin (ι.nindices s) → Expr ζ ℓ n}
+
+theorem ind :
+    (∀ p, EqWhenTyped E Γ (ps₁ p) (ps₂ p)) →
+    (∀ i, EqWhenTyped E Γ (is₁ i) (is₂ i)) →
+    EqWhenTyped E Γ (.ind η s ls ps₁ is₁) (.ind η s ls ps₂ is₂) := by
+  intro hp hi _ _ he₁ he₂
+  have .ind _ hp₁ hi₁ := he₁.generation
+  have .ind _ hp₂ hi₂ := he₂.generation
+  have h := Defeq.indDF (fun p => (hp p).extend (hp₁ p) (hp₂ p))
+    (fun i => (hi i).extend (hi₁ i) (hi₂ i))
+  exact Defeq.retype hE hΓ ((Defeq.indDF hp₁ hi₁).symm.trans h) he₁
+
+theorem ctor {c : Fin (ι.nctors s)}
+    {fs₁ fs₂ : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
+    {rs₁ rs₂ : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n} :
+    (∀ p, EqWhenTyped E Γ (ps₁ p) (ps₂ p)) →
+    (∀ f, EqWhenTyped E Γ (fs₁ f) (fs₂ f)) →
+    (∀ r, EqWhenTyped E Γ (rs₁ r) (rs₂ r)) →
+    EqWhenTyped E Γ (.ctor η s c ls ps₁ fs₁ rs₁) (.ctor η s c ls ps₂ fs₂ rs₂) := by
+  intro hp hf hr _ _ he₁ he₂
+  have hB := (hE.entryWF η).block
+  have .ctor _ hp₁ hf₁ hr₁ _ := he₁.generation
+  have .ctor _ hp₂ hf₂ hr₂ _ := he₂.generation
+  have h := Defeq.ctor_congr hB (fun p => (hp p).extend (hp₁ p) (hp₂ p))
+    (fun f => (hf f).extend (hf₁ f) (hf₂ f)) (fun r => (hr r).extend (hr₁ r) (hr₂ r))
+  exact Defeq.retype hE hΓ ((Defeq.ctor_congr hB hp₁ hf₁ hr₁).symm.trans h) he₁
+
+theorem recr {l : Level ℓ} {ms₁ ms₂ : Fin ι.nsorts → Expr ζ ℓ n}
+    {mins₁ mins₂ : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
+    {maj₁ maj₂ : Expr ζ ℓ n} :
+    (∀ p, EqWhenTyped E Γ (ps₁ p) (ps₂ p)) →
+    (∀ t, EqWhenTyped E Γ (ms₁ t) (ms₂ t)) →
+    (∀ t c, EqWhenTyped E Γ (mins₁ t c) (mins₂ t c)) →
+    (∀ i, EqWhenTyped E Γ (is₁ i) (is₂ i)) →
+    EqWhenTyped E Γ maj₁ maj₂ →
+    EqWhenTyped E Γ (.recr η s ls l ps₁ ms₁ mins₁ is₁ maj₁)
+      (.recr η s ls l ps₂ ms₂ mins₂ is₂ maj₂) := by
+  intro hp hm hc hi ha _ _ he₁ he₂
+  have .recr _ hallowed hp₁ hm₁ hc₁ hi₁ ha₁ hres := he₁.generation
+  have .recr _ _ hp₂ hm₂ hc₂ hi₂ ha₂ _ := he₂.generation
+  have hleft := Defeq.recrDF hallowed hp₁ hm₁ hc₁ hi₁ ha₁ hres
+  have hright := Defeq.recr hallowed (fun p => (hp p).extend (hp₁ p) (hp₂ p))
+    (fun t => (hm t).extend (hm₁ t) (hm₂ t))
+    (fun t c => (hc t c).extend (hc₁ t c) (hc₂ t c))
+    (fun i => (hi i).extend (hi₁ i) (hi₂ i)) (ha.extend ha₁ ha₂)
+  exact Defeq.retype hE hΓ (hleft.symm.trans hright) he₁
+
+end
+
+variable {η : Head ζ .quot} {l l₁ l₂ : Level ℓ}
+  {α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ a₁ a₂ : Expr ζ ℓ n}
+
+theorem quot :
+    EqWhenTyped E Γ α₁ α₂ → EqWhenTyped E Γ r₁ r₂ →
+    EqWhenTyped E Γ (.quot η l α₁ r₁) (.quot η l α₂ r₂) := by
+  intro hα hr _ _ he₁ he₂
+  have ⟨hα₁, hr₁⟩ := he₁.quot_formation_inv
+  have ⟨hα₂, hr₂⟩ := he₂.quot_formation_inv
+  exact Defeq.retype hE hΓ (.quotDF (hα hα₁ hα₂) (hr hr₁ hr₂)) he₁
+
+theorem quotMk :
+    EqWhenTyped E Γ α₁ α₂ → EqWhenTyped E Γ r₁ r₂ → EqWhenTyped E Γ a₁ a₂ →
+    EqWhenTyped E Γ (.quotMk η l α₁ r₁ a₁) (.quotMk η l α₂ r₂ a₂) := by
+  intro hα hr ha _ _ he₁ he₂
+  have .quotMk _ hα₁ hr₁ ha₁ := he₁.generation
+  have .quotMk _ hα₂ hr₂ ha₂ := he₂.generation
+  have h := Defeq.quotMkDF (η := η) hα₁ hr₁ ha₁
+  exact Defeq.retype hE hΓ (h.symm.trans (.quotMkDF (hα.extend hα₁ hα₂)
+    (hr.extend hr₁ hr₂) (ha.extend ha₁ ha₂))) he₁
+
+theorem quotLift :
+    EqWhenTyped E Γ α₁ α₂ → EqWhenTyped E Γ r₁ r₂ → EqWhenTyped E Γ β₁ β₂ →
+    EqWhenTyped E Γ f₁ f₂ → EqWhenTyped E Γ h₁ h₂ → EqWhenTyped E Γ a₁ a₂ →
+    EqWhenTyped E Γ (.quotLift η l₁ l₂ α₁ r₁ β₁ f₁ h₁ a₁)
+      (.quotLift η l₁ l₂ α₂ r₂ β₂ f₂ h₂ a₂) := by
+  intro hα hr hβ hf hh ha _ _ he₁ he₂
+  have .quotLift _ hα₁ hr₁ hβ₁ hf₁ hh₁ ha₁ := he₁.generation
+  have .quotLift _ hα₂ hr₂ hβ₂ hf₂ hh₂ ha₂ := he₂.generation
+  have h := Defeq.quotLiftDF (η := η) hα₁ hr₁ hβ₁ hf₁ hh₁ ha₁
+  exact Defeq.retype hE hΓ (h.symm.trans (.quotLiftDF (hα.extend hα₁ hα₂)
+    (hr.extend hr₁ hr₂) (hβ.extend hβ₁ hβ₂) (hf.extend hf₁ hf₂)
+    (hh.extend hh₁ hh₂) (ha.extend ha₁ ha₂))) he₁
+
+theorem quotInd :
+    EqWhenTyped E Γ α₁ α₂ → EqWhenTyped E Γ r₁ r₂ → EqWhenTyped E Γ β₁ β₂ →
+    EqWhenTyped E Γ f₁ f₂ → EqWhenTyped E Γ a₁ a₂ →
+    EqWhenTyped E Γ (.quotInd η l α₁ r₁ β₁ f₁ a₁) (.quotInd η l α₂ r₂ β₂ f₂ a₂) := by
+  intro hα hr hβ hf ha _ _ he₁ he₂
+  have .quotInd _ hα₁ hr₁ hβ₁ hf₁ ha₁ hres := he₁.generation
+  have .quotInd _ hα₂ hr₂ hβ₂ hf₂ ha₂ _ := he₂.generation
+  have h := Defeq.quotIndDF (η := η) hα₁ hr₁ hβ₁ hf₁ ha₁ hres
+  have hb := hβ.extend hβ₁ hβ₂
+  have hx := ha.extend ha₁ ha₂
+  have ⟨_, hmotive⟩ := hb.regular
+  have ⟨⟨_, hquot⟩, ⟨_, hprop⟩⟩ := hmotive.forallE_inv
+  exact Defeq.retype hE hΓ (h.symm.trans (.quotIndDF (hα.extend hα₁ hα₂)
+    (hr.extend hr₁ hr₂) hb (hf.extend hf₁ hf₂) hx
+    (.appDF hquot hprop hb hx (hprop.inst_congr hx)))) he₁
+
+end EqWhenTyped
+
+end
+
 theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     {e₁ e₂ : Expr E.1 ℓ n} :
     EnvWF E.2 →
@@ -96,13 +233,8 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
       (hidx.trans hidx₂.symm) hE hΔ he₁ he₂ fun ht₁ ht₂ => ihe he₂d hΔ hσ ht₁ ht₂
   | app _ _ ihf iha =>
     have .app hf₂ ha₂ := h₂
-    have ⟨_, _, hf', ha', hty₁⟩ := he₁.app_inv
-    have ⟨_, _, hg', hb', _⟩ := he₂.app_inv
-    have hfg := ihf hf₂ hΔ hσ hf' hg'
-    have hteq := Defeq.uniqTy hE hΔ hfg.right hg'
-    have ⟨hdom, _⟩ := TypeEq.forallE_inj hE hΔ hteq
-    have hab := iha ha₂ hΔ hσ ha' (hdom.symm.conv hb')
-    exact hty₁.symm.conv (hfg.app hab)
+    exact EqWhenTyped.app hE hΔ (fun {_ _} => ihf hf₂ hΔ hσ)
+      (fun {_ _} => iha ha₂ hΔ hσ) he₁ he₂
   | lam _ _ iht ihb =>
     have .lam ht₂d hb₂d := h₂
     have ⟨_, ht₁@⟨_, ht₁'⟩, hb₁', hchain₁⟩ := he₁.lam_inv
@@ -157,106 +289,58 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     cases hη.symm.trans hη₂
     obtain rfl := Fin.ext (hs.trans hs₂.symm)
     obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
-    have .ind _ hpsw₁ hisw₁ := he₁.generation
-    have .ind _ hpsw₂ hisw₂ := he₂.generation
-    have hpsE p := (hpsw₁ p).trans
-      (ihps p (hps₂d p) hΔ hσ (hpsw₁ p).right (hpsw₂ p).right)
-    have hisE i := (hisw₁ i).trans
-      (ihis i (his₂d i) hΔ hσ (hisw₁ i).right (hisw₂ i).right)
-    exact Defeq.retype hE hΔ ((Defeq.indDF hpsw₁ hisw₁).symm.trans (.indDF hpsE hisE)) he₁
+    exact EqWhenTyped.ind hE hΔ (fun p {_ _} => ihps p (hps₂d p) hΔ hσ)
+      (fun i {_ _} => ihis i (his₂d i) hΔ hσ) he₁ he₂
   | ctor hls hps hfds hrecFds hη hs hc hls' _ _ _ ihps ihfds ihrecFds =>
     have .ctor _ _ _ _ hη₂ hs₂ hc₂ hls'₂ hps₂d hfds₂d hrecFds₂d := h₂
     cases hη.symm.trans hη₂
     obtain rfl := Fin.ext (hs.trans hs₂.symm)
     obtain rfl := Fin.ext (hc.trans hc₂.symm)
     obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
-    have hB := (hE.entryWF ‹Head E.1 (Sig.inductive _)›).block
-    have .ctor _ hpsw₁ hfdsw₁ hrecFdsw₁ _ := he₁.generation
-    have .ctor _ hpsw₂ hfdsw₂ hrecFdsw₂ _ := he₂.generation
-    have hpsE p := (hpsw₁ p).trans
-      (ihps p (hps₂d p) hΔ hσ (hpsw₁ p).right (hpsw₂ p).right)
-    have hfdsE f := (hfdsw₁ f).trans
-      (ihfds f (hfds₂d f) hΔ hσ (hfdsw₁ f).right (hfdsw₂ f).right)
-    have hrecFdsE r := (hrecFdsw₁ r).trans
-      (ihrecFds r (hrecFds₂d r) hΔ hσ (hrecFdsw₁ r).right (hrecFdsw₂ r).right)
-    have hleft := Defeq.ctor_congr hB hpsw₁ hfdsw₁ hrecFdsw₁
-    have hright := Defeq.ctor_congr hB hpsE hfdsE hrecFdsE
-    exact Defeq.retype hE hΔ (hleft.symm.trans hright) he₁
+    exact EqWhenTyped.ctor hE hΔ (fun p {_ _} => ihps p (hps₂d p) hΔ hσ)
+      (fun f {_ _} => ihfds f (hfds₂d f) hΔ hσ)
+      (fun r {_ _} => ihrecFds r (hrecFds₂d r) hΔ hσ) he₁ he₂
   | recr hls hps hms hmins his hη hs hls' hl _ _ _ _ _ ihps ihms ihmins ihis ihmaj =>
     have .recr _ _ _ _ _ hη₂ hs₂ hls'₂ hl₂ hps₂d hms₂d hmins₂d his₂d hmaj₂d := h₂
     cases hη.symm.trans hη₂
     obtain rfl := Fin.ext (hs.trans hs₂.symm)
     obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
     obtain rfl := hl.unique hl₂
-    have hB := (hE.entryWF ‹Head E.1 (Sig.inductive _)›).block
-    have .recr _ hallowed hpsw₁ hmsw₁ hminsw₁ hisw₁ hmajw₁ hresw₁ := he₁.generation
-    have .recr _ _ hpsw₂ hmsw₂ hminsw₂ hisw₂ hmajw₂ _ := he₂.generation
-    have hpsE p := (hpsw₁ p).trans
-      (ihps p (hps₂d p) hΔ hσ (hpsw₁ p).right (hpsw₂ p).right)
-    have hmsE t := (hmsw₁ t).trans
-      (ihms t (hms₂d t) hΔ hσ (hmsw₁ t).right (hmsw₂ t).right)
-    have hminsE t c := (hminsw₁ t c).trans
-      (ihmins t c (hmins₂d t c) hΔ hσ (hminsw₁ t c).right (hminsw₂ t c).right)
-    have hisE i := (hisw₁ i).trans
-      (ihis i (his₂d i) hΔ hσ (hisw₁ i).right (hisw₂ i).right)
-    have hmajE := hmajw₁.trans (ihmaj hmaj₂d hΔ hσ hmajw₁.right hmajw₂.right)
-    have hleft := Defeq.recrDF hallowed hpsw₁ hmsw₁ hminsw₁ hisw₁ hmajw₁ hresw₁
-    have hright := Defeq.recr hallowed hpsE hmsE hminsE hisE hmajE
-    exact Defeq.retype hE hΔ (hleft.symm.trans hright) he₁
+    exact EqWhenTyped.recr hE hΔ (fun p {_ _} => ihps p (hps₂d p) hΔ hσ)
+      (fun t {_ _} => ihms t (hms₂d t) hΔ hσ)
+      (fun t c {_ _} => ihmins t c (hmins₂d t c) hΔ hσ)
+      (fun i {_ _} => ihis i (his₂d i) hΔ hσ)
+      (fun {_ _} => ihmaj hmaj₂d hΔ hσ) he₁ he₂
   | quot hη hl _ _ ihα ihr =>
     have .quot hη₂ hl₂ hα₂ hr₂ := h₂
     cases hη.symm.trans hη₂
     obtain rfl := hl.unique hl₂
-    have ⟨hαt₁, hrt₁⟩ := he₁.quot_formation_inv
-    have ⟨hαt₂, hrt₂⟩ := he₂.quot_formation_inv
-    exact Defeq.retype hE hΔ (.quotDF (ihα hα₂ hΔ hσ hαt₁ hαt₂) (ihr hr₂ hΔ hσ hrt₁ hrt₂)) he₁
+    exact EqWhenTyped.quot hE hΔ
+      (fun {_ _} => ihα hα₂ hΔ hσ) (fun {_ _} => ihr hr₂ hΔ hσ) he₁ he₂
   | quotMk hη hl _ _ _ ihα ihr iha =>
     have .quotMk hη₂ hl₂ hα₂ hr₂ ha₂ := h₂
     cases hη.symm.trans hη₂
     obtain rfl := hl.unique hl₂
-    have .quotMk _ hαw₁ hrw₁ haw₁ := he₁.generation
-    have .quotMk _ hαw₂ hrw₂ haw₂ := he₂.generation
-    have hleft := Defeq.quotMkDF (η := ‹Head E.1 .quot›) hαw₁ hrw₁ haw₁
-    have hright := Defeq.quotMkDF (η := ‹Head E.1 .quot›)
-      (hαw₁.trans (ihα hα₂ hΔ hσ hαw₁.right hαw₂.right))
-      (hrw₁.trans (ihr hr₂ hΔ hσ hrw₁.right hrw₂.right))
-      (haw₁.trans (iha ha₂ hΔ hσ haw₁.right haw₂.right))
-    exact Defeq.retype hE hΔ (hleft.symm.trans hright) he₁
+    exact EqWhenTyped.quotMk hE hΔ
+      (fun {_ _} => ihα hα₂ hΔ hσ) (fun {_ _} => ihr hr₂ hΔ hσ)
+      (fun {_ _} => iha ha₂ hΔ hσ) he₁ he₂
   | quotLift hη hl₁ hl₂ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
     have .quotLift hη₂ hl₁' hl₂' hα₂ hr₂ hβ₂ hf₂ hh₂ ha₂ := h₂
     cases hη.symm.trans hη₂
     obtain rfl := hl₁.unique hl₁'
     obtain rfl := hl₂.unique hl₂'
-    have .quotLift _ hαw₁ hrw₁ hβw₁ hfw₁ hhw₁ haw₁ := he₁.generation
-    have .quotLift _ hαw₂ hrw₂ hβw₂ hfw₂ hhw₂ haw₂ := he₂.generation
-    have hleft := Defeq.quotLiftDF hαw₁ hrw₁ hβw₁ hfw₁ hhw₁ haw₁
-    have hright := Defeq.quotLiftDF
-      (hαw₁.trans (ihα hα₂ hΔ hσ hαw₁.right hαw₂.right))
-      (hrw₁.trans (ihr hr₂ hΔ hσ hrw₁.right hrw₂.right))
-      (hβw₁.trans (ihβ hβ₂ hΔ hσ hβw₁.right hβw₂.right))
-      (hfw₁.trans (ihf hf₂ hΔ hσ hfw₁.right hfw₂.right))
-      (hhw₁.trans (ihh hh₂ hΔ hσ hhw₁.right hhw₂.right))
-      (haw₁.trans (iha ha₂ hΔ hσ haw₁.right haw₂.right))
-    exact Defeq.retype hE hΔ (hleft.symm.trans hright) he₁
+    exact EqWhenTyped.quotLift hE hΔ
+      (fun {_ _} => ihα hα₂ hΔ hσ) (fun {_ _} => ihr hr₂ hΔ hσ)
+      (fun {_ _} => ihβ hβ₂ hΔ hσ) (fun {_ _} => ihf hf₂ hΔ hσ)
+      (fun {_ _} => ihh hh₂ hΔ hσ) (fun {_ _} => iha ha₂ hΔ hσ) he₁ he₂
   | quotInd hη hl _ _ _ _ _ ihα ihr ihβ ihf iha =>
     have .quotInd hη₂ hl₂ hα₂ hr₂ hβ₂ hf₂ ha₂ := h₂
     cases hη.symm.trans hη₂
     obtain rfl := hl.unique hl₂
-    have .quotInd _ hαw₁ hrw₁ hβw₁ hfw₁ haw₁ hresw₁ := he₁.generation
-    have .quotInd _ hαw₂ hrw₂ hβw₂ hfw₂ haw₂ _ := he₂.generation
-    have hleft := Defeq.quotIndDF hαw₁ hrw₁ hβw₁ hfw₁ haw₁ hresw₁
-    have hβ' := hβw₁.trans (ihβ hβ₂ hΔ hσ hβw₁.right hβw₂.right)
-    have ha' := haw₁.trans (iha ha₂ hΔ hσ haw₁.right haw₂.right)
-    have ⟨_, hmotive⟩ := hβ'.regular
-    have ⟨⟨_, hquot⟩, ⟨_, hprop⟩⟩ := hmotive.forallE_inv
-    have hright := Defeq.quotIndDF
-      (hαw₁.trans (ihα hα₂ hΔ hσ hαw₁.right hαw₂.right))
-      (hrw₁.trans (ihr hr₂ hΔ hσ hrw₁.right hrw₂.right))
-      hβ'
-      (hfw₁.trans (ihf hf₂ hΔ hσ hfw₁.right hfw₂.right))
-      ha'
-      (.appDF hquot hprop hβ' ha' (hprop.inst_congr ha'))
-    exact Defeq.retype hE hΔ (hleft.symm.trans hright) he₁
+    exact EqWhenTyped.quotInd hE hΔ
+      (fun {_ _} => ihα hα₂ hΔ hσ) (fun {_ _} => ihr hr₂ hΔ hσ)
+      (fun {_ _} => ihβ hβ₂ hΔ hσ) (fun {_ _} => ihf hf₂ hΔ hσ)
+      (fun {_ _} => iha ha₂ hΔ hσ) he₁ he₂
 
 theorem FExpr.Denotes.defeq {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     {e₁ e₂ t₁ t₂ : Expr E.1 ℓ n} {Γ : Ctx E.1 ℓ 0 n} :

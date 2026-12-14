@@ -113,12 +113,12 @@ def checkCtx (Δ : FCtx) : EIO Failure (PLift (CtxSpec F Δ)) :=
   else do
     let ⟨hpre⟩ ← checkCtx Δ.pop
     let ⟨hwf⟩ ← FExpr.wf F 0 Δ.pop.size 0 Δ.back!
-    let ⟨hsort⟩ ← (inferSorted F 0 hints {} Δ.pop Δ.back!).eval
+    let ⟨_, hsort⟩ ← (inferSortedLevel F 0 hints {} Δ.pop Δ.back!).eval
     pure ⟨fun _ E hF hE => by
       have ⟨n, Γ₀, hS⟩ := hpre hF hE
       obtain rfl := hS.size
       have ⟨t₀, ht₀⟩ := hwf (E := ⟨_, E⟩) hF
-      have ⟨t, u, ht, hty⟩ := hsort hS ht₀
+      have ⟨_, _, ht, .sort _, hty⟩ := hsort hS ht₀
       have hS' := hS.snoc ht hty
       rw [← Array.eq_push_pop_back!_of_size_ne_zero h] at hS'
       exact ⟨_, _, hS'⟩⟩
@@ -156,54 +156,36 @@ macro_rules
     return body
   | `(schema% $bs:schemaBinder* ⊢ $e : $ty) => `(schema% $bs:schemaBinder* ⊢ $e ≡ $e : $ty)
 
+structure Schema.TermSpec (n : Nat) (e : FExpr) : Prop where
+  noProj : e.NoProj
+  levelFree : e.data.hasLevelParam = false
+  wf : WFSpec F 0 n 0 e
+
+def Schema.checkTerm (n : Nat) (e : FExpr) : Except Failure (PLift (TermSpec F n e)) := do
+  let ⟨hn⟩ ← guardProofOr e.NoProj Failure.internal
+  let ⟨hl⟩ ← guardProofOr (e.data.hasLevelParam = false) Failure.internal
+  let ⟨hw⟩ ← FExpr.wf F 0 n 0 e
+  pure ⟨hn, hl, hw⟩
+
 structure Schema.Spec (s : Schema) : Prop where
   ctx : CtxSpec F s.ctx
   noProjCtx : ∀ t ∈ s.ctx, t.NoProj
   levelFreeCtx : ∀ t ∈ s.ctx, t.data.hasLevelParam = false
-  noProjTy : s.ty.NoProj
-  noProjLhs : s.lhs.NoProj
-  noProjRhs : s.rhs.NoProj
-  levelFreeTy : s.ty.data.hasLevelParam = false
-  levelFreeLhs : s.lhs.data.hasLevelParam = false
-  levelFreeRhs : s.rhs.data.hasLevelParam = false
-  wfTy : WFSpec F 0 s.ctx.size 0 s.ty
-  wfLhs : WFSpec F 0 s.ctx.size 0 s.lhs
-  wfRhs : WFSpec F 0 s.ctx.size 0 s.rhs
+  ty : Schema.TermSpec F s.ctx.size s.ty
+  lhs : Schema.TermSpec F s.ctx.size s.lhs
+  rhs : Schema.TermSpec F s.ctx.size s.rhs
   defeq : DefEqAtSpec F 0 s.ctx s.ty s.lhs s.rhs
 
 def Schema.check (s : Schema) : EIO Failure (PLift (s.Spec F)) := do
   let ⟨hctx⟩ ← checkCtx F hints s.ctx
-  let hnpCtx ← Fin.sequenceM fun i : Fin s.ctx.size => guardProofOr s.ctx[i].NoProj Failure.internal
-  let hlfCtx ← Fin.sequenceM fun i : Fin s.ctx.size =>
-    guardProofOr (s.ctx[i].data.hasLevelParam = false) Failure.internal
-  let ⟨hnpTy⟩ ← guardProofOr s.ty.NoProj Failure.internal
-  let ⟨hnpLhs⟩ ← guardProofOr s.lhs.NoProj Failure.internal
-  let ⟨hnpRhs⟩ ← guardProofOr s.rhs.NoProj Failure.internal
-  let ⟨hlfTy⟩ ← guardProofOr (s.ty.data.hasLevelParam = false) Failure.internal
-  let ⟨hlfLhs⟩ ← guardProofOr (s.lhs.data.hasLevelParam = false) Failure.internal
-  let ⟨hlfRhs⟩ ← guardProofOr (s.rhs.data.hasLevelParam = false) Failure.internal
-  let ⟨hwfTy⟩ ← FExpr.wf F 0 s.ctx.size 0 s.ty
-  let ⟨hwfLhs⟩ ← FExpr.wf F 0 s.ctx.size 0 s.lhs
-  let ⟨hwfRhs⟩ ← FExpr.wf F 0 s.ctx.size 0 s.rhs
-  let ⟨hdefeq⟩ ← (isDefEqAt F 0 hints {} s.ctx s.ty s.lhs s.rhs).eval
-  pure ⟨{
-    ctx := hctx
-    noProjCtx := fun _ ht =>
-      have ⟨i, hi, hti⟩ := Array.mem_iff_getElem.mp ht
-      hti ▸ hnpCtx.down ⟨i, hi⟩
-    levelFreeCtx := fun _ ht =>
-      have ⟨i, hi, hti⟩ := Array.mem_iff_getElem.mp ht
-      hti ▸ hlfCtx.down ⟨i, hi⟩
-    noProjTy := hnpTy
-    noProjLhs := hnpLhs
-    noProjRhs := hnpRhs
-    levelFreeTy := hlfTy
-    levelFreeLhs := hlfLhs
-    levelFreeRhs := hlfRhs
-    wfTy := hwfTy
-    wfLhs := hwfLhs
-    wfRhs := hwfRhs
-    defeq := hdefeq }⟩
+  let ⟨hn⟩ ← guardProofOr (∀ t ∈ s.ctx, t.NoProj) Failure.internal
+  let ⟨hf⟩ ← guardProofOr (∀ t ∈ s.ctx, t.data.hasLevelParam = false) Failure.internal
+  let ⟨ht⟩ ← Schema.checkTerm F s.ctx.size s.ty
+  let ⟨hl⟩ ← Schema.checkTerm F s.ctx.size s.lhs
+  let ⟨hr⟩ ← Schema.checkTerm F s.ctx.size s.rhs
+  let ⟨hdefeq⟩ ← (isDefEqAt F 0 hints {} s.ctx s.ty s.lhs s.rhs
+    ht.noProj hl.noProj hr.noProj).eval
+  pure ⟨hctx, hn, hf, ht, hl, hr, hdefeq⟩
 
 end
 
@@ -225,13 +207,13 @@ theorem Schema.Spec.inst {s : Schema} (h : s.Spec F) {ζ : Sigs} {E : Env ζ}
   have hnpBs : ∀ b ∈ bs, b.NoProj := fun b hb => by
     have ⟨i, hi, hbi⟩ := Array.mem_iff_getElem.mp hb
     exact hbi ▸ (hargs i (hbs ▸ hi)).noProjRight
-  refine ⟨h.noProjLhs.instFVars hnpAs, h.noProjRhs.instFVars hnpBs,
-    h.noProjTy.instFVars hnpAs, fun ℓ n Γ => ?_⟩
+  refine ⟨h.lhs.noProj.instFVars hnpAs, h.rhs.noProj.instFVars hnpBs,
+    h.ty.noProj.instFVars hnpAs, fun ℓ n Γ => ?_⟩
   have ⟨k, Γ₀, hS⟩ := h.ctx hF hE
   obtain rfl := hS.size
-  have ⟨t₀, ht₀⟩ := h.wfTy (E := ⟨ζ, E⟩) hF
-  have ⟨e₁, he₁⟩ := h.wfLhs (E := ⟨ζ, E⟩) hF
-  have ⟨e₂, he₂⟩ := h.wfRhs (E := ⟨ζ, E⟩) hF
+  have ⟨t₀, ht₀⟩ := h.ty.wf (E := ⟨ζ, E⟩) hF
+  have ⟨e₁, he₁⟩ := h.lhs.wf (E := ⟨ζ, E⟩) hF
+  have ⟨e₂, he₂⟩ := h.rhs.wf (E := ⟨ζ, E⟩) hF
   have d₀ := h.defeq hS ht₀ he₁ he₂
   let ls : Param 0 → Level ℓ := fun p => (p.elim0 : Level ℓ)
   have d₁ := d₀.instLevel ls
@@ -252,23 +234,23 @@ theorem Schema.Spec.inst {s : Schema} (h : s.Spec F) {ζ : Sigs} {E : Env ζ}
     rw [← hτ v |>.unique hget (hargs v.val v.isLt).noProjType]
     exact hd v
   have d₂ := Defeq.substitution_congr hΓ₀ hσ d₁
-  exact ⟨_, _, _, (he₁.levelFree ℓ h.levelFreeLhs).instFVars hA,
-    (he₂.levelFree ℓ h.levelFreeRhs).instFVars hB,
-    (ht₀.levelFree ℓ h.levelFreeTy).instFVars hA, d₂⟩
+  exact ⟨_, _, _, (he₁.levelFree ℓ h.lhs.levelFree).instFVars hA,
+    (he₂.levelFree ℓ h.rhs.levelFree).instFVars hB,
+    (ht₀.levelFree ℓ h.ty.levelFree).instFVars hA, d₂⟩
 
 theorem Schema.Spec.closed {ty lhs rhs : FExpr} (h : Schema.Spec F ⟨#[], ty, lhs, rhs⟩)
     {ζ : Sigs} {E : Env ζ} (hF : FEnv.Denotes F E) (hE : EnvWF E) :
     FEq E lhs rhs ty := by
-  refine ⟨h.noProjLhs, h.noProjRhs, h.noProjTy, fun ℓ n Γ => ?_⟩
+  refine ⟨h.lhs.noProj, h.rhs.noProj, h.ty.noProj, fun ℓ n Γ => ?_⟩
   have ⟨k, Γ₀, hS⟩ := h.ctx hF hE
   obtain rfl : 0 = k := hS.size
   cases Γ₀
-  have ⟨t₀, ht₀⟩ := h.wfTy (E := ⟨ζ, E⟩) hF
-  have ⟨e₁, he₁⟩ := h.wfLhs (E := ⟨ζ, E⟩) hF
-  have ⟨e₂, he₂⟩ := h.wfRhs (E := ⟨ζ, E⟩) hF
+  have ⟨t₀, ht₀⟩ := h.ty.wf (E := ⟨ζ, E⟩) hF
+  have ⟨e₁, he₁⟩ := h.lhs.wf (E := ⟨ζ, E⟩) hF
+  have ⟨e₂, he₂⟩ := h.rhs.wf (E := ⟨ζ, E⟩) hF
   have d := (h.defeq hS ht₀ he₁ he₂).instLevel (fun p : Param 0 => (p.elim0 : Level ℓ))
-  exact ⟨_, _, _, (he₁.levelFree ℓ h.levelFreeLhs).wkClosed n,
-    (he₂.levelFree ℓ h.levelFreeRhs).wkClosed n, (ht₀.levelFree ℓ h.levelFreeTy).wkClosed n,
+  exact ⟨_, _, _, (he₁.levelFree ℓ h.lhs.levelFree).wkClosed n,
+    (he₂.levelFree ℓ h.rhs.levelFree).wkClosed n, (ht₀.levelFree ℓ h.ty.levelFree).wkClosed n,
     d.wkClosed⟩
 
 end Metalean.Checker.Fast

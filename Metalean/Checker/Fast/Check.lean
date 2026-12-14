@@ -86,15 +86,14 @@ def EntryWFSpec (fe : FEntry) : Prop :=
 
 def checkAxiom (nlevels : Nat) (ft : FExpr) :
     CheckM F nlevels (PLift (EntryWFSpec F (.axiom nlevels ft))) := do
-  let ⟨ht⟩ ← inferSorted F nlevels hints accel #[] ft
+  let ⟨_, ht⟩ ← inferSortedLevel F nlevels hints accel #[] ft
   pure ⟨fun {_ _ _} hF hE (.axiom ht') =>
     have hS := Sem.nil (ℓ := nlevels) hF hE
-    have ⟨_, l, ht'', hty⟩ := ht hS ht'
-    ⟨_, .axiom ht'', .axiom ⟨l, hty⟩⟩⟩
+    have ⟨_, _, ht'', .sort _, hty⟩ := ht hS ht'
+    ⟨_, .axiom ht'', .axiom ⟨_, hty⟩⟩⟩
 
 def checkDef (nlevels : Nat) (ft v : FExpr) :
     CheckM F nlevels (PLift (EntryWFSpec F (.def nlevels ft v))) := do
-  let _ ← inferSorted F nlevels hints accel #[] ft
   let ⟨hv⟩ ← checkTyped F nlevels hints accel #[] v ft
   pure ⟨fun {_ _ _} hF hE (.def ht' hv') =>
     have hS := Sem.nil (ℓ := nlevels) hF hE
@@ -106,14 +105,12 @@ def checkTheorem (nlevels : Nat) (ft v : FExpr) :
   let some _ ← isProp F nlevels hints accel #[] ft | throw (.reject .nonPropTheorem)
   checkDef F hints accel nlevels ft v
 
-def checkOpaque (nlevels : Nat) (ft v : FExpr) :
+def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) :
     CheckM F nlevels (PLift (EntryWFSpec F (.opaque nlevels ft))) := do
-  let _ ← inferSorted F nlevels hints accel #[] ft
-  let ⟨hvex⟩ ← FExpr.wf F nlevels 0 0 v
-  let ⟨hv⟩ ← checkTyped F nlevels hints accel #[] v ft
+  let ⟨hv⟩ ← checkTyped F nlevels hints accel #[] v.val ft
   pure ⟨fun {_ _ _} hF hE (.opaque ht') =>
     have hS := Sem.nil (ℓ := nlevels) hF hE
-    have ⟨_, hv'⟩ := hvex hF
+    have ⟨_, hv'⟩ := v.property hF
     have ⟨_, _, _, ht'', hty⟩ := hv hS hv' ht'
     have ⟨l, hsort⟩ := hty.regular
     ⟨_, .opaque ht'', .opaque hty ⟨l, hsort⟩⟩⟩
@@ -156,6 +153,6 @@ def inferOrdLevels (ι : IndSig) (pre : FInductive FExpr) :
   Fin.mapM fun s => Fin.mapM fun c => Fin.mapM fun f => do
     let r ← inferSortedLevel F ι.nlevels hints accel
       (pre.params ++ pre.ctors[s][c].ordinary.extract 0 f.val) pre.ctors[s][c].ordinary[f]
-    pure r.1
+    pure r.val
 
 end Metalean.Checker.Fast

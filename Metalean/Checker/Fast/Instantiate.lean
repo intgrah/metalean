@@ -45,100 +45,14 @@ theorem FExpr.Denotes.rewrite
     FExpr.Denotes E k₂ (FExpr.rewrite under pre level d fe)
       (e{fun p => (⟦υ p⟧ : Level ℓ')}.subst σ) := by
   have hd := h
-  induction h generalizing n k₂ d with
-    (refine FExpr.rewrite_cases (fun r => FExpr.Denotes E k₂ r _) (hpre σ hP hd) ?_; intro hp)
-  | bvar => exact False.elim ((hvars d _).1 hp)
-  | fvar => exact False.elim ((hvars d _).2 hp)
-  | sort hl =>
-    simpa! [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple] using .sort (hlevel hl)
-  | const hls hη hls' =>
-    simpa! [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple] using
-      .const (by simpa using hls) hη (fun i => by simpa using hlevel (hls' i))
-  | ind hls hps his hη hs hls' hps' his' ihps ihis =>
-    simpa! [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple] using .ind
-      (by simpa using hls)
-      (by simpa using hps)
-      (by simpa using his)
-      hη hs
-      (fun i => by simpa using hlevel (hls' i))
-      (fun p => by simpa using ihps p σ hP (hps' p))
-      (fun i => by simpa using ihis i σ hP (his' i))
-  | ctor hls hps hfds hrecFds hη hs hc hls' hps' hfds' hrecFds' ihps ihfds ihrecFds =>
-    simpa! [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple] using .ctor
-      (by simpa using hls)
-      (by simpa using hps)
-      (by simpa using hfds)
-      (by simpa using hrecFds)
-      hη hs hc
-      (fun i => by simpa using hlevel (hls' i))
-      (fun p => by simpa using ihps p σ hP (hps' p))
-      (fun f => by simpa using ihfds f σ hP (hfds' f))
-      (fun f => by simpa using ihrecFds f σ hP (hrecFds' f))
-  | recr hls hps hms hmins his hη hs hls' hl hps' hms' hmins' his' hmaj ihps ihms ihmins ihis
-      ihmaj =>
-    simpa! [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple] using .recr
-      (by simpa using hls)
-      (by simpa using hps)
-      (by simpa using hms)
-      (by simpa using hmins)
-      (by simpa using his)
-      hη hs
-      (fun i => by simpa using hlevel (hls' i))
-      (hlevel hl)
-      (fun p => by simpa using ihps p σ hP (hps' p))
-      (fun fe => by simpa using ihms fe σ hP (hms' fe))
-      (fun fe c => by simpa using ihmins fe c σ hP (hmins' fe c))
-      (fun i => by simpa using ihis i σ hP (his' i))
-      (ihmaj σ hP hmaj)
-  | quot hη hl hα hr ihα ihr =>
-    simpa! [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple] using
-      .quot hη (hlevel hl) (ihα σ hP hα) (ihr σ hP hr)
-  | quotMk hη hl hα hr ha ihα ihr iha =>
-    simpa! [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple] using .quotMk hη
-      (hlevel hl)
-      (ihα σ hP hα)
-      (ihr σ hP hr)
-      (iha σ hP ha)
-  | quotLift hη hl₁ hl₂ hα hr hβ hf hh ha ihα ihr ihβ ihf ihh iha =>
-    simpa! [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple] using .quotLift hη
-      (hlevel hl₁)
-      (hlevel hl₂)
-      (ihα σ hP hα)
-      (ihr σ hP hr)
-      (ihβ σ hP hβ)
-      (ihf σ hP hf)
-      (ihh σ hP hh)
-      (iha σ hP ha)
-  | quotInd hη hl hα hr hβ hf ha ihα ihr ihβ ihf iha =>
-    simpa! [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple] using .quotInd hη
-      (hlevel hl)
-      (ihα σ hP hα)
-      (ihr σ hP hr)
-      (ihβ σ hP hβ)
-      (ihf σ hP hf)
-      (iha σ hP ha)
-  | proj hstruct hη hs hidx he' ihe =>
-    simpa! [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple] using
-      .proj hstruct hη hs hidx (ihe σ hP he')
-  | app hf ha ihf iha =>
-    simpa [FExpr.rewriteCore] using .app (ihf σ hP hf) (iha σ hP ha)
-  | lam ht hb iht ihb =>
-    simpa [FExpr.rewriteCore] using .lam
-      (iht σ hP ht)
-      (ihb σ.lift (hlift hP) hb)
-  | forallE ht hb iht ihb =>
-    simpa [FExpr.rewriteCore] using .forallE
-      (iht σ hP ht)
-      (ihb σ.lift (hlift hP) hb)
-  | letE ht hv hb iht ihv ihb =>
-    simpa [FExpr.rewriteCore] using .letE
-      (iht σ hP ht)
-      (ihv σ hP hv)
-      (ihb σ.lift (hlift hP) hb)
-  | natLit hNat =>
-    simpa [FExpr.rewriteCore] using .natLit hNat
-  | strLit hNat hList hChar hOfNat hString =>
-    simpa [FExpr.rewriteCore] using .strLit hNat hList hChar hOfNat hString
+  induction h generalizing n k₂ d <;>
+    refine FExpr.rewrite_cases (fun r => FExpr.Denotes E k₂ r _) (hpre σ hP hd) ?_ <;>
+    intro hp <;>
+    simp! [(hvars d _).1, (hvars d _).2, FExpr.rewriteCore, ← Level.mk_inst,
+      InstLevel.inst_tuple, Fin.fun_vecEmpty] at hp ⊢ <;>
+    clear hpre <;> constructor <;> intros <;>
+    simp -failIfUnchanged only [Array.size_map, Array.getElem_map] <;>
+    solve_by_elim
 
 theorem FExpr.Denotes.rewrite_sameScope
     {Q : Nat → Nat → Nat → δ → Prop}
@@ -191,12 +105,6 @@ theorem FExpr.Denotes.rewriteInv
      simp only [FExpr.rewriteCore, id_eq, Array.map_id] at h')
   | bvar => exact False.elim ((hvars d _).1 hp)
   | fvar => exact False.elim ((hvars d _).2 hp)
-  | sort hl =>
-    have .sort hl₂ := h'
-    exact .sort hl₂
-  | const hls hη hls' =>
-    have .const hls₂ hη₂ hls'₂ := h'
-    exact .const hls₂ hη₂ hls'₂
   | ind hls hps his hη hs hls' hps' his' ihps ihis =>
     have .ind _ _ _ hη₂ hs₂ hls'₂ hps₂ his₂ := h'
     cases hη.symm.trans hη₂
@@ -224,48 +132,10 @@ theorem FExpr.Denotes.rewriteInv
       (fun t c => ihmins t c hQ (by simpa using hmins₂ t c) (hmins' t c))
       (fun i => ihis i hQ (by simpa using his₂ i) (his' i))
       (ihmaj hQ hmaj₂ hmaj)
-  | quot hη hl hα hr ihα ihr =>
-    have .quot hη₂ hl₂ hα₂ hr₂ := h'
-    exact .quot hη₂ hl₂ (ihα hQ hα₂ hα) (ihr hQ hr₂ hr)
-  | quotMk hη hl hα hr ha ihα ihr iha =>
-    have .quotMk hη₂ hl₂ hα₂ hr₂ ha₂ := h'
-    exact .quotMk hη₂ hl₂ (ihα hQ hα₂ hα)
-      (ihr hQ hr₂ hr) (iha hQ ha₂ ha)
-  | quotLift hη hl₁ hl₂ hα hr hβ hf hh ha ihα ihr ihβ ihf ihh iha =>
-    have .quotLift hη₂ hl₁₂ hl₂₂ hα₂ hr₂ hβ₂ hf₂ hh₂ ha₂ := h'
-    exact .quotLift hη₂ hl₁₂ hl₂₂ (ihα hQ hα₂ hα)
-      (ihr hQ hr₂ hr) (ihβ hQ hβ₂ hβ)
-      (ihf hQ hf₂ hf) (ihh hQ hh₂ hh)
-      (iha hQ ha₂ ha)
-  | quotInd hη hl hα hr hβ hf ha ihα ihr ihβ ihf iha =>
-    have .quotInd hη₂ hl₂ hα₂ hr₂ hβ₂ hf₂ ha₂ := h'
-    exact .quotInd hη₂ hl₂ (ihα hQ hα₂ hα)
-      (ihr hQ hr₂ hr) (ihβ hQ hβ₂ hβ)
-      (ihf hQ hf₂ hf) (iha hQ ha₂ ha)
   | proj hstruct hη hs hidx he ihe =>
     have .proj hstruct₂ hη₂ hs₂ hidx₂ he₂ := h'
     exact .proj hstruct₂ hη₂ hs₂ hidx₂ (ihe hQ he₂ he)
-  | app hf ha ihf iha =>
-    have .app hf₂ ha₂ := h'
-    exact .app (ihf hQ hf₂ hf) (iha hQ ha₂ ha)
-  | lam ht hb iht ihb =>
-    have .lam ht₂ hb₂ := h'
-    exact .lam (iht hQ ht₂ ht)
-      (ihb (hlift hQ) hb₂ hb)
-  | forallE ht hb iht ihb =>
-    have .forallE ht₂ hb₂ := h'
-    exact .forallE (iht hQ ht₂ ht)
-      (ihb (hlift hQ) hb₂ hb)
-  | letE ht hv hb iht ihv ihb =>
-    have .letE ht₂ hv₂ hb₂ := h'
-    exact .letE (iht hQ ht₂ ht) (ihv hQ hv₂ hv)
-      (ihb (hlift hQ) hb₂ hb)
-  | natLit hNat =>
-    have .natLit hNat₂ := h'
-    exact .natLit hNat₂
-  | strLit hNat hList hChar hOfNat hString =>
-    have .strLit hNat₂ hList₂ hChar₂ hOfNat₂ hString₂ := h'
-    exact .strLit hNat₂ hList₂ hChar₂ hOfNat₂ hString₂
+  | _ => cases h'; constructor <;> solve_by_elim [hlift]
 
 end RewriteInv
 
@@ -286,7 +156,7 @@ theorem Ren.Shifts.lift {m n k : Nat} {ρ : Ren m n} (h : Ren.Shifts k ρ) :
     · simp [Ren.lift, hvm]
       omega
 
-variable {E : Σ ζ, Env ζ} 
+variable {E : Σ ζ, Env ζ}
 
 theorem FExpr.Denotes.fvarRange_le {m k : Nat} {fe : FExpr} {e : Expr E.1 ℓ m} :
     FExpr.Denotes E k fe e →
@@ -297,26 +167,22 @@ theorem FExpr.Denotes.fvarRange_le {m k : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
     simp only [FExpr.fvarRange]
     omega
   | ind hls hps his hη hs hls' _ _ ihps ihis =>
-    simp only [FExpr.fvarRange_ind, Data.maxArr_le_iff, Array.forall_mem_append, Array.forall_mem_map]
-    simp only [Array.forall_mem_iff_forall_getElem]
+    simp [FExpr.fold_fvarRange, Array.forall_mem_iff_forall_getElem]
     exact ⟨fun i hi => ihps ⟨i, by omega⟩, fun i hi => ihis ⟨i, by omega⟩⟩
   | ctor hls hps hfds hrecFds hη hs hc hls' _ _ _ ihps ihfds ihrecFds =>
-    simp only [FExpr.fvarRange_ctor, Data.maxArr_le_iff, Array.forall_mem_append, Array.forall_mem_map]
-    simp only [Array.forall_mem_iff_forall_getElem]
+    simp [FExpr.fold_fvarRange, Array.forall_mem_iff_forall_getElem]
     exact ⟨⟨fun i hi => ihps ⟨i, by omega⟩, fun i hi => ihfds ⟨i, by omega⟩⟩,
       fun i hi => ihrecFds ⟨i, by omega⟩⟩
   | @recr n k pos s ι η s' ls ls' l l' ps ms mins is maj ps' ms' mins' is' maj' hls hps hms
       hmins his hη hs hls' hl _ _ _ _ _ ihps ihms ihmins ihis ihmaj =>
-    simp only [FExpr.fvarRange_recr, Data.maxArr_le_iff, Array.forall_mem_append, Array.forall_mem_map,
-      Array.mem_singleton, forall_eq]
-    simp only [Array.forall_mem_iff_forall_getElem]
+    simp [FExpr.fold_fvarRange, Array.forall_mem_iff_forall_getElem]
     refine ⟨⟨⟨⟨fun i hi => ihps ⟨i, by omega⟩, fun i hi => ihms ⟨i, by omega⟩⟩, ?_⟩,
       fun i hi => ihis ⟨i, by omega⟩⟩, ihmaj⟩
     intro i hi
     have := ihmins (Fin.decodeSigma ι.nctors ⟨i, by omega⟩).1
       (Fin.decodeSigma ι.nctors ⟨i, by omega⟩).2
     simpa using this
-  | _ => simp_all [Data.maxArr_le_iff]
+  | _ => simp_all
 
 structure Subst.Shifts {ζ : Sigs} {m n : Nat} (k d : Nat) (σ : Subst ζ ℓ m n) : Prop where
   free : ∀ v : Var m, v.val + k < m → ∃ w : Var n, σ v = .var w ∧ w.val = v.val
@@ -339,15 +205,6 @@ theorem Subst.Shifts.lift {ζ : Sigs} {m n k d : Nat} {σ : Subst ζ ℓ m n}
       simp
       omega
 
-private theorem Data.ranges_of_mem {r k d : Nat} {h : UInt64} {lp : Bool}
-    {rs : Array Nat} {ds : Array Data} {x : Nat} {y : Data}
-    (hr : Data.maxArr rs ≤ r)
-    (hc : d < k → (Data.mkArr h lp ds).looseBVarRange.toNat ≤ d ∧
-      (Data.mkArr h lp ds).looseBVarRange.toNat < Data.maxRange)
-    (hx : x ∈ rs) (hy : y ∈ ds) :
-    x ≤ r ∧ (d < k → y.looseBVarRange.toNat ≤ d ∧ y.looseBVarRange.toNat < Data.maxRange) :=
-  ⟨(Data.le_maxArr hx).trans hr, fun hd => Data.closed_of_mem (hc hd).1 (hc hd).2 hy⟩
-
 theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
     {σ : Subst E.1 ℓ m n} (hσ : Subst.Shifts k d σ)
     (hs : fe.fvarRange ≤ n - d ∧ (d < k →
@@ -356,9 +213,12 @@ theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr E.1 ℓ
     FExpr.Denotes E d fe (e.subst σ) := by
   intro h
   induction h generalizing n d with
+    simp only [FExpr.fvarRange, FExpr.data, Data.toNat_looseBVarRange_mkApp,
+      FExpr.fold_fvarRange, FExpr.fold_looseBVarRange, FExpr.fold_looseBVarRange_lt,
+      max_le_iff, max_lt_iff, Array.forall_mem_iff_forall_getElem] at hs
   | @bvar m k i j hi hj =>
     have hc := hs.2
-    simp only [FExpr.data, Data.toNat_looseBVarRange_mk] at hc
+    simp only [Data.toNat_looseBVarRange_mk] at hc
     have hjd : j < d := by
       by_cases hd : d < k
       · have := hc hd
@@ -367,68 +227,43 @@ theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr E.1 ℓ
     have ⟨w, hw, hwv⟩ := hσ.bound ⟨i, by omega⟩ (by simp; omega) (by simp; omega)
     simpa [hw] using .bvar (i := w.val) (by simp at hwv; omega) hjd
   | @fvar m k i hi =>
-    have hr := hs.1
-    simp only [FExpr.fvarRange] at hr
     have ⟨w, hw, hwv⟩ := hσ.free ⟨i, by omega⟩ hi
     simpa [hw, show w = ⟨i, by omega⟩ by ext; simpa using hwv] using .fvar (by omega)
   | sort hl => exact .sort hl
   | const hls hη hls' => exact .const hls hη hls'
   | ind hls hps his hη ht hls' _ _ ihps ihis =>
-    rw [FExpr.fvarRange_ind, FExpr.data_ind] at hs
     refine .ind hls hps his hη ht hls' (fun p => ihps p hσ ?_) (fun i => ihis i hσ ?_) <;>
-      exact Data.ranges_of_mem hs.1 hs.2
-        (by simp [FExpr.fvarRange_mem_map]) (by simp [FExpr.data_mem_map])
+      grind only
   | ctor hls hps hfds hrecFds hη ht hc hls' _ _ _ ihps ihfds ihrecFds =>
-    rw [FExpr.fvarRange_ctor, FExpr.data_ctor] at hs
     refine .ctor hls hps hfds hrecFds hη ht hc hls'
-      (fun p => ihps p hσ ?_) (fun f => ihfds f hσ ?_) (fun f => ihrecFds f hσ ?_) <;>
-      exact Data.ranges_of_mem hs.1 hs.2
-        (by simp [FExpr.fvarRange_mem_map]) (by simp [FExpr.data_mem_map])
+      (fun p => ihps p hσ ?_) (fun f => ihfds f hσ ?_) (fun f => ihrecFds f hσ ?_) <;> grind only
   | recr hls hps hms hmins his hη ht hls' hl _ _ _ _ _ ihps ihms ihmins ihis ihmaj =>
-    rw [FExpr.fvarRange_recr, FExpr.data_recr] at hs
     refine .recr hls hps hms hmins his hη ht hls' hl
       (fun p => ihps p hσ ?_) (fun t => ihms t hσ ?_) (fun t c => ihmins t c hσ ?_)
-      (fun i => ihis i hσ ?_) (ihmaj hσ (Data.ranges_of_mem hs.1 hs.2 (by simp) (by simp))) <;>
-      exact Data.ranges_of_mem hs.1 hs.2
-        (by simp [FExpr.fvarRange_mem_map]) (by simp [FExpr.data_mem_map])
+      (fun i => ihis i hσ ?_) (ihmaj hσ ?_) <;> grind only
   | quot hη hl _ _ ihα ihr =>
-    rw [FExpr.fvarRange_quot, FExpr.data_quot] at hs
-    refine .quot hη hl (ihα hσ ?_) (ihr hσ ?_) <;>
-      exact Data.ranges_of_mem hs.1 hs.2 (by simp) (by simp)
+    refine .quot hη hl (ihα hσ ?_) (ihr hσ ?_) <;> grind only
   | quotMk hη hl _ _ _ ihα ihr iha =>
-    rw [FExpr.fvarRange_quotMk, FExpr.data_quotMk] at hs
-    refine .quotMk hη hl (ihα hσ ?_) (ihr hσ ?_) (iha hσ ?_) <;>
-      exact Data.ranges_of_mem hs.1 hs.2 (by simp) (by simp)
+    refine .quotMk hη hl (ihα hσ ?_) (ihr hσ ?_) (iha hσ ?_) <;> grind only
   | quotLift hη hl₁ hl₂ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
-    rw [FExpr.fvarRange_quotLift, FExpr.data_quotLift] at hs
     refine .quotLift hη hl₁ hl₂ (ihα hσ ?_) (ihr hσ ?_) (ihβ hσ ?_)
-      (ihf hσ ?_) (ihh hσ ?_) (iha hσ ?_) <;>
-      exact Data.ranges_of_mem hs.1 hs.2 (by simp) (by simp)
+      (ihf hσ ?_) (ihh hσ ?_) (iha hσ ?_) <;> grind only
   | quotInd hη hl _ _ _ _ _ ihα ihr ihβ ihf iha =>
-    rw [FExpr.fvarRange_quotInd, FExpr.data_quotInd] at hs
     refine .quotInd hη hl (ihα hσ ?_) (ihr hσ ?_) (ihβ hσ ?_) (ihf hσ ?_) (iha hσ ?_) <;>
-      exact Data.ranges_of_mem hs.1 hs.2 (by simp) (by simp)
+      grind only
   | proj hstruct hη ht hidx _ ihe =>
-    rw [FExpr.fvarRange_proj, FExpr.data_proj] at hs
     rw [Inductive.IsStructure.projTerm_subst]
-    exact .proj hstruct hη ht hidx (ihe hσ (Data.ranges_of_mem hs.1 hs.2 (by simp) (by simp)))
-  | app _ _ ihf iha =>
-    simp only [FExpr.fvarRange, FExpr.data] at hs
-    exact .app
-      (ihf hσ ⟨by omega, fun hd => Data.closed_of_mkApp_left (hs.2 hd).1 (hs.2 hd).2⟩)
-      (iha hσ ⟨by omega, fun hd => Data.closed_of_mkApp_right (hs.2 hd).1 (hs.2 hd).2⟩)
+    exact .proj hstruct hη ht hidx (ihe hσ (by grind only))
+  | app _ _ ihf iha => exact .app (ihf hσ (by grind only)) (iha hσ (by grind only))
   | lam _ _ iht ihb =>
-    simp only [FExpr.fvarRange, FExpr.data] at hs
     have hc hd := Data.closed_of_mkBinder (hs.2 hd).1 (hs.2 hd).2
     exact .lam (iht hσ ⟨by omega, fun hd => (hc hd).1⟩)
       (ihb hσ.lift ⟨by omega, fun hd => (hc (Nat.lt_of_succ_lt_succ hd)).2⟩)
   | forallE _ _ iht ihb =>
-    simp only [FExpr.fvarRange, FExpr.data] at hs
     have hc hd := Data.closed_of_mkBinder (hs.2 hd).1 (hs.2 hd).2
     exact .forallE (iht hσ ⟨by omega, fun hd => (hc hd).1⟩)
       (ihb hσ.lift ⟨by omega, fun hd => (hc (Nat.lt_of_succ_lt_succ hd)).2⟩)
   | letE _ _ _ iht ihv ihb =>
-    simp only [FExpr.fvarRange, FExpr.data] at hs
     have hc hd := Data.closed_of_mkLet (hs.2 hd).1 (hs.2 hd).2
     exact .letE (iht hσ ⟨by omega, fun hd => (hc hd).1⟩) (ihv hσ ⟨by omega, fun hd => (hc hd).2.1⟩)
       (ihb hσ.lift ⟨by omega, fun hd => (hc (Nat.lt_of_succ_lt_succ hd)).2.2⟩)
@@ -589,8 +424,10 @@ theorem FExpr.Denotes.instAt {q m k : Nat} {fa fb : FExpr} {a : Expr E.1 ℓ q}
         have ⟨w, hw, hwv⟩ := hσ.free ⟨i, by omega⟩ (by simp; omega)
         simpa [hw, show w = ⟨i, by omega⟩ by ext; simpa using hwv] using .fvar (by omega)
       | _ => simp at hp
-  simpa only [FExpr.instAt, FExpr.replace, show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
-    Expr.instL_param] using hb.rewrite (under := Nat.succ) (pre := FExpr.instAtStep fa) (level := id)
+  simpa only [FExpr.instAt, FExpr.replace,
+    show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
+    Expr.instL_param] using hb.rewrite (under := Nat.succ) (pre := FExpr.instAtStep fa)
+    (level := id)
     (P := P) (υ := RawLevel.param) hlift
     (fun h => by simpa using h)
     (by intro d i; constructor <;> unfold FExpr.instAtStep <;> split <;> simp)
@@ -660,8 +497,10 @@ theorem FExpr.Denotes.abstractAt {m d x : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
         · simp [hix]
           exact .fvar (by omega)
       | _ => simp at hp
-  simpa only [FExpr.abstractAt, FExpr.replace, show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
-    Expr.instL_param] using h.rewrite_sameScope (under := Nat.succ) (pre := FExpr.abstractAtStep x) (level := id)
+  simpa only [FExpr.abstractAt, FExpr.replace,
+    show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
+    Expr.instL_param] using h.rewrite_sameScope (under := Nat.succ)
+    (pre := FExpr.abstractAtStep x) (level := id)
     (υ := RawLevel.param)
     (Q := fun m k k₂ d => x + d + 1 = m ∧ k = d ∧ k₂ = d + 1)
     (by rintro m k k₂ d ⟨hx, rfl, rfl⟩; exact ⟨by omega, rfl, rfl⟩)
@@ -827,7 +666,8 @@ theorem instFVarsAux {m n q k : Nat} {ft : FExpr} {e : Expr E.1 ℓ m} {args : A
           (Fin.castLE (by omega)) (Nat.zero_le k) (by have := ha'.fvarRange_le; omega)
           ⟨fun v _ => rfl, fun v hv => absurd v.isLt (by omega)⟩
     | _ => simp [FExpr.instFVarsStep] at hp
-  simpa only [FExpr.instFVars, show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
+  simpa only [FExpr.instFVars,
+    show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
     Expr.instL_param] using h.rewrite (under := id) (pre := FExpr.instFVarsStep args)
     (level := id) (P := P) (υ := RawLevel.param) (d := ())
     (fun {m n k k₂ d σ} => hlift (d := d)) (fun h => by simpa using h)
@@ -951,125 +791,61 @@ theorem FExpr.NoProj.rewrite {under : δ → δ} {pre : δ → FExpr → Option 
     {level : FLevel → FLevel} {d : δ} {fe : FExpr} (h : fe.NoProj)
     (hpre : ∀ {d fe r}, fe.NoProj → pre d fe = some r → r.NoProj) :
     (FExpr.rewrite under pre level d fe).NoProj := by
-  have h₀ := h
   induction h generalizing d with
-    (refine FExpr.rewrite_cases FExpr.NoProj (hpre h₀) ?_; intro hp; simp only [FExpr.rewriteCore])
-  | bvar i => exact .bvar i
-  | fvar i => exact .fvar i
-  | sort l => exact .sort (level l)
-  | const pos ls => exact .const pos (ls.map level)
-  | ind hps his ihps ihis =>
-    refine .ind ?_ ?_ <;> simp only [Array.mem_map] <;> rintro _ ⟨x, hx, rfl⟩
-    · exact ihps x hx (hps x hx)
-    · exact ihis x hx (his x hx)
-  | ctor hps hfds hrecFds ihps ihfds ihrecFds =>
-    refine .ctor ?_ ?_ ?_ <;> simp only [Array.mem_map] <;> rintro _ ⟨x, hx, rfl⟩
-    · exact ihps x hx (hps x hx)
-    · exact ihfds x hx (hfds x hx)
-    · exact ihrecFds x hx (hrecFds x hx)
-  | recr hps hms hmins his hmaj ihps ihms ihmins ihis ihmaj =>
-    refine .recr ?_ ?_ ?_ ?_ (ihmaj hmaj) <;>
-      simp only [Array.mem_map] <;> rintro _ ⟨x, hx, rfl⟩
-    · exact ihps x hx (hps x hx)
-    · exact ihms x hx (hms x hx)
-    · exact ihmins x hx (hmins x hx)
-    · exact ihis x hx (his x hx)
-  | quot hα hr ihα ihr => exact .quot (ihα hα) (ihr hr)
-  | quotMk hα hr ha ihα ihr iha => exact .quotMk (ihα hα) (ihr hr) (iha ha)
-  | quotLift hα hr hβ hf hh ha ihα ihr ihβ ihf ihh iha =>
-    exact .quotLift (ihα hα) (ihr hr) (ihβ hβ) (ihf hf) (ihh hh) (iha ha)
-  | quotInd hα hr hβ hf ha ihα ihr ihβ ihf iha =>
-    exact .quotInd (ihα hα) (ihr hr) (ihβ hβ) (ihf hf) (iha ha)
-  | app hf ha ihf iha => exact .app (ihf hf) (iha ha)
-  | lam ht hb iht ihb => exact .lam (iht ht) (ihb hb)
-  | forallE ht hb iht ihb => exact .forallE (iht ht) (ihb hb)
-  | letE ht hv hb iht ihv ihb => exact .letE (iht ht) (ihv hv) (ihb hb)
-  | natLit nat num => exact .natLit nat num
-  | strLit P str => exact .strLit P str
+    (refine FExpr.rewrite_cases FExpr.NoProj (hpre (by constructor <;> assumption)) ?_
+     intro hp
+     simp only [FExpr.rewriteCore])
+  | ind | ctor => constructor <;> simp only [Array.forall_mem_map] <;> intros <;> solve_by_elim
+  | recr _ _ _ _ _ _ _ _ _ ih =>
+    refine .recr ?_ ?_ ?_ ?_ ih <;> simp only [Array.forall_mem_map] <;> intros <;> solve_by_elim
+  | _ => constructor <;> solve_by_elim
 
 theorem FExpr.Denotes.unique {n k : Nat} {fe : FExpr} {e₁ e₂ : Expr E.1 ℓ n} :
     FExpr.Denotes E k fe e₁ →
     FExpr.Denotes E k fe e₂ →
     fe.NoProj →
-    e₁ = e₂
-  | .bvar hi _, .bvar hi₂ _, _ => congrArg Expr.var (Fin.ext (by simp; omega))
-  | .fvar _, .fvar _, _ => rfl
-  | .sort hl, .sort hl₂, _ => by rw [hl.unique hl₂]
-  | .const _ hη hls', .const _ hη₂ hls'₂, _ => by
+    e₁ = e₂ := by
+  intro h₁ h₂ hn
+  induction h₁ with
+  | bvar => cases h₂; exact congrArg Expr.var (Fin.ext (by simp; omega))
+  | const _ hη hl =>
+    have .const _ hη₂ hl₂ := h₂
     cases hη.symm.trans hη₂
-    obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
+    obtain rfl := funext fun i => (hl i).unique (hl₂ i)
     rfl
-  | .ind _ _ _ hη hs hls' hps his, .ind _ _ _ hη₂ hs₂ hls'₂ hps₂ his₂, .ind np ni => by
+  | ind _ _ _ hη hs hl _ _ ihp ihi =>
+    have .ind _ _ _ hη₂ hs₂ hl₂ hp hi := h₂
     cases hη.symm.trans hη₂
     cases Fin.ext (hs.trans hs₂.symm)
-    obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
+    have .ind np ni := hn
+    obtain rfl := funext fun i => (hl i).unique (hl₂ i)
     congr 1 <;> funext i
-    exacts [(hps i).unique (hps₂ i) (np _ (Array.getElem_mem _)),
-      (his i).unique (his₂ i) (ni _ (Array.getElem_mem _))]
-  | .ctor _ _ _ _ hη hs hc hls' hps hfds hrecFds,
-    .ctor _ _ _ _ hη₂ hs₂ hc₂ hls'₂ hps₂ hfds₂ hrecFds₂, .ctor np nf nr => by
+    exacts [ihp i (hp i) (np _ (Array.getElem_mem _)), ihi i (hi i) (ni _ (Array.getElem_mem _))]
+  | ctor _ _ _ _ hη hs hc hl _ _ _ ihp ihf ihr =>
+    have .ctor _ _ _ _ hη₂ hs₂ hc₂ hl₂ hp hf hr := h₂
     cases hη.symm.trans hη₂
     cases Fin.ext (hs.trans hs₂.symm)
     cases Fin.ext (hc.trans hc₂.symm)
-    obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
+    have .ctor np nf nr := hn
+    obtain rfl := funext fun i => (hl i).unique (hl₂ i)
     congr 1 <;> funext i
-    exacts [(hps i).unique (hps₂ i) (np _ (Array.getElem_mem _)),
-      (hfds i).unique (hfds₂ i) (nf _ (Array.getElem_mem _)),
-      (hrecFds i).unique (hrecFds₂ i) (nr _ (Array.getElem_mem _))]
-  | .recr _ _ _ _ _ hη hs hls' hl hps hms hmins his hmaj,
-    .recr _ _ _ _ _ hη₂ hs₂ hls'₂ hl₂ hps₂ hms₂ hmins₂ his₂ hmaj₂, .recr np nm nmin ni nmaj => by
+    exacts [ihp i (hp i) (np _ (Array.getElem_mem _)), ihf i (hf i) (nf _ (Array.getElem_mem _)),
+      ihr i (hr i) (nr _ (Array.getElem_mem _))]
+  | recr _ _ _ _ _ hη hs hls hl _ _ _ _ _ ihp ihm ihc ihi ihmaj =>
+    have .recr _ _ _ _ _ hη₂ hs₂ hls₂ hl₂ hp hm hc hi hmaj := h₂
     cases hη.symm.trans hη₂
     cases Fin.ext (hs.trans hs₂.symm)
-    obtain rfl : _ = _ := funext fun i => (hls' i).unique (hls'₂ i)
+    have .recr np nm nc ni nmaj := hn
+    obtain rfl := funext fun i => (hls i).unique (hls₂ i)
     obtain rfl := hl.unique hl₂
     congr 1
-    · funext i
-      exact (hps i).unique (hps₂ i) (np _ (Array.getElem_mem _))
-    · funext i
-      exact (hms i).unique (hms₂ i) (nm _ (Array.getElem_mem _))
-    · funext i c
-      exact (hmins i c).unique (hmins₂ i c) (nmin _ (Array.getElem_mem _))
-    · funext i
-      exact (his i).unique (his₂ i) (ni _ (Array.getElem_mem _))
-    · exact hmaj.unique hmaj₂ nmaj
-  | .quot hη hl hα hr, .quot hη₂ hl₂ hα₂ hr₂, .quot nα nr => by
-    cases hη.symm.trans hη₂
-    obtain rfl := hl.unique hl₂
-    rw [hα.unique hα₂ nα, hr.unique hr₂ nr]
-  | .quotMk hη hl hα hr ha, .quotMk hη₂ hl₂ hα₂ hr₂ ha₂, .quotMk nα nr na => by
-    cases hη.symm.trans hη₂
-    obtain rfl := hl.unique hl₂
-    rw [hα.unique hα₂ nα, hr.unique hr₂ nr, ha.unique ha₂ na]
-  | .quotLift hη hl₁ hl₂ hα hr hβ hf hh ha,
-    .quotLift hη₂ hl₁₂ hl₂₂ hα₂ hr₂ hβ₂ hf₂ hh₂ ha₂, .quotLift nα nr nβ nf nh na => by
-    cases hη.symm.trans hη₂
-    obtain rfl := hl₁.unique hl₁₂
-    obtain rfl := hl₂.unique hl₂₂
-    rw [hα.unique hα₂ nα, hr.unique hr₂ nr, hβ.unique hβ₂ nβ, hf.unique hf₂ nf,
-      hh.unique hh₂ nh, ha.unique ha₂ na]
-  | .quotInd hη hl hα hr hβ hf ha, .quotInd hη₂ hl₂ hα₂ hr₂ hβ₂ hf₂ ha₂,
-    .quotInd nα nr nβ nf na => by
-    cases hη.symm.trans hη₂
-    obtain rfl := hl.unique hl₂
-    rw [hα.unique hα₂ nα, hr.unique hr₂ nr, hβ.unique hβ₂ nβ, hf.unique hf₂ nf,
-      ha.unique ha₂ na]
-  | .app hf ha, .app hf₂ ha₂, .app nf na => by rw [hf.unique hf₂ nf, ha.unique ha₂ na]
-  | .lam ht hb, .lam ht₂ hb₂, .lam nt nb => by rw [ht.unique ht₂ nt, hb.unique hb₂ nb]
-  | .forallE ht hb, .forallE ht₂ hb₂, .forallE nt nb => by
-    rw [ht.unique ht₂ nt, hb.unique hb₂ nb]
-  | .letE ht hv hb, .letE ht₂ hv₂ hb₂, .letE nt nv nb => by
-    rw [ht.unique ht₂ nt, hv.unique hv₂ nv, hb.unique hb₂ nb]
-  | .natLit hNat, .natLit hNat₂, _ => by
-    cases hNat.symm.trans hNat₂
-    rfl
-  | .strLit hNat hList hChar hOfNat hString,
-    .strLit hNat₂ hList₂ hChar₂ hOfNat₂ hString₂, _ => by
-    cases hNat.symm.trans hNat₂
-    cases hList.symm.trans hList₂
-    cases hChar.symm.trans hChar₂
-    cases hOfNat.symm.trans hOfNat₂
-    cases hString.symm.trans hString₂
-    rfl
+    · exact funext fun i => ihp i (hp i) (np _ (Array.getElem_mem _))
+    · exact funext fun i => ihm i (hm i) (nm _ (Array.getElem_mem _))
+    · exact funext fun i => funext fun c => ihc i c (hc i c) (nc _ (Array.getElem_mem _))
+    · exact funext fun i => ihi i (hi i) (ni _ (Array.getElem_mem _))
+    · exact ihmaj hmaj nmaj
+  | proj => cases hn
+  | _ => cases h₂; cases hn; grind only [FLevel.Denotes.unique]
 
 theorem FExpr.Denotes.strengthen {n : Nat} {fe : FExpr} {e : Expr E.1 ℓ (n + 1)}
     (hr : fe.fvarRange ≤ n) (hc : fe.data.looseBVarRange.toNat = 0) :

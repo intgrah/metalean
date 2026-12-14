@@ -66,7 +66,8 @@ theorem noProj : raw.NoProj where
     obtain rfl : cs = #[nil, cons] := by simpa [raw] using hcs
     rcases (by simpa using hc : c = nil ∨ c = cons) with rfl | rfl
     · exact ⟨by simp [nil], by simp [nil], by simp [nil]⟩
-    · exact ⟨by simp [cons, FExpr.NoProj.fvar], by simpa [cons] using (⟨by simp, by simp⟩ : FRecField.NoProj ⟨#[], #[]⟩),
+    · exact ⟨by simp [cons, FExpr.NoProj.fvar],
+      by simpa [cons] using (⟨by simp, by simp⟩ : FRecField.NoProj ⟨#[], #[]⟩),
       by simp [cons]⟩
 
 end FList

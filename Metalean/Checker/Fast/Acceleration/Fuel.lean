@@ -130,7 +130,8 @@ theorem RecSpec.goEval {b : Nat} (hb : 0 < b) {hy : FExpr}
           FEq E q q
             (FExpr.Nat.le C (succ C.Nat (op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b))) (.natLit C.Nat k)) →
           FEq E
-            (R.step (R.go (.natLit C.Nat b) hy (.natLit C.Nat k) (op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b)) q))
+            (R.step (R.go (.natLit C.Nat b) hy (.natLit C.Nat k)
+              (op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b)) q))
             (.natLit C.Nat (f a b)) (nat C.Nat) := by
         intro q hq
         apply_schema c₅ := h.goCongr using hb', hhy, hk, hs, hq

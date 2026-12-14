@@ -83,9 +83,6 @@ def mkLet (tData vData bData : Data) : Data :=
     (tData.hasFVar || vData.hasFVar || bData.hasFVar)
     (tData.hasLevelParam || vData.hasLevelParam || bData.hasLevelParam)
 
-def mkArr (h : UInt64) (hasLevelParam : Bool) (ds : Array Data) : Data :=
-  ds.foldl mkApp (mk h 0 0 false hasLevelParam)
-
 def levelsHash (init : UInt64) (ls : Array FLevel) : UInt64 :=
   ls.foldl (fun h l => mixHash h (Hashable.hash l)) init
 
@@ -116,15 +113,13 @@ theorem hasLevelParam_mk (h : UInt64) (r : Nat) (dep : UInt32) (fv lp : Bool) :
   unfold mk hasLevelParam
   bv_decide
 
-theorem looseBVarRange_le_mkApp_left (f a : Data) :
-    f.looseBVarRange ≤ (mkApp f a).looseBVarRange := by
-  unfold mkApp looseBVarRange approxDepth
-  bv_decide
-
-theorem looseBVarRange_le_mkApp_right (f a : Data) :
-    a.looseBVarRange ≤ (mkApp f a).looseBVarRange := by
-  unfold mkApp looseBVarRange approxDepth
-  bv_decide
+theorem toNat_looseBVarRange_mkApp (f a : Data) :
+    (mkApp f a).looseBVarRange.toNat = max f.looseBVarRange.toNat a.looseBVarRange.toNat := by
+  have h : (mkApp f a).looseBVarRange =
+      if f.looseBVarRange ≤ a.looseBVarRange then a.looseBVarRange else f.looseBVarRange := by
+    unfold mkApp looseBVarRange approxDepth
+    bv_decide
+  simp [h, apply_ite UInt32.toNat, UInt32.le_iff_toNat_le, max_def]
 
 theorem hasFVar_mkApp (f a : Data) : (mkApp f a).hasFVar = (f.hasFVar || a.hasFVar) := by
   unfold mkApp hasFVar looseBVarRange approxDepth
@@ -158,61 +153,6 @@ theorem hasLevelParam_mkLet (t v b : Data) :
     (mkLet t v b).hasLevelParam = (t.hasLevelParam || v.hasLevelParam || b.hasLevelParam) :=
   hasLevelParam_mk ..
 
-theorem looseBVarRange_le_mkArr (h : UInt64) (lp : Bool) (ds : Array Data) {d : Data}
-    (hd : d ∈ ds) :
-    d.looseBVarRange ≤ (mkArr h lp ds).looseBVarRange := by
-  obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp hd
-  refine Array.foldl_induction
-    (motive := fun j (acc : Data) => ∀ i (hi : i < ds.size), i < j →
-      ds[i].looseBVarRange ≤ acc.looseBVarRange)
-    (fun _ _ h => absurd h (Nat.not_lt_zero _))
-    (fun j acc ih i hi hij => ?_)
-    i hi hi
-  rcases Nat.lt_succ_iff_lt_or_eq.mp hij with hlt | rfl
-  · exact UInt32.le_trans (ih i hi hlt) (looseBVarRange_le_mkApp_left _ _)
-  · exact looseBVarRange_le_mkApp_right _ _
-
-theorem hasFVar_mkArr_eq_false (h : UInt64) (lp : Bool) (ds : Array Data) :
-    (mkArr h lp ds).hasFVar = false ↔ ∀ d ∈ ds, d.hasFVar = false := by
-  rcases ds with ⟨ds⟩
-  have hfold (init : Data) :
-      (ds.foldl mkApp init).hasFVar = false ↔
-        init.hasFVar = false ∧ ∀ d ∈ ds, d.hasFVar = false := by
-    induction ds generalizing init with
-    | nil => simp
-    | cons d ds ih => simp [List.foldl, ih, hasFVar_mkApp, and_assoc]
-  simpa [mkArr, ← Array.foldl_toList, hasFVar_mk] using hfold (mk h 0 0 false lp)
-
-theorem hasLevelParam_mkArr_eq_false (h : UInt64) (lp : Bool) (ds : Array Data) :
-    (mkArr h lp ds).hasLevelParam = false ↔ lp = false ∧ ∀ d ∈ ds, d.hasLevelParam = false := by
-  rcases ds with ⟨ds⟩
-  have hfold (init : Data) :
-      (ds.foldl mkApp init).hasLevelParam = false ↔
-        init.hasLevelParam = false ∧ ∀ d ∈ ds, d.hasLevelParam = false := by
-    induction ds generalizing init with
-    | nil => simp
-    | cons d ds ih => simp [List.foldl, ih, hasLevelParam_mkApp, and_assoc]
-  simpa [mkArr, ← Array.foldl_toList, hasLevelParam_mk] using hfold (mk h 0 0 false lp)
-
-theorem closed_of_mem {h : UInt64} {lp : Bool} {ds : Array Data} {d : Data} {k : Nat}
-    (hle : (mkArr h lp ds).looseBVarRange.toNat ≤ k)
-    (hlt : (mkArr h lp ds).looseBVarRange.toNat < maxRange) (hd : d ∈ ds) :
-    d.looseBVarRange.toNat ≤ k ∧ d.looseBVarRange.toNat < maxRange :=
-  have := UInt32.le_iff_toNat_le.mp (looseBVarRange_le_mkArr h lp ds hd)
-  ⟨by omega, by omega⟩
-
-theorem closed_of_mkApp_left {f a : Data} {k : Nat} (hle : (mkApp f a).looseBVarRange.toNat ≤ k)
-    (hlt : (mkApp f a).looseBVarRange.toNat < maxRange) :
-    f.looseBVarRange.toNat ≤ k ∧ f.looseBVarRange.toNat < maxRange :=
-  have := UInt32.le_iff_toNat_le.mp (looseBVarRange_le_mkApp_left f a)
-  ⟨by omega, by omega⟩
-
-theorem closed_of_mkApp_right {f a : Data} {k : Nat} (hle : (mkApp f a).looseBVarRange.toNat ≤ k)
-    (hlt : (mkApp f a).looseBVarRange.toNat < maxRange) :
-    a.looseBVarRange.toNat ≤ k ∧ a.looseBVarRange.toNat < maxRange :=
-  have := UInt32.le_iff_toNat_le.mp (looseBVarRange_le_mkApp_right f a)
-  ⟨by omega, by omega⟩
-
 theorem closed_of_binderRange {t b : Data} {k : Nat} (hle : min (binderRange t b) maxRange ≤ k)
     (hlt : min (binderRange t b) maxRange < maxRange) :
     (t.looseBVarRange.toNat ≤ k ∧ t.looseBVarRange.toNat < maxRange) ∧
@@ -238,38 +178,8 @@ theorem closed_of_mkLet {t v b : Data} {k : Nat} (hle : (mkLet t v b).looseBVarR
       b.looseBVarRange.toNat ≤ k + 1 ∧ b.looseBVarRange.toNat < maxRange := by
   rw [toNat_looseBVarRange_mkLet] at hle hlt
   have ⟨htv, hb⟩ := closed_of_binderRange hle hlt
-  exact ⟨closed_of_mkApp_left htv.1 htv.2, closed_of_mkApp_right htv.1 htv.2, hb⟩
-
-def maxArr (xs : Array Nat) : Nat :=
-  xs.foldl max 0
-
-theorem le_maxArr {xs : Array Nat} {x : Nat} (hx : x ∈ xs) : x ≤ maxArr xs := by
-  obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp hx
-  refine Array.foldl_induction
-    (motive := fun j (acc : Nat) => ∀ i (hi : i < xs.size), i < j → xs[i] ≤ acc)
-    (fun _ _ h => absurd h (Nat.not_lt_zero _))
-    (fun j acc ih i hi hij => ?_)
-    i hi hi
-  rcases Nat.lt_succ_iff_lt_or_eq.mp hij with hlt | rfl
-  · exact Nat.le_trans (ih i hi hlt) (Nat.le_max_left _ _)
-  · exact Nat.le_max_right _ _
-
-theorem maxArr_le {xs : Array Nat} {b : Nat} (h : ∀ x ∈ xs, x ≤ b) : maxArr xs ≤ b :=
-  Array.foldl_induction (motive := fun _ (acc : Nat) => acc ≤ b) (Nat.zero_le _)
-    (fun _ _ ih => Nat.max_le.mpr ⟨ih, h _ (Array.getElem_mem _)⟩)
-
-theorem maxArr_le_iff {xs : Array Nat} {b : Nat} :
-    maxArr xs ≤ b ↔ ∀ x ∈ xs, x ≤ b :=
-  ⟨fun h _ hx => (le_maxArr hx).trans h, maxArr_le⟩
-
-@[simp] theorem maxArr_eq_zero {xs : Array Nat} :
-    maxArr xs = 0 ↔ ∀ x ∈ xs, x = 0 := by
-  constructor
-  · intro h x hx
-    have := le_maxArr hx
-    omega
-  · intro h
-    exact Nat.eq_zero_of_le_zero (maxArr_le fun x hx => (h x hx).le)
+  simp only [toNat_looseBVarRange_mkApp, max_le_iff, max_lt_iff] at htv
+  exact ⟨⟨htv.1.1, htv.2.1⟩, ⟨htv.1.2, htv.2.2⟩, hb⟩
 
 end Data
 
@@ -384,113 +294,47 @@ namespace FExpr
 @[simp] theorem appList_cons (f a : FExpr) (args : List FExpr) :
     f.appList (a :: args) = (f.app a).appList args := rfl
 
-@[simp] theorem data_ind (pos s : Nat) (ls : Array (FLevel)) (ps is : Array (FExpr)) :
-    (ind pos s ls ps is).data =
-      Data.mkArr (mixHash 19 (Data.levelsHash (mixHash (hash pos) (hash s)) ls))
-        (ls.any FLevel.hasParam) (ps.map data ++ is.map data) := by
-  simp [data, Data.mkArr, Array.foldl_map, -Array.size_map]
+private theorem foldl_iff {α : Type} (f : α → FExpr → α) (p : α → Prop) (q : FExpr → Prop)
+    (step : ∀ a e, p (f a e) ↔ p a ∧ q e) (init : α) (es : Array FExpr) :
+    p (es.foldl f init) ↔ p init ∧ ∀ e ∈ es, q e := by
+  cases es with
+  | mk es =>
+    simp only [← Array.foldl_toList, ← Array.mem_toList_iff]
+    induction es generalizing init with
+    | nil => simp
+    | cons e es ih => simp [ih, step, or_imp, forall_and, and_assoc]
 
-@[simp] theorem data_ctor (pos s c : Nat) (ls : Array (FLevel))
-    (ps fds recFds : Array (FExpr)) :
-    (ctor pos s c ls ps fds recFds).data =
-      Data.mkArr (mixHash 23 (Data.levelsHash (mixHash (hash pos) (mixHash (hash s) (hash c))) ls))
-        (ls.any FLevel.hasParam)
-        (ps.map data ++ fds.map data ++ recFds.map data) := by
-  simp [data, Data.mkArr, Array.foldl_map, -Array.size_map]
+theorem fold_looseBVarRange_lt (d : Data) (es : Array FExpr) (k : Nat) :
+    (es.foldl (fun a e => Data.mkApp a e.data) d).looseBVarRange.toNat < k ↔
+      d.looseBVarRange.toNat < k ∧ ∀ e ∈ es, e.data.looseBVarRange.toNat < k :=
+  foldl_iff _ (fun a : Data => a.looseBVarRange.toNat < k) (fun e => e.data.looseBVarRange.toNat < k)
+    (by simp [Data.toNat_looseBVarRange_mkApp]) d es
 
-@[simp] theorem data_recr (pos s : Nat) (ls : Array (FLevel)) (l : FLevel)
-    (ps ms mins is : Array (FExpr)) (maj : FExpr) :
-    (recr pos s ls l ps ms mins is maj).data =
-      Data.mkArr (mixHash 29 (Data.levelsHash (mixHash (hash pos) (mixHash (hash s) (hash l))) ls))
-        (ls.any FLevel.hasParam || l.hasParam)
-        (ps.map data ++ ms.map data ++ mins.map data ++ is.map data ++
-          #[maj.data]) := by
-  simp [data, Data.mkArr, Array.foldl_map, -Array.size_map]
+theorem fold_hasFVar (d : Data) (es : Array FExpr) :
+    (es.foldl (fun a e => Data.mkApp a e.data) d).hasFVar = false ↔
+      d.hasFVar = false ∧ ∀ e ∈ es, e.data.hasFVar = false :=
+  foldl_iff _ (fun a : Data => a.hasFVar = false) (fun e => e.data.hasFVar = false)
+    (by simp [Data.hasFVar_mkApp]) d es
 
-@[simp] theorem data_quot (pos : Nat) (l : FLevel) (α r : FExpr) :
-    (quot pos l α r).data =
-      Data.mkArr (mixHash 31 (mixHash (hash pos) (hash l))) l.hasParam #[α.data, r.data] := by
-  simp [data]
-  rfl
+theorem fold_hasLevelParam (d : Data) (es : Array FExpr) :
+    (es.foldl (fun a e => Data.mkApp a e.data) d).hasLevelParam = false ↔
+      d.hasLevelParam = false ∧ ∀ e ∈ es, e.data.hasLevelParam = false :=
+  foldl_iff _ (fun a : Data => a.hasLevelParam = false) (fun e => e.data.hasLevelParam = false)
+    (by simp [Data.hasLevelParam_mkApp]) d es
 
-@[simp] theorem data_quotMk (pos : Nat) (l : FLevel) (α r a : FExpr) :
-    (quotMk pos l α r a).data =
-      Data.mkArr (mixHash 37 (mixHash (hash pos) (hash l))) l.hasParam
-        #[α.data, r.data, a.data] := by
-  simp [data]
-  rfl
+theorem fold_looseBVarRange (d : Data) (es : Array FExpr) (k : Nat) :
+    (es.foldl (fun a e => Data.mkApp a e.data) d).looseBVarRange.toNat ≤ k ↔
+      d.looseBVarRange.toNat ≤ k ∧ ∀ e ∈ es, e.data.looseBVarRange.toNat ≤ k :=
+  foldl_iff _ (fun a : Data => a.looseBVarRange.toNat ≤ k) (fun e => e.data.looseBVarRange.toNat ≤ k)
+    (by simp [Data.toNat_looseBVarRange_mkApp]) d es
 
-@[simp] theorem data_quotLift (pos : Nat) (l₁ l₂ : FLevel) (α r β f h a : FExpr) :
-    (quotLift pos l₁ l₂ α r β f h a).data =
-      Data.mkArr (mixHash 41 (mixHash (hash pos) (mixHash (hash l₁) (hash l₂))))
-        (l₁.hasParam || l₂.hasParam) #[α.data, r.data, β.data, f.data, h.data, a.data] := by
-  simp [data]
-  rfl
+theorem fold_fvarRange (n : Nat) (es : Array FExpr) (k : Nat) :
+    es.foldl (fun a e => max a e.fvarRange) n ≤ k ↔ n ≤ k ∧ ∀ e ∈ es, e.fvarRange ≤ k :=
+  foldl_iff _ (fun a => a ≤ k) (fun e => e.fvarRange ≤ k) (by simp) n es
 
-@[simp] theorem data_quotInd (pos : Nat) (l : FLevel) (α r β f a : FExpr) :
-    (quotInd pos l α r β f a).data =
-      Data.mkArr (mixHash 43 (mixHash (hash pos) (hash l))) l.hasParam
-        #[α.data, r.data, β.data, f.data, a.data] := by
-  simp [data]
-  rfl
-
-@[simp] theorem data_proj (pos s idx : Nat) (e : FExpr) :
-    (proj pos s idx e).data =
-      Data.mkArr (mixHash 47 (mixHash (hash pos) (mixHash (hash s) (hash idx)))) false #[e.data] := by
-  simp [data]
-  rfl
-
-@[simp] theorem fvarRange_ind (pos s : Nat) (ls : Array FLevel) (ps is : Array FExpr) :
-    (ind pos s ls ps is).fvarRange = Data.maxArr (ps.map fvarRange ++ is.map fvarRange) := by
-  simp [fvarRange, Data.maxArr, Array.foldl_map, -Array.size_map]
-
-@[simp] theorem fvarRange_ctor (pos s c : Nat) (ls : Array FLevel) (ps fds recFds : Array FExpr) :
-    (ctor pos s c ls ps fds recFds).fvarRange =
-      Data.maxArr (ps.map fvarRange ++ fds.map fvarRange ++ recFds.map fvarRange) := by
-  simp [fvarRange, Data.maxArr, Array.foldl_map, -Array.size_map]
-
-@[simp] theorem fvarRange_recr (pos s : Nat) (ls : Array FLevel) (l : FLevel)
-    (ps ms mins is : Array FExpr) (maj : FExpr) :
-    (recr pos s ls l ps ms mins is maj).fvarRange =
-      Data.maxArr (ps.map fvarRange ++ ms.map fvarRange ++ mins.map fvarRange ++
-        is.map fvarRange ++ #[maj.fvarRange]) := by
-  simp [fvarRange, Data.maxArr, Array.foldl_map, -Array.size_map]
-
-@[simp] theorem fvarRange_quot (pos : Nat) (l : FLevel) (α r : FExpr) :
-    (quot pos l α r).fvarRange = Data.maxArr #[α.fvarRange, r.fvarRange] := by
-  simp only [fvarRange]
-  rfl
-
-@[simp] theorem fvarRange_quotMk (pos : Nat) (l : FLevel) (α r a : FExpr) :
-    (quotMk pos l α r a).fvarRange = Data.maxArr #[α.fvarRange, r.fvarRange, a.fvarRange] := by
-  simp only [fvarRange]
-  rfl
-
-@[simp] theorem fvarRange_quotLift (pos : Nat) (l₁ l₂ : FLevel) (α r β f h a : FExpr) :
-    (quotLift pos l₁ l₂ α r β f h a).fvarRange =
-      Data.maxArr #[α.fvarRange, r.fvarRange, β.fvarRange, f.fvarRange, h.fvarRange,
-        a.fvarRange] := by
-  simp only [fvarRange]
-  rfl
-
-@[simp] theorem fvarRange_quotInd (pos : Nat) (l : FLevel) (α r β f a : FExpr) :
-    (quotInd pos l α r β f a).fvarRange =
-      Data.maxArr #[α.fvarRange, r.fvarRange, β.fvarRange, f.fvarRange, a.fvarRange] := by
-  simp only [fvarRange]
-  rfl
-
-@[simp] theorem fvarRange_proj (pos s idx : Nat) (e : FExpr) :
-    (proj pos s idx e).fvarRange = Data.maxArr #[e.fvarRange] := by
-  simp only [fvarRange]
-  rfl
-
-theorem fvarRange_mem_map {xs : Array FExpr} {i : Nat} (h : i < xs.size) :
-    xs[i].fvarRange ∈ xs.map fvarRange :=
-  Array.mem_map.mpr ⟨_, Array.getElem_mem h, rfl⟩
-
-theorem data_mem_map {xs : Array FExpr} {i : Nat} (h : i < xs.size) :
-    xs[i].data ∈ xs.map data :=
-  Array.mem_map.mpr ⟨_, Array.getElem_mem h, rfl⟩
+theorem fold_fvarRange_zero (n : Nat) (es : Array FExpr) :
+    es.foldl (fun a e => max a e.fvarRange) n = 0 ↔ n = 0 ∧ ∀ e ∈ es, e.fvarRange = 0 := by
+  simpa using fold_fvarRange n es 0
 
 theorem hasFVar_eq_false_iff (fe : FExpr) :
     fe.data.hasFVar = false ↔ fe.fvarRange = 0 := by
@@ -498,7 +342,7 @@ theorem hasFVar_eq_false_iff (fe : FExpr) :
       (motive_2 := fun es => ∀ e ∈ es, e.data.hasFVar = false ↔ e.fvarRange = 0)
       (motive_3 := fun es => ∀ e ∈ es, e.data.hasFVar = false ↔ e.fvarRange = 0) with
     simp_all [Data.hasFVar_mk, Data.hasFVar_mkApp, Data.hasFVar_mkBinder,
-      Data.hasFVar_mkLet, Data.hasFVar_mkArr_eq_false, or_imp, forall_and, and_assoc]
+      Data.hasFVar_mkLet, fold_hasFVar, fold_fvarRange_zero, and_assoc]
   | cons head tail ih₁ ih₂ e he =>
     rcases he with rfl | he
     · exact ih₁

@@ -224,7 +224,9 @@ def rewriteCore (under : δ → δ) (pre : δ → FExpr → Option FExpr) (level
   | .app f a => .app (rewrite under pre level d f) (rewrite under pre level d a)
   | .lam t b => .lam (rewrite under pre level d t) (rewrite under pre level (under d) b)
   | .forallE t b => .forallE (rewrite under pre level d t) (rewrite under pre level (under d) b)
-  | .letE t v b => .letE (rewrite under pre level d t) (rewrite under pre level d v) (rewrite under pre level (under d) b)
+  | .letE t v b =>
+    .letE (rewrite under pre level d t) (rewrite under pre level d v)
+      (rewrite under pre level (under d) b)
   | .natLit p num => .natLit p num
   | .strLit P str => .strLit P str
 termination_by fe => (sizeOf fe, 0)
@@ -497,6 +499,13 @@ theorem abstractAt_of_not_hasFVar (x d : Nat) {fe : FExpr} (h : fe.data.hasFVar 
 theorem instL_of_not_hasLevelParam (us : Array FLevel) {fe : FExpr}
     (h : fe.data.hasLevelParam = false) :
     instL us fe = fe := by
+  have hmap {α : Type} (f : α → α) (xs : Array α) :
+      xs.map f = xs ↔ ∀ i (hi : i < xs.size), f xs[i] = xs[i] := by
+    constructor
+    · intro he i hi
+      simpa [hi] using congrArg (·[i]?) he
+    · intro he
+      exact Array.ext (by simp) fun i _ hi => by simp [he i hi]
   induction fe using FExpr.rec
       (motive_2 := fun es => ∀ e ∈ es, e.data.hasLevelParam = false → instL us e = e)
       (motive_3 := fun es => ∀ e ∈ es, e.data.hasLevelParam = false → instL us e = e) with
@@ -511,11 +520,7 @@ theorem instL_of_not_hasLevelParam (us : Array FLevel) {fe : FExpr}
     rw [rewrite]
     simp_all [instLStep, rewriteCore, Data.hasLevelParam_mk,
       Data.hasLevelParam_mkApp, Data.hasLevelParam_mkBinder, Data.hasLevelParam_mkLet,
-      Data.hasLevelParam_mkArr_eq_false, FLevel.inst_of_not_hasParam, or_imp, forall_and] <;>
-      (repeat' apply And.intro) <;>
-      (apply Array.ext (by simp)
-       intro i hi hi'
-       simp_all [FLevel.inst_of_not_hasParam, Array.getElem_mem])
+      fold_hasLevelParam, FLevel.inst_of_not_hasParam, Array.getElem_mem]
 
 def instFVarsStep (args : Array FExpr) (_ : Unit) (fe : FExpr) : Option FExpr :=
   match fe with

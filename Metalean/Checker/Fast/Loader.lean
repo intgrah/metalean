@@ -141,7 +141,7 @@ def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : Export.Cons
 def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl)
     (value : Export.Expr) : EIO Failure (Change st.F) := do
   checkLevelParams c.levelParams
-  let (⟨ft, ht⟩, ⟨v, _⟩) ←
+  let (⟨ft, ht⟩, v) ←
     translateClosedPair st.leanElim st.F st.table c.levelParams st.hints st.accel c.type value
   st.checkFresh [c.name]
   let wf ← later ds d (checkOpaque st.F st.hints st.accel c.levelParams.length ft v).eval

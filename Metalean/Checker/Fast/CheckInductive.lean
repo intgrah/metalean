@@ -30,7 +30,7 @@ def TeleWFSpec (G : FCtx) (P : Level ℓ → Prop) (ts : FCtx) : Prop :=
 
 def TeleEntriesSpec (G : FCtx) (Q : FLevel → Bool) (ts : FCtx) : Prop :=
   ∀ j : Fin ts.size,
-  ∃ l, SortedAtSpec F ℓ (G ++ ts.extract 0 j) ts[j] l ∧ Q l = true
+  ∃ l, InferSpec F ℓ (G ++ ts.extract 0 j) ts[j] (.sort l) ∧ Q l = true
 
 variable {F ℓ hints accel}
 
@@ -54,8 +54,8 @@ theorem TeleWFSpec.of {G : FCtx} {P : Level ℓ → Prop} {Q : FLevel → Bool}
     have ⟨Δ, hΔ, hwf⟩ := ih h₀
     have ⟨l, hl, hQl⟩ := h ⟨ts₀.size, by simp⟩
     rw [hpre ts₀.size le_rfl, Array.extract_size] at hl
-    have ⟨t', l', ht', hl', hty⟩ := hl (hS.append hΔ hwf) (by simpa using ht)
-    exact ⟨Δ.snoc t', hΔ.snoc (by simpa using ht'), .snoc hwf ⟨⟦l'⟧, hQ hl' hQl, hty⟩⟩
+    have ⟨t', _, ht', .sort hl', hty⟩ := hl (hS.append hΔ hwf) (by simpa using ht)
+    exact ⟨Δ.snoc t', hΔ.snoc (by simpa using ht'), .snoc hwf ⟨_, hQ hl' hQl, hty⟩⟩
 
 variable (F ℓ hints accel)
 
@@ -63,8 +63,8 @@ def checkTeleEntries (G : FCtx) (Q : FLevel → Bool) (ts : FCtx) :
     CheckM F ℓ (PLift (TeleEntriesSpec F ℓ G Q ts)) :=
   Fin.sequenceM fun j : Fin ts.size => do
     let r ← inferSortedLevel F ℓ hints accel (G ++ ts.extract 0 j) ts[j]
-    let hQ ← guardProofOr (Q r.1 = true) (Failure.reject .fieldLevel)
-    pure ⟨r.1, r.2.down, hQ.down⟩
+    let hQ ← guardProofOr (Q r.val = true) (Failure.reject .fieldLevel)
+    pure ⟨r.val, r.property, hQ.down⟩
 
 def checkTele (G : FCtx) (P : Level ℓ → Prop) (Q : FLevel → Bool)
     (hQ : ∀ {l : FLevel} {l' : RawLevel ℓ}, FLevel.Denotes l l' → Q l = true → P ⟦l'⟧)
@@ -93,10 +93,10 @@ def checkIdx (G : FCtx) (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts)
     (hrow : ∀ i : Fin (ι.nindices s), i.val < fI.indices[s.val].size) :
     CheckM F ℓ (PLift (IdxSpec F ℓ G ι fI s us ps is)) := do
   let ⟨h⟩ ← Fin.sequenceM fun i : Fin (ι.nindices s) =>
-    checkTyped F ℓ hints accel G (is[i.val]'(his i))
+    checkAgainst F ℓ hints accel G (is[i.val]'(his i))
       (fI.indexType us ps s.val hsI is i.val (hrow i))
   pure ⟨fun {_ _ _ _ I ls' σ _} hus hS hI hidx hus' hps hσ his₀ =>
-    have ⟨is', hisD, hisT⟩ := TypedSpec.fixArgs hS his₀.size
+    have ⟨is', hisD, hisT⟩ := CheckSpec.fixArgs hS his₀.size
       (fun e i => I.indexType (⟦ls' ·⟧) s σ e i) his₀.denotes
       (fun _ he i => hI.indexType hus hus' hps s ⟨his₀.size, he⟩ i)
       (fun _ i he => Inductive.indexType_isType hidx i hS.ctxWF hσ he)
@@ -148,104 +148,63 @@ theorem Inductive.paramArgs_wkN {E : Env ζ} {ι : IndSig} {I : Inductive ζ ι}
     E[Γ ++ Δ] ⊢ (σ p).wkN k : I.paramType ls (fun q => (σ q).wkN k) p := by
   simpa using (h p).wkN (Δ := Δ)
 
-def OrdFieldSpec (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fctor : FCtor) (f : Fin (ι.ctors s c).nfields) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃I : Inductive ζ ι⦄ ⦃ctor : Ctor ζ ι s (ι.ctors s c)⦄,
-  Sem F fI.params E I.params →
-  FInductive.Denotes ⟨ζ, E⟩ fI I →
-  (hc : FCtor.Denotes ⟨ζ, E⟩ fctor ctor) →
-  Metalean.TeleWF E I.LevelOK I.params (ctor.ordinaryTeleAux f.val f.isLt.le) →
-  ∃ fd : Field ζ ι f.val,
-    FField.Denotes ⟨ζ, E⟩ (fctor.ordinary[f.val]'(hc.ordinarySize.symm ▸ f.isLt)) fd ∧
-    Metalean.FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val f.isLt.le) fd
-
 def OrdFieldsSpec (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fctor : FCtor) : Prop :=
+    (fctor : FCtor) (count : Nat) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃I : Inductive ζ ι⦄ ⦃ctor₀ : Ctor ζ ι s (ι.ctors s c)⦄,
   Sem F fI.params E I.params →
   FInductive.Denotes ⟨ζ, E⟩ fI I →
   FCtor.Denotes ⟨ζ, E⟩ fctor ctor₀ →
   ∃ ctor : Ctor ζ ι s (ι.ctors s c), FCtor.Denotes ⟨ζ, E⟩ fctor ctor ∧
-    ∀ f : Fin (ι.ctors s c).nfields,
+    ∀ f : Fin (ι.ctors s c).nfields, f.val < count →
     Metalean.FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val f.isLt.le) (ctor.ordinary f)
 
-variable {F ℓ hints accel}
-
-theorem OrdFieldsSpec.of {ι : IndSig} {fI : FInductive} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    {fctor : FCtor} :
-    (∀ f, OrdFieldSpec F ι fI s c fctor f) →
-    OrdFieldsSpec F ι fI s c fctor := by
-  intro h ζ E I ctor₀ hS hI hc₀
-  suffices this : ∀ count, count ≤ (ι.ctors s c).nfields →
-      ∃ ctor : Ctor ζ ι s (ι.ctors s c), FCtor.Denotes ⟨ζ, E⟩ fctor ctor ∧
-        ∀ f : Fin (ι.ctors s c).nfields, f.val < count →
-        Metalean.FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val f.isLt.le) (ctor.ordinary f) by
-    have ⟨ctor, hc, hf⟩ := this _ le_rfl
-    exact ⟨ctor, hc, fun f => hf f f.isLt⟩
-  intro count
-  induction count with
-  | zero => exact fun _ => ⟨ctor₀, hc₀, fun f hf => absurd hf (Nat.not_lt_zero _)⟩
-  | succ count ih =>
-    intro hcount
-    have ⟨ctor, hc, hf⟩ := ih (by omega)
-    have hwf : Metalean.TeleWF E I.LevelOK I.params (ctor.ordinaryTeleAux count (by omega)) :=
-      Ctor.wfOrdinaryTeleAux count (by omega) fun g => hf (g.castLE (by omega)) g.isLt
-    have ⟨fd, hfdD, hfdWF⟩ := h ⟨count, by omega⟩ hS hI hc hwf
-    have hne (f : Fin (ι.ctors s c).nfields) (hne : f ≠ ⟨count, by omega⟩) :
-        Function.update ctor.ordinary ⟨count, by omega⟩ fd f = ctor.ordinary f :=
-      Function.update_of_ne hne _ _
-    have htele (k : Nat) (hk : k ≤ count) :
-        ({ ctor with ordinary := Function.update ctor.ordinary ⟨count, by omega⟩ fd } :
-          Ctor ζ ι s (ι.ctors s c)).ordinaryTeleAux k (by omega) =
-        ctor.ordinaryTeleAux k (by omega) :=
-      Ctor.ordinaryTeleAux_congr k _ fun f hfk => hne f (by
-        intro heq
-        rw [heq] at hfk
-        exact absurd hfk (by simp; omega))
-    refine ⟨{ ctor with ordinary := Function.update ctor.ordinary ⟨count, by omega⟩ fd },
-      ⟨hc.ordinarySize, ?_, hc.recursiveSize, hc.recursive, hc.targetSize, hc.targetIndices⟩, ?_⟩
-    · intro f
-      by_cases hff : f = ⟨count, by omega⟩
-      · rw [hff]
-        simpa using hfdD
-      · simpa [hne f hff] using hc.ordinary f
-    · intro f hfl
-      by_cases hff : f = ⟨count, by omega⟩
-      · rw [hff]
-        simpa [htele count le_rfl] using hfdWF
-      · have hlt : f.val < count := by
-          have : f.val ≠ count := fun he => hff (Fin.ext he)
-          omega
-        simpa [hne f hff, htele f.val hlt.le] using hf f hlt
-
-variable (F ℓ hints accel)
-
-def checkOrdField (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fctor : FCtor) (hord : ∀ f : Fin (ι.ctors s c).nfields, f.val < fctor.ordinary.size)
-    (f : Fin (ι.ctors s c).nfields) :
-    CheckM F ι.nlevels (PLift (OrdFieldSpec F ι fI s c fctor f)) := do
-  let ⟨ht⟩ ← checkTyped F ι.nlevels hints accel (fI.params ++ fctor.ordinaryTemplates f.val)
-    (fctor.ordinary[f.val]'(hord f)).type (.sort (fctor.ordinary[f.val]'(hord f)).level)
-  let ⟨hOK⟩ ← guardProofOr (levelOKB ι fI (fctor.ordinary[f.val]'(hord f)).level = true)
-    (Failure.reject .fieldLevel)
-  pure ⟨fun {_ E I ctor} hS hI hc hwf => by
-    have ⟨l', hl', hlevel⟩ := (hc.ordinary f).level
-    have ⟨e, t, he, htd, hty⟩ := ht (hS.append (hc.ordinaryTele f.val f.isLt.le) hwf)
-      (hc.ordinary f).type (.sort hl')
-    have .sort hl'' := htd
-    obtain rfl := hl''.unique hl'
-    refine ⟨⟨e, (ctor.ordinary f).level⟩, ⟨he, _, hl', hlevel⟩, ⟨?_, ?_⟩⟩
-    · have h : E[_] ⊢ e : .sort (ctor.ordinary f).level := hlevel ▸ hty
-      exact h
-    · change I.LevelOK (ctor.ordinary f).level
-      rw [← hlevel]
-      exact levelOK_of_levelOKB hOK hI hl'⟩
-
 def checkOrdFields (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fctor : FCtor) (hord : ∀ f : Fin (ι.ctors s c).nfields, f.val < fctor.ordinary.size) :
-    CheckM F ι.nlevels (PLift (OrdFieldsSpec F ι fI s c fctor)) := do
-  let ⟨h⟩ ← Fin.sequenceM fun f => checkOrdField F hints accel ι fI s c fctor hord f
-  pure ⟨OrdFieldsSpec.of h⟩
+    (fctor : FCtor) (hord : fctor.ordinary.size = (ι.ctors s c).nfields) :
+    CheckM F ι.nlevels (PLift (OrdFieldsSpec F ι fI s c fctor (ι.ctors s c).nfields)) := do
+  let checks ← Fin.sequenceM fun f : Fin (ι.ctors s c).nfields => do
+    let fd := fctor.ordinary[f.cast hord.symm]
+    let ht ← checkAgainst F ι.nlevels hints accel (fI.params ++ fctor.ordinaryTemplates f.val)
+      fd.type (.sort fd.level)
+    let hOK ← guardProofOr (levelOKB ι fI fd.level = true) (Failure.reject .fieldLevel)
+    pure (PLift.up (And.intro ht.down hOK.down))
+  pure ⟨by
+    suffices h : ∀ count, count ≤ (ι.ctors s c).nfields → OrdFieldsSpec F ι fI s c fctor count from
+      h _ le_rfl
+    intro count
+    induction count with
+    | zero => exact fun _ {_ _ _ _} _ _ hc => ⟨_, hc, fun _ h => absurd h (Nat.not_lt_zero _)⟩
+    | succ count ih =>
+      intro hcount ζ E I ctor₀ hS hI hc₀
+      let i : Fin (ι.ctors s c).nfields := ⟨count, hcount⟩
+      have ⟨ctor, hc, hf⟩ := ih i.isLt.le hS hI hc₀
+      have hwf := Ctor.wfOrdinaryTeleAux count i.isLt.le fun g => hf (g.castLE i.isLt.le) g.isLt
+      have ⟨l, hl, _⟩ := (hc.ordinary i).level
+      have ⟨ht, hOK⟩ := checks.down i
+      have ⟨e, he, hty⟩ := ht.at (hS.append (hc.ordinaryTele count i.isLt.le) hwf)
+        (hc.ordinary i).type (.sort hl) ⟨_, .sortDF⟩
+      let ctor' := { ctor with ordinary := Function.update ctor.ordinary i ⟨e, ⟦l⟧⟩ }
+      have htele (k : Nat) (hk : k ≤ count) :
+          ctor'.ordinaryTeleAux k (by omega) = ctor.ordinaryTeleAux k (by omega) :=
+        Ctor.ordinaryTeleAux_congr k _ fun f hfk =>
+          Function.update_of_ne (show f ≠ i from Fin.ne_of_val_ne (by simp [i]; omega)) _ _
+      refine ⟨ctor', ⟨hord, ?_, hc.recursiveSize, hc.recursive, hc.targetSize, hc.targetIndices⟩, ?_⟩
+      · intro f
+        by_cases h : f = i
+        · subst f
+          simp only [ctor', Function.update_self]
+          exact ⟨he, l, hl, rfl⟩
+        · simpa [ctor', h] using hc.ordinary f
+      · intro f hfl
+        by_cases h : f = i
+        · subst f
+          rw [htele i.val le_rfl]
+          simp only [ctor', Function.update_self]
+          exact ⟨hty, levelOK_of_levelOKB hOK hI hl⟩
+        · have hlt : f.val < count := by
+            have : f.val ≠ count := fun he => h (Fin.ext he)
+            omega
+          rw [htele f.val hlt.le]
+          simpa [ctor', h] using hf f hlt⟩
 
 def FCtor.ordinaryContext (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fctor : FCtor) : FCtx :=
@@ -317,8 +276,7 @@ def checkCtorDecl (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (
   let ⟨hrecSize⟩ ← guardProofOr (fctor.recursive.size = (ι.ctors s c).nrecFields)
     (Failure.reject .arity)
   let ⟨htgtSize⟩ ← guardProofOr (fctor.targetIndices.size = ι.nindices s) (Failure.reject .arity)
-  let ⟨hord⟩ ← checkOrdFields F hints accel ι fI s c fctor
-    fun f => Nat.lt_of_lt_of_eq f.isLt hordSize.symm
+  let ⟨hord⟩ ← checkOrdFields F hints accel ι fI s c fctor hordSize
   let ⟨hrec⟩ ← Fin.sequenceM fun r =>
     checkRecField F hints accel ι fI s c fctor
       (fun r => Nat.lt_of_lt_of_eq r.isLt hrecSize.symm) hindicesLt hindexLt r
@@ -326,11 +284,11 @@ def checkCtorDecl (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (
     (FLevel.params ι.nlevels) (FExpr.fvars 0 ι.nparams) fctor.targetIndices (hindicesLt s)
     (fun i => Nat.lt_of_lt_of_eq i.isLt htgtSize.symm) (hindexLt s)
   pure ⟨fun {_ _ _ _} hS hI hH hc₀ => by
-    have ⟨ctor, hc, hfields⟩ := hord hS hI hc₀
+    have ⟨ctor, hc, hpre⟩ := hord hS hI hc₀
+    have hfields := fun f => hpre f f.isLt
     have hwf : Metalean.TeleWF _ _ _ ctor.ordinaryTele :=
       Ctor.wfOrdinaryTeleAux (ι.ctors s c).nfields le_rfl fun f => hfields (f.castLE le_rfl)
-    have hrecs := fun r => hrec r hS hI hH hc hwf
-    choose rfs hrfD hrfWF using hrecs
+    choose rfs hrfD hrfWF using fun r => hrec r hS hI hH hc hwf
     have ⟨is', hisD, hisT⟩ := htgt (ls' := fun i => RawLevel.param i) (by simp)
       (hS.append (hc.ordinaryTele (ι.ctors s c).nfields le_rfl) hwf) hI (hH.2 s)
       (fun i => FLevel.denotes_params i) (ArgsDenote.params (by omega))
@@ -381,14 +339,12 @@ def checkInductive (ι : IndSig) (fI : FInductive) :
     have ⟨Δp, hΔp, hwfp⟩ := hparams (E := ⟨ζ, E⟩) hSnil hI₀.params
     have hSp : Sem F fI.params E Δp := by
       simpa using hSnil.append hΔp hwfp
-    have hidx := fun t => hindices t (E := ⟨ζ, E⟩) hSp (hI₀.indices t)
-    choose Δi hΔi hwfi using hidx
+    choose Δi hΔi hwfi using fun t => hindices t (E := ⟨ζ, E⟩) hSp (hI₀.indices t)
     have hI₁ : FInductive.Denotes ⟨ζ, E⟩ fI { I₀ with params := Δp, indices := Δi } :=
       ⟨hΔp, hI₀.indicesSize, hΔi, hI₀.level, hI₀.ctorsSize, hI₀.ctorsRow, hI₀.ctors⟩
     have hH : HeaderWF E ({ I₀ with params := Δp, indices := Δi } : Inductive ζ ι) :=
       ⟨hSp.ctxWF, hwfi⟩
-    have hcs := fun t c => hctors t c hSp hI₁ hH (hI₀.ctors t c)
-    choose cs hcsD hcsWF using hcs
+    choose cs hcsD hcsWF using fun t c => hctors t c hSp hI₁ hH (hI₀.ctors t c)
     exact ⟨{ I₀ with params := Δp, indices := Δi, ctors := cs },
       ⟨hΔp, hI₀.indicesSize, hΔi, hI₀.level, hI₀.ctorsSize, hI₀.ctorsRow, hcsD⟩,
       ⟨hwfp, hwfi, fun t c =>
