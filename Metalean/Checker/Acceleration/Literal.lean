@@ -7,7 +7,7 @@ module
 
 public import Metalean.Syntax.Expr
 public import Metalean.Syntax.Substitution
-public import Metalean.Frontend.Lookup
+public import Metalean.Syntax.Lookup
 
 @[expose] public section
 

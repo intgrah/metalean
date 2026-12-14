@@ -78,7 +78,6 @@ structure Scan where
 def progressEvery : Nat := 4096
 
 def scan (lines : Lines) (verbose : Bool) : DriverM Scan := do
-  let mut tables : Tables := {}
   let mut decls := 0
   let mut lastUse : Array UInt32 := #[]
   for line in lines do
@@ -89,11 +88,7 @@ def scan (lines : Lines) (verbose : Bool) : DriverM Scan := do
       lastUse := note (note (note lastUse false a) false f) true id
       continue
     lastUse := foldIds line.bytes note 0 lastUse
-    match scanLine tables line.bytes with
-    | .error _ => throw ⟨line.number, .reject .parse⟩
-    | .ok (t, names) =>
-      tables := t
-      if names.isSome then decls := decls + 1
+    if isDecl line.bytes then decls := decls + 1
   if verbose then IO.eprintln s!"\rscanned {decls} declarations"
   return ⟨decls, lastUse⟩
 
@@ -120,12 +115,12 @@ def produce (lines : Lines) (lastUse : Array UInt32)
         index := index + 1
         if (← (channel.send ⟨index, line.number, decl⟩).toBaseIO) matches .error .closed then break
 
-def close (channel : Std.CloseableChannel.Sync Declaration) : IO Unit := do
+def close {α : Type} (channel : Std.CloseableChannel.Sync α) : IO Unit := do
   match ← channel.close.toBaseIO with
   | .ok () | .error .alreadyClosed => pure ()
   | .error e => throw (.userError s!"{e}")
 
-def shutdown (channel : Std.CloseableChannel.Sync Declaration) : IO Unit := do
+def shutdown {α : Type} (channel : Std.CloseableChannel.Sync α) : IO Unit := do
   close channel
   for _ in channel do
     pure ()
@@ -146,13 +141,6 @@ def Pool.submit {α : Type} [Nonempty α] (p : Pool) (act : BaseIO α) :
   let promise ← IO.Promise.new
   discard (p.queue.send (do promise.resolve (← act))).toBaseIO
   pure promise.result?
-
-def Pool.shutdown (p : Pool) : IO Unit := do
-  match ← p.queue.close.toBaseIO with
-  | .ok () | .error .alreadyClosed => pure ()
-  | .error e => throw (.userError s!"{e}")
-  for _ in p.queue do
-    pure ()
 
 structure Declarations where
   total : Nat
@@ -181,9 +169,10 @@ def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM 
     try (produce lines s.lastUse channel).run finally close channel
   let pool ← Pool.start (max opts.jobs 1)
   let checked : Except LineFailure Unit ←
-    (check ⟨s.decls, opts.verbose, pool, channel⟩ |>.run : IO _)
-  pool.shutdown
-  shutdown channel
+    try (check ⟨s.decls, opts.verbose, pool, channel⟩ |>.run : IO _)
+    finally
+      shutdown pool.queue
+      shutdown channel
   let parsed : Except LineFailure Unit ← (IO.ofExcept (← IO.wait producer) : IO _)
   match parsed, checked with
   | .ok (), .ok () => pure ()

@@ -8,9 +8,9 @@ module
 public import Metalean.Control
 public import Metalean.Export.Normalize
 public import Metalean.Frontend.Failure
-public import Metalean.Frontend.Lookup
 public import Metalean.Frontend.Rename
 public import Metalean.Frontend.Table
+public import Metalean.Syntax.Lookup
 public import Metalean.Syntax.Quot
 public import Metalean.Syntax.Structure
 
@@ -50,10 +50,12 @@ def translateLevel (lps : List Name) : Export.Level → Except Failure (Level lp
     | some p => pure (.param p)
     | none => throw (.reject .unknownLevelParam)
 
+def tupleOf {α : Type*} (k : Nat) (xs : List α) : Except Failure (Fin k → α) :=
+  if h : xs.length = k then pure fun i => xs[i.val]'(by omega) else throw (.reject .arity)
+
 def translateLevels (lps : List Name) (k : Nat) (us : List Export.Level) :
     Except Failure (Fin k → Level lps.length) := do
-  let ls ← us.mapM (translateLevel lps)
-  if h : ls.length = k then pure fun i => ls[i.val]'(by omega) else throw (.reject .arity)
+  tupleOf k (← us.mapM (translateLevel lps))
 
 def tuple (es : List (Expr ζ ℓ n)) (k : Nat) (h : k ≤ es.length) : Fin k → Expr ζ ℓ n :=
   fun i => es[i.val]'(by omega)
@@ -62,14 +64,6 @@ abbrev Projector (ζ : Sigs) :=
   ∀ {ℓ n : Nat}, Ctx ζ ℓ 0 n → Name → Nat → Expr ζ ℓ n → Except Failure (Expr ζ ℓ n)
 
 variable (leanElim : Bool) (E : Env ζ) (table : Table) (lps : List Name) (project : Projector ζ)
-
-def translateConst (lps : List Name) {n : Nat} (pos : Nat) (us : List Export.Level)
-    (args : List (Expr ζ lps.length n)) : Except Failure (Expr ζ lps.length n) := do
-  match ζ.lookup pos with
-  | some ⟨.const _ nlevels, η⟩ => do
-    let ls ← translateLevels lps nlevels us
-    pure ((Expr.const η ls).appList args)
-  | _ => throw .internal
 
 def orderMaps? (metaOrder : List Nat) (k : Nat) :
     Option ((Fin k → Option (Fin k)) × (Fin k → Option (Fin k))) :=
@@ -101,33 +95,6 @@ def wrapCase {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
     csig.nrecFields).apps (Fin.append fieldVars ihVars)
   pure (Ctx.lam body (I.caseTele η ls ps ms t c))
 
-def indTerm {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
-    (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ) : Expr ζ ℓ 0 :=
-  let body : Expr ζ ℓ (ι.nparams + ι.nindices s) :=
-    .ind η s ls (fun p => .var ⟨p.val, by omega⟩) fun i => .var ⟨ι.nparams + i.val, by omega⟩
-  (I.argTele s){ls}.lam body
-
-def ctorTerm {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (ls : Fin ι.nlevels → Level ℓ)
-    (metaOrder : List Nat) : Except Failure (Expr ζ ℓ 0) := do
-  let csig := ι.ctors s c
-  let some (π, πinv) := orderMaps? metaOrder (csig.nfields + csig.nrecFields) | throw .internal
-  let fields : Ctx ζ ℓ ι.nparams (ι.nparams + csig.nfields + csig.nrecFields) :=
-    (I.ctors s c).fieldTele η ls fun p => .var p
-  let some fields' := Ctx.permute? (k := csig.nfields + csig.nrecFields) (by omega) π πinv fields
-    | throw .internal
-  let fieldVar (o : Fin (csig.nfields + csig.nrecFields)) :
-      Option (Expr ζ ℓ (ι.nparams + (csig.nfields + csig.nrecFields))) := do
-    let j ← πinv o
-    some (.var ⟨ι.nparams + j.val, by omega⟩)
-  let some fds := Fin.mapM fun f => fieldVar (f.castAdd csig.nrecFields)
-    | throw .internal
-  let some recFds := Fin.mapM fun r => fieldVar (Fin.natAdd csig.nfields r)
-    | throw .internal
-  let body : Expr ζ ℓ (ι.nparams + (csig.nfields + csig.nrecFields)) :=
-    .ctor η s c ls (fun p => .var ⟨p.val, by omega⟩) fds recFds
-  pure (Ctx.lam body (I.params{ls} ++ fields'))
-
 def leanCaseType {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
     (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
     (ms : Fin ι.nsorts → Expr ζ ℓ n) (t : Fin ι.nsorts) (c : Fin (ι.nctors t))
@@ -154,100 +121,64 @@ def leanCaseType {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive �
   let some concl := (I.caseType η ls ps ms t c).rename? ρ | throw .internal
   pure (Ctx.pi concl tele)
 
-def leanCaseBinders {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
-    (ls : Fin ι.nlevels → Level ℓ)
-    (metaOrders : (t : Fin ι.nsorts) → Fin (ι.nctors t) → List Nat) :
-    (count : Nat) → count ≤ Fin.sum ι.nctors →
-      Except Failure (Ctx ζ ℓ (ι.nparams + ι.nsorts) (ι.nparams + ι.nsorts + count))
-  | 0 => fun _ => pure .nil
-  | count + 1 => fun hcount => do
-    let ⟨t, c⟩ := Fin.decodeSigma ι.nctors ⟨count, by omega⟩
-    let Γ ← leanCaseBinders I η ls metaOrders count (by omega)
-    let ty ← leanCaseType I η ls
-      (fun param => Expr.var (param.castLE (by omega)))
-      (fun t => Expr.var ⟨ι.nparams + t.val, by omega⟩)
-      t c (metaOrders t c)
-    pure (Γ.snoc ty)
-
-def recrTerm {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
+def leanRecrTele {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
     (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ)
     (metaOrders : (t : Fin ι.nsorts) → Fin (ι.nctors t) → List Nat) :
-    Except Failure (Expr ζ ℓ 0) := do
+    Except Failure (Ctx ζ ℓ 0 (ι.recrEnd s)) := do
+  let cases ← Fin.mapM fun tag : Fin (Fin.sum ι.nctors) => do
+    let ⟨t, c⟩ := Fin.decodeSigma ι.nctors tag
+    leanCaseType I η ls
+      (fun p => Expr.var (p.castAdd ι.nsorts))
+      (fun t => Expr.var (Fin.natAdd ι.nparams t)) t c (metaOrders t c)
   let ps : Fin ι.nparams → Expr ζ ℓ (ι.nparams + ι.nsorts + Fin.sum ι.nctors) :=
     fun param => .var (param.castLE (by omega))
-  let is := I.indexTele ls s ps
-  let maj : Expr ζ ℓ (ι.nparams + ι.nsorts + Fin.sum ι.nctors + ι.nindices s) :=
-    .ind η s ls (fun param => (ps param).wkN (ι.nindices s))
-      fun index => .var ⟨ι.nparams + ι.nsorts + Fin.sum ι.nctors + index.val, by omega⟩
-  let cases ← leanCaseBinders I η ls metaOrders (Fin.sum ι.nctors) le_rfl
-  let tele : Ctx ζ ℓ 0 _ :=
-    I.params{ls} ++ I.motiveBinders η ls l ++ cases ++ is |>.snoc maj
-  let psB : Fin ι.nparams → Expr ζ ℓ (ι.recrEnd s) :=
-    fun p => .var (IndSig.RecrBinder.param (s := s) p).resolve
-  let msB : Fin ι.nsorts → Expr ζ ℓ (ι.recrEnd s) :=
-    fun t => .var (IndSig.RecrBinder.motive (s := s) t).resolve
-  let some minsB := Fin.mapM fun t => Fin.mapM fun c =>
-      (wrapCase I η ls psB msB t c (metaOrders t c)
-        (.var (IndSig.RecrBinder.case (s := s) t c).resolve)).toOption
-    | throw .internal
-  let body : Expr ζ ℓ (ι.recrEnd s) :=
-    .recr η s ls l psB msB minsB (fun i => .var (IndSig.RecrBinder.index i).resolve)
-      (.var (IndSig.RecrBinder.major (ι := ι) (s := s)).resolve)
-  pure (tele.lam body)
+  pure (I.params{ls} ++ I.motiveBinders η ls l ++ Ctx.ofTypes cases ++ I.motiveTele η ls ps s)
 
-def quotTerm (η : Head ζ .quot) (eqHead : Head ζ (.inductive Eq.sig)) :
-    Export.QuotKind → List (Level ℓ) → Except Failure (Expr ζ ℓ 0)
-  | .type, [u] =>
-    pure (Ctx.lam (.quot η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩))
-      #t[.sort u, Quot.relType (.var ⟨0, by omega⟩)])
-  | .ctor, [u] =>
-    pure (Ctx.lam (.quotMk η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩) (.var ⟨2, by omega⟩))
-      #t[.sort u, Quot.relType (.var ⟨0, by omega⟩),
-        .var ⟨0, by omega⟩])
-  | .lift, [u, v] =>
-    pure (Ctx.lam
-      (.quotLift η u v (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩) (.var ⟨2, by omega⟩)
-        (.var ⟨3, by omega⟩) (.var ⟨4, by omega⟩) (.var ⟨5, by omega⟩))
-      #t[.sort u, Quot.relType (.var ⟨0, by omega⟩), .sort v,
-        .forallE (.var ⟨0, by omega⟩) (.var ⟨2, by omega⟩),
-        Quot.compatType eqHead v (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩)
-          (.var ⟨2, by omega⟩) (.var ⟨3, by omega⟩),
-        .quot η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩)])
-  | .ind, [u] =>
-    pure (Ctx.lam
-      (.quotInd η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩) (.var ⟨2, by omega⟩)
-        (.var ⟨3, by omega⟩) (.var ⟨4, by omega⟩))
-      #t[.sort u, Quot.relType (.var ⟨0, by omega⟩),
-        Quot.motiveType η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩),
-        Quot.minorType η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩)
-          (.var ⟨2, by omega⟩),
-        .quot η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩)])
-  | _, _ => throw (.reject .arity)
-
-def saturate {n : Nat} (arity : Nat) (args : List (Expr ζ ℓ n))
-    (node : (Fin arity → Expr ζ ℓ n) → Except Failure (Expr ζ ℓ n))
-    (eta : Unit → Except Failure (Expr ζ ℓ 0)) : Except Failure (Expr ζ ℓ n) := do
+def saturate (arity : Nat) (args : List (Expr ζ ℓ n))
+    (node : ∀ {m}, (Fin arity → Expr ζ ℓ m) → Except Failure (Expr ζ ℓ m))
+    (tele : Unit → Except Failure (Ctx ζ ℓ 0 arity)) : Except Failure (Expr ζ ℓ n) := do
   if h : arity ≤ args.length then
     pure ((← node (tuple args arity h)).appList (args.drop arity))
   else
-    pure ((← eta ()).wkClosed.appList args)
+    let Γ ← tele ()
+    pure ((Γ.lam (← node Expr.var)).wkClosed.appList args)
 
-def translateSpecial (leanElim : Bool) (E : Env ζ) (lps : List Name) {n : Nat}
+def translateQuot (η : Head ζ .quot) (eqHead : Head ζ (.inductive Eq.sig))
+    (args : List (Expr ζ ℓ n)) :
+    Export.QuotKind → List (Level ℓ) → Except Failure (Expr ζ ℓ n)
+  | .type, [u] =>
+    saturate 2 args (fun a => pure (.quot η u (a 0) (a 1))) fun _ =>
+      pure #t[.sort u, Quot.relType (.var ⟨0, by omega⟩)]
+  | .ctor, [u] =>
+    saturate 3 args (fun a => pure (.quotMk η u (a 0) (a 1) (a 2))) fun _ =>
+      pure #t[.sort u, Quot.relType (.var ⟨0, by omega⟩), .var ⟨0, by omega⟩]
+  | .lift, [u, v] =>
+    saturate 6 args (fun a => pure (.quotLift η u v (a 0) (a 1) (a 2) (a 3) (a 4) (a 5))) fun _ =>
+      pure #t[.sort u, Quot.relType (.var ⟨0, by omega⟩), .sort v,
+        .forallE (.var ⟨0, by omega⟩) (.var ⟨2, by omega⟩),
+        Quot.compatType eqHead v (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩)
+          (.var ⟨2, by omega⟩) (.var ⟨3, by omega⟩),
+        .quot η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩)]
+  | .ind, [u] =>
+    saturate 5 args (fun a => pure (.quotInd η u (a 0) (a 1) (a 2) (a 3) (a 4))) fun _ =>
+      pure #t[.sort u, Quot.relType (.var ⟨0, by omega⟩),
+        Quot.motiveType η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩),
+        Quot.minorType η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩)
+          (.var ⟨2, by omega⟩),
+        .quot η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩)]
+  | _, _ => throw (.reject .arity)
+
+def translateBinding (leanElim : Bool) (E : Env ζ) (lps : List Name) {n : Nat}
     (us : List Export.Level) (args : List (Expr ζ lps.length n)) :
     Binding → Except Failure (Expr ζ lps.length n)
-  | .const _ => throw .internal
+  | .const pos => do
+    let some ⟨.const _ nlevels, η⟩ := ζ.lookup pos | throw .internal
+    let ls ← translateLevels lps nlevels us
+    pure ((Expr.const η ls).appList args)
   | .quot pos kind => do
     let some ⟨.quot, η⟩ := ζ.lookup pos | throw .internal
     let us ← us.mapM (translateLevel lps)
-    let eqHead := (E.get η).eqHead
-    let eta := fun _ : Unit => quotTerm η eqHead kind us
-    match kind, us with
-    | .type, [u] => saturate 2 args (fun a => pure (.quot η u (a 0) (a 1))) eta
-    | .ctor, [u] => saturate 3 args (fun a => pure (.quotMk η u (a 0) (a 1) (a 2))) eta
-    | .lift, [u, v] =>
-      saturate 6 args (fun a => pure (.quotLift η u v (a 0) (a 1) (a 2) (a 3) (a 4) (a 5))) eta
-    | .ind, [u] => saturate 5 args (fun a => pure (.quotInd η u (a 0) (a 1) (a 2) (a 3) (a 4))) eta
-    | _, _ => throw (.reject .arity)
+    translateQuot η (E.get η).eqHead args kind us
   | .ind pos s => do
     let some ⟨.inductive ι, η⟩ := ζ.lookup pos | throw .internal
     let I := (E.get η).block
@@ -256,7 +187,7 @@ def translateSpecial (leanElim : Bool) (E : Env ζ) (lps : List Name) {n : Nat}
       let ls ← translateLevels lps ι.nlevels us
       saturate (ι.nparams + ι.nindices s) args
         (fun a => pure (.ind η s ls (fun p => a (p.castAdd _)) fun i => a (Fin.natAdd _ i)))
-        fun _ => pure (indTerm I η s ls)
+        fun _ => pure (I.argTele s){ls}
     else throw .internal
   | .ctor pos s c metaOrder => do
     let some ⟨.inductive ι, η⟩ := ζ.lookup pos | throw .internal
@@ -267,19 +198,21 @@ def translateSpecial (leanElim : Bool) (E : Env ζ) (lps : List Name) {n : Nat}
         let c : Fin (ι.nctors s) := ⟨c, hc⟩
         let csig := ι.ctors s c
         let ls ← translateLevels lps ι.nlevels us
+        let some (π, πinv) := orderMaps? metaOrder (csig.nfields + csig.nrecFields)
+          | throw .internal
         saturate (ι.nparams + (csig.nfields + csig.nrecFields)) args
           (fun a => do
-            let some (_, πinv) := orderMaps? metaOrder (csig.nfields + csig.nrecFields)
-              | throw .internal
-            let fieldArg (o : Fin (csig.nfields + csig.nrecFields)) :
-                Option (Expr ζ lps.length n) :=
+            let fieldArg (o : Fin (csig.nfields + csig.nrecFields)) :=
               (πinv o).map fun j => a (Fin.natAdd ι.nparams j)
             let some fds := Fin.mapM fun f => fieldArg (f.castAdd csig.nrecFields)
               | throw .internal
             let some recFds := Fin.mapM fun r => fieldArg (Fin.natAdd csig.nfields r)
               | throw .internal
             pure (.ctor η s c ls (fun p => a (p.castAdd _)) fds recFds))
-          fun _ => ctorTerm I η s c ls metaOrder
+          fun _ => do
+            let fields := (I.ctors s c).fieldTele η ls Expr.var
+            let some tele := Ctx.permute? (Nat.add_assoc _ _ _) π πinv fields | throw .internal
+            pure (I.params{ls} ++ tele)
       else throw .internal
     else throw .internal
   | .recr pos s orders => do
@@ -301,19 +234,18 @@ def translateSpecial (leanElim : Bool) (E : Env ζ) (lps : List Name) {n : Nat}
           Fin.mapM fun c : Fin (ι.nctors t) => orders[t.val]?.bind (·[c.val]?)
         | throw .internal
       saturate (ι.recrEnd s) args
-        (fun a => do
-          let ps : Fin ι.nparams → Expr ζ lps.length n :=
+        (fun {m} a => do
+          let ps : Fin ι.nparams → Expr ζ lps.length m :=
             fun p => a (IndSig.RecrBinder.param (s := s) p).resolve
-          let ms : Fin ι.nsorts → Expr ζ lps.length n :=
+          let ms : Fin ι.nsorts → Expr ζ lps.length m :=
             fun t => a (IndSig.RecrBinder.motive (s := s) t).resolve
-          let some mins := Fin.mapM fun t => Fin.mapM fun c =>
-              (wrapCase I η ls ps ms t c (metaOrders t c)
-                (a (IndSig.RecrBinder.case (s := s) t c).resolve)).toOption
-            | throw .internal
+          let mins ← Fin.mapM fun t => Fin.mapM fun c =>
+            wrapCase I η ls ps ms t c (metaOrders t c)
+              (a (IndSig.RecrBinder.case (s := s) t c).resolve)
           pure (.recr η s ls l ps ms mins
             (fun i => a (IndSig.RecrBinder.index i).resolve)
             (a (IndSig.RecrBinder.major (ι := ι) (s := s)).resolve)))
-        fun _ => recrTerm I η s ls l metaOrders
+        fun _ => leanRecrTele I η s ls l metaOrders
     else throw .internal
 
 partial def translateWith {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n)
@@ -326,8 +258,7 @@ partial def translateWith {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n)
   | .const name us =>
     match table.get? name with
     | none => throw (.reject (.unknownName name))
-    | some (.const pos) => translateConst lps pos us args
-    | some binding => translateSpecial leanElim E lps us args binding
+    | some binding => translateBinding leanElim E lps us args binding
   | .app fn arg => do
     let arg ← translateWith Γ ρ [] arg
     translateWith Γ ρ (arg :: args) fn

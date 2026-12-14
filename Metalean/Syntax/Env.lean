@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Syntax.Inductive.Basic
-public import Metalean.Frontend.Lookup
+public import Metalean.Syntax.Lookup
 import Metalean.Meta.DeriveFunctor
 
 @[expose] public section

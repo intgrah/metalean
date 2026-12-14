@@ -11,22 +11,18 @@ import Mathlib.Logic.Function.Basic
 
 @[expose] public section
 
-universe u
-
 namespace Metalean.Frontend
 
 open Lean (Name)
 
 variable {ζ : Sigs} {nsorts : Nat}
 
-def tupleOf {α : Type u} (k : Nat) (xs : List α) : Except Failure (Fin k → α) :=
-  if h : xs.length = k then pure fun i => xs[i.val]'(by omega) else throw (.reject .arity)
-
-def spineOf : Export.Expr → Export.Expr × List Export.Expr
-  | .app fn arg =>
-    let (head, args) := spineOf fn
-    (head, args ++ [arg])
-  | e => (e, [])
+def spineOf (e : Export.Expr) : Export.Expr × List Export.Expr :=
+  go [] e
+where
+  go (args : List Export.Expr) : Export.Expr → Export.Expr × List Export.Expr
+    | .app fn arg => go (arg :: args) fn
+    | head => (head, args)
 
 def peelForalls : Export.Expr → List Export.Expr × Export.Expr
   | .forallE type body =>
@@ -34,20 +30,16 @@ def peelForalls : Export.Expr → List Export.Expr × Export.Expr
     (type :: binders, rest)
   | e => ([], e)
 
-def takeForallsRev : Nat → Export.Expr → Except Failure (List Export.Expr × Export.Expr)
-  | 0, e => pure ([], e)
-  | k + 1, .forallE type body => do
-    let (binders, rest) ← takeForallsRev k body
-    pure (binders ++ [type], rest)
-  | _, _ => throw (.reject .arity)
-
-def takeForallsRevWhnf (defs : Export.Definitions) (e : Export.Expr) :
-    Nat → Except Failure (List Export.Expr × Export.Expr)
-  | 0 => pure ([], Export.whnf defs e)
-  | k + 1 => do
-    let .forallE type body := Export.whnf defs e | throw (.reject .arity)
-    let (binders, rest) ← takeForallsRevWhnf defs body k
-    pure (binders ++ [type], rest)
+def takeForallsRevWhnf (defs : Export.Definitions) (e : Export.Expr) (k : Nat) :
+    Except Failure (List Export.Expr × Export.Expr) :=
+  go [] e k
+where
+  go (rev : List Export.Expr) (e : Export.Expr) :
+      Nat → Except Failure (List Export.Expr × Export.Expr)
+    | 0 => pure (rev, Export.whnf defs e)
+    | k + 1 => do
+      let .forallE type body := Export.whnf defs e | throw (.reject .arity)
+      go (type :: rev) body k
 
 partial def peelFieldForalls (defs : Export.Definitions) (e : Export.Expr) :
     List Export.Expr × Export.Expr :=
@@ -58,7 +50,8 @@ partial def peelFieldForalls (defs : Export.Definitions) (e : Export.Expr) :
   | e => ([], e)
 
 def paramArgsOk (nparams offset : Nat) (args : List Export.Expr) : Bool :=
-  (List.range nparams).all fun p => args[p]? == some (.bvar (nparams + offset - 1 - p))
+  (List.range nparams).map (fun p => Export.Expr.bvar (nparams + offset - 1 - p))
+    |>.isPrefixOf args
 
 def levelArgsOk (lps : List Name) (us : List Export.Level) : Bool :=
   us == lps.map Export.Level.param
@@ -109,33 +102,29 @@ def mentionsSort (sortIdx? : Name → Option (Fin nsorts)) : Export.Expr → Boo
 
 def classifyField (defs : Export.Definitions) (sortIdx? : Name → Option (Fin nsorts)) (lps : List Name)
     (nparams leanPos : Nat) (type : Export.Expr) :
-    Except Failure (List OrdField × List (RecField nsorts)) := do
+    Except Failure (OrdField ⊕ RecField nsorts) := do
   let (binders, codomain) := peelFieldForalls defs type
   if binders.any (mentionsSort sortIdx?) then throw (.reject .positivity)
-  let ordinary : Except Failure (List OrdField × List (RecField nsorts)) :=
-    if mentionsSort sortIdx? codomain then throw (.decline .unreducedOccurrence)
-    else pure ([{ leanPos, type }], [])
   let (head, args) := spineOf codomain
-  match head with
-  | .const name us =>
-    match sortIdx? name with
-    | some target =>
+  if let .const name us := head then
+    if let some target := sortIdx? name then
       let indices := args.drop nparams
-      if !levelArgsOk lps us then throw (.reject .positivity)
-      else if !paramArgsOk nparams (leanPos + binders.length) args then throw (.reject .positivity)
-      else if indices.any (mentionsSort sortIdx?) then throw (.reject .positivity)
-      else pure ([], [{ leanPos, bindersRev := binders.reverse, target, indices }])
-    | none => ordinary
-  | _ => ordinary
+      unless levelArgsOk lps us && paramArgsOk nparams (leanPos + binders.length) args do
+        throw (.reject .positivity)
+      if indices.any (mentionsSort sortIdx?) then throw (.reject .positivity)
+      return .inr { leanPos, bindersRev := binders.reverse, target, indices }
+  if mentionsSort sortIdx? codomain then throw (.decline .unreducedOccurrence)
+  return .inl { leanPos, type }
 
 def shapeCtor (defs : Export.Definitions) (sortIdx? : Name → Option (Fin nsorts)) (lps : List Name)
     (nparams nindices : Nat) (s : Fin nsorts) (ctorType : Export.Expr) :
     Except Failure (CtorShape nsorts) := do
-  let (_, rest) ← takeForallsRev nparams ctorType
-  let (fieldTypes, codomain) := peelForalls rest
-  let (ords, recs) ← fieldTypes.zipIdx.foldlM (fun (ords₁, recs₁) (type, leanPos) => do
-    let (ords₂, recs₂) ← classifyField defs sortIdx? lps nparams leanPos type
-    pure (ords₁ ++ ords₂, recs₁ ++ recs₂)) ([], [])
+  let (binders, codomain) := peelForalls ctorType
+  if binders.length < nparams then throw (.reject .arity)
+  let fieldTypes := binders.drop nparams
+  let fields ← fieldTypes.zipIdx.mapM fun (type, leanPos) =>
+    classifyField defs sortIdx? lps nparams leanPos type
+  let (ords, recs) := fields.partitionMap id
   let (head, args) := spineOf codomain
   match head with
   | .const name us =>

@@ -63,7 +63,6 @@ public import Metalean.Export.Driver
 public import Metalean.Export.Normalize
 public import Metalean.Frontend.Failure
 public import Metalean.Frontend.Inductive
-public import Metalean.Frontend.Lookup
 public import Metalean.Frontend.Rename
 public import Metalean.Frontend.Table
 public import Metalean.Frontend.Translate
@@ -145,6 +144,7 @@ public import Metalean.Syntax.Inductive.RecField
 public import Metalean.Syntax.Inductive.Recovery
 public import Metalean.Syntax.Inductive.Recursor
 public import Metalean.Syntax.Inductive.Recursor.Substitution
+public import Metalean.Syntax.Lookup
 public import Metalean.Syntax.Quot
 public import Metalean.Syntax.Reduction
 public import Metalean.Syntax.Ren

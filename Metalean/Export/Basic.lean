@@ -148,19 +148,25 @@ def refCodes : Array UInt64 :=
 
 def defCode : UInt64 := code "ie"
 
+def decodedKey? (b : ByteArray) (s e : Nat) : Option String := do
+  let raw ← String.fromUTF8? (b.extract s (e + 1))
+  let .str key ← (Json.parse raw).toOption | none
+  pure key
+
 @[specialize]
 partial def foldIds {σ : Type} (b : ByteArray) (f : σ → Bool → Nat → σ) (i : Nat) (acc : σ) : σ :=
   if h : i < b.size then
     if b[i] == 34 then
       match stringEnd b (i + 1) false with
       | none => acc
-      | some (j, _) =>
+      | some (j, escaped) =>
         let k := skipWs b (j + 1)
         if k < b.size && b[k]! == 58 then
           let v := skipWs b (k + 1)
           if v < b.size && isDigit b[v]! then
             let (n, e) := digits b v 0
-            let c := keyCode b (i + 1) j
+            let c := if escaped then ((decodedKey? b i j).map code).getD 0
+              else keyCode b (i + 1) j
             if c == defCode then foldIds b f e (f acc true n)
             else if refCodes.contains c then foldIds b f e (f acc false n)
             else foldIds b f e acc
@@ -475,12 +481,11 @@ def mdataCode : UInt64 := code "mdata"
 structure Fields where
   nums : Array (Option Nat) := .replicate fieldCodes.size none
   str : Option String := none
-  us : Array Nat := #[]
+  us : Option (Array Nat) := none
 
 def Fields.get? (f : Fields) (k : Nat) : Option Nat := f.nums[k]?.join
 
 partial def fieldsObject (b : ByteArray) (i : Nat) (f : Fields) : Option (Fields × Nat) := do
-  if i < b.size && b[i]! == 125 then return (f, i + 1)
   unless i < b.size && b[i]! == 34 do none
   let (e, escaped) ← stringEnd b (i + 1) false
   if escaped then none
@@ -496,7 +501,7 @@ partial def fieldsObject (b : ByteArray) (i : Nat) (f : Fields) : Option (Fields
       | none => pure (f, j)
     else if c == usCode && v < b.size && b[v]! == 91 then do
       let (us, j) ← numArray b (skipWs b (v + 1)) #[]
-      pure ({ f with us }, j)
+      pure ({ f with us := some us }, j)
     else if c == strCode && v < b.size && b[v]! == 34 then do
       let (se, escaped) ← stringEnd b (v + 1) false
       if escaped then none
@@ -552,7 +557,7 @@ def fastPayload (t : Tables) (b : ByteArray) (s e v : Nat) : Option (Item × Nat
     pure (.expr (.sort (← t.getLevel? n)) [], j)
   else if c == constCode then
     let (f, j) ← obj
-    pure (.expr (.const (← t.getName? (← f.get? 2)) (← f.us.toList.mapM t.getLevel?)) [], j)
+    pure (.expr (.const (← t.getName? (← f.get? 2)) (← (← f.us).toList.mapM t.getLevel?)) [], j)
   else if c == appCode then
     let (f, j) ← obj
     pure (exprItem (.app (← t.getExpr? (← f.get? 3)) (← t.getExpr? (← f.get? 4))) f j)
@@ -587,10 +592,12 @@ partial def fastItem (t : Tables) (b : ByteArray) (i : Nat) (id : Option (Nat ×
   let v := skipWs b (k + 1)
   let (id, item, j) ←
     if let some tag := idCodes.idxOf? (keyCode b (i + 1) e) then do
+      if id.isSome then none
       unless v < b.size && isDigit b[v]! do none
       let (n, j) := digits b v 0
       pure (some (tag, n), item, j)
     else do
+      if item.isSome then none
       let (x, j) ← fastPayload t b (i + 1) e v
       pure (id, some x, j)
   let j := skipWs b j
@@ -630,31 +637,20 @@ def parseLine (t : Tables) (lastUse : Array UInt32) (lineNo : Nat) (line : ByteA
     have ⟨names, levels, exprs⟩ := t
     pure (⟨names, levels, evict exprs lastUse line lineNo⟩, d)
 
-def scanDecl (t : Tables) (j : Json) : Except String (Option (List Name)) := do
-  let [(key, o)] := (← j.getObj?).toList | throw "declaration"
-  match key with
-  | "axiom" | "def" | "thm" | "opaque" | "quot" => do pure (some [← t.nameAt o "name"])
-  | "inductive" => do
-    pure (some (← (← arrayAt o "types").mapM fun ty => t.nameAt ty "name"))
-  | "meta" => pure none
-  | _ => throw "declaration"
-
-def scanCodes : Array UInt64 :=
-  #["in", "str", "num", "def", "thm", "axiom", "opaque", "quot", "meta"].map code
+def declCodes : Array UInt64 :=
+  #["def", "thm", "axiom", "opaque", "quot"].map code
 
 def inductiveKey : ByteArray := "inductive".toUTF8
 
-def firstKey? (b : ByteArray) : Option (Nat × Nat) := do
-  unless 1 < b.size && b[0]! == 123 && b[1]! == 34 do none
-  let (e, _) ← stringEnd b 2 false
-  pure (2, e)
-
-def scanLine (t : Tables) (line : ByteArray) : Except String (Tables × Option (List Name)) := do
-  let some (s, e) := firstKey? line | return (t, none)
-  unless scanCodes.contains (keyCode line s e) || spanIs line s e inductiveKey do return (t, none)
-  let j ← parseJson line
-  let kvs ← j.getObj?
-  if kvs.contains "in" then pure (← parseName t j, none)
-  else pure (t, ← scanDecl t j)
+def isDecl (b : ByteArray) : Bool := Id.run do
+  let i := skipWs b 0
+  unless b[i]? == some 123 do return false
+  let j := skipWs b (i + 1)
+  unless b[j]? == some 34 do return false
+  let some (e, escaped) := stringEnd b (j + 1) false | return false
+  if escaped then
+    let some key := decodedKey? b j e | return false
+    return key == "inductive" || declCodes.contains (code key)
+  return declCodes.contains (keyCode b (j + 1) e) || spanIs b (j + 1) e inductiveKey
 
 end Metalean.Export

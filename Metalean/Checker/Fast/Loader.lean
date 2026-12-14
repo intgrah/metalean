@@ -227,28 +227,26 @@ def awaitFrom (pending : Array Pending) (front : Nat) : DriverM Unit := do
     discard p.result
 
 def check (leanElim : Bool) (ds : Declarations) :
-    DriverM {F : FEnv // ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E} :=
-  tryFinally (m := DriverM) (do
-    let mut st := FState.initial leanElim
-    let mut front := 0
-    for d in ds do
-      match ← (change st ds d).toBaseIO with
-      | .error f =>
-        awaitFrom st.pending front
-        throw ⟨d.line, f⟩
-      | .ok c =>
-        let start ← IO.monoNanosNow
-        let logNow := c matches .bind ..
-        st := st.apply c
-        st := { st with accel := ← d.check (verifyAccel st.F st.hints st.table d.decl.name
-          (st.F.size - 1) st.accel) }
-        if logNow then ds.log d start
-        front ← settle st.pending front
-    let pending := st.pending
-    let h ← Fin.sequenceM fun i : Fin pending.size => pending[i].result
-    pure ⟨st.F, st.denotes fun _ ho =>
-      have ⟨i, hi, hio⟩ := Array.mem_iff_getElem.mp ho
-      hio ▸ h.down ⟨i, hi⟩⟩)
-    ds.pool.shutdown
+    DriverM {F : FEnv // ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E} := do
+  let mut st := FState.initial leanElim
+  let mut front := 0
+  for d in ds do
+    match ← (change st ds d).toBaseIO with
+    | .error f =>
+      awaitFrom st.pending front
+      throw ⟨d.line, f⟩
+    | .ok c =>
+      let start ← IO.monoNanosNow
+      let logNow := c matches .bind ..
+      st := st.apply c
+      st := { st with accel := ← d.check (verifyAccel st.F st.hints st.table d.decl.name
+        (st.F.size - 1) st.accel) }
+      if logNow then ds.log d start
+      front ← settle st.pending front
+  let pending := st.pending
+  let h ← Fin.sequenceM fun i : Fin pending.size => pending[i].result
+  pure ⟨st.F, st.denotes fun _ ho =>
+    have ⟨i, hi, hio⟩ := Array.mem_iff_getElem.mp ho
+    hio ▸ h.down ⟨i, hi⟩⟩
 
 end Metalean.Checker.Fast
