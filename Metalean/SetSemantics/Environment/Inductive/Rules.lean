@@ -5,8 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Environment.Inductive.Recursor
-import Metalean.SetSemantics.Inductive.Recursion
+public import Metalean.SetSemantics.Environment.Inductive.Model
 import Metalean.Syntax.Substitution
 import Metalean.Typing.Inductive
 import Metalean.Typing.InstLevel

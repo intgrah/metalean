@@ -101,13 +101,10 @@ public import Metalean.SetSemantics.Consistency.Environment
 public import Metalean.SetSemantics.Consistency.Extension
 public import Metalean.SetSemantics.Consistency.Main
 public import Metalean.SetSemantics.Denotation
-public import Metalean.SetSemantics.Environment.Inductive.Constructor
 public import Metalean.SetSemantics.Environment.Inductive.Model
-public import Metalean.SetSemantics.Environment.Inductive.Recursor
 public import Metalean.SetSemantics.Environment.Inductive.Rules
 public import Metalean.SetSemantics.Inductive.Constructor
 public import Metalean.SetSemantics.Inductive.Recursion
-public import Metalean.SetSemantics.Inductive.Universe
 public import Metalean.SetSemantics.Quotient
 public import Metalean.SetSemantics.Realization
 public import Metalean.SetSemantics.Soundness
@@ -119,6 +116,7 @@ public import Metalean.SetTheory.ZFC.Aczel.Universe
 public import Metalean.SetTheory.ZFC.Coding
 public import Metalean.SetTheory.ZFC.Erasure
 public import Metalean.SetTheory.ZFC.Function
+public import Metalean.SetTheory.ZFC.IndexedW
 public import Metalean.SetTheory.ZFC.Quotient
 public import Metalean.SetTheory.ZFC.SmallSupport
 public import Metalean.SetTheory.ZFC.Truth

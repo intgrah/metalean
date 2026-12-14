@@ -5,7 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Environment.Inductive.Constructor
+public import Metalean.SetSemantics.Inductive.Recursion
+public import Metalean.Syntax.Inductive.Recursor.Substitution
 import Metalean.Syntax.Substitution
 
 /-! # Semantic models for inductive blocks -/
@@ -18,123 +19,61 @@ namespace Metalean
 
 open ZFSet
 
-variable {ζ₁ : Sigs} {E₁ : Env ζ₁} {ι : IndSig} {I : Inductive ζ₁ ι}
-  {ls : Fin ι.nlevels → Level 0}
-
 namespace StrongInductiveModel
 
-variable (model : StrongInductiveModel.{u} E₁ I ls)
+variable {ζ₁ : Sigs} {E₁ : Env ζ₁} {ι : IndSig} {I : Inductive ζ₁ ι}
+  {ls : Fin ι.nlevels → Level 0} (model : StrongInductiveModel.{u} E₁ I ls)
+  {ζ₂ : Sigs} {E₂ : Env ζ₂} {ε₂ : SemEnv.{u} ζ₂ 0}
+  {η : Head ζ₂ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+  (pre : E₁.as ⟶ E₂.as) (hmap : SemEnv.Agrees pre.sigs model.interp ε₂)
+  {n : Nat} {γ : Slots n}
 
-theorem targetReachable (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    {ps : Slots ι.nparams} {values : Slots (ι.ctors s c).nfields}
-    (hp : model.interp[![]] ⊨ ps : I.params{ls})
-    (hδ : model.interp[![]] ⊨ Fin.append ps values :
-      (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})) :
-    (Ctx.domains model.interp ![] I.params{ls} (I.indices s){ls} ps).Fits
-      (model.targetValues s c (Fin.append ps values)) := by
-  intro i
-  have ht := ((model.wf.ctors s c).targetIndices i).instLevel ls
-  rw [Ctx.instL_append] at ht
-  have h := (model.sound ht _ hδ).mem
-  simp only [Ctx.domains, ite_eq_left hp]
-  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, ← Ctx.proj_eq_entry]
-  simpa! [Inductive.indexType, Expr.denote_subst, Fin.append_comp, Expr.denote, targetValues,
-    show (fun i : Fin ι.nparams => Fin.append ps values ⟨i.val, by omega⟩) = ps from
-      funext (Fin.append_left ps values), -Expr.denote_instL] using h
+section
 
-theorem fibre_cases {vps : Slots ι.nparams} {key : ι.Key}
-    {value : ZFSet} (h : value ∈ model.block vps key) :
-    ∃ c args, model.Valid vps key.1 c args ∧
-      model.targetValues key.1 c (Fin.append vps args.1) = key.2 ∧
-      propVal (I.level{ls}.eval ![]) (entryValue key.1 c args) = value := by
-  apply model.block_induction h
-  exact fun _ c args ha _ => ⟨c, args, ha, rfl, rfl⟩
+variable {ps : Slots ι.nparams} {values : Slots (ι.ctors s c).nfields}
+  {σ : Subst ζ₂ 0 (ι.nparams + (ι.ctors s c).nfields) n}
+  (hδ : model.interp[![]] ⊨ Fin.append ps values :
+    (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls}))
+  (hσ : (ε₂[γ]⟦σ ·⟧) = Fin.append ps values)
 
-theorem ordinary_eq_proof
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (vps : Slots ι.nparams)
-    (hps : model.interp[![]] ⊨ vps : I.params{ls})
-    (values : Slots (ι.ctors s c).nfields)
-    (hslots : (model.ordinary s c vps).Fits values)
-    (f : Fin (ι.ctors s c).nfields)
-    (hzero : ((I.ctors s c).ordinary f).level{ls}.eval ![] = 0) :
-    values f = proof := by
-  have hrealises := hps.append (Δ := (I.ctors s c).ordinaryTele{ls}) hslots
-  rw [← Ctx.instL_append] at hrealises
-  have hsorted := (model.sound
-    (((model.wf.ctors s c).ordinaryTele_get f).instLevel ls) _ hrealises).mem
-  have hslot := hrealises (Fin.natAdd ι.nparams f)
-  simp only [Ctx.get_instL, Expr.inst_sort, Expr.denote] at hsorted hslot
-  rw [hzero] at hsorted
-  rw [Fin.append_right] at hslot
-  exact mem_verum.mp (eq_verum_of_mem hsorted hslot ▸ hslot)
+include hmap hδ hσ in
+theorem denote_foldRec (f : Fin (ι.ctors s c).nrecFields)
+    (K : {n : Nat} → Expr ζ₂ 0 n → Expr ζ₂ 0 (n + 1) → Expr ζ₂ 0 n)
+    (F : ZFSet → (ZFSet → ZFSet) → ZFSet)
+    (hK : ∀ {n} (γ : Slots n) t e,
+      ε₂[γ]⟦K t e⟧ = F ε₂[γ]⟦t⟧ (fun x => ε₂[γ.snoc x]⟦e⟧))
+    {e : Expr ζ₂ 0 (n + (ι.ctors s c).recursiveArity f)}
+    {leaf : ι.Key → Slots ((ι.ctors s c).recursiveArity f) → ZFSet}
+    (he : ∀ xs, (∀ i,
+        ε₂[Fin.append γ xs]⟦(((I.ctors s c).recursive f).map pre.sigs).instantiatedIndices ls σ i⟧ =
+        model.interp[Fin.append (Fin.append ps values) xs]⟦(((I.ctors s c).recursive f).indices i){ls}⟧) →
+      ε₂[Fin.append γ xs]⟦e⟧ = leaf (model.index s c f (Fin.append ps values) xs) xs) :
+    ε₂[γ]⟦Tele.foldr K e ((((I.ctors s c).recursive f).map pre.sigs).instantiatedTelescope ls σ)⟧ =
+      model.foldRec s c f (Fin.append ps values) F leaf := by
+  refine Ctx.denotes_fold_subst ((I.ctors s c).recursive f).tele ls hmap K F hK
+    σ γ _ hδ hσ (e := e) fun xs => he xs fun i => ?_
+  rw [RecField.instantiatedIndices, Expr.denote_substLiftN_append, hσ]
+  simp only [RecField.map]
+  rw [← Expr.map_instL]
+  exact Expr.denote_map pre.sigs hmap _ _
 
-theorem large_ordinary_eq
-    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    (heligible : (I.ctors s c).Eligible I.level)
-    (vps : Slots ι.nparams)
-    (hps : model.interp[![]] ⊨ vps : I.params{ls})
-    {values₁ values₂ : Slots (ι.ctors s c).nfields}
-    (h₁ : (model.ordinary s c vps).Fits values₁)
-    (h₂ : (model.ordinary s c vps).Fits values₂)
-    (htarget : model.targetValues s c (Fin.append vps values₁) =
-      model.targetValues s c (Fin.append vps values₂)) :
-    values₁ = values₂ := by
-  funext f
-  cases heligible.ordinary f with
-  | inl hzero =>
-    have hz : ((I.ctors s c).ordinary f).level{ls}.eval ![] = 0 := by simp [hzero]
-    exact (model.ordinary_eq_proof s c vps hps _ h₁ f hz).trans
-      (model.ordinary_eq_proof s c vps hps _ h₂ f hz).symm
-  | inr hindex =>
-    have ⟨index, hindex⟩ := hindex
-    have hvar : (I.ctors s c).targetIndices index = .var (Fin.natAdd ι.nparams f) := by
-      apply Expr.eq_var_of_isVar
-      simpa using hindex
-    have h := congrFun htarget index
-    simpa [targetValues, hvar, Expr.denote] using h
+include hmap hδ hσ in
+theorem type_denotes (f : Fin (ι.ctors s c).nrecFields)
+    (hdecl : ε₂.get η ls = model.meaning) :
+    ε₂[γ]⟦(((I.ctors s c).recursive f).map pre.sigs).instantiatedType η ls
+      (fun p => σ (p.castAdd (ι.ctors s c).nfields)) σ⟧ =
+    model.foldRec s c f (Fin.append ps values) Aczel.pi (fun key _ => model.block ps key) := by
+  unfold RecField.instantiatedType Ctx.pi
+  apply model.denote_foldRec pre hmap hδ hσ f Expr.forallE Aczel.pi (fun _ _ _ => rfl)
+  intro xs his
+  have hp (p : Fin ι.nparams) : ε₂[γ]⟦σ (p.castAdd (ι.ctors s c).nfields)⟧ = ps p :=
+    (congrFun hσ _).trans (Fin.append_left ps values p)
+  simp [Expr.denote, hp, hdecl, meaning, his, index, -Expr.denote_instL]
 
-theorem node_injective {ps : Slots ι.nparams} (hp : model.interp[![]] ⊨ ps : I.params{ls})
-    (hlarge : I.level{ls}.eval ![] = 0 → I.Subsingleton) :
-    Function.Injective (Frame.node (model := model) (ps := ps)) := by
-  rintro ⟨s₁, c₁, args₁, ha₁⟩ ⟨s₂, c₂, args₂, ha₂⟩ h
-  have ⟨hk, hv⟩ := Prod.mk.inj h
-  change (⟨s₁, model.targetValues s₁ c₁ (Fin.append ps args₁.1)⟩ : ι.Key) =
-    ⟨s₂, model.targetValues s₂ c₂ (Fin.append ps args₂.1)⟩ at hk
-  have ⟨hs, his⟩ := Sigma.mk.inj hk
-  subst s₂
-  by_cases hz : I.level{ls}.eval ![] = 0
-  · have hsub := hlarge hz
-    obtain rfl := hsub.unique s₁ c₁ c₂
-    have ho := model.large_ordinary_eq (hsub.eligible s₁ c₁) ps hp
-      ha₁.ordinary ha₂.ordinary (eq_of_heq his)
-    have hr : args₁.2 = args₂.2 := by
-      funext f
-      have hf := ha₂.recursive f
-      rw [← ho] at hf
-      refine eq_of_mem_truth ?_ (ha₁.recursive f) hf
-      apply Domains.pi_mem_truth
-      intro xs
-      have ht := model.fibre_mem_sort ps
-        (model.index s₁ c₁ f (Fin.append ps args₁.1) xs)
-      rw [hz] at ht
-      exact ht
-    cases Prod.ext ho hr
-    rfl
-  · simp only [propVal_of_ne_zero hz] at hv
-    have ⟨htag, ha⟩ := pair_inj.mp hv
-    obtain rfl := Fin.ext (numeral_injective (pair_inj.mp htag).2)
-    have ⟨ho, hr⟩ := pair_inj.mp ha
-    cases Prod.ext (encode_injective ho) (encode_injective hr)
-    rfl
+end
 
-variable {n : Nat} {ζ₂ : Sigs} {E₂ : Env ζ₂}
-  {ε₂ : SemEnv.{u} ζ₂ 0}
-  {η : Head ζ₂ (.inductive ι)}
-  {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {γ : Slots n}
-  {ps : Fin ι.nparams → Expr ζ₂ 0 n}
+variable {ps : Fin ι.nparams → Expr ζ₂ 0 n}
   {fds : Fin (ι.ctors s c).nfields → Expr ζ₂ 0 n}
-
-variable (pre : E₁.as ⟶ E₂.as) (hmap : SemEnv.Agrees pre.sigs model.interp ε₂)
   (hdecl : ε₂.get η ls = model.meaning)
   (hparamReach : model.interp[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls})
   (hfieldsReach : (model.ordinary s c (ε₂[γ]⟦ps ·⟧)).Fits (ε₂[γ]⟦fds ·⟧))
@@ -191,6 +130,71 @@ theorem targetIndexDenotes (index : Fin (ι.nindices s)) :
   simp only [Inductive.map, Ctor.map, Ctor.targetIndex, Expr.denote_subst, Fin.append_comp,
     ← Expr.map_instL]
   exact Expr.denote_map pre.sigs hmap _ _
+
+include hmap hdecl in
+theorem denote_motiveType (l : Level 0)
+    (hps : model.interp[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls}) (s : Fin ι.nsorts) :
+    ε₂[γ]⟦(I.map pre.sigs).motiveType η ls ps l s⟧ = model.motiveType (ε₂[γ]⟦ps ·⟧) l s := by
+  refine (Ctx.denote_pi_subst (I.indices s) ls hmap ps γ _ hps rfl
+    (.forallE (.ind η s ls (fun i => (ps i).wkN (ι.nindices s))
+      fun i => .var (i.natAdd n)) (.sort l))).trans ?_
+  simp [Expr.denote, hdecl, meaning, motiveType]
+
+include hmap hdecl in
+theorem denote_caseFnType (ms : Fin ι.nsorts → Expr ζ₂ 0 n)
+    (hps : model.interp[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls})
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
+    ε₂[γ]⟦(I.map pre.sigs).caseFnType η ls ps ms s c⟧ =
+      model.minorType (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦ms ·⟧) s c := by
+  let sig := ι.ctors s c
+  let C := I.ctors s c
+  let vps := (ε₂[γ]⟦ps ·⟧)
+  simp only [Inductive.caseFnType, Inductive.caseTele, Ctor.fieldTele,
+    Ctx.pi, Tele.foldr_append, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux,
+    Inductive.map, ← Ctor.ordinaryTeleAux_map]
+  change ε₂[γ]⟦(Ctx.substN ps sig.nfields (C.ordinaryTele.map pre.sigs){ls}).pi
+    ((Ctx.ofTypes _).pi ((Ctx.ofTypes _).pi _))⟧ = _
+  rw [Ctx.denote_pi_subst C.ordinaryTele ls hmap ps γ vps hps rfl]
+  apply Domains.fold_congr Aczel.pi (fun _ _ _ h => Aczel.pi_congr h)
+  intro values hv
+  let δ := Fin.append vps values
+  let ξ := Fin.append γ values
+  have hδ := hps.append (Δ := C.ordinaryTele{ls}) hv
+  rw [Expr.denote_pi_ofTypes]
+  congr 1
+  · funext f _
+    have h := model.type_denotes pre hmap (s := s) (c := c)
+      (σ := Subst.liftN ps sig.nfields) (γ := ξ) hδ (by
+        rw [Expr.denote_substLiftN]
+        simp [ξ]) f hdecl
+    simp only [Subst.liftN_eq_append, sig, Fin.append_left] at h
+    exact h
+  funext fields
+  rw [Expr.denote_pi_ofTypes]
+  congr 1
+  · funext f _
+    let σ := Fin.append (sig.fieldParams ps) (sig.fieldOrdinary (n := n))
+    have hσ : (ε₂[Fin.append ξ fields]⟦σ ·⟧) = δ := by
+      simp [σ, Fin.append_comp, δ, ξ, vps, sig, Expr.denote, CtorSig.fieldParams,
+        CtorSig.fieldOrdinary]
+    change ε₂[Fin.append ξ fields]⟦(C.map pre.sigs).ihType ls ps ms f⟧ = _
+    unfold Ctor.ihType Ctor.ihTypeWith RecField.ihType Ctx.pi
+    apply model.denote_foldRec pre hmap hδ hσ f Expr.forallE Aczel.pi (fun _ _ _ => rfl)
+    intro xs his
+    simp [Expr.denote, -Expr.denote_instL, IndSig.applyMotive, index, ξ, CtorSig.fieldRecursive]
+    congr 2
+    exact funext his
+  funext ihs
+  have ht := model.targetIndexDenotes pre hmap (s := s) (c := c)
+    (γ := Fin.append (Fin.append ξ fields) ihs)
+    (ps := sig.caseParams ps) (fds := sig.caseOrdinary)
+  simp only [Inductive.caseType, Inductive.motiveResult, Expr.denote, Expr.denote_apps]
+  simp [CtorSig.caseParams, CtorSig.caseOrdinary, CtorSig.caseRecursive, CtorSig.fieldParams,
+    CtorSig.fieldOrdinary, CtorSig.fieldRecursive, ξ, sig, Expr.denote, hdecl, meaning,
+    IndSig.applyMotive]
+    at ht ⊢
+  congr 2
+  exact funext ht
 
 end StrongInductiveModel
 
