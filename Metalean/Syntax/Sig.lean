@@ -199,12 +199,6 @@ def position {ζ : Sigs} {sig : Sig} : Head ζ sig → Nat
   | @here pre _ => pre.length
   | there η => η.position
 
-/-- Remove the newest signature entry from a head when it refers to the strict prefix -/
-def unstep {sig sig₁ : Sig} {ζ : Sigs} :
-    Head (.snoc ζ sig₁) sig → Option (Head ζ sig)
-  | .here => none
-  | .there η => some η
-
 end Head
 
 end Metalean

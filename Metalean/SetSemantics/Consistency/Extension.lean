@@ -25,37 +25,22 @@ noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
     have .inductive hblock := hwf
     hblock
   let model (ls) : StrongInductiveModel.{u} pre I ls :=
-    ⟨m.atoms, hE, hblock, m.soundness⟩
-  let fresh : Atom (.snoc ζ (.inductive ι)) 0 → ZFSet.{u}
-    | .ind .here s ls vps vis => (model ls).block vps ⟨s, vis⟩
-    | .ctor .here s c ls _ vfds vrecFds =>
-      propVal (I.level{ls}.eval ![]) (entryValue s c (vfds, vrecFds))
-    | .recr .here s ls l vps _ vmins vis vmaj => (model ls).run l vps vmins ⟨s, vis⟩ vmaj
-    | _ => ∅
+    ⟨m.interp, hE, hblock, m.soundness⟩
   let step : pre.as ⟶ (pre.snoc (.inductive I)).as := .step .refl
-  exact m.snoc fresh (.inductive fun ls =>
-    .intro step (model ls) (atomBelow.map m.atoms fresh)
-      rfl (fun _ _ _ => rfl) (fun _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl))
+  exact m.snoc (fun ls => (model ls).meaning) (.inductive fun ls =>
+    .intro step (model ls) (fun _ _ => rfl) rfl rfl)
 
 noncomputable def Env.Model.addQuotient {pre : Env ζ}
     {ηeq : Head ζ (.inductive Eq.sig)} (m : Env.Model.{u} pre) (hwf : EntryWF pre (.quot ηeq)) :
     Env.Model.{u} (pre.snoc (.quot ηeq)) := by
-  let fresh : Atom (.snoc ζ .quot) 0 → ZFSet.{u}
-    | .quot .here l a r => quotientCarrier (l.eval ![]) a r
-    | .quotMk .here l a r x => quotientMk (l.eval ![]) a r x
-    | .quotLift .here l₁ l₂ _ _ _ fn _ c =>
-      propVal (l₂.eval ![]) (quotientLift (l₁.eval ![]) fn c)
-    | .quotInd .here _ _ _ _ _ _ => proof
-    | _ => ∅
-  refine m.snoc fresh (.quot ⟨?_, ?_, ?_, ?_, ?_⟩)
-  · have .quot hblock := hwf
-    intro l α hα x hx y _ _ hraw
-    have ⟨c, δ, hbase, _, ht⟩ := (m.inductiveModel ηeq (fun _ => l)).invert hblock
-      (ps := ![α, x]) (by
-        simpa [Ctx.instL] using ((.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc hα).snoc hx) hraw
-    obtain rfl := Fin.eq_zero c
-    exact (hbase 1).symm.trans (by simpa! [Eq.ctorDecl] using ht 0)
-  all_goals intros; simp! [atomBelow, fresh, Head.unstep]
+  refine m.snoc (fun _ => PUnit.unit) (.quot ?_)
+  have .quot hblock := hwf
+  intro l α hα x hx y _ _ hraw
+  have ⟨c, δ, hbase, _, ht⟩ := (m.inductiveModel ηeq (fun _ => l)).invert hblock
+    (ps := ![α, x]) (by
+      simpa [Ctx.instL] using ((.nil : m.interp[![]] ⊨ ![] : #t[]).snoc hα).snoc hx) hraw
+  obtain rfl := Fin.eq_zero c
+  exact (hbase 1).symm.trans (by simpa! [Eq.ctorDecl] using ht 0)
 
 inductive IsAxiom : {ζ : Sigs} → {sig : Sig} → Entry ζ sig → Prop
   | intro {ζ : Sigs} {ℓ : Nat} (t : Expr ζ ℓ 0) : IsAxiom (.axiom t)
@@ -82,10 +67,10 @@ noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
       have hex : ∃ e, E₂[.nil] ⊢ e : t :=
         have @EntryWF.opaque _ _ _ e _ heq _ := hwf
         ⟨e, heq⟩
-      refine m.snoc (constAtoms (m.atoms[![]]⟦hex.choose{·}⟧)) (.opaque fun ls => ?_)
+      refine m.snoc (m.interp[![]]⟦hex.choose{·}⟧) (.opaque fun ls => ?_)
       exact (m.soundness (hex.choose_spec.instLevel ls) ![] .nil).mem
     | «def» t e =>
-      refine m.snoc (constAtoms (m.atoms[![]]⟦e{·}⟧)) (.def (fun ls => ?_) fun _ => rfl)
+      refine m.snoc (m.interp[![]]⟦e{·}⟧) (.def fun ls => ?_)
       have .def _ htyped := hwf
       exact (m.soundness (htyped.instLevel ls) ![] .nil).mem
     | «inductive» => exact m.addInductive hpre hwf

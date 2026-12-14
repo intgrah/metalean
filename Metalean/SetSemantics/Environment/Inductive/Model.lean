@@ -27,10 +27,10 @@ variable (model : StrongInductiveModel.{u} E₁ I ls)
 
 theorem targetReachable (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     {ps : Slots ι.nparams} {values : Slots (ι.ctors s c).nfields}
-    (hp : model.atoms[![]] ⊨ ps : I.params{ls})
-    (hδ : model.atoms[![]] ⊨ Fin.append ps values :
+    (hp : model.interp[![]] ⊨ ps : I.params{ls})
+    (hδ : model.interp[![]] ⊨ Fin.append ps values :
       (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})) :
-    (Ctx.domains model.atoms ![] I.params{ls} (I.indices s){ls} ps).Fits
+    (Ctx.domains model.interp ![] I.params{ls} (I.indices s){ls} ps).Fits
       (model.targetValues s c (Fin.append ps values)) := by
   intro i
   have ht := ((model.wf.ctors s c).targetIndices i).instLevel ls
@@ -52,7 +52,7 @@ theorem fibre_cases {vps : Slots ι.nparams} {key : ι.Key}
 
 theorem ordinary_eq_proof
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (vps : Slots ι.nparams)
-    (hps : model.atoms[![]] ⊨ vps : I.params{ls})
+    (hps : model.interp[![]] ⊨ vps : I.params{ls})
     (values : Slots (ι.ctors s c).nfields)
     (hslots : (model.ordinary s c vps).Fits values)
     (f : Fin (ι.ctors s c).nfields)
@@ -72,7 +72,7 @@ theorem large_ordinary_eq
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     (heligible : (I.ctors s c).Eligible I.level)
     (vps : Slots ι.nparams)
-    (hps : model.atoms[![]] ⊨ vps : I.params{ls})
+    (hps : model.interp[![]] ⊨ vps : I.params{ls})
     {values₁ values₂ : Slots (ι.ctors s c).nfields}
     (h₁ : (model.ordinary s c vps).Fits values₁)
     (h₂ : (model.ordinary s c vps).Fits values₂)
@@ -93,7 +93,7 @@ theorem large_ordinary_eq
     have h := congrFun htarget index
     simpa [targetValues, hvar, Expr.denote] using h
 
-theorem node_injective {ps : Slots ι.nparams} (hp : model.atoms[![]] ⊨ ps : I.params{ls})
+theorem node_injective {ps : Slots ι.nparams} (hp : model.interp[![]] ⊨ ps : I.params{ls})
     (hlarge : I.level{ls}.eval ![] = 0 → I.Subsingleton) :
     Function.Injective (Frame.node (model := model) (ps := ps)) := by
   rintro ⟨s₁, c₁, args₁, ha₁⟩ ⟨s₂, c₂, args₂, ha₂⟩ h
@@ -128,28 +128,28 @@ theorem node_injective {ps : Slots ι.nparams} (hp : model.atoms[![]] ⊨ ps : I
     rfl
 
 variable {n : Nat} {ζ₂ : Sigs} {E₂ : Env ζ₂}
-  {ε₂ : Atom ζ₂ 0 → ZFSet.{u}}
+  {ε₂ : SemEnv.{u} ζ₂ 0}
   {η : Head ζ₂ (.inductive ι)}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {γ : Slots n}
   {ps : Fin ι.nparams → Expr ζ₂ 0 n}
   {fds : Fin (ι.ctors s c).nfields → Expr ζ₂ 0 n}
 
-variable (pre : E₁.as ⟶ E₂.as) (hatoms : AtomsMap pre.sigs model.atoms ε₂)
-  (hsorts : ∀ s vps vis, ε₂ (.ind η s ls vps vis) = model.block vps ⟨s, vis⟩)
-  (hparamReach : model.atoms[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls})
+variable (pre : E₁.as ⟶ E₂.as) (hmap : SemEnv.Agrees pre.sigs model.interp ε₂)
+  (hdecl : ε₂.get η ls = model.meaning)
+  (hparamReach : model.interp[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls})
   (hfieldsReach : (model.ordinary s c (ε₂[γ]⟦ps ·⟧)).Fits (ε₂[γ]⟦fds ·⟧))
 
-include hatoms in
+include hmap in
 theorem paramsReachable {ps₂ : Fin ι.nparams → Expr ζ₂ 0 n}
     (hps : ∀ param, ε₂[γ] ⊨ ps param ≡ ps₂ param :
       (I.map pre.sigs).paramType ls ps param) :
-    model.atoms[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls} := by
+    model.interp[![]] ⊨ (ε₂[γ]⟦ps ·⟧) : I.params{ls} := by
   intro param
-  rw [← Expr.denote_map pre.sigs hatoms, ← Ctx.get_map, Ctx.map_instL,
+  rw [← Expr.denote_map pre.sigs hmap, ← Ctx.get_map, Ctx.map_instL,
     ← Expr.denote_subst, Ctx.get_subst _ _ param param.val param.isLt rfl]
   simpa [Inductive.paramType, Inductive.map] using (hps param).mem
 
-include hatoms hparamReach in
+include hmap hparamReach in
 theorem fieldSlotsReachable
     {fds₁ : Fin (ι.ctors s c).nfields → Expr ζ₂ 0 n}
     (hfields : ∀ f, ε₂[γ] ⊨ fds f ≡ fds₁ f :
@@ -159,13 +159,13 @@ theorem fieldSlotsReachable
     (model.ordinary s c (ε₂[γ]⟦ps ·⟧)).Fits (ε₂[γ]⟦fds ·⟧) := by
   intro f
   simp only [Ctx.domains, ite_eq_left hparamReach]
-  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctx.entry_ofEntries, ← Expr.denote_map pre.sigs hatoms,
+  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctx.entry_ofEntries, ← Expr.denote_map pre.sigs hmap,
     Expr.map_instL]
   have hf := (hfields f).mem
   rw [Expr.denote_subst, Fin.append_comp] at hf
   exact hf
 
-include hatoms hsorts hparamReach hfieldsReach in
+include hmap hdecl hparamReach hfieldsReach in
 theorem ctorValid
     {recFds₁ recFds₂ : Fin (ι.ctors s c).nrecFields → Expr ζ₂ 0 n}
     (hrecFields : ∀ f, ε₂[γ] ⊨ recFds₁ f ≡ recFds₂ f :
@@ -174,23 +174,23 @@ theorem ctorValid
     model.Valid (ε₂[γ]⟦ps ·⟧) s c
       ((ε₂[γ]⟦fds ·⟧), (ε₂[γ]⟦recFds₁ ·⟧)) := by
   refine ⟨hfieldsReach, fun f => ?_⟩
-  have hdomain := model.type_denotes pre hatoms (s := s) (c := c)
+  have hdomain := model.type_denotes pre hmap (s := s) (c := c)
     (σ := Fin.append ps fds) (γ := γ)
     (hparamReach.append (Δ := (I.ctors s c).ordinaryTele{ls}) hfieldsReach)
-    (Fin.append_comp ps fds fun e => ε₂[γ]⟦e⟧) f hsorts
+    (Fin.append_comp ps fds fun e => ε₂[γ]⟦e⟧) f hdecl
   simp only [Fin.append_left] at hdomain
   have hmem := (hrecFields f).mem
   simp only [Inductive.map, Ctor.map] at hmem
   rw [hdomain] at hmem
   exact hmem
 
-include hatoms in
+include hmap in
 theorem targetIndexDenotes (index : Fin (ι.nindices s)) :
     ε₂[γ]⟦((I.map pre.sigs).ctors s c).targetIndex ls ps fds index⟧ =
       model.targetValues s c (Fin.append (ε₂[γ]⟦ps ·⟧) (ε₂[γ]⟦fds ·⟧)) index := by
   simp only [Inductive.map, Ctor.map, Ctor.targetIndex, Expr.denote_subst, Fin.append_comp,
     ← Expr.map_instL]
-  exact Expr.denote_map pre.sigs hatoms _ _
+  exact Expr.denote_map pre.sigs hmap _ _
 
 end StrongInductiveModel
 

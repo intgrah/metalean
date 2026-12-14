@@ -18,79 +18,76 @@ open CategoryTheory ZFSet
 
 variable {ζ : Sigs}
 
-def atomBelow {sig : Sig} (previous : Atom ζ 0 → ZFSet.{u}) :
-    (Atom (.snoc ζ sig) 0 → ZFSet.{u}) →
-    Atom (.snoc ζ sig) 0 → ZFSet.{u} :=
-  fun fresh a => match a.unstep sig with
-    | some old => previous old
-    | none => fresh a
+def SemEnv.snoc {sig : Sig} (ε : SemEnv.{u} ζ 0)
+    (fresh : (Fin sig.levels → Level 0) → sig.Value.{u}) : SemEnv (.snoc ζ sig) 0 where
+  get
+    | .here => fresh
+    | .there η => ε.get η
 
-inductive Entry.Sound (pre : Env ζ) (atoms : Atom ζ 0 → ZFSet.{u}) :
-    {sig : Sig} → Entry ζ sig → (Atom (.snoc ζ sig) 0 → ZFSet.{u}) → Prop
-  | axiom {nlevels : Nat} {type : Expr ζ nlevels 0} {ε}
-    (mem : ∀ ls, ε (.const .here ls) ∈ atoms[![]]⟦type{ls}⟧) :
-    Sound pre atoms (.axiom type) ε
-  | opaque {nlevels : Nat} {type : Expr ζ nlevels 0} {ε}
-    (mem : ∀ ls, ε (.const .here ls) ∈ atoms[![]]⟦type{ls}⟧) :
-    Sound pre atoms (.opaque type) ε
-  | def {nlevels : Nat} {type value : Expr ζ nlevels 0} {ε}
-    (mem : ∀ ls, ε (.const .here ls) ∈ atoms[![]]⟦type{ls}⟧)
-    (unfolds : ∀ ls, ε (.const .here ls) = atoms[![]]⟦value{ls}⟧) :
-    Sound pre atoms (.def type value) ε
-  | inductive {ι : IndSig} {block : Inductive ζ ι} {ε}
-    (sound : ∀ ls, Inductive.Sound (pre.snoc (.inductive block)) ε .here ls) :
-    Sound pre atoms (.inductive block) ε
-  | quot {eqHead : Head ζ (.inductive Eq.sig)} {ε}
-    (sound : Quot.RulesSound (pre.snoc (.quot eqHead)) ε .here) :
-    Sound pre atoms (.quot eqHead) ε
-
-theorem atomBelow.map {sig : Sig} (ε : Atom ζ 0 → ZFSet.{u})
-    (fresh : Atom (.snoc ζ sig) 0 → ZFSet.{u}) :
-    AtomsMap (.step .refl : ζ ⟶ ζ.snoc sig) ε (atomBelow ε fresh) := by
-  funext a
-  change atomBelow ε fresh (a.map (.step .refl)) = _
-  rw [atomBelow, Atom.unstep_map_step]
+inductive Entry.Sound (pre : Env ζ) (ε : SemEnv.{u} ζ 0) :
+    {sig : Sig} → Entry ζ sig → ((Fin sig.levels → Level 0) → sig.Value.{u}) → Prop
+  | axiom {nlevels : Nat} {type : Expr ζ nlevels 0} {v : (Fin nlevels → Level 0) → ZFSet.{u}}
+    (mem : ∀ ls, v ls ∈ ε[![]]⟦type{ls}⟧) :
+    Sound pre ε (.axiom type) v
+  | opaque {nlevels : Nat} {type : Expr ζ nlevels 0} {v : (Fin nlevels → Level 0) → ZFSet.{u}}
+    (mem : ∀ ls, v ls ∈ ε[![]]⟦type{ls}⟧) :
+    Sound pre ε (.opaque type) v
+  | def {nlevels : Nat} {type value : Expr ζ nlevels 0}
+    (mem : ∀ ls : Fin nlevels → Level 0, ε[![]]⟦value{ls}⟧ ∈ ε[![]]⟦type{ls}⟧) :
+    Sound pre ε (.def type value) (fun ls => ε[![]]⟦value{ls}⟧)
+  | inductive {ι : IndSig} {block : Inductive ζ ι} {v : (Fin ι.nlevels → Level 0) → ι.Interp.{u}}
+    (sound : ∀ ls, Inductive.Sound (pre.snoc (.inductive block))
+      (ε.snoc (sig := .inductive ι) v) .here ls) :
+    Sound pre ε (.inductive block) v
+  | quot {eqHead : Head ζ (.inductive Eq.sig)}
+    (separates : ∀ l : Level 0, EqualitySeparates (l.eval ![]) fun b x y =>
+      (ε.get eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩) :
+    Sound pre ε (.quot eqHead) (fun _ => PUnit.unit)
 
 structure Env.Model (E : Env ζ) where
-  atoms : Atom ζ 0 → ZFSet.{u}
+  interp : SemEnv.{u} ζ 0
   semDecls : ∀ {kind nlevels} (η : Head ζ (.const kind nlevels)) ls,
-    atoms (.const η ls) ∈ atoms[![]]⟦(E.get η).constType{ls}⟧
+    interp.get η ls ∈ interp[![]]⟦(E.get η).constType{ls}⟧
   defEq : ∀ {nlevels} (η : Head ζ (.const .def nlevels)) ls,
-    atoms (.const η ls) = atoms[![]]⟦(E.get η).defValue{ls}⟧
-  quotientRules : ∀ η, Quot.RulesSound E atoms η
-  inductiveModel : ∀ {ι} (η : Head ζ (.inductive ι)) ls, Inductive.Sound E atoms η ls
+    interp.get η ls = interp[![]]⟦(E.get η).defValue{ls}⟧
+  separates : ∀ (η : Head ζ .quot) (l : Level 0), EqualitySeparates (l.eval ![]) fun b x y =>
+    (interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩
+  inductiveModel : ∀ {ι} (η : Head ζ (.inductive ι)) ls, Inductive.Sound E interp η ls
 
 def Env.Model.nil : Model.{u} .nil where
-  atoms _ := ∅
+  interp := ⟨fun η => nomatch η⟩
   semDecls := fun η => nomatch η
   defEq := fun η => nomatch η
-  quotientRules := fun η => nomatch η
+  separates := fun η => nomatch η
   inductiveModel := fun η => nomatch η
 
 def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
-    (m : Model.{u} pre) (fresh : Atom (.snoc ζ sig) 0 → ZFSet.{u})
-    (h : Entry.Sound pre m.atoms entry (atomBelow m.atoms fresh)) : Model.{u} (pre.snoc entry) := by
-  have ha := atomBelow.map m.atoms fresh
+    (m : Model.{u} pre) (fresh : (Fin sig.levels → Level 0) → sig.Value.{u})
+    (h : Entry.Sound pre m.interp entry fresh) : Model.{u} (pre.snoc entry) := by
   let p : pre.as ⟶ (pre.snoc entry).as := .step .refl
-  refine ⟨atomBelow m.atoms fresh, ?_, ?_, ?_, ?_⟩
+  have ha : SemEnv.Agrees (.step .refl : ζ ⟶ ζ.snoc sig) m.interp (m.interp.snoc fresh) :=
+    fun _ _ => rfl
+  refine ⟨m.interp.snoc fresh, ?_, ?_, ?_, ?_⟩
   · intro kind n η ls
     cases η <;> rw [Env.get, dsimp% (Entry.constTypeNatTrans _ _).naturality_apply,
       ← Expr.map_instL, Expr.denote_map _ ha]
     · cases h with
-      | «axiom» hm | «opaque» hm | «def» hm _ => exact hm ls
+      | «axiom» hm | «opaque» hm | «def» hm => exact hm ls
     · exact m.semDecls _ ls
   · intro n η ls
     cases η <;> rw [Env.get, dsimp% (Entry.defValueNatTrans _).naturality_apply,
       ← Expr.map_instL, Expr.denote_map _ ha]
-    · have .def _ he := h
-      exact he ls
+    · cases h
+      rfl
     · exact m.defEq _ ls
   · intro η
     cases η with
     | here =>
       have .quot hq := h
       exact hq
-    | there η => exact (m.quotientRules η).map p ha
+    | there η =>
+      rw [Env.get, dsimp% Entry.eqHeadNatTrans.naturality_apply]
+      exact m.separates η
   · intro ι η ls
     cases η with
     | here =>
@@ -98,15 +95,10 @@ def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
       exact hi ls
     | there η => exact (m.inductiveModel η ls).map p ha
 
-def constAtoms {kind : ConstKind} {ℓ : Nat} (v : (Fin ℓ → Level 0) → ZFSet.{u}) :
-    Atom (.snoc ζ (.const kind ℓ)) 0 → ZFSet.{u}
-  | .const .here ls => v ls
-  | _ => ∅
-
 noncomputable def Env.Model.addAxiom {pre : Env ζ} {nlevels : Nat}
     {type : Expr ζ nlevels 0} (m : Model.{u} pre)
-    (hvalid : ∀ ls : Fin nlevels → Level 0, ∃ v, v ∈ m.atoms[![]]⟦type{ls}⟧) :
+    (hvalid : ∀ ls : Fin nlevels → Level 0, ∃ v, v ∈ m.interp[![]]⟦type{ls}⟧) :
     Model.{u} (pre.snoc (.axiom type)) :=
-  m.snoc (constAtoms fun ls => (hvalid ls).choose) (.axiom fun ls => (hvalid ls).choose_spec)
+  m.snoc (fun ls => (hvalid ls).choose) (.axiom fun ls => (hvalid ls).choose_spec)
 
 end Metalean

@@ -10,7 +10,10 @@ public import Metalean.Meta.ZF
 public import Metalean.SetTheory.ZFC.Aczel.Spine
 public import Metalean.SetTheory.ZFC.Universe.Sort
 public import Metalean.Syntax.Substitution
-import Metalean.Meta.DeriveFunctor
+public import Metalean.SetSemantics.Telescope
+public import Metalean.SetTheory.ZFC.Quotient
+public import Metalean.SetTheory.ZFC.Coding
+public import Metalean.SetTheory.ZFC.Erasure
 
 @[expose] public section
 
@@ -20,101 +23,84 @@ open CategoryTheory ZFSet
 
 universe u
 
-@[derive_functor ζ, derive_functor ℓ instL levelFunctor via Level.category]
-inductive Atom (ζ : Sigs) (ℓ : Nat) : Type (u + 1) where
-  | const {kind : ConstKind} {nlevels : Nat}
-    (η : Head ζ (.const kind nlevels)) (ls : Fin nlevels → Level ℓ)
-  | ind {ι : IndSig} (η : Head ζ (.inductive ι))
-    (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ)
-    (vps : Fin ι.nparams → ZFSet.{u})
-    (vis : Fin (ι.nindices s) → ZFSet.{u})
-  | ctor {ι : IndSig} (η : Head ζ (.inductive ι))
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (ls : Fin ι.nlevels → Level ℓ)
-    (vps : Fin ι.nparams → ZFSet.{u})
-    (vfds : Fin (ι.ctors s c).nfields → ZFSet.{u})
-    (vrecFds : Fin (ι.ctors s c).nrecFields → ZFSet.{u})
-  | recr {ι : IndSig} (η : Head ζ (.inductive ι))
-    (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ)
-    (l : Level ℓ)
-    (vps : Fin ι.nparams → ZFSet.{u})
-    (vms : Fin ι.nsorts → ZFSet.{u})
-    (vmins : (s : Fin ι.nsorts) → Fin (ι.nctors s) → ZFSet.{u})
-    (vis : Fin (ι.nindices s) → ZFSet.{u}) (vmaj : ZFSet.{u})
-  | quot (η : Head ζ .quot) (l : Level ℓ) (αv rv : ZFSet.{u})
-  | quotMk (η : Head ζ .quot) (l : Level ℓ) (αv rv av : ZFSet.{u})
-  | quotLift (η : Head ζ .quot) (l₁ l₂ : Level ℓ)
-    (αv rv βv fv hv av : ZFSet.{u})
-  | quotInd (η : Head ζ .quot) (l : Level ℓ)
-    (αv rv βv fv av : ZFSet.{u})
+noncomputable def quotientCarrier (n : Nat) (α r : ZFSet) : ZFSet :=
+  propSet n (quotient α fun x y => [zf|r x y] = verum)
 
-variable {ζ ζ₁ ζ₂ ζ₃ : Sigs} {ℓ ℓ' : Nat} {ε : Atom ζ ℓ → ZFSet} {ν : Param ℓ → Nat}
+noncomputable def quotientMk (n : Nat) (α r a : ZFSet) : ZFSet :=
+  propVal n (equivClosure α (fun x y => [zf|r x y] = verum) a)
 
-instance : InstLevel (Param ℓ → Level ℓ') (Atom ζ ℓ) (Atom ζ ℓ') where
-  inst ls a := a.instL ls
+noncomputable def quotientLift (n : Nat) (fn c : ZFSet) : ZFSet :=
+  if n = 0 then [zf|fn c] else ZFSet.quotientLift (fun x => [zf|fn x]) c
 
-namespace Atom
+abbrev IndSig.Key (ι : IndSig) := (s : Fin ι.nsorts) × Slots (ι.nindices s)
 
-def unstep (sig : Sig) : Atom (.snoc ζ sig) ℓ → Option (Atom ζ ℓ)
-  | .const η ls => η.unstep.map fun η => .const η ls
-  | .ind η s ls vps vis => η.unstep.map fun η => .ind η s ls vps vis
-  | .ctor η s c ls vps vfds vrecFds => η.unstep.map fun η => .ctor η s c ls vps vfds vrecFds
-  | .recr η s ls u vps vms vmins vis vmaj =>
-    η.unstep.map fun η => .recr η s ls u vps vms vmins vis vmaj
-  | .quot η l αv rv => η.unstep.map fun η => .quot η l αv rv
-  | .quotMk η l αv rv av => η.unstep.map fun η => .quotMk η l αv rv av
-  | .quotLift η l₁ l₂ αv rv βv fv hv av =>
-    η.unstep.map fun η => .quotLift η l₁ l₂ αv rv βv fv hv av
-  | .quotInd η l αv rv βv fv av => η.unstep.map fun η => .quotInd η l αv rv βv fv av
+noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
+    (args : Slots n × Slots k) : ZFSet :=
+  pair (pair (numeral s.val) (numeral c.val)) (pair (encode args.1) (encode args.2))
 
-@[simp] theorem unstep_map_step (sig : Sig) (a : Atom ζ ℓ) :
-    (a.map (.step .refl : ζ ⟶ ζ.snoc sig)).unstep sig = some a := by
-  cases a <;> rfl
+structure IndSig.Interp (ι : IndSig) where
+  level : Nat
+  block : Slots.{u} ι.nparams → ι.Key → ZFSet.{u}
+  run (level : Nat) (ps : Slots.{u} ι.nparams)
+    (mins : (s : Fin ι.nsorts) → Slots.{u} (ι.nctors s)) : ι.Key → ZFSet.{u} → ZFSet.{u}
 
-end Atom
+abbrev Sig.levels : Sig → Nat
+  | .const _ n => n
+  | .inductive ι => ι.nlevels
+  | .quot => 0
 
-def AtomsMap (pre : ζ₁ ⟶ ζ₂) (ε₁ : Atom ζ₁ ℓ → ZFSet) (ε₂ : Atom ζ₂ ℓ → ZFSet) : Prop :=
-  ε₂ ∘ Atom.map pre = ε₁
+abbrev Sig.Value : Sig → Type (u + 1)
+  | .const _ _ => ZFSet.{u}
+  | .inductive ι => ι.Interp.{u}
+  | .quot => PUnit
 
-theorem AtomsMap.trans {pre₁ : ζ₁ ⟶ ζ₂} {pre₂ : ζ₂ ⟶ ζ₃}
-    {ε₁ : Atom ζ₁ ℓ → ZFSet} {ε₂ : Atom ζ₂ ℓ → ZFSet} {ε₃ : Atom ζ₃ ℓ → ZFSet} :
-    AtomsMap pre₁ ε₁ ε₂ →
-    AtomsMap pre₂ ε₂ ε₃ →
-    AtomsMap (pre₁ ≫ pre₂) ε₁ ε₃ := by
-  intro h₁ h₂
-  funext a
-  calc
-    _ = _ := congrArg ε₃ <| (Atom.functor ℓ).map_comp_apply pre₁ pre₂ a
-    _ = _ := congrFun h₂ _
-    _ = _ := congrFun h₁ a
+structure SemEnv (ζ : Sigs) (ℓ : Nat) where
+  get {sig : Sig} (η : Head ζ sig) (ls : Fin sig.levels → Level ℓ) : sig.Value.{u}
+
+variable {ζ ζ₁ ζ₂ ζ₃ : Sigs} {ℓ ℓ' : Nat} {ε : SemEnv ζ ℓ} {ν : Param ℓ → Nat}
+
+def SemEnv.instL (ε : SemEnv ζ ℓ') (ls : Param ℓ → Level ℓ') : SemEnv ζ ℓ where
+  get η us := ε.get η us{ls}
+
+def SemEnv.Agrees (pre : ζ₁ ⟶ ζ₂) (ε₁ : SemEnv ζ₁ ℓ) (ε₂ : SemEnv ζ₂ ℓ) : Prop :=
+  ∀ {sig} (η : Head ζ₁ sig) ls, ε₂.get (η.map pre) ls = ε₁.get η ls
+
+theorem SemEnv.Agrees.trans {pre₁ : ζ₁ ⟶ ζ₂} {pre₂ : ζ₂ ⟶ ζ₃}
+    {ε₁ : SemEnv ζ₁ ℓ} {ε₂ : SemEnv ζ₂ ℓ} {ε₃ : SemEnv ζ₃ ℓ}
+    (h₁ : SemEnv.Agrees pre₁ ε₁ ε₂) (h₂ : SemEnv.Agrees pre₂ ε₂ ε₃) :
+    SemEnv.Agrees (pre₁ ≫ pre₂) ε₁ ε₃ := by
+  intro sig η ls
+  have he : η.map (pre₁ ≫ pre₂) = (η.map pre₁).map pre₂ :=
+    (Head.functor sig).map_comp_apply pre₁ pre₂ η
+  rw [he, h₂, h₁]
 
 namespace Expr
 
 set_option hygiene false in
 notation:max ε:max "[" ν "; " γ "]⟦" e "⟧" => Expr.denote ε ν γ e
 
-noncomputable def denote {n : Nat} (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat)
+noncomputable def denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
     (γ : Fin n → ZFSet) : Expr ζ ℓ n → ZFSet
   | .var v =>
     γ v
   | .sort l =>
     S_ (l.eval ν)
   | .const η ls =>
-    ε <| .const η ls
+    ε.get η ls
   | .ind η s ls ps is =>
-    ε <| .ind η s ls (ε[ν; γ]⟦ps ·⟧) (ε[ν; γ]⟦is ·⟧)
-  | .ctor η s c ls ps fds recFds =>
-    ε <| .ctor η s c ls (ε[ν; γ]⟦ps ·⟧) (ε[ν; γ]⟦fds ·⟧) (ε[ν; γ]⟦recFds ·⟧)
-  | .recr η s ls l ps ms mins is maj =>
-    ε <| .recr η s ls l (ε[ν; γ]⟦ps ·⟧) (ε[ν; γ]⟦ms ·⟧) (ε[ν; γ]⟦mins · ·⟧) (ε[ν; γ]⟦is ·⟧) ε[ν; γ]⟦maj⟧
-  | .quot η l α r =>
-    ε <| .quot η l ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧
-  | .quotMk η l α r a =>
-    ε <| .quotMk η l ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧ ε[ν; γ]⟦a⟧
-  | .quotLift η l₁ l₂ α r β f h a =>
-    ε <| .quotLift η l₁ l₂ ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧ ε[ν; γ]⟦β⟧ ε[ν; γ]⟦f⟧ ε[ν; γ]⟦h⟧ ε[ν; γ]⟦a⟧
-  | .quotInd η l α r β f a =>
-    ε <| .quotInd η l ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧ ε[ν; γ]⟦β⟧ ε[ν; γ]⟦f⟧ ε[ν; γ]⟦a⟧
+    (ε.get η ls).block (ε[ν; γ]⟦ps ·⟧) ⟨s, (ε[ν; γ]⟦is ·⟧)⟩
+  | .ctor η s c ls _ fds recFds =>
+    propVal (ε.get η ls).level (entryValue s c ((ε[ν; γ]⟦fds ·⟧), (ε[ν; γ]⟦recFds ·⟧)))
+  | .recr η s ls l ps _ mins is maj =>
+    (ε.get η ls).run (l.eval ν) (ε[ν; γ]⟦ps ·⟧) (ε[ν; γ]⟦mins · ·⟧)
+      ⟨s, (ε[ν; γ]⟦is ·⟧)⟩ ε[ν; γ]⟦maj⟧
+  | .quot _ l α r =>
+    quotientCarrier (l.eval ν) ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧
+  | .quotMk _ l α r a =>
+    quotientMk (l.eval ν) ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧ ε[ν; γ]⟦a⟧
+  | .quotLift _ l₁ l₂ _ _ _ f _ a =>
+    propVal (l₂.eval ν) (quotientLift (l₁.eval ν) ε[ν; γ]⟦f⟧ ε[ν; γ]⟦a⟧)
+  | .quotInd _ _ _ _ _ _ _ => proof
   | .app f a =>
     Aczel.app ε[ν; γ]⟦f⟧ ε[ν; γ]⟦a⟧
   | .lam t body =>
@@ -131,18 +117,18 @@ meta def denote_unexpand : Lean.PrettyPrinter.Unexpander
 
 notation:max ε:max "[" γ "]⟦" e "⟧" => denote ε ![] γ e
 
-@[simp] theorem denote_map {ε₁ : Atom ζ₁ ℓ → ZFSet} {ε₂ : Atom ζ₂ ℓ → ZFSet}
-    (pre : ζ₁ ⟶ ζ₂) (hatoms : AtomsMap pre ε₁ ε₂)
+@[simp] theorem denote_map {ε₁ : SemEnv ζ₁ ℓ} {ε₂ : SemEnv ζ₂ ℓ}
+    (pre : ζ₁ ⟶ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
     {n : Nat} (γ : Fin n → ZFSet) (e : Expr ζ₁ ℓ n) :
     ε₂[ν; γ]⟦e.map pre⟧ = ε₁[ν; γ]⟦e⟧ := by
-  subst hatoms
+  unfold SemEnv.Agrees at hmap
   induction e <;> simp! [*]
 
-@[simp] theorem denote_instL {ℓ' n : Nat} (ε : Atom ζ ℓ' → ZFSet)
+@[simp] theorem denote_instL {ℓ' n : Nat} (ε : SemEnv ζ ℓ')
     (ν : Param ℓ' → Nat) (ls : Param ℓ → Level ℓ') (γ : Fin n → ZFSet) (e : Expr ζ ℓ n) :
     ε[ν; γ]⟦e{ls}⟧ =
-      (fun a : Atom ζ ℓ => ε a{ls})[Level.eval ν ∘ ls; γ]⟦e⟧ := by
-  induction e <;> simp! [Level.eval_inst, *] <;> rfl
+      (ε.instL ls)[Level.eval ν ∘ ls; γ]⟦e⟧ := by
+  induction e <;> simp! [Level.eval_inst, SemEnv.instL, *]
 
 private theorem denote_snoc_lift {m n : Nat} (γ : Fin n → ZFSet) (ρ : Ren m n) (x : ZFSet) :
     Fin.snoc γ x ∘ ρ.lift = Fin.snoc (γ ∘ ρ) x := by

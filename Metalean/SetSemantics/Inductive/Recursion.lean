@@ -112,6 +112,13 @@ theorem Eval.unique (hi : Function.Injective (Frame.node (model := model) (ps :=
     exact Domains.fold_congr Aczel.lam (fun _ _ _ e => Aczel.lam_congr e)
       fun xs hxs => ih f xs hxs (h f xs hxs)
 
+noncomputable def run (model : StrongInductiveModel.{u} E₁ I ls) (level : Nat) (ps : Slots ι.nparams)
+    (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)) (key : ι.Key) (x : ZFSet) : ZFSet :=
+  propVal level (Classical.epsilon (model.Eval ps mins (key, x)))
+
+noncomputable def meaning (model : StrongInductiveModel.{u} E₁ I ls) : ι.Interp :=
+  ⟨I.level{ls}.eval ![], model.block, model.run⟩
+
 end StrongInductiveModel
 
 end Metalean

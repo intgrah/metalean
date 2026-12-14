@@ -8,8 +8,6 @@ module
 public import Metalean.SetSemantics.Realization
 public import Metalean.Typing.Inductive
 public import Metalean.Typing.InstLevel
-public import Metalean.SetTheory.ZFC.Erasure
-public import Metalean.SetTheory.ZFC.Coding
 public import Metalean.Syntax.Sig
 
 @[expose] public section
@@ -20,14 +18,8 @@ namespace Metalean
 
 open ZFSet
 
-abbrev IndSig.Key (ι : IndSig) := (s : Fin ι.nsorts) × Slots (ι.nindices s)
-
 abbrev CtorSig.Args {nsorts : Nat} (sig : CtorSig nsorts) :=
   Slots.{u} sig.nfields × Slots.{u} sig.nrecFields
-
-noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
-    (args : Slots n × Slots k) : ZFSet :=
-  pair (pair (numeral s.val) (numeral c.val)) (pair (encode args.1) (encode args.2))
 
 noncomputable def IndSig.applyMotive (ι : IndSig) (vms : Fin ι.nsorts → ZFSet)
     (key : ι.Key) (value : ZFSet) : ZFSet :=
@@ -38,10 +30,10 @@ variable {ζ₁ : Sigs} {E₁ : Env ζ₁} {ι : IndSig} {I : Inductive ζ₁ ι
 
 structure StrongInductiveModel (E₁ : Env ζ₁) (I : Inductive ζ₁ ι)
     (ls : Fin ι.nlevels → Level 0) where
-  atoms : Atom ζ₁ 0 → ZFSet.{u}
+  interp : SemEnv.{u} ζ₁ 0
   env : EnvWF E₁
   wf : InductiveWF E₁ I
-  sound : SemSound E₁ atoms ![]
+  sound : SemSound E₁ interp ![]
 
 namespace StrongInductiveModel
 
@@ -49,21 +41,21 @@ variable (model : StrongInductiveModel.{u} E₁ I ls)
 
 noncomputable def targetValues (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (γ : Slots (ι.nparams + (ι.ctors s c).nfields)) (i : Fin (ι.nindices s)) : ZFSet :=
-  model.atoms[γ]⟦((I.ctors s c).targetIndices i){ls}⟧
+  model.interp[γ]⟦((I.ctors s c).targetIndices i){ls}⟧
 
 noncomputable abbrev ordinary (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :=
-  Ctx.domains model.atoms ![] I.params{ls} (I.ctors s c).ordinaryTele{ls}
+  Ctx.domains model.interp ![] I.params{ls} (I.ctors s c).ordinaryTele{ls}
 
 noncomputable abbrev recursive (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (f : Fin (ι.ctors s c).nrecFields) :=
-  Ctx.domains model.atoms ![] (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})
+  Ctx.domains model.interp ![] (I.params{ls} ++ (I.ctors s c).ordinaryTele{ls})
     ((I.ctors s c).recursive f).tele{ls}
 
 noncomputable def index (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (f : Fin (ι.ctors s c).nrecFields) (δ : Slots (ι.nparams + (ι.ctors s c).nfields))
     (xs : Slots ((ι.ctors s c).recursiveArity f)) : ι.Key :=
   ⟨(ι.ctors s c).recursiveTarget f,
-    (model.atoms[Fin.append δ xs]⟦((I.ctors s c).recursive f).indices{ls} ·⟧)⟩
+    (model.interp[Fin.append δ xs]⟦((I.ctors s c).recursive f).indices{ls} ·⟧)⟩
 
 abbrev Branch (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (δ : Slots (ι.nparams + (ι.ctors s c).nfields)) :=

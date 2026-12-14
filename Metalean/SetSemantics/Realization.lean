@@ -19,10 +19,10 @@ open ZFSet
 
 section
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {ε : Atom ζ ℓ → ZFSet} {ν : Param ℓ → Nat}
+variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {ε : SemEnv ζ ℓ} {ν : Param ℓ → Nat}
   {n : Nat} {Γ : Ctx ζ ℓ 0 n} {γ : Slots n} {e₁ e₂ e₃ t : Expr ζ ℓ n}
 
-def SemCtx (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat)
+def SemCtx (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
     (γ : Slots n) (Γ : Ctx ζ ℓ 0 n) : Prop :=
   ∀ v, γ v ∈ ε[ν; γ]⟦Γ.get v⟧
 
@@ -38,7 +38,7 @@ theorem SemCtx.snoc {t : Expr ζ ℓ n} {x : ZFSet}
   | last => simpa using hx
   | cast v => simpa using hΓ v
 
-structure SemDefeq (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat) (γ : Slots n)
+structure SemDefeq (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) (γ : Slots n)
     (e₁ e₂ t : Expr ζ ℓ n) : Prop where
   eq : ε[ν; γ]⟦e₁⟧ = ε[ν; γ]⟦e₂⟧
   mem : ε[ν; γ]⟦e₁⟧ ∈ ε[ν; γ]⟦t⟧
@@ -61,18 +61,18 @@ theorem trans :
 
 end SemDefeq
 
-def SemSound (E : Env ζ) (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat) : Prop :=
+def SemSound (E : Env ζ) (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) : Prop :=
   ∀ {n} {Γ : Ctx ζ ℓ 0 n} {e₁ e₂ t}, E[Γ] ⊢ e₁ ≡ e₂ : t →
   ∀ γ, ε[ν] ⊨ γ : Γ → ε[ν; γ] ⊨ e₁ ≡ e₂ : t
 
 end
 
 variable {ζ : Sigs} {ℓ : Nat}
-  {ε : Atom ζ ℓ → ZFSet} {ν : Param ℓ → Nat}
+  {ε : SemEnv ζ ℓ} {ν : Param ℓ → Nat}
   {a k : Nat} {Γ : Ctx ζ ℓ 0 a}
 
 open scoped Classical in
-noncomputable def Ctx.domains (ε : Atom ζ ℓ → ZFSet) (ν : Param ℓ → Nat)
+noncomputable def Ctx.domains (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
     (Γ : Ctx ζ ℓ 0 a) (Δ : Ctx ζ ℓ a (a + k)) (γ : Slots a) : Domains k :=
   fun i xs => if ε[ν] ⊨ γ : Γ then ε[ν; Fin.append γ xs]⟦Δ.proj i⟧ else ∅
 
@@ -97,12 +97,12 @@ theorem SemCtx.append {Δ : Ctx ζ ℓ a (a + k)} {γ : Slots a} {xs : Slots k}
 
 section
 
-variable {ζ₁ : Sigs} {ℓ₁ : Nat} {ε₁ : Atom ζ₁ ℓ → ZFSet} {pre : ζ₁ ⟶ ζ}
+variable {ζ₁ : Sigs} {ℓ₁ : Nat} {ε₁ : SemEnv ζ₁ ℓ} {pre : ζ₁ ⟶ ζ}
   {Γ₁ : Ctx ζ₁ ℓ 0 a}
 
 theorem Ctx.denotes_fold_subst {n count : Nat}
     (Δ : Ctx ζ₁ ℓ₁ a (a + count)) (ls : Param ℓ₁ → Level ℓ)
-    (hatoms : AtomsMap pre ε₁ ε)
+    (hmap : SemEnv.Agrees pre ε₁ ε)
     (K : {n : Nat} → Expr ζ ℓ n → Expr ζ ℓ (n + 1) → Expr ζ ℓ n)
     (F : ZFSet → (ZFSet → ZFSet) → ZFSet)
     (hK : ∀ {n} (γ : Slots n) t e,
@@ -121,7 +121,7 @@ theorem Ctx.denotes_fold_subst {n count : Nat}
     simp only [Domains.fold, Ctx.inst_snoc, Ctx.domains_init]
     apply ih (e := K ((t.map pre){ls}.subst (σ.liftN count)) e)
     intro values
-    rw [hK, Expr.denote_substLiftN_append, hσ, ← Expr.map_instL, Expr.denote_map _ hatoms]
+    rw [hK, Expr.denote_substLiftN_append, hσ, ← Expr.map_instL, Expr.denote_map _ hmap]
     simp only [Ctx.domains, Ctx.proj_last, ite_eq_left hδ]
     congr 1
     funext x
@@ -129,13 +129,13 @@ theorem Ctx.denotes_fold_subst {n count : Nat}
 
 theorem Ctx.denote_pi_subst {n count : Nat}
     (Δ : Ctx ζ₁ ℓ₁ a (a + count)) (ls : Param ℓ₁ → Level ℓ)
-    (hatoms : AtomsMap pre ε₁ ε)
+    (hmap : SemEnv.Agrees pre ε₁ ε)
     (σ : Subst ζ ℓ a n) (γ : Slots n) (δ : Slots a)
     (hδ : ε₁[ν] ⊨ δ : Γ₁) (hσ : (ε[ν; γ]⟦σ ·⟧) = δ)
     (e : Expr ζ ℓ (n + count)) :
     ε[ν; γ]⟦(Ctx.substN σ count (Δ.map pre){ls}).pi e⟧ =
       (Ctx.domains ε₁ ν Γ₁ Δ{ls} δ).fold Aczel.pi fun values => ε[ν; Fin.append γ values]⟦e⟧ :=
-  Ctx.denotes_fold_subst Δ ls hatoms Expr.forallE Aczel.pi (fun _ _ _ => rfl)
+  Ctx.denotes_fold_subst Δ ls hmap Expr.forallE Aczel.pi (fun _ _ _ => rfl)
     σ γ δ hδ hσ (e := e) (leaf := fun values => ε[ν; Fin.append γ values]⟦e⟧) (fun _ => rfl)
 
 end

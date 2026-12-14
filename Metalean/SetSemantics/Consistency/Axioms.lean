@@ -26,13 +26,13 @@ variable {η : Head ζ (.inductive Nonempty.sig)}
 
 theorem classicalChoice_valid (m : Env.Model.{u} E) (hblock : (E.get η).block = Nonempty.block)
     (ls : Fin 1 → Level 0) :
-    ∃ v, v ∈ m.atoms[![]]⟦(classicalChoiceType η){ls}⟧ := by
+    ∃ v, v ∈ m.interp[![]]⟦(classicalChoiceType η){ls}⟧ := by
   refine ⟨[zf|fun (α : $(S_ ((ls 0).eval ![])))
-    (_h : $(m.atoms (.ind η 0 ![ls 0] ![α] ![]))) => $(Classical.epsilon (· ∈ α))], ?_⟩
+    (_h : $((m.interp.get η ![ls 0]).block ![α] ⟨0, ![]⟩)) => $(Classical.epsilon (· ∈ α))], ?_⟩
   simp! [classicalChoiceType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
   refine lam_mem_pi fun α hα => lam_mem_pi fun witness hwitness => Classical.epsilon_spec ?_
   have ⟨c, δ, hbase, hfields, _⟩ := (m.inductiveModel η ![ls 0]).invert hblock
-    (ps := ![α]) (by simpa! [Ctx.instL] using (.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc hα) hwitness
+    (ps := ![α]) (by simpa! [Ctx.instL] using (.nil : m.interp[![]] ⊨ ![] : #t[]).snoc hα) hwitness
   obtain rfl := Fin.eq_zero c
   have hparam : δ 0 = α := hbase 0
   unfold Ctor.ordinaryTele Ctor.ordinaryTeleAux at hfields
@@ -43,9 +43,9 @@ end
 private theorem eq_refl {η : Head ζ (.inductive Eq.sig)}
     (m : Env.Model.{u} E) (hblock : (E.get η).block = Eq.block)
     {l : Level 0} {α x : ZFSet.{u}} (hα : α ∈ S_ (l.eval ![])) (hx : x ∈ α) :
-    proof ∈ m.atoms (.ind η 0 (fun _ => l) ![α, x] ![x]) := by
+    proof ∈ (m.interp.get η (fun _ => l)).block ![α, x] ⟨0, ![x]⟩ := by
   have h := m.inductiveModel η fun _ => l
-  have hp (p : Fin 2) : m.atoms[![α, x]] ⊨
+  have hp (p : Fin 2) : m.interp[![α, x]] ⊨
       (Expr.var p : Expr ζ 0 2) ≡ .var p :
       (E.get η).block.paramType (fun _ => l) Expr.var p := by
     rw [hblock]
@@ -57,12 +57,11 @@ private theorem eq_refl {η : Head ζ (.inductive Eq.sig)}
   have hctor := h.ctor (γ := ![α, x]) (s := 0) (c := 0)
     (ps₁ := Expr.var) (ps₂ := Expr.var)
     (fds₁ := ![]) (fds₂ := ![]) (recFds₁ := ![]) (recFds₂ := ![]) hp nofun nofun
-  have .intro (I := I) _ _ _ hb _ hc _ := h
+  have .intro (I := I) _ _ _ hb hdecl := h
   have hl : I.level = .zero := congrArg Inductive.level (hb.symm.trans hblock)
-  have he := hc 0 0 ![α, x] ![] ![]
-  rw [hl] at he
-  rw [← show m.atoms (.ctor η 0 0 (fun _ => l) ![α, x] ![] ![]) = proof from he]
-  simpa! [hblock, Eq.ctorDecl, Ctor.targetIndex, Fin.fun_vecEmpty, Fin.const_fin_one] using hctor.mem
+  simp only [Fin.const_fin_one] at hdecl
+  simpa! [hblock, hdecl, StrongInductiveModel.meaning, hl, Eq.ctorDecl, Ctor.targetIndex,
+    Fin.fun_vecEmpty, Fin.const_fin_one] using hctor.mem
 
 section
 
@@ -70,12 +69,10 @@ variable {ηeq : Head ζ (.inductive Eq.sig)} {ηquot : Head ζ .quot}
 
 theorem quotSound_valid (m : Env.Model.{u} E) (heq : (E.get ηeq).block = Eq.block)
     (ls : Fin 1 → Level 0) :
-    ∃ v, v ∈ m.atoms[![]]⟦(quotSoundType ηeq ηquot){ls}⟧ := by
+    ∃ v, v ∈ m.interp[![]]⟦(quotSoundType ηeq ηquot){ls}⟧ := by
   refine ⟨[zf|fun (α : $(S_ ((ls 0).eval ![]))) (r : α → α → $(S_ 0))
     (a₁ a₂ : α) (_h : r a₁ a₂) => proof], ?_⟩
-  have hquot := m.quotientRules ηquot
-  simp! [quotSoundType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one,
-    hquot.quotAtom, hquot.quotMkAtom]
+  simp! [quotSoundType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
   refine lam_mem_pi fun α hα => lam_mem_pi fun r hr => lam_mem_pi fun a ha =>
     lam_mem_pi fun b hb => lam_mem_pi fun witness hwitness => ?_
   have hra := Aczel.app_mem hr ha
@@ -92,14 +89,14 @@ variable {ηeq : Head ζ (.inductive Eq.sig)} {ηiff : Head ζ (.inductive Iff.s
 
 theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.block)
     (heq : (E.get ηeq).block = Eq.block) (ls : Fin 0 → Level 0) :
-    ∃ v, v ∈ m.atoms[![]]⟦(propextType ηeq ηiff){ls}⟧ := by
+    ∃ v, v ∈ m.interp[![]]⟦(propextType ηeq ηiff){ls}⟧ := by
   refine ⟨[zf|fun (a₁ a₂ : $(S_ 0))
-    (_h : $(m.atoms (.ind ηiff 0 ![] ![a₁, a₂] ![]))) => proof], ?_⟩
+    (_h : $((m.interp.get ηiff ![]).block ![a₁, a₂] ⟨0, ![]⟩)) => proof], ?_⟩
   simp! [propextType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
   refine lam_mem_pi fun a ha => lam_mem_pi fun b hb => lam_mem_pi fun witness hwitness => ?_
   have ⟨c, δ, hbase, hfields, _⟩ := (m.inductiveModel ηiff ![]).invert hiff
     (ps := ![a, b]) (by
-      simpa [Ctx.instL] using ((.nil : m.atoms[![]] ⊨ ![] : #t[]).snoc ha).snoc hb) hwitness
+      simpa [Ctx.instL] using ((.nil : m.interp[![]] ⊨ ![] : #t[]).snoc ha).snoc hb) hwitness
   obtain rfl := Fin.eq_zero c
   unfold Ctor.ordinaryTele Ctor.ordinaryTeleAux at hfields
   have hfirst : δ 0 = a := hbase 0
