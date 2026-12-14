@@ -29,7 +29,7 @@ structure StrongInductiveModel (E₁ : Env ζ₁) (I : Inductive ζ₁ ι)
   env : EnvWF E₁
   wf : InductiveWF E₁ I
   decls : SemDecls E₁ atoms ![]
-  rules : SemDeclRules E₁ atoms ![]
+  sound : SemSound E₁ atoms ![]
 
 namespace StrongInductiveModel
 
@@ -59,7 +59,7 @@ theorem targetReachable (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
   intro i
   have ht := ((model.wf.ctors s c).targetIndices i).instLevel ls
   rw [Ctx.instL_append] at ht
-  have h := (soundness model.decls model.rules model.env ht γ
+  have h := (model.sound ht γ
     (Reachable.semCtx (Δ := (I.ctors s c).ordinaryTele{ls}) hγ)).mem
   rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, ← Ctx.proj_eq_entry]
   simpa! [Inductive.indexType, Expr.denote_subst, Fin.append_comp, Expr.denote,
@@ -75,11 +75,11 @@ theorem domsIn (k : Nat) (hk : I.level{ls}.eval ![] = k + 1)
   have hctor := model.wf.ctors s c
   constructor
   · exact ((hctor.ordinaryTeleAux _ le_rfl).instLevel ls hlevel).domsIn
-      model.decls model.rules model.env
+      model.sound
   · intro f
     have htele := (hctor.recursive f).tele.instLevel ls hlevel
     rw [Ctx.instL_append] at htele
-    exact htele.domsIn model.decls model.rules model.env
+    exact htele.domsIn model.sound
 
 noncomputable def block (vps : Slots ι.nparams) : ι.Key → ZFSet :=
   (exists_block model.domsIn vps).choose
@@ -124,7 +124,7 @@ theorem ordinary_eq_proof
     (hzero : ((I.ctors s c).ordinary f).level{ls}.eval ![] = 0) :
     slots (Fin.natAdd ι.nparams f) = proof := by
   have hrealises := model.ordinarySemCtx (s := s) (c := c) hps hslots
-  have hsorted := (soundness model.decls model.rules model.env
+  have hsorted := (model.sound
     (((model.wf.ctors s c).ordinaryTele_get f).instLevel ls) slots hrealises).mem
   have hslot := hrealises (Fin.natAdd ι.nparams f)
   simp only [Ctx.get_instL, Expr.inst_sort, Expr.denote] at hsorted hslot

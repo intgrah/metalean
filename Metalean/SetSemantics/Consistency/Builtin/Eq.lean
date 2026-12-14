@@ -45,7 +45,7 @@ theorem Sem.of_model (m : Env.Model.{u} E) (hblock : (E.get η).block = Eq.block
       · intro p
         obtain rfl := Fin.eq_zero p
         exact ⟨rfl, hx⟩
-    have hctor := h.rules.ctor (γ := ![α, x]) (s := 0) (c := 0)
+    have hctor := h.ctor (γ := ![α, x]) (s := 0) (c := 0)
       (ps₁ := Expr.var) (ps₂ := Expr.var)
       (fds₁ := ![]) (fds₂ := ![]) (recFds₁ := ![]) (recFds₂ := ![]) hp nofun nofun
     have .intro (I := I) _ _ _ hb _ hc _ := h

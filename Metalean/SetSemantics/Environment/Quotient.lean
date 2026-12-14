@@ -42,43 +42,11 @@ theorem Quot.RulesSound.map (h : Quot.RulesSound E ε η)
   liftAtom l k a r b f p c := (congrFun ha _).trans (h.liftAtom l k a r b f p c)
   indAtom l a r b f c := (congrFun ha _).trans (h.indAtom l a r b f c)
 
-private theorem denote_compatType {n : Nat} (γ : Slots n) (eqHead : Head ζ (.inductive Eq.sig))
+theorem denote_compatType {n : Nat} (γ : Slots n) (eqHead : Head ζ (.inductive Eq.sig))
     (l : Level 0) (α r β f : Expr ζ 0 n) :
     ε[γ]⟦Quot.compatType eqHead l α r β f⟧ =
       quotientCompat (fun b x y => ε (.ind eqHead 0 (fun _ => l) ![b, x] ![y]))
         ε[γ]⟦α⟧ ε[γ]⟦r⟧ ε[γ]⟦β⟧ ε[γ]⟦f⟧ := by
   simp! [quotientCompat, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
-
-theorem Quot.RulesSound.rules (h : Quot.RulesSound E ε η) :
-    Quot.SemRules ε ![] η (E.get η).eqHead where
-  quot hα hr := by
-    refine ⟨by simp! [hα.eq, hr.eq], ?_⟩
-    simpa! [h.quotAtom] using quotientCarrier_mem_sort (r := _) hα.mem
-  quotMk hα hr ha := by
-    refine ⟨by simp! [hα.eq, hr.eq, ha.eq], ?_⟩
-    simp only [Expr.denote, h.quotMkAtom, h.quotAtom]
-    exact quotientMk_mem ha.mem
-  quotLift hα hr hβ hf hh ha := by
-    refine ⟨by simp! [hα.eq, hr.eq, hβ.eq, hf.eq, hh.eq, ha.eq], ?_⟩
-    have hp := hh.mem
-    rw [denote_compatType] at hp
-    simp only [Expr.denote, h.liftAtom]
-    exact quotientLiftResult_mem (h.separates _) hα.mem hβ.mem
-      (by simpa! [quotientArrow] using hf.mem) hp (by simpa! [h.quotAtom] using ha.mem)
-  quotInd hα hr hβ hf ha := by
-    refine ⟨by simp! [hα.eq, hr.eq, hβ.eq, hf.eq, ha.eq], ?_⟩
-    simp only [Expr.denote, h.indAtom]
-    have hm := hβ.mem
-    have hn := hf.mem
-    have hx := ha.mem
-    simp! [Quot.motiveType, Quot.minorType, Quot.minorQuotMk, h.quotAtom, h.quotMkAtom] at hm hn hx
-    exact quotientIndResult_mem hm hn hx
-  quotIota hα _ hβ hf hh ha hlift _ := by
-    refine ⟨?_, hlift.mem⟩
-    have hp := hh.mem
-    rw [denote_compatType] at hp
-    simp only [Expr.denote, h.quotMkAtom, h.liftAtom]
-    exact quotientLiftResult_mk (h.separates _) hα.mem hβ.mem
-      (by simpa! [quotientArrow] using hf.mem) hp ha.mem
 
 end Metalean

@@ -26,7 +26,7 @@ noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
     have .inductive hblock := hwf
     hblock
   let model (ls) : StrongInductiveModel.{u} pre I ls :=
-    ⟨m.atoms, hE, hblock, m.semDecls, m.semDeclRules⟩
+    ⟨m.atoms, hE, hblock, m.semDecls, m.soundness⟩
   let fresh : Atom (.snoc ζ (.inductive ι)) 0 → ZFSet.{u}
     | .ind .here s ls vps vis => (model ls).block vps ⟨s, vis⟩
     | .ctor .here s c ls _ vfds vrecFds =>
@@ -77,8 +77,8 @@ noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     let m := ih hprefix hpre m
     cases entry with
     | «axiom» type => exact (have .step _ hfree := h; hfree (.intro type)).elim
-    | «opaque» => exact m.addOpaque hpre hwf
-    | «def» => exact m.addDef hpre hwf
+    | «opaque» => exact m.addOpaque hwf
+    | «def» => exact m.addDef hwf
     | «inductive» => exact m.addInductive hpre hwf
     | quot => exact m.addQuotient hwf
 

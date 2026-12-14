@@ -140,8 +140,7 @@ theorem Ctx.reachable_append {count : Nat}
 
 variable {E : Env ζ} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ n m}
 
-theorem TeleWF.domsIn (hdecl : SemDecls E ε ν)
-    (hrule : SemDeclRules E ε ν) (hE : EnvWF E)
+theorem TeleWF.domsIn (hsound : SemSound E ε ν)
     {k : Nat} (hΔ : TeleWF E (fun l => l.eval ν ≤ k + 1) Γ Δ) :
     (Ctx.interpret ε ν Γ Δ).DomsIn k := by
   induction hΔ with
@@ -151,7 +150,7 @@ theorem TeleWF.domsIn (hdecl : SemDecls E ε ν)
     refine .snoc ih fun γ => ?_
     dsimp only
     split
-    · next hγ => exact mem_type_of_mem_sort hl (soundness hdecl hrule hE ht γ hγ).mem
+    · next hγ => exact mem_type_of_mem_sort hl (hsound ht γ hγ).mem
     · exact empty_mem_type
 
 end Metalean

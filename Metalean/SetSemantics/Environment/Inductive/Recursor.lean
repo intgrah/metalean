@@ -186,4 +186,18 @@ theorem StepSound.iota (h : model.StepSound l ps ms mins) {s c}
 
 end StrongInductiveModel
 
+variable {ζ : Sigs}
+
+inductive Inductive.Sound (E : Env ζ) (ε : Atom ζ 0 → ZFSet.{u}) {ι : IndSig}
+    (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level 0) : Prop where
+  | intro {ζ₀ : Sigs} {E₀ : Env ζ₀} {I : Inductive ζ₀ ι}
+    (pre : E₀.as ⟶ E.as) (model : StrongInductiveModel.{u} E₀ I ls) :
+    AtomsMap pre.sigs model.atoms ε →
+    (E.get η).block = I.map pre.sigs →
+    (∀ s ps is, ε (.ind η s ls ps is) = model.block ps ⟨s, is⟩) →
+    (∀ s c ps fs gs, ε (.ctor η s c ls ps fs gs) =
+      propVal (I.level{ls}.eval ![]) (entryValue s c (fs, gs))) →
+    (∀ s l ps ms cs is a, ε (.recr η s ls l ps ms cs is a) = model.run l ps cs ⟨s, is⟩ a) →
+    Inductive.Sound E ε η ls
+
 end Metalean

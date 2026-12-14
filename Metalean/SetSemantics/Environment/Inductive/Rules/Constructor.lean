@@ -96,34 +96,6 @@ theorem targetIndexDenotes (index : Fin (ι.nindices s)) :
     ← Expr.map_instL]
   exact Expr.denote_map pre.sigs hatoms _ _
 
-include hatoms hsorts in
-theorem formation
-    (hctors : ∀ s c vps vfds vrecFds,
-      ε₂ (.ctor η s c ls vps vfds vrecFds) =
-        propVal (I.level{ls}.eval ![]) (entryValue s c (vfds, vrecFds))) :
-    Inductive.SemFormation ε₂ ![] (I.map pre.sigs) η ls := by
-  constructor
-  · intro n γ s ps₁ ps₂ is₁ is₂ hps his
-    refine ⟨?_, ?_⟩
-    · simp only [Expr.denote]
-      rw [funext fun p => (hps p).eq, funext fun i => (his i).eq]
-    · simp only [Expr.denote, hsorts]
-      exact model.fibre_mem_sort _ _
-  intro n γ s c ps₁ ps₂ fds₁ fds₂ recFds₁ recFds₂ hps hfields hrecFields
-  let vps : Slots ι.nparams := (ε₂[γ]⟦ps₁ ·⟧)
-  let vfds : Fin (ι.ctors s c).nfields → ZFSet := (ε₂[γ]⟦fds₁ ·⟧)
-  let vrecFds : Fin (ι.ctors s c).nrecFields → ZFSet := (ε₂[γ]⟦recFds₁ ·⟧)
-  have hparamReach := model.paramsReachable pre hatoms hps
-  have hfieldsReach := model.fieldSlotsReachable pre hatoms hparamReach hfields
-  refine ⟨?_, ?_⟩
-  · simp only [Expr.denote]
-    rw [funext fun p => (hps p).eq, funext fun f => (hfields f).eq,
-      funext fun f => (hrecFields f).eq]
-  · change ε₂ (.ctor η s c ls vps vfds vrecFds) ∈ ε₂ (.ind η s ls vps _)
-    rw [hctors, funext fun index =>
-      model.targetIndexDenotes pre hatoms index, hsorts]
-    exact model.entry_mem_block (model.ctorValid pre hatoms hsorts
-      hparamReach hfieldsReach hrecFields)
 
 end
 
