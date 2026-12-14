@@ -7,15 +7,15 @@ module
 
 public import Metalean.Checker.Fast.Check
 public import Metalean.Checker.Fast.Acceleration.Verify
-public import Metalean.Export.Driver
+public import Metalean.Checker.Driver
 
 @[expose] public section
 
 namespace Metalean.Checker.Fast
 
 open Lean (Name)
-open Frontend (Failure Table Binding)
-open Export (Declaration Declarations DriverM)
+open Frontend (Table Binding)
+open Driver (Declaration Declarations DriverM)
 
 abbrev Outcome (P : Prop) := Option (Except IO.Error (Except Failure (PLift P)))
 

@@ -17,7 +17,6 @@ import Metalean.SubjectReduction
 namespace Metalean.Checker.Slow
 
 open Relation
-open Frontend (Failure)
 
 variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 

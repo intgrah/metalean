@@ -6,6 +6,7 @@ public import Metalean.Checker.Acceleration.Literal
 public import Metalean.Checker.Acceleration.LiteralTyping
 public import Metalean.Checker.Acceleration.Prelude
 public import Metalean.Checker.Acceleration.Rule
+public import Metalean.Checker.Driver
 public import Metalean.Checker.Fast.Acceleration.Arithmetic
 public import Metalean.Checker.Fast.Acceleration.Base
 public import Metalean.Checker.Fast.Acceleration.Check
@@ -51,7 +52,9 @@ public import Metalean.Checker.Slow.Eta
 public import Metalean.Checker.Slow.Inductive
 public import Metalean.Checker.Slow.Infer
 public import Metalean.Checker.Slow.Loader
+public import Metalean.Checker.Slow.Permutation
 public import Metalean.Checker.Slow.Projection
+public import Metalean.Checker.Slow.Translate
 public import Metalean.Checker.Slow.Whnf
 public import Metalean.Control
 public import Metalean.Data.Fin
@@ -59,12 +62,12 @@ public import Metalean.Data.List
 public import Metalean.Data.Tele
 public import Metalean.Domain
 public import Metalean.Export.Basic
-public import Metalean.Export.Driver
 public import Metalean.Export.Normalize
 public import Metalean.Export.Parser
-public import Metalean.Frontend.Failure
+public import Metalean.Export.Stream
+public import Metalean.Failure
+public import Metalean.Frontend.FieldOrder
 public import Metalean.Frontend.Inductive
-public import Metalean.Frontend.Rename
 public import Metalean.Frontend.Table
 public import Metalean.Frontend.Translate
 public import Metalean.Fundamental

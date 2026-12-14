@@ -21,8 +21,6 @@ import Metalean.Meta.IfRfl
 
 namespace Metalean.Checker.Slow
 
-open Frontend (Failure)
-
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 def etaStruct (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] ⊢ ok) {ι : IndSig}

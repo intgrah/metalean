@@ -6,7 +6,8 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Slow.Whnf
-public import Metalean.Frontend.Translate
+public import Metalean.Frontend.Table
+public import Metalean.Checker.Slow.Permutation
 public import Metalean.Syntax.Structure
 public import Metalean.Control
 
@@ -15,7 +16,7 @@ public import Metalean.Control
 namespace Metalean.Checker.Slow
 
 open Lean (Name)
-open Frontend (Failure Table)
+open Frontend (Table)
 
 variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 
@@ -76,7 +77,7 @@ partial def proofProjectionType (hs : ∀ t : Fin ι.nsorts, t = s)
   let mut type := Ctx.pi .prop ((I.ctors s c).fieldTele η ls ps)
   for j in [:f.val] do
     let ⟨.forallE _ body, _⟩ ← whnfCore E type | throw (.decline .unchecked)
-    match body.rename? fun v => if h : v.val < n then some ⟨v.val, h⟩ else none with
+    match rename? (fun v => if h : v.val < n then some ⟨v.val, h⟩ else none) body with
     | some rest => type := rest
     | none =>
       let ⟨hj⟩ ← guardProofOr (j < (ι.ctors s c).nfields) (.decline .unchecked)

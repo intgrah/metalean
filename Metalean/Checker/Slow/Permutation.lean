@@ -10,50 +10,44 @@ public import Metalean.Syntax.Ctx
 
 @[expose] public section
 
-namespace Metalean
+namespace Metalean.Checker.Slow
 
 variable {ζ : Sigs} {ℓ m n a k : Nat}
 
 def liftMap? (ρ : Fin m → Option (Fin n)) : Fin (m + 1) → Option (Fin (n + 1)) :=
   fun v => if h : v.val < m then (ρ ⟨v.val, h⟩).map Fin.castSucc else some (Fin.last n)
 
-namespace Expr
-
 def rename? {m n : Nat} (ρ : Fin m → Option (Fin n)) : Expr ζ ℓ m → Option (Expr ζ ℓ n)
   | .var v => (ρ v).map .var
   | .sort l => some (.sort l)
   | .const η ls => some (.const η ls)
   | .ind η s ls ps is => do
-    some (.ind η s ls (← Fin.mapM fun p => (ps p).rename? ρ)
-      (← Fin.mapM fun i => (is i).rename? ρ))
+    some (.ind η s ls (← Fin.mapM fun p => rename? ρ (ps p))
+      (← Fin.mapM fun i => rename? ρ (is i)))
   | .ctor η s c ls ps fds recFds => do
-    some (.ctor η s c ls (← Fin.mapM fun p => (ps p).rename? ρ)
-      (← Fin.mapM fun f => (fds f).rename? ρ)
-      (← Fin.mapM fun r => (recFds r).rename? ρ))
+    some (.ctor η s c ls (← Fin.mapM fun p => rename? ρ (ps p))
+      (← Fin.mapM fun f => rename? ρ (fds f))
+      (← Fin.mapM fun r => rename? ρ (recFds r)))
   | .recr η s ls l ps ms mins is maj => do
-    some (.recr η s ls l (← Fin.mapM fun p => (ps p).rename? ρ)
-      (← Fin.mapM fun t => (ms t).rename? ρ)
-      (← Fin.mapM fun t => Fin.mapM fun c => (mins t c).rename? ρ)
-      (← Fin.mapM fun i => (is i).rename? ρ) (← maj.rename? ρ))
-  | .quot η l α r => do some (.quot η l (← α.rename? ρ) (← r.rename? ρ))
+    some (.recr η s ls l (← Fin.mapM fun p => rename? ρ (ps p))
+      (← Fin.mapM fun t => rename? ρ (ms t))
+      (← Fin.mapM fun t => Fin.mapM fun c => rename? ρ (mins t c))
+      (← Fin.mapM fun i => rename? ρ (is i)) (← rename? ρ maj))
+  | .quot η l α r => do some (.quot η l (← rename? ρ α) (← rename? ρ r))
   | .quotMk η l α r x => do
-    some (.quotMk η l (← α.rename? ρ) (← r.rename? ρ) (← x.rename? ρ))
+    some (.quotMk η l (← rename? ρ α) (← rename? ρ r) (← rename? ρ x))
   | .quotLift η l₁ l₂ α r β f h x => do
-    some (.quotLift η l₁ l₂ (← α.rename? ρ) (← r.rename? ρ) (← β.rename? ρ)
-      (← f.rename? ρ) (← h.rename? ρ) (← x.rename? ρ))
+    some (.quotLift η l₁ l₂ (← rename? ρ α) (← rename? ρ r) (← rename? ρ β)
+      (← rename? ρ f) (← rename? ρ h) (← rename? ρ x))
   | .quotInd η l α r β f x => do
-    some (.quotInd η l (← α.rename? ρ) (← r.rename? ρ) (← β.rename? ρ)
-      (← f.rename? ρ) (← x.rename? ρ))
-  | .app e₁ e₂ => do some (.app (← e₁.rename? ρ) (← e₂.rename? ρ))
-  | .lam domain body => do some (.lam (← domain.rename? ρ) (← body.rename? (liftMap? ρ)))
+    some (.quotInd η l (← rename? ρ α) (← rename? ρ r) (← rename? ρ β)
+      (← rename? ρ f) (← rename? ρ x))
+  | .app e₁ e₂ => do some (.app (← rename? ρ e₁) (← rename? ρ e₂))
+  | .lam domain body => do some (.lam (← rename? ρ domain) (← rename? (liftMap? ρ) body))
   | .forallE domain body => do
-    some (.forallE (← domain.rename? ρ) (← body.rename? (liftMap? ρ)))
+    some (.forallE (← rename? ρ domain) (← rename? (liftMap? ρ) body))
   | .letE type value body => do
-    some (.letE (← type.rename? ρ) (← value.rename? ρ) (← body.rename? (liftMap? ρ)))
-
-end Expr
-
-namespace Ctx
+    some (.letE (← rename? ρ type) (← rename? ρ value) (← rename? (liftMap? ρ) body))
 
 def permuteMap? (a j : Nat) (π : Equiv.Perm (Fin k)) (o : Fin k) :
     Fin (a + o.val) → Option (Fin (a + j)) := fun v =>
@@ -69,13 +63,11 @@ def permuteAux? {b : Nat} (hb : b = a + k) (π : Equiv.Perm (Fin k))
     let Γ ← permuteAux? hb π Δ j (by omega)
     let o := π ⟨j, by omega⟩
     let t := Δ.entry (p := a + o.val) (by omega) (by omega)
-    let t' ← t.rename? (permuteMap? a j π o)
+    let t' ← rename? (permuteMap? a j π o) t
     some (Γ.snoc t')
 
 def permute? {b : Nat} (hb : b = a + k) (π : Equiv.Perm (Fin k))
     (Δ : Ctx ζ ℓ a b) : Option (Ctx ζ ℓ a (a + k)) :=
   permuteAux? hb π Δ k (Nat.le_refl k)
 
-end Ctx
-
-end Metalean
+end Metalean.Checker.Slow

@@ -11,7 +11,7 @@ public import Metalean.Checker.Fast.Whnf
 public import Metalean.Typing.Inversion
 public import Metalean.Control
 public import Metalean.Export.Basic
-public import Metalean.Frontend.Failure
+public import Metalean.Failure
 public import Metalean.Injectivity
 public import Metalean.SubjectReduction
 public import Metalean.Typing.Context
@@ -24,8 +24,6 @@ import Metalean.Typing.Structure
 @[expose] public section
 
 namespace Metalean.Checker.Fast
-
-open Frontend (Failure)
 
 section
 

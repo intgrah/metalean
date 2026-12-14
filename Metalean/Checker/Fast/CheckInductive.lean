@@ -17,8 +17,6 @@ import Metalean.Syntax.Substitution
 
 namespace Metalean.Checker.Fast
 
-open Frontend (Failure)
-
 variable {ζ : Sigs} (F : FEnv) (ℓ : Nat) (hints : PArray Export.Hints)
   (accel : Accel F)
 

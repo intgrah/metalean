@@ -5,15 +5,15 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Export.Parser
-public import Metalean.Frontend.Failure
+public import Metalean.Export.Stream
+public import Metalean.Failure
 public import Std.Sync.Channel
 
 @[expose] public section
 
-namespace Metalean.Export
+namespace Metalean.Checker.Driver
 
-open Frontend (Failure)
+open Export (Decl Lines Record Scan Tables)
 
 structure Options where
   input : System.FilePath
@@ -26,85 +26,7 @@ structure LineFailure where
 
 abbrev DriverM := ExceptT LineFailure IO
 
-def readSize : USize := 1048576
-
-def trimEnd (b : ByteArray) (s e : Nat) : Nat :=
-  if s < e then
-    let c := b[e - 1]!
-    if c == ' '.toUInt8 || c == '\t'.toUInt8 || c == '\r'.toUInt8 then trimEnd b s (e - 1) else e
-  else e
-termination_by e - s
-
-structure Line where
-  number : Nat
-  bytes : ByteArray
-
-structure Lines where
-  handle : IO.FS.Handle
-
-instance : ForIn DriverM Lines Line where
-  forIn lines init f := do
-    let mut buf : ByteArray := ∅
-    let mut start := 0
-    let mut number := 0
-    let mut b := init
-    repeat
-      match buf.findIdx? (· == '\n'.toUInt8) start with
-      | some j =>
-        number := number + 1
-        let s := start
-        let e := trimEnd buf s j
-        start := j + 1
-        if e == s then continue
-        match ← f ⟨number, buf.extract s e⟩ b with
-        | .done b' =>
-          b := b'
-          break
-        | .yield b' => b := b'
-      | none =>
-        let chunk ← lines.handle.read readSize
-        if chunk.isEmpty then
-          let e := trimEnd buf start buf.size
-          if start < e then b := (← f ⟨number + 1, buf.extract start e⟩ b).value
-          break
-        buf := buf.extract start buf.size ++ chunk
-        start := 0
-    return b
-
-structure Scan where
-  decls : Nat
-  lastUse : Array UInt32
-  failure : Option LineFailure
-
-def growTo (a : Array UInt32) (n : Nat) : Array UInt32 :=
-  if a.size < n then growTo (a.push 0) n else a
-termination_by n - a.size
-
-def noteUses (lastUse : Array UInt32) (line : Nat) (r : Record) : Array UInt32 :=
-  let a := match r with
-    | .app i .. | .expr i .. => growTo lastUse (i + 1)
-    | _ => lastUse
-  r.exprIds.foldl (fun a i => if h : i < a.size then a.set i line.toUInt32 else a) a
-
-def Tables.evict (t : Tables) (lastUse : Array UInt32) (line : Nat) (r : Record) : Tables :=
-  let exprs := r.exprIds.foldl (fun a i =>
-    if lastUse[i]? == some line.toUInt32 then a.setIfInBounds i none else a) t.exprs
-  { t with exprs }
-
 def progressEvery : Nat := 4096
-
-def scan (lines : Lines) (verbose : Bool) : DriverM Scan := do
-  let mut decls := 0
-  let mut lastUse : Array UInt32 := #[]
-  for line in lines do
-    if verbose && line.number % progressEvery == 0 then
-      IO.eprint s!"\rscanned {line.number} lines"
-    let .ok r := Record.parse line.bytes |
-      return ⟨decls, lastUse, some ⟨line.number, .reject .parse⟩⟩
-    lastUse := noteUses lastUse line.number r
-    if r matches .decl .. then decls := decls + 1
-  if verbose then IO.eprintln s!"\rscanned {decls} declarations"
-  return ⟨decls, lastUse, none⟩
 
 structure Declaration where
   index : Nat
@@ -121,8 +43,7 @@ def produce (lines : Lines) (s : Scan)
   let mut tables : Tables := {}
   let mut index := 0
   for line in lines do
-    if let some e := s.failure then
-      if e.line == line.number then throw e
+    if s.malformedLine == some line.number then throw ⟨line.number, .reject .parse⟩
     let .ok r := Record.parse line.bytes | throw ⟨line.number, .reject .parse⟩
     let .ok (t, decl) := tables.resolve r | throw ⟨line.number, .reject .parse⟩
     tables := t.evict s.lastUse line.number r
@@ -177,7 +98,9 @@ def Declarations.log (ds : Declarations) (d : Declaration) (start : Nat) : IO Un
 def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM Unit := do
   let handle ← IO.FS.Handle.mk opts.input .read
   let lines : Lines := ⟨handle⟩
-  let s ← scan lines opts.verbose
+  let s ← lines.scan fun line => do
+    if opts.verbose && line % progressEvery == 0 then IO.eprint s!"\rscanned {line} lines"
+  if opts.verbose && s.malformedLine.isNone then IO.eprintln s!"\rscanned {s.decls} declarations"
   handle.rewind
   let channel ← Std.CloseableChannel.Sync.new (some 1024)
   let producer ← IO.asTask (prio := .dedicated) do
@@ -194,6 +117,12 @@ def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM 
   | .error p, .error c => throw (if c.line < p.line then c else p)
   | .error e, .ok () | .ok (), .error e => throw e
 
+def exitCode : Failure → UInt32
+  | .reject .parse => 3
+  | .reject _ => 1
+  | .decline _ => 2
+  | .internal => 3
+
 def run (opts : Options) (check : Declarations → DriverM Unit) : IO UInt32 := do
   try
     match ← (pipeline opts check).run with
@@ -201,9 +130,9 @@ def run (opts : Options) (check : Declarations → DriverM Unit) : IO UInt32 := 
     | .error ⟨line, f⟩ =>
       IO.eprintln s!"line {line}: {repr f}"
       IO.println (repr f)
-      pure f.exitCode
+      pure (exitCode f)
   catch e =>
     IO.eprintln e
     pure 3
 
-end Metalean.Export
+end Metalean.Checker.Driver

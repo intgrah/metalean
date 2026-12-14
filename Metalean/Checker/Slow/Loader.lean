@@ -7,7 +7,7 @@ module
 
 public import Metalean.Checker.Slow.Inductive
 public import Metalean.Checker.Slow.Projection
-public import Metalean.Frontend.Inductive
+public import Metalean.Checker.Slow.Translate
 
 @[expose] public section
 

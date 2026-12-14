@@ -13,7 +13,7 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open Frontend (Failure Table)
+open Frontend (Table)
 
 structure LiteralInfo (F : FEnv) (α : Type) [c : Literal α] where
   pos : Nat

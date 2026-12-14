@@ -14,7 +14,7 @@ public import Metalean.Checker.Fast.Acceleration.Decide.Structure
 
 namespace Metalean.Checker.Fast.Decide
 
-open Frontend (Failure Table)
+open Frontend (Table)
 
 variable (F : FEnv) (hints : PArray Export.Hints)
 

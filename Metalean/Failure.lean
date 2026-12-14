@@ -7,7 +7,7 @@ module
 
 @[expose] public section
 
-namespace Metalean.Frontend
+namespace Metalean
 
 open Lean (Name)
 
@@ -46,15 +46,9 @@ inductive Failure where
   | internal
 deriving DecidableEq, Inhabited, Repr
 
-def Failure.exitCode : Failure → UInt32
-  | .reject .parse => 3
-  | .reject _ => 1
-  | .decline _ => 2
-  | .internal => 3
-
 instance : MonadLift (Except Failure) (EIO Failure) where
   monadLift
     | .ok a => pure a
     | .error f => throw f
 
-end Metalean.Frontend
+end Metalean

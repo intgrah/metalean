@@ -13,8 +13,6 @@ public import Metalean.Syntax.Eq
 
 namespace Metalean.Checker.Fast
 
-open Frontend (Failure)
-
 namespace FEq
 
 variable {E : Σ ζ, Env ζ}

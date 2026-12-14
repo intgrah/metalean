@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Inductive.Pre
 public import Metalean.Frontend.Translate
 import Mathlib.Logic.Function.Basic
 
@@ -15,7 +14,7 @@ namespace Metalean.Frontend
 
 open Lean (Name)
 
-variable {ζ : Sigs} {nsorts : Nat}
+variable {nsorts : Nat}
 
 def spineOf (e : Export.Expr) : Export.Expr × List Export.Expr :=
   go [] e
@@ -201,63 +200,6 @@ def blockFailure (types : List Export.InductiveType) : Failure → Failure
     if types.any (·.name == name) then .reject .positivity else .reject (.unknownName name)
   | f => f
 
-variable (leanElim : Bool) (E : Env ζ) (table : Table) (lps : List Name) (project : Projector ζ)
-
-def buildClosed : (rev : List Export.Expr) → Except Failure (Ctx ζ lps.length 0 rev.length)
-  | [] => pure #t[]
-  | t :: rest => do
-    let Γ ← buildClosed rest
-    let t' ← translate leanElim E table lps project Γ (Scope.id rest.length) t
-    pure (Γ.snoc t')
-
-def buildFrom {m : Nat} (base : Ctx ζ lps.length 0 m) (ρ : Scope m) :
-    (rev : List Export.Expr) → Except Failure (Ctx ζ lps.length m (m + rev.length))
-  | [] => pure #t[]
-  | t :: rest => do
-    let Γ ← buildFrom base ρ rest
-    let t' ← translate leanElim E table lps project (base ++ Γ) (ρ.pushN rest.length) t
-    pure (Γ.snoc t')
-
-def preRecField (nparams : Nat) (sd : Fin nsorts → SortData nsorts) (order : FieldOrder)
-    (nfields : Nat) (Γ : Ctx ζ lps.length 0 (nparams + nfields)) (rf : RecField nsorts) :
-    Except Failure (Metalean.RecField ζ (indSigOf lps.length nparams nsorts sd) nfields
-      rf.bindersRev.length rf.target) := do
-  let ρ := fieldScope order nparams rf.leanPos (nparams + nfields)
-  let telescope ← buildFrom leanElim E table lps project Γ ρ rf.bindersRev
-  let is ← rf.indices.mapM (translate leanElim E table lps project (Γ ++ telescope) (ρ.pushN rf.bindersRev.length))
-  pure ⟨telescope, ← tupleOf (sd rf.target).indicesRev.length is⟩
-
-def ordinaryFields (nparams : Nat) (params : Ctx ζ lps.length 0 nparams)
-    (shape : CtorShape nsorts) :
-    (count : Nat) → count ≤ shape.ords.length →
-      Except Failure (Ctx ζ lps.length nparams (nparams + count))
-  | 0 => fun _ => pure .nil
-  | count + 1 => fun h => do
-    let Δ ← ordinaryFields nparams params shape count (by omega)
-    let field := shape.ords[count]'(by omega)
-    let t ← translate leanElim E table lps project (params ++ Δ)
-      (fieldScope shape.order nparams field.leanPos (nparams + count)) field.type
-    pure (Δ.snoc t)
-
-def preCtorOf (nparams : Nat) (params : Ctx ζ lps.length 0 nparams)
-    (sd : Fin nsorts → SortData nsorts) (s : Fin nsorts)
-    (shape : CtorShape nsorts) :
-    Except Failure (PreCtorDecl ζ (indSigOf lps.length nparams nsorts sd) s shape.toSig) := do
-  let fields ← ordinaryFields leanElim E table lps project nparams params shape shape.ords.length le_rfl
-  let ordinary := fun f : Fin shape.ords.length =>
-    fields.entry (p := nparams + f.val) (by omega) (by omega)
-  let recursive : (r : Fin shape.recs.length) →
-      Metalean.RecField ζ (indSigOf lps.length nparams nsorts sd) shape.ords.length
-        (shape.recs[r.val]'r.isLt).bindersRev.length
-        (shape.recs[r.val]'r.isLt).target ←
-    Fin.mapM fun r =>
-      preRecField leanElim E table lps project nparams sd shape.order shape.ords.length (params ++ fields)
-        (shape.recs[r.val]'r.isLt)
-  let tis ← shape.resultIndices.mapM (translate leanElim E table lps project (params ++ fields)
-    (fieldScope shape.order nparams shape.order.size (nparams + shape.ords.length)))
-  let targetIndices ← tupleOf (sd s).indicesRev.length tis
-  pure { ordinary, recursive, targetIndices }
-
 structure BlockShape (types : List Export.InductiveType) where
   nonempty : 0 < types.length
   paramsRev : List Export.Expr
@@ -292,24 +234,5 @@ def shapeBlock (types : List Export.InductiveType) (ctors : List Export.Construc
       pure ({ indicesRev, level, shapes } : SortData types.length)
     pure ⟨hpos, paramBindersRev, sd⟩
   else throw (.reject .shape)
-
-def analyzeBlock (leanElim : Bool) (E : Env ζ) (table : Table) (project : Projector ζ) (types : List Export.InductiveType)
-    (ctors : List Export.Constructor) (recNames : List Name) (defs : Export.Definitions := ∅) :
-    Except Failure (BlockResult (PreInductive ζ)) := do
-  let ⟨hpos, paramBindersRev, sd⟩ ← shapeBlock types ctors recNames defs
-  let lps := types[0].levelParams
-  let levels ← Fin.mapM fun s : Fin types.length => translateLevel lps (sd s).level
-  let level := levels ⟨0, hpos⟩
-  if ∃ s, levels s ≠ level then throw (.reject .shape)
-  let params ← buildClosed leanElim E table lps project paramBindersRev
-  let indices ← Fin.mapM fun s : Fin types.length =>
-    buildFrom leanElim E table lps project params (Scope.id paramBindersRev.length) (sd s).indicesRev
-  let preCtors ← Fin.mapM fun s : Fin types.length =>
-    Fin.mapM fun c : Fin (sd s).shapes.length =>
-      preCtorOf leanElim E table lps project paramBindersRev.length params sd s ((sd s).shapes[c.val]'c.isLt)
-  pure {
-    ι := indSigOf lps.length paramBindersRev.length types.length sd
-    pre := { params, indices, level, ctors := preCtors }
-    bindings := blockBindings ζ.length types sd }
 
 end Metalean.Frontend

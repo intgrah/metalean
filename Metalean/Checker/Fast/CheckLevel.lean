@@ -9,13 +9,11 @@ public import Metalean.Checker.Fast.Level
 public import Metalean.Level.Quot.Basic
 public import Metalean.Level.Raw.Normalize
 public import Metalean.Control
-public import Metalean.Frontend.Failure
+public import Metalean.Failure
 
 @[expose] public section
 
 namespace Metalean.Checker.Fast
-
-open Frontend (Failure)
 
 section
 

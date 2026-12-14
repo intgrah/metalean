@@ -7,13 +7,11 @@ module
 
 public import Metalean.Checker.Fast.Instantiate
 public import Metalean.Export.Basic
-public import Metalean.Frontend.Failure
+public import Metalean.Failure
 
 @[expose] public section
 
 namespace Metalean.Checker.Fast
-
-open Frontend (Failure)
 
 variable {E : Σ ζ, Env ζ} {ℓ n k : Nat}
 

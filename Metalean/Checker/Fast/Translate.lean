@@ -14,7 +14,7 @@ public import Metalean.Frontend.Inductive
 namespace Metalean.Checker.Fast
 
 open Lean (Name)
-open Frontend (Failure Table Binding Scope FieldPerm CaseOrders applySaturated)
+open Frontend (Table Binding Scope FieldPerm CaseOrders applySaturated)
 
 def translateLevel (lps : List Name) :
     Export.Level → Except Failure {l : FLevel // LevelWF lps.length l}

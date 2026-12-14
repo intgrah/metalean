@@ -7,7 +7,7 @@ module
 
 public import Metalean.Checker.Fast.CheckLevel
 public import Metalean.Checker.Fast.FEnv
-public import Metalean.Frontend.Failure
+public import Metalean.Failure
 public import Metalean.Syntax.Inductive.Iota
 public import Metalean.Syntax.Structure
 public import Metalean.Syntax.Substitution
@@ -15,8 +15,6 @@ public import Metalean.Syntax.Substitution
 @[expose] public section
 
 namespace Metalean.Checker.Fast
-
-open Frontend (Failure)
 
 variable {E : Σ ζ, Env ζ} {ℓ n : Nat}
 

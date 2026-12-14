@@ -16,7 +16,7 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open Frontend (Failure Table)
+open Frontend (Table)
 
 structure Mod.Consts extends toFuel : Fuel.Consts where
   protected «Nat.modCore» : ℕ

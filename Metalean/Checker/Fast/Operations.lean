@@ -258,7 +258,6 @@ def instLStep (_ : Unit) : FExpr → Option FExpr
 def instL (us : Array FLevel) (fe : FExpr) : FExpr :=
   rewrite id instLStep (·{us}) () fe
 
-
 instance : InstLevel (Array FLevel) FExpr FExpr := ⟨FExpr.instL⟩
 
 theorem instAt_of_closed (a : FExpr) (d : Nat) {fe : FExpr}

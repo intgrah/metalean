@@ -6,15 +6,13 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Control
-public import Metalean.Frontend.Failure
+public import Metalean.Failure
 public import Metalean.Syntax.Inductive.Basic
 import Metalean.Meta.IfRfl
 
 @[expose] public section
 
 namespace Metalean
-
-open Frontend (Failure)
 
 variable {ζ : Sigs} {ℓ : Nat}
 

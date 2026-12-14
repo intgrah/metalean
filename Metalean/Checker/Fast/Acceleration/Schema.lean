@@ -23,8 +23,6 @@ end
 
 namespace Metalean.Checker.Fast
 
-open Frontend (Failure)
-
 theorem FExpr.NoProj.instFVars {args : Array FExpr} (hargs : ∀ a ∈ args, a.NoProj)
     {fe : FExpr} :
     fe.NoProj →

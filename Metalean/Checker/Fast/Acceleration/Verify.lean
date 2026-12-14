@@ -14,7 +14,7 @@ import Init.Data.Nat.Gcd
 
 namespace Metalean.Checker.Fast
 
-open Frontend (Failure Table)
+open Frontend (Table)
 
 open Lean (Name)
 

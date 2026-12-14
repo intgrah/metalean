@@ -18,8 +18,6 @@ import Std.Data.HashSet.Lemmas
 
 namespace Metalean.Checker.Fast
 
-open Frontend (Failure)
-
 section
 
 variable (F : FEnv) (ℓ : Nat) (hints : PArray Export.Hints)

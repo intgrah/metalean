@@ -12,8 +12,6 @@ public import Metalean.Checker.Fast.CheckLevel
 
 namespace Metalean.Checker.Fast
 
-open Frontend (Failure)
-
 /-- 128 MiB -/
 def natMaxSize : Nat := 128 * 1024 * 1024
 

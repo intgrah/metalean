@@ -8,7 +8,7 @@ module
 import Cli
 import Metalean.Checker.Slow.Loader
 import Metalean.Checker.Fast.Loader
-import Metalean.Export.Driver
+import Metalean.Checker.Driver
 
 /-! # Main
 This is the entry point, as the name suggests
@@ -17,16 +17,16 @@ This is the entry point, as the name suggests
 open Metalean
 open Cli
 
-def options (p : Parsed) : Export.Options where
+def options (p : Parsed) : Checker.Driver.Options where
   input := p.positionalArg! "input" |>.as! String
   verbose := p.hasFlag "verbose"
   jobs := p.flag? "jobs" |>.map (·.as! Nat) |>.getD 8
 
 def runFast (p : Parsed) : IO UInt32 :=
-  Export.run (options p) (discard ∘ Checker.Fast.check (p.hasFlag "lean-elim"))
+  Checker.Driver.run (options p) (discard ∘ Checker.Fast.check (p.hasFlag "lean-elim"))
 
 def runSlow (p : Parsed) : IO UInt32 :=
-  Export.run (options p) fun ds => do
+  Checker.Driver.run (options p) fun ds => do
     let mut st := Checker.Slow.State.initial (p.hasFlag "lean-elim")
     for d in ds do
       let start ← IO.monoNanosNow

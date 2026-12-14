@@ -13,8 +13,6 @@ import Metalean.Typing.Env
 
 namespace Metalean.Checker.Slow
 
-open Frontend (Failure)
-
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
 
 def checkTele (hE : EnvWF E) {P : Level ℓ → Prop} [DecidablePred P]

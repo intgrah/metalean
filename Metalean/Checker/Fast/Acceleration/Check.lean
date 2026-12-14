@@ -14,7 +14,7 @@ public import Metalean.Frontend.Table
 
 namespace Metalean.Checker.Fast
 
-open Frontend (Failure Table)
+open Frontend (Table)
 
 variable (F : FEnv)
 

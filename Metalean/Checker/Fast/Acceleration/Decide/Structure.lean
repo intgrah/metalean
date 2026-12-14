@@ -13,7 +13,7 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open Frontend (Failure Table)
+open Frontend (Table)
 
 namespace Decide.Structure
 

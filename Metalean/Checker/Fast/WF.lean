@@ -8,14 +8,12 @@ module
 public import Metalean.Control
 public import Metalean.Checker.Fast.CheckLevel
 public import Metalean.Checker.Fast.Inductive
-public import Metalean.Frontend.Failure
+public import Metalean.Failure
 import Metalean.Meta.IfRfl
 
 @[expose] public section
 
 namespace Metalean.Checker.Fast
-
-open Frontend (Failure)
 
 variable (F : FEnv)
 

@@ -12,8 +12,6 @@ public import Std.Data.HashMap.Lemmas
 
 namespace Metalean.Checker.Fast
 
-open Frontend (Failure)
-
 variable {ζ : Sigs}
 
 structure FEq (E : Env ζ) (a b t : FExpr) : Prop where
@@ -181,7 +179,6 @@ def Accel.register [s : Represented α] {f : α} (accel : Accel F) (op : Op F f)
       intro args r hr ζ E hF hE
       exact Signature.run_sound (f := fun _ => f) (check := check) (op.spec.eq hF hE) hr
     · exact accel.sound _ _ he
-
 
 theorem Accelerator.Sound.reduce {pos : Nat} {op : Accelerator} {G : FCtx} {args : List FExpr}
     {r : FExpr} (h : op.Sound F pos) (hr : op.run args = .ok (some r)) :

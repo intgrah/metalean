@@ -13,8 +13,6 @@ namespace Metalean.Checker.Fast
 
 open FExpr
 
-open Frontend (Failure)
-
 /-- `Decidable.isFalse` or `Decidable.isTrue` -/
 @[fexpr_unfold]
 protected def FExpr.Decidable.ofBool (D : Decide.Consts) (v : Bool) (p h : FExpr) : FExpr :=
