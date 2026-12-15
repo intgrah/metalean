@@ -62,12 +62,8 @@ theorem record_component (h : (E.get η).block.IsStructure s c)
         (Fin.append qs fun k : Fin i.val => fs (k.castLE i.isLt.le))
         (Fin.append xs fun k : Fin i.val => field x (k.castLE i.isLt.le)), field x i) = field x i := by
   rw [project_record h hl] at hx
-  have e (k : Fin (ι.ctors s c).nfields) := congrArg (fun z => field z k) hx
-  simp only [field_ctor, h.projType_eq] at e
-  have q := e i
-  rw [projectField] at q
-  simp only [e, OmegaCompletePartialOrder.ContinuousHom.ofFun_apply] at q
-  exact q
+  rw [← hx]
+  simp [h.projType_eq, projectField.eq_1 (i := i)]
 
 open IndSig
 

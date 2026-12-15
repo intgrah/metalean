@@ -61,15 +61,15 @@ theorem Quot.minorType_isType :
     .appDF (t' := .prop) hquotwk .sortDF hβwk hmk .sortDF
   exact ⟨_, .forallEDF hα happ happ⟩
 
-theorem Quot.eqApp_typed {ηeq : Head ζ (.inductive Eq.sig)}
-    (hEq : (E.get ηeq).block = Eq.block) {l : Level ℓ} {α e₁ e₂ : Expr ζ ℓ n} :
-    E[Γ] ⊢ α : .sort l →
-    E[Γ] ⊢ e₁ : α →
-    E[Γ] ⊢ e₂ : α →
-    E[Γ] ⊢ Quot.eqApp ηeq l α e₁ e₂ : .prop := by
+theorem Quot.eqApp_congr {ηeq : Head ζ (.inductive Eq.sig)}
+    (hEq : (E.get ηeq).block = Eq.block) {l : Level ℓ} {α α' e₁ e₂ e₁' e₂' : Expr ζ ℓ n} :
+    E[Γ] ⊢ α ≡ α' : .sort l →
+    E[Γ] ⊢ e₁ ≡ e₁' : α →
+    E[Γ] ⊢ e₂ ≡ e₂' : α →
+    E[Γ] ⊢ Quot.eqApp ηeq l α e₁ e₂ ≡ Quot.eqApp ηeq l α' e₁' e₂' : .prop := by
   intro hα h₁ h₂
   have h := Defeq.indDF (E := E) (Γ := Γ) (η := ηeq) (s := 0)
-    (ls := ![l]) (ps₁ := ![α, e₁]) (ps₂ := ![α, e₁]) (is₁ := ![e₂]) (is₂ := ![e₂])
+    (ls := ![l]) (ps₁ := ![α, e₁]) (ps₂ := ![α', e₁']) (is₁ := ![e₂]) (is₂ := ![e₂'])
     (fun
       | ⟨0, _⟩ => by simpa! [hEq, Inductive.paramType] using hα
       | ⟨1, _⟩ => by simpa! [hEq, Inductive.paramType] using h₁)
@@ -78,15 +78,15 @@ theorem Quot.eqApp_typed {ηeq : Head ζ (.inductive Eq.sig)}
   rw [hEq] at h
   simpa [Quot.eqApp] using h
 
-theorem Quot.compatType_isType {ηeq : Head ζ (.inductive Eq.sig)}
-    (hEq : (E.get ηeq).block = Eq.block) {u l : Level ℓ} {α r β f : Expr ζ ℓ n} :
-    E[Γ] ⊢ α : .sort u →
-    E[Γ] ⊢ r : Quot.relType α →
-    E[Γ] ⊢ β : .sort l →
-    E[Γ] ⊢ f : .forallE α β.wk →
-    E[Γ] ⊢ Quot.compatType ηeq l α r β f typ := by
+theorem Quot.compatType_congr {ηeq : Head ζ (.inductive Eq.sig)}
+    (hEq : (E.get ηeq).block = Eq.block) {u l : Level ℓ} {α r β f α' r' β' f' : Expr ζ ℓ n} :
+    E[Γ] ⊢ α ≡ α' : .sort u →
+    E[Γ] ⊢ r ≡ r' : Quot.relType α →
+    E[Γ] ⊢ β ≡ β' : .sort l →
+    E[Γ] ⊢ f ≡ f' : .forallE α β.wk →
+    E[Γ] ⊢ Quot.compatType ηeq l α r β f ≡ Quot.compatType ηeq l α' r' β' f' : .prop := by
   intro hα hr hβ hf
-  have hα₁ : E[Γ.snoc α] ⊢ α.wk : .sort u := hα.wk α
+  have hα₁ : E[Γ.snoc α] ⊢ α.wk : .sort u := hα.left.wk α
   have hα₂ : E[(Γ.snoc α).snoc α.wk] ⊢ α.wk.wk : .sort u := hα₁.wk α.wk
   have ha₁ : E[Γ.snoc α] ⊢ .var (Fin.last n) : α.wk := by
     have := Defeq.var (Γ := Γ.snoc α) (v := Fin.last n) (by rw [Ctx.get_last]; exact hα₁)
@@ -101,13 +101,14 @@ theorem Quot.compatType_isType {ηeq : Head ζ (.inductive Eq.sig)}
     have := Defeq.var (Γ := (Γ.snoc α).snoc α.wk) (v := Fin.last (n + 1))
       (by rw [Ctx.get_last]; exact hα₂)
     rwa [Ctx.get_last] at this
-  have hr₂ : E[(Γ.snoc α).snoc α.wk] ⊢ r.wk.wk : Quot.relType α.wk.wk := by
+  have hr₂ : E[(Γ.snoc α).snoc α.wk] ⊢ r.wk.wk ≡ r'.wk.wk : Quot.relType α.wk.wk := by
     simpa [Expr.wk, Quot.relType] using (hr.wk α).wk α.wk
   have hcod : E[((Γ.snoc α).snoc α.wk).snoc α.wk.wk] ⊢
       Expr.forallE α.wk.wk.wk .prop : .sort (.imax u .one) :=
     .forallEDF (hα₂.wk _) .sortDF .sortDF
   have h₁ := Defeq.appDF hα₂ hcod hr₂ ha₂ (hcod.inst_congr ha₂)
-  have h₁' : E[(Γ.snoc α).snoc α.wk] ⊢ r.wk.wk.app (.var ⟨n, by omega⟩) :
+  have h₁' : E[(Γ.snoc α).snoc α.wk] ⊢ r.wk.wk.app (.var ⟨n, by omega⟩) ≡
+      r'.wk.wk.app (.var ⟨n, by omega⟩) :
       .forallE α.wk.wk .prop := by
     have hty : (Expr.forallE α.wk.wk.wk .prop).inst (.var ⟨n, by omega⟩) =
         Expr.forallE α.wk.wk (.prop : Expr ζ ℓ (n + 2 + 1)) := by
@@ -115,7 +116,8 @@ theorem Quot.compatType_isType {ηeq : Head ζ (.inductive Eq.sig)}
       rfl
     rwa [hty] at h₁
   have hP : E[(Γ.snoc α).snoc α.wk] ⊢
-      (r.wk.wk.app (.var ⟨n, by omega⟩)).app (.var ⟨n + 1, by omega⟩) : .prop :=
+      (r.wk.wk.app (.var ⟨n, by omega⟩)).app (.var ⟨n + 1, by omega⟩) ≡
+      (r'.wk.wk.app (.var ⟨n, by omega⟩)).app (.var ⟨n + 1, by omega⟩) : .prop :=
     .appDF (t' := .prop) hα₂ .sortDF h₁' hb₂ .sortDF
   have hβ₃ := ((hβ.wk α).wk α.wk).wk
     ((r.wk.wk.app (.var ⟨n, by omega⟩)).app (.var ⟨n + 1, by omega⟩))
@@ -123,7 +125,7 @@ theorem Quot.compatType_isType {ηeq : Head ζ (.inductive Eq.sig)}
     ((r.wk.wk.app (.var ⟨n, by omega⟩)).app (.var ⟨n + 1, by omega⟩))
   have hf₃' : E[((Γ.snoc α).snoc α.wk).snoc
       ((r.wk.wk.app (.var ⟨n, by omega⟩)).app (.var ⟨n + 1, by omega⟩))] ⊢
-      f.wk.wk.wk : .forallE α.wk.wk.wk β.wk.wk.wk.wk := by
+      f.wk.wk.wk ≡ f'.wk.wk.wk : .forallE α.wk.wk.wk β.wk.wk.wk.wk := by
     simpa [Expr.wk] using hf₃
   have hα₃ := hα₂.wk ((r.wk.wk.app (.var ⟨n, by omega⟩)).app (.var ⟨n + 1, by omega⟩))
   have ha₃ : E[((Γ.snoc α).snoc α.wk).snoc
@@ -140,14 +142,17 @@ theorem Quot.compatType_isType {ηeq : Head ζ (.inductive Eq.sig)}
     have hv : (Expr.var ⟨n + 1, by omega⟩ : Expr ζ ℓ (n + 2)).wk = .var ⟨n + 1, by omega⟩ := by
       simp [Expr.wk, Expr.wkFrom]
     rwa [hv] at h
-  have hβ₄ := hβ₃.wk α.wk.wk.wk
+  have hβ₄ := hβ₃.left.wk α.wk.wk.wk
   have hfa := Defeq.appDF hα₃ hβ₄ hf₃' ha₃ (hβ₄.inst_congr ha₃)
   have hfb := Defeq.appDF hα₃ hβ₄ hf₃' hb₃ (hβ₄.inst_congr hb₃)
   rw [Expr.inst_wk] at hfa hfb
-  have heq := Quot.eqApp_typed hEq hβ₃ hfa hfb
-  have h₃ := Defeq.forallEDF hP heq heq
-  have h₂ := Defeq.forallEDF hα₁ h₃ h₃
-  exact ⟨_, .forallEDF hα h₂ h₂⟩
+  have heq := Quot.eqApp_congr hEq hβ₃ hfa hfb
+  have h₃ := Defeq.forallEDF hP heq (hP.snocConv heq)
+  have hd := hα.wk α
+  have h₂ := Defeq.forallEDF hd h₃ (hd.snocConv h₃)
+  have h := Defeq.forallEDF hα h₂ (hα.snocConv h₂)
+  simp only [Level.imax_zero] at h
+  exact h
 
 end TypeFormers
 

@@ -75,13 +75,14 @@ theorem project_record (h : (E.get η).block.IsStructure s c)
     (xs : Val ζ ℓ n ι.nparams) (t : Expr ζ ℓ n) (x : V ζ ℓ n) :
     let qs := parameterNames E Δ η ls ps
     let ts := fun i => name E Δ (h.projType η ls qs i t) (h.projTerm η ls qs i t)
+    let ys := fun i => (unpack x).field i fun z => pack (.ne (.proj η s c ls qs i z))
     let r := fun k => @eval ζ ℓ n k E Δ
     project E Δ t (inductiveCode E Δ η s ls ps is r xs, x) =
       pack (.ctor η s c ls qs ts h.recursive
-        (projectField (project E Δ) ts (fun i => .ofFun fun ys =>
+        (projectField (project E Δ) ts (fun i => .ofFun fun zs =>
           eval E Δ (((E.get η).block.ctors s c).ordinary i).type{ls}
             (Fin.append qs fun j : Fin i.val => h.projTerm η ls qs (j.castLE i.isLt.le) t)
-            (Fin.append xs ys)) x) h.recursive) := by
+            (Fin.append xs zs)) ys) h.recursive) := by
   have hs : ∃ d, (E.get η).block.IsStructure s d := ⟨c, h⟩
   obtain rfl := h.ctor_unique hs.choose
   dsimp only
@@ -111,20 +112,16 @@ theorem record_fixed (hE : EnvWF E) (j : Block E Δ (E.get η).block)
   dsimp only
   rw [eval_eq E Δ (.ind ..), evaluate, eval_eq E Δ (.ctor ..), evaluate, project_record h hl]
   simp only [Expr.subst, h.indices_eq (fun i => (is i).subst σ), constructorValue,
-    hl, ite_true, h.projType_eq]
+    hl, ite_true, h.projType_eq, unpack_pack, Layer.field_ctor]
   congr 2
   · exact (funext en).symm
   · exact (h.recursive_eq _).symm
   rotate_left
   · exact (h.recursive_eq _).symm
-  funext i
-  induction i using Fin.strong_induction_on with
-  | h i ih =>
-    have e := funext fun k : Fin i.val => ih (k.castLE i.isLt.le) k.isLt
-    rw [projectField, e, field_ctor]
-    have q := (hf i).fixed w
-    rw [Ctor.ordinaryFieldExpr_subst, en i, j.fieldType w hp hf ep ef i] at q
-    simp only [OmegaCompletePartialOrder.ContinuousHom.ofFun_apply]
-    exact q
+  apply (projectField_eq_self_iff ..).mpr
+  intro i
+  have q := (hf i).fixed w
+  rw [Ctor.ordinaryFieldExpr_subst, en i, j.fieldType w hp hf ep ef i] at q
+  exact q
 
 end Metalean

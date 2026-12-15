@@ -24,9 +24,10 @@ def family (A : Expr ζ ℓ n) (d : V ζ ℓ n) (f : Body ζ ℓ n) : Body ζ �
     (hd : ωScottContinuous d) (hf : ωScottContinuous f) :
     ωScottContinuous fun x => family E Γ A (d x) (f x) := by fun_prop [family]
 
-def constant (r : Evaluation ζ ℓ n) {k : Nat} (ls : Fin k → Level ℓ) {kind : ConstKind} :
+def constant (r : Evaluation ζ ℓ n) {k : Nat} {kind : ConstKind}
+    (η : Head ζ (.const kind k)) (ls : Fin k → Level ℓ) :
     Entry ζ (.const kind k) → V ζ ℓ n
-  | .axiom _ | .opaque _ => ⊥
+  | .axiom _ | .opaque _ => pack (.ne (.const η ls))
   | .def _ v => r 0 v{ls} Fin.elim0 ⊥
 
 def evaluate (r : Evaluation ζ ℓ n) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) :
@@ -35,7 +36,7 @@ def evaluate (r : Evaluation ζ ℓ n) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ 
   | .sort u => pack (.sort u)
   | .const η ls =>
     let A := (E.get η).constType{ls}
-    project E Γ (name E Γ A.wkClosed (.const η ls)) (r 0 A Fin.elim0 ⊥, constant r ls (E.get η))
+    project E Γ (name E Γ A.wkClosed (.const η ls)) (r 0 A Fin.elim0 ⊥, constant r η ls (E.get η))
   | .ind η s ls ps is =>
     inductiveCode E Γ η s ls (fun p => (ps p).subst σ) (fun i => (is i).subst σ)
       r (fun p => r _ (ps p) σ ρ)
@@ -51,7 +52,8 @@ def evaluate (r : Evaluation ζ ℓ n) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ 
   | .quotMk _ u α _ a => quotMk E Γ u (α.subst σ) (a.subst σ) (r _ a σ ρ)
   | .quotLift η u v α p β f h a =>
     let t := (Expr.quotLift η u v α p β f h a).subst σ
-    quotLift E Γ u (typeName E Γ (α.subst σ)) (name E Γ (β.subst σ) t)
+    let k := liftSpine E Γ η u v (α.subst σ) (p.subst σ) (β.subst σ) (f.subst σ) (h.subst σ)
+    quotLift E Γ u (typeName E Γ (α.subst σ)) (name E Γ (β.subst σ) t) k
       (r _ β σ ρ) (r _ f σ ρ) (r _ a σ ρ)
   | .quotInd .. => ⊥
   | .app f a => app (r _ f σ ρ) (a.subst σ) (r _ a σ ρ)
@@ -66,8 +68,9 @@ def evaluate (r : Evaluation ζ ℓ n) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ 
   | .letE _ v t => r _ t (σ.extend (v.subst σ)) (Fin.snoc ρ (r _ v σ ρ))
 
 @[fun_prop] theorem ωScottContinuous_constant {r : X → Evaluation ζ ℓ n} {k : Nat}
-    (ls : Fin k → Level ℓ) {kind : ConstKind} (e : Entry ζ (.const kind k)) (hr : ωScottContinuous r) :
-    ωScottContinuous fun x => constant (r x) ls e := by
+    {kind : ConstKind} (η : Head ζ (.const kind k)) (ls : Fin k → Level ℓ)
+    (e : Entry ζ (.const kind k)) (hr : ωScottContinuous r) :
+    ωScottContinuous fun x => constant (r x) η ls e := by
   cases e <;> simp only [constant] <;> fun_prop
 
 @[fun_prop] theorem ωScottContinuous_evaluate {r : X → Evaluation ζ ℓ n} (σ : Subst ζ ℓ m n)

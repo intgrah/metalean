@@ -16,8 +16,21 @@ namespace Metalean
 
 open OmegaCompletePartialOrder
 
+inductive Layer.Spine (ζ : Sigs) (ℓ n : Nat) where
+  | var (i : Fin n)
+  | const {k : Nat} {kind : ConstKind} (η : Head ζ (.const kind k)) (ls : Fin k → Level ℓ)
+  | app (f : Layer.Spine ζ ℓ n) (a : Expr ζ ℓ n)
+  | proj {ι : IndSig} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
+    (f : Fin (ι.ctors s c).nfields) (a : Layer.Spine ζ ℓ n)
+  | quotLift (η : Head ζ .quot) (u v : Level ℓ) (α r β f h : Expr ζ ℓ n) (a : Layer.Spine ζ ℓ n)
+  | recr {ι : IndSig} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
+    (ls : Fin ι.nlevels → Level ℓ) (u : Level ℓ) (σ : Subst ζ ℓ (ι.recrEnd s) n)
+
 inductive Layer (ζ : Sigs) (ℓ n : Nat) (X : Type) [OmegaCompletePartialOrder X] where
   | bot
+  | ne (z : Layer.Spine ζ ℓ n)
+  | propNe (z : Layer.Spine ζ ℓ n)
   | sort (u : Level ℓ)
   | pi (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1)) (dom : X) (body : Expr ζ ℓ n → X →𝒄 X)
   | lam (A : Expr ζ ℓ n) (body : Expr ζ ℓ n → X →𝒄 X)
@@ -40,6 +53,8 @@ variable {ζ : Sigs} {ℓ n : Nat} {X Y Z : Type}
 
 protected inductive LE : Layer ζ ℓ n X → Layer ζ ℓ n X → Prop where
   | bot {x} : Layer.LE .bot x
+  | ne {z} : Layer.LE (.ne z) (.ne z)
+  | propNe {z} : Layer.LE (.propNe z) (.propNe z)
   | sort {u} : Layer.LE (.sort u) (.sort u)
   | pi {a b f g A B} : a ≤ b → f ≤ g → Layer.LE (.pi A B a f) (.pi A B b g)
   | lam {A f g} : f ≤ g → Layer.LE (.lam A f) (.lam A g)
@@ -121,7 +136,7 @@ private lemma limit_cases (c : Chain (Layer ζ ℓ n X)) {P : Prop}
     fun i => h _ (e ▸ c.monotone (by omega))
   cases e : c k with
   | bot => exact (hk e).elim
-  | sort | quot => exact rigid e fun _ h => by cases h; rfl
+  | ne | propNe | sort | quot => exact rigid e fun _ h => by cases h; rfl
   | pi A B a g => exact (hpi A B).apply (a := (a, g)) e
   | lam A g => exact (hlam A).apply e
   | ind η s ls ps is g => exact (hi η s ls ps is).apply e
@@ -150,7 +165,7 @@ lemma ωScottContinuous_of_cases [OrderBot Y] (f : Layer ζ ℓ n X → Y) (hb :
     intro x y h
     cases h with
     | bot => exact hb.trans_le bot_le
-    | sort | quot => rfl
+    | ne | propNe | sort | quot => rfl
     | pi h k => exact (hpi _ _).monotone (Prod.mk_le_mk.mpr ⟨h, k⟩)
     | lam h => exact (hlam _).monotone h
     | ind h => exact (hi _ _ _ _ _).monotone h
@@ -207,6 +222,8 @@ variable {ι : IndSig} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
 
 def mapFun (p : X →𝒄 Y) (q : Y →𝒄 X) : Layer ζ ℓ n X → Layer ζ ℓ n Y
   | .bot => .bot
+  | .ne z => .ne z
+  | .propNe z => .propNe z
   | .sort u => .sort u
   | .pi A B d f => .pi A B (p d) fun a => (p.comp (f a)).comp q
   | .lam A f => .lam A fun a => (p.comp (f a)).comp q

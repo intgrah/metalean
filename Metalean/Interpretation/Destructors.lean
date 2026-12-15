@@ -20,20 +20,17 @@ abbrev Body (ζ : Sigs) (ℓ n : Nat) := Expr ζ ℓ n → V ζ ℓ n →𝒄 V 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {X : Type} [OmegaCompletePartialOrder X]
 
-def Layer.head : Layer ζ ℓ n X → Option (Expr ζ ℓ n)
-  | .sort u => some (.sort u)
-  | .pi A B _ _ => some (.forallE A B)
-  | .ind η s ls ps is _ => some (.ind η s ls ps is)
-  | .quot η u α r => some (.quot η u α r)
-  | _ => none
-
-def head (a : V ζ ℓ n) := (unpack a).head
-
 def Layer.apply : Layer ζ ℓ n (V ζ ℓ n) → Body ζ ℓ n
+  | .ne z => fun t => .const (pack (.ne (.app z t)))
   | .lam _ f => f
   | _ => ⊥
 
 def app (f : V ζ ℓ n) : Body ζ ℓ n := (unpack f).apply
+
+@[simp] theorem app_ne (z : Layer.Spine ζ ℓ n) (t : Expr ζ ℓ n) (x : V ζ ℓ n) :
+    app (pack (.ne z)) t x = pack (.ne (.app z t)) := by
+  rw [app, unpack_pack]
+  rfl
 
 def pi (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1)) (d : V ζ ℓ n) (f : Body ζ ℓ n) : V ζ ℓ n :=
   pack (.pi A B d f)
@@ -51,13 +48,6 @@ def lam (A : Expr ζ ℓ n) (f : Body ζ ℓ n) : V ζ ℓ n :=
   · simp [app, Layer.apply]
 
 @[simp] theorem lam_bot (A : Expr ζ ℓ n) : lam A ⊥ = ⊥ := by simp [lam]
-
-@[simp] theorem head_pack (x : Layer ζ ℓ n (V ζ ℓ n)) : head (pack x) = x.head := by
-  simp [head]
-
-@[simp] theorem head_pi (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1)) (d : V ζ ℓ n)
-    (f : Body ζ ℓ n) : head (pi A B d f) = some (.forallE A B) := by
-  simp [pi, Layer.head]
 
 @[fun_prop] theorem ωScottContinuous_pi (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1))
     {d : X → V ζ ℓ n} {f : X → Body ζ ℓ n} (hd : ωScottContinuous d) (hf : ωScottContinuous f) :

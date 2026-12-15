@@ -207,7 +207,7 @@ theorem quotSoundType_isType (heq : (E.get ηeq).block = Eq.block) :
     .var (Quot.relType_congr hα₂)
   have ha₂ : E[Γ₂] ⊢ #2 : #0 := .var hα₂
   have hb₂ : E[Γ₂] ⊢ #3 : #0 := .var hα₂
-  have htype := Quot.eqApp_typed heq
+  have htype := Quot.eqApp_congr heq
     (Defeq.quotDF (η := ηquot) hα₂ hr₂)
     (.quotMkDF hα₂ hr₂ ha₂) (.quotMkDF hα₂ hr₂ hb₂)
   have h₄ := Defeq.forallEDF hrel htype htype

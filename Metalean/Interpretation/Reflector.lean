@@ -20,6 +20,7 @@ variable (E : Env ζ) (Γ : Ctx ζ ℓ 0 n)
 open scoped Classical in
 def reflect (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (x : V ζ ℓ n) :
     Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
+  | .ne _ => x
   | .sort l => if l.rel then x else decodeProp E x
   | .pi A B d f => lam A (bind E Γ A fun t => .ofFun fun y =>
     let a := r t (d, y)
@@ -32,7 +33,8 @@ def reflect (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (x : V ζ ℓ n) :
         let fs := fun j => p.projTerm η ls ps j s
         let ts := fun j => name E Γ (p.projType η ls ps j s) (fs j)
         let types := fun j => g h.choose j (fun k => fs (k.castLE j.isLt.le))
-        pack (.ctor η i h.choose ls ps ts p.recursive (projectField r ts types x) p.recursive)
+        let xs := fun j => (unpack x).field j fun z => pack (.ne (.proj η i h.choose ls ps j z))
+        pack (.ctor η i h.choose ls ps ts p.recursive (projectField r ts types xs) p.recursive)
       else x
     else ⊥
   | .quot _ l _ _ => if l.rel then x else ⊥
@@ -67,6 +69,11 @@ theorem project_unfold (s : Expr ζ ℓ n) (c x : V ζ ℓ n) :
     project E Γ s (c, x) = next E Γ (project E Γ) s c x :=
   congrArg (fun r : Projection ζ ℓ n => r s (c, x)) (ContinuousHom.leastFix_eq (advance E Γ))
 
+@[simp] theorem project_ne (s : Expr ζ ℓ n) (z : Layer.Spine ζ ℓ n) (x : V ζ ℓ n) :
+    project E Γ s (pack (.ne z), x) = x := by
+  rw [project_unfold, next, unpack_pack]
+  rfl
+
 private theorem next_idempotent (r : Projection ζ ℓ n)
     (h : ∀ s c x, r s (c, r s (c, x)) = r s (c, x))
     (s : Expr ζ ℓ n) (c x : V ζ ℓ n) :
@@ -82,11 +89,7 @@ private theorem next_idempotent (r : Projection ζ ℓ n)
     simp only [reflect]
     split
     · split
-      · congr 2
-        funext j
-        apply projectField_idempotent r h
-        intro k
-        exact field_ctor ..
+      · simp [projectField_idempotent r h]
       · rfl
     · rfl
   | sort | quot => simp only [reflect]; split <;> simp

@@ -125,7 +125,7 @@ partial def infer (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] �
     have hβwk : E[Γ.snoc α] ⊢ β.wk : .sort l₂ := hβ.wk α
     let ⟨hf⟩ ← checkAgainst hE hΓ f (.forallE α β.wk) ⟨_, .forallEDF hα hβwk hβwk⟩
     let ⟨hcompat⟩ ← checkAgainst hE hΓ h (Quot.compatType (E.get η).eqHead l₂ α r β f)
-      (Quot.compatType_isType (hE.eqBlock η) hα hr hβ hf)
+      ⟨_, Quot.compatType_congr (hE.eqBlock η) hα hr hβ hf⟩
     let ⟨ha⟩ ← checkAgainst hE hΓ a (.quot η l₁ α r) ⟨_, .quotDF hα hr⟩
     pure ⟨β, .quotLiftDF hα hr hβ hf hcompat ha⟩
   | .quotInd η l α r β f e => do
@@ -566,7 +566,7 @@ partial def isDefEqCore (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[
     let ⟨hβ⟩ ← isDefEqTyped hE hΓ (.sort l₂) β β₁ hβl ⟨_, hβr⟩
     let ⟨hf⟩ ← isDefEqTyped hE hΓ (.forallE α β.wk) f f₁ hfl ⟨_, hfr⟩
     let ⟨hh⟩ ← checkTyped hE hΓ h (Quot.compatType (E.get η).eqHead l₂ α r β f) hhl
-      (Quot.compatType_isType (hE.eqBlock η) hαl hrl hβl hfl)
+      ⟨_, Quot.compatType_congr (hE.eqBlock η) hαl hrl hβl hfl⟩
     let ⟨hcompat⟩ ← isDefEqTyped hE hΓ (Quot.compatType (E.get η).eqHead l₂ α r β f) h h₁
       hh hhr
     let ⟨ha⟩ ← isDefEqTyped hE hΓ (.quot η l₁ α r) a a₁ hal ⟨_, har⟩

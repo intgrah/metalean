@@ -36,12 +36,6 @@ def inductiveCode (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     .ofFun fun ys => r _ (((E.get η).block.ctors s c).ordinary i).type{ls}
       (Fin.append qs ts) (Fin.append xs ys))
 
-@[simp] theorem head_inductiveCode (is : Fin (ι.nindices s) → Expr ζ ℓ n)
-    (r : Evaluation ζ ℓ n) (xs : Val ζ ℓ n ι.nparams) :
-    head (inductiveCode E Γ η s ls ps is r xs) = some (indName E Γ η s ls ps is) := by
-  rw [inductiveCode, head_pack]
-  rfl
-
 variable (c : Fin (ι.nctors s)) (fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n)
   (gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n)
 

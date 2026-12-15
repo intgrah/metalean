@@ -7,42 +7,17 @@ module
 
 public import Metalean.Typing.Context
 public import Metalean.Typing.Env.Defs
-import Metalean.Fundamental
+import Metalean.Soundness.Reflection
 
 @[expose] public section
 
 namespace Metalean
 
-open Relation OmegaCompletePartialOrder
-
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-
-private noncomputable def valuationStep (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) :
-    Val ζ ℓ n n →𝒄 Val ζ ℓ n n :=
-  .ofFun fun ρ i => project E Γ (name E Γ (Γ.get i) (.var i)) (eval E Γ (Γ.get i) Subst.id ρ, ρ i)
-
-private theorem Defeq.observe (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {a b A : Expr ζ ℓ n}
-    (h : E[Γ] ⊢ a ≡ b : A) :
-    let ρ := ContinuousHom.leastFix (valuationStep E Γ)
-    head (eval E Γ a Subst.id ρ) = head (eval E Γ b Subst.id ρ) := by
-  let ρ := ContinuousHom.leastFix (valuationStep E Γ)
-  have v : Admissible E Γ Γ Subst.id ρ := by
-    refine ⟨hΓ, hΓ, .id hΓ, fun i => ?_⟩
-    rw [Expr.subst_id]
-    exact congrFun (ContinuousHom.leastFix_eq (valuationStep E Γ)).symm i
-  exact congrArg head ((sound hE h).agrees v.refl)
-
-private theorem TypeEq.observe (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {a b : Expr ζ ℓ n}
-    (h : E[Γ] ⊢ a ≡ b typ) :
-    let ρ := ContinuousHom.leastFix (valuationStep E Γ)
-    head (eval E Γ a Subst.id ρ) = head (eval E Γ b Subst.id ρ) := by
-  induction h using TransGen.trans_induction_on with
-  | single h => exact h.choose_spec.observe hE hΓ
-  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
 
 theorem TypeEq.sort_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {l₁ l₂ : Level ℓ}
     (h : E[Γ] ⊢ .sort l₁ ≡ .sort l₂ typ) : l₁ = l₂ := by
-  simpa [eval_eq E Γ (.sort _), evaluate, Layer.head] using h.observe hE hΓ
+  simpa [value, eval_eq E Γ (.sort _), evaluate] using congrArg unpack (typeValue_eq hE hΓ h)
 
 theorem TypeEq.forallE_inj
     {t₁ t₂ : Expr ζ ℓ n} {t₁' t₂' : Expr ζ ℓ (n + 1)} :
@@ -51,8 +26,10 @@ theorem TypeEq.forallE_inj
     E[Γ] ⊢ .forallE t₁ t₁' ≡ .forallE t₂ t₂' typ →
     E[Γ] ⊢ t₁ ≡ t₂ typ ∧ E[Γ.snoc t₁] ⊢ t₁' ≡ t₂' typ ∧ E[Γ.snoc t₂] ⊢ t₁' ≡ t₂' typ := by
   intro hE hΓ h
-  apply piName_inj h.left h.right
-  simpa [eval_pi, piName] using h.observe hE hΓ
+  have e := congrArg unpack (typeValue_eq hE hΓ h)
+  simp [value, eval_pi, pi] at e
+  have ⟨hd, hc, _⟩ := e
+  exact piName_inj h.left h.right congr(Expr.forallE $hd $hc)
 
 theorem Defeq.ind_inj {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
     {ls₁ ls₂ : Fin ι.nlevels → Level ℓ}
@@ -65,8 +42,10 @@ theorem Defeq.ind_inj {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.n
       (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls₁ ps₁ p) ∧
       ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls₁ s ps₁ is₁ i := by
   intro hE hΓ h
-  apply indName_inj hE h.left h.right
-  simpa [eval_eq E Γ (.ind ..), evaluate] using h.observe hE hΓ
+  have e := congrArg unpack (value_eq hE hΓ h)
+  simp [value, eval_eq E Γ (.ind ..), evaluate, inductiveCode] at e
+  have ⟨hl, hp, hi, _⟩ := e
+  exact indName_inj hE h.left h.right congr(Expr.ind η s $hl $hp $hi)
 
 theorem TypeEq.quot_inj
     {η : Head ζ .quot} {l₁ l₂ : Level ℓ} {α α' r r' : Expr ζ ℓ n} :
@@ -76,6 +55,36 @@ theorem TypeEq.quot_inj
     l₁ = l₂ ∧ E[Γ] ⊢ α ≡ α' : .sort l₁ ∧ E[Γ] ⊢ r ≡ r' : Quot.relType α := by
   intro hE hΓ h
   apply quotName_inj h.left h.right
-  simpa [eval_eq E Γ (.quot ..), evaluate, Layer.head, quotName] using h.observe hE hΓ
+  simpa [value, eval_eq E Γ (.quot ..), evaluate, quotName] using
+    congrArg unpack (typeValue_eq hE hΓ h)
+
+theorem TypeEq.var_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {i₁ i₂ : Fin n}
+    (h : E[Γ] ⊢ .var i₁ ≡ .var i₂ typ) : i₁ = i₂ := by
+  have ⟨_, h₁⟩ := h.left
+  have ⟨_, h₂⟩ := h.right
+  exact Layer.Spine.var.inj (h.spine_inj hE hΓ (.var hE hΓ h₁) (.var hE hΓ h₂))
+
+theorem TypeEq.const_inj {k : Nat} {kind : ConstKind} {η₁ η₂ : Head ζ (.const kind k)}
+    {ls₁ ls₂ : Fin k → Level ℓ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hk : kind ≠ .def)
+    (h : E[Γ] ⊢ .const η₁ ls₁ ≡ .const η₂ ls₂ typ) : η₁ = η₂ ∧ ls₁ = ls₂ := by
+  have ⟨_, h₁⟩ := h.left
+  have ⟨_, h₂⟩ := h.right
+  simpa using h.spine_inj hE hΓ (.conv hE hΓ (.const hk h₁) h₁.const_inv.symm)
+    (.conv hE hΓ (.const hk h₂) h₂.const_inv.symm)
+
+theorem TypeEq.var_app_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {i₁ i₂ : Fin n}
+    {a₁ a₂ : Expr ζ ℓ n} (h : E[Γ] ⊢ .app (.var i₁) a₁ ≡ .app (.var i₂) a₂ typ) :
+    i₁ = i₂ ∧ ∃ A, E[Γ] ⊢ a₁ ≡ a₂ : A := by
+  have ⟨_, h₁⟩ := h.left
+  have ⟨_, h₂⟩ := h.right
+  have ⟨_, _, hf₁, ha₁, ht₁⟩ := h₁.app_inv
+  have ⟨_, _, hf₂, ha₂, ht₂⟩ := h₂.app_inv
+  have e := h.spine_inj hE hΓ
+    (.conv hE hΓ (.app hE (admissible hΓ) (.var hE hΓ hf₁) ha₁) ht₁.symm)
+    (.conv hE hΓ (.app hE (admissible hΓ) (.var hE hΓ hf₂) ha₂) ht₂.symm)
+  have ⟨hi, ha⟩ := Layer.Spine.app.inj e
+  obtain rfl := Layer.Spine.var.inj hi
+  have ⟨hd, _, _⟩ := (hf₁.var_inv.trans hf₂.var_inv.symm).forallE_inj hE hΓ
+  exact ⟨rfl, _, of_name_eq hd ha₁ ha₂ ha⟩
 
 end Metalean

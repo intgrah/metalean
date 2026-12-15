@@ -28,6 +28,18 @@ theorem parameterNames_eq {ι : IndSig} {η : Head ζ (.inductive ι)}
     parameterNames E Δ η ls ps₁ = parameterNames E Δ η ls ps₂ :=
   funext fun i => name_eq (Inductive.paramType_congr (hE.entryWF η).block i p) (p i)
 
+private theorem liftSpine_congr {η : Head ζ .quot} {u v : Level ℓ}
+    {α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ : Expr ζ ℓ n} (hE : EnvWF E)
+    (hα : E[Δ] ⊢ α₁ ≡ α₂ : .sort u) (hr : E[Δ] ⊢ r₁ ≡ r₂ : Quot.relType α₁)
+    (hβ : E[Δ] ⊢ β₁ ≡ β₂ : .sort v) (hf : E[Δ] ⊢ f₁ ≡ f₂ : .forallE α₁ β₁.wk)
+    (hh : E[Δ] ⊢ h₁ ≡ h₂ : Quot.compatType (E.get η).eqHead v α₁ r₁ β₁ f₁) :
+    liftSpine E Δ η u v α₁ r₁ β₁ f₁ h₁ = liftSpine E Δ η u v α₂ r₂ β₂ f₂ h₂ := by
+  unfold liftSpine
+  rw [name_eq (.ofDefEq .sortDF) hα, name_eq (.ofDefEq (Quot.relType_congr hα)) hr,
+    name_eq (.ofDefEq .sortDF) hβ,
+    name_eq (.ofDefEq (.forallEDF hα (hβ.wk α₁) (hβ.wk α₂))) hf,
+    name_eq (.ofDefEq (Quot.compatType_congr (hE.eqBlock η) hα hr hβ hf)) hh]
+
 open CategoryTheory
 
 theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.as ⟶ E.as)
@@ -169,6 +181,10 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
     · have e := name_eq (w.type ib.eq) (w.sub h)
       simp only [eval_eq E Δ (.quotLift ..), evaluate, typeName_eq (w.type iα.eq), e,
         ib.agrees w, iff.agrees w, ia.agrees w]
+      rw [liftSpine_congr hE (w.sub iα.eq) (by simpa [Quot.relType] using w.sub ir.eq)
+        (w.sub ib.eq) (by simpa using w.sub iff.eq)
+        (by simpa [Quot.compatType, Quot.eqApp, Expr.subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
+          Fin.const_fin_one] using w.sub ih.eq)]
     · rw [eval_eq E Δ (.quotLift ..), evaluate, quotLift, project_idempotent]
   | quotIndDF _ _ _ _ _ _ hα hr hβ hf ha ht =>
     refine ⟨.quotIndDF hα.eq hr.eq hβ.eq hf.eq ha.eq ht.eq, fun w => ?_, fun w => ?_⟩
@@ -221,7 +237,7 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
     have k := ih.fixed w
     simp only [eval_closed, Expr.wkClosed_subst] at k
     simp only [eval_eq E Δ (.const ..), evaluate, eval_closed, e]
-    have d : constant (fun _ => eval E Δ) ls (E.get η) =
+    have d : constant (fun _ => eval E Δ) η ls (E.get η) =
         eval E Δ (E.get η).defValue{ls} Fin.elim0 ⊥ := by cases E.get η; rfl
     rwa [d]
 

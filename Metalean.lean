@@ -31,6 +31,7 @@ public import Metalean.Checker.Fast.Acceleration.Verify
 public import Metalean.Checker.Fast.Check
 public import Metalean.Checker.Fast.CheckInductive
 public import Metalean.Checker.Fast.CheckLevel
+public import Metalean.Checker.Fast.Coherence
 public import Metalean.Checker.Fast.FCtx
 public import Metalean.Checker.Fast.FEnv
 public import Metalean.Checker.Fast.FExpr
@@ -59,6 +60,7 @@ public import Metalean.Checker.Slow.Whnf
 public import Metalean.Control
 public import Metalean.Data.Fin
 public import Metalean.Data.List
+public import Metalean.Data.PArray
 public import Metalean.Data.Tele
 public import Metalean.Domain
 public import Metalean.Export.Basic
@@ -124,11 +126,13 @@ public import Metalean.Soundness.Binder
 public import Metalean.Soundness.Block
 public import Metalean.Soundness.Case
 public import Metalean.Soundness.Erased
+public import Metalean.Soundness.Identity
 public import Metalean.Soundness.Iota
 public import Metalean.Soundness.Judgment
 public import Metalean.Soundness.Pi
 public import Metalean.Soundness.Projection
 public import Metalean.Soundness.Recursive
+public import Metalean.Soundness.Reflection
 public import Metalean.Soundness.Structure
 public import Metalean.Soundness.Telescope
 public import Metalean.Soundness.Valuation

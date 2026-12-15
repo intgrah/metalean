@@ -53,6 +53,7 @@ def runAt (b : Σ ι : IndSig, Fin ι.nsorts) :
   else fun _ _ _ => ⊥
 
 def dataCase : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
+  | .ne _ => pack (.ne (.recr η s ls l σ))
   | .ctor _ i c _ _ fs gs xs ys => runAt E η s ls l σ r ρ ⟨_, i⟩ ⟨c, fs, gs⟩ xs ys
   | _ => ⊥
 
@@ -76,7 +77,7 @@ def eliminate : V ζ ℓ n :=
     dataCase E η s ls l σ r ρ (unpack (ρ RecrBinder.major.resolve))
   else if h : I.Subsingleton ∧ ∃ a, Matches E Γ η s ls σ a then
     runCase E η s ls l σ r ρ h.2.choose (recovered E η s ls ρ h.1 h.2.choose) ⊥
-  else ⊥
+  else pack (.ne (.recr η s ls l σ))
 
 def recursor (t : Expr ζ ℓ n) : V ζ ℓ n :=
   let b := ι.recrBody s

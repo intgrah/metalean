@@ -16,6 +16,7 @@ open OmegaCompletePartialOrder
 variable {ζ : Sigs} {ℓ n : Nat}
 
 def restrict (E : Env ζ) (r : V ζ ℓ n →𝒄 V ζ ℓ n) : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
+  | .ne z | .propNe z => pack (.propNe z)
   | .pi A B d f => pi A B d fun t => r.comp (f t)
   | .ind η s ls ps is g =>
     if (E.get η).block.level{ls}.rel then ⊥ else pack (.ind η s ls ps is g)
@@ -39,6 +40,11 @@ def decodeProp (E : Env ζ) : V ζ ℓ n →𝒄 V ζ ℓ n := ContinuousHom.lea
 theorem decodeProp_unfold (E : Env ζ) (v : V ζ ℓ n) :
     decodeProp E v = restrict E (decodeProp E) (unpack v) :=
   congrArg (fun r : V ζ ℓ n →𝒄 V ζ ℓ n => r v) (ContinuousHom.leastFix_eq (propStep E))
+
+@[simp] theorem decodeProp_ne (E : Env ζ) (z : Layer.Spine ζ ℓ n) :
+    decodeProp E (pack (.ne z)) = pack (.propNe z) := by
+  rw [decodeProp_unfold, unpack_pack]
+  rfl
 
 @[simp] theorem decodeProp_pi (E : Env ζ) (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1))
     (d : V ζ ℓ n) (f : Body ζ ℓ n) :
