@@ -33,11 +33,6 @@ def checkLevel (ℓ : Nat) (l : FLevel) :
   | some l' => pure ⟨l', FLevel.toRaw_eq_some_iff.mp h⟩
   | none => throw (.reject .unknownLevelParam)
 
-def FLevel.isZero (ℓ : Nat) (l : FLevel) : Except Failure Bool :=
-  match l.toRaw ℓ with
-  | some _ => pure !l.nonZeroWhenPositive
-  | none => throw (.reject .unknownLevelParam)
-
 def checkLevels (ℓ : Nat) (ls : Array FLevel) :
     Except Failure (PLift (∀ i : Fin ls.size, LevelWF ℓ ls[i])) :=
   Fin.sequenceM fun i : Fin ls.size => do

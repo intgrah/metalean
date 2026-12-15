@@ -7,7 +7,6 @@ module
 
 public import Metalean.Interpretation.Inductive
 public import Metalean.Interpretation.Reflector
-public import Metalean.Syntax.Inductive.Recovery
 public import Metalean.Syntax.Inductive.Recursor.Substitution
 
 @[expose] public noncomputable section
@@ -57,13 +56,6 @@ def dataCase : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
   | .ctor _ i c _ _ fs gs xs ys => runAt E η s ls l σ r ρ ⟨_, i⟩ ⟨c, fs, gs⟩ xs ys
   | _ => ⊥
 
-def recovered (h : (E.get η).block.Subsingleton) (a : Instance ζ ℓ n s)
-    (f : Fin (ι.ctors s a.c).nfields) : V ζ ℓ n :=
-  let C := (E.get η).block.ctors s a.c
-  if hf : (C.ordinary f).level{ls}.rel then
-    ρ (RecrBinder.index (Ctor.recoveryIndex_exists (h.eligible s a.c) ls f hf).choose).resolve
-  else ⊥
-
 def Matches (a : Instance ζ ℓ n s) : Prop :=
   ∃ ps, let is := ((E.get η).block.ctors s a.c).targetIndex ls ps a.fs
     E[Γ] ⊢ .ctor η s a.c ls ps a.fs a.gs : .ind η s ls ps is ∧
@@ -75,8 +67,8 @@ def eliminate : V ζ ℓ n :=
   let I := (E.get η).block
   if I.level{ls}.rel then
     dataCase E η s ls l σ r ρ (unpack (ρ RecrBinder.major.resolve))
-  else if h : I.Subsingleton ∧ ∃ a, Matches E Γ η s ls σ a then
-    runCase E η s ls l σ r ρ h.2.choose (recovered E η s ls ρ h.1 h.2.choose) ⊥
+  else if h : ∃ a, Matches E Γ η s ls σ a then
+    runCase E η s ls l σ r ρ h.choose ⊥ ⊥
   else pack (.ne (.recr η s ls l σ))
 
 def recursor (t : Expr ζ ℓ n) : V ζ ℓ n :=
@@ -92,14 +84,6 @@ variable {r : X → Evaluation ζ ℓ n} {ρ : X → Val ζ ℓ n (ι.recrEnd s)
     (hy : ωScottContinuous ys) :
     ωScottContinuous fun w => runCase E η s ls l σ (r w) (ρ w) a (xs w) (ys w) := by
   fun_prop [runCase]
-
-@[fun_prop] theorem ωScottContinuous_recovered (h : (E.get η).block.Subsingleton)
-    (a : Instance ζ ℓ n s) (hρ : ωScottContinuous ρ) :
-    ωScottContinuous fun w => recovered E η s ls (ρ w) h a := by
-  apply ωScottContinuous.of_apply₂
-  intro f
-  simp only [recovered]
-  split <;> fun_prop
 
 @[fun_prop] theorem ωScottContinuous_runAt (b : Σ ι : IndSig, Fin ι.nsorts)
     (a : Instance ζ ℓ n b.2) {xs : X → Val ζ ℓ n (b.1.ctors b.2 a.c).nfields}

@@ -81,12 +81,11 @@ theorem levelOK_of_levelOKB {E : Env ζ} {ι : IndSig} {fI : FInductive}
     {l' : RawLevel ι.nlevels} (h : levelOKB ι fI l = true) :
     FInductive.Denotes ⟨ζ, E⟩ fI I →
     FLevel.Denotes l l' →
-    I.LevelOK ⟦l'⟧ := by
+    Level.imax ⟦l'⟧ I.level ≤ I.level := by
   intro hI hl
   have ⟨lv, hlv, hlv'⟩ := hI.level
   unfold levelOKB at h
   simp only [FLevel.toRaw_eq_some_iff.mpr hl, FLevel.toRaw_eq_some_iff.mpr hlv, decide_eq_true_eq] at h
-  change Level.imax ⟦l'⟧ I.level ≤ I.level
   rw [← hlv']
   exact h
 
@@ -132,7 +131,8 @@ def checkOrdFields (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin 
     let fd := fctor.ordinary[f.cast hord.symm]
     let ht ← checkAgainst F ι.nlevels hints accel (fI.params ++ fctor.ordinaryTemplates f.val)
       fd.type (.sort fd.level)
-    let hOK ← guardProofOr (levelOKB ι fI fd.level = true) (Failure.reject .fieldLevel)
+    let hOK ← guardProofOr (fI.level.alwaysZero = true ∨
+      FLevel.leAt ι.nlevels fd.level fI.level = true) (Failure.reject .fieldLevel)
     pure (PLift.up (And.intro ht.down hOK.down))
   pure ⟨by
     suffices h : ∀ count, count ≤ (ι.ctors s c).nfields → OrdFieldsSpec F ι fI s c fctor count from
@@ -166,7 +166,13 @@ def checkOrdFields (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin 
         · subst f
           rw [htele i.val le_rfl]
           simp only [ctor', Function.update_self]
-          exact ⟨hty, levelOK_of_levelOKB hOK hI hl⟩
+          refine ⟨hty, ?_⟩
+          have ⟨u, hu, he⟩ := hI.level
+          rcases hOK with hz | hle
+          · exact .inl (he.symm.trans (hu.interp_eq_zero hz))
+          · right
+            simpa [FLevel.leAt, FLevel.toRaw_eq_some_iff.mpr hl, FLevel.toRaw_eq_some_iff.mpr hu,
+              he] using hle
         · have hlt : f.val < count := by
             have : f.val ≠ count := fun he => h (Fin.ext he)
             omega
@@ -208,7 +214,8 @@ def checkRecField (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (�
     have hfd := hc.recursive r
     have hS₀ := hS.append (hc.ordinaryTele (ι.ctors s c).nfields le_rfl) hwf
     have ⟨Δ, hΔ, hΔwf⟩ :=
-      TeleWFSpec.of (E := ⟨_, E⟩) (fun hl hQ => levelOK_of_levelOKB hQ hI hl) htele hS₀ hfd.tele
+      TeleWFSpec.of (E := ⟨_, E⟩) (P := fun l => Level.imax l I.level ≤ I.level)
+        (fun hl hQ => levelOK_of_levelOKB hQ hI hl) htele hS₀ hfd.tele
     have hσ (p : Fin ι.nparams) :
         E[I.params ++ ctor.ordinaryTele ++ Δ] ⊢ (.var ⟨p.val, by omega⟩ : Expr _ ι.nlevels _) :
           I.paramType Level.param (fun q => .var ⟨q.val, by omega⟩) p := by

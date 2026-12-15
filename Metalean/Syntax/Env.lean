@@ -128,6 +128,22 @@ instance : SmallCategory (Σ ζ, Env ζ) where
 
 variable {E : Env ζ} {E₁ : Env ζ₁} {E₂ : Env ζ₂} {E₃ : Env ζ₃}
 
+theorem Prefix.length_le (pre : Prefix E₁ E₂) : ζ₁.length ≤ ζ₂.length := by
+  induction pre with
+  | refl => exact le_rfl
+  | step _ ih => exact Nat.le_succ_of_le ih
+
+theorem Prefix.factor (pre₁ : Prefix E₁ E) (pre₂ : Prefix E₂ E) (h : ζ₁.length ≤ ζ₂.length) :
+    ∃ pre : Prefix E₁ E₂, pre.trans pre₂ = pre₁ := by
+  induction pre₂ with
+  | refl => exact ⟨pre₁, rfl⟩
+  | step pre₂ ih =>
+    cases pre₁ with
+    | refl => exact (Nat.not_succ_le_self _ (h.trans pre₂.length_le)).elim
+    | step pre₁ =>
+      obtain ⟨pre, rfl⟩ := ih pre₁
+      exact ⟨pre, rfl⟩
+
 /-- TOTAL environment lookup -/
 def get {ζ : Sigs} {sig : Sig} : Env ζ → Head ζ sig → Entry ζ sig
   | .snoc _ entry, .here => entry.map (.step .refl)

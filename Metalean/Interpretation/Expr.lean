@@ -49,12 +49,12 @@ def evaluate (r : Evaluation ζ ℓ n) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ 
       ((Expr.recr η s ls l ps ms mins is maj).subst σ)
   | .quot η u α p => pack (.quot η u (name E Γ (.sort u) (α.subst σ))
     (name E Γ (Quot.relType (α.subst σ)) (p.subst σ)))
-  | .quotMk _ u α _ a => quotMk E Γ u (α.subst σ) (a.subst σ) (r _ a σ ρ)
+  | .quotMk _ _ α _ a => pack (.quotMk (name E Γ (α.subst σ) (a.subst σ)) (r _ a σ ρ))
   | .quotLift η u v α p β f h a =>
     let t := (Expr.quotLift η u v α p β f h a).subst σ
     let k := liftSpine E Γ η u v (α.subst σ) (p.subst σ) (β.subst σ) (f.subst σ) (h.subst σ)
-    quotLift E Γ u (typeName E Γ (α.subst σ)) (name E Γ (β.subst σ) t) k
-      (r _ β σ ρ) (r _ f σ ρ) (r _ a σ ρ)
+    project E Γ (name E Γ (β.subst σ) t)
+      (r _ β σ ρ, liftAt k (r _ f σ ρ) (unpack (r _ a σ ρ)))
   | .quotInd .. => ⊥
   | .app f a => app (r _ f σ ρ) (a.subst σ) (r _ a σ ρ)
   | .lam A t =>

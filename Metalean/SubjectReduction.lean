@@ -145,9 +145,11 @@ theorem WHRed.iota_defeq
   have hres := Inductive.motiveResult_congr (hm s) hi hj'
   have hrec := Defeq.recrDF ha hp hm hc hi hj' hres
   have ⟨_, hf, hr⟩ := hj'.right.ctor_typed hE
-  have hiota := Defeq.iota ha hp hm hc hf hr hres.right (.defeqDF hres hrec.right)
-    (hB.iotaRhs_hasType ha hΓ hp hm hc hf hr)
-  exact hty.recr_result.symm.conv (hrec.trans (.defeqDF hres.symm hiota))
+  have hrhs := hB.iotaRhs_hasType ha hΓ hp hm hc hf hr
+  refine hty.recr_result.symm.conv (hrec.trans (.defeqDF hres.symm ?_))
+  rcases ha with hlarge | rfl
+  · exact .iota hlarge hp hm hc hf hr hres.right (.defeqDF hres hrec.right) hrhs
+  · exact .proofIrrel hres.right (.defeqDF hres hrec.right) hrhs
 
 theorem Inductive.IsStructure.projTerm_ctor_defeq
     {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}

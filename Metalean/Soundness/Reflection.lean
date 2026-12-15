@@ -74,13 +74,13 @@ theorem Reflects.app (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
   simp [app_name ha hB hf]
 
 theorem Reflects.quotLift {η : Head ζ .quot} {u v : Level ℓ} {α r β h : Expr ζ ℓ n}
-    (hu : u ≠ .zero) (ha : Reflects E Γ ρ a z (.quot η u α r))
+    (ha : Reflects E Γ ρ a z (.quot η u α r))
     (ht : E[Γ] ⊢ .quotLift η u v α r β f h a : T) :
     Reflects E Γ ρ (.quotLift η u v α r β f h a) (liftSpine E Γ η u v α r β f h z) β := by
   refine ⟨ht.quotLift_inv.conv ht, ?_⟩
   have hv := ha.eq
   rw [eval_eq E Γ (.quot ..), evaluate, project_unfold, next, unpack_pack, reflect] at hv
-  simp [eval_eq E Γ (.quotLift ..), evaluate, hv, quotLift.eq_def, liftAt, hu]
+  simp [eval_eq E Γ (.quotLift ..), evaluate, hv, liftAt]
 
 open CategoryTheory
 

@@ -156,13 +156,6 @@ theorem Denotes.one_le_of_isNotZero {fl : FLevel} {l : RawLevel ℓ} (hl : fl.is
     exact this.trans (Nat.le_max_right _ _)
   | param => cases hl
 
-def nonZeroWhenPositive : FLevel → Bool
-  | zero => false
-  | succ _ => true
-  | max l₁ l₂ => l₁.nonZeroWhenPositive || l₂.nonZeroWhenPositive
-  | imax _ l₂ => l₂.nonZeroWhenPositive
-  | param _ => true
-
 def alwaysZero : FLevel → Bool
   | zero => true
   | succ _ => false

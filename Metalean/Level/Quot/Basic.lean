@@ -117,6 +117,15 @@ theorem mk_inst (σ : Param ℓ → RawLevel ℓ₁) (l : RawLevel ℓ) :
   rcases u
   rfl
 
+@[simp] theorem inst_max (σ : Param ℓ → Level ℓ₁) (u v : Level ℓ) :
+    (u.max v){σ} = u{σ}.max v{σ} := by
+  rcases u
+  rcases v
+  rfl
+
+@[simp] theorem inst_one (σ : Param ℓ → Level ℓ₁) :
+    (one : Level ℓ){σ} = one := rfl
+
 @[simp] theorem inst_imax (σ : Param ℓ → Level ℓ₁) (u v : Level ℓ) :
     (u.imax v){σ} = u{σ}.imax v{σ} := by
   rcases u

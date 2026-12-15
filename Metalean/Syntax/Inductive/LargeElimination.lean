@@ -7,7 +7,7 @@ module
 
 public import Metalean.Syntax.Inductive.Basic
 public import Metalean.Level.Quot.Order
-import Metalean.Meta.Judgement
+import Mathlib.Tactic.MkIffOfInductiveProp
 
 @[expose] public section
 
@@ -17,63 +17,37 @@ open CategoryTheory
 
 variable {ζ ζ₁ ζ₂ : Sigs} {ℓ ℓ' : Nat}
   {ι : IndSig} {I : Inductive ζ ι} {s : Fin ι.nsorts}
-  {csig : CtorSig ι.nsorts}
   {u : Level ℓ} {ν : Param ℓ → Nat}
-
-namespace Ctor
-
-structure Eligible (ctor : Ctor ζ ι s csig)
-    (l : Level ι.nlevels) : Prop where
-  ordinary (f : Fin csig.nfields) :
-    (ctor.ordinary f).level = .zero ∨
-      ∃ i, (ctor.targetIndices i).isVar = some (ι.nparams + f.val)
-  recursive (f : Fin csig.nrecFields) :
-    l = .zero
-
-instance Eligible.instDecidable (ctor : Ctor ζ ι s csig)
-    (l : Level ι.nlevels) : Decidable (ctor.Eligible l) :=
-  decidable_of_iff
-    ((∀ f, (ctor.ordinary f).level = .zero ∨
-      ∃ i, (ctor.targetIndices i).isVar = some (ι.nparams + f.val)) ∧
-    ∀ _ : Fin csig.nrecFields, l = .zero)
-    ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.ordinary, h.recursive⟩⟩
-
-@[simp] theorem eligible_map (ctor : Ctor ζ₁ ι s csig)
-    (pre : ζ₁ ⟶ ζ₂) (l : Level ι.nlevels) :
-    (ctor.map pre).Eligible l ↔ ctor.Eligible l := by
-  constructor
-  · intro h
-    exact ⟨fun f => by simpa [map, Field.map] using h.ordinary f, h.recursive⟩
-  · intro h
-    exact ⟨fun f => by simpa [map, Field.map] using h.ordinary f, h.recursive⟩
-
-end Ctor
 
 namespace Inductive
 
-judgement Subsingleton (I : Inductive ζ ι) : Prop where
-
-  ∀ s, ∀ c c' : Fin (ι.nctors s), c = c'
-  ∀ s c, (I.ctors s c).Eligible I.level
-  ──────────────────── intro
-  Subsingleton I
+@[mk_iff subsingleton_iff]
+structure Subsingleton (I : Inductive ζ ι) : Prop where
+  single : ι.nsorts = 1
+  unique : ∀ s, ∀ c₁ c₂ : Fin (ι.nctors s), c₁ = c₂
+  no_recursive : ∀ s c, (ι.ctors s c).nrecFields = 0
+  shape : ∀ s c, ι.nindices s = 0 ∨ I.level = .zero ∧ (ι.ctors s c).nfields = 0
+  ordinary : ∀ s c f, ((I.ctors s c).ordinary f).level ≤ I.level
 
 def LargeElim (I : Inductive ζ ι) : Prop :=
   I.Subsingleton ∨ Level.one ≤ I.level
 
-def RecAllowed (I : Inductive ζ ι) (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ) : Prop :=
-  I.Subsingleton ∨ l ≤ Level.imax l I.level{ls}
+def RecAllowed (I : Inductive ζ ι) (l : Level ℓ) : Prop :=
+  I.LargeElim ∨ l = .zero
 
 namespace Subsingleton
 
-theorem unique (h : I.Subsingleton) (s : Fin ι.nsorts) (c c' : Fin (ι.nctors s)) : c = c' := by
-  cases h with
-  | intro hunique _ => exact hunique s c c'
+theorem field_eval_zero (h : I.Subsingleton) {ls : Fin ι.nlevels → Level ℓ}
+    (hz : I.level{ls}.eval ν = 0) {c : Fin (ι.nctors s)} (f : Fin (ι.ctors s c).nfields) :
+    ((I.ctors s c).ordinary f).level{ls}.eval ν = 0 := by
+  apply Nat.eq_zero_of_le_zero
+  rw [← hz, Level.eval_inst, Level.eval_inst]
+  exact h.ordinary s c f _
 
-theorem eligible (h : I.Subsingleton) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    (I.ctors s c).Eligible I.level := by
-  cases h with
-  | intro _ heligible => exact heligible s c
+theorem field_zero (h : I.Subsingleton) {ls : Fin ι.nlevels → Level ℓ}
+    (hz : I.level{ls} = .zero) {c : Fin (ι.nctors s)} (f : Fin (ι.ctors s c).nfields) :
+    ((I.ctors s c).ordinary f).level{ls} = .zero :=
+  Level.ext fun ν => h.field_eval_zero (ls := ls) (ν := ν) (by simp [hz]) f
 
 theorem nctors_eq_one (h : I.Subsingleton) {s : Fin ι.nsorts} (c : Fin (ι.nctors s)) :
     ι.nctors s = 1 := by
@@ -85,54 +59,36 @@ theorem nctors_eq_one (h : I.Subsingleton) {s : Fin ι.nsorts} (c : Fin (ι.ncto
 end Subsingleton
 
 instance Subsingleton.instDecidable (I : Inductive ζ ι) : Decidable I.Subsingleton :=
-  decidable_of_iff
-    ((∀ s, ∀ c c' : Fin (ι.nctors s), c = c') ∧ ∀ s c, (I.ctors s c).Eligible I.level)
-    ⟨fun h => .intro h.1 h.2, fun h => ⟨h.unique, h.eligible⟩⟩
+  decidable_of_iff _ (subsingleton_iff I).symm
 
 instance LargeElim.instDecidable (I : Inductive ζ ι) : Decidable I.LargeElim := by
   unfold LargeElim
   infer_instance
 
-instance RecAllowed.instDecidable (I : Inductive ζ ι) {ℓ : Nat}
-    (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ) :
-    Decidable (I.RecAllowed ls l) := by
+instance RecAllowed.instDecidable (I : Inductive ζ ι) (l : Level ℓ) :
+    Decidable (I.RecAllowed l) := by
   unfold Inductive.RecAllowed
   infer_instance
 
-theorem RecAllowed.subsingleton {ls : Fin ι.nlevels → Level ℓ} {l : Level ℓ}
-    (h : I.RecAllowed ls l) (hl : l.eval ν ≠ 0) (hI : I.level{ls}.eval ν = 0) :
+theorem LargeElim.subsingleton {ls : Fin ι.nlevels → Level ℓ}
+    (h : I.LargeElim) (hI : I.level{ls}.eval ν = 0) :
     I.Subsingleton := by
-  rcases h with h | h
-  · exact h
-  · exact (hl ((Level.le_imax_iff.mp h) ν hI)).elim
-
-theorem RecAllowed.zero (ls : Fin ι.nlevels → Level ℓ) : I.RecAllowed ls .zero :=
-  .inr fun ν => by simp
-
-theorem LargeElim.recAllowed (h : I.LargeElim) (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ) :
-    I.RecAllowed ls l := by
   rcases h with h | hlevel
-  · exact .inl h
-  · refine .inr (Level.le_imax_iff.mpr fun ν hzero => ?_)
-    have hpositive : 1 ≤ I.level{ls}.eval ν := by
-      rw [Level.eval_inst]
-      exact hlevel fun p => (ls p).eval ν
-    omega
+  · exact h
+  have hp : 1 ≤ I.level{ls}.eval ν := by
+    rw [Level.eval_inst]
+    exact hlevel fun p => (ls p).eval ν
+  omega
 
-theorem RecAllowed.instL {ls : Fin ι.nlevels → Level ℓ} (h : I.RecAllowed ls u)
-    (ls' : Param ℓ → Level ℓ') : I.RecAllowed ls{ls'} u{ls'} := by
-  rcases h with h | h
+theorem RecAllowed.instL (h : I.RecAllowed u)
+    (ls' : Param ℓ → Level ℓ') : I.RecAllowed u{ls'} := by
+  rcases h with h | rfl
   · exact .inl h
-  · refine .inr (Level.le_imax_iff.mpr fun ν hzero => ?_)
-    have key := (Level.le_imax_iff.mp h) (Level.eval ν ∘ ls')
-    simp only [Level.eval_inst, Function.comp_def, InstLevel.inst_tuple] at hzero key ⊢
-    exact key hzero
+  · exact .inr rfl
 
 @[simp] theorem subsingleton_map (I : Inductive ζ₁ ι) (pre : ζ₁ ⟶ ζ₂) :
     (I.map pre).Subsingleton ↔ I.Subsingleton := by
-  constructor <;> intro ⟨hunique, heligible⟩
-  · exact ⟨hunique, fun s c => ((I.ctors s c).eligible_map pre I.level).mp (heligible s c)⟩
-  · exact ⟨hunique, fun s c => ((I.ctors s c).eligible_map pre I.level).mpr (heligible s c)⟩
+  simp [subsingleton_iff, Inductive.map, Ctor.map, Field.map]
 
 @[simp] theorem largeElim_map (I : Inductive ζ₁ ι) (pre : ζ₁ ⟶ ζ₂) :
     (I.map pre).LargeElim ↔ I.LargeElim := by
@@ -140,9 +96,9 @@ theorem RecAllowed.instL {ls : Fin ι.nlevels → Level ℓ} (h : I.RecAllowed l
   exact Iff.rfl
 
 @[simp] theorem recAllowed_map (I : Inductive ζ₁ ι)
-    (pre : ζ₁ ⟶ ζ₂) (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ) :
-    (I.map pre).RecAllowed ls l ↔ I.RecAllowed ls l :=
-  or_congr (I.subsingleton_map pre) Iff.rfl
+    (pre : ζ₁ ⟶ ζ₂) (l : Level ℓ) :
+    (I.map pre).RecAllowed l ↔ I.RecAllowed l :=
+  or_congr (I.largeElim_map pre) Iff.rfl
 
 end Inductive
 

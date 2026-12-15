@@ -31,9 +31,13 @@ theorem Defeq.map (pre : E₁.as ⟶ E₂.as) :
       ((E₁.get η).block.ctors s k).map pre.sigs =
         (E₂.get (η.map pre.sigs)).block.ctors s k := by
     simp [Env.get_map, Inductive.map]
-  have allowed {ι} {η : Head ζ₁ (.inductive ι)} {ls : Fin ι.nlevels → Level ℓ} {l} :
-      (E₁.get η).block.RecAllowed ls l →
-      (E₂.get (η.map pre.sigs)).block.RecAllowed ls l := by
+  have allowed {ι} {η : Head ζ₁ (.inductive ι)} {l : Level ℓ} :
+      (E₁.get η).block.RecAllowed l →
+      (E₂.get (η.map pre.sigs)).block.RecAllowed l := by
+    simp [Env.get_map]
+  have large {ι} {η : Head ζ₁ (.inductive ι)} :
+      (E₁.get η).block.LargeElim →
+      (E₂.get (η.map pre.sigs)).block.LargeElim := by
     simp [Env.get_map]
   induction_cases h with c =>
     simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
@@ -41,7 +45,7 @@ theorem Defeq.map (pre : E₁.as ⟶ E₂.as) :
       ← dsimp% (Entry.defValueNatTrans _).naturality_apply,
       ← dsimp% Entry.eqHeadNatTrans.naturality_apply, ← Entry.block_map, ← Env.get_map pre,
       level, ctor] at *
-    apply c <;> solve_by_elim [Env.IsStructure.map pre, allowed]
+    apply c <;> solve_by_elim [Env.IsStructure.map pre, allowed, large]
 
 theorem CtxWF.map (pre : E₁.as ⟶ E₂.as) :
     E₁[Γ] ⊢ ok →

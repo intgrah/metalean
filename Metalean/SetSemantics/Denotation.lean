@@ -23,14 +23,11 @@ open CategoryTheory ZFSet
 
 universe u
 
-noncomputable def quotientCarrier (n : Nat) (α r : ZFSet) : ZFSet :=
-  propSet n (quotient α fun x y => [zf|r x y] = verum)
+noncomputable def quotientCarrier (α r : ZFSet) : ZFSet :=
+  quotient α fun x y => [zf|r x y] = verum
 
-noncomputable def quotientMk (n : Nat) (α r a : ZFSet) : ZFSet :=
-  propVal n (equivClosure α (fun x y => [zf|r x y] = verum) a)
-
-noncomputable def quotientLift (n : Nat) (fn c : ZFSet) : ZFSet :=
-  if n = 0 then [zf|fn c] else ZFSet.quotientLift (fun x => [zf|fn x]) c
+noncomputable def quotientMk (α r a : ZFSet) : ZFSet :=
+  equivClosure α (fun x y => [zf|r x y] = verum) a
 
 abbrev IndSig.Key (ι : IndSig) := (s : Fin ι.nsorts) × Slots (ι.nindices s)
 
@@ -94,12 +91,12 @@ noncomputable def denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
   | .recr η s ls _ ps _ mins is maj =>
     (ε.get η ls).run (ε[ν; γ]⟦ps ·⟧) (ε[ν; γ]⟦mins · ·⟧)
       ⟨s, (ε[ν; γ]⟦is ·⟧)⟩ ε[ν; γ]⟦maj⟧
-  | .quot _ l α r =>
-    quotientCarrier (l.eval ν) ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧
-  | .quotMk _ l α r a =>
-    quotientMk (l.eval ν) ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧ ε[ν; γ]⟦a⟧
-  | .quotLift _ l₁ _ _ _ _ f _ a =>
-    quotientLift (l₁.eval ν) ε[ν; γ]⟦f⟧ ε[ν; γ]⟦a⟧
+  | .quot _ _ α r =>
+    quotientCarrier ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧
+  | .quotMk _ _ α r a =>
+    quotientMk ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧ ε[ν; γ]⟦a⟧
+  | .quotLift _ _ _ _ _ _ f _ a =>
+    quotientLift (fun x => [zf|$(ε[ν; γ]⟦f⟧) x]) ε[ν; γ]⟦a⟧
   | .quotInd _ _ _ _ _ _ _ => proof
   | .app f a =>
     Aczel.app ε[ν; γ]⟦f⟧ ε[ν; γ]⟦a⟧

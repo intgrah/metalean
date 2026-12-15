@@ -88,16 +88,20 @@ theorem domsIn (k : Nat) (hk : I.level{ls}.eval ![] = k + 1)
     (∀ γ, (model.ordinary s c γ).Bounded (U_ k)) ∧
     (∀ f δ, (model.recursive s c f δ).Bounded (U_ k)) := by
   let P (l : Level 0) := l.eval ![] ≤ k + 1
-  have hlevel {l} (hl : I.LevelOK l) : P l{ls} := by
-    unfold P
-    rw [← hk, Level.eval_inst, Level.eval_inst]
-    exact Level.eval_le_of_imax_le hl (by rw [← Level.eval_inst, hk]; omega)
   have hctor := model.wf.ctors s c
   constructor
-  · exact ((hctor.ordinaryTeleAux _ le_rfl).instLevel ls hlevel).domsIn
-      model.sound
+  · have hlevel {l} (hl : I.LevelOK l) : P l{ls} := by
+      rcases hl with hz | hl
+      · simp [hz] at hk
+      unfold P
+      rw [← hk, Level.eval_inst, Level.eval_inst]
+      exact hl _
+    exact ((hctor.ordinaryTeleAux _ le_rfl).instLevel ls hlevel).domsIn model.sound
   · intro f
-    have htele := (hctor.recursive f).tele.instLevel ls hlevel
+    have htele := (hctor.recursive f).tele.instLevel (Q := P) ls fun hl => by
+      unfold P
+      rw [← hk, Level.eval_inst, Level.eval_inst]
+      exact Level.eval_le_of_imax_le hl (by rw [← Level.eval_inst, hk]; omega)
     rw [Ctx.instL_append] at htele
     exact htele.domsIn model.sound
 
@@ -186,28 +190,17 @@ theorem ordinary_eq_proof
 
 theorem large_ordinary_eq
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    (heligible : (I.ctors s c).Eligible I.level)
+    (hsub : I.Subsingleton) (hz : I.level{ls}.eval ![] = 0)
     (vps : Slots ι.nparams)
     (hps : model.interp[![]] ⊨ vps : I.params{ls})
     {values₁ values₂ : Slots (ι.ctors s c).nfields}
     (h₁ : (model.ordinary s c vps).Fits values₁)
-    (h₂ : (model.ordinary s c vps).Fits values₂)
-    (htarget : model.targetValues s c (Fin.append vps values₁) =
-      model.targetValues s c (Fin.append vps values₂)) :
+    (h₂ : (model.ordinary s c vps).Fits values₂) :
     values₁ = values₂ := by
   funext f
-  cases heligible.ordinary f with
-  | inl hzero =>
-    have hz : ((I.ctors s c).ordinary f).level{ls}.eval ![] = 0 := by simp [hzero]
-    exact (model.ordinary_eq_proof s c vps hps _ h₁ f hz).trans
-      (model.ordinary_eq_proof s c vps hps _ h₂ f hz).symm
-  | inr hindex =>
-    have ⟨index, hindex⟩ := hindex
-    have hvar : (I.ctors s c).targetIndices index = .var (Fin.natAdd ι.nparams f) := by
-      apply Expr.eq_var_of_isVar
-      simpa using hindex
-    have h := congrFun htarget index
-    simpa [targetValues, hvar, Expr.denote] using h
+  have hf := hsub.field_eval_zero hz f
+  exact (model.ordinary_eq_proof s c vps hps _ h₁ f hf).trans
+    (model.ordinary_eq_proof s c vps hps _ h₂ f hf).symm
 
 theorem value_injective {ps : Slots ι.nparams} (hp : model.interp[![]] ⊨ ps : I.params{ls})
     (hlarge : I.level{ls}.eval ![] = 0 → I.Subsingleton) (key : ι.Key) :
@@ -216,12 +209,12 @@ theorem value_injective {ps : Slots ι.nparams} (hp : model.interp[![]] ⊨ ps :
   · rintro ⟨s₁, c₁, values₁, hv₁⟩ ⟨s₂, c₂, values₂, hv₂⟩ ts₁ ts₂ hk hv
     change (⟨s₁, model.targetValues s₁ c₁ (Fin.append ps values₁)⟩ : ι.Key) =
       ⟨s₂, model.targetValues s₂ c₂ (Fin.append ps values₂)⟩ at hk
-    have ⟨hs, his⟩ := Sigma.mk.inj hk
+    have ⟨hs, _⟩ := Sigma.mk.inj hk
     subst s₂
     by_cases hz : I.level{ls}.eval ![] = 0
     · have hsub := hlarge hz
       obtain rfl := hsub.unique s₁ c₁ c₂
-      obtain rfl := model.large_ordinary_eq (hsub.eligible s₁ c₁) ps hp hv₁ hv₂ (eq_of_heq his)
+      obtain rfl := model.large_ordinary_eq hsub hz ps hp hv₁ hv₂
       rfl
     · change propVal (I.level{ls}.eval ![]) (entryValue s₁ c₁ values₁ _) =
         propVal (I.level{ls}.eval ![]) (entryValue s₁ c₂ values₂ _) at hv
@@ -518,24 +511,16 @@ theorem Inductive.Sound.ctor (h : Inductive.Sound E₂ ε₂ η ls)
 
 theorem Inductive.Sound.iota (h : Inductive.Sound E₂ ε₂ η ls)
     {l ps ms mins s c fds recFds} :
-    (E₂.get η).block.RecAllowed ls l →
+    (E₂.get η).block.LargeElim →
     (∀ p, ε₂[γ] ⊨ ps p ≡ ps p : (E₂.get η).block.paramType ls ps p) →
     (∀ f, ε₂[γ] ⊨ fds f ≡ fds f : ((E₂.get η).block.ctors s c).ordinaryFieldExpr ls ps fds f) →
     (∀ f, ε₂[γ] ⊨ recFds f ≡ recFds f :
       ((E₂.get η).block.ctors s c).recursiveFieldExpr η ls ps fds f) →
-    ε₂[γ]⟦(E₂.get η).block.iotaType η ls ps ms s c fds recFds⟧ ∈ S_ (l.eval ![]) →
-    ε₂[γ]⟦(E₂.get η).block.iotaLhs η ls l ps ms mins s c fds recFds⟧ ∈
-      ε₂[γ]⟦(E₂.get η).block.iotaType η ls ps ms s c fds recFds⟧ →
-    ε₂[γ]⟦(E₂.get η).block.iotaRhs η ls l ps ms mins s c fds recFds⟧ ∈
-      ε₂[γ]⟦(E₂.get η).block.iotaType η ls ps ms s c fds recFds⟧ →
     ε₂[γ]⟦(E₂.get η).block.iotaLhs η ls l ps ms mins s c fds recFds⟧ =
       ε₂[γ]⟦(E₂.get η).block.iotaRhs η ls l ps ms mins s c fds recFds⟧ := by
   have .intro (I := I) pre model hmap hb hdecl := h
   rw [hb]
-  intro hallowed hps hfields hrecFields ht hlhs hrhs
-  by_cases hl : l.eval ![] = 0
-  · rw [hl] at ht
-    exact eq_of_mem_truth ht hlhs hrhs
+  intro hallowed hps hfields hrecFields
   let vps := (ε₂[γ]⟦ps ·⟧)
   have hparamReach := model.paramsReachable pre hmap hps
   let vfds : Fin (ι.ctors s c).nfields → ZFSet := (ε₂[γ]⟦fds ·⟧)
@@ -547,7 +532,8 @@ theorem Inductive.Sound.iota (h : Inductive.Sound E₂ ε₂ η ls)
     (s := s) (c := c) (γ := γ) (ps := ps) (fds := fds))
   rw [Inductive.iotaLhs, Expr.denote, Expr.denote, hdecl, ht]
   have hrun := (model.family vps).run_eq hx (model.step vps (ε₂[γ]⟦mins · ·⟧))
-    (model.value_injective hparamReach (((I.recAllowed_map pre.sigs ls l).mp hallowed).subsingleton hl))
+    (model.value_injective hparamReach (Inductive.LargeElim.subsingleton
+      ((I.largeElim_map pre.sigs).mp hallowed)))
   unfold StrongInductiveModel.node StrongInductiveModel.step at hrun
   rw [he] at hrun
   refine hrun.trans ?_

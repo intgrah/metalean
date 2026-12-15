@@ -17,15 +17,13 @@ open Lean (Name)
 open Frontend
 
 structure State where
-  leanElim : Bool
   {ζ : Sigs}
   env : Env ζ
   wf : EnvWF env
   table : Table := ∅
   definitions : Export.Definitions := ∅
 
-def State.initial (leanElim : Bool) : State where
-  leanElim
+def State.initial : State where
   env := .nil
   wf := .nil
 
@@ -41,7 +39,6 @@ def bind (st : State) (name : Name) (b : Binding) : Except Failure Table := do
 
 def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
     (hwf : EntryWF st.env entry) : State where
-  leanElim := st.leanElim
   ζ := st.ζ.snoc sig
   env := st.env.snoc entry
   wf := st.wf.snoc hwf
@@ -50,7 +47,7 @@ def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
 
 def translateClosed (st : State) (lps : List Name) (e : Export.Expr) :
     Except Failure (Expr st.ζ lps.length 0) :=
-  translate st.leanElim st.env st.table lps (project st.env st.table) .nil Scope.empty e
+  translate st.env st.table lps (project st.env st.table) .nil Scope.empty e
 
 def stepConst (st : State) (c : Export.ConstantDecl) {kind : ConstKind}
     (check : Expr st.ζ c.levelParams.length 0 → Except Failure
@@ -89,7 +86,7 @@ def stepQuot (st : State) (c : Export.ConstantDecl) : Export.QuotKind → Except
 
 def stepInductive (st : State) (types : List Export.InductiveType)
     (ctors : List Export.Constructor) (recNames : List Name) : Except Failure State := do
-  let result ← tryCatch (analyzeBlock st.leanElim st.env st.table (project st.env st.table)
+  let result ← tryCatch (analyzeBlock st.env st.table (project st.env st.table)
     types ctors recNames st.definitions) (throw ∘ blockFailure types)
   let mut table := st.table
   for (name, binding) in result.bindings do

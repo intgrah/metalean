@@ -196,7 +196,7 @@ theorem projection_spec {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ps : Fin ι.nparams →
   have hterm : E[Γ] ⊢ h.projTerm η ls ps f maj :
       h.projType η ls ps f maj := by
     rw [h.projTerm_eq_recr]
-    exact .defeqDF hresult (.recr (by simpa using h.recAllowed ls u)
+    exact .defeqDF hresult (.recr (.inl (by simpa using h.largeElim))
       hps hms hmins h.no_indices.elim hmaj)
   refine ⟨hresult.right, hresult, hterm, hcase, hms, ?_⟩
   intro fds rfl hfields
@@ -222,7 +222,7 @@ theorem projection_spec {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ps : Fin ι.nparams →
       Expr.apps_eq_self_of_zero hnr, Expr.apps_eq_self_of_zero hnr]
     simpa [Expr.boundVars, Ctor.ordinaryFieldExpr, Ctor.fieldType] using happly
   have htypeToOrd := htypeIota.trans (hiotaType hΓ hps hmaj hfields)
-  have hiota := Defeq.iota (by simpa using h.recAllowed ls u) hps hms hmins
+  have hiota := Defeq.iota (by simpa using h.largeElim) hps hms hmins
     hfields h.no_recursive.elim htypeToOrd.left hlhs
     (.defeqDF htypeToOrd.symm hrhsEq.left)
   rw [h.projTerm_eq_recr, ← htargetIdx]

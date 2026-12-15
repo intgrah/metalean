@@ -98,14 +98,13 @@ def checkDef (nlevels : Nat) (ft v : FExpr) :
     have ⟨_, _, hv'', ht'', hty⟩ := hv hS hv' ht'
     have ⟨l, hsort⟩ := hty.regular
     ⟨_, .def ht'' hv'', .def ⟨l, hsort⟩ hty⟩⟩
-def checkTheorem (nlevels : Nat) (ft v : FExpr) :
-    CheckM F nlevels (PLift (EntryWFSpec F (.def nlevels ft v))) := do
-  let some _ ← isProp F nlevels hints accel #[] ft | throw (.reject .nonPropTheorem)
-  checkDef F hints accel nlevels ft v
 
-def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) :
+def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) (requireProp : Bool) :
     CheckM F nlevels (PLift (EntryWFSpec F (.opaque nlevels ft))) := do
-  let ⟨hv⟩ ← checkTyped F nlevels hints accel #[] v.val ft
+  let ⟨l, ht⟩ ← inferSortedLevel F nlevels hints accel #[] ft
+  if requireProp && !l.alwaysZero then throw (.reject .nonPropTheorem)
+  let ⟨hc⟩ ← checkAgainst F nlevels hints accel #[] v.val ft
+  have hv := TypedSpec.ofCheck ht hc
   pure ⟨fun {_ _ _} hF hE (.opaque ht') =>
     have hS := Sem.nil (ℓ := nlevels) hF hE
     have ⟨_, hv'⟩ := v.property hF

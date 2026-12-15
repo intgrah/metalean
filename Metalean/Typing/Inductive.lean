@@ -491,6 +491,25 @@ theorem Inductive.paramType_congr (hB : InductiveWF E I) (p : Fin ι.nparams) :
     I.paramType_eq_get_subst ls ps₂ p] at h
   exact .ofDefEq h
 
+theorem Inductive.paramType_congrLt (hB : InductiveWF E I) (p : Fin ι.nparams) :
+    (∀ q, E[Γ] ⊢ ps₁ q : I.paramType ls ps₁ q) →
+    (∀ q, q < p → E[Γ] ⊢ ps₁ q ≡ ps₂ q : I.paramType ls ps₁ q) →
+    E[Γ] ⊢ I.paramType ls ps₁ p ≡ I.paramType ls ps₂ p typ := by
+  intro ht hp
+  let ps₃ := fun q => if q < p then ps₂ q else ps₁ q
+  have he : I.paramType ls ps₃ p = I.paramType ls ps₂ p := by
+    unfold paramType
+    apply congrArg (Expr.subst · _)
+    funext q
+    exact ite_eq_left q.isLt
+  rw [← he]
+  apply paramType_congr hB
+  intro q
+  unfold ps₃
+  split
+  · exact hp q ‹_›
+  · exact ht q
+
 theorem Inductive.indexSubstEq :
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p) →
     (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : I.indexType ls s ps₁ is₁ i) →
@@ -511,6 +530,27 @@ theorem Inductive.indexType_congr (hB : InductiveWF E I) (i : Fin (ι.nindices s
   rw [I.indexType_eq_get_subst ls s ps₁ is₁ i,
     I.indexType_eq_get_subst ls s ps₂ is₂ i] at h
   exact .ofDefEq h
+
+theorem Inductive.indexType_congrLt (hB : InductiveWF E I) (i : Fin (ι.nindices s)) :
+    (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p) →
+    (∀ j, E[Γ] ⊢ is₁ j : I.indexType ls s ps₁ is₁ j) →
+    (∀ j, j < i → E[Γ] ⊢ is₁ j ≡ is₂ j : I.indexType ls s ps₁ is₁ j) →
+    E[Γ] ⊢ I.indexType ls s ps₁ is₁ i ≡ I.indexType ls s ps₂ is₂ i typ := by
+  intro hp ht hi
+  let is₃ := fun j => if j < i then is₂ j else is₁ j
+  have he : I.indexType ls s ps₂ is₃ i = I.indexType ls s ps₂ is₂ i := by
+    unfold indexType
+    apply congrArg (Expr.subst · _)
+    apply congrArg (Fin.append ps₂)
+    funext j
+    exact ite_eq_left j.isLt
+  rw [← he]
+  apply indexType_congr hB i hp
+  intro j
+  unfold is₃
+  split
+  · exact hi j ‹_›
+  · exact ht j
 
 theorem Inductive.paramType_conv (hB : InductiveWF E I) (p : Fin ι.nparams) :
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p) →
@@ -653,14 +693,9 @@ theorem fieldRecursive (hctor : CtorWF E (E.get η).block ctor) (f : Fin csig.nr
   rw [RecField.instantiatedType_wkN] at hl
   have hpsEq :
       (fun p => ((ps p).wkN csig.nfields).wkN csig.nrecFields) = csig.fieldParams ps := rfl
-  have hsubstEq :
-      (fun v => (Fin.append (fun i => (ps i).wkN csig.nfields)
-        (Expr.boundVars n csig.nfields 0) v).wkN csig.nrecFields) =
-        Fin.append (csig.fieldParams ps) csig.fieldOrdinary := by
-    rw [CtorSig.targetSubst_fields]
-    funext v
-    exact Expr.wkN_eq_rename _ _
-  rw [hpsEq, hsubstEq] at hl
+  have hsub := csig.fieldSubst_eq ps
+  rw [Subst.liftN_eq_append] at hsub
+  rw [hpsEq, hsub] at hl
   simpa [CtorSig.fieldRecursive, Ctor.recursiveFieldTeleAux] using hl
 
 end CtorWF
@@ -713,7 +748,7 @@ theorem Inductive.motiveResult_congr {m₁ m₂ maj₁ maj₂ : Expr ζ ℓ n} :
 
 theorem Defeq.recr {maj₁ maj₂ : Expr ζ ℓ n}
     {mins₁ mins₂ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-    (ha : (E.get η).block.RecAllowed ls l) :
+    (ha : (E.get η).block.RecAllowed l) :
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p) →
     (∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s : (E.get η).block.motiveType η ls ps₁ l s) →
     (∀ s c, E[Γ] ⊢ mins₁ s c ≡ mins₂ s c : (E.get η).block.caseFnType η ls ps₁ ms₁ s c) →
@@ -767,7 +802,7 @@ theorem RecFieldWF.ihType (h : RecFieldWF E I Δ fd)
 
 theorem RecFieldWF.iotaIH (h : RecFieldWF E I Δ fd)
     (hhead : (E.get η).block = I)
-    (hallowed : I.RecAllowed ls l)
+    (hallowed : I.RecAllowed l)
     (hσparams : ∀ p, σ (p.castAdd nfields) = ps p) :
     E[Γ] ⊢ ok →
     (∀ p, E[Γ] ⊢ ps p : I.paramType ls ps p) →
@@ -936,7 +971,7 @@ theorem Inductive.iotaLhs_hasType
     {mins : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) →
       Expr ζ ℓ n}
     (hctor : CtorWF E (E.get η).block ((E.get η).block.ctors s c))
-    (hallowed : (E.get η).block.RecAllowed ls l) :
+    (hallowed : (E.get η).block.RecAllowed l) :
     E[Γ] ⊢ ok →
     (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
     (∀ s, E[Γ] ⊢ ms s : (E.get η).block.motiveType η ls ps l s) →
@@ -956,7 +991,7 @@ theorem Inductive.iotaLhs_hasType
 
 theorem InductiveWF.iotaRhs_hasType {η : Head ζ (.inductive ι)} (hB : InductiveWF E (E.get η).block)
     {mins : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → Expr ζ ℓ n}
-    (hallowed : (E.get η).block.RecAllowed ls l) :
+    (hallowed : (E.get η).block.RecAllowed l) :
     E[Γ] ⊢ ok →
     (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
     (∀ s, E[Γ] ⊢ ms s : (E.get η).block.motiveType η ls ps l s) →

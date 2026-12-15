@@ -98,13 +98,13 @@ theorem wf : InductiveWF E block :=
               refine .defeqDF (l := .succ .zero) ?_ (.forallEDF (.var .sortDF) (.var .sortDF) (.var .sortDF))
               rw [Level.imax_zero]
               exact .sortDF,
-            Inductive.levelOK_of_zero _ rfl⟩
+            .inl rfl⟩
         | ⟨1, _⟩ =>
           ⟨by
               refine .defeqDF (l := .succ .zero) ?_ (.forallEDF (.var .sortDF) (.var .sortDF) (.var .sortDF))
               rw [Level.imax_zero]
               exact .sortDF,
-            Inductive.levelOK_of_zero _ rfl⟩
+            .inl rfl⟩
       recursive f := Fin.elim0 f
       targetIndices i := Fin.elim0 i
     }⟩
@@ -156,7 +156,7 @@ theorem wf : InductiveWF E block :=
     fun ⟨0, _⟩ ⟨0, _⟩ => {
       ordinary
         | ⟨0, _⟩ =>
-          ⟨.var .sortDF, Inductive.levelOK_of_zero block rfl⟩
+          ⟨.var .sortDF, .inl rfl⟩
       recursive f := Fin.elim0 f
       targetIndices i := Fin.elim0 i
     }⟩
@@ -179,7 +179,7 @@ def quotSoundType : Expr ζ 1 0 :=
       .forallE #0 <|
         .forallE #0 <|
           .forallE (.appList #1 [#2, #3]) <|
-            Quot.eqApp ηeq (.param ⟨0, by decide⟩)
+            Quot.eqApp ηeq (.max .one (.param ⟨0, by decide⟩))
               (.quot ηquot (.param ⟨0, by decide⟩) #0 r)
               (.quotMk ηquot (.param ⟨0, by decide⟩) #0 r #2)
               (.quotMk ηquot (.param ⟨0, by decide⟩) #0 r #3)

@@ -48,7 +48,9 @@ public import Metalean.Checker.Fast.StrLit
 public import Metalean.Checker.Fast.Translate
 public import Metalean.Checker.Fast.WF
 public import Metalean.Checker.Fast.Whnf
+public import Metalean.Checker.Slow.Conversion
 public import Metalean.Checker.Slow.DecEq
+public import Metalean.Checker.Slow.Decision
 public import Metalean.Checker.Slow.Eta
 public import Metalean.Checker.Slow.Inductive
 public import Metalean.Checker.Slow.Infer
@@ -143,13 +145,13 @@ public import Metalean.Syntax.Eq
 public import Metalean.Syntax.Expr
 public import Metalean.Syntax.Expr.Application
 public import Metalean.Syntax.Expr.Functor
+public import Metalean.Syntax.Expr.Zeta
 public import Metalean.Syntax.Inductive.Basic
 public import Metalean.Syntax.Inductive.Ctor
 public import Metalean.Syntax.Inductive.Iota
 public import Metalean.Syntax.Inductive.LargeElimination
 public import Metalean.Syntax.Inductive.Pre
 public import Metalean.Syntax.Inductive.RecField
-public import Metalean.Syntax.Inductive.Recovery
 public import Metalean.Syntax.Inductive.Recursor
 public import Metalean.Syntax.Inductive.Recursor.Substitution
 public import Metalean.Syntax.Lookup

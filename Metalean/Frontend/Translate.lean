@@ -61,9 +61,9 @@ def recrArgs {α : Type} (ι : IndSig) (s : Fin ι.nsorts) (a : Fin (ι.recrEnd 
   ⟨fun p => get (.param p), fun t => get (.motive t), fun t c => get (.case t c),
     fun i => get (.index i), get .major⟩
 
-def recLevels (leanElim : Bool) (large : Unit → Bool) (nlevels : Nat)
+def recLevels (nlevels : Nat)
     (us : List Export.Level) : Except Failure (Export.Level × List Export.Level) := do
-  if (if leanElim then large () else us.length == nlevels + 1) then
+  if us.length == nlevels + 1 then
     let u :: rest := us | throw (.reject .arity)
     pure (u, rest)
   else pure (.zero, us)

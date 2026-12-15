@@ -208,7 +208,7 @@ theorem ctor_typed :
 theorem recr_typed :
     EnvWF E →
     E[Γ] ⊢ .recr η s ls l ps ms mins is maj : t →
-    (E.get η).block.RecAllowed ls l ∧
+    (E.get η).block.RecAllowed l ∧
     (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) ∧
     (∀ s₁, E[Γ] ⊢ ms s₁ : (E.get η).block.motiveType η ls ps l s₁) ∧
     (∀ s₁ c₁, E[Γ] ⊢ mins s₁ c₁ : (E.get η).block.caseFnType η ls ps ms s₁ c₁) ∧

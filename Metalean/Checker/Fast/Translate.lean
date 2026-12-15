@@ -132,53 +132,8 @@ def recrTerm (ι : IndSig) (fI : FBlock ι) (pos s : Nat) (hs : s < fI.indices.s
   FExpr.lamTele 0 tele
     (.recr pos s us l ps ms mins (FExpr.fvars casesEnd ni) (.fvar (casesEnd + ni)))
 
-variable (leanElim : Bool) (F : FEnv) (table : Table) (lps : List Name) (hints : PArray Export.Hints)
+variable (F : FEnv) (table : Table) (lps : List Name) (hints : PArray Export.Hints)
   (accel : Accel F)
-
-def whnfOf (G : FCtx) (t : FExpr) : CheckM F lps.length FExpr := do
-  let ⟨t, _⟩ ← whnf F lps.length hints accel G t
-  pure t
-
-def inferWhnf (G : FCtx) (e : FExpr) : CheckM F lps.length FExpr := do
-  let G ← prefixFor F lps.length G e
-  let ⟨t, _⟩ ← inferOnly F lps.length hints accel G e
-  whnfOf F lps hints accel G t
-
-section ProofProjection
-
-variable (fI : FInductive) (fctor : FCtor) (pos s : Nat) (hs : s < fI.indices.size)
-  (us : Array FLevel) (target : Fin fctor.recursive.size → Nat)
-
-mutual
-
-partial def proofProjection (n : Nat) (G : FCtx) (ps : Array FExpr) (f : Nat)
-    (maj : FExpr) : CheckM F lps.length FExpr := do
-  let Δ := fI.motiveTele pos us ps n ⟨s, hs⟩
-  let ni := fI.indices[s].size
-  let type ← proofProjectionType (n + ni + 1) (G ++ Δ) ps f (.fvar (n + ni))
-  let motive := FExpr.lamTele n Δ type
-  let case := FExpr.lamTele n (fctor.caseTele pos us ps n target fun _ => motive) (.fvar (n + f))
-  pure (.recr pos s us .zero ps #[motive] #[case] #[] maj)
-
-partial def proofProjectionType (n : Nat) (G : FCtx) (ps : Array FExpr) (f : Nat)
-    (maj : FExpr) : CheckM F lps.length FExpr := do
-  let mut type := FExpr.piTele n (fctor.ordinaryTys us ps n ++ fctor.recursiveTys pos us ps n target)
-    (.sort .zero)
-  for j in [:f] do
-    let .forallE _ body ← whnfOf F lps hints accel G type | throw (.decline .unchecked)
-    if body.data.looseBVarRange.toNat = 0 then type := body
-    else
-      unless j < fctor.ordinary.size do throw (.decline .unchecked)
-      let projected ← proofProjection n G ps j maj
-      type := FExpr.instAt projected 0 body
-  let .forallE field _ ← whnfOf F lps hints accel G type | throw (.decline .unchecked)
-  let .sort l ← inferWhnf F lps hints accel G field | throw (.decline .unchecked)
-  unless ← liftExcept (l.isZero lps.length) do throw (.reject .propProjection)
-  pure field
-
-end
-
-end ProofProjection
 
 abbrev Witnessed (F : FEnv) (ℓ n k : Nat) :=
   {e : FExpr // WFSpec F ℓ n k e}
@@ -238,23 +193,12 @@ def witness {ℓ n k : Nat} (e : FExpr) : Except Failure (Witnessed F ℓ n k) :
 
 structure TranslateState (ℓ n : Nat) where
   cache : Std.HashMap (USize × Nat) ((k : Nat) × Witnessed F ℓ (n + k) k) := ∅
-  «scoped» : Std.HashMap (USize × Nat × Nat) ((k : Nat) × Witnessed F ℓ (n + k) k × Nat) := ∅
   closed : Std.HashMap USize (Witnessed F ℓ n 0) := ∅
-  nextId : Nat := 1
   replace : Std.HashMap Nat FExpr.OpenClose := ∅
-  resolves : Std.HashMap Nat FExpr.ReplaceCache := ∅
-  reach : Option Nat := none
-  caches : Caches F ℓ := {}
   wf : WFCache F ℓ := ∅
 
 abbrev TranslateM (n : Nat) :=
   StateRefT (TranslateState F lps.length n) (EIO Failure)
-
-def liftCheck {n : Nat} {α : Type} (x : CheckM F lps.length α) : TranslateM F lps n α := do
-  let st ← get
-  let (a, caches) ← x.run st.caches
-  set { st with caches }
-  pure a
 
 def liftWF {n : Nat} {α : Type} (x : WFM F lps.length α) : TranslateM F lps n α := do
   let st ← get
@@ -280,44 +224,7 @@ def closeMemo (n k : Nat) (fe : FExpr) : TranslateM F lps n FExpr :=
     let (r, c) := c.close n k fe
     (r, { st with replace := replace.insert k c })
 
-structure LocalScope where
-  ids : Array Nat
-  types : FCtx
-  values : Array FExpr
-  letId : Option Nat
-
-def LocalScope.ofCtx (G : FCtx) : LocalScope where
-  ids := #[]
-  types := G
-  values := Array.ofFn fun i : Fin G.size => .fvar i.val
-  letId := none
-
-def resolve {n : Nat} (G : LocalScope) (fe : FExpr) : TranslateM F lps n FExpr :=
-  match G.letId with
-  | none => pure fe
-  | some id =>
-    modifyGet fun st =>
-      let resolves := st.resolves
-      let st := { st with resolves := ∅ }
-      let c := resolves.getD id {}
-      let resolves := resolves.erase id
-      let (r, c) := c.instFVars G.values fe
-      (r, { st with resolves := resolves.insert id c })
-
-def structType (n k : Nat) (G : LocalScope) (e : FExpr) :
-    TranslateM F lps n (FCtx × FExpr × FExpr) := do
-  let opened ← openMemo F lps n k e
-  let r ← liftCheck F lps (inferWhnf F lps hints accel G.types opened)
-  if r matches .ind .. then return (G.types, opened, r)
-  if G.letId.isNone then return (G.types, opened, r)
-  let opened ← resolve F lps G opened
-  let types ← G.types.foldlM (init := (#[] : FCtx)) fun acc t => do
-    let ⟨acc, _⟩ ← liftCheck F lps (pushCtx F lps.length acc (← resolve F lps G t))
-    pure acc
-  let r ← liftCheck F lps (inferWhnf F lps hints accel types opened)
-  return (types, opened, r)
-
-def project (n k : Nat) (G : LocalScope) (name : Name) (idx : Nat)
+def project (n k : Nat) (name : Name) (idx : Nat)
     (e : Witnessed F lps.length (n + k) k) :
     TranslateM F lps n (Witnessed F lps.length (n + k) k) := do
   let some (.ind pos s) := table.get? name | throw (.reject (.unknownName name))
@@ -327,27 +234,8 @@ def project (n k : Nat) (G : LocalScope) (name : Name) (idx : Nat)
     let ⟨hc₁⟩ ← guardProofOr (ι.nctors ⟨s, hs⟩ = 1) (.reject .shape)
     have hc : 0 < ι.nctors ⟨s, hs⟩ := by omega
     let ⟨hf⟩ ← guardProofOr (idx < (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nfields) (.reject .arity)
-    if hstruct : fI.isStructure s 0 then
-      return ⟨.proj pos s idx e.val, WFSpec.proj hfe hs hc hstruct hf e.property⟩
-    let range := e.val.data.looseBVarRange.toNat
-    if range ≠ 0 then
-      let depth := if range < Data.maxRange then k - range else 0
-      modify fun st => { st with reach := some (st.reach.elim depth (min depth)) }
-    let (types, opened, r) ← structType F lps hints accel n k G e.val
-    let .ind pos₂ s₂ us psOpen _ := r
-      | throw (.reject .shape)
-    unless pos₂ = pos ∧ s₂ = s do throw (.reject .shape)
-    have hs' := Nat.lt_of_lt_of_eq hs fI.indicesSize.symm
-    let fctor := fI.ctor ⟨s, hs⟩ ⟨0, hc⟩
-    let target r := (fI.target ⟨s, hs⟩ ⟨0, hc⟩ r).val
-    unless ι.nsorts = 1 do throw (.reject .shape)
-    unless ι.nindices ⟨s, hs⟩ = 0 do throw (.reject .shape)
-    unless (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nrecFields = 0 do throw (.reject .shape)
-    let proj ← liftCheck F lps
-      (proofProjection F lps hints accel fI fctor pos s hs' us target (n + k) types psOpen idx opened)
-    let closed ← closeMemo F lps n k proj
-    let ⟨h⟩ ← liftWF F lps (FExpr.wfM F lps.length (n + k) k closed)
-    return ⟨closed, h⟩
+    let ⟨hstruct⟩ ← guardProofOr (fI.isStructure s 0 = true) (.reject .shape)
+    pure ⟨.proj pos s idx e.val, WFSpec.proj hfe hs hc hstruct hf e.property⟩
   | _ => throw .internal
 
 def wrapCaseW {n k : Nat} {ι : IndSig} (I : FBlock ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
@@ -441,8 +329,7 @@ def translateBinding {n k : Nat} (us : List Export.Level)
     | some (.inductive ι fI) => do
       let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .shape)
       have hs' := Nat.lt_of_lt_of_eq hs fI.indicesSize.symm
-      let (u, rest) ← Frontend.recLevels leanElim
-        (fun _ => fI.level.isNotZero || (ι.nsorts == 1 && fI.subsingleton)) ι.nlevels us
+      let (u, rest) ← Frontend.recLevels ι.nlevels us
       let l ← translateLevel lps u
       let ⟨us, hus⟩ ← translateLevels lps rest
       let ⟨hls⟩ ← guardProofOr (us.size = ι.nlevels) (Failure.reject .arity)
@@ -469,37 +356,6 @@ unsafe def exprAddrImpl (e : Export.Expr) : USize :=
 @[implemented_by exprAddrImpl]
 opaque exprAddr (e : Export.Expr) : USize
 
-def lowestBit (m : UInt64) (i : Nat) : (fuel : Nat) → Nat
-  | 0 => i
-  | fuel + 1 => if (m >>> i.toUInt64) &&& 1 == 1 then i else lowestBit m (i + 1) fuel
-
-def scopeId {n : Nat} (ids : Array Nat) (e : Export.Expr) : TranslateM F lps n Nat := do
-  let m := e.looseMask
-  if m == 0 then return 0
-  let j := lowestBit m 0 64
-  if j ≥ 63 then return ids.back?.getD 0
-  return (ids[ids.size - 1 - j]?).getD 0
-
-def mergeReach {n : Nat} (inner : Option Nat) : TranslateM F lps n Unit :=
-  modify fun st => { st with reach := match st.reach, inner with
-    | some a, some b => some (min a b)
-    | a, b => a <|> b }
-
-def freshId {n : Nat} : TranslateM F lps n Nat :=
-  modifyGet fun st => (st.nextId, { st with nextId := st.nextId + 1 })
-
-def pushLocal {n : Nat} (k : Nat) (G : LocalScope) (t : FExpr) (value : Option FExpr) :
-    TranslateM F lps n LocalScope := do
-  let t' ← openMemo F lps n k t
-  let ⟨types, _⟩ ← liftCheck F lps (pushCtx F lps.length G.types t')
-  let id ← freshId F lps
-  match value with
-  | none =>
-    return { G with ids := G.ids.push id, types, values := G.values.push (.fvar G.types.size) }
-  | some v =>
-    let v' ← resolve F lps G (← openMemo F lps n k v)
-    return { ids := G.ids.push id, types, values := G.values.push v', letId := some id }
-
 def substLets {n k : Nat} (m : Nat) (subst : Array FExpr)
     (w : Witnessed F lps.length (n + k) k) :
     TranslateM F lps n (FExpr × Witnessed F lps.length (n + k) k) := do
@@ -512,40 +368,25 @@ def substLets {n k : Nat} (m : Nat) (subst : Array FExpr)
 
 mutual
 
-partial def translateWith {n k : Nat} (G : LocalScope) (ρ : Scope n)
+partial def translateWith {n k : Nat} (ρ : Scope n)
     (args : List (Witnessed F lps.length (n + k) k)) (e : Export.Expr) :
     TranslateM F lps n (Witnessed F lps.length (n + k) k) := do
-  unless args.isEmpty do return ← translateCore G ρ args e
+  unless args.isEmpty do return ← translateCore ρ args e
   if let some w := (← get).closed.get? (exprAddr e) then return ⟨w.val, w.property.wkNOpen k⟩
   let key := (exprAddr e, k)
   if let some ⟨k', w⟩ := (← get).cache.get? key then
     if h : k' = k then return h ▸ w
-  let scopedKey := (exprAddr e, k, ← scopeId F lps G.ids e)
-  if let some ⟨k', w, depth⟩ := (← get).scoped.get? scopedKey then
-    if h : k' = k then
-      mergeReach F lps (some depth)
-      return h ▸ w
-  let outer := (← get).reach
-  modify ({ · with reach := none })
-  let w ← translateCore G ρ [] e
-  let inner := (← get).reach
-  match inner with
-  | some depth =>
-    if k ≤ depth then modify fun st => { st with cache := st.cache.insert key ⟨k, w⟩ }
-    else modify fun st => { st with «scoped» := st.scoped.insert scopedKey ⟨k, w, depth⟩ }
-  | none =>
-    if hc : w.val.data.looseBVarRange.toNat = 0 then
-      if hr : w.val.fvarRange = 0 then
-        modify fun st =>
-          { st with
-            closed := st.closed.insert (exprAddr e) ⟨w.val, w.property.ofClosed (by omega) hc⟩ }
-      else modify fun st => { st with cache := st.cache.insert key ⟨k, w⟩ }
+  let w ← translateCore ρ [] e
+  if hc : w.val.data.looseBVarRange.toNat = 0 then
+    if hr : w.val.fvarRange = 0 then
+      modify fun st =>
+        { st with
+          closed := st.closed.insert (exprAddr e) ⟨w.val, w.property.ofClosed (by omega) hc⟩ }
     else modify fun st => { st with cache := st.cache.insert key ⟨k, w⟩ }
-  modify ({ · with reach := outer })
-  mergeReach F lps inner
+  else modify fun st => { st with cache := st.cache.insert key ⟨k, w⟩ }
   return w
 
-partial def translateCore {n k : Nat} (G : LocalScope) (ρ : Scope n)
+partial def translateCore {n k : Nat} (ρ : Scope n)
     (args : List (Witnessed F lps.length (n + k) k)) :
     Export.Expr → TranslateM F lps n (Witnessed F lps.length (n + k) k)
   | .bvar i =>
@@ -559,83 +400,83 @@ partial def translateCore {n k : Nat} (G : LocalScope) (ρ : Scope n)
   | .const name us =>
     match table.get? name with
     | none => throw (.reject (.unknownName name))
-    | some binding => translateBinding leanElim F lps us args binding
+    | some binding => translateBinding F lps us args binding
   | .app fn arg => do
-    let arg ← translateWith G ρ [] arg
-    translateWith G ρ (arg :: args) fn
+    let arg ← translateWith ρ [] arg
+    translateWith ρ (arg :: args) fn
   | .lam type body => do
-    let ⟨t, ht⟩ ← translateWith G ρ [] type
+    let ⟨t, ht⟩ ← translateWith ρ [] type
     let ⟨b, hb⟩ ←
-      translateWith (k := k + 1) (← pushLocal F lps k G t none) ρ [] body
+      translateWith (k := k + 1) ρ [] body
     pure (applyArgs F ⟨.lam t b, WFSpec.lam ht hb⟩ args)
   | .forallE type body => do
-    let ⟨t, ht⟩ ← translateWith G ρ [] type
+    let ⟨t, ht⟩ ← translateWith ρ [] type
     let ⟨b, hb⟩ ←
-      translateWith (k := k + 1) (← pushLocal F lps k G t none) ρ [] body
+      translateWith (k := k + 1) ρ [] body
     pure (applyArgs F ⟨.forallE t b, WFSpec.forallE ht hb⟩ args)
   | .letE type value body => do
     let subst : Array FExpr := Array.ofFn fun i : Fin (n + k) => .fvar i.val
-    return applyArgs F (← translateLets G ρ 0 subst (.letE type value body)) args
+    return applyArgs F (← translateLets ρ 0 subst (.letE type value body)) args
   | .proj name idx e => do
-    let e ← translateWith G ρ [] e
-    return applyArgs F (← project F table lps hints accel n k G name idx e) args
+    let e ← translateWith ρ [] e
+    return applyArgs F (← project F table lps n k name idx e) args
   | .natLit num => return applyArgs F (← witness F (.natLit (← natPos table) num)) args
   | .stringLit str => return applyArgs F (← witness F (.strLit (← strPos table) str)) args
 
-partial def translateLets {n k : Nat} (G : LocalScope) (ρ : Scope n) (m : Nat)
+partial def translateLets {n k : Nat} (ρ : Scope n) (m : Nat)
     (subst : Array FExpr) (e : Export.Expr) :
     TranslateM F lps n (Witnessed F lps.length (n + k) k) := do
   match e with
   | .letE type value body =>
-    let t ← translateWith G ρ [] type
-    let v ← translateWith G ρ [] value
+    let t ← translateWith ρ [] type
+    let v ← translateWith ρ [] value
     let (_, ⟨t', ht'⟩) ← substLets F lps (k := k) m subst t
     let (vs, ⟨v', hv'⟩) ← substLets F lps (k := k) m subst v
     let ⟨z, hz⟩ ← translateLets (k := k + 1)
-      (← pushLocal F lps k G t.val (some v.val)) ρ (m + 1) (subst.push vs) body
+      ρ (m + 1) (subst.push vs) body
     pure ⟨.app (.lam t' z) v', WFSpec.app (WFSpec.lam ht' hz) hv'⟩
   | _ =>
-    let b ← translateWith G ρ [] e
+    let b ← translateWith ρ [] e
     let (_, z) ← substLets F lps (k := k) m subst b
     pure z
 
 end
 
-def translate {n : Nat} (G : FCtx) (ρ : Scope n) (e : Export.Expr) :
+def translate {n : Nat} (ρ : Scope n) (e : Export.Expr) :
     EIO Failure (Witnessed F lps.length n 0) :=
-  (translateWith leanElim F table lps hints accel (k := 0) (.ofCtx G) ρ [] e).run' {}
+  (translateWith F table lps (k := 0) ρ [] e).run' {}
 
 def translateClosed (e : Export.Expr) : EIO Failure (Witnessed F lps.length 0 0) :=
-  translate leanElim F table lps hints accel #[] Scope.empty e
+  translate F table lps Scope.empty e
 
 def translateClosedPair (e₁ e₂ : Export.Expr) :
     EIO Failure (Witnessed F lps.length 0 0 × Witnessed F lps.length 0 0) :=
   (do
-    let w₁ ← translateWith leanElim F table lps hints accel (k := 0) (.ofCtx #[]) Scope.empty [] e₁
-    let w₂ ← translateWith leanElim F table lps hints accel (k := 0) (.ofCtx #[]) Scope.empty [] e₂
+    let w₁ ← translateWith F table lps (k := 0) Scope.empty [] e₁
+    let w₂ ← translateWith F table lps (k := 0) Scope.empty [] e₂
     pure (w₁, w₂)).run' {}
 
-def buildFrom {n : Nat} (G : FCtx) (ρ : Scope n) :
+def buildFrom {n : Nat} (ρ : Scope n) :
     (rev : List Export.Expr) →
     EIO Failure {ts : Array FExpr // ts.size = rev.length ∧
       ∀ j (hj : j < ts.size), WFSpec F lps.length (n + j) 0 ts[j]}
   | [] => pure ⟨#[], rfl, fun j hj => absurd hj (by simp)⟩
   | t :: rest => do
-    let ⟨Δ, hsize, hΔ⟩ ← buildFrom G ρ rest
-    let ⟨t', ht'⟩ ← translate leanElim F table lps hints accel (n := n + rest.length) (G ++ Δ)
+    let ⟨Δ, hsize, hΔ⟩ ← buildFrom ρ rest
+    let ⟨t', ht'⟩ ← translate F table lps (n := n + rest.length)
       (ρ.pushN rest.length) t
     pure ⟨Δ.push t', by simp [hsize], teleWF_push F hΔ (hsize ▸ ht')⟩
 
 def preRecField {nsorts : Nat} (nparams : Nat) (sd : Fin nsorts → Frontend.SortData nsorts)
-    (shape : Frontend.CtorShape nsorts) (G : FCtx) (rf : Frontend.RecField nsorts) :
+    (shape : Frontend.CtorShape nsorts) (rf : Frontend.RecField nsorts) :
     EIO Failure {ffd : FRecField // ffd.indices.size = (sd rf.target).indicesRev.length ∧
       RecFieldWF F (Frontend.indSigOf lps.length nparams nsorts sd) shape.ords.length
         rf.bindersRev.length rf.target ffd} := do
   let n := nparams + shape.ords.length
   let ρ := Frontend.fieldScope shape.order nparams rf.leanPos n
-  let ⟨tele, hsize, ht⟩ ← buildFrom leanElim F table lps hints accel G ρ rf.bindersRev
+  let ⟨tele, hsize, ht⟩ ← buildFrom F table lps ρ rf.bindersRev
   let is ← rf.indices.mapM fun i =>
-    translate leanElim F table lps hints accel (G ++ tele) (ρ.pushN rf.bindersRev.length) i
+    translate F table lps (ρ.pushN rf.bindersRev.length) i
   let ⟨his⟩ ← guardProofOr (is.length = (sd rf.target).indicesRev.length) (Failure.reject .arity)
   have hidx : ArrWF F lps.length (n + rf.bindersRev.length) 0 (is.map Subtype.val).toArray :=
     fun i => mem_witnessed F (List.getElem_mem (by simpa using i.isLt))
@@ -646,16 +487,16 @@ def preRecField {nsorts : Nat} (nparams : Nat) (sd : Fin nsorts → Frontend.Sor
     have ⟨xs, hx⟩ := hidx.choose hi hE
     ⟨⟨Δ, xs⟩, hΔ, hi, hx⟩⟩
 
-def ordinaryFields {nsorts : Nat} (nparams : Nat) (params : Array FExpr)
+def ordinaryFields {nsorts : Nat} (nparams : Nat)
     (shape : Frontend.CtorShape nsorts) :
     (count : Nat) → count ≤ shape.ords.length →
     EIO Failure {ts : Array FExpr // ts.size = count ∧
       ∀ j (hj : j < ts.size), WFSpec F lps.length (nparams + j) 0 ts[j]}
   | 0 => fun _ => pure ⟨#[], rfl, fun j hj => absurd hj (by simp)⟩
   | count + 1 => fun h => do
-    let ⟨Δ, hsize, hΔ⟩ ← ordinaryFields nparams params shape count (by omega)
+    let ⟨Δ, hsize, hΔ⟩ ← ordinaryFields nparams shape count (by omega)
     let field := shape.ords[count]
-    let ⟨t, ht⟩ ← translate leanElim F table lps hints accel (n := nparams + count) (params ++ Δ)
+    let ⟨t, ht⟩ ← translate F table lps (n := nparams + count)
       (Frontend.fieldScope shape.order nparams field.leanPos (nparams + count)) field.type
     pure ⟨Δ.push t, by simp [hsize], teleWF_push F hΔ (hsize ▸ ht)⟩
 
@@ -665,14 +506,13 @@ def preCtorOf {nsorts : Nat} (nparams : Nat) (params : FCtx)
     EIO Failure (CheckM F lps.length {ctor : FCtor // ctor.Shape ι s c ∧ CtorWF F ι s c ctor}) := do
   let ι := Frontend.indSigOf lps.length nparams nsorts sd
   let shape := (sd s).shapes[c]
-  let ⟨fields, hsize, hfields⟩ ← ordinaryFields leanElim F table lps hints accel nparams params shape
+  let ⟨fields, hsize, hfields⟩ ← ordinaryFields F table lps nparams shape
     shape.ords.length le_rfl
-  let G := params ++ fields
   let recs ← Fin.mapM fun r : Fin shape.recs.length =>
-    preRecField leanElim F table lps hints accel nparams sd shape G shape.recs[r]
+    preRecField F table lps nparams sd shape shape.recs[r]
   let ρ := Frontend.fieldScope shape.order nparams shape.order.size
     (nparams + shape.ords.length)
-  let tis ← shape.resultIndices.mapM (translate leanElim F table lps hints accel G ρ)
+  let tis ← shape.resultIndices.mapM (translate F table lps ρ)
   let ⟨his⟩ ← guardProofOr (tis.length = (sd s).indicesRev.length) (Failure.reject .arity)
   have hidx : ArrWF F lps.length (nparams + shape.ords.length) 0 (tis.map Subtype.val).toArray :=
     fun i => mem_witnessed F (List.getElem_mem (by simpa using i.isLt))
@@ -716,12 +556,12 @@ def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constr
   if ∃ s, ¬(rawLevels s).val ≈ (rawLevels ⟨0, hpos⟩).val then throw (.reject .shape)
   let nparams := paramBindersRev.length
   let ι := Frontend.indSigOf lps.length nparams types.length sd
-  let ⟨params, hparamsSize, hparamsWF⟩ ← buildFrom leanElim F table lps hints accel #[] Scope.empty
+  let ⟨params, hparamsSize, hparamsWF⟩ ← buildFrom F table lps Scope.empty
     paramBindersRev
   let indices ← Fin.mapM fun s : Fin types.length =>
-    buildFrom leanElim F table lps hints accel params (Scope.id nparams) (sd s).indicesRev
+    buildFrom F table lps (Scope.id nparams) (sd s).indicesRev
   let pre ← Fin.mapM fun s : Fin types.length =>
-    Fin.mapM (preCtorOf leanElim F table lps hints accel nparams params sd s)
+    Fin.mapM (preCtorOf F table lps hints accel nparams params sd s)
   let finish : CheckM F ι.nlevels {I : FBlock ι // InductiveWF F ι I} := do
     let cs ← Fin.mapM fun s => Fin.mapM (pre s)
     let block : FInductive := {

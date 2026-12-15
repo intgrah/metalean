@@ -52,10 +52,6 @@ theorem map (h : I.IsStructure s c) (pre : ζ₁ ⟶ ζ₂) :
   no_recursive := h.no_recursive
   largeElim := (I.largeElim_map pre).mpr h.largeElim
 
-theorem recAllowed (h : I.IsStructure s c) (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ) :
-    I.RecAllowed ls l :=
-  h.largeElim.recAllowed ls l
-
 def indices (h : I.IsStructure s c) {α : Sort _} : Fin (ι.nindices s) → α :=
   h.no_indices.elim
 
@@ -266,19 +262,6 @@ theorem projection_instL :
   · funext f
     exact h.projTerm_instL ls' η ls ps f maj
   · exact funext h.no_recursive.elim
-
-theorem ordinaryLevel_eq_zero_of_eval_zero
-    {ν : Param ℓ → Nat} {c : Fin (ι.nctors s)} (h : I.IsStructure s c) (ls : Fin ι.nlevels → Level ℓ)
-    (hzero : I.level{ls}.eval ν = 0) (f : Fin (ι.ctors s c).nfields) :
-    ((I.ctors s c).ordinary f).level = .zero := by
-  rcases h.largeElim with hsub | hlevel
-  · rcases (hsub.eligible s c).ordinary f with hu | ⟨i, _⟩
-    · exact hu
-    · exact h.no_indices.elim i
-  · have hpositive : 1 ≤ I.level{ls}.eval ν := by
-      rw [Level.eval_inst]
-      exact hlevel fun p => (ls p).eval ν
-    omega
 
 end IsStructure
 

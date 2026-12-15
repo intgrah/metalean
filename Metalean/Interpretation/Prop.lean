@@ -20,7 +20,6 @@ def restrict (E : Env ζ) (r : V ζ ℓ n →𝒄 V ζ ℓ n) : Layer ζ ℓ n (
   | .pi A B d f => pi A B d fun t => r.comp (f t)
   | .ind η s ls ps is g =>
     if (E.get η).block.level{ls}.rel then ⊥ else pack (.ind η s ls ps is g)
-  | .quot η u α p => if u.rel then ⊥ else pack (.quot η u α p)
   | _ => ⊥
 
 def propStep (E : Env ζ) : (V ζ ℓ n →𝒄 V ζ ℓ n) →𝒄 V ζ ℓ n →𝒄 V ζ ℓ n :=
@@ -72,8 +71,6 @@ theorem decodeProp_unfold (E : Env ζ) (v : V ζ ℓ n) :
       exact ih _
     | ind η s ls ps is g =>
       by_cases h : (E.get η).block.level{ls} = .zero <;> simp [restrict, h]
-    | quot η u α p =>
-      by_cases h : u = .zero <;> simp [restrict, h]
     | _ => simp [restrict]
   · intro c ih v
     exact ContinuousHom.eq_ωSup (f := .ofFun fun r : V ζ ℓ n →𝒄 V ζ ℓ n => r (r v))

@@ -10,7 +10,6 @@ public import Metalean.Typing.Context
 public import Metalean.Control
 public import Metalean.Syntax.Reduction
 import Metalean.Meta.IfRfl
-import Metalean.SubjectReduction
 
 @[expose] public section
 
@@ -27,9 +26,11 @@ def iotaStep {n : Nat} {ι : IndSig} (η₁ : Head ζ (.inductive ι)) (s₁ : F
     (is : Fin (ι.nindices s₁) → Expr ζ ℓ n) :
     (maj : Expr ζ ℓ n) →
     Except Failure {e : Expr ζ ℓ n // E ⊢ .recr η₁ s₁ ls₁ l ps₁ ms mins is maj ⤳ e}
-  | .ctor η₂ s₂ _ _ _ _ _ => do
+  | .ctor η₂ s₂ _ ls₂ ps₂ _ _ => do
     let ⟨rfl, rfl⟩ ← η₂.indDecEq? η₁
     let ⟨rfl⟩ ← guardProofOr (s₂ = s₁) (.reject .notDefEq)
+    let _ ← guardProofOr ((E.get η₂).block.level{ls₁} ≠ .zero ∨
+      ls₁ = ls₂ ∧ ∀ p, ((ps₁ p).decEq? (ps₂ p)).isOk = true) (.reject .notDefEq)
     pure ⟨_, .iota⟩
   | _ => throw (.reject .notDefEq)
 
@@ -41,55 +42,80 @@ def quotIotaStep {n : Nat} (η : Head ζ .quot) (l₁ l₂ : Level ℓ)
     pure ⟨_, .quotIota⟩
   | _ => throw (.reject .notDefEq)
 
-def quotIndIotaStep {n : Nat} (η : Head ζ .quot) (l : Level ℓ)
-    (α r β f : Expr ζ ℓ n) : (a : Expr ζ ℓ n) →
-    Except Failure {e : Expr ζ ℓ n // E ⊢ .quotInd η l α r β f a ⤳ e}
-  | .quotMk η' _ _ _ _ => do
-    let ⟨rfl⟩ ← guardProofOr (η' = η) (.reject .notDefEq)
-    pure ⟨_, .quotIndIota⟩
-  | _ => throw (.reject .notDefEq)
+def betaStep {n : Nat} (a : Expr ζ ℓ n) :
+    (f : Expr ζ ℓ n) → Option {e : Expr ζ ℓ n // E ⊢ .app f a ⤳ e}
+  | .lam _ _ => some ⟨_, .beta⟩
+  | _ => none
 
-partial def whnfCore {n : Nat} :
-    (e₁ : Expr ζ ℓ n) → Except Failure {e₂ : Expr ζ ℓ n // E ⊢ e₁ ⤳* e₂}
-  | .app f₁ a => do
-    match ← whnfCore f₁ with
-    | ⟨.lam _ e', hred₁⟩ => do
-      let ⟨e₂, hred₂⟩ ← whnfCore (e'.inst a)
-      pure ⟨e₂, (WHRedS.frame (.app a) hred₁).trans ((ReflTransGen.single .beta).trans hred₂)⟩
-    | ⟨f₂, hred₁⟩ => pure ⟨.app f₂ a, WHRedS.frame (.app a) hred₁⟩
-  | .const (kind := .def) η ls => do
-    let ⟨e₂, hred⟩ ← whnfCore (E.get η).defValue{ls}.wkClosed
-    pure ⟨e₂, (ReflTransGen.single .delta).trans hred⟩
-  | .recr η s ls l ps ms mins is maj₁ => do
-    let ⟨maj₂, hred₁⟩ ← whnfCore maj₁
-    match iotaStep E η s ls l ps ms mins is maj₂ with
-    | .ok ⟨e₂, hiota⟩ => do
-      let ⟨e₃, hred₂⟩ ← whnfCore e₂
-      pure ⟨e₃, (WHRedS.frame (.recr η s ls l ps ms mins is) hred₁).trans
-        ((ReflTransGen.single hiota).trans hred₂)⟩
-    | .error _ =>
-      pure ⟨.recr η s ls l ps ms mins is maj₂, WHRedS.frame (.recr η s ls l ps ms mins is) hred₁⟩
-  | .letE _ v e' => do
-    let ⟨e₂, hred⟩ ← whnfCore (e'.inst v)
-    pure ⟨e₂, (ReflTransGen.single .zeta).trans hred⟩
-  | .quotLift η l₁ l₂ α r β f h a₁ => do
-    let ⟨a₂, hred₁⟩ ← whnfCore a₁
-    match quotIotaStep E η l₁ l₂ α r β f h a₂ with
-    | .ok ⟨e₂, hiota⟩ => do
-      let ⟨e₃, hred₂⟩ ← whnfCore e₂
-      pure ⟨e₃, (WHRedS.frame (.quotLift η l₁ l₂ α r β f h) hred₁).trans
-        ((ReflTransGen.single hiota).trans hred₂)⟩
-    | .error _ =>
-      pure ⟨.quotLift η l₁ l₂ α r β f h a₂, WHRedS.frame (.quotLift η l₁ l₂ α r β f h) hred₁⟩
-  | .quotInd η l α r β f a₁ => do
-    let ⟨a₂, hred₁⟩ ← whnfCore a₁
-    match quotIndIotaStep E η l α r β f a₂ with
-    | .ok ⟨e₂, hiota⟩ => do
-      let ⟨e₃, hred₂⟩ ← whnfCore e₂
-      pure ⟨e₃, (WHRedS.frame (.quotInd η l α r β f) hred₁).trans
-        ((ReflTransGen.single hiota).trans hred₂)⟩
-    | .error _ =>
-      pure ⟨.quotInd η l α r β f a₂, WHRedS.frame (.quotInd η l α r β f) hred₁⟩
-  | e₁ => pure ⟨e₁, .refl⟩
+def headStep {n : Nat} :
+    (e₁ : Expr ζ ℓ n) → Option {e₂ : Expr ζ ℓ n // E ⊢ e₁ ⤳ e₂}
+  | .app f a =>
+    betaStep E a f <|> (headStep f).map fun ⟨_, h⟩ => ⟨_, .frame (K := .app a) h⟩
+  | .const (kind := .def) _ _ => some ⟨_, .delta⟩
+  | .recr η s ls l ps ms mins is maj =>
+    if l = .zero then none
+    else (iotaStep E η s ls l ps ms mins is maj).toOption <|>
+      if (E.get η).block.level{ls} = .zero then none
+      else (headStep maj).map fun ⟨_, h⟩ =>
+        ⟨_, .frame (K := .recr η s ls l ps ms mins is) h⟩
+  | .letE _ _ _ => some ⟨_, .zeta⟩
+  | .quotLift η l₁ l₂ α r β f h a =>
+    (quotIotaStep E η l₁ l₂ α r β f h a).toOption <|>
+      (headStep a).map fun ⟨_, ha⟩ => ⟨_, .frame (K := .quotLift η l₁ l₂ α r β f h) ha⟩
+  | _ => none
+
+inductive Evaluates {n : Nat} : Expr ζ ℓ n → Expr ζ ℓ n → Prop where
+  | done {e} :
+    headStep E e = none →
+    Evaluates e e
+  | step {e₁ e₂ e₃} (h : E ⊢ e₁ ⤳ e₂) :
+    headStep E e₁ = some ⟨e₂, h⟩ →
+    Evaluates e₂ e₃ →
+    Evaluates e₁ e₃
+
+def whnfCore {n : Nat} (e₁ : Expr ζ ℓ n) :
+    Option {e₂ : Expr ζ ℓ n // Evaluates E e₁ e₂} :=
+  match h : headStep E e₁ with
+  | none => some ⟨e₁, .done h⟩
+  | some e₂ => do
+    let e₃ ← whnfCore e₂.val
+    pure ⟨e₃.val, .step e₂.property h e₃.property⟩
+partial_fixpoint
+
+namespace Evaluates
+
+variable {E} {n : Nat} {e₁ e₂ e₃ : Expr ζ ℓ n}
+
+theorem red (h : Evaluates E e₁ e₂) : E ⊢ e₁ ⤳* e₂ := by
+  induction h with
+  | done => exact .refl
+  | step h _ _ ih => exact .head h ih
+
+theorem normal (h : Evaluates E e₁ e₂) : headStep E e₂ = none := by
+  induction h with
+  | done h => exact h
+  | step _ _ _ ih => exact ih
+
+theorem complete (h : Evaluates E e₁ e₂) : whnfCore E e₁ = some ⟨e₂, h⟩ := by
+  induction h with
+  | done he =>
+    rw [whnfCore]
+    split
+    · rfl
+    · rename_i h
+      cases he.symm.trans h
+  | step _ he _ ih =>
+    rw [whnfCore]
+    split
+    · rename_i h
+      cases he.symm.trans h
+    · rename_i e h
+      obtain rfl := Option.some.inj (h.symm.trans he)
+      simp [ih]
+
+theorem unique (h₁ : Evaluates E e₁ e₂) (h₂ : Evaluates E e₁ e₃) : e₂ = e₃ :=
+  congrArg Subtype.val (Option.some.inj (h₁.complete.symm.trans h₂.complete))
+
+end Evaluates
 
 end Metalean.Checker.Slow

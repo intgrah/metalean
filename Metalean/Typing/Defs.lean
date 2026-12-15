@@ -77,7 +77,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ .ctor η s c ls ps₁ fds₁ recFds₁ ≡ .ctor η s c ls ps₂ fds₂ recFds₂ :
     .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁)
 
-  (E.get η).block.RecAllowed ls l
+  (E.get η).block.RecAllowed l
   ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
   ∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s : (E.get η).block.motiveType η ls ps₁ l s
   ∀ s c, E[Γ] ⊢ mins₁ s c ≡ mins₂ s c : (E.get η).block.caseFnType η ls ps₁ ms₁ s c
@@ -156,7 +156,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   ──────────────────── proofIrrel {n} {Γ : Ctx ζ ℓ 0 n} {p h₁ h₂}
   E[Γ] ⊢ h₁ ≡ h₂ : p
 
-  (E.get η).block.RecAllowed ls u
+  (E.get η).block.LargeElim
   ∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p
   ∀ s, E[Γ] ⊢ ms s : (E.get η).block.motiveType η ls ps u s
   ∀ s c, E[Γ] ⊢ mins s c : (E.get η).block.caseFnType η ls ps ms s c
@@ -178,7 +178,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ α₁ ≡ α₂ : .sort l
   E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
   ──────────────────── quotDF {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot} {l α₁ α₂ r₁ r₂}
-  E[Γ] ⊢ .quot η l α₁ r₁ ≡ .quot η l α₂ r₂ : .sort l
+  E[Γ] ⊢ .quot η l α₁ r₁ ≡ .quot η l α₂ r₂ : .sort (.max .one l)
 
   E[Γ] ⊢ α₁ ≡ α₂ : .sort l
   E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
@@ -341,7 +341,7 @@ structure FieldWF (Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfields))
 
 structure RecFieldWF (Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfields))
     {arity : Nat} (fd : RecField ζ ι nfields arity s) : Prop where
-  tele : TeleWF E I.LevelOK Γ fd.tele
+  tele : TeleWF E (fun l => Level.imax l I.level ≤ I.level) Γ fd.tele
   indices :
     I.IdxWF E (Γ ++ fd.tele) s Level.param (fun p => .var ⟨p.val, by omega⟩) fd.indices
 

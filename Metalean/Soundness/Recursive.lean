@@ -62,7 +62,7 @@ theorem motive_agrees (hE : EnvWF E) (hw : E[Γ] ⊢ ok) (e : E[Δ] ⊢ σ ≡ �
   exact k
 
 variable (hE : EnvWF E) (hw : E[Γ] ⊢ ok) (e : E[Δ] ⊢ σ ≡ τ ⊣ Γ)
-    (hal : (E.get η).block.RecAllowed ls l)
+    (hal : (E.get η).block.RecAllowed l)
     (hp : ∀ i, E[Γ] ⊢ ps i : (E.get η).block.paramType ls ps i)
     (hm : ∀ i, E[Γ] ⊢ ms i : (E.get η).block.motiveType η ls ps l i)
     (hc : ∀ i k, E[Γ] ⊢ cs i k : (E.get η).block.caseFnType η ls ps ms i k)

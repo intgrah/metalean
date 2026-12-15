@@ -46,7 +46,7 @@ def checkRecField (hE : EnvWF E) (I : Inductive ζ ι) {s : Fin ι.nsorts}
     (hΓo : E[I.params ++ ctor.ordinaryTele] ⊢ ok) (f : Fin csig.nrecFields) :
     Except Failure (PLift (RecFieldWF E I (I.params ++ ctor.ordinaryTele) (ctor.recursive f))) := do
   let fd := ctor.recursive f
-  let ⟨htele⟩ ← checkTele (P := I.LevelOK) hE hΓo fd.tele
+  let ⟨htele⟩ ← checkTele (P := fun l => Level.imax l I.level ≤ I.level) hE hΓo fd.tele
   let ⟨hΓt⟩ ← checkCtx hE hΓo fd.tele
   let ⟨hidx⟩ ← checkIdx hE I hΓt (csig.recursiveTarget f) Level.param
     (fun param => .var ⟨param.val, param.isLt.trans_le
@@ -75,10 +75,10 @@ def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
   let ordinary ← Fin.mapM fun s => Fin.mapM fun c => Fin.mapM fun f => do
     let ⟨hΓf⟩ ← checkCtx hE hΓp ((pre.ctors s c).ordinaryTeleAux f.val (Nat.le_of_lt f.isLt))
     let ⟨l, ht⟩ ← checkIsType hE hΓf ((pre.ctors s c).ordinary f)
-    let ⟨hOK⟩ ← guardProofOr (Level.imax l pre.level ≤ pre.level) (.reject .fieldLevel)
+    let ⟨hOK⟩ ← guardProofOr (pre.level = .zero ∨ l ≤ pre.level) (.reject .fieldLevel)
     pure (⟨l, ht, hOK⟩ : {l : Level ι.nlevels //
       (E[pre.params ++ (pre.ctors s c).ordinaryTeleAux f.val (Nat.le_of_lt f.isLt)] ⊢
-        (pre.ctors s c).ordinary f : .sort l) ∧ Level.imax l pre.level ≤ pre.level})
+        (pre.ctors s c).ordinary f : .sort l) ∧ (pre.level = .zero ∨ l ≤ pre.level)})
   let I := pre.withLevels fun s c f => (ordinary s c f).val
   let ⟨hindices⟩ ← Fin.sequenceM fun s =>
     checkTele (P := fun _ => True) hE hΓp (I.indices s)

@@ -17,7 +17,7 @@ namespace Metalean.Defeq
 variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat}
 
 set_option hygiene false in
-notation:65 E "[" Γ "]" " ⊢ᵍ " e:51 " : " t:lead => Metalean.Defeq.Generation E Γ e t
+notation:65 E "[" Γ "]" " ⊢ᵍ " e:51 " : " t:lead => Generation E Γ e t
 
 judgement Generation (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
@@ -56,7 +56,7 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ᵍ .ctor η s c ls ps₂ fds₂ recFds₂ : t
 
   E[Γ] ⊢ t ≡ Inductive.motiveResult (ms₁ s) is₁ maj₁ typ
-  (E.get η).block.RecAllowed ls l
+  (E.get η).block.RecAllowed l
   ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
   ∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s : (E.get η).block.motiveType η ls ps₁ l s
   ∀ s c, E[Γ] ⊢ mins₁ s c ≡ mins₂ s c : (E.get η).block.caseFnType η ls ps₁ ms₁ s c
@@ -69,7 +69,7 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
     {mins₂ is₁ is₂ maj₁ maj₂ t}
   E[Γ] ⊢ᵍ .recr η s ls l ps₂ ms₂ mins₂ is₂ maj₂ : t
 
-  E[Γ] ⊢ t ≡ .sort l typ
+  E[Γ] ⊢ t ≡ .sort (.max .one l) typ
   E[Γ] ⊢ α : .sort l
   E[Γ] ⊢ r : Quot.relType α
   ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot} {l α r t}
@@ -278,7 +278,7 @@ end Inductive
 
 theorem quot_inv :
     E[Γ] ⊢ .quot η l α r : t →
-    E[Γ] ⊢ t ≡ .sort l typ := by
+    E[Γ] ⊢ t ≡ .sort (.max .one l) typ := by
   intro h
   cases h.generation with
   | quot ht => exact ht
@@ -372,20 +372,21 @@ theorem quotMk_typed :
   exact ⟨hα.right, (TypeEq.ofDefEq (Quot.relType_congr hα)).conv hr.right,
     (TypeEq.ofDefEq hα).conv ha.right⟩
 
-theorem quotLift_typed :
+theorem quotLift_typed (hEq : (E.get (E.get η).eqHead).block = Eq.block) :
     E[Γ] ⊢ .quotLift η l₁ l₂ α r β f h a : t →
     E[Γ] ⊢ α : .sort l₁ ∧
     E[Γ] ⊢ r : Quot.relType α ∧
     E[Γ] ⊢ β : .sort l₂ ∧
     E[Γ] ⊢ f : .forallE α β.wk ∧
-    (∃ t₁, E[Γ] ⊢ h : t₁) ∧
+    E[Γ] ⊢ h : Quot.compatType (E.get η).eqHead l₂ α r β f ∧
     E[Γ] ⊢ a : .quot η l₁ α r := by
   intro hq
   have .quotLift (α₁ := α₁) _ hα hr hβ hf hh ha := hq.generation
   have hβ₁ : E[Γ.snoc α₁] ⊢ _ ≡ β.wk : .sort l₂ := hβ.wk α₁
   have hβ₂ : E[Γ.snoc α] ⊢ _ ≡ β.wk : .sort l₂ := hβ.wk α
   exact ⟨hα.right, (TypeEq.ofDefEq (Quot.relType_congr hα)).conv hr.right, hβ.right,
-    (TypeEq.ofDefEq (.forallEDF hα hβ₁ hβ₂)).conv hf.right, ⟨_, hh.right⟩,
+    (TypeEq.ofDefEq (.forallEDF hα hβ₁ hβ₂)).conv hf.right,
+    .defeqDF (Quot.compatType_congr hEq hα hr hβ hf) hh.right,
     (TypeEq.ofDefEq (.quotDF hα hr)).conv ha.right⟩
 
 theorem quotInd_typed :
@@ -393,13 +394,14 @@ theorem quotInd_typed :
     E[Γ] ⊢ α : .sort l ∧
     E[Γ] ⊢ r : Quot.relType α ∧
     E[Γ] ⊢ β : Quot.motiveType η l α r ∧
-    (∃ t₁, E[Γ] ⊢ f : t₁) ∧
+    E[Γ] ⊢ f : Quot.minorType η l α r β ∧
     E[Γ] ⊢ a : .quot η l α r := by
   intro hq
   have .quotInd _ hα hr hβ hf ha _ := hq.generation
   have hquot := Defeq.quotDF (η := η) hα hr
   exact ⟨hα.right, (TypeEq.ofDefEq (Quot.relType_congr hα)).conv hr.right,
-    (TypeEq.ofDefEq (.forallEDF hquot .sortDF .sortDF)).conv hβ.right, ⟨_, hf.right⟩,
+    (TypeEq.ofDefEq (.forallEDF hquot .sortDF .sortDF)).conv hβ.right,
+    .defeqDF (Quot.minorType_congr hα hr hβ) hf.right,
     (TypeEq.ofDefEq hquot).conv ha.right⟩
 
 end QuotTyped

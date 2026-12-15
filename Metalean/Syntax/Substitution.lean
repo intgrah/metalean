@@ -415,6 +415,14 @@ theorem Ctor.fieldTele_subst
         (fieldSubst.comp σ) (r.subst σ) := by
   simp! [iotaIH]
 
+theorem CtorSig.fieldSubst_eq {ι : IndSig}
+    (csig : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m) :
+    (fun v => (Subst.liftN ps csig.nfields v).wkN csig.nrecFields) =
+      Fin.append (csig.fieldParams ps) csig.fieldOrdinary := by
+  rw [Subst.liftN_eq_append, csig.targetSubst_fields]
+  funext v
+  exact Expr.wkN_eq_rename _ _
+
 @[simp] theorem CtorSig.fieldParams_subst {ι : IndSig}
     (csig : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m)
     (σ : Subst ζ ℓ m n) (i : Fin ι.nparams) :

@@ -55,7 +55,6 @@ inductive Change (F : FEnv) where
   | add (a : Addition F)
 
 structure FState where
-  leanElim : Bool
   F : FEnv
   hints : PArray Export.Hints
   accel : Registry F
@@ -65,8 +64,7 @@ structure FState where
   /-- Soundness of the typechecker -/
   denotes : (∀ o ∈ pending, o.P) → ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E
 
-def FState.initial (leanElim : Bool) : FState where
-  leanElim
+def FState.initial : FState where
   F := ∅
   hints := ∅
   accel := {}
@@ -85,11 +83,11 @@ theorem FEnv.denotes_push {F : FEnv} {fe : FEntry}
     ⟨_, E.snoc entry, hE.snoc hwf', .snoc hF hden⟩
 
 def FState.apply : (st : FState) → Change st.F → FState
-  | ⟨leanElim, F, hints, accel, table, definitions, pending, denotes⟩, .bind name b =>
-    ⟨leanElim, F, hints, accel, table.insert name b, definitions, pending, denotes⟩
-  | ⟨leanElim, F, hints, accel, table, definitions, pending, denotes⟩,
+  | ⟨F, hints, accel, table, definitions, pending, denotes⟩, .bind name b =>
+    ⟨F, hints, accel, table.insert name b, definitions, pending, denotes⟩
+  | ⟨F, hints, accel, table, definitions, pending, denotes⟩,
     .add ⟨bindings, definition, fe, hint, hex, wf⟩ =>
-    { leanElim
+    {
       F := F.push fe
       hints := hints.push hint
       accel := accel.push fe
@@ -123,7 +121,7 @@ def FState.checkFresh (st : FState) (names : List Name) : Except Failure Unit :=
 def stepAxiom (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl) :
     EIO Failure (Change st.F) := do
   checkLevelParams c.levelParams
-  let ⟨ft, ht⟩ ← translateClosed st.leanElim st.F st.table c.levelParams st.hints st.accel c.type
+  let ⟨ft, ht⟩ ← translateClosed st.F st.table c.levelParams c.type
   st.checkFresh [c.name]
   let wf ← later ds d (checkAxiom st.F st.hints st.accel c.levelParams.length ft).eval
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.axiom ht, wf⟩)
@@ -132,29 +130,20 @@ def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : Export.Cons
     (value : Export.Expr) (hints : Export.Hints) : EIO Failure (Change st.F) := do
   checkLevelParams c.levelParams
   let (⟨ft, ht⟩, ⟨v, hv⟩) ←
-    translateClosedPair st.leanElim st.F st.table c.levelParams st.hints st.accel c.type value
+    translateClosedPair st.F st.table c.levelParams c.type value
   st.checkFresh [c.name]
   let wf ← later ds d (checkDef st.F st.hints st.accel c.levelParams.length ft v).eval
   pure (.add ⟨[(c.name, .const st.F.size)], some (c.name, c.levelParams, value), _, hints,
     EntryWF.def ht hv, wf⟩)
 
 def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl)
-    (value : Export.Expr) : EIO Failure (Change st.F) := do
+    (value : Export.Expr) (requireProp : Bool) : EIO Failure (Change st.F) := do
   checkLevelParams c.levelParams
   let (⟨ft, ht⟩, v) ←
-    translateClosedPair st.leanElim st.F st.table c.levelParams st.hints st.accel c.type value
+    translateClosedPair st.F st.table c.levelParams c.type value
   st.checkFresh [c.name]
-  let wf ← later ds d (checkOpaque st.F st.hints st.accel c.levelParams.length ft v).eval
+  let wf ← later ds d (checkOpaque st.F st.hints st.accel c.levelParams.length ft v requireProp).eval
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.opaque ht, wf⟩)
-
-def stepTheorem (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl)
-    (value : Export.Expr) : EIO Failure (Change st.F) := do
-  checkLevelParams c.levelParams
-  let (⟨ft, ht⟩, ⟨v, hv⟩) ←
-    translateClosedPair st.leanElim st.F st.table c.levelParams st.hints st.accel c.type value
-  st.checkFresh [c.name]
-  let wf ← later ds d (checkTheorem st.F st.hints st.accel c.levelParams.length ft v).eval
-  pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.def ht hv, wf⟩)
 
 def stepQuot (st : FState) (c : Export.ConstantDecl) :
     Export.QuotKind → EIO Failure (Change st.F)
@@ -171,7 +160,7 @@ def stepQuot (st : FState) (c : Export.ConstantDecl) :
 def stepInductive (st : FState) (ds : Declarations) (d : Declaration)
     (types : List Export.InductiveType) (ctors : List Export.Constructor) (recNames : List Name) :
     EIO Failure (Change st.F) := do
-  let result ← tryCatch (analyzeBlock st.leanElim st.F st.table st.hints st.accel
+  let result ← tryCatch (analyzeBlock st.F st.table st.hints st.accel
     types ctors recNames st.definitions) (throw ∘ Frontend.blockFailure types)
   let bindings := result.bindings
   st.checkFresh (bindings.map (·.1))
@@ -186,9 +175,9 @@ def change (st : FState) (ds : Declarations) (d : Declaration) : EIO Failure (Ch
   | .def c value safety hints =>
     if safety != .safe then throw (.decline .unsafe)
     else stepDef st ds d c value hints
-  | .theorem c value => stepTheorem st ds d c value
+  | .theorem c value => stepOpaque st ds d c value true
   | .opaque c value isUnsafe =>
-    if isUnsafe then throw (.decline .unsafe) else stepOpaque st ds d c value
+    if isUnsafe then throw (.decline .unsafe) else stepOpaque st ds d c value false
   | .quot c kind => stepQuot st c kind
   | .inductive types ctors recNames => stepInductive st ds d types ctors recNames
 
@@ -212,9 +201,9 @@ def awaitFrom (pending : Array Pending) (front : Nat) : DriverM Unit := do
   for p in pending[front:] do
     discard p.result
 
-def check (leanElim : Bool) (ds : Declarations) :
+def check (ds : Declarations) :
     DriverM {F : FEnv // ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E} := do
-  let mut st := FState.initial leanElim
+  let mut st := FState.initial
   let mut front := 0
   for d in ds do
     match ← (change st ds d).toBaseIO with

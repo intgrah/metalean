@@ -52,7 +52,7 @@ theorem case_agrees (hE : EnvWF E) (j : Block E Δ (E.get η).block)
     {fs ts : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
     {gs us : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
     {xs : Val ζ ℓ n (ι.ctors s c).nfields} (ys : Val ζ ℓ n (ι.ctors s c).nrecFields)
-    (hal : (E.get η).block.RecAllowed ls l)
+    (hal : (E.get η).block.RecAllowed l)
     (e : E[Δ] ⊢ β ≡ γ ⊣ (E.get η).block.recrTele η s ls l)
     (hf : ∀ i, E[Δ] ⊢ fs i ≡ ts i : ((E.get η).block.ctors s c).ordinaryFieldExpr ls
       (fun p => β (RecrBinder.param p).resolve) fs i)

@@ -28,7 +28,6 @@ inductive Reject where
   | notDefEq
   | recursorLevel
   | fieldLevel
-  | propProjection
   | natSize
 deriving DecidableEq, Inhabited, Repr
 

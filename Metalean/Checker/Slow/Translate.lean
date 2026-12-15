@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Jeremy Chen. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Jeremy Chen
+-/
 module
 
 public import Metalean.Checker.Slow.Permutation
@@ -36,7 +41,7 @@ def translateLevels (lps : List Name) (k : Nat) (us : List Export.Level) :
 abbrev Projector (ζ : Sigs) :=
   ∀ {ℓ n : Nat}, Ctx ζ ℓ 0 n → Name → Nat → Expr ζ ℓ n → Except Failure (Expr ζ ℓ n)
 
-variable (leanElim : Bool) (E : Env ζ) (table : Table) (lps : List Name) (project : Projector ζ)
+variable (E : Env ζ) (table : Table) (lps : List Name) (project : Projector ζ)
 
 def wrapCase {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
     (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
@@ -120,7 +125,7 @@ def translateQuot (η : Head ζ .quot) (eqHead : Head ζ (.inductive Eq.sig))
           (.var ⟨2, by omega⟩),
         .quot η u (.var ⟨0, by omega⟩) (.var ⟨1, by omega⟩)]
 
-def translateBinding (leanElim : Bool) (E : Env ζ) (lps : List Name) {n : Nat}
+def translateBinding (E : Env ζ) (lps : List Name) {n : Nat}
     (us : List Export.Level) (args : List (Expr ζ lps.length n)) :
     Binding → Except Failure (Expr ζ lps.length n)
   | .const pos => do
@@ -168,8 +173,7 @@ def translateBinding (leanElim : Bool) (E : Env ζ) (lps : List Name) {n : Nat}
     let I := (E.get η).block
     if hs : s < ι.nsorts then
       let s : Fin ι.nsorts := ⟨s, hs⟩
-      let (u, rest) ← recLevels leanElim
-        (fun _ => decide (Level.one ≤ I.level ∨ ι.nsorts = 1 ∧ I.Subsingleton)) ι.nlevels us
+      let (u, rest) ← recLevels ι.nlevels us
       let l ← translateLevel lps u
       let ls ← translateLevels lps ι.nlevels rest
       let metaOrders ← caseOrders ι orders
@@ -191,7 +195,7 @@ partial def translateWith {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n)
   | .const name us =>
     match table.get? name with
     | none => throw (.reject (.unknownName name))
-    | some binding => translateBinding leanElim E lps us args binding
+    | some binding => translateBinding E lps us args binding
   | .app fn arg => do
     let arg ← translateWith Γ ρ [] arg
     translateWith Γ ρ (arg :: args) fn
@@ -212,13 +216,13 @@ partial def translateWith {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n)
 
 def translate {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n) (e : Export.Expr) :
     Except Failure (Expr ζ lps.length n) :=
-  translateWith leanElim E table lps project Γ ρ [] e
+  translateWith E table lps project Γ ρ [] e
 
 def buildClosed : (rev : List Export.Expr) → Except Failure (Ctx ζ lps.length 0 rev.length)
   | [] => pure #t[]
   | t :: rest => do
     let Γ ← buildClosed rest
-    let t' ← translate leanElim E table lps project Γ (Scope.id rest.length) t
+    let t' ← translate E table lps project Γ (Scope.id rest.length) t
     pure (Γ.snoc t')
 
 def buildFrom {m : Nat} (base : Ctx ζ lps.length 0 m) (ρ : Scope m) :
@@ -226,7 +230,7 @@ def buildFrom {m : Nat} (base : Ctx ζ lps.length 0 m) (ρ : Scope m) :
   | [] => pure #t[]
   | t :: rest => do
     let Γ ← buildFrom base ρ rest
-    let t' ← translate leanElim E table lps project (base ++ Γ) (ρ.pushN rest.length) t
+    let t' ← translate E table lps project (base ++ Γ) (ρ.pushN rest.length) t
     pure (Γ.snoc t')
 
 def preRecField (nparams : Nat) (sd : Fin nsorts → SortData nsorts) (order : FieldOrder)
@@ -234,8 +238,8 @@ def preRecField (nparams : Nat) (sd : Fin nsorts → SortData nsorts) (order : F
     Except Failure (Metalean.RecField ζ (indSigOf lps.length nparams nsorts sd) nfields
       rf.bindersRev.length rf.target) := do
   let ρ := fieldScope order nparams rf.leanPos (nparams + nfields)
-  let telescope ← buildFrom leanElim E table lps project Γ ρ rf.bindersRev
-  let is ← rf.indices.mapM (translate leanElim E table lps project (Γ ++ telescope) (ρ.pushN rf.bindersRev.length))
+  let telescope ← buildFrom E table lps project Γ ρ rf.bindersRev
+  let is ← rf.indices.mapM (translate E table lps project (Γ ++ telescope) (ρ.pushN rf.bindersRev.length))
   pure ⟨telescope, ← tupleOf (sd rf.target).indicesRev.length is⟩
 
 def ordinaryFields (nparams : Nat) (params : Ctx ζ lps.length 0 nparams)
@@ -246,7 +250,7 @@ def ordinaryFields (nparams : Nat) (params : Ctx ζ lps.length 0 nparams)
   | count + 1 => fun h => do
     let Δ ← ordinaryFields nparams params shape count (by omega)
     let field := shape.ords[count]'(by omega)
-    let t ← translate leanElim E table lps project (params ++ Δ)
+    let t ← translate E table lps project (params ++ Δ)
       (fieldScope shape.order nparams field.leanPos (nparams + count)) field.type
     pure (Δ.snoc t)
 
@@ -254,7 +258,7 @@ def preCtorOf (nparams : Nat) (params : Ctx ζ lps.length 0 nparams)
     (sd : Fin nsorts → SortData nsorts) (s : Fin nsorts)
     (shape : CtorShape nsorts) :
     Except Failure (PreCtorDecl ζ (indSigOf lps.length nparams nsorts sd) s shape.toSig) := do
-  let fields ← ordinaryFields leanElim E table lps project nparams params shape shape.ords.length le_rfl
+  let fields ← ordinaryFields E table lps project nparams params shape shape.ords.length le_rfl
   let ordinary := fun f : Fin shape.ords.length =>
     fields.entry (p := nparams + f.val) (by omega) (by omega)
   let recursive : (r : Fin shape.recs.length) →
@@ -262,14 +266,14 @@ def preCtorOf (nparams : Nat) (params : Ctx ζ lps.length 0 nparams)
         (shape.recs[r.val]'r.isLt).bindersRev.length
         (shape.recs[r.val]'r.isLt).target ←
     Fin.mapM fun r =>
-      preRecField leanElim E table lps project nparams sd shape.order shape.ords.length (params ++ fields)
+      preRecField E table lps project nparams sd shape.order shape.ords.length (params ++ fields)
         (shape.recs[r.val]'r.isLt)
-  let tis ← shape.resultIndices.mapM (translate leanElim E table lps project (params ++ fields)
+  let tis ← shape.resultIndices.mapM (translate E table lps project (params ++ fields)
     (fieldScope shape.order nparams shape.order.size (nparams + shape.ords.length)))
   let targetIndices ← tupleOf (sd s).indicesRev.length tis
   pure { ordinary, recursive, targetIndices }
 
-def analyzeBlock (leanElim : Bool) (E : Env ζ) (table : Table) (project : Projector ζ) (types : List Export.InductiveType)
+def analyzeBlock (E : Env ζ) (table : Table) (project : Projector ζ) (types : List Export.InductiveType)
     (ctors : List Export.Constructor) (recNames : List Name) (defs : Export.Definitions := ∅) :
     Except Failure (BlockResult (PreInductive ζ)) := do
   let ⟨hpos, paramBindersRev, sd⟩ ← shapeBlock types ctors recNames defs
@@ -277,12 +281,12 @@ def analyzeBlock (leanElim : Bool) (E : Env ζ) (table : Table) (project : Proje
   let levels ← Fin.mapM fun s : Fin types.length => translateLevel lps (sd s).level
   let level := levels ⟨0, hpos⟩
   if ∃ s, levels s ≠ level then throw (.reject .shape)
-  let params ← buildClosed leanElim E table lps project paramBindersRev
+  let params ← buildClosed E table lps project paramBindersRev
   let indices ← Fin.mapM fun s : Fin types.length =>
-    buildFrom leanElim E table lps project params (Scope.id paramBindersRev.length) (sd s).indicesRev
+    buildFrom E table lps project params (Scope.id paramBindersRev.length) (sd s).indicesRev
   let preCtors ← Fin.mapM fun s : Fin types.length =>
     Fin.mapM fun c : Fin (sd s).shapes.length =>
-      preCtorOf leanElim E table lps project paramBindersRev.length params sd s ((sd s).shapes[c.val]'c.isLt)
+      preCtorOf E table lps project paramBindersRev.length params sd s ((sd s).shapes[c.val]'c.isLt)
   pure {
     ι := indSigOf lps.length paramBindersRev.length types.length sd
     pre := { params, indices, level, ctors := preCtors }

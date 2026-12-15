@@ -555,22 +555,6 @@ def applyBound (η : Expr ζ ℓ n) : (k : Nat) → Expr ζ ℓ (n + k)
       rw [applyBound, map, map_wk, ih, applyBound]
       rfl
 
-def isVar : Expr ζ ℓ n → Option Nat
-  | .var v => some v.val
-  | _ => none
-
-theorem eq_var_of_isVar (e : Expr ζ ℓ n) (v : Fin n)
-    (h : e.isVar = some v.val) :
-    e = .var v := by
-  cases e <;> simp! at h
-  rename_i actual
-  congr 1
-  exact Fin.ext h
-
-@[simp] theorem isVar_map (pre : ζ₁ ⟶ ζ₂) (e : Expr ζ₁ ℓ n) :
-    (e.map pre).isVar = e.isVar := by
-  cases e <;> rfl
-
 @[simp] theorem instL_rename (ls : Param ℓ → Level ℓ') (ρ : Ren m n)
     (e : Expr ζ ℓ m) :
     (e.rename ρ){ls} = e{ls}.rename ρ := by

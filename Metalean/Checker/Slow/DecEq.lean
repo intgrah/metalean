@@ -126,6 +126,27 @@ def Expr.decEq? {n : Nat} : (e₁ e₂ : Expr ζ ℓ n) → Except Failure (PLif
     pure ⟨rfl⟩
   | _, _ => throw (.reject .notDefEq)
 
+@[simp] theorem Head.decEq?_self {sig : Sig} (η : Head ζ sig) :
+    η.decEq? η = pure ⟨rfl, HEq.rfl⟩ := by
+  induction η <;> simp [Head.decEq?, *]
+
+@[simp] theorem Head.indDecEq?_self {ι : IndSig} (η : Head ζ (.inductive ι)) :
+    η.indDecEq? η = pure ⟨rfl, HEq.rfl⟩ := by
+  simp [Head.indDecEq?, guardProofOr]
+
+@[simp] theorem Expr.decEq?_self {n : Nat} (e : Expr ζ ℓ n) : e.decEq? e = pure ⟨rfl⟩ := by
+  induction e <;> simp [Expr.decEq?, guardProofOr, *]
+
+@[simp] theorem Expr.decEq?_isOk {n : Nat} (a b : Expr ζ ℓ n) :
+    (a.decEq? b).isOk = true ↔ a = b := by
+  constructor
+  · cases a.decEq? b with
+    | «ok» h => exact fun _ => h.down
+    | error => exact fun h => nomatch h
+  · rintro rfl
+    rw [Expr.decEq?_self]
+    rfl
+
 def Ctx.decEq? {a b : Nat} : (Δ₁ Δ₂ : Ctx ζ ℓ a b) → Except Failure (PLift (Δ₁ = Δ₂))
   | .nil, .nil => pure ⟨rfl⟩
   | .snoc Δ₁ t₁, .snoc Δ₂ t₂ => do

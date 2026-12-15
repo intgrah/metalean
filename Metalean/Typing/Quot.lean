@@ -40,26 +40,29 @@ theorem Quot.motiveType_isType :
     E[Γ] ⊢ Quot.motiveType η l α r typ :=
   fun hα hr => ⟨_, .forallEDF (.quotDF hα hr) .sortDF .sortDF⟩
 
-theorem Quot.minorType_isType :
-    E[Γ] ⊢ α : .sort l →
-    E[Γ] ⊢ r : Quot.relType α →
-    E[Γ] ⊢ β : Quot.motiveType η l α r →
-    E[Γ] ⊢ Quot.minorType η l α r β typ := by
+theorem Quot.minorType_congr {α' r' β' : Expr ζ ℓ n} :
+    E[Γ] ⊢ α ≡ α' : .sort l →
+    E[Γ] ⊢ r ≡ r' : Quot.relType α →
+    E[Γ] ⊢ β ≡ β' : Quot.motiveType η l α r →
+    E[Γ] ⊢ Quot.minorType η l α r β ≡ Quot.minorType η l α' r' β' : .prop := by
   intro hα hr hβ
-  have hαwk : E[Γ.snoc α] ⊢ α.wk : .sort l := hα.wk α
-  have hrwk : E[Γ.snoc α] ⊢ r.wk : Quot.relType α.wk := by
+  have hαwk : E[Γ.snoc α] ⊢ α.wk ≡ α'.wk : .sort l := hα.wk α
+  have hrwk : E[Γ.snoc α] ⊢ r.wk ≡ r'.wk : Quot.relType α.wk := by
     simpa [Expr.wk, Quot.relType] using hr.wk α
   have hvar : E[Γ.snoc α] ⊢ .var (Fin.last n) : α.wk := by
-    have := Defeq.var (Γ := Γ.snoc α) (v := Fin.last n) (by rw [Ctx.get_last]; exact hαwk)
+    have := Defeq.var (Γ := Γ.snoc α) (v := Fin.last n) (by rw [Ctx.get_last]; exact hαwk.left)
     rwa [Ctx.get_last] at this
-  have hquotwk : E[Γ.snoc α] ⊢ .quot η l α.wk r.wk : .sort l := .quotDF hαwk hrwk
-  have hmk : E[Γ.snoc α] ⊢ Quot.minorQuotMk η l α r : .quot η l α.wk r.wk :=
+  have hquotwk := Defeq.quotDF (η := η) hαwk.left hrwk.left
+  have hmk : E[Γ.snoc α] ⊢ Quot.minorQuotMk η l α r ≡ Quot.minorQuotMk η l α' r' :
+      .quot η l α.wk r.wk :=
     .quotMkDF hαwk hrwk hvar
-  have hβwk : E[Γ.snoc α] ⊢ β.wk : .forallE (.quot η l α.wk r.wk) .prop := by
+  have hβwk : E[Γ.snoc α] ⊢ β.wk ≡ β'.wk : .forallE (.quot η l α.wk r.wk) .prop := by
     simpa [Quot.motiveType, Expr.wk] using hβ.wk α
-  have happ : E[Γ.snoc α] ⊢ .app β.wk (Quot.minorQuotMk η l α r) : .prop :=
+  have happ : E[Γ.snoc α] ⊢ .app β.wk (Quot.minorQuotMk η l α r) ≡
+      .app β'.wk (Quot.minorQuotMk η l α' r') : .prop :=
     .appDF (t' := .prop) hquotwk .sortDF hβwk hmk .sortDF
-  exact ⟨_, .forallEDF hα happ happ⟩
+  simpa [Level.imax_zero, Expr.prop, Quot.minorType] using
+    Defeq.forallEDF hα happ (hα.snocConv happ)
 
 theorem Quot.eqApp_congr {ηeq : Head ζ (.inductive Eq.sig)}
     (hEq : (E.get ηeq).block = Eq.block) {l : Level ℓ} {α α' e₁ e₂ e₁' e₂' : Expr ζ ℓ n} :

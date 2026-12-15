@@ -112,7 +112,7 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
           eval_eq E Δ (.ind ..), evaluate, project_unfold, next, inductiveCode, unpack_pack,
           reflect, ite_eq_right hl]
   | @recrDF _ Γ _ η s ls l _ _ _ _ _ _ _ _ _ _ hal _ _ _ _ _ _ ip im ic ii ia it =>
-    have hal := (Inductive.recAllowed_map _ pre.sigs _ _).mpr hal
+    have hal := (Inductive.recAllowed_map _ pre.sigs _).mpr hal
     rw [← dsimp% (Entry.blockNatTrans _).naturality_apply, ← Env.get_map pre] at hal ip im ic ii
     have h := Defeq.recrDF hal (fun i => (ip i).eq) (fun i => (im i).eq)
       (fun i k => (ic i k).eq) (fun i => (ii i).eq) ia.eq it.eq
@@ -144,7 +144,7 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
     exact .etaStruct hE (blocks η) hs ip ia ir.eq
   | proofIrrel _ _ _ ip ia ib => exact .proofIrrel ip ia ib
   | @iota _ _ _ η s c ls l _ _ _ _ _ hal _ _ _ _ _ _ _ _ ip im ic jf jg it ia ib =>
-    have al := (Inductive.recAllowed_map _ pre.sigs _ _).mpr hal
+    have al := (Inductive.largeElim_map _ pre.sigs).mpr hal
     rw [← dsimp% (Entry.blockNatTrans _).naturality_apply, ← Env.get_map pre]
       at al ip im ic it ia ib
     rw [show ((E₀.get η).block.ctors s c).map pre.sigs =
@@ -161,31 +161,27 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
       simp only [quotName, Expr.quot.injEq, true_and] at e
       rw [e.1, e.2]
     · intro σ ρ w e
-      subst u
-      rw [eval_eq E Δ (.quot ..), evaluate, decodeProp_unfold, unpack_pack, restrict]
-      simp
+      have h := congrArg (Level.eval fun _ => 0) e
+      simp at h
   | quotMkDF _ _ _ iα ir ia =>
     have hα := iα.eq
     have hr := ir.eq
     have ha := ia.eq
     refine ⟨.quotMkDF hα hr ha, fun w => ?_, fun w => ?_⟩
-    · simp only [eval_eq E Δ (.quotMk ..), evaluate, quotMk, name_eq (w.type hα) (w.sub ha), ia.agrees w]
+    · simp [eval_eq E Δ (.quotMk ..), evaluate, name_eq (w.type hα) (w.sub ha), ia.agrees w]
     · rw [eval_eq E Δ (.quot ..), evaluate, project_unfold, next, unpack_pack, reflect]
-      split
-      · rfl
-      · rw [eval_eq E Δ (.quotMk ..), evaluate, quotMk, ite_eq_right ‹_›]
   | quotLiftDF _ _ _ _ _ _ iα ir ib iff ih ia =>
     rw [← dsimp% Entry.eqHeadNatTrans.naturality_apply, ← Env.get_map pre] at ih
     have h := Defeq.quotLiftDF iα.eq ir.eq ib.eq iff.eq ih.eq ia.eq
     refine ⟨h, fun w => ?_, fun w => ?_⟩
     · have e := name_eq (w.type ib.eq) (w.sub h)
-      simp only [eval_eq E Δ (.quotLift ..), evaluate, typeName_eq (w.type iα.eq), e,
+      simp only [eval_eq E Δ (.quotLift ..), evaluate, e,
         ib.agrees w, iff.agrees w, ia.agrees w]
       rw [liftSpine_congr hE (w.sub iα.eq) (by simpa [Quot.relType] using w.sub ir.eq)
         (w.sub ib.eq) (by simpa using w.sub iff.eq)
         (by simpa [Quot.compatType, Quot.eqApp, Expr.subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
           Fin.const_fin_one] using w.sub ih.eq)]
-    · rw [eval_eq E Δ (.quotLift ..), evaluate, quotLift, project_idempotent]
+    · rw [eval_eq E Δ (.quotLift ..), evaluate, project_idempotent]
   | quotIndDF _ _ _ _ _ _ hα hr hβ hf ha ht =>
     refine ⟨.quotIndDF hα.eq hr.eq hβ.eq hf.eq ha.eq ht.eq, fun w => ?_, fun w => ?_⟩
     · simp [eval_eq E Δ (.quotInd ..), evaluate]
@@ -209,21 +205,9 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
           eval E Δ (.app (f.map pre.sigs) (a.map pre.sigs)) σ ρ := by
       rw [eval_app, app_equation p (d.conv hb.right), app_equation p (d.conv t),
         name_eq d.right.typeEq (d.conv hb)]
-    rw [eval_eq E Δ (.quotLift ..), evaluate, quotLift, w.refl.name e]
-    split
-    · rename_i hu
-      rw [eval_eq E Δ (.quotMk ..), evaluate, quotMk, ite_eq_left hu]
-      simp only [unpack_pack, liftAt, eq _ (eq_name t)]
-      exact ik.fixed w
-    · rename_i hu
-      simp at hu
-      subst u
-      have ht := Classical.epsilon_spec (p := fun b => E[Δ] ⊢ b : typeName E Δ ((α.map pre.sigs).subst σ))
-        ⟨_, d.conv t⟩
-      have q := eq _ (.proofIrrel (w.refl.sub hα) t (d.symm.conv ht))
-      rw [ia.empty iα w] at q
-      rw [q]
-      exact ik.fixed w
+    simp only [eval_eq E Δ (.quotLift ..), evaluate, w.refl.name e,
+      eval_eq E Δ (.quotMk ..), evaluate, unpack_pack, liftAt, eq _ (eq_name t)]
+    exact ik.fixed w
   | @delta _ _ _ η ls _ _ _ ht ih =>
     rw [← dsimp% (Entry.constTypeNatTrans _ _).naturality_apply, ← Env.get_map pre] at ht
     rw [← dsimp% (Entry.constTypeNatTrans _ _).naturality_apply,

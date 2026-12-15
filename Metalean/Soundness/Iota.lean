@@ -18,7 +18,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ct
   {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {ls : Fin ι.nlevels → Level ℓ} {l : Level ℓ}
 
-theorem eliminate_case (hE : EnvWF E) (hw : E[Δ] ⊢ ok)
+theorem eliminate_case (hE : EnvWF E)
     {ps : Fin ι.nparams → Expr ζ ℓ n} {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
     {gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
     {xs : Val ζ ℓ n (ι.ctors s c).nfields} {ys : Val ζ ℓ n (ι.ctors s c).nrecFields}
@@ -28,10 +28,7 @@ theorem eliminate_case (hE : EnvWF E) (hw : E[Δ] ⊢ ok)
     (q : indName E Δ η s ls ps (((E.get η).block.ctors s c).targetIndex ls ps fs) =
       .ind η s ls (fun i => β (RecrBinder.param i).resolve) (fun i => β (RecrBinder.index i).resolve))
     (x : y RecrBinder.major.resolve = constructorValue E Δ η s ls ps c fs gs xs ys)
-    (hs : ¬ (E.get η).block.level{ls}.rel → (E.get η).block.Subsingleton)
-    (hr : ∀ (h : (E.get η).block.Subsingleton) ts us,
-      recovered E η s ls y h ⟨c, ts, us⟩ = xs)
-    (hy : ¬ (E.get η).block.level{ls}.rel → ys = ⊥)
+    (hs : (E.get η).block.level{ls} = .zero → (E.get η).block.Subsingleton ∧ xs = ⊥)
     (k : ∀ ts us,
       (∀ i, E[Δ] ⊢ fs i ≡ ts i : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i) →
       (∀ i, E[Δ] ⊢ gs i ≡ us i : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs i) →
@@ -44,17 +41,21 @@ theorem eliminate_case (hE : EnvWF E) (hw : E[Δ] ⊢ ok)
     rw [x, constructorValue, ite_eq_left hl, unpack_pack, dataCase]
     simpa [runAt] using k _ _ (fun i => eq_name (hf i)) (fun i => eq_name (hg i))
   · rename_i hl
-    have h := hs hl
+    simp at hl
+    have ⟨h, hx⟩ := hs hl
     have he : ∃ b, Matches E Δ η s ls β b := ⟨⟨c, fs, gs⟩, ps, ha, q⟩
-    rw [dite_eq_left (And.intro h he)]
+    rw [dite_eq_left he]
     generalize eb : he.choose = b
     have hb := he.choose_spec
     rw [eb] at hb
     have ⟨c', ts, us⟩ := b
     obtain rfl := h.unique s c c'
     have ⟨ps', ht, eq⟩ := hb
-    have ⟨f, g⟩ := erased_fields hE h hw ha ht (q.trans eq.symm)
-    rw [hr, ← hy hl]
+    have ⟨f, g⟩ := erased_fields hE h hl ha ht (q.trans eq.symm)
+    have hy : ys = ⊥ := by
+      funext i
+      exact False.elim (by simpa [h.no_recursive] using i.isLt)
+    rw [← hx, ← hy]
     exact k ts us f g
 
 variable {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
@@ -79,7 +80,7 @@ theorem runCase_subst (is : Fin (ι.nindices s) → Expr ζ ℓ m) (a : Expr ζ 
   exact e.symm
 
 variable (hE : EnvWF E) (j : Block E Δ (E.get η).block)
-    (hal : (E.get η).block.RecAllowed ls l)
+    (hal : (E.get η).block.LargeElim)
     (hp : ∀ i, Judgment E Δ Γ (ps i) (ps i) ((E.get η).block.paramType ls ps i))
     (hm : ∀ i, Judgment E Δ Γ (ms i) (ms i) ((E.get η).block.motiveType η ls ps l i))
     (hc : ∀ i k, Judgment E Δ Γ (cs i k) (cs i k) ((E.get η).block.caseFnType η ls ps ms i k))
@@ -88,9 +89,9 @@ variable (hE : EnvWF E) (j : Block E Δ (E.get η).block)
     (hg : ∀ i, Judgment E Δ Γ (gs i) (gs i)
       (((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs i))
 
-include hE j hal hp hm hc hf hg
+include hE j hal hp hm hc hf
 
-theorem iota_eliminate (w : Admissible E Δ Γ σ ρ) (hl : l ≠ .zero)
+theorem iota_eliminate (w : Admissible E Δ Γ σ ρ)
     (ha : E[Γ] ⊢ (E.get η).block.iotaLhs η ls l ps ms cs s c fs gs :
       (E.get η).block.iotaType η ls ps ms s c fs gs) :
     let ψ := Inductive.recrSubst ps ms cs (((E.get η).block.ctors s c).targetIndex ls ps fs)
@@ -116,19 +117,13 @@ theorem iota_eliminate (w : Admissible E Δ Γ σ ρ) (hl : l ≠ .zero)
   simp only [Inductive.recrBinderType, Inductive.paramType_subst, Inductive.indexType_subst,
     pp, qi, is, C, Ctor.targetIndex_subst] at p q
   refine eliminate_case (β := β) (y := y) (xs := fun i => eval E Δ (fs i) σ ρ)
-    (ys := fun i => eval E Δ (gs i) σ ρ) hE w.target t
-    (congr(Expr.ind η s ls $((funext p).symm) $((funext q).symm))) ?_ ?_ ?_ (fun e => erased_recursive w e hg) ?_
+    (ys := fun i => eval E Δ (gs i) σ ρ) hE t
+    (congr(Expr.ind η s ls $((funext p).symm) $((funext q).symm))) ?_ ?_ ?_
   · simp [y, ψ, a, eval_eq E Δ (.ctor ..), evaluate]
   · intro e
-    simp at e
-    rcases hal with h | h
-    · exact h
-    rw [e, Level.imax_zero] at h
-    exact (hl (Level.ext fun ν => Nat.eq_zero_of_le_zero (h ν))).elim
-  · intro h ts us
-    apply recovered_values j h w hp hf
-    intro i
-    simp [y, ψ, is, C]
+    have h := hal.subsingleton
+      (ls := ls) (ν := fun _ => 0) (by simp [e])
+    exact ⟨h, erased_values j h e w hp hf⟩
   intro ts us f g
   have hψ : E[Γ] ⊢ ψ ≡ ψ ⊣ (E.get η).block.recrTele η s ls l :=
     Inductive.forall_recrSubst (motive := fun _ => Defeq E Γ) (fun i => (hp i).eq)
@@ -145,7 +140,7 @@ theorem iota_eliminate (w : Admissible E Δ Γ σ ρ) (hl : l ≠ .zero)
       eval E Δ ((E.get η).block.recrBinderType η ls l ps ms is b) σ ρ := by
     unfold y ψ
     rw [← eval_subst, Inductive.recrTele_get_subst]
-  refine Eq.trans (case_agrees (β := ψ.comp σ) (ρ := y) hE j _ hal e ?_ ?_ ?_ ?_ ?_).symm
+  refine Eq.trans (case_agrees (β := ψ.comp σ) (ρ := y) hE j _ (.inl hal) e ?_ ?_ ?_ ?_ ?_).symm
     (runCase_subst is a)
   · rwa [pv]
   · rwa [pv]
@@ -159,6 +154,7 @@ theorem iota_eliminate (w : Admissible E Δ Γ σ ρ) (hl : l ≠ .zero)
   · rw [pv]
     simpa [ψ, y] using v
 
+include hg in
 theorem Judgment.iota
     (ht : Judgment E Δ Γ ((E.get η).block.iotaType η ls ps ms s c fs gs)
       ((E.get η).block.iotaType η ls ps ms s c fs gs) (.sort l))
@@ -175,10 +171,7 @@ theorem Judgment.iota
     (fun i => (hf i).eq) (fun i => (hg i).eq) ht.eq ha.eq hb.eq
   apply ofRight h hb
   intro σ ρ w
-  by_cases hl : l = .zero
-  · subst l
-    exact (ha.empty ht w).trans (hb.empty ht w).symm
-  have d := iota_eliminate hE j hal hp hm hc hf hg w hl ha.eq
+  have d := iota_eliminate hE j hal hp hm hc hf w ha.eq
   have e := w.refl.name h
   unfold Inductive.iotaType Inductive.iotaLhs at e
   rw [Inductive.iotaLhs, eval_eq, evaluate]

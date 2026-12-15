@@ -119,28 +119,23 @@ def motiveType (s : Fin fI.indices.size) (l : FLevel) : FExpr :=
 
 end FInductive
 
-theorem FExpr.Denotes.isVar {n k x : Nat} {e : Expr E.1 ℓ n} :
-    FExpr.Denotes E k (.fvar x) e →
-    e.isVar = some x
-  | .fvar _ => rfl
-
-def FCtor.eligible (fctor : FCtor) (nparams : Nat) (level : FLevel) : Bool :=
-  (List.finRange fctor.ordinary.size).all (fun f =>
-    fctor.ordinary[f].level.alwaysZero || fctor.targetIndices.any (· == .fvar (nparams + f.val))) &&
-  (fctor.recursive.size == 0 || level == .zero)
-
 def FBlock.target {ι : IndSig} (I : FBlock ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (r : Fin (I.ctor s c).recursive.size) : Fin ι.nsorts :=
   (ι.ctors s c).recursiveTarget (r.cast (I.arity s c).recursive)
 
-def FInductive.subsingleton (fI : FInductive) : Bool :=
-  fI.ctors.all fun row =>
-    row.size ≤ 1 && row.all fun fctor => fctor.eligible fI.params.size fI.level
+def FLevel.leAt (n : Nat) (a b : FLevel) : Bool :=
+  match (a.toRaw n, b.toRaw n) with
+  | (some u, some v) => decide ((⟦u⟧ : Level n) ≤ ⟦v⟧)
+  | _ => false
 
-def FInductive.largeElim (fI : FInductive) : Bool :=
-  fI.subsingleton || fI.level.isNotZero
+def FBlock.largeElim {ι : IndSig} (fI : FBlock ι) : Bool :=
+  fI.level.isNotZero || decide (ι.nsorts = 1 ∧
+    (∀ s, ι.nctors s ≤ 1) ∧
+    (∀ s c, (ι.ctors s c).nrecFields = 0) ∧
+    (∀ s c, ι.nindices s = 0 ∨ fI.level.alwaysZero = true ∧ (ι.ctors s c).nfields = 0) ∧
+    ∀ s c, ∀ f ∈ (fI.ctor s c).ordinary, FLevel.leAt ι.nlevels f.level fI.level = true)
 
-def FInductive.isStructure (fI : FInductive) (s c : Nat) : Bool :=
+def FBlock.isStructure {ι : IndSig} (fI : FBlock ι) (s c : Nat) : Bool :=
   fI.ctors.size == 1 &&
   (match fI.ctors[s]? with
     | some row =>
@@ -479,97 +474,45 @@ end OrdinaryTele
 
 section Elim
 
-theorem FCtor.Denotes.eligible {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fctor : FCtor}
-    {flevel : FLevel} {level : RawLevel ι.nlevels}
-    (hlevel' : (⟦level⟧ : Level ι.nlevels) = I.level)
-    (h : fctor.eligible fI.params.size flevel = true) (hparams : fI.params.size = ι.nparams) :
-    FCtor.Denotes E fctor (I.ctors s c) →
-    FLevel.Denotes flevel level →
-    (I.ctors s c).Eligible I.level := by
-  intro hc hlevel
-  simp only [FCtor.eligible, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
-    Bool.or_eq_true, beq_iff_eq, Array.any_eq_true] at h
-  refine ⟨fun ff => ?_, fun ff => ?_⟩
-  · rcases h.1 (ff.cast hc.ordinarySize.symm) with hz | ⟨i, hi, hfv⟩
-    · left
-      have ⟨l, hl', hl''⟩ := (hc.ordinary ff).level
-      rw [← hl'', hl'.interp_eq_zero hz]
-    · right
-      refine ⟨⟨i, hc.targetSize ▸ hi⟩, ?_⟩
-      rw [hparams] at hfv
-      exact (hfv ▸ hc.targetIndices ⟨i, hc.targetSize ▸ hi⟩).isVar
-  · rcases h.2 with hz | hz
-    · exact absurd (ff.cast hc.recursiveSize.symm).isLt (by omega)
-    · rw [hz] at hlevel
-      rw [← hlevel', hlevel.eq_zero]
-      rfl
+variable {fB : FBlock ι}
 
-theorem FInductive.Denotes.subsingleton (h : fI.subsingleton = true) :
-    FInductive.Denotes E fI I →
-    I.Subsingleton := by
-  intro hI
-  have ⟨level, hlevel, hlevel'⟩ := hI.level
-  simp only [FInductive.subsingleton, Array.all_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-  refine ⟨fun s c c' => Fin.ext ?_, fun s c => ?_⟩
-  · have := hI.ctorsRow s
-    have := (h s.val (s.cast hI.ctorsSize.symm).isLt).1
-    have := c.isLt
-    have := c'.isLt
-    omega
-  · exact (hI.ctors s c).eligible hlevel'
-      ((h s.val (s.cast hI.ctorsSize.symm).isLt).2 c.val (c.cast (hI.ctorsRow s).symm).isLt)
-      hI.paramsSize hlevel
-
-theorem FInductive.Denotes.largeElim (h : fI.largeElim = true) :
-    FInductive.Denotes E fI I →
+theorem FInductive.Denotes.largeElim (h : fB.largeElim = true) :
+    FInductive.Denotes E fB I →
     I.LargeElim := by
   intro hI
-  simp only [FInductive.largeElim, Bool.or_eq_true] at h
-  rcases h with h | hnz
-  · exact .inl (hI.subsingleton h)
-  · have ⟨level, hlevel, hlevel'⟩ := hI.level
-    refine .inr fun ν => ?_
-    rw [← hlevel']
-    exact hlevel.one_le_of_isNotZero hnz ν
+  have ⟨l, hl, he⟩ := hI.level
+  simp only [FBlock.largeElim, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h with h | ⟨hs, hc, hr, hi, hf⟩
+  · exact .inr (he ▸ hl.one_le_of_isNotZero h)
+  refine .inl ⟨hs, fun s c₁ c₂ => Fin.ext (by have := hc s; omega), hr, ?_, ?_⟩
+  · intro s c
+    exact (hi s c).imp_right fun ⟨hz, h⟩ => ⟨he.symm.trans (hl.interp_eq_zero hz), h⟩
+  · intro s c f
+    have hctor : FCtor.Denotes E (fB.ctor s c) (I.ctors s c) := hI.ctors s c
+    have ⟨u, hu, hu'⟩ := (hctor.ordinary f).level
+    have h := hf s c _ (Array.getElem_mem (Nat.lt_of_lt_of_eq f.isLt hctor.ordinarySize.symm))
+    simpa [FLevel.leAt, FLevel.toRaw_eq_some_iff.mpr hu, FLevel.toRaw_eq_some_iff.mpr hl,
+      hu', he] using h
 
-def RecAllowedSpec (ℓ : Nat) (fI : FInductive) (us : Array FLevel) (l : FLevel) : Prop :=
-  ∀ {E : Σ ζ, Env ζ} {ι : IndSig} {I : Inductive E.1 ι} {us' : Fin ι.nlevels → RawLevel ℓ}
-    {l' : RawLevel ℓ} (hus : us.size = ι.nlevels),
+def RecAllowedSpec (ℓ : Nat) {ι : IndSig} (fI : FBlock ι) (l : FLevel) : Prop :=
+  ∀ {E : Σ ζ, Env ζ} {I : Inductive E.1 ι} {l' : RawLevel ℓ},
   FInductive.Denotes E fI I →
-  (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (us' i)) →
   FLevel.Denotes l l' →
-  I.RecAllowed (⟦us' ·⟧) ⟦l'⟧
+  I.RecAllowed ⟦l'⟧
 
-def FInductive.checkRecAllowed (ℓ : Nat) (fI : FInductive) (us : Array FLevel) (l : FLevel) :
-    Except Failure (PLift (RecAllowedSpec ℓ fI us l)) := do
-  if hsubsingleton : fI.subsingleton = true then
-    return ⟨fun _ hI _ _ => .inl (hI.subsingleton hsubsingleton)⟩
-  if hzero : l = .zero then
-    return ⟨fun _ _ _ hl => by
-      subst hzero
-      rw [hl.eq_zero]
-      exact Inductive.RecAllowed.zero _⟩
-  if hlarge : fI.level.isNotZero = true then
-    return ⟨fun _ hI _ _ => by
-      have ⟨level, hlevel, hlevel'⟩ := hI.level
-      refine Inductive.LargeElim.recAllowed (.inr fun ν => ?_) _ _
-      rw [← hlevel']
-      exact hlevel.one_le_of_isNotZero hlarge ν⟩
-  let ⟨l', hl'⟩ ← checkLevel ℓ l
-  let ⟨u', hu'⟩ ← checkLevel ℓ fI.level{us}
-  let ⟨hle⟩ ← guardProofOr ((⟦l'⟧ : Level ℓ) ≤ Level.imax ⟦l'⟧ ⟦u'⟧) (.reject .recursorLevel)
-  pure ⟨fun hus hI hus' hl => by
-    have ⟨level, hlevel, hlevel'⟩ := hI.level
-    refine .inr ?_
-    rw [← hl'.unique hl, ← hlevel', ← Level.mk_inst, (hlevel.inst hus hus').unique hu']
-    exact hle⟩
+def FBlock.checkRecAllowed (ℓ : Nat) {ι : IndSig} (fI : FBlock ι) (l : FLevel) :
+    Except Failure (PLift (RecAllowedSpec ℓ fI l)) := do
+  if hz : l.alwaysZero then
+    return ⟨fun _ hl => .inr (hl.interp_eq_zero hz)⟩
+  let ⟨h⟩ ← guardProofOr (fI.largeElim = true) (.reject .recursorLevel)
+  pure ⟨fun hI _ => .inl (hI.largeElim h)⟩
 
 theorem FInductive.Denotes.isStructure (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (h : fI.isStructure s.val c.val = true) :
-    FInductive.Denotes E fI I →
+    (h : fB.isStructure s.val c.val = true) :
+    FInductive.Denotes E fB I →
     I.IsStructure s c := by
   intro hI
-  simp only [FInductive.isStructure, Bool.and_eq_true, beq_iff_eq,
+  simp only [FBlock.isStructure, Bool.and_eq_true, beq_iff_eq,
     Array.getElem?_eq_getElem (Nat.lt_of_lt_of_eq s.isLt hI.ctorsSize.symm),
     Array.getElem?_eq_getElem (Nat.lt_of_lt_of_eq c.isLt (hI.ctorsRow s).symm),
     Array.getElem?_eq_getElem (Nat.lt_of_lt_of_eq s.isLt hI.indicesSize.symm)] at h

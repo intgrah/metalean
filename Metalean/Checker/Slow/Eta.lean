@@ -12,11 +12,16 @@ import Metalean.Typing.Structure
 
 namespace Metalean.Checker.Slow
 
+inductive Side where
+  | left
+  | right
+  deriving DecidableEq
+
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
   {c : Fin (ι.nctors s)} {ls : Fin ι.nlevels → Level ℓ}
   {ps : Fin ι.nparams → Expr ζ ℓ n} {is : Fin (ι.nindices s) → Expr ζ ℓ n}
-  {e e₁ e₂ : Expr ζ ℓ n}
+  {e : Expr ζ ℓ n}
 
 variable (h : (E.get η).block.IsStructure s c)
 include h
@@ -31,23 +36,5 @@ theorem structure_eta :
   obtain rfl : is = h.indices := funext h.no_indices.elim
   exact (Defeq.etaStruct h hps he
     (h.rebuildTerm_hasType (hE.entryWF η).block h.indices hΓ hps he)).symm
-
-theorem unit_like_eta (hf : IsEmpty (Fin (ι.ctors s c).nfields)) :
-    EnvWF E →
-    E[Γ] ⊢ ok →
-    (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
-    E[Γ] ⊢ e₁ : .ind η s ls ps is →
-    E[Γ] ⊢ e₂ : .ind η s ls ps is →
-    E[Γ] ⊢ e₁ ≡ e₂ : .ind η s ls ps is := by
-  intro hE hΓ hps he₁ he₂
-  obtain rfl : is = h.indices := funext h.no_indices.elim
-  have hb := h.rebuildTerm_hasType (hE.entryWF η).block h.indices hΓ hps he₁
-  have hr : h.rebuildTerm η ls ps e₁ = h.rebuildTerm η ls ps e₂ := by
-    unfold Inductive.IsStructure.rebuildTerm
-    congr 1
-    exact funext hf.elim
-  have hη := Defeq.etaStruct h hps he₁ hb
-  rw [hr] at hη
-  exact hη.symm.trans (.etaStruct h hps he₂ (hr ▸ hb))
 
 end Metalean.Checker.Slow
