@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Fundamental
-public import Metalean.Normalisation.Uniqueness
 
 @[expose] public section
 
@@ -69,52 +68,30 @@ noncomputable def reify (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) :
   letI : Nonempty (Form E ℓ n .normal) := ⟨.sort .zero⟩
   Classical.epsilon fun x => ∃ A, E[Γ] ⊢ a ⇓ x : A
 
-namespace Fundamental
-
-variable (h : Fundamental E ℓ)
-include h
-
-theorem reify_eq {a' : Form E ℓ n .normal} (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a ⇓ a' : A) :
-    reify E Γ a = a' := by
-  let _ : Nonempty (Form E ℓ n .normal) := ⟨.sort .zero⟩
+theorem Normalises.reify_eq {x : Form E ℓ n .normal} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (ha : E[Γ] ⊢ a ⇓ x : A) : reify E Γ a = x :=
+  have : Nonempty (Form E ℓ n .normal) := ⟨.sort .zero⟩
   have he : ∃ B, E[Γ] ⊢ a ⇓ reify E Γ a : B :=
-    Classical.epsilon_spec (p := fun y => ∃ B, E[Γ] ⊢ a ⇓ y : B) ⟨a', A, ha⟩
-  exact h.unique hΓ he.choose_spec ha
+    Classical.epsilon_spec (p := fun y => ∃ B, E[Γ] ⊢ a ⇓ y : B) ⟨x, A, ha⟩
+  Normalises.eq_of_defeq hE hΓ he.choose_spec.typed he.choose_spec ha
 
-theorem computes (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
+theorem computes (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
     E[Γ] ⊢ a ⇓ reify E Γ a : A := by
-  have ⟨_, hx⟩ := h.total hΓ ha
-  rw [h.reify_eq hΓ hx]
+  have ⟨_, hx⟩ := (validity hE ℓ).total hE hΓ ha
+  rw [hx.reify_eq hE hΓ]
   exact hx
 
-theorem complete (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A) :
-    reify E Γ a = reify E Γ b :=
-  h.eq_of_defeq hΓ he (h.computes hΓ he.left) (h.computes hΓ he.right)
-
-noncomputable def reification (h : Fundamental E ℓ) : Reification E ℓ where
+noncomputable def normalisation (hE : EnvWF E) (ℓ : Nat) : Reification E ℓ where
   reify := reify E
-  normal := fun hΓ ha => (h.sound hΓ (h.computes hΓ ha)).2
-  sound := fun hΓ ha => h.represents hΓ (h.computes hΓ ha)
-  complete := h.complete
-  proof := by
-    intro n Γ p a hΓ hp ha
-    have ⟨_, hx, hy⟩ := h.proof hΓ hp ha
-    rw [h.reify_eq hΓ hx, h.reify_eq hΓ hy]
-  sort := fun u hΓ => h.reify_eq hΓ (normal_sort _ _ u)
-  forallE := by
-    intro n Γ A B hΓ ht
+  normal hΓ ha := (((computes hE hΓ ha).read hE).here hΓ).1
+  sound hΓ ha := (computes hE hΓ ha).represents hE hΓ
+  complete hΓ he := Normalises.eq_of_defeq hE hΓ he (computes hE hΓ he.left)
+    (computes hE hΓ he.right)
+  proof hΓ hp ha := (Normalises.of_proof ha (computes hE hΓ hp)).reify_eq hE hΓ
+  sort u hΓ := (normal_sort _ _ u).reify_eq hE hΓ
+  forallE {n} Γ A B hΓ ht := by
     have ⟨_, ht⟩ := ht
-    have ⟨_, _, _, _, hd, hc, he⟩ := forallE_inv (h.computes hΓ ht)
-    rw [he, h.reify_eq hΓ hd, h.reify_eq (hΓ.snoc ⟨_, hd.typed⟩) hc]
-
-end Fundamental
-
-theorem fundamental (hE : EnvWF E) (ℓ : Nat) : Fundamental E ℓ := by
-  refine ⟨(validity hE ℓ).total hE, ?_, fun hΓ he => Normalises.eq_of_defeq hE hΓ he⟩
-  intro n Γ a A x hΓ ha
-  exact ((ha.read hE).here hΓ).symm
-
-noncomputable def normalisation (hE : EnvWF E) (ℓ : Nat) : Reification E ℓ :=
-  (fundamental hE ℓ).reification
+    have ⟨_, _, _, _, hd, hc, he⟩ := forallE_inv (computes hE hΓ ht)
+    rw [he, hd.reify_eq hE hΓ, hc.reify_eq hE (hΓ.snoc ⟨_, hd.typed⟩)]
 
 end Metalean.Normalisation

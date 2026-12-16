@@ -18,15 +18,6 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m p k : Nat}
 
-theorem Initial.valid {Ξ : Ctx ζ ℓ m (m + p)} {Δ : Ctx ζ ℓ m n}
-    {Θ : Ctx ζ ℓ 0 m} (h : Initial Ξ Δ)
-    (hv : E[Θ ++ Δ] ⊨ ok) : E[Θ ++ Ξ] ⊨ ok := by
-  induction h with
-  | refl => exact hv
-  | snoc _ ih =>
-    have .snoc hv _ := hv
-    exact ih hv
-
 variable {Γ : Ctx ζ ℓ 0 n} {Θ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ m (m + p)} {σ : Subst ζ ℓ m n}
 
 theorem ValidCtx.domains (hE : EnvWF E) (ht : TeleWF E (fun u => rank u ≤ k) Θ Ξ)
@@ -37,7 +28,7 @@ theorem ValidCtx.domains (hE : EnvWF E) (ht : TeleWF E (fun u => rank u ≤ k) �
   | nil => exact .nil fun _ => by simpa using wf
   | snoc p Ξ A ih =>
     have .snoc ht hb := ht
-    have .snoc h ha := h
+    have .snoc h ⟨_, ha⟩ := h
     have ⟨u, hu, hA⟩ := hb
     refine .snoc (Q := fun xs => Computable E Γ (A.subst (Fin.append σ xs))) hu (ih ht h) ?_ ?_
     · intro xs w
@@ -78,10 +69,8 @@ variable {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {j : Fin (ι.nctors 
 theorem ComputableSubst.ofParams
     (D : Inductive ζ ι) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊩ ps p : D.paramType ls ps p) :
-    ComputableSubst E D.params{ls} Γ ps := by
-  refine ⟨hΓ, fun p => ?_⟩
-  rw [← Ctx.get_instL, D.paramType_eq_get_subst]
-  exact hp p
+    ComputableSubst E D.params{ls} Γ ps :=
+  ⟨hΓ, (D.forall_paramSubst ls (ps₂ := ps) (fun a _ A => E[Γ] ⊩ a : A)).mpr hp⟩
 
 theorem ComputableSubst.ofOrdinary
     {fs : Fin (ι.ctors s j).nfields → Expr ζ ℓ n}
@@ -99,14 +88,10 @@ theorem ComputableSubst.ordinaryArgs {Γ : Ctx ζ ℓ 0 n}
     (∀ p, E[Γ] ⊩ ps p : D.paramType ls ps p) ∧
     (∀ f, E[Γ] ⊩ fs f : C.ordinaryFieldExpr ls ps fs f) := by
   rw [Ctx.instL_append] at w
-  constructor
-  · intro p
-    rw [← D.paramType_eq_get_subst, Ctx.get_instL]
-    exact w.of_append.var p
-  · intro f
-    have h := w.entry f
-    rw [← Ctx.entry_instL] at h
-    simpa [Ctor.ordinaryFieldExpr, Ctor.fieldType] using h
+  refine ⟨by simpa using w.of_append.var, fun f => ?_⟩
+  have h := w.entry f
+  rw [← Ctx.entry_instL] at h
+  simpa [Ctor.ordinaryFieldExpr, Ctor.fieldType] using h
 
 structure IndFormation (E : Env ζ) (ℓ : Nat) (η : Head ζ (.inductive ι)) : Prop where
   form : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {s ls ps is ps' is'},
@@ -162,11 +147,8 @@ theorem Computable.piIndData {p d : Nat} {Ξ : Ctx ζ ℓ p d}
 
 theorem ValidSubst.params {D : Inductive ζ ι}
     (hp : ∀ p, E[Γ] ⊨ ps p : D.paramType ls ps p) :
-    ValidSubst E D.params{ls} Γ ps := by
-  apply of_valid
-  intro p
-  rw [← Ctx.get_instL, D.paramType_eq_get_subst]
-  exact hp p
+    ValidSubst E D.params{ls} Γ ps :=
+  .of_valid ((D.forall_paramSubst ls (ps₂ := ps) (fun a _ => Valid E Γ a)).mpr hp)
 
 section
 variable (hE : EnvWF E)
@@ -179,7 +161,7 @@ theorem ValidCtx.motiveTele (hform : IndFormation E ℓ η) (hΓ : E[Γ] ⊨ ok)
   have h := hD
   rw [Inductive.argTele, Ctx.instL_append] at h
   have hσ := ValidSubst.params hp
-  refine .snoc (h.substN hΓ hσ) (Valid.ind hE hform (fun p => ?_) fun i => ?_)
+  refine .snoc (h.substN hΓ hσ) ⟨_, Valid.ind hE hform (fun p => ?_) fun i => ?_⟩
   · rw [← Inductive.paramType_wkN]
     exact (hp p).wkN
   · have hv := Valid.var (E := E) (Γ := Γ ++ (E.get η).block.indexTele ls s ps) (i.natAdd n)
@@ -241,9 +223,7 @@ theorem Valid.boundOrdinary
       C.ordinaryFieldExpr ls (fun p => (ps p).wkN (ι.ctors s j).nfields) fs f := by
   have w := (ValidSubst.params hp).liftN (((E.get η).block.ctors s j).ordinaryTele{ls})
   have he := (Valid.var (Fin.natAdd ι.nparams f)).substitution w
-  rw [← Ctx.instL_append, Subst.liftN_eq_append,
-    Ctx.get_subst _ _ _ _ (by omega) rfl, ← Ctx.entry_instL,
-    Ctx.entry_append_right (E.get η).block.params _ (by omega) (by simp) (by omega)] at he
+  rw [Subst.liftN_eq_append, Ctx.get_subst_append_right, ← Ctx.entry_instL] at he
   simpa [Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux, Ctor.ordinaryFieldExpr,
     Ctor.fieldType] using he
 

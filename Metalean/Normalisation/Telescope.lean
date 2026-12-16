@@ -31,7 +31,7 @@ theorem Valid.piTeleLevel {Δ : Ctx ζ ℓ n m} {C : Expr ζ ℓ m}
   induction Δ generalizing u with
   | nil => exact ⟨u, Iff.rfl, hc⟩
   | snoc Δ A ih =>
-    have .snoc hΔ ha := hΔ
+    have .snoc hΔ ⟨_, ha⟩ := hΔ
     have ⟨_, hv, ht⟩ := ih hΔ (ha.forallE hE hc)
     exact ⟨_, hv.trans (Level.imax_eq_zero_iff _ _), ht⟩
 
@@ -40,16 +40,6 @@ theorem Valid.piTele {Δ : Ctx ζ ℓ n m} {C : Expr ζ ℓ m}
     ∃ v, E[Γ] ⊨ Δ.pi C : .sort v := by
   have ⟨_, _, ht⟩ := hc.piTeleLevel hE hΔ
   exact ⟨_, ht⟩
-
-theorem Valid.lamTele {Δ : Ctx ζ ℓ n m} {e C : Expr ζ ℓ m}
-    (hΔ : E[Γ ++ Δ] ⊨ ok) (hc : E[Γ ++ Δ] ⊨ C : .sort u)
-    (he : E[Γ ++ Δ] ⊨ e : C) :
-    E[Γ] ⊨ Δ.lam e : Δ.pi C := by
-  induction Δ generalizing u with
-  | nil => exact he
-  | snoc Δ A ih =>
-    have .snoc hΔ ha := hΔ
-    exact ih hΔ (ha.forallE hE hc) (ha.lam hE hc he)
 
 theorem DataType.apps {p : Nat} {Δ : Ctx ζ ℓ m (m + p)}
     {σ : Subst ζ ℓ m n} {xs : Fin p → Expr ζ ℓ n} {B : Expr ζ ℓ (m + p)}
@@ -81,7 +71,7 @@ theorem Computable.apps {xs : Fin k → Expr ζ ℓ m} {f : Expr ζ ℓ m} {C : 
   induction Δ using Tele.addInduction generalizing u with
   | nil => simpa [Ctx.pi] using hf
   | snoc k Δ A ih =>
-    have .snoc hΔ ha := hΔ
+    have .snoc hΔ ⟨_, ha⟩ := hΔ
     have hπ := ha.forallE hE hc
     cases xs using Fin.snocCases
     rw [Fin.append_snoc, ← Subst.extend] at w ⊢
@@ -101,10 +91,7 @@ theorem ComputableSubst.entry {xs : Fin k → Expr ζ ℓ m}
     (w : ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs)) (i : Fin k) :
     E[Θ] ⊩ xs i :
       (Δ.entry (by omega) (by omega)).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le)) := by
-  have h := w.var (i.natAdd n)
-  rw [Ctx.get_subst _ _ _ (n + i.val) (by omega) rfl,
-    Ctx.entry_append_right Γ _ (by omega) (by simp) (by omega)] at h
-  simpa using h
+  simpa [Ctx.get_subst_append_right] using w.var (i.natAdd n)
 
 theorem ComputableSubst.snocFamily {l : Nat} {Ω : Ctx ζ ℓ 0 l} {τ : Subst ζ ℓ m l}
     {xs : Fin k → Expr ζ ℓ m} {A : Expr ζ ℓ (n + k)} {a : Expr ζ ℓ l}
@@ -123,7 +110,7 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
     (hE : EnvWF E) (wf : ComputableSubst E Θ Γ ρ) (hr : DataType E Γ ((Ξ.pi B).subst ρ))
     (hf : E[Γ] ⊢ f : (Ξ.pi B).subst ρ)
     (hn : ∀ {j} {Δ : Ctx ζ ℓ 0 j} {σ : Subst ζ ℓ n j}, Embedding E Γ Δ σ →
-      ∀ {q} {Ξ' : Ctx ζ ℓ m (m + q)}, Initial Ξ' Ξ →
+      ∀ {q} {Ξ' : Ctx ζ ℓ m (m + q)}, Tele.Initial Ξ' Ξ →
       ∀ xs, ComputableSubst E (Θ ++ Ξ') Δ (Fin.append (ρ.comp σ) xs) →
       ∃ t, E[Δ] ⊢ (f.subst σ).apps xs ↠ t)
     (he : ∀ {j} {Δ : Ctx ζ ℓ 0 j} {σ : Subst ζ ℓ n j}, Embedding E Γ Δ σ →
@@ -166,7 +153,7 @@ theorem Computable.lamTele {B e : Expr ζ ℓ (m + k)}
   induction Δ using Tele.addInduction generalizing u with
   | nil => simpa using (he (.id w.target) Fin.elim0 (by simpa using w)).2
   | snoc k Δ A ih =>
-    have .snoc (u := v) hΔ hd := hΔ
+    have .snoc hΔ ⟨v, hd⟩ := hΔ
     refine ih (B := .forallE (A.subst (σ.liftN k)) B) (e := .lam (A.subst (σ.liftN k)) e)
       (u := .imax v u) hΔ ?_
     intro l Ω τ hτ xs wx
@@ -195,39 +182,10 @@ theorem ValidCtx.ofTypes {ts : Fin k → Expr ζ ℓ n} (hΓ : E[Γ] ⊨ ok)
   | zero => exact hΓ
   | succ k ih =>
     have ⟨u, ha⟩ := ht (Fin.last k)
-    refine .snoc (u := u) (ih (ts := fun i => ts i.castSucc) fun i => ht i.castSucc) ?_
+    refine .snoc (ih (ts := fun i => ts i.castSucc) fun i => ht i.castSucc) ⟨u, ?_⟩
     have h := ha.wkN (Δ := Ctx.ofTypes fun i : Fin k => ts i.castSucc)
     rw [Expr.wkN_sort] at h
     exact h
-
-theorem ComputableSubst.extendFamily {xs : Fin k → Expr ζ ℓ m}
-    (w : ComputableSubst E Γ Θ σ)
-    (hxs : ∀ i, E[Θ] ⊩ xs i : (Δ.proj i).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le))) :
-    ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs) := by
-  refine ⟨w.target, ?_⟩
-  intro i
-  cases i using Fin.addCases with
-  | left p =>
-    simp only [Ctx.get_append, Expr.wkN_subst_append, Fin.append_left]
-    exact w.var p
-  | right p =>
-    rw [Ctx.get_subst _ _ _ (n + p.val) (by omega) rfl,
-      Ctx.entry_append_right Γ _ (by omega) (by simp) (by omega)]
-    simpa [Ctx.proj_eq_entry] using hxs p
-
-theorem Valid.apps {xs : Fin k → Expr ζ ℓ n} {C : Expr ζ ℓ (n + k)} (hE : EnvWF E)
-    (hΔ : E[Γ ++ Δ] ⊨ ok) (hc : E[Γ ++ Δ] ⊨ C : .sort u)
-    (hf : E[Γ] ⊨ a : Δ.pi C)
-    (hxs : ∀ i, E[Γ] ⊨ xs i :
-      (Δ.proj i).subst (Fin.append Subst.id fun j => xs (j.castLE i.isLt.le))) :
-    E[Γ] ⊨ a.apps xs : C.subst (Fin.append Subst.id xs) := by
-  constructor
-  intro m Θ σ w
-  have hw : ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ fun i => (xs i).subst σ) := by
-    apply w.extendFamily
-    intro i
-    simpa [Subst.id] using (hxs i).subst w
-  simpa [Subst.id] using Computable.apps hE hΔ hc hw (hf.subst w)
 
 structure ValidSubst (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Θ : Ctx ζ ℓ 0 m)
     (σ : Subst ζ ℓ n m) : Prop where
@@ -270,28 +228,7 @@ theorem ValidCtx.substN (hΔ : E[Γ ++ Δ] ⊨ ok) (hΘ : E[Θ] ⊨ ok)
   induction Δ using Tele.addInduction with
   | nil => exact hΘ
   | snoc k Δ A ih =>
-    have .snoc hΔ ha := hΔ
-    exact .snoc (ih hΔ) (ha.substitution (hσ.liftN Δ))
-
-theorem ValidCtx.of_append (h : E[Γ ++ Δ] ⊨ ok) : E[Γ] ⊨ ok := by
-  induction Δ using Tele.addInduction with
-  | nil => exact h
-  | snoc _ _ _ ih =>
-    have .snoc h _ := h
-    exact ih h
-
-theorem ValidCtx.append_empty (h : E[Γ] ⊨ ok) (he : IsEmpty (Fin k)) :
-    E[Γ ++ Δ] ⊨ ok := by
-  induction Δ using Tele.addInduction with
-  | nil => exact h
-  | snoc k => exact he.elim (Fin.last k)
-
-theorem Computable.apps_empty {C : Expr ζ ℓ (n + k)} {f : Expr ζ ℓ m}
-    (he : IsEmpty (Fin k)) (xs : Fin k → Expr ζ ℓ m)
-    (hf : E[Θ] ⊩ f : (Δ.pi C).subst σ) :
-    E[Θ] ⊩ f.apps xs : C.subst (Fin.append σ xs) := by
-  induction Δ using Tele.addInduction with
-  | nil => simpa [Ctx.pi] using hf
-  | snoc k => exact he.elim (Fin.last k)
+    have .snoc hΔ ⟨u, ha⟩ := hΔ
+    exact .snoc (ih hΔ) ⟨u, ha.substitution (hσ.liftN Δ)⟩
 
 end Metalean.Normalisation

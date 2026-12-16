@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.NormalForm.Denotation
+public import Metalean.NormalForm.Syntax
 public import Metalean.Typing.Telescope
 public import Mathlib.Data.Set.Image
 
@@ -16,7 +16,7 @@ namespace Metalean.Normalisation
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat} {Γ : Ctx ζ ℓ 0 n}
   {Δ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p}
   {σ : Subst ζ ℓ n m} {τ : Subst ζ ℓ m p}
-  {A B : Expr ζ ℓ n} {u : Level ℓ} {x : Form E ℓ n .normal}
+  {A : Expr ζ ℓ n}
 
 structure Extension (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ 0 m)
     (σ : Subst ζ ℓ n m) where
@@ -45,17 +45,6 @@ def id (hΓ : E[Γ] ⊢ ok) : Extension E Γ Γ Subst.id :=
   have hi : h.index = Ren.id := funext fun i => Expr.var.inj (h.var i).symm
   simp [hi]
 
-def snocConv (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ) :
-    Extension E (Γ.snoc A) (Γ.snoc B) Subst.id :=
-  ⟨Ren.id, Function.injective_id, fun _ => rfl,
-    .snocConv he (.id (.snoc hΓ he.left)), .snoc hΓ he.right⟩
-
-def snocDenote {Δ : Ctx ζ ℓ 0 n} (h : Extension E Γ Δ Subst.id)
-    (hA : E[Γ] ⊢ A typ) (hd : Represents Γ A (.sort u) x) :
-    Extension E (Γ.snoc A) (Δ.snoc (x.denote Δ)) Subst.id :=
-  ⟨Ren.id, Function.injective_id, fun _ => rfl,
-    hd.snoc hA h.typed, h.target.snoc ⟨_, (hd.sound h.typed).right⟩⟩
-
 def wk (hΓ : E[Γ] ⊢ ok) (hA : E[Γ] ⊢ A typ) : Extension E Γ (Γ.snoc A) Subst.wk :=
   ⟨Fin.castSucc, Fin.castSucc_injective _, fun _ => rfl, .wk A hΓ, .snoc hΓ hA⟩
 
@@ -71,14 +60,6 @@ def comp (hσ : Extension E Γ Δ σ) (hτ : Extension E Δ Θ τ) :
     (x : Form E ℓ n k) :
     x.rename (hσ.comp hτ).index = (x.rename hσ.index).rename hτ.index :=
   (x.rename_rename hτ.index hσ.index).symm
-
-def drop {σ : Subst ζ ℓ (n + 1) m} (hσ : Extension E (Γ.snoc A) Δ σ) :
-    Extension E Γ Δ (Subst.wk.comp σ) where
-  index i := hσ.index i.castSucc
-  inj := hσ.inj.comp (Fin.castSucc_injective _)
-  var := fun i => hσ.var i.castSucc
-  typed := SubstEq.wk_comp hσ.typed
-  target := hσ.target
 
 def snoc {D : Expr ζ ℓ m} (hσ : Extension E Γ Δ σ) (hA : E[Γ] ⊢ A typ)
     (h : E[Δ] ⊢ A.subst σ ≡ D typ) :
@@ -125,8 +106,7 @@ def comp (hσ : Embedding E Γ Δ σ) (hτ : Embedding E Δ Θ τ) :
   ⟨hσ.toExtension.comp hτ.toExtension, fun i => by
     simp [Extension.comp, Ren.comp, hτ.get, hσ.get]⟩
 
-@[simp] theorem toExtension_comp {p} {Θ : Ctx ζ ℓ 0 p} {τ : Subst ζ ℓ m p}
-    (hσ : Embedding E Γ Δ σ) (hτ : Embedding E Δ Θ τ) :
+@[simp] theorem toExtension_comp (hσ : Embedding E Γ Δ σ) (hτ : Embedding E Δ Θ τ) :
     (hσ.comp hτ).toExtension = hσ.toExtension.comp hτ.toExtension :=
   rfl
 

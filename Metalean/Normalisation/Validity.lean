@@ -39,7 +39,8 @@ theorem Layer.eq_computable {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   ext a
   refine ⟨fun ha => ?_, .intro hr.reducible⟩
   have .intro ht ha := ha
-  rw [hr.transport hE hΓ ht]
+  have ⟨_, hn⟩ := hr.typeNorm
+  rw [hr.transport hE hΓ (.ofDefEq hn.typed) ht]
   exact ha
 
 namespace Computable
@@ -82,7 +83,7 @@ theorem conv (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊩ a : A)
     (hb : E[Γ] ⊩ B : .sort v) (he : E[Γ] ⊢ a : B) : E[Γ] ⊩ a : B := by
   have ht := Defeq.uniqTy hE hΓ h.typed he
   have .intro hr ha := h
-  rw [(hr.mono (le_max_left _ _)).unique hE hΓ ht ((hb.decode hE hΓ).mono (le_max_right _ _))] at ha
+  rw [hr.transport hE hΓ ht (hb.decode hE hΓ)] at ha
   exact ha
 
 theorem last (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊩ A : .sort u) :
@@ -166,20 +167,15 @@ theorem conv (hE : EnvWF E) (h : E[Γ] ⊨ a : A) (ht : E[Γ] ⊨ B : .sort u) (
 
 end Valid
 
-judgement ValidCtx (E : Env ζ) : {n : Nat} → Ctx ζ ℓ 0 n → Prop where
-
-  ──────────────────── nil
-  E[.nil] ⊨ ok
-
-  E[Γ] ⊨ ok
-  E[Γ] ⊨ A : .sort u
-  ──────────────────── snoc {n : Nat} {Γ : Ctx ζ ℓ 0 n} {A : Expr ζ ℓ n} {u : Level ℓ}
-  E[Γ.snoc A] ⊨ ok
+def ValidCtx (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Prop :=
+  Γ.Forall fun Θ A => ∃ u, E[Θ] ⊨ A : .sort u
 
 theorem ValidCtx.identity (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) : ComputableSubst E Γ Γ Subst.id := by
   induction hΓ with
   | nil => exact ⟨.nil, fun i => i.elim0⟩
-  | snoc _ ha ih => simpa using ih.lift hE (ha.subst ih)
+  | snoc _ ha ih =>
+    have ⟨_, ha⟩ := ha
+    simpa using ih.lift hE (ha.subst ih)
 
 theorem Valid.typed (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : E[Γ] ⊨ a : A) : E[Γ] ⊢ a : A := by
   simpa using (h.subst (hΓ.identity hE)).typed
@@ -189,7 +185,8 @@ theorem ValidCtx.relatedOfTypes (hΓ : E[Γ] ⊨ ok) (hΔ : E[Δ] ⊢ ok)
     ComputableSubst E Γ Δ σ := by
   induction hΓ with
   | nil => exact ⟨hΔ, fun i => i.elim0⟩
-  | @snoc n Γ A u _ ht ih =>
+  | @snoc n Γ A _ ht ih =>
+    have ⟨_, ht⟩ := ht
     have w := ih (σ := Subst.wk.comp σ) fun i {_} hi => by
       simpa [Expr.wk_subst] using h i.castSucc (by simpa [Expr.wk_subst] using hi)
     have ha := h (Fin.last n) (by simpa [Expr.wk_subst] using ht.subst w)
@@ -246,12 +243,6 @@ theorem Computable.dataType (h : E[Γ] ⊩ a : A)
   have ⟨_, ht⟩ := hr.typeNorm
   exact .intro (hu ht) (.universe hr)
 
-omit hE in
-theorem DataType.map (hσ : Embedding E Γ Δ σ) (h : DataType E Γ A) :
-    DataType E Δ (A.subst σ) := by
-  have .intro hu ht := h
-  exact .intro hu (ht.map hσ)
-
 theorem DataType.pi_inv {B : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
     (h : DataType E Γ (.forallE A B)) :
     (∃ u, E[Γ] ⊩ A : .sort u) ∧
@@ -275,7 +266,7 @@ theorem DataType.pi_inv {B : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
       exact .intro hw (.universe (hc hσ a ha).reducible)
     exact congrArg (Terms E Γ (.forallE A B)) (FunctionTerms.congr
       (fun hσ => ((hd hσ).eq_computable hE hσ.target).symm)
-      (fun hσ a ha => ((hc hσ a ha).eq_computable hE hσ.target).symm))
+      (fun hσ a ha _ => ((hc hσ a ha).eq_computable hE hσ.target).symm))
 
 theorem DataType.app {B : Expr ζ ℓ (n + 1)}
     (hΓ : E[Γ] ⊢ ok) (h : DataType E Γ (.forallE A B))
@@ -313,13 +304,8 @@ structure Validity (E : Env ζ) (ℓ : Nat) : Prop where
   valid : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a A}, E[Γ] ⊢ ok → E[Γ] ⊢ a : A → E[Γ] ⊨ a : A
 
 theorem Validity.identity (h : Validity E ℓ)
-    (hΓ : E[Γ] ⊢ ok) : ComputableSubst E Γ Γ Subst.id := by
-  apply ValidCtx.identity hE
-  induction hΓ with
-  | nil => exact .nil
-  | snoc hΓ ht ih =>
-    have ⟨_, ha⟩ := ht
-    exact .snoc ih (h.valid hΓ ha)
+    (hΓ : E[Γ] ⊢ ok) : ComputableSubst E Γ Γ Subst.id :=
+  ValidCtx.identity hE (Tele.Forall.mono (fun hΓ ⟨u, ha⟩ => ⟨u, h.valid hΓ ha⟩) hΓ)
 
 theorem Validity.fundamental (h : Validity E ℓ) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
     E[Γ] ⊩ a : A := by

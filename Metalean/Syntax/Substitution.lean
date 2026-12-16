@@ -235,6 +235,14 @@ theorem Ctx.get_subst (Γ : Ctx ζ ℓ 0 n) (σ : Subst ζ ℓ n m) (v : Var n)
           (v := v.castLT (by omega)) (by omega) hv]
       rfl
 
+theorem Ctx.get_subst_append_right (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n (n + k))
+    (σ : Subst ζ ℓ n m) (xs : Fin k → Expr ζ ℓ m) (i : Fin k) :
+    (Ctx.get (i.natAdd n) (Γ ++ Δ)).subst (Fin.append σ xs) =
+      (Δ.entry (by omega) (by omega)).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le)) := by
+  rw [Ctx.get_subst _ _ _ (n + i.val) (by omega) rfl,
+    Ctx.entry_append_right Γ Δ (by omega) (by omega) (by omega)]
+  simp
+
 @[simp] theorem Subst.lift_comp_extend (σ₁ : Subst ζ ℓ n m)
     (σ₂ : Subst ζ ℓ m p) (e : Expr ζ ℓ p) :
     σ₁.lift.comp (σ₂.extend e) = (σ₁.comp σ₂).extend e := by
@@ -611,36 +619,11 @@ theorem Inductive.caseTele_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
       I.indexType ls s
         (fun p => (ps p).wkN (ι.nindices s))
         (fun i => .var (i.natAdd n)) i := by
-  simp only [Fin.natAdd]
-  rw [← Expr.subst_id (Ctx.get ⟨n + i.val, by omega⟩ (Γ ++ I.indexTele ls s ps)),
-    Ctx.get_subst _ Subst.id _ (n + i.val) (by omega) rfl,
-    Ctx.entry_append_right Γ (I.indexTele ls s ps) (Nat.zero_le _) (by omega) (by omega)]
-  have hσ :
-      (fun w : Fin (n + i.val) =>
-        (.var (w.castLE (by omega)) :
-          Expr ζ ℓ (n + ι.nindices s))) =
-      Fin.append (fun v : Fin n => (.var (v.castAdd (ι.nindices s)) :
-          Expr ζ ℓ (n + ι.nindices s))) fun previous =>
-        .var ⟨n + (previous.castLE i.isLt.le).val, by omega⟩ := by
-    funext v
-    by_cases hv : v.val < n
-    · have heq : v = (⟨v.val, hv⟩ : Fin n).castAdd i.val := rfl
-      rw [heq, Fin.append_left]
-      rfl
-    · have hi : v.val - n < i.val := by omega
-      have heq : v = Fin.natAdd n ⟨v.val - n, hi⟩ := Fin.ext (by simp; omega)
-      rw [heq, Fin.append_right]
-      rfl
-  change Expr.subst (fun w => (.var (w.castLE (by omega)) :
-      Expr ζ ℓ (n + ι.nindices s))) _ = _
-  rw [hσ]
-  rw [I.indexTele_entry_subst ls s ps
-    (fun v => .var (v.castAdd (ι.nindices s)))
-    (fun i => .var ⟨n + i.val, by omega⟩) i]
-  congr 2
-  funext p
-  rw [Expr.wkN_eq_rename]
-  exact Expr.subst_vars (Ren.wkN (ι.nindices s)) (ps p)
+  have h := Ctx.get_subst_append_right Γ (I.indexTele ls s ps)
+    (fun v => Subst.id (v.castAdd (ι.nindices s))) (fun j => Subst.id (j.natAdd n)) i
+  rw [Fin.append_castAdd_natAdd, Expr.subst_id,
+    I.indexTele_entry_subst ls s ps _ (fun j => Subst.id (j.natAdd n)) i] at h
+  simpa [Expr.wkN_eq_subst, Ren.wkN, Subst.id] using h
 
 @[simp] theorem Inductive.params_get (param : Fin ι.nparams) :
     Ctx.get param I.params{ls} =
@@ -700,8 +683,13 @@ theorem Inductive.caseTele_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
 theorem Inductive.paramType_eq_get_subst (ps : Fin ι.nparams → Expr ζ ℓ n)
     (f : Fin ι.nparams) :
     (I.params.get f){ls}.subst ps = I.paramType ls ps f := by
-  rw [Ctx.get_instL, Ctx.get_subst _ ps f f.val f.isLt rfl, ← Ctx.entry_instL]
-  rfl
+  simp [Ctx.get_instL]
+
+theorem Inductive.forall_paramSubst {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n}
+    (motive : Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop) :
+    (∀ p, motive (ps₁ p) (ps₂ p) ((I.params{ls}.get p).subst ps₁)) ↔
+      ∀ p, motive (ps₁ p) (ps₂ p) (I.paramType ls ps₁ p) := by
+  simp
 
 theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s csig}
     {ls : Fin ι.nlevels → Level ℓ} {count : Nat} (hcount : count ≤ csig.nfields)
@@ -714,11 +702,11 @@ theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s csi
     motive (Fin.append ps₁ fds₁ v) (Fin.append ps₂ fds₂ v)
       ((((I.params ++ ctor.ordinaryTeleAux count hcount){ls}).get v).subst
         (Fin.append ps₁ fds₁)) := by
-  rw [Ctx.get_subst _ _ v v.val v.isLt rfl, ← Ctx.entry_instL]
+  rw [Ctx.instL_append]
   cases v using Fin.addCases with
-  | left p => simpa [Inductive.paramType] using hps p
+  | left p => simpa using hps p
   | right f =>
-    rw [Ctx.entry_append_right I.params _ (by omega) (by simp) (by omega)]
+    rw [Ctx.get_subst_append_right, ← Ctx.entry_instL]
     simpa [fieldType] using hfds f
 
 theorem Ctor.forall_caseSubst {ctor : Ctor ζ ι s csig} {η : Head ζ (.inductive ι)}
@@ -757,8 +745,7 @@ theorem Ctor.forall_caseSubst {ctor : Ctor ζ ι s csig} {η : Head ζ (.inducti
         simp only [Ctx.get_append, Expr.wkN_subst_append, Expr.subst_id, Fin.append_left]
         exact hΓ v
       | right f =>
-        rw [Ctx.get_subst _ _ _ (n + f.val) (by omega) rfl,
-          Ctx.entry_append_right Γ _ (by omega) (by simp) (by omega)]
+        rw [Ctx.get_subst_append_right]
         simpa [Ctor.ordinaryFieldTele, Ctor.ordinaryFieldExpr, Ctor.fieldType, Subst.liftN_eq_append,
           Subst.comp, Expr.boundVars] using hfds f
 
@@ -769,18 +756,22 @@ theorem Inductive.indexType_eq_get_subst (s : Fin ι.nsorts)
           (I.params ++ I.indices s)){ls}.subst
         (Fin.append ps is) =
       I.indexType ls s ps is f := by
-  have hsub : (fun w : Var (f.natAdd ι.nparams).val =>
-      Fin.append ps is (w.castLE (by omega))) =
-      Fin.append ps fun previous : Fin f.val =>
-        is (previous.castLE f.isLt.le) := by
-    funext w
-    exact Fin.append_castLE_right ps is f.isLt.le w
-  rw [Ctx.get_instL,
-    Ctx.get_subst _ _ (Fin.natAdd ι.nparams f) _ (by omega) rfl,
-    ← Ctx.entry_instL,
-    Ctx.entry_append_right I.params (I.indices s) (by omega) (by simp)
-      (by omega),
-    hsub, indexType, Ctx.proj_eq_entry]
+  rw [Ctx.get_instL, Ctx.instL_append, Ctx.get_subst_append_right, ← Ctx.entry_instL,
+    indexType, Ctx.proj_eq_entry]
+
+theorem Inductive.forall_argSubst {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n}
+    {is₁ is₂ : Fin (ι.nindices s) → Expr ζ ℓ n}
+    (motive : Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop) :
+    (∀ j, motive (Fin.append ps₁ is₁ j) (Fin.append ps₂ is₂ j)
+      ((((I.argTele s){ls}).get j).subst (Fin.append ps₁ is₁))) ↔
+      (∀ p, motive (ps₁ p) (ps₂ p) (I.paramType ls ps₁ p)) ∧
+      ∀ i, motive (is₁ i) (is₂ i) (I.indexType ls s ps₁ is₁ i) := by
+  rw [Fin.forall_fin_add]
+  apply and_congr
+  · simp [argTele]
+  · apply forall_congr'
+    intro i
+    rw [argTele, ← Ctx.get_instL, Fin.append_right, Fin.append_right, I.indexType_eq_get_subst]
 
 @[simp] theorem Inductive.iotaLhs_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ m)

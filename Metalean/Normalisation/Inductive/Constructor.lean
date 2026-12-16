@@ -20,7 +20,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m p d : Nat}
 variable (hE : EnvWF E)
 include hE
 
-private theorem Initial.prefixHead {B : Expr ζ ℓ d} (h : Initial Ξ Δ)
+private theorem appsHead {B : Expr ζ ℓ d} (h : Tele.Initial Ξ Δ)
     (w : ComputableSubst E (Θ ++ Ξ) Γ (Fin.append σ xs))
     (hr : DataType E Γ ((Δ.pi B).subst σ))
     (hf : E[Γ] ⊩ f : (Δ.pi B).subst σ)
@@ -40,12 +40,12 @@ private theorem Initial.prefixHead {B : Expr ζ ℓ d} (h : Initial Ξ Δ)
 
 theorem Computable.prefixHead {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
     {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ d}
-    {is : Fin (ι.nindices s) → Expr ζ ℓ d} (h : Initial Ξ Δ)
+    {is : Fin (ι.nindices s) → Expr ζ ℓ d} (h : Tele.Initial Ξ Δ)
     (w : ComputableSubst E (Θ ++ Ξ) Γ (Fin.append σ xs))
     (hz : (E.get η).block.level{ls} ≠ .zero)
     (hf : E[Γ] ⊩ f : (Δ.pi (.ind η s ls ps is)).subst σ) :
     ∃ t, E[Γ] ⊢ f.apps xs ↠ t := by
-  refine h.prefixHead hE w (hf.piIndData hz) hf ?_
+  refine appsHead hE h w (hf.piIndData hz) hf ?_
   intro τ _ hg
   have .intro hr ha := hg
   obtain ⟨_, _, _, _, rfl⟩ := hr.ind_inv hz
@@ -108,28 +108,6 @@ theorem Earlier.recursiveIndices (he : Earlier ℓ pre) (h₀ : EnvWF E₀) (η 
   have hj := (he.recursiveSpec h₀ η ls s c r).2 i
   rw [Subst.append_comp] at w ⊢
   simpa using! hj.subst w
-
-theorem Normalises.ctor {j : Fin (ι.nctors s)} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
-    {T : Expr ζ ℓ n}
-    {fs : Fin (ι.ctors s j).nfields → Expr ζ ℓ n}
-    {rs : Fin (ι.ctors s j).nrecFields → Expr ζ ℓ n}
-    {fs' : Fin (ι.ctors s j).nfields → Form E ℓ n .normal}
-    {rs' : Fin (ι.ctors s j).nrecFields → Form E ℓ n .normal}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hs : ∀ c, ¬(E.get η).block.IsStructure s c)
-    (hp : ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p)
-    (hf : ∀ f, E[Γ] ⊢ fs f ⇓ fs' f : ((E.get η).block.ctors s j).ordinaryFieldExpr ls ps fs f)
-    (hr : ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : ((E.get η).block.ctors s j).recursiveFieldExpr η ls ps fs r)
-    (ht : TypeNorm Γ (.ind η s ls ps (((E.get η).block.ctors s j).targetIndex ls ps fs))
-      T (E.get η).block.level{ls} (.ind η s ls ps' is')) :
-    E[Γ] ⊢ .ctor η s j ls ps fs rs ⇓ .ctor η s j ls ps' fs' rs' : T := by
-  have hc := ht.defeq hE hΓ
-  have ⟨_, et, ct⟩ := ht.right.type_inv
-  have he := Defeq.defeqDF (hc.trans et.defeq) (.ctor_congr (c := j) (hE.entryWF η).block
-    (fun p => (hp p).typed) (fun f => (hf f).typed) (fun r => (hr r).typed))
-  refine .term hz et ct (.refl .ctor he) ?_
-  cases ct
-  exact .ctor hz hs he hp hf hr
 
 theorem IndFormation.ctor (hE : EnvWF E) (hd : IndFormation E ℓ η)
     (hz : (E.get η).block.level{ls} ≠ .zero)

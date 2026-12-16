@@ -15,11 +15,6 @@ namespace Metalean.Normalisation
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
   {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level ℓ}
 
-inductive Initial (Ξ : Ctx ζ ℓ m (m + p)) : {n : Nat} → Ctx ζ ℓ m n → Prop where
-  | refl : Initial Ξ Ξ
-  | snoc {n : Nat} {Δ : Ctx ζ ℓ m n} {A : Expr ζ ℓ n} :
-    Initial Ξ Δ → Initial Ξ (Δ.snoc A)
-
 abbrev Args (ζ : Sigs) (ℓ n p : Nat) := Subst ζ ℓ p n → Prop
 
 structure FieldDomains (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (ι : IndSig) where
@@ -55,7 +50,7 @@ structure FieldDomains.Agree (W₁ W₂ : FieldDomains E Γ ι)
     W₁.ordinary hσ s c fs →
     ∀ r {p : Nat}
       (Ξ : Ctx ζ ℓ (ι.nparams + (ι.ctors s c).nfields) (ι.nparams + (ι.ctors s c).nfields + p)),
-    Initial Ξ (((E.get η).block.ctors s c).recursive r).tele{ls} →
+    Tele.Initial Ξ (((E.get η).block.ctors s c).recursive r).tele{ls} →
     W₁.recursive hσ s c fs r Ξ = W₂.recursive hσ s c fs r Ξ
 
 variable {W₁ W₂ : FieldDomains E Γ ι}
@@ -100,7 +95,7 @@ judgement Accessible (E : Env ζ) (η : Head ζ (.inductive ι)) (ls : Fin ι.nl
     W.ordinary hσ s c (Subst.comp fs σ)
   ∀ r {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
     {p : Nat} {Ξ : Ctx ζ ℓ (ι.nparams + (ι.ctors s c).nfields) (ι.nparams + (ι.ctors s c).nfields + p)},
-    Initial Ξ (((E.get η).block.ctors s c).recursive r).tele{ls} →
+    Tele.Initial Ξ (((E.get η).block.ctors s c).recursive r).tele{ls} →
     ∀ xs, W.recursive hσ s c (Subst.comp fs σ) r Ξ xs →
     ∃ t, E[Δ] ⊢ ((rs r).subst σ).apps xs ↠ t
   ∀ r {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) xs,

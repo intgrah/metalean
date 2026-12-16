@@ -17,12 +17,10 @@ namespace Metalean.Normalisation
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {u v : Level ℓ} {A B C D : Expr ζ ℓ n} {R S : Candidates ζ ℓ n}
 
-private theorem TypeNorm.heads {x : Form E ℓ n .normal} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (ht : TypeNorm Γ A B u x) (ha : E[Γ] ⊢ A ↠ C) (hb : E[Γ] ⊢ B ↠ D) :
-    E[Γ] ⊢ C ≡ D typ := by
-  have h₁ := (ha.type_inv ht.left).1
-  have h₂ := (hb.type_inv ht.right).1
-  exact .ofDefEq ((h₁.defeq.symm.trans (ht.defeq hE hΓ)).trans h₂.defeq)
+private theorem Heads.typeEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (ha : E[Γ] ⊢ A ↠ C) (hb : E[Γ] ⊢ B ↠ D) (he : E[Γ] ⊢ A ≡ B : .sort u) :
+    E[Γ] ⊢ C ≡ D typ :=
+  .ofDefEq (((ha.here hE hΓ he.left).defeq.symm.trans he).trans (hb.here hE hΓ he.right).defeq)
 
 theorem Terms.conv (ht : E[Γ] ⊢ A ≡ B typ) : Terms E Γ A R = Terms E Γ B R := by
   funext a
@@ -33,13 +31,13 @@ theorem FunctionTerms.congr {P₁ P₂ : Domain E Γ} {Q₁ Q₂ : Codomain E Γ
     (hd : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ),
       P₁ hσ = P₂ hσ)
     (hc : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
-      (a : Expr ζ ℓ m), P₁ hσ a → Q₁ hσ a = Q₂ hσ a) :
+      (a : Expr ζ ℓ m), P₁ hσ a → P₂ hσ a → Q₁ hσ a = Q₂ hσ a) :
     FunctionTerms P₁ Q₁ = FunctionTerms P₂ Q₂ := by
   obtain rfl : @P₁ = @P₂ := by funext m Δ σ hσ; exact hd hσ
   funext f
   apply propext
-  exact ⟨fun h => ⟨h.head, fun {_ _ _} hσ {_} ha => (hc hσ _ ha) ▸ h.app hσ ha⟩,
-    fun h => ⟨h.head, fun {_ _ _} hσ {_} ha => (hc hσ _ ha).symm ▸ h.app hσ ha⟩⟩
+  exact ⟨fun h => ⟨h.head, fun {_ _ _} hσ {_} ha => (hc hσ _ ha ha) ▸ h.app hσ ha⟩,
+    fun h => ⟨h.head, fun {_ _ _} hσ {_} ha => (hc hσ _ ha ha).symm ▸ h.app hσ ha⟩⟩
 
 private theorem Shape.proof_eq {k : Nat} {L : Lower ζ ℓ k} {x : Form E ℓ n .normal}
     (h : Shape E k L Γ u A x R) (hu : u = .zero) : R = fun _ => True := by
@@ -49,15 +47,6 @@ private theorem Shape.proof_eq {k : Nat} {L : Lower ζ ℓ k} {x : Form E ℓ n 
   | sort => exact (Level.succ_ne_zero _ hu).elim
   | pi hv => exact (hv ((Level.imax_eq_zero_iff _ _).mp hu)).elim
   | quot => exact (Level.max_one_ne_zero _ hu).elim
-
-theorem Initial.typed {m p : Nat} {Ξ : Ctx ζ ℓ m (m + p)} {Δ : Ctx ζ ℓ m n}
-    {Θ : Ctx ζ ℓ 0 m} {P : Level ℓ → Prop} (h : Initial Ξ Δ)
-    (ht : TeleWF E P Θ Δ) : TeleWF E P Θ Ξ := by
-  induction h with
-  | refl => exact ht
-  | snoc _ ih =>
-    have .snoc ht _ := ht
-    exact ih ht
 
 theorem Domains.typed {k : Nat} {L : Lower ζ ℓ k} {m p j : Nat} {Θ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ m (m + p)}
     {σ τ : Subst ζ ℓ m n} {P : Args ζ ℓ n p}
@@ -81,7 +70,7 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     (h₁ : Layer E k L Γ u A R) (h₂ : Layer E k L Γ v B S) : R = S := by
   induction h₁ using Layer.rec
     (motive_2 := fun Γ u A x R _ => ∀ {v B S}, E[Γ] ⊢ ok → u = v →
-      TypeNorm Γ A B u x → Shape E k L Γ v B x S → R = S)
+      (E[Γ] ⊢ A ≡ B : .sort u) → Shape E k L Γ v B x S → R = S)
     (motive_3 := fun {n} Γ j {m} σ {p} Ξ P _ =>
       ∀ {Θ : Ctx ζ ℓ 0 m} {τ : Subst ζ ℓ m n} {Q : Args ζ ℓ n p},
       E[Γ] ⊢ ok → E[Θ] ⊢ ok → E[Γ] ⊢ σ ≡ τ ⊣ Θ →
@@ -89,9 +78,10 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
       Domains E k L Γ j τ Ξ Q → P = Q) generalizing v with
   | intro ht _ ih =>
     have .intro ht' hs := h₂
-    obtain rfl := ht.eq_of_typeEq hE hΓ (.id hΓ) he ht'
+    have e := he.sortEq hE hΓ ht.typed
+    obtain rfl := ht.eq_of_defeq hE hΓ e ht'
     obtain rfl := he.level_eq hE hΓ ht.typed ht'.typed
-    rw [Terms.conv he, ih hΓ rfl ⟨ht, ht'⟩ hs]
+    rw [Terms.conv he, ih hΓ rfl e hs]
   | proof _ he _ hs => exact (hs.proof_eq he.symm).symm
   | neutral hu _ he _ hs =>
     cases hs with
@@ -105,19 +95,16 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     cases hs with
     | proof => exact (hv ((Level.imax_eq_zero_iff _ _).mp he)).elim
     | pi _ hb hd hc =>
-      have ⟨hed, _, hec⟩ := (ht.heads hE hΓ ha hb).forallE_inj hE hΓ
+      have ⟨hed, _, hec⟩ := (ha.typeEq hE hΓ hb ht).forallE_inj hE hΓ
       refine FunctionTerms.congr (fun hσ => ihd hσ hσ.target (hed.substitution hσ.typed) (hd hσ)) ?_
-      intro m Δ σ hσ a ha
-      apply ihc hσ a ha hσ.target
-      · rw [ihd hσ hσ.target (hed.substitution hσ.typed) (hd hσ)] at ha
-        exact hec.substitution (SubstEq.extend ((hd hσ).typed ha) hσ.typed)
-      · rw [ihd hσ hσ.target (hed.substitution hσ.typed) (hd hσ)] at ha
-        exact hc hσ a ha
+      intro m Δ σ hσ a ha₁ ha₂
+      exact ihc hσ a ha₁ hσ.target (hec.substitution (SubstEq.extend ((hd hσ).typed ha₂) hσ.typed))
+        (hc hσ a ha₂)
   | quot ha _ ih hΓ he ht hs =>
     cases hs with
     | proof => exact (Level.max_one_ne_zero _ he).elim
     | quot hb hp =>
-      have ⟨_, he, _⟩ := (ht.heads hE hΓ ha hb).quot_inj hE hΓ
+      have ⟨_, he, _⟩ := (ha.typeEq hE hΓ hb ht).quot_inj hE hΓ
       rw [ih hΓ (.ofDefEq he) hp]
   | @ind n Γ ι η s ls ps is A W₁ qs₁ hu hp₁ hd₁ _ _ iho ihr _ _ _ hΓ he ht hs =>
     cases hs with
@@ -139,7 +126,7 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
         have hf' := hf
         rw [ho hσ t c] at hf'
         exact ihr hσ t c fs hf r Ξ hΞ hσ.target ht hw
-          (hΞ.typed ((hd.ctors t c).recursiveBound hu r)) (hr₂ hσ t c fs hf' r Ξ hΞ)
+          (hΞ.restrict ((hd.ctors t c).recursiveBound hu r)) (hr₂ hσ t c fs hf' r Ξ hΞ)
       have hacc : Accessible E η ls W₁ ps s = Accessible E η ls W₂ ps s :=
         funext fun a => propext ⟨Accessible.congr hw, Accessible.congr hw.symm⟩
       rw [hacc]
@@ -161,10 +148,9 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
       rw [ihd xs hx hΓ (.ofDefEq he) (hd' xs hx)]
 
 theorem Layer.transport {k₁ k₂ : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (he : E[Γ] ⊢ A ≡ B typ)
     (h₁ : Layer E k₁ (Normalisation.below E k₁) Γ u A R)
-    (h₂ : Layer E k₂ (Normalisation.below E k₂) Γ v A S) : R = S := by
-  have ⟨_, ht⟩ := h₁.typeNorm
-  exact (h₁.mono (le_max_left _ k₂)).unique hE hΓ (.ofDefEq ht.typed)
-    (h₂.mono (le_max_right _ _))
+    (h₂ : Layer E k₂ (Normalisation.below E k₂) Γ v B S) : R = S :=
+  (h₁.mono (le_max_left _ k₂)).unique hE hΓ he (h₂.mono (le_max_right _ _))
 
 end Metalean.Normalisation

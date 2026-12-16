@@ -202,6 +202,17 @@ theorem append_split {a b} (h : a ≤ b) {k} (Δ : Tele T a (b + k)) :
   hom_inv_id := ConcreteCategory.hom_ext _ _ fun ⟨Γ, Δ⟩ => split_append h Γ Δ
   inv_hom_id := ConcreteCategory.hom_ext _ _ (append_split h)
 
+inductive Initial {a b : Nat} (Ξ : Tele T a b) : {c : Nat} → Tele T a c → Prop where
+  | refl : Initial Ξ Ξ
+  | snoc {c : Nat} {Δ : Tele T a c} {A : T c} :
+    Initial Ξ Δ → Initial Ξ (Δ.snoc A)
+
+theorem Initial.append {a b c d : Nat} {Ξ : Tele T b c} {Δ : Tele T b d}
+    (Γ : Tele T a b) (h : Initial Ξ Δ) : Initial (Γ ++ Ξ) (Γ ++ Δ) := by
+  induction h with
+  | refl => exact .refl
+  | snoc _ ih => exact .snoc ih
+
 variable {a} (P : {b : Nat} → Tele T a b → T b → Prop) in
 inductive Forall : {b : Nat} → Tele T a b → Prop
   | nil : Forall nil
@@ -220,7 +231,35 @@ theorem last (h : Forall P (Δ.snoc A)) : P Δ A := by
   cases h with
   | snoc _ h => exact h
 
+theorem of_append {c : Nat} {Θ : Tele T b c} (h : Forall P (Δ ++ Θ)) : Forall P Δ := by
+  induction Θ with
+  | nil => exact h
+  | snoc _ _ ih => exact ih h.init
+
+theorem mono {Q : {b : Nat} → Tele T a b → T b → Prop}
+    (f : ∀ {b} {Γ : Tele T a b} {A}, Forall P Γ → P Γ A → Q Γ A)
+    (h : Forall P Δ) : Forall Q Δ := by
+  induction h with
+  | nil => exact .nil
+  | snoc h hA ih => exact .snoc ih (f h hA)
+
+theorem map {Q : {b : Nat} → Tele S a b → S b → Prop}
+    (f : {b : Nat} → Tele T a b → T b → S b)
+    (g : ∀ {b} {Γ : Tele T a b} {A}, Forall P Γ → Forall Q (Γ.map f) →
+      P Γ A → Q (Γ.map f) (f Γ A))
+    (h : Forall P Δ) : Forall Q (Δ.map f) := by
+  induction h with
+  | nil => exact .nil
+  | snoc h hA ih => exact .snoc ih (g h ih hA)
+
 end Forall
+
+theorem Initial.restrict {a b c : Nat} {Ξ : Tele T a b} {Δ : Tele T a c}
+    {P : {b : Nat} → Tele T a b → T b → Prop} (h : Initial Ξ Δ) (hΔ : Δ.Forall P) :
+    Ξ.Forall P := by
+  induction h with
+  | refl => exact hΔ
+  | snoc _ ih => exact ih hΔ.init
 
 variable {a} (R : {b : Nat} → Tele T a b → Tele S a b → T b → S b → Prop) in
 inductive Forall₂ : {b : Nat} → Tele T a b → Tele S a b → Prop

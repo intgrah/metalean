@@ -15,7 +15,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {a A T : Expr ζ ℓ n}
-  {z : Form E ℓ n .neutral} {x y : Form E ℓ n .normal} {u v : Level ℓ}
+  {z : Form E ℓ n .neutral} {x : Form E ℓ n .normal} {u v : Level ℓ}
 
 namespace Neutral
 
@@ -59,24 +59,6 @@ theorem NeutralTerms.readback (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .z
   have .intro hh hz := hn
   exact hh.readback hE hΓ hu ht ha fun ct hb =>
     ⟨_, hx.canonical ct hz (Defeq.uniqTy hE hΓ (hz.typed hE hΓ) hb)⟩
-
-theorem NeutralTerms.form (hu : u ≠ .zero)
-    (hx : Rigid x) (ht : E[Γ] ⊢ A ⇓ x : .sort u)
-    (ha : E[Γ] ⊢ a ⇓ y : A) (hne : NeutralTerms E Γ a) :
-    ∃ z, y = .ne z := by
-  have .intro hh hn := hne
-  have hw := hn.whne
-  have ⟨_, hc, _, hy⟩ := hh.canonical hu ht ha
-  cases hy with
-  | ne => exact ⟨_, rfl⟩
-  | lam => cases hc with
-    | pi => cases hx
-    | ne _ _ _ h => cases h
-  | eta h => cases hc with
-    | ind => cases hx with
-      | ind hs => exact (hs _ h).elim
-    | ne _ _ _ h => cases h
-  | _ => cases hw
 
 variable {k : Nat} {P : Candidates ζ ℓ n}
 

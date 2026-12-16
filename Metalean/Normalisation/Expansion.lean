@@ -169,11 +169,6 @@ theorem expand (he : E[Γ] ⊢ a ≡ a' : A)
     (h : E[Γ] ⊨ a' : A) : E[Γ] ⊨ a : A :=
   ⟨fun w => (h.subst w).expand (hs _ _) (he.substitution w.typed)⟩
 
-theorem inst {e C : Expr ζ ℓ (n + 1)} (he : E[Γ.snoc A] ⊨ e : C)
-    (ha : E[Γ] ⊨ a : A) : E[Γ] ⊨ e.inst a : C.inst a := by
-  refine ⟨fun w => ?_⟩
-  simpa [Expr.inst_subst, Expr.inst_subst_lift] using he.subst (w.snoc (ha.subst w))
-
 theorem zeta {e : Expr ζ ℓ (n + 1)}
     (hA : E[Γ] ⊢ A : .sort u) (ha : E[Γ] ⊢ a : A) (hB : E[Γ] ⊢ B : .sort v)
     (he : E[Γ] ⊢ e.inst a : B) (h : E[Γ] ⊨ e.inst a : B) :

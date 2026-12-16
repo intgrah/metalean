@@ -46,11 +46,9 @@ theorem Validity.of_prefix (hE : EnvWF E)
 
 theorem ValidPrefix.ctx (h : ValidPrefix ℓ pre) (hΓ : E₀[Γ] ⊢ ok) :
     E[Γ.map pre.sigs] ⊨ ok := by
-  induction hΓ with
-  | nil => exact .nil
-  | snoc hΓ ht ih =>
-    have ⟨_, ha⟩ := ht
-    exact .snoc ih (h.valid hΓ ha)
+  unfold ValidCtx Ctx.map
+  refine Tele.Forall.map _ ?_ hΓ
+  exact fun hΓ _ ⟨u, ha⟩ => ⟨u, h.valid hΓ ha⟩
 
 namespace Earlier
 
@@ -133,21 +131,6 @@ private theorem ordinarySubst :
   ValidSubst.of_valid
     (Ctor.forall_ordinarySubst (motive := fun a _ => Valid E Δ a)
       (ps₂ := ps) (fds₂ := fs) le_rfl hp hf)
-
-theorem field (f : Fin (ι.ctors s c).nfields) :
-    let C := (E.get (η.map pre.sigs)).block.ctors s c
-    E[Δ] ⊨ C.ordinaryFieldExpr ls ps fs f : .sort (C.ordinary f).level{ls} := by
-  have w := ordinarySubst η ls s c hp hf
-  have ⟨_, _, _, _, hpre, hc, hΓ, heq⟩ := h.ctorSpec hE η s c
-  have ht := hpre.valid (hΓ.instLevel ls) ((hc.ordinaryTele_get f).instLevel ls)
-  rw [heq] at w ⊢
-  simp only [Ctx.get_instL, ← Ctx.get_map, Ctx.map_instL, Ctx.map_append,
-    Ctor.ordinaryTele, Ctor.ordinaryTeleAux_map] at ht
-  have hv := ht.substitution w
-  rw [Ctx.get_subst _ _ _ _ (by omega) rfl, ← Ctx.entry_instL,
-    Ctx.entry_append_right _ _ (by omega) (by simp) (by omega)] at hv
-  simp at hv
-  exact hv
 
 include hΔ in
 theorem recursive :

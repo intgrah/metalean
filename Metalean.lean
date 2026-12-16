@@ -135,7 +135,6 @@ public import Metalean.Normalisation.Inductive.Prefix
 public import Metalean.Normalisation.Inductive.Recursor
 public import Metalean.Normalisation.Inductive.Structure
 public import Metalean.Normalisation.Join
-public import Metalean.Normalisation.Observation
 public import Metalean.Normalisation.Quotient
 public import Metalean.Normalisation.Read
 public import Metalean.Normalisation.Readback
@@ -145,7 +144,6 @@ public import Metalean.Normalisation.Reification
 public import Metalean.Normalisation.Renaming
 public import Metalean.Normalisation.Stability
 public import Metalean.Normalisation.Telescope
-public import Metalean.Normalisation.Uniqueness
 public import Metalean.Normalisation.Validity
 public import Metalean.Normalisation.World
 public import Metalean.Order.OmegaCompletePartialOrder

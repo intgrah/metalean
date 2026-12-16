@@ -140,15 +140,6 @@ theorem ComputableSubst.recrTyped (hl : (E.get η).block.RecAllowed u) :
   exact .recrDF hl (fun p => (hp p).typed) (fun t => (hm t).typed)
     (fun t c => (hc t c).typed) (fun i => (hj i).typed) ha.typed (w.recrResult hE).typed
 
-omit w in
-theorem Valid.recrBody :
-    E[(E.get η).block.recrTele η s ls u] ⊨ ι.recrBody s : .sort u := by
-  constructor
-  intro m Δ σ w
-  rw [← Subst.id_comp σ, ← Inductive.recrSubst_vars (s := s), Inductive.recrSubst_comp] at w ⊢
-  rw [IndSig.recrBody_subst]
-  exact w.recrResult hE
-
 theorem Computable.recrOfHeads
     (hl : (E.get η).block.LargeElim) (hz : (E.get η).block.level{ls} ≠ .zero)
     (hh : E[Γ] ⊢ a ↠ b)

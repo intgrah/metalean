@@ -221,14 +221,4 @@ theorem Normalises.eq_of_defeq {b B : Expr ζ ℓ n} {y : Form E ℓ n .normal}
     (ha : E[Γ] ⊢ a ⇓ x : A) (hb : E[Γ] ⊢ b ⇓ y : B) : x = y :=
   Read.eq_of_defeq hE hΓ he (ha.read hE) (hb.read hE)
 
-theorem Normalises.eq_of_typeEq {Δ : Ctx ζ ℓ 0 n} {B : Expr ζ ℓ n} {y : Form E ℓ n .normal}
-    {v : Level ℓ} (hE : EnvWF E) (hΔ : E[Δ] ⊢ ok) (w : E[Δ] ⊢ Subst.id ⊣ Γ)
-    (he : E[Δ] ⊢ A ≡ B typ) (ha : E[Γ] ⊢ A ⇓ x : .sort u) (hb : E[Γ] ⊢ B ⇓ y : .sort v) :
-    x = y := by
-  have h : Extension E Γ Δ Subst.id := ⟨Ren.id, Function.injective_id, fun _ => rfl, w, hΔ⟩
-  have ra := (ha.read hE).map h
-  have rb := (hb.read hE).map h
-  simp only [Expr.subst_id, Extension.rename_id] at ra rb
-  exact Read.eq_of_defeq hE hΔ (he.sortEq hE hΔ (ra.typed hΔ)) ra rb
-
 end Metalean.Normalisation

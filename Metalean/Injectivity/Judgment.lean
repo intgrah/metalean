@@ -34,18 +34,11 @@ theorem Related.extend (v : Related E Δ Γ σ τ ρ) {t t' : Expr ζ ℓ n} {x 
     .extend ht v.eq⟩
   rwa [← name_eq e ht, ← hA.agrees v]
 
-inductive Context (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) :
-    {k : Nat} → Ctx ζ ℓ 0 k → Prop where
-  | nil : Context E Δ .nil
-  | snoc {k} {Θ : Ctx ζ ℓ 0 k} {T : Expr ζ ℓ k} {l} :
-    Context E Δ Θ →
-    Judgment E Δ Θ T T (.sort l) →
-    Context E Δ (Θ.snoc T)
+def Context (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m) : Prop :=
+  Γ.Forall fun Θ T => ∃ u, Judgment E Δ Θ T T (.sort u)
 
-theorem Context.wf (h : Context E Δ Γ) : E[Γ] ⊢ ok := by
-  induction h with
-  | nil => exact .nil
-  | snoc _ ht ih => exact .snoc ih ⟨_, ht.eq⟩
+theorem Context.wf (h : Context E Δ Γ) : E[Γ] ⊢ ok :=
+  Tele.Forall.mono (fun _ ⟨u, ht⟩ => ⟨u, ht.eq⟩) h
 
 theorem eval_wk_comp (t : Expr ζ ℓ m) (ξ : Subst ζ ℓ (m + 1) n)
     (x : Val ζ ℓ n (m + 1)) :
@@ -59,9 +52,10 @@ theorem Context.related (h : Context E Δ Γ) (v : Admissible E Δ Γ σ ρ)
     have : σ = τ := funext fun i => i.elim0
     subst τ
     exact v.refl
-  | @snoc k Θ T l h ht ih =>
+  | @snoc k Θ T h ht ih =>
+    have ⟨_, ht⟩ := ht
     have u : Admissible E Δ Θ (Subst.wk.comp σ) (Fin.init ρ) := by
-      refine ⟨h.wf, v.target, v.typed.wk_comp, fun i => ?_⟩
+      refine ⟨Context.wf h, v.target, v.typed.wk_comp, fun i => ?_⟩
       simpa [Expr.wk_subst, eval_wk_comp, Fin.init] using v.fixed i.castSucc
     have et : E[Δ] ⊢ σ (Fin.last k) ≡ τ (Fin.last k) : T.subst (Subst.wk.comp σ) := by
       simpa [Expr.wk_subst] using e (Fin.last k)

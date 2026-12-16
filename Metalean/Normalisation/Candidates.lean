@@ -19,8 +19,7 @@ namespace Metalean.Normalisation
 section
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n} {u : Level ℓ}
-  {x y : Form E ℓ n .normal}
+  {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n}
 
 set_option hygiene false in
 scoped notation:65 E "[" Γ "]" " ⊢ " a:66 " ↠ " b:66 => Heads E Γ a b
@@ -59,47 +58,15 @@ theorem here (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊢ a ↠ b) (ha : E
     have he := he.retype hE hΓ ha
     exact .step hs he (ih he.right)
 
-theorem trans {c : Expr ζ ℓ n} (h₁ : E[Γ] ⊢ a ↠ b) (h₂ : E[Γ] ⊢ b ↠ c) :
-    E[Γ] ⊢ a ↠ c := by
-  induction h₁ with
-  | refl => exact h₂
-  | step hs he _ ih => exact .step hs he (ih h₂)
-
 theorem target (h : E[Γ] ⊢ a ↠ b) : E[Γ] ⊢ b ↠ b :=
   .refl h.reduct.2
 
 theorem unique (h₁ : E[Γ] ⊢ a ↠ A) (h₂ : E[Γ] ⊢ a ↠ B) : A = B :=
   reduct_unique h₁.reduct.1 h₁.reduct.2 h₂.reduct.1 h₂.reduct.2
 
-theorem canonical (hu : u ≠ .zero)
-    (ht : E[Γ] ⊢ A ⇓ x : .sort u) (ha : E[Γ] ⊢ a ⇓ y : A) (hh : E[Γ] ⊢ a ↠ b) :
-    ∃ A₀, (E[Γ] ⊢ A₀ ⇓ᵥ x : .sort u) ∧ (E[Γ] ⊢ b : A₀) ∧ E[Γ] ⊢ b ⇓ᵥ y : A₀ := by
-  cases ha with
-  | proof _ hr hc => exact (hu (ht.level_unique (hr.normal_type hc))).elim
-  | term _ hr _ he hy =>
-    have ⟨_, ht, hc⟩ := ht.type_inv
-    obtain rfl := hr.unique ht
-    obtain rfl := reduct_unique he.reduct.1 he.reduct.2 hh.reduct.1 hh.reduct.2
-    exact ⟨_, hc, he.defeq.right, hy⟩
-
 end Heads
 
 abbrev Candidates (ζ : Sigs) (ℓ n : Nat) := Expr ζ ℓ n → Prop
-
-namespace TypeNorm
-
-theorem defeq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : TypeNorm Γ A B u x) :
-    E[Γ] ⊢ A ≡ B : .sort u :=
-  h.left.defeq hE hΓ h.right
-
-theorem map (hσ : Embedding E Γ Δ σ) (h : TypeNorm Γ A B u x) :
-    TypeNorm Δ (A.subst σ) (B.subst σ) u (x.rename hσ.index) :=
-  ⟨h.left.map hσ, h.right.map hσ⟩
-
-theorem symm (h : TypeNorm Γ A B u x) : TypeNorm Γ B A u x :=
-  ⟨h.right, h.left⟩
-
-end TypeNorm
 
 end
 

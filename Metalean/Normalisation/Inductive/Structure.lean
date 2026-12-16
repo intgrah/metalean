@@ -222,8 +222,8 @@ theorem Earlier.formation (hE : EnvWF E)
       exact hd.domains hE ((hD.ctors t c).ordinaryBound hz) (w.map hσ)
     · intro m Δ σ hσ t c fs hf r p Ξ hΞ
       simp only [FieldDomains.ofParams, ← Ctx.instL_append] at hf
-      exact (hΞ.valid (he.recursiveSpec h₀ η ls t c r).1).domains hE
-        (hΞ.typed ((hD.ctors t c).recursiveBound hz r)) hf
+      exact ValidCtx.domains hE (hΞ.restrict ((hD.ctors t c).recursiveBound hz r))
+        ((hΞ.append _).restrict (he.recursiveSpec h₀ η ls t c r).1) hf
     intro c hr
     obtain rfl := hr.indices_eq is
     constructor

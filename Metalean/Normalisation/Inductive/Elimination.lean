@@ -40,7 +40,7 @@ theorem Computable.of_recursive (hE : EnvWF E)
     E[Γ] ⊢ a : C.recursiveFieldExpr (η.map pre.sigs) ls ps fs r →
     (∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
       {p : Nat} {Ξ : Ctx ζ ℓ (ι.nparams + (ι.ctors s c).nfields) (ι.nparams + (ι.ctors s c).nfields + p)},
-      Initial Ξ (C.recursive r).tele{ls} →
+      Tele.Initial Ξ (C.recursive r).tele{ls} →
       ∀ xs, W.recursive hσ s c (Subst.comp fs σ) r Ξ xs →
       ∃ t, E[Δ] ⊢ (a.subst σ).apps xs ↠ t) →
     (∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) xs,
@@ -63,33 +63,6 @@ theorem Computable.of_recursive (hE : EnvWF E)
   simp only [Inductive.paramType_subst] at hp'
   rw [hform.computable hE hσ.target hz (fun p => by simpa using (wf.ordinaryArgs.1 p).map hσ) hp' ht]
   exact ⟨ha, by simpa [W] using hchild hσ xs w⟩
-
-theorem NeutralTerms.not_ctor {η : Head ζ (.inductive ι)} {b : Expr ζ ℓ n}
-    (h : NeutralTerms E Γ b)
-    (hb : E[Γ] ⊢ b ↠ .ctor η s c ls ps fs rs) : False := by
-  have .intro hb' hx := h
-  cases hb'.unique hb
-  cases hx.whne
-
-theorem Heads.ctorForm {η : Head ζ (.inductive ι)} {A a : Expr ζ ℓ n}
-    {y : Form E ℓ n .normal} {ps' : Fin ι.nparams → Form E ℓ n .normal}
-    {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
-    (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hs : ∀ j, ¬(E.get η).block.IsStructure s j)
-    (ht : E[Γ] ⊢ A ⇓ .ind η s ls ps' is' : .sort (E.get η).block.level{ls})
-    (ha : E[Γ] ⊢ a ⇓ y : A) (hh : E[Γ] ⊢ a ↠ .ctor η s c ls qs fs rs) :
-    let D := (E.get η).block
-    let C := D.ctors s c
-    ∃ qs' fs' rs', y = .ctor η s c ls qs' fs' rs' ∧
-      (∀ p, E[Γ] ⊢ qs p ⇓ qs' p : D.paramType ls qs p) ∧
-      (∀ f, E[Γ] ⊢ fs f ⇓ fs' f : C.ordinaryFieldExpr ls qs fs f) ∧
-      ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : C.recursiveFieldExpr η ls qs fs r := by
-  have ⟨_, hc, _, hy⟩ := hh.canonical hz ht ha
-  cases hc
-  cases hy with
-  | ctor _ _ _ hp hf hr => exact ⟨_, _, _, rfl, hp, hf, hr⟩
-  | eta h => exact (hs _ h).elim
-  | ne _ _ _ hn => cases hn
 
 theorem Computable.ctorRecursive {η : Head ζ (.inductive ι)} (hE : EnvWF E)
     (hp : ∀ p, E[Γ] ⊢ ps p ≡ qs p : (E.get η).block.paramType ls ps p)

@@ -106,15 +106,9 @@ theorem SubstEq.extendFamily {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ₁ : Ctx
           xs₁ (previous.castLE p.isLt.le))) →
     E[Γ₁] ⊢ Fin.append σ₁ xs₁ ≡ Fin.append σ₂ xs₂ ⊣ Γ₀ ++ Δ := by
   intro hσ hxs v
-  rw [Ctx.get_subst _ _ v v.val v.isLt rfl]
   cases v using Fin.addCases with
-  | left p =>
-    have hp := hσ p
-    rw [Ctx.get_subst _ _ p p.val p.isLt rfl] at hp
-    simpa using hp
-  | right p =>
-    rw [Ctx.entry_append_right Γ₀ _ (by omega) (by simp) (by omega)]
-    simpa using hxs p
+  | left p => simpa using hσ p
+  | right p => simpa [Ctx.get_subst_append_right] using hxs p
 
 theorem TeleWF.entry_isType {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ : Ctx ζ ℓ 0 b}
     {Δ : Ctx ζ ℓ a (a + k)} (hΔ : TeleWF E P Γ₀ Δ) {σ : Subst ζ ℓ a b}

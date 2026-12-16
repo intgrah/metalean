@@ -67,33 +67,20 @@ variable {ι : IndSig} {D : Inductive ζ ι} {s : Fin ι.nsorts} {ls : Fin ι.nl
   {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n} {is₁ is₂ : Fin (ι.nindices s) → Expr ζ ℓ n}
 
 theorem ValidEq.params (hΔ : E[D.params{ls}] ⊨ ok)
-    (hp : ∀ p, ValidEq E Γ (ps₁ p) (ps₂ p) (D.paramType ls ps₁ p)) (p : Fin ι.nparams) :
-    E[Γ] ⊨ ps₂ p : D.paramType ls ps₂ p := by
-  have ⟨_, w⟩ := ValidSubst.of_eq (Γ := Γ) (σ := ps₁) (τ := ps₂) hE hΔ fun p => by
-    rw [← Ctx.get_instL, D.paramType_eq_get_subst]
-    exact hp p
-  simpa [← Ctx.get_instL, D.paramType_eq_get_subst] using (Valid.var p).substitution w
+    (hp : ∀ p, ValidEq E Γ (ps₁ p) (ps₂ p) (D.paramType ls ps₁ p)) :
+    ∀ p, E[Γ] ⊨ ps₂ p : D.paramType ls ps₂ p := by
+  have ⟨_, w⟩ := ValidSubst.of_eq hE hΔ ((D.forall_paramSubst ls (ValidEq E Γ)).mpr hp)
+  exact (D.forall_paramSubst ls (ps₂ := ps₂) (fun a _ => Valid E Γ a)).mp
+    (fun p => (Valid.var p).substitution w)
 
-theorem ValidEq.indices (hΔ : E[(D.argTele s){ls}] ⊨ ok)
+theorem ValidEq.args (hΔ : E[(D.argTele s){ls}] ⊨ ok)
     (hp : ∀ p, ValidEq E Γ (ps₁ p) (ps₂ p) (D.paramType ls ps₁ p))
-    (hi : ∀ i, ValidEq E Γ (is₁ i) (is₂ i) (D.indexType ls s ps₁ is₁ i))
-    (i : Fin (ι.nindices s)) :
-    E[Γ] ⊨ is₂ i : D.indexType ls s ps₂ is₂ i := by
-  have ⟨_, w⟩ := ValidSubst.of_eq (Γ := Γ) (σ := Fin.append ps₁ is₁)
-    (τ := Fin.append ps₂ is₂) hE hΔ fun j => by
-    cases j using Fin.addCases with
-    | left p =>
-      rw [Inductive.argTele, Ctx.instL_append, Ctx.get_append, Fin.append_left, Fin.append_left,
-        Expr.wkN_subst_append, ← Ctx.get_instL, D.paramType_eq_get_subst]
-      exact hp p
-    | right i =>
-      rw [Inductive.argTele, ← Ctx.get_instL, Fin.append_right, Fin.append_right,
-        D.indexType_eq_get_subst]
-      exact hi i
-  have h := (Valid.var (i.natAdd ι.nparams)).substitution w
-  rw [Expr.subst] at h
-  rw [Inductive.argTele, ← Ctx.get_instL, Fin.append_right, D.indexType_eq_get_subst] at h
-  exact h
+    (hi : ∀ i, ValidEq E Γ (is₁ i) (is₂ i) (D.indexType ls s ps₁ is₁ i)) :
+    (∀ p, E[Γ] ⊨ ps₂ p : D.paramType ls ps₂ p) ∧
+    ∀ i, E[Γ] ⊨ is₂ i : D.indexType ls s ps₂ is₂ i := by
+  have ⟨_, w⟩ := ValidSubst.of_eq hE hΔ ((D.forall_argSubst ls (ValidEq E Γ)).mpr ⟨hp, hi⟩)
+  exact (D.forall_argSubst ls (ps₂ := ps₂) (is₂ := is₂) (fun a _ => Valid E Γ a)).mp
+    (fun j => (Valid.var j).substitution w)
 
 end
 
@@ -128,11 +115,8 @@ theorem Earlier.validEq (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre
     exact ⟨hd, .const hE h ht, .const hE h ht⟩
   | @indDF _ _ _ η s ls _ _ _ _ _ _ ip ii =>
     have hf := hp.formation hE h₀ η
-    have hD := hp.args h₀ η ls s
-    have hi := ValidEq.indices hE hD (fun p => ip p hΓ) (fun i => ii i hΓ)
-    rw [Inductive.argTele, Ctx.instL_append] at hD
-    exact ⟨hd, .ind hE hf (fun p => (ip p hΓ).left) (fun i => (ii i hΓ).left),
-      .ind hE hf (ValidEq.params hE hD.of_append (fun p => ip p hΓ)) hi⟩
+    have ⟨hp₂, hi₂⟩ := ValidEq.args hE (hp.args h₀ η ls s) (fun p => ip p hΓ) (fun i => ii i hΓ)
+    exact ⟨hd, .ind hE hf (fun p => (ip p hΓ).left) (fun i => (ii i hΓ).left), .ind hE hf hp₂ hi₂⟩
   | @ctorDF _ _ _ η s c ls _ _ _ _ _ _ _ _ _ _ _ _ _ _ ip jf jg jt ju _ =>
     have hc := hp.formation hE h₀ η
     have hD := hp.fields h₀ η ls s c
@@ -154,23 +138,23 @@ theorem Earlier.validEq (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre
     exact .of_valid hE hd (.recr hE h₀ hp η hf hl' w₁) (.recr hE h₀ hp η hf hl' w₂)
   | appDF _ _ _ _ _ id ic iff ia _ =>
     have h := (id hΓ).left
-    have hc := (ic (.snoc hΓ h)).left
+    have hc := (ic (.snoc hΓ ⟨_, h⟩)).left
     exact .of_valid hE hd (.app hE h hc (iff hΓ).left (ia hΓ).left)
       (.app hE h hc (iff hΓ).right (ia hΓ).right)
   | lamDF _ _ _ _ _ id ic₁ ic₂ ie₁ ie₂ =>
-    have h₁ := hΓ.snoc (id hΓ).left
-    have h₂ := hΓ.snoc (id hΓ).right
+    have h₁ := hΓ.snoc ⟨_, (id hΓ).left⟩
+    have h₂ := hΓ.snoc ⟨_, (id hΓ).right⟩
     exact .of_valid hE hd (.lam hE (id hΓ).left (ic₁ h₁).left (ie₁ h₁).left)
       (.lam hE (id hΓ).right (ic₂ h₂).left (ie₂ h₂).right)
   | forallEDF _ _ _ id ic₁ ic₂ =>
     have h := id hΓ
-    exact ⟨hd, .forallE hE h.left (ic₁ (hΓ.snoc h.left)).left,
-      .forallE hE h.right (ic₂ (hΓ.snoc h.right)).right⟩
+    exact ⟨hd, .forallE hE h.left (ic₁ (hΓ.snoc ⟨_, h.left⟩)).left,
+      .forallE hE h.right (ic₂ (hΓ.snoc ⟨_, h.right⟩)).right⟩
   | defeqDF _ _ it ia =>
     exact ⟨hd, (ia hΓ).left.conv hE (it hΓ).right hd.left, (ia hΓ).right.conv hE (it hΓ).right hd.right⟩
   | beta _ _ _ _ _ _ id ic ie ia _ ih =>
     have h := (id hΓ).left
-    have hΔ := hΓ.snoc h
+    have hΔ := hΓ.snoc ⟨_, h⟩
     have hc := (ic hΔ).left
     exact ⟨hd, .app hE h hc (.lam hE h hc (ie hΔ).left) (ia hΓ).left, (ih hΓ).left⟩
   | zeta _ _ _ _ it iv ir ih =>
@@ -178,7 +162,7 @@ theorem Earlier.validEq (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre
       (ih hΓ).left⟩
   | eta _ _ _ _ _ id ic _ _ ih =>
     have h := (id hΓ).left
-    exact ⟨hd, .eta hE h (ic (.snoc hΓ h)).left (ih hΓ).left, (ih hΓ).left⟩
+    exact ⟨hd, .eta hE h (ic (.snoc hΓ ⟨_, h⟩)).left (ih hΓ).left, (ih hΓ).left⟩
   | etaStruct _ _ _ _ _ ia ib => exact ⟨hd, (ib hΓ).left, (ia hΓ).left⟩
   | proofIrrel _ _ _ _ ia ib => exact ⟨hd, (ia hΓ).left, (ib hΓ).left⟩
   | iota _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ia ib => exact ⟨hd, (ia hΓ).left, (ib hΓ).left⟩
@@ -219,14 +203,8 @@ theorem validity (hE : EnvWF E) (ℓ : Nat) : Validity E ℓ := by
   constructor
   intro n Γ a A hΓ he
   refine (hp.validEq hE h₀ ?_ he).left
-  clear he a A
-  induction hΓ with
-  | nil => exact .nil
-  | snoc _ ht ih =>
-    have ⟨_, ht⟩ := ht
-    exact .snoc ih (hp.validEq hE h₀ ih ht).left
-
-theorem Validity.earlier (h : Validity E ℓ) (pre : E₀.as ⟶ E.as) : Earlier ℓ pre where
-  valid p _ := ⟨fun hΓ he => h.valid (hΓ.map (p ≫ pre)) (he.map (p ≫ pre))⟩
+  unfold ValidCtx Ctx.map
+  refine Tele.Forall.map _ ?_ hΓ
+  exact fun _ ih ⟨u, ht⟩ => ⟨u, (hp.validEq hE h₀ ih ht).left⟩
 
 end Metalean.Normalisation

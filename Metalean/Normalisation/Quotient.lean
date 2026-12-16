@@ -15,40 +15,12 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {η : Head ζ .quot} {u v : Level ℓ} {α r β f p a b : Expr ζ ℓ n}
-  {α' r' x : Form E ℓ n .normal}
+  {α' r' : Form E ℓ n .normal}
 
 theorem Normalises.quot
     (hα : E[Γ] ⊢ α ⇓ α' : .sort u) (hr : E[Γ] ⊢ r ⇓ r' : Quot.relType α) :
     E[Γ] ⊢ .quot η u α r ⇓ .quot η u α' r' : .sort (.max .one u) :=
   normal_type (.quotDF hα.typed hr.typed) .quot (.quot hα hr)
-
-theorem Normalises.quotMk {T : Expr ζ ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hα : E[Γ] ⊢ α ⇓ α' : .sort u) (hr : E[Γ] ⊢ r ⇓ r' : Quot.relType α)
-    (ha : E[Γ] ⊢ a ⇓ x : α) (ht : E[Γ] ⊢ T ⇓ .quot η u α' r' : .sort (.max .one u)) :
-    E[Γ] ⊢ .quotMk η u α r a ⇓ .quotMk η u α' r' x : T := by
-  have ⟨_, et, ct⟩ := ht.type_inv
-  have hc := (hα.quot hr).defeq hE hΓ ht
-  have hd := Defeq.defeqDF (hc.trans et.defeq) (.quotMkDF hα.typed hr.typed ha.typed)
-  refine .term (Level.max_one_ne_zero _) et ct (.refl .quotMk hd) ?_
-  cases ct
-  exact .quotMk hα hr ha hd
-
-theorem NeutralTerms.not_quotMk (h : NeutralTerms E Γ a)
-    (hb : E[Γ] ⊢ a ↠ .quotMk η u α r b) : False := by
-  have .intro ha hx := h
-  cases ha.unique hb
-  cases hx.whne
-
-theorem Normalises.quot_ne (hw : E[Γ] ⊢ a whne)
-    (h : E[Γ] ⊢ a ⇓ x : .quot η u α r) :
-    ∃ z T, x = .ne z ∧ (E[Γ] ⊢ a ⇓ₙₑ z : T) ∧ (E[Γ] ⊢ T ≡ .quot η u α r typ) := by
-  have hu {v y} (h : E[Γ] ⊢ .quot η u α r ⇓ y : .sort v) : v ≠ .zero := by
-    cases h.canonical_type .quot with
-    | quot => exact Level.max_one_ne_zero _
-    | ne _ _ _ hn => cases hn
-  cases h.canonical .quot (.ne hw) hu with
-  | quotMk => cases hw
-  | ne _ _ _ _ he ht => exact ⟨_, _, rfl, he, ht⟩
 
 variable (hE : EnvWF E)
 include hE

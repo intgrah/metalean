@@ -114,10 +114,8 @@ open Inductive
 
 theorem Inductive.paramSubstEq :
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p) →
-    E[Γ] ⊢ ps₁ ≡ ps₂ ⊣ I.params{ls} := by
-  intro hps v
-  rw [← Ctx.get_instL, I.paramType_eq_get_subst ls ps₁ v]
-  exact hps v
+    E[Γ] ⊢ ps₁ ≡ ps₂ ⊣ I.params{ls} :=
+  (I.forall_paramSubst ls (Defeq E Γ)).mpr
 
 theorem Inductive.IdxWF.instLevel {ℓ' : Nat} (h : I.IdxWF E Γ s ls ps is)
     (ls' : Param ℓ → Level ℓ') :
@@ -515,9 +513,7 @@ theorem Inductive.indexSubstEq :
     (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : I.indexType ls s ps₁ is₁ i) →
     E[Γ] ⊢ Fin.append ps₁ is₁ ≡ Fin.append ps₂ is₂ ⊣ (I.params ++ I.indices s){ls} := by
   intro hps his
-  rw [Ctx.instL_append]
-  exact SubstEq.extendFamily (paramSubstEq hps) fun i => by
-    simpa [Inductive.indexType, Ctx.proj_eq_entry] using his i
+  exact (I.forall_argSubst ls (Defeq E Γ)).mpr ⟨hps, his⟩
 
 theorem Inductive.indexType_congr (hB : InductiveWF E I) (i : Fin (ι.nindices s)) :
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p) →
@@ -655,8 +651,7 @@ theorem boundOrdinary (hctor : CtorWF E (E.get η).block ctor) (f : Fin csig.nfi
         (Expr.boundVars n csig.nfields 0) f := by
   intro hps
   have hv := hctor.boundOrdinarySubstWF (η := η) hps (Fin.natAdd ι.nparams f)
-  rw [Ctx.get_subst _ _ _ _ (by omega) rfl, ← Ctx.entry_instL,
-    Ctx.entry_append_right (E.get η).block.params _ (by omega) (by simp) (by omega)] at hv
+  rw [Ctx.instL_append, Ctx.get_subst_append_right, ← Ctx.entry_instL] at hv
   simpa [Ctor.ordinaryFieldExpr, Ctor.fieldType] using hv
 
 theorem fieldOrdinary (hctor : CtorWF E (E.get η).block ctor) (f : Fin csig.nfields) :

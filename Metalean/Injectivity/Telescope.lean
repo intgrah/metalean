@@ -141,7 +141,7 @@ theorem lam_agree {Γ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ 0 p} {Θ : Ctx ζ ℓ p
   induction Θ using Tele.addInduction with
   | nil => simpa [Ctx.lam] using ha Fin.elim0 Fin.elim0 (by simpa using v) (by simpa using e)
   | snoc k Θ B ih =>
-    have .snoc j jb := j
+    have .snoc j ⟨_, jb⟩ := j
     refine ih j _ ?_
     intro ts xs w d
     have h := w.type jb.eq

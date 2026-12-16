@@ -79,7 +79,7 @@ judgement Shape (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
     W.ordinary hσ t c fs →
     ∀ r {p : Nat}
       (Ξ : Ctx ζ ℓ (ι.nparams + (ι.ctors t c).nfields) (ι.nparams + (ι.ctors t c).nfields + p)),
-    Initial Ξ (((E.get η).block.ctors t c).recursive r).tele{ls} →
+    Tele.Initial Ξ (((E.get η).block.ctors t c).recursive r).tele{ls} →
     Domains E k L Δ (rank (E.get η).block.level{ls}) (Fin.append (Subst.comp qs σ) fs) Ξ
       (W.recursive hσ t c fs r Ξ)
   ∀ {c}, (E.get η).block.IsStructure s c → RecordView η s ls ps A W

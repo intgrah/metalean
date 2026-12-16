@@ -24,12 +24,8 @@ def Interprets (Δ : Ctx ζ ℓ 0 n) (pre : E₀.as ⟶ E.as) : Prop :=
 
 theorem Interprets.context {pre : E₀.as ⟶ E.as} (j : Interprets Δ pre)
     {m} {Γ : Ctx ζ₀ ℓ 0 m} (h : E₀[Γ] ⊢ ok) :
-    Context E Δ (Γ.map pre.sigs) := by
-  induction h with
-  | nil => exact .nil
-  | snoc _ ht ih =>
-    have ⟨u, ht⟩ := ht
-    exact .snoc ih (j ht)
+    Context E Δ (Γ.map pre.sigs) :=
+  Tele.Forall.map _ (fun _ _ ⟨u, ht⟩ => ⟨u, j ht⟩) h
 
 structure Block (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (I : Inductive ζ ι) : Prop where
   params : ∀ ls : Fin ι.nlevels → Level ℓ, Context E Δ I.params{ls}
