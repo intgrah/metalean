@@ -62,7 +62,7 @@ end Guard
 inductive Sub (ℓ : Nat) where
   | const (guard : Guard ℓ) (offset : Nat)
   | var (p : Param ℓ) (guard : Guard ℓ) (offset : Nat)
-  deriving DecidableEq
+deriving DecidableEq
 
 namespace Sub
 
