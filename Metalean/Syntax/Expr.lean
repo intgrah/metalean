@@ -685,4 +685,8 @@ end Expr
   | var => rfl
   | _ => simp [*]
 
+theorem Subst.comp_assoc (σ₁ : Subst ζ ℓ k m) (σ₂ : Subst ζ ℓ m n) (σ₃ : Subst ζ ℓ n p) :
+    (σ₁.comp σ₂).comp σ₃ = σ₁.comp (σ₂.comp σ₃) :=
+  funext fun i => Expr.subst_subst σ₂ σ₃ (σ₁ i)
+
 end Metalean

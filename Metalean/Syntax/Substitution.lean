@@ -183,6 +183,17 @@ theorem Expr.wk_subst (e : Expr ζ ℓ n) (σ : Subst ζ ℓ (n + 1) m) :
     (Subst.wk.comp σ).extend (σ (Fin.last n)) = σ :=
   Fin.snoc_init_self σ
 
+@[simp] theorem Subst.extend_wk :
+    (Subst.wk : Subst ζ ℓ n (n + 1)).extend (.var (Fin.last n)) = Subst.id :=
+  Subst.extend_wk_comp Subst.id
+
+@[simp] theorem Subst.extend_comp_wk (σ : Subst ζ ℓ n m) :
+    (σ.comp Subst.wk).extend (.var (Fin.last m)) = σ.lift := by
+  funext i
+  cases i using Fin.lastCases with
+  | last => simp
+  | cast i => simp [Subst.comp, Expr.subst_wk]
+
 theorem Ctx.entry_substN (k : Nat) (Γ : Ctx ζ ℓ m (m + k)) (j : Nat) (hb : n ≤ n + j)
     (hp : n + j < n + k) (hb' : m ≤ m + j) (hp' : m + j < m + k) :
     Ctx.entry (Ctx.substN σ k Γ) hb hp =
@@ -333,6 +344,15 @@ theorem Ctx.Lifts.lam {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : 
       ctor.ordinaryFieldExpr ls (fun i => (ps i).subst σ)
         (fun i => (fds i).subst σ) field :=
   ctor.fieldType_subst ls ps field _ σ
+
+theorem Ctor.recursiveFieldExpr_pi (fds : Fin csig.nfields → Expr ζ ℓ m)
+    (r : Fin csig.nrecFields) :
+    ctor.recursiveFieldExpr η ls ps fds r =
+      ((ctor.recursive r).tele{ls}.pi (.ind η (csig.recursiveTarget r) ls
+        (fun i => (Expr.var (i.castAdd csig.nfields)).wkN (csig.recursiveArity r))
+        (ctor.recursive r).indices{ls})).subst (Fin.append ps fds) := by
+  simp
+  rfl
 
 @[simp] theorem Ctor.recursiveFieldExpr_subst (fds : Fin csig.nfields → Expr ζ ℓ m)
     (field : Fin csig.nrecFields) (σ : Subst ζ ℓ m n) :

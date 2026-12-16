@@ -14,7 +14,7 @@ import Metalean.Typing.Env
 import Metalean.Typing.Structure
 import Metalean.Typing.Substitution
 import Metalean.Syntax.Substitution
-import Metalean.Unique
+import Metalean.Injectivity.Inversion
 
 @[expose] public section
 
@@ -25,14 +25,6 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 local notation:65 E "[" Γ "]" " ⊢ " e₁:51 " : " t:51 " ⤳ " e₂:lead =>
   E[Γ] ⊢ e₁ : t → E[Γ] ⊢ e₁ ≡ e₂ : t
-
-theorem Defeq.retype :
-    EnvWF E →
-    E[Γ] ⊢ ok →
-    E[Γ] ⊢ e₁ ≡ e₂ : t₁ →
-    E[Γ] ⊢ e₁ : t₂ →
-    E[Γ] ⊢ e₁ ≡ e₂ : t₂ :=
-  fun hE hΓ h ht₂ => (Defeq.uniqTy hE hΓ h.left ht₂).conv h
 
 theorem WHRed.beta_defeq {t e : Expr ζ ℓ n}
     {e' : Expr ζ ℓ (n + 1)} {t₁ : Expr ζ ℓ n} :
@@ -118,8 +110,7 @@ private theorem Defeq.ctor_conv
     E[Γ] ⊢ .ctor η s c ls₂ ps₂ fds recFds ≡ .ctor η s c ls₁ ps₁ fds recFds :
       .ind η s ls₁ ps₁ is := by
   intro hE hΓ h
-  have ⟨_, ht⟩ := h.ctor_result.symm.sort_uniq hE hΓ
-  obtain ⟨rfl, hps, _⟩ := ht.ind_inj hE hΓ
+  obtain ⟨rfl, hps, _⟩ := h.ctor_result.symm.ind_inj hE hΓ
   have ⟨_, hf, hr⟩ := h.ctor_typed hE
   exact h.ctor_result.symm.conv (.ctor_congr (hE.entryWF η).block hps hf hr)
 
@@ -140,8 +131,7 @@ theorem WHRed.iota_defeq
   have hB := (hE.entryWF η).block
   have ⟨ha, hp, hm, hc, _, hj⟩ := hty.recr_typed hE
   have hj' := hj.ctor_conv hE hΓ
-  have ⟨_, ht⟩ := hj'.right.ctor_result.sort_uniq hE hΓ
-  have ⟨_, _, hi⟩ := ht.ind_inj hE hΓ
+  have ⟨_, _, hi⟩ := hj'.right.ctor_result.ind_inj hE hΓ
   have hres := Inductive.motiveResult_congr (hm s) hi hj'
   have hrec := Defeq.recrDF ha hp hm hc hi hj' hres
   have ⟨_, hf, hr⟩ := hj'.right.ctor_typed hE
@@ -195,8 +185,7 @@ theorem Inductive.IsStructure.projTerm_congr_defeq
   have ⟨_, _, _, _, _, hmaj₁⟩ := hty₁'.recr_typed hE
   have ⟨_, _, _, _, _, hmaj₂⟩ := hty₂'.recr_typed hE
   have hm := hmajD hmaj₁ hmaj₂
-  have ⟨_, hindEq⟩ := (Defeq.uniqTy hE hΓ hm.right hmaj₂).sort_uniq hE hΓ
-  obtain ⟨rfl, hps, _⟩ := hindEq.ind_inj hE hΓ
+  obtain ⟨rfl, hps, _⟩ := (Defeq.uniqTy hE hΓ hm.right hmaj₂).ind_inj hE hΓ
   have hcongr := h₁.projTerm_congr hB f₁ hps hm
   exact Defeq.retype hE hΓ hcongr hty₁
 

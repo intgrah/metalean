@@ -12,9 +12,8 @@ public import Metalean.Syntax.Expr.Zeta
 public import Metalean.Control
 public import Metalean.Typing.Substitution
 public import Metalean.Typing.Telescope
-public import Metalean.Injectivity
+public import Metalean.Injectivity.Inversion
 public import Metalean.SubjectReduction
-public import Metalean.Unique
 import Metalean.Typing.Env
 import Metalean.Typing.Inversion
 import Metalean.Typing.Structure
@@ -423,8 +422,7 @@ def isDefEqSpine (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] ⊢
                   have ⟨c, hs, f, h₁, h₂⟩ := hp
                   have hm : E[Γ] ⊢ maj ≡ maj₁ : .ind η s ls ps hs.indices := by
                     rwa [hs.indices_eq is] at hmaj
-                  have ⟨_, ht⟩ := (Defeq.uniqTy hE hΓ hm.right hmajr).sort_uniq hE hΓ
-                  have ⟨_, hps, _⟩ := Defeq.ind_inj hE hΓ ht
+                  have ⟨_, hps, _⟩ := (Defeq.uniqTy hE hΓ hm.right hmajr).ind_inj hE hΓ
                   have hx := hs.projTerm_congr hB f hps hm
                   rw [← (Expr.decEq?_isOk _ _).mp h₁, ← (Expr.decEq?_isOk _ _).mp h₂] at hx
                   exact hx.retype hE hΓ he⟩

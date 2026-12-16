@@ -15,6 +15,11 @@ variable {ℓ : Nat}
 
 @[simp] def rel (u : Level ℓ) : Bool := decide (u ≠ zero)
 
+theorem max_one_ne_zero (u : Level ℓ) : Level.max .one u ≠ .zero := by
+  intro h
+  have he := congrArg (eval fun _ => 1) h
+  simp at he
+
 theorem imax_eq_zero_iff (u v : Level ℓ) : u.imax v = zero ↔ v = zero := by
   constructor
   · intro h

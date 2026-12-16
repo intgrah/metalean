@@ -140,6 +140,17 @@ theorem beta_inst {e t : Expr ζ ℓ m} {e' t' : Expr ζ ℓ (m + 1)} :
   have hσ := SubstRen.inst he
   exact .beta ht ht' he' he (ht'.substRen hσ) (he'.substRen hσ)
 
+theorem beta_subst {t : Expr ζ ℓ n} {e' t' : Expr ζ ℓ (n + 1)} {e : Expr ζ ℓ m} :
+    E[Γ₂] ⊢ σ ⊣ Γ₁ →
+    E[Γ₁.snoc t] ⊢ e' : t' →
+    E[Γ₂] ⊢ e : t.subst σ →
+    E[Γ₂] ⊢ .app ((Expr.lam t e').subst σ) e ≡ e'.subst (σ.extend e) :
+      t'.subst (σ.extend e) := by
+  intro hσ he' he
+  have h := he'.substRen (SubstRen.lift (σ := σ) (Γ₂ := Γ₂) fun v => .typed (hσ v))
+  rw [← Expr.inst_subst_lift, ← Expr.inst_subst_lift]
+  exact h.beta_inst he
+
 theorem inst_congr {e₁ e₂ t : Expr ζ ℓ m} {e₁' e₂' t' : Expr ζ ℓ (m + 1)} :
     E[Γ.snoc t] ⊢ e₁' ≡ e₂' : t' →
     E[Γ] ⊢ e₁ ≡ e₂ : t →

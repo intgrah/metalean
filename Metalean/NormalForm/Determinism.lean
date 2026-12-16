@@ -1,0 +1,641 @@
+/-
+Copyright (c) 2026 Jeremy Chen. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Jeremy Chen
+-/
+module
+
+public import Metalean.NormalForm.Evaluation
+import Metalean.Level.Quot.Relevance
+
+@[expose] public section
+
+namespace Metalean.Normalisation
+
+variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
+  {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n} {u v : Level ℓ}
+  {x y : Form E ℓ n .normal}
+
+theorem HeadReduces.induction
+    {motive : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a b A}, (E[Γ] ⊢ a ↠ b : A) → Prop}
+    (h : E[Γ] ⊢ a ↠ b : A)
+    (refl : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a A} (hn : E[Γ] ⊢ a whnf) (ha : E[Γ] ⊢ a : A),
+      motive (.refl hn ha))
+    (step : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a₁ a₂ a₃ A} (hs : E[Γ] ⊢ a₁ ↝ a₂)
+      (he : E[Γ] ⊢ a₁ ≡ a₂ : A) (hr : E[Γ] ⊢ a₂ ↠ a₃ : A),
+      motive hr → motive (.step hs he hr)) :
+    motive h := by
+  apply HeadReduces.rec
+    (motive_1 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
+    (motive_3 := fun _ _ _ => True)
+    (motive_4 := fun _ _ _ _ h => motive h)
+    (motive_5 := fun _ _ _ _ _ => True)
+    (motive_6 := fun _ _ _ _ _ => True)
+    (motive_7 := fun _ _ _ _ _ => True) (t := h)
+  case refl => exact fun hn ha _ => refl hn ha
+  case step => exact fun hs he hr _ ih => step hs he hr ih
+  all_goals intros; trivial
+
+theorem HeadReduces.defeq (h : E[Γ] ⊢ a ↠ b : A) : E[Γ] ⊢ a ≡ b : A := by
+  induction h using HeadReduces.induction with
+  | refl _ ha => exact ha
+  | step _ he _ ih => exact he.trans ih
+
+theorem Normalises.typed (h : E[Γ] ⊢ a ⇓ x : A) : E[Γ] ⊢ a : A := by
+  cases h with
+  | proof ha => exact ha
+  | term _ ht _ ha => exact .defeqDF ht.defeq.symm ha.defeq.left
+
+theorem WHNE.proj {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
+    {c : Fin (ι.nctors s)} {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
+    (h : (E.get η).block.IsStructure s c) (hz : (E.get η).block.level{ls} ≠ .zero)
+    (f : Fin (ι.ctors s c).nfields) (ha : E[Γ] ⊢ a whne) :
+    E[Γ] ⊢ h.projTerm η ls ps f a whne := by
+  rw [h.projTerm_eq_recr]
+  refine .recr hz ha fun j hj => ?_
+  obtain rfl := h.ctor_unique j
+  exact ⟨f, (h.projTerm_eq_recr ..).symm⟩
+
+theorem Neutral.whne {z : Form E ℓ n .neutral} (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
+    E[Γ] ⊢ a whne := by
+  apply Neutral.rec
+    (motive_1 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
+    (motive_3 := fun _ _ _ => True)
+    (motive_4 := fun _ _ _ _ _ => True)
+    (motive_5 := fun _ _ _ _ _ => True)
+    (motive_6 := fun Γ a _ _ _ => E[Γ] ⊢ a whne)
+    (motive_7 := fun _ _ _ _ _ => True)
+    (t := h)
+  all_goals intros
+  all_goals try exact True.intro
+  case var => exact .var
+  case const hn _ => exact .const hn
+  case app ih _ _ => exact .app ih
+  case quotLift ih => exact .quotLift ih
+  case proj hs hz _ _ _ _ he _ ih =>
+    rw [he]
+    exact ih.proj hs hz _
+  case recr => assumption
+
+private theorem lam_injective {p : Nat} (Δ : Ctx ζ ℓ p n) :
+    Function.Injective (fun a => Ctx.lam a Δ) := by
+  induction Δ with
+  | nil => exact fun _ _ h => h
+  | snoc _ _ ih => exact fun _ _ h => (Expr.lam.inj (ih h)).2
+
+private theorem proj_injective {ι : IndSig} {η : Head ζ (.inductive ι)}
+    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (h : (E.get η).block.IsStructure s c)
+    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n) (a : Expr ζ ℓ n) :
+    Function.Injective (fun f => h.projTerm η ls ps f a) := by
+  intro f g e
+  dsimp only at e
+  rw [Inductive.IsStructure.projTerm_eq_recr, Inductive.IsStructure.projTerm_eq_recr] at e
+  injection e with _ _ _ _ _ _ _ hm hc
+  rw [hm] at hc
+  have he := congrFun (congrFun hc s) c
+  have hf := lam_injective ((E.get η).block.caseTele η ls ps (h.projectionMotives η ls ps g) s c)
+    (a₁ := (ι.ctors s c).caseOrdinary f) (a₂ := (ι.ctors s c).caseOrdinary g) he
+  simp [CtorSig.caseOrdinary, CtorSig.fieldOrdinary] at hf
+  exact hf
+
+private theorem HeadReduces.sort_inv (h : E[Γ] ⊢ .sort u ↠ a : A) : a = .sort u := by
+  cases h with
+  | refl => rfl
+  | step hs => cases hs
+
+private theorem Canonical.sort_inv (h : E[Γ] ⊢ .sort u ⇓ᵥ x : .sort v) :
+    v = .succ u := by
+  cases h with
+  | sort => rfl
+  | ne _ _ _ hn => cases hn
+
+theorem Normalises.type_inv (h : E[Γ] ⊢ a ⇓ x : .sort u) :
+    ∃ a₀, (E[Γ] ⊢ a ↠ a₀ : .sort u) ∧ E[Γ] ⊢ a₀ ⇓ᵥ x : .sort u := by
+  cases h with
+  | proof _ ht hc =>
+    obtain rfl := ht.sort_inv
+    exact (Level.succ_ne_zero u hc.sort_inv.symm).elim
+  | term _ ht _ ha hc =>
+    obtain rfl := ht.sort_inv
+    exact ⟨_, ha, hc⟩
+
+theorem HeadReduces.normal_type (hr : E[Γ] ⊢ a ↠ b : .sort u)
+    (hc : E[Γ] ⊢ b ⇓ᵥ x : .sort u) : E[Γ] ⊢ a ⇓ x : .sort u :=
+  .term (Level.succ_ne_zero u) (.refl .sort .sortDF) .sort hr hc
+
+theorem Normalises.of_proof (ha : E[Γ] ⊢ a : A) (hp : E[Γ] ⊢ A ⇓ x : .prop) :
+    E[Γ] ⊢ a ⇓ .proof x : A := by
+  have ⟨_, ht, hc⟩ := hp.type_inv
+  exact .proof ha ht hc
+
+section
+
+local macro "det% " r:term:max env:term:max : term => `($r
+  (E := $env)
+  (motive_1 := fun Γ a a₁ _ =>
+    (∀ {a₂}, Step $env Γ a a₂ → a₁ = a₂) ∧ (WHNE $env Γ a → False))
+  (motive_2 := fun Γ a _ => ∀ {a'}, Step $env Γ a a' → False)
+  (motive_3 := fun Γ a _ => ∀ {a'}, Step $env Γ a a' → False)
+  (motive_4 := fun Γ a a₁ _ _ => ∀ {a₂ A}, HeadReduces $env Γ a a₂ A → a₁ = a₂)
+  (motive_5 := fun Γ a a₁ A _ => ∀ {a₂ B}, Normalises $env Γ a a₂ B →
+    (A = B ∨ ∃ u v, A = .sort u ∧ B = .sort v) → a₁ = a₂ ∧ A = B)
+  (motive_6 := fun Γ a a₁ A _ => ∀ {a₂ B}, Neutral $env Γ a a₂ B → a₁ = a₂ ∧ A = B)
+  (motive_7 := fun Γ a a₁ A _ => ∀ {a₂ B}, Canonical $env Γ a a₂ B →
+    (A = B ∨ ∃ u v, A = .sort u ∧ B = .sort v) → a₁ = a₂ ∧ A = B))
+
+private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
+    (ih : (det% Step.below E) h) :
+    (∀ {a₂}, E[Γ] ⊢ a ↝ a₂ → a₁ = a₂) ∧ (E[Γ] ⊢ a whne → False) := by
+  constructor
+  · intro a₂ h₂
+    cases ih with
+    | beta => cases h₂ with | beta => rfl | app h => cases h
+    | zeta | delta => cases h₂; rfl
+    | app h _ ih =>
+      cases h₂ with
+      | beta => cases h
+      | app h' => rw [ih.1 h']
+    | quotIota => cases h₂ with | quotIota => rfl | quotLift h => cases h
+    | quotLift h _ ih =>
+      cases h₂ with
+      | quotIota => cases h
+      | quotLift h' => rw [ih.1 h']
+    | recr hz h _ ih =>
+      cases h₂ with
+      | recr _ h' => rw [ih.1 h']
+      | iota => cases h
+      | eta _ _ hn => exact (ih.2 hn).elim
+      | proofStruct _ he | transport he => exact (hz he).elim
+    | iota hz =>
+      cases h₂ with
+      | recr _ h => cases h
+      | iota => rfl
+      | eta _ _ hn => cases hn
+      | proofStruct _ he | transport he => exact (hz he).elim
+    | eta h hz hn _ _ ih =>
+      cases h₂ with
+      | recr _ hr => exact (ih hr).elim
+      | iota => cases hn
+      | @eta _ _ _ _ _ _ _ _ _ _ _ _ j =>
+        obtain rfl := h.ctor_unique j
+        rfl
+      | proofStruct _ he | transport he => exact (hz he).elim
+    | @proofStruct _ _ _ _ _ _ _ _ _ _ _ _ j h hz =>
+      cases h₂ with
+      | recr he | iota he | eta _ he => exact (he hz).elim
+      | @proofStruct _ _ _ _ _ _ _ _ _ _ _ _ k =>
+        obtain rfl := h.ctor_unique k
+        rfl
+      | transport _ hc =>
+        obtain rfl := hc.unique j
+        exact (hc.nonstruct h).elim
+    | @transport _ _ _ _ _ _ _ _ _ _ _ _ j fs rs _ _ hz hc =>
+      cases h₂ with
+      | recr he | iota he | eta _ he => exact (he hz).elim
+      | @proofStruct _ _ _ _ _ _ _ _ _ _ _ _ k h =>
+        obtain rfl := hc.unique k
+        exact (hc.nonstruct h).elim
+      | @transport _ _ _ _ _ _ _ _ _ _ _ _ k gs ss =>
+        obtain rfl := hc.unique k
+        obtain rfl : fs = gs := funext hc.fields.elim
+        obtain rfl : rs = ss := funext hc.recursive.elim
+        rfl
+  · intro hn
+    cases ih with
+    | beta => cases hn with | app hf => cases hf
+    | delta => cases hn with | const h => exact h rfl
+    | zeta => cases hn
+    | app _ _ ih => cases hn with | app hf => exact ih.2 hf
+    | quotLift _ _ ih => cases hn with | quotLift ha => exact ih.2 ha
+    | quotIota => cases hn with | quotLift ha => cases ha
+    | recr hz _ _ ih =>
+      cases hn with
+      | recr _ ha => exact ih.2 ha
+      | empty he | mismatch he => exact hz he
+    | iota hz =>
+      cases hn with
+      | recr _ ha => cases ha
+      | empty he | mismatch he => exact hz he
+    | eta h' hz _ hp =>
+      cases hn with
+      | recr _ _ he =>
+        have ⟨_, he⟩ := he _ h'
+        exact hp _ he
+      | empty he | mismatch he => exact hz he
+    | @proofStruct _ _ _ _ _ _ _ _ _ _ _ _ c h' hz =>
+      cases hn with
+      | recr he => exact he hz
+      | empty _ he => exact he.elim c
+      | mismatch _ hc =>
+        obtain rfl := hc.unique c
+        exact hc.nonstruct h'
+    | @transport _ _ _ _ _ _ _ _ _ _ _ _ c fs _ js _ hz hc _ _ he _ hi _ hj =>
+      cases hn with
+      | recr h => exact h hz
+      | empty _ h => exact h.elim c
+      | @mismatch _ _ _ _ _ _ _ _ _ _ _ _ j gs ks _ _ _ _ hi' hj' he' h =>
+        obtain rfl := hc.unique j
+        obtain rfl : fs = gs := funext hc.fields.elim
+        obtain rfl := he.trans he'.symm
+        exact h (funext fun i =>
+          (hi i (hi' i) (.inl rfl)).1.symm.trans (hj i (hj' i) (.inl rfl)).1)
+
+private theorem detWHNF {h : E[Γ] ⊢ a whnf} (ih : (det% WHNF.below E) h)
+    (hs : E[Γ] ⊢ a ↝ b) : False := by
+  cases ih with
+  | ne _ _ ih => exact ih hs
+  | _ => cases hs
+
+private theorem detWHNE {h : E[Γ] ⊢ a whne} (ih : (det% WHNE.below E) h)
+    (hs : E[Γ] ⊢ a ↝ b) : False := by
+  cases ih with
+  | var => cases hs
+  | const hn => cases hs; exact hn rfl
+  | app hf _ ih =>
+    cases hs with
+    | app h => exact ih h
+    | beta => cases hf
+  | quotLift ha _ ih =>
+    cases hs with
+    | quotLift h => exact ih h
+    | quotIota => cases ha
+  | recr hz ha hp _ ih =>
+    cases hs with
+    | recr _ h => exact ih h
+    | iota => cases ha
+    | eta h _ _ hn =>
+      have ⟨_, he⟩ := hp _ h
+      exact hn _ he
+    | proofStruct _ h | transport h => exact hz h
+  | empty hz he =>
+    cases hs with
+    | recr h | iota h | eta _ h => exact h hz
+    | @proofStruct _ _ _ _ _ _ _ _ _ _ _ _ c => exact he.elim c
+    | @transport _ _ _ _ _ _ _ _ _ _ _ _ c => exact he.elim c
+  | @mismatch _ _ _ _ _ _ _ _ _ _ _ _ c fs js is' js' hz hc _ _ he hn _ hi _ hj =>
+    cases hs with
+    | recr h | iota h | eta _ h => exact h hz
+    | @proofStruct _ _ _ _ _ _ _ _ _ _ _ _ j h =>
+      obtain rfl := hc.unique j
+      exact hc.nonstruct h
+    | @transport _ _ _ _ _ _ _ _ _ _ _ _ j gs _ ks _ _ _ hi' hj' he' =>
+      obtain rfl := hc.unique j
+      obtain rfl : fs = gs := funext hc.fields.elim
+      obtain rfl := he.trans he'.symm
+      exact hn (funext fun i =>
+        (hi i (hi' i) (.inl rfl)).1.trans (hj i (hj' i) (.inl rfl)).1.symm)
+
+private theorem detHead {h : E[Γ] ⊢ a ↠ b : A} (ih : (det% HeadReduces.below E) h)
+    {c : Expr ζ ℓ n} (h₂ : E[Γ] ⊢ a ↠ c : B) : b = c := by
+  cases ih with
+  | refl _ _ _ ih =>
+    cases h₂ with
+    | refl => rfl
+    | step hs => exact (ih hs).elim
+  | step hs _ _ _ ihs _ ihr =>
+    cases h₂ with
+    | refl hn =>
+      cases hn with
+      | ne h => exact (ihs.2 h).elim
+      | _ => cases hs
+    | step hs' _ hr' =>
+      obtain rfl := ihs.1 hs'
+      exact ihr hr'
+
+private theorem detNormal {h : E[Γ] ⊢ a ⇓ x : A} (ih : (det% Normalises.below E) h)
+    (h₂ : E[Γ] ⊢ a ⇓ y : B) (ht : A = B ∨ ∃ u v, A = .sort u ∧ B = .sort v) :
+    x = y ∧ A = B := by
+  rcases ht with rfl | ⟨u, v, rfl, rfl⟩
+  · refine ⟨?_, rfl⟩
+    cases ih with
+    | proof _ _ _ _ iht _ ihc =>
+      cases h₂ with
+      | proof _ ht hc =>
+        obtain rfl := iht ht
+        rw [(ihc hc (.inl rfl)).1]
+      | term hu ht hc =>
+        obtain rfl := iht ht
+        exact (hu (Expr.sort.inj (ihc hc (.inr ⟨_, _, rfl, rfl⟩)).2.symm)).elim
+    | term _ _ _ _ _ _ iht _ ihc _ iha _ ihn =>
+      cases h₂ with
+      | proof _ ht hc =>
+        obtain rfl := iht ht
+        have he := Expr.sort.inj (ihc hc (.inr ⟨_, _, rfl, rfl⟩)).2
+        contradiction
+      | term _ ht _ ha hn =>
+        obtain rfl := iht ht
+        obtain rfl := iha ha
+        exact (ihn hn (.inl rfl)).1
+  · have ⟨_, ha, hc⟩ := h₂.type_inv
+    cases ih with
+    | proof _ ht hn =>
+      obtain rfl := ht.sort_inv
+      exact (Level.succ_ne_zero u hn.sort_inv.symm).elim
+    | term _ ht _ _ _ _ _ _ _ _ iha _ ihn =>
+      obtain rfl := ht.sort_inv
+      obtain rfl := iha ha
+      exact ihn hc (.inr ⟨_, _, rfl, rfl⟩)
+
+private theorem detNeutral {a₁ a₂ : Form E ℓ n .neutral} {h : E[Γ] ⊢ a ⇓ₙₑ a₁ : A}
+    (ih : (det% Neutral.below E) h) (h₂ : E[Γ] ⊢ a ⇓ₙₑ a₂ : B) :
+    a₁ = a₂ ∧ A = B := by
+  cases ih with
+  | var | const => cases h₂; exact ⟨rfl, rfl⟩
+  | app _ _ _ _ _ ihf _ iht _ iha =>
+    cases h₂ with
+    | app hf ht ha =>
+      obtain ⟨rfl, rfl⟩ := ihf hf
+      obtain ⟨rfl, rfl⟩ := Expr.forallE.inj (iht ht)
+      rw [(iha ha (.inl rfl)).1]
+      exact ⟨rfl, rfl⟩
+  | quotLift _ _ _ _ _ _ _ _ ihα _ ihr _ ihβ _ ihf _ ihh _ iha =>
+    cases h₂ with
+    | quotLift hα hr hβ hf hh ha =>
+      rw [(ihα hα (.inl rfl)).1, (ihr hr (.inl rfl)).1, (ihβ hβ (.inl rfl)).1,
+        (ihf hf (.inl rfl)).1, (ihh hh (.inl rfl)).1, (iha ha).1]
+      exact ⟨rfl, rfl⟩
+  | @proj _ _ _ _ _ _ ls _ ps _ _ _ _ a _ _ _ hs _ _ _ _ _ he _ ihp _ iha =>
+    cases h₂ with
+    | recr _ _ _ hn => exact (hn _ hs).elim
+    | @proj _ _ _ _ _ j _ _ _ _ _ _ _ _ _ _ _ _ _ hp ha _ _ he' =>
+      obtain rfl := hs.ctor_unique j
+      obtain rfl := proj_injective hs ls ps a (he.symm.trans he')
+      rw [funext fun p => (ihp p (hp p) (.inl rfl)).1, (iha ha).1]
+      exact ⟨rfl, rfl⟩
+  | recr _ _ _ hn _ _ _ _ _ _ _ _ _ ihp _ ihm _ ihc _ ihi _ iha =>
+    cases h₂ with
+    | proj hs => exact (hn _ hs).elim
+    | recr _ _ _ _ hp hm hc hi ha =>
+      rw [funext fun p => (ihp p (hp p) (.inl rfl)).1,
+        funext fun t => (ihm t (hm t) (.inl rfl)).1,
+        funext fun t => funext fun j => (ihc t j (hc t j) (.inl rfl)).1,
+        funext fun i => (ihi i (hi i) (.inl rfl)).1, (iha ha (.inl rfl)).1]
+      exact ⟨rfl, rfl⟩
+
+private theorem detCanonical {h : E[Γ] ⊢ a ⇓ᵥ x : A} (ih : (det% Canonical.below E) h)
+    (h₂ : E[Γ] ⊢ a ⇓ᵥ y : B) (ht : A = B ∨ ∃ u v, A = .sort u ∧ B = .sort v) :
+    x = y ∧ A = B := by
+  cases ih with
+  | sort =>
+    cases h₂ with
+    | sort => exact ⟨rfl, rfl⟩
+    | ne _ _ _ hn => cases hn
+    | _ => simp at ht
+  | pi _ _ _ iha _ ihb =>
+    cases h₂ with
+    | pi ha hb =>
+      have ⟨ea, hu⟩ := iha ha (.inr ⟨_, _, rfl, rfl⟩)
+      have ⟨eb, hv⟩ := ihb hb (.inr ⟨_, _, rfl, rfl⟩)
+      rw [ea, eb, Expr.sort.inj hu, Expr.sort.inj hv]
+      exact ⟨rfl, rfl⟩
+    | ne _ _ _ hn => cases hn
+    | _ => simp at ht
+  | lam _ _ _ _ _ _ _ iha _ ihb =>
+    rcases ht with rfl | ⟨_, _, he, _⟩
+    · cases h₂ with
+      | lam _ _ ha hb =>
+        rw [(iha ha (.inr ⟨_, _, rfl, rfl⟩)).1, (ihb hb (.inl rfl)).1]
+        exact ⟨rfl, rfl⟩
+      | ne _ hn => exact (hn _ _ rfl).elim
+    · cases he
+  | quot _ _ _ ihα _ ihr =>
+    cases h₂ with
+    | quot hα hr =>
+      rw [(ihα hα (.inl rfl)).1, (ihr hr (.inl rfl)).1]
+      exact ⟨rfl, rfl⟩
+    | ne _ _ _ hn => cases hn
+    | _ => simp at ht
+  | quotMk _ _ _ _ _ ihα _ ihr _ iha =>
+    rcases ht with rfl | ⟨_, _, he, _⟩
+    · cases h₂ with
+      | quotMk hα hr ha =>
+        rw [(ihα hα (.inl rfl)).1, (ihr hr (.inl rfl)).1, (iha ha (.inl rfl)).1]
+        exact ⟨rfl, rfl⟩
+      | ne _ _ _ hn => cases hn
+    · cases he
+  | ind _ _ _ ihp _ ihi =>
+    cases h₂ with
+    | ind hp hi =>
+      rw [funext fun p => (ihp p (hp p) (.inl rfl)).1,
+        funext fun i => (ihi i (hi i) (.inl rfl)).1]
+      exact ⟨rfl, rfl⟩
+    | ne _ _ _ hn => cases hn
+    | _ => simp at ht
+  | ctor _ hn _ _ _ _ _ ihp _ ihf _ ihr =>
+    rcases ht with rfl | ⟨_, _, he, _⟩
+    · cases h₂ with
+      | ctor _ _ _ hp hf hr =>
+        rw [funext fun p => (ihp p (hp p) (.inl rfl)).1,
+          funext fun f => (ihf f (hf f) (.inl rfl)).1,
+          funext fun r => (ihr r (hr r) (.inl rfl)).1]
+        exact ⟨rfl, rfl⟩
+      | eta hs => exact (hn _ hs).elim
+      | ne _ _ _ ha => cases ha
+    · cases he
+  | eta hs _ _ _ _ _ _ _ _ ihp _ ihf =>
+    rcases ht with rfl | ⟨_, _, he, _⟩
+    · cases h₂ with
+      | ctor _ hn => exact (hn _ hs).elim
+      | @eta _ _ _ _ _ j _ _ _ _ _ _ _ _ _ _ hp hf =>
+        obtain rfl := hs.ctor_unique j
+        rw [funext fun p => (ihp p (hp p) (.inl rfl)).1,
+          funext fun f => (ihf f (hf f) (.inl rfl)).1]
+        exact ⟨rfl, rfl⟩
+      | ne _ _ hn => exact (hn _ _ _ _ _ _ rfl hs).elim
+    · cases he
+  | ne _ hp hs hn _ _ hl _ _ _ _ _ iha _ ihl =>
+    cases h₂ with
+    | sort | pi | quot | quotMk | ind | ctor => cases hn
+    | lam =>
+      rcases ht with rfl | ⟨_, _, _, he⟩
+      · exact (hp _ _ rfl).elim
+      · cases he
+    | eta h' =>
+      rcases ht with rfl | ⟨_, _, _, he⟩
+      · exact (hs _ _ _ _ _ _ rfl h').elim
+      · cases he
+    | ne _ _ _ _ ha _ hl' =>
+      obtain ⟨rfl, rfl⟩ := iha ha
+      refine ⟨rfl, ?_⟩
+      rcases ht with he | ⟨u, v, rfl, rfl⟩
+      · exact he
+      · exact ihl u rfl (hl' v rfl)
+
+local macro "determinism% " r:term:max env:term:max h:term:max : term =>
+  `((det% $r $env) $h
+    (fun _ _ _ _ ih => detStep ih)
+    (fun {_} _ _ _ ih {_} hs => detWHNF ih hs)
+    (fun {_} _ _ _ ih {_} hs => detWHNE ih hs)
+    (fun {_} _ _ _ _ _ ih {_ _} h₂ => detHead ih h₂)
+    (fun {_} _ _ _ _ _ ih {_ _} h₂ ht => detNormal ih h₂ ht)
+    (fun {_} _ _ _ _ _ ih {_ _} h₂ => detNeutral ih h₂)
+    (fun {_} _ _ _ _ _ ih {_ _} h₂ ht => detCanonical ih h₂ ht))
+
+theorem Step.unique {c : Expr ζ ℓ n} (h₁ : E[Γ] ⊢ a ↝ b) (h₂ : E[Γ] ⊢ a ↝ c) : b = c :=
+  (determinism% Step.brecOn E h₁).1 h₂
+
+theorem WHNF.not_step (h : E[Γ] ⊢ a whnf) (hs : E[Γ] ⊢ a ↝ b) : False :=
+  (determinism% WHNF.brecOn E h) hs
+
+theorem WHNE.not_step (h : E[Γ] ⊢ a whne) (hs : E[Γ] ⊢ a ↝ b) : False :=
+  (determinism% WHNE.brecOn E h) hs
+
+theorem HeadReduces.unique {c : Expr ζ ℓ n} (h₁ : E[Γ] ⊢ a ↠ b : A) (h₂ : E[Γ] ⊢ a ↠ c : B) :
+    b = c :=
+  (determinism% HeadReduces.brecOn E h₁) h₂
+
+theorem Normalises.unique (h₁ : E[Γ] ⊢ a ⇓ x : A) (h₂ : E[Γ] ⊢ a ⇓ y : A) : x = y :=
+  ((determinism% Normalises.brecOn E h₁) h₂ (.inl rfl)).1
+
+theorem Normalises.level_unique (h₁ : E[Γ] ⊢ a ⇓ x : .sort u) (h₂ : E[Γ] ⊢ a ⇓ y : .sort v) :
+    u = v :=
+  Expr.sort.inj ((determinism% Normalises.brecOn E h₁) h₂ (.inr ⟨u, v, rfl, rfl⟩)).2
+
+theorem Neutral.unique {a₁ a₂ : Form E ℓ n .neutral}
+    (h₁ : E[Γ] ⊢ a ⇓ₙₑ a₁ : A) (h₂ : E[Γ] ⊢ a ⇓ₙₑ a₂ : B) : a₁ = a₂ :=
+  ((determinism% Neutral.brecOn E h₁) h₂).1
+
+theorem Neutral.type_unique {a₁ a₂ : Form E ℓ n .neutral}
+    (h₁ : E[Γ] ⊢ a ⇓ₙₑ a₁ : A) (h₂ : E[Γ] ⊢ a ⇓ₙₑ a₂ : B) : A = B :=
+  ((determinism% Neutral.brecOn E h₁) h₂).2
+
+theorem Canonical.unique (h₁ : E[Γ] ⊢ a ⇓ᵥ x : A) (h₂ : E[Γ] ⊢ a ⇓ᵥ y : A) : x = y :=
+  ((determinism% Canonical.brecOn E h₁) h₂ (.inl rfl)).1
+
+end
+
+theorem reduct_unique {c : Expr ζ ℓ n} (hr : Relation.ReflTransGen (Step E Γ) a b)
+    (hn : E[Γ] ⊢ b whnf) (hs : Relation.ReflTransGen (Step E Γ) a c) (hm : E[Γ] ⊢ c whnf) :
+    b = c := by
+  have hu : Relator.RightUnique (Step E Γ) := fun {_ _ _} h h' => Step.unique h h'
+  rcases Relation.ReflTransGen.total_of_right_unique hu hr hs with h | h
+  · rcases h.cases_head with he | ⟨_, ht, _⟩
+    · exact he
+    · exact (hn.not_step ht).elim
+  · rcases h.cases_head with he | ⟨_, ht, _⟩
+    · exact he.symm
+    · exact (hm.not_step ht).elim
+
+theorem HeadReduces.reduct (h : E[Γ] ⊢ a ↠ b : A) :
+    Relation.ReflTransGen (Step E Γ) a b ∧ E[Γ] ⊢ b whnf := by
+  induction h using HeadReduces.induction with
+  | refl hn => exact ⟨.refl, hn⟩
+  | step hs _ _ ih => exact ⟨.head hs ih.1, ih.2⟩
+
+theorem HeadReduces.conv (h : E[Γ] ⊢ a ↠ b : A) (ht : E[Γ] ⊢ A ≡ B typ) :
+    E[Γ] ⊢ a ↠ b : B := by
+  induction h using HeadReduces.induction with
+  | refl hn ha => exact .refl hn (ht.conv ha)
+  | step hs he _ ih => exact .step hs (ht.conv he) (ih ht)
+
+theorem HeadReduces.tail {a₀ : Expr ζ ℓ n} (h : E[Γ] ⊢ a ↠ a₀ : A)
+    (hs : Relation.ReflTransGen (Step E Γ) a b) : E[Γ] ⊢ b ↠ a₀ : A := by
+  induction hs with
+  | refl => exact h
+  | tail _ hs ih =>
+    cases ih with
+    | refl hn => exact (hn.not_step hs).elim
+    | step hs' _ hr =>
+      obtain rfl := hs.unique hs'
+      exact hr
+
+theorem Normalises.tail (h : E[Γ] ⊢ a ⇓ x : A) (hs : Relation.ReflTransGen (Step E Γ) a b)
+    (hb : E[Γ] ⊢ b : A) : E[Γ] ⊢ b ⇓ x : A := by
+  cases h with
+  | proof _ ht hc => exact .proof hb ht hc
+  | term hu ht hc ha hn => exact .term hu ht hc (ha.tail hs) hn
+
+theorem Normalises.expand (h : E[Γ] ⊢ b ⇓ x : A) (hs : E[Γ] ⊢ a ↝ b)
+    (he : E[Γ] ⊢ a ≡ b : A) : E[Γ] ⊢ a ⇓ x : A := by
+  cases h with
+  | proof _ ht hc => exact .proof he.left ht hc
+  | term hu ht hc hb hn => exact .term hu ht hc (.step hs (.defeqDF ht.defeq he) hb) hn
+
+theorem Normalises.of_sort (h : E[Γ] ⊢ a ⇓ x : .sort u)
+    (ht : E[Γ] ⊢ A ⇓ .sort u : .sort (.succ u)) : E[Γ] ⊢ a ⇓ x : A := by
+  have ⟨_, ha, hc⟩ := h.type_inv
+  have ⟨_, ht, hn⟩ := ht.type_inv
+  cases hn
+  exact .term (Level.succ_ne_zero _) ht .sort ha hc
+
+theorem normal_type (ha : E[Γ] ⊢ a : .sort u) (hw : E[Γ] ⊢ a whnf)
+    (hx : E[Γ] ⊢ a ⇓ᵥ x : .sort u) : E[Γ] ⊢ a ⇓ x : .sort u :=
+  (HeadReduces.refl hw ha).normal_type hx
+
+theorem Normalises.canonical_type (hw : E[Γ] ⊢ a whnf) (h : E[Γ] ⊢ a ⇓ x : .sort u) :
+    E[Γ] ⊢ a ⇓ᵥ x : .sort u := by
+  have ⟨_, hr, hc⟩ := h.type_inv
+  rwa [hr.unique (.refl hw h.typed)] at hc
+
+theorem Normalises.canonical (ht : E[Γ] ⊢ A whnf) (hw : E[Γ] ⊢ a whnf)
+    (hu : ∀ {u y}, E[Γ] ⊢ A ⇓ y : .sort u → u ≠ .zero)
+    (h : E[Γ] ⊢ a ⇓ x : A) : E[Γ] ⊢ a ⇓ᵥ x : A := by
+  cases h with
+  | proof _ hr hc => exact (hu (hr.normal_type hc) rfl).elim
+  | term _ hr _ ha hc =>
+    obtain rfl := hr.unique (.refl ht hr.defeq.left)
+    rwa [ha.unique (.refl hw ha.defeq.left)] at hc
+
+theorem normal_sort (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ) :
+    E[Γ] ⊢ .sort u ⇓ .sort u : .sort (.succ u) :=
+  normal_type .sortDF .sort .sort
+
+theorem normal_ind {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
+    {ls : Fin ι.nlevels → Level ℓ}
+    {ps : Fin ι.nparams → Expr ζ ℓ n} {ps' : Fin ι.nparams → Form E ℓ n .normal}
+    {is : Fin (ι.nindices s) → Expr ζ ℓ n} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
+    (hp : ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p)
+    (hi : ∀ i, E[Γ] ⊢ is i ⇓ is' i : (E.get η).block.indexType ls s ps is i) :
+    E[Γ] ⊢ .ind η s ls ps is ⇓ .ind η s ls ps' is' : .sort (E.get η).block.level{ls} :=
+  normal_type (.indDF (fun p => (hp p).typed) (fun i => (hi i).typed)) .ind (.ind hp hi)
+
+theorem Normalises.ind_inv {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
+    {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
+    {is : Fin (ι.nindices s) → Expr ζ ℓ n}
+    (h : E[Γ] ⊢ .ind η s ls ps is ⇓ x : .sort u) :
+    u = (E.get η).block.level{ls} ∧ ∃ ps' is', x = .ind η s ls ps' is' := by
+  cases h.canonical_type .ind with
+  | ind => exact ⟨rfl, _, _, rfl⟩
+  | ne _ _ _ hn => cases hn
+
+theorem Normalises.ind_ne {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
+    {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
+    {is : Fin (ι.nindices s) → Expr ζ ℓ n}
+    (hz : (E.get η).block.level{ls} ≠ .zero)
+    (hs : ∀ c, ¬(E.get η).block.IsStructure s c)
+    (hw : E[Γ] ⊢ a whne) (ha : E[Γ] ⊢ a ⇓ x : .ind η s ls ps is) :
+    ∃ z, x = .ne z := by
+  cases ha.canonical .ind (.ne hw) (fun h => h.ind_inv.1.symm ▸ hz) with
+  | ne => exact ⟨_, rfl⟩
+  | ctor => cases hw
+  | eta h => exact (hs _ h).elim
+
+theorem normal_forallE {C : Expr ζ ℓ (n + 1)}
+    {A' : Form E ℓ n .normal} {C' : Form E ℓ (n + 1) .normal}
+    (ha : E[Γ] ⊢ A ⇓ A' : .sort u) (hc : E[Γ.snoc A] ⊢ C ⇓ C' : .sort v) :
+    E[Γ] ⊢ .forallE A C ⇓ .forallE A' C' : .sort (.imax u v) :=
+  normal_type (.forallEDF ha.typed hc.typed hc.typed) .pi (.pi ha hc)
+
+theorem forallE_inv {C : Expr ζ ℓ (n + 1)}
+    (h : E[Γ] ⊢ .forallE A C ⇓ x : .sort u) :
+    ∃ A' C' v w, (E[Γ] ⊢ A ⇓ A' : .sort v) ∧ (E[Γ.snoc A] ⊢ C ⇓ C' : .sort w) ∧
+      x = .forallE A' C' := by
+  cases h.canonical_type .pi with
+  | pi hd hc => exact ⟨_, _, _, _, hd, hc, rfl⟩
+  | ne _ _ _ hn => cases hn
+
+theorem Normalises.pi_ne_zero {Δ : Ctx ζ ℓ n m} {B : Expr ζ ℓ m}
+    (hb : ∀ {Γ : Ctx ζ ℓ 0 m} {x v}, E[Γ] ⊢ B ⇓ x : .sort v → v ≠ .zero)
+    (h : E[Γ] ⊢ Δ.pi B ⇓ x : .sort u) : u ≠ .zero := by
+  induction Δ with
+  | nil => exact hb h
+  | snoc Δ A ih =>
+    refine ih (B := .forallE A B) ?_ h
+    intro Γ x v hπ
+    have ⟨_, _, _, _, hd, hc, _⟩ := forallE_inv hπ
+    obtain rfl := hπ.level_unique (normal_forallE hd hc)
+    exact (Level.imax_eq_zero_iff _ _).not.mpr (hb hc)
+
+end Metalean.Normalisation

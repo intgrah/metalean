@@ -12,10 +12,9 @@ public import Metalean.Typing.Inversion
 public import Metalean.Control
 public import Metalean.Export.Basic
 public import Metalean.Failure
-public import Metalean.Injectivity
+public import Metalean.Injectivity.Inversion
 public import Metalean.SubjectReduction
 public import Metalean.Typing.Context
-import Metalean.Unique
 public import Metalean.Checker.Fast.Coherence
 import Metalean.Typing.Env
 import Metalean.Typing.Telescope

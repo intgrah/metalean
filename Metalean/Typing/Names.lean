@@ -88,8 +88,8 @@ theorem indName_eq (hE : EnvWF E)
   exact congr(Expr.ind η s ls $(funext fun p => name_eq (Inductive.paramType_congr h p hp) (hp p))
     $(funext fun i => name_eq (Inductive.indexType_congr h i hp hi) (hi i)))
 
-theorem indName_inj (hE : EnvWF E) {X : Expr ζ ℓ n}
-    (h₁ : E[Γ] ⊢ .ind η s ls₁ ps₁ is₁ : X) (h₂ : E[Γ] ⊢ .ind η s ls₂ ps₂ is₂ : X)
+theorem indName_inj (hE : EnvWF E) {X₁ X₂ : Expr ζ ℓ n}
+    (h₁ : E[Γ] ⊢ .ind η s ls₁ ps₁ is₁ : X₁) (h₂ : E[Γ] ⊢ .ind η s ls₂ ps₂ is₂ : X₂)
     (e : indName E Γ η s ls₁ ps₁ is₁ = indName E Γ η s ls₂ ps₂ is₂) :
     ls₁ = ls₂ ∧
       (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls₁ ps₁ p) ∧

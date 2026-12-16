@@ -7,10 +7,9 @@ module
 
 public import Metalean.Checker.Fast.Instantiate
 public import Metalean.SubjectReduction
-public import Metalean.Unique
 public import Metalean.Typing.Inversion
 public import Metalean.Typing.Env
-public import Metalean.Injectivity
+public import Metalean.Injectivity.Inversion
 
 @[expose] public section
 
