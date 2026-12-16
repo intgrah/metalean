@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Normalisation.Inductive.Model.AccessibleElimination
+public import Metalean.Normalisation.Inductive.Elimination
 public import Metalean.Normalisation.Quotient
 import Metalean.Typing.Map
 import Metalean.Typing.Quot

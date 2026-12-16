@@ -5,9 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Normalisation.Validity
-public import Metalean.Normalisation.Expansion
-public import Metalean.Normalisation.Inductive.NeutralRecursor
+public import Metalean.Normalisation.Inductive.Formation
 import Metalean.Typing.Quot
 import Metalean.Injectivity.Inversion
 

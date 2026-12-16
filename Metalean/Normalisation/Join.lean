@@ -7,7 +7,6 @@ module
 
 public import Metalean.Normalisation.Readback
 public import Metalean.Typing.Env.Defs
-import Metalean.Normalisation.Inductive.Model.FieldBounds
 import Metalean.Typing.Inductive
 import Metalean.Injectivity.Inversion
 

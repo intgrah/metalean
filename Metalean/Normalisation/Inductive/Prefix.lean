@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Expansion
-public import Metalean.Normalisation.Inductive.Basic
+public import Metalean.Normalisation.Inductive.Formation
 public import Metalean.Typing.Env
 import Metalean.Typing.InstLevel
 import Metalean.Typing.Map

@@ -92,6 +92,19 @@ theorem Computable.expand (hs : E[Γ] ⊢ a ↝ a')
   have .intro ht ha := h
   exact .intro ht (Layer.expand ht hs he ha)
 
+theorem Computable.expandHeads {T : Expr ζ ℓ n}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (f : Expr ζ ℓ n → Expr ζ ℓ n)
+    (hs : E[Γ] ⊢ a ↠ b) (ha : E[Γ] ⊢ a : T)
+    (hc : ∀ {d e}, E[Γ] ⊢ d ↝ e → E[Γ] ⊢ d ≡ e : T → E[Γ] ⊢ e ≡ b : T →
+      E[Γ] ⊢ f d ↝ f e ∧ E[Γ] ⊢ f d ≡ f e : A)
+    (h : E[Γ] ⊩ f b : A) : E[Γ] ⊩ f a : A := by
+  induction hs with
+  | refl => exact h
+  | step hs he hr ih =>
+    have he := he.retype hE hΓ ha
+    have ⟨hs, hd⟩ := hc hs he (hr.here hE hΓ he.right).defeq
+    exact (ih he.right hc h).expand hs hd
+
 variable (hE : EnvWF E)
 include hE
 

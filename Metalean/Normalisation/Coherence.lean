@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.NormalForm
-public import Metalean.Normalisation.Computation
+public import Metalean.NormalForm.Determinism
 public import Metalean.Normalisation.Read
 import Metalean.Typing.Structure
 import Metalean.Typing.Inductive
