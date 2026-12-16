@@ -8,9 +8,7 @@ module
 public import Metalean.Normalisation.Telescope
 public import Metalean.Typing.Env.Defs
 import Metalean.Injectivity.Inversion
-import Metalean.Syntax.Structure.Projection
 import Metalean.Typing.Inductive
-import Metalean.Typing.Structure
 
 @[expose] public section
 
@@ -45,22 +43,21 @@ variable {ι : IndSig} {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams 
 
 def FieldDomains.ofParams (E : Env ζ) (Γ : Ctx ζ ℓ 0 n)
     (D : Inductive ζ ι) (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n) :
-    FieldDomains E Γ ι where
-  ordinary := fun {_ Δ σ} _ s c fs =>
+    FieldDomains E Γ D ls where
+  atExt {_ Δ σ} _ s c :=
     let ρ := Subst.comp ps σ
-    ComputableSubst E (D.params{ls} ++ (D.ctors s c).ordinaryTele{ls}) Δ
-      (Fin.append ρ fs)
-  recursive := fun {_ Δ σ} _ s c fs _ {_} Ξ xs =>
     let C := D.ctors s c
-    let ρ := Fin.append (Subst.comp ps σ) fs
-    ComputableSubst E ((D.params ++ C.ordinaryTele){ls} ++ Ξ) Δ
-      (Fin.append ρ xs)
+    { ordinary := fun fs => ComputableSubst E (D.params{ls} ++ C.ordinaryTele{ls}) Δ (Fin.append ρ fs)
+      recursive := fun fs _ _ {_ Ξ} _ xs =>
+        ComputableSubst E ((D.params ++ C.ordinaryTele){ls} ++ Ξ) Δ (Fin.append (Fin.append ρ fs) xs) }
 
 @[simp] theorem FieldDomains.ofParams_map {σ : Subst ζ ℓ n m}
     (hσ : Embedding E Γ Δ σ) (D : Inductive ζ ι) :
     (FieldDomains.ofParams E Γ D ls ps).map hσ =
       FieldDomains.ofParams E Δ D ls (Subst.comp ps σ) := by
-  simp [FieldDomains.map, FieldDomains.ofParams, Subst.comp_assoc]
+  simp only [FieldDomains.map, FieldDomains.ofParams, FieldDomains.mk.injEq]
+  funext k Θ τ hτ s c
+  rw [Subst.comp_assoc]
 
 variable {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {j : Fin (ι.nctors s)} {u : Level ℓ}
   {ps' : Fin ι.nparams → Form E ℓ n .normal}
@@ -94,13 +91,13 @@ theorem ComputableSubst.ordinaryArgs {Γ : Ctx ζ ℓ 0 n}
   simpa [Ctor.ordinaryFieldExpr, Ctor.fieldType] using h
 
 structure IndFormation (E : Env ζ) (ℓ : Nat) (η : Head ζ (.inductive ι)) : Prop where
-  form : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {s ls ps is ps' is'},
+  form : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {s ls ps is ps'} {is' : Fin (ι.nindices s) → Form E ℓ n .normal},
     let D := (E.get η).block
     E[Γ] ⊢ ok →
     D.level{ls} ≠ .zero →
     (∀ p, E[Γ] ⊩ ps p : D.paramType ls ps p) →
     (∀ p, E[Γ] ⊢ ps p ⇓ ps' p : D.paramType ls ps p) →
-    E[Γ] ⊢ .ind η s ls ps is ⇓ .ind η s ls ps' is' : .sort D.level{ls} →
+    (∀ i, E[Γ] ⊢ is i ⇓ is' i : D.indexType ls s ps is i) →
     Reducible E Γ D.level{ls} (.ind η s ls ps is)
       (Terms E Γ (.ind η s ls ps is) (Accessible E η ls (FieldDomains.ofParams E Γ D ls ps) ps' s))
 
@@ -112,9 +109,10 @@ theorem IndFormation.computable (hE : EnvWF E) (hf : IndFormation E ℓ η)
     Computable E Γ (.ind η s ls ps is) = Terms E Γ (.ind η s ls ps is)
       (Accessible E η ls (FieldDomains.ofParams E Γ (E.get η).block ls ps) ps' s) := by
   have .intro _ ht := ht
-  have ⟨_, _, _, hn, _⟩ := (ht.decode hE hΓ).ind_inv hz
-  obtain rfl := hn.indParams hp'
-  exact (hf.form hΓ hz hp hp' hn).eq_computable hE hΓ
+  have ⟨_, hn⟩ := ht.reify hE hΓ
+  cases hn.canonical_type .ind with
+  | ind _ hi => exact (hf.form hΓ hz hp hp' hi).eq_computable hE hΓ
+  | ne _ _ _ hw => cases hw
 
 theorem Valid.ind (hE : EnvWF E) (hf : IndFormation E ℓ η)
     (hp : ∀ p, E[Γ] ⊨ ps p : (E.get η).block.paramType ls ps p)
@@ -127,11 +125,10 @@ theorem Valid.ind (hE : EnvWF E) (hf : IndFormation E ℓ η)
   simp only [Inductive.paramType_subst, Inductive.indexType_subst] at ep ei
   choose xs hx using fun p => (ep p).reify hE w.target
   choose ys hy using fun i => (ei i).reify hE w.target
-  have ht := normal_ind (η := η) (s := s) (ls := ls) hx hy
   by_cases hz : (E.get η).block.level{ls} = .zero
-  · rw [hz] at ht ⊢
-    exact .universe (Reducible.proof ht)
-  exact .universe (hf.form w.target hz ep hx ht)
+  · rw [hz]
+    exact .universe (Reducible.proof (hz ▸ normal_ind hx hy))
+  exact .universe (hf.form w.target hz ep hx hy)
 
 theorem Computable.piIndData {p d : Nat} {Ξ : Ctx ζ ℓ p d}
     {ps : Fin ι.nparams → Expr ζ ℓ d} {is : Fin (ι.nindices s) → Expr ζ ℓ d}

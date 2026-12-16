@@ -36,19 +36,21 @@ theorem Computable.of_recursive (hE : EnvWF E)
     (r : Fin (ι.ctors s c).nrecFields) :
     let D := (E.get (η.map pre.sigs)).block
     let C := D.ctors s c
-    let W := FieldDomains.ofParams E Γ D ls ps
+    let Θ := (D.params ++ C.ordinaryTele){ls}
+    let ρ := fun {m} (σ : Subst ζ ℓ n m) => Fin.append (Subst.comp ps σ) (Subst.comp fs σ)
     E[Γ] ⊢ a : C.recursiveFieldExpr (η.map pre.sigs) ls ps fs r →
-    (∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
-      {p : Nat} {Ξ : Ctx ζ ℓ (ι.nparams + (ι.ctors s c).nfields) (ι.nparams + (ι.ctors s c).nfields + p)},
+    (∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ →
+      ∀ {p : Nat} {Ξ : Ctx ζ ℓ (ι.nparams + (ι.ctors s c).nfields) (ι.nparams + (ι.ctors s c).nfields + p)},
       Tele.Initial Ξ (C.recursive r).tele{ls} →
-      ∀ xs, W.recursive hσ s c (Subst.comp fs σ) r Ξ xs →
+      ∀ xs, ComputableSubst E (Θ ++ Ξ) Δ (Fin.append (ρ σ) xs) →
       ∃ t, E[Δ] ⊢ (a.subst σ).apps xs ↠ t) →
     (∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) xs,
-      W.recursive hσ s c (Subst.comp fs σ) r (C.recursive r).tele{ls} xs →
+      ComputableSubst E (Θ ++ (C.recursive r).tele{ls}) Δ (Fin.append (ρ σ) xs) →
+      let W := FieldDomains.ofParams E Γ D ls ps
       Accessible E (η.map pre.sigs) ls (W.map hσ) (fun p => (ps' p).rename hσ.index)
         ((ι.ctors s c).recursiveTarget r) ((a.subst σ).apps xs)) →
     E[Γ] ⊩ a : C.recursiveFieldExpr (η.map pre.sigs) ls ps fs r := by
-  intro D C W ha hh hchild
+  intro D C Θ ρ ha hh hchild
   have ⟨_, hu, ht⟩ := he.recursiveField (ls := ls) hE h₀ η s c hform r
   rw [Ctor.recursiveFieldExpr_pi] at ha ⊢
   refine Computable.of_appsData hE wf (.intro (hu.not.mpr hz) (ht.subst wf)) ha ?_ ?_
@@ -62,7 +64,7 @@ theorem Computable.of_recursive (hE : EnvWF E)
   have hp' (p) := (hp p).map hσ
   simp only [Inductive.paramType_subst] at hp'
   rw [hform.computable hE hσ.target hz (fun p => by simpa using (wf.ordinaryArgs.1 p).map hσ) hp' ht]
-  exact ⟨ha, by simpa [W] using hchild hσ xs w⟩
+  exact ⟨ha, by simpa [D] using hchild hσ xs w⟩
 
 theorem Computable.ctorRecursive {η : Head ζ (.inductive ι)} (hE : EnvWF E)
     (hp : ∀ p, E[Γ] ⊢ ps p ≡ qs p : (E.get η).block.paramType ls ps p)
@@ -90,7 +92,7 @@ variable (hE : EnvWF E)
 
 include hE h₀ he hd hl hu hz
 
-private theorem Earlier.recrAccessible {W : FieldDomains E Γ ι}
+private theorem Earlier.recrAccessible {W : FieldDomains E Γ (E.get (η.map pre.sigs)).block ls}
     {ps' : Fin ι.nparams → Form E ℓ n .normal}
     (w : let ρ := Inductive.recrSubst ps ms cs is a
       ComputableSubst E ((E.get (η.map pre.sigs)).block.recrTele (η.map pre.sigs) s ls u)
@@ -123,7 +125,7 @@ private theorem Earlier.recrAccessible {W : FieldDomains E Γ ι}
     have hfields := wf.ordinaryArgs.2
     have hps p := (hp p).defeq hE hΓ (hq p)
     have hrs r := Computable.of_recursive hE h₀ he η hz hd wf hp r
-      (hb.ctorRecursive hE hps hfields r) (hpre r) (hchild r)
+      (hb.ctorRecursive hE hps hfields r) (fun hσ => hpre r hσ (hf hσ)) (fun hσ => hchild r hσ (hf hσ))
     refine .recrCtor hE wh hps hl hz (he.caseFnAt hE h₀ η s c hd hu wh) hfields hrs ?_
     intro r
     unfold Ctor.ihTypeWith RecField.ihType Inductive.iotaIHs RecField.iotaIH
@@ -133,7 +135,7 @@ private theorem Earlier.recrAccessible {W : FieldDomains E Γ ι}
     have w' := wh.recrMapAt hσ (he.recursiveIndices h₀ η r wx) ha
     have hp' p := (hp p).map hσ
     simp only [Inductive.paramType_subst] at hp'
-    have hr := ih r hσ xs (by simpa [FieldDomains.ofParams] using wx) w' hp' (by simp)
+    have hr := ih r hσ (hf hσ) xs (by simpa [FieldDomains.ofParams] using wx) w' hp' (by simp)
     simpa [RecField.instantiatedIndices, Expr.applyBound_eq_apps] using And.intro (w'.recrResult hE) hr
 
 theorem Earlier.recrTree

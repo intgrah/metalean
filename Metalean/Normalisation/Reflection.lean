@@ -26,9 +26,8 @@ theorem neutral (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) : NeutralTerms E Γ a :=
   .intro ha.heads ha
 
 theorem sort (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hs : E[Γ] ⊢ A ↠ .sort v) (ht : E[Γ] ⊢ A ⇓ x : .sort (.succ v))
+    (hs : E[Γ] ⊢ A ↠ .sort v : .sort (.succ v))
     (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) : E[Γ] ⊢ a ⇓ .ne z : .sort v := by
-  have hs := (hs.type_inv ht).1
   refine normal_type (.defeqDF hs.defeq (ha.typed hE hΓ)) (.ne ha.whne) ?_
   exact .ne .sort (by intro _ _ h; cases h) (by intros; contradiction) ha.whne ha
     (.ofDefEq hs.defeq) (by intro u hu; cases hu; exact hs)
@@ -54,17 +53,13 @@ theorem Rigid.canonical {Γ : Ctx ζ ℓ 0 n} (h : Rigid x) (hc : E[Γ] ⊢ T �
       hw he ht nofun
 
 theorem NeutralTerms.readback (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
-    (hx : Rigid x) (ht : E[Γ] ⊢ A ⇓ x : .sort u)
+    (hx : Rigid x) (et : E[Γ] ⊢ A ↠ T : .sort u) (ct : E[Γ] ⊢ T ⇓ᵥ x : .sort u)
     (ha : E[Γ] ⊢ a : A) (hn : NeutralTerms E Γ a) : ∃ y, E[Γ] ⊢ a ⇓ y : A := by
   have .intro hh hz := hn
-  exact hh.readback hE hΓ hu ht ha fun ct hb =>
+  exact hh.readback hE hΓ hu et ct ha fun hb =>
     ⟨_, hx.canonical ct hz (Defeq.uniqTy hE hΓ (hz.typed hE hΓ) hb)⟩
 
 variable {k : Nat} {P : Candidates ζ ℓ n}
-
-private structure Readback {ζ : Sigs} {E : Env ζ} (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (P : Candidates ζ ℓ n) : Prop where
-  reify : ∀ {a}, P a → ∃ x : Form E ℓ n .normal, E[Γ] ⊢ a ⇓ x : A
-  reflect : ∀ {a z}, E[Γ] ⊢ a ⇓ₙₑ z : A → P a
 
 private theorem Readback.terms (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hr : ∀ {a}, Terms E Γ A P a → ∃ y : Form E ℓ n .normal, E[Γ] ⊢ a ⇓ y : A)
@@ -78,61 +73,56 @@ include hE
 private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P)
     (hΓ : E[Γ] ⊢ ok) : Readback (E := E) Γ A P := by
   induction h using Layer.rec
-    (motive_2 := fun Γ u A x P _ => E[Γ] ⊢ ok → E[Γ] ⊢ A ⇓ x : .sort u →
-      Readback (E := E) Γ A (Terms E Γ A P))
-    (motive_3 := fun {_} _ _ {_} _ {_} _ _ _ => True) with
-  | nil | snoc => trivial
-  | intro ht _ ih => exact ih hΓ ht
-  | proof hΓ ht => exact .terms hE hΓ (fun ha => ⟨_, .of_proof ha.typed ht⟩) (fun _ => trivial)
-  | neutral hu hΓ ht =>
-    exact .terms hE hΓ (fun ha => ha.rel.readback hE hΓ hu .ne ht ha.typed) fun ha => ha.neutral
-  | quot _ _ _ hΓ ht =>
+    (motive_2 := fun Γ u T x P _ => ∀ {A}, E[Γ] ⊢ ok → E[Γ] ⊢ A ↠ T : .sort u →
+      E[Γ] ⊢ T ⇓ᵥ x : .sort u → Readback (E := E) Γ A (Terms E Γ A P))
+    (motive_3 := fun {_} Γ _ {_} σ {_} Ξ P _ => E[Γ] ⊢ ok → FieldReadback E Γ σ Ξ P) with
+  | nil hp => exact ⟨fun xs _ => ⟨hp xs, fun i => i.elim0⟩⟩
+  | snoc _ _ hd hr ih ihd hΓ => exact .snoc hE hΓ hd hr (ih hΓ) (fun xs hx => ihd xs hx hΓ)
+  | intro et ct _ ih => exact ih hΓ et ct
+  | proof hΓ et ct =>
+    exact .terms hE hΓ (fun ha => ⟨_, .proof ha.typed et ct⟩) (fun _ => trivial)
+  | neutral hu hΓ et ct =>
+    exact .terms hE hΓ (fun ha => ha.rel.readback hE hΓ hu .ne et ct ha.typed) fun ha => ha.neutral
+  | quot _ _ hΓ et ct =>
     refine .terms hE hΓ (fun ha => ?_) fun ha => .neutral ha.neutral
     cases ha.rel with
-    | neutral hn => exact hn.readback hE hΓ (Level.max_one_ne_zero _) .quot ht ha.typed
+    | neutral hn => exact hn.readback hE hΓ (Level.max_one_ne_zero _) .quot et ct ha.typed
     | mk hh hα hr hb =>
-      refine hh.readback hE hΓ (Level.max_one_ne_zero _) ht ha.typed ?_
-      intro T ct hm
-      cases ct
-      exact ⟨_, .quotMk hα hr hb hm⟩
-  | @ind _ Γ ι η s ls ps is A W _ hu _ _ _ hr _ _ hΓ ht =>
-    refine .terms hE hΓ (fun {a} ha => ?_) fun ha => .neutral ha.heads ht ha
+      exact hh.readback hE hΓ (Level.max_one_ne_zero _) et ct ha.typed fun hm =>
+        ⟨_, .quotMk hα hr hb hm⟩
+  | @ind _ Γ ι η s ls ps is qs js W hu _ _ iho _ A hΓ et ct =>
+    refine .terms hE hΓ (fun {a} ha => ?_) fun ha => .neutral ha.heads (et.normal_type ct) ha
     by_cases hs : ∃ c, (E.get η).block.IsStructure s c
     · have ⟨c, hs⟩ := hs
-      simpa using (hr hs).atExt (.id hΓ)
-        ⟨ha.typed.substitution (Embedding.id hΓ).typed, ha.rel.map (.id hΓ)⟩
+      exact Accessible.record hE hΓ hs hu et ct (by simpa using iho (.id hΓ) s c hΓ) ha
     have hs := not_exists.mp hs
     cases ha.rel with
     | neutral hh _ hn =>
-      exact NeutralTerms.readback hE hΓ hu (.ind hs) ht ha.typed (.intro hh hn)
+      exact NeutralTerms.readback hE hΓ hu (.ind hs) et ct ha.typed (.intro hh hn)
     | ctor hh hp hf hr =>
-      refine hh.readback hE hΓ hu ht ha.typed ?_
-      intro T ct hm
-      cases ct
-      exact ⟨_, .ctor hu hs hm hp hf hr⟩
-  | sort _ hs hΓ ht =>
+      exact hh.readback hE hΓ hu et ct ha.typed fun hm => ⟨_, .ctor hu hs hm hp hf hr⟩
+  | sort _ hΓ et ct =>
     rw [below_eq]
-    refine .terms hE hΓ (fun ha => ?_) fun ha => Reducible.neutral (ha.sort hE hΓ hs ht)
-    have ⟨_, hr⟩ := ha.rel
-    have ⟨_, hn⟩ := hr.typeNorm
-    exact ⟨_, hn.of_sort ht⟩
-  | @pi n Γ u v T A B d c P Q hv hπ hd _ ihd ihc hΓ ht =>
+    refine .terms hE hΓ (fun ha => ?_) fun ha => Reducible.neutral (ha.sort hE hΓ et)
+    have ⟨_, .intro hr hc _⟩ := ha.rel
+    exact ⟨_, .term (Level.succ_ne_zero _) et ct hr hc⟩
+  | @pi n Γ u v A B d c P Q hv _ _ ihd ihc T hΓ et ct =>
     apply Readback.terms hE hΓ
     · intro f hf
-      have hd₀ := hd (.id hΓ)
-      simp only [Expr.subst_id] at hd₀
-      have ⟨_, ha⟩ := hd₀.typeNorm
-      obtain rfl := hπ.domain ht ha
-      let hw := Embedding.wk hΓ ⟨u, ha.typed⟩
-      have hx := (ihd hw hw.target).reflect (a := .var (Fin.last n)) (z := .var (Fin.last n))
-        (by simpa [Expr.subst_wk] using Neutral.var (hw.target.get (Fin.last n)))
-      have ⟨_, hb⟩ := (ihc hw _ hx hw.target).reify (hf.rel.app hw hx)
-      have ⟨_, hh⟩ := hf.rel.head
-      exact ⟨_, .eta hE hΓ hv ht hπ ha hf.typed hh (by simpa [Expr.subst_wk] using hb)⟩
+      have hu := (Level.imax_eq_zero_iff u v).not.mpr hv
+      generalize Level.imax u v = w at hu et ct
+      cases ct with
+      | pi ha hB =>
+        let hw := Embedding.wk hΓ ⟨_, ha.typed⟩
+        have hx := (ihd hw hw.target).reflect (a := .var (Fin.last n)) (z := .var (Fin.last n))
+          (by simpa [Expr.subst_wk] using Neutral.var (hw.target.get (Fin.last n)))
+        have ⟨_, hb⟩ := (ihc hw _ hx hw.target).reify (hf.rel.app hw hx)
+        have ⟨_, hh⟩ := hf.rel.head
+        exact ⟨_, .eta hE hΓ hu et (.pi ha hB) ha hf.typed hh (by simpa [Expr.subst_wk] using hb)⟩
     intro f z hf
     refine ⟨⟨_, hf.heads⟩, fun {_ _ _} hσ {a} ha => ?_⟩
     have ⟨_, hn⟩ := (ihd hσ hσ.target).reify ha
-    have hr := (hπ.type_inv ht).1.map hσ
+    have hr := et.map hσ
     rw [Expr.subst] at hr
     have ⟨_, _, _, hb, _⟩ := hr.defeq.right.forallE_ty_inv
     have he := Neutral.app (hf.map hσ) hr hn ⟨_, hb.inst_congr hn.typed⟩

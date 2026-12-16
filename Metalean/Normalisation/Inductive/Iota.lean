@@ -5,9 +5,13 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Normalisation.Telescope
 public import Metalean.NormalForm.Denotation
+public import Metalean.NormalForm.Evaluation
+public import Metalean.Typing.Env.Defs
+import Metalean.SubjectReduction
+import Metalean.Syntax.Structure.Projection
 import Metalean.Typing.Inductive
+import Metalean.Typing.Inversion
 
 public section
 
@@ -80,35 +84,40 @@ theorem transport
   have hb := Defeq.ctor_congr hI hp hf hr
   exact iota hΓ hI hl hp hm hc hf hr he (.proofIrrel hp' ha (.defeqDF h.symm hb))
 
-theorem Computable.iotaRhs (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (ht : DataType E Γ ((E.get η).block.caseFnType η ls ps ms s c))
-    (hc : E[Γ] ⊩ cs s c : (E.get η).block.caseFnType η ls ps ms s c)
-    (hf : ∀ f, let C := (E.get η).block.ctors s c
-      E[Γ] ⊩ fs f : C.ordinaryFieldExpr ls ps fs f)
-    (hr : ∀ r, let C := (E.get η).block.ctors s c
-      E[Γ] ⊩ rs r : C.recursiveFieldExpr η ls ps fs r)
-    (hi : ∀ r, let D := (E.get η).block
-      let C := D.ctors s c
-      E[Γ] ⊩ D.iotaIHs η ls u ps ms cs s c fs rs r : C.ihTypeWith ls ms ps fs rs r) :
-    E[Γ] ⊩ (E.get η).block.iotaRhs η ls u ps ms cs s c fs rs :
-      (E.get η).block.iotaType η ls ps ms s c fs rs := by
-  unfold Inductive.caseFnType Inductive.caseTele Ctor.fieldTele Ctx.pi at ht hc
-  simp only [Tele.foldr_append] at ht hc
-  rw [← Expr.subst_id (Tele.foldr ..)] at ht hc
-  have ⟨ht, hfs⟩ := ht.apps (xs := fs) hE hΓ fun f => by
-    simp only [Ctor.ordinaryFieldTele]
-    simpa [Expr.boundVars, Ctor.ordinaryFieldExpr, Ctor.fieldType] using hf f
-  have ⟨ht, hrs⟩ := ht.apps (xs := rs) hE hΓ fun r => by
-    simp only [Ctor.recursiveFieldTeleAux, Ctx.entry_ofTypes, Expr.wkN_subst_append]
-    simpa [Expr.boundVars, Ctor.recursiveFieldExpr] using hr r
-  let ihs := (E.get η).block.iotaIHs η ls u ps ms cs s c fs rs
-  have ⟨_, hihs⟩ := ht.apps (xs := ihs) hE hΓ fun r => by
-    simp only [Ctor.ihTele, Ctx.entry_ofTypes, Expr.wkN_subst_append, Ctor.ihType]
-    simpa [ihs, Ctor.ihTypeWith, CtorSig.fieldParams, CtorSig.fieldOrdinary,
-      CtorSig.fieldRecursive] using hi r
-  have he := hihs (hrs (hfs hc))
-  change E[Γ] ⊩ (E.get η).block.iotaRhs η ls u ps ms cs s c fs rs :
-    ((E.get η).block.caseType η ls ps ms s c).subst ((ι.ctors s c).caseSubst fs rs ihs) at he
-  simpa! [Inductive.caseType, Inductive.iotaType] using he
+structure TypedStep (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A a b : Expr ζ ℓ n) : Prop where
+  step : E[Γ] ⊢ a ↝ b
+  defeq : E[Γ] ⊢ a ≡ b : A
+
+private theorem TypedStep.lamApps {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
+    {e : Expr ζ ℓ (n + k)} {xs : Fin k → Expr ζ ℓ n} {T : Expr ζ ℓ n}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ (Δ.lam e).apps xs : T) :
+    let b := e.subst (Fin.append Subst.id xs)
+    Relation.ReflTransGen (TypedStep E Γ T) ((Δ.lam e).apps xs) b ∧ E[Γ] ⊢ b : T := by
+  induction Δ using Tele.addInduction generalizing T with
+  | nil => simpa using And.intro (Relation.ReflTransGen.refl (r := TypedStep E Γ T) (a := e)) ht
+  | snoc k Δ A ih =>
+    rw [Expr.apps_last] at ht ⊢
+    have ⟨_, _, hf, hx, he⟩ := ht.app_inv
+    have ⟨hs, hg⟩ := ih (e := .lam A e) (xs := Fin.init xs) hf
+    have hp := hs.lift (p := TypedStep E Γ T) (fun g => Expr.app g (xs (Fin.last k)))
+      (fun _ _ h => ⟨.app h.step, he.symm.conv (h.defeq.app hx)⟩)
+    rw [Expr.subst] at hg hp
+    have hb := WHRed.beta_defeq hE hΓ (he.symm.conv (hg.app hx))
+    simpa! [Ctx.lam, Expr.inst_subst_lift, Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using
+      And.intro (hp.tail ⟨.beta, hb⟩) hb.right
+
+theorem TypedStep.projCtor {qs : Fin ι.nparams → Expr ζ ℓ n} {T : Expr ζ ℓ n}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : (E.get η).block.IsStructure s c)
+    (hz : (E.get η).block.level{ls} ≠ .zero) (f : Fin (ι.ctors s c).nfields)
+    (ht : E[Γ] ⊢ h.projTerm η ls qs f (.ctor η s c ls ps fs rs) : T) :
+    Relation.TransGen (TypedStep E Γ T) (h.projTerm η ls qs f (.ctor η s c ls ps fs rs)) (fs f) := by
+  rw [h.projTerm_eq_recr] at ht ⊢
+  have he := WHRed.iota_defeq hE hΓ ht
+  refine .head' ⟨.iota hz, he⟩ ?_
+  have hb := he.right
+  have hr := Fin.eq_zero_of_isEmpty h.no_recursive
+  rw [Inductive.iotaRhs, h.projectionCases_self,
+    Expr.apps_eq_self_of_zero hr, Expr.apps_eq_self_of_zero hr] at hb ⊢
+  simpa [Expr.boundVars] using (TypedStep.lamApps hE hΓ hb).1
 
 end Metalean.Normalisation

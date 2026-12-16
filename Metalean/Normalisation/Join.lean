@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Normalisation.Readback
+public import Metalean.Normalisation.Stability
 public import Metalean.Typing.Env.Defs
 import Metalean.Typing.Inductive
 import Metalean.Injectivity.Inversion
@@ -15,12 +15,7 @@ public section
 namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {u v : Level ℓ} {A B C D : Expr ζ ℓ n} {R S : Candidates ζ ℓ n}
-
-private theorem Heads.typeEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (ha : E[Γ] ⊢ A ↠ C) (hb : E[Γ] ⊢ B ↠ D) (he : E[Γ] ⊢ A ≡ B : .sort u) :
-    E[Γ] ⊢ C ≡ D typ :=
-  .ofDefEq (((ha.here hE hΓ he.left).defeq.symm.trans he).trans (hb.here hE hΓ he.right).defeq)
+  {u v : Level ℓ} {A B : Expr ζ ℓ n} {R S : Candidates ζ ℓ n}
 
 theorem Terms.conv (ht : E[Γ] ⊢ A ≡ B typ) : Terms E Γ A R = Terms E Γ B R := by
   funext a
@@ -70,66 +65,66 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     (h₁ : Layer E k L Γ u A R) (h₂ : Layer E k L Γ v B S) : R = S := by
   induction h₁ using Layer.rec
     (motive_2 := fun Γ u A x R _ => ∀ {v B S}, E[Γ] ⊢ ok → u = v →
-      (E[Γ] ⊢ A ≡ B : .sort u) → Shape E k L Γ v B x S → R = S)
+      (E[Γ] ⊢ A ≡ B typ) → Shape E k L Γ v B x S → R = S)
     (motive_3 := fun {n} Γ j {m} σ {p} Ξ P _ =>
       ∀ {Θ : Ctx ζ ℓ 0 m} {τ : Subst ζ ℓ m n} {Q : Args ζ ℓ n p},
       E[Γ] ⊢ ok → E[Θ] ⊢ ok → E[Γ] ⊢ σ ≡ τ ⊣ Θ →
       TeleWF E (fun u => rank u ≤ j) Θ Ξ →
       Domains E k L Γ j τ Ξ Q → P = Q) generalizing v with
-  | intro ht _ ih =>
-    have .intro ht' hs := h₂
-    have e := he.sortEq hE hΓ ht.typed
-    obtain rfl := ht.eq_of_defeq hE hΓ e ht'
+  | intro hr hc _ ih =>
+    have .intro hr' hc' hs := h₂
+    have ht := hr.normal_type hc
+    have ht' := hr'.normal_type hc'
+    obtain rfl := ht.eq_of_defeq hE hΓ (he.sortEq hE hΓ ht.typed) ht'
     obtain rfl := he.level_eq hE hΓ ht.typed ht'.typed
+    have e := (TypeEq.ofDefEq hr.defeq.symm).trans (he.trans (.ofDefEq hr'.defeq))
     rw [Terms.conv he, ih hΓ rfl e hs]
   | proof _ he _ hs => exact (hs.proof_eq he.symm).symm
   | neutral hu _ he _ hs =>
     cases hs with
     | proof => exact (hu he).elim
     | neutral => rfl
-  | sort _ _ _ he _ hs =>
+  | sort _ _ he _ hs =>
     cases hs with
     | proof => exact (Level.succ_ne_zero _ he).elim
     | sort => rfl
-  | pi hv ha _ _ ihd ihc hΓ he ht hs =>
+  | pi hv _ _ ihd ihc hΓ he ht hs =>
     cases hs with
     | proof => exact (hv ((Level.imax_eq_zero_iff _ _).mp he)).elim
-    | pi _ hb hd hc =>
-      have ⟨hed, _, hec⟩ := (ha.typeEq hE hΓ hb ht).forallE_inj hE hΓ
+    | pi _ hd hc =>
+      have ⟨hed, _, hec⟩ := ht.forallE_inj hE hΓ
       refine FunctionTerms.congr (fun hσ => ihd hσ hσ.target (hed.substitution hσ.typed) (hd hσ)) ?_
       intro m Δ σ hσ a ha₁ ha₂
       exact ihc hσ a ha₁ hσ.target (hec.substitution (SubstEq.extend ((hd hσ).typed ha₂) hσ.typed))
         (hc hσ a ha₂)
-  | quot ha _ ih hΓ he ht hs =>
+  | quot _ ih hΓ he ht hs =>
     cases hs with
     | proof => exact (Level.max_one_ne_zero _ he).elim
-    | quot hb hp =>
-      have ⟨_, he, _⟩ := (ha.typeEq hE hΓ hb ht).quot_inj hE hΓ
+    | quot hp =>
+      have ⟨_, he, _⟩ := ht.quot_inj hE hΓ
       rw [ih hΓ (.ofDefEq he) hp]
-  | @ind n Γ ι η s ls ps is A W₁ qs₁ hu hp₁ hd₁ _ _ iho ihr _ _ _ hΓ he ht hs =>
+  | @ind n Γ ι η s ls ps is qs₁ _ W₁ hu hd₁ _ iho ihr _ _ _ hΓ he ht hs =>
     cases hs with
     | proof => exact (hu he).elim
-    | @ind _ _ _ _ _ _ _ _ _ W₂ qs₂ _ hp₂ hd₂ hr₂ _ =>
+    | @ind _ _ _ _ _ _ _ _ qs₂ _ W₂ _ hd₂ hr₂ =>
       have hd := (hE.entryWF η).block
       have hΘ := hd.paramClosedWF ls
       have hp : E[Γ] ⊢ qs₁ ≡ qs₂ ⊣ (E.get η).block.params{ls} :=
-        Inductive.paramSubstEq fun p => (hp₁ p).defeq hE hΓ (hp₂ p)
-      have ho {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) (t c) :=
-        iho hσ t c hσ.target hΘ (hp.comp hΓ hσ.typed)
-          ((hd.ctors t c).ordinaryBound hu) (hd₂ hσ t c)
-      have hw : W₁.Agree W₂ η ls := by
-        refine ⟨ho, ?_⟩
-        intro m Δ σ hσ t c fs hf r p Ξ hΞ
-        have ht := ((hd.ctors t c).ordinaryBound hu).appendCtxWF hΘ
-        have hw := (hd₁ hσ t c).typed (hp.comp hΓ hσ.typed) hf
-        rw [← Ctx.instL_append] at ht hw
-        have hf' := hf
-        rw [ho hσ t c] at hf'
-        exact ihr hσ t c fs hf r Ξ hΞ hσ.target ht hw
-          (hΞ.restrict ((hd.ctors t c).recursiveBound hu r)) (hr₂ hσ t c fs hf' r Ξ hΞ)
-      have hacc : Accessible E η ls W₁ ps s = Accessible E η ls W₂ ps s :=
-        funext fun a => propext ⟨Accessible.congr hw, Accessible.congr hw.symm⟩
-      rw [hacc]
+        Inductive.paramSubstEq (ht.ind_inj hE hΓ).2.1
+      suffices W₁ = W₂ by rw [this]
+      cases W₁
+      cases W₂
+      congr 1
+      funext m Δ σ hσ t c
+      have hστ := hp.comp hΓ hσ.typed
+      refine ConstructorDomains.ext (iho hσ t c hσ.target hΘ hστ
+        ((hd.ctors t c).ordinaryBound hu) (hd₂ hσ t c)) ?_
+      intro fs hf₁ hf₂ r p Ξ hΞ
+      have ht := ((hd.ctors t c).ordinaryBound hu).appendCtxWF hΘ
+      have hw := (hd₁ hσ t c).typed hστ hf₁
+      rw [← Ctx.instL_append] at ht hw
+      exact ihr hσ t c fs hf₁ r hΞ hσ.target ht hw
+        (hΞ.restrict ((hd.ctors t c).recursiveBound hu r)) (hr₂ hσ t c fs hf₂ r hΞ)
   | nil hp _ _ _ _ h₂ =>
     have .nil hq := h₂
     exact funext fun xs => propext (iff_of_true (hp xs) (hq xs))

@@ -254,12 +254,12 @@ theorem DataType.pi_inv {B : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
   have .intro hu ht := h
   have hr := ht.decode hE hΓ
   generalize Computable E Γ (.forallE A B) = R at hr ⊢
-  have .intro ht hs := hr
-  obtain ⟨_, _, _, _, _, _, rfl⟩ := forallE_inv ht
+  have .intro et ct hs := hr
+  obtain rfl := et.unique (.refl .pi et.defeq.left)
+  obtain ⟨_, _, _, _, _, _, rfl⟩ := forallE_inv (et.normal_type ct)
   cases hs with
   | proof => exact (hu rfl).elim
-  | pi hw hπ hd hc =>
-    obtain ⟨rfl, rfl⟩ := Expr.forallE.inj (Heads.unique (.refl .pi) hπ)
+  | pi hw hd hc =>
     refine ⟨⟨_, by simpa using Computable.universe (hd (.id hΓ)).reducible⟩, ?_, ?_⟩
     · intro m Δ σ hσ a ha
       rw [(hd hσ).eq_computable hE hσ.target] at ha

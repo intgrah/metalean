@@ -547,19 +547,6 @@ theorem Normalises.tail (h : E[Γ] ⊢ a ⇓ x : A) (hs : Relation.ReflTransGen 
   | proof _ ht hc => exact .proof hb ht hc
   | term hu ht hc ha hn => exact .term hu ht hc (ha.tail hs) hn
 
-theorem Normalises.expand (h : E[Γ] ⊢ b ⇓ x : A) (hs : E[Γ] ⊢ a ↝ b)
-    (he : E[Γ] ⊢ a ≡ b : A) : E[Γ] ⊢ a ⇓ x : A := by
-  cases h with
-  | proof _ ht hc => exact .proof he.left ht hc
-  | term hu ht hc hb hn => exact .term hu ht hc (.step hs (.defeqDF ht.defeq he) hb) hn
-
-theorem Normalises.of_sort (h : E[Γ] ⊢ a ⇓ x : .sort u)
-    (ht : E[Γ] ⊢ A ⇓ .sort u : .sort (.succ u)) : E[Γ] ⊢ a ⇓ x : A := by
-  have ⟨_, ha, hc⟩ := h.type_inv
-  have ⟨_, ht, hn⟩ := ht.type_inv
-  cases hn
-  exact .term (Level.succ_ne_zero _) ht .sort ha hc
-
 theorem normal_type (ha : E[Γ] ⊢ a : .sort u) (hw : E[Γ] ⊢ a whnf)
     (hx : E[Γ] ⊢ a ⇓ᵥ x : .sort u) : E[Γ] ⊢ a ⇓ x : .sort u :=
   (HeadReduces.refl hw ha).normal_type hx

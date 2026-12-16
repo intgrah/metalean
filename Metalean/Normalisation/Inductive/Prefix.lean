@@ -208,4 +208,23 @@ theorem Earlier.fieldTypeAt {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {s : Fin ι.nsor
   simp at h
   exact h
 
+theorem Earlier.formation {ι : IndSig} (hE : EnvWF E)
+    (h₀ : EnvWF E₀) (he : Earlier ℓ pre) (η : Head ζ₀ (.inductive ι)) :
+    IndFormation E ℓ (η.map pre.sigs) where
+  form := by
+    intro n Γ s ls ps is ps' is' D hΓ hz hp hp' hi
+    have w := ComputableSubst.ofParams D hΓ hp
+    have hD := (hE.entryWF (η.map pre.sigs)).block
+    have ht := Defeq.indDF (η := η.map pre.sigs) (s := s) (ls := ls)
+      (fun p => (hp p).typed) (fun i => (hi i).typed)
+    refine .intro (.refl .ind ht) (.ind hp' hi) (.ind hz ?_ ?_)
+    · intro m Δ σ hσ t c
+      have hd := he.fields h₀ η ls t c
+      rw [Ctx.instL_append] at hd
+      exact hd.domains hE ((hD.ctors t c).ordinaryBound hz) (w.map hσ)
+    · intro m Δ σ hσ t c fs hf r p Ξ hΞ
+      simp only [FieldDomains.ofParams, ← Ctx.instL_append] at hf
+      exact ValidCtx.domains hE (hΞ.restrict ((hD.ctors t c).recursiveBound hz r))
+        ((hΞ.append _).restrict (he.recursiveSpec h₀ η ls t c r).1) hf
+
 end Metalean.Normalisation

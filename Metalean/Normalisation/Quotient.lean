@@ -17,11 +17,6 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {η : Head ζ .quot} {u v : Level ℓ} {α r β f p a b : Expr ζ ℓ n}
   {α' r' : Form E ℓ n .normal}
 
-theorem Normalises.quot
-    (hα : E[Γ] ⊢ α ⇓ α' : .sort u) (hr : E[Γ] ⊢ r ⇓ r' : Quot.relType α) :
-    E[Γ] ⊢ .quot η u α r ⇓ .quot η u α' r' : .sort (.max .one u) :=
-  normal_type (.quotDF hα.typed hr.typed) .quot (.quot hα hr)
-
 variable (hE : EnvWF E)
 include hE
 
@@ -45,7 +40,7 @@ private theorem Reducible.quot (hd : Reducible E Γ u α (Computable E Γ α))
     (ht : E[Γ] ⊢ α ⇓ α' : .sort u) (hr : E[Γ] ⊢ r ⇓ r' : Quot.relType α) :
     Reducible E Γ (.max .one u) (.quot η u α r)
       (Terms E Γ (.quot η u α r) (QuotTerms E Γ η u α' r' (Computable E Γ α))) :=
-  .intro (ht.quot hr) (.quot (.refl .quot) (hd.mono (by simp [rank])))
+  .intro (.refl .quot (.quotDF ht.typed hr.typed)) (.quot ht hr) (.quot (hd.mono (by simp [rank])))
 
 theorem Computable.quotLift (hΓ : E[Γ] ⊢ ok)
     (hα : E[Γ] ⊩ α : .sort u) (hr : E[Γ] ⊩ r : Quot.relType α)

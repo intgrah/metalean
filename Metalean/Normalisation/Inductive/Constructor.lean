@@ -125,11 +125,11 @@ theorem IndFormation.ctor (hE : EnvWF E) (hd : IndFormation E ℓ η)
     have w := wf.map hσ
     rw [Subst.append_comp, Ctx.instL_append] at w
     exact w
-  · intro r m Δ σ hσ p Ξ hΞ xs hx
+  · intro r m Δ σ hσ _ p Ξ hΞ xs hx
     have ha := (hr r).map hσ
     rw [Ctor.recursiveFieldExpr_subst, Ctor.recursiveFieldExpr_pi] at ha
     exact ha.prefixHead hE hΞ hx hz
-  intro r m Δ σ hσ xs Ξ hx
+  intro r m Δ σ hσ _ xs hx
   have ha := (hr r).recursive hE r hz hσ (xs := xs) (by rw [Subst.append_comp]; exact hx)
   dsimp only at ha
   rw [hd.computable hE hσ.target hz (ps' := fun p => (ps' p).rename hσ.index)
@@ -153,13 +153,11 @@ theorem Computable.ctor (hi : IndFormation E ℓ η)
   have hI := (hE.entryWF η).block
   choose ps' hp' using fun p => (hp p).reify hE hΓ
   choose is' hj' using fun i => (hj i).reify hE hΓ
-  have ht := normal_ind (η := η) (s := s) (ls := ls) hp' hj'
   have he := Defeq.ctor_congr (η := η) (s := s) (c := c) (ls := ls) hI
     (fun p => (hp p).typed) (fun f => (hf f).typed) (fun r => (hr r).typed)
   by_cases hz : (E.get η).block.level{ls} = .zero
-  · rw [hz] at ht
-    exact .intro (Reducible.proof ht) ⟨he, trivial⟩
-  exact .intro (hi.form hΓ hz hp hp' ht) ⟨he, hi.ctor hE hz hp' (.ofOrdinary _ hΓ hp hf) hr⟩
+  · exact .intro (Reducible.proof (hz ▸ normal_ind hp' hj')) ⟨he, trivial⟩
+  exact .intro (hi.form hΓ hz hp hp' hj') ⟨he, hi.ctor hE hz hp' (.ofOrdinary _ hΓ hp hf) hr⟩
 
 theorem Valid.ctor (hc : IndFormation E ℓ η)
     (hp : ∀ p, E[Γ] ⊨ ps p : (E.get η).block.paramType ls ps p)
