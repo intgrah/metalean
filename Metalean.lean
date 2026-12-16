@@ -149,7 +149,6 @@ public import Metalean.Normalisation.Uniqueness
 public import Metalean.Normalisation.Validity
 public import Metalean.Normalisation.World
 public import Metalean.Order.OmegaCompletePartialOrder
-public import Metalean.Order.PER
 public import Metalean.Order.Tower
 public import Metalean.SetSemantics.Consistency
 public import Metalean.SetSemantics.Denotation
