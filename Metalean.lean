@@ -117,6 +117,7 @@ public import Metalean.Meta.DeriveFunctor
 public import Metalean.Meta.IfRfl
 public import Metalean.Meta.InductionCases
 public import Metalean.Meta.Judgement
+public import Metalean.Meta.Typing
 public import Metalean.Meta.ZF
 public import Metalean.NormalForm.Denotation
 public import Metalean.NormalForm.Determinism

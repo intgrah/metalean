@@ -7,6 +7,7 @@ module
 
 public import Metalean.Checker.Fast.Spec
 public import Std.Data.HashMap.Lemmas
+import Metalean.Meta.Typing
 
 @[expose] public section
 
@@ -263,7 +264,8 @@ theorem RedSpec.succArg {G : FCtx} {p : Nat} {I : FBlock Nat.sig} {x y : FExpr}
       RecField.instantiatedTelescope, Matrix.empty_eq, Expr.nat] using
       (hrecTy ⟨0, by decide⟩).right
   have ⟨_, hy', hc'⟩ := h hS (by simpa using hrecFdsd ⟨0, by decide⟩) hx
-  exact ⟨_, FExpr.Denotes.succ hη hy',
-    Defeq.retype hS.wf hS.ctxWF (Expr.succ_congr hc') he⟩
+  refine ⟨_, FExpr.Denotes.succ hη hy',
+    Defeq.retype (t₁ := Expr.nat ηNat) hS.wf hS.ctxWF ?_ he⟩
+  typing
 
 end Metalean.Checker.Fast

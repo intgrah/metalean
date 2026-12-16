@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Typing.Context
+import Metalean.Meta.Typing
 import Metalean.Typing.InstLevel
 import Metalean.Typing.Map
 import Metalean.Typing.Substitution
@@ -695,6 +696,7 @@ theorem fieldRecursive (hctor : CtorWF E (E.get η).block ctor) (f : Fin csig.nr
 
 end CtorWF
 
+@[typing_rule]
 theorem Defeq.ctor_congr {fds₁ fds₂ : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
     {recFds₁ recFds₂ : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
     (hB : InductiveWF E (E.get η).block) :
@@ -722,6 +724,7 @@ section
 
 open Inductive
 
+@[typing_rule]
 theorem Inductive.motiveResult_congr {m₁ m₂ maj₁ maj₂ : Expr ζ ℓ n} :
     E[Γ] ⊢ m₁ ≡ m₂ : (E.get η).block.motiveType η ls ps₁ l s →
     (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
@@ -741,6 +744,7 @@ theorem Inductive.motiveResult_congr {m₁ m₂ maj₁ maj₂ : Expr ζ ℓ n} :
   simp at hf
   simpa [motiveResult, Expr.inst] using hf.app hmaj
 
+@[typing_rule]
 theorem Defeq.recr {maj₁ maj₂ : Expr ζ ℓ n}
     {mins₁ mins₂ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
     (ha : (E.get η).block.RecAllowed l) :
@@ -791,9 +795,8 @@ theorem RecFieldWF.ihType (h : RecFieldWF E I Δ fd)
   cases hhead
   have hΓtele := ((h.tele.instLevel (Q := fun _ => True) ls fun _ => trivial).substitution hσ).appendCtxWF hΓ
   have his := (h.instantiatedIndices hσparams · hσ)
-  have hmsWk := Inductive.motivesWkN (Θ := fd.instantiatedTelescope ls σ) hms
-  exact Ctx.pi_isType hΓtele
-    (Inductive.motiveResult_congr (hmsWk target) his (Ctx.pi_applyBound hΓtele hr))
+  have hm := Inductive.motivesWkN (Θ := fd.instantiatedTelescope ls σ) hms target
+  typing
 
 theorem RecFieldWF.iotaIH (h : RecFieldWF E I Δ fd)
     (hhead : (E.get η).block = I)
@@ -814,10 +817,9 @@ theorem RecFieldWF.iotaIH (h : RecFieldWF E I Δ fd)
   have hΓtele := ((h.tele.instLevel (Q := fun _ => True) ls fun _ => trivial).substitution hσ).appendCtxWF hΓ
   have his := (h.instantiatedIndices hσparams · hσ)
   have hpsWk := Inductive.paramsWkN (Θ := fd.instantiatedTelescope ls σ) hps
-  have hmaj := Ctx.pi_applyBound hΓtele hr
   have hmsWk := Inductive.motivesWkN (Θ := fd.instantiatedTelescope ls σ) hms
   have hminsWk := Inductive.casesWkN (Θ := fd.instantiatedTelescope ls σ) hmins
-  exact Ctx.lam_congr hΓtele (.recr hallowed hpsWk hmsWk hminsWk his hmaj)
+  typing
 
 section
 
@@ -978,11 +980,7 @@ theorem Inductive.iotaLhs_hasType
   intro hΓ hps hms hmins hfields hrecFields
   have hσ := Ctor.forall_ordinarySubst le_rfl hps hfields
   have his := fun i => hctor.targetIndex i hσ
-  have hmaj := Defeq.ctorDF hps hfields hrecFields
-    (fun f => hctor.fieldType f hps fun g => hfields (g.castLE f.isLt.le))
-    (fun f => (hctor.recursiveFieldExpr rfl f hΓ hps hfields).choose_spec)
-    (Defeq.indDF hps his)
-  exact .recr hallowed hps hms hmins his hmaj
+  typing
 
 theorem InductiveWF.iotaRhs_hasType {η : Head ζ (.inductive ι)} (hB : InductiveWF E (E.get η).block)
     {mins : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → Expr ζ ℓ n}

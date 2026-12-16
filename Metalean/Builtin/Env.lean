@@ -9,8 +9,7 @@ public import Metalean.Syntax.Eq
 public import Metalean.Typing.Env.Defs
 public import Metalean.Typing.Quot
 import Metalean.Level.Quot.Order
-import Metalean.Typing.Substitution
-import Mathlib.Tactic.FinCases
+import Metalean.Meta.Typing
 
 @[expose] public section
 
@@ -93,18 +92,8 @@ theorem wf : InductiveWF E block :=
     fun _ => .nil,
     fun _ _ => {
       ordinary
-        | ⟨0, _⟩ =>
-          ⟨by
-              refine .defeqDF (l := .succ .zero) ?_ (.forallEDF (.var .sortDF) (.var .sortDF) (.var .sortDF))
-              rw [Level.imax_zero]
-              exact .sortDF,
-            .inl rfl⟩
-        | ⟨1, _⟩ =>
-          ⟨by
-              refine .defeqDF (l := .succ .zero) ?_ (.forallEDF (.var .sortDF) (.var .sortDF) (.var .sortDF))
-              rw [Level.imax_zero]
-              exact .sortDF,
-            .inl rfl⟩
+        | ⟨0, _⟩ => ⟨by typing, .inl rfl⟩
+        | ⟨1, _⟩ => ⟨by typing, .inl rfl⟩
       recursive f := Fin.elim0 f
       targetIndices i := Fin.elim0 i
     }⟩
@@ -184,38 +173,6 @@ def quotSoundType : Expr ζ 1 0 :=
               (.quotMk ηquot (.param ⟨0, by decide⟩) #0 r #2)
               (.quotMk ηquot (.param ⟨0, by decide⟩) #0 r #3)
 
-theorem quotSoundType_isType (heq : (E.get ηeq).block = Eq.block) :
-    E[.nil] ⊢ quotSoundType ηeq ηquot typ := by
-  let l : Level 1 := .param ⟨0, by decide⟩
-  let Γ₁ : Ctx ζ 1 0 4 := #t[.sort l, Quot.relType #0, #0, #0]
-  have hα₁ : E[Γ₁] ⊢ #0 : .sort l := .var .sortDF
-  have hr₁ : E[Γ₁] ⊢ #1 : Quot.relType #0 :=
-    .var (Quot.relType_congr hα₁)
-  have ha₁ : E[Γ₁] ⊢ #2 : #0 := .var hα₁
-  have hb₁ : E[Γ₁] ⊢ #3 : #0 := .var hα₁
-  have hcod : E[Γ₁.snoc #0] ⊢ .forallE #0 .prop : .sort (.imax l .one) :=
-    .forallEDF (.var .sortDF) .sortDF .sortDF
-  have hrel : E[Γ₁] ⊢ (.appList #1 [#2, #3]) : .prop :=
-    .appDF (t' := .prop) hα₁ .sortDF
-      (by
-        simpa [Expr.inst, Subst.extend, Subst.id] using
-          Defeq.appDF hα₁ hcod hr₁ ha₁ (hcod.inst_congr ha₁))
-      hb₁ .sortDF
-  let Γ₂ := Γ₁.snoc (.appList #1 [#2, #3])
-  have hα₂ : E[Γ₂] ⊢ #0 : .sort l := .var .sortDF
-  have hr₂ : E[Γ₂] ⊢ #1 : Quot.relType #0 :=
-    .var (Quot.relType_congr hα₂)
-  have ha₂ : E[Γ₂] ⊢ #2 : #0 := .var hα₂
-  have hb₂ : E[Γ₂] ⊢ #3 : #0 := .var hα₂
-  have htype := Quot.eqApp_congr heq
-    (Defeq.quotDF (η := ηquot) hα₂ hr₂)
-    (.quotMkDF hα₂ hr₂ ha₂) (.quotMkDF hα₂ hr₂ hb₂)
-  have h₄ := Defeq.forallEDF hrel htype htype
-  have h₃ := Defeq.forallEDF (.var .sortDF) h₄ h₄
-  have h₂ := Defeq.forallEDF (.var .sortDF) h₃ h₃
-  have h₁ := Defeq.forallEDF (Quot.relType_congr (.var .sortDF)) h₂ h₂
-  exact ⟨_, .forallEDF .sortDF h₁ h₁⟩
-
 recall propext : ∀ {a b : Prop}, Iff a b → @Eq.{1} Prop a b
 
 variable (ηeq ηiff) in
@@ -224,65 +181,12 @@ def propextType : Expr ζ 0 0 :=
       (.ind ηiff ⟨0, by decide⟩ ![] ![#0, #1] ![]) <|
         .ind ηeq ⟨0, by decide⟩ (fun _ => .succ .zero) ![.prop, #0] ![#1]
 
-theorem propextType_isType (heq : (E.get ηeq).block = Eq.block)
-    (hiff : (E.get ηiff).block = Iff.block) :
-    E[.nil] ⊢ propextType ηeq ηiff typ := by
-  let Γ₁ : Ctx ζ 0 0 2 := #t[.prop, .prop]
-  have hi : E[Γ₁] ⊢ .ind ηiff 0 ![] ![#0, #1] ![] : .prop := by
-    suffices h : E[Γ₁] ⊢ .ind ηiff 0 ![] ![#0, #1] ![] :
-        .sort (E.get ηiff).block.level{(![] : Fin 0 → Level 0)} by
-      simpa [hiff, Iff.block] using h
-    apply Defeq.indDF
-    · intro p
-      fin_cases p
-      · rw [hiff]
-        exact .var .sortDF
-      · rw [hiff]
-        exact .var .sortDF
-    · exact fun i => Fin.elim0 i
-  let Γ₂ := Γ₁.snoc (.ind ηiff 0 ![] ![#0, #1] ![])
-  have he : E[Γ₂] ⊢ .ind ηeq 0 (fun _ => .succ .zero) ![.prop, #0] ![#1] : .prop := by
-    suffices h : E[Γ₂] ⊢ .ind ηeq 0 (fun _ => .succ .zero) ![.prop, #0] ![#1] :
-        .sort (E.get ηeq).block.level{fun _ : Fin 1 => (Level.succ .zero : Level 0)} by
-      simpa [heq, Eq.block] using h
-    apply Defeq.indDF
-    · intro p
-      fin_cases p
-      · rw [heq]
-        exact .sortDF
-      · rw [heq]
-        exact .var .sortDF
-    · intro i
-      fin_cases i
-      rw [heq]
-      exact .var .sortDF
-  exact ⟨_, .forallEDF .sortDF
-    (.forallEDF .sortDF (.forallEDF hi he he) (.forallEDF hi he he))
-    (.forallEDF .sortDF (.forallEDF hi he he) (.forallEDF hi he he))⟩
-
 recall Classical.choice : ∀ {α : Sort u}, Nonempty.{u} α → α
 
 variable (η) in
 def classicalChoiceType : Expr ζ 1 0 :=
   .forallE (.sort (.param 0)) <|
     .forallE (.ind η ⟨0, by decide⟩ (fun _ => .param ⟨0, by decide⟩) ![#0] ![]) #0
-
-theorem classicalChoiceType_isType (hblock : (E.get η).block = Nonempty.block) :
-    E[.nil] ⊢ classicalChoiceType η typ := by
-  let l : Level 1 := .param ⟨0, by decide⟩
-  have hn : E[#t[.sort l]] ⊢ .ind η 0 (fun _ => l) ![#0] ![] : .prop := by
-    suffices h : E[#t[.sort l]] ⊢ .ind η 0 (fun _ => l) ![#0] ![] :
-        .sort (E.get η).block.level{fun _ : Fin 1 => l} by
-      simpa [hblock, Nonempty.block] using h
-    apply Defeq.indDF
-    · intro p
-      fin_cases p
-      rw [hblock]
-      exact .var .sortDF
-    · exact fun i => Fin.elim0 i
-  exact ⟨_, .forallEDF .sortDF
-    (.forallEDF hn (.var .sortDF) (.var .sortDF))
-    (.forallEDF hn (.var .sortDF) (.var .sortDF))⟩
 
 /-! ## Environment construction -/
 
@@ -304,19 +208,16 @@ theorem wf₄ : EnvWF env₄ := .snoc wf₃ (.inductive (Nonempty.wf _))
 
 abbrev sigs₅ : Sigs := sigs₄.snoc (.const .axiom 1)
 abbrev env₅ : Env sigs₅ := env₄.snoc (.axiom (quotSoundType Head.here.there.there.there Head.here.there.there))
-theorem wf₅ : EnvWF env₅ := .snoc wf₄ (.axiom (quotSoundType_isType <| by simp! [Env.get, Entry.block]))
+theorem wf₅ : EnvWF env₅ := .snoc wf₄ (.axiom (by typing))
 
 abbrev sigs₆ : Sigs := .snoc sigs₅ (.const .axiom 0)
 abbrev env₆ : Env sigs₆ := .snoc env₅
   (.axiom (propextType Head.here.there.there.there.there Head.here.there.there))
-theorem wf₆ : EnvWF env₆ :=
-  .snoc wf₅ (.axiom (propextType_isType
-    (by simp! [Env.get, Entry.block])
-    (by simp! [Env.get, Entry.block])))
+theorem wf₆ : EnvWF env₆ := .snoc wf₅ (.axiom (by typing))
 
 abbrev sigs₇ : Sigs := sigs₆.snoc (.const .axiom 1)
 abbrev env₇ : Env sigs₇ := env₆.snoc (.axiom (classicalChoiceType Head.here.there.there))
-theorem wf₇ : EnvWF env₇ := .snoc wf₆ (.axiom (classicalChoiceType_isType <| by simp! [Env.get, Entry.block]))
+theorem wf₇ : EnvWF env₇ := .snoc wf₆ (.axiom (by typing))
 
 protected abbrev ζ : Sigs := sigs₇
 protected abbrev E : Env ClassicalEnv.ζ := env₇

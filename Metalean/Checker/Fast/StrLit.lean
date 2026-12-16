@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Spec
+import Metalean.Meta.Typing
 
 @[expose] public section
 
@@ -138,6 +139,6 @@ theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : S
   have ⟨_, hsort⟩ := hty₂.regular
   have ⟨_, _, _, hcodT, _⟩ := hsort.forallE_ty_inv
   refine ⟨_, _, .strLit hηNat hηList hηChar hηOfNat hηOfList, hSd, ?_⟩
-  simpa using Expr.strLit_typed hL hCl hty₁ hty₂ hcodT str
+  typing
 
 end Metalean.Checker.Fast

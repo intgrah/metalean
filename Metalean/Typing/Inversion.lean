@@ -8,6 +8,7 @@ module
 public import Metalean.Typing.Context
 public import Metalean.Typing.Quot
 import Metalean.Meta.Judgement
+import Metalean.Meta.Typing
 import Metalean.Syntax.Substitution
 
 @[expose] public section
@@ -311,6 +312,7 @@ theorem forallE_inv :
   have ⟨_, _, hd, hc, _⟩ := h.forallE_ty_inv
   exact ⟨⟨_, hd⟩, ⟨_, hc⟩⟩
 
+@[typing_rule]
 theorem app :
     E[Γ] ⊢ f ≡ f₂ : .forallE t₁ t' →
     E[Γ] ⊢ a ≡ a₂ : t₁ →

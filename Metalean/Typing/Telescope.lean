@@ -7,6 +7,7 @@ module
 
 public import Metalean.Typing.Inversion
 public import Metalean.Syntax.Substitution
+import Metalean.Meta.Typing
 
 @[expose] public section
 
@@ -181,6 +182,7 @@ theorem Defeq.wkN {k : Nat} {Δ : Ctx ζ ℓ n (n + k)} {e₁ e₂ t : Expr ζ �
   | nil => exact h
   | snoc k Δ t ih => simpa! using ih.wk t
 
+@[typing_rule]
 theorem Ctx.pi_isType {e : Expr ζ ℓ m} {l : Level ℓ} :
     E[Γ ++ Δ] ⊢ ok →
     E[Γ ++ Δ] ⊢ e : .sort l →
@@ -205,6 +207,7 @@ theorem Ctx.pi_isType_inv (Δ : Ctx ζ ℓ n m) {e : Expr ζ ℓ m} {l : Level �
     have ⟨ht, he⟩ := hforall.forallE_inv
     exact ⟨hΓΔ.snoc ht, he⟩
 
+@[typing_rule]
 theorem Ctx.lam_congr {e₁ e₂ t : Expr ζ ℓ m} :
     E[Γ ++ Δ] ⊢ ok →
     E[Γ ++ Δ] ⊢ e₁ ≡ e₂ : t →
@@ -217,6 +220,7 @@ theorem Ctx.lam_congr {e₁ e₂ t : Expr ζ ℓ m} :
     have ⟨_, ht⟩ := he.regular
     exact ih hΓΔ (.lamDF ht₁ ht ht he he)
 
+@[typing_rule]
 theorem Ctx.pi_applyBound {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     {e : Expr ζ ℓ n} {t : Expr ζ ℓ (n + k)} :
     E[Γ ++ Δ] ⊢ ok →
@@ -232,6 +236,7 @@ theorem Ctx.pi_applyBound {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
       simpa [Expr.wk] using (ih (t := .forallE t₁ t) hΓΔ he).wk t₁
     simpa! [Expr.inst_wkFrom_last] using hf.app (CtxWF.varLast (hΓΔ.snoc ht₁))
 
+@[typing_rule]
 theorem Ctx.pi_applyFamily {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {σ : Subst ζ ℓ m n}
     {e₁ e₂ : Expr ζ ℓ n} {t : Expr ζ ℓ (m + k)}
     {xs₁ xs₂ : Fin k → Expr ζ ℓ n} :

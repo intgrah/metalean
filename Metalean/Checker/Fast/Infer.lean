@@ -11,6 +11,7 @@ import Metalean.Checker.Slow.Eta
 public import Metalean.Injectivity.Inversion
 public import Metalean.Typing.Structure
 import Metalean.Meta.IfRfl
+import Metalean.Meta.Typing
 import Metalean.Typing.Env
 import Metalean.Typing.Telescope
 import Std.Data.HashSet.Lemmas
@@ -530,8 +531,7 @@ partial def inferCore (G : FCtx) :
     pure ⟨.app β a, fun {_ _ _ _ _} hS (.quotInd hη hl hαd hrd hβd hfd had) =>
       have ⟨_, hα'D, hα'T⟩ := hα.at hS hαd (.sort hl) ⟨_, .sortDF⟩
       have ⟨_, hr'D, hr'T⟩ := hr.at hS hrd hα'D.relType ⟨_, Quot.relType_congr hα'T⟩
-      have ⟨_, hβ'D, hβ'T⟩ := hβ.at hS hβd (FExpr.Denotes.quotMotiveType hη hl hα'D hr'D)
-        (Quot.motiveType_isType hα'T hr'T)
+      have ⟨_, hβ'D, hβ'T⟩ := hβ.at hS hβd (FExpr.Denotes.quotMotiveType hη hl hα'D hr'D) (by typing)
       have ⟨_, hf'D, hf'T⟩ := hf.at hS hfd (FExpr.Denotes.quotMinorType hη hl hα'D hr'D hβ'D)
         ⟨_, Quot.minorType_congr hα'T hr'T hβ'T⟩
       have ⟨_, ha'D, ha'T⟩ := ha.at hS had (.quot hη hl hα'D hr'D) ⟨_, .quotDF hα'T hr'T⟩

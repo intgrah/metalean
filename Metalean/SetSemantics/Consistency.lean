@@ -7,6 +7,7 @@ module
 
 public import Metalean.SetSemantics.Soundness
 public import Metalean.Builtin.Env
+import Metalean.Meta.Typing
 
 public section
 
@@ -190,7 +191,7 @@ def Con : Prop :=
 theorem consistency : Con := by
   intro ζ E pre hax hE hall
   have m := Env.Model.classical.{0}.extend pre hax hE
-  have ⟨e, he⟩ := hall .falseTy (Expr.falseTy_isType E)
+  have ⟨e, he⟩ := hall .falseTy (by typing)
   simpa using (m.soundness (m.separates hE) he ![] .nil).mem
 
 end Metalean

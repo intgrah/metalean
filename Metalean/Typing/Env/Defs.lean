@@ -39,9 +39,6 @@ judgement EntryWF (E : Env ζ) : {sig : Sig} → Entry ζ sig → Prop where
   ──────────────────── «inductive» {ι : IndSig} {I : Inductive ζ ι}
   EntryWF E (.inductive I)
 
-theorem Expr.falseTy_isType (E : Env ζ) : E[.nil] ⊢ (.falseTy : Expr ζ 0 0) typ :=
-  ⟨_, .forallEDF .sortDF (.var .sortDF) (.var .sortDF)⟩
-
 inductive EnvWF : {ζ : Sigs} → Env ζ → Prop
   | nil :
     EnvWF .nil

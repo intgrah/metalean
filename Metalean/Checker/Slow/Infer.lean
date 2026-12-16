@@ -10,6 +10,7 @@ public import Metalean.Syntax.Expr.Zeta
 public import Metalean.Typing.Substitution
 public import Metalean.Typing.Telescope
 public import Metalean.Injectivity.Inversion
+import Metalean.Meta.Typing
 import Metalean.Typing.Env
 import Metalean.Typing.Inversion
 
@@ -102,7 +103,7 @@ def infer (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] ⊢ ok) :
         (.appDF (.quotDF hα.left hr.left) .sortDF hβ he .sortDF)⟩) <|
     decideAnd (expectType hE hΓ _ ⟨_, .sortDF⟩ (infer hE hΓ α)) fun hα =>
     decideAnd (expectType hE hΓ _ ⟨_, Quot.relType_congr hα⟩ (infer hE hΓ r)) fun hr =>
-    decideAnd (expectType hE hΓ _ (Quot.motiveType_isType hα hr) (infer hE hΓ β)) fun hβ =>
+    decideAnd (expectType hE hΓ _ (by typing) (infer hE hΓ β)) fun hβ =>
     decideAnd (expectType hE hΓ _ ⟨_, Quot.minorType_congr hα hr hβ⟩ (infer hE hΓ f)) fun _ =>
     expectType hE hΓ _ ⟨_, .quotDF hα hr⟩ (infer hE hΓ e)
   | .app f a =>

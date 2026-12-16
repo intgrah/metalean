@@ -7,6 +7,7 @@ module
 
 public import Metalean.Typing.TypeEq
 public import Metalean.Syntax.Weakening
+import Metalean.Meta.Typing
 import Metalean.Syntax.Substitution
 
 @[expose] public section
@@ -42,6 +43,7 @@ theorem CtxWF.get (v : Var n) :
           (Ctx.get (v.castLT (by omega)) Γ).wk by simp [hv]]
       exact (ih (v.castLT (by omega))).wk t
 
+@[typing_rule]
 theorem CtxWF.var (v : Var n) :
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .var v : Γ.get v :=
