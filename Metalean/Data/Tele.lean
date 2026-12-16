@@ -33,6 +33,15 @@ open CategoryTheory MonoidalCategory
 
 variable {T : Nat → Type u} {S : Nat → Type v}
 
+instance instDecidableEq [∀ i, DecidableEq (T i)] {a b : Nat} : DecidableEq (Tele T a b) := by
+  intro Δ₁ Δ₂
+  cases Δ₁ <;> cases Δ₂
+  case nil.nil => exact isTrue rfl
+  case nil.snoc | snoc.nil => exact isFalse nofun
+  case snoc.snoc Δ₁ t₁ Δ₂ t₂ =>
+    letI := instDecidableEq Δ₁ Δ₂
+    exact decidable_of_iff (Δ₁ = Δ₂ ∧ t₁ = t₂) (by simp)
+
 def map {a b} (f : {d : Nat} → Tele T a d → T d → S d) : Tele T a b → Tele S a b
   | nil => nil
   | snoc Δ A => snoc (map f Δ) (f Δ A)

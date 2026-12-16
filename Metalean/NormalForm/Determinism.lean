@@ -85,7 +85,7 @@ private theorem lam_injective {p : Nat} (Δ : Ctx ζ ℓ p n) :
   | nil => exact fun _ _ h => h
   | snoc _ _ ih => exact fun _ _ h => (Expr.lam.inj (ih h)).2
 
-private theorem proj_injective {ι : IndSig} {η : Head ζ (.inductive ι)}
+theorem proj_injective {ι : IndSig} {η : Head ζ (.inductive ι)}
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (h : (E.get η).block.IsStructure s c)
     (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n) (a : Expr ζ ℓ n) :
     Function.Injective (fun f => h.projTerm η ls ps f a) := by

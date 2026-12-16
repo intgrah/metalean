@@ -6,15 +6,15 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Slow.Inductive
-public import Metalean.Checker.Slow.Projection
-public import Metalean.Checker.Slow.Translate
+public import Metalean.Frontend.Slow.Projection
+public import Metalean.Frontend.Slow.Translate
 
 @[expose] public section
 
-namespace Metalean.Checker.Slow
+namespace Metalean.Frontend.Slow
 
 open Lean (Name)
-open Frontend
+open Checker.Slow
 
 structure State where
   {ζ : Sigs}
@@ -50,23 +50,24 @@ def translateClosed (st : State) (lps : List Name) (e : Export.Expr) :
   translate st.env st.table lps (project st.env st.table) .nil Scope.empty e
 
 def stepConst (st : State) (c : Export.ConstantDecl) {kind : ConstKind}
-    (check : Expr st.ζ c.levelParams.length 0 → Except Failure
-      ((entry : Entry st.ζ (.const kind c.levelParams.length)) ×' PLift (EntryWF st.env entry))) :
+    (check : (t : Expr st.ζ c.levelParams.length 0) → (u : Level c.levelParams.length) →
+      st.env[.nil] ⊢ t : .sort u →
+      Except Failure {entry : Entry st.ζ (.const kind c.levelParams.length) // EntryWF st.env entry}) :
     Except Failure State := do
   checkLevelParams c.levelParams
   let t ← translateClosed st c.levelParams c.type
   let table ← bind st c.name (.const st.ζ.length)
-  let ⟨entry, ⟨hwf⟩⟩ ← check t
+  let .isTrue u ht := checkIsType st.wf .nil t | throw (.reject .notSort)
+  let ⟨entry, hwf⟩ ← check t u ht
   pure (extend { st with table } entry hwf)
 
 def stepOpaque (st : State) (c : Export.ConstantDecl) (value : Export.Expr)
     (requireProp : Bool) : Except Failure State :=
-  stepConst st c fun t => do
+  stepConst st c fun t u ht => do
     let e ← translateClosed st c.levelParams value
-    let ⟨l, ht⟩ ← checkIsType st.wf .nil t
-    if requireProp ∧ l ≠ .zero then throw (.reject .nonPropTheorem)
-    let ⟨he⟩ ← checkAgainst st.wf .nil e t ⟨l, ht⟩
-    pure ⟨.opaque t, ⟨.opaque he ⟨l, ht⟩⟩⟩
+    if requireProp ∧ u ≠ .zero then throw (.reject .nonPropTheorem)
+    let .isTrue he := checkAgainst st.wf .nil e t ⟨u, ht⟩ | throw (.reject .illTyped)
+    pure ⟨.opaque t, .opaque he ⟨u, ht⟩⟩
 
 def stepQuot (st : State) (c : Export.ConstantDecl) : Export.QuotKind → Except Failure State
   | .type => do
@@ -74,8 +75,7 @@ def stepQuot (st : State) (c : Export.ConstantDecl) : Export.QuotKind → Except
     let some ⟨.inductive ι, η⟩ := st.ζ.lookup pos | throw (.reject .eqShape)
     if hsig : ι = Eq.sig then
       let eqHead : Head st.ζ (.inductive Eq.sig) := hsig ▸ η
-      let ⟨hblock⟩ ← tryCatch (Inductive.decEq? (st.env.get eqHead).block Eq.block)
-        fun _ => throw (.reject .eqShape)
+      let ⟨hblock⟩ ← guardProofOr ((st.env.get eqHead).block = Eq.block) (.reject .eqShape)
       let table ← bind st c.name (.quot st.ζ.length .type)
       pure (extend { st with table } (.quot eqHead) (.quot hblock))
     else throw (.reject .eqShape)
@@ -92,19 +92,16 @@ def stepInductive (st : State) (types : List Export.InductiveType)
   for (name, binding) in result.bindings do
     if table.contains name then throw (.reject .duplicateName)
     table := table.insert name binding
-  let ⟨levels, ⟨hwf⟩⟩ ← checkPreInductive st.wf result.pre
+  let .isTrue levels hwf := checkPreInductive st.wf result.pre | throw (.reject .invalidInductive)
   pure (extend { st with table } (.inductive (result.pre.withLevels levels)) hwf)
 
 def step (st : State) : Export.Decl → Except Failure State
-  | .axiom c false => stepConst st c fun t => do
-    let ⟨l, ht⟩ ← checkIsType st.wf .nil t
-    pure ⟨.axiom t, ⟨.axiom ⟨l, ht⟩⟩⟩
+  | .axiom c false => stepConst st c fun t u ht => pure ⟨.axiom t, .axiom ⟨u, ht⟩⟩
   | .def c value .safe _ => do
-    let next ← stepConst st c fun t => do
+    let next ← stepConst st c fun t u ht => do
       let e ← translateClosed st c.levelParams value
-      let ⟨l, ht⟩ ← checkIsType st.wf .nil t
-      let ⟨he⟩ ← checkAgainst st.wf .nil e t ⟨l, ht⟩
-      pure ⟨.def t e, ⟨.def ⟨l, ht⟩ he⟩⟩
+      let .isTrue he := checkAgainst st.wf .nil e t ⟨u, ht⟩ | throw (.reject .illTyped)
+      pure ⟨.def t e, .def ⟨u, ht⟩ he⟩
     pure { next with definitions := st.definitions.insert c.name (c.levelParams, value) }
   | .theorem c value => stepOpaque st c value true
   | .opaque c value false => stepOpaque st c value false
@@ -112,4 +109,4 @@ def step (st : State) : Export.Decl → Except Failure State
   | .inductive types ctors recNames => stepInductive st types ctors recNames
   | .axiom .. | .def .. | .opaque .. => throw (.decline .unsafe)
 
-end Metalean.Checker.Slow
+end Metalean.Frontend.Slow

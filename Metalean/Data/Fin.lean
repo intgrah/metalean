@@ -7,6 +7,7 @@ module
 
 public import Batteries.Data.Fin.Coding
 public import Mathlib.Data.Fin.VecNotation
+public import Metalean.Data.Decidable
 import Mathlib.Algebra.NeZero
 
 @[expose] public section
@@ -14,6 +15,35 @@ import Mathlib.Algebra.NeZero
 universe u v
 
 namespace Fin
+
+def decideForallLt {k : Nat} {P : Fin k → Prop}
+    (f : (i : Fin k) → (∀ j < i, P j) → Decidable (P i)) : Decidable (∀ i, P i) :=
+  go 0 (Nat.zero_le k) fun _ h => absurd h (Nat.not_lt_zero _)
+where
+  go (j : Nat) (hj : j ≤ k) (h : ∀ i : Fin k, i.val < j → P i) : Decidable (∀ i, P i) :=
+    if hj' : j < k then
+      match f ⟨j, hj'⟩ h with
+      | .isFalse hn => .isFalse fun hp => hn (hp _)
+      | .isTrue hp => go (j + 1) hj' fun i hi =>
+        if he : i.val = j then (Fin.ext he : i = ⟨j, hj'⟩) ▸ hp else h i (by omega)
+    else .isTrue fun i => h i (by omega)
+
+def decideFamily {k : Nat} {α : Fin k → Type u} {P : (i : Fin k) → α i → Prop}
+    (f : (i : Fin k) → (∀ j < i, ∃ x, P j x) → DecidableExists (P i)) :
+    DecidableExists (fun xs : (i : Fin k) → α i => ∀ i, P i (xs i)) :=
+  match k with
+  | 0 => .isTrue (fun i => i.elim0) fun i => i.elim0
+  | k + 1 =>
+    let init := decideFamily (α := fun i : Fin k => α i.castSucc)
+      (P := fun i => P i.castSucc) fun i h =>
+        f i.castSucc fun j hj => h (j.castLT (Nat.lt_trans hj i.isLt)) hj
+    init.bind (fun {ys} h => ⟨Fin.init ys, fun i : Fin k => h i.castSucc⟩) fun xs hxs =>
+    (f (last k) fun j hj => ⟨_, hxs (j.castLT hj)⟩).bind (fun {ys} h => ⟨ys _, h (last k)⟩) fun x hx =>
+    .isTrue (snoc xs x) (by
+      intro i
+      cases i using lastCases with
+      | last => simpa using hx
+      | cast i => simpa using hxs i)
 
 theorem comp_natAdd_eq_snoc {α : Sort*} {m n : Nat} (f : Fin (m + n + 1) → α) :
     (fun i : Fin (n + 1) => f (natAdd m i)) =

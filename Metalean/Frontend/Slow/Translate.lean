@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Slow.Permutation
+public import Metalean.Frontend.Slow.Permutation
 public import Metalean.Frontend.Inductive
 public import Metalean.Syntax.Inductive.Pre
 public import Metalean.Syntax.Lookup
@@ -14,10 +14,9 @@ public import Metalean.Syntax.Structure
 
 @[expose] public section
 
-namespace Metalean.Checker.Slow
+namespace Metalean.Frontend.Slow
 
 open Lean (Name)
-open Frontend
 
 variable {ζ : Sigs} {ℓ n nsorts : Nat}
 
@@ -292,4 +291,4 @@ def analyzeBlock (E : Env ζ) (table : Table) (project : Projector ζ) (types : 
     pre := { params, indices, level, ctors := preCtors }
     bindings := blockBindings ζ.length types sd }
 
-end Metalean.Checker.Slow
+end Metalean.Frontend.Slow

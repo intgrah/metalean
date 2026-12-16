@@ -23,6 +23,8 @@ inductive Reject where
   | positivity
   | eqShape
   | nonPropTheorem
+  | illTyped
+  | invalidInductive
   | notSort
   | notForall
   | notDefEq

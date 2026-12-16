@@ -8,6 +8,7 @@ module
 public import Metalean.Syntax.Sig
 public import Metalean.Syntax.Ren
 public import Metalean.Level.Quot.Basic
+import Metalean.Meta.DeriveDecEq
 import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
@@ -108,6 +109,7 @@ inductive Expr (ζ : Sigs) (ℓ : Nat) : (n : Nat) → Type
   | forallE {n : Nat} (e : Expr ζ ℓ n) (e' : Expr ζ ℓ (n + 1)) : Expr ζ ℓ n
   /-- Local definition -/
   | letE {n : Nat} (e₁ e₂ : Expr ζ ℓ n) (e' : Expr ζ ℓ (n + 1)) : Expr ζ ℓ n
+deriving DecidableEq
 
 syntax:max "#" num : term
 

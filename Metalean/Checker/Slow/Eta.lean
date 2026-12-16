@@ -12,11 +12,6 @@ import Metalean.Typing.Structure
 
 namespace Metalean.Checker.Slow
 
-inductive Side where
-  | left
-  | right
-deriving DecidableEq
-
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
   {c : Fin (ι.nctors s)} {ls : Fin ι.nlevels → Level ℓ}

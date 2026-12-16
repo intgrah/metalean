@@ -23,6 +23,7 @@ variable {ζ ζ₁ ζ₂ : Sigs}
 structure Field (ζ : Sigs) (ι : IndSig) (nfields : Nat) where
   type : Expr ζ ι.nlevels (ι.nparams + nfields)
   level : Level ι.nlevels
+deriving DecidableEq
 
 /--
 Instead of saying that we have some type, and that the type looks like some pattern,
@@ -37,6 +38,7 @@ also prescribe it a telescope of types.
 structure RecField (ζ : Sigs) (ι : IndSig) (nfields arity : Nat) (target : Fin ι.nsorts) where
   tele : Ctx ζ ι.nlevels (ι.nparams + nfields) (ι.nparams + nfields + arity)
   indices : Fin (ι.nindices target) → Expr ζ ι.nlevels (ι.nparams + nfields + arity)
+deriving DecidableEq
 
 /--
 It's impossible for a recursive field to be depended on.
@@ -57,6 +59,7 @@ structure Ctor (ζ : Sigs) (ι : IndSig) (s : Fin ι.nsorts) (csig : CtorSig ι.
   so there is nothing to choose.
   -/
   targetIndices : Fin (ι.nindices s) → Expr ζ ι.nlevels (ι.nparams + csig.nfields)
+deriving DecidableEq
 
 /-- This is a (possibly mutual) inductive block -/
 @[derive_functor ζ]
@@ -65,6 +68,7 @@ structure Inductive (ζ : Sigs) (ι : IndSig) where
   indices (s : Fin ι.nsorts) : Ctx ζ ι.nlevels ι.nparams (ι.nparams + ι.nindices s)
   level : Level ι.nlevels
   ctors (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Ctor ζ ι s (ι.ctors s c)
+deriving DecidableEq
 
 namespace Ctor
 

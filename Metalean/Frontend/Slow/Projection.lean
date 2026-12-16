@@ -5,19 +5,17 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Slow.Whnf
+public import Metalean.Frontend.Slow.Whnf
 public import Metalean.Frontend.Table
-public import Metalean.Checker.Slow.Permutation
 public import Metalean.Syntax.Structure
 public import Metalean.Syntax.Expr.Zeta
 public import Metalean.Control
 
 @[expose] public section
 
-namespace Metalean.Checker.Slow
+namespace Metalean.Frontend.Slow
 
 open Lean (Name)
-open Frontend (Table)
 
 variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 
@@ -65,4 +63,4 @@ def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx :
   let ⟨hs⟩ ← guardProofOr ((E.get η).block.IsStructure s c) (.reject .shape)
   pure (hs.projTerm η ls ps ⟨idx, hf⟩ e)
 
-end Metalean.Checker.Slow
+end Metalean.Frontend.Slow

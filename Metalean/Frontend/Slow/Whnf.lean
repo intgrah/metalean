@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Slow.DecEq
 public import Metalean.Typing.Context
 public import Metalean.Control
 public import Metalean.Syntax.Reduction
@@ -13,34 +12,34 @@ import Metalean.Meta.IfRfl
 
 @[expose] public section
 
-namespace Metalean.Checker.Slow
+namespace Metalean.Frontend.Slow
 
 open Relation
 
 variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 
-def iotaStep {n : Nat} {ι : IndSig} (η₁ : Head ζ (.inductive ι)) (s₁ : Fin ι.nsorts)
-    (ls₁ : Fin ι.nlevels → Level ℓ) (l : Level ℓ)
-    (ps₁ : Fin ι.nparams → Expr ζ ℓ n) (ms : Fin ι.nsorts → Expr ζ ℓ n)
-    (mins : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n)
-    (is : Fin (ι.nindices s₁) → Expr ζ ℓ n) :
+def iotaStep {n : Nat} {ι₁ : IndSig} (η₁ : Head ζ (.inductive ι₁)) (s₁ : Fin ι₁.nsorts)
+    (ls₁ : Fin ι₁.nlevels → Level ℓ) (l : Level ℓ)
+    (ps₁ : Fin ι₁.nparams → Expr ζ ℓ n) (ms : Fin ι₁.nsorts → Expr ζ ℓ n)
+    (mins : (t : Fin ι₁.nsorts) → Fin (ι₁.nctors t) → Expr ζ ℓ n)
+    (is : Fin (ι₁.nindices s₁) → Expr ζ ℓ n) :
     (maj : Expr ζ ℓ n) →
-    Except Failure {e : Expr ζ ℓ n // E ⊢ .recr η₁ s₁ ls₁ l ps₁ ms mins is maj ⤳ e}
-  | .ctor η₂ s₂ _ ls₂ ps₂ _ _ => do
-    let ⟨rfl, rfl⟩ ← η₂.indDecEq? η₁
-    let ⟨rfl⟩ ← guardProofOr (s₂ = s₁) (.reject .notDefEq)
-    let _ ← guardProofOr ((E.get η₂).block.level{ls₁} ≠ .zero ∨
-      ls₁ = ls₂ ∧ ∀ p, ((ps₁ p).decEq? (ps₂ p)).isOk = true) (.reject .notDefEq)
+    Option {e : Expr ζ ℓ n // E ⊢ .recr η₁ s₁ ls₁ l ps₁ ms mins is maj ⤳ e}
+  | .ctor (ι := ι₂) η₂ s₂ _ ls₂ ps₂ _ _ => do
+    let ⟨rfl⟩ ← guardProof (ι₂ = ι₁)
+    let ⟨rfl⟩ ← guardProof (η₂ = η₁)
+    let ⟨rfl⟩ ← guardProof (s₂ = s₁)
+    guard ((E.get η₂).block.level{ls₁} ≠ .zero ∨ ls₁ = ls₂ ∧ ps₁ = ps₂)
     pure ⟨_, .iota⟩
-  | _ => throw (.reject .notDefEq)
+  | _ => none
 
 def quotIotaStep {n : Nat} (η : Head ζ .quot) (l₁ l₂ : Level ℓ)
     (α r β f h : Expr ζ ℓ n) : (a : Expr ζ ℓ n) →
-    Except Failure {e : Expr ζ ℓ n // E ⊢ .quotLift η l₁ l₂ α r β f h a ⤳ e}
+    Option {e : Expr ζ ℓ n // E ⊢ .quotLift η l₁ l₂ α r β f h a ⤳ e}
   | .quotMk η' _ _ _ _ => do
-    let ⟨rfl⟩ ← guardProofOr (η' = η) (.reject .notDefEq)
+    let ⟨rfl⟩ ← guardProof (η' = η)
     pure ⟨_, .quotIota⟩
-  | _ => throw (.reject .notDefEq)
+  | _ => none
 
 def betaStep {n : Nat} (a : Expr ζ ℓ n) :
     (f : Expr ζ ℓ n) → Option {e : Expr ζ ℓ n // E ⊢ .app f a ⤳ e}
@@ -54,13 +53,13 @@ def headStep {n : Nat} :
   | .const (kind := .def) _ _ => some ⟨_, .delta⟩
   | .recr η s ls l ps ms mins is maj =>
     if l = .zero then none
-    else (iotaStep E η s ls l ps ms mins is maj).toOption <|>
+    else iotaStep E η s ls l ps ms mins is maj <|>
       if (E.get η).block.level{ls} = .zero then none
       else (headStep maj).map fun ⟨_, h⟩ =>
         ⟨_, .frame (K := .recr η s ls l ps ms mins is) h⟩
   | .letE _ _ _ => some ⟨_, .zeta⟩
   | .quotLift η l₁ l₂ α r β f h a =>
-    (quotIotaStep E η l₁ l₂ α r β f h a).toOption <|>
+    quotIotaStep E η l₁ l₂ α r β f h a <|>
       (headStep a).map fun ⟨_, ha⟩ => ⟨_, .frame (K := .quotLift η l₁ l₂ α r β f h) ha⟩
   | _ => none
 
@@ -118,4 +117,4 @@ theorem unique (h₁ : Evaluates E e₁ e₂) (h₂ : Evaluates E e₁ e₃) : e
 
 end Evaluates
 
-end Metalean.Checker.Slow
+end Metalean.Frontend.Slow

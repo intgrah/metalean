@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 import Cli
-import Metalean.Checker.Slow.Loader
+import Metalean.Frontend.Slow.Loader
 import Metalean.Checker.Fast.Loader
 import Metalean.Checker.Driver
 
@@ -27,10 +27,10 @@ def runFast (p : Parsed) : IO UInt32 :=
 
 def runSlow (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) fun ds => do
-    let mut st := Checker.Slow.State.initial
+    let mut st := Frontend.Slow.State.initial
     for d in ds do
       let start ← IO.monoNanosNow
-      st ← d.check (.ofExcept (Checker.Slow.step st d.decl))
+      st ← d.check (.ofExcept (Frontend.Slow.step st d.decl))
       ds.log d start
 
 def fastCmd : Cmd := `[Cli|
