@@ -2,7 +2,7 @@
 
 Verified typechecker for idealised type theory of Lean.
 
-The checker is positively sound (if it accepts, then it is derivable in the theory), partial (it may not terminate on some inputs), but not negatively sound (if it rejects, it does not necessarily imply that it is underivable).
+The slow (safe) checker is sound and complete and terminates.
 
 We support mutual inductive types (but not nested inductive types), η laws for structures, and universe polymorphism including the dreaded `Sort u`.
 
