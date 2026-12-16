@@ -67,17 +67,17 @@ theorem Layer.expand (h : Layer E k (Normalisation.below E k) Γ u A R)
   induction h using Layer.rec
     (motive_2 := fun Γ u A x R _ => E[Γ] ⊢ A ⇓ x : .sort u →
       ∀ {a a'}, E[Γ] ⊢ a ↝ a' → E[Γ] ⊢ a ≡ a' : A → R a' → R a)
-    (motive_3 := fun {_} _ _ {_} _ {_} _ _ _ => True)
-  case nil | snoc => trivial
-  case intro ht _ ih => exact ⟨he.left, ih ht hs he ha.rel⟩
-  case proof => trivial
-  case neutral _ _ hs he ha | quot _ _ hs he ha | ind _ _ hs he ha =>
+    (motive_3 := fun {_} _ _ {_} _ {_} _ _ _ => True) with
+  | nil | snoc => trivial
+  | intro ht _ ih => exact ⟨he.left, ih ht hs he ha.rel⟩
+  | proof => trivial
+  | neutral _ _ hs he ha | quot _ _ _ _ hs he ha | ind _ _ _ _ _ _ _ _ hs he ha =>
     exact ha.expand hs he
-  case sort hsort ht _ _ hs he ha =>
+  | sort _ hsort ht hs he ha =>
     rw [below_eq] at ha ⊢
     have ⟨_, hr⟩ := ha
     exact hr.expand hs (.defeqDF (hsort.type_inv ht).1.defeq he)
-  case pi hπ hd _ _ ih ht _ _ hs he hf =>
+  | pi _ hπ hd _ _ ih ht hs he hf =>
     have ⟨_, hh⟩ := hf.head
     refine ⟨⟨_, .step hs he hh⟩, ?_⟩
     intro m Δ σ hσ a ha

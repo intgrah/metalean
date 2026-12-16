@@ -97,14 +97,14 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
     (hΓ : E[Γ] ⊢ ok) : Readback (E := E) Γ A P := by
   induction h using Layer.rec
     (motive_2 := fun Γ u A x P _ => E[Γ] ⊢ ok → E[Γ] ⊢ A ⇓ x : .sort u →
-      Readback Γ A (Terms E Γ A P))
-    (motive_3 := fun {_} _ _ {_} _ {_} _ _ _ => True)
-  case nil | snoc => trivial
-  case intro ht _ ih => exact ih hΓ ht
-  case proof hΓ ht => exact .terms hE hΓ (fun ha => ⟨_, .of_proof ha.typed ht⟩) (fun _ => trivial)
-  case neutral hu hΓ ht =>
+      Readback (E := E) Γ A (Terms E Γ A P))
+    (motive_3 := fun {_} _ _ {_} _ {_} _ _ _ => True) with
+  | nil | snoc => trivial
+  | intro ht _ ih => exact ih hΓ ht
+  | proof hΓ ht => exact .terms hE hΓ (fun ha => ⟨_, .of_proof ha.typed ht⟩) (fun _ => trivial)
+  | neutral hu hΓ ht =>
     exact .terms hE hΓ (fun ha => ha.rel.readback hE hΓ hu .ne ht ha.typed) fun ha => ha.neutral
-  case quot hΓ ht =>
+  | quot _ _ _ hΓ ht =>
     refine .terms hE hΓ (fun ha => ?_) fun ha => .neutral ha.neutral
     cases ha.rel with
     | neutral hn => exact hn.readback hE hΓ (Level.max_one_ne_zero _) .quot ht ha.typed
@@ -113,7 +113,7 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
       intro T ct hm
       cases ct
       exact ⟨_, .quotMk hα hr hb hm⟩
-  case ind Γ ι η s ls ps is A W _ hu _ _ _ hr _ _ hΓ ht =>
+  | @ind _ Γ ι η s ls ps is A W _ hu _ _ _ hr _ _ hΓ ht =>
     refine .terms hE hΓ (fun {a} ha => ?_) fun ha => .neutral ha.heads ht ha
     by_cases hs : ∃ c, (E.get η).block.IsStructure s c
     · have ⟨c, hs⟩ := hs
@@ -128,13 +128,13 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
       intro T ct hm
       cases ct
       exact ⟨_, .ctor hu hs hm hp hf hr⟩
-  case sort _ hs hΓ ht =>
+  | sort _ hs hΓ ht =>
     rw [below_eq]
     refine .terms hE hΓ (fun ha => ?_) fun ha => Reducible.neutral (ha.sort hE hΓ hs ht)
     have ⟨_, hr⟩ := ha.rel
     have ⟨_, hn⟩ := hr.typeNorm
     exact ⟨_, hn.of_sort ht⟩
-  case pi n Γ u v T A B d c P Q hv hπ hd _ ihd ihc hΓ ht =>
+  | @pi n Γ u v T A B d c P Q hv hπ hd _ ihd ihc hΓ ht =>
     apply Readback.terms hE hΓ
     · intro f hf
       have hd₀ := hd (.id hΓ)

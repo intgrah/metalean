@@ -67,15 +67,15 @@ theorem Domains.typed {k : Nat} {L : Lower ζ ℓ k} {m p j : Nat} {Θ : Ctx ζ 
     E[Γ] ⊢ Fin.append σ xs ≡ Fin.append τ xs ⊣ Θ ++ Ξ := by
   induction h using Domains.rec
     (motive_1 := fun _ _ _ _ _ => True)
-    (motive_2 := fun _ _ _ _ _ _ => True)
-  case nil => simpa using hστ
-  case snoc _ _ hd hr ih _ =>
+    (motive_2 := fun _ _ _ _ _ _ => True) with
+  | nil => simpa using hστ
+  | snoc _ _ hd hr ih =>
     cases xs using Fin.snocCases with
     | snoc xs a =>
       have ⟨hx, ha⟩ := (hr xs a).mp hx
       rw [Fin.append_snoc, Fin.append_snoc, ← Subst.extend, ← Subst.extend]
       exact SubstEq.extend ((hd xs hx).typed ha) (ih hστ hx)
-  all_goals trivial
+  | _ => trivial
 
 theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ)
@@ -87,22 +87,22 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
       ∀ {Θ : Ctx ζ ℓ 0 m} {τ : Subst ζ ℓ m n} {Q : Args ζ ℓ n p},
       E[Γ] ⊢ ok → E[Θ] ⊢ ok → E[Γ] ⊢ σ ≡ τ ⊣ Θ →
       TeleWF E (fun u => rank u ≤ j) Θ Ξ →
-      Domains E k L Γ j τ Ξ Q → P = Q) generalizing v
-  case intro ht _ ih =>
+      Domains E k L Γ j τ Ξ Q → P = Q) generalizing v with
+  | intro ht _ ih =>
     have .intro ht' hs := h₂
     obtain rfl := ht.eq_of_typeEq hE hΓ (.id hΓ) he ht'
     obtain rfl := he.level_eq hE hΓ ht.typed ht'.typed
     rw [Terms.conv he, ih hΓ rfl ⟨ht, ht'⟩ hs]
-  case proof he _ hs => exact (hs.proof_eq he.symm).symm
-  case neutral hu _ _ _ _ he _ hs =>
+  | proof _ he _ hs => exact (hs.proof_eq he.symm).symm
+  | neutral hu _ he _ hs =>
     cases hs with
     | proof => exact (hu he).elim
     | neutral => rfl
-  case sort he _ hs =>
+  | sort _ _ _ he _ hs =>
     cases hs with
     | proof => exact (Level.succ_ne_zero _ he).elim
     | sort => rfl
-  case pi hv ha _ _ ihd ihc _ _ _ hΓ he ht hs =>
+  | pi hv ha _ _ ihd ihc hΓ he ht hs =>
     cases hs with
     | proof => exact (hv ((Level.imax_eq_zero_iff _ _).mp he)).elim
     | pi _ hb hd hc =>
@@ -114,13 +114,13 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
         exact hec.substitution (SubstEq.extend ((hd hσ).typed ha) hσ.typed)
       · rw [ihd hσ hσ.target (hed.substitution hσ.typed) (hd hσ)] at ha
         exact hc hσ a ha
-  case quot ha _ ih _ _ _ hΓ he ht hs =>
+  | quot ha _ ih hΓ he ht hs =>
     cases hs with
     | proof => exact (Level.max_one_ne_zero _ he).elim
     | quot hb hp =>
       have ⟨_, he, _⟩ := (ht.heads hE hΓ ha hb).quot_inj hE hΓ
       rw [ih hΓ (.ofDefEq he) hp]
-  case ind n Γ ι η s ls ps is A W₁ qs₁ hu hp₁ hd₁ _ _ iho ihr _ _ _ hΓ he ht hs =>
+  | @ind n Γ ι η s ls ps is A W₁ qs₁ hu hp₁ hd₁ _ _ iho ihr _ _ _ hΓ he ht hs =>
     cases hs with
     | proof => exact (hu he).elim
     | @ind _ _ _ _ _ _ _ _ _ W₂ qs₂ _ hp₂ hd₂ hr₂ _ =>
@@ -144,10 +144,10 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
       have hacc : Accessible E η ls W₁ ps s = Accessible E η ls W₂ ps s :=
         funext fun a => propext ⟨Accessible.congr hw, Accessible.congr hw.symm⟩
       rw [hacc]
-  case nil hp _ _ _ _ _ _ _ h₂ =>
+  | nil hp _ _ _ _ h₂ =>
     have .nil hq := h₂
     exact funext fun xs => propext (iff_of_true (hp xs) (hq xs))
-  case snoc _ hp _ hr ih ihd _ _ _ hΓ hΘ hστ ht h₂ =>
+  | snoc _ hp _ hr ih ihd hΓ hΘ hστ ht h₂ =>
     have .snoc ht ⟨_, _, hA⟩ := ht
     have .snoc _ hp' hd' hr' := h₂
     obtain rfl := ih hΓ hΘ hστ ht hp'

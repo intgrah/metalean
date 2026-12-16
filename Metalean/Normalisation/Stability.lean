@@ -42,16 +42,16 @@ theorem Layer.map
     (motive_2 := fun {n} Γ u A x R _ => ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m},
       ∀ hσ : Embedding E Γ Δ σ,
       ∃ T, Shape E k L Δ u (A.subst σ) (x.rename hσ.index) T ∧ ∀ {a}, R a → T (a.subst σ))
-    (motive_3 := fun {_} _ _ {_} _ {_} _ _ _ => True) generalizing m
-  case nil | snoc => trivial
-  case intro ht _ ih =>
+    (motive_3 := fun {_} _ _ {_} _ {_} _ _ _ => True) generalizing m with
+  | nil | snoc => trivial
+  | intro ht _ ih =>
     have ⟨_, hs, hm⟩ := ih hσ
     exact ⟨_, .intro (ht.map hσ) hs, fun ha => ⟨ha.typed.substitution hσ.typed, hm ha.rel⟩⟩
-  case proof => exact ⟨_, .proof, fun h => h⟩
-  case neutral hu _ _ _ hσ => exact ⟨_, .neutral hu, fun ha => ha.map hσ⟩
-  case sort hv ha _ _ _ hσ =>
+  | proof => exact ⟨_, .proof, fun h => h⟩
+  | neutral hu hσ => exact ⟨_, .neutral hu, fun ha => ha.map hσ⟩
+  | sort hv ha hσ =>
     exact ⟨_, .sort hv (ha.map hσ), fun ha => hl hv hσ ha⟩
-  case pi P Q hv ha hd hc _ _ _ Δ _ hσ =>
+  | @pi _ _ _ _ _ _ _ _ _ P Q hv ha hd hc _ _ _ Δ _ hσ =>
     let P' : Domain E Δ := fun hτ => P (hσ.comp hτ)
     let Q' : Codomain E Δ := fun hτ => Q (hσ.comp hτ)
     refine ⟨_, .pi (P := P') (Q := Q') hv (ha.map hσ) ?_ ?_, ?_⟩
@@ -64,10 +64,10 @@ theorem Layer.map
       refine ⟨⟨_, hh.map hσ⟩, ?_⟩
       intro l Θ τ hτ a ha
       simpa using hf.app (hσ.comp hτ) ha
-  case quot ha _ ih _ _ _ hσ =>
+  | quot ha _ ih hσ =>
     have ⟨_, hd, hm⟩ := ih hσ
     exact ⟨_, .quot (ha.map hσ) hd, fun ha => ha.map hσ hm⟩
-  case ind W qs hu hp ho hr hv _ _ _ Δ σ hσ =>
+  | @ind _ _ _ _ _ _ _ _ _ W qs hu hp ho hr hv _ _ _ Δ σ hσ =>
     refine ⟨_, .ind (W := W.map hσ) (qs := Subst.comp qs σ) hu (fun p => ?_) ?_ ?_
       (fun hs => ⟨?_⟩), fun ha => ha.map hσ⟩
     · simpa [Subst.comp] using (hp p).map hσ
