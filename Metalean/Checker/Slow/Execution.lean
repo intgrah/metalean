@@ -70,8 +70,8 @@ private theorem canonical_sort (h : Runs (readType Γ a) (x, u)) :
 
 theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     Runs (ask (.term Γ a A)) x ∧
-    ∀ u, A = .sort u → Runs (ask (.type Γ a)) (x, u) ∧
-      ∀ b, E[Γ] ⊢ a ↠ b : .sort u → Runs (E := E) (ask (.head Γ a)) b := by
+    ∀ u, A = .sort u →
+    ∃ b, (E[Γ] ⊢ a ↠ b : .sort u) ∧ Runs (ask (.type Γ a)) ((x, u), b) := by
   apply Normalises.rec
     (motive_1 := fun {n} Γ a b _ => ∀ (stop : Program (Query E ℓ) (Expr ζ ℓ n)) next y,
       Runs (next b) y → Runs (reduce Γ stop next a) y)
@@ -81,8 +81,8 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
       Runs stop y → Runs (reduce Γ stop next a) y)
     (motive_4 := fun Γ a b _ _ => Runs (E := E) (ask (.head Γ a)) b)
     (motive_5 := fun Γ a x A _ => Runs (ask (.term Γ a A)) x ∧
-      ∀ u, A = .sort u → Runs (ask (.type Γ a)) (x, u) ∧
-        ∀ b, E[Γ] ⊢ a ↠ b : .sort u → Runs (E := E) (ask (.head Γ a)) b)
+      ∀ u, A = .sort u →
+      ∃ b, (E[Γ] ⊢ a ↠ b : .sort u) ∧ Runs (ask (.type Γ a)) ((x, u), b))
     (motive_6 := fun Γ a z A _ => Runs (ask (.neutral Γ a)) (z, A))
     (motive_7 := fun Γ a x A _ => Runs (Query.canonical Γ a A) x ∧
       ∀ u, A = .sort u → Runs (readType Γ a) (x, u)) (t := h)
@@ -156,7 +156,7 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     intro u he
     subst_vars
     obtain rfl := ht.unique (.refl .sort ht.defeq.left)
-    exact ⟨.ask (.bind ia (ih.2 u rfl)), fun b hb => ha.unique hb ▸ ia⟩
+    exact ⟨_, ha, .ask (.bind ia (.bind (ih.2 u rfl) .done))⟩
   case var => exact .ask .done
   case const hk _ =>
     apply neutral
@@ -164,7 +164,7 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     exact .done
   case app ihf iht iha => exact .ask (.bind ihf (.bind iht (.bind iha.1 .done)))
   case quotLift id ir ib ifn ih ia =>
-    exact .ask (.bind (id.2 _ rfl).1 (.bind ir.1 (.bind (ib.2 _ rfl).1
+    exact .ask (.bind (id.2 _ rfl).choose_spec.2 (.bind ir.1 (.bind (ib.2 _ rfl).choose_spec.2
       (.bind ifn.1 (.bind ih.1 (.bind ia .done))))))
   case proj hs _ _ _ _ _ he ip ia =>
     apply neutral
@@ -178,11 +178,12 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
       (.bind (.mapM fun t => .mapM fun j => (ic t j).1) (.bind (.mapM fun i => (ii i).1)
         (.bind ia.1 .done))))
   case sort => exact canonical_sort .done
-  case pi id ic => exact canonical_sort (.bind (id.2 _ rfl).1 (.bind (ic.2 _ rfl).1 .done))
-  case lam _ id ib => exact ⟨.bind (id.2 _ rfl).1 (.bind ib.1 .done), nofun⟩
-  case quot id ir => exact canonical_sort (.bind (id.2 _ rfl).1 (.bind ir.1 .done))
+  case pi id ic =>
+    exact canonical_sort (.bind (id.2 _ rfl).choose_spec.2 (.bind (ic.2 _ rfl).choose_spec.2 .done))
+  case lam _ id ib => exact ⟨.bind (id.2 _ rfl).choose_spec.2 (.bind ib.1 .done), nofun⟩
+  case quot id ir => exact canonical_sort (.bind (id.2 _ rfl).choose_spec.2 (.bind ir.1 .done))
   case quotMk id ir ia =>
-    exact ⟨.bind (id.2 _ rfl).1 (.bind ir.1 (.bind ia.1 .done)), nofun⟩
+    exact ⟨.bind (id.2 _ rfl).choose_spec.2 (.bind ir.1 (.bind ia.1 .done)), nofun⟩
   case ind ip ii =>
     exact canonical_sort (.bind (.mapM fun i => (ip i).1) (.bind (.mapM fun i => (ii i).1) .done))
   case ctor hn _ _ _ _ ip iff ir =>

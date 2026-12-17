@@ -105,7 +105,7 @@ theorem Returns.unique {a' : α} (h : Returns body p a) (h' : Returns body p a')
   | done => cases h'; rfl
   | call _ ih => cases h' with | call h' => exact ih h'
 
-@[no_expose] def run (body : Body Q) (p : Program Q α) (h : ∃ a, Returns body p a) :
+private def eval (body : Body Q) (p : Program Q α) (h : ∃ a, Returns body p a) :
     {a // Returns body p a} := by
   let D := {p : Program Q α // ∃ a, Returns body p a}
   have wf : WellFounded (InvImage (Subcall body) (Subtype.val : D → _)) :=
@@ -122,9 +122,13 @@ theorem Returns.unique {a' : α} (h : Returns body p a) (h' : Returns body p a')
     let r := rec ⟨_, hs⟩ .call
     exact ⟨r.val, .call r.property⟩
 
-theorem Returns.run_eq (h : Returns body p a) {hp : ∃ a, Returns body p a} :
-    (run body p hp).val = a :=
-  (run body p hp).property.unique h
+@[no_expose] def run (body : Body Q) (p : Program Q α) {P : α → Prop}
+    (h : ∃ a, Returns body p a ∧ P a) :
+    {a // P a} :=
+  let r := eval body p (h.imp fun _ h => h.1)
+  ⟨r.val, by
+    have ⟨a, hr, ha⟩ := h
+    exact r.property.unique hr ▸ ha⟩
 
 end Program
 

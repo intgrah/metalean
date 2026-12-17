@@ -20,7 +20,8 @@ variable {ζ : Sigs} {ℓ n : Nat}
 
 inductive Query (E : Env ζ) (ℓ : Nat) : Type → Type 1 where
   | head {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : Query E ℓ (Expr ζ ℓ n)
-  | type {n : Nat} (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) : Query E ℓ (Form E ℓ n .normal × Level ℓ)
+  | type {n : Nat} (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) :
+    Query E ℓ ((Form E ℓ n .normal × Level ℓ) × Expr ζ ℓ n)
   | term {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) : Query E ℓ (Form E ℓ n .normal)
   | neutral {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : Query E ℓ (Form E ℓ n .neutral × Expr ζ ℓ n)
 
@@ -148,9 +149,9 @@ def readNeutral : Expr ζ ℓ n → Program (Query E ℓ) (Form E ℓ n .neutral
     let .forallE A B ← ask (.head Γ F) | .invalid
     pure (.app f' (← ask (.term Γ a A)), B.inst a)
   | .quotLift η u v d r b f h a => do
-    let d' ← ask (.type Γ d)
+    let (d', _) ← ask (.type Γ d)
     let r' ← ask (.term Γ r (Quot.relType d))
-    let b' ← ask (.type Γ b)
+    let (b', _) ← ask (.type Γ b)
     let f' ← ask (.term Γ f (.forallE d b.wk))
     let h' ← ask (.term Γ h (Quot.compatType (E.get η).eqHead v d r b f))
     let (a', _) ← ask (.neutral Γ a)
@@ -161,15 +162,15 @@ def readNeutral : Expr ζ ℓ n → Program (Query E ℓ) (Form E ℓ n .neutral
 def readType : Expr ζ ℓ n → Program (Query E ℓ) (Form E ℓ n .normal × Level ℓ)
   | .sort u => pure (.sort u, .succ u)
   | .forallE A B => do
-    let (d, u) ← ask (.type Γ A)
-    let (c, v) ← ask (.type (Γ.snoc A) B)
+    let ((d, u), _) ← ask (.type Γ A)
+    let ((c, v), _) ← ask (.type (Γ.snoc A) B)
     pure (.forallE d c, .imax u v)
   | .ind η s ls ps is => do
     let ps' ← params Γ η ls ps
     let is' ← indices Γ η s ls ps is
     pure (.ind η s ls ps' is', (E.get η).block.level{ls})
   | .quot η u d r => do
-    let (d', _) ← ask (.type Γ d)
+    let ((d', _), _) ← ask (.type Γ d)
     pure (.quot η u d' (← ask (.term Γ r (Quot.relType d))), .max .one u)
   | a => do
     let (z, T) ← ask (.neutral Γ a)
@@ -184,7 +185,7 @@ def readData : Expr ζ ℓ n → Program (Query E ℓ) (Form E ℓ n .normal)
     let rs' ← Fin.mapM fun r => ask (.term Γ (rs r) (C.recursiveFieldExpr η ls ps fs r))
     pure (.ctor η s c ls ps' fs' rs')
   | .quotMk η u d r a => do
-    let (d', _) ← ask (.type Γ d)
+    let ((d', _), _) ← ask (.type Γ d)
     let r' ← ask (.term Γ r (Quot.relType d))
     pure (.quotMk η u d' r' (← ask (.term Γ a d)))
   | a => do pure (.ne (← ask (.neutral Γ a)).1)
@@ -192,7 +193,7 @@ def readData : Expr ζ ℓ n → Program (Query E ℓ) (Form E ℓ n .normal)
 def canonical (a : Expr ζ ℓ n) : Expr ζ ℓ n → Program (Query E ℓ) (Form E ℓ n .normal)
   | .sort _ => do pure (← readType Γ a).1
   | .forallE A B => do
-    let (d, _) ← ask (.type Γ A)
+    let ((d, _), _) ← ask (.type Γ A)
     let b ← ask (.term (Γ.snoc A) (.app a.wk (.var (Fin.last n))) B)
     pure (.lam d b)
   | .ind η s ls ps _ => select ((E.get η).block.IsStructure s) (fun c h => do
@@ -205,7 +206,9 @@ end
 
 def body : Query E ℓ α → Program (Query E ℓ) α
   | .head Γ a => reduce Γ (pure a) (fun b => ask (.head Γ b)) a
-  | .type Γ A => do readType Γ (← ask (.head Γ A))
+  | .type Γ A => do
+    let T ← ask (.head Γ A)
+    pure (← readType Γ T, T)
   | .term Γ a A => do
     let T ← ask (.head Γ A)
     let (d, u) ← readType Γ T
