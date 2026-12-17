@@ -297,12 +297,10 @@ partial def infer (G : FCtx) (fe : FExpr) :
           if (a.arr[fe.fvarRange]'hi).size < G.size then
             let ⟨ft, h⟩ ← infer (a.arr[fe.fvarRange]'hi) fe
             return ⟨ft, h.extend (a.spec _ hi).1 hc (a.spec _ hi).2⟩
-  match (← get).infer.get? (G, fe) with
-  | some r => return r
-  | none => pure ()
+  if let some (.checked r) := (← get).infer.get? (G, fe) then return r
   let r ← inferCore G fe
   modify fun c =>
-    { c with infer := c.infer.insert (G, fe) r }
+    { c with infer := c.infer.insert (G, fe) (.checked r) }
   pure r
 
 partial def inferProj (G : FCtx) (pos s idx : Nat) (e te : FExpr) (checkStruct : Bool) :
@@ -561,12 +559,13 @@ partial def inferCore (G : FCtx) :
 partial def inferOnly (G : FCtx) (fe : FExpr) :
     CheckM F ℓ {ft : FExpr // InferOnlySpec F ℓ G fe ft} := do
   if fe matches .fvar _ then return ← inferOnlyCore G fe
-  match (← get).inferOnly.get? (G, fe) with
-  | some r => return r
+  match (← get).infer.get? (G, fe) with
+  | some (.checked ⟨ft, h⟩) => return ⟨ft, h.toOnly⟩
+  | some (.inferred r) => return r
   | none => pure ()
   let r ← inferOnlyCore G fe
   modify fun c =>
-    { c with inferOnly := c.inferOnly.insert (G, fe) r }
+    { c with infer := c.infer.insertIfNew (G, fe) (.inferred r) }
   pure r
 
 partial def inferOnlyArgs (G : FCtx) (f : FExpr) (rev : List FExpr) (ftype : FExpr)

@@ -123,15 +123,16 @@ def DefEqAtSpec (G : FCtx) (ft fe₁ fe₂ : FExpr) : Prop :=
 def UnfoldsTo (F : FEnv) (pos : Nat) (ls : Array FLevel) (v : FExpr) : Prop :=
   ∀ nlevels t v₀, F[pos]? = some (.def nlevels t v₀) → v = v₀{ls}
 
+inductive InferEntry (G : FCtx) (fe : FExpr) where
+  | checked (r : {ft : FExpr // InferSpec F ℓ G fe ft})
+  | inferred (r : {ft : FExpr // InferOnlySpec F ℓ G fe ft})
+
 structure Caches where
   whnfCore : Std.DHashMap (FCtx × FExpr)
     (fun ⟨G, fe⟩ => {fe₂ : FExpr // RedSpec F ℓ G fe fe₂}) := ∅
   whnf : Std.DHashMap (FCtx × FExpr)
     (fun ⟨G, fe⟩ => {fe₂ : FExpr // RedSpec F ℓ G fe fe₂}) := ∅
-  infer : Std.DHashMap (FCtx × FExpr)
-    (fun ⟨G, fe⟩ => {ft : FExpr // InferSpec F ℓ G fe ft}) := ∅
-  inferOnly : Std.DHashMap (FCtx × FExpr)
-    (fun ⟨G, fe⟩ => {ft : FExpr // InferOnlySpec F ℓ G fe ft}) := ∅
+  infer : Std.DHashMap (FCtx × FExpr) (fun ⟨G, fe⟩ => InferEntry F ℓ G fe) := ∅
   defEq : Std.DHashMap (FCtx × FExpr × FExpr)
     (fun ⟨G, fe₁, fe₂⟩ => PLift (DefEqSpec F ℓ G fe₁ fe₂)) := ∅
   failure : Std.HashSet (FExpr × FExpr) := ∅
