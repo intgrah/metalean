@@ -40,9 +40,9 @@ Typing [(Defs.lean)](Metalean/Typing/Defs.lean)
 
 ## Checkers
 
-- There is a "logical" checker [(Checker)](Metalean/Checker/Infer.lean), which is EXTREMELY slow. This is because, it uses the exact same `Expr ζ ℓ n` type as the metatheory which, while nice to prove things about, contains atrocities such as `Fin k → Expr ζ ℓ n` for k-tuples, does not support nat/str literals, and type indices that are not erased at runtime.
+- There is a "logical" checker [(Checker)](Metalean/Checker/Slow/Infer.lean), which is EXTREMELY slow. This is because, it uses the exact same `Expr ζ ℓ n` type as the metatheory which, while nice to prove things about, contains atrocities such as `Fin k → Expr ζ ℓ n` for k-tuples, does not support nat/str literals, and type indices that are not erased at runtime.
 
-- For this reason there is a "fast" (still slow!) checker [(Checker)](Metalean/FastChecker/Infer.lean) that attempts to mimic the official Lean kernel. It uses a raw `FExpr` type that is related to `Expr ζ ℓ n` extrinsically. It supports nat/str literals, and the corresponding accelerated operations. It uses some `unsafe`/`implemented_by` for performance reasons, which you just have to trust.
+- For this reason there is a "fast" (still slow!) checker [(Checker)](Metalean/Checker/Fast/Infer.lean) that attempts to mimic the official Lean kernel. It uses a raw `FExpr` type that is related to `Expr ζ ℓ n` extrinsically. It supports nat/str literals, and the corresponding accelerated operations. It uses some `unsafe`/`implemented_by` for performance reasons, which you just have to trust.
 
 ## Differences from Lean
 
