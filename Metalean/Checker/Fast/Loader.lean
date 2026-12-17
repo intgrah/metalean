@@ -24,23 +24,27 @@ structure Pending where
   P : Prop
   task : Task (Outcome P)
 
+def Pending.Satisfied (q : Std.Queue Pending) : Prop :=
+  (∀ p ∈ q.dList, p.P) ∧ ∀ p ∈ q.eList, p.P
+
 inductive Justification (F : FEnv) (fe : FEntry) where
   | now (h : EntryWFSpec F fe)
   | later (line : Nat) (task : Task (Outcome (EntryWFSpec F fe)))
 
-def Justification.enqueue {F : FEnv} {fe : FEntry} (pending : Array Pending) :
-    Justification F fe → Array Pending
+def Justification.enqueue {F : FEnv} {fe : FEntry} (pending : Std.Queue Pending) :
+    Justification F fe → Std.Queue Pending
   | .now _ => pending
-  | .later line task => pending.push ⟨line, _, task⟩
+  | .later line task => ⟨⟨line, _, task⟩ :: pending.eList, pending.dList⟩
 
-theorem Justification.split {F : FEnv} {fe : FEntry} {pending : Array Pending}
+theorem Justification.split {F : FEnv} {fe : FEntry} {pending : Std.Queue Pending}
     (j : Justification F fe)
-    (hs : ∀ o ∈ j.enqueue pending, o.P) :
-    (∀ o ∈ pending, o.P) ∧ EntryWFSpec F fe := by
+    (hs : Pending.Satisfied (j.enqueue pending)) :
+    Pending.Satisfied pending ∧ EntryWFSpec F fe := by
   cases j with
   | now h => exact ⟨hs, h⟩
   | later _ _ =>
-    exact ⟨fun o ho => hs o (Array.mem_push_of_mem _ ho), hs _ (Array.mem_push_self ..)⟩
+    have ⟨h, ht⟩ := List.forall_mem_cons.mp hs.2
+    exact ⟨⟨hs.1, ht⟩, h⟩
 
 structure Addition (F : FEnv) where
   bindings : List (Name × Binding)
@@ -60,9 +64,9 @@ structure FState where
   accel : Registry F
   table : Table
   definitions : Export.Definitions
-  pending : Array Pending
+  pending : Std.Queue Pending
   /-- Soundness of the typechecker -/
-  denotes : (∀ o ∈ pending, o.P) → ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E
+  denotes : Pending.Satisfied pending → ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E
 
 def FState.initial : FState where
   F := ∅
@@ -70,7 +74,7 @@ def FState.initial : FState where
   accel := {}
   table := ∅
   definitions := ∅
-  pending := #[]
+  pending := ∅
   denotes _ := ⟨.nil, .nil, .nil, .nil⟩
 
 theorem FEnv.denotes_push {F : FEnv} {fe : FEntry}
@@ -188,27 +192,33 @@ def Pending.result (p : Pending) : DriverM (PLift p.P) := do
   | some (.ok (.error f)) => throw ⟨p.line, f⟩
   | some (.ok (.ok h)) => pure h
 
-def settle (pending : Array Pending) (front : Nat) : DriverM Nat := do
-  let mut front := front
-  repeat
-    let some p := pending[front]? | break
-    unless ← IO.hasFinished p.task do break
-    discard p.result
-    front := front + 1
-  return front
-
-def awaitFrom (pending : Array Pending) (front : Nat) : DriverM Unit := do
-  for p in pending[front:] do
-    discard p.result
+def settle (pending : Std.Queue Pending) (wait : Bool) :
+    DriverM {q : Std.Queue Pending //
+      (Pending.Satisfied q → Pending.Satisfied pending) ∧ (wait → Pending.Satisfied pending)} :=
+  go ⟨pending, id⟩
+where
+  go : {q : Std.Queue Pending // Pending.Satisfied q → Pending.Satisfied pending} →
+      DriverM {q : Std.Queue Pending //
+        (Pending.Satisfied q → Pending.Satisfied pending) ∧ (wait → Pending.Satisfied pending)}
+    | ⟨⟨[], []⟩, h⟩ => pure ⟨⟨[], []⟩, h, fun _ => h (by simp [Pending.Satisfied])⟩
+    | ⟨⟨p :: ps, []⟩, h⟩ =>
+      go ⟨⟨[], (p :: ps).reverse⟩, fun hs =>
+        h ⟨by simp, fun o ho => hs.1 o (List.mem_reverse.mpr ho)⟩⟩
+    | ⟨⟨es, p :: ps⟩, h⟩ => do
+      if hw : wait = false then
+        unless ← IO.hasFinished p.task do
+          return ⟨⟨es, p :: ps⟩, h, by simp [hw]⟩
+      let ⟨hp⟩ ← p.result
+      go ⟨⟨es, ps⟩, fun hs => h ⟨List.forall_mem_cons.mpr ⟨hp, hs.1⟩, hs.2⟩⟩
+termination_by q => q.val.dList.length + 2 * q.val.eList.length
 
 def check (ds : Declarations) :
     DriverM {F : FEnv // ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E} := do
   let mut st := FState.initial
-  let mut front := 0
   for d in ds do
     match ← (change st ds d).toBaseIO with
     | .error f =>
-      awaitFrom st.pending front
+      discard (settle st.pending true)
       throw ⟨d.line, f⟩
     | .ok c =>
       let start ← IO.monoNanosNow
@@ -217,11 +227,9 @@ def check (ds : Declarations) :
       st := { st with accel := ← d.check (verifyAccel st.F st.hints st.table d.decl.name
         (st.F.size - 1) st.accel) }
       if logNow then ds.log d start
-      front ← settle st.pending front
-  let pending := st.pending
-  let h ← Fin.sequenceM fun i : Fin pending.size => pending[i].result
-  pure ⟨st.F, st.denotes fun _ ho =>
-    have ⟨i, hi, hio⟩ := Array.mem_iff_getElem.mp ho
-    hio ▸ h.down ⟨i, hi⟩⟩
+      let ⟨pending, h, _⟩ ← settle st.pending false
+      st := { st with pending, denotes := st.denotes ∘ h }
+  let ⟨_, _, h⟩ ← settle st.pending true
+  pure ⟨st.F, st.denotes (h rfl)⟩
 
 end Metalean.Checker.Fast
