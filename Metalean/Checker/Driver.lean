@@ -13,7 +13,7 @@ public import Std.Sync.Channel
 
 namespace Metalean.Checker.Driver
 
-open Export (Decl Lines Record Scan Tables)
+open Export (Decl Lines Record RefCounts Tables)
 
 structure Options where
   input : System.FilePath
@@ -38,15 +38,18 @@ def Declaration.check {α : Type} (d : Declaration) (act : EIO Failure α) : Dri
   | .ok a => pure a
   | .error f => throw ⟨d.line, f⟩
 
-def produce (lines : Lines) (s : Scan)
+def produce (lines : Lines) (refs : RefCounts) (malformedLine : Option Nat)
     (channel : Std.CloseableChannel.Sync Declaration) : DriverM Unit := do
   let mut tables : Tables := {}
+  let mut refs := refs
   let mut index := 0
   for line in lines do
-    if s.malformedLine == some line.number then throw ⟨line.number, .reject .parse⟩
+    if malformedLine == some line.number then throw ⟨line.number, .reject .parse⟩
     let .ok r := Record.parse line.bytes | throw ⟨line.number, .reject .parse⟩
     let .ok (t, decl) := tables.resolve r | throw ⟨line.number, .reject .parse⟩
-    tables := t.evict s.lastUse line.number r
+    let some (t, remaining) := t.evict refs r | throw ⟨line.number, .reject .parse⟩
+    tables := t
+    refs := remaining
     if let some decl := decl then
       index := index + 1
       if (← (channel.send ⟨index, line.number, decl⟩).toBaseIO) matches .error .closed then break
@@ -98,16 +101,16 @@ def Declarations.log (ds : Declarations) (d : Declaration) (start : Nat) : IO Un
 def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM Unit := do
   let handle ← IO.FS.Handle.mk opts.input .read
   let lines : Lines := ⟨handle⟩
-  let s ← lines.scan fun line => do
+  let ⟨total, refs, malformedLine⟩ ← lines.scan fun line => do
     if opts.verbose && line % progressEvery == 0 then IO.eprint s!"\rscanned {line} lines"
-  if opts.verbose && s.malformedLine.isNone then IO.eprintln s!"\rscanned {s.decls} declarations"
+  if opts.verbose && malformedLine.isNone then IO.eprintln s!"\rscanned {total} declarations"
   handle.rewind
   let channel ← Std.CloseableChannel.Sync.new (some 1024)
   let producer ← IO.asTask (prio := .dedicated) do
-    try (produce lines s channel).run finally close channel
+    try (produce lines refs malformedLine channel).run finally close channel
   let pool ← Pool.start (max opts.jobs 1)
   let checked : Except LineFailure Unit ←
-    try (check ⟨s.decls, opts.verbose, pool, channel⟩ |>.run : IO _)
+    try (check ⟨total, opts.verbose, pool, channel⟩ |>.run : IO _)
     finally
       shutdown pool.queue
       shutdown channel

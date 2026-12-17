@@ -59,37 +59,63 @@ instance {m : Type → Type} [Monad m] [MonadLiftT IO m] : ForIn m Lines Line wh
 
 end Lines
 
-structure Scan where
-  decls : Nat
-  lastUse : Array UInt32
-  malformedLine : Option Nat
+structure RefCounts where
+  counts : ByteArray := ∅
+  overflow : Std.HashMap Nat Nat := ∅
 
-namespace Scan
+namespace RefCounts
 
-def growTo (a : Array UInt32) (n : Nat) : Array UInt32 :=
+def growTo (a : ByteArray) (n : Nat) : ByteArray :=
   if a.size < n then growTo (a.push 0) n else a
 
-def noteUses (lastUse : Array UInt32) (line : Nat) (r : Record) : Array UInt32 :=
-  let a := match r with
-    | .app i .. | .expr i .. => growTo lastUse (i + 1)
-    | _ => lastUse
-  r.exprIds.foldl (fun a i => if h : i < a.size then a.set i line.toUInt32 else a) a
+def noteUses (refs : RefCounts) (r : Record) : RefCounts := Id.run do
+  let mut overflow := refs.overflow
+  let counts := refs.counts
+  let mut counts := match r with
+    | .app i .. | .expr i .. => growTo counts (i + 1)
+    | _ => counts
+  for i in r.exprIds do
+    if h : i < counts.size then
+      let n := counts[i]
+      if n == 255 then
+        overflow := overflow.alter i fun m => some (m.getD 0 + 1)
+      else
+        counts := counts.set i (n + 1)
+  return ⟨counts, overflow⟩
 
-end Scan
+end RefCounts
 
-def Tables.evict (t : Tables) (lastUse : Array UInt32) (line : Nat) (r : Record) : Tables :=
-  let exprs := r.exprIds.foldl (fun a i =>
-    if lastUse[i]? == some line.toUInt32 then a.setIfInBounds i none else a) t.exprs
-  { t with exprs }
+def Tables.evict (t : Tables) (refs : RefCounts) (r : Record) : Option (Tables × RefCounts) := do
+  let mut exprs := t.exprs
+  let mut counts := refs.counts
+  let mut overflow := refs.overflow
+  for i in r.exprIds do
+    if hi : i < exprs.size then
+      if h : i < counts.size then
+        let n := counts[i]
+        if n == 255 then
+          if let some m := overflow[i]? then
+            overflow := if m == 1 then overflow.erase i else overflow.insert i (m - 1)
+            continue
+        guard (n != 0)
+        counts := counts.set i (n - 1)
+        if n == 1 then exprs := exprs.set i none
+      else failure
+  return ({ t with exprs }, ⟨counts, overflow⟩)
+
+structure Scan where
+  decls : Nat
+  refs : RefCounts
+  malformedLine : Option Nat
 
 def Lines.scan (lines : Lines) (progress : Nat → IO Unit) : IO Scan := do
   let mut decls := 0
-  let mut lastUse : Array UInt32 := #[]
+  let mut refs : RefCounts := {}
   for line in lines do
     progress line.number
-    let .ok r := Record.parse line.bytes | return ⟨decls, lastUse, some line.number⟩
-    lastUse := Scan.noteUses lastUse line.number r
+    let .ok r := Record.parse line.bytes | return ⟨decls, refs, some line.number⟩
+    refs := refs.noteUses r
     if r matches .decl .. then decls := decls + 1
-  return ⟨decls, lastUse, none⟩
+  return ⟨decls, refs, none⟩
 
 end Metalean.Export
