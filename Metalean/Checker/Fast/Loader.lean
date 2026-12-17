@@ -121,7 +121,7 @@ def FState.checkFresh (st : FState) (names : List Name) : Except Failure Unit :=
 def stepAxiom (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl) :
     EIO Failure (Change st.F) := do
   checkLevelParams c.levelParams
-  let ⟨ft, ht⟩ ← translateClosed st.F st.table c.levelParams c.type
+  let ⟨ft, ht⟩ ← translateClosed st.F st.table c.levelParams st.hints st.accel c.type
   st.checkFresh [c.name]
   let wf ← later ds d (checkAxiom st.F st.hints st.accel c.levelParams.length ft).eval
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.axiom ht, wf⟩)
@@ -130,7 +130,7 @@ def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : Export.Cons
     (value : Export.Expr) (hints : Export.Hints) : EIO Failure (Change st.F) := do
   checkLevelParams c.levelParams
   let (⟨ft, ht⟩, ⟨v, hv⟩) ←
-    translateClosedPair st.F st.table c.levelParams c.type value
+    translateClosedPair st.F st.table c.levelParams st.hints st.accel c.type value
   st.checkFresh [c.name]
   let wf ← later ds d (checkDef st.F st.hints st.accel c.levelParams.length ft v).eval
   pure (.add ⟨[(c.name, .const st.F.size)], some (c.name, c.levelParams, value), _, hints,
@@ -140,7 +140,7 @@ def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : Export.C
     (value : Export.Expr) (requireProp : Bool) : EIO Failure (Change st.F) := do
   checkLevelParams c.levelParams
   let (⟨ft, ht⟩, v) ←
-    translateClosedPair st.F st.table c.levelParams c.type value
+    translateClosedPair st.F st.table c.levelParams st.hints st.accel c.type value
   st.checkFresh [c.name]
   let wf ← later ds d (checkOpaque st.F st.hints st.accel c.levelParams.length ft v requireProp).eval
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.opaque ht, wf⟩)

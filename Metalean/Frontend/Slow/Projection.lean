@@ -51,6 +51,31 @@ decreasing_by
     simp only [Expr.zetaHeight, Expr.zetaHeight_inst, h]
     omega
 
+def projectField {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+    (h : Projectible ι s c) (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ)
+    {n : Nat} (ps : Fin ι.nparams → Expr ζ ℓ n)
+    (f : Fin ((ι.ctors s c).nfields + (ι.ctors s c).nrecFields))
+    (maj : Expr ζ ℓ n) : Expr ζ ℓ n :=
+  let I := (E.get η).block
+  let ctor := I.ctors s c
+  let ps' := fun p => (ps p).wk
+  let x := Expr.var (ζ := ζ) (ℓ := ℓ) (Fin.last n)
+  let (type, u) :=
+    if hf : f.val < (ι.ctors s c).nfields then
+      let j : Fin (ι.ctors s c).nfields := ⟨f.val, hf⟩
+      let previous := fun i : Fin f.val => projectField h η ls ps' (i.castLE f.isLt.le) x
+      (ctor.fieldType ls ps' j previous, (ctor.ordinary j).level{ls})
+    else
+      let r : Fin (ι.ctors s c).nrecFields := ⟨f.val - (ι.ctors s c).nfields, by omega⟩
+      let fields := fun i : Fin (ι.ctors s c).nfields => projectField h η ls ps' (i.castAdd _) x
+      (ctor.recursiveFieldExpr η ls ps' fields r, I.level{ls})
+  let motive := Expr.lam (.ind η s ls ps h.no_indices.elim) type
+  let ms : Fin ι.nsorts → Expr ζ ℓ n := fun _ => motive
+  let field := Fin.append ((ι.ctors s c).caseOrdinary (n := n)) (ι.ctors s c).caseRecursive f
+  let minor := Ctx.lam field (I.caseTele η ls ps ms s c)
+  .recr η s ls u ps ms (fun _ _ => minor) h.no_indices.elim maj
+termination_by f.val
+
 def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx : Nat)
     (e : Expr ζ ℓ n) : Except Failure (Expr ζ ℓ n) := do
   let t ← inferType E Γ e
@@ -59,8 +84,11 @@ def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx :
   unless η.position = pos ∧ s.val = sort do throw (.reject .shape)
   let ⟨hc⟩ ← guardProofOr (ι.nctors s = 1) (.reject .shape)
   let c : Fin (ι.nctors s) := ⟨0, by omega⟩
-  let ⟨hf⟩ ← guardProofOr (idx < (ι.ctors s c).nfields) (.reject .arity)
-  let ⟨hs⟩ ← guardProofOr ((E.get η).block.IsStructure s c) (.reject .shape)
-  pure (hs.projTerm η ls ps ⟨idx, hf⟩ e)
+  if hs : (E.get η).block.IsStructure s c then
+    let ⟨hf⟩ ← guardProofOr (idx < (ι.ctors s c).nfields) (.reject .arity)
+    return hs.projTerm η ls ps ⟨idx, hf⟩ e
+  unless (E.get η).block.LargeElim do throw (.reject .shape)
+  let (⟨h⟩, f) ← table.projection (ι := ι) name s c idx
+  pure (projectField E h η ls ps f e)
 
 end Metalean.Frontend.Slow
