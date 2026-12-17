@@ -109,8 +109,8 @@ theorem projection_case (hE : EnvWF E) (j : Block E Δ (E.get η).block)
     (f : Fin (ι.ctors s c).nfields)
     (ih : ∀ i < f, eval E Δ (h.projTerm η ls (fun k => (ps k).wk) i (.var (Fin.last m)))
       (σ.extend t) (Fin.snoc ρ x) = field x i) :
-    apps (eval E Δ (Ctx.lam (Expr.boundVars m (ι.ctors s c).nfields 0 f)
-        (((E.get η).block.ctors s c).ordinaryFieldTele η ls ps)) σ ρ)
+    apps (eval E Δ ((((E.get η).block.ctors s c).ordinaryFieldTele η ls ps).lam
+        (Expr.boundVars m (ι.ctors s c).nfields 0 f)) σ ρ)
       (fun i => name E Δ (h.projType η ls (parameterNames E Δ η ls (Subst.comp ps σ)) i t)
         (h.projTerm η ls (parameterNames E Δ η ls (Subst.comp ps σ)) i t))
       (field x) = field x f ∧

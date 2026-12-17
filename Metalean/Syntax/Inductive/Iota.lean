@@ -30,13 +30,12 @@ variable (recFd : RecField ζ₁ ι nfields arity target)
 namespace RecField
 
 def iotaIH : Expr ζ₁ ℓ n :=
-  Ctx.lam
+  (recFd.instantiatedTelescope ls fieldSubst).lam
     (.recr η target ls l
       (fun i => (ps i).wkN arity)
       (fun s => (ms s).wkN arity)
       (fun s c => (mins s c).wkN arity)
       (recFd.instantiatedIndices ls fieldSubst) (r.applyBound arity))
-    (recFd.instantiatedTelescope ls fieldSubst)
 
 @[simp] theorem iotaIH_map :
     (recFd.iotaIH η ls l ps ms mins fieldSubst r).map pre =

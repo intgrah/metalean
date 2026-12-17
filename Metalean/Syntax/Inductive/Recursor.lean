@@ -29,7 +29,7 @@ variable (recFd : RecField ζ₁ ι nfields arity target)
 
 abbrev Inductive.motiveResult (motive : Expr ζ₁ ℓ n)
     (is : Fin k → Expr ζ₁ ℓ n) (maj : Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
-  .app (motive.apps is) maj
+  (motive.apps is).app maj
 
 namespace RecField
 

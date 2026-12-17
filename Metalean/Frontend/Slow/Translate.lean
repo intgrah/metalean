@@ -56,7 +56,7 @@ def wrapCase {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
       Expr ζ ℓ (n + χ.nfields + χ.nrecFields + χ.nrecFields))
   let body := (((minor.wkN χ.nfields).wkN χ.nrecFields).wkN
     χ.nrecFields).apps (Fin.append fieldVars ihVars)
-  Ctx.lam body (I.caseTele η ls ps ms t c)
+  (I.caseTele η ls ps ms t c).lam body
 
 def leanCaseType {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
     (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)

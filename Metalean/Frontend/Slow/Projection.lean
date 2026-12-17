@@ -74,15 +74,15 @@ def projectField {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   let ms := fun t : Fin ι.nsorts =>
     if t = s then motive else
     let identityType := Expr.forallE result result.wk
-    Ctx.lam (identityType.wkN (ι.nindices t + 1)) (I.motiveTele η ls ps t)
+    (I.motiveTele η ls ps t).lam (identityType.wkN (ι.nindices t + 1))
   let field := Fin.append ((ι.ctors s c).caseOrdinary (n := n)) (ι.ctors s c).caseRecursive f
-  let minor := Ctx.lam field (I.caseTele η ls ps ms s c)
+  let minor := (I.caseTele η ls ps ms s c).lam field
   let mins := fun (t : Fin ι.nsorts) (d : Fin (ι.nctors t)) =>
     if t = s then minor else
     let χ := ι.ctors t d
     let identity := Expr.lam result (.var (Fin.last n))
     let body := ((identity.wkN χ.nfields).wkN χ.nrecFields).wkN χ.nrecFields
-    Ctx.lam body (I.caseTele η ls ps ms t d)
+    (I.caseTele η ls ps ms t d).lam body
   .recr η s ls u ps ms mins h.no_indices.elim maj
 termination_by f.val
 

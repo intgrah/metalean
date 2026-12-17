@@ -80,7 +80,7 @@ theorem Neutral.whne {z : Form E ℓ n .neutral} (h : E[Γ] ⊢ a ⇓ₙₑ z : 
   case recr => assumption
 
 private theorem lam_injective {p : Nat} (Δ : Ctx ζ ℓ p n) :
-    Function.Injective (fun a => Ctx.lam a Δ) := by
+    Function.Injective (fun a => Δ.lam a) := by
   induction Δ with
   | nil => exact fun _ _ h => h
   | snoc _ _ ih => exact fun _ _ h => (Expr.lam.inj (ih h)).2

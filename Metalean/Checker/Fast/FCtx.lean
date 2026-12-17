@@ -163,7 +163,7 @@ theorem lamTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} {fbody : FE
     {body : Expr ζ ℓ b} :
     FCtx.Denotes E ts Δ →
     FExpr.Denotes E 0 fbody body →
-    FExpr.Denotes E 0 (FExpr.lamTele a ts fbody) (Ctx.lam body Δ) := by
+    FExpr.Denotes E 0 (FExpr.lamTele a ts fbody) (Δ.lam body) := by
   intro h hbody
   induction h generalizing fbody with
   | nil => exact hbody

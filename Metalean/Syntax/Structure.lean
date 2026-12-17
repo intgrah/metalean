@@ -148,7 +148,7 @@ def projectionCases (ms : Fin ι.nsorts → Expr ζ₁ ℓ n) (other : Fin ι.ns
   subst other
   have hc := h.ctor_unique otherCtor
   subst otherCtor
-  exact Ctx.lam ((ι.ctors s c).caseOrdinary f) (I.caseTele η ls ps ms s c)
+  exact (I.caseTele η ls ps ms s c).lam ((ι.ctors s c).caseOrdinary f)
 
 theorem projTerm_eq_recr :
     h.projTerm η ls ps f maj =
