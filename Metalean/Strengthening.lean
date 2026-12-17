@@ -55,26 +55,6 @@ theorem check (h : Strengthens w a) (hA : E[Γ] ⊢ A typ)
   have ⟨_, hA⟩ := hA
   exact .defeqDF (reflectDefeq hE hΓ w ht hA he) hb
 
-theorem pi {D : Expr ζ ℓ m} {C : Expr ζ ℓ (m + 1)}
-    (h : Strengthens w a) (hf : E[Δ] ⊢ a.subst σ : .forallE D C) :
-    ∃ D' C', E[Γ] ⊢ a : .forallE D' C' ∧ E[Γ] ⊢ D' typ ∧ E[Δ] ⊢ D ≡ D'.subst σ typ := by
-  have ⟨_, _, ha, ht, he⟩ := h.inferType hE hf
-  have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ ht
-  have ⟨_, hr, hc⟩ := hn.type_inv
-  have hp := computes hE w.target he.right
-  have ⟨_, _, _, _, _, _, eq⟩ := forallE_inv hp
-  have hx := ((hn.map w).eq_of_defeq hE w.target he hp).trans eq
-  cases hc with
-  | pi hd =>
-    have hπ := TypeEq.ofDefEq (he.symm.trans (hr.defeq.substitution w.typed))
-    exact ⟨_, _, .defeqDF hr.defeq ha, ⟨_, hd.typed⟩, (hπ.forallE_inj hE w.target).1⟩
-  | _ => cases hx
-
-theorem sort {u : Level ℓ} (h : Strengthens w a)
-    (ha : E[Δ] ⊢ a.subst σ : .sort u) :
-    E[Γ] ⊢ a : .sort u :=
-  h.check hE hΓ ⟨_, .sortDF⟩ ha
-
 theorem family {es As : Fin k → Expr ζ ℓ n} (ih : ∀ i, Strengthens w (es i))
     (ht : ∀ i, (∀ j, j < i → E[Γ] ⊢ es j : As j) → E[Γ] ⊢ As i typ)
     (he : ∀ i, E[Δ] ⊢ (es i).subst σ : (As i).subst σ) (i : Fin k) :
@@ -86,19 +66,16 @@ theorem quotient {α r : Expr ζ ℓ n} {u : Level ℓ}
     (iα : Strengthens w α) (ir : Strengthens w r)
     (hα : E[Δ] ⊢ α.subst σ : .sort u) (hr : E[Δ] ⊢ r.subst σ : Quot.relType (α.subst σ)) :
     E[Γ] ⊢ α : .sort u ∧ E[Γ] ⊢ r : Quot.relType α := by
-  have hα' := iα.sort hE hΓ hα
+  have hα' := iα.check hE hΓ ⟨_, .sortDF (l := u)⟩ hα
   exact ⟨hα', ir.check hE hΓ ⟨_, Quot.relType_congr hα'⟩ (by simpa [Quot.relType] using hr)⟩
 
 end Strengthens
 
 theorem liftTypable {τ : Subst ζ ℓ k n}
-    (hΓ : E[Γ.snoc A] ⊢ ok) (hτ : ∀ i, ∃ T, E[Γ] ⊢ τ i : T) (i : Var (k + 1)) :
-    ∃ T, E[Γ.snoc A] ⊢ τ.lift i : T := by
-  cases i using Fin.lastCases with
-  | last => exact ⟨_, by simpa using hΓ.varLast⟩
-  | cast i =>
-    have ⟨_, hi⟩ := hτ i
-    exact ⟨_, by simpa using hi.wk A⟩
+    (hΓ : E[Γ.snoc A] ⊢ ok) (hτ : ∀ i, ∃ T, E[Γ] ⊢ τ i : T) :
+    ∀ i, ∃ T, E[Γ.snoc A] ⊢ τ.lift i : T := by
+  simp only [Fin.forall_fin_succ', Subst.lift_castSucc, Subst.lift_last]
+  exact ⟨fun i => (hτ i).imp' Expr.wk (fun _ h => h.wk A), _, hΓ.varLast⟩
 
 theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
     (hΓ : E[Γ] ⊢ ok) (w : Embedding E Γ Δ σ) {τ : Subst ζ ℓ k n}
@@ -153,7 +130,7 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
     have hEq := hE.eqBlock η
     have ⟨hα, hr, hβ, hf, hp, ha⟩ := he.quotLift_typed hEq
     have ⟨hα', hr'⟩ := (iα hΓ w hτ).quotient hE hΓ (ir hΓ w hτ) hα hr
-    have hβ' := (iβ hΓ w hτ).sort hE hΓ hβ
+    have hβ' := (iβ hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := v)⟩ hβ
     have hf' := (ihf hΓ w hτ).check hE hΓ ⟨_, .forallEDF hα' (hβ'.wk _) (hβ'.wk _)⟩
       (by simpa using hf)
     refine ⟨_, .quotLiftDF hα' hr' hβ' hf' ?_ ((ia hΓ w hτ).check hE hΓ ⟨_, .quotDF hα' hr'⟩ ha)⟩
@@ -171,23 +148,32 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
     simpa [Quot.minorType, Quot.minorQuotMk] using hf
   | app f a ihf ia =>
     have ⟨_, _, hf, ha, _⟩ := he.app_inv
-    have ⟨_, _, hf', hd, eq⟩ := (ihf hΓ w hτ).pi hE hΓ hf
-    exact ⟨_, .app hf' ((ia hΓ w hτ).check hE hΓ hd (eq.conv ha))⟩
+    have ⟨_, _, hf', ht, eq⟩ := (ihf hΓ w hτ).inferType hE hf
+    have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ ht
+    have ⟨_, hr, hc⟩ := hn.type_inv
+    have hx := ((hn.map w).eq_of_defeq hE w.target eq (computes hE w.target eq.right)).trans
+      ((normalisation hE ℓ).forallE w.target ⟨_, eq.right⟩)
+    cases hc with
+    | pi hd =>
+      have hπ := TypeEq.ofDefEq (eq.symm.trans (hr.defeq.substitution w.typed))
+      have ha' := (hπ.forallE_inj hE w.target).1.conv ha
+      exact ⟨_, .app (.defeqDF hr.defeq hf') ((ia hΓ w hτ).check hE hΓ ⟨_, hd.typed⟩ ha')⟩
+    | _ => cases hx
   | lam A b iA ib =>
-    have ⟨_, ⟨_, hA⟩, hb, _⟩ := he.lam_inv
-    have hA' := (iA hΓ w hτ).sort hE hΓ hA
+    have ⟨_, ⟨u, hA⟩, hb, _⟩ := he.lam_inv
+    have hA' := (iA hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := u)⟩ hA
     have hΓ' := hΓ.snoc ⟨_, hA'⟩
     have ⟨_, _, hb', ht, _⟩ := (ib hΓ' (w.snoc ⟨_, hA'⟩) (liftTypable hΓ' hτ)).inferType hE hb
     exact ⟨_, .lamDF hA' ht ht hb' hb'⟩
   | forallE A B iA iB =>
-    have ⟨_, _, hA, hB, _⟩ := he.forallE_ty_inv
-    have hA' := (iA hΓ w hτ).sort hE hΓ hA
+    have ⟨u, v, hA, hB, _⟩ := he.forallE_ty_inv
+    have hA' := (iA hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := u)⟩ hA
     have hΓ' := hΓ.snoc ⟨_, hA'⟩
-    have hB' := (iB hΓ' (w.snoc ⟨_, hA'⟩) (liftTypable hΓ' hτ)).sort hE hΓ' hB
+    have hB' := (iB hΓ' (w.snoc ⟨_, hA'⟩) (liftTypable hΓ' hτ)).check hE hΓ' ⟨_, .sortDF (l := v)⟩ hB
     exact ⟨_, .forallEDF hA' hB' hB'⟩
   | letE A v b iA iv ib =>
-    have ⟨_, ⟨_, hA⟩, hv, hb, _⟩ := he.letE_inv
-    have hA' := (iA hΓ w hτ).sort hE hΓ hA
+    have ⟨_, ⟨u, hA⟩, hv, hb, _⟩ := he.letE_inv
+    have hA' := (iA hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := u)⟩ hA
     have hv' := (iv hΓ w hτ).check hE hΓ ⟨_, hA'⟩ hv
     have hτ' : ∀ i, ∃ T, E[Γ] ⊢ τ.extend (v.subst τ) i : T := by
       simpa [Fin.forall_fin_succ'] using And.intro hτ (Exists.intro _ hv')
@@ -206,8 +192,8 @@ public theorem Defeq.strengthen {e₁ e₂ : Expr ζ ℓ n} :
   have hs (e : Expr ζ ℓ n) : Strengthens w e := by
     simpa using strengthensSubst hE e hΓ w (τ := Subst.id) (fun i => ⟨_, CtxWF.var i hΓ⟩)
   simp only [← Expr.subst_wk] at he
-  have ⟨_, ht⟩ := he.regular
-  have hA : E[Γ] ⊢ A typ := ⟨_, (hs A).sort hE hΓ ht⟩
+  have ⟨u, ht⟩ := he.regular
+  have hA : E[Γ] ⊢ A typ := ⟨u, (hs A).check hE hΓ ⟨_, .sortDF⟩ ht⟩
   have ⟨_, h₂⟩ := (hs e₂).infer he.right
   exact reflectDefeq hE hΓ w ((hs e₁).check hE hΓ hA he.left) h₂ he
 
