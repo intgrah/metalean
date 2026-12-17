@@ -173,6 +173,7 @@ public import Metalean.SetTheory.ZFC.Truth
 public import Metalean.SetTheory.ZFC.Universe.Sort
 public import Metalean.SetTheory.ZFC.Universe.Type
 public import Metalean.SetTheory.ZFC.VonNeumann
+public import Metalean.Strengthening
 public import Metalean.SubjectReduction
 public import Metalean.Syntax.Ctx
 public import Metalean.Syntax.Env
