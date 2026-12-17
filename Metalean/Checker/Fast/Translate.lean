@@ -238,24 +238,41 @@ def pushLocal (G : Thunk LocalScope) (n k : Nat) (t : FExpr) (v : Option FExpr :
   let resolve (e : FExpr) := (e.openBVars n k).instFVars values
   ⟨types.push (resolve t), values.push (v.elim (.fvar (n + k)) resolve)⟩
 
-def projectField (fI : FInductive) (fctor : FCtor) (pos s : Nat) (us : Array FLevel)
+def projectionRec {ι : IndSig} (I : FBlock ι) (pos : Nat) (s : Fin ι.nsorts)
+    (us : Array FLevel) (u : FLevel) (ps : Array FExpr) (n f : Nat)
+    (motive maj : FExpr) : FExpr :=
+  let result := FExpr.app motive maj
+  let ms := fun t : Fin ι.nsorts =>
+    if t = s then motive else
+    let tele := I.motiveTele pos us ps n (t.cast I.indicesSize.symm)
+    FExpr.lamTele n tele (.forallE result result)
+  let mins := Array.ofFn fun i : Fin (Fin.sum ι.nctors) =>
+    let ⟨t, d⟩ := Fin.decodeSigma ι.nctors i
+    let target := I.target t d
+    let tele := (I.ctor t d).caseTele pos us ps n (fun r => (target r).val) (ms ∘ target)
+    let body := if t = s then FExpr.fvar (n + f) else .lam result (.bvar 0)
+    FExpr.lamTele n tele body
+  .recr pos s.val us u ps (Array.ofFn ms) mins #[] maj
+
+def projectField {ι : IndSig} (I : FBlock ι) (pos : Nat) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) (us : Array FLevel)
     (ps : Array FExpr) (n idx : Nat) (maj : FExpr) : Except Failure FExpr := do
-  let project (f : Nat) (type : FExpr) (u : FLevel) (e : FExpr) :=
-    let motive := FExpr.lamTele n #[.ind pos s us ps #[]] type
-    let tele := fctor.caseTele pos us ps n (fun _ => s) fun _ => motive
-    let minor := FExpr.lamTele n tele (.fvar (n + f))
-    FExpr.recr pos s us u ps #[motive] #[minor] #[] e
+  let fctor := I.ctor s c
+  let project (m f : Nat) (type : FExpr) (u : FLevel) (e : FExpr) :=
+    let motive := FExpr.lamTele n #[.ind pos s.val us ps #[]] type
+    projectionRec I pos s us u ps m f motive e
   let mut fields := #[]
   for h : j in [:fctor.ordinary.size] do
     let f : Fin fctor.ordinary.size := ⟨j, h.upper⟩
     let type := fctor.ordinaryFieldExpr us ps fields f
     let u := fctor.ordinary[f].level{us}
-    if j = idx then return project j type u maj
-    fields := fields.push (project j type u (.fvar n))
+    if j = idx then return project n j type u maj
+    fields := fields.push (project (n + 1) j type u (.fvar n))
   let r := idx - fctor.ordinary.size
   let ⟨hr⟩ ← guardProofOr (r < fctor.recursive.size) Failure.internal
-  let type := fctor.recursiveFieldExpr pos us ps fields (n + 1) s ⟨r, hr⟩
-  pure (project idx type fI.level{us} maj)
+  let target := I.target s c ⟨r, hr⟩
+  let type := fctor.recursiveFieldExpr pos us ps fields (n + 1) target.val ⟨r, hr⟩
+  pure (project n idx type I.level{us} maj)
 
 def project (n k : Nat) (G : Thunk LocalScope) (name : Name) (idx : Nat)
     (e : Witnessed F lps.length (n + k) k) :
@@ -278,8 +295,7 @@ def project (n k : Nat) (G : Thunk LocalScope) (name : Name) (idx : Nat)
       let ⟨t, _⟩ ← whnf F lps.length hints accel types t
       pure t) | throw (.reject .shape)
     unless pos₂ = pos ∧ s₂ = s do throw (.reject .shape)
-    let fctor := fI.ctor ⟨s, hs⟩ ⟨0, hc⟩
-    let proj ← projectField fI fctor pos s us ps (n + k) f.val opened
+    let proj ← projectField fI pos ⟨s, hs⟩ ⟨0, hc⟩ us ps (n + k) f.val opened
     let closed ← closeMemo F lps n k proj
     let ⟨h⟩ ← liftWF F lps (FExpr.wfM F lps.length (n + k) k closed)
     modify fun st => { st with projections := st.projections + 1 }

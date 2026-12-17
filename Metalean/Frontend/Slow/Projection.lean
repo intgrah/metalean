@@ -70,10 +70,20 @@ def projectField {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
       let fields := fun i : Fin (ι.ctors s c).nfields => projectField h η ls ps' (i.castAdd _) x
       (ctor.recursiveFieldExpr η ls ps' fields r, I.level{ls})
   let motive := Expr.lam (.ind η s ls ps h.no_indices.elim) type
-  let ms : Fin ι.nsorts → Expr ζ ℓ n := fun _ => motive
+  let result := Expr.app motive maj
+  let ms := fun t : Fin ι.nsorts =>
+    if t = s then motive else
+    let identityType := Expr.forallE result result.wk
+    Ctx.lam (identityType.wkN (ι.nindices t + 1)) (I.motiveTele η ls ps t)
   let field := Fin.append ((ι.ctors s c).caseOrdinary (n := n)) (ι.ctors s c).caseRecursive f
   let minor := Ctx.lam field (I.caseTele η ls ps ms s c)
-  .recr η s ls u ps ms (fun _ _ => minor) h.no_indices.elim maj
+  let mins := fun (t : Fin ι.nsorts) (d : Fin (ι.nctors t)) =>
+    if t = s then minor else
+    let csig := ι.ctors t d
+    let identity := Expr.lam result (.var (Fin.last n))
+    let body := ((identity.wkN csig.nfields).wkN csig.nrecFields).wkN csig.nrecFields
+    Ctx.lam body (I.caseTele η ls ps ms t d)
+  .recr η s ls u ps ms mins h.no_indices.elim maj
 termination_by f.val
 
 def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx : Nat)
