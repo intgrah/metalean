@@ -48,13 +48,7 @@ public import Metalean.Checker.Fast.StrLit
 public import Metalean.Checker.Fast.Translate
 public import Metalean.Checker.Fast.WF
 public import Metalean.Checker.Fast.Whnf
-public import Metalean.Checker.Slow.Conversion
-public import Metalean.Checker.Slow.Eta
-public import Metalean.Checker.Slow.Execution
-public import Metalean.Checker.Slow.Inductive
-public import Metalean.Checker.Slow.Infer
-public import Metalean.Checker.Slow.Normalise
-public import Metalean.Checker.Slow.Program
+public import Metalean.Checker.Slow
 public import Metalean.Control
 public import Metalean.Data.Decidable
 public import Metalean.Data.Fin

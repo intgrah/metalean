@@ -6,6 +6,8 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Typing.Inductive
+public import Metalean.Typing.Env.Defs
+import Metalean.Typing.Env
 import Metalean.Typing.InstLevel
 import Metalean.Typing.Substitution
 import Metalean.Typing.Telescope
@@ -309,6 +311,18 @@ theorem rebuildTerm_hasType (is : Fin (ι.nindices s) → Expr ζ ℓ n) :
   refine .ctor_congr hB hps (fun g => ?_) h.no_recursive.elim
   have hg := h.projTerm_hasType hB g hΓ hps hmaj
   rwa [projType_eq] at hg
+
+omit hB in
+theorem rebuildTerm_eta {is : Fin (ι.nindices s) → Expr ζ ℓ n} :
+    EnvWF E →
+    E[Γ] ⊢ ok →
+    (∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p) →
+    E[Γ] ⊢ maj : .ind η s ls ps is →
+    E[Γ] ⊢ maj ≡ h.rebuildTerm η ls ps maj : .ind η s ls ps is := by
+  intro hE hΓ hps hmaj
+  obtain rfl : is = h.indices := funext h.no_indices.elim
+  exact (Defeq.etaStruct h hps hmaj
+    (h.rebuildTerm_hasType (hE.entryWF η).block h.indices hΓ hps hmaj)).symm
 
 theorem projTerm_ctor (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ n) :
     E[Γ] ⊢ ok →

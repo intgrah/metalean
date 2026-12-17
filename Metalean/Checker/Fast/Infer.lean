@@ -7,7 +7,6 @@ module
 
 public import Metalean.Checker.Fast.Reduce
 public import Metalean.Checker.Fast.StrLit
-import Metalean.Checker.Slow.Eta
 public import Metalean.Injectivity.Inversion
 public import Metalean.Typing.Structure
 import Metalean.Meta.IfRfl
@@ -1085,7 +1084,7 @@ partial def etaStructCore (G : FCtx) (fe₁ : FExpr) :
           have ⟨_, hindTy⟩ := hind.regular
           have .ind _ hpsw _ := hindTy.generation
           have hpsT' p := Inductive.paramType_conv (hS.wf.entryWF η₀).block p hpsw
-          have heta := Slow.structure_eta hstruct' hS.wf hS.ctxWF hpsT' hind
+          have heta := hstruct'.rebuildTerm_eta hS.wf hS.ctxWF hpsT' hind
           exact ⟨_, FCtor.Denotes.rebuildTerm hls hls' hpsA hη hstruct' hd₁ hcd,
             Defeq.retype hS.wf hS.ctxWF heta he₁⟩⟩
     | _ => throw (Failure.reject .notDefEq)
@@ -1171,8 +1170,8 @@ partial def isDefEqUnitLike (G : FCtx) (fe₁ fe₂ : FExpr) :
         have hpsT' p := Inductive.paramType_conv (hS.wf.entryWF η₀).block p hpsw
         have hteq' := hteq hS hdt₁ hdt₂ hty₁.regular hty₂.regular
         have hind₂ := (TypeEq.ofDefEq hc).conv (hteq'.symm.conv hty₂)
-        have hη₁ := Slow.structure_eta hstruct' hS.wf hS.ctxWF hpsT' hind₁
-        have hη₂ := Slow.structure_eta hstruct' hS.wf hS.ctxWF hpsT' hind₂
+        have hη₁ := hstruct'.rebuildTerm_eta hS.wf hS.ctxWF hpsT' hind₁
+        have hη₂ := hstruct'.rebuildTerm_eta hS.wf hS.ctxWF hpsT' hind₂
         have heq := EqWhenTyped.ctor hS.wf hS.ctxWF
           (fun _ {_ _} h _ => h)
           (fun f {_ _} => hf (f.cast hcd.ordinarySize.symm) hS
