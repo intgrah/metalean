@@ -11,14 +11,12 @@ public import Metalean.Syntax.Inductive.Recursor
 
 namespace Metalean
 
-open CategoryTheory
-
 variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n nfields arity : Nat}
   {ι : IndSig} {target : Fin ι.nsorts}
 
 variable (recFd : RecField ζ₁ ι nfields arity target)
   (I : Inductive ζ₁ ι)
-  (pre : ζ₁ ⟶ ζ₂)
+  (pre : Sigs.Prefix ζ₁ ζ₂)
   (η : Head ζ₁ (.inductive ι))
   (ls : Fin ι.nlevels → Level ℓ)
   (l : Level ℓ)

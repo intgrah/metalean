@@ -113,7 +113,6 @@ public import Metalean.Level.Raw.Equiv
 public import Metalean.Level.Raw.Normalize
 public import Metalean.Level.Raw.Order
 public import Metalean.Meta.DeriveDecEq
-public import Metalean.Meta.DeriveFunctor
 public import Metalean.Meta.IfRfl
 public import Metalean.Meta.InductionCases
 public import Metalean.Meta.Judgement
@@ -180,7 +179,6 @@ public import Metalean.Syntax.Env
 public import Metalean.Syntax.Eq
 public import Metalean.Syntax.Expr
 public import Metalean.Syntax.Expr.Application
-public import Metalean.Syntax.Expr.Functor
 public import Metalean.Syntax.Expr.Zeta
 public import Metalean.Syntax.Inductive.Basic
 public import Metalean.Syntax.Inductive.Ctor

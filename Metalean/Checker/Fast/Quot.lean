@@ -13,7 +13,7 @@ public import Metalean.Failure
 
 namespace Metalean.Checker.Fast
 
-variable {E : Σ ζ, Env ζ} {ℓ n k : Nat}
+variable {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat}
 
 namespace FExpr
 
@@ -54,14 +54,14 @@ def quotTerm (pos eqPos : Nat) : Export.QuotKind → List FLevel → Except Fail
 
 end FExpr
 
-theorem FExpr.Denotes.relType {α : FExpr} {α' : Expr E.1 ℓ n} :
+theorem FExpr.Denotes.relType {α : FExpr} {α' : Expr ζ ℓ n} :
     FExpr.Denotes E 0 α α' →
     FExpr.Denotes E 0 (FExpr.relType α) (Quot.relType α') := fun hα =>
   .forallE hα (.forallE hα.wkOpen (.sort .zero))
 
-theorem FExpr.Denotes.eqApp {k eqPos : Nat} {ηeq : Head E.1 (.inductive Eq.sig)}
-    (hη : E.1.lookup eqPos = some ⟨.inductive Eq.sig, ηeq⟩) {l : FLevel} {l' : RawLevel ℓ}
-    {α fe₁ fe₂ : FExpr} {α' e₁ e₂ : Expr E.1 ℓ n} :
+theorem FExpr.Denotes.eqApp {k eqPos : Nat} {ηeq : Head ζ (.inductive Eq.sig)}
+    (hη : ζ.lookup eqPos = some ⟨.inductive Eq.sig, ηeq⟩) {l : FLevel} {l' : RawLevel ℓ}
+    {α fe₁ fe₂ : FExpr} {α' e₁ e₂ : Expr ζ ℓ n} :
     FLevel.Denotes l l' →
     FExpr.Denotes E k α α' →
     FExpr.Denotes E k fe₁ e₁ →
@@ -72,9 +72,9 @@ theorem FExpr.Denotes.eqApp {k eqPos : Nat} {ηeq : Head E.1 (.inductive Eq.sig)
     exact .ind rfl rfl rfl hη rfl (fun ⟨0, _⟩ => hl) (fun | ⟨0, _⟩ => hα | ⟨1, _⟩ => he₁)
       (fun ⟨0, _⟩ => he₂)
 
-theorem FExpr.Denotes.compatType {eqPos : Nat} {ηeq : Head E.1 (.inductive Eq.sig)}
-    (hη : E.1.lookup eqPos = some ⟨.inductive Eq.sig, ηeq⟩) {l : FLevel} {l' : RawLevel ℓ}
-    {α r β ff : FExpr} {α' r' β' f : Expr E.1 ℓ n} :
+theorem FExpr.Denotes.compatType {eqPos : Nat} {ηeq : Head ζ (.inductive Eq.sig)}
+    (hη : ζ.lookup eqPos = some ⟨.inductive Eq.sig, ηeq⟩) {l : FLevel} {l' : RawLevel ℓ}
+    {α r β ff : FExpr} {α' r' β' f : Expr ζ ℓ n} :
     FLevel.Denotes l l' →
     FExpr.Denotes E 0 α α' →
     FExpr.Denotes E 0 r r' →
@@ -88,18 +88,18 @@ theorem FExpr.Denotes.compatType {eqPos : Nat} {ηeq : Head E.1 (.inductive Eq.s
       (.app (hf.wkNOpen 3) (.bvar (by simp) (by decide)))
       (.app (hf.wkNOpen 3) (.bvar (by simp) (by decide))))))
 
-theorem FExpr.Denotes.quotMotiveType {pos : Nat} {η : Head E.1 .quot}
-    (hη : E.1.lookup pos = some ⟨.quot, η⟩) {l : FLevel} {l' : RawLevel ℓ} {α r : FExpr}
-    {α' r' : Expr E.1 ℓ n} :
+theorem FExpr.Denotes.quotMotiveType {pos : Nat} {η : Head ζ .quot}
+    (hη : ζ.lookup pos = some ⟨.quot, η⟩) {l : FLevel} {l' : RawLevel ℓ} {α r : FExpr}
+    {α' r' : Expr ζ ℓ n} :
     FLevel.Denotes l l' →
     FExpr.Denotes E 0 α α' →
     FExpr.Denotes E 0 r r' →
     FExpr.Denotes E 0 (FExpr.quotMotiveType pos l α r) (Quot.motiveType η ⟦l'⟧ α' r') :=
   fun hl hα hr => .forallE (.quot hη hl hα hr) (.sort .zero)
 
-theorem FExpr.Denotes.quotMinorType {pos : Nat} {η : Head E.1 .quot}
-    (hη : E.1.lookup pos = some ⟨.quot, η⟩) {l : FLevel} {l' : RawLevel ℓ} {α r β : FExpr}
-    {α' r' β' : Expr E.1 ℓ n} :
+theorem FExpr.Denotes.quotMinorType {pos : Nat} {η : Head ζ .quot}
+    (hη : ζ.lookup pos = some ⟨.quot, η⟩) {l : FLevel} {l' : RawLevel ℓ} {α r β : FExpr}
+    {α' r' β' : Expr ζ ℓ n} :
     FLevel.Denotes l l' →
     FExpr.Denotes E 0 α α' →
     FExpr.Denotes E 0 r r' →

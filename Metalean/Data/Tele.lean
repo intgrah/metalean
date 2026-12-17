@@ -5,10 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Mathlib.CategoryTheory.Types.Basic
-public import Mathlib.CategoryTheory.Pi.Basic
-public import Mathlib.CategoryTheory.Monoidal.Types.Basic
-public import Mathlib.CategoryTheory.Monoidal.FunctorCategory
+public import Mathlib.Logic.Equiv.Defs
 
 @[expose] public section
 
@@ -28,8 +25,6 @@ macro_rules
     pure result
 
 namespace Tele
-
-open CategoryTheory MonoidalCategory
 
 variable {T : Nat → Type u} {S : Nat → Type v}
 
@@ -100,50 +95,29 @@ theorem append_assoc {a b c d} (Γ : Tele T a b)
   | nil => rfl
   | snoc Δ A ih => simp [ih]
 
-@[reducible] def category (T : Nat → Type u) : Category.{u} Nat where
-  Hom := Tele T
-  id _ := .nil
-  comp := append
-  id_comp := nil_append
-  comp_id := append_nil
-  assoc := append_assoc
+@[simp] theorem map_id {a b} (Δ : Tele T a b) :
+    Δ.map (fun _ t => t) = Δ := by
+  induction Δ <;> simp [*]
 
-@[reducible] def functor (a b : Nat) : (Nat → Type u) ⥤ Type u where
-  obj T := Tele T a b
-  map f := ↾map fun {d} _ => f d
-  map_id T := by
-    ext Δ
-    induction Δ with
-    | nil => rfl
-    | snoc Δ A ih => exact congr(snoc $ih A)
-  map_comp f₁ f₂ := by
-    ext Δ
-    induction Δ with
-    | nil => rfl
-    | snoc Δ A ih => exact congr(snoc $ih (f₂ _ (f₁ _ A)))
+theorem map_map {R : Nat → Type u} {a b}
+    (f : {d : Nat} → Tele T a d → T d → S d)
+    (g : {d : Nat} → Tele S a d → S d → R d) (Δ : Tele T a b) :
+    (Δ.map f).map g = Δ.map fun Γ t => g (Γ.map f) (f Γ t) := by
+  induction Δ <;> simp [*]
 
-@[reducible] def mapFunctor {T S : Nat → Type u} (f : T ⟶ S) :
-    @Functor Nat (category T) Nat (category S) :=
-  @CategoryTheory.Functor.mk Nat (category T) Nat (category S) id (fun {_ _} Δ => Δ.map fun _ => f _) (fun _ => rfl) (by
-    intro a b c Γ Δ
-    induction Δ with
-    | nil => rfl
-    | snoc Δ A ih => exact congrArg (snoc · (f _ A)) ih)
+theorem map_append {a b c} (f : {d : Nat} → T d → S d)
+    (Γ : Tele T a b) (Δ : Tele T b c) :
+    map (fun _ => f) (Γ ++ Δ) = Γ.map (fun _ => f) ++ Δ.map (fun _ => f) := by
+  induction Δ <;> simp [*]
 
-@[reducible] def foldNatTrans {C : Type v} [Category C] (T S : Nat → C ⥤ Type u)
-    (α : ∀ n, T n ⊗ S (n + 1) ⟶ S n) (a b : Nat) :
-    (Functor.pi' T ⋙ functor a b) ⊗ S b ⟶ S a where
-  app X := ↾fun ⟨Δ, s⟩ => foldr (fun {d} t s => (α d).app X ⟨t, s⟩) s Δ
-  naturality {X₁ X₂} f := by
-    ext ⟨Δ, s⟩
-    induction Δ with
-    | nil => rfl
-    | snoc Δ t ih =>
-      exact (congrArg
-        (fun s => foldr
-          (fun {d} t s => (α d).app X₂ ⟨t, s⟩) s
-          (Δ.map fun {d} _ => (T d).map f))
-        ((α _).naturality_apply f ⟨t, s⟩)).trans (ih ((α _).app X₁ ⟨t, s⟩))
+theorem map_foldr {T' : Nat → Type u} {S' : Nat → Type v} {a b}
+    (f : {d : Nat} → T d → T' d) (g : {d : Nat} → S d → S' d)
+    (step : {d : Nat} → T d → S (d + 1) → S d)
+    (step' : {d : Nat} → T' d → S' (d + 1) → S' d)
+    (h : ∀ {d} (t : T d) (s : S (d + 1)), g (step t s) = step' (f t) (g s))
+    (s : S b) (Δ : Tele T a b) :
+    g (foldr step s Δ) = foldr step' (g s) (Δ.map fun _ => f) := by
+  induction Δ <;> simp [*]
 
 theorem le {a b} : Tele T a b → a ≤ b
   | nil => Nat.le_refl a
@@ -204,12 +178,12 @@ theorem append_split {a b} (h : a ≤ b) {k} (Δ : Tele T a (b + k)) :
   | zero Δ => rfl
   | snoc k Δ t ih => exact congrArg (snoc · t) ih
 
-@[reducible] def appendIso {a b} (h : a ≤ b) (k : Nat) :
-    Tele T a b × Tele T b (b + k) ≅ Tele T a (b + k) where
-  hom := ↾Function.uncurry append
-  inv := ↾split h k
-  hom_inv_id := ConcreteCategory.hom_ext _ _ fun ⟨Γ, Δ⟩ => split_append h Γ Δ
-  inv_hom_id := ConcreteCategory.hom_ext _ _ (append_split h)
+def appendEquiv {a b} (h : a ≤ b) (k : Nat) :
+    Tele T a b × Tele T b (b + k) ≃ Tele T a (b + k) where
+  toFun := Function.uncurry append
+  invFun := split h k
+  left_inv := fun ⟨Γ, Δ⟩ => split_append h Γ Δ
+  right_inv := append_split h
 
 inductive Initial {a b : Nat} (Ξ : Tele T a b) : {c : Nat} → Tele T a c → Prop where
   | refl : Initial Ξ Ξ

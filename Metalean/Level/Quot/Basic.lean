@@ -6,8 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Level.Raw.Decide
-public import Mathlib.CategoryTheory.Types.Basic
-import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
 
@@ -16,8 +14,6 @@ namespace Metalean
 abbrev Level (ℓ : Nat) := Quotient (RawLevel.setoid ℓ)
 
 namespace Level
-
-open CategoryTheory
 
 variable {ℓ ℓ₁ ℓ₂ : Nat}
 
@@ -145,21 +141,6 @@ theorem eval_inst (σ : Param ℓ → Level ℓ₁) (ν : Param ℓ₁ → Nat) 
     u{σ₁}{σ₂} = u{fun p => (σ₁ p){σ₂}} := by
   ext ν
   simp [eval_inst, Function.comp_def]
-
-@[reducible] def category : SmallCategory Nat where
-  Hom ℓ₁ ℓ₂ := Param ℓ₁ → Level ℓ₂
-  id _ := param
-  comp σ₁ σ₂ := fun p => (σ₁ p){σ₂}
-  id_comp _ := rfl
-  comp_id σ := funext fun p => inst_id (σ p)
-  assoc σ₁ σ₂ σ₃ := funext fun p => inst_inst σ₂ σ₃ (σ₁ p)
-
-attribute [local instance] category in
-@[reducible, functor] def functor : Nat ⥤ Type where
-  obj := Level
-  map σ := ↾inst σ
-  map_id _ := ConcreteCategory.hom_ext _ _ inst_id
-  map_comp σ₁ σ₂ := ConcreteCategory.hom_ext _ _ fun u => (inst_inst σ₁ σ₂ u).symm
 
 end Level
 end Metalean

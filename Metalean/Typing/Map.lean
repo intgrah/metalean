@@ -15,12 +15,10 @@ import Metalean.Meta.InductionCases
 
 namespace Metalean
 
-open CategoryTheory
-
 variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   {ℓ n : Nat} {Γ : Ctx ζ₁ ℓ 0 n} {e₁ e₂ t : Expr ζ₁ ℓ n}
 
-theorem Defeq.map (pre : E₁.as ⟶ E₂.as) :
+theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
     E₁[Γ] ⊢ e₁ ≡ e₂ : t →
     E₂[Γ.map pre.sigs] ⊢ e₁.map pre.sigs ≡ e₂.map pre.sigs : t.map pre.sigs := by
   intro h
@@ -41,13 +39,13 @@ theorem Defeq.map (pre : E₁.as ⟶ E₂.as) :
     simp [Env.get_map]
   induction_cases h with c =>
     simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
-      ← dsimp% (Entry.constTypeNatTrans _ _).naturality_apply,
-      ← dsimp% (Entry.defValueNatTrans _).naturality_apply,
-      ← dsimp% Entry.eqHeadNatTrans.naturality_apply, ← Entry.block_map, ← Env.get_map pre,
+      ← Entry.constType_map,
+      ← Entry.defValue_map,
+      ← Entry.eqHead_map, ← Entry.block_map, ← Env.get_map pre,
       level, ctor] at *
     apply c <;> solve_by_elim [Env.IsStructure.map pre, allowed, large]
 
-theorem CtxWF.map (pre : E₁.as ⟶ E₂.as) :
+theorem CtxWF.map (pre : Env.Prefix E₁ E₂) :
     E₁[Γ] ⊢ ok →
     E₂[Γ.map pre.sigs] ⊢ ok := by
   intro h

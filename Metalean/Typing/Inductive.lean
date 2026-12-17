@@ -17,8 +17,6 @@ import Metalean.Syntax.Substitution
 
 namespace Metalean
 
-open CategoryTheory
-
 variable {ζ ζ₂ : Sigs} {E : Env ζ} {E₂ : Env ζ₂} {ℓ n m : Nat}
   {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ n m}
   {ι : IndSig} {I : Inductive ζ ι} {η : Head ζ (.inductive ι)}
@@ -100,7 +98,7 @@ theorem TeleWF.pi_instL_substN_congr {ℓ' a k : Nat} {P : Level ℓ' → Prop}
       simpa [Ctx.substN] using he
     exact ih hΘ (.forallEDF htype hbody (htype.snocConv hbody))
 
-theorem TeleWF.map (pre : E.as ⟶ E₂.as) {P : Level ℓ → Prop} {T : Ctx ζ ℓ n m}
+theorem TeleWF.map (pre : Env.Prefix E E₂) {P : Level ℓ → Prop} {T : Ctx ζ ℓ n m}
     (h : TeleWF E P Γ T) :
     TeleWF E₂ P (Γ.map pre.sigs) (T.map pre.sigs) := by
   induction h with
@@ -124,7 +122,7 @@ theorem Inductive.IdxWF.instLevel {ℓ' : Nat} (h : I.IdxWF E Γ s ls ps is)
   intro i
   simpa using (h i).instLevel ls'
 
-theorem Inductive.IdxWF.map (pre : E.as ⟶ E₂.as) (h : I.IdxWF E Γ s ls ps is) :
+theorem Inductive.IdxWF.map (pre : Env.Prefix E E₂) (h : I.IdxWF E Γ s ls ps is) :
     (I.map pre.sigs).IdxWF E₂ (Γ.map pre.sigs) s ls
       (fun p => (ps p).map pre.sigs) fun i => (is i).map pre.sigs := by
   intro i
@@ -143,7 +141,7 @@ theorem FieldWF.type :
     E[Γ] ⊢ fd.type typ
   | ⟨htype, _⟩ => ⟨_, htype⟩
 
-theorem FieldWF.map (pre : E.as ⟶ E₂.as) :
+theorem FieldWF.map (pre : Env.Prefix E E₂) :
     FieldWF E I Γ fd →
     FieldWF E₂ (I.map pre.sigs) (Γ.map pre.sigs) (fd.map pre.sigs) := by
   intro ⟨htype, hlevel⟩
@@ -157,7 +155,7 @@ open RecField
 
 variable {Γ Δ : Ctx ζ ι.nlevels 0 (ι.nparams + nfields)}
 
-theorem RecFieldWF.map (pre : E.as ⟶ E₂.as) :
+theorem RecFieldWF.map (pre : Env.Prefix E E₂) :
     RecFieldWF E I Γ fd →
     RecFieldWF E₂ (I.map pre.sigs) (Γ.map pre.sigs) (fd.map pre.sigs) := by
   intro ⟨htele, his⟩
@@ -219,7 +217,7 @@ section
 
 open Ctor
 
-theorem CtorWF.map (pre : E.as ⟶ E₂.as) (h : CtorWF E I ctor) :
+theorem CtorWF.map (pre : Env.Prefix E E₂) (h : CtorWF E I ctor) :
     CtorWF E₂ (I.map pre.sigs) (ctor.map pre.sigs) where
   ordinary f := by
     simpa [Inductive.map, Ctor.map, Field.map, ordinaryTeleAux] using (h.ordinary f).map pre
@@ -957,7 +955,7 @@ theorem InductiveWF.recrTele {s : Fin ι.nsorts} (hB : InductiveWF E (E.get η).
   have ht := (hB.motiveTele (s := s) hΓ hps').appendCtxWF hΓ
   simpa [Inductive.recrTele, Fin.castAdd] using ht.teleWF
 
-theorem InductiveWF.map (pre : E.as ⟶ E₂.as) (h : InductiveWF E I) :
+theorem InductiveWF.map (pre : Env.Prefix E E₂) (h : InductiveWF E I) :
     InductiveWF E₂ (I.map pre.sigs) where
   params := by simpa [Inductive.map] using h.params.map pre
   indices s := by simpa [Inductive.map] using (h.indices s).map pre
@@ -1026,7 +1024,7 @@ def Inductive.ctorTypeFn (I : Inductive ζ ι) (s : Fin ι.nsorts) (c : Fin (ι.
     Expr ζ ι.nlevels 0 :=
   I.params.lam ((I.ctors s c).ordinaryTele.pi (.sort I.level))
 
-@[simp] theorem Inductive.ctorTypeFn_map (I : Inductive ζ₁ ι) (pre : ζ₁ ⟶ ζ₂)
+@[simp] theorem Inductive.ctorTypeFn_map (I : Inductive ζ₁ ι) (pre : Sigs.Prefix ζ₁ ζ₂)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     (I.ctorTypeFn s c).map pre = (I.map pre).ctorTypeFn s c := by
   simp! [ctorTypeFn, map]

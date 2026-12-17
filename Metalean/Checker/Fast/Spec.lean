@@ -32,50 +32,50 @@ structure Sem (G : FCtx) {ζ : Sigs} {ℓ : Nat} (E : Env ζ) {n : Nat} (Γ : Ct
     Prop where
   env : FEnv.Denotes F E
   wf : EnvWF E
-  ctx : FCtx.Denotes ⟨ζ, E⟩ G Γ
+  ctx : FCtx.Denotes E G Γ
   ctxWF : E[Γ] ⊢ ok
 
 def InferSpec (G : FCtx) (fe ft : FExpr) (k : Nat := 0) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e₀ : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ k fe e₀ →
-  ∃ e t : Expr ζ ℓ n, FExpr.Denotes ⟨ζ, E⟩ k fe e ∧ FExpr.Denotes ⟨ζ, E⟩ 0 ft t ∧
+  FExpr.Denotes E k fe e₀ →
+  ∃ e t : Expr ζ ℓ n, FExpr.Denotes E k fe e ∧ FExpr.Denotes E 0 ft t ∧
     E[Γ] ⊢ e : t
 
 def InferOnlySpec (G : FCtx) (fe ft : FExpr) (k : Nat := 0) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e t : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ k fe e →
+  FExpr.Denotes E k fe e →
   E[Γ] ⊢ e : t →
-  ∃ t', FExpr.Denotes ⟨ζ, E⟩ 0 ft t' ∧ E[Γ] ⊢ e : t'
+  ∃ t', FExpr.Denotes E 0 ft t' ∧ E[Γ] ⊢ e : t'
 
 def SortSpec (G : FCtx) (ft : FExpr) (l : FLevel) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃t : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 ft t →
+  FExpr.Denotes E 0 ft t →
   E[Γ] ⊢ t typ →
   ∃ l', FLevel.Denotes l l' ∧ E[Γ] ⊢ t ≡ .sort ⟦l'⟧ typ
 
 def ForallSpec (G : FCtx) (ft ft₁ fb : FExpr) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃t : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 ft t →
+  FExpr.Denotes E 0 ft t →
   E[Γ] ⊢ t typ →
-  ∃ t₁ b, FExpr.Denotes ⟨ζ, E⟩ 0 ft₁ t₁ ∧ FExpr.Denotes ⟨ζ, E⟩ 1 fb b ∧
+  ∃ t₁ b, FExpr.Denotes E 0 ft₁ t₁ ∧ FExpr.Denotes E 1 fb b ∧
     E[Γ] ⊢ t ≡ .forallE t₁ b typ
 
 def CheckSpec (G : FCtx) (fe ft : FExpr) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e₀ : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 fe e₀ →
-  ∃ e : Expr ζ ℓ n, FExpr.Denotes ⟨ζ, E⟩ 0 fe e ∧
-    ∀ ⦃t⦄, FExpr.Denotes ⟨ζ, E⟩ 0 ft t → E[Γ] ⊢ t typ → E[Γ] ⊢ e : t
+  FExpr.Denotes E 0 fe e₀ →
+  ∃ e : Expr ζ ℓ n, FExpr.Denotes E 0 fe e ∧
+    ∀ ⦃t⦄, FExpr.Denotes E 0 ft t → E[Γ] ⊢ t typ → E[Γ] ⊢ e : t
 
 def TypeEqSpec (G : FCtx) (ft₁ ft₂ : FExpr) (k : Nat := 0) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃t₁ t₂ : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ k ft₁ t₁ →
-  FExpr.Denotes ⟨ζ, E⟩ k ft₂ t₂ →
+  FExpr.Denotes E k ft₁ t₁ →
+  FExpr.Denotes E k ft₂ t₂ →
   E[Γ] ⊢ t₁ typ →
   E[Γ] ⊢ t₂ typ →
   E[Γ] ⊢ t₁ ≡ t₂ typ
@@ -83,8 +83,8 @@ def TypeEqSpec (G : FCtx) (ft₁ ft₂ : FExpr) (k : Nat := 0) : Prop :=
 def DefEqSpec (G : FCtx) (fe₁ fe₂ : FExpr) (k : Nat := 0) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e₁ e₂ t₁ t₂ : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ k fe₁ e₁ →
-  FExpr.Denotes ⟨ζ, E⟩ k fe₂ e₂ →
+  FExpr.Denotes E k fe₁ e₁ →
+  FExpr.Denotes E k fe₂ e₂ →
   E[Γ] ⊢ e₁ : t₁ →
   E[Γ] ⊢ e₂ : t₂ →
   E[Γ] ⊢ e₁ ≡ e₂ : t₁
@@ -92,31 +92,31 @@ def DefEqSpec (G : FCtx) (fe₁ fe₂ : FExpr) (k : Nat := 0) : Prop :=
 def PropSpec (G : FCtx) (ft : FExpr) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃t : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 ft t →
+  FExpr.Denotes E 0 ft t →
   E[Γ] ⊢ t typ →
   E[Γ] ⊢ t : .prop
 
 def RedSpec (G : FCtx) (fe₁ fe₂ : FExpr) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e₁ t : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 fe₁ e₁ →
+  FExpr.Denotes E 0 fe₁ e₁ →
   E[Γ] ⊢ e₁ : t →
-  ∃ e₂, FExpr.Denotes ⟨ζ, E⟩ 0 fe₂ e₂ ∧ E[Γ] ⊢ e₁ ≡ e₂ : t
+  ∃ e₂, FExpr.Denotes E 0 fe₂ e₂ ∧ E[Γ] ⊢ e₁ ≡ e₂ : t
 
 def TypedSpec (G : FCtx) (fe ft : FExpr) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e₀ t₀ : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 fe e₀ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 ft t₀ →
-  ∃ e t : Expr ζ ℓ n, FExpr.Denotes ⟨ζ, E⟩ 0 fe e ∧ FExpr.Denotes ⟨ζ, E⟩ 0 ft t ∧
+  FExpr.Denotes E 0 fe e₀ →
+  FExpr.Denotes E 0 ft t₀ →
+  ∃ e t : Expr ζ ℓ n, FExpr.Denotes E 0 fe e ∧ FExpr.Denotes E 0 ft t ∧
     E[Γ] ⊢ e : t
 
 def DefEqAtSpec (G : FCtx) (ft fe₁ fe₂ : FExpr) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃t e₁ e₂ : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 ft t →
-  FExpr.Denotes ⟨ζ, E⟩ 0 fe₁ e₁ →
-  FExpr.Denotes ⟨ζ, E⟩ 0 fe₂ e₂ →
+  FExpr.Denotes E 0 ft t →
+  FExpr.Denotes E 0 fe₁ e₁ →
+  FExpr.Denotes E 0 fe₂ e₂ →
   E[Γ] ⊢ e₁ ≡ e₂ : t
 
 def UnfoldsTo (F : FEnv) (pos : Nat) (ls : Array FLevel) (v : FExpr) : Prop :=
@@ -162,7 +162,7 @@ theorem Sem.size {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 theorem Sem.snoc {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     (hS : Sem F G E Γ) {ft : FExpr} {t : Expr ζ ℓ n} {l : Level ℓ}
-    (ht : FExpr.Denotes ⟨ζ, E⟩ 0 ft t) (hty : E[Γ] ⊢ t : .sort l) :
+    (ht : FExpr.Denotes E 0 ft t) (hty : E[Γ] ⊢ t : .sort l) :
     Sem F (G.push ft) E (Γ.snoc t) :=
   ⟨hS.env, hS.wf, hS.ctx.snoc ht, hS.ctxWF.snoc ⟨l, hty⟩⟩
 
@@ -172,12 +172,12 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     (hfe : F[pos]? = some (.inductive ι I)) (hsc : s < I.ctors.size)
     (hcc : 0 < (I.ctors[s]'hsc).size)
     (hidx : idx < ((I.ctors[s]'hsc)[0]'hcc).ordinary.size) :
-    FExpr.Denotes ⟨ζ, E⟩ 0 (.proj pos s idx fe) e₀ →
-    FExpr.Denotes ⟨ζ, E⟩ 0 fe e →
-    FExpr.Denotes ⟨ζ, E⟩ 0 (.ind pos s ls ps is) T →
+    FExpr.Denotes E 0 (.proj pos s idx fe) e₀ →
+    FExpr.Denotes E 0 fe e →
+    FExpr.Denotes E 0 (.ind pos s ls ps is) T →
     E[Γ] ⊢ e : T →
-    ∃ e' t, FExpr.Denotes ⟨ζ, E⟩ 0 (.proj pos s idx fe) e' ∧
-      FExpr.Denotes ⟨ζ, E⟩ 0
+    ∃ e' t, FExpr.Denotes E 0 (.proj pos s idx fe) e' ∧
+      FExpr.Denotes E 0
         (((I.ctors[s]'hsc)[0]'hcc).projType pos s ls ps ⟨idx, hidx⟩ fe) t ∧ E[Γ] ⊢ e' : t := by
   intro hproj he ht hety
   have .proj (η := η) (s' := s') (c' := c') (f' := f') hstruct hη hs hidx' _ := hproj
@@ -295,10 +295,10 @@ theorem CheckSpec.at {G : FCtx} {fe ft : FExpr} {E : Env ζ} {n : Nat} {Γ : Ctx
     {e₀ t : Expr ζ ℓ n} :
     CheckSpec F ℓ G fe ft →
     Sem F G E Γ →
-    FExpr.Denotes ⟨ζ, E⟩ 0 fe e₀ →
-    FExpr.Denotes ⟨ζ, E⟩ 0 ft t →
+    FExpr.Denotes E 0 fe e₀ →
+    FExpr.Denotes E 0 ft t →
     E[Γ] ⊢ t typ →
-    ∃ e, FExpr.Denotes ⟨ζ, E⟩ 0 fe e ∧ E[Γ] ⊢ e : t :=
+    ∃ e, FExpr.Denotes E 0 fe e ∧ E[Γ] ⊢ e : t :=
   fun h hS hed htd htt =>
     have ⟨_, hd, ht⟩ := h hS hed
     ⟨_, hd, ht htd htt⟩
@@ -373,15 +373,15 @@ theorem CheckSpec.fixArgs {G : FCtx} {E : Env ζ} {n k : Nat} {Γ : Ctx ζ ℓ 0
     (hS : Sem F G E Γ) {xs : Array FExpr} (hxs : xs.size = k) {fts : Fin k → FExpr}
     {e₀ : Fin k → Expr ζ ℓ n}
     (S : (Fin k → Expr ζ ℓ n) → Fin k → Expr ζ ℓ n)
-    (he₀ : ∀ p, FExpr.Denotes ⟨ζ, E⟩ 0 (xs[p.val]'(hxs.symm ▸ p.isLt)) (e₀ p))
+    (he₀ : ∀ p, FExpr.Denotes E 0 (xs[p.val]'(hxs.symm ▸ p.isLt)) (e₀ p))
     (hden : ∀ e : Fin k → Expr ζ ℓ n,
-      (∀ p, FExpr.Denotes ⟨ζ, E⟩ 0 (xs[p.val]'(hxs.symm ▸ p.isLt)) (e p)) →
-      ∀ p, FExpr.Denotes ⟨ζ, E⟩ 0 (fts p) (S e p))
+      (∀ p, FExpr.Denotes E 0 (xs[p.val]'(hxs.symm ▸ p.isLt)) (e p)) →
+      ∀ p, FExpr.Denotes E 0 (fts p) (S e p))
     (hpre : ∀ (e : Fin k → Expr ζ ℓ n) (p : Fin k),
       (∀ q : Fin k, q < p → E[Γ] ⊢ e q : S e q) → E[Γ] ⊢ S e p typ)
     (hcheck : ∀ p : Fin k, CheckSpec F ℓ G (xs[p.val]'(hxs.symm ▸ p.isLt)) (fts p)) :
     ∃ e : Fin k → Expr ζ ℓ n,
-      (∀ p, FExpr.Denotes ⟨ζ, E⟩ 0 (xs[p.val]'(hxs.symm ▸ p.isLt)) (e p)) ∧
+      (∀ p, FExpr.Denotes E 0 (xs[p.val]'(hxs.symm ▸ p.isLt)) (e p)) ∧
       ∀ p, E[Γ] ⊢ e p : S e p := by
   choose e hde hty using fun p => hcheck p hS (he₀ p)
   refine ⟨e, hde, ?_⟩
@@ -393,10 +393,10 @@ theorem TypedSpec.at {G : FCtx} {fe ft : FExpr} {E : Env ζ} {n : Nat} {Γ : Ctx
     {e₀ T : Expr ζ ℓ n} :
     TypedSpec F ℓ G fe ft →
     Sem F G E Γ →
-    FExpr.Denotes ⟨ζ, E⟩ 0 fe e₀ →
-    FExpr.Denotes ⟨ζ, E⟩ 0 ft T →
+    FExpr.Denotes E 0 fe e₀ →
+    FExpr.Denotes E 0 ft T →
     E[Γ] ⊢ T typ →
-    ∃ e, FExpr.Denotes ⟨ζ, E⟩ 0 fe e ∧ E[Γ] ⊢ e : T := by
+    ∃ e, FExpr.Denotes E 0 fe e ∧ E[Γ] ⊢ e : T := by
   intro h hS he₀ hT ⟨_, hTty⟩
   have ⟨_, _, hd, htd, hty⟩ := h hS he₀ hT
   have ⟨_, htty⟩ := hty.regular
@@ -599,7 +599,7 @@ theorem DefEqSpec.app {G : FCtx} {ff g fa fb : FExpr} :
 theorem Sem.append {G ts : FCtx} {E : Env ζ} {n b : Nat} {Γ : Ctx ζ ℓ 0 n}
     {Δ : Ctx ζ ℓ n b} {P : Level ℓ → Prop} :
     Sem F G E Γ →
-    FCtx.Denotes ⟨ζ, E⟩ ts Δ →
+    FCtx.Denotes E ts Δ →
     TeleWF E P Γ Δ →
     Sem F (G ++ ts) E (Γ ++ Δ) := fun hS hΔ hwf =>
   ⟨hS.env, hS.wf, hS.ctx.append hΔ, hwf.appendCtxWF hS.ctxWF⟩

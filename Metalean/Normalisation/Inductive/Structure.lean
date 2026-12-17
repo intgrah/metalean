@@ -12,7 +12,7 @@ public section
 
 namespace Metalean.Normalisation
 
-variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {pre : E₀.as ⟶ E.as}
+variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {pre : Env.Prefix E₀ E}
   {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {ls : Fin ι.nlevels → Level ℓ}
   {ps : Fin ι.nparams → Expr ζ ℓ n} {ps' : Fin ι.nparams → Form E ℓ n .normal}

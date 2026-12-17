@@ -18,13 +18,11 @@ import Metalean.Syntax.Substitution
 
 namespace Metalean
 
-open CategoryTheory
-
 variable {ζ ζ₁ ζ₂ : Sigs} {E : Env ζ} {E₁ : Env ζ₁} {E₂ : Env ζ₂} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 namespace EntryWF
 
-theorem map {sig : Sig} {entry : Entry ζ₁ sig} (pre : E₁.as ⟶ E₂.as) :
+theorem map {sig : Sig} {entry : Entry ζ₁ sig} (pre : Env.Prefix E₁ E₂) :
     EntryWF E₁ entry →
     EntryWF E₂ (entry.map pre.sigs) := by
   intro h
@@ -112,10 +110,10 @@ theorem EnvWF.eqBlock (η : Head ζ .quot) :
   exact heq
 
 theorem EnvWF.block_spec {ι : IndSig} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E₀)
-    (pre : E₀.as ⟶ E.as) (η : Head ζ₀ (.inductive ι)) :
-    ∃ (ζ₂ : Sigs) (E₂ : Env ζ₂) (pre₂ : E₂.as ⟶ E₀.as) (I : Inductive ζ₂ ι),
+    (pre : Env.Prefix E₀ E) (η : Head ζ₀ (.inductive ι)) :
+    ∃ (ζ₂ : Sigs) (E₂ : Env ζ₂) (pre₂ : Env.Prefix E₂ E₀) (I : Inductive ζ₂ ι),
       ζ₂.length < ζ₀.length ∧ InductiveWF E₂ I ∧
-        (E.get (η.map pre.sigs)).block = I.map (pre₂ ≫ pre).sigs := by
+        (E.get (η.map pre.sigs)).block = I.map (pre₂.trans pre).sigs := by
   induction hE with
   | nil => cases η
   | @snoc ζ₁ sig E₀ entry hE hentry ih =>
@@ -125,26 +123,20 @@ theorem EnvWF.block_spec {ι : IndSig} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : E
       | «inductive» I =>
         have .«inductive» hi := hentry
         refine ⟨_, E₀, .step .refl, I, Nat.lt_succ_self _, hi, ?_⟩
-        rw [dsimp% (Env.lookup _).naturality_apply pre Head.here]
-        exact (Functor.map_comp_apply (Env.forget ⋙ Inductive.functor ι) (X := E₀.as)
-          (Y := (E₀.snoc (.inductive I)).as) (Z := E.as) (.step .refl) pre I).symm
+        rw [Env.get_map, Env.Prefix.sigs_trans]
+        exact Inductive.map_map (.step .refl) pre.sigs I
     | there η =>
-      have ⟨ζ₂, E₂, pre₂, I, hlen, hi, hget⟩ := ih (.step .refl ≫ pre) η
-      refine ⟨ζ₂, E₂, pre₂ ≫ .step .refl, I, Nat.lt_succ_of_lt hlen, hi, ?_⟩
-      have hsigs := Env.forget.map_comp (X := E₀.as) (Y := (E₀.snoc entry).as) (Z := E.as)
-        (.step .refl) pre
-      have hη := ConcreteCategory.congr_hom ((Head.functor _).map_comp
-        (Sigs.Prefix.step .refl : ζ₁ ⟶ ζ₁.snoc sig) pre.sigs) η
-      dsimp at hsigs hη
-      rw [Category.assoc, ← hget, hsigs]
-      exact congrArg (fun η => (E.get η).block) hη.symm
+      have ⟨ζ₂, E₂, pre₂, I, hlen, hi, hget⟩ := ih (Env.Prefix.trans (.step .refl) pre) η
+      refine ⟨ζ₂, E₂, pre₂.step, I, Nat.lt_succ_of_lt hlen, hi, ?_⟩
+      rw [Env.Prefix.sigs_trans, ← Head.map_map] at hget
+      rw [← Env.Prefix.trans_assoc] at hget
+      exact hget
 
-open CategoryTheory in
 theorem EnvWF.def_spec {ℓ' : Nat} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E₀)
-    (pre : E₀.as ⟶ E.as) (η : Head ζ₀ (.const .def ℓ')) :
-    ∃ (ζ₂ : Sigs) (E₂ : Env ζ₂) (pre₂ : E₂.as ⟶ E₀.as) (t e : Expr ζ₂ ℓ' 0),
+    (pre : Env.Prefix E₀ E) (η : Head ζ₀ (.const .def ℓ')) :
+    ∃ (ζ₂ : Sigs) (E₂ : Env ζ₂) (pre₂ : Env.Prefix E₂ E₀) (t e : Expr ζ₂ ℓ' 0),
       ζ₂.length < ζ₀.length ∧ E₂[.nil] ⊢ e : t ∧
-        E.get (η.map pre.sigs) = (Entry.def t e).map (pre₂ ≫ pre).sigs := by
+        E.get (η.map pre.sigs) = (Entry.def t e).map (pre₂.trans pre).sigs := by
   induction hE with
   | nil => cases η
   | @snoc ζ₁ sig E₀ entry hE hentry ih =>
@@ -154,19 +146,14 @@ theorem EnvWF.def_spec {ℓ' : Nat} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvW
       | «def» t e =>
         have .«def» _ he := hentry
         refine ⟨_, E₀, .step .refl, t, e, Nat.lt_succ_self _, he, ?_⟩
-        rw [dsimp% (Env.lookup _).naturality_apply pre Head.here]
-        exact (Functor.map_comp_apply (Env.forget ⋙ Entry.functor _) (X := E₀.as)
-          (Y := (E₀.snoc (.def t e)).as) (Z := E.as) (.step .refl) pre (.def t e)).symm
+        rw [Env.get_map, Env.Prefix.sigs_trans]
+        exact Entry.map_map (.step .refl) pre.sigs (.def t e)
     | there η =>
-      have ⟨ζ₂, E₂, pre₂, t, e, hlen, he, hget⟩ := ih (.step .refl ≫ pre) η
-      refine ⟨ζ₂, E₂, pre₂ ≫ .step .refl, t, e, Nat.lt_succ_of_lt hlen, he, ?_⟩
-      have hsigs := Env.forget.map_comp (X := E₀.as) (Y := (E₀.snoc entry).as) (Z := E.as)
-        (.step .refl) pre
-      have hη := ConcreteCategory.congr_hom ((Head.functor _).map_comp
-        (Sigs.Prefix.step .refl : ζ₁ ⟶ ζ₁.snoc sig) pre.sigs) η
-      dsimp at hsigs hη
-      rw [Category.assoc, ← hget, hsigs]
-      exact congrArg E.get hη.symm
+      have ⟨ζ₂, E₂, pre₂, t, e, hlen, he, hget⟩ := ih (Env.Prefix.trans (.step .refl) pre) η
+      refine ⟨ζ₂, E₂, pre₂.step, t, e, Nat.lt_succ_of_lt hlen, he, ?_⟩
+      rw [Env.Prefix.sigs_trans, ← Head.map_map] at hget
+      rw [← Env.Prefix.trans_assoc] at hget
+      exact hget
 
 namespace Defeq
 

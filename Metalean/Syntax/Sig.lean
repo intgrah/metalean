@@ -6,16 +6,12 @@ Authors: Jeremy Chen
 module
 
 public import Batteries.Data.Fin.Coding
-public import Mathlib.CategoryTheory.Types.Basic
 public import Mathlib.Data.Fintype.Basic
 public import Metalean.Data.Fin
-import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
 
 namespace Metalean
-
-open CategoryTheory
 
 variable {nsorts : Nat}
 
@@ -146,19 +142,14 @@ def Prefix.trans {ζ₁ ζ₂ ζ₃ : Sigs} (pre : Prefix ζ₁ ζ₂) :
   | .refl => pre
   | .step suffix => .step (pre.trans suffix)
 
-instance : SmallCategory Sigs where
-  Hom := Prefix
-  id _ := .refl
-  comp := Prefix.trans
-  id_comp p := by
-    induction p with
-    | refl => rfl
-    | step p ih => simp! [ih]
-  comp_id _ := rfl
-  assoc p₁ p₂ p₃ := by
-    induction p₃ with
-    | refl => rfl
-    | step p₃ ih => simp! [ih]
+@[simp] theorem Prefix.refl_trans {ζ₁ ζ₂ : Sigs} (pre : Prefix ζ₁ ζ₂) :
+    Prefix.refl.trans pre = pre := by
+  induction pre <;> simp! [*]
+
+theorem Prefix.trans_assoc {ζ₁ ζ₂ ζ₃ ζ₄ : Sigs} (pre₁ : Prefix ζ₁ ζ₂)
+    (pre₂ : Prefix ζ₂ ζ₃) (pre₃ : Prefix ζ₃ ζ₄) :
+    (pre₁.trans pre₂).trans pre₃ = pre₁.trans (pre₂.trans pre₃) := by
+  induction pre₃ <;> simp! [*]
 
 end Sigs
 
@@ -178,21 +169,20 @@ deriving DecidableEq
 
 namespace Head
 
-def map {sig : Sig} {ζ₁ ζ₂ : Sigs} : (ζ₁ ⟶ ζ₂) →
+def map {sig : Sig} {ζ₁ ζ₂ : Sigs} : Sigs.Prefix ζ₁ ζ₂ →
     Head ζ₁ sig → Head ζ₂ sig
   | .refl => id
   | .step rest => fun η => (η.map rest).there
 
-@[reducible, functor] def functor (sig : Sig) : Sigs ⥤ Type where
-  obj ζ := Head ζ sig
-  map pre := ↾map pre
-  map_id _ := rfl
-  map_comp p₁ p₂ := by
-    induction p₂ with
-    | refl => rfl
-    | step pre₂ ih =>
-      ext η
-      exact congrArg Head.there (ConcreteCategory.congr_hom ih η)
+@[simp] theorem map_refl {ζ : Sigs} {sig : Sig} (η : Head ζ sig) :
+    η.map .refl = η := rfl
+
+@[simp] theorem map_map {ζ₁ ζ₂ ζ₃ : Sigs} {sig : Sig} (pre₁ : Sigs.Prefix ζ₁ ζ₂)
+    (pre₂ : Sigs.Prefix ζ₂ ζ₃) (η : Head ζ₁ sig) :
+    (η.map pre₁).map pre₂ = η.map (pre₁.trans pre₂) := by
+  induction pre₂ with
+  | refl => rfl
+  | step _ ih => exact congrArg Head.there ih
 
 /-- Oldest-first numeric position -/
 def position {ζ : Sigs} {sig : Sig} : Head ζ sig → Nat

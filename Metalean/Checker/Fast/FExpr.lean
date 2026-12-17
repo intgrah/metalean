@@ -10,7 +10,6 @@ public import Metalean.Checker.Fast.Level
 public import Metalean.Syntax.Env
 public import Metalean.Syntax.Structure
 import Metalean.Meta.Judgement
-import Metalean.Meta.DeriveFunctor
 import Std.Tactic.BVDecide
 meta import Std.Tactic.BVDecide.Reflect
 meta import Lean.Elab.Term
@@ -463,58 +462,57 @@ def charList (P : StrPos) : List Char → FExpr
 def strLitExpand (P : StrPos) (str : String) : FExpr :=
   op₁ P.ofList (charList P str.toList)
 
-@[derive_functor E]
-judgement Denotes {ℓ : Nat} (E : Σ ζ, Env ζ) :
-    (k : Nat) → (fe : FExpr) → {n : Nat} → (e : Expr E.1 ℓ n) → Prop where
+judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
+    (k : Nat) → (fe : FExpr) → {n : Nat} → (e : Expr ζ ℓ n) → Prop where
 
   j < k
   ──────────────────── bvar {n k i j : Nat} (hi : i + j + 1 = n)
-  Denotes E k (.bvar j) (.var ⟨i, by omega⟩ : Expr E.1 ℓ n)
+  Denotes E k (.bvar j) (.var ⟨i, by omega⟩ : Expr ζ ℓ n)
 
   ──────────────────── fvar {n k i : Nat} (hi : i + k < n)
-  Denotes E k (.fvar i) (.var ⟨i, by omega⟩ : Expr E.1 ℓ n)
+  Denotes E k (.fvar i) (.var ⟨i, by omega⟩ : Expr ζ ℓ n)
 
   FLevel.Denotes l l'
   ──────────────────── sort {n k : Nat} {l : FLevel} {l' : RawLevel ℓ}
-  Denotes E k (.sort l) (.sort ⟦l'⟧ : Expr E.1 ℓ n)
+  Denotes E k (.sort l) (.sort ⟦l'⟧ : Expr ζ ℓ n)
 
-  E.1.lookup pos = some ⟨.const kind nlevels, η⟩
+  ζ.lookup pos = some ⟨.const kind nlevels, η⟩
   ∀ i, FLevel.Denotes (ls[i.val]'(hls.symm ▸ i.isLt)) (ls' i)
   ──────────────────── const {n k pos : Nat} {kind : ConstKind} {nlevels : Nat}
-    {η : Head E.1 (.const kind nlevels)} {ls : Array FLevel} {ls' : Fin nlevels → RawLevel ℓ}
+    {η : Head ζ (.const kind nlevels)} {ls : Array FLevel} {ls' : Fin nlevels → RawLevel ℓ}
     (hls : ls.size = nlevels)
-  Denotes E k (.const pos ls) (.const η (⟦ls' ·⟧) : Expr E.1 ℓ n)
+  Denotes E k (.const pos ls) (.const η (⟦ls' ·⟧) : Expr ζ ℓ n)
 
-  E.1.lookup pos = some ⟨.inductive ι, η⟩
+  ζ.lookup pos = some ⟨.inductive ι, η⟩
   s'.val = s
   ∀ i, FLevel.Denotes (ls[i.val]'(hls.symm ▸ i.isLt)) (ls' i)
   ∀ p, Denotes E k (ps[p.val]'(hps.symm ▸ p.isLt)) (ps' p)
   ∀ i, Denotes E k (is[i.val]'(his.symm ▸ i.isLt)) (is' i)
-  ──────────────────── ind {n k pos s : Nat} {ι : IndSig} {η : Head E.1 (.inductive ι)}
+  ──────────────────── ind {n k pos s : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
     {s' : Fin ι.nsorts} {ls : Array FLevel} {ls' : Fin ι.nlevels → RawLevel ℓ}
-    {ps is : Array FExpr} {ps' : Fin ι.nparams → Expr E.1 ℓ n}
-    {is' : Fin (ι.nindices s') → Expr E.1 ℓ n} (hls : ls.size = ι.nlevels)
+    {ps is : Array FExpr} {ps' : Fin ι.nparams → Expr ζ ℓ n}
+    {is' : Fin (ι.nindices s') → Expr ζ ℓ n} (hls : ls.size = ι.nlevels)
     (hps : ps.size = ι.nparams) (his : is.size = ι.nindices s')
   Denotes E k (.ind pos s ls ps is) (.ind η s' (⟦ls' ·⟧) ps' is')
 
-  E.1.lookup pos = some ⟨.inductive ι, η⟩
+  ζ.lookup pos = some ⟨.inductive ι, η⟩
   s'.val = s
   c'.val = c
   ∀ i, FLevel.Denotes (ls[i.val]'(hls.symm ▸ i.isLt)) (ls' i)
   ∀ p, Denotes E k (ps[p.val]'(hps.symm ▸ p.isLt)) (ps' p)
   ∀ i, Denotes E k (fds[i.val]'(hfds.symm ▸ i.isLt)) (fds' i)
   ∀ i, Denotes E k (recFds[i.val]'(hrecFds.symm ▸ i.isLt)) (recFds' i)
-  ──────────────────── ctor {n k pos s c : Nat} {ι : IndSig} {η : Head E.1 (.inductive ι)}
+  ──────────────────── ctor {n k pos s c : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
     {s' : Fin ι.nsorts} {c' : Fin (ι.nctors s')} {ls : Array FLevel}
     {ls' : Fin ι.nlevels → RawLevel ℓ} {ps fds recFds : Array FExpr}
-    {ps' : Fin ι.nparams → Expr E.1 ℓ n} {fds' : Fin (ι.ctors s' c').nfields → Expr E.1 ℓ n}
-    {recFds' : Fin (ι.ctors s' c').nrecFields → Expr E.1 ℓ n} (hls : ls.size = ι.nlevels)
+    {ps' : Fin ι.nparams → Expr ζ ℓ n} {fds' : Fin (ι.ctors s' c').nfields → Expr ζ ℓ n}
+    {recFds' : Fin (ι.ctors s' c').nrecFields → Expr ζ ℓ n} (hls : ls.size = ι.nlevels)
     (hps : ps.size = ι.nparams) (hfds : fds.size = (ι.ctors s' c').nfields)
     (hrecFds : recFds.size = (ι.ctors s' c').nrecFields)
   Denotes E k (.ctor pos s c ls ps fds recFds)
     (.ctor η s' c' (⟦ls' ·⟧) ps' fds' recFds')
 
-  E.1.lookup pos = some ⟨.inductive ι, η⟩
+  ζ.lookup pos = some ⟨.inductive ι, η⟩
   s'.val = s
   ∀ i, FLevel.Denotes (ls[i.val]'(hls.symm ▸ i.isLt)) (ls' i)
   FLevel.Denotes l l'
@@ -526,35 +524,35 @@ judgement Denotes {ℓ : Nat} (E : Σ ζ, Env ζ) :
     (mins' t c)
   ∀ i, Denotes E k (is[i.val]'(his.symm ▸ i.isLt)) (is' i)
   Denotes E k maj maj'
-  ──────────────────── recr {n k pos s : Nat} {ι : IndSig} {η : Head E.1 (.inductive ι)}
+  ──────────────────── recr {n k pos s : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
     {s' : Fin ι.nsorts} {ls : Array FLevel} {ls' : Fin ι.nlevels → RawLevel ℓ} {l : FLevel}
     {l' : RawLevel ℓ} {ps ms mins is : Array FExpr} {maj : FExpr}
-    {ps' : Fin ι.nparams → Expr E.1 ℓ n} {ms' : Fin ι.nsorts → Expr E.1 ℓ n}
-    {mins' : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr E.1 ℓ n}
-    {is' : Fin (ι.nindices s') → Expr E.1 ℓ n} {maj' : Expr E.1 ℓ n} (hls : ls.size = ι.nlevels)
+    {ps' : Fin ι.nparams → Expr ζ ℓ n} {ms' : Fin ι.nsorts → Expr ζ ℓ n}
+    {mins' : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
+    {is' : Fin (ι.nindices s') → Expr ζ ℓ n} {maj' : Expr ζ ℓ n} (hls : ls.size = ι.nlevels)
     (hps : ps.size = ι.nparams) (hms : ms.size = ι.nsorts) (hmins : mins.size = Fin.sum ι.nctors)
     (his : is.size = ι.nindices s')
   Denotes E k (.recr pos s ls l ps ms mins is maj)
     (.recr η s' (⟦ls' ·⟧) ⟦l'⟧ ps' ms' mins' is' maj')
 
-  E.1.lookup pos = some ⟨.quot, η⟩
+  ζ.lookup pos = some ⟨.quot, η⟩
   FLevel.Denotes l l'
   Denotes E k α α'
   Denotes E k r r'
-  ──────────────────── quot {n k pos : Nat} {η : Head E.1 .quot} {l : FLevel} {l' : RawLevel ℓ}
-    {α r : FExpr} {α' r' : Expr E.1 ℓ n}
+  ──────────────────── quot {n k pos : Nat} {η : Head ζ .quot} {l : FLevel} {l' : RawLevel ℓ}
+    {α r : FExpr} {α' r' : Expr ζ ℓ n}
   Denotes E k (.quot pos l α r) (.quot η ⟦l'⟧ α' r')
 
-  E.1.lookup pos = some ⟨.quot, η⟩
+  ζ.lookup pos = some ⟨.quot, η⟩
   FLevel.Denotes l l'
   Denotes E k α α'
   Denotes E k r r'
   Denotes E k a a'
-  ──────────────────── quotMk {n k pos : Nat} {η : Head E.1 .quot} {l : FLevel} {l' : RawLevel ℓ}
-    {α r a : FExpr} {α' r' a' : Expr E.1 ℓ n}
+  ──────────────────── quotMk {n k pos : Nat} {η : Head ζ .quot} {l : FLevel} {l' : RawLevel ℓ}
+    {α r a : FExpr} {α' r' a' : Expr ζ ℓ n}
   Denotes E k (.quotMk pos l α r a) (.quotMk η ⟦l'⟧ α' r' a')
 
-  E.1.lookup pos = some ⟨.quot, η⟩
+  ζ.lookup pos = some ⟨.quot, η⟩
   FLevel.Denotes l₁ l₁'
   FLevel.Denotes l₂ l₂'
   Denotes E k α α'
@@ -563,70 +561,110 @@ judgement Denotes {ℓ : Nat} (E : Σ ζ, Env ζ) :
   Denotes E k f f'
   Denotes E k h h'
   Denotes E k a a'
-  ──────────────────── quotLift {n k pos : Nat} {η : Head E.1 .quot} {l₁ l₂ : FLevel}
-    {l₁' l₂' : RawLevel ℓ} {α r β f h a : FExpr} {α' r' β' f' h' a' : Expr E.1 ℓ n}
+  ──────────────────── quotLift {n k pos : Nat} {η : Head ζ .quot} {l₁ l₂ : FLevel}
+    {l₁' l₂' : RawLevel ℓ} {α r β f h a : FExpr} {α' r' β' f' h' a' : Expr ζ ℓ n}
   Denotes E k (.quotLift pos l₁ l₂ α r β f h a) (.quotLift η ⟦l₁'⟧ ⟦l₂'⟧ α' r' β' f' h' a')
 
-  E.1.lookup pos = some ⟨.quot, η⟩
+  ζ.lookup pos = some ⟨.quot, η⟩
   FLevel.Denotes l l'
   Denotes E k α α'
   Denotes E k r r'
   Denotes E k β β'
   Denotes E k f f'
   Denotes E k a a'
-  ──────────────────── quotInd {n k pos : Nat} {η : Head E.1 .quot} {l : FLevel} {l' : RawLevel ℓ}
-    {α r β f a : FExpr} {α' r' β' f' a' : Expr E.1 ℓ n}
+  ──────────────────── quotInd {n k pos : Nat} {η : Head ζ .quot} {l : FLevel} {l' : RawLevel ℓ}
+    {α r β f a : FExpr} {α' r' β' f' a' : Expr ζ ℓ n}
   Denotes E k (.quotInd pos l α r β f a) (.quotInd η ⟦l'⟧ α' r' β' f' a')
 
-  E.1.lookup pos = some ⟨.inductive ι, η⟩
+  ζ.lookup pos = some ⟨.inductive ι, η⟩
   s'.val = s
   f'.val = idx
   Denotes E k e e'
-  ──────────────────── proj {n k pos s idx : Nat} {ι : IndSig} {η : Head E.1 (.inductive ι)}
+  ──────────────────── proj {n k pos s idx : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
     {s' : Fin ι.nsorts} {c' : Fin (ι.nctors s')} {f' : Fin (ι.ctors s' c').nfields}
-    {ls' : Fin ι.nlevels → RawLevel ℓ} {ps' : Fin ι.nparams → Expr E.1 ℓ n} {e : FExpr}
-    {e' : Expr E.1 ℓ n}
-    (hstruct : (E.2.get η).block.IsStructure s' c')
+    {ls' : Fin ι.nlevels → RawLevel ℓ} {ps' : Fin ι.nparams → Expr ζ ℓ n} {e : FExpr}
+    {e' : Expr ζ ℓ n}
+    (hstruct : (E.get η).block.IsStructure s' c')
   Denotes E k (.proj pos s idx e) (hstruct.projTerm η (⟦ls' ·⟧) ps' f' e')
 
   Denotes E k f f'
   Denotes E k a a'
-  ──────────────────── app {n k : Nat} {f a : FExpr} {f' a' : Expr E.1 ℓ n}
+  ──────────────────── app {n k : Nat} {f a : FExpr} {f' a' : Expr ζ ℓ n}
   Denotes E k (.app f a) (.app f' a')
 
   Denotes E k t t'
   Denotes E (k + 1) b b'
-  ──────────────────── lam {n k : Nat} {t b : FExpr} {t' : Expr E.1 ℓ n} {b' : Expr E.1 ℓ (n + 1)}
+  ──────────────────── lam {n k : Nat} {t b : FExpr} {t' : Expr ζ ℓ n} {b' : Expr ζ ℓ (n + 1)}
   Denotes E k (.lam t b) (.lam t' b')
 
   Denotes E k t t'
   Denotes E (k + 1) b b'
-  ──────────────────── forallE {n k : Nat} {t b : FExpr} {t' : Expr E.1 ℓ n}
-    {b' : Expr E.1 ℓ (n + 1)}
+  ──────────────────── forallE {n k : Nat} {t b : FExpr} {t' : Expr ζ ℓ n}
+    {b' : Expr ζ ℓ (n + 1)}
   Denotes E k (.forallE t b) (.forallE t' b')
 
   Denotes E k t t'
   Denotes E k v v'
   Denotes E (k + 1) b b'
-  ──────────────────── letE {n k : Nat} {t v b : FExpr} {t' v' : Expr E.1 ℓ n}
-    {b' : Expr E.1 ℓ (n + 1)}
+  ──────────────────── letE {n k : Nat} {t v b : FExpr} {t' v' : Expr ζ ℓ n}
+    {b' : Expr ζ ℓ (n + 1)}
   Denotes E k (.letE t v b) (.letE t' v' b')
 
-  E.1.lookup p = some ⟨.inductive Nat.sig, ηNat⟩
-  ──────────────────── natLit {n k num p : Nat} {ηNat : Head E.1 (.inductive Nat.sig)}
-  Denotes E k (.natLit p num) (Expr.natLit ηNat num : Expr E.1 ℓ n)
+  ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩
+  ──────────────────── natLit {n k num p : Nat} {ηNat : Head ζ (.inductive Nat.sig)}
+  Denotes E k (.natLit p num) (Expr.natLit ηNat num : Expr ζ ℓ n)
 
-  E.1.lookup P.nat = some ⟨.inductive Nat.sig, ηNat⟩
-  E.1.lookup P.list = some ⟨.inductive List.sig, ηList⟩
-  E.1.lookup P.char = some ⟨.inductive Char.sig, ηChar⟩
-  E.1.lookup P.ofNat = some ⟨.const .def 0, ηOfNat⟩
-  E.1.lookup P.ofList = some ⟨.const .def 0, ηOfList⟩
+  ζ.lookup P.nat = some ⟨.inductive Nat.sig, ηNat⟩
+  ζ.lookup P.list = some ⟨.inductive List.sig, ηList⟩
+  ζ.lookup P.char = some ⟨.inductive Char.sig, ηChar⟩
+  ζ.lookup P.ofNat = some ⟨.const .def 0, ηOfNat⟩
+  ζ.lookup P.ofList = some ⟨.const .def 0, ηOfList⟩
   ──────────────────── strLit {n k : Nat} {str : String} {P : StrPos}
-    {ηNat : Head E.1 (.inductive Nat.sig)}
-    {ηList : Head E.1 (.inductive List.sig)}
-    {ηChar : Head E.1 (.inductive Char.sig)} {ηOfNat ηOfList : Head E.1 (.const .def 0)}
+    {ηNat : Head ζ (.inductive Nat.sig)}
+    {ηList : Head ζ (.inductive List.sig)}
+    {ηChar : Head ζ (.inductive Char.sig)} {ηOfNat ηOfList : Head ζ (.const .def 0)}
   Denotes E k (.strLit P str)
-    (Expr.strLit ηNat ηList ηChar ηOfNat ηOfList str : Expr E.1 ℓ n)
+    (Expr.strLit ηNat ηList ηChar ηOfNat ηOfList str : Expr ζ ℓ n)
+
+theorem Denotes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
+    (pre : Env.Prefix E₁ E₂) {ℓ n k : Nat} {fe : FExpr} {e : Expr ζ₁ ℓ n} :
+    Denotes E₁ k fe e →
+    Denotes E₂ k fe (e.map pre.sigs) := by
+  intro h
+  induction h with
+  | bvar hi hj => exact .bvar hi hj
+  | fvar hi => exact .fvar hi
+  | sort hl => exact .sort hl
+  | const hls hη hl => exact .const hls (Sigs.lookup_map pre.sigs hη) hl
+  | ind hls hps his hη hs hl _ _ ihps ihis =>
+    exact .ind hls hps his (Sigs.lookup_map pre.sigs hη) hs hl ihps ihis
+  | ctor hls hps hfds hrs hη hs hc hl _ _ _ ihps ihfds ihrs =>
+    exact .ctor hls hps hfds hrs (Sigs.lookup_map pre.sigs hη) hs hc hl ihps ihfds ihrs
+  | recr hls hps hms hmins his hη hs hls' hl _ _ _ _ _ ihps ihms ihmins ihis ihmaj =>
+    exact .recr hls hps hms hmins his (Sigs.lookup_map pre.sigs hη) hs hls' hl
+      ihps ihms ihmins ihis ihmaj
+  | quot hη hl _ _ ihα ihr => exact .quot (Sigs.lookup_map pre.sigs hη) hl ihα ihr
+  | quotMk hη hl _ _ _ ihα ihr iha =>
+    exact .quotMk (Sigs.lookup_map pre.sigs hη) hl ihα ihr iha
+  | quotLift hη hl₁ hl₂ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
+    exact .quotLift (Sigs.lookup_map pre.sigs hη) hl₁ hl₂ ihα ihr ihβ ihf ihh iha
+  | quotInd hη hl _ _ _ _ _ ihα ihr ihβ ihf iha =>
+    exact .quotInd (Sigs.lookup_map pre.sigs hη) hl ihα ihr ihβ ihf iha
+  | proj hstruct hη hs hf _ ih =>
+    rw [Env.IsStructure.projTerm_map]
+    exact .proj (Env.IsStructure.map pre hstruct) (Sigs.lookup_map pre.sigs hη) hs hf ih
+  | app _ _ ihf iha => exact .app ihf iha
+  | lam _ _ iht ihb => exact .lam iht ihb
+  | forallE _ _ iht ihb => exact .forallE iht ihb
+  | letE _ _ _ iht ihv ihb => exact .letE iht ihv ihb
+  | natLit hη =>
+    rw [Expr.natLit_map]
+    exact .natLit (Sigs.lookup_map pre.sigs hη)
+  | strLit hn hl hc hofNat hofList =>
+    simp
+    exact .strLit (Sigs.lookup_map pre.sigs hn) (Sigs.lookup_map pre.sigs hl)
+      (Sigs.lookup_map pre.sigs hc) (Sigs.lookup_map pre.sigs hofNat)
+      (Sigs.lookup_map pre.sigs hofList)
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n k num : Nat}
   {ηNat : Head ζ (.inductive Nat.sig)}
@@ -637,35 +675,35 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n k num : Nat}
   {pos : Nat} {kind : ConstKind} {ηOp : Head ζ (.const kind 0)}
 
 theorem Denotes.nat {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩) :
-    Denotes E.as k (FExpr.nat p) (Expr.nat ηNat : Expr ζ ℓ n) := by
+    Denotes E k (FExpr.nat p) (Expr.nat ηNat : Expr ζ ℓ n) := by
   rw [Expr.nat, Fin.emptyFun ![] (⟦![] ·⟧)]
   exact Denotes.ind rfl rfl rfl hη rfl nofun nofun nofun
 
 theorem Denotes.boolType {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Bool.sig, ηBool⟩) :
-    Denotes E.as k (FExpr.bool p) (Expr.bool ηBool : Expr ζ ℓ n) := by
+    Denotes E k (FExpr.bool p) (Expr.bool ηBool : Expr ζ ℓ n) := by
   rw [Expr.bool, Fin.emptyFun ![] (⟦![] ·⟧)]
   exact Denotes.ind rfl rfl rfl hη rfl nofun nofun nofun
 
 theorem Denotes.zero {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩) :
-    Denotes E.as k (FExpr.zero p) (Expr.zero ηNat : Expr ζ ℓ n) := by
+    Denotes E k (FExpr.zero p) (Expr.zero ηNat : Expr ζ ℓ n) := by
   rw [Expr.zero, Fin.emptyFun ![] (⟦![] ·⟧)]
   exact Denotes.ctor rfl rfl rfl rfl hη rfl rfl nofun nofun nofun nofun
 
 theorem Denotes.succ {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩)
     {fe : FExpr} {e : Expr ζ ℓ n} :
-    Denotes E.as k fe e →
-    Denotes E.as k (FExpr.succ p fe) (Expr.succ ηNat e) := by
+    Denotes E k fe e →
+    Denotes E k (FExpr.succ p fe) (Expr.succ ηNat e) := by
   intro h
   rw [Expr.succ, Fin.emptyFun ![] (⟦![] ·⟧)]
   exact Denotes.ctor rfl rfl rfl rfl hη rfl rfl nofun nofun nofun fun ⟨0, _⟩ => h
 
 theorem Denotes.succLit {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩) :
-    Denotes E.as k (FExpr.succ p (.natLit p num)) (Expr.natLit ηNat (num + 1) : Expr ζ ℓ n) :=
+    Denotes E k (FExpr.succ p (.natLit p num)) (Expr.natLit ηNat (num + 1) : Expr ζ ℓ n) :=
   Denotes.succ hη (.natLit hη)
 
 theorem Denotes.boolLit {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Bool.sig, ηBool⟩) :
     (b : Bool) →
-    Denotes E.as k (FExpr.boolLit p b) (Expr.boolLit ηBool b : Expr ζ ℓ n)
+    Denotes E k (FExpr.boolLit p b) (Expr.boolLit ηBool b : Expr ζ ℓ n)
   | false => by
     rw [Expr.boolLit, Expr.boolFalse, Fin.emptyFun ![] (⟦![] ·⟧)]
     exact Denotes.ctor rfl rfl rfl rfl hη rfl rfl nofun nofun nofun nofun
@@ -674,25 +712,25 @@ theorem Denotes.boolLit {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Bool.s
     exact Denotes.ctor rfl rfl rfl rfl hη rfl rfl nofun nofun nofun nofun
 
 theorem Denotes.const₀ (hη : ζ.lookup pos = some ⟨.const kind 0, ηOp⟩) :
-    Denotes E.as k (.const pos #[]) (.const ηOp ![] : Expr ζ ℓ n) := by
+    Denotes E k (.const pos #[]) (.const ηOp ![] : Expr ζ ℓ n) := by
   rw [Fin.emptyFun ![] (⟦![] ·⟧)]
   exact Denotes.const rfl hη nofun
 
 theorem Denotes.op₁ (hη : ζ.lookup pos = some ⟨.const kind 0, ηOp⟩)
     {fe : FExpr} {e : Expr ζ ℓ n} :
-    Denotes E.as k fe e →
-    Denotes E.as k (FExpr.op₁ pos fe) (Expr.op₁ ηOp e) :=
+    Denotes E k fe e →
+    Denotes E k (FExpr.op₁ pos fe) (Expr.op₁ ηOp e) :=
   fun h => .app (Denotes.const₀ hη) h
 
 theorem Denotes.op₂ (hη : ζ.lookup pos = some ⟨.const kind 0, ηOp⟩)
     {fe₁ fe₂ : FExpr} {e₁ e₂ : Expr ζ ℓ n} :
-    Denotes E.as k fe₁ e₁ →
-    Denotes E.as k fe₂ e₂ →
-    Denotes E.as k (FExpr.op₂ pos fe₁ fe₂) (Expr.op₂ ηOp e₁ e₂) :=
+    Denotes E k fe₁ e₁ →
+    Denotes E k fe₂ e₂ →
+    Denotes E k (FExpr.op₂ pos fe₁ fe₂) (Expr.op₂ ηOp e₁ e₂) :=
   fun h₁ h₂ => .app (.app (Denotes.const₀ hη) h₁) h₂
 
 theorem Denotes.charType {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Char.sig, ηChar⟩) :
-    Denotes E.as k (FExpr.char p) (.ind ηChar 0 ![] ![] ![] : Expr ζ ℓ n) := by
+    Denotes E k (FExpr.char p) (.ind ηChar 0 ![] ![] ![] : Expr ζ ℓ n) := by
   rw [Fin.emptyFun ![] (⟦![] ·⟧)]
   exact Denotes.ind rfl rfl rfl hη rfl nofun nofun nofun
 
@@ -702,7 +740,7 @@ theorem Denotes.charList {P : StrPos}
     (hChar : ζ.lookup P.char = some ⟨.inductive Char.sig, ηChar⟩)
     (hOfNat : ζ.lookup P.ofNat = some ⟨.const .def 0, ηOfNat⟩) :
     (cs : List Char) →
-    Denotes E.as k (FExpr.charList P cs)
+    Denotes E k (FExpr.charList P cs)
       (Expr.charList ηNat ηList ηChar ηOfNat cs : Expr ζ ℓ n)
   | [] => by
     rw [Expr.charList_nil]
@@ -724,22 +762,22 @@ theorem Denotes.strLitExpand {P : StrPos}
     (hChar : ζ.lookup P.char = some ⟨.inductive Char.sig, ηChar⟩)
     (hOfNat : ζ.lookup P.ofNat = some ⟨.const .def 0, ηOfNat⟩)
     (hOfList : ζ.lookup P.ofList = some ⟨.const .def 0, ηOfList⟩) (str : String) :
-    Denotes E.as k (FExpr.strLitExpand P str)
+    Denotes E k (FExpr.strLitExpand P str)
       (Expr.strLit ηNat ηList ηChar ηOfNat ηOfList str : Expr ζ ℓ n) :=
   Denotes.op₁ hOfList (Denotes.charList hNat hList hChar hOfNat str.toList)
 
 theorem Denotes.ofStrLit {P : StrPos} {str : String} {e : Expr ζ ℓ n} :
-    Denotes E.as k (.strLit P str) e →
-    Denotes E.as k (FExpr.strLitExpand P str) e
+    Denotes E k (.strLit P str) e →
+    Denotes E k (FExpr.strLitExpand P str) e
   | .strLit hηNat hηList hηChar hηOfNat hηOfList => .strLitExpand hηNat hηList hηChar hηOfNat hηOfList str
 
 theorem Denotes.natArrow {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩) :
-    Denotes E.as k (FExpr.natArrow p) (Expr.natToNat ηNat : Expr ζ ℓ n) :=
+    Denotes E k (FExpr.natArrow p) (Expr.natToNat ηNat : Expr ζ ℓ n) :=
   .forallE (Denotes.nat hη) (Denotes.nat hη)
 
 theorem Denotes.natArrow₂ {p : Nat}
     (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩) :
-    Denotes E.as k (FExpr.natArrow₂ p) (Expr.natToNatToNat ηNat : Expr ζ ℓ n) :=
+    Denotes E k (FExpr.natArrow₂ p) (Expr.natToNatToNat ηNat : Expr ζ ℓ n) :=
   .forallE (Denotes.nat hη) (Denotes.natArrow hη)
 
 end FExpr

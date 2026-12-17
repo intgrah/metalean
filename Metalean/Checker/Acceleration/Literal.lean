@@ -153,7 +153,7 @@ variable {ηNat ηBool ηList ηChar ηOfNat η}
     (boolLit ηBool b : Expr ζ ℓ n){σ} = boolLit ηBool b := by
   cases b <;> simp!
 
-@[simp] theorem boolLit_map (pre : ζ ⟶ ζ₂) (b : Bool) :
+@[simp] theorem boolLit_map (pre : Sigs.Prefix ζ ζ₂) (b : Bool) :
     (boolLit ηBool b : Expr ζ ℓ n).map pre = boolLit (ηBool.map pre) b := by
   cases b <;> simp! [Fin.fun_vecEmpty]
 
@@ -200,12 +200,12 @@ theorem charList_cons (c : Char) (cs : List Char) :
       charList ηNat ηList ηChar ηOfNat cs := by
   induction cs <;> simp_all!
 
-@[simp] theorem natLit_map {ζ₂ : Sigs} (pre : ζ ⟶ ζ₂) (η : Head ζ (.inductive Nat.sig))
+@[simp] theorem natLit_map {ζ₂ : Sigs} (pre : Sigs.Prefix ζ ζ₂) (η : Head ζ (.inductive Nat.sig))
     (num : Nat) :
     (natLit η num : Expr ζ ℓ n).map pre = natLit (η.map pre) num := by
   induction num <;> simp_all [Fin.fun_vecEmpty, Fin.const_fin_one]
 
-@[simp] theorem charList_map {ζ₂ : Sigs} (pre : ζ ⟶ ζ₂)
+@[simp] theorem charList_map {ζ₂ : Sigs} (pre : Sigs.Prefix ζ ζ₂)
     (ηNat : Head ζ (.inductive Nat.sig)) (ηList : Head ζ (.inductive List.sig))
     (ηChar : Head ζ (.inductive Char.sig)) (ηOfNat : Head ζ (.const .def 0))
     (cs : List Char) :

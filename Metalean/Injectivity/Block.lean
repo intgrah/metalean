@@ -13,16 +13,14 @@ import Metalean.Typing.Map
 
 namespace Metalean
 
-open CategoryTheory
-
 variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {ℓ n : Nat} {Δ : Ctx ζ ℓ 0 n}
   {ι : IndSig}
 
-def Interprets (Δ : Ctx ζ ℓ 0 n) (pre : E₀.as ⟶ E.as) : Prop :=
+def Interprets (Δ : Ctx ζ ℓ 0 n) (pre : Env.Prefix E₀ E) : Prop :=
   ∀ {m} {Γ : Ctx ζ₀ ℓ 0 m} {a b A : Expr ζ₀ ℓ m}, E₀[Γ] ⊢ a ≡ b : A →
     Judgment E Δ (Γ.map pre.sigs) (a.map pre.sigs) (b.map pre.sigs) (A.map pre.sigs)
 
-theorem Interprets.context {pre : E₀.as ⟶ E.as} (j : Interprets Δ pre)
+theorem Interprets.context {pre : Env.Prefix E₀ E} (j : Interprets Δ pre)
     {m} {Γ : Ctx ζ₀ ℓ 0 m} (h : E₀[Γ] ⊢ ok) :
     Context E Δ (Γ.map pre.sigs) :=
   Tele.Forall.map _ (fun _ _ ⟨u, ht⟩ => ⟨u, j ht⟩) h
@@ -42,7 +40,7 @@ structure Block (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (I : Inductive ζ ι) : Prop 
     let Θ := (I.params ++ C.ordinaryTeleAux f.val f.isLt.le){ls}
     Context E Δ Θ ∧ Judgment E Δ Θ F.type{ls} F.type{ls} (.sort F.level{ls})
 
-theorem Block.ofMap {I : Inductive ζ₀ ι} {pre : E₀.as ⟶ E.as}
+theorem Block.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
     (j : Interprets Δ pre) (h : InductiveWF E₀ I) : Block E Δ (I.map pre.sigs) := by
   have hp : E₀[I.params] ⊢ ok := by simpa using h.params.appendCtxWF .nil
   constructor

@@ -30,9 +30,9 @@ def raw : FInductive where
   level := .succ (.param 0)
   ctors := #[#[nil, cons]]
 
-variable {E : Σ ζ, Env ζ}
+variable {ζ : Sigs} {E : Env ζ}
 
-theorem denotes_nil : FCtor.Denotes E nil (List.nilDecl (ζ := E.1)) where
+theorem denotes_nil : FCtor.Denotes E nil (List.nilDecl (ζ := ζ)) where
   ordinarySize := rfl
   ordinary f := f.elim0
   recursiveSize := rfl
@@ -40,7 +40,7 @@ theorem denotes_nil : FCtor.Denotes E nil (List.nilDecl (ζ := E.1)) where
   targetSize := rfl
   targetIndices f := f.elim0
 
-theorem denotes_cons : FCtor.Denotes E cons (List.consDecl (ζ := E.1)) where
+theorem denotes_cons : FCtor.Denotes E cons (List.consDecl (ζ := ζ)) where
   ordinarySize := rfl
   ordinary := fun ⟨0, _⟩ => ⟨.fvar (by simp), ⟨_, .succ (.param (by decide)), rfl⟩⟩
   recursiveSize := rfl
@@ -48,7 +48,7 @@ theorem denotes_cons : FCtor.Denotes E cons (List.consDecl (ζ := E.1)) where
   targetSize := rfl
   targetIndices f := f.elim0
 
-theorem denotes : FInductive.Denotes E raw (List.block (ζ := E.1)) where
+theorem denotes : FInductive.Denotes E raw (List.block (ζ := ζ)) where
   params := FCtx.Denotes.nil.snoc (.sort (.succ (.param (by decide))))
   indicesSize := rfl
   indices := fun ⟨0, _⟩ => .nil
@@ -80,9 +80,9 @@ theorem FExpr.Denotes.listChar {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {P : Str
     {ηList : Head ζ (.inductive List.sig)} {ηChar : Head ζ (.inductive Char.sig)}
     (hList : ζ.lookup P.list = some ⟨.inductive List.sig, ηList⟩)
     (hChar : ζ.lookup P.char = some ⟨.inductive Char.sig, ηChar⟩) :
-    FExpr.Denotes E.as k (FExpr.listChar P)
+    FExpr.Denotes E k (FExpr.listChar P)
       (Expr.list ηList .zero (Expr.char ηChar) : Expr ζ ℓ n) := by
-  have h : FExpr.Denotes E.as k (FExpr.listChar P)
+  have h : FExpr.Denotes E k (FExpr.listChar P)
       (.ind ηList 0 (⟦![RawLevel.zero] ·⟧) ![Expr.char ηChar] ![] : Expr ζ ℓ n) := by
     refine FExpr.Denotes.ind rfl rfl rfl hList rfl ?_ ?_ nofun
     · intro i

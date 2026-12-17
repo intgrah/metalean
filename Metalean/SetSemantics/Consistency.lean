@@ -30,7 +30,7 @@ noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
     hblock
   let model (ls) : StrongInductiveModel.{u} pre I ls :=
     ⟨m.interp, hE, hblock, m.soundness (m.separates hE)⟩
-  let step : pre.as ⟶ (pre.snoc (.inductive I)).as := .step .refl
+  let step : Env.Prefix pre (pre.snoc (.inductive I)) := .step .refl
   exact m.snoc (fun ls => (model ls).meaning) (.inductive fun ls =>
     .intro step (model ls) (fun _ _ => rfl) rfl rfl)
 
@@ -38,7 +38,7 @@ inductive IsAxiom : {ζ : Sigs} → {sig : Sig} → Entry ζ sig → Prop
   | intro {ζ : Sigs} {ℓ : Nat} (t : Expr ζ ℓ 0) : IsAxiom (.axiom t)
 
 noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
-    (pre : E₁.as ⟶ E₂.as)
+    (pre : Env.Prefix E₁ E₂)
     (h : pre.Forall fun entry => ¬ IsAxiom entry) (hE : EnvWF E₂)
     (m : Model E₁) :
     Model E₂ := by
@@ -171,7 +171,7 @@ end ClassicalEnv
 
 open ClassicalEnv in
 noncomputable def Env.Model.classical : Model.{u} ClassicalEnv.E :=
-  let pre : Env.nil.as ⟶ env₄.as := Prefix.refl.step.step.step.step
+  let pre : Env.Prefix Env.nil env₄ := Prefix.refl.step.step.step.step
   have hfree : pre.Forall fun entry => ¬ IsAxiom entry := by
     (repeat constructor) <;> nofun
   let m₄ : Model.{u} env₄ := Model.nil.extend pre hfree wf₄
@@ -185,7 +185,7 @@ noncomputable def Env.Model.classical : Model.{u} ClassicalEnv.E :=
     (classicalChoice_valid m₆ (by simp! [Env.get, Entry.block]))
 
 def Con : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ (pre : ClassicalEnv.E.as ⟶ E.as),
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ (pre : Env.Prefix ClassicalEnv.E E),
     (pre.Forall fun entry => ¬ IsAxiom entry) → EnvWF E → E.Con
 
 theorem consistency : Con := by

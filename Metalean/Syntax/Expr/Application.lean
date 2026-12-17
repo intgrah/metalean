@@ -5,13 +5,11 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Expr.Functor
+public import Metalean.Syntax.Expr
 
 @[expose] public section
 
 namespace Metalean.Expr
-
-open CategoryTheory
 
 variable {ζ ζ₁ ζ₂ : Sigs} {ℓ ℓ' n m k : Nat}
 
@@ -45,7 +43,7 @@ theorem apps_hom (f : Expr ζ₁ ℓ n → Expr ζ₂ ℓ' m)
   | zero => rfl
   | succ k ih => rw [apps_last, apps_last, h, ih]
 
-@[simp] theorem map_apps (pre : ζ₁ ⟶ ζ₂)
+@[simp] theorem map_apps (pre : Sigs.Prefix ζ₁ ζ₂)
     (η : Expr ζ₁ ℓ n) (args : Fin k → Expr ζ₁ ℓ n) :
     (η.apps args).map pre =
       (η.map pre).apps fun i => (args i).map pre :=

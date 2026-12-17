@@ -186,21 +186,21 @@ end EqWhenTyped
 
 end
 
-theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
-    {e₁ e₂ : Expr E.1 ℓ n} :
-    EnvWF E.2 →
+theorem FExpr.Denotes.coherent {k n : Nat} {fe : FExpr}
+    {e₁ e₂ : Expr ζ ℓ n} :
+    EnvWF E →
     FExpr.Denotes E k fe e₁ →
     FExpr.Denotes E k fe e₂ →
-    ∀ {m : Nat} {Δ : Ctx E.1 ℓ 0 m} {σ₁ σ₂ : Subst E.1 ℓ n m} {t₁ t₂ : Expr E.1 ℓ m},
-    E.2[Δ] ⊢ ok →
-    SubstRel E.2 Δ σ₁ σ₂ →
-    E.2[Δ] ⊢ e₁.subst σ₁ : t₁ →
-    E.2[Δ] ⊢ e₂.subst σ₂ : t₂ →
-    E.2[Δ] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t₁ := by
+    ∀ {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ₁ σ₂ : Subst ζ ℓ n m} {t₁ t₂ : Expr ζ ℓ m},
+    E[Δ] ⊢ ok →
+    SubstRel E Δ σ₁ σ₂ →
+    E[Δ] ⊢ e₁.subst σ₁ : t₁ →
+    E[Δ] ⊢ e₂.subst σ₂ : t₂ →
+    E[Δ] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t₁ := by
   intro hE h₁ h₂ m Δ σ₁ σ₂ t₁ t₂ hΔ hσ he₁ he₂
   induction h₁ generalizing m Δ t₁ t₂ with
   | @bvar n k i j hi hj =>
-    have @FExpr.Denotes.bvar _ _ _ _ i₂ _ hi₂ hj₂ := h₂
+    have @FExpr.Denotes.bvar _ _ _ _ _ i₂ _ hi₂ hj₂ := h₂
     obtain rfl : i = i₂ := by omega
     simp only [Expr.subst] at he₁ ⊢
     rcases hσ ⟨i, by omega⟩ with heq | ⟨_, hT⟩
@@ -225,7 +225,7 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     have .lam ht₂d hb₂d := h₂
     have ⟨_, ht₁@⟨_, ht₁'⟩, hb₁', hchain₁⟩ := he₁.lam_inv
     have ⟨_, ⟨_, ht₂'⟩, hb₂', _⟩ := he₂.lam_inv
-    have hd : E.2[Δ] ⊢ _ ≡ _ typ := .ofDefEq (iht ht₂d hΔ hσ ht₁' ht₂')
+    have hd : E[Δ] ⊢ _ ≡ _ typ := .ofDefEq (iht ht₂d hΔ hσ ht₁' ht₂')
     have hb₂'' := Defeq.snocConvTy hd.symm hb₂'
     have hb := ihb hb₂d (hΔ.snoc ht₁) (hσ.lift _) hb₁' hb₂''
     exact hchain₁.symm.conv (hd.lam_congr hb)
@@ -235,11 +235,11 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
     have hinv₂ := he₂.forallE_inv
     have ⟨_, ht₁'⟩ := hinv₁.1
     have ⟨_, ht₂'⟩ := hinv₂.1
-    have hd : E.2[Δ] ⊢ _ ≡ _ typ := .ofDefEq (iht ht₂d hΔ hσ ht₁' ht₂')
+    have hd : E[Δ] ⊢ _ ≡ _ typ := .ofDefEq (iht ht₂d hΔ hσ ht₁' ht₂')
     have ⟨_, hc₁⟩ := hinv₁.2
     have ⟨_, hc₂⟩ := hinv₂.2
     have hc₂' := Defeq.snocConvTy hd.symm hc₂
-    have hcod : E.2[Δ.snoc _] ⊢ _ ≡ _ typ :=
+    have hcod : E[Δ.snoc _] ⊢ _ ≡ _ typ :=
       .ofDefEq (ihb hb₂d (hΔ.snoc hinv₁.1) (hσ.lift _) hc₁ hc₂')
     have ⟨_, hpi⟩ := (hd.forallE_congr hcod).sort_uniq hE hΔ
     exact Defeq.retype hE hΔ hpi he₁
@@ -264,22 +264,22 @@ theorem FExpr.Denotes.coherent {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
   | _ =>
     cases h₂
     align_denotations
-    refine (show EqWhenTyped E.2 Δ _ _ from ?_) he₁ he₂
+    refine (show EqWhenTyped E Δ _ _ from ?_) he₁ he₂
     simp only [Expr.subst]
     apply_assumption only [EqWhenTyped.app hE hΔ, EqWhenTyped.ind hE hΔ, EqWhenTyped.ctor hE hΔ,
       EqWhenTyped.recr hE hΔ, EqWhenTyped.quot hE hΔ, EqWhenTyped.quotMk hE hΔ,
       EqWhenTyped.quotLift hE hΔ, EqWhenTyped.quotInd hE hΔ] <;>
       unfold EqWhenTyped <;> intros <;> apply_assumption only [*] <;> solve_by_elim
 
-theorem FExpr.Denotes.defeq {E : Σ ζ, Env ζ} {k n : Nat} {fe : FExpr}
-    {e₁ e₂ t₁ t₂ : Expr E.1 ℓ n} {Γ : Ctx E.1 ℓ 0 n} :
-    EnvWF E.2 →
-    E.2[Γ] ⊢ ok →
+theorem FExpr.Denotes.defeq {k n : Nat} {fe : FExpr}
+    {e₁ e₂ t₁ t₂ : Expr ζ ℓ n} {Γ : Ctx ζ ℓ 0 n} :
+    EnvWF E →
+    E[Γ] ⊢ ok →
     FExpr.Denotes E k fe e₁ →
     FExpr.Denotes E k fe e₂ →
-    E.2[Γ] ⊢ e₁ : t₁ →
-    E.2[Γ] ⊢ e₂ : t₂ →
-    E.2[Γ] ⊢ e₁ ≡ e₂ : t₁ := by
+    E[Γ] ⊢ e₁ : t₁ →
+    E[Γ] ⊢ e₂ : t₂ →
+    E[Γ] ⊢ e₁ ≡ e₂ : t₁ := by
   intro hE hΓ h₁ h₂ he₁ he₂
   have h := h₁.coherent hE h₂ (σ₁ := Subst.id) (σ₂ := Subst.id) hΓ (fun _ => .inl rfl)
     (by simpa using he₁) (by simpa using he₂)

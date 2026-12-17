@@ -16,7 +16,7 @@ public import Metalean.Syntax.Substitution
 
 namespace Metalean.Checker.Fast
 
-variable {E : Σ ζ, Env ζ} {ℓ n : Nat}
+variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat}
 
 abbrev minorIndex (ι : IndSig) (t : Fin ι.nsorts) (c : Fin (ι.nctors t)) : Fin (Fin.sum ι.nctors) :=
   Fin.encodeSigma ι.nctors ⟨t, c⟩
@@ -25,7 +25,7 @@ def FExpr.motiveResult (motive : FExpr) (is : Array FExpr) (maj : FExpr) : FExpr
   .app (motive.apps is) maj
 
 theorem FExpr.Denotes.motiveResult {n k : Nat} {fmotive fmaj : FExpr} {is : Array FExpr}
-    {motive maj : Expr E.1 ℓ n} {is' : Fin k → Expr E.1 ℓ n} :
+    {motive maj : Expr ζ ℓ n} {is' : Fin k → Expr ζ ℓ n} :
     FExpr.Denotes E 0 fmotive motive →
     ArgsDenote E is is' →
     FExpr.Denotes E 0 fmaj maj →
@@ -166,8 +166,8 @@ end Projection
 
 section Lemmas
 
-variable {ι : IndSig} {fI : FInductive} {I : Inductive E.1 ι} {us : Array FLevel}
-  {ls' : Fin ι.nlevels → RawLevel ℓ} {n : Nat} {ps : Array FExpr} {ps' : Fin ι.nparams → Expr E.1 ℓ n}
+variable {ι : IndSig} {fI : FInductive} {I : Inductive ζ ι} {us : Array FLevel}
+  {ls' : Fin ι.nlevels → RawLevel ℓ} {n : Nat} {ps : Array FExpr} {ps' : Fin ι.nparams → Expr ζ ℓ n}
 
 namespace FInductive.Denotes
 
@@ -195,7 +195,7 @@ theorem levelInst (hus : us.size = ι.nlevels) :
 end FInductive.Denotes
 
 theorem FRecField.Denotes.teleSize {nfields arity : Nat} {target : Fin ι.nsorts} {ffd : FRecField}
-    {fd : RecField E.1 ι nfields arity target} :
+    {fd : RecField ζ ι nfields arity target} :
     FRecField.Denotes E ffd fd →
     ffd.tele.size = arity := by
   intro hfd
@@ -215,7 +215,7 @@ theorem FInductive.Denotes.paramType (p : Fin ι.nparams) :
 
 include hus' hps in
 theorem FInductive.Denotes.indexType (s : Fin ι.nsorts) {is : Array FExpr}
-    {is' : Fin (ι.nindices s) → Expr E.1 ℓ n} (his : ArgsDenote E is is')
+    {is' : Fin (ι.nindices s) → Expr ζ ℓ n} (his : ArgsDenote E is is')
     (i : Fin (ι.nindices s)) :
     FExpr.Denotes E 0
       (fI.indexType us ps (s.cast hI.indicesSize.symm) is (i.cast (hI.indicesRow s).symm))
@@ -228,8 +228,8 @@ theorem FInductive.Denotes.indexType (s : Fin ι.nsorts) {is : Array FExpr}
   exact (h.instL hus hus').instFVars (hps.append (his.extract i.val (by omega)))
 
 include hus' hps in
-theorem FInductive.Denotes.motiveTele {pos : Nat} {η : Head E.1 (.inductive ι)}
-    (hη : E.1.lookup pos = some ⟨.inductive ι, η⟩) (s : Fin ι.nsorts) :
+theorem FInductive.Denotes.motiveTele {pos : Nat} {η : Head ζ (.inductive ι)}
+    (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) (s : Fin ι.nsorts) :
     FCtx.Denotes E (fI.motiveTele pos us ps n (s.cast hI.indicesSize.symm))
       (I.motiveTele η (⟦ls' ·⟧) ps' s) := by
   refine .snoc ((hI.indices s).instTele hus hus' hps) ?_
@@ -238,8 +238,8 @@ theorem FInductive.Denotes.motiveTele {pos : Nat} {η : Head E.1 (.inductive ι)
     fun i => by simpa using .fvar (by omega)
 
 include hus' hps in
-theorem FInductive.Denotes.motiveType {pos : Nat} {η : Head E.1 (.inductive ι)}
-    (hη : E.1.lookup pos = some ⟨.inductive ι, η⟩) (s : Fin ι.nsorts) {fl : FLevel}
+theorem FInductive.Denotes.motiveType {pos : Nat} {η : Head ζ (.inductive ι)}
+    (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) (s : Fin ι.nsorts) {fl : FLevel}
     {l : RawLevel ℓ} (hl : FLevel.Denotes fl l) :
     FExpr.Denotes E 0 (fI.motiveType pos us ps n (s.cast hI.indicesSize.symm) fl)
       (I.motiveType η (⟦ls' ·⟧) ps' ⟦l⟧ s) :=
@@ -247,9 +247,9 @@ theorem FInductive.Denotes.motiveType {pos : Nat} {η : Head E.1 (.inductive ι)
 
 section Ctor
 
-variable {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fctor : FCtor} {ctor : Ctor E.1 ι s (ι.ctors s c)}
+variable {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fctor : FCtor} {ctor : Ctor ζ ι s (ι.ctors s c)}
   (hc : FCtor.Denotes E fctor ctor) {fds : Array FExpr}
-  {fds' : Fin (ι.ctors s c).nfields → Expr E.1 ℓ n} (hfds : ArgsDenote E fds fds')
+  {fds' : Fin (ι.ctors s c).nfields → Expr ζ ℓ n} (hfds : ArgsDenote E fds fds')
 
 include hus' hps hfds in
 theorem FCtor.Denotes.ordinaryFieldExpr (f : Fin (ι.ctors s c).nfields) :
@@ -266,8 +266,8 @@ theorem FCtor.Denotes.instTargetIndices :
     exact ((hc.targetIndices i).instL hus hus').instFVars (hps.append hfds)
 
 include hc hus' hps hfds in
-theorem FCtor.Denotes.result {pos : Nat} {η : Head E.1 (.inductive ι)}
-    (hη : E.1.lookup pos = some ⟨.inductive ι, η⟩) :
+theorem FCtor.Denotes.result {pos : Nat} {η : Head ζ (.inductive ι)}
+    (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) :
     FExpr.Denotes E 0 (.ind pos s us ps (fctor.instTargetIndices us ps fds))
       (.ind η s (⟦ls' ·⟧) ps' (ctor.targetIndex (⟦ls' ·⟧) ps' fds')) :=
   have hi := hc.instTargetIndices hus hus' hps hfds
@@ -278,8 +278,8 @@ end Ctor
 section RecField
 
 variable {nfields arity : Nat} {target : Fin ι.nsorts} {ffd : FRecField}
-  {fd : RecField E.1 ι nfields arity target} (hfd : FRecField.Denotes E ffd fd)
-  {args : Array FExpr} {σ : Subst E.1 ℓ (ι.nparams + nfields) n} (hargs : ArgsDenote E args σ)
+  {fd : RecField ζ ι nfields arity target} (hfd : FRecField.Denotes E ffd fd)
+  {args : Array FExpr} {σ : Subst ζ ℓ (ι.nparams + nfields) n} (hargs : ArgsDenote E args σ)
 
 include hfd hus' hargs in
 theorem FRecField.Denotes.instIndices :
@@ -290,15 +290,15 @@ theorem FRecField.Denotes.instIndices :
     exact ((hfd.indices i).instL hus hus').instFVars (hargs.liftN arity)
 
 include hfd in
-theorem FRecField.Denotes.applyBound {fr : FExpr} {r : Expr E.1 ℓ n}
+theorem FRecField.Denotes.applyBound {fr : FExpr} {r : Expr ζ ℓ n}
     (hr : FExpr.Denotes E 0 fr r) :
     FExpr.Denotes E 0 (fr.apps (FExpr.fvars n ffd.tele.size)) (r.applyBound arity) := by
   rw [hfd.teleSize, Expr.applyBound_eq_apps]
   exact (hr.wkN arity).apps (by simp) fun i => by simpa using .fvar (by omega)
 
 include hfd hus' hps hargs in
-theorem FRecField.Denotes.instType {pos : Nat} {η : Head E.1 (.inductive ι)}
-    (hη : E.1.lookup pos = some ⟨.inductive ι, η⟩) :
+theorem FRecField.Denotes.instType {pos : Nat} {η : Head ζ (.inductive ι)}
+    (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) :
     FExpr.Denotes E 0 (ffd.instType pos target.val us ps args n)
       (fd.instantiatedType η (⟦ls' ·⟧) ps' σ) :=
   have hi := hfd.instIndices hus hus' hargs
@@ -306,8 +306,8 @@ theorem FRecField.Denotes.instType {pos : Nat} {η : Head E.1 (.inductive ι)}
     (.ind hus hps.size hi.size hη rfl hus' (hps.wkN arity).denotes hi.denotes)
 
 include hfd hus' hargs in
-theorem FRecField.Denotes.ihType {fmotive fr : FExpr} {ms' : Fin ι.nsorts → Expr E.1 ℓ n}
-    {r : Expr E.1 ℓ n} (hmotive : FExpr.Denotes E 0 fmotive (ms' target))
+theorem FRecField.Denotes.ihType {fmotive fr : FExpr} {ms' : Fin ι.nsorts → Expr ζ ℓ n}
+    {r : Expr ζ ℓ n} (hmotive : FExpr.Denotes E 0 fmotive (ms' target))
     (hr : FExpr.Denotes E 0 fr r) :
     FExpr.Denotes E 0 (ffd.ihType us args n fmotive fr)
       (fd.ihType (⟦ls' ·⟧) ms' σ r) :=
@@ -315,15 +315,15 @@ theorem FRecField.Denotes.ihType {fmotive fr : FExpr} {ms' : Fin ι.nsorts → E
     ((hmotive.wkN arity).motiveResult (hfd.instIndices hus hus' hargs) (hfd.applyBound hr))
 
 include hfd hus' hps hargs in
-theorem FRecField.Denotes.iotaIH {pos : Nat} {η : Head E.1 (.inductive ι)}
-    (hη : E.1.lookup pos = some ⟨.inductive ι, η⟩) {fl : FLevel} {l : RawLevel ℓ}
-    (hl : FLevel.Denotes fl l) {ms mins : Array FExpr} {ms' : Fin ι.nsorts → Expr E.1 ℓ n}
+theorem FRecField.Denotes.iotaIH {pos : Nat} {η : Head ζ (.inductive ι)}
+    (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) {fl : FLevel} {l : RawLevel ℓ}
+    (hl : FLevel.Denotes fl l) {ms mins : Array FExpr} {ms' : Fin ι.nsorts → Expr ζ ℓ n}
     (hms : ArgsDenote E ms ms')
-    {mins' : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr E.1 ℓ n}
+    {mins' : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
     (hmins : mins.size = Fin.sum ι.nctors)
     (hmins' : ∀ t c, FExpr.Denotes E 0
       (mins[(minorIndex ι t c).val]'(hmins.symm ▸ (minorIndex ι t c).isLt)) (mins' t c))
-    {fr : FExpr} {r : Expr E.1 ℓ n} (hr : FExpr.Denotes E 0 fr r) :
+    {fr : FExpr} {r : Expr ζ ℓ n} (hr : FExpr.Denotes E 0 fr r) :
     FExpr.Denotes E 0 (ffd.iotaIH pos target.val us ps args n fl ms mins fr)
       (fd.iotaIH η (⟦ls' ·⟧) ⟦l⟧ ps' ms' mins' σ r) :=
   have hi := hfd.instIndices hus hus' hargs
@@ -336,13 +336,13 @@ end RecField
 
 section CtorField
 
-variable {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fctor : FCtor} {ctor : Ctor E.1 ι s (ι.ctors s c)}
+variable {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fctor : FCtor} {ctor : Ctor ζ ι s (ι.ctors s c)}
   (hc : FCtor.Denotes E fctor ctor) {fds : Array FExpr}
-  {fds' : Fin (ι.ctors s c).nfields → Expr E.1 ℓ n} (hfds : ArgsDenote E fds fds')
+  {fds' : Fin (ι.ctors s c).nfields → Expr ζ ℓ n} (hfds : ArgsDenote E fds fds')
 
 include hc hus' hps hfds in
-theorem FCtor.Denotes.recursiveFieldExpr {pos : Nat} {η : Head E.1 (.inductive ι)}
-    (hη : E.1.lookup pos = some ⟨.inductive ι, η⟩) (r : Fin (ι.ctors s c).nrecFields) :
+theorem FCtor.Denotes.recursiveFieldExpr {pos : Nat} {η : Head ζ (.inductive ι)}
+    (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) (r : Fin (ι.ctors s c).nrecFields) :
     FExpr.Denotes E 0
       (fctor.recursiveFieldExpr pos us ps fds n ((ι.ctors s c).recursiveTarget r).val
         (r.cast hc.recursiveSize.symm))
@@ -354,10 +354,10 @@ end CtorField
 section CtorTele
 
 variable {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fctor : FCtor}
-  (hc : FCtor.Denotes E fctor (I.ctors s c)) {pos : Nat} {η : Head E.1 (.inductive ι)}
-  (hη : E.1.lookup pos = some ⟨.inductive ι, η⟩) {target : Fin fctor.recursive.size → Nat}
+  (hc : FCtor.Denotes E fctor (I.ctors s c)) {pos : Nat} {η : Head ζ (.inductive ι)}
+  (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) {target : Fin fctor.recursive.size → Nat}
   (htarget : ∀ fr, target fr = ((ι.ctors s c).recursiveTarget (fr.cast hc.recursiveSize)).val)
-  {ms : Array FExpr} {ms' : Fin ι.nsorts → Expr E.1 ℓ n} (hms : ArgsDenote E ms ms')
+  {ms : Array FExpr} {ms' : Fin ι.nsorts → Expr ζ ℓ n} (hms : ArgsDenote E ms ms')
 
 include hc hus' hps in
 theorem FCtor.Denotes.ordinaryTys :
@@ -422,14 +422,14 @@ theorem FCtor.Denotes.caseFnType {fmotive : Fin fctor.recursive.size → FExpr}
 
 include hc hus' hps hη htarget hms in
 theorem FCtor.Denotes.iotaRhs {fl : FLevel} {l : RawLevel ℓ} (hl : FLevel.Denotes fl l)
-    {mins : Array FExpr} {mins' : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr E.1 ℓ n}
+    {mins : Array FExpr} {mins' : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
     (hmins : mins.size = Fin.sum ι.nctors)
     (hmins' : ∀ t c, FExpr.Denotes E 0
       (mins[(minorIndex ι t c).val]'(hmins.symm ▸ (minorIndex ι t c).isLt)) (mins' t c))
     {fminor : FExpr} (hminor : FExpr.Denotes E 0 fminor (mins' s c))
-    {fds : Array FExpr} {fds' : Fin (ι.ctors s c).nfields → Expr E.1 ℓ n}
+    {fds : Array FExpr} {fds' : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
     (hfds : ArgsDenote E fds fds') {recFds : Array FExpr}
-    {recFds' : Fin (ι.ctors s c).nrecFields → Expr E.1 ℓ n}
+    {recFds' : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
     (hrecFds : ArgsDenote E recFds recFds') :
     FExpr.Denotes E 0
       (fctor.iotaRhs pos us ps fds n target fl ms mins fminor recFds
@@ -451,9 +451,9 @@ def FCtor.ordinaryTemplates (fctor : FCtor) (f : Nat) : FCtx :=
 
 theorem FCtor.Denotes.ordinaryTele {ζ : Sigs} {E : Env ζ} {ι : IndSig} {s : Fin ι.nsorts}
     {c : Fin (ι.nctors s)} {fctor : FCtor} {ctor : Ctor ζ ι s (ι.ctors s c)}
-    (hc : FCtor.Denotes ⟨ζ, E⟩ fctor ctor)
+    (hc : FCtor.Denotes E fctor ctor)
     (f : Nat) (hf : f ≤ (ι.ctors s c).nfields) :
-    FCtx.Denotes ⟨ζ, E⟩ (fctor.ordinaryTemplates f) (ctor.ordinaryTeleAux f hf) := by
+    FCtx.Denotes E (fctor.ordinaryTemplates f) (ctor.ordinaryTeleAux f hf) := by
   induction f with
   | zero =>
     have : fctor.ordinaryTemplates 0 = #[] := by simp [FCtor.ordinaryTemplates]
@@ -495,7 +495,7 @@ theorem FInductive.Denotes.largeElim (h : fB.largeElim = true) :
       hu', he] using h
 
 def RecAllowedSpec (ℓ : Nat) {ι : IndSig} (fI : FBlock ι) (l : FLevel) : Prop :=
-  ∀ {E : Σ ζ, Env ζ} {I : Inductive E.1 ι} {l' : RawLevel ℓ},
+  ∀ {ζ : Sigs} {E : Env ζ} {I : Inductive ζ ι} {l' : RawLevel ℓ},
   FInductive.Denotes E fI I →
   FLevel.Denotes l l' →
   I.RecAllowed ⟦l'⟧
@@ -531,9 +531,9 @@ end Elim
 
 section ProjectionLemmas
 
-variable {pos : Nat} {η : Head E.1 (.inductive ι)} (hη : E.1.lookup pos = some ⟨.inductive ι, η⟩)
-  {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (hstruct : (E.2.get η).block.IsStructure s c)
-  {fe : FExpr} {e : Expr E.1 ℓ n} (he : FExpr.Denotes E 0 fe e)
+variable {pos : Nat} {η : Head ζ (.inductive ι)} (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩)
+  {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (hstruct : (E.get η).block.IsStructure s c)
+  {fe : FExpr} {e : Expr ζ ℓ n} (he : FExpr.Denotes E 0 fe e)
 
 include hη he in
 theorem FExpr.Denotes.projFields {k : Nat} (hk : k = (ι.ctors s c).nfields) :
@@ -545,7 +545,7 @@ theorem FExpr.Denotes.projFields {k : Nat} (hk : k = (ι.ctors s c).nfields) :
 
 include hus' hps hη he in
 theorem FCtor.Denotes.projType {fctor : FCtor}
-    (hc : FCtor.Denotes E fctor ((E.2.get η).block.ctors s c)) (f : Fin (ι.ctors s c).nfields) :
+    (hc : FCtor.Denotes E fctor ((E.get η).block.ctors s c)) (f : Fin (ι.ctors s c).nfields) :
     FExpr.Denotes E 0 (fctor.projType pos s.val us ps (f.cast hc.ordinarySize.symm) fe)
       (hstruct.projType η (⟦ls' ·⟧) ps' f e) := by
   rw [Inductive.IsStructure.projType_eq]
@@ -554,7 +554,7 @@ theorem FCtor.Denotes.projType {fctor : FCtor}
 
 include hus' hps hη he in
 theorem FCtor.Denotes.rebuildTerm {fctor : FCtor}
-    (hc : FCtor.Denotes E fctor ((E.2.get η).block.ctors s c)) :
+    (hc : FCtor.Denotes E fctor ((E.get η).block.ctors s c)) :
     FExpr.Denotes E 0 (fctor.rebuildTerm pos s.val us ps fe)
       (hstruct.rebuildTerm η (⟦ls' ·⟧) ps' e) := by
   have hc0 : c.val = 0 := by

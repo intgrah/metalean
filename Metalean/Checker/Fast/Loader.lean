@@ -78,7 +78,7 @@ theorem FEnv.denotes_push {F : FEnv} {fe : FEntry}
     (∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E) →
     ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes (F.push fe) E
   | ⟨_, E, hE, hF⟩ =>
-    have ⟨_, hden₀⟩ := hex (E := ⟨_, E⟩) hF
+    have ⟨_, hden₀⟩ := hex hF
     have ⟨entry, hden, hwf'⟩ := hwf hF hE hden₀
     ⟨_, E.snoc entry, hE.snoc hwf', .snoc hF hden⟩
 

@@ -39,15 +39,15 @@ theorem FExpr.NoProj.instFVars {args : Array FExpr} (hargs : ∀ a ∈ args, a.N
     | some a => simpa [hi] using hargs a (Array.mem_of_getElem? hi)
   | _ => contradiction
 
-theorem FExpr.Denotes.levelFree {E : Σ ζ, Env ζ} {n k : Nat} {fe : FExpr}
-    {e : Expr E.1 0 n} (ℓ : Nat) (hl : fe.data.hasLevelParam = false) :
+theorem FExpr.Denotes.levelFree {ζ : Sigs} {E : Env ζ} {n k : Nat} {fe : FExpr}
+    {e : Expr ζ 0 n} (ℓ : Nat) (hl : fe.data.hasLevelParam = false) :
     FExpr.Denotes E k fe e →
-    FExpr.Denotes E k fe (e{fun p : Param 0 => (p.elim0 : Level ℓ)} : Expr E.1 ℓ n) := by
+    FExpr.Denotes E k fe (e{fun p : Param 0 => (p.elim0 : Level ℓ)} : Expr ζ ℓ n) := by
   intro h
   convert h.instL_skip hl (fun p : Param 0 => (p.elim0 : RawLevel ℓ)) using 2
 
-theorem FExpr.Denotes.sort_inv {E : Σ ζ, Env ζ} {ℓ n k : Nat} {l : FLevel}
-    {es : Expr E.1 ℓ n} :
+theorem FExpr.Denotes.sort_inv {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {l : FLevel}
+    {es : Expr ζ ℓ n} :
     FExpr.Denotes E k (.sort l) es →
     ∃ l' : RawLevel ℓ, FLevel.Denotes l l' ∧ es = .sort ⟦l'⟧
   | .sort hl => ⟨_, hl, rfl⟩
@@ -130,7 +130,7 @@ def checkCtx (Δ : FCtx) : EIO Failure (PLift (CtxSpec F Δ)) :=
     pure ⟨fun _ E hF hE => by
       have ⟨n, Γ₀, hS⟩ := hpre hF hE
       obtain rfl := hS.size
-      have ⟨t₀, ht₀⟩ := hwf (E := ⟨_, E⟩) hF
+      have ⟨t₀, ht₀⟩ := hwf hF
       have ⟨_, _, ht, .sort _, hty⟩ := hsort hS ht₀
       have hS' := hS.snoc ht hty
       rw [← Array.eq_push_pop_back!_of_size_ne_zero h] at hS'
@@ -224,22 +224,22 @@ theorem Schema.Spec.inst {s : Schema} (h : s.Spec F) {ζ : Sigs} {E : Env ζ}
     h.ty.noProj.instFVars hnpAs, fun ℓ n Γ => ?_⟩
   have ⟨k, Γ₀, hS⟩ := h.ctx hF hE
   obtain rfl := hS.size
-  have ⟨t₀, ht₀⟩ := h.ty.wf (E := ⟨ζ, E⟩) hF
-  have ⟨e₁, he₁⟩ := h.lhs.wf (E := ⟨ζ, E⟩) hF
-  have ⟨e₂, he₂⟩ := h.rhs.wf (E := ⟨ζ, E⟩) hF
+  have ⟨t₀, ht₀⟩ := h.ty.wf hF
+  have ⟨e₁, he₁⟩ := h.lhs.wf hF
+  have ⟨e₂, he₂⟩ := h.rhs.wf hF
   have d₀ := h.defeq hS ht₀ he₁ he₂
   let ls : Param 0 → Level ℓ := fun p => (p.elim0 : Level ℓ)
   have d₁ := d₀.instLevel ls
   have hΓ₀ := hS.ctxWF.instLevel ls
   have hch : ∀ v : Fin s.ctx.size, ∃ ea eb et : Expr ζ ℓ n,
-      FExpr.Denotes ⟨ζ, E⟩ 0 (as[v.val]'(by omega)) ea ∧
-      FExpr.Denotes ⟨ζ, E⟩ 0 (bs[v.val]'(by omega)) eb ∧
-      FExpr.Denotes ⟨ζ, E⟩ 0 ((s.ctx[v.val]'v.isLt).instFVars as) et ∧
+      FExpr.Denotes E 0 (as[v.val]'(by omega)) ea ∧
+      FExpr.Denotes E 0 (bs[v.val]'(by omega)) eb ∧
+      FExpr.Denotes E 0 ((s.ctx[v.val]'v.isLt).instFVars as) et ∧
       E[Γ] ⊢ ea ≡ eb : et :=
     fun v => (hargs v.val v.isLt).defeq Γ
   choose σ₁ σ₂ τ hσ₁ hσ₂ hτ hd using hch
-  have hA : ArgsDenote ⟨ζ, E⟩ as σ₁ := ⟨has, hσ₁⟩
-  have hB : ArgsDenote ⟨ζ, E⟩ bs σ₂ := ⟨hbs, hσ₂⟩
+  have hA : ArgsDenote E as σ₁ := ⟨has, hσ₁⟩
+  have hB : ArgsDenote E bs σ₂ := ⟨hbs, hσ₂⟩
   have hσ : E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Γ₀{ls} := fun v => by
     have hget := ((hS.ctx.get v.val v.isLt).levelFree ℓ
       (h.levelFreeCtx _ (Array.getElem_mem _))).instFVars hA
@@ -258,9 +258,9 @@ theorem Schema.Spec.closed {ty lhs rhs : FExpr} (h : Schema.Spec F ⟨#[], ty, l
   have ⟨k, Γ₀, hS⟩ := h.ctx hF hE
   obtain rfl : 0 = k := hS.size
   cases Γ₀
-  have ⟨t₀, ht₀⟩ := h.ty.wf (E := ⟨ζ, E⟩) hF
-  have ⟨e₁, he₁⟩ := h.lhs.wf (E := ⟨ζ, E⟩) hF
-  have ⟨e₂, he₂⟩ := h.rhs.wf (E := ⟨ζ, E⟩) hF
+  have ⟨t₀, ht₀⟩ := h.ty.wf hF
+  have ⟨e₁, he₁⟩ := h.lhs.wf hF
+  have ⟨e₂, he₂⟩ := h.rhs.wf hF
   have d := (h.defeq hS ht₀ he₁ he₂).instLevel (fun p : Param 0 => (p.elim0 : Level ℓ))
   exact ⟨_, _, _, (he₁.levelFree ℓ h.lhs.levelFree).wkClosed n,
     (he₂.levelFree ℓ h.rhs.levelFree).wkClosed n, (ht₀.levelFree ℓ h.ty.levelFree).wkClosed n,

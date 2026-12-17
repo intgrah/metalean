@@ -13,8 +13,6 @@ import Mathlib.Tactic.MkIffOfInductiveProp
 
 namespace Metalean
 
-open CategoryTheory
-
 variable {ζ ζ₁ ζ₂ : Sigs} {ℓ ℓ' : Nat}
   {ι : IndSig} {I : Inductive ζ ι} {s : Fin ι.nsorts}
   {u : Level ℓ} {ν : Param ℓ → Nat}
@@ -86,17 +84,17 @@ theorem RecAllowed.instL (h : I.RecAllowed u)
   · exact .inl h
   · exact .inr rfl
 
-@[simp] theorem subsingleton_map (I : Inductive ζ₁ ι) (pre : ζ₁ ⟶ ζ₂) :
+@[simp] theorem subsingleton_map (I : Inductive ζ₁ ι) (pre : Sigs.Prefix ζ₁ ζ₂) :
     (I.map pre).Subsingleton ↔ I.Subsingleton := by
   simp [subsingleton_iff, Inductive.map, Ctor.map, Field.map]
 
-@[simp] theorem largeElim_map (I : Inductive ζ₁ ι) (pre : ζ₁ ⟶ ζ₂) :
+@[simp] theorem largeElim_map (I : Inductive ζ₁ ι) (pre : Sigs.Prefix ζ₁ ζ₂) :
     (I.map pre).LargeElim ↔ I.LargeElim := by
   simp only [LargeElim, subsingleton_map]
   exact Iff.rfl
 
 @[simp] theorem recAllowed_map (I : Inductive ζ₁ ι)
-    (pre : ζ₁ ⟶ ζ₂) (l : Level ℓ) :
+    (pre : Sigs.Prefix ζ₁ ζ₂) (l : Level ℓ) :
     (I.map pre).RecAllowed l ↔ I.RecAllowed l :=
   or_congr (I.largeElim_map pre) Iff.rfl
 

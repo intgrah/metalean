@@ -21,8 +21,8 @@ structure FEq (E : Env ζ) (a b t : FExpr) : Prop where
   noProjType : t.NoProj
   defeq : ∀ ⦃ℓ n : Nat⦄ (Γ : Ctx ζ ℓ 0 n),
     ∃ ea eb et : Expr ζ ℓ n,
-      FExpr.Denotes ⟨ζ, E⟩ 0 a ea ∧ FExpr.Denotes ⟨ζ, E⟩ 0 b eb ∧
-        FExpr.Denotes ⟨ζ, E⟩ 0 t et ∧ E[Γ] ⊢ ea ≡ eb : et
+      FExpr.Denotes E 0 a ea ∧ FExpr.Denotes E 0 b eb ∧
+        FExpr.Denotes E 0 t et ∧ E[Γ] ⊢ ea ≡ eb : et
 
 abbrev LiteralInput :=
   (F : FEnv) → (ℓ : Nat) → (G : FCtx) → (e : FExpr) → Option { r : FExpr // RedSpec F ℓ G e r }

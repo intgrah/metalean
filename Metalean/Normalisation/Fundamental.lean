@@ -16,10 +16,8 @@ public section
 
 namespace Metalean.Normalisation
 
-open scoped CategoryTheory
-
 variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {ℓ n : Nat}
-  {pre : E₀.as ⟶ E.as} {Γ : Ctx ζ₀ ℓ 0 n}
+  {pre : Env.Prefix E₀ E} {Γ : Ctx ζ₀ ℓ 0 n}
   {a b A : Expr ζ₀ ℓ n}
 
 structure ValidEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a b A : Expr ζ ℓ n) : Prop where
@@ -98,9 +96,9 @@ theorem Earlier.validEq (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre
   let hd := he.map pre
   induction he with
     (clear_value hd; simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
-      ← dsimp% (Entry.constTypeNatTrans _ _).naturality_apply,
-      ← dsimp% (Entry.defValueNatTrans _).naturality_apply,
-      ← dsimp% Entry.eqHeadNatTrans.naturality_apply, ← Entry.block_map, ← Env.get_map pre,
+      ← Entry.constType_map,
+      ← Entry.defValue_map,
+      ← Entry.eqHead_map, ← Entry.block_map, ← Env.get_map pre,
       level, ctor] at *)
   | var => exact ⟨hd, .var _, .var _⟩
   | symm _ ih => exact ⟨hd, (ih hΓ).right, (ih hΓ).left⟩
@@ -178,7 +176,7 @@ theorem Earlier.validEq (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre
       (.quotMk hE hα.right (hr.rel hE hα) (ha.conv hE hα))
   | @quotLiftDF _ _ η _ v _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ iα ir iβ iff ih ia =>
     have hD := hp.formation hE h₀ (E₀.get η).eqHead
-    rw [← dsimp% Entry.eqHeadNatTrans.naturality_apply, ← Env.get_map pre] at hD
+    rw [← Entry.eqHead_map, ← Env.get_map pre] at hD
     have hα := iα hΓ
     have hr := ir hΓ
     have hβ := iβ hΓ

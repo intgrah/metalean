@@ -7,13 +7,10 @@ module
 
 public import Metalean.Data.Tele
 public import Metalean.Syntax.Expr.Application
-import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
 
 namespace Metalean
-
-open CategoryTheory MonoidalCategory
 
 variable {ζ ζ₁ ζ₂ : Sigs} {ℓ ℓ' n m p a b d k : Nat}
 
@@ -24,8 +21,6 @@ abbrev Ctx (ζ : Sigs) (ℓ : Nat) := Tele (Expr ζ ℓ)
   ⟨Tele.append⟩
 
 namespace Ctx
-
-attribute [local instance] Level.category
 
 def get {n : Nat} (v : Var n) : Ctx ζ ℓ 0 n → Expr ζ ℓ n
   | .nil => nomatch v
@@ -41,24 +36,14 @@ def substN (σ : Subst ζ ℓ m n) : (k : Nat) →
     Δ.substN σ 0 = .nil :=
   rfl
 
-@[reducible] def substFunctor (k : Nat) : @Functor Nat (Subst.category ζ ℓ) Type _ :=
-  letI := Subst.category ζ ℓ
-  { obj n := Ctx ζ ℓ n (n + k)
-    map σ := ↾substN σ k
-    map_id := by
-      intro n
-      ext Δ
-      induction Δ using Tele.addInduction with
-      | nil => rfl
-      | snoc k Δ t ih =>
-        exact congrArg₂ Tele.snoc ih ((Subst.shift k ⋙ Subst.functor ζ ℓ).map_id_apply _ t)
-    map_comp := by
-      intro m n p σ₁ σ₂
-      ext Δ
-      induction Δ using Tele.addInduction with
-      | nil => rfl
-      | snoc k Δ t ih =>
-        exact congrArg₂ Tele.snoc ih ((Subst.shift k ⋙ Subst.functor ζ ℓ).map_comp_apply σ₁ σ₂ t) }
+@[simp] theorem substN_id (Δ : Ctx ζ ℓ n (n + k)) :
+    Δ.substN Subst.id k = Δ := by
+  induction Δ using Tele.addInduction <;> simp [substN, *]
+
+@[simp] theorem substN_substN (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p)
+    (Δ : Ctx ζ ℓ m (m + k)) :
+    (Δ.substN σ₁ k).substN σ₂ k = Δ.substN (σ₁.comp σ₂) k := by
+  induction Δ using Tele.addInduction <;> simp [substN, *]
 
 inductive Lifts (σ : Subst ζ ℓ m n) :
     {a b : Nat} → Ctx ζ ℓ m a → Ctx ζ ℓ n b → Subst ζ ℓ a b → Prop where
@@ -87,18 +72,12 @@ theorem append {Θ₁ : Ctx ζ ℓ a p} {Θ₂ : Ctx ζ ℓ b d} {υ : Subst ζ 
   | snoc _ ih => exact .snoc ih
 
 theorem foldr (h : Lifts σ Δ₁ Δ₂ τ)
-    (α : letI := Subst.category ζ ℓ; Subst.functor ζ ℓ ⊗ (Subst.shift 1 ⋙ Subst.functor ζ ℓ) ⟶ Subst.functor ζ ℓ)
+    (f : {d : Nat} → Expr ζ ℓ d → Expr ζ ℓ (d + 1) → Expr ζ ℓ d)
+    (hf : ∀ {a b} (υ : Subst ζ ℓ a b) (t : Expr ζ ℓ a) (e : Expr ζ ℓ (a + 1)),
+      (f t e).subst υ = f (t.subst υ) (e.subst υ.lift))
     (e : Expr ζ ℓ a) :
-    letI := Subst.category ζ ℓ
-    (Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e Δ₁).subst σ =
-      Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) (e.subst τ) Δ₂ := by
-  let _ := Subst.category ζ ℓ
-  induction h with
-  | nil => rfl
-  | @snoc a b Δ₁ Δ₂ τ t _ ih =>
-    exact (ih (α.app a ⟨t, e⟩)).trans
-      (congrArg (fun e => Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e Δ₂)
-        (α.naturality_apply τ ⟨t, e⟩).symm)
+    (Tele.foldr f e Δ₁).subst σ = Tele.foldr f (e.subst τ) Δ₂ := by
+  induction h <;> simp [*]
 
 end Lifts
 
@@ -107,20 +86,23 @@ abbrev nil : Ctx ζ ℓ a a := #t[]
 abbrev snoc : Ctx ζ ℓ a b → Expr ζ ℓ b → Ctx ζ ℓ a (b + 1) :=
   Tele.snoc
 
-@[reducible] def map (pre : ζ₁ ⟶ ζ₂) (Γ : Ctx ζ₁ ℓ a b) : Ctx ζ₂ ℓ a b :=
+@[reducible] def map (pre : Sigs.Prefix ζ₁ ζ₂) (Γ : Ctx ζ₁ ℓ a b) : Ctx ζ₂ ℓ a b :=
   Tele.map (fun _ e => e.map pre) Γ
 
-@[reducible, functor] def functor (ℓ a b : Nat) : Sigs ⥤ Type where
-  __ := Functor.pi' (Expr.functor ℓ) ⋙ Tele.functor a b
-  obj ζ := Ctx ζ ℓ a b
-  map pre := ↾map pre
+@[simp] theorem map_refl (Γ : Ctx ζ ℓ a b) : Γ.map .refl = Γ := by
+  simp [map]
 
-@[simp] theorem map_append (pre : ζ₁ ⟶ ζ₂)
+@[simp] theorem map_map {ζ₃ : Sigs} (pre₁ : Sigs.Prefix ζ₁ ζ₂)
+    (pre₂ : Sigs.Prefix ζ₂ ζ₃) (Γ : Ctx ζ₁ ℓ a b) :
+    (Γ.map pre₁).map pre₂ = Γ.map (pre₁.trans pre₂) := by
+  simp [map, Tele.map_map]
+
+@[simp] theorem map_append (pre : Sigs.Prefix ζ₁ ζ₂)
     (Γ : Ctx ζ₁ ℓ a b) (Δ : Ctx ζ₁ ℓ b n) :
     Ctx.map pre (Γ ++ Δ) = Γ.map pre ++ Δ.map pre :=
-  @Functor.map_comp _ (Tele.category _) _ (Tele.category _) (Tele.mapFunctor fun _ => ↾Expr.map pre) _ _ _ Γ Δ
+  Tele.map_append (Expr.map pre) Γ Δ
 
-@[simp] theorem get_map (pre : ζ₁ ⟶ ζ₂) (v : Var n)
+@[simp] theorem get_map (pre : Sigs.Prefix ζ₁ ζ₂) (v : Var n)
     (Γ : Ctx ζ₁ ℓ 0 n) :
     (Γ.map pre).get v = (Γ.get v).map pre := by
   induction Γ with
@@ -130,9 +112,6 @@ abbrev snoc : Ctx ζ ℓ a b → Expr ζ ℓ b → Ctx ζ ℓ a (b + 1) :=
       split
       · simp
       · exact (congrArg Expr.wk (ih _)).trans (Expr.map_wk pre _).symm
-
-@[reducible] def levelFunctor (ζ : Sigs) (a b : Nat) : @Functor Nat Level.category Type _ :=
-  Functor.pi' (fun n => (Expr.family n).obj ζ) ⋙ Tele.functor a b
 
 def instL (ls : Param ℓ → Level ℓ') : Ctx ζ ℓ a b → Ctx ζ ℓ' a b :=
   Tele.map fun _ e => e{ls}
@@ -146,14 +125,14 @@ instance : InstLevel (Param ℓ → Level ℓ') (Ctx ζ ℓ a b) (Ctx ζ ℓ' a 
     (Γ : Ctx ζ ℓ a b) (t : Expr ζ ℓ b) :
     (Γ.snoc t){ls} = Tele.snoc Γ{ls} t{ls} := rfl
 
-@[simp] theorem map_instL (pre : ζ₁ ⟶ ζ₂)
+@[simp] theorem map_instL (pre : Sigs.Prefix ζ₁ ζ₂)
     (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ₁ ℓ a b) :
     Γ{ls}.map pre = (Γ.map pre){ls} := by
   induction Γ with
   | nil => rfl
   | snoc Γ t ih => exact congrArg₂ Tele.snoc ih (t.map_instL pre ls)
 
-@[simp] theorem map_substN (pre : ζ₁ ⟶ ζ₂)
+@[simp] theorem map_substN (pre : Sigs.Prefix ζ₁ ζ₂)
     (σ : Subst ζ₁ ℓ m n) (k : Nat) (Δ : Ctx ζ₁ ℓ m (m + k)) :
     (Δ.substN σ k).map pre = (Δ.map pre).substN (σ.map pre) k := by
   induction Δ using Tele.addInduction with
@@ -175,53 +154,27 @@ def proj : {k : Nat} → (f : Fin k) → Ctx ζ ℓ a (a + k) → Expr ζ ℓ (a
     (Γ.snoc t).proj f.castSucc = Γ.proj f := by
   simp [proj, f.isLt.ne]
 
-@[simp] theorem map_proj (pre : ζ₁ ⟶ ζ₂) (f : Fin k)
+@[simp] theorem map_proj (pre : Sigs.Prefix ζ₁ ζ₂) (f : Fin k)
     (Γ : Ctx ζ₁ ℓ a (a + k)) :
     (Γ.proj f).map pre = (Γ.map pre).proj f := by
   induction f using Fin.lastInduction with
   | last k => cases Γ; simp
   | cast f ih => cases Γ; simp [ih]
 
-@[reducible] def piHom (ℓ a b : Nat) :=
-  Tele.foldNatTrans (Expr.functor ℓ) (Expr.functor ℓ)
-    (fun n => ((flipFunctor _ _ _).map (Expr.forallHom n)).app ℓ) a b
-
-@[reducible] def lamHom (ℓ a b : Nat) :=
-  Tele.foldNatTrans (Expr.functor ℓ) (Expr.functor ℓ)
-    (fun n => ((flipFunctor _ _ _).map (Expr.lamHom n)).app ℓ) a b
-
-@[reducible] def piLevelHom (ζ : Sigs) (a b : Nat) :=
-  Tele.foldNatTrans (fun n => (Expr.family n).obj ζ) (fun n => (Expr.family n).obj ζ)
-    (fun n => (Expr.forallHom n).app ζ) a b
-
-@[reducible] def lamLevelHom (ζ : Sigs) (a b : Nat) :=
-  Tele.foldNatTrans (fun n => (Expr.family n).obj ζ) (fun n => (Expr.family n).obj ζ)
-    (fun n => (Expr.lamHom n).app ζ) a b
-
-@[reducible] def foldSubstHom
-    (α : letI := Subst.category ζ ℓ; Subst.functor ζ ℓ ⊗ (Subst.shift 1 ⋙ Subst.functor ζ ℓ) ⟶ Subst.functor ζ ℓ)
-    (k : Nat) :
-    letI := Subst.category ζ ℓ
-    substFunctor k ⊗ (Subst.shift k ⋙ Subst.functor ζ ℓ) ⟶ Subst.functor ζ ℓ :=
-  letI := Subst.category ζ ℓ
-  { app _ := ↾fun ⟨Δ, e⟩ => Tele.foldr (fun {d} t e => α.app d ⟨t, e⟩) e Δ
-    naturality := by
-      intro m n σ
-      ext ⟨Δ, e⟩
-      exact ((Lifts.substN (σ := σ) (Δ := Δ) rfl).foldr α e).symm }
-
 abbrev pi : Expr ζ ℓ n → Ctx ζ ℓ a n → Expr ζ ℓ a := Tele.foldr Expr.forallE
 abbrev lam : Expr ζ ℓ n → Ctx ζ ℓ a n → Expr ζ ℓ a := Tele.foldr Expr.lam
 
-@[simp] theorem map_pi (pre : ζ₁ ⟶ ζ₂) (e : Expr ζ₁ ℓ n)
+@[simp] theorem map_pi (pre : Sigs.Prefix ζ₁ ζ₂) (e : Expr ζ₁ ℓ n)
     (Γ : Ctx ζ₁ ℓ a n) :
     (Γ.pi e).map pre = (Γ.map pre).pi (e.map pre) :=
-  ((piHom ℓ a n).naturality_apply pre ⟨Γ, e⟩).symm
+  Tele.map_foldr (T' := Expr ζ₂ ℓ) (S' := Expr ζ₂ ℓ) (Expr.map pre) (Expr.map pre)
+    Expr.forallE Expr.forallE (fun _ _ => rfl) e Γ
 
-@[simp] theorem map_lam (pre : ζ₁ ⟶ ζ₂) (e : Expr ζ₁ ℓ n)
+@[simp] theorem map_lam (pre : Sigs.Prefix ζ₁ ζ₂) (e : Expr ζ₁ ℓ n)
     (Γ : Ctx ζ₁ ℓ a n) :
     (Γ.lam e).map pre = (Γ.map pre).lam (e.map pre) :=
-  ((lamHom ℓ a n).naturality_apply pre ⟨Γ, e⟩).symm
+  Tele.map_foldr (T' := Expr ζ₂ ℓ) (S' := Expr ζ₂ ℓ) (Expr.map pre) (Expr.map pre)
+    Expr.lam Expr.lam (fun _ _ => rfl) e Γ
 
 def entry {m : Nat} : Ctx ζ ℓ b m → b ≤ p → p < m → Expr ζ ℓ p
   | .nil => by omega
@@ -263,7 +216,7 @@ theorem ext {a k : Nat} (Δ₁ Δ₂ : Ctx ζ ℓ a (a + k))
   change dite _ _ _ = _
   simp
 
-@[simp] theorem entry_map (pre : ζ₁ ⟶ ζ₂)
+@[simp] theorem entry_map (pre : Sigs.Prefix ζ₁ ζ₂)
     (Γ : Ctx ζ₁ ℓ a b) (ha : a ≤ p) (hp : p < b) :
     (Γ.entry ha hp).map pre = (Γ.map pre).entry ha hp := by
   induction Γ with
@@ -330,8 +283,10 @@ theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var
 @[simp] theorem instL_instL (ls₁ : Param ℓ → Level ℓ')
     (ls₂ : Param ℓ' → Level k)
     (Γ : Ctx ζ ℓ a b) :
-    Γ{ls₁}{ls₂} = Γ{fun p => (ls₁ p){ls₂}} :=
-  ((levelFunctor ζ a b).map_comp_apply ls₁ ls₂ Γ).symm
+    Γ{ls₁}{ls₂} = Γ{fun p => (ls₁ p){ls₂}} := by
+  induction Γ with
+  | nil => rfl
+  | snoc Γ t ih => exact congrArg₂ Tele.snoc ih (t.instL_instL ls₁ ls₂)
 
 @[simp] theorem instL_substN (ls : Param ℓ → Level ℓ') (σ : Subst ζ ℓ m n)
     {k : Nat} (Δ : Ctx ζ ℓ m (m + k)) :
@@ -347,21 +302,23 @@ theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var
 @[simp] theorem pi_instL (ls : Param ℓ → Level ℓ') (Δ : Ctx ζ ℓ a b)
     (e : Expr ζ ℓ b) :
     (Δ.pi e){ls} = Δ{ls}.pi e{ls} :=
-  ((piLevelHom ζ a b).naturality_apply ls ⟨Δ, e⟩).symm
+  Tele.map_foldr (T' := Expr ζ ℓ') (S' := Expr ζ ℓ') (Expr.instL ls) (Expr.instL ls)
+    Expr.forallE Expr.forallE (fun _ _ => rfl) e Δ
 
 @[simp] theorem lam_instL (ls : Param ℓ → Level ℓ') (Δ : Ctx ζ ℓ a b)
     (e : Expr ζ ℓ b) :
     (Δ.lam e){ls} = Δ{ls}.lam e{ls} :=
-  ((lamLevelHom ζ a b).naturality_apply ls ⟨Δ, e⟩).symm
+  Tele.map_foldr (T' := Expr ζ ℓ') (S' := Expr ζ ℓ') (Expr.instL ls) (Expr.instL ls)
+    Expr.lam Expr.lam (fun _ _ => rfl) e Δ
 
 @[simp] theorem instL_append (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ a b)
     (Δ : Ctx ζ ℓ b k) :
     (Γ ++ Δ){ls} = Γ{ls} ++ Δ{ls} :=
-  @Functor.map_comp _ (Tele.category _) _ (Tele.category _) (Tele.mapFunctor fun n => ((Expr.family n).obj ζ).map ls) _ _ _ Γ Δ
+  Tele.map_append (Expr.instL ls) Γ Δ
 
 @[simp] theorem instL_param (Γ : Ctx ζ ℓ a b) :
-    Γ{(Level.param : Param ℓ → Level ℓ)} = Γ :=
-  (levelFunctor ζ a b).map_id_apply ℓ Γ
+    Γ{(Level.param : Param ℓ → Level ℓ)} = Γ := by
+  induction Γ <;> simp [*]
 
 @[simp] def ofEntries : {k : Nat} → ((i : Fin k) → Expr ζ ℓ (n + i.val)) → Ctx ζ ℓ n (n + k)
   | 0 => fun _ => .nil
@@ -369,7 +326,7 @@ theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var
     (ofEntries fun i => ts i.castSucc).snoc (ts (Fin.last k))
 
 @[simp] theorem ofEntries_map (ts : (i : Fin k) → Expr ζ₁ ℓ (n + i.val))
-    (pre : ζ₁ ⟶ ζ₂) :
+    (pre : Sigs.Prefix ζ₁ ζ₂) :
     (ofEntries ts).map pre = ofEntries fun i => (ts i).map pre := by
   induction k with
   | zero => rfl
@@ -392,7 +349,7 @@ def ofTypes (types : Fin k → Expr ζ ℓ n) : Ctx ζ ℓ n (n + k) :=
   ofEntries fun i => (types i).wkN i.val
 
 @[simp] theorem ofTypes_map (types : Fin k → Expr ζ₁ ℓ n)
-    (pre : ζ₁ ⟶ ζ₂) :
+    (pre : Sigs.Prefix ζ₁ ζ₂) :
     (ofTypes types).map pre = ofTypes fun i => (types i).map pre := by
   simp [ofTypes]
 

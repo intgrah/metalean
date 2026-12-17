@@ -54,7 +54,7 @@ theorem Computable.prefixHead {ι : IndSig} {η : Head ζ (.inductive ι)} {s : 
 end
 
 variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {ℓ n m : Nat}
-  {pre : E₀.as ⟶ E.as} {Γ : Ctx ζ ℓ 0 n}
+  {pre : Env.Prefix E₀ E} {Γ : Ctx ζ ℓ 0 n}
   {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
   {ι : IndSig} {ls : Fin ι.nlevels → Level ℓ}
   {ps : Fin ι.nparams → Expr ζ ℓ n} {a : Expr ζ ℓ n}

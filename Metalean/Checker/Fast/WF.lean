@@ -18,59 +18,59 @@ namespace Metalean.Checker.Fast
 variable (F : FEnv)
 
 def WFSpec (ℓ n k : Nat) (fe : FExpr) : Prop :=
-  ∀ ⦃E : Σ ζ, Env ζ⦄,
-  FEnv.Denotes F E.2 →
-  ∃ e : Expr E.1 ℓ n, FExpr.Denotes E k fe e
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
+  FEnv.Denotes F E →
+  ∃ e : Expr ζ ℓ n, FExpr.Denotes E k fe e
 
 def ArrWF (ℓ n k : Nat) (es : FCtx) : Prop :=
   ∀ i : Fin es.size, WFSpec F ℓ n k es[i]
 
 def TeleWF (ℓ a : Nat) (ts : FCtx) : Prop :=
-  ∀ ⦃E : Σ ζ, Env ζ⦄ ⦃b : Nat⦄,
-  FEnv.Denotes F E.2 →
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃b : Nat⦄,
+  FEnv.Denotes F E →
   a + ts.size = b →
-  ∃ Δ : Ctx E.1 ℓ a b, FCtx.Denotes E ts Δ
+  ∃ Δ : Ctx ζ ℓ a b, FCtx.Denotes E ts Δ
 
 def EntryWF (fe : FEntry) : Prop :=
-  ∀ ⦃E : Σ ζ, Env ζ⦄,
-  FEnv.Denotes F E.2 →
-  ∃ entry : Entry E.1 fe.sig, FEntry.Denotes E fe entry
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
+  FEnv.Denotes F E →
+  ∃ entry : Entry ζ fe.sig, FEntry.Denotes E fe entry
 
 def InductiveWF (ι : IndSig) (fI : FInductive) : Prop :=
-  ∀ ⦃E : Σ ζ, Env ζ⦄,
-  FEnv.Denotes F E.2 →
-  ∃ I : Inductive E.1 ι, FInductive.Denotes E fI I
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
+  FEnv.Denotes F E →
+  ∃ I : Inductive ζ ι, FInductive.Denotes E fI I
 
 def CtorWF (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (fctor : FCtor) : Prop :=
-  ∀ ⦃E : Σ ζ, Env ζ⦄,
-  FEnv.Denotes F E.2 →
-  ∃ ctor : Ctor E.1 ι s (ι.ctors s c), FCtor.Denotes E fctor ctor
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
+  FEnv.Denotes F E →
+  ∃ ctor : Ctor ζ ι s (ι.ctors s c), FCtor.Denotes E fctor ctor
 
 def RecFieldWF (ι : IndSig) (nfields arity : Nat) (target : Fin ι.nsorts) (ffd : FRecField) :
     Prop :=
-  ∀ ⦃E : Σ ζ, Env ζ⦄,
-  FEnv.Denotes F E.2 →
-  ∃ fd : RecField E.1 ι nfields arity target, FRecField.Denotes E ffd fd
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
+  FEnv.Denotes F E →
+  ∃ fd : RecField ζ ι nfields arity target, FRecField.Denotes E ffd fd
 
 def FieldWF (ι : IndSig) (nfields : Nat) (ffd : FField) : Prop :=
-  ∀ ⦃E : Σ ζ, Env ζ⦄,
-  FEnv.Denotes F E.2 →
-  ∃ fd : Field E.1 ι nfields, FField.Denotes E ffd fd
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
+  FEnv.Denotes F E →
+  ∃ fd : Field ζ ι nfields, FField.Denotes E ffd fd
 
 variable {F}
 
-theorem ArrWF.choose {ℓ n k m : Nat} {es : FCtx} (hes : es.size = m) {E : Σ ζ, Env ζ} :
+theorem ArrWF.choose {ℓ n k m : Nat} {es : FCtx} (hes : es.size = m) {ζ : Sigs} {E : Env ζ} :
     ArrWF F ℓ n k es →
-    FEnv.Denotes F E.2 →
-    ∃ es' : Fin m → Expr E.1 ℓ n,
+    FEnv.Denotes F E →
+    ∃ es' : Fin m → Expr ζ ℓ n,
       ∀ i, FExpr.Denotes E k (es[i.val]'(hes.symm ▸ i.isLt)) (es' i) :=
   fun h hE => Classical.axiomOfChoice fun i => h ⟨i.val, hes.symm ▸ i.isLt⟩ hE
 
 theorem ArrWF.chooseMinors {ℓ n k : Nat} {ι : IndSig} {es : FCtx}
-    (hes : es.size = Fin.sum ι.nctors) {E : Σ ζ, Env ζ} :
+    (hes : es.size = Fin.sum ι.nctors) {ζ : Sigs} {E : Env ζ} :
     ArrWF F ℓ n k es →
-    FEnv.Denotes F E.2 →
-    ∃ es' : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr E.1 ℓ n, ∀ t c,
+    FEnv.Denotes F E →
+    ∃ es' : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n, ∀ t c,
       FExpr.Denotes E k
         (es[(Fin.encodeSigma ι.nctors ⟨t, c⟩).val]'
           (hes.symm ▸ (Fin.encodeSigma ι.nctors ⟨t, c⟩).isLt))
@@ -81,10 +81,10 @@ theorem ArrWF.chooseMinors {ℓ n k : Nat} {ι : IndSig} {es : FCtx}
 theorem TeleWF.of {ℓ a : Nat} {ts : FCtx} :
     (∀ j : Fin ts.size, WFSpec F ℓ (a + j) 0 ts[j]) →
     TeleWF F ℓ a ts := by
-  intro h E b hE hb
+  intro h ζ E b hE hb
   subst hb
   suffices this : ∀ j (hj : j ≤ ts.size),
-      ∃ Δ : Ctx E.1 ℓ a (a + j), FCtx.Denotes E (ts.extract 0 j) Δ by
+      ∃ Δ : Ctx ζ ℓ a (a + j), FCtx.Denotes E (ts.extract 0 j) Δ by
     have ⟨Δ, hΔ⟩ := this ts.size le_rfl
     exact ⟨Δ, by simpa using hΔ⟩
   intro j hj
@@ -100,32 +100,32 @@ theorem TeleWF.of {ℓ a : Nat} {ts : FCtx} :
     exact .snoc hΔ he'
 
 theorem WFSpec.bvar {ℓ n k j : Nat} (hj : j < k) (hn : j < n) : WFSpec F ℓ n k (.bvar j) :=
-  fun {_} _ => ⟨_, .bvar (i := n - j - 1) (by omega) hj⟩
+  fun {_ _} _ => ⟨_, .bvar (i := n - j - 1) (by omega) hj⟩
 
 theorem WFSpec.fvar {ℓ n k i : Nat} (hi : i + k < n) : WFSpec F ℓ n k (.fvar i) :=
-  fun {_} _ => ⟨_, .fvar hi⟩
+  fun {_ _} _ => ⟨_, .fvar hi⟩
 
 namespace WFSpec
 
 variable {ℓ n k pos : Nat} {l l₁ l₂ : FLevel} {t v b f a α r β h : FExpr}
 
 theorem sort (hl : LevelWF ℓ l) : WFSpec F ℓ n k (.sort l) :=
-  fun {_} _ => ⟨_, .sort hl.choose_spec⟩
+  fun {_ _} _ => ⟨_, .sort hl.choose_spec⟩
 
 theorem app (hf : WFSpec F ℓ n k f) (ha : WFSpec F ℓ n k a) : WFSpec F ℓ n k (.app f a) :=
-  fun {_} hE => ⟨_, .app (hf hE).choose_spec (ha hE).choose_spec⟩
+  fun {_ _} hE => ⟨_, .app (hf hE).choose_spec (ha hE).choose_spec⟩
 
 theorem lam (ht : WFSpec F ℓ n k t) (hb : WFSpec F ℓ (n + 1) (k + 1) b) :
     WFSpec F ℓ n k (.lam t b) :=
-  fun {_} hE => ⟨_, .lam (ht hE).choose_spec (hb hE).choose_spec⟩
+  fun {_ _} hE => ⟨_, .lam (ht hE).choose_spec (hb hE).choose_spec⟩
 
 theorem forallE (ht : WFSpec F ℓ n k t) (hb : WFSpec F ℓ (n + 1) (k + 1) b) :
     WFSpec F ℓ n k (.forallE t b) :=
-  fun {_} hE => ⟨_, .forallE (ht hE).choose_spec (hb hE).choose_spec⟩
+  fun {_ _} hE => ⟨_, .forallE (ht hE).choose_spec (hb hE).choose_spec⟩
 
 theorem letE (ht : WFSpec F ℓ n k t) (hv : WFSpec F ℓ n k v) (hb : WFSpec F ℓ (n + 1) (k + 1) b) :
     WFSpec F ℓ n k (.letE t v b) :=
-  fun {_} hE => ⟨_, .letE (ht hE).choose_spec (hv hE).choose_spec (hb hE).choose_spec⟩
+  fun {_ _} hE => ⟨_, .letE (ht hE).choose_spec (hv hE).choose_spec (hb hE).choose_spec⟩
 
 section
 
@@ -135,13 +135,13 @@ include hpos
 
 theorem quot (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r) :
     WFSpec F ℓ n k (.quot pos l α r) :=
-  fun {_} hE =>
+  fun {_ _} hE =>
     have ⟨η, hη, _⟩ := hE.get hpos
     ⟨_, .quot (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec⟩
 
 theorem quotMk (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r)
     (ha : WFSpec F ℓ n k a) : WFSpec F ℓ n k (.quotMk pos l α r a) :=
-  fun {_} hE =>
+  fun {_ _} hE =>
     have ⟨η, hη, _⟩ := hE.get hpos
     ⟨_, .quotMk (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec (ha hE).choose_spec⟩
 
@@ -149,7 +149,7 @@ theorem quotLift (hl₁ : LevelWF ℓ l₁) (hl₂ : LevelWF ℓ l₂)
     (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r) (hβ : WFSpec F ℓ n k β)
     (hf : WFSpec F ℓ n k f) (hh : WFSpec F ℓ n k h) (ha : WFSpec F ℓ n k a) :
     WFSpec F ℓ n k (.quotLift pos l₁ l₂ α r β f h a) :=
-  fun {_} hE =>
+  fun {_ _} hE =>
     have ⟨η, hη, _⟩ := hE.get hpos
     ⟨_, .quotLift (η := η) hη hl₁.choose_spec hl₂.choose_spec (hα hE).choose_spec
       (hr hE).choose_spec (hβ hE).choose_spec (hf hE).choose_spec (hh hE).choose_spec (ha hE).choose_spec⟩
@@ -157,7 +157,7 @@ theorem quotLift (hl₁ : LevelWF ℓ l₁) (hl₂ : LevelWF ℓ l₂)
 theorem quotInd (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r)
     (hβ : WFSpec F ℓ n k β) (hf : WFSpec F ℓ n k f) (ha : WFSpec F ℓ n k a) :
     WFSpec F ℓ n k (.quotInd pos l α r β f a) :=
-  fun {_} hE =>
+  fun {_ _} hE =>
     have ⟨η, hη, _⟩ := hE.get hpos
     ⟨_, .quotInd (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec
       (hβ hE).choose_spec (hf hE).choose_spec (ha hE).choose_spec⟩
@@ -173,7 +173,7 @@ theorem ind (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams)
     (his : is.size = ι.nindices ⟨s, hs⟩) (hus : ∀ i : Fin ls.size, LevelWF ℓ ls[i])
     (hp : ArrWF F ℓ n k ps) (hi : ArrWF F ℓ n k is) :
     WFSpec F ℓ n k (.ind pos s ls ps is) :=
-  fun {_} hE =>
+  fun {_ _} hE =>
     have ⟨η, hη, _⟩ := hE.inductive hpos
     ⟨_, .ind (η := η) (s' := ⟨s, hs⟩) hls hps his hη rfl (LevelWF.choose hls hus).choose_spec
       (hp.choose hps hE).choose_spec (hi.choose his hE).choose_spec⟩
@@ -184,7 +184,7 @@ theorem ctor (hc : c < ι.nctors ⟨s, hs⟩) (hls : ls.size = ι.nlevels) (hps 
     (hus : ∀ i : Fin ls.size, LevelWF ℓ ls[i]) (hp : ArrWF F ℓ n k ps)
     (hf : ArrWF F ℓ n k fds) (hr : ArrWF F ℓ n k recFds) :
     WFSpec F ℓ n k (.ctor pos s c ls ps fds recFds) :=
-  fun {_} hE =>
+  fun {_ _} hE =>
     have ⟨η, hη, _⟩ := hE.inductive hpos
     ⟨_, .ctor (η := η) (s' := ⟨s, hs⟩) (c' := ⟨c, hc⟩) hls hps hfds hrec hη rfl rfl
       (LevelWF.choose hls hus).choose_spec (hp.choose hps hE).choose_spec
@@ -196,7 +196,7 @@ theorem recr {maj : FExpr} (hls : ls.size = ι.nlevels) (hps : ps.size = ι.npar
     (hl : LevelWF ℓ l) (hp : ArrWF F ℓ n k ps) (hm : ArrWF F ℓ n k ms)
     (hc : ArrWF F ℓ n k mins) (hi : ArrWF F ℓ n k is) (hmaj : WFSpec F ℓ n k maj) :
     WFSpec F ℓ n k (.recr pos s ls l ps ms mins is maj) :=
-  fun {_} hE =>
+  fun {_ _} hE =>
     have ⟨η, hη, _⟩ := hE.inductive hpos
     ⟨_, .recr (η := η) (s' := ⟨s, hs⟩) hls hps hms hmins his hη rfl
       (LevelWF.choose hls hus).choose_spec hl.choose_spec (hp.choose hps hE).choose_spec
@@ -210,7 +210,7 @@ theorem WFSpec.const {ℓ n k pos : Nat} {fe : FEntry} {kind : ConstKind} {nleve
     (hls : ls.size = nlevels) :
     (∀ i : Fin ls.size, LevelWF ℓ ls[i]) →
     WFSpec F ℓ n k (.const pos ls) := by
-  intro hls' _ hE
+  intro hls' _ _ hE
   have ⟨_, hη⟩ := hE.lookup hfe hsig
   have ⟨_, hls'⟩ := LevelWF.choose hls hls'
   exact ⟨_, .const hls hη hls'⟩
@@ -220,7 +220,7 @@ theorem WFSpec.proj {ℓ n k pos s idx : Nat} {ι : IndSig} {fI : FBlock ι} {e 
     (hc : 0 < ι.nctors ⟨s, hs⟩) (hstruct : fI.isStructure s 0 = true)
     (hidx : idx < (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nfields) :
     WFSpec F ℓ n k e →
-    WFSpec F ℓ n k (.proj pos s idx e) := fun he {E} hE => by
+    WFSpec F ℓ n k (.proj pos s idx e) := fun he {_ _} hE => by
   have ⟨η, hη, hI⟩ := hE.inductive hfe
   exact ⟨_, .proj (η := η) (s' := ⟨s, hs⟩) (c' := ⟨0, hc⟩) (f' := ⟨idx, hidx⟩)
     (ls' := fun _ => .zero) (ps' := fun _ => .sort ⟦.zero⟧)
@@ -229,28 +229,28 @@ theorem WFSpec.proj {ℓ n k pos s idx : Nat} {ι : IndSig} {fI : FBlock ι} {e 
 theorem EntryWF.axiom {nlevels : Nat} {ft : FExpr} :
     WFSpec F nlevels 0 0 ft →
     EntryWF F (.axiom nlevels ft) :=
-  fun ht {_} hE => ⟨.axiom _, .axiom (ht hE).choose_spec⟩
+  fun ht {_ _} hE => ⟨.axiom _, .axiom (ht hE).choose_spec⟩
 
 theorem EntryWF.opaque {nlevels : Nat} {ft : FExpr} :
     WFSpec F nlevels 0 0 ft →
     EntryWF F (.opaque nlevels ft) :=
-  fun ht {_} hE => ⟨.opaque _, .opaque (ht hE).choose_spec⟩
+  fun ht {_ _} hE => ⟨.opaque _, .opaque (ht hE).choose_spec⟩
 
 theorem EntryWF.def {nlevels : Nat} {ft v : FExpr} :
     WFSpec F nlevels 0 0 ft →
     WFSpec F nlevels 0 0 v →
     EntryWF F (.def nlevels ft v) :=
-  fun ht hv {_} hE => ⟨.def _ _, .def (ht hE).choose_spec (hv hE).choose_spec⟩
+  fun ht hv {_ _} hE => ⟨.def _ _, .def (ht hE).choose_spec (hv hE).choose_spec⟩
 
 theorem EntryWF.inductive {ι : IndSig} {fI : FBlock ι} :
     InductiveWF F ι fI →
     EntryWF F (.inductive ι fI) :=
-  fun hI {_} hE => ⟨.inductive _, .inductive (hI hE).choose_spec⟩
+  fun hI {_ _} hE => ⟨.inductive _, .inductive (hI hE).choose_spec⟩
 
 theorem WFSpec.wkNOpen {ℓ n : Nat} {ft : FExpr} (k : Nat) :
     WFSpec F ℓ n 0 ft →
     WFSpec F ℓ (n + k) k ft := by
-  intro h _ hE
+  intro h _ _ hE
   have ⟨_, h⟩ := h hE
   exact ⟨_, h.wkNOpen k⟩
 
@@ -258,7 +258,7 @@ theorem WFSpec.ofClosed {ℓ n k : Nat} {ft : FExpr}
     (hr : ft.fvarRange ≤ n) (hc : ft.data.looseBVarRange.toNat = 0) :
     WFSpec F ℓ (n + k) k ft →
     WFSpec F ℓ n 0 ft := by
-  intro h _ hE
+  intro h _ _ hE
   have ⟨_, h⟩ := h hE
   exact (h.unbind (by omega) hc).strengthenN hr hc
 
@@ -391,7 +391,7 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
     match hNat : F[p]? with
     | some (.inductive ι _) => do
       let ⟨rfl⟩ ← guardProofOr (ι = Nat.sig) (.decline .literal)
-      pure ⟨fun {_} hE =>
+      pure ⟨fun {_ _} hE =>
         have ⟨η, hη, _⟩ := hE.get hNat
         ⟨_, .natLit (ηNat := η) hη⟩⟩
     | _ => throw (.decline .literal)
@@ -403,7 +403,7 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
       let ⟨rfl⟩ ← guardProofOr (ιNat = Nat.sig) (.decline .literal)
       let ⟨rfl⟩ ← guardProofOr (ιList = List.sig) (.decline .literal)
       let ⟨rfl⟩ ← guardProofOr (ιChar = Char.sig) (.decline .literal)
-      pure ⟨fun {_} hE =>
+      pure ⟨fun {_ _} hE =>
         have ⟨ηNat, hηNat, _⟩ := hE.get hNat
         have ⟨ηList, hηList, _⟩ := hE.get hList
         have ⟨ηChar, hηChar, _⟩ := hE.get hChar

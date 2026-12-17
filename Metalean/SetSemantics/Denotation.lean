@@ -19,7 +19,7 @@ public import Metalean.SetTheory.ZFC.Erasure
 
 namespace Metalean
 
-open CategoryTheory ZFSet
+open ZFSet
 
 universe u
 
@@ -59,17 +59,15 @@ variable {ζ ζ₁ ζ₂ ζ₃ : Sigs} {ℓ ℓ' : Nat} {ε : SemEnv ζ ℓ} {ν
 def SemEnv.instL (ε : SemEnv ζ ℓ') (ls : Param ℓ → Level ℓ') : SemEnv ζ ℓ where
   get η us := ε.get η us{ls}
 
-def SemEnv.Agrees (pre : ζ₁ ⟶ ζ₂) (ε₁ : SemEnv ζ₁ ℓ) (ε₂ : SemEnv ζ₂ ℓ) : Prop :=
+def SemEnv.Agrees (pre : Sigs.Prefix ζ₁ ζ₂) (ε₁ : SemEnv ζ₁ ℓ) (ε₂ : SemEnv ζ₂ ℓ) : Prop :=
   ∀ {sig} (η : Head ζ₁ sig) ls, ε₂.get (η.map pre) ls = ε₁.get η ls
 
-theorem SemEnv.Agrees.trans {pre₁ : ζ₁ ⟶ ζ₂} {pre₂ : ζ₂ ⟶ ζ₃}
+theorem SemEnv.Agrees.trans {pre₁ : Sigs.Prefix ζ₁ ζ₂} {pre₂ : Sigs.Prefix ζ₂ ζ₃}
     {ε₁ : SemEnv ζ₁ ℓ} {ε₂ : SemEnv ζ₂ ℓ} {ε₃ : SemEnv ζ₃ ℓ}
     (h₁ : SemEnv.Agrees pre₁ ε₁ ε₂) (h₂ : SemEnv.Agrees pre₂ ε₂ ε₃) :
-    SemEnv.Agrees (pre₁ ≫ pre₂) ε₁ ε₃ := by
+    SemEnv.Agrees (pre₁.trans pre₂) ε₁ ε₃ := by
   intro sig η ls
-  have he : η.map (pre₁ ≫ pre₂) = (η.map pre₁).map pre₂ :=
-    (Head.functor sig).map_comp_apply pre₁ pre₂ η
-  rw [he, h₂, h₁]
+  rw [← Head.map_map, h₂, h₁]
 
 namespace Expr
 
@@ -115,7 +113,7 @@ meta def denote_unexpand : Lean.PrettyPrinter.Unexpander
 notation:max ε:max "[" γ "]⟦" e "⟧" => denote ε ![] γ e
 
 @[simp] theorem denote_map {ε₁ : SemEnv ζ₁ ℓ} {ε₂ : SemEnv ζ₂ ℓ}
-    (pre : ζ₁ ⟶ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
+    (pre : Sigs.Prefix ζ₁ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
     {n : Nat} (γ : Fin n → ZFSet) (e : Expr ζ₁ ℓ n) :
     ε₂[ν; γ]⟦e.map pre⟧ = ε₁[ν; γ]⟦e⟧ := by
   unfold SemEnv.Agrees at hmap

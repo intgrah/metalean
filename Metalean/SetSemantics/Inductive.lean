@@ -241,7 +241,7 @@ theorem value_injective {ps : Slots ι.nparams} (hp : model.interp[![]] ⊨ ps :
 
 variable {ζ₂ : Sigs} {E₂ : Env ζ₂} {ε₂ : SemEnv.{u} ζ₂ 0}
   {η : Head ζ₂ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  (pre : E₁.as ⟶ E₂.as) (hmap : SemEnv.Agrees pre.sigs model.interp ε₂)
+  (pre : Env.Prefix E₁ E₂) (hmap : SemEnv.Agrees pre.sigs model.interp ε₂)
   {n : Nat} {γ : Slots n}
 
 section
@@ -431,14 +431,14 @@ end StrongInductiveModel
 
 end
 
-open CategoryTheory StrongInductiveModel
+open StrongInductiveModel
 
 variable {ζ : Sigs}
 
 inductive Inductive.Sound (E : Env ζ) (ε : SemEnv.{u} ζ 0) {ι : IndSig}
     (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level 0) : Prop where
   | intro {ζ₀ : Sigs} {E₀ : Env ζ₀} {I : Inductive ζ₀ ι}
-    (pre : E₀.as ⟶ E.as) (model : StrongInductiveModel.{u} E₀ I ls) :
+    (pre : Env.Prefix E₀ E) (model : StrongInductiveModel.{u} E₀ I ls) :
     SemEnv.Agrees pre.sigs model.interp ε →
     (E.get η).block = I.map pre.sigs →
     ε.get η ls = model.meaning →
@@ -447,14 +447,13 @@ inductive Inductive.Sound (E : Env ζ) (ε : SemEnv.{u} ζ 0) {ι : IndSig}
 theorem Inductive.Sound.map {ζ₂ : Sigs} {E : Env ζ} {E₂ : Env ζ₂}
     {ε : SemEnv.{u} ζ 0} {ε₂ : SemEnv.{u} ζ₂ 0}
     {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
-    (h : Inductive.Sound E ε η ls) (pre : E.as ⟶ E₂.as) (ha : SemEnv.Agrees pre.sigs ε ε₂) :
+    (h : Inductive.Sound E ε η ls) (pre : Env.Prefix E E₂) (ha : SemEnv.Agrees pre.sigs ε ε₂) :
     Inductive.Sound E₂ ε₂ (η.map pre.sigs) ls := by
   have .intro p model hε hb hdecl := h
-  refine .intro (p ≫ pre) model ?_ ?_ ((ha η ls).trans hdecl)
-  · rw [dsimp% Env.forget.map_comp p pre]
+  refine .intro (p.trans pre) model ?_ ?_ ((ha η ls).trans hdecl)
+  · rw [Env.Prefix.sigs_trans]
     exact hε.trans ha
-  · rw [dsimp% (Env.lookup _).naturality_apply pre η, Entry.block_map, hb]
-    exact ((Env.forget ⋙ Inductive.functor ι).map_comp_apply p pre _).symm
+  · rw [Env.get_map, Entry.block_map, hb, Inductive.map_map, Env.Prefix.sigs_trans]
 
 theorem Inductive.Sound.invert {E : Env ζ} {ε : SemEnv.{u} ζ 0}
     {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}

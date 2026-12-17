@@ -40,9 +40,7 @@ private theorem liftSpine_congr {η : Head ζ .quot} {u v : Level ℓ}
     name_eq (.ofDefEq (.forallEDF hα (hβ.wk α₁) (hβ.wk α₂))) hf,
     name_eq (.ofDefEq (Quot.compatType_congr (hE.eqBlock η) hα hr hβ hf)) hh]
 
-open CategoryTheory
-
-theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.as ⟶ E.as)
+theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Prefix E₀ E)
     (blocks : ∀ {ι} (η : Head ζ₀ (.inductive ι)), Block E Δ (E.get (η.map pre.sigs)).block) :
     Interprets Δ pre := by
   intro m Γ a b A h
@@ -54,12 +52,12 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
   | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
   | sortDF => exact .sort _
   | constDF _ ht =>
-    rw [← dsimp% (Entry.constTypeNatTrans _ _).naturality_apply, ← Env.get_map pre] at ht ⊢
+    rw [← Entry.constType_map, ← Env.get_map pre] at ht ⊢
     refine ⟨.constDF ht.eq, fun w => ?_, fun w => ?_⟩
     · simp [eval_eq E Δ (.const ..), evaluate]
     · simp [eval_eq E Δ (.const ..), evaluate, eval_closed, Expr.wkClosed_subst]
   | @indDF _ _ ι η s ls ps₁ ps₂ is₁ is₂ _ _ ip ii =>
-    rw [← dsimp% (Entry.blockNatTrans _).naturality_apply, ← Env.get_map pre] at ip ii
+    rw [← Entry.block_map, ← Env.get_map pre] at ip ii
     have hp (i) := (ip i).eq
     have hi (i) := (ii i).eq
     have he : (E.get (η.map pre.sigs)).block.level = (E₀.get η).block.level := by
@@ -85,7 +83,7 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
   | @ctorDF _ _ _ η s c ls _ _ _ _ _ _ _ _ _ _ _ _ _ _ ip jf jg jt ju ji =>
     have e : ((E₀.get η).block.ctors s c).map pre.sigs =
         (E.get (η.map pre.sigs)).block.ctors s c := by simp [Env.get_map, Inductive.map]
-    rw [← dsimp% (Entry.blockNatTrans _).naturality_apply, ← Env.get_map pre] at ip
+    rw [← Entry.block_map, ← Env.get_map pre] at ip
     rw [e] at jf jg jt ju ji ⊢
     rw [show (E₀.get η).block.level = (E.get (η.map pre.sigs)).block.level by
       simp [Env.get_map, Inductive.map]] at ji
@@ -113,7 +111,7 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
           reflect, ite_eq_right hl]
   | @recrDF _ Γ _ η s ls l _ _ _ _ _ _ _ _ _ _ hal _ _ _ _ _ _ ip im ic ii ia it =>
     have hal := (Inductive.recAllowed_map _ pre.sigs _).mpr hal
-    rw [← dsimp% (Entry.blockNatTrans _).naturality_apply, ← Env.get_map pre] at hal ip im ic ii
+    rw [← Entry.block_map, ← Env.get_map pre] at hal ip im ic ii
     have h := Defeq.recrDF hal (fun i => (ip i).eq) (fun i => (im i).eq)
       (fun i k => (ic i k).eq) (fun i => (ii i).eq) ia.eq it.eq
     refine ⟨h, fun w => ?_, fun w => ?_⟩
@@ -145,7 +143,7 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
   | proofIrrel _ _ _ ip ia ib => exact .proofIrrel ip ia ib
   | @iota _ _ _ η s c ls l _ _ _ _ _ hal _ _ _ _ _ _ _ _ ip im ic jf jg it ia ib =>
     have al := (Inductive.largeElim_map _ pre.sigs).mpr hal
-    rw [← dsimp% (Entry.blockNatTrans _).naturality_apply, ← Env.get_map pre]
+    rw [← Entry.block_map, ← Env.get_map pre]
       at al ip im ic it ia ib
     rw [show ((E₀.get η).block.ctors s c).map pre.sigs =
       (E.get (η.map pre.sigs)).block.ctors s c by simp [Env.get_map, Inductive.map]] at jf jg
@@ -171,7 +169,7 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
     · simp [eval_eq E Δ (.quotMk ..), evaluate, name_eq (w.type hα) (w.sub ha), ia.agrees w]
     · rw [eval_eq E Δ (.quot ..), evaluate, project_unfold, next, unpack_pack, reflect]
   | quotLiftDF _ _ _ _ _ _ iα ir ib iff ih ia =>
-    rw [← dsimp% Entry.eqHeadNatTrans.naturality_apply, ← Env.get_map pre] at ih
+    rw [← Entry.eqHead_map, ← Env.get_map pre] at ih
     have h := Defeq.quotLiftDF iα.eq ir.eq ib.eq iff.eq ih.eq ia.eq
     refine ⟨h, fun w => ?_, fun w => ?_⟩
     · have e := name_eq (w.type ib.eq) (w.sub h)
@@ -190,7 +188,7 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
       simp at e
       rw [eval_eq E Δ (.quotInd ..), evaluate, ← e, project_decodeProp]
   | @quotIota _ _ η u v α r β f h a _ _ _ _ _ _ _ _ iα ir ib iF ih ia il ik =>
-    rw [← dsimp% Entry.eqHeadNatTrans.naturality_apply, ← Env.get_map pre] at ih
+    rw [← Entry.eqHead_map, ← Env.get_map pre] at ih
     have hα := iα.eq
     have ha := ia.eq
     have e := Defeq.quotIota hα ir.eq ib.eq iF.eq ih.eq ha il.eq ik.eq
@@ -209,9 +207,9 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
       eval_eq E Δ (.quotMk ..), evaluate, unpack_pack, liftAt, eq _ (eq_name t)]
     exact ik.fixed w
   | @delta _ _ _ η ls _ _ _ ht ih =>
-    rw [← dsimp% (Entry.constTypeNatTrans _ _).naturality_apply, ← Env.get_map pre] at ht
-    rw [← dsimp% (Entry.constTypeNatTrans _ _).naturality_apply,
-      ← dsimp% (Entry.defValueNatTrans _).naturality_apply, ← Env.get_map pre] at ih ⊢
+    rw [← Entry.constType_map, ← Env.get_map pre] at ht
+    rw [← Entry.constType_map,
+      ← Entry.defValue_map, ← Env.get_map pre] at ih ⊢
     let η := η.map pre.sigs
     have h := Defeq.delta ht.eq ih.eq
     apply Judgment.ofRight h ih
@@ -225,19 +223,16 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.a
         eval E Δ (E.get η).defValue{ls} Fin.elim0 ⊥ := by cases E.get η; rfl
     rwa [d]
 
-theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : E₀.as ⟶ E.as) :
+theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Prefix E₀ E) :
     Interprets Δ pre := by
   apply interpret hE
   intro ι η
   have ⟨ζ₂, E₂, pre₂, I, hl, hi, e⟩ := (hE.comap pre).block_spec pre η
   rw [e]
-  exact .ofMap (interpret_prefix hE (pre₂ ≫ pre)) hi
+  exact .ofMap (interpret_prefix hE (pre₂.trans pre)) hi
 termination_by ζ₀.length
 
 theorem sound (hE : EnvWF E) (h : E[Γ] ⊢ a ≡ b : A) : Judgment E Δ Γ a b A := by
-  have e (t : Expr ζ ℓ m) : t.map (Env.Prefix.sigs (𝟙 E.as)) = t :=
-    (Expr.functor ℓ m).map_id_apply ζ t
-  have k : Γ.map (Env.Prefix.sigs (𝟙 E.as)) = Γ := (Ctx.functor ℓ 0 m).map_id_apply ζ Γ
-  simpa [e, k] using interpret_prefix (Δ := Δ) hE (𝟙 E.as) h
+  simpa [Env.Prefix.sigs] using interpret_prefix (Δ := Δ) hE .refl h
 
 end Metalean

@@ -26,7 +26,7 @@ def ctorDecl :
   level := .zero
   ctors | ⟨0, _⟩, ⟨0, _⟩ => ctorDecl
 
-@[simp] theorem block_map (pre : ζ₁ ⟶ ζ₂) :
+@[simp] theorem block_map (pre : Sigs.Prefix ζ₁ ζ₂) :
     (@block ζ₁).map pre = @block ζ₂ := by
   dsimp [Inductive.map]
   congr

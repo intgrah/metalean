@@ -13,8 +13,6 @@ public import Metalean.Syntax.Weakening
 
 namespace Metalean
 
-open CategoryTheory
-
 variable {ζ : Sigs}
 variable {ℓ n m p a b k count nsorts nparams nfields arity : Nat}
 variable {ι : IndSig} {s target : Fin ι.nsorts}
@@ -55,9 +53,10 @@ theorem Expr.inst_subst (σ : Subst ζ ℓ n p) (t' : Expr ζ ℓ (n + 1)) (e : 
       (Expr.inst_wk (σ v) (e.subst σ)).symm
 
 @[simp] theorem Expr.wkN_subst (σ : Subst ζ ℓ n p) (e : Expr ζ ℓ n) (k : Nat) :
-    (e.wkN k).subst (σ.liftN k) = (e.subst σ).wkN k :=
-  letI := Subst.category ζ ℓ
-  ((Subst.wkNNatTrans k).naturality_apply σ e).symm
+    (e.wkN k).subst (σ.liftN k) = (e.subst σ).wkN k := by
+  induction k with
+  | zero => rfl
+  | succ k ih => exact (Expr.wk_subst_lift _ _).trans (congrArg Expr.wk ih)
 
 @[simp] theorem Ctx.ofTypes_substN {k : Nat} (types : Fin k → Expr ζ ℓ n)
     (σ : Subst ζ ℓ n p) :
@@ -272,24 +271,22 @@ theorem Expr.inst_subst_lift (σ : Subst ζ ℓ n p) (e' : Expr ζ ℓ (n + 1)) 
 theorem Ctx.Lifts.pi {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : Ctx ζ ℓ n b}
     {τ : Subst ζ ℓ a b} (h : Ctx.Lifts σ Δ₁ Δ₂ τ) (e : Expr ζ ℓ a) :
     (Δ₁.pi e).subst σ = Δ₂.pi (e.subst τ) :=
-  h.foldr Expr.forallSubstHom e
+  h.foldr Expr.forallE (fun _ _ _ => rfl) e
 
 theorem Ctx.Lifts.lam {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : Ctx ζ ℓ n b}
     {τ : Subst ζ ℓ a b} (h : Ctx.Lifts σ Δ₁ Δ₂ τ) (e : Expr ζ ℓ a) :
     (Δ₁.lam e).subst σ = Δ₂.lam (e.subst τ) :=
-  h.foldr Expr.lamSubstHom e
+  h.foldr Expr.lam (fun _ _ _ => rfl) e
 
 @[simp] theorem Ctx.pi_subst {k : Nat} (Δ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k)) :
     (Ctx.pi e Δ).subst σ =
       Ctx.pi (e.subst (σ.liftN k)) (Ctx.substN σ k Δ) :=
-  letI := Subst.category ζ ℓ
-  ((Ctx.foldSubstHom Expr.forallSubstHom k).naturality_apply σ ⟨Δ, e⟩).symm
+  (Ctx.Lifts.substN (σ := σ) (Δ := Δ) rfl).pi e
 
 @[simp] theorem Ctx.lam_subst {k : Nat} (Δ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k)) :
     (Δ.lam e).subst σ =
       (Ctx.substN σ k Δ).lam (e.subst (σ.liftN k)) :=
-  letI := Subst.category ζ ℓ
-  ((Ctx.foldSubstHom Expr.lamSubstHom k).naturality_apply σ ⟨Δ, e⟩).symm
+  (Ctx.Lifts.substN (σ := σ) (Δ := Δ) rfl).lam e
 
 @[simp] theorem Inductive.paramType_subst (f : Fin ι.nparams) (σ : Subst ζ ℓ m n) :
     (I.paramType ls ps f).subst σ =
@@ -317,8 +314,7 @@ theorem Ctx.Lifts.lam {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : 
     (σ : Subst ζ ℓ m n) :
     Ctx.substN σ arity (fd.instantiatedTelescope ls fieldSubst) =
       fd.instantiatedTelescope ls (fieldSubst.comp σ) :=
-  letI := Subst.category ζ ℓ
-  ((Ctx.substFunctor arity).map_comp_apply fieldSubst σ fd.tele{ls}).symm
+  Ctx.substN_substN fieldSubst σ fd.tele{ls}
 
 @[simp] theorem RecField.instantiatedIndices_subst
     (fd : RecField ζ ι a arity target)
@@ -382,8 +378,7 @@ theorem Subst.liftN_eq_append {a : Nat} (σ : Subst ζ ℓ a m) (count : Nat) :
     (ctor.ordinaryFieldTeleAux η ls ps count hcount).substN σ count =
       ctor.ordinaryFieldTeleAux η ls (fun i => (ps i).subst σ)
         count hcount :=
-  letI := Subst.category ζ ℓ
-  ((Ctx.substFunctor count).map_comp_apply (X := ι.nparams) ps σ _).symm
+  Ctx.substN_substN (m := ι.nparams) ps σ _
 
 @[simp] theorem Ctor.recursiveFieldTeleAux_subst
     (fds : Fin csig.nfields → Expr ζ ℓ m) (count : Nat)
@@ -477,8 +472,7 @@ theorem CtorSig.fieldSubst_eq {ι : IndSig}
     (σ : Subst ζ ℓ m n) (i : Fin ι.nparams) :
     (csig.caseParams ps i).subst (csig.liftCaseSubst σ) =
       csig.caseParams (fun i => (ps i).subst σ) i :=
-  letI := Subst.category ζ ℓ
-  ((Subst.wkNNatTrans _).naturality_apply (csig.liftFieldSubst σ) _).symm.trans
+  (Expr.wkN_subst (csig.liftFieldSubst σ) _ _).trans
     (congrArg (Expr.wkN · _) (csig.fieldParams_subst ps σ i))
 
 @[simp] theorem CtorSig.caseOrdinary_subst (csig : CtorSig nsorts)
@@ -486,8 +480,7 @@ theorem CtorSig.fieldSubst_eq {ι : IndSig}
     (csig.caseOrdinary (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
         (csig.liftCaseSubst σ) =
       csig.caseOrdinary (n := n) i :=
-  letI := Subst.category ζ ℓ
-  ((Subst.wkNNatTrans _).naturality_apply (csig.liftFieldSubst σ) _).symm.trans
+  (Expr.wkN_subst (csig.liftFieldSubst σ) _ _).trans
     (congrArg (Expr.wkN · _) (csig.fieldOrdinary_subst σ i))
 
 @[simp] theorem CtorSig.caseRecursive_subst (csig : CtorSig nsorts)
@@ -495,8 +488,7 @@ theorem CtorSig.fieldSubst_eq {ι : IndSig}
     (csig.caseRecursive (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
         (csig.liftCaseSubst σ) =
       csig.caseRecursive (n := n) i :=
-  letI := Subst.category ζ ℓ
-  ((Subst.wkNNatTrans _).naturality_apply (csig.liftFieldSubst σ) _).symm.trans
+  (Expr.wkN_subst (csig.liftFieldSubst σ) _ _).trans
     (congrArg (Expr.wkN · _) (csig.fieldRecursive_subst σ i))
 
 @[simp] theorem CtorSig.caseParams_subst_case {ι : IndSig}
@@ -594,8 +586,7 @@ theorem Inductive.caseTele_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (ps : Fin ι.nparams → Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
     Ctx.substN σ (ι.nindices s) (I.indexTele ls s ps) =
       I.indexTele ls s fun i => (ps i).subst σ :=
-  letI := Subst.category ζ ℓ
-  ((Ctx.substFunctor (ι.nindices s)).map_comp_apply (X := ι.nparams) ps σ _).symm
+  Ctx.substN_substN (m := ι.nparams) ps σ _
 
 @[simp] theorem Inductive.indexTele_entry_subst (s : Fin ι.nsorts)
     (ps : Fin ι.nparams → Expr ζ ℓ m) (σ : Subst ζ ℓ m n)

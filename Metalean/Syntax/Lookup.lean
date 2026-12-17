@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Syntax.Sig
-import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
 
@@ -19,7 +18,7 @@ theorem Head.position_lt (η : Head ζ sig) : η.position < ζ.length := by
   | here => exact Nat.lt_succ_self _
   | there η ih => exact Nat.lt_succ_of_lt ih
 
-@[simp] theorem Head.position_map (pre : ζ ⟶ ζ₂) (η : Head ζ sig) :
+@[simp] theorem Head.position_map (pre : Sigs.Prefix ζ ζ₂) (η : Head ζ sig) :
     (η.map pre).position = η.position := by
   induction pre with
   | refl => rfl
@@ -58,7 +57,7 @@ theorem lookup_head_eq {p : Nat} {η₁ η₂ : Head ζ sig} (h₁ : ζ.lookup p
   injection h₂ with hmk
   injection hmk
 
-@[transport] theorem lookup_map (pre : ζ₁ ⟶ ζ₂) {p : Nat} {η : Head ζ₁ sig}
+theorem lookup_map (pre : Sigs.Prefix ζ₁ ζ₂) {p : Nat} {η : Head ζ₁ sig}
     (h : ζ₁.lookup p = some ⟨sig, η⟩) :
     ζ₂.lookup p = some ⟨sig, η.map pre⟩ := by
   rw [← position_of_lookup h, ← Head.position_map pre η]

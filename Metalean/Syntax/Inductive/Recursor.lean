@@ -11,15 +11,13 @@ public import Metalean.Syntax.Inductive.Ctor
 
 namespace Metalean
 
-open CategoryTheory
-
 variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n nfields nsorts arity k : Nat}
   {ι : IndSig} {s target : Fin ι.nsorts} {csig : CtorSig ι.nsorts}
 
 variable (recFd : RecField ζ₁ ι nfields arity target)
   (ctor : Ctor ζ₁ ι s csig)
   (I : Inductive ζ₁ ι)
-  (pre : ζ₁ ⟶ ζ₂)
+  (pre : Sigs.Prefix ζ₁ ζ₂)
   (η : Head ζ₁ (.inductive ι))
   (ls : Fin ι.nlevels → Level ℓ)
   (l : Level ℓ)
@@ -183,20 +181,20 @@ def caseRecursive (csig : CtorSig nsorts) :
   fun f => (csig.fieldRecursive f).wkN csig.nrecFields
 
 @[simp] theorem caseParams_map {ι : IndSig} (csig : CtorSig ι.nsorts)
-    (pre : ζ₁ ⟶ ζ₂) (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
+    (pre : Sigs.Prefix ζ₁ ζ₂) (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
     (i : Fin ι.nparams) :
     (csig.caseParams ps i).map pre =
       csig.caseParams (fun i => (ps i).map pre) i := by
   simp [caseParams]
 
 @[simp] theorem caseOrdinary_map (csig : CtorSig nsorts)
-    (pre : ζ₁ ⟶ ζ₂) (i : Fin csig.nfields) :
+    (pre : Sigs.Prefix ζ₁ ζ₂) (i : Fin csig.nfields) :
     (csig.caseOrdinary (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i).map pre =
       csig.caseOrdinary i := by
   simp [caseOrdinary]
 
 @[simp] theorem caseRecursive_map (csig : CtorSig nsorts)
-    (pre : ζ₁ ⟶ ζ₂) (i : Fin csig.nrecFields) :
+    (pre : Sigs.Prefix ζ₁ ζ₂) (i : Fin csig.nrecFields) :
     (csig.caseRecursive (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i).map pre =
       csig.caseRecursive i := by
   simp [caseRecursive]

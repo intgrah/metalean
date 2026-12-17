@@ -8,15 +8,12 @@ module
 public import Metalean.Syntax.Inductive.Recursor
 public import Metalean.Syntax.Inductive.LargeElimination
 public import Metalean.Syntax.Env
-import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
 
 namespace Metalean
 
 namespace Inductive
-
-open CategoryTheory
 
 variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n m : Nat}
   {ι : IndSig} {η : Head ζ₁ (.inductive ι)}
@@ -50,7 +47,7 @@ theorem absent (hs : ∀ c, ¬I.IsStructure s c)
   obtain rfl := h.sort_unique s
   exact hs c h
 
-theorem map (h : I.IsStructure s c) (pre : ζ₁ ⟶ ζ₂) :
+theorem map (h : I.IsStructure s c) (pre : Sigs.Prefix ζ₁ ζ₂) :
     (I.map pre).IsStructure s c where
   sort_unique := h.sort_unique
   ctor_unique := h.ctor_unique
@@ -123,7 +120,7 @@ def rebuildTerm (h : I.IsStructure s c)
   .ctor η s c ls ps (fun f => h.projTerm η ls ps f maj) h.recursive
 
 variable (h : I.IsStructure s c)
-  (pre : ζ₁ ⟶ ζ₂)
+  (pre : Sigs.Prefix ζ₁ ζ₂)
   (ls' : Param ℓ → Level ℓ')
   (η : Head ζ₁ (.inductive ι))
   (ls : Fin ι.nlevels → Level ℓ)
@@ -275,21 +272,20 @@ end Inductive
 
 namespace Env.IsStructure
 
-open CategoryTheory
+variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
+  {ℓ n : Nat} {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
 
-variable {ℓ n : Nat} {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-
-@[transport] theorem map {E₁ E₂ : Σ ζ, Env ζ} (pre : E₁ ⟶ E₂) {η : Head E₁.1 (.inductive ι)} :
-    (E₁.2.get η).block.IsStructure s c →
-    (E₂.2.get (η.map pre.sigs)).block.IsStructure s c := by
+theorem map (pre : Env.Prefix E₁ E₂) {η : Head ζ₁ (.inductive ι)} :
+    (E₁.get η).block.IsStructure s c →
+    (E₂.get (η.map pre.sigs)).block.IsStructure s c := by
   intro h
   rw [Env.get_map, Entry.block_map]
   exact h.map _
 
-@[simp high] theorem projTerm_map {E₁ E₂ : Σ ζ, Env ζ} (pre : E₁ ⟶ E₂)
-    {η : Head E₁.1 (.inductive ι)} (h : (E₁.2.get η).block.IsStructure s c)
-    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr E₁.1 ℓ n)
-    (f : Fin (ι.ctors s c).nfields) (maj : Expr E₁.1 ℓ n) :
+@[simp high] theorem projTerm_map (pre : Env.Prefix E₁ E₂)
+    {η : Head ζ₁ (.inductive ι)} (h : (E₁.get η).block.IsStructure s c)
+    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
+    (f : Fin (ι.ctors s c).nfields) (maj : Expr ζ₁ ℓ n) :
     (h.projTerm η ls ps f maj).map pre.sigs =
       (map pre h).projTerm (η.map pre.sigs) ls
         (fun param => (ps param).map pre.sigs) f (maj.map pre.sigs) := by
@@ -300,10 +296,10 @@ variable {ℓ n : Nat} {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   intro h'
   rfl
 
-@[simp high] theorem rebuildTerm_map {E₁ E₂ : Σ ζ, Env ζ} (pre : E₁ ⟶ E₂)
-    {η : Head E₁.1 (.inductive ι)} (h : (E₁.2.get η).block.IsStructure s c)
-    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr E₁.1 ℓ n)
-    (maj : Expr E₁.1 ℓ n) :
+@[simp high] theorem rebuildTerm_map (pre : Env.Prefix E₁ E₂)
+    {η : Head ζ₁ (.inductive ι)} (h : (E₁.get η).block.IsStructure s c)
+    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
+    (maj : Expr ζ₁ ℓ n) :
     (h.rebuildTerm η ls ps maj).map pre.sigs =
       (map pre h).rebuildTerm (η.map pre.sigs) ls
         (fun p => (ps p).map pre.sigs) (maj.map pre.sigs) := by

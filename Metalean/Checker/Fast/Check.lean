@@ -15,7 +15,7 @@ namespace Metalean.Checker.Fast
 
 namespace FEq
 
-variable {E : Σ ζ, Env ζ}
+variable {ζ : Sigs} {E : Env ζ}
 
 def fctor : FCtor where
   ordinary := #[]
@@ -28,7 +28,7 @@ def raw : FInductive where
   level := .zero
   ctors := #[#[fctor]]
 
-theorem denotes_ctor : FCtor.Denotes E fctor (Eq.ctorDecl (ζ := E.1)) where
+theorem denotes_ctor : FCtor.Denotes E fctor (Eq.ctorDecl (ζ := ζ)) where
   ordinarySize := rfl
   ordinary f := f.elim0
   recursiveSize := rfl
@@ -36,7 +36,7 @@ theorem denotes_ctor : FCtor.Denotes E fctor (Eq.ctorDecl (ζ := E.1)) where
   targetSize := rfl
   targetIndices := fun ⟨0, _⟩ => .fvar (by decide)
 
-theorem denotes : FInductive.Denotes E raw (Eq.block (ζ := E.1)) where
+theorem denotes : FInductive.Denotes E raw (Eq.block (ζ := ζ)) where
   params :=
     (FCtx.Denotes.nil.snoc (.sort (.param (by decide)))).snoc (.fvar (by decide))
   indicesSize := rfl
@@ -79,8 +79,8 @@ def EntryWFSpec (fe : FEntry) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃entry₀ : Entry ζ fe.sig⦄,
   FEnv.Denotes F E →
   EnvWF E →
-  FEntry.Denotes ⟨ζ, E⟩ fe entry₀ →
-  ∃ entry : Entry ζ fe.sig, FEntry.Denotes ⟨ζ, E⟩ fe entry ∧ Metalean.EntryWF E entry
+  FEntry.Denotes E fe entry₀ →
+  ∃ entry : Entry ζ fe.sig, FEntry.Denotes E fe entry ∧ Metalean.EntryWF E entry
 
 def checkAxiom (nlevels : Nat) (ft : FExpr) :
     CheckM F nlevels (PLift (EntryWFSpec F (.axiom nlevels ft))) := do
@@ -118,7 +118,7 @@ def checkQuot (eqPos : Nat) :
   | some (.inductive ι I) => do
     let ⟨hι⟩ ← guardProofOr (ι = Eq.sig) (Failure.reject .eqShape)
     let ⟨hI⟩ ← guardProofOr (I.toFInductive = FEq.raw) (Failure.reject .eqShape)
-    let hex : EntryWF F (.quot eqPos) := fun {_} hF => by
+    let hex : EntryWF F (.quot eqPos) := fun {_ _} hF => by
       obtain rfl : ι = Eq.sig := hι
       have ⟨η, hη, _⟩ := hF.get hfe
       exact ⟨.quot η, .quot hη⟩

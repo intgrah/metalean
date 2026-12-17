@@ -9,14 +9,11 @@ public import Metalean.Checker.Fast.FCtx
 public import Metalean.Data.PArray
 public import Metalean.Syntax.Eq
 public import Metalean.Syntax.Env
-import Metalean.Meta.DeriveFunctor
 import Metalean.Meta.Judgement
 
 @[expose] public section
 
 namespace Metalean.Checker.Fast
-
-open CategoryTheory
 
 structure FField where
   type : FExpr
@@ -85,25 +82,22 @@ abbrev FEnv := PArray FEntry
 
 variable {ℓ : Nat}
 
-@[derive_functor E]
-structure FField.Denotes (E : Σ ζ, Env ζ) {ι : IndSig} {nfields : Nat} (ffd : FField)
-    (fd : Field E.1 ι nfields) : Prop where
+structure FField.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {nfields : Nat} (ffd : FField)
+    (fd : Field ζ ι nfields) : Prop where
   type : FExpr.Denotes E 0 ffd.type fd.type
   level : ∃ l, FLevel.Denotes ffd.level l ∧ ⟦l⟧ = fd.level
 
-@[derive_functor E]
-structure FRecField.Denotes (E : Σ ζ, Env ζ) {ι : IndSig} {nfields arity : Nat}
+structure FRecField.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {nfields arity : Nat}
     {target : Fin ι.nsorts}
-    (ffd : FRecField) (fd : RecField E.1 ι nfields arity target) : Prop where
+    (ffd : FRecField) (fd : RecField ζ ι nfields arity target) : Prop where
   tele : FCtx.Denotes E ffd.tele fd.tele
   size : ffd.indices.size = ι.nindices target
   indices : ∀ i,
     FExpr.Denotes E 0 (ffd.indices[i.val]'(size.symm ▸ i.isLt)) (fd.indices i)
 
-@[derive_functor E]
-structure FCtor.Denotes (E : Σ ζ, Env ζ) {ι : IndSig} {s : Fin ι.nsorts}
+structure FCtor.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {s : Fin ι.nsorts}
     {csig : CtorSig ι.nsorts}
-    (fctor : FCtor) (ctor : Ctor E.1 ι s csig) : Prop where
+    (fctor : FCtor) (ctor : Ctor ζ ι s csig) : Prop where
   ordinarySize : fctor.ordinary.size = csig.nfields
   ordinary : ∀ f,
     FField.Denotes E (fctor.ordinary[f.val]'(ordinarySize.symm ▸ f.isLt)) (ctor.ordinary f)
@@ -116,9 +110,8 @@ structure FCtor.Denotes (E : Σ ζ, Env ζ) {ι : IndSig} {s : Fin ι.nsorts}
     FExpr.Denotes E 0
       (fctor.targetIndices[i.val]'(targetSize.symm ▸ i.isLt)) (ctor.targetIndices i)
 
-@[derive_functor E]
-structure FInductive.Denotes (E : Σ ζ, Env ζ) {ι : IndSig} (fI : FInductive)
-    (I : Inductive E.1 ι) :
+structure FInductive.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} (fI : FInductive)
+    (I : Inductive ζ ι) :
     Prop where
   params : FCtx.Denotes E fI.params I.params
   indicesSize : fI.indices.size = ι.nsorts
@@ -132,9 +125,8 @@ structure FInductive.Denotes (E : Σ ζ, Env ζ) {ι : IndSig} (fI : FInductive)
       ((fI.ctors[s.val]'(ctorsSize.symm ▸ s.isLt))[c.val]'((ctorsRow s).symm ▸ c.isLt))
       (I.ctors s c)
 
-@[derive_functor E]
-judgement FEntry.Denotes (E : Σ ζ, Env ζ) :
-    (fentry : FEntry) → (entry : Entry E.1 fentry.sig) → Prop where
+judgement FEntry.Denotes {ζ : Sigs} (E : Env ζ) :
+    (fentry : FEntry) → (entry : Entry ζ fentry.sig) → Prop where
 
   FExpr.Denotes E 0 ft t
   ──────────────────── «axiom» {nlevels ft t}
@@ -150,12 +142,66 @@ judgement FEntry.Denotes (E : Σ ζ, Env ζ) :
   Denotes E (.def nlevels ft fv) (.def t v)
 
   FInductive.Denotes E fI I
-  ──────────────────── «inductive» {ι : IndSig} {fI : FBlock ι} {I : Inductive E.1 ι}
+  ──────────────────── «inductive» {ι : IndSig} {fI : FBlock ι} {I : Inductive ζ ι}
   Denotes E (.inductive ι fI) (.inductive I)
 
-  E.1.lookup eqPos = some ⟨.inductive Eq.sig, η⟩
-  ──────────────────── quot {eqPos} {η : Head E.1 (.inductive Eq.sig)}
+  ζ.lookup eqPos = some ⟨.inductive Eq.sig, η⟩
+  ──────────────────── quot {eqPos} {η : Head ζ (.inductive Eq.sig)}
   Denotes E (.quot eqPos) (.quot η)
+
+section
+
+variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂} (pre : Env.Prefix E₁ E₂)
+  {ι : IndSig} {nfields : Nat}
+
+theorem FField.Denotes.map {ffd : FField} {fd : Field ζ₁ ι nfields} :
+    FField.Denotes E₁ ffd fd →
+    FField.Denotes E₂ ffd (fd.map pre.sigs) := fun h =>
+  { type := h.type.map pre
+    level := h.level }
+
+theorem FRecField.Denotes.map {arity : Nat} {target : Fin ι.nsorts}
+    {ffd : FRecField} {fd : RecField ζ₁ ι nfields arity target} :
+    FRecField.Denotes E₁ ffd fd →
+    FRecField.Denotes E₂ ffd (fd.map pre.sigs) := fun h =>
+  { tele := h.tele.map pre
+    size := h.size
+    indices i := (h.indices i).map pre }
+
+theorem FCtor.Denotes.map {s : Fin ι.nsorts} {csig : CtorSig ι.nsorts}
+    {fctor : FCtor} {ctor : Ctor ζ₁ ι s csig} :
+    FCtor.Denotes E₁ fctor ctor →
+    FCtor.Denotes E₂ fctor (ctor.map pre.sigs) := fun h =>
+  { ordinarySize := h.ordinarySize
+    ordinary f := (h.ordinary f).map pre
+    recursiveSize := h.recursiveSize
+    recursive f := (h.recursive f).map pre
+    targetSize := h.targetSize
+    targetIndices i := (h.targetIndices i).map pre }
+
+theorem FInductive.Denotes.map {fI : FInductive} {I : Inductive ζ₁ ι} :
+    FInductive.Denotes E₁ fI I →
+    FInductive.Denotes E₂ fI (I.map pre.sigs) := fun h =>
+  { params := h.params.map pre
+    indicesSize := h.indicesSize
+    indices s := (h.indices s).map pre
+    level := h.level
+    ctorsSize := h.ctorsSize
+    ctorsRow := h.ctorsRow
+    ctors s c := (h.ctors s c).map pre }
+
+theorem FEntry.Denotes.map {fentry : FEntry} {entry : Entry ζ₁ fentry.sig} :
+    FEntry.Denotes E₁ fentry entry →
+    FEntry.Denotes E₂ fentry (entry.map pre.sigs) := by
+  intro h
+  induction h with
+  | «axiom» ht => exact .axiom (ht.map pre)
+  | «opaque» ht => exact .opaque (ht.map pre)
+  | «def» ht hv => exact .def (ht.map pre) (hv.map pre)
+  | «inductive» hi => exact .inductive (hi.map pre)
+  | quot hη => exact .quot (Sigs.lookup_map pre.sigs hη)
+
+end
 
 judgement FEnv.Denotes : (F : FEnv) → {ζ : Sigs} → (E : Env ζ) → Prop where
 
@@ -163,7 +209,7 @@ judgement FEnv.Denotes : (F : FEnv) → {ζ : Sigs} → (E : Env ζ) → Prop wh
   Denotes ∅ .nil
 
   Denotes F E
-  FEntry.Denotes ⟨ζ, E⟩ fentry entry
+  FEntry.Denotes E fentry entry
   ──────────────────── snoc {F ζ} {E : Env ζ} {fentry entry}
   Denotes (F.push fentry) (E.snoc entry)
 
@@ -181,7 +227,7 @@ theorem FEnv.Denotes.get {F : FEnv} {E : Env ζ} {pos : Nat} {fentry : FEntry}
     (hfe : F[pos]? = some fentry) :
     FEnv.Denotes F E →
     ∃ η : Head ζ fentry.sig, ζ.lookup pos = some ⟨fentry.sig, η⟩ ∧
-      FEntry.Denotes ⟨ζ, E⟩ fentry (E.get η) := by
+      FEntry.Denotes E fentry (E.get η) := by
   intro h
   induction h with
   | nil => simp at hfe
@@ -191,16 +237,16 @@ theorem FEnv.Denotes.get {F : FEnv} {E : Env ζ} {pos : Nat} {fentry : FEntry}
     · simp only [hpos, ↓reduceIte, Option.some.injEq] at hfe
       subst hfe
       refine ⟨.here, by simp! [hpos, hE.size], ?_⟩
-      exact he.map (target := ⟨_, E.snoc entry⟩) (Env.Prefix.step .refl)
+      exact he.map (.step .refl)
     · simp only [hpos] at hfe
       have ⟨η, hη, hden⟩ := ih hfe
       refine ⟨η.there,
         by simp! [hη, show pos ≠ ζ.length by rw [← hE.size]; exact hpos], ?_⟩
-      exact hden.map (target := ⟨_, E.snoc entry⟩) (Env.Prefix.step .refl)
+      exact hden.map (.step .refl)
 
-theorem FEnv.Denotes.lookup {E : Σ ζ, Env ζ} {F : FEnv} (hE : FEnv.Denotes F E.2) {pos : Nat}
+theorem FEnv.Denotes.lookup {E : Env ζ} {F : FEnv} (hE : FEnv.Denotes F E) {pos : Nat}
     {fe : FEntry} (hfe : F[pos]? = some fe) {sig : Sig} (hsig : fe.sig = sig) :
-    ∃ η : Head E.1 sig, E.1.lookup pos = some ⟨sig, η⟩ := by
+    ∃ η : Head ζ sig, ζ.lookup pos = some ⟨sig, η⟩ := by
   have ⟨η, hη, _⟩ := hE.get hfe
   subst hsig
   exact ⟨η, hη⟩
@@ -209,7 +255,7 @@ theorem FEnv.Denotes.inductive {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig}
     (hfe : F[pos]? = some (.inductive ι I)) :
     FEnv.Denotes F E →
     ∃ η : Head ζ (.inductive ι), ζ.lookup pos = some ⟨.inductive ι, η⟩ ∧
-      FInductive.Denotes ⟨ζ, E⟩ I (E.get η).block := by
+      FInductive.Denotes E I (E.get η).block := by
   intro hE
   have ⟨η, hη, hden⟩ := hE.get hfe
   generalize hentry : E.get η = entry at hden
@@ -217,16 +263,16 @@ theorem FEnv.Denotes.inductive {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig}
   have hentry' : E.get (sig := .inductive ι) η = .inductive _ := hentry
   exact ⟨η, hη, by rw [hentry']; exact hI⟩
 
-theorem FEnv.Denotes.constType {F : FEnv} {E : Σ ζ, Env ζ} {pos : Nat} {fe : FEntry}
+theorem FEnv.Denotes.constType {F : FEnv} {E : Env ζ} {pos : Nat} {fe : FEntry}
     (hfe : F[pos]? = some fe) {nlevels : Nat} {ft : FExpr}
     (ht : fe.constType? = some (nlevels, ft)) :
-    FEnv.Denotes F E.2 →
-    ∃ (kind : ConstKind) (η : Head E.1 (.const kind nlevels)),
-      E.1.lookup pos = some ⟨.const kind nlevels, η⟩ ∧
-        FExpr.Denotes E 0 ft (E.2.get η).constType := by
+    FEnv.Denotes F E →
+    ∃ (kind : ConstKind) (η : Head ζ (.const kind nlevels)),
+      ζ.lookup pos = some ⟨.const kind nlevels, η⟩ ∧
+        FExpr.Denotes E 0 ft (E.get η).constType := by
   intro hE
   have ⟨η, hη, hden⟩ := hE.get hfe
-  generalize hentry : E.2.get η = entry at hden
+  generalize hentry : E.get η = entry at hden
   cases hden with
   | «axiom» ht' =>
     cases ht
@@ -240,16 +286,16 @@ theorem FEnv.Denotes.constType {F : FEnv} {E : Σ ζ, Env ζ} {pos : Nat} {fe : 
   | «inductive» => cases ht
   | quot => cases ht
 
-theorem FEnv.Denotes.quot {F : FEnv} {E : Σ ζ, Env ζ} {pos eqPos : Nat}
+theorem FEnv.Denotes.quot {F : FEnv} {E : Env ζ} {pos eqPos : Nat}
     (hfe : F[pos]? = some (.quot eqPos)) :
-    FEnv.Denotes F E.2 →
-    ∃ η : Head E.1 .quot, E.1.lookup pos = some ⟨.quot, η⟩ ∧
-      E.1.lookup eqPos = some ⟨.inductive Eq.sig, (E.2.get η).eqHead⟩ := by
+    FEnv.Denotes F E →
+    ∃ η : Head ζ .quot, ζ.lookup pos = some ⟨.quot, η⟩ ∧
+      ζ.lookup eqPos = some ⟨.inductive Eq.sig, (E.get η).eqHead⟩ := by
   intro hE
   have ⟨η, hη, hden⟩ := hE.get hfe
-  generalize hentry : E.2.get η = entry at hden
+  generalize hentry : E.get η = entry at hden
   have .quot hηeq := hden
-  have hentry' : E.2.get (sig := .quot) η = .quot _ := hentry
+  have hentry' : E.get (sig := .quot) η = .quot _ := hentry
   exact ⟨η, hη, by rw [hentry']; exact hηeq⟩
 
 section
@@ -258,15 +304,15 @@ variable {E : Env ζ}
 
 theorem FEntry.Denotes.inductive_inv {ι : IndSig} {I : FBlock ι}
     {entry : Entry ζ (.inductive ι)} :
-    FEntry.Denotes ⟨ζ, E⟩ (.inductive ι I) entry →
-    ∃ I', FInductive.Denotes ⟨ζ, E⟩ I I' ∧ entry = .inductive I'
+    FEntry.Denotes E (.inductive ι I) entry →
+    ∃ I', FInductive.Denotes E I I' ∧ entry = .inductive I'
   | .inductive hI => ⟨_, hI, rfl⟩
 
 end
 
 section
 
-variable {E : Σ ζ, Env ζ} {ι : IndSig}
+variable {E : Env ζ} {ι : IndSig}
 
 structure FRecField.NoProj (ffd : FRecField) : Prop where
   tele : ∀ t ∈ ffd.tele, t.NoProj
@@ -282,7 +328,7 @@ structure FInductive.NoProj (fI : FInductive) : Prop where
   indices : ∀ ts ∈ fI.indices, ∀ t ∈ ts, t.NoProj
   ctors : ∀ cs ∈ fI.ctors, ∀ c ∈ cs, c.NoProj
 
-theorem FField.Denotes.unique {nfields : Nat} {ffd : FField} {fd₁ fd₂ : Field E.1 ι nfields} :
+theorem FField.Denotes.unique {nfields : Nat} {ffd : FField} {fd₁ fd₂ : Field ζ ι nfields} :
     FField.Denotes E ffd fd₁ →
     FField.Denotes E ffd fd₂ →
     ffd.type.NoProj →
@@ -293,7 +339,7 @@ theorem FField.Denotes.unique {nfields : Nat} {ffd : FField} {fd₁ fd₂ : Fiel
   exact congr(Field.mk $(h₁.unique h₂ hnp) $hlevel)
 
 theorem FRecField.Denotes.unique {nfields arity : Nat} {target : Fin ι.nsorts} {ffd : FRecField}
-    {fd₁ fd₂ : RecField E.1 ι nfields arity target} :
+    {fd₁ fd₂ : RecField ζ ι nfields arity target} :
     FRecField.Denotes E ffd fd₁ →
     FRecField.Denotes E ffd fd₂ →
     ffd.NoProj →
@@ -303,7 +349,7 @@ theorem FRecField.Denotes.unique {nfields arity : Nat} {target : Fin ι.nsorts} 
       (hnp.indices _ (Array.getElem_mem _))))
 
 theorem FCtor.Denotes.unique {s : Fin ι.nsorts} {csig : CtorSig ι.nsorts} {fctor : FCtor}
-    {ctor₁ ctor₂ : Ctor E.1 ι s csig} :
+    {ctor₁ ctor₂ : Ctor ζ ι s csig} :
     FCtor.Denotes E fctor ctor₁ →
     FCtor.Denotes E fctor ctor₂ →
     fctor.NoProj →
@@ -316,7 +362,7 @@ theorem FCtor.Denotes.unique {s : Fin ι.nsorts} {csig : CtorSig ι.nsorts} {fct
     $(funext fun i => (h₁.targetIndices i).unique (h₂.targetIndices i)
       (hnp.targetIndices _ (Array.getElem_mem _))))
 
-theorem FInductive.Denotes.unique {fI : FInductive} {I₁ I₂ : Inductive E.1 ι} :
+theorem FInductive.Denotes.unique {fI : FInductive} {I₁ I₂ : Inductive ζ ι} :
     FInductive.Denotes E fI I₁ →
     FInductive.Denotes E fI I₂ →
     fI.NoProj →

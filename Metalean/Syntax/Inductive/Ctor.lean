@@ -11,12 +11,10 @@ public import Metalean.Syntax.Inductive.RecField
 
 namespace Metalean
 
-open CategoryTheory
-
 variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n nparams nsorts : Nat}
   {ι : IndSig} {s : Fin ι.nsorts} {csig : CtorSig ι.nsorts}
   (ctor : Ctor ζ₁ ι s csig)
-  (pre : ζ₁ ⟶ ζ₂)
+  (pre : Sigs.Prefix ζ₁ ζ₂)
   (η : Head ζ₁ (.inductive ι))
   (ls : Fin ι.nlevels → Level ℓ)
   (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
@@ -38,20 +36,20 @@ def fieldRecursive (csig : CtorSig nsorts) :
   fun f => .var (f.natAdd (n + csig.nfields))
 
 @[simp] theorem fieldParams_map {ι : IndSig} (csig : CtorSig ι.nsorts)
-    (pre : ζ₁ ⟶ ζ₂) (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
+    (pre : Sigs.Prefix ζ₁ ζ₂) (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
     (i : Fin ι.nparams) :
     (csig.fieldParams ps i).map pre =
       csig.fieldParams (fun i => (ps i).map pre) i := by
   simp [fieldParams]
 
 @[simp] theorem fieldOrdinary_map (csig : CtorSig nsorts)
-    (pre : ζ₁ ⟶ ζ₂) (i : Fin csig.nfields) :
+    (pre : Sigs.Prefix ζ₁ ζ₂) (i : Fin csig.nfields) :
     (csig.fieldOrdinary (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i).map pre =
       csig.fieldOrdinary i := by
   simp! [fieldOrdinary]
 
 @[simp] theorem fieldRecursive_map (csig : CtorSig nsorts)
-    (pre : ζ₁ ⟶ ζ₂) (i : Fin csig.nrecFields) :
+    (pre : Sigs.Prefix ζ₁ ζ₂) (i : Fin csig.nrecFields) :
     (csig.fieldRecursive (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i).map pre =
       csig.fieldRecursive i := by
   simp! [fieldRecursive]

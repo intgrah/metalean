@@ -6,14 +6,10 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Syntax.Var
-public import Mathlib.CategoryTheory.Types.Basic
-import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
 
 namespace Metalean
-
-open CategoryTheory
 
 variable {m n k : Nat}
 
@@ -23,16 +19,6 @@ namespace Ren
 
 def id : Ren n n := fun v => v
 def comp (ρ₂ : Ren n k) (ρ₁ : Ren m n) : Ren m k := fun v => ρ₂ (ρ₁ v)
-
-@[reducible] def category : SmallCategory Nat where
-  Hom := Ren
-  id _ := id
-  comp ρ₁ ρ₂ := comp ρ₂ ρ₁
-
-attribute [local instance] category in
-@[reducible, functor] def functor : Nat ⥤ Type where
-  obj := Var
-  map ρ := ↾ρ
 
 def lift (ρ : Ren m n) : Ren (m + 1) (n + 1) := fun v =>
   if h : v.val < m then (ρ ⟨v.val, h⟩).castSucc else Fin.last n
@@ -77,13 +63,6 @@ def liftN (ρ : Ren m n) : (k : Nat) → Ren (m + k) (n + k)
     simp [comp, lift, h]
   · obtain rfl : v = Fin.last m := Fin.ext (by simp; omega)
     simp [comp]
-
-attribute [local instance] category in
-@[reducible, functor] def successor : Nat ⥤ Nat where
-  obj n := n + 1
-  map := lift
-  map_id _ := lift_id
-  map_comp ρ₁ ρ₂ := lift_comp ρ₂ ρ₁
 
 @[simp] theorem liftN_comp (ρ₂ : Ren n k) (ρ₁ : Ren m n) (count : Nat) :
     (ρ₂.comp ρ₁).liftN count = (ρ₂.liftN count).comp (ρ₁.liftN count) := by

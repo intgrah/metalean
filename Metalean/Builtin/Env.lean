@@ -69,7 +69,7 @@ namespace Iff
     targetIndices := ![]
   }
 
-@[simp] theorem block_map (pre : ζ₁ ⟶ ζ₂) :
+@[simp] theorem block_map (pre : Sigs.Prefix ζ₁ ζ₂) :
     (@block ζ₁).map pre = @block ζ₂ := by
   dsimp [Inductive.map]
   congr
@@ -128,7 +128,7 @@ namespace Nonempty
     targetIndices := ![]
   }
 
-@[simp] theorem block_map (pre : ζ₁ ⟶ ζ₂) :
+@[simp] theorem block_map (pre : Sigs.Prefix ζ₁ ζ₂) :
     (@block ζ₁).map pre = @block ζ₂ := by
   dsimp [Inductive.map]
   congr

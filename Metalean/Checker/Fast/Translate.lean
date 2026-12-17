@@ -481,7 +481,7 @@ def preRecField {nsorts : Nat} (nparams : Nat) (sd : Fin nsorts → Frontend.Sor
   have hidx : ArrWF F lps.length (n + rf.bindersRev.length) 0 (is.map Subtype.val).toArray :=
     fun i => mem_witnessed F (List.getElem_mem (by simpa using i.isLt))
   have hi : (is.map Subtype.val).toArray.size = (sd rf.target).indicesRev.length := by simpa using his
-  pure ⟨⟨tele, (is.map Subtype.val).toArray⟩, hi, fun {_} hE =>
+  pure ⟨⟨tele, (is.map Subtype.val).toArray⟩, hi, fun {_ _} hE =>
     have ⟨Δ, hΔ⟩ := TeleWF.of (a := n) (ts := tele) (fun j => ht j j.isLt) hE
       (congrArg (n + ·) hsize)
     have ⟨xs, hx⟩ := hidx.choose hi hE
@@ -523,7 +523,7 @@ def preCtorOf {nsorts : Nat} (nparams : Nat) (params : FCtx)
         let j := f.cast hsize.symm
         let level ← inferSortedLevel F lps.length hints accel (params ++ fields.extract 0 j) fields[j]
         let l ← checkLevel lps.length level.val
-        pure ⟨⟨fields[j], level.val⟩, fun {_} hE =>
+        pure ⟨⟨fields[j], level.val⟩, fun {_ _} hE =>
           ⟨⟨_, ⟦l.val⟧⟩, (hfields j j.isLt hE).choose_spec, l.val, l.property, rfl⟩⟩
     let ctor : FCtor := ⟨Array.ofFn fun f => (ords f).val, Array.ofFn fun r => (recs r).val,
       (tis.map Subtype.val).toArray⟩
@@ -532,7 +532,7 @@ def preCtorOf {nsorts : Nat} (nparams : Nat) (params : FCtx)
       · intro r
         simp [ctor]
         exact (recs r).property.1
-      · intro E hE
+      · intro ζ E hE
         choose ordinary ho using fun f => (ords f).property hE
         choose recursive hr using fun r => (recs r).property.2 hE
         have ⟨is, his⟩ := hidx.choose hi hE
@@ -581,7 +581,7 @@ def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constr
       simp [block]
       exact (cs s c).property.1⟩
     pure ⟨I, by
-      intro E hE
+      intro ζ E hE
       have ⟨l, hl⟩ := level.property
       have ⟨params', hp⟩ := TeleWF.of (a := 0) (ts := params) (fun j => hparamsWF j j.isLt) hE
         (b := nparams) (by simpa using hparamsSize)

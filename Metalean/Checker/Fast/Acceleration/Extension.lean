@@ -13,8 +13,6 @@ import Metalean.Typing.Context
 
 namespace Metalean.Checker.Fast
 
-open CategoryTheory
-
 variable {F : FEnv}
 
 theorem FEnv.Denotes.pushInv {F F₀ : FEnv} {fe : FEntry} {ζ : Sigs} {E : Env ζ}
@@ -37,7 +35,7 @@ theorem FEnv.getElem?_push_of_getElem? {F : FEnv} {pos : Nat} {fe fe₀ : FEntry
 
 variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂} {α : Type}
 
-theorem FEq.map {a b t : FExpr} (pre : E₁.as ⟶ E₂.as) (h : FEq E₁ a b t) :
+theorem FEq.map {a b t : FExpr} (pre : Env.Prefix E₁ E₂) (h : FEq E₁ a b t) :
     FEq E₂ a b t where
   noProjLeft := h.noProjLeft
   noProjRight := h.noProjRight

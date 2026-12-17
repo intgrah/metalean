@@ -7,7 +7,6 @@ module
 
 public import Metalean.Typing.Context
 import Metalean.Meta.DeriveDecEq
-import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
 
@@ -19,8 +18,6 @@ inductive Kind where
 
 variable {ζ : Sigs}
 
-open scoped CategoryTheory in
-@[derive_functor n rename renFunctor via Ren.category]
 inductive Form (E : Env ζ) (ℓ : Nat) : (n : Nat) → Kind → Type where
   | proof {n} : Form E ℓ n .normal → Form E ℓ n .normal
   | sort {n} : Level ℓ → Form E ℓ n .normal
@@ -73,14 +70,37 @@ deriving DecidableEq
 
 variable {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {k : Kind}
 
-attribute [local instance] Ren.category in
-@[simp] theorem Form.rename_id (x : Form E ℓ n k) : x.rename Ren.id = x :=
-  (renFunctor E ℓ k).map_id_apply n x
+@[simp] def Form.rename {n m : Nat} (ρ : Ren n m) {k : Kind} : Form E ℓ n k → Form E ℓ m k
+  | .proof p => .proof (p.rename ρ)
+  | .sort u => .sort u
+  | .forallE a b => .forallE (a.rename ρ) (b.rename ρ.lift)
+  | .lam a b => .lam (a.rename ρ) (b.rename ρ.lift)
+  | .ind η s ls ps is => .ind η s ls (fun p => (ps p).rename ρ) (fun i => (is i).rename ρ)
+  | .ctor η s c ls ps fs rs => .ctor η s c ls (fun p => (ps p).rename ρ)
+    (fun f => (fs f).rename ρ) (fun r => (rs r).rename ρ)
+  | .quot η u α r => .quot η u (α.rename ρ) (r.rename ρ)
+  | .quotMk η u α r a => .quotMk η u (α.rename ρ) (r.rename ρ) (a.rename ρ)
+  | .ne a => .ne (a.rename ρ)
+  | .var i => .var (ρ i)
+  | .const η ls h => .const η ls h
+  | .app f a => .app (f.rename ρ) (a.rename ρ)
+  | .proj η h ls ps f a => .proj η h ls (fun p => (ps p).rename ρ) f (a.rename ρ)
+  | .recr η s ls u ps ms cs is a => .recr η s ls u (fun p => (ps p).rename ρ)
+    (fun t => (ms t).rename ρ) (fun t c => (cs t c).rename ρ)
+    (fun i => (is i).rename ρ) (a.rename ρ)
+  | .quotLift η u v α r β f h a => .quotLift η u v (α.rename ρ) (r.rename ρ)
+    (β.rename ρ) (f.rename ρ) (h.rename ρ) (a.rename ρ)
 
-attribute [local instance] Ren.category in
+@[simp] theorem Form.rename_id (x : Form E ℓ n k) : x.rename Ren.id = x := by
+  induction x with
+  | var => rfl
+  | _ => simp [*]
+
 @[simp] theorem Form.rename_rename {m p : Nat} (ρ₂ : Ren m p) (ρ₁ : Ren n m)
-    (x : Form E ℓ n k) : (x.rename ρ₁).rename ρ₂ = x.rename (ρ₂.comp ρ₁) :=
-  ((renFunctor E ℓ k).map_comp_apply ρ₁ ρ₂ x).symm
+    (x : Form E ℓ n k) : (x.rename ρ₁).rename ρ₂ = x.rename (ρ₂.comp ρ₁) := by
+  induction x generalizing m p with
+  | var => rfl
+  | _ => simp [*]
 
 theorem lift_injective {m : Nat} {ρ : Ren n m} (hρ : Function.Injective ρ) :
     Function.Injective ρ.lift := by

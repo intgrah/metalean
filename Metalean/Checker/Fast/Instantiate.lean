@@ -19,10 +19,10 @@ variable {ℓ ℓ' : Nat} {δ : Type*}
 
 section Rewrite
 
-variable {E : Σ ζ, Env ζ}
+variable {ζ : Sigs} {E : Env ζ}
   {under : δ → δ} {pre : δ → FExpr → Option FExpr} {level : FLevel → FLevel}
   {υ : Param ℓ → RawLevel ℓ'}
-  {P : {m n : Nat} → Nat → Nat → δ → Subst E.1 ℓ' m n → Prop}
+  {P : {m n : Nat} → Nat → Nat → δ → Subst ζ ℓ' m n → Prop}
 
 private theorem FExpr.rewrite_cases {d : δ} {fe : FExpr} (R : FExpr → Prop)
     (hsome : ∀ {r}, pre d fe = some r → R r)
@@ -34,16 +34,16 @@ private theorem FExpr.rewrite_cases {d : δ} {fe : FExpr} (R : FExpr → Prop)
   · exact hnone ‹_›
 
 theorem FExpr.Denotes.rewrite
-    (hlift : ∀ {m n k k₂ : Nat} {d : δ} {σ : Subst E.1 ℓ' m n},
+    (hlift : ∀ {m n k k₂ : Nat} {d : δ} {σ : Subst ζ ℓ' m n},
       P k k₂ d σ → P (k + 1) (k₂ + 1) (under d) σ.lift)
     (hlevel : ∀ {fl : FLevel} {l : RawLevel ℓ}, FLevel.Denotes fl l →
       FLevel.Denotes (level fl) l{υ})
     (hvars : ∀ d i, pre d (.bvar i) ≠ none ∧ pre d (.fvar i) ≠ none)
-    (hpre : ∀ {m n k k₂ : Nat} {d : δ} {fe r : FExpr} {e : Expr E.1 ℓ m}
-      (σ : Subst E.1 ℓ' m n), P k k₂ d σ → FExpr.Denotes E k fe e →
+    (hpre : ∀ {m n k k₂ : Nat} {d : δ} {fe r : FExpr} {e : Expr ζ ℓ m}
+      (σ : Subst ζ ℓ' m n), P k k₂ d σ → FExpr.Denotes E k fe e →
       pre d fe = some r → FExpr.Denotes E k₂ r (e{fun p => (⟦υ p⟧ : Level ℓ')}.subst σ))
-    {m k : Nat} {fe : FExpr} {e : Expr E.1 ℓ m} (h : FExpr.Denotes E k fe e)
-    {n k₂ : Nat} {d : δ} (σ : Subst E.1 ℓ' m n) (hP : P k k₂ d σ) :
+    {m k : Nat} {fe : FExpr} {e : Expr ζ ℓ m} (h : FExpr.Denotes E k fe e)
+    {n k₂ : Nat} {d : δ} (σ : Subst ζ ℓ' m n) (hP : P k k₂ d σ) :
     FExpr.Denotes E k₂ (FExpr.rewrite under pre level d fe)
       (e{fun p => (⟦υ p⟧ : Level ℓ')}.subst σ) := by
   have hd := h
@@ -62,20 +62,20 @@ theorem FExpr.Denotes.rewrite_sameScope
     (hlevel : ∀ {fl : FLevel} {l : RawLevel ℓ}, FLevel.Denotes fl l →
       FLevel.Denotes (level fl) l{υ})
     (hvars : ∀ d i, pre d (.bvar i) ≠ none ∧ pre d (.fvar i) ≠ none)
-    (hpre : ∀ {m k k₂ : Nat} {d : δ} {fe r : FExpr} {e : Expr E.1 ℓ m}, Q m k k₂ d →
+    (hpre : ∀ {m k k₂ : Nat} {d : δ} {fe r : FExpr} {e : Expr ζ ℓ m}, Q m k k₂ d →
       FExpr.Denotes E k fe e → pre d fe = some r →
       FExpr.Denotes E k₂ r e{fun p => (⟦υ p⟧ : Level ℓ')})
-    {m k : Nat} {fe : FExpr} {e : Expr E.1 ℓ m} (h : FExpr.Denotes E k fe e)
+    {m k : Nat} {fe : FExpr} {e : Expr ζ ℓ m} (h : FExpr.Denotes E k fe e)
     {k₂ : Nat} {d : δ} (hQ : Q m k k₂ d) :
     FExpr.Denotes E k₂ (FExpr.rewrite under pre level d fe) e{fun p => (⟦υ p⟧ : Level ℓ')} := by
-  let P : {m n : Nat} → Nat → Nat → δ → Subst E.1 ℓ' m n → Prop :=
+  let P : {m n : Nat} → Nat → Nat → δ → Subst ζ ℓ' m n → Prop :=
     fun {m n} k k₂ d σ => ∃ h : n = m, h ▸ σ = Subst.id ∧ Q m k k₂ d
-  have hlift' : ∀ {m n k k₂ : Nat} {d : δ} {σ : Subst E.1 ℓ' m n},
+  have hlift' : ∀ {m n k k₂ : Nat} {d : δ} {σ : Subst ζ ℓ' m n},
       P k k₂ d σ → P (k + 1) (k₂ + 1) (under d) σ.lift := by
     rintro m n k k₂ d σ ⟨rfl, rfl, hQ⟩
     exact ⟨rfl, Subst.lift_id, hlift hQ⟩
-  have hpre' : ∀ {m n k k₂ : Nat} {d : δ} {fe r : FExpr} {e : Expr E.1 ℓ m}
-      (σ : Subst E.1 ℓ' m n), P k k₂ d σ → FExpr.Denotes E k fe e →
+  have hpre' : ∀ {m n k k₂ : Nat} {d : δ} {fe r : FExpr} {e : Expr ζ ℓ m}
+      (σ : Subst ζ ℓ' m n), P k k₂ d σ → FExpr.Denotes E k fe e →
       pre d fe = some r →
       FExpr.Denotes E k₂ r (e{fun p => (⟦υ p⟧ : Level ℓ')}.subst σ) := by
     rintro m n k k₂ d fe r e σ ⟨rfl, rfl, hQ⟩ h hp
@@ -119,17 +119,17 @@ elab "align_denotations" : tactic => do
 
 section RewriteInv
 
-variable {E : Σ ζ, Env ζ} {under : δ → δ} {pre : δ → FExpr → Option FExpr}
+variable {ζ : Sigs} {E : Env ζ} {under : δ → δ} {pre : δ → FExpr → Option FExpr}
   {Q : Nat → Nat → Nat → δ → Prop}
 
 theorem FExpr.Denotes.rewriteInv
     (hlift : ∀ {m k k₂ : Nat} {d : δ}, Q m k k₂ d → Q (m + 1) (k + 1) (k₂ + 1) (under d))
     (hvars : ∀ d i, pre d (.bvar i) ≠ none ∧ pre d (.fvar i) ≠ none)
-    (hpre : ∀ {m k k₂ : Nat} {d : δ} {fe r : FExpr} {e₀ e' : Expr E.1 ℓ m}, Q m k k₂ d →
+    (hpre : ∀ {m k k₂ : Nat} {d : δ} {fe r : FExpr} {e₀ e' : Expr ζ ℓ m}, Q m k k₂ d →
       FExpr.Denotes E k fe e₀ → pre d fe = some r →
       FExpr.Denotes E k₂ r e' → FExpr.Denotes E k fe e')
-    {m k : Nat} {fe : FExpr} {e₀ : Expr E.1 ℓ m} (h₀ : FExpr.Denotes E k fe e₀)
-    {k₂ : Nat} {d : δ} {e' : Expr E.1 ℓ m} (hQ : Q m k k₂ d)
+    {m k : Nat} {fe : FExpr} {e₀ : Expr ζ ℓ m} (h₀ : FExpr.Denotes E k fe e₀)
+    {k₂ : Nat} {d : δ} {e' : Expr ζ ℓ m} (hQ : Q m k k₂ d)
     (h' : FExpr.Denotes E k₂ (FExpr.rewrite under pre id d fe) e') :
     FExpr.Denotes E k fe e' := by
   have hd := h₀
@@ -146,9 +146,9 @@ structure Ren.Shifts {m n : Nat} (k : Nat) (ρ : Ren m n) : Prop where
   free : ∀ v : Var m, v.val + k < m → (ρ v).val = v.val
   bound : ∀ v : Var m, m ≤ v.val + k → (ρ v).val + m = v.val + n
 
-variable {E : Σ ζ, Env ζ}
+variable {ζ : Sigs} {E : Env ζ}
 
-theorem FExpr.Denotes.fvarRange_le {m k : Nat} {fe : FExpr} {e : Expr E.1 ℓ m} :
+theorem FExpr.Denotes.fvarRange_le {m k : Nat} {fe : FExpr} {e : Expr ζ ℓ m} :
     FExpr.Denotes E k fe e →
     fe.fvarRange ≤ m - k := by
   intro h
@@ -195,8 +195,8 @@ theorem Subst.Shifts.lift {ζ : Sigs} {m n k d : Nat} {σ : Subst ζ ℓ m n}
       simp
       omega
 
-theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
-    {σ : Subst E.1 ℓ m n} (hσ : Subst.Shifts k d σ)
+theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
+    {σ : Subst ζ ℓ m n} (hσ : Subst.Shifts k d σ)
     (hs : fe.fvarRange ≤ n - d ∧ (d < k →
       fe.data.looseBVarRange.toNat ≤ d ∧ fe.data.looseBVarRange.toNat < Data.maxRange)) :
     FExpr.Denotes E k fe e →
@@ -235,7 +235,7 @@ theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr E.1 ℓ
     simp [Expr.subst]
     constructor <;> intros <;> apply_rules only [*] <;> grind only
 
-theorem FExpr.Denotes.rename {m k : Nat} {fe : FExpr} {e : Expr E.1 ℓ m} {n k' : Nat}
+theorem FExpr.Denotes.rename {m k : Nat} {fe : FExpr} {e : Expr ζ ℓ m} {n k' : Nat}
     (ρ : Ren m n) (hk : k ≤ k') (hr : fe.fvarRange ≤ n - k') (hρ : Ren.Shifts k ρ) :
     FExpr.Denotes E k fe e →
     FExpr.Denotes E k' fe (e.rename ρ) := by
@@ -245,17 +245,17 @@ theorem FExpr.Denotes.rename {m k : Nat} {fe : FExpr} {e : Expr E.1 ℓ m} {n k'
     ⟨fun v hv => ⟨_, rfl, hρ.free v hv⟩, fun v hv _ => ⟨_, rfl, hρ.bound v hv⟩⟩
     ⟨hr, fun hd => absurd hd (Nat.not_lt.mpr hk)⟩
 
-theorem FExpr.Denotes.wkOpen {n : Nat} {fe : FExpr} {e : Expr E.1 ℓ n} :
+theorem FExpr.Denotes.wkOpen {n : Nat} {fe : FExpr} {e : Expr ζ ℓ n} :
     FExpr.Denotes E 0 fe e →
     FExpr.Denotes E 1 fe e.wk := fun h =>
   h.rename _ (Nat.zero_le 1) (by have := h.fvarRange_le; omega) ⟨fun v _ => by simp, fun v hv => by omega⟩
 
-theorem FExpr.Denotes.wk {n : Nat} {fe : FExpr} {e : Expr E.1 ℓ n} :
+theorem FExpr.Denotes.wk {n : Nat} {fe : FExpr} {e : Expr ζ ℓ n} :
     FExpr.Denotes E 0 fe e →
     FExpr.Denotes E 0 fe e.wk := fun h =>
   h.rename _ le_rfl (by have := h.fvarRange_le; omega) ⟨fun v hv => by simp, fun v hv => by omega⟩
 
-theorem FExpr.Denotes.wkClosed {fe : FExpr} {e : Expr E.1 ℓ 0}
+theorem FExpr.Denotes.wkClosed {fe : FExpr} {e : Expr ζ ℓ 0}
     (h : FExpr.Denotes E 0 fe e) :
     (n : Nat) →
     FExpr.Denotes E 0 fe (e.wkClosed (n := n))
@@ -264,7 +264,7 @@ theorem FExpr.Denotes.wkClosed {fe : FExpr} {e : Expr E.1 ℓ 0}
 
 section
 
-variable {n : Nat} {ft : FExpr} {e : Expr E.1 ℓ n}
+variable {n : Nat} {ft : FExpr} {e : Expr ζ ℓ n}
 
 theorem FExpr.Denotes.wkN (h : FExpr.Denotes E 0 ft e) :
     (k : Nat) →
@@ -282,14 +282,14 @@ theorem FExpr.Denotes.wkNOpen (k : Nat) :
 
 end
 
-theorem FExpr.Denotes.bindUnused {m d : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
+theorem FExpr.Denotes.bindUnused {m d : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
     (hr : fe.fvarRange ≤ m - (d + 1)) :
     FExpr.Denotes E d fe e →
     FExpr.Denotes E (d + 1) fe e := by
   intro h
   simpa using h.rename Ren.id (Nat.le_succ d) hr ⟨fun _ _ => rfl, fun _ _ => by simp [Ren.id]⟩
 
-structure Subst.Instantiates {m n q : Nat} (p d : Nat) (a' : Expr E.1 ℓ q) (σ : Subst E.1 ℓ m n) :
+structure Subst.Instantiates {m n q : Nat} (p d : Nat) (a' : Expr ζ ℓ q) (σ : Subst ζ ℓ m n) :
     Prop where
   size : p + d + 1 = m
   le : q + d ≤ n
@@ -298,13 +298,13 @@ structure Subst.Instantiates {m n q : Nat} (p d : Nat) (a' : Expr E.1 ℓ q) (σ
   here : ∀ v : Var m, v.val = p → σ v = a'.rename (Fin.castLE (Nat.le_of_add_right_le le))
   bound : ∀ v : Var m, p < v.val → ∃ w : Var n, σ v = .var w ∧ w.val + m = v.val + n
 
-theorem Subst.Instantiates.shifts {m n q p d : Nat} {a : Expr E.1 ℓ q} {σ : Subst E.1 ℓ m n}
+theorem Subst.Instantiates.shifts {m n q p d : Nat} {a : Expr ζ ℓ q} {σ : Subst ζ ℓ m n}
     (h : Subst.Instantiates p d a σ) :
     Subst.Shifts (d + 1) d σ := by
   have := h.size
   exact ⟨fun v hv => h.free v (by omega), fun v _ hv => h.bound v (by omega)⟩
 
-theorem Subst.Instantiates.lift {m n q p d : Nat} {a' : Expr E.1 ℓ q} {σ : Subst E.1 ℓ m n}
+theorem Subst.Instantiates.lift {m n q p d : Nat} {a' : Expr ζ ℓ q} {σ : Subst ζ ℓ m n}
     (h : Subst.Instantiates p d a' σ) :
     Subst.Instantiates p (d + 1) a' σ.lift where
   size := by have := h.size; omega
@@ -325,8 +325,8 @@ theorem Subst.Instantiates.lift {m n q p d : Nat} {a' : Expr E.1 ℓ q} {σ : Su
     have := h.size
     exact h.shifts.lift.bound v (by omega) (by omega)
 
-theorem FExpr.Denotes.drop {m k : Nat} {fb : FExpr} {b : Expr E.1 ℓ m}
-    {n q p d : Nat} {a : Expr E.1 ℓ q} {σ : Subst E.1 ℓ m n} (hk : k = d + 1)
+theorem FExpr.Denotes.drop {m k : Nat} {fb : FExpr} {b : Expr ζ ℓ m}
+    {n q p d : Nat} {a : Expr ζ ℓ q} {σ : Subst ζ ℓ m n} (hk : k = d + 1)
     (hσ : Subst.Instantiates p d a σ)
     (hc : fb.data.looseBVarRange.toNat ≤ d ∧ fb.data.looseBVarRange.toNat < Data.maxRange) :
     FExpr.Denotes E k fb b →
@@ -336,23 +336,23 @@ theorem FExpr.Denotes.drop {m k : Nat} {fb : FExpr} {b : Expr E.1 ℓ m}
   have := hσ.scope
   exact hb.substShifts hσ.shifts ⟨by have := hb.fvarRange_le; omega, fun _ => hc⟩
 
-theorem FExpr.Denotes.instAt {q m k : Nat} {fa fb : FExpr} {a : Expr E.1 ℓ q}
-    {b : Expr E.1 ℓ m} :
+theorem FExpr.Denotes.instAt {q m k : Nat} {fa fb : FExpr} {a : Expr ζ ℓ q}
+    {b : Expr ζ ℓ m} :
     FExpr.Denotes E 0 fa a →
     FExpr.Denotes E k fb b →
-    ∀ {n p d : Nat} (σ : Subst E.1 ℓ m n),
+    ∀ {n p d : Nat} (σ : Subst ζ ℓ m n),
     k = d + 1 →
     Subst.Instantiates p d a σ →
     FExpr.Denotes E d (FExpr.instAt fa d fb) (b.subst σ) := by
   intro ha hb n p d σ hk hσ
-  let P : {m n : Nat} → Nat → Nat → Nat → Subst E.1 ℓ m n → Prop :=
+  let P : {m n : Nat} → Nat → Nat → Nat → Subst ζ ℓ m n → Prop :=
     fun k k₂ d σ => k = d + 1 ∧ k₂ = d ∧ ∃ p, Subst.Instantiates p d a σ
-  have hlift : ∀ {m n k k₂ d} {σ : Subst E.1 ℓ m n},
+  have hlift : ∀ {m n k k₂ d} {σ : Subst ζ ℓ m n},
       P k k₂ d σ → P (k + 1) (k₂ + 1) (d + 1) σ.lift := by
     rintro m n k k₂ d σ ⟨rfl, rfl, p, hσ⟩
     exact ⟨rfl, rfl, p, hσ.lift⟩
-  have hpre : ∀ {m n k k₂ d} {fe r : FExpr} {e : Expr E.1 ℓ m}
-      (σ : Subst E.1 ℓ m n), P k k₂ d σ → FExpr.Denotes E k fe e →
+  have hpre : ∀ {m n k k₂ d} {fe r : FExpr} {e : Expr ζ ℓ m}
+      (σ : Subst ζ ℓ m n), P k k₂ d σ → FExpr.Denotes E k fe e →
       FExpr.instAtStep fa d fe = some r → FExpr.Denotes E k₂ r (e.subst σ) := by
     rintro m n k k₂ d fe r e σ ⟨hk, hk₂, p, hσ⟩ h hp
     subst k k₂
@@ -390,7 +390,7 @@ theorem FExpr.Denotes.instAt {q m k : Nat} {fa fb : FExpr} {a : Expr E.1 ℓ q}
       simpa only [show (fun p : Param ℓ => (⟦RawLevel.param p⟧ : Level ℓ)) = Level.param from rfl,
         Expr.instL_param] using hpre σ hP h hp) σ ⟨hk, rfl, p, hσ⟩
 
-theorem FExpr.Denotes.inst {n : Nat} {fb fa : FExpr} {b : Expr E.1 ℓ (n + 1)} {a : Expr E.1 ℓ n} :
+theorem FExpr.Denotes.inst {n : Nat} {fb fa : FExpr} {b : Expr ζ ℓ (n + 1)} {a : Expr ζ ℓ n} :
     FExpr.Denotes E 1 fb b →
     FExpr.Denotes E 0 fa a →
     FExpr.Denotes E 0 (FExpr.instAt fa 0 fb) (b.inst a) := fun hb ha =>
@@ -405,7 +405,7 @@ theorem FExpr.Denotes.inst {n : Nat} {fb fa : FExpr} {b : Expr E.1 ℓ (n + 1)} 
         exact (Expr.rename_id a).symm
       bound v hv := absurd v.isLt (by omega) }
 
-theorem FExpr.Denotes.instFVarAt {m p d : Nat} {fb : FExpr} {b : Expr E.1 ℓ m}
+theorem FExpr.Denotes.instFVarAt {m p d : Nat} {fb : FExpr} {b : Expr ζ ℓ m}
     (hm : p + d + 1 = m) :
     FExpr.Denotes E (d + 1) fb b →
     FExpr.Denotes E d (FExpr.instAt (.fvar p) d fb) b := by
@@ -420,7 +420,7 @@ theorem FExpr.Denotes.instFVarAt {m p d : Nat} {fb : FExpr} {b : Expr E.1 ℓ m}
         exact congrArg Expr.var (Fin.ext hv)
       bound v _ := ⟨v, rfl, rfl⟩ }
 
-theorem FExpr.Denotes.openBVars {m k base : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
+theorem FExpr.Denotes.openBVars {m k base : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
     (hm : base + k = m) :
     FExpr.Denotes E k fe e →
     FExpr.Denotes E 0 (FExpr.openBVars base fe k) e := by
@@ -429,12 +429,12 @@ theorem FExpr.Denotes.openBVars {m k base : Nat} {fe : FExpr} {e : Expr E.1 ℓ 
   | zero => exact h
   | succ k ih => exact ih (by omega) (h.instFVarAt (by omega))
 
-theorem FExpr.Denotes.abstractAt {m d x : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
+theorem FExpr.Denotes.abstractAt {m d x : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
     (hx : x + d + 1 = m) :
     FExpr.Denotes E d fe e →
     FExpr.Denotes E (d + 1) (FExpr.abstractAt x d fe) e := by
   intro h
-  have hpre : ∀ {m k k₂ d} {fe r : FExpr} {e : Expr E.1 ℓ m},
+  have hpre : ∀ {m k k₂ d} {fe r : FExpr} {e : Expr ζ ℓ m},
       x + d + 1 = m ∧ k = d ∧ k₂ = d + 1 → FExpr.Denotes E k fe e →
       FExpr.abstractAtStep x d fe = some r → FExpr.Denotes E k₂ r e := by
     rintro m k k₂ d fe r e ⟨hx, hk, hk₂⟩ h hp
@@ -462,10 +462,10 @@ theorem FExpr.Denotes.abstractAt {m d x : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
     (fun h => by simpa using h)
     (by intro d i; constructor <;> simp [FExpr.abstractAtStep]; split <;> simp)
     (fun hQ h hp => by
-      change FExpr.Denotes E _ _ ((_ : Expr E.1 ℓ _){Level.param})
+      change FExpr.Denotes E _ _ ((_ : Expr ζ ℓ _){Level.param})
       simpa using hpre hQ h hp) ⟨hx, rfl, rfl⟩
 
-theorem FExpr.Denotes.instL {n k : Nat} {fe : FExpr} {e : Expr E.1 ℓ n} {us : Array FLevel}
+theorem FExpr.Denotes.instL {n k : Nat} {fe : FExpr} {e : Expr ζ ℓ n} {us : Array FLevel}
     {σ : Param ℓ → RawLevel ℓ'} (hus : us.size = ℓ) :
     FExpr.Denotes E k fe e →
     (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (σ i)) →
@@ -485,7 +485,7 @@ theorem FExpr.Denotes.instL {n k : Nat} {fe : FExpr} {e : Expr E.1 ℓ n} {us : 
       | _ => contradiction)
     rfl
 
-theorem FExpr.Denotes.instL_skip {n k : Nat} {fe : FExpr} {e : Expr E.1 ℓ n}
+theorem FExpr.Denotes.instL_skip {n k : Nat} {fe : FExpr} {e : Expr ζ ℓ n}
     (hp : fe.data.hasLevelParam = false) (σ : Param ℓ → RawLevel ℓ') :
     FExpr.Denotes E k fe e →
     FExpr.Denotes E k fe e{fun p : Param ℓ => (⟦σ p⟧ : Level ℓ')} := by
@@ -496,14 +496,14 @@ theorem FExpr.Denotes.instL_skip {n k : Nat} {fe : FExpr} {e : Expr E.1 ℓ n}
   simpa [FExpr.instL_of_not_hasLevelParam _ hp] using hi
 
 structure Subst.InstFVars {m n : Nat} (k : Nat) (args : Array FExpr)
-    (σ : Subst E.1 ℓ m n) : Prop where
+    (σ : Subst ζ ℓ m n) : Prop where
   size : args.size + k = m
   free : ∀ v : Var m, (hv : v.val < args.size) →
     FExpr.Denotes E 0 args[v.val] (σ v) ∧ args[v.val].fvarRange ≤ n - k
   bound : ∀ v : Var m, args.size ≤ v.val →
     ∃ w : Var n, σ v = .var w ∧ w.val + m = v.val + n
 
-theorem Subst.InstFVars.lift {m n k : Nat} {args : Array FExpr} {σ : Subst E.1 ℓ m n}
+theorem Subst.InstFVars.lift {m n k : Nat} {args : Array FExpr} {σ : Subst ζ ℓ m n}
     (h : Subst.InstFVars (E := E) k args σ) :
     Subst.InstFVars (E := E) (k + 1) args σ.lift where
   size := by have := h.size; omega
@@ -521,21 +521,21 @@ theorem Subst.InstFVars.lift {m n k : Nat} {args : Array FExpr} {σ : Subst E.1 
       simp
       omega
 
-structure ArgsDenote (E : Σ ζ, Env ζ) (args : Array FExpr) {m n : Nat} (σ : Subst E.1 ℓ m n) :
+structure ArgsDenote {ζ : Sigs} (E : Env ζ) (args : Array FExpr) {m n : Nat} (σ : Subst ζ ℓ m n) :
     Prop where
   size : args.size = m
   denotes : ∀ v : Fin m, FExpr.Denotes E 0 (args[v.val]'(size.symm ▸ v.isLt)) (σ v)
 
 namespace ArgsDenote
 
-variable {n m : Nat} {args : Array FExpr} {σ : Subst E.1 ℓ m n}
+variable {n m : Nat} {args : Array FExpr} {σ : Subst ζ ℓ m n}
 
 theorem wkN (k : Nat) :
     ArgsDenote E args σ →
     ArgsDenote E args fun v => (σ v).wkN k :=
   fun h => ⟨h.size, fun v => (h.denotes v).wkN k⟩
 
-theorem append {m₂ : Nat} {args₂ : Array FExpr} {σ₂ : Subst E.1 ℓ m₂ n}
+theorem append {m₂ : Nat} {args₂ : Array FExpr} {σ₂ : Subst ζ ℓ m₂ n}
     (h : ArgsDenote E args σ) (h₂ : ArgsDenote E args₂ σ₂) :
     ArgsDenote E (args ++ args₂) (Fin.append σ σ₂) where
   size := by simp [h.size, h₂.size]
@@ -559,7 +559,7 @@ theorem fvars (n k : Nat) :
 
 theorem params {nparams n : Nat} (h : nparams ≤ n) :
     ArgsDenote (ℓ := ℓ) E (FExpr.fvars 0 nparams)
-      (fun p : Fin nparams => (.var ⟨p.val, by omega⟩ : Expr E.1 ℓ n)) where
+      (fun p : Fin nparams => (.var ⟨p.val, by omega⟩ : Expr ζ ℓ n)) where
   size := by simp
   denotes v := by simpa using .fvar (by omega)
 
@@ -579,16 +579,16 @@ end ArgsDenote
 
 namespace FExpr.Denotes
 
-theorem instFVars {m n : Nat} {ft : FExpr} {e : Expr E.1 ℓ m} {args : Array FExpr}
-    {σ : Subst E.1 ℓ m n} :
+theorem instFVars {m n : Nat} {ft : FExpr} {e : Expr ζ ℓ m} {args : Array FExpr}
+    {σ : Subst ζ ℓ m n} :
     FExpr.Denotes E 0 ft e →
     ArgsDenote E args σ →
     FExpr.Denotes E 0 (ft.instFVars args) (e.subst σ) := by
   intro h hargs
-  let P : {m n : Nat} → Nat → Nat → Unit → Subst E.1 ℓ m n → Prop :=
+  let P : {m n : Nat} → Nat → Nat → Unit → Subst ζ ℓ m n → Prop :=
     fun k k₂ _ σ => k₂ = k ∧ Subst.InstFVars (E := E) k args σ
-  have hpre : ∀ {m n k k₂ : Nat} {d : Unit} {fe r : FExpr} {e : Expr E.1 ℓ m}
-      (σ : Subst E.1 ℓ m n), P k k₂ d σ → FExpr.Denotes E k fe e →
+  have hpre : ∀ {m n k k₂ : Nat} {d : Unit} {fe r : FExpr} {e : Expr ζ ℓ m}
+      (σ : Subst ζ ℓ m n), P k k₂ d σ → FExpr.Denotes E k fe e →
       FExpr.instFVarsStep args d fe = some r → FExpr.Denotes E k₂ r (e.subst σ) := by
     rintro m n k k₂ d fe r e σ ⟨hk, hσ⟩ h hp
     subst k₂
@@ -619,8 +619,8 @@ theorem instFVars {m n : Nat} {ft : FExpr} {e : Expr E.1 ℓ m} {args : Array FE
     ⟨rfl, by simpa using hargs.size, fun v _ => ⟨hargs.denotes v, (hargs.denotes v).fvarRange_le⟩,
       fun v hv => absurd v.isLt (by have := hargs.size; omega)⟩
 
-theorem appsFin {n : Nat} {ff : FExpr} {f : Expr E.1 ℓ n} (hf : FExpr.Denotes E 0 ff f)
-    (k : Nat) (fg : Fin k → FExpr) (g : Fin k → Expr E.1 ℓ n)
+theorem appsFin {n : Nat} {ff : FExpr} {f : Expr ζ ℓ n} (hf : FExpr.Denotes E 0 ff f)
+    (k : Nat) (fg : Fin k → FExpr) (g : Fin k → Expr ζ ℓ n)
     (hg : ∀ i, FExpr.Denotes E 0 (fg i) (g i)) :
     FExpr.Denotes E 0 (Fin.foldl k (fun e i => .app e (fg i)) ff) (f.apps g) := by
   induction k with
@@ -629,8 +629,8 @@ theorem appsFin {n : Nat} {ff : FExpr} {f : Expr E.1 ℓ n} (hf : FExpr.Denotes 
     rw [Fin.foldl_succ_last, Expr.apps_last]
     exact .app (ih _ _ fun i => hg i.castSucc) (hg (Fin.last k))
 
-theorem apps {n k : Nat} {ff : FExpr} {f : Expr E.1 ℓ n} {args : Array FExpr}
-    (hargs : args.size = k) {args' : Fin k → Expr E.1 ℓ n} :
+theorem apps {n k : Nat} {ff : FExpr} {f : Expr ζ ℓ n} {args : Array FExpr}
+    (hargs : args.size = k) {args' : Fin k → Expr ζ ℓ n} :
     FExpr.Denotes E 0 ff f →
     (∀ i : Fin k, FExpr.Denotes E 0 (args[i.val]'(hargs.symm ▸ i.isLt)) (args' i)) →
     FExpr.Denotes E 0 (ff.apps args) (f.apps args') := by
@@ -682,7 +682,7 @@ theorem FExpr.NoProj.rewrite {under : δ → δ} {pre : δ → FExpr → Option 
     intro hp <;> simp only [FExpr.rewriteCore] <;> constructor <;>
     simp -failIfUnchanged only [Array.forall_mem_map] <;> intros <;> solve_by_elim
 
-theorem FExpr.Denotes.unique {n k : Nat} {fe : FExpr} {e₁ e₂ : Expr E.1 ℓ n} :
+theorem FExpr.Denotes.unique {n k : Nat} {fe : FExpr} {e₁ e₂ : Expr ζ ℓ n} :
     FExpr.Denotes E k fe e₁ →
     FExpr.Denotes E k fe e₂ →
     fe.NoProj →
@@ -697,17 +697,17 @@ theorem FExpr.Denotes.unique {n k : Nat} {fe : FExpr} {e₁ e₂ : Expr E.1 ℓ 
     align_denotations
     congr 1 <;> funext <;> solve_by_elim only [*, Array.getElem_mem]
 
-theorem FExpr.Denotes.strengthen {n : Nat} {fe : FExpr} {e : Expr E.1 ℓ (n + 1)}
+theorem FExpr.Denotes.strengthen {n : Nat} {fe : FExpr} {e : Expr ζ ℓ (n + 1)}
     (hr : fe.fvarRange ≤ n) (hc : fe.data.looseBVarRange.toNat = 0) :
     FExpr.Denotes E 0 fe e →
-    ∃ e₀ : Expr E.1 ℓ n, FExpr.Denotes E 0 fe e₀ := by
+    ∃ e₀ : Expr ζ ℓ n, FExpr.Denotes E 0 fe e₀ := by
   intro h
   have h₁ := (h.bindUnused (by omega)).inst
-    (.sort FLevel.Denotes.zero : FExpr.Denotes E 0 (.sort .zero) (.sort ⟦.zero⟧ : Expr E.1 ℓ n))
+    (.sort FLevel.Denotes.zero : FExpr.Denotes E 0 (.sort .zero) (.sort ⟦.zero⟧ : Expr ζ ℓ n))
   rw [FExpr.instAt_of_closed _ 0 ⟨by omega, by rw [hc]; decide⟩] at h₁
   exact ⟨_, h₁⟩
 
-theorem FExpr.Denotes.unopen {m d p : Nat} {fb : FExpr} {b₀ b' : Expr E.1 ℓ m}
+theorem FExpr.Denotes.unopen {m d p : Nat} {fb : FExpr} {b₀ b' : Expr ζ ℓ m}
     (hm : p + d + 1 = m) :
     FExpr.Denotes E (d + 1) fb b₀ →
     FExpr.Denotes E d (FExpr.instAt (.fvar p) d fb) b' →
@@ -741,7 +741,7 @@ theorem FExpr.Denotes.unopen {m d p : Nat} {fb : FExpr} {b₀ b' : Expr E.1 ℓ 
       | fvar hi₂ => exact .fvar hi
     | _ => simp at hp
 
-theorem FExpr.Denotes.unopenBVars {m k base : Nat} {fe : FExpr} {e₀ e' : Expr E.1 ℓ m}
+theorem FExpr.Denotes.unopenBVars {m k base : Nat} {fe : FExpr} {e₀ e' : Expr ζ ℓ m}
     (hm : base + k = m) :
     FExpr.Denotes E k fe e₀ →
     FExpr.Denotes E 0 (FExpr.openBVars base fe k) e' →
@@ -753,7 +753,7 @@ theorem FExpr.Denotes.unopenBVars {m k base : Nat} {fe : FExpr} {e₀ e' : Expr 
     have h₁ := ih (base := base + 1) (by omega) (h₀.instFVarAt (p := base) (by omega)) h'
     exact h₀.unopen (by omega) h₁
 
-theorem FExpr.Denotes.unbind {m k : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
+theorem FExpr.Denotes.unbind {m k : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
     (hk : k ≤ m) (hc : fe.data.looseBVarRange.toNat = 0) :
     FExpr.Denotes E k fe e →
     FExpr.Denotes E 0 fe e := by
@@ -765,10 +765,10 @@ theorem FExpr.Denotes.unbind {m k : Nat} {fe : FExpr} {e : Expr E.1 ℓ m}
     rw [FExpr.instAt_of_closed _ k ⟨by omega, by rw [hc]; decide⟩] at h₁
     exact ih (by omega) h₁
 
-theorem FExpr.Denotes.strengthenN {n k : Nat} {fe : FExpr} {e : Expr E.1 ℓ (n + k)}
+theorem FExpr.Denotes.strengthenN {n k : Nat} {fe : FExpr} {e : Expr ζ ℓ (n + k)}
     (hr : fe.fvarRange ≤ n) (hc : fe.data.looseBVarRange.toNat = 0) :
     FExpr.Denotes E 0 fe e →
-    ∃ e₀ : Expr E.1 ℓ n, FExpr.Denotes E 0 fe e₀ := by
+    ∃ e₀ : Expr ζ ℓ n, FExpr.Denotes E 0 fe e₀ := by
   intro h
   induction k with
   | zero => exact ⟨_, h⟩

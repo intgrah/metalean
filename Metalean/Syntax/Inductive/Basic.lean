@@ -7,23 +7,35 @@ module
 
 public import Metalean.Syntax.Ctx
 public import Metalean.Level.Quot.Order
-import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
 
 namespace Metalean
 
-open CategoryTheory
-
-variable {ζ ζ₁ ζ₂ : Sigs}
+variable {ζ ζ₁ ζ₂ ζ₃ : Sigs}
   {ℓ ℓ' n nfields arity : Nat} {ι : IndSig} {s target : Fin ι.nsorts}
   {csig : CtorSig ι.nsorts}
 
-@[derive_functor ζ]
 structure Field (ζ : Sigs) (ι : IndSig) (nfields : Nat) where
   type : Expr ζ ι.nlevels (ι.nparams + nfields)
   level : Level ι.nlevels
 deriving DecidableEq
+
+namespace Field
+
+def map (pre : Sigs.Prefix ζ₁ ζ₂) (fd : Field ζ₁ ι nfields) : Field ζ₂ ι nfields where
+  type := fd.type.map pre
+  level := fd.level
+
+@[simp] theorem map_refl (fd : Field ζ ι nfields) : fd.map .refl = fd := by
+  simp [map]
+
+@[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
+    (fd : Field ζ₁ ι nfields) :
+    (fd.map pre₁).map pre₂ = fd.map (pre₁.trans pre₂) := by
+  simp [map]
+
+end Field
 
 /--
 Instead of saying that we have some type, and that the type looks like some pattern,
@@ -34,11 +46,28 @@ The parameters are fixed so there is nothign to supply.
 Since recursive occurrences are allowed to have things to the left of arrows, we
 also prescribe it a telescope of types.
 -/
-@[derive_functor ζ]
 structure RecField (ζ : Sigs) (ι : IndSig) (nfields arity : Nat) (target : Fin ι.nsorts) where
   tele : Ctx ζ ι.nlevels (ι.nparams + nfields) (ι.nparams + nfields + arity)
   indices : Fin (ι.nindices target) → Expr ζ ι.nlevels (ι.nparams + nfields + arity)
 deriving DecidableEq
+
+namespace RecField
+
+def map (pre : Sigs.Prefix ζ₁ ζ₂) (fd : RecField ζ₁ ι nfields arity target) :
+    RecField ζ₂ ι nfields arity target where
+  tele := fd.tele.map pre
+  indices i := (fd.indices i).map pre
+
+@[simp] theorem map_refl (fd : RecField ζ ι nfields arity target) :
+    fd.map .refl = fd := by
+  simp [map]
+
+@[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
+    (fd : RecField ζ₁ ι nfields arity target) :
+    (fd.map pre₁).map pre₂ = fd.map (pre₁.trans pre₂) := by
+  simp [map]
+
+end RecField
 
 /--
 It's impossible for a recursive field to be depended on.
@@ -46,7 +75,6 @@ So for all purposes we just assume that all recursive fields come last, which is
 since this is just weakened from what the user wrote.
 That means we need some frontend translation.
 -/
-@[derive_functor ζ]
 structure Ctor (ζ : Sigs) (ι : IndSig) (s : Fin ι.nsorts) (csig : CtorSig ι.nsorts) where
   /-- Non-recursive field -/
   ordinary (f : Fin csig.nfields) : Field ζ ι f.val
@@ -62,7 +90,6 @@ structure Ctor (ζ : Sigs) (ι : IndSig) (s : Fin ι.nsorts) (csig : CtorSig ι.
 deriving DecidableEq
 
 /-- This is a (possibly mutual) inductive block -/
-@[derive_functor ζ]
 structure Inductive (ζ : Sigs) (ι : IndSig) where
   params : Ctx ζ ι.nlevels 0 ι.nparams
   indices (s : Fin ι.nsorts) : Ctx ζ ι.nlevels ι.nparams (ι.nparams + ι.nindices s)
@@ -71,6 +98,19 @@ structure Inductive (ζ : Sigs) (ι : IndSig) where
 deriving DecidableEq
 
 namespace Ctor
+
+def map (pre : Sigs.Prefix ζ₁ ζ₂) (ctor : Ctor ζ₁ ι s csig) : Ctor ζ₂ ι s csig where
+  ordinary f := (ctor.ordinary f).map pre
+  recursive f := (ctor.recursive f).map pre
+  targetIndices i := (ctor.targetIndices i).map pre
+
+@[simp] theorem map_refl (ctor : Ctor ζ ι s csig) : ctor.map .refl = ctor := by
+  simp [map]
+
+@[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
+    (ctor : Ctor ζ₁ ι s csig) :
+    (ctor.map pre₁).map pre₂ = ctor.map (pre₁.trans pre₂) := by
+  simp [map]
 
 abbrev ordinaryTeleAux (ctor : Ctor ζ ι s csig) (count : Nat)
     (hcount : count ≤ csig.nfields) :
@@ -81,7 +121,7 @@ abbrev ordinaryTele (ctor : Ctor ζ ι s csig) :
     Ctx ζ ι.nlevels ι.nparams (ι.nparams + csig.nfields) :=
   ctor.ordinaryTeleAux csig.nfields le_rfl
 
-@[simp] theorem ordinaryTeleAux_map (pre : ζ₁ ⟶ ζ₂)
+@[simp] theorem ordinaryTeleAux_map (pre : Sigs.Prefix ζ₁ ζ₂)
     (ctor : Ctor ζ₁ ι s csig) (count : Nat)
     (hcount : count ≤ csig.nfields) :
     (ctor.ordinaryTeleAux count hcount).map pre =
@@ -92,13 +132,27 @@ end Ctor
 
 namespace Inductive
 
+def map (pre : Sigs.Prefix ζ₁ ζ₂) (I : Inductive ζ₁ ι) : Inductive ζ₂ ι where
+  params := I.params.map pre
+  indices s := (I.indices s).map pre
+  level := I.level
+  ctors s c := (I.ctors s c).map pre
+
+@[simp] theorem map_refl (I : Inductive ζ ι) : I.map .refl = I := by
+  simp [map]
+
+@[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
+    (I : Inductive ζ₁ ι) :
+    (I.map pre₁).map pre₂ = I.map (pre₁.trans pre₂) := by
+  simp [map]
+
 def argTele (I : Inductive ζ ι) (s : Fin ι.nsorts) :
     Ctx ζ ι.nlevels 0 (ι.nparams + ι.nindices s) :=
   I.params ++ I.indices s
 
 variable
   (I : Inductive ζ₁ ι)
-  (pre : ζ₁ ⟶ ζ₂)
+  (pre : Sigs.Prefix ζ₁ ζ₂)
   (ls : Fin ι.nlevels → Level ℓ)
   (s : Fin ι.nsorts)
   (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
@@ -153,7 +207,7 @@ def indexTele (I : Inductive ζ₁ ι)
   (I.indices s){ls}.substN ps (ι.nindices s)
 
 @[simp] theorem indexTele_map (I : Inductive ζ₁ ι)
-    (pre : ζ₁ ⟶ ζ₂) (ls : Fin ι.nlevels → Level ℓ)
+    (pre : Sigs.Prefix ζ₁ ζ₂) (ls : Fin ι.nlevels → Level ℓ)
     (s : Fin ι.nsorts) (ps : Fin ι.nparams → Expr ζ₁ ℓ n) :
     (I.indexTele ls s ps).map pre =
       (I.map pre).indexTele ls s

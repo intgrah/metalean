@@ -7,15 +7,11 @@ module
 
 public import Metalean.Syntax.Inductive.Basic
 public import Metalean.Syntax.Lookup
-import Metalean.Meta.DeriveFunctor
 
 @[expose] public section
 
 namespace Metalean
 
-open CategoryTheory
-
-@[derive_functor ζ]
 inductive Entry (ζ : Sigs) : Sig → Type
   | axiom {ℓ : Nat} (t : Expr ζ ℓ 0) : Entry ζ (.const .axiom ℓ)
   | opaque {ℓ : Nat} (t : Expr ζ ℓ 0) : Entry ζ (.const .opaque ℓ)
@@ -27,6 +23,21 @@ variable {sig sig₁ sig₂ : Sig} {ζ ζ₁ ζ₂ ζ₃ : Sigs}
   {nlevels : Nat} {ι : IndSig} {kind : ConstKind}
 
 namespace Entry
+
+def map (pre : Sigs.Prefix ζ₁ ζ₂) : Entry ζ₁ sig → Entry ζ₂ sig
+  | .axiom t => .axiom (t.map pre)
+  | .opaque t => .opaque (t.map pre)
+  | .def t e => .def (t.map pre) (e.map pre)
+  | .inductive I => .inductive (I.map pre)
+  | .quot η => .quot (η.map pre)
+
+@[simp] theorem map_refl (entry : Entry ζ sig) : entry.map .refl = entry := by
+  cases entry <;> simp [map]
+
+@[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
+    (entry : Entry ζ₁ sig) :
+    (entry.map pre₁).map pre₂ = entry.map (pre₁.trans pre₂) := by
+  cases entry <;> simp [map]
 
 def constType : Entry ζ (.const kind nlevels) → Expr ζ nlevels 0
   | .axiom t | .opaque t | .def t _ => t
@@ -40,28 +51,24 @@ def block : Entry ζ (.inductive ι) → Inductive ζ ι
 def eqHead : Entry ζ .quot → Head ζ (.inductive Eq.sig)
   | .quot η => η
 
-@[simp] theorem block_map (entry : Entry ζ₁ (.inductive ι)) (pre : ζ₁ ⟶ ζ₂) :
+@[simp] theorem block_map (entry : Entry ζ₁ (.inductive ι)) (pre : Sigs.Prefix ζ₁ ζ₂) :
     (entry.map pre).block = entry.block.map pre := by
   cases entry
   rfl
 
-@[reducible] def constTypeNatTrans (kind : ConstKind) (nlevels : Nat) :
-    functor (.const kind nlevels) ⟶ Expr.functor nlevels 0 where
-  app ζ := ↾constType
-  naturality {_ _} pre := by ext (_ | _) <;> rfl
+theorem constType_map (entry : Entry ζ₁ (.const kind nlevels)) (pre : Sigs.Prefix ζ₁ ζ₂) :
+    (entry.map pre).constType = entry.constType.map pre := by
+  cases entry <;> rfl
 
-@[reducible] def defValueNatTrans (nlevels : Nat) :
-    functor (.const .def nlevels) ⟶ Expr.functor nlevels 0 where
-  app ζ := ↾defValue
-  naturality {_ _} pre := by ext (_ | _); rfl
+theorem defValue_map (entry : Entry ζ₁ (.const .def nlevels)) (pre : Sigs.Prefix ζ₁ ζ₂) :
+    (entry.map pre).defValue = entry.defValue.map pre := by
+  cases entry
+  rfl
 
-@[reducible] def blockNatTrans (ι : IndSig) : functor (.inductive ι) ⟶ Inductive.functor ι where
-  app ζ := ↾block
-  naturality {_ _} pre := by ext (_ | _); rfl
-
-@[reducible] def eqHeadNatTrans : functor .quot ⟶ Head.functor (.inductive Eq.sig) where
-  app ζ := ↾eqHead
-  naturality {_ _} pre := by ext (_ | _); rfl
+theorem eqHead_map (entry : Entry ζ₁ .quot) (pre : Sigs.Prefix ζ₁ ζ₂) :
+    (entry.map pre).eqHead = entry.eqHead.map pre := by
+  cases entry
+  rfl
 
 end Entry
 
@@ -72,8 +79,6 @@ inductive Env : Sigs → Type
     Env ζ → Entry ζ sig → Env (ζ.snoc sig)
 
 namespace Env
-
-abbrev as (E : Env ζ) : Σ ζ, Env ζ := ⟨ζ, E⟩
 
 /-- This has to be data not a Prop -/
 inductive Prefix : {ζ₁ ζ₂ : Sigs} → Env ζ₁ → Env ζ₂ → Type
@@ -90,7 +95,7 @@ inductive Prefix.Forall (p : ∀ {ζ sig}, Entry ζ sig → Prop) :
     {entry : Entry ζ₂ sig} {pre : Prefix E₁ E₂} :
     Forall p pre → p entry → Forall p (pre.step : Prefix E₁ (E₂.snoc entry))
 
-def Prefix.sigs {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂} : Prefix E₁ E₂ → (ζ₁ ⟶ ζ₂)
+def Prefix.sigs {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂} : Prefix E₁ E₂ → Sigs.Prefix ζ₁ ζ₂
   | .refl => .refl
   | .step pre => .step pre.sigs
 
@@ -100,33 +105,22 @@ def Prefix.trans {ζ₁ ζ₂ ζ₃ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂
   | .refl => pre
   | .step suffix => .step (pre.trans suffix)
 
-instance : SmallCategory (Σ ζ, Env ζ) where
-  Hom | ⟨_, E₁⟩, ⟨_, E₂⟩ => Prefix E₁ E₂
-  id _ := .refl
-  comp := Prefix.trans
-  id_comp := by
-    intro ⟨ζ₁, E₁⟩ ⟨ζ₂, E₂⟩ pre
-    induction pre with
-    | refl => rfl
-    | step pre ih => simp! [ih]
-  comp_id _ := rfl
-  assoc := by
-    intro ⟨ζ₁, E₁⟩ ⟨ζ₂, E₂⟩ ⟨ζ₃, E₃⟩ ⟨ζ₄, E₄⟩ pre₁ pre₂ pre₃
-    induction pre₃ with
-    | refl => rfl
-    | step pre₃ ih => simp! [ih]
-
-@[reducible] def forget : (Σ ζ, Env ζ) ⥤ Sigs where
-  obj E := E.1
-  map := Prefix.sigs
-  map_id _ := rfl
-  map_comp := by
-    intro ⟨ζ₁, E₁⟩ ⟨ζ₂, E₂⟩ ⟨ζ₃, E₃⟩ pre₁ pre₂
-    induction pre₂ with
-    | refl => rfl
-    | step pre₂ ih => exact congrArg Sigs.Prefix.step (ih pre₁)
-
 variable {E : Env ζ} {E₁ : Env ζ₁} {E₂ : Env ζ₂} {E₃ : Env ζ₃}
+
+@[simp] theorem Prefix.refl_trans (pre : Prefix E₁ E₂) :
+    Prefix.refl.trans pre = pre := by
+  induction pre <;> simp! [*]
+
+theorem Prefix.trans_assoc {ζ₄ : Sigs} {E₄ : Env ζ₄}
+    (pre₁ : Prefix E₁ E₂) (pre₂ : Prefix E₂ E₃) (pre₃ : Prefix E₃ E₄) :
+    (pre₁.trans pre₂).trans pre₃ = pre₁.trans (pre₂.trans pre₃) := by
+  induction pre₃ <;> simp! [*]
+
+@[simp] theorem Prefix.sigs_trans (pre₁ : Prefix E₁ E₂) (pre₂ : Prefix E₂ E₃) :
+    (pre₁.trans pre₂).sigs = pre₁.sigs.trans pre₂.sigs := by
+  induction pre₂ with
+  | refl => rfl
+  | step _ ih => exact congrArg Sigs.Prefix.step (ih pre₁)
 
 theorem Prefix.length_le (pre : Prefix E₁ E₂) : ζ₁.length ≤ ζ₂.length := by
   induction pre with
@@ -149,7 +143,7 @@ def get {ζ : Sigs} {sig : Sig} : Env ζ → Head ζ sig → Entry ζ sig
   | .snoc _ entry, .here => entry.map (.step .refl)
   | .snoc pre _, .there η => (pre.get η).map (.step .refl)
 
-def find {ζ : Sigs} {sig : Sig} : Env ζ → Head ζ sig → Σ ζ', Entry ζ' sig × (ζ' ⟶ ζ)
+def find {ζ : Sigs} {sig : Sig} : Env ζ → Head ζ sig → Σ ζ', Entry ζ' sig × Sigs.Prefix ζ' ζ
   | .snoc _ entry, .here => ⟨_, entry, .step .refl⟩
   | .snoc pre _, .there η =>
     let ⟨_, entry, suffix⟩ := pre.find η
@@ -169,55 +163,16 @@ def getImpl {ζ : Sigs} {sig : Sig} (E : Env ζ) (η : Head ζ sig) : Entry ζ s
     | there η =>
       change (E.get η).map _ = (E.find η).2.1.map (.step (E.find η).2.2)
       rw [ih η]
-      exact ((Entry.functor sig).map_comp_apply (E.find η).2.2 (.step .refl) _).symm
+      exact Entry.map_map (E.find η).2.2 (.step .refl) _
 
 theorem get_map (pre : Prefix E₁ E₂) (η : Head ζ₁ sig) :
     E₂.get (η.map pre.sigs) = (E₁.get η).map pre.sigs := by
   induction pre with
-  | refl => exact ((Entry.functor sig).map_id_apply _ (get _ η)).symm
+  | refl => exact (Entry.map_refl _).symm
   | step pre ih =>
     change (Env.get _ (η.map pre.sigs)).map (.step .refl) = _
     rw [ih]
-    exact ((Entry.functor sig).map_comp_apply pre.sigs (.step .refl) _).symm
-
-@[reducible] def lookup (sig : Sig) : forget ⋙ Head.functor sig ⟶ forget ⋙ Entry.functor sig where
-  app E := ↾E.2.get
-  naturality := by
-    intro ⟨ζ₁, E₁⟩ ⟨ζ₂, E₂⟩ pre
-    ext η
-    exact get_map pre η
-
-@[reducible, functor] def headFunctor (sig : Sig) : (Σ ζ, Env ζ) ⥤ Type :=
-  forget ⋙ Head.functor sig
-
-@[reducible, functor] def exprFunctor (ℓ n : Nat) : (Σ ζ, Env ζ) ⥤ Type :=
-  forget ⋙ Expr.functor ℓ n
-
-@[reducible, functor] def ctxFunctor (ℓ a b : Nat) : (Σ ζ, Env ζ) ⥤ Type :=
-  forget ⋙ Ctx.functor ℓ a b
-
-@[reducible, functor] def fieldFunctor (ι : IndSig) (nfields : Nat) : (Σ ζ, Env ζ) ⥤ Type :=
-  forget ⋙ Field.functor ι nfields
-
-@[reducible, functor] def recFieldFunctor (ι : IndSig) (nfields arity : Nat)
-    (target : Fin ι.nsorts) : (Σ ζ, Env ζ) ⥤ Type :=
-  forget ⋙ RecField.functor ι nfields arity target
-
-@[reducible, functor] def ctorFunctor (ι : IndSig) (s : Fin ι.nsorts) (csig : CtorSig ι.nsorts) :
-    (Σ ζ, Env ζ) ⥤ Type :=
-  forget ⋙ Ctor.functor ι s csig
-
-@[reducible, functor] def inductiveFunctor (ι : IndSig) : (Σ ζ, Env ζ) ⥤ Type :=
-  forget ⋙ Inductive.functor ι
-
-@[reducible, functor] def entryFunctor (sig : Sig) : (Σ ζ, Env ζ) ⥤ Type :=
-  forget ⋙ Entry.functor sig
-
-@[transport] theorem lookup_map {E₁ E₂ : Σ ζ, Env ζ} (pre : E₁ ⟶ E₂) {p : Nat}
-    {η : Head E₁.1 sig} :
-    E₁.1.lookup p = some ⟨sig, η⟩ →
-    E₂.1.lookup p = some ⟨sig, η.map (Prefix.sigs pre)⟩ :=
-  Sigs.lookup_map (Prefix.sigs pre)
+    exact Entry.map_map pre.sigs (.step .refl) _
 
 end Env
 

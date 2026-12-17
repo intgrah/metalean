@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Instantiate
-import Metalean.Meta.DeriveFunctor
 import Metalean.Meta.Judgement
 
 @[expose] public section
@@ -72,23 +71,31 @@ def FCtx.Ancestors.push {G : FCtx} (a : FCtx.Ancestors G) (t : FExpr) (G' : FCtx
       have := a.size_le
       exact ⟨by omega, .refl⟩
 
-@[derive_functor E]
-judgement FCtx.Denotes {ℓ a : Nat} (E : Σ ζ, Env ζ) :
-    FCtx → {b : Nat} → Ctx E.1 ℓ a b → Prop where
+judgement FCtx.Denotes {ℓ a : Nat} {ζ : Sigs} (E : Env ζ) :
+    FCtx → {b : Nat} → Ctx ζ ℓ a b → Prop where
 
   ──────────────────── nil
   FCtx.Denotes E #[] .nil
 
   FCtx.Denotes E G Γ
   FExpr.Denotes E 0 ft t
-  ──────────────────── snoc {G : FCtx} {b} {Γ : Ctx E.1 ℓ a b} {ft t}
+  ──────────────────── snoc {G : FCtx} {b} {Γ : Ctx ζ ℓ a b} {ft t}
   FCtx.Denotes E (G.push ft) (Γ.snoc t)
 
-variable {E : Σ ζ, Env ζ} {ℓ : Nat}
+variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat}
 
 namespace FCtx.Denotes
 
-theorem size {a b : Nat} {ts : Array FExpr} {Δ : Ctx E.1 ℓ a b} :
+theorem map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
+    (pre : Env.Prefix E₁ E₂) {a b : Nat} {G : FCtx} {Γ : Ctx ζ₁ ℓ a b} :
+    FCtx.Denotes E₁ G Γ →
+    FCtx.Denotes E₂ G (Γ.map pre.sigs) := by
+  intro h
+  induction h with
+  | nil => exact .nil
+  | snoc _ ht ih => exact .snoc ih (ht.map pre)
+
+theorem size {a b : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} :
     FCtx.Denotes E ts Δ →
     a + ts.size = b := by
   intro h
@@ -96,7 +103,7 @@ theorem size {a b : Nat} {ts : Array FExpr} {Δ : Ctx E.1 ℓ a b} :
   | nil => rfl
   | snoc _ _ ih => simp; omega
 
-theorem entry {a b p : Nat} {ts : Array FExpr} {Δ : Ctx E.1 ℓ a b} (hp : a ≤ p) (hp' : p < b) :
+theorem entry {a b p : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} (hp : a ≤ p) (hp' : p < b) :
     (h : FCtx.Denotes E ts Δ) →
     FExpr.Denotes E 0 (ts[p - a]'(by have := h.size; omega)) (Δ.entry hp hp') := by
   intro h
@@ -111,7 +118,7 @@ theorem entry {a b p : Nat} {ts : Array FExpr} {Δ : Ctx E.1 ℓ a b} (hp : a �
     · simp!
       grind
 
-theorem ofFn {a k k' : Nat} (hk : k' = k) (Δ : Ctx E.1 ℓ a (a + k)) (f : Fin k' → FExpr) :
+theorem ofFn {a k k' : Nat} (hk : k' = k) (Δ : Ctx ζ ℓ a (a + k)) (f : Fin k' → FExpr) :
     (∀ i : Fin k',
       FExpr.Denotes E 0 (f i) (Δ.entry (Nat.le_add_right a i.val) (by omega))) →
     FCtx.Denotes E (Array.ofFn f) Δ := by
@@ -127,7 +134,7 @@ theorem ofFn {a k k' : Nat} (hk : k' = k) (Δ : Ctx E.1 ℓ a (a + k)) (f : Fin 
     · simpa using hent i.castSucc
     · simpa [Fin.last] using hent (Fin.last k)
 
-theorem append {a b d : Nat} {ts ts' : Array FExpr} {Δ : Ctx E.1 ℓ a b} {Δ' : Ctx E.1 ℓ b d} :
+theorem append {a b d : Nat} {ts ts' : Array FExpr} {Δ : Ctx ζ ℓ a b} {Δ' : Ctx ζ ℓ b d} :
     FCtx.Denotes E ts Δ →
     FCtx.Denotes E ts' Δ' →
     FCtx.Denotes E (ts ++ ts') (Δ ++ Δ') := by
@@ -138,8 +145,8 @@ theorem append {a b d : Nat} {ts ts' : Array FExpr} {Δ : Ctx E.1 ℓ a b} {Δ' 
     rw [Array.append_push]
     exact .snoc ih ht
 
-theorem piTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx E.1 ℓ a b} {fbody : FExpr}
-    {body : Expr E.1 ℓ b} :
+theorem piTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} {fbody : FExpr}
+    {body : Expr ζ ℓ b} :
     FCtx.Denotes E ts Δ →
     FExpr.Denotes E 0 fbody body →
     FExpr.Denotes E 0 (FExpr.piTele a ts fbody) (Ctx.pi body Δ) := by
@@ -152,8 +159,8 @@ theorem piTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx E.1 ℓ a b} {fbody : FE
     rw [FExpr.teleAux_push _ a ts ft ts.size le_rfl]
     exact ih (.forallE ht (hbody.abstractAt (by omega)))
 
-theorem lamTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx E.1 ℓ a b} {fbody : FExpr}
-    {body : Expr E.1 ℓ b} :
+theorem lamTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} {fbody : FExpr}
+    {body : Expr ζ ℓ b} :
     FCtx.Denotes E ts Δ →
     FExpr.Denotes E 0 fbody body →
     FExpr.Denotes E 0 (FExpr.lamTele a ts fbody) (Ctx.lam body Δ) := by
@@ -167,7 +174,7 @@ theorem lamTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx E.1 ℓ a b} {fbody : F
     exact ih (.lam ht (hbody.abstractAt (by omega)))
 
 theorem ofTypes {n k k' : Nat} (hk : k' = k) {tys : Fin k' → FExpr}
-    {types : Fin k → Expr E.1 ℓ n} :
+    {types : Fin k → Expr ζ ℓ n} :
     (∀ i : Fin k', FExpr.Denotes E 0 (tys i) (types (i.cast hk))) →
     FCtx.Denotes E (Array.ofFn tys) (Ctx.ofTypes types) := by
   intro h
@@ -176,8 +183,8 @@ theorem ofTypes {n k k' : Nat} (hk : k' = k) {tys : Fin k' → FExpr}
     rw [Ctx.entry_ofTypes]
     exact (h i).wkN i.val
 
-theorem instTele {a m n k : Nat} {ts : Array FExpr} {Δ : Ctx E.1 a m (m + k)} {us : Array FLevel}
-    {ls' : Fin a → RawLevel ℓ} (hus : us.size = a) {args : Array FExpr} {σ : Subst E.1 ℓ m n} :
+theorem instTele {a m n k : Nat} {ts : Array FExpr} {Δ : Ctx ζ a m (m + k)} {us : Array FLevel}
+    {ls' : Fin a → RawLevel ℓ} (hus : us.size = a) {args : Array FExpr} {σ : Subst ζ ℓ m n} :
     FCtx.Denotes E ts Δ →
     (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (ls' i)) →
     ArgsDenote E args σ →
@@ -191,7 +198,7 @@ theorem instTele {a m n k : Nat} {ts : Array FExpr} {Δ : Ctx E.1 a m (m + k)} {
     simp only [Nat.add_sub_cancel_left] at this
     exact (this.instL hus hus').instFVars (hargs.liftN i.val)
 
-theorem get {n : Nat} {G : FCtx} {Γ : Ctx E.1 ℓ 0 n} (i : Nat) (hi : i < n) :
+theorem get {n : Nat} {G : FCtx} {Γ : Ctx ζ ℓ 0 n} (i : Nat) (hi : i < n) :
     (h : FCtx.Denotes E G Γ) →
     FExpr.Denotes E 0 (G[i]'(by have := h.size; omega)) (Γ.get ⟨i, hi⟩) := by
   intro h
@@ -206,7 +213,7 @@ theorem get {n : Nat} {G : FCtx} {Γ : Ctx E.1 ℓ 0 n} (i : Nat) (hi : i < n) :
     · simp [hsize, show i < b by omega, hib]
       exact (ih i (by omega)).wk
 
-theorem unique {a b : Nat} {G : FCtx} {Δ₁ Δ₂ : Ctx E.1 ℓ a b} :
+theorem unique {a b : Nat} {G : FCtx} {Δ₁ Δ₂ : Ctx ζ ℓ a b} :
     FCtx.Denotes E G Δ₁ →
     FCtx.Denotes E G Δ₂ →
     (∀ t ∈ G, t.NoProj) →
@@ -217,10 +224,10 @@ theorem unique {a b : Nat} {G : FCtx} {Δ₁ Δ₂ : Ctx E.1 ℓ a b} :
     (h₁.entry hp hp').unique (h₂.entry hp hp') (hnp _ (Array.getElem_mem _))
 
 @[elab_as_elim]
-theorem push_elim {a : Nat} {G : FCtx} {ft : FExpr} {motive : {b : Nat} → Ctx E.1 ℓ a b → Prop}
-    {b : Nat} {Δ : Ctx E.1 ℓ a b}
+theorem push_elim {a : Nat} {G : FCtx} {ft : FExpr} {motive : {b : Nat} → Ctx ζ ℓ a b → Prop}
+    {b : Nat} {Δ : Ctx ζ ℓ a b}
     (h : FCtx.Denotes E (G.push ft) Δ)
-    (snoc : ∀ {b₀ : Nat} (Γ₀ : Ctx E.1 ℓ a b₀) (t : Expr E.1 ℓ b₀),
+    (snoc : ∀ {b₀ : Nat} (Γ₀ : Ctx ζ ℓ a b₀) (t : Expr ζ ℓ b₀),
       FCtx.Denotes E G Γ₀ → FExpr.Denotes E 0 ft t → motive (Γ₀.snoc t)) :
     motive Δ := by
   generalize hG : G.push ft = G at h

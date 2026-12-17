@@ -11,13 +11,11 @@ public import Metalean.Syntax.Inductive.Basic
 
 namespace Metalean
 
-open CategoryTheory
-
 variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n nfields arity : Nat}
   {ι : IndSig} {target : Fin ι.nsorts}
 
 variable (fd : RecField ζ₁ ι nfields arity target)
-  (pre : ζ₁ ⟶ ζ₂)
+  (pre : Sigs.Prefix ζ₁ ζ₂)
   (η : Head ζ₁ (.inductive ι))
   (ls : Fin ι.nlevels → Level ℓ)
   (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
@@ -37,8 +35,7 @@ def instantiatedIndices :
 
 @[simp] theorem instantiatedTelescope_id :
     fd.instantiatedTelescope ls Subst.id = fd.tele{ls} :=
-  letI := Subst.category ζ₁ ℓ
-  (Ctx.substFunctor _).map_id_apply _ _
+  Ctx.substN_id fd.tele{ls}
 
 @[simp] theorem instantiatedIndices_id :
     fd.instantiatedIndices ls Subst.id = fd.indices{ls} := by

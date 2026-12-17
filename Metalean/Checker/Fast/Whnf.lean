@@ -83,10 +83,10 @@ abbrev FWHRedS : FExpr → FExpr → Prop := ReflTransGen (FWHRed F n)
 variable {F n} {ζ : Sigs} {E : Env ζ} {ℓ : Nat}
 
 theorem FFrame.denotes {K : FFrame} {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
-    FExpr.Denotes ⟨ζ, E⟩ 0 (K.plug e₁) e₁' →
-    ∃ (K' : Frame ζ ℓ n) (e₁'' : Expr ζ ℓ n), e₁' = K'.plug e₁'' ∧ FExpr.Denotes ⟨ζ, E⟩ 0 e₁ e₁'' ∧
+    FExpr.Denotes E 0 (K.plug e₁) e₁' →
+    ∃ (K' : Frame ζ ℓ n) (e₁'' : Expr ζ ℓ n), e₁' = K'.plug e₁'' ∧ FExpr.Denotes E 0 e₁ e₁'' ∧
       ∀ {e₂' : Expr ζ ℓ n},
-      FExpr.Denotes ⟨ζ, E⟩ 0 e₂ e₂' → FExpr.Denotes ⟨ζ, E⟩ 0 (K.plug e₂) (K'.plug e₂') := by
+      FExpr.Denotes E 0 e₂ e₂' → FExpr.Denotes E 0 (K.plug e₂) (K'.plug e₂') := by
   intro h
   cases K with
   | app a =>
@@ -107,15 +107,15 @@ theorem FFrame.denotes {K : FFrame} {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} 
     have .proj hstruct hη hs hidx he := h
     rw [Inductive.IsStructure.projTerm_eq_recr]
     exact ⟨.recr _ _ _ _ _ _ _ _, _, rfl, he, fun h₂ => by
-      change FExpr.Denotes ⟨ζ, E⟩ 0 _ (Expr.recr _ _ _ _ _ _ _ _ _)
+      change FExpr.Denotes E 0 _ (Expr.recr _ _ _ _ _ _ _ _ _)
       rw [← Inductive.IsStructure.projTerm_eq_recr]
       exact .proj hstruct hη hs hidx h₂⟩
 
 theorem FWHRed.denotes {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
     FEnv.Denotes F E →
     FWHRed F n e₁ e₂ →
-    FExpr.Denotes ⟨ζ, E⟩ 0 e₁ e₁' →
-    ∃ e₂', FExpr.Denotes ⟨ζ, E⟩ 0 e₂ e₂' ∧ E ⊢ e₁' ⤳* e₂' := by
+    FExpr.Denotes E 0 e₁ e₁' →
+    ∃ e₂', FExpr.Denotes E 0 e₂ e₂' ∧ E ⊢ e₁' ⤳* e₂' := by
   intro hE hred he
   induction hred generalizing e₁' with
   | frame K _ ih =>
@@ -182,8 +182,8 @@ theorem FWHRed.denotes {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
 theorem FWHRedS.denotes {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
     FEnv.Denotes F E →
     FWHRedS F n e₁ e₂ →
-    FExpr.Denotes ⟨ζ, E⟩ 0 e₁ e₁' →
-    ∃ e₂', FExpr.Denotes ⟨ζ, E⟩ 0 e₂ e₂' ∧ E ⊢ e₁' ⤳* e₂' := by
+    FExpr.Denotes E 0 e₁ e₁' →
+    ∃ e₂', FExpr.Denotes E 0 e₂ e₂' ∧ E ⊢ e₁' ⤳* e₂' := by
   intro hE hred he
   induction hred with
   | refl => exact ⟨_, he, .refl⟩

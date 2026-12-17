@@ -83,8 +83,6 @@ theorem Reflects.quotLift {η : Head ζ .quot} {u v : Level ℓ} {α r β h : Ex
   rw [eval_eq E Γ (.quot ..), evaluate, project_unfold, next, unpack_pack, reflect] at hv
   simp [eval_eq E Γ (.quotLift ..), evaluate, hv, liftAt]
 
-open CategoryTheory
-
 variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
 
@@ -97,10 +95,10 @@ theorem Reflects.proj (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
   have ⟨ha, hval⟩ := ht
   refine ⟨h.projTerm_hasType (hE.entryWF η).block f w.source hp ha, ?_⟩
   have j : Block E Γ (E.get η).block := by
-    have ⟨_, _, pre, _, _, hi, he⟩ := hE.block_spec (𝟙 E.as) η
+    have ⟨_, _, pre, _, _, hi, he⟩ := hE.block_spec .refl η
     change (E.get η).block = _ at he
     rw [he]
-    exact .ofMap (interpret_prefix hE (pre ≫ 𝟙 E.as)) hi
+    exact .ofMap (interpret_prefix hE pre) hi
   have hl : (E.get η).block.level{ls}.rel := by simp [hz]
   have hb := (hE.entryWF η).block
   have jp p := sound (Δ := Γ) hE (hp p)

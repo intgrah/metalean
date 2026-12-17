@@ -15,7 +15,7 @@ universe u
 
 namespace Metalean
 
-open CategoryTheory ZFSet
+open ZFSet
 
 variable {ζ : Sigs}
 
@@ -60,18 +60,18 @@ def Env.Model.nil : Model.{u} .nil where
 def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
     (m : Model.{u} pre) (fresh : (Fin sig.levels → Level 0) → sig.Value.{u})
     (h : Entry.Sound pre m.interp entry fresh) : Model.{u} (pre.snoc entry) := by
-  let p : pre.as ⟶ (pre.snoc entry).as := .step .refl
-  have ha : SemEnv.Agrees (.step .refl : ζ ⟶ ζ.snoc sig) m.interp (m.interp.snoc fresh) :=
+  let p : Env.Prefix pre (pre.snoc entry) := .step .refl
+  have ha : SemEnv.Agrees (.step .refl : Sigs.Prefix ζ (ζ.snoc sig)) m.interp (m.interp.snoc fresh) :=
     fun _ _ => rfl
   refine ⟨m.interp.snoc fresh, ?_, ?_, ?_⟩
   · intro kind n η ls
-    cases η <;> rw [Env.get, dsimp% (Entry.constTypeNatTrans _ _).naturality_apply,
+    cases η <;> rw [Env.get, Entry.constType_map,
       ← Expr.map_instL, Expr.denote_map _ ha]
     · cases h with
       | «axiom» hm | «opaque» hm | «def» hm => exact hm ls
     · exact m.semDecls _ ls
   · intro n η ls
-    cases η <;> rw [Env.get, dsimp% (Entry.defValueNatTrans _).naturality_apply,
+    cases η <;> rw [Env.get, Entry.defValue_map,
       ← Expr.map_instL, Expr.denote_map _ ha]
     · cases h
       rfl

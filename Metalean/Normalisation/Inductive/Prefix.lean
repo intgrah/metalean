@@ -15,34 +15,29 @@ import Metalean.Typing.Map
 
 namespace Metalean.Normalisation
 
-open scoped CategoryTheory
-
 variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {ℓ n : Nat}
-  {pre : E₀.as ⟶ E.as} {Γ : Ctx ζ₀ ℓ 0 n}
+  {pre : Env.Prefix E₀ E} {Γ : Ctx ζ₀ ℓ 0 n}
 
-structure ValidPrefix (ℓ : Nat) (pre : E₀.as ⟶ E.as) : Prop where
+structure ValidPrefix (ℓ : Nat) (pre : Env.Prefix E₀ E) : Prop where
   valid : ∀ {n} {Γ : Ctx ζ₀ ℓ 0 n} {a A}, E₀[Γ] ⊢ ok → E₀[Γ] ⊢ a : A →
     E[Γ.map pre.sigs] ⊨ a.map pre.sigs : A.map pre.sigs
 
-structure Earlier (ℓ : Nat) (pre : E₀.as ⟶ E.as) : Prop where
-  valid : ∀ {ζ₁} {E₁ : Env ζ₁} (p : E₁.as ⟶ E₀.as), ζ₁.length < ζ₀.length →
-    ValidPrefix ℓ (p ≫ pre)
+structure Earlier (ℓ : Nat) (pre : Env.Prefix E₀ E) : Prop where
+  valid : ∀ {ζ₁} {E₁ : Env ζ₁} (p : Env.Prefix E₁ E₀), ζ₁.length < ζ₀.length →
+    ValidPrefix ℓ (p.trans pre)
 
 theorem Validity.of_prefix (hE : EnvWF E)
-    (h : ∀ {ζ₀} {E₀ : Env ζ₀} (pre : E₀.as ⟶ E.as),
+    (h : ∀ {ζ₀} {E₀ : Env ζ₀} (pre : Env.Prefix E₀ E),
       EnvWF E₀ → Earlier ℓ pre → ValidPrefix ℓ pre) : Validity E ℓ := by
-  have aux {ζ₀} {E₀ : Env ζ₀} (pre : E₀.as ⟶ E.as) : ValidPrefix ℓ pre := by
+  have aux {ζ₀} {E₀ : Env ζ₀} (pre : Env.Prefix E₀ E) : ValidPrefix ℓ pre := by
     generalize hk : ζ₀.length = k
     induction k using Nat.strong_induction_on generalizing ζ₀ with
     | ind k ih =>
       apply h pre (hE.comap pre)
-      exact ⟨fun p hp => ih _ (hp.trans_eq hk) (p ≫ pre) rfl⟩
+      exact ⟨fun p hp => ih _ (hp.trans_eq hk) (p.trans pre) rfl⟩
   constructor
   intro n Γ a A hΓ he
-  have e (t : Expr ζ ℓ n) : t.map (Env.Prefix.sigs (𝟙 E.as)) = t :=
-    (Expr.functor ℓ n).map_id_apply ζ t
-  have k : Γ.map (Env.Prefix.sigs (𝟙 E.as)) = Γ := (Ctx.functor ℓ 0 n).map_id_apply ζ Γ
-  simpa [e, k] using (aux (𝟙 E.as)).valid hΓ he
+  simpa [Env.Prefix.sigs] using (aux .refl).valid hΓ he
 
 theorem ValidPrefix.ctx (h : ValidPrefix ℓ pre) (hΓ : E₀[Γ] ⊢ ok) :
     E[Γ.map pre.sigs] ⊨ ok := by
@@ -74,7 +69,7 @@ theorem args : E[((E.get (η.map pre.sigs)).block.argTele s){ls}] ⊨ ok := by
   simpa [Inductive.argTele, Inductive.map] using (h.valid p hp).ctx (hΓ.instLevel ls)
 
 private theorem ctorSpec (c : Fin (ι.nctors s)) :
-    ∃ (ζ₁ : Sigs) (E₁ : Env ζ₁) (p : E₁.as ⟶ E.as) (D : Inductive ζ₁ ι),
+    ∃ (ζ₁ : Sigs) (E₁ : Env ζ₁) (p : Env.Prefix E₁ E) (D : Inductive ζ₁ ι),
       ValidPrefix ℓ p ∧ CtorWF E₁ D (D.ctors s c) ∧
       E₁[D.params ++ (D.ctors s c).ordinaryTele] ⊢ ok ∧
       (E.get (η.map pre.sigs)).block = D.map p.sigs := by
@@ -205,8 +200,7 @@ theorem Earlier.fieldTypeAt {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {s : Fin ι.nsor
     (ps₂ := ps) (fds₁ := fun g => fs (g.castLE f.isLt.le))
     (fds₂ := fun g => fs (g.castLE f.isLt.le))
     f.isLt.le hp (fun g => hf (g.castLE f.isLt.le) g.isLt)⟩
-  simp at h
-  exact h
+  simpa using! h
 
 theorem Earlier.formation {ι : IndSig} (hE : EnvWF E)
     (h₀ : EnvWF E₀) (he : Earlier ℓ pre) (η : Head ζ₀ (.inductive ι)) :
