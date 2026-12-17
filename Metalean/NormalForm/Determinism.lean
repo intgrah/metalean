@@ -73,7 +73,7 @@ theorem Neutral.whne {z : Form E ℓ n .neutral} (h : E[Γ] ⊢ a ⇓ₙₑ z : 
   case var => exact .var
   case const hn _ => exact .const hn
   case app ih _ _ => exact .app ih
-  case quotLift ih => exact .quotLift ih
+  case quotLift ih => exact .quotLift ‹_› ih
   case proj hs hz _ _ _ _ he _ ih =>
     rw [he]
     exact ih.proj hs hz _
@@ -157,11 +157,20 @@ private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
       cases h₂ with
       | beta => cases h
       | app h' => rw [ih.1 h']
-    | quotIota => cases h₂ with | quotIota => rfl | quotLift h => cases h
-    | quotLift h _ ih =>
+    | quotLiftProp =>
+      cases h₂ with
+      | quotLiftProp => rfl
+      | quotLift hz | quotIota hz => exact (hz rfl).elim
+    | quotIota hz =>
+      cases h₂ with
+      | quotIota => rfl
+      | quotLift _ h => cases h
+      | quotLiftProp => exact (hz rfl).elim
+    | quotLift hz h _ ih =>
       cases h₂ with
       | quotIota => cases h
-      | quotLift h' => rw [ih.1 h']
+      | quotLift _ h' => rw [ih.1 h']
+      | quotLiftProp => exact (hz rfl).elim
     | recr hz h _ ih =>
       cases h₂ with
       | recr _ h' => rw [ih.1 h']
@@ -208,8 +217,9 @@ private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
     | delta => cases hn with | const h => exact h rfl
     | zeta => cases hn
     | app _ _ ih => cases hn with | app hf => exact ih.2 hf
-    | quotLift _ _ ih => cases hn with | quotLift ha => exact ih.2 ha
-    | quotIota => cases hn with | quotLift ha => cases ha
+    | quotLift _ _ _ ih => cases hn with | quotLift _ ha => exact ih.2 ha
+    | quotIota => cases hn with | quotLift _ ha => cases ha
+    | quotLiftProp => cases hn with | quotLift hz => exact hz rfl
     | recr hz _ _ ih =>
       cases hn with
       | recr _ ha => exact ih.2 ha
@@ -257,10 +267,11 @@ private theorem detWHNE {h : E[Γ] ⊢ a whne} (ih : (det% WHNE.below E) h)
     cases hs with
     | app h => exact ih h
     | beta => cases hf
-  | quotLift ha _ ih =>
+  | quotLift hz ha _ ih =>
     cases hs with
-    | quotLift h => exact ih h
+    | quotLift _ h => exact ih h
     | quotIota => cases ha
+    | quotLiftProp => exact hz rfl
   | recr hz ha hp _ ih =>
     cases hs with
     | recr _ h => exact ih h
@@ -350,9 +361,9 @@ private theorem detNeutral {a₁ a₂ : Form E ℓ n .neutral} {h : E[Γ] ⊢ a 
       obtain ⟨rfl, rfl⟩ := Expr.forallE.inj (iht ht)
       rw [(iha ha (.inl rfl)).1]
       exact ⟨rfl, rfl⟩
-  | quotLift _ _ _ _ _ _ _ _ ihα _ ihr _ ihβ _ ihf _ ihh _ iha =>
+  | quotLift _ _ _ _ _ _ _ _ _ ihα _ ihr _ ihβ _ ihf _ ihh _ iha =>
     cases h₂ with
-    | quotLift hα hr hβ hf hh ha =>
+    | quotLift _ hα hr hβ hf hh ha =>
       rw [(ihα hα (.inl rfl)).1, (ihr hr (.inl rfl)).1, (ihβ hβ (.inl rfl)).1,
         (ihf hf (.inl rfl)).1, (ihh hh (.inl rfl)).1, (iha ha).1]
       exact ⟨rfl, rfl⟩
@@ -407,10 +418,10 @@ private theorem detCanonical {h : E[Γ] ⊢ a ⇓ᵥ x : A} (ih : (det% Canonica
       exact ⟨rfl, rfl⟩
     | ne _ _ _ hn => cases hn
     | _ => simp at ht
-  | quotMk _ _ _ _ _ ihα _ ihr _ iha =>
+  | quotMk _ _ _ _ _ _ ihα _ ihr _ iha =>
     rcases ht with rfl | ⟨_, _, he, _⟩
     · cases h₂ with
-      | quotMk hα hr ha =>
+      | quotMk _ hα hr ha =>
         rw [(ihα hα (.inl rfl)).1, (ihr hr (.inl rfl)).1, (iha ha (.inl rfl)).1]
         exact ⟨rfl, rfl⟩
       | ne _ _ _ hn => cases hn

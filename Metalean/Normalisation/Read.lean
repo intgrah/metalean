@@ -147,14 +147,14 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {α' r' β' f' p' x : Form E ℓ n .normal} {y : Form E ℓ n .neutral}
 
 theorem Read.quot (hα : Read Γ α (.sort u) α') (hr : Read Γ r (Quot.relType α) r') :
-    Read Γ (.quot η u α r) (.sort (.max .one u)) (.quot η u α' r') := by
+    Read Γ (.quot η u α r) (.sort u) (.quot η u α' r') := by
   refine ⟨fun hσ => ?_⟩
   have ⟨nα, hα⟩ := hα.atExt hσ
   have ⟨nr, hr⟩ := hr.atExt hσ
   simp only [Expr.subst, Expr.wk_subst_lift] at hr
   exact ⟨.quot nα nr, ⟨fun hτ => .quotDF (hα.sound hτ) (hr.sound hτ)⟩⟩
 
-theorem Read.quotMk (hα : Read Γ α (.sort u) α') (hr : Read Γ r (Quot.relType α) r')
+theorem Read.quotMk (hu : u ≠ .zero) (hα : Read Γ α (.sort u) α') (hr : Read Γ r (Quot.relType α) r')
     (ha : Read Γ a α x) :
     Read Γ (.quotMk η u α r a) (.quot η u α r) (.quotMk η u α' r' x) := by
   refine ⟨fun hσ => ?_⟩
@@ -162,9 +162,9 @@ theorem Read.quotMk (hα : Read Γ α (.sort u) α') (hr : Read Γ r (Quot.relTy
   have ⟨nr, hr⟩ := hr.atExt hσ
   have ⟨na, ha⟩ := ha.atExt hσ
   simp only [Expr.subst, Expr.wk_subst_lift] at hr
-  exact ⟨.quotMk nα nr na, ⟨fun hτ => .quotMkDF (hα.sound hτ) (hr.sound hτ) (ha.sound hτ)⟩⟩
+  exact ⟨.quotMk hu nα nr na, ⟨fun hτ => .quotMkDF (hα.sound hτ) (hr.sound hτ) (ha.sound hτ)⟩⟩
 
-theorem Read.quotLift (hv : v ≠ .zero)
+theorem Read.quotLift (hu : u ≠ .zero) (hv : v ≠ .zero)
     (hα : Read Γ α (.sort u) α') (hr : Read Γ r (Quot.relType α) r')
     (hβ : Read Γ β (.sort v) β') (hf : Read Γ f (.forallE α β.wk) f')
     (hp : Read Γ p (Quot.compatType (E.get η).eqHead v α r β f) p')
@@ -178,7 +178,7 @@ theorem Read.quotLift (hv : v ≠ .zero)
   have ⟨np, hp⟩ := hp.atExt hσ
   have ⟨na, ha⟩ := ha.atExt hσ
   simp only [Expr.subst, Expr.wk_subst_lift] at hr hf ha
-  refine ⟨.quotLift hv nα nr nβ nfn np na, ⟨fun hτ =>
+  refine ⟨.quotLift hu hv nα nr nβ nfn np na, ⟨fun hτ =>
     .quotLiftDF (hα.sound hτ) (hr.sound hτ) (hβ.sound hτ) (hf.sound hτ) ?_ (ha.sound hτ)⟩⟩
   simpa [Quot.compatType, Quot.eqApp, Expr.subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
     Fin.const_fin_one] using hp.sound hτ

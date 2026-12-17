@@ -48,8 +48,11 @@ private theorem mapStep {h : E[Γ] ⊢ a ↝ b} (ih : (ren% Step.below E) h)
     rw [Expr.wkClosed_subst]
     exact .delta
   | app _ _ ih => exact .app (ih hσ)
-  | quotLift _ _ ih => exact .quotLift (ih hσ)
-  | quotIota => exact .quotIota
+  | quotLift hu _ _ ih => exact .quotLift hu (ih hσ)
+  | quotIota hu => exact .quotIota hu
+  | quotLiftProp =>
+    simp only [Expr.subst, Expr.wk_subst_lift, Subst.lift_last]
+    exact .quotLiftProp
   | recr hz _ _ ih => exact .recr hz (ih hσ)
   | iota hz =>
     rw [Inductive.iotaRhs_subst]
@@ -96,7 +99,7 @@ private theorem mapWHNE {h : E[Γ] ⊢ a whne} (ih : (ren% WHNE.below E) h)
     exact .var
   | const hn => exact .const hn
   | app _ _ ih => exact .app (ih hσ)
-  | quotLift _ _ ih => exact .quotLift (ih hσ)
+  | quotLift hu _ _ ih => exact .quotLift hu (ih hσ)
   | recr hz _ hn _ ih =>
     refine .recr hz (ih hσ) ?_
     intro c hs
@@ -137,8 +140,8 @@ private theorem mapNeutral {h : E[Γ] ⊢ a ⇓ₙₑ z : A} (ih : (ren% Neutral
     have ht := ht.substitution hσ.typed
     rw [Expr.inst_subst] at ht ⊢
     exact .app (ihf hσ) (iht hσ) (iha hσ) ht
-  | quotLift _ _ _ _ _ _ ht _ ihα _ ihr _ ihβ _ ihf _ ihp _ iha =>
-    refine .quotLift (ihα hσ) ?_ (ihβ hσ) ?_ ?_ (iha hσ) (ht.substitution hσ.typed)
+  | quotLift hu _ _ _ _ _ _ ht _ ihα _ ihr _ ihβ _ ihf _ ihp _ iha =>
+    refine .quotLift hu (ihα hσ) ?_ (ihβ hσ) ?_ ?_ (iha hσ) (ht.substitution hσ.typed)
     · simpa [Expr.subst] using ihr hσ
     · simpa [Expr.subst] using ihf hσ
     · simpa [Quot.compatType, Quot.eqApp, Expr.subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
@@ -172,8 +175,8 @@ private theorem mapCanonical {h : E[Γ] ⊢ a ⇓ᵥ x : A} (ih : (ren% Canonica
     simpa [Expr.subst, Embedding.snoc, Extension.snoc] using ihb (hσ.snoc ⟨_, hd.typed⟩)
   | quot _ _ _ ihα _ ihr =>
     exact .quot (ihα hσ) (by simpa [Expr.subst] using ihr hσ)
-  | quotMk _ _ _ he _ ihα _ ihr _ iha =>
-    exact .quotMk (ihα hσ) (by simpa [Expr.subst] using ihr hσ) (iha hσ) (he.substitution hσ.typed)
+  | quotMk hu _ _ _ he _ ihα _ ihr _ iha =>
+    exact .quotMk hu (ihα hσ) (by simpa [Expr.subst] using ihr hσ) (iha hσ) (he.substitution hσ.typed)
   | ind _ _ _ ihp _ ihi =>
     exact .ind (fun p => by simpa using ihp p hσ) (fun i => by simpa using ihi i hσ)
   | ctor hz hs he _ _ _ _ ihp _ ihf _ ihr =>

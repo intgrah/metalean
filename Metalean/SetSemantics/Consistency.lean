@@ -133,8 +133,7 @@ theorem quotSound_valid (m : Env.Model.{u} E) (heq : (E.get ηeq).block = Eq.blo
   have hrab := Aczel.app_mem hra hb
   rw [quotientMk_eq_of_rel ha hb (eq_verum_of_mem hrab hwitness)]
   simpa [Fin.const_fin_one] using
-    eq_refl m heq (l := .max .one (ls 0)) (α := quotientCarrier α r)
-      (by simpa using quotientCarrier_mem_sort (r := r) hα) (quotientMk_mem hb)
+    eq_refl m heq (quotientCarrier_mem_sort (r := r) hα) (quotientMk_mem hb)
 
 end
 

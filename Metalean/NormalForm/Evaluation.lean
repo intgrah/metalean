@@ -52,12 +52,17 @@ judgement Step (E : Env ζ) {ℓ : Nat} :
   ──────────────────── app {n} {Γ : Ctx ζ ℓ 0 n} {f f' a}
   E[Γ] ⊢ .app f a ↝ .app f' a
 
+  u ≠ .zero
   E[Γ] ⊢ a ↝ a'
   ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η u v α r β f h a a'}
   E[Γ] ⊢ .quotLift η u v α r β f h a ↝ .quotLift η u v α r β f h a'
 
+  u ≠ .zero
   ──────────────────── quotIota {n} {Γ : Ctx ζ ℓ 0 n} {η u u' v α α' r r' β f h a}
   E[Γ] ⊢ .quotLift η u v α r β f h (.quotMk η u' α' r' a) ↝ .app f a
+
+  ──────────────────── quotLiftProp {n} {Γ : Ctx ζ ℓ 0 n} {η v P r β f h q}
+  E[Γ] ⊢ .quotLift η .zero v P r β f h q ↝ .app f (Quot.rep η P r q)
 
   (E.get η).block.level{ls} ≠ .zero
   E[Γ] ⊢ a ↝ a'
@@ -137,6 +142,7 @@ judgement WHNE (E : Env ζ) {ℓ : Nat} :
   ──────────────────── app {n} {Γ : Ctx ζ ℓ 0 n} {f a}
   E[Γ] ⊢ .app f a whne
 
+  u ≠ .zero
   E[Γ] ⊢ a whne
   ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η u v α r β f h a}
   E[Γ] ⊢ .quotLift η u v α r β f h a whne
@@ -215,6 +221,7 @@ judgement Neutral (E : Env ζ) {ℓ : Nat} :
   ──────────────────── app {n} {Γ : Ctx ζ ℓ 0 n} {f f' a a' F A B u}
   E[Γ] ⊢ .app f a ⇓ₙₑ .app f' a' : B.inst a
 
+  u ≠ .zero
   E[Γ] ⊢ α ⇓ α' : .sort u
   E[Γ] ⊢ r ⇓ r' : Quot.relType α
   E[Γ] ⊢ β ⇓ β' : .sort v
@@ -272,8 +279,9 @@ judgement Canonical (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ α ⇓ α' : .sort u
   E[Γ] ⊢ r ⇓ r' : Quot.relType α
   ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {η u α r α' r'}
-  E[Γ] ⊢ .quot η u α r ⇓ᵥ .quot η u α' r' : .sort (.max .one u)
+  E[Γ] ⊢ .quot η u α r ⇓ᵥ .quot η u α' r' : .sort u
 
+  u ≠ .zero
   E[Γ] ⊢ α ⇓ α' : .sort u
   E[Γ] ⊢ r ⇓ r' : Quot.relType α
   E[Γ] ⊢ a ⇓ a' : α

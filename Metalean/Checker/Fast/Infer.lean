@@ -229,6 +229,10 @@ partial def whnfCoreNode (G : FCtx) (cheapProj : Bool) :
     let ⟨fe₂, h⟩ ← whnfCore G cheapProj (FExpr.instAt v 0 b)
     pure ⟨fe₂, RedSpec.trans (RedSpec.ofRed (.single (.zeta ft v b))) h⟩
   | .quotLift pos l₁ l₂ α r β f g a₁ => do
+    if hz : l₁.alwaysZero then
+      let a := FExpr.quotInd pos .zero α r (.lam (.quot pos .zero α r) α) (.lam α (.bvar 0)) a₁
+      let ⟨fe₂, h₂⟩ ← whnfCore G cheapProj (.app f a)
+      return ⟨fe₂, RedSpec.trans (RedSpec.ofRed (.single (.quotLiftProp hz))) h₂⟩
     match ← whnf G a₁ with
     | ⟨.quotMk pos₂ _ _ _ a, h₁⟩ =>
       if hpos : pos₂ = pos then
@@ -485,10 +489,10 @@ partial def inferCore (G : FCtx) :
   | .quot pos l α r => do
     let ⟨hα⟩ ← checkAgainst G α (.sort l)
     let ⟨hr⟩ ← checkAgainst G r (FExpr.relType α)
-    pure ⟨.sort (.max (.succ .zero) l), fun {_ _ _ _ _} hS (.quot hη hl hαd hrd) =>
+    pure ⟨.sort l, fun {_ _ _ _ _} hS (.quot hη hl hαd hrd) =>
       have ⟨_, hα'D, hα'T⟩ := hα.at hS hαd (.sort hl) ⟨_, .sortDF⟩
       have ⟨_, hr'D, hr'T⟩ := hr.at hS hrd hα'D.relType ⟨_, Quot.relType_congr hα'T⟩
-      ⟨_, _, .quot hη hl hα'D hr'D, .sort (.max (.succ .zero) hl), .quotDF hα'T hr'T⟩⟩
+      ⟨_, _, .quot hη hl hα'D hr'D, .sort hl, .quotDF hα'T hr'T⟩⟩
   | .quotMk pos l α r a => do
     let ⟨hα⟩ ← checkAgainst G α (.sort l)
     let ⟨hr⟩ ← checkAgainst G r (FExpr.relType α)
@@ -635,8 +639,8 @@ partial def inferOnlyCore (G : FCtx) :
       subst hs'
       exact ⟨_, (hms'' s').motiveResult ⟨his', his''⟩ hmajd, he.recr_result.conv he⟩⟩
   | .quot pos l α r =>
-    pure ⟨.sort (.max (.succ .zero) l), fun {_ _ _ _ _ _} _ (.quot _ hl _ _) he =>
-      ⟨_, .sort (.max (.succ .zero) hl), he.quot_inv.conv he⟩⟩
+    pure ⟨.sort l, fun {_ _ _ _ _ _} _ (.quot _ hl _ _) he =>
+      ⟨_, .sort hl, he.quot_inv.conv he⟩⟩
   | .quotMk pos l α r a =>
     pure ⟨.quot pos l α r, fun {_ _ _ _ _ _} _ (.quotMk hη hl hαd hrd _) he =>
       ⟨_, .quot hη hl hαd hrd, he.quotMk_inv.conv he⟩⟩

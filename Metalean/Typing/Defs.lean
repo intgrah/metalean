@@ -178,7 +178,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ α₁ ≡ α₂ : .sort l
   E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
   ──────────────────── quotDF {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot} {l α₁ α₂ r₁ r₂}
-  E[Γ] ⊢ .quot η l α₁ r₁ ≡ .quot η l α₂ r₂ : .sort (.max .one l)
+  E[Γ] ⊢ .quot η l α₁ r₁ ≡ .quot η l α₂ r₂ : .sort l
 
   E[Γ] ⊢ α₁ ≡ α₂ : .sort l
   E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁

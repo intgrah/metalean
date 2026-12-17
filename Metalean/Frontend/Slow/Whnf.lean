@@ -59,7 +59,8 @@ def headStep {n : Nat} :
         ⟨_, .frame (K := .recr η s ls l ps ms mins is) h⟩
   | .letE _ _ _ => some ⟨_, .zeta⟩
   | .quotLift η l₁ l₂ α r β f h a =>
-    quotIotaStep E η l₁ l₂ α r β f h a <|>
+    if hz : l₁ = .zero then some ⟨.app f (Quot.rep η α r a), by subst l₁; exact .quotLiftProp⟩
+    else quotIotaStep E η l₁ l₂ α r β f h a <|>
       (headStep a).map fun ⟨_, ha⟩ => ⟨_, .frame (K := .quotLift η l₁ l₂ α r β f h) ha⟩
   | _ => none
 

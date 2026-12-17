@@ -7,6 +7,7 @@ module
 
 public import Metalean.Syntax.Env
 public import Metalean.Syntax.Inductive.Iota
+public import Metalean.Syntax.Quot
 import Metalean.Meta.Judgement
 
 @[expose] public section
@@ -69,6 +70,10 @@ judgement WHRed (E : Env ζ) {ℓ : Nat} :
   ──────────────────── quotIota {n : Nat} {η : Head ζ .quot}
     {l₁ l₁' l₂ : Level ℓ} {α α' r r' β f h a : Expr ζ ℓ n}
   E ⊢ .quotLift η l₁ l₂ α r β f h (.quotMk η l₁' α' r' a) ⤳ f.app a
+
+  ──────────────────── quotLiftProp {n : Nat} {η : Head ζ .quot}
+    {v : Level ℓ} {P r β f h q : Expr ζ ℓ n}
+  E ⊢ .quotLift η .zero v P r β f h q ⤳ .app f (Quot.rep η P r q)
 
   ──────────────────── quotIndIota {n : Nat} {η : Head ζ .quot}
     {l l' : Level ℓ} {α α' r r' β f a : Expr ζ ℓ n}

@@ -54,6 +54,11 @@ judgement FWHRed : FExpr → FExpr → Prop where
   ──────────────────── quotIota {pos₁ pos₂ : Nat} {l₁ l₂ l₃ : FLevel} {α₁ r₁ β f h α₂ r₂ a : FExpr}
   FWHRed (.quotLift pos₁ l₁ l₂ α₁ r₁ β f h (.quotMk pos₂ l₃ α₂ r₂ a)) (.app f a)
 
+  l₁.alwaysZero = true
+  ──────────────────── quotLiftProp {pos : Nat} {l₁ l₂ : FLevel} {P r β f h q : FExpr}
+  FWHRed (.quotLift pos l₁ l₂ P r β f h q)
+    (.app f (.quotInd pos .zero P r (.lam (.quot pos .zero P r) P) (.lam P (.bvar 0)) q))
+
   pos₂ = pos₁
   ──────────────────── quotIndIota {pos₁ pos₂ : Nat} {l₁ l₂ : FLevel} {α₁ r₁ β f α₂ r₂ a : FExpr}
   FWHRed (.quotInd pos₁ l₁ α₁ r₁ β f (.quotMk pos₂ l₂ α₂ r₂ a)) (.app f a)
@@ -145,6 +150,12 @@ theorem FWHRed.denotes {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
     have .quotMk hη₂ _ _ _ ha := ha
     cases hη.symm.trans hη₂
     exact ⟨_, .app hf ha, .single .quotIota⟩
+  | quotLiftProp hz =>
+    have .quotLift hη hl _ hP hr _ hf _ hq := he
+    rw [hl.interp_eq_zero hz]
+    refine ⟨_, .app hf (.quotInd hη .zero hP hr ?_ ?_ hq), .single .quotLiftProp⟩
+    · exact .lam (.quot hη .zero hP hr) hP.wkOpen
+    · exact .lam hP (.bvar (by simp) (by decide))
   | quotIndIota hpos =>
     subst hpos
     have .quotInd hη _ _ _ _ hf ha := he

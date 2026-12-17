@@ -39,46 +39,65 @@ theorem quotientCompat_respects {equality : ZFSet → ZFSet → ZFSet → ZFSet}
   have heq := Aczel.app_mem (Aczel.app_mem (Aczel.app_mem hh hx) hy) hrel
   exact hseparates β _ _ _ heq
 
-theorem quotientMk_eq_of_rel {α r a₁ a₂ : ZFSet}
+theorem quotientMk_eq_of_rel {n : Nat} {α r a₁ a₂ : ZFSet}
     (hx : a₁ ∈ α) (hy : a₂ ∈ α)
     (hr : [zf|r a₁ a₂] = verum) :
-    quotientMk α r a₁ = quotientMk α r a₂ :=
-  equivClosure_eq_of_rel hx hy hr
+    quotientMk n α r a₁ = quotientMk n α r a₂ :=
+  congrArg (propVal n) (equivClosure_eq_of_rel hx hy hr)
 
-theorem quotientMk_mem {α r a : ZFSet} (hx : a ∈ α) :
-    quotientMk α r a ∈ quotientCarrier α r :=
-  mem_quotient.mpr ⟨a, hx, rfl⟩
+theorem quotientMk_mem {n : Nat} {α r a : ZFSet} (hx : a ∈ α) :
+    quotientMk n α r a ∈ quotientCarrier n α r :=
+  propVal_mem_propSet (mem_quotient.mpr ⟨a, hx, rfl⟩)
 
 theorem quotientCarrier_mem_sort {n : Nat} {α r : ZFSet} (ha : α ∈ S_ n) :
-    quotientCarrier α r ∈ S_ (max 1 n) := by
-  obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero (show max 1 n ≠ 0 by omega)
-  rw [hk]
-  have hα := mem_type_of_mem_sort (k := k) (by omega) ha
-  refine mem_type_of_subset (powerset_mem_type hα) fun c hc => ?_
-  obtain ⟨x, _, rfl⟩ := mem_quotient.mp hc
-  exact mem_powerset.mpr equivClosure_subset
+    quotientCarrier n α r ∈ S_ n := by
+  cases n with
+  | zero => exact squash_mem_truth _
+  | succ k =>
+    refine mem_type_of_subset (powerset_mem_type (n := k) ha) fun c hc => ?_
+    obtain ⟨x, _, rfl⟩ := mem_quotient.mp hc
+    exact mem_powerset.mpr equivClosure_subset
 
-theorem quotientIndResult_mem {α r motive minor c : ZFSet}
-    (hmotive : motive ∈ [zf|$(quotientCarrier α r) → $(S_ 0)])
-    (hminor : minor ∈ [zf|(a : α) → motive $(quotientMk α r a)])
-    (hc : c ∈ quotientCarrier α r) :
+theorem quotientCarrier_representation {n : Nat} {α r c : ZFSet}
+    (hc : c ∈ quotientCarrier n α r) :
+    ∃ a ∈ α, c = quotientMk n α r a := by
+  cases n with
+  | zero =>
+    have ⟨v, hv, he⟩ := mem_squash.mp hc
+    have ⟨a, hx, _⟩ := mem_quotient.mp hv
+    exact ⟨a, hx, he⟩
+  | succ _ => exact mem_quotient.mp hc
+
+theorem quotientLift_mk {n : Nat} {α r fn a : ZFSet} (ha : α ∈ S_ n)
+    (hcompat : ∀ a₁ ∈ α, ∀ a₂ ∈ α, [zf|r a₁ a₂] = verum → [zf|fn a₁] = [zf|fn a₂])
+    (hx : a ∈ α) :
+    quotientLift n fn (quotientMk n α r a) = [zf|fn a] := by
+  cases n with
+  | zero =>
+    have he : a = proof := mem_verum.mp (eq_verum_of_mem ha hx ▸ hx)
+    rw [he]
+    rfl
+  | succ _ => exact quotientLift_equivClosure hx hcompat
+
+theorem quotientIndResult_mem {n : Nat} {α r motive minor c : ZFSet}
+    (hmotive : motive ∈ [zf|$(quotientCarrier n α r) → $(S_ 0)])
+    (hminor : minor ∈ [zf|(a : α) → motive $(quotientMk n α r a)])
+    (hc : c ∈ quotientCarrier n α r) :
     proof ∈ [zf|motive c] := by
-  have ⟨a, hx, hc⟩ := mem_quotient.mp hc
-  have hm := Aczel.app_mem hmotive (quotientMk_mem (r := r) hx)
+  have ⟨a, hx, hc⟩ := quotientCarrier_representation hc
+  have hm := Aczel.app_mem hmotive (quotientMk_mem (n := n) (r := r) hx)
   have h := Aczel.app_mem hminor hx
-  rw [hc]
-  change proof ∈ [zf|motive $(quotientMk α r a)]
-  rw [eq_verum_of_mem hm h]
+  rw [hc, eq_verum_of_mem hm h]
   exact proof_mem_verum
 
-theorem quotientLiftResult_mem {equality : ZFSet → ZFSet → ZFSet → ZFSet}
+theorem quotientLiftResult_mem {n : Nat} {equality : ZFSet → ZFSet → ZFSet → ZFSet}
     {α r β fn h c : ZFSet}
-    (hseparates : EqualitySeparates equality)
+    (hseparates : EqualitySeparates equality) (ha : α ∈ S_ n)
     (hf : fn ∈ [zf|α → β]) (hh : h ∈ quotientCompat equality α r β fn)
-    (hc : c ∈ quotientCarrier α r) :
-    quotientLift (fun x => [zf|fn x]) c ∈ β := by
-  obtain ⟨a, hx, rfl⟩ := mem_quotient.mp hc
-  rw [quotientLift_equivClosure hx (quotientCompat_respects hseparates hh)]
+    (hc : c ∈ quotientCarrier n α r) :
+    quotientLift n fn c ∈ β := by
+  obtain ⟨a, hx, rfl⟩ := quotientCarrier_representation hc
+  rw [quotientLift_mk ha (quotientCompat_respects hseparates hh) hx]
   exact Aczel.app_mem hf hx
 
 variable {ζ : Sigs} {ε : SemEnv.{v} ζ 0}
@@ -99,10 +118,9 @@ variable {n : Nat} {γ : Slots n} {η : Head ζ .quot}
 theorem quot :
     ε[γ] ⊨ α₁ ≡ α₂ : .sort l →
     ε[γ] ⊨ r₁ ≡ r₂ : Quot.relType α₁ →
-    ε[γ] ⊨ .quot η l α₁ r₁ ≡ .quot η l α₂ r₂ : .sort (.max .one l) := by
+    ε[γ] ⊨ .quot η l α₁ r₁ ≡ .quot η l α₂ r₂ : .sort l := by
   intro hα hr
-  refine ⟨by simp! [hα.eq, hr.eq], ?_⟩
-  simpa! using quotientCarrier_mem_sort (r := ε[γ]⟦r₁⟧) hα.mem
+  exact ⟨by simp! [hα.eq, hr.eq], quotientCarrier_mem_sort hα.mem⟩
 
 theorem quotMk :
     ε[γ] ⊨ α₁ ≡ α₂ : .sort l →
@@ -127,24 +145,26 @@ variable {eqHead : Head ζ (.inductive Eq.sig)}
 
 include hsep in
 theorem quotLift :
+    ε[γ] ⊨ α₁ ≡ α₂ : .sort l₁ →
     ε[γ] ⊨ f₁ ≡ f₂ : .forallE α₁ β₁.wk →
     ε[γ] ⊨ h₁ ≡ h₂ : Quot.compatType eqHead l₂ α₁ r₁ β₁ f₁ →
     ε[γ] ⊨ a₁ ≡ a₂ : .quot η l₁ α₁ r₁ →
     ε[γ] ⊨ .quotLift η l₁ l₂ α₁ r₁ β₁ f₁ h₁ a₁ ≡
       .quotLift η l₁ l₂ α₂ r₂ β₂ f₂ h₂ a₂ : β₁ := by
-  intro hf ⟨_, hp⟩ ha
+  intro hα hf ⟨_, hp⟩ ha
   rw [denote_compatType] at hp
   exact ⟨by simp! [hf.eq, ha.eq],
-    quotientLiftResult_mem hsep (by simpa! using hf.mem) hp ha.mem⟩
+    quotientLiftResult_mem hsep hα.mem (by simpa! using hf.mem) hp ha.mem⟩
 
 include hsep in
 theorem quotIota {α r β f h a : Expr ζ 0 n} :
+    ε[γ] ⊨ α ≡ α : .sort l₁ →
     ε[γ] ⊨ h ≡ h : Quot.compatType eqHead l₂ α r β f →
     ε[γ] ⊨ a ≡ a : α →
     ε[γ]⟦.quotLift η l₁ l₂ α r β f h (.quotMk η l₁ α r a)⟧ = ε[γ]⟦.app f a⟧ := by
-  intro ⟨_, hp⟩ ha
+  intro hα ⟨_, hp⟩ ha
   rw [denote_compatType] at hp
-  exact quotientLift_equivClosure ha.mem (quotientCompat_respects hsep hp)
+  exact quotientLift_mk hα.mem (quotientCompat_respects hsep hp) ha.mem
 
 end SemDefeq
 

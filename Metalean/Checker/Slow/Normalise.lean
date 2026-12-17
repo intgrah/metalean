@@ -117,7 +117,8 @@ def reduce (stop : Program (Query E ℓ) α) (next : Expr ζ ℓ n → Program (
   | .letE _ v b => next (b.inst v)
   | .app f a => reduce (applyFn stop next a f) (fun g => next (.app g a)) f
   | .quotLift η u v d r b f h a =>
-    reduce (liftQuot stop next f a) (fun a' => next (.quotLift η u v d r b f h a')) a
+    if u = .zero then next (.app f (Quot.rep η d r a))
+    else reduce (liftQuot stop next f a) (fun a' => next (.quotLift η u v d r b f h a')) a
   | .recr η s ls u ps ms cs is a =>
     if (E.get η).block.level{ls} = .zero then proofRecr Γ η s ls u ps ms cs is stop next a
     else reduce (dataRecr η s ls u ps ms cs is stop next a)
@@ -170,7 +171,7 @@ def readType : Expr ζ ℓ n → Program (Query E ℓ) (Form E ℓ n .normal × 
     pure (.ind η s ls ps' is', (E.get η).block.level{ls})
   | .quot η u d r => do
     let (d', _) ← ask (.type Γ d)
-    pure (.quot η u d' (← ask (.term Γ r (Quot.relType d))), .max .one u)
+    pure (.quot η u d' (← ask (.term Γ r (Quot.relType d))), u)
   | a => do
     let (z, T) ← ask (.neutral Γ a)
     let .sort u ← ask (.head Γ T) | .invalid

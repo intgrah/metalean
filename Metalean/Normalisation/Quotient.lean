@@ -21,7 +21,7 @@ variable (hE : EnvWF E)
 include hE
 
 theorem Computable.quotLiftMk {α₁ r₁ : Expr ζ ℓ n}
-    (hΓ : E[Γ] ⊢ ok)
+    (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
     (hα : E[Γ] ⊢ α ⇓ α' : .sort u) (hr : E[Γ] ⊢ r ⇓ r' : Quot.relType α)
     (hβ : E[Γ] ⊢ β : .sort v) (hf : E[Γ] ⊢ f : .forallE α β.wk)
     (hp : E[Γ] ⊢ p : Quot.compatType (E.get η).eqHead v α r β f)
@@ -33,14 +33,14 @@ theorem Computable.quotLiftMk {α₁ r₁ : Expr ζ ℓ n}
   have hm := Defeq.quotMkDF (η := η) ed er ha
   have hl := Defeq.quotLiftDF ed.left er.left hβ hf hp hm.symm
   have hi := Defeq.quotIota ed.left er.left hβ hf hp ha hl.right h.typed
-  exact h.expand .quotIota (hl.trans hi)
+  exact h.expand (.quotIota hu) (hl.trans hi)
 
 omit hE in
-private theorem Reducible.quot (hd : Reducible E Γ u α (Computable E Γ α))
+private theorem Reducible.quot (hu : u ≠ .zero) (hd : Reducible E Γ u α (Computable E Γ α))
     (ht : E[Γ] ⊢ α ⇓ α' : .sort u) (hr : E[Γ] ⊢ r ⇓ r' : Quot.relType α) :
-    Reducible E Γ (.max .one u) (.quot η u α r)
+    Reducible E Γ u (.quot η u α r)
       (Terms E Γ (.quot η u α r) (QuotTerms E Γ η u α' r' (Computable E Γ α))) :=
-  .intro (.refl .quot (.quotDF ht.typed hr.typed)) (.quot ht hr) (.quot (hd.mono (by simp [rank])))
+  .intro (.refl .quot (.quotDF ht.typed hr.typed)) (.quot ht hr) (.quot hu hd)
 
 theorem Computable.quotLift (hΓ : E[Γ] ⊢ ok)
     (hα : E[Γ] ⊩ α : .sort u) (hr : E[Γ] ⊩ r : Quot.relType α)
@@ -53,18 +53,24 @@ theorem Computable.quotLift (hΓ : E[Γ] ⊢ ok)
   by_cases h : v = .zero
   · subst v
     exact .of_proof hE hΓ hβ (.quotLiftDF hα.typed hr.typed hβ.typed hf.typed hp.typed ha.typed)
+  by_cases hu : u = .zero
+  · subst u
+    have ht := Quot.rep_typed hα.typed hr.typed ha.typed
+    have hc := Computable.app hE hΓ hπ (by simpa using hβ) hf (.of_proof hE hΓ hα ht)
+    rw [Expr.inst_wk] at hc
+    exact hc.expand .quotLiftProp (Quot.liftProp hα.typed hr.typed hβ.typed hf.typed hp.typed ha.typed)
   have hd := hα.decode hE hΓ
   have ⟨_, ht⟩ := hd.typeNorm
   have ⟨_, hr'⟩ := hr.reify hE hΓ
   have hab := ha
-  rw [(hd.quot ht hr').eq_computable hE hΓ] at hab
+  rw [(hd.quot hu ht hr').eq_computable hE hΓ] at hab
   suffices ∀ {b}, E[Γ] ⊢ a ↠ b → E[Γ] ⊩ .quotLift η u v α r β f p b : β →
       E[Γ] ⊩ .quotLift η u v α r β f p a : β by
     cases hab.rel with
     | mk hh hd he _ hb =>
       have hc := Computable.app hE hΓ hπ (by simpa using hβ) hf hb
       rw [Expr.inst_wk] at hc
-      exact this hh (hc.quotLiftMk hE hΓ ht hr' hβ.typed hf.typed hp.typed hd he hb.typed)
+      exact this hh (hc.quotLiftMk hE hΓ hu ht hr' hβ.typed hf.typed hp.typed hd he hb.typed)
     | neutral hne =>
       have .intro hh hz := hne
       have he := Defeq.uniqTy hE hΓ (hz.typed hE hΓ) (hh.here hE hΓ hab.typed).defeq.right
@@ -72,11 +78,11 @@ theorem Computable.quotLift (hΓ : E[Γ] ⊢ ok)
       have ⟨_, hf'⟩ := hf.reify hE hΓ
       have ⟨_, hp'⟩ := hp.reify hE hΓ
       exact this hh ((hβ.decode hE hΓ).reflect hE hΓ
-        (.quotLift ht hr' hβ' hf' hp' hz he))
+        (.quotLift hu ht hr' hβ' hf' hp' hz he))
   intro b hh hb
   refine hb.expandHeads hE hΓ (Expr.quotLift η u v α r β f p) hh hab.typed ?_
   intro d e hs he _
-  exact ⟨.quotLift hs, .quotLiftDF hα.typed hr.typed hβ.typed hf.typed hp.typed he⟩
+  exact ⟨.quotLift hu hs, .quotLiftDF hα.typed hr.typed hβ.typed hf.typed hp.typed he⟩
 
 theorem Valid.relType (hα : E[Γ] ⊨ α : .sort u) :
     E[Γ] ⊨ Quot.relType α : .sort (.imax u (.imax u .one)) :=
@@ -84,21 +90,27 @@ theorem Valid.relType (hα : E[Γ] ⊨ α : .sort u) :
 
 theorem Computable.quot (hΓ : E[Γ] ⊢ ok)
     (hα : E[Γ] ⊩ α : .sort u) (hr : E[Γ] ⊩ r : Quot.relType α) :
-    E[Γ] ⊩ .quot η u α r : .sort (.max .one u) := by
+    E[Γ] ⊩ .quot η u α r : .sort u := by
   have hd := hα.decode hE hΓ
   have ⟨_, ht⟩ := hd.typeNorm
   have ⟨_, hr⟩ := hr.reify hE hΓ
-  exact .universe (hd.quot ht hr)
+  by_cases hu : u = .zero
+  · subst u
+    exact .universe (.intro (.refl .quot (.quotDF ht.typed hr.typed)) (.quot ht hr) .proof)
+  exact .universe (hd.quot hu ht hr)
 
 theorem Computable.quotMk (hΓ : E[Γ] ⊢ ok)
     (hα : E[Γ] ⊩ α : .sort u) (hr : E[Γ] ⊩ r : Quot.relType α) (ha : E[Γ] ⊩ a : α) :
     E[Γ] ⊩ .quotMk η u α r a : .quot η u α r := by
+  by_cases hu : u = .zero
+  · subst u
+    exact .of_proof hE hΓ (.quot hE hΓ hα hr) (.quotMkDF hα.typed hr.typed ha.typed)
   have hd := hα.decode hE hΓ
   have ⟨_, ht⟩ := hd.typeNorm
   have ⟨_, hr'⟩ := hr.reify hE hΓ
   have ⟨_, ha'⟩ := ha.reify hE hΓ
   have he := Defeq.quotMkDF (η := η) hα.typed hr.typed ha.typed
-  exact .intro (hd.quot ht hr') ⟨he, .mk (.refl .quotMk) ht hr' ha' ha⟩
+  exact .intro (hd.quot hu ht hr') ⟨he, .mk (.refl .quotMk) ht hr' ha' ha⟩
 
 theorem Valid.eqApp {ηeq : Head ζ (.inductive Eq.sig)}
     (hEq : (E.get ηeq).block = Eq.block)
@@ -146,7 +158,7 @@ theorem Valid.compatType {ηeq : Head ζ (.inductive Eq.sig)}
     Expr.appList, Expr.wkFrom, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one] using h
 
 theorem Valid.quot (hα : E[Γ] ⊨ α : .sort u) (hr : E[Γ] ⊨ r : Quot.relType α) :
-    E[Γ] ⊨ .quot η u α r : .sort (.max .one u) := by
+    E[Γ] ⊨ .quot η u α r : .sort u := by
   refine ⟨fun w => ?_⟩
   have h := hr.subst w
   simp only [Expr.subst, Expr.wk_subst_lift] at h

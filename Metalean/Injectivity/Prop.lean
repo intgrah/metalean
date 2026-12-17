@@ -18,6 +18,7 @@ variable {ζ : Sigs} {ℓ n : Nat}
 def restrict (E : Env ζ) (r : V ζ ℓ n →𝒄 V ζ ℓ n) : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
   | .ne z | .propNe z => pack (.propNe z)
   | .pi A B d f => pi A B d fun t => r.comp (f t)
+  | .quot η u α r => if u.rel then ⊥ else pack (.quot η u α r)
   | .ind η s ls ps is g =>
     if (E.get η).block.level{ls}.rel then ⊥ else pack (.ind η s ls ps is g)
   | _ => ⊥
@@ -69,6 +70,7 @@ theorem decodeProp_unfold (E : Env ζ) (v : V ζ ℓ n) :
       apply congrArg (fun g => pack (.pi A B d g))
       ext t x : 2
       exact ih _
+    | quot _ u => by_cases h : u = .zero <;> simp [restrict, h]
     | ind η s ls ps is g =>
       by_cases h : (E.get η).block.level{ls} = .zero <;> simp [restrict, h]
     | _ => simp [restrict]

@@ -82,6 +82,7 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
   ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {η u α r}
   E[Γ] ⊢ .quot η u α r nf
 
+  u ≠ .zero
   E[Γ] ⊢ α nf
   E[Γ] ⊢ r nf
   E[Γ] ⊢ a nf
@@ -127,6 +128,7 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
     {s ls u ps ms cs is a}
   E[Γ] ⊢ .recr η s ls u ps ms cs is a nf
 
+  u ≠ .zero
   v ≠ .zero
   E[Γ] ⊢ α nf
   E[Γ] ⊢ r nf

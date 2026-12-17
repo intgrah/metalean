@@ -38,10 +38,9 @@ private theorem Shape.proof_eq {k : Nat} {L : Lower ζ ℓ k} {x : Form E ℓ n 
     (h : Shape E k L Γ u A x R) (hu : u = .zero) : R = fun _ => True := by
   cases h with
   | proof => rfl
-  | neutral hv | ind hv => exact (hv hu).elim
+  | neutral hv | ind hv | quot hv => exact (hv hu).elim
   | sort => exact (Level.succ_ne_zero _ hu).elim
   | pi hv => exact (hv ((Level.imax_eq_zero_iff _ _).mp hu)).elim
-  | quot => exact (Level.max_one_ne_zero _ hu).elim
 
 theorem Domains.typed {k : Nat} {L : Lower ζ ℓ k} {m p j : Nat} {Θ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ m (m + p)}
     {σ τ : Subst ζ ℓ m n} {P : Args ζ ℓ n p}
@@ -97,10 +96,10 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
       intro m Δ σ hσ a ha₁ ha₂
       exact ihc hσ a ha₁ hσ.target (hec.substitution (SubstEq.extend ((hd hσ).typed ha₂) hσ.typed))
         (hc hσ a ha₂)
-  | quot _ ih hΓ he ht hs =>
+  | quot hu _ ih hΓ he ht hs =>
     cases hs with
-    | proof => exact (Level.max_one_ne_zero _ he).elim
-    | quot hp =>
+    | proof => exact (hu he).elim
+    | quot _ hp =>
       have ⟨_, he, _⟩ := ht.quot_inj hE hΓ
       rw [ih hΓ (.ofDefEq he) hp]
   | @ind n Γ ι η s ls ps is qs₁ _ W₁ hu hd₁ _ iho ihr _ _ _ hΓ he ht hs =>

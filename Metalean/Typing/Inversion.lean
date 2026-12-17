@@ -70,7 +70,7 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
     {mins₂ is₁ is₂ maj₁ maj₂ t}
   E[Γ] ⊢ᵍ .recr η s ls l ps₂ ms₂ mins₂ is₂ maj₂ : t
 
-  E[Γ] ⊢ t ≡ .sort (.max .one l) typ
+  E[Γ] ⊢ t ≡ .sort l typ
   E[Γ] ⊢ α : .sort l
   E[Γ] ⊢ r : Quot.relType α
   ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot} {l α r t}
@@ -279,7 +279,7 @@ end Inductive
 
 theorem quot_inv :
     E[Γ] ⊢ .quot η l α r : t →
-    E[Γ] ⊢ t ≡ .sort (.max .one l) typ := by
+    E[Γ] ⊢ t ≡ .sort l typ := by
   intro h
   cases h.generation with
   | quot ht => exact ht

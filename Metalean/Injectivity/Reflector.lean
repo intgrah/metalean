@@ -37,7 +37,7 @@ def reflect (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (x : V ζ ℓ n) :
         pack (.ctor η i h.choose ls ps ts p.recursive (projectField r ts types xs) p.recursive)
       else x
     else ⊥
-  | .quot .. => x
+  | .quot _ u _ _ => if u.rel then x else ⊥
   | _ => ⊥
 
 def next (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (c x : V ζ ℓ n) : V ζ ℓ n :=
@@ -92,6 +92,7 @@ private theorem next_idempotent (r : Projection ζ ℓ n)
       · simp [projectField_idempotent r h]
       · rfl
     · rfl
+  | quot => simp only [reflect]; split <;> rfl
   | sort => simp only [reflect]; split <;> simp
   | _ => rfl
 
@@ -126,6 +127,7 @@ theorem project_decodeProp (s : Expr ζ ℓ n) (c x : V ζ ℓ n) :
       · rfl
     | ind η i ls ps is g =>
       by_cases h : (E.get η).block.level{ls} = .zero <;> simp [restrict, reflect, h]
+    | quot _ u => by_cases h : u = .zero <;> simp [restrict, reflect, h]
     | _ => simp [restrict, reflect]
   · intro a ih s c x
     exact ContinuousHom.eq_ωSup (f := .ofFun fun r : Projection ζ ℓ n => r s (decodeProp E c, x))

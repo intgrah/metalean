@@ -63,9 +63,9 @@ theorem Layer.map
       refine ⟨⟨_, hh.map hσ⟩, ?_⟩
       intro l Θ τ hτ a ha
       simpa using hf.app (hσ.comp hτ) ha
-  | quot _ ih hσ =>
+  | quot hu _ ih hσ =>
     have ⟨_, hd, hm⟩ := ih hσ
-    exact ⟨_, .quot hd, fun ha => ha.map hσ hm⟩
+    exact ⟨_, .quot hu hd, fun ha => ha.map hσ hm⟩
   | @ind _ _ _ _ _ _ _ _ qs _ W hu ho hr _ _ _ Δ σ hσ =>
     refine ⟨_, .ind (W := W.map hσ) (qs := Subst.comp qs σ) hu ?_ ?_, fun ha => ha.map hσ⟩
     · intro l Θ τ hτ t c
@@ -121,7 +121,7 @@ theorem Layer.expand (h : Layer E k (Normalisation.below E k) Γ u A R)
   | nil | snoc => trivial
   | intro hr _ _ ih => exact ⟨he.left, ih hs (.defeqDF hr.defeq he) ha.rel⟩
   | proof => trivial
-  | neutral _ hs he ha | quot _ _ hs he ha | ind _ _ _ _ _ hs he ha => exact ha.expand hs he
+  | neutral _ hs he ha | quot _ _ _ hs he ha | ind _ _ _ _ _ hs he ha => exact ha.expand hs he
   | sort _ hs he ha =>
     rw [below_eq] at ha ⊢
     have ⟨_, hr⟩ := ha

@@ -38,4 +38,30 @@ def liftAt (k : Layer.Spine ζ ℓ n → Layer.Spine ζ ℓ n) (f : V ζ ℓ n) 
   · intro v
     cases v <;> fun_prop [liftAt]
 
+variable (E : Env ζ) (Γ : Ctx ζ ℓ 0 n)
+
+def quotMk (u : Level ℓ) (α a : Expr ζ ℓ n) (x : V ζ ℓ n) : V ζ ℓ n :=
+  if u.rel then pack (.quotMk (name E Γ α a) x) else ⊥
+
+def quotLift (u : Level ℓ) (α s : Expr ζ ℓ n) (k : Layer.Spine ζ ℓ n → Layer.Spine ζ ℓ n)
+    (b f a : V ζ ℓ n) : V ζ ℓ n :=
+  let v := if u.rel then liftAt k f (unpack a) else
+    let t := Classical.epsilon fun t => E[Γ] ⊢ t : α
+    app f t ⊥
+  project E Γ s (b, v)
+
+@[fun_prop] theorem ωScottContinuous_quotMk (u : Level ℓ) (α a : Expr ζ ℓ n)
+    {x : X → V ζ ℓ n} (hx : ωScottContinuous x) :
+    ωScottContinuous fun w => quotMk E Γ u α a (x w) := by
+  unfold quotMk
+  split <;> fun_prop
+
+@[fun_prop] theorem ωScottContinuous_quotLift (u : Level ℓ) (α s : Expr ζ ℓ n)
+    (k : Layer.Spine ζ ℓ n → Layer.Spine ζ ℓ n)
+    {b f a : X → V ζ ℓ n} (hb : ωScottContinuous b)
+    (hf : ωScottContinuous f) (ha : ωScottContinuous a) :
+    ωScottContinuous fun w => quotLift E Γ u α s k (b w) (f w) (a w) := by
+  simp only [quotLift]
+  split <;> fun_prop
+
 end Metalean

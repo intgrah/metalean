@@ -121,11 +121,11 @@ theorem Env.Model.soundness :
   | quotDF _ _ ihα ihr => exact .quot (ihα γ hρ) (ihr γ hρ)
   | quotMkDF _ _ _ ihα ihr iha => exact .quotMk (ihα γ hρ) (ihr γ hρ) (iha γ hρ)
   | @quotLiftDF _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ ihf ihh iha =>
-    exact .quotLift (hsep η _) (ihf γ hρ) (ihh γ hρ) (iha γ hρ)
+    exact .quotLift (hsep η _) (ihα γ hρ) (ihf γ hρ) (ihh γ hρ) (iha γ hρ)
   | quotIndDF _ _ _ _ _ _ _ _ ihβ ihf iha _ =>
     exact .quotInd (ihβ γ hρ) (ihf γ hρ) (iha γ hρ)
   | @quotIota _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ _ ihh iha ihlift _ =>
-    exact ⟨SemDefeq.quotIota (hsep η _) (ihh γ hρ) (iha γ hρ),
+    exact ⟨SemDefeq.quotIota (hsep η _) (ihα γ hρ) (ihh γ hρ) (iha γ hρ),
       (ihlift γ hρ).mem⟩
   | iota hallowed _ _ _ _ _ _ _ _ ihps _ _ ihfields ihrecFields _ ihlhs _ =>
     exact ⟨(m.inductiveModel _ _).iota hallowed (fun p => ihps p γ hρ)

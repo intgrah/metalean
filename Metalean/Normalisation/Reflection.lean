@@ -83,13 +83,13 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
     exact .terms hE hΓ (fun ha => ⟨_, .proof ha.typed et ct⟩) (fun _ => trivial)
   | neutral hu hΓ et ct =>
     exact .terms hE hΓ (fun ha => ha.rel.readback hE hΓ hu .ne et ct ha.typed) fun ha => ha.neutral
-  | quot _ _ hΓ et ct =>
+  | quot hu _ _ hΓ et ct =>
     refine .terms hE hΓ (fun ha => ?_) fun ha => .neutral ha.neutral
     cases ha.rel with
-    | neutral hn => exact hn.readback hE hΓ (Level.max_one_ne_zero _) .quot et ct ha.typed
+    | neutral hn => exact hn.readback hE hΓ hu .quot et ct ha.typed
     | mk hh hα hr hb =>
-      exact hh.readback hE hΓ (Level.max_one_ne_zero _) et ct ha.typed fun hm =>
-        ⟨_, .quotMk hα hr hb hm⟩
+      exact hh.readback hE hΓ hu et ct ha.typed fun hm =>
+        ⟨_, .quotMk hu hα hr hb hm⟩
   | @ind _ Γ ι η s ls ps is qs js W hu _ _ iho _ A hΓ et ct =>
     refine .terms hE hΓ (fun {a} ha => ?_) fun ha => .neutral ha.heads (et.normal_type ct) ha
     by_cases hs : ∃ c, (E.get η).block.IsStructure s c

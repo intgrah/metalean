@@ -62,4 +62,7 @@ abbrev minorType (η : Head ζ .quot) (l : Level ℓ)
     (α r β : Expr ζ ℓ n) : Expr ζ ℓ n :=
   .forallE α (.app β.wk (minorQuotMk η l α r))
 
+abbrev rep (η : Head ζ .quot) (P r q : Expr ζ ℓ n) : Expr ζ ℓ n :=
+  .quotInd η .zero P r (.lam (.quot η .zero P r) P.wk) (.lam P (.var (Fin.last n))) q
+
 end Metalean.Quot

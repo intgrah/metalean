@@ -227,6 +227,9 @@ theorem WHRed.defeq :
   | delta => exact WHRed.delta_defeq hE h
   | iota => exact WHRed.iota_defeq hE hΔ h
   | quotIota => exact WHRed.quotIota_defeq hE hΔ h
+  | @quotLiftProp η =>
+    have ⟨hP, hr, hβ, hf, hh, hq⟩ := h.quotLift_typed (hE.eqBlock η)
+    exact h.quotLift_inv.symm.conv (Quot.liftProp hP hr hβ hf hh hq)
   | quotIndIota => exact WHRed.quotIndIota_defeq hE hΔ h
 
 theorem WHRedS.defeq :

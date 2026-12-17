@@ -87,9 +87,11 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     (motive_7 := fun Γ a x A _ => Runs (Query.canonical Γ a A) x ∧
       ∀ u, A = .sort u → Runs (readType Γ a) (x, u)) (t := h)
   all_goals intros
-  case beta hy | zeta hy | delta hy | quotIota hy => exact hy
+  case beta hy | zeta hy | delta hy => exact hy
   case app ih stop next y hy => rw [reduce]; exact ih _ _ _ hy
-  case quotLift ih stop next y hy => rw [reduce]; exact ih _ _ _ hy
+  case quotLift hz _ ih stop next y hy => rw [reduce, ite_eq_right hz]; exact ih _ _ _ hy
+  case quotIota hz stop next y hy => rw [reduce, ite_eq_right hz]; exact hy
+  case quotLiftProp stop next y hy => rw [reduce, ite_eq_left rfl]; exact hy
   case recr hz _ ih stop next y hy => rw [reduce, ite_eq_right hz]; exact ih _ _ _ hy
   case iota hz stop next y hy =>
     simpa [reduce, hz, dataRecr] using hy
@@ -118,8 +120,8 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     rw [reduce]
     apply ih
     cases hf <;> exact hy
-  case quotLift ha ih stop next y hy =>
-    rw [reduce]
+  case quotLift hz ha ih stop next y hy =>
+    rw [reduce, ite_eq_right hz]
     apply ih
     cases ha <;> exact hy
   case recr hz ha hp ih stop next y hy =>

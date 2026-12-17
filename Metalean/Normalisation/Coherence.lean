@@ -164,11 +164,11 @@ theorem Normalises.read (hE : EnvWF E) (h : E[Γ] ⊢ a ⇓ x : A) : Read Γ a A
     have hs := (he.substitution w.typed).sort_inj hE w.target
     have rf := ihf w (fun e => hv (hs.symm.trans e)) (hr.defeq.left.substitution w.typed)
     exact (rf.conv (.ofDefEq hr.defeq)).app iha
-  case quotLift hα hr hβ _ _ _ he iα ir iβ ifn ip ia _ _ _ w u hu hA =>
+  case quotLift hz hα hr hβ _ _ _ he iα ir iβ ifn ip ia _ _ _ w u hu hA =>
     have eq := (Defeq.uniqTy hE w.target (hβ.typed.substitution w.typed) hA).sort_inj hE w.target
-    have ra := ia w (Level.max_one_ne_zero _) ((he.substitution w.typed).symm.sortEq hE w.target
+    have ra := ia w hz ((he.substitution w.typed).symm.sortEq hE w.target
       ((Defeq.quotDF hα.typed hr.typed).substitution w.typed)).right
-    exact .quotLift (fun e => hu (eq.symm.trans e)) iα ir iβ ifn ip (ra.conv he)
+    exact .quotLift hz (fun e => hu (eq.symm.trans e)) iα ir iβ ifn ip (ra.conv he)
   case proj hs hz hp _ ht _ he ip ia _ _ _ w _ _ _ =>
     rw [he]
     have ra := ia w hz ((ht.substitution w.typed).symm.sortEq hE w.target
@@ -187,7 +187,7 @@ theorem Normalises.read (hE : EnvWF E) (h : E[Γ] ⊢ a ⇓ x : A) : Read Γ a A
   case pi hd _ id ic _ _ _ _ _ _ => exact .forallE ⟨_, hd.typed⟩ id ic
   case lam hf _ _ _ _ id ib _ _ hu ht _ _ => exact .eta hu ht hf id ib
   case quot iα ir _ _ _ _ _ _ => exact .quot iα ir
-  case quotMk he iα ir ia _ _ _ _ _ _ => exact (Read.quotMk iα ir ia).conv he.quotMk_inv.symm
+  case quotMk hz _ _ _ he iα ir ia _ _ _ _ _ _ => exact (Read.quotMk hz iα ir ia).conv he.quotMk_inv.symm
   case ind ip ii _ _ _ _ _ _ => exact .ind ip ii
   case ctor hz _ he _ _ _ ip ifs ir _ _ _ _ _ _ =>
     exact (Read.ctor (hE.entryWF _).block hz ip ifs ir).conv he.ctor_result.symm

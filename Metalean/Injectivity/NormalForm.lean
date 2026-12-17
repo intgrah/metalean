@@ -252,7 +252,10 @@ private theorem imageOfNeutral (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     | ne =>
       have ⟨_, hA⟩ := hi.ne_value fun hp => hu ((Defeq.uniqTy hE hΓ ht hp).sort_inj hE hΓ)
       rw [hv, hA, project_ne]
-    | quot => rw [hv, Form.denote, value, eval_eq, evaluate, project_unfold, next, unpack_pack, reflect]
+    | quot =>
+      have e := ht.quot_inv.sort_inj hE hΓ
+      rw [hv, Form.denote, value, eval_eq, evaluate, project_unfold, next, unpack_pack, reflect]
+      simp [← e, hu]
     | ind hn =>
       have e := ht.ind_result.sort_inj hE hΓ
       rw [hv, Form.denote, value, eval_eq, evaluate, inductiveCode, project_unfold, next, unpack_pack, reflect]
@@ -337,12 +340,12 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate, unpack_pack]
     simp only [Expr.subst_id]
     exact .quot (iα hΓ (eq_name hα)) (ir hΓ (eq_name hr))
-  | quotMk _ _ _ iα ir ia =>
+  | quotMk hu _ _ _ iα ir ia =>
     intro b A he
     have ⟨hα, hr, ha⟩ := he.left.quotMk_typed
     apply Image.rigid
-    rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate, unpack_pack]
-    simp only [Expr.subst_id]
+    rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate, Metalean.quotMk]
+    simp [hu]
     refine .quotMk (he.left.quotMk_inv.conv he.right) ?_ (iα hΓ (eq_name hα))
       (ir hΓ (eq_name hr)) (ia hΓ (eq_name ha))
     rw [value, eval_eq, evaluate, unpack_pack]
@@ -402,11 +405,11 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     cases hs with
     | neutral h => exact (h hz).elim
     | proof _ hn => exact noMatch hE hp hi hn
-  | @quotLift _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ iα ir iβ iff ih ia =>
+  | @quotLift _ _ η _ _ _ _ _ _ _ _ hu _ _ _ _ _ _ _ iα ir iβ iff ih ia =>
     intro A ha
     have ⟨hα, hr, hβ, hf, hh, ht⟩ := ha.quotLift_typed (hE.eqBlock η)
     have ⟨_, hs, hv⟩ := ia hΓ ht
-    refine ⟨_, ?_, (hv.quotLift ha).conv hE hΓ ha.quotLift_inv.symm⟩
+    refine ⟨_, ?_, (hv.quotLift hu ha).conv hE hΓ ha.quotLift_inv.symm⟩
     exact .quotLift (iα hΓ (eq_name hα)) (ir hΓ (eq_name hr)) (iβ hΓ (eq_name hβ))
       (iff hΓ (eq_name hf)) (ih hΓ (eq_name hh)) hs
 

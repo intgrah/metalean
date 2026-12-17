@@ -55,9 +55,10 @@ judgement Shape (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
     {P : Domain E Γ} {Q : Codomain E Γ}
   Shape E k L Γ (.imax u v) (.forallE A B) (.forallE d c) (FunctionTerms P Q)
 
+  u ≠ .zero
   Layer E k L Γ u α₀ P
   ──────────────────── quot {n : Nat} {Γ : Ctx ζ ℓ 0 n} {α₀ r₀ α r η u P}
-  Shape E k L Γ (.max .one u) (.quot η u α₀ r₀) (.quot η u α r) (QuotTerms E Γ η u α r P)
+  Shape E k L Γ u (.quot η u α₀ r₀) (.quot η u α r) (QuotTerms E Γ η u α r P)
 
   (E.get η).block.level{ls} ≠ .zero
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) t c,
@@ -161,9 +162,7 @@ private theorem Layer.reindex {k' : Nat} (h : Layer E k (Normalisation.below E k
   | pi hv _ _ ihd ihc hk =>
     rw [rank_imax _ hv] at hk
     exact .pi hv (fun hσ => ihd hσ (by omega)) (fun hσ a h => ihc hσ a h (by omega))
-  | quot _ ih hk =>
-    simp [rank] at hk
-    exact .quot (ih (by unfold rank; omega))
+  | quot hu _ ih hk => exact .quot hu (ih hk)
   | ind hu _ _ iho ihr hk =>
     exact .ind hu (fun hσ t c => iho hσ t c hk)
       (fun {_ _ _} hσ t c fs hf r {_ _} hΞ => ihr hσ t c fs hf r hΞ hk)

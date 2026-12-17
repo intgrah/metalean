@@ -168,7 +168,7 @@ def quotSoundType : Expr ζ 1 0 :=
       .forallE #0 <|
         .forallE #0 <|
           .forallE (.appList #1 [#2, #3]) <|
-            Quot.eqApp ηeq (.max .one (.param ⟨0, by decide⟩))
+            Quot.eqApp ηeq (.param ⟨0, by decide⟩)
               (.quot ηquot (.param ⟨0, by decide⟩) #0 r)
               (.quotMk ηquot (.param ⟨0, by decide⟩) #0 r #2)
               (.quotMk ηquot (.param ⟨0, by decide⟩) #0 r #3)
