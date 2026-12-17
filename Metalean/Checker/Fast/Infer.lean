@@ -858,9 +858,6 @@ partial def checkTypeEq (G : FCtx) (ft₁ ft₂ : FExpr) :
 partial def isDefEq (G : FCtx) (fe₁ fe₂ : FExpr) :
     CheckM F ℓ (PLift (DefEqSpec F ℓ G fe₁ fe₂)) := do
   if heq : fe₁ = fe₂ then return ⟨heq ▸ DefEqSpec.refl fe₁⟩
-  if let some ⟨G₀, _, _, hx, hr₁, hr₂, hc₁, hc₂, hi₁, hi₂⟩ ← prefixDefEq G fe₁ fe₂ then
-    let ⟨h⟩ ← isDefEq G₀ fe₁ fe₂
-    return ⟨h.extend hr₁ hr₂ hc₁ hc₂ hi₁ hi₂ hx⟩
   if let some h ← succeededBefore G fe₁ fe₂ then return h
   let r ← isDefEqMain G fe₁ fe₂
   modify fun c =>
@@ -890,8 +887,11 @@ partial def quickDefEqKind (G : FCtx) :
 
 partial def isDefEqMain (G : FCtx) (fe₁ fe₂ : FExpr) :
     CheckM F ℓ (PLift (DefEqSpec F ℓ G fe₁ fe₂)) := do
-  if let some h ← tryProofIrrel G fe₁ fe₂ then return h
   if let some h ← quickDefEqKind G fe₁ fe₂ then return h
+  if let some ⟨G₀, _, _, hx, hr₁, hr₂, hc₁, hc₂, hi₁, hi₂⟩ ← prefixDefEq G fe₁ fe₂ then
+    let ⟨h⟩ ← isDefEq G₀ fe₁ fe₂
+    return ⟨h.extend hr₁ hr₂ hc₁ hc₂ hi₁ hi₂ hx⟩
+  if let some h ← tryProofIrrel G fe₁ fe₂ then return h
   if fe₁.fvarRange == 0 && isBoolTrue F fe₂ then
     let ⟨fe₃, hr⟩ ← whnf G fe₁
     if heq : fe₃ = fe₂ then
