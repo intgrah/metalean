@@ -28,7 +28,7 @@ def raw : FInductive where
   level := .zero
   ctors := #[#[fctor]]
 
-theorem denotes_ctor : FCtor.Denotes E fctor (Eq.ctorDecl (ζ := ζ)) where
+theorem denotes_ctor : FCtor.Denotes E fctor Eq.ctorDecl where
   ordinarySize := rfl
   ordinary f := f.elim0
   recursiveSize := rfl
@@ -36,7 +36,7 @@ theorem denotes_ctor : FCtor.Denotes E fctor (Eq.ctorDecl (ζ := ζ)) where
   targetSize := rfl
   targetIndices := fun ⟨0, _⟩ => .fvar (by decide)
 
-theorem denotes : FInductive.Denotes E raw (Eq.block (ζ := ζ)) where
+theorem denotes : FInductive.Denotes E raw Eq.block where
   params :=
     (FCtx.Denotes.nil.snoc (.sort (.param (by decide)))).snoc (.fvar (by decide))
   indicesSize := rfl
