@@ -78,14 +78,19 @@ def refs (keys : List String) : Json → List Nat
 
 def exprIds : Record → List Nat
   | .app id fn arg => [id, fn, arg]
-  | .expr id _ o => id :: refs ["type", "body", "value", "struct", "expr"] o
+  | .expr id "lam" o | .expr id "forallE" o => id :: refs ["type", "body"] o
+  | .expr id "letE" o => id :: refs ["type", "value", "body"] o
+  | .expr id "proj" o => id :: refs ["struct"] o
+  | .expr id "mdata" o => id :: refs ["expr"] o
+  | .expr id _ _ => [id]
   | .decl "inductive" o =>
     ["types", "ctors"].flatMap fun key =>
       match o.getObjValD key with
       | .arr entries => entries.toList.flatMap (refs ["type"])
       | _ => []
-  | .decl _ o => refs ["type", "value"] o
-  | .meta | .name .. | .level .. => []
+  | .decl "axiom" o => refs ["type"] o
+  | .decl "def" o | .decl "thm" o | .decl "opaque" o => refs ["type", "value"] o
+  | .decl .. | .meta | .name .. | .level .. => []
 
 end Record
 
@@ -147,27 +152,22 @@ def parseHints (o : Json) : Except String Hints := do
   | .obj _ => pure (.regular (← natAt h "regular"))
   | _ => throw "hints"
 
-def parseQuotKind (o : Json) : Except String QuotKind := do
-  match ← stringAt o "kind" with
-  | "type" => pure .type
-  | "ctor" => pure .ctor
-  | "lift" => pure .lift
-  | "ind" => pure .ind
-  | _ => throw "quot kind"
-
-def parseInductiveType (t : Tables) (o : Json) : Except String InductiveType := do
-  let ⟨name, levelParams, type⟩ ← t.parseConstant o
-  pure {
-    name, levelParams, type
-    numParams := ← natAt o "numParams"
-    numIndices := ← natAt o "numIndices"
-    ctors := ← t.namesAt o "ctors"
-    numNested := ← natAt o "numNested"
-    isUnsafe := ← boolAt o "isUnsafe" }
+def parseInductiveTypes (t : Tables) : List Json → Except String (List InductiveType)
+  | [] => pure []
+  | types@(first :: _) => do
+    let levelParams ← t.namesAt first "levelParams"
+    let numParams ← natAt first "numParams"
+    types.mapM fun o => do
+      pure {
+        name := ← t.nameAt o "name"
+        levelParams
+        type := ← t.exprAt o "type"
+        numParams
+        ctors := ← t.namesAt o "ctors"
+        isUnsafe := ← boolAt o "isUnsafe" }
 
 def parseConstructor (t : Tables) (o : Json) : Except String Constructor := do
-  let ⟨name, levelParams, type⟩ ← t.parseConstant o
-  pure ⟨name, levelParams, type⟩
+  pure ⟨← t.nameAt o "name", ← t.exprAt o "type"⟩
 
 def parseDecl (t : Tables) (o : Json) : String → Except String Decl
   | "axiom" => do pure (.axiom (← parseConstant t o) (← boolAt o "isUnsafe"))
@@ -176,12 +176,11 @@ def parseDecl (t : Tables) (o : Json) : String → Except String Decl
   | "thm" => do pure (.theorem (← parseConstant t o) (← t.exprAt o "value"))
   | "opaque" => do
     pure (.opaque (← parseConstant t o) (← t.exprAt o "value") (← boolAt o "isUnsafe"))
-  | "quot" => do pure (.quot (← parseConstant t o) (← parseQuotKind o))
+  | "quot" => .quot <$> t.nameAt o "name"
   | "inductive" => do
-    let types ← (← arrayAt o "types").mapM (parseInductiveType t)
+    let types ← parseInductiveTypes t (← arrayAt o "types")
     let ctors ← (← arrayAt o "ctors").mapM (parseConstructor t)
-    let recs ← (← arrayAt o "recs").mapM fun r => t.nameAt r "name"
-    pure (.inductive types ctors recs)
+    pure (.inductive types ctors)
   | _ => throw "declaration"
 
 def level? (t : Tables) (j : Json) : Except String Level := do

@@ -24,6 +24,13 @@ deriving DecidableEq, Repr
 
 abbrev Table := Std.HashMap Name Binding
 
+def quotKind : Name → Except Failure Export.QuotKind
+  | `Quot => pure .type
+  | `Quot.mk => pure .ctor
+  | `Quot.lift => pure .lift
+  | `Quot.ind => pure .ind
+  | _ => throw (.reject .shape)
+
 def Table.const (t : Table) (name : Name) : Except Failure Nat :=
   match t.get? name with
   | some (.const pos) => pure pos

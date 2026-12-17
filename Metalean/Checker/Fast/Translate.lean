@@ -613,10 +613,10 @@ def preCtorOf {nsorts : Nat} (nparams : Nat) (params : FCtx)
           exact hr r⟩
 
 def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constructor)
-    (recNames : List Name) (defs : Export.Definitions := ∅) :
+    (defs : Export.Definitions := ∅) :
     EIO Failure (Frontend.BlockResult fun ι =>
       CheckM F ι.nlevels {I : FBlock ι // InductiveWF F ι I}) := do
-  let ⟨hpos, paramBindersRev, sd⟩ ← Frontend.shapeBlock types ctors recNames defs
+  let ⟨hpos, paramBindersRev, sd⟩ ← Frontend.shapeBlock types ctors defs
   let lps := types[0].levelParams
   let levels ← Fin.mapM fun s : Fin types.length => translateLevel lps (sd s).level
   let level := levels ⟨0, hpos⟩

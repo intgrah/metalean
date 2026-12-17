@@ -149,23 +149,23 @@ def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : Export.C
   let wf ← later ds d (checkOpaque st.F st.hints st.accel c.levelParams.length ft v requireProp).eval
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.opaque ht, wf⟩)
 
-def stepQuot (st : FState) (c : Export.ConstantDecl) :
+def stepQuot (st : FState) (name : Name) :
     Export.QuotKind → EIO Failure (Change st.F)
   | .type => do
     let some (.ind eqPos 0) := st.table.get? `Eq | throw (.reject .eqShape)
-    st.checkFresh [c.name]
+    st.checkFresh [name]
     let ⟨⟨hex⟩, ⟨hwf⟩⟩ ← checkQuot st.F eqPos
-    pure (.add ⟨[(c.name, .quot st.F.size .type)], none, _, .opaque, hex, .now hwf⟩)
+    pure (.add ⟨[(name, .quot st.F.size .type)], none, _, .opaque, hex, .now hwf⟩)
   | kind => do
     let some (.quot pos .type) := st.table.get? `Quot | throw (.reject .shape)
-    st.checkFresh [c.name]
-    pure (.bind c.name (.quot pos kind))
+    st.checkFresh [name]
+    pure (.bind name (.quot pos kind))
 
 def stepInductive (st : FState) (ds : Declarations) (d : Declaration)
-    (types : List Export.InductiveType) (ctors : List Export.Constructor) (recNames : List Name) :
+    (types : List Export.InductiveType) (ctors : List Export.Constructor) :
     EIO Failure (Change st.F) := do
   let result ← tryCatch (analyzeBlock st.F st.table st.hints st.accel
-    types ctors recNames st.definitions) (throw ∘ Frontend.blockFailure types)
+    types ctors st.definitions) (throw ∘ Frontend.blockFailure types)
   let bindings := result.bindings
   st.checkFresh (bindings.map (·.1))
   let ⟨I, hI⟩ ← result.pre.eval
@@ -182,8 +182,8 @@ def change (st : FState) (ds : Declarations) (d : Declaration) : EIO Failure (Ch
   | .theorem c value => stepOpaque st ds d c value true
   | .opaque c value isUnsafe =>
     if isUnsafe then throw (.decline .unsafe) else stepOpaque st ds d c value false
-  | .quot c kind => stepQuot st c kind
-  | .inductive types ctors recNames => stepInductive st ds d types ctors recNames
+  | .quot name => do stepQuot st name (← Frontend.quotKind name)
+  | .inductive types ctors => stepInductive st ds d types ctors
 
 def Pending.result (p : Pending) : DriverM (PLift p.P) := do
   match ← IO.wait p.task with

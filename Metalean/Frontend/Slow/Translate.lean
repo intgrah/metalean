@@ -273,9 +273,9 @@ def preCtorOf (nparams : Nat) (params : Ctx ζ lps.length 0 nparams)
   pure { ordinary, recursive, targetIndices }
 
 def analyzeBlock (E : Env ζ) (table : Table) (project : Projector ζ) (types : List Export.InductiveType)
-    (ctors : List Export.Constructor) (recNames : List Name) (defs : Export.Definitions := ∅) :
+    (ctors : List Export.Constructor) (defs : Export.Definitions := ∅) :
     Except Failure (BlockResult (PreInductive ζ)) := do
-  let ⟨hpos, paramBindersRev, sd⟩ ← shapeBlock types ctors recNames defs
+  let ⟨hpos, paramBindersRev, sd⟩ ← shapeBlock types ctors defs
   let lps := types[0].levelParams
   let levels ← Fin.mapM fun s : Fin types.length => translateLevel lps (sd s).level
   let level := levels ⟨0, hpos⟩

@@ -206,17 +206,12 @@ structure BlockShape (types : List Export.InductiveType) where
   sorts : Fin types.length → SortData types.length
 
 def shapeBlock (types : List Export.InductiveType) (ctors : List Export.Constructor)
-    (recNames : List Name) (defs : Export.Definitions := ∅) : Except Failure (BlockShape types) := do
+    (defs : Export.Definitions := ∅) : Except Failure (BlockShape types) := do
   if hpos : 0 < types.length then
     let first := types[0]
     if types.any (·.isUnsafe) then throw (.decline .unsafe)
-    if types.any (·.numNested != 0) then throw (.decline .nested)
-    if recNames.length != types.length then throw (.reject .arity)
     let lps := first.levelParams
     if lps.eraseDups.length != lps.length then throw (.reject .duplicateLevelParam)
-    if types.any (·.levelParams != lps) then throw (.reject .shape)
-    if ctors.any (·.levelParams != lps) then throw (.reject .shape)
-    if types.any (·.numParams != first.numParams) then throw (.reject .arity)
     if ctors.length != (types.map (·.ctors.length)).sum then throw (.reject .shape)
     let byName := Std.HashMap.ofList (ctors.map fun c => (c.name, c))
     if byName.size != ctors.length then throw (.reject .duplicateName)
@@ -226,12 +221,12 @@ def shapeBlock (types : List Export.InductiveType) (ctors : List Export.Construc
     let sd ← Fin.mapM fun s : Fin types.length => do
       let ty := types[s.val]
       let (_, rest) ← takeForallsRevWhnf defs ty.type first.numParams
-      let (indicesRev, .sort level) ← takeForallsRevWhnf defs rest ty.numIndices
+      let (indices, .sort level) := peelFieldForalls defs rest
         | throw (.reject .shape)
       let shapes ← ty.ctors.mapM fun cname => do
         let some c := byName.get? cname | throw (.reject .shape)
-        shapeCtor defs sortIdx? lps paramBindersRev.length ty.numIndices s c
-      pure ({ indicesRev, level, shapes } : SortData types.length)
+        shapeCtor defs sortIdx? lps paramBindersRev.length indices.length s c
+      pure ({ indicesRev := indices.reverse, level, shapes } : SortData types.length)
     pure ⟨hpos, paramBindersRev, sd⟩
   else throw (.reject .shape)
 

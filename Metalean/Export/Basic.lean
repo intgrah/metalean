@@ -74,15 +74,12 @@ structure InductiveType where
   levelParams : List Name
   type : Expr
   numParams : Nat
-  numIndices : Nat
   ctors : List Name
-  numNested : Nat
   isUnsafe : Bool
 deriving DecidableEq, Repr
 
 structure Constructor where
   name : Name
-  levelParams : List Name
   type : Expr
 deriving DecidableEq, Repr
 
@@ -91,17 +88,16 @@ inductive Decl where
   | «def» (c : ConstantDecl) (value : Expr) (safety : Safety) (hints : Hints)
   | «theorem» (c : ConstantDecl) (value : Expr)
   | «opaque» (c : ConstantDecl) (value : Expr) (isUnsafe : Bool)
-  | quot (c : ConstantDecl) (kind : QuotKind)
-  | «inductive» (types : List InductiveType) (ctors : List Constructor) (recNames : List Name)
+  | quot (name : Name)
+  | «inductive» (types : List InductiveType) (ctors : List Constructor)
 deriving DecidableEq, Repr
 
 def Decl.name : Decl → Name
   | .axiom c _
   | .def c _ _ _
   | .theorem c _
-  | .opaque c _ _
-  | .quot c _ =>
-    c.name
-  | .inductive types _ _ => (types.head?.map (·.name)).getD .anonymous
+  | .opaque c _ _ => c.name
+  | .quot name => name
+  | .inductive types _ => (types.head?.map (·.name)).getD .anonymous
 
 end Metalean.Export

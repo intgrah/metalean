@@ -69,25 +69,25 @@ def stepOpaque (st : State) (c : Export.ConstantDecl) (value : Export.Expr)
     let .isTrue he := checkAgainst st.wf .nil e t ⟨u, ht⟩ | throw (.reject .illTyped)
     pure ⟨.opaque t, .opaque he ⟨u, ht⟩⟩
 
-def stepQuot (st : State) (c : Export.ConstantDecl) : Export.QuotKind → Except Failure State
+def stepQuot (st : State) (name : Name) : Export.QuotKind → Except Failure State
   | .type => do
     let some (.ind pos 0) := st.table.get? `Eq | throw (.reject .eqShape)
     let some ⟨.inductive ι, η⟩ := st.ζ.lookup pos | throw (.reject .eqShape)
     if hsig : ι = Eq.sig then
       let eqHead : Head st.ζ (.inductive Eq.sig) := hsig ▸ η
       let ⟨hblock⟩ ← guardProofOr ((st.env.get eqHead).block = Eq.block) (.reject .eqShape)
-      let table ← bind st c.name (.quot st.ζ.length .type)
+      let table ← bind st name (.quot st.ζ.length .type)
       pure (extend { st with table } (.quot eqHead) (.quot hblock))
     else throw (.reject .eqShape)
   | kind => do
     let some (.quot pos .type) := st.table.get? `Quot | throw (.reject .shape)
-    let table ← bind st c.name (.quot pos kind)
+    let table ← bind st name (.quot pos kind)
     pure { st with table }
 
 def stepInductive (st : State) (types : List Export.InductiveType)
-    (ctors : List Export.Constructor) (recNames : List Name) : Except Failure State := do
+    (ctors : List Export.Constructor) : Except Failure State := do
   let result ← tryCatch (analyzeBlock st.env st.table (project st.env st.table)
-    types ctors recNames st.definitions) (throw ∘ blockFailure types)
+    types ctors st.definitions) (throw ∘ blockFailure types)
   let mut table := st.table
   for (name, binding) in result.bindings do
     if table.contains name then throw (.reject .duplicateName)
@@ -105,8 +105,8 @@ def step (st : State) : Export.Decl → Except Failure State
     pure { next with definitions := st.definitions.insert c.name (c.levelParams, value) }
   | .theorem c value => stepOpaque st c value true
   | .opaque c value false => stepOpaque st c value false
-  | .quot c kind => stepQuot st c kind
-  | .inductive types ctors recNames => stepInductive st types ctors recNames
+  | .quot name => do stepQuot st name (← quotKind name)
+  | .inductive types ctors => stepInductive st types ctors
   | .axiom .. | .def .. | .opaque .. => throw (.decline .unsafe)
 
 end Metalean.Frontend.Slow
