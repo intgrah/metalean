@@ -68,7 +68,6 @@ variable (Γ : Ctx ζ ℓ 0 n) (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts
   (ps : Fin ι.nparams → Expr ζ ℓ n) (ms : Fin ι.nsorts → Expr ζ ℓ n)
   (cs : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n)
   (is : Fin (ι.nindices s) → Expr ζ ℓ n)
-  (stop : FreeM (Query E ℓ) α) (next : Expr ζ ℓ n → FreeM (Query E ℓ) α)
 
 def params :=
   Fin.mapM fun p => of (Query.term (E := E) Γ (ps p) ((E.get η).block.paramType ls ps p))
@@ -76,55 +75,59 @@ def params :=
 def indices :=
   Fin.mapM fun i => of (Query.term (E := E) Γ (is i) ((E.get η).block.indexType ls s ps is i))
 
-def proofRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) α :=
+def proofRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Option (Expr ζ ℓ n)) :=
   let D := (E.get η).block
   select (D.IsStructure s)
-    (fun c h => next (D.iotaRhs η ls u ps ms cs s c (fun f => h.projTerm η ls ps f a) h.recursive))
+    (fun c h => pure (some (D.iotaRhs η ls u ps ms cs s c
+      (fun f => h.projTerm η ls ps f a) h.recursive)))
     (select (SingletonCase (E := E) η (s := s)) (fun c h => do
       let js := (D.ctors s c).targetIndex ls ps h.fields.elim
       let xs ← indices Γ η s ls ps is
       let ys ← indices Γ η s ls ps js
-      if xs = ys then next (D.iotaRhs η ls u ps ms cs s c h.fields.elim h.recursive.elim)
-      else stop) stop)
+      pure (if xs = ys then some (D.iotaRhs η ls u ps ms cs s c h.fields.elim h.recursive.elim)
+        else none)) (pure none))
 
-def stuckRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) α :=
+def stuckRecr (a : Expr ζ ℓ n) : Option (Expr ζ ℓ n) :=
   let D := (E.get η).block
   select (D.IsStructure s) (fun c h =>
     let fs := fun f => h.projTerm η ls ps f a
-    if ∃ f, Expr.recr η s ls u ps ms cs is a = fs f then stop
-    else next (D.iotaRhs η ls u ps ms cs s c fs h.recursive)) stop
+    if ∃ f, Expr.recr η s ls u ps ms cs is a = fs f then none
+    else some (D.iotaRhs η ls u ps ms cs s c fs h.recursive)) none
 
-def dataRecr : Expr ζ ℓ n → FreeM (Query E ℓ) α
+def dataRecr : Expr ζ ℓ n → FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
   | .ctor (ι := ι') _ t c _ _ fs rs =>
     if he : ι' = ι then by
       subst ι'
       exact if ht : t = s then by
         subst t
-        exact next ((E.get η).block.iotaRhs η ls u ps ms cs s c fs rs)
+        exact pure (some ((E.get η).block.iotaRhs η ls u ps ms cs s c fs rs))
       else .invalid
     else .invalid
-  | a => stuckRecr η s ls u ps ms cs is stop next a
+  | a => pure (stuckRecr (E := E) η s ls u ps ms cs is a)
 
-def applyFn (a : Expr ζ ℓ n) : Expr ζ ℓ n → FreeM (Query E ℓ) α
-  | .lam _ b => next (b.inst a)
-  | _ => stop
+def betaStep (a : Expr ζ ℓ n) : Expr ζ ℓ n → Option (Expr ζ ℓ n)
+  | .lam _ b => some (b.inst a)
+  | _ => none
 
-def liftQuot (f : Expr ζ ℓ n) : Expr ζ ℓ n → FreeM (Query E ℓ) α
-  | .quotMk _ _ _ _ b => next (.app f b)
-  | _ => stop
+def quotIotaStep (f : Expr ζ ℓ n) : Expr ζ ℓ n → Option (Expr ζ ℓ n)
+  | .quotMk _ _ _ _ b => some (.app f b)
+  | _ => none
 
-def reduce (stop : FreeM (Query E ℓ) α) (next : Expr ζ ℓ n → FreeM (Query E ℓ) α) :
-    Expr ζ ℓ n → FreeM (Query E ℓ) α
-  | .const (kind := .def) η ls => next (E.get η).defValue{ls}.wkClosed
-  | .letE _ v b => next (b.inst v)
-  | .app f a => reduce (applyFn stop next a f) (fun g => next (.app g a)) f
-  | .quotLift η u v d r b f h a =>
-    reduce (liftQuot stop next f a) (fun a' => next (.quotLift η u v d r b f h a')) a
+def reduce : Expr ζ ℓ n → FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
+  | .const (kind := .def) η ls => pure (some (E.get η).defValue{ls}.wkClosed)
+  | .letE _ v b => pure (some (b.inst v))
+  | .app f a => do
+    if let some g ← reduce f then pure (some (.app g a))
+    else pure (betaStep a f)
+  | .quotLift η u v d r b f h a => do
+    if let some a' ← reduce a then pure (some (.quotLift η u v d r b f h a'))
+    else pure (quotIotaStep f a)
   | .recr η s ls u ps ms cs is a =>
-    if (E.get η).block.level{ls} = .zero then proofRecr Γ η s ls u ps ms cs is stop next a
-    else reduce (dataRecr η s ls u ps ms cs is stop next a)
-      (fun a' => next (.recr η s ls u ps ms cs is a')) a
-  | _ => stop
+    if (E.get η).block.level{ls} = .zero then proofRecr Γ η s ls u ps ms cs is a
+    else do
+      if let some a' ← reduce a then pure (some (.recr η s ls u ps ms cs is a'))
+      else dataRecr η s ls u ps ms cs is a
+  | _ => pure none
 
 def readRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Form E ℓ n .neutral × Expr ζ ℓ n) :=
   let D := (E.get η).block
@@ -206,7 +209,9 @@ def canonical (a : Expr ζ ℓ n) : Expr ζ ℓ n → FreeM (Query E ℓ) (Form 
 end
 
 def body : Query E ℓ α → FreeM (Query E ℓ) α
-  | .head Γ a => reduce Γ (pure a) (fun b => of (.head Γ b)) a
+  | .head Γ a => do
+    if let some b ← reduce Γ a then of (.head Γ b)
+    else pure a
   | .type Γ A => do
     let T ← of (.head Γ A)
     pure (← readType Γ T, T)
@@ -235,9 +240,9 @@ private theorem not_structure (h : SingletonCase (E := E) η (s := s) c) :
   rw [h.unique j]
   exact h.nonstruct
 
-private theorem dataRecr_ne {α : Type} (stop : FreeM (Query E ℓ) α)
-    (next : Expr ζ ℓ n → FreeM (Query E ℓ) α) (h : E[Γ] ⊢ a whne) :
-    dataRecr η s ls u ps ms cs is stop next a = stuckRecr η s ls u ps ms cs is stop next a := by
+private theorem dataRecr_ne (h : E[Γ] ⊢ a whne) :
+    dataRecr (E := E) η s ls u ps ms cs is a =
+      pure (stuckRecr (E := E) η s ls u ps ms cs is a) := by
   cases h <;> rfl
 
 private theorem readType_ne (h : E[Γ] ⊢ a whne)
@@ -280,12 +285,9 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     ∀ u, A = .sort u →
     ∃ b, (E[Γ] ⊢ a ↠ b : .sort u) ∧ Runs (of (.type Γ a)) ((x, u), b) := by
   apply Normalises.rec
-    (motive_1 := fun {n} Γ a b _ => ∀ (stop : FreeM (Query E ℓ) (Expr ζ ℓ n)) next y,
-      Runs (next b) y → Runs (reduce Γ stop next a) y)
-    (motive_2 := fun {n} Γ a _ => ∀ (stop : FreeM (Query E ℓ) (Expr ζ ℓ n)) next y,
-      Runs stop y → Runs (reduce Γ stop next a) y)
-    (motive_3 := fun {n} Γ a _ => ∀ (stop : FreeM (Query E ℓ) (Expr ζ ℓ n)) next y,
-      Runs stop y → Runs (reduce Γ stop next a) y)
+    (motive_1 := fun Γ a b _ => Runs (reduce (E := E) Γ a) (some b))
+    (motive_2 := fun Γ a _ => Runs (reduce (E := E) Γ a) none)
+    (motive_3 := fun Γ a _ => Runs (reduce (E := E) Γ a) none)
     (motive_4 := fun Γ a b _ _ => Runs (E := E) (of (.head Γ a)) b)
     (motive_5 := fun Γ a x A _ => Runs (of (.term Γ a A)) x ∧
       ∀ u, A = .sort u →
@@ -294,61 +296,64 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     (motive_7 := fun Γ a x A _ => Runs (Query.canonical Γ a A) x ∧
       ∀ u, A = .sort u → Runs (readType Γ a) (x, u)) (t := h)
   all_goals intros
-  case beta hy | zeta hy | delta hy | quotIota hy => exact hy
-  case app ih stop next y hy => rw [reduce]; exact ih _ _ _ hy
-  case quotLift ih stop next y hy => rw [reduce]; exact ih _ _ _ hy
-  case recr hz _ ih stop next y hy => rw [reduce, ite_eq_right hz]; exact ih _ _ _ hy
-  case iota hz stop next y hy =>
-    simpa [reduce, hz, dataRecr] using hy
-  case eta hs hz hn hf ih stop next y hy =>
+  case beta | zeta | delta | quotIota => exact .done
+  case app ih | quotLift ih => rw [reduce]; exact .bind ih .done
+  case recr hz _ ih => rw [reduce, ite_eq_right hz]; exact .bind ih .done
+  case iota hz =>
+    simp [reduce, hz, dataRecr]
+    exact .done
+  case eta hs hz hn hf ih =>
     rw [reduce, ite_eq_right hz]
-    apply ih
-    rw [dataRecr_ne _ _ hn, stuckRecr, select_yes hs (fun j _ => hs.ctor_unique j)]
-    simpa [not_exists.mpr hf] using hy
-  case proofStruct hs hz stop next y hy =>
+    refine .bind ih ?_
+    rw [dataRecr_ne hn, stuckRecr, select_yes hs (fun j _ => hs.ctor_unique j), ite_eq_right (not_exists.mpr hf)]
+    exact .done
+  case proofStruct hs hz =>
     rw [reduce, ite_eq_left hz, proofRecr, select_yes hs (fun j _ => hs.ctor_unique j)]
-    exact hy
-  case transport fs rs js _ hz hc _ _ he ii ij stop next y hy =>
+    exact .done
+  case transport fs rs js _ hz hc _ _ he ii ij =>
     obtain rfl := he
     obtain rfl : fs = hc.fields.elim := funext hc.fields.elim
     obtain rfl : rs = hc.recursive.elim := funext hc.recursive.elim
     rw [reduce, ite_eq_left hz, proofRecr, select_no (not_structure hc), select_yes hc (fun j _ => hc.unique j)]
     refine .bind (.mapM fun i => (ii i).1) (.bind (.mapM fun i => (ij i).1) ?_)
-    simpa using hy
-  case sort hy | pi hy | lam hy | ind hy | ctor hy | quot hy | quotMk hy => exact hy
-  case ne ih stop next y hy => exact ih _ _ _ hy
-  case var hy => exact hy
-  case const kind _ _ _ hk stop next y hy =>
-    cases kind <;> try exact hy
-    exact (hk rfl).elim
-  case app hf ih stop next y hy =>
+    simp
+    exact .done
+  case sort | pi | lam | ind | ctor | quot | quotMk | var => exact .done
+  case ne ih => exact ih
+  case const kind _ _ _ hk =>
+    cases kind with
+    | «axiom» => exact .done
+    | «opaque» => exact .done
+    | «def» => exact (hk rfl).elim
+  case app hf ih =>
     rw [reduce]
-    apply ih
-    cases hf <;> exact hy
-  case quotLift ha ih stop next y hy =>
+    refine .bind ih ?_
+    cases hf <;> exact .done
+  case quotLift ha ih =>
     rw [reduce]
-    apply ih
-    cases ha <;> exact hy
-  case recr hz ha hp ih stop next y hy =>
+    refine .bind ih ?_
+    cases ha <;> exact .done
+  case recr hz ha hp ih =>
     rw [reduce, ite_eq_right hz]
-    apply ih
-    simp only [dataRecr_ne _ _ ha, stuckRecr, select]
+    refine .bind ih ?_
+    simp only [dataRecr_ne ha, stuckRecr, select]
     split
-    case isTrue hex =>
-      simp only [ite_eq_left (hp _ (Fin.find_spec hex))]
-      exact hy
-    exact hy
-  case empty hz he stop next y hy =>
+    · rename_i hex
+      rw [ite_eq_left (hp _ (Fin.find_spec hex))]
+      exact .done
+    · exact .done
+  case empty hz he =>
     rw [reduce, ite_eq_left hz, proofRecr, select_no (fun j _ => he.elim j), select_no (fun j _ => he.elim j)]
-    exact hy
-  case mismatch fs js _ _ hz hc _ _ he hn ii ij stop next y hy =>
+    exact .done
+  case mismatch fs js _ _ hz hc _ _ he hn ii ij =>
     obtain rfl := he
     obtain rfl : fs = hc.fields.elim := funext hc.fields.elim
     rw [reduce, ite_eq_left hz, proofRecr, select_no (not_structure hc), select_yes hc (fun j _ => hc.unique j)]
     refine .bind (.mapM fun i => (ii i).1) (.bind (.mapM fun i => (ij i).1) ?_)
-    simpa [hn] using hy
-  case refl ih => exact .of (ih _ _ _ .done)
-  case step ih hr => exact .of (ih _ _ _ hr)
+    simp [hn]
+    exact .done
+  case refl ih => exact .of (.bind ih .done)
+  case step ih hr => exact .of (.bind ih hr)
   case proof ht hc iht ih =>
     refine ⟨.of (.bind iht (.bind (ih.2 _ rfl) ?_)), ?_⟩
     · simp; exact .done
