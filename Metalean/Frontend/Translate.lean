@@ -42,9 +42,9 @@ def applySaturated {α : Type} (applyArgs : α → List α → α) (arity : Nat)
   else
     return applyArgs (← eta ()) args
 
-def ctorArgs {α : Type} {nsorts : Nat} (np : Nat) (csig : CtorSig nsorts)
-    (π : FieldPerm csig) (a : Fin (np + (csig.nfields + csig.nrecFields)) → α) :
-    (Fin np → α) × (Fin csig.nfields → α) × (Fin csig.nrecFields → α) :=
+def ctorArgs {α : Type} {nsorts : Nat} (np : Nat) (χ : CtorSig nsorts)
+    (π : FieldPerm χ) (a : Fin (np + (χ.nfields + χ.nrecFields)) → α) :
+    (Fin np → α) × (Fin χ.nfields → α) × (Fin χ.nrecFields → α) :=
   let (ps, fields) := (Fin.appendEquiv np _).symm a
   (ps, (Fin.appendEquiv _ _).symm (fields ∘ π.symm))
 

@@ -46,34 +46,34 @@ def wrapCase {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
     (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
     (ms : Fin ι.nsorts → Expr ζ ℓ n) (t : Fin ι.nsorts) (c : Fin (ι.nctors t))
     (π : FieldPerm (ι.ctors t c)) (minor : Expr ζ ℓ n) : Expr ζ ℓ n :=
-  let csig := ι.ctors t c
+  let χ := ι.ctors t c
   if ∀ i, π i = i then minor else
   let fieldVars := fun j =>
-    (Expr.var ⟨n + (π j).val, by dsimp [csig]; omega⟩ :
-      Expr ζ ℓ (n + csig.nfields + csig.nrecFields + csig.nrecFields))
-  let ihVars := fun r : Fin csig.nrecFields =>
-    (Expr.var ⟨n + csig.nfields + csig.nrecFields + r.val, by omega⟩ :
-      Expr ζ ℓ (n + csig.nfields + csig.nrecFields + csig.nrecFields))
-  let body := (((minor.wkN csig.nfields).wkN csig.nrecFields).wkN
-    csig.nrecFields).apps (Fin.append fieldVars ihVars)
+    (Expr.var ⟨n + (π j).val, by dsimp [χ]; omega⟩ :
+      Expr ζ ℓ (n + χ.nfields + χ.nrecFields + χ.nrecFields))
+  let ihVars := fun r : Fin χ.nrecFields =>
+    (Expr.var ⟨n + χ.nfields + χ.nrecFields + r.val, by omega⟩ :
+      Expr ζ ℓ (n + χ.nfields + χ.nrecFields + χ.nrecFields))
+  let body := (((minor.wkN χ.nfields).wkN χ.nrecFields).wkN
+    χ.nrecFields).apps (Fin.append fieldVars ihVars)
   Ctx.lam body (I.caseTele η ls ps ms t c)
 
 def leanCaseType {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
     (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
     (ms : Fin ι.nsorts → Expr ζ ℓ n) (t : Fin ι.nsorts) (c : Fin (ι.nctors t))
     (π : FieldPerm (ι.ctors t c)) : Except Failure (Expr ζ ℓ n) := do
-  let csig := ι.ctors t c
+  let χ := ι.ctors t c
   let π' := finSumFinEquiv.symm.trans
-    ((π.sumCongr (Equiv.refl (Fin csig.nrecFields))).trans finSumFinEquiv)
-  let caseTele : Ctx ζ ℓ n (n + csig.nfields + csig.nrecFields + csig.nrecFields) :=
+    ((π.sumCongr (Equiv.refl (Fin χ.nrecFields))).trans finSumFinEquiv)
+  let caseTele : Ctx ζ ℓ n (n + χ.nfields + χ.nrecFields + χ.nrecFields) :=
     I.caseTele η ls ps ms t c
-  let some tele := permute? (k := csig.nfields + csig.nrecFields + csig.nrecFields)
+  let some tele := permute? (k := χ.nfields + χ.nrecFields + χ.nrecFields)
       (by omega) π' caseTele
     | throw .internal
-  let ρ : Fin (n + csig.nfields + csig.nrecFields + csig.nrecFields) →
-      Fin (n + (csig.nfields + csig.nrecFields + csig.nrecFields)) := fun v =>
+  let ρ : Fin (n + χ.nfields + χ.nrecFields + χ.nrecFields) →
+      Fin (n + (χ.nfields + χ.nrecFields + χ.nrecFields)) := fun v =>
     if h : v.val < n then ⟨v.val, by omega⟩
-    else Fin.natAdd n (π'.symm ⟨v.val - n, by dsimp [csig] at *; omega⟩)
+    else Fin.natAdd n (π'.symm ⟨v.val - n, by dsimp [χ] at *; omega⟩)
   pure (Ctx.pi ((I.caseType η ls ps ms t c).rename ρ) tele)
 
 def leanRecrTele {ι : IndSig} (I : Inductive ζ ι) (η : Head ζ (.inductive ι))
@@ -154,12 +154,12 @@ def translateBinding (E : Env ζ) (lps : List Name) {n : Nat}
       let s : Fin ι.nsorts := ⟨s, hs⟩
       if hc : c < ι.nctors s then
         let c : Fin (ι.nctors s) := ⟨c, hc⟩
-        let csig := ι.ctors s c
+        let χ := ι.ctors s c
         let ls ← translateLevels lps ι.nlevels us
-        let π ← metaOrder.perm (csig.nfields + csig.nrecFields)
-        saturate (ι.nparams + (csig.nfields + csig.nrecFields)) args
+        let π ← metaOrder.perm (χ.nfields + χ.nrecFields)
+        saturate (ι.nparams + (χ.nfields + χ.nrecFields)) args
           (fun a => do
-            let (ps, fds, recFds) := ctorArgs ι.nparams csig π a
+            let (ps, fds, recFds) := ctorArgs ι.nparams χ π a
             pure (.ctor η s c ls ps fds recFds))
           fun _ => do
             let fields := (I.ctors s c).fieldTele η ls Expr.var

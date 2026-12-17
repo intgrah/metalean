@@ -227,7 +227,7 @@ end Normalisation
 open Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {ι : IndSig} {D : Inductive ζ ι}
-  {s : Fin ι.nsorts} {csig : CtorSig ι.nsorts} {C : Ctor ζ ι s csig}
+  {s : Fin ι.nsorts} {χ : CtorSig ι.nsorts} {C : Ctor ζ ι s χ}
   {ls : Fin ι.nlevels → Level ℓ}
 
 theorem CtorWF.ordinaryBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero) :
@@ -241,7 +241,7 @@ theorem CtorWF.ordinaryBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero) :
   exact hu _
 
 theorem CtorWF.recursiveBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero)
-    (r : Fin csig.nrecFields) :
+    (r : Fin χ.nrecFields) :
     TeleWF E (fun u => rank u ≤ rank D.level{ls}) (D.params ++ C.ordinaryTele){ls}
       (C.recursive r).tele{ls} := by
   refine (h.recursive r).tele.instLevel ls ?_

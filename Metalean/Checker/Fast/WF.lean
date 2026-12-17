@@ -328,11 +328,11 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
     | some (.inductive ι _) => do
       let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .arity)
       let ⟨hc⟩ ← guardProofOr (c < ι.nctors ⟨s, hs⟩) (.reject .arity)
-      let csig := ι.ctors ⟨s, hs⟩ ⟨c, hc⟩
+      let χ := ι.ctors ⟨s, hs⟩ ⟨c, hc⟩
       let ⟨hls⟩ ← guardProofOr (ls.size = ι.nlevels) (.reject .arity)
       let ⟨hps⟩ ← guardProofOr (ps.size = ι.nparams) (.reject .arity)
-      let ⟨hf⟩ ← guardProofOr (fds.size = csig.nfields) (.reject .arity)
-      let ⟨hr⟩ ← guardProofOr (recFds.size = csig.nrecFields) (.reject .arity)
+      let ⟨hf⟩ ← guardProofOr (fds.size = χ.nfields) (.reject .arity)
+      let ⟨hr⟩ ← guardProofOr (recFds.size = χ.nrecFields) (.reject .arity)
       pure ⟨WFSpec.ctor hpos hs hc hls hps hf hr (← checkLevels ℓ ls).down
         (← wfArrM ℓ n k ps).down (← wfArrM ℓ n k fds).down (← wfArrM ℓ n k recFds).down⟩
     | _ => throw .internal

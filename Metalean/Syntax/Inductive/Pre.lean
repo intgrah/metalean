@@ -11,16 +11,16 @@ public import Metalean.Syntax.Env
 
 namespace Metalean
 
-variable {ζ : Sigs} {ι : IndSig} {s : Fin ι.nsorts} {csig : CtorSig ι.nsorts}
+variable {ζ : Sigs} {ι : IndSig} {s : Fin ι.nsorts} {χ : CtorSig ι.nsorts}
 
 structure PreCtorDecl (ζ : Sigs) (ι : IndSig) (s : Fin ι.nsorts)
-    (csig : CtorSig ι.nsorts) where
-  ordinary (f : Fin csig.nfields) :
+    (χ : CtorSig ι.nsorts) where
+  ordinary (f : Fin χ.nfields) :
     Expr ζ ι.nlevels (ι.nparams + f.val)
-  recursive (f : Fin csig.nrecFields) :
-    RecField ζ ι csig.nfields (csig.recursiveArity f) (csig.recursiveTarget f)
+  recursive (f : Fin χ.nrecFields) :
+    RecField ζ ι χ.nfields (χ.recursiveArity f) (χ.recursiveTarget f)
   targetIndices : Fin (ι.nindices s) →
-    Expr ζ ι.nlevels (ι.nparams + csig.nfields)
+    Expr ζ ι.nlevels (ι.nparams + χ.nfields)
 
 structure PreInductive (ζ : Sigs) (ι : IndSig) where
   params : Ctx ζ ι.nlevels 0 ι.nparams
@@ -30,17 +30,17 @@ structure PreInductive (ζ : Sigs) (ι : IndSig) where
   ctors (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     PreCtorDecl ζ ι s (ι.ctors s c)
 
-abbrev PreCtorDecl.ordinaryTeleAux (pre : PreCtorDecl ζ ι s csig) (count : Nat)
-    (hcount : count ≤ csig.nfields) :
+abbrev PreCtorDecl.ordinaryTeleAux (pre : PreCtorDecl ζ ι s χ) (count : Nat)
+    (hcount : count ≤ χ.nfields) :
     Ctx ζ ι.nlevels ι.nparams (ι.nparams + count) :=
   Ctx.ofEntries fun f => pre.ordinary (f.castLE hcount)
 
-def PreCtorDecl.ordinaryTele (pre : PreCtorDecl ζ ι s csig) :
-    Ctx ζ ι.nlevels ι.nparams (ι.nparams + csig.nfields) :=
+def PreCtorDecl.ordinaryTele (pre : PreCtorDecl ζ ι s χ) :
+    Ctx ζ ι.nlevels ι.nparams (ι.nparams + χ.nfields) :=
   Ctx.ofEntries pre.ordinary
 
-def PreCtorDecl.withLevels (pre : PreCtorDecl ζ ι s csig)
-    (levels : Fin csig.nfields → Level ι.nlevels) : Ctor ζ ι s csig where
+def PreCtorDecl.withLevels (pre : PreCtorDecl ζ ι s χ)
+    (levels : Fin χ.nfields → Level ι.nlevels) : Ctor ζ ι s χ where
   ordinary f := ⟨pre.ordinary f, levels f⟩
   recursive := pre.recursive
   targetIndices := pre.targetIndices
@@ -53,8 +53,8 @@ def PreInductive.withLevels (pre : PreInductive ζ ι)
   level := pre.level
   ctors s c := (pre.ctors s c).withLevels (levels s c)
 
-@[simp] theorem PreCtorDecl.withLevels_ordinary (pre : PreCtorDecl ζ ι s csig)
-    (levels : Fin csig.nfields → Level ι.nlevels) (f : Fin csig.nfields) :
+@[simp] theorem PreCtorDecl.withLevels_ordinary (pre : PreCtorDecl ζ ι s χ)
+    (levels : Fin χ.nfields → Level ι.nlevels) (f : Fin χ.nfields) :
     (pre.withLevels levels).ordinary f = ⟨pre.ordinary f, levels f⟩ :=
   rfl
 

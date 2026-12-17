@@ -689,8 +689,8 @@ def checkIdx (hE : EnvWF E) (I : Inductive ζ ι) {m : Nat}
     | .isTrue u ht => checkAgainst hE hΔ (is i) _ ⟨u, ht⟩
 
 def checkRecField (hE : EnvWF E) (I : Inductive ζ ι) {s : Fin ι.nsorts}
-    {csig : CtorSig ι.nsorts} (ctor : Ctor ζ ι s csig)
-    (hΓo : E[I.params ++ ctor.ordinaryTele] ⊢ ok) (f : Fin csig.nrecFields) :
+    {χ : CtorSig ι.nsorts} (ctor : Ctor ζ ι s χ)
+    (hΓo : E[I.params ++ ctor.ordinaryTele] ⊢ ok) (f : Fin χ.nrecFields) :
     Decidable (RecFieldWF E I (I.params ++ ctor.ordinaryTele) (ctor.recursive f)) :=
   let fd := ctor.recursive f
   match checkTele (fun l => Level.imax l I.level ≤ I.level) hE hΓo fd.tele with

@@ -529,20 +529,20 @@ end Subst
 
 namespace CtorSig
 
-def liftFieldSubst (csig : CtorSig nsorts) (σ : Subst ζ ℓ m n) :
-    Subst ζ ℓ (m + csig.nfields + csig.nrecFields)
-      (n + csig.nfields + csig.nrecFields) :=
-  (σ.liftN csig.nfields).liftN csig.nrecFields
+def liftFieldSubst (χ : CtorSig nsorts) (σ : Subst ζ ℓ m n) :
+    Subst ζ ℓ (m + χ.nfields + χ.nrecFields)
+      (n + χ.nfields + χ.nrecFields) :=
+  (σ.liftN χ.nfields).liftN χ.nrecFields
 
-def liftCaseSubst (csig : CtorSig nsorts) (σ : Subst ζ ℓ m n) :
-    Subst ζ ℓ (m + csig.nfields + csig.nrecFields + csig.nrecFields)
-      (n + csig.nfields + csig.nrecFields + csig.nrecFields) :=
-  ((σ.liftN csig.nfields).liftN csig.nrecFields).liftN csig.nrecFields
+def liftCaseSubst (χ : CtorSig nsorts) (σ : Subst ζ ℓ m n) :
+    Subst ζ ℓ (m + χ.nfields + χ.nrecFields + χ.nrecFields)
+      (n + χ.nfields + χ.nrecFields + χ.nrecFields) :=
+  ((σ.liftN χ.nfields).liftN χ.nrecFields).liftN χ.nrecFields
 
-def caseSubst (csig : CtorSig nsorts)
-    (fds : Fin csig.nfields → Expr ζ ℓ n)
-    (recFds ihs : Fin csig.nrecFields → Expr ζ ℓ n) :
-    Subst ζ ℓ (n + csig.nfields + csig.nrecFields + csig.nrecFields) n :=
+def caseSubst (χ : CtorSig nsorts)
+    (fds : Fin χ.nfields → Expr ζ ℓ n)
+    (recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n) :
+    Subst ζ ℓ (n + χ.nfields + χ.nrecFields + χ.nrecFields) n :=
   Fin.append (Fin.append (Fin.append (Subst.id : Subst ζ ℓ n n) fds) recFds) ihs
 
 end CtorSig

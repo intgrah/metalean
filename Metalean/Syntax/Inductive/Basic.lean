@@ -14,7 +14,7 @@ namespace Metalean
 
 variable {ζ ζ₁ ζ₂ ζ₃ : Sigs}
   {ℓ ℓ' n nfields arity : Nat} {ι : IndSig} {s target : Fin ι.nsorts}
-  {csig : CtorSig ι.nsorts}
+  {χ : CtorSig ι.nsorts}
 
 structure Field (ζ : Sigs) (ι : IndSig) (nfields : Nat) where
   type : Expr ζ ι.nlevels (ι.nparams + nfields)
@@ -75,18 +75,18 @@ So for all purposes we just assume that all recursive fields come last, which is
 since this is just weakened from what the user wrote.
 That means we need some frontend translation.
 -/
-structure Ctor (ζ : Sigs) (ι : IndSig) (s : Fin ι.nsorts) (csig : CtorSig ι.nsorts) where
+structure Ctor (ζ : Sigs) (ι : IndSig) (s : Fin ι.nsorts) (χ : CtorSig ι.nsorts) where
   /-- Non-recursive field -/
-  ordinary (f : Fin csig.nfields) : Field ζ ι f.val
+  ordinary (f : Fin χ.nfields) : Field ζ ι f.val
   /-- Recursive fields come last and get all the non-recursive fields in the context. -/
-  recursive (f : Fin csig.nrecFields) :
-    RecField ζ ι csig.nfields (csig.recursiveArity f) (csig.recursiveTarget f)
+  recursive (f : Fin χ.nrecFields) :
+    RecField ζ ι χ.nfields (χ.recursiveArity f) (χ.recursiveTarget f)
   /--
   The return type of the constructor has to choose a particular sort (within the
   mutual inductive block), and the indices for that sort. The parameters are fixed
   so there is nothing to choose.
   -/
-  targetIndices : Fin (ι.nindices s) → Expr ζ ι.nlevels (ι.nparams + csig.nfields)
+  targetIndices : Fin (ι.nindices s) → Expr ζ ι.nlevels (ι.nparams + χ.nfields)
 deriving DecidableEq
 
 /-- This is a (possibly mutual) inductive block -/
@@ -99,31 +99,31 @@ deriving DecidableEq
 
 namespace Ctor
 
-def map (pre : Sigs.Prefix ζ₁ ζ₂) (ctor : Ctor ζ₁ ι s csig) : Ctor ζ₂ ι s csig where
+def map (pre : Sigs.Prefix ζ₁ ζ₂) (ctor : Ctor ζ₁ ι s χ) : Ctor ζ₂ ι s χ where
   ordinary f := (ctor.ordinary f).map pre
   recursive f := (ctor.recursive f).map pre
   targetIndices i := (ctor.targetIndices i).map pre
 
-@[simp] theorem map_refl (ctor : Ctor ζ ι s csig) : ctor.map .refl = ctor := by
+@[simp] theorem map_refl (ctor : Ctor ζ ι s χ) : ctor.map .refl = ctor := by
   simp [map]
 
 @[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
-    (ctor : Ctor ζ₁ ι s csig) :
+    (ctor : Ctor ζ₁ ι s χ) :
     (ctor.map pre₁).map pre₂ = ctor.map (pre₁.trans pre₂) := by
   simp [map]
 
-abbrev ordinaryTeleAux (ctor : Ctor ζ ι s csig) (count : Nat)
-    (hcount : count ≤ csig.nfields) :
+abbrev ordinaryTeleAux (ctor : Ctor ζ ι s χ) (count : Nat)
+    (hcount : count ≤ χ.nfields) :
     Ctx ζ ι.nlevels ι.nparams (ι.nparams + count) :=
   Ctx.ofEntries fun f => (ctor.ordinary (f.castLE hcount)).type
 
-abbrev ordinaryTele (ctor : Ctor ζ ι s csig) :
-    Ctx ζ ι.nlevels ι.nparams (ι.nparams + csig.nfields) :=
-  ctor.ordinaryTeleAux csig.nfields le_rfl
+abbrev ordinaryTele (ctor : Ctor ζ ι s χ) :
+    Ctx ζ ι.nlevels ι.nparams (ι.nparams + χ.nfields) :=
+  ctor.ordinaryTeleAux χ.nfields le_rfl
 
 @[simp] theorem ordinaryTeleAux_map (pre : Sigs.Prefix ζ₁ ζ₂)
-    (ctor : Ctor ζ₁ ι s csig) (count : Nat)
-    (hcount : count ≤ csig.nfields) :
+    (ctor : Ctor ζ₁ ι s χ) (count : Nat)
+    (hcount : count ≤ χ.nfields) :
     (ctor.ordinaryTeleAux count hcount).map pre =
       (ctor.map pre).ordinaryTeleAux count hcount := by
   simp [ordinaryTeleAux, map, Field.map]

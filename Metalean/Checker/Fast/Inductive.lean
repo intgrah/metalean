@@ -402,13 +402,13 @@ theorem FCtor.Denotes.caseType {fsortMotive : FExpr}
       (fctor.caseType pos s c us ps n fsortMotive) (I.caseType η (⟦ls' ·⟧) ps' ms' s c) := by
   unfold FCtor.caseType Inductive.caseType
   simp only [hc.ordinarySize, hc.recursiveSize]
-  let csig := ι.ctors s c
-  have hp := ((hps.wkN csig.nfields).wkN csig.nrecFields).wkN csig.nrecFields
-  have hf := ((ArgsDenote.fvars (E := E) (ℓ := ℓ) n csig.nfields).wkN csig.nrecFields).wkN csig.nrecFields
+  let χ := ι.ctors s c
+  have hp := ((hps.wkN χ.nfields).wkN χ.nrecFields).wkN χ.nrecFields
+  have hf := ((ArgsDenote.fvars (E := E) (ℓ := ℓ) n χ.nfields).wkN χ.nrecFields).wkN χ.nrecFields
   refine (((hsortMotive.wkN _).wkN _).wkN _).motiveResult
     (hc.instTargetIndices hus hus' hp hf) ?_
   exact .ctor hus hps.size (by simp) (by simp) hη rfl rfl hus' hp.denotes hf.denotes
-    ((ArgsDenote.fvars (n + csig.nfields) csig.nrecFields).wkN _).denotes
+    ((ArgsDenote.fvars (n + χ.nfields) χ.nrecFields).wkN _).denotes
 
 include hc hus' hps hη htarget in
 theorem FCtor.Denotes.caseFnType {fmotive : Fin fctor.recursive.size → FExpr}

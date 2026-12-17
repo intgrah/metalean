@@ -49,11 +49,11 @@ variable (hE : EnvWF E) (h : Earlier ℓ pre) (h₀ : EnvWF E₀) (η : Head ζ�
 include hp hm in
 private theorem fieldInputs :
     let D := (E.get (η.map pre.sigs)).block
-    let csig := ι.ctors s c
+    let χ := ι.ctors s c
     let Δ := Γ ++ (D.ctors s c).fieldTele (η.map pre.sigs) ls ps
-    let ps' := csig.fieldParams ps
+    let ps' := χ.fieldParams ps
     (∀ p, E[Δ] ⊨ ps' p : D.paramType ls ps' p) ∧
-    (∀ t, let m := ((ms t).wkN csig.nfields).wkN csig.nrecFields
+    (∀ t, let m := ((ms t).wkN χ.nfields).wkN χ.nrecFields
       E[Δ] ⊨ m : D.motiveType (η.map pre.sigs) ls ps' u t) := by
   unfold CtorSig.fieldParams Ctor.fieldTele
   simp only [← Tele.append_assoc]

@@ -228,9 +228,9 @@ theorem Valid.fieldOrdinary
     (hp : ∀ p, E[Γ] ⊨ ps p : (E.get η).block.paramType ls ps p)
     (f : Fin (ι.ctors s j).nfields) :
     let C := (E.get η).block.ctors s j
-    let csig := ι.ctors s j
-    E[Γ ++ C.fieldTele η ls ps] ⊨ csig.fieldOrdinary f :
-      C.ordinaryFieldExpr ls (csig.fieldParams ps) csig.fieldOrdinary f := by
+    let χ := ι.ctors s j
+    E[Γ ++ C.fieldTele η ls ps] ⊨ χ.fieldOrdinary f :
+      C.ordinaryFieldExpr ls (χ.fieldParams ps) χ.fieldOrdinary f := by
   have hl := (Valid.boundOrdinary (s := s) (j := j) hp f).wkN
     (Δ := ((E.get η).block.ctors s j).recursiveFieldTele η ls
       (fun p => (ps p).wkN (ι.ctors s j).nfields) (Expr.boundVars n (ι.ctors s j).nfields 0))
@@ -239,9 +239,9 @@ theorem Valid.fieldOrdinary
 
 theorem Valid.fieldRecursive (f : Fin (ι.ctors s j).nrecFields) :
     let C := (E.get η).block.ctors s j
-    let csig := ι.ctors s j
-    E[Γ ++ C.fieldTele η ls ps] ⊨ csig.fieldRecursive f :
-      C.recursiveFieldExpr η ls (csig.fieldParams ps) csig.fieldOrdinary f := by
+    let χ := ι.ctors s j
+    E[Γ ++ C.fieldTele η ls ps] ⊨ χ.fieldRecursive f :
+      C.recursiveFieldExpr η ls (χ.fieldParams ps) χ.fieldOrdinary f := by
   dsimp only [Ctor.fieldTele]
   rw [← Tele.append_assoc]
   have hl := Valid.var (E := E)

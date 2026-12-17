@@ -345,7 +345,7 @@ structure RecFieldWF (Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfields))
   indices :
     I.IdxWF E (Γ ++ fd.tele) s Level.param (fun p => .var ⟨p.val, by omega⟩) fd.indices
 
-structure CtorWF {csig : CtorSig ι.nsorts} (ctor : Ctor ζ ι s csig) : Prop where
+structure CtorWF {χ : CtorSig ι.nsorts} (ctor : Ctor ζ ι s χ) : Prop where
   ordinary : ∀ f,
     FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val (by omega)) (ctor.ordinary f)
   recursive : ∀ f,

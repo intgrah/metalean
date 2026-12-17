@@ -96,12 +96,12 @@ structure FRecField.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {nfields arit
     FExpr.Denotes E 0 (ffd.indices[i.val]'(size.symm ▸ i.isLt)) (fd.indices i)
 
 structure FCtor.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {s : Fin ι.nsorts}
-    {csig : CtorSig ι.nsorts}
-    (fctor : FCtor) (ctor : Ctor ζ ι s csig) : Prop where
-  ordinarySize : fctor.ordinary.size = csig.nfields
+    {χ : CtorSig ι.nsorts}
+    (fctor : FCtor) (ctor : Ctor ζ ι s χ) : Prop where
+  ordinarySize : fctor.ordinary.size = χ.nfields
   ordinary : ∀ f,
     FField.Denotes E (fctor.ordinary[f.val]'(ordinarySize.symm ▸ f.isLt)) (ctor.ordinary f)
-  recursiveSize : fctor.recursive.size = csig.nrecFields
+  recursiveSize : fctor.recursive.size = χ.nrecFields
   recursive : ∀ f,
     FRecField.Denotes E (fctor.recursive[f.val]'(recursiveSize.symm ▸ f.isLt))
       (ctor.recursive f)
@@ -168,8 +168,8 @@ theorem FRecField.Denotes.map {arity : Nat} {target : Fin ι.nsorts}
     size := h.size
     indices i := (h.indices i).map pre }
 
-theorem FCtor.Denotes.map {s : Fin ι.nsorts} {csig : CtorSig ι.nsorts}
-    {fctor : FCtor} {ctor : Ctor ζ₁ ι s csig} :
+theorem FCtor.Denotes.map {s : Fin ι.nsorts} {χ : CtorSig ι.nsorts}
+    {fctor : FCtor} {ctor : Ctor ζ₁ ι s χ} :
     FCtor.Denotes E₁ fctor ctor →
     FCtor.Denotes E₂ fctor (ctor.map pre.sigs) := fun h =>
   { ordinarySize := h.ordinarySize
@@ -348,8 +348,8 @@ theorem FRecField.Denotes.unique {nfields arity : Nat} {target : Fin ι.nsorts} 
     $(funext fun i => (h₁.indices i).unique (h₂.indices i)
       (hnp.indices _ (Array.getElem_mem _))))
 
-theorem FCtor.Denotes.unique {s : Fin ι.nsorts} {csig : CtorSig ι.nsorts} {fctor : FCtor}
-    {ctor₁ ctor₂ : Ctor ζ ι s csig} :
+theorem FCtor.Denotes.unique {s : Fin ι.nsorts} {χ : CtorSig ι.nsorts} {fctor : FCtor}
+    {ctor₁ ctor₂ : Ctor ζ ι s χ} :
     FCtor.Denotes E fctor ctor₁ →
     FCtor.Denotes E fctor ctor₂ →
     fctor.NoProj →

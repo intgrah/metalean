@@ -16,8 +16,8 @@ namespace Metalean
 variable {ζ : Sigs}
 variable {ℓ n m p a b k count nsorts nparams nfields arity : Nat}
 variable {ι : IndSig} {s target : Fin ι.nsorts}
-variable {csig : CtorSig ι.nsorts}
-variable (I : Inductive ζ ι) (ctor : Ctor ζ ι s csig)
+variable {χ : CtorSig ι.nsorts}
+variable (I : Inductive ζ ι) (ctor : Ctor ζ ι s χ)
 variable (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ)
 variable (ps : Fin ι.nparams → Expr ζ ℓ m) (ms : Fin ι.nsorts → Expr ζ ℓ m)
 variable (mins : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ m)
@@ -137,18 +137,18 @@ theorem Expr.boundVars_subst (count suffix : Nat) :
   Fin.append_comp ps tail (Expr.subst σ)
 
 @[simp] theorem Expr.wkN_subst_case (e : Expr ζ ℓ n)
-    (csig : CtorSig nsorts)
-    (fds : Fin csig.nfields → Expr ζ ℓ n)
-    (recFds ihs : Fin csig.nrecFields → Expr ζ ℓ n) :
-    (((e.wkN csig.nfields).wkN csig.nrecFields).wkN csig.nrecFields).subst
-        (csig.caseSubst fds recFds ihs) = e := by
+    (χ : CtorSig nsorts)
+    (fds : Fin χ.nfields → Expr ζ ℓ n)
+    (recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n) :
+    (((e.wkN χ.nfields).wkN χ.nrecFields).wkN χ.nrecFields).subst
+        (χ.caseSubst fds recFds ihs) = e := by
   rw [Expr.wkN_eq_rename, Expr.wkN_eq_rename, Expr.wkN_eq_rename,
     Expr.rename_rename, Expr.rename_rename,
     Expr.rename_subst]
-  have hσ : Subst.precomp (csig.caseSubst fds recFds ihs)
+  have hσ : Subst.precomp (χ.caseSubst fds recFds ihs)
       (Ren.comp
-        (Ren.comp (Ren.wkN csig.nrecFields) (Ren.wkN csig.nrecFields))
-        (Ren.wkN csig.nfields)) =
+        (Ren.comp (Ren.wkN χ.nrecFields) (Ren.wkN χ.nrecFields))
+        (Ren.wkN χ.nfields)) =
       (Subst.id : Subst ζ ℓ n n) := by
     funext v
     simp [Subst.precomp, CtorSig.caseSubst, Ren.comp, Ren.wkN]
@@ -301,7 +301,7 @@ theorem Ctx.Lifts.lam {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : 
         (fun i => (is i).subst σ) f := by
   simp [indexType]
 
-@[simp] theorem Ctor.targetIndex_subst (fds : Fin csig.nfields → Expr ζ ℓ m)
+@[simp] theorem Ctor.targetIndex_subst (fds : Fin χ.nfields → Expr ζ ℓ m)
     (i : Fin (ι.nindices s)) (σ : Subst ζ ℓ m n) :
     (ctor.targetIndex ls ps fds i).subst σ =
       ctor.targetIndex ls (fun i => (ps i).subst σ)
@@ -336,30 +336,30 @@ theorem Ctx.Lifts.lam {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : 
         (fieldSubst.comp σ) := by
   simp! [instantiatedType]
 
-@[simp] theorem Ctor.fieldType_subst (f : Fin csig.nfields)
+@[simp] theorem Ctor.fieldType_subst (f : Fin χ.nfields)
     (previous : Fin f.val → Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
     (ctor.fieldType ls ps f previous).subst σ =
       ctor.fieldType ls (fun i => (ps i).subst σ) f fun i => (previous i).subst σ := by
   simp [fieldType]
 
-@[simp] theorem Ctor.ordinaryFieldExpr_subst (fds : Fin csig.nfields → Expr ζ ℓ m)
-    (field : Fin csig.nfields) (σ : Subst ζ ℓ m n) :
+@[simp] theorem Ctor.ordinaryFieldExpr_subst (fds : Fin χ.nfields → Expr ζ ℓ m)
+    (field : Fin χ.nfields) (σ : Subst ζ ℓ m n) :
     (ctor.ordinaryFieldExpr ls ps fds field).subst σ =
       ctor.ordinaryFieldExpr ls (fun i => (ps i).subst σ)
         (fun i => (fds i).subst σ) field :=
   ctor.fieldType_subst ls ps field _ σ
 
-theorem Ctor.recursiveFieldExpr_pi (fds : Fin csig.nfields → Expr ζ ℓ m)
-    (r : Fin csig.nrecFields) :
+theorem Ctor.recursiveFieldExpr_pi (fds : Fin χ.nfields → Expr ζ ℓ m)
+    (r : Fin χ.nrecFields) :
     ctor.recursiveFieldExpr η ls ps fds r =
-      ((ctor.recursive r).tele{ls}.pi (.ind η (csig.recursiveTarget r) ls
-        (fun i => (Expr.var (i.castAdd csig.nfields)).wkN (csig.recursiveArity r))
+      ((ctor.recursive r).tele{ls}.pi (.ind η (χ.recursiveTarget r) ls
+        (fun i => (Expr.var (i.castAdd χ.nfields)).wkN (χ.recursiveArity r))
         (ctor.recursive r).indices{ls})).subst (Fin.append ps fds) := by
   simp
   rfl
 
-@[simp] theorem Ctor.recursiveFieldExpr_subst (fds : Fin csig.nfields → Expr ζ ℓ m)
-    (field : Fin csig.nrecFields) (σ : Subst ζ ℓ m n) :
+@[simp] theorem Ctor.recursiveFieldExpr_subst (fds : Fin χ.nfields → Expr ζ ℓ m)
+    (field : Fin χ.nrecFields) (σ : Subst ζ ℓ m n) :
     (ctor.recursiveFieldExpr η ls ps fds field).subst σ =
       ctor.recursiveFieldExpr η ls (fun i => (ps i).subst σ)
         (fun i => (fds i).subst σ) field := by
@@ -374,29 +374,29 @@ theorem Subst.liftN_eq_append {a : Nat} (σ : Subst ζ ℓ a m) (count : Nat) :
   | right f => rw [Subst.liftN_var, Fin.append_right]; rfl
 
 @[simp] theorem Ctor.ordinaryFieldTeleAux_subst (count : Nat)
-    (hcount : count ≤ csig.nfields) (σ : Subst ζ ℓ m n) :
+    (hcount : count ≤ χ.nfields) (σ : Subst ζ ℓ m n) :
     (ctor.ordinaryFieldTeleAux η ls ps count hcount).substN σ count =
       ctor.ordinaryFieldTeleAux η ls (fun i => (ps i).subst σ)
         count hcount :=
   Ctx.substN_substN (m := ι.nparams) ps σ _
 
 @[simp] theorem Ctor.recursiveFieldTeleAux_subst
-    (fds : Fin csig.nfields → Expr ζ ℓ m) (count : Nat)
-    (hcount : count ≤ csig.nrecFields) (σ : Subst ζ ℓ m n) :
+    (fds : Fin χ.nfields → Expr ζ ℓ m) (count : Nat)
+    (hcount : count ≤ χ.nrecFields) (σ : Subst ζ ℓ m n) :
     (ctor.recursiveFieldTeleAux η ls ps fds count hcount).substN σ count =
       ctor.recursiveFieldTeleAux η ls (fun i => (ps i).subst σ)
         (fun i => (fds i).subst σ) count hcount := by
   simp [recursiveFieldTeleAux]
 
 theorem Ctor.fieldTele_subst
-    (stop : Fin (csig.nrecFields + 1) := ⟨csig.nrecFields, Nat.lt_succ_self _⟩) :
+    (stop : Fin (χ.nrecFields + 1) := ⟨χ.nrecFields, Nat.lt_succ_self _⟩) :
     Ctx.Lifts σ (ctor.fieldTele η ls ps stop)
       (ctor.fieldTele η ls (fun i => (ps i).subst σ) stop)
-      ((σ.liftN csig.nfields).liftN stop.val) := by
+      ((σ.liftN χ.nfields).liftN stop.val) := by
   refine (Ctx.Lifts.substN (ctor.ordinaryFieldTeleAux_subst η ls ps _ le_rfl σ)).append
     (.substN ?_)
   rw [Ctor.recursiveFieldTeleAux_subst]
-  have h := Expr.boundVars_subst σ csig.nfields 0
+  have h := Expr.boundVars_subst σ χ.nfields 0
   simp only [Subst.liftN] at h
   rw [h]
   simp
@@ -439,86 +439,86 @@ theorem Ctor.fieldTele_subst
   simp! [iotaIH]
 
 theorem CtorSig.fieldSubst_eq {ι : IndSig}
-    (csig : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m) :
-    (fun v => (Subst.liftN ps csig.nfields v).wkN csig.nrecFields) =
-      Fin.append (csig.fieldParams ps) csig.fieldOrdinary := by
-  rw [Subst.liftN_eq_append, csig.targetSubst_fields]
+    (χ : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m) :
+    (fun v => (Subst.liftN ps χ.nfields v).wkN χ.nrecFields) =
+      Fin.append (χ.fieldParams ps) χ.fieldOrdinary := by
+  rw [Subst.liftN_eq_append, χ.targetSubst_fields]
   funext v
   exact Expr.wkN_eq_rename _ _
 
 @[simp] theorem CtorSig.fieldParams_subst {ι : IndSig}
-    (csig : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m)
+    (χ : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m)
     (σ : Subst ζ ℓ m n) (i : Fin ι.nparams) :
-    (csig.fieldParams ps i).subst (csig.liftFieldSubst σ) =
-      csig.fieldParams (fun i => (ps i).subst σ) i := by
+    (χ.fieldParams ps i).subst (χ.liftFieldSubst σ) =
+      χ.fieldParams (fun i => (ps i).subst σ) i := by
   simp! [fieldParams, liftFieldSubst]
 
-@[simp] theorem CtorSig.fieldOrdinary_subst (csig : CtorSig nsorts)
-    (σ : Subst ζ ℓ m n) (i : Fin csig.nfields) :
-    (csig.fieldOrdinary (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
-        (csig.liftFieldSubst σ) =
-      csig.fieldOrdinary (n := n) i := by
+@[simp] theorem CtorSig.fieldOrdinary_subst (χ : CtorSig nsorts)
+    (σ : Subst ζ ℓ m n) (i : Fin χ.nfields) :
+    (χ.fieldOrdinary (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
+        (χ.liftFieldSubst σ) =
+      χ.fieldOrdinary (n := n) i := by
   simp! [fieldOrdinary, liftFieldSubst]
 
-@[simp] theorem CtorSig.fieldRecursive_subst (csig : CtorSig nsorts)
-    (σ : Subst ζ ℓ m n) (i : Fin csig.nrecFields) :
-    (csig.fieldRecursive (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
-        (csig.liftFieldSubst σ) =
-      csig.fieldRecursive (n := n) i := by
+@[simp] theorem CtorSig.fieldRecursive_subst (χ : CtorSig nsorts)
+    (σ : Subst ζ ℓ m n) (i : Fin χ.nrecFields) :
+    (χ.fieldRecursive (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
+        (χ.liftFieldSubst σ) =
+      χ.fieldRecursive (n := n) i := by
   simp! [fieldRecursive, liftFieldSubst]
 
 @[simp] theorem CtorSig.caseParams_subst {ι : IndSig}
-    (csig : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m)
+    (χ : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m)
     (σ : Subst ζ ℓ m n) (i : Fin ι.nparams) :
-    (csig.caseParams ps i).subst (csig.liftCaseSubst σ) =
-      csig.caseParams (fun i => (ps i).subst σ) i :=
-  (Expr.wkN_subst (csig.liftFieldSubst σ) _ _).trans
-    (congrArg (Expr.wkN · _) (csig.fieldParams_subst ps σ i))
+    (χ.caseParams ps i).subst (χ.liftCaseSubst σ) =
+      χ.caseParams (fun i => (ps i).subst σ) i :=
+  (Expr.wkN_subst (χ.liftFieldSubst σ) _ _).trans
+    (congrArg (Expr.wkN · _) (χ.fieldParams_subst ps σ i))
 
-@[simp] theorem CtorSig.caseOrdinary_subst (csig : CtorSig nsorts)
-    (σ : Subst ζ ℓ m n) (i : Fin csig.nfields) :
-    (csig.caseOrdinary (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
-        (csig.liftCaseSubst σ) =
-      csig.caseOrdinary (n := n) i :=
-  (Expr.wkN_subst (csig.liftFieldSubst σ) _ _).trans
-    (congrArg (Expr.wkN · _) (csig.fieldOrdinary_subst σ i))
+@[simp] theorem CtorSig.caseOrdinary_subst (χ : CtorSig nsorts)
+    (σ : Subst ζ ℓ m n) (i : Fin χ.nfields) :
+    (χ.caseOrdinary (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
+        (χ.liftCaseSubst σ) =
+      χ.caseOrdinary (n := n) i :=
+  (Expr.wkN_subst (χ.liftFieldSubst σ) _ _).trans
+    (congrArg (Expr.wkN · _) (χ.fieldOrdinary_subst σ i))
 
-@[simp] theorem CtorSig.caseRecursive_subst (csig : CtorSig nsorts)
-    (σ : Subst ζ ℓ m n) (i : Fin csig.nrecFields) :
-    (csig.caseRecursive (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
-        (csig.liftCaseSubst σ) =
-      csig.caseRecursive (n := n) i :=
-  (Expr.wkN_subst (csig.liftFieldSubst σ) _ _).trans
-    (congrArg (Expr.wkN · _) (csig.fieldRecursive_subst σ i))
+@[simp] theorem CtorSig.caseRecursive_subst (χ : CtorSig nsorts)
+    (σ : Subst ζ ℓ m n) (i : Fin χ.nrecFields) :
+    (χ.caseRecursive (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
+        (χ.liftCaseSubst σ) =
+      χ.caseRecursive (n := n) i :=
+  (Expr.wkN_subst (χ.liftFieldSubst σ) _ _).trans
+    (congrArg (Expr.wkN · _) (χ.fieldRecursive_subst σ i))
 
 @[simp] theorem CtorSig.caseParams_subst_case {ι : IndSig}
-    (csig : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ n)
-    (fds : Fin csig.nfields → Expr ζ ℓ n)
-    (recFds ihs : Fin csig.nrecFields → Expr ζ ℓ n)
+    (χ : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ n)
+    (fds : Fin χ.nfields → Expr ζ ℓ n)
+    (recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n)
     (i : Fin ι.nparams) :
-    (csig.caseParams ps i).subst (csig.caseSubst fds recFds ihs) =
+    (χ.caseParams ps i).subst (χ.caseSubst fds recFds ihs) =
       ps i :=
-  Expr.wkN_subst_case (ps i) csig fds recFds ihs
+  Expr.wkN_subst_case (ps i) χ fds recFds ihs
 
-@[simp] theorem CtorSig.caseOrdinary_subst_case (csig : CtorSig nsorts)
-    (fds : Fin csig.nfields → Expr ζ ℓ n)
-    (recFds ihs : Fin csig.nrecFields → Expr ζ ℓ n)
-    (i : Fin csig.nfields) :
-    (csig.caseOrdinary i).subst (csig.caseSubst fds recFds ihs) =
+@[simp] theorem CtorSig.caseOrdinary_subst_case (χ : CtorSig nsorts)
+    (fds : Fin χ.nfields → Expr ζ ℓ n)
+    (recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n)
+    (i : Fin χ.nfields) :
+    (χ.caseOrdinary i).subst (χ.caseSubst fds recFds ihs) =
       fds i := by
   simp! [caseOrdinary, fieldOrdinary, caseSubst]
 
-@[simp] theorem CtorSig.caseRecursive_subst_case (csig : CtorSig nsorts)
-    (fds : Fin csig.nfields → Expr ζ ℓ n)
-    (recFds ihs : Fin csig.nrecFields → Expr ζ ℓ n)
-    (i : Fin csig.nrecFields) :
-    (csig.caseRecursive i).subst (csig.caseSubst fds recFds ihs) =
+@[simp] theorem CtorSig.caseRecursive_subst_case (χ : CtorSig nsorts)
+    (fds : Fin χ.nfields → Expr ζ ℓ n)
+    (recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n)
+    (i : Fin χ.nrecFields) :
+    (χ.caseRecursive i).subst (χ.caseSubst fds recFds ihs) =
       recFds i := by
   simp! [caseRecursive, fieldRecursive, caseSubst]
 
 @[simp] theorem Ctor.ihTypeWith_subst (ps : Fin ι.nparams → Expr ζ ℓ m)
-    (fds : Fin csig.nfields → Expr ζ ℓ m) (recFds : Fin csig.nrecFields → Expr ζ ℓ m)
-    (f : Fin csig.nrecFields) (σ : Subst ζ ℓ m n) :
+    (fds : Fin χ.nfields → Expr ζ ℓ m) (recFds : Fin χ.nrecFields → Expr ζ ℓ m)
+    (f : Fin χ.nrecFields) (σ : Subst ζ ℓ m n) :
     (ctor.ihTypeWith ls ms ps fds recFds f).subst σ =
       ctor.ihTypeWith ls
         (fun s => (ms s).subst σ)
@@ -526,8 +526,8 @@ theorem CtorSig.fieldSubst_eq {ι : IndSig}
         (fun i => (recFds i).subst σ) f := by
   simp [Ctor.ihTypeWith]
 
-@[simp] theorem Ctor.ihType_subst (f : Fin csig.nrecFields) (σ : Subst ζ ℓ m n) :
-    (ctor.ihType ls ps ms f).subst (csig.liftFieldSubst σ) =
+@[simp] theorem Ctor.ihType_subst (f : Fin χ.nrecFields) (σ : Subst ζ ℓ m n) :
+    (ctor.ihType ls ps ms f).subst (χ.liftFieldSubst σ) =
       ctor.ihType ls (fun i => (ps i).subst σ)
         (fun s => (ms s).subst σ) f := by
   unfold Ctor.ihType Ctor.ihTypeWith
@@ -538,10 +538,10 @@ theorem CtorSig.fieldSubst_eq {ι : IndSig}
   · rw [Subst.append_comp]
     congr 1
     · funext param
-      exact csig.fieldParams_subst ps σ param
+      exact χ.fieldParams_subst ps σ param
     · funext fds
-      exact csig.fieldOrdinary_subst σ fds
-  · exact csig.fieldRecursive_subst σ f
+      exact χ.fieldOrdinary_subst σ fds
+  · exact χ.fieldRecursive_subst σ f
 
 @[simp] theorem Inductive.iotaIHs_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ m)
@@ -568,7 +568,7 @@ theorem CtorSig.fieldSubst_eq {ι : IndSig}
   simp
 
 @[simp] theorem Ctor.ihTele_subst :
-    Ctx.substN (csig.liftFieldSubst σ) csig.nrecFields
+    Ctx.substN (χ.liftFieldSubst σ) χ.nrecFields
         (ctor.ihTele ls ps ms) =
       ctor.ihTele ls (fun i => (ps i).subst σ)
         fun s => (ms s).subst σ := by
@@ -682,8 +682,8 @@ theorem Inductive.forall_paramSubst {ps₁ ps₂ : Fin ι.nparams → Expr ζ �
       ∀ p, motive (ps₁ p) (ps₂ p) (I.paramType ls ps₁ p) := by
   simp
 
-theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s csig}
-    {ls : Fin ι.nlevels → Level ℓ} {count : Nat} (hcount : count ≤ csig.nfields)
+theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s χ}
+    {ls : Fin ι.nlevels → Level ℓ} {count : Nat} (hcount : count ≤ χ.nfields)
     {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n} {fds₁ fds₂ : Fin count → Expr ζ ℓ n}
     {motive : Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop}
     (hps : ∀ p, motive (ps₁ p) (ps₂ p) (I.paramType ls ps₁ p))
@@ -700,24 +700,24 @@ theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s csi
     rw [Ctx.get_subst_append_right, ← Ctx.entry_instL]
     simpa [fieldType] using hfds f
 
-theorem Ctor.forall_caseSubst {ctor : Ctor ζ ι s csig} {η : Head ζ (.inductive ι)}
+theorem Ctor.forall_caseSubst {ctor : Ctor ζ ι s χ} {η : Head ζ (.inductive ι)}
     {ls : Fin ι.nlevels → Level ℓ} {Γ : Ctx ζ ℓ 0 n}
     {ps : Fin ι.nparams → Expr ζ ℓ n} {ms : Fin ι.nsorts → Expr ζ ℓ n}
-    {fds : Fin csig.nfields → Expr ζ ℓ n} {recFds ihs : Fin csig.nrecFields → Expr ζ ℓ n}
-    {motive : Fin (n + csig.nfields + csig.nrecFields + csig.nrecFields) →
+    {fds : Fin χ.nfields → Expr ζ ℓ n} {recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n}
+    {motive : Fin (n + χ.nfields + χ.nrecFields + χ.nrecFields) →
       Expr ζ ℓ n → Expr ζ ℓ n → Prop}
-    (hΓ : ∀ v, motive (((v.castAdd csig.nfields).castAdd csig.nrecFields).castAdd csig.nrecFields)
+    (hΓ : ∀ v, motive (((v.castAdd χ.nfields).castAdd χ.nrecFields).castAdd χ.nrecFields)
       (.var v) (Γ.get v))
-    (hfds : ∀ f, motive (((f.natAdd n).castAdd csig.nrecFields).castAdd csig.nrecFields)
+    (hfds : ∀ f, motive (((f.natAdd n).castAdd χ.nrecFields).castAdd χ.nrecFields)
       (fds f) (ctor.ordinaryFieldExpr ls ps fds f))
-    (hrec : ∀ f, motive ((f.natAdd (n + csig.nfields)).castAdd csig.nrecFields)
+    (hrec : ∀ f, motive ((f.natAdd (n + χ.nfields)).castAdd χ.nrecFields)
       (recFds f) (ctor.recursiveFieldExpr η ls ps fds f))
-    (hih : ∀ f, motive (f.natAdd (n + csig.nfields + csig.nrecFields))
+    (hih : ∀ f, motive (f.natAdd (n + χ.nfields + χ.nrecFields))
       (ihs f) (ctor.ihTypeWith ls ms ps fds recFds f))
-    (v : Fin (n + csig.nfields + csig.nrecFields + csig.nrecFields)) :
-    motive v (csig.caseSubst fds recFds ihs v)
+    (v : Fin (n + χ.nfields + χ.nrecFields + χ.nrecFields)) :
+    motive v (χ.caseSubst fds recFds ihs v)
       ((Ctx.get v (Γ ++ (ctor.fieldTele η ls ps ++ ctor.ihTele ls ps ms))).subst
-        (csig.caseSubst fds recFds ihs)) := by
+        (χ.caseSubst fds recFds ihs)) := by
   simp only [Ctor.fieldTele, ← Tele.append_assoc]
   cases v using Fin.addCases with
   | right f =>
@@ -873,7 +873,7 @@ end RecField
 
 namespace Ctor
 
-@[simp] theorem ordinaryFieldType_wkN (f : Fin csig.nfields)
+@[simp] theorem ordinaryFieldType_wkN (f : Fin χ.nfields)
     (previous : Fin f.val → Expr ζ ℓ m) (k : Nat) :
     (ctor.fieldType ls ps f previous).wkN k =
       ctor.fieldType ls (fun i => (ps i).wkN k) f fun i => (previous i).wkN k := by

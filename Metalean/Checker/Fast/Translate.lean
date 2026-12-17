@@ -373,15 +373,15 @@ def translateBinding {n k : Nat} (us : List Export.Level)
     | some (.inductive ι fI) => do
       let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .shape)
       let ⟨hc⟩ ← guardProofOr (c < ι.nctors ⟨s, hs⟩) (.reject .shape)
-      let csig := ι.ctors ⟨s, hs⟩ ⟨c, hc⟩
+      let χ := ι.ctors ⟨s, hs⟩ ⟨c, hc⟩
       let fctor := fI.ctor ⟨s, hs⟩ ⟨c, hc⟩
       let target r := (fI.target ⟨s, hs⟩ ⟨c, hc⟩ r).val
       let ⟨us, hus⟩ ← translateLevels lps us
       let ⟨hls⟩ ← guardProofOr (us.size = ι.nlevels) (Failure.reject .arity)
-      let π ← metaOrder.perm (csig.nfields + csig.nrecFields)
-      applySaturated (applyArgs F) (ι.nparams + (csig.nfields + csig.nrecFields)) args
+      let π ← metaOrder.perm (χ.nfields + χ.nrecFields)
+      applySaturated (applyArgs F) (ι.nparams + (χ.nfields + χ.nrecFields)) args
         (fun a =>
-          let (ps, fds, recFds) := Frontend.ctorArgs ι.nparams csig π a
+          let (ps, fds, recFds) := Frontend.ctorArgs ι.nparams χ π a
           pure ⟨.ctor pos s c us (Array.ofFn fun p => (ps p).val)
               (Array.ofFn fun f => (fds f).val) (Array.ofFn fun r => (recFds r).val),
             WFSpec.ctor hfe hs hc hls Array.size_ofFn Array.size_ofFn Array.size_ofFn hus

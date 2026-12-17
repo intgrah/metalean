@@ -79,9 +79,9 @@ def projectField {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   let minor := Ctx.lam field (I.caseTele η ls ps ms s c)
   let mins := fun (t : Fin ι.nsorts) (d : Fin (ι.nctors t)) =>
     if t = s then minor else
-    let csig := ι.ctors t d
+    let χ := ι.ctors t d
     let identity := Expr.lam result (.var (Fin.last n))
-    let body := ((identity.wkN csig.nfields).wkN csig.nrecFields).wkN csig.nrecFields
+    let body := ((identity.wkN χ.nfields).wkN χ.nrecFields).wkN χ.nrecFields
     Ctx.lam body (I.caseTele η ls ps ms t d)
   .recr η s ls u ps ms mins h.no_indices.elim maj
 termination_by f.val

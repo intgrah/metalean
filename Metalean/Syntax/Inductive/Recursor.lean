@@ -12,10 +12,10 @@ public import Metalean.Syntax.Inductive.Ctor
 namespace Metalean
 
 variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n nfields nsorts arity k : Nat}
-  {ι : IndSig} {s target : Fin ι.nsorts} {csig : CtorSig ι.nsorts}
+  {ι : IndSig} {s target : Fin ι.nsorts} {χ : CtorSig ι.nsorts}
 
 variable (recFd : RecField ζ₁ ι nfields arity target)
-  (ctor : Ctor ζ₁ ι s csig)
+  (ctor : Ctor ζ₁ ι s χ)
   (I : Inductive ζ₁ ι)
   (pre : Sigs.Prefix ζ₁ ζ₂)
   (η : Head ζ₁ (.inductive ι))
@@ -60,20 +60,20 @@ namespace Ctor
 
 def ihTypeWith
     (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (fds : Fin csig.nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin csig.nrecFields → Expr ζ₁ ℓ n)
-    (f : Fin csig.nrecFields) : Expr ζ₁ ℓ n :=
+    (fds : Fin χ.nfields → Expr ζ₁ ℓ n)
+    (recFds : Fin χ.nrecFields → Expr ζ₁ ℓ n)
+    (f : Fin χ.nrecFields) : Expr ζ₁ ℓ n :=
   (ctor.recursive f).ihType ls ms (Fin.append ps fds) (recFds f)
 
 def ihType
-    (f : Fin csig.nrecFields) :
-    Expr ζ₁ ℓ (n + csig.nfields + csig.nrecFields) :=
+    (f : Fin χ.nrecFields) :
+    Expr ζ₁ ℓ (n + χ.nfields + χ.nrecFields) :=
   ctor.ihTypeWith ls
-    (fun s => ((ms s).wkN csig.nfields).wkN csig.nrecFields)
-    (csig.fieldParams ps) csig.fieldOrdinary csig.fieldRecursive f
+    (fun s => ((ms s).wkN χ.nfields).wkN χ.nrecFields)
+    (χ.fieldParams ps) χ.fieldOrdinary χ.fieldRecursive f
 
 @[simp] theorem ihType_map
-    (f : Fin csig.nrecFields) :
+    (f : Fin χ.nrecFields) :
     (ctor.ihType ls ps ms f).map pre =
       (ctor.map pre).ihType ls
         (fun i => (ps i).map pre)
@@ -81,15 +81,15 @@ def ihType
   simp [ihType, ihTypeWith, map]
 
 @[simp] theorem ihType_instL
-    (f : Fin csig.nrecFields) :
+    (f : Fin χ.nrecFields) :
     (ctor.ihType ls ps ms f){ls'} =
       ctor.ihType ls{ls'} ps{ls'} ms{ls'} f := by
   simp [ihType, ihTypeWith]
   congr 2 <;> (funext i; simp)
 
 def ihTele :
-    Ctx ζ₁ ℓ (n + csig.nfields + csig.nrecFields)
-      (n + csig.nfields + csig.nrecFields + csig.nrecFields) :=
+    Ctx ζ₁ ℓ (n + χ.nfields + χ.nrecFields)
+      (n + χ.nfields + χ.nrecFields + χ.nrecFields) :=
   Ctx.ofTypes (ctor.ihType ls ps ms)
 
 @[simp] theorem ihTele_map :
@@ -166,55 +166,55 @@ end Inductive
 
 namespace CtorSig
 
-def caseParams {ι : IndSig} (csig : CtorSig ι.nsorts)
+def caseParams {ι : IndSig} (χ : CtorSig ι.nsorts)
     (ps : Fin ι.nparams → Expr ζ₁ ℓ n) :
     Fin ι.nparams →
-      Expr ζ₁ ℓ (n + csig.nfields + csig.nrecFields + csig.nrecFields) :=
-  fun i => (csig.fieldParams ps i).wkN csig.nrecFields
+      Expr ζ₁ ℓ (n + χ.nfields + χ.nrecFields + χ.nrecFields) :=
+  fun i => (χ.fieldParams ps i).wkN χ.nrecFields
 
-def caseOrdinary (csig : CtorSig nsorts) :
-    Fin csig.nfields → Expr ζ₁ ℓ (n + csig.nfields + csig.nrecFields + csig.nrecFields) :=
-  fun f => (csig.fieldOrdinary f).wkN csig.nrecFields
+def caseOrdinary (χ : CtorSig nsorts) :
+    Fin χ.nfields → Expr ζ₁ ℓ (n + χ.nfields + χ.nrecFields + χ.nrecFields) :=
+  fun f => (χ.fieldOrdinary f).wkN χ.nrecFields
 
-def caseRecursive (csig : CtorSig nsorts) :
-    Fin csig.nrecFields → Expr ζ₁ ℓ (n + csig.nfields + csig.nrecFields + csig.nrecFields) :=
-  fun f => (csig.fieldRecursive f).wkN csig.nrecFields
+def caseRecursive (χ : CtorSig nsorts) :
+    Fin χ.nrecFields → Expr ζ₁ ℓ (n + χ.nfields + χ.nrecFields + χ.nrecFields) :=
+  fun f => (χ.fieldRecursive f).wkN χ.nrecFields
 
-@[simp] theorem caseParams_map {ι : IndSig} (csig : CtorSig ι.nsorts)
+@[simp] theorem caseParams_map {ι : IndSig} (χ : CtorSig ι.nsorts)
     (pre : Sigs.Prefix ζ₁ ζ₂) (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
     (i : Fin ι.nparams) :
-    (csig.caseParams ps i).map pre =
-      csig.caseParams (fun i => (ps i).map pre) i := by
+    (χ.caseParams ps i).map pre =
+      χ.caseParams (fun i => (ps i).map pre) i := by
   simp [caseParams]
 
-@[simp] theorem caseOrdinary_map (csig : CtorSig nsorts)
-    (pre : Sigs.Prefix ζ₁ ζ₂) (i : Fin csig.nfields) :
-    (csig.caseOrdinary (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i).map pre =
-      csig.caseOrdinary i := by
+@[simp] theorem caseOrdinary_map (χ : CtorSig nsorts)
+    (pre : Sigs.Prefix ζ₁ ζ₂) (i : Fin χ.nfields) :
+    (χ.caseOrdinary (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i).map pre =
+      χ.caseOrdinary i := by
   simp [caseOrdinary]
 
-@[simp] theorem caseRecursive_map (csig : CtorSig nsorts)
-    (pre : Sigs.Prefix ζ₁ ζ₂) (i : Fin csig.nrecFields) :
-    (csig.caseRecursive (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i).map pre =
-      csig.caseRecursive i := by
+@[simp] theorem caseRecursive_map (χ : CtorSig nsorts)
+    (pre : Sigs.Prefix ζ₁ ζ₂) (i : Fin χ.nrecFields) :
+    (χ.caseRecursive (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i).map pre =
+      χ.caseRecursive i := by
   simp [caseRecursive]
 
-@[simp] theorem caseParams_instL {ι : IndSig} (csig : CtorSig ι.nsorts)
+@[simp] theorem caseParams_instL {ι : IndSig} (χ : CtorSig ι.nsorts)
     (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
     (i : Fin ι.nparams) :
-    (csig.caseParams ps i){ls'} = csig.caseParams ps{ls'} i := by
+    (χ.caseParams ps i){ls'} = χ.caseParams ps{ls'} i := by
   simp [caseParams]
 
-@[simp] theorem caseOrdinary_instL (csig : CtorSig nsorts)
-    (i : Fin csig.nfields) :
-    (csig.caseOrdinary (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i){ls'} =
-      csig.caseOrdinary i := by
+@[simp] theorem caseOrdinary_instL (χ : CtorSig nsorts)
+    (i : Fin χ.nfields) :
+    (χ.caseOrdinary (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i){ls'} =
+      χ.caseOrdinary i := by
   simp [caseOrdinary]
 
-@[simp] theorem caseRecursive_instL (csig : CtorSig nsorts)
-    (i : Fin csig.nrecFields) :
-    (csig.caseRecursive (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i){ls'} =
-      csig.caseRecursive i := by
+@[simp] theorem caseRecursive_instL (χ : CtorSig nsorts)
+    (i : Fin χ.nrecFields) :
+    (χ.caseRecursive (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i){ls'} =
+      χ.caseRecursive i := by
   simp [caseRecursive]
 
 end CtorSig
@@ -223,11 +223,11 @@ namespace Inductive
 
 def caseType (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     Expr ζ₁ ℓ (n + (ι.ctors s c).nfields + (ι.ctors s c).nrecFields + (ι.ctors s c).nrecFields) :=
-  letI csig := ι.ctors s c
+  letI χ := ι.ctors s c
   motiveResult
-    ((((ms s).wkN csig.nfields).wkN csig.nrecFields).wkN csig.nrecFields)
-    (fun i => (I.ctors s c).targetIndex ls (csig.caseParams ps) csig.caseOrdinary i)
-    (.ctor η s c ls (csig.caseParams ps) csig.caseOrdinary csig.caseRecursive)
+    ((((ms s).wkN χ.nfields).wkN χ.nrecFields).wkN χ.nrecFields)
+    (fun i => (I.ctors s c).targetIndex ls (χ.caseParams ps) χ.caseOrdinary i)
+    (.ctor η s c ls (χ.caseParams ps) χ.caseOrdinary χ.caseRecursive)
 
 @[simp] theorem caseType_map
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :

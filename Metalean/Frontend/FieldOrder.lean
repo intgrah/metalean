@@ -39,8 +39,8 @@ def FieldOrder.perm (order : FieldOrder) (n : Nat) : Except Failure (Equiv.Perm 
   pure (h ▸ (⟨fun i => order.toMeta[i], fun i => order.toLean[i], order.left, order.right⟩ :
     Equiv.Perm (Fin order.size)))
 
-abbrev FieldPerm {nsorts : Nat} (csig : CtorSig nsorts) :=
-  Equiv.Perm (Fin (csig.nfields + csig.nrecFields))
+abbrev FieldPerm {nsorts : Nat} (χ : CtorSig nsorts) :=
+  Equiv.Perm (Fin (χ.nfields + χ.nrecFields))
 
 abbrev CaseOrders (ι : IndSig) :=
   (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → FieldPerm (ι.ctors s c)

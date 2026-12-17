@@ -89,9 +89,9 @@ theorem levelOK_of_levelOKB {E : Env ζ} {ι : IndSig} {fI : FInductive}
   rw [← hlv']
   exact h
 
-theorem Ctor.ordinaryTeleAux_congr {ι : IndSig} {s : Fin ι.nsorts} {csig : CtorSig ι.nsorts}
-    {ctor₁ ctor₂ : Ctor ζ ι s csig} (count : Nat) (hcount : count ≤ csig.nfields)
-    (h : ∀ f : Fin csig.nfields, f.val < count → ctor₁.ordinary f = ctor₂.ordinary f) :
+theorem Ctor.ordinaryTeleAux_congr {ι : IndSig} {s : Fin ι.nsorts} {χ : CtorSig ι.nsorts}
+    {ctor₁ ctor₂ : Ctor ζ ι s χ} (count : Nat) (hcount : count ≤ χ.nfields)
+    (h : ∀ f : Fin χ.nfields, f.val < count → ctor₁.ordinary f = ctor₂.ordinary f) :
     ctor₁.ordinaryTeleAux count hcount = ctor₂.ordinaryTeleAux count hcount := by
   apply congrArg Ctx.ofEntries
   funext f
