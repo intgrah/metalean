@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Control
+public import Metalean.Control.Fin
 public import Metalean.Syntax.Ctx
 
 @[expose] public section

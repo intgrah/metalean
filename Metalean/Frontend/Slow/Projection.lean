@@ -9,7 +9,7 @@ public import Metalean.Frontend.Slow.Whnf
 public import Metalean.Frontend.Table
 public import Metalean.Syntax.Structure
 public import Metalean.Syntax.Expr.Zeta
-public import Metalean.Control
+public import Metalean.Control.Guard
 
 @[expose] public section
 

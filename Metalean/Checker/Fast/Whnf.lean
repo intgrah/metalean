@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Inductive
-public import Metalean.Control
+public import Metalean.Control.Guard
 public import Metalean.Syntax.Reduction
 import Metalean.Meta.IfRfl
 import Metalean.Meta.Judgement

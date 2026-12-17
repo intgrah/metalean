@@ -9,7 +9,8 @@ public import Metalean.Checker.Acceleration.LiteralTyping
 public import Metalean.Checker.Fast.Quot
 public import Metalean.Checker.Fast.Whnf
 public import Metalean.Typing.Inversion
-public import Metalean.Control
+public import Metalean.Control.Fin
+public import Metalean.Control.Guard
 public import Metalean.Export.Basic
 public import Metalean.Failure
 public import Metalean.Injectivity.Inversion
