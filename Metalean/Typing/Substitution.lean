@@ -9,7 +9,6 @@ public import Metalean.Typing.Defs
 public import Metalean.Syntax.Substitution
 public import Metalean.Syntax.Weakening
 import Metalean.Syntax.Structure.Projection
-import Metalean.Meta.InductionCases
 
 @[expose] public section
 
@@ -41,19 +40,38 @@ private theorem substOf
     E[Γ₁] ⊢ e₁ ≡ e₂ : t →
     E[Γ₂] ⊢ e₁.subst σ ≡ e₂.subst σ : t.subst σ := by
   intro h
-  induction_cases h generalizing m Γ₂ with c =>
+  induction h generalizing m Γ₂ with
     simp! -failIfUnchanged [Expr.inst_subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
       Fin.const_fin_one] at *
-    apply c <;> solve_by_elim [lift]
   | var _ ih =>
-    simp! at *
     cases image hσ _ with
     | typed d => exact d
     | renamed w hw htype =>
       simpa [hw, ← htype] using .var
         (by simpa [htype] using ih hσ)
+  | symm _ ih => exact .symm (ih hσ)
+  | trans _ _ ih₁ ih₂ => exact .trans (ih₁ hσ) (ih₂ hσ)
+  | sortDF => exact .sortDF
+  | constDF _ ih => exact .constDF (ih hσ)
+  | indDF _ _ ihp ihi => exact .indDF (fun p => ihp p hσ) (fun i => ihi i hσ)
+  | ctorDF _ _ _ _ _ _ ihp ihf ihr iht ihtr ihres =>
+    exact .ctorDF (fun p => ihp p hσ) (fun f => ihf f hσ) (fun f => ihr f hσ)
+      (fun f => iht f hσ) (fun f => ihtr f hσ) (ihres hσ)
+  | recrDF ha _ _ _ _ _ _ ihp ihm ihc ihi ihmaj ihres =>
+    exact .recrDF ha (fun p => ihp p hσ) (fun s => ihm s hσ)
+      (fun s c => ihc s c hσ) (fun i => ihi i hσ) (ihmaj hσ) (ihres hσ)
+  | appDF _ _ _ _ _ iht iht' ihf iha ihres =>
+    exact .appDF (iht hσ) (iht' (lift hσ)) (ihf hσ) (iha hσ) (ihres hσ)
+  | lamDF _ _ _ _ _ iht iht₁' iht₂' ihe₁ ihe₂ =>
+    exact .lamDF (iht hσ) (iht₁' (lift hσ)) (iht₂' (lift hσ))
+      (ihe₁ (lift hσ)) (ihe₂ (lift hσ))
+  | forallEDF _ _ _ iht iht₁' iht₂' =>
+    exact .forallEDF (iht hσ) (iht₁' (lift hσ)) (iht₂' (lift hσ))
+  | defeqDF _ _ iht ihe => exact .defeqDF (iht hσ) (ihe hσ)
+  | beta _ _ _ _ _ _ iht iht' ihe' ihe ihres ihinst =>
+    exact .beta (iht hσ) (iht' (lift hσ)) (ihe' (lift hσ)) (ihe hσ) (ihres hσ) (ihinst hσ)
+  | zeta _ _ _ _ iht ihv ihr ihinst => exact .zeta (iht hσ) (ihv hσ) (ihr hσ) (ihinst hσ)
   | @eta n Γ₁ l₁ l₂ e t t' _ _ _ _ _ iht iht' ihtwk ihewk ihe =>
-    simp! at *
     have hlift : ((fun w => σ.lift.lift (Ren.wkFrom n w)) :
         Subst ζ ℓ (n + 1) (m + 2)) = fun v => (σ.lift v).wkFrom m := by
       funext w
@@ -70,6 +88,21 @@ private theorem substOf
         simp! [Expr.wkFrom_subst σ.lift.lift] at dewk
         rwa [hlift, ← Expr.subst_wkFrom σ.lift] at dewk)
       (ihe hσ)
+  | etaStruct hs _ _ _ ihp ihmaj ihr =>
+    exact .etaStruct hs (fun p => ihp p hσ) (ihmaj hσ) (ihr hσ)
+  | proofIrrel _ _ _ ihp ih₁ ih₂ => exact .proofIrrel (ihp hσ) (ih₁ hσ) (ih₂ hσ)
+  | iota hl _ _ _ _ _ _ _ _ ihp ihm ihc ihf ihr iht ih₁ ih₂ =>
+    exact .iota hl (fun p => ihp p hσ) (fun s => ihm s hσ) (fun s c => ihc s c hσ)
+      (fun f => ihf f hσ) (fun f => ihr f hσ) (iht hσ) (ih₁ hσ) (ih₂ hσ)
+  | quotDF _ _ ihα ihr => exact .quotDF (ihα hσ) (ihr hσ)
+  | quotMkDF _ _ _ ihα ihr iha => exact .quotMkDF (ihα hσ) (ihr hσ) (iha hσ)
+  | quotLiftDF _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
+    exact .quotLiftDF (ihα hσ) (ihr hσ) (ihβ hσ) (ihf hσ) (ihh hσ) (iha hσ)
+  | quotIndDF _ _ _ _ _ _ ihα ihr ihβ ihf iha ihres =>
+    exact .quotIndDF (ihα hσ) (ihr hσ) (ihβ hσ) (ihf hσ) (iha hσ) (ihres hσ)
+  | quotIota _ _ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha ih₁ ih₂ =>
+    exact .quotIota (ihα hσ) (ihr hσ) (ihβ hσ) (ihf hσ) (ihh hσ) (iha hσ) (ih₁ hσ) (ih₂ hσ)
+  | delta _ _ iht ihv => exact .delta (iht hσ) (ihv hσ)
 
 theorem wkFrom {cut n : Nat} {e₁ e₂ t : Expr ζ ℓ n}
     (Γ₀ : Ctx ζ ℓ 0 cut) (Δ : Ctx ζ ℓ cut n) (t₁ : Expr ζ ℓ cut) :
