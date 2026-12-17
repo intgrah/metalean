@@ -45,53 +45,48 @@ partial def inferType {n : Nat} (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Except
     pure (.sort (.imax u v))
   | .letE _ v b => inferType Γ (b.inst v)
 
-section ProofProjection
+section Projection
 
 variable {ι : IndSig} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
 
 mutual
 
-partial def proofProjection (hs : ∀ t : Fin ι.nsorts, t = s)
-    (hc : ∀ d : Fin (ι.nctors s), d = c) (hi : IsEmpty (Fin (ι.nindices s)))
+partial def projectField (h : Frontend.Projectible ι s c)
     {n : Nat} (Γ : Ctx ζ ℓ 0 n) (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
-    (f : Fin (ι.ctors s c).nfields) (maj : Expr ζ ℓ n) : Except Failure (Expr ζ ℓ n) := do
+    (f : Fin ((ι.ctors s c).nfields + (ι.ctors s c).nrecFields)) (maj : Expr ζ ℓ n) :
+    Except Failure (Expr ζ ℓ n) := do
   let I := (E.get η).block
   let Δ := I.motiveTele η ls ps s
-  let type ← proofProjectionType hs hc hi (Γ ++ Δ) ls
+  let (type, u) ← projectFieldType h (Γ ++ Δ) ls
     (fun p => (ps p).wkN (ι.nindices s + 1)) f (.var (Fin.last (n + ι.nindices s)))
   let motive := Ctx.lam type Δ
   let ms : Fin ι.nsorts → Expr ζ ℓ n := fun _ => motive
-  let mins : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n := fun t d => by
-    have ht := hs t
-    subst t
-    have hd := hc d
-    subst d
-    exact Ctx.lam ((ι.ctors s c).caseOrdinary (n := n) f) (I.caseTele η ls ps ms s c)
-  pure (.recr η s ls .zero ps ms mins hi.elim maj)
+  let field := Fin.append ((ι.ctors s c).caseOrdinary (n := n)) (ι.ctors s c).caseRecursive f
+  let minor := Ctx.lam field (I.caseTele η ls ps ms s c)
+  pure (.recr η s ls u ps ms (fun _ _ => minor) h.no_indices.elim maj)
 
-partial def proofProjectionType (hs : ∀ t : Fin ι.nsorts, t = s)
-    (hc : ∀ d : Fin (ι.nctors s), d = c) (hi : IsEmpty (Fin (ι.nindices s)))
+partial def projectFieldType (h : Frontend.Projectible ι s c)
     {n : Nat} (Γ : Ctx ζ ℓ 0 n) (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
-    (f : Fin (ι.ctors s c).nfields) (maj : Expr ζ ℓ n) : Except Failure (Expr ζ ℓ n) := do
+    (f : Fin ((ι.ctors s c).nfields + (ι.ctors s c).nrecFields)) (maj : Expr ζ ℓ n) :
+    Except Failure (Expr ζ ℓ n × Level ℓ) := do
   let I := (E.get η).block
   let mut type := Ctx.pi .prop ((I.ctors s c).fieldTele η ls ps)
-  for j in [:f.val] do
+  for hj : j in [:f.val] do
     let ⟨.forallE _ body, _⟩ ← whnfCore E type | throw (.decline .unchecked)
     match rename? (fun v => if h : v.val < n then some ⟨v.val, h⟩ else none) body with
     | some rest => type := rest
     | none =>
-      let ⟨hj⟩ ← guardProofOr (j < (ι.ctors s c).nfields) (.decline .unchecked)
-      let projected ← proofProjection hs hc hi Γ ls ps ⟨j, hj⟩ maj
+      let projected ← projectField h Γ ls ps ⟨j, hj.upper.trans f.isLt⟩ maj
       type := body.inst projected
   let ⟨.forallE field _, _⟩ ← whnfCore E type | throw (.decline .unchecked)
   let fieldType ← inferType E Γ field
   let ⟨.sort l, _⟩ ← whnfCore E fieldType | throw (.decline .unchecked)
-  unless l = .zero do throw (.reject .propProjection)
-  pure field
+  unless I.LargeElim ∨ l = .zero do throw (.reject .propProjection)
+  pure (field, l)
 
 end
 
-end ProofProjection
+end Projection
 
 def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx : Nat)
     (e : Expr ζ ℓ n) : Except Failure (Expr ζ ℓ n) := do
@@ -101,15 +96,10 @@ def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx :
   unless η.position = pos ∧ s.val = sort do throw (.reject .shape)
   let ⟨hc⟩ ← guardProofOr (ι.nctors s = 1) (.reject .shape)
   let c : Fin (ι.nctors s) := ⟨0, by omega⟩
-  let ⟨hf⟩ ← guardProofOr (idx < (ι.ctors s c).nfields) (.reject .arity)
   if hs : (E.get η).block.IsStructure s c then
+    let ⟨hf⟩ ← guardProofOr (idx < (ι.ctors s c).nfields) (.reject .arity)
     return hs.projTerm η ls ps ⟨idx, hf⟩ e
-  let ⟨hs⟩ ← guardProofOr (∀ t : Fin ι.nsorts, t = s) (.reject .shape)
-  let ⟨hc⟩ ← guardProofOr (∀ d : Fin (ι.nctors s), d = c) (.reject .shape)
-  let ⟨hi⟩ ← guardProofOr (ι.nindices s = 0) (.reject .shape)
-  unless (ι.ctors s c).nrecFields = 0 do throw (.reject .shape)
-  have hindices : IsEmpty (Fin (ι.nindices s)) :=
-    ⟨fun i => Nat.not_lt_zero i.val (hi ▸ i.isLt)⟩
-  proofProjection E η s c hs hc hindices Γ ls ps ⟨idx, hf⟩ e
+  let (⟨h⟩, f) ← table.projection (ι := ι) name s c idx
+  projectField E η s c h Γ ls ps f e
 
 end Metalean.Checker.Slow

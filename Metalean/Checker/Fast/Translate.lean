@@ -144,24 +144,24 @@ def inferWhnf (G : FCtx) (e : FExpr) : CheckM F lps.length FExpr := do
   let ⟨t, _⟩ ← inferOnly F lps.length hints accel G e
   whnfOf F lps hints accel G t
 
-section ProofProjection
+section Projection
 
 variable (fI : FInductive) (fctor : FCtor) (pos s : Nat) (hs : s < fI.indices.size)
   (us : Array FLevel) (target : Fin fctor.recursive.size → Nat)
 
 mutual
 
-partial def proofProjection (n : Nat) (G : FCtx) (ps : Array FExpr) (f : Nat)
+partial def projectField (n : Nat) (G : FCtx) (ps : Array FExpr) (f : Nat)
     (maj : FExpr) : CheckM F lps.length FExpr := do
   let Δ := fI.motiveTele pos us ps n ⟨s, hs⟩
   let ni := fI.indices[s].size
-  let type ← proofProjectionType (n + ni + 1) (G ++ Δ) ps f (.fvar (n + ni))
+  let (type, u) ← projectFieldType (n + ni + 1) (G ++ Δ) ps f (.fvar (n + ni))
   let motive := FExpr.lamTele n Δ type
   let case := FExpr.lamTele n (fctor.caseTele pos us ps n target fun _ => motive) (.fvar (n + f))
-  pure (.recr pos s us .zero ps #[motive] #[case] #[] maj)
+  pure (.recr pos s us u ps #[motive] #[case] #[] maj)
 
-partial def proofProjectionType (n : Nat) (G : FCtx) (ps : Array FExpr) (f : Nat)
-    (maj : FExpr) : CheckM F lps.length FExpr := do
+partial def projectFieldType (n : Nat) (G : FCtx) (ps : Array FExpr) (f : Nat)
+    (maj : FExpr) : CheckM F lps.length (FExpr × FLevel) := do
   let mut type := FExpr.piTele n (fctor.ordinaryTys us ps n ++ fctor.recursiveTys pos us ps n target)
     (.sort .zero)
   for j in [:f] do
@@ -169,16 +169,17 @@ partial def proofProjectionType (n : Nat) (G : FCtx) (ps : Array FExpr) (f : Nat
     if body.data.looseBVarRange.toNat = 0 then type := body
     else
       unless j < fctor.ordinary.size do throw (.decline .unchecked)
-      let projected ← proofProjection n G ps j maj
+      let projected ← projectField n G ps j maj
       type := FExpr.instAt projected 0 body
   let .forallE field _ ← whnfOf F lps hints accel G type | throw (.decline .unchecked)
   let .sort l ← inferWhnf F lps hints accel G field | throw (.decline .unchecked)
-  unless ← liftExcept (l.isZero lps.length) do throw (.reject .propProjection)
-  pure field
+  unless fI.largeElim do
+    unless ← liftExcept (l.isZero lps.length) do throw (.reject .propProjection)
+  pure (field, l)
 
 end
 
-end ProofProjection
+end Projection
 
 abbrev Witnessed (F : FEnv) (ℓ n k : Nat) :=
   {e : FExpr // WFSpec F ℓ n k e}
@@ -326,9 +327,10 @@ def project (n k : Nat) (G : LocalScope) (name : Name) (idx : Nat)
     let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .shape)
     let ⟨hc₁⟩ ← guardProofOr (ι.nctors ⟨s, hs⟩ = 1) (.reject .shape)
     have hc : 0 < ι.nctors ⟨s, hs⟩ := by omega
-    let ⟨hf⟩ ← guardProofOr (idx < (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nfields) (.reject .arity)
     if hstruct : fI.isStructure s 0 then
+      let ⟨hf⟩ ← guardProofOr (idx < (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nfields) (.reject .arity)
       return ⟨.proj pos s idx e.val, WFSpec.proj hfe hs hc hstruct hf e.property⟩
+    let (_, f) ← table.projection (ι := ι) name ⟨s, hs⟩ ⟨0, hc⟩ idx
     let range := e.val.data.looseBVarRange.toNat
     if range ≠ 0 then
       let depth := if range < Data.maxRange then k - range else 0
@@ -340,11 +342,8 @@ def project (n k : Nat) (G : LocalScope) (name : Name) (idx : Nat)
     have hs' := Nat.lt_of_lt_of_eq hs fI.indicesSize.symm
     let fctor := fI.ctor ⟨s, hs⟩ ⟨0, hc⟩
     let target r := (fI.target ⟨s, hs⟩ ⟨0, hc⟩ r).val
-    unless ι.nsorts = 1 do throw (.reject .shape)
-    unless ι.nindices ⟨s, hs⟩ = 0 do throw (.reject .shape)
-    unless (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nrecFields = 0 do throw (.reject .shape)
     let proj ← liftCheck F lps
-      (proofProjection F lps hints accel fI fctor pos s hs' us target (n + k) types psOpen idx opened)
+      (projectField F lps hints accel fI fctor pos s hs' us target (n + k) types psOpen f.val opened)
     let closed ← closeMemo F lps n k proj
     let ⟨h⟩ ← liftWF F lps (FExpr.wfM F lps.length (n + k) k closed)
     return ⟨closed, h⟩
