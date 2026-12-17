@@ -144,24 +144,42 @@ def inferWhnf (G : FCtx) (e : FExpr) : CheckM F lps.length FExpr := do
   let ⟨t, _⟩ ← inferOnly F lps.length hints accel G e
   whnfOf F lps hints accel G t
 
+def projectionRec {ι : IndSig} (I : FBlock ι) (pos : Nat) (s : Fin ι.nsorts)
+    (us : Array FLevel) (u : FLevel) (ps : Array FExpr) (n f : Nat)
+    (motive maj : FExpr) : FExpr :=
+  let result := FExpr.app motive maj
+  let ms := fun t : Fin ι.nsorts =>
+    if t = s then motive else
+    let tele := I.motiveTele pos us ps n (t.cast I.indicesSize.symm)
+    FExpr.lamTele n tele (.forallE result result)
+  let mins := Array.ofFn fun i : Fin (Fin.sum ι.nctors) =>
+    let ⟨t, d⟩ := Fin.decodeSigma ι.nctors i
+    let target := I.target t d
+    let tele := (I.ctor t d).caseTele pos us ps n (fun r => (target r).val) (ms ∘ target)
+    let body := if t = s then FExpr.fvar (n + f) else .lam result (.bvar 0)
+    FExpr.lamTele n tele body
+  .recr pos s.val us u ps (Array.ofFn ms) mins #[] maj
+
 section Projection
 
-variable (fI : FInductive) (fctor : FCtor) (pos s : Nat) (hs : s < fI.indices.size)
-  (us : Array FLevel) (target : Fin fctor.recursive.size → Nat)
+variable {ι : IndSig} (fI : FBlock ι) (pos : Nat) (s : Fin ι.nsorts)
+  (c : Fin (ι.nctors s)) (us : Array FLevel)
 
 mutual
 
 partial def projectField (n : Nat) (G : FCtx) (ps : Array FExpr) (f : Nat)
     (maj : FExpr) : CheckM F lps.length FExpr := do
-  let Δ := fI.motiveTele pos us ps n ⟨s, hs⟩
-  let ni := fI.indices[s].size
+  let t := s.cast fI.indicesSize.symm
+  let Δ := fI.motiveTele pos us ps n t
+  let ni := fI.indices[t].size
   let (type, u) ← projectFieldType (n + ni + 1) (G ++ Δ) ps f (.fvar (n + ni))
   let motive := FExpr.lamTele n Δ type
-  let case := FExpr.lamTele n (fctor.caseTele pos us ps n target fun _ => motive) (.fvar (n + f))
-  pure (.recr pos s us u ps #[motive] #[case] #[] maj)
+  pure (projectionRec fI pos s us u ps n f motive maj)
 
 partial def projectFieldType (n : Nat) (G : FCtx) (ps : Array FExpr) (f : Nat)
     (maj : FExpr) : CheckM F lps.length (FExpr × FLevel) := do
+  let fctor := fI.ctor s c
+  let target r := (fI.target s c r).val
   let mut type := FExpr.piTele n (fctor.ordinaryTys us ps n ++ fctor.recursiveTys pos us ps n target)
     (.sort .zero)
   for j in [:f] do
@@ -339,11 +357,8 @@ def project (n k : Nat) (G : LocalScope) (name : Name) (idx : Nat)
     let .ind pos₂ s₂ us psOpen _ := r
       | throw (.reject .shape)
     unless pos₂ = pos ∧ s₂ = s do throw (.reject .shape)
-    have hs' := Nat.lt_of_lt_of_eq hs fI.indicesSize.symm
-    let fctor := fI.ctor ⟨s, hs⟩ ⟨0, hc⟩
-    let target r := (fI.target ⟨s, hs⟩ ⟨0, hc⟩ r).val
     let proj ← liftCheck F lps
-      (projectField F lps hints accel fI fctor pos s hs' us target (n + k) types psOpen f.val opened)
+      (projectField F lps hints accel fI pos ⟨s, hs⟩ ⟨0, hc⟩ us (n + k) types psOpen f.val opened)
     let closed ← closeMemo F lps n k proj
     let ⟨h⟩ ← liftWF F lps (FExpr.wfM F lps.length (n + k) k closed)
     return ⟨closed, h⟩

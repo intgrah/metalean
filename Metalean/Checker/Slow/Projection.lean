@@ -60,10 +60,20 @@ partial def projectField (h : Frontend.Projectible ι s c)
   let (type, u) ← projectFieldType h (Γ ++ Δ) ls
     (fun p => (ps p).wkN (ι.nindices s + 1)) f (.var (Fin.last (n + ι.nindices s)))
   let motive := Ctx.lam type Δ
-  let ms : Fin ι.nsorts → Expr ζ ℓ n := fun _ => motive
+  let result := Expr.app motive maj
+  let ms := fun t : Fin ι.nsorts =>
+    if t = s then motive else
+    let identityType := Expr.forallE result result.wk
+    Ctx.lam (identityType.wkN (ι.nindices t + 1)) (I.motiveTele η ls ps t)
   let field := Fin.append ((ι.ctors s c).caseOrdinary (n := n)) (ι.ctors s c).caseRecursive f
   let minor := Ctx.lam field (I.caseTele η ls ps ms s c)
-  pure (.recr η s ls u ps ms (fun _ _ => minor) h.no_indices.elim maj)
+  let mins := fun (t : Fin ι.nsorts) (d : Fin (ι.nctors t)) =>
+    if t = s then minor else
+    let csig := ι.ctors t d
+    let identity := Expr.lam result (.var (Fin.last n))
+    let body := ((identity.wkN csig.nfields).wkN csig.nrecFields).wkN csig.nrecFields
+    Ctx.lam body (I.caseTele η ls ps ms t d)
+  pure (.recr η s ls u ps ms mins h.no_indices.elim maj)
 
 partial def projectFieldType (h : Frontend.Projectible ι s c)
     {n : Nat} (Γ : Ctx ζ ℓ 0 n) (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
