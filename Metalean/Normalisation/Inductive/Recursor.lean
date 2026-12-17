@@ -28,7 +28,7 @@ variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {pre : Env.Prefix E�
 private theorem proofCase (hl : (E.get η).block.LargeElim)
     (hz : (E.get η).block.level{ls} = .zero) (c : Fin (ι.nctors s)) :
     (E.get η).block.IsStructure s c ∨
-    (E.get η).block.level = .zero ∧ SingletonCase (E := E) η (s := s) c := by
+    (E.get η).block.level = .zero ∧ SingletonCase E η c := by
   have h := hl.subsingleton (ls := ls) (ν := fun _ => 0) (by simp [hz])
   have hr : IsEmpty (Fin (ι.ctors s c).nrecFields) := by
     rw [h.no_recursive]
@@ -48,7 +48,7 @@ private theorem proofCase (hl : (E.get η).block.LargeElim)
 theorem proofCases (hl : (E.get η).block.LargeElim)
     (hz : (E.get η).block.level{ls} = .zero) (s : Fin ι.nsorts) :
     IsEmpty (Fin (ι.nctors s)) ∨ (∃ c, (E.get η).block.IsStructure s c) ∨
-    (E.get η).block.level = .zero ∧ ∃ c, SingletonCase (E := E) η (s := s) c := by
+    (E.get η).block.level = .zero ∧ ∃ c : Fin (ι.nctors s), SingletonCase E η c := by
   rcases isEmpty_or_nonempty (Fin (ι.nctors s)) with he | hc
   · exact .inl he
   have ⟨c⟩ := hc
@@ -252,7 +252,7 @@ theorem Computable.recrSingleton
     (w : ComputableSubst E ((E.get (η.map pre.sigs)).block.recrTele (η.map pre.sigs) s ls u) Γ
       (Inductive.recrSubst ps ms cs is a))
     (hz : (E.get (η.map pre.sigs)).block.level{ls} = .zero)
-    (h : SingletonCase (E := E) (η.map pre.sigs) (s := s) c) :
+    (h : SingletonCase E (η.map pre.sigs) c) :
     E[Γ] ⊩ .recr (η.map pre.sigs) s ls u ps ms cs is a :
       Inductive.motiveResult (ms s) is a := by
   have hI := (hE.entryWF (η.map pre.sigs)).block

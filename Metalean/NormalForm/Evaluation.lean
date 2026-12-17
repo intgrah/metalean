@@ -15,7 +15,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs}
 
-structure SingletonCase {ι : IndSig} {E : Env ζ} (η : Head ζ (.inductive ι))
+structure SingletonCase (E : Env ζ) {ι : IndSig} (η : Head ζ (.inductive ι))
     {s : Fin ι.nsorts} (c : Fin (ι.nctors s)) : Prop where
   unique : ∀ j, j = c
   fields : IsEmpty (Fin (ι.ctors s c).nfields)
@@ -86,7 +86,7 @@ judgement Step (E : Env ζ) {ℓ : Nat} :
     (E.get η).block.iotaRhs η ls u ps ms cs s c (fun f => h.projTerm η ls ps f a) h.recursive
 
   (E.get η).block.level{ls} = .zero
-  SingletonCase (E := E) η (s := s) c
+  SingletonCase E η c
   ∀ i, E[Γ] ⊢ is i ⇓ is' i : (E.get η).block.indexType ls s ps is i
   ∀ i, E[Γ] ⊢ js i ⇓ is' i : (E.get η).block.indexType ls s ps js i
   js = ((E.get η).block.ctors s c).targetIndex ls ps fs
@@ -156,7 +156,7 @@ judgement WHNE (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ .recr η s ls u ps ms cs is a whne
 
   (E.get η).block.level{ls} = .zero
-  SingletonCase (E := E) η (s := s) c
+  SingletonCase E η c
   ∀ i, E[Γ] ⊢ is i ⇓ is' i : (E.get η).block.indexType ls s ps is i
   ∀ i, E[Γ] ⊢ js i ⇓ js' i : (E.get η).block.indexType ls s ps js i
   js = ((E.get η).block.ctors s c).targetIndex ls ps fs

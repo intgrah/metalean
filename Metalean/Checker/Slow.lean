@@ -53,8 +53,8 @@ end
 
 variable {α : Type}
 
-scoped instance (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    Decidable (SingletonCase (E := E) η (s := s) c) :=
+scoped instance (η : Head ζ (.inductive ι)) {s : Fin ι.nsorts} (c : Fin (ι.nctors s)) :
+    Decidable (SingletonCase E η c) :=
   decidable_of_iff
     ((∀ j, j = c) ∧ (∀ _ : Fin (ι.ctors s c).nfields, False) ∧
       (∀ _ : Fin (ι.ctors s c).nrecFields, False) ∧ ¬(E.get η).block.IsStructure s c)
@@ -80,13 +80,14 @@ def proofRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
   select (D.IsStructure s)
     (fun c h => pure (some (D.iotaRhs η ls u ps ms cs s c
       (fun f => h.projTerm η ls ps f a) h.recursive)))
-    (select (SingletonCase (E := E) η (s := s)) (fun c h => do
+    (select (SingletonCase E η) (fun c h => do
       let js := (D.ctors s c).targetIndex ls ps h.fields.elim
       let xs ← indices Γ η s ls ps is
       let ys ← indices Γ η s ls ps js
       pure (if xs = ys then some (D.iotaRhs η ls u ps ms cs s c h.fields.elim h.recursive.elim)
         else none)) (pure none))
 
+variable (E) in
 def stuckRecr (a : Expr ζ ℓ n) : Option (Expr ζ ℓ n) :=
   let D := (E.get η).block
   select (D.IsStructure s) (fun c h =>
@@ -103,7 +104,7 @@ def dataRecr : Expr ζ ℓ n → FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
         exact pure (some ((E.get η).block.iotaRhs η ls u ps ms cs s c fs rs))
       else .invalid
     else .invalid
-  | a => pure (stuckRecr (E := E) η s ls u ps ms cs is a)
+  | a => pure (stuckRecr E η s ls u ps ms cs is a)
 
 def betaStep (a : Expr ζ ℓ n) : Expr ζ ℓ n → Option (Expr ζ ℓ n)
   | .lam _ b => some (b.inst a)
@@ -113,6 +114,7 @@ def quotIotaStep (f : Expr ζ ℓ n) : Expr ζ ℓ n → Option (Expr ζ ℓ n)
   | .quotMk _ _ _ _ b => some (.app f b)
   | _ => none
 
+variable (E) in
 def reduce : Expr ζ ℓ n → FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
   | .const (kind := .def) η ls => pure (some (E.get η).defValue{ls}.wkClosed)
   | .letE _ v b => pure (some (b.inst v))
@@ -210,7 +212,7 @@ end
 
 def body : Query E ℓ α → FreeM (Query E ℓ) α
   | .head Γ a => do
-    if let some b ← reduce Γ a then of (.head Γ b)
+    if let some b ← reduce E Γ a then of (.head Γ b)
     else pure a
   | .type Γ A => do
     let T ← of (.head Γ A)
@@ -234,7 +236,7 @@ variable {a b A T : Expr ζ ℓ n} {x : Form E ℓ n .normal} {z : Form E ℓ n 
 
 abbrev Runs {α : Type} (p : FreeM (Query E ℓ) α) (a : α) := Returns Query.body p a
 
-private theorem not_structure (h : SingletonCase (E := E) η (s := s) c) :
+private theorem not_structure (h : SingletonCase E η c) :
     ∀ j, ¬(E.get η).block.IsStructure s j := by
   intro j
   rw [h.unique j]
@@ -242,7 +244,7 @@ private theorem not_structure (h : SingletonCase (E := E) η (s := s) c) :
 
 private theorem dataRecr_ne (h : E[Γ] ⊢ a whne) :
     dataRecr (E := E) η s ls u ps ms cs is a =
-      pure (stuckRecr (E := E) η s ls u ps ms cs is a) := by
+      pure (stuckRecr E η s ls u ps ms cs is a) := by
   cases h <;> rfl
 
 private theorem readType_ne (h : E[Γ] ⊢ a whne)
@@ -285,9 +287,9 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     ∀ u, A = .sort u →
     ∃ b, (E[Γ] ⊢ a ↠ b : .sort u) ∧ Runs (of (.type Γ a)) ((x, u), b) := by
   apply Normalises.rec
-    (motive_1 := fun Γ a b _ => Runs (reduce (E := E) Γ a) (some b))
-    (motive_2 := fun Γ a _ => Runs (reduce (E := E) Γ a) none)
-    (motive_3 := fun Γ a _ => Runs (reduce (E := E) Γ a) none)
+    (motive_1 := fun Γ a b _ => Runs (reduce E Γ a) (some b))
+    (motive_2 := fun Γ a _ => Runs (reduce E Γ a) none)
+    (motive_3 := fun Γ a _ => Runs (reduce E Γ a) none)
     (motive_4 := fun Γ a b _ _ => Runs (E := E) (of (.head Γ a)) b)
     (motive_5 := fun Γ a x A _ => Runs (of (.term Γ a A)) x ∧
       ∀ u, A = .sort u →
@@ -645,26 +647,27 @@ def decideDefeq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e₁ e₂ t : Expr ζ ℓ n
       | .isFalse hn => .isFalse fun h => hn h.right
       | .isTrue h₂ => isDefEq hE hΓ t e₁ e₂ h₁ h₂
 
-variable {P : Level ℓ → Prop} [DecidablePred P]
-
-def checkField (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
+def checkField (P : Level ℓ → Prop) [DecidablePred P]
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
     DecidableExists fun u => P u ∧ E[Γ] ⊢ t : .sort u :=
   (checkIsType hE hΓ t).bind (fun {u} h => ⟨u, h.2⟩) fun u ht =>
     if hu : P u then .isTrue u ⟨hu, ht⟩
     else .isFalse fun ⟨_, hv, ht'⟩ => hu ((Defeq.uniqTy hE hΓ ht' ht).sort_inj hE hΓ ▸ hv)
 
-def checkTele (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {m : Nat} :
+def checkTele (P : Level ℓ → Prop) [DecidablePred P]
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {m : Nat} :
     (Δ : Ctx ζ ℓ n m) → Decidable (TeleWF E P Γ Δ)
   | .nil => .isTrue .nil
   | .snoc Δ t =>
-    match checkTele hE hΓ Δ with
+    match checkTele P hE hΓ Δ with
     | .isFalse hn => .isFalse fun h => hn (Tele.Forall.init h)
     | .isTrue hΔ =>
-      match (checkField (P := P) hE (hΔ.appendCtxWF hΓ) t).decidable with
+      match (checkField P hE (hΔ.appendCtxWF hΓ) t).decidable with
       | .isFalse hn => .isFalse fun h => hn (Tele.Forall.last h)
       | .isTrue ht => .isTrue (.snoc hΔ ht)
 
-def checkFields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {k : Nat}
+def checkFields (P : Level ℓ → Prop) [DecidablePred P]
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {k : Nat}
     (ts : (i : Fin k) → Expr ζ ℓ (n + i.val)) :
     DecidableExists fun us : Fin k → Level ℓ => ∀ i,
       P (us i) ∧ E[Γ ++ Ctx.ofEntries fun j : Fin i.val => ts (j.castLE i.isLt.le)] ⊢
@@ -672,10 +675,10 @@ def checkFields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {k : Nat}
   Fin.decideFamily fun i h =>
     have hΔ : TeleWF E P Γ (Ctx.ofEntries fun j : Fin i.val => ts (j.castLE i.isLt.le)) :=
       .ofEntries fun j => h (j.castLE i.isLt.le) j.isLt
-    checkField hE (hΔ.appendCtxWF hΓ) (ts i)
+    checkField P hE (hΔ.appendCtxWF hΓ) (ts i)
 
 def checkIdx (hE : EnvWF E) (I : Inductive ζ ι) {m : Nat}
-    {Δ : Ctx ζ ι.nlevels 0 m} (hΔ : E[Δ] ⊢ ok) (s : Fin ι.nsorts)
+    {Δ : Ctx ζ ι.nlevels 0 m} (hΔ : E[Δ] ⊢ ok) {s : Fin ι.nsorts}
     (ls : Fin ι.nlevels → Level ι.nlevels)
     (ps : Fin ι.nparams → Expr ζ ι.nlevels m)
     (is : Fin (ι.nindices s) → Expr ζ ι.nlevels m) :
@@ -690,10 +693,10 @@ def checkRecField (hE : EnvWF E) (I : Inductive ζ ι) {s : Fin ι.nsorts}
     (hΓo : E[I.params ++ ctor.ordinaryTele] ⊢ ok) (f : Fin csig.nrecFields) :
     Decidable (RecFieldWF E I (I.params ++ ctor.ordinaryTele) (ctor.recursive f)) :=
   let fd := ctor.recursive f
-  match checkTele (P := fun l => Level.imax l I.level ≤ I.level) hE hΓo fd.tele with
+  match checkTele (fun l => Level.imax l I.level ≤ I.level) hE hΓo fd.tele with
   | .isFalse hn => .isFalse fun h => hn h.tele
   | .isTrue htele =>
-    match checkIdx hE I (htele.appendCtxWF hΓo) (csig.recursiveTarget f) Level.param
+    match checkIdx hE I (htele.appendCtxWF hΓo) Level.param
         (fun p => .var ⟨p.val, p.isLt.trans_le
           ((Nat.le_add_right _ _).trans (Nat.le_add_right _ _))⟩) fd.indices with
     | .isFalse hn => .isFalse fun h => hn h.indices
@@ -709,25 +712,25 @@ def checkCtorDecl (hE : EnvWF E) (I : Inductive ζ ι)
   match @Nat.decidableForallFin _ _ (checkRecField hE I (I.ctors s c) hΓo) with
   | .isFalse hn => .isFalse fun h => hn h.recursive
   | .isTrue hrec =>
-    match checkIdx hE I hΓo s Level.param (fun p => .var ⟨p.val, p.isLt.trans_le (Nat.le_add_right _ _)⟩)
+    match checkIdx hE I hΓo Level.param (fun p => .var ⟨p.val, p.isLt.trans_le (Nat.le_add_right _ _)⟩)
         (I.ctors s c).targetIndices with
     | .isFalse hn => .isFalse fun h => hn h.targetIndices
     | .isTrue hidx => .isTrue ⟨hord, hrec, hidx⟩
 
 def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
     DecidableExists fun levels => EntryWF E (.inductive (pre.withLevels levels)) :=
-  match checkTele (P := fun _ => True) hE (Γ := .nil) .nil pre.params with
+  match checkTele (fun _ => True) hE (Γ := .nil) .nil pre.params with
   | .isFalse hn => .isFalse fun ⟨_, hwf⟩ => hn hwf.block.params
   | .isTrue hparams =>
     have hΓp : E[pre.params] ⊢ ok := by simpa using hparams.appendCtxWF .nil
     let ordinary := Fin.decideFamily fun s : Fin ι.nsorts => fun _ =>
       Fin.decideFamily fun c : Fin (ι.nctors s) => fun _ =>
-        checkFields (P := fun u => pre.level = .zero ∨ u ≤ pre.level) hE hΓp (pre.ctors s c).ordinary
+        checkFields (fun u => pre.level = .zero ∨ u ≤ pre.level) hE hΓp (pre.ctors s c).ordinary
     ordinary.bind (fun {levels} h => ⟨levels, fun s c f =>
       have hf := (h.block.ctors s c).ordinary f
       ⟨hf.levelOK, hf.typeExact⟩⟩) fun levels hord =>
     let I := pre.withLevels levels
-    match @Nat.decidableForallFin _ _ (fun s => checkTele (P := fun _ => True) hE hΓp (I.indices s)) with
+    match @Nat.decidableForallFin _ _ (fun s => checkTele (fun _ => True) hE hΓp (I.indices s)) with
     | .isFalse hn => .isFalse fun ⟨_, hwf⟩ => hn hwf.block.indices
     | .isTrue hindices =>
       match @Nat.decidableForallFin _ _ (fun s => @Nat.decidableForallFin _ _ fun c =>

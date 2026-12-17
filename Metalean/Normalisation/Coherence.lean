@@ -68,7 +68,7 @@ private theorem Stuck.mismatch {c : Fin (ι.nctors s)}
     {js : Fin (ι.nindices s) → Expr ζ ℓ n} {js' : Fin (ι.nindices s) → Form E ℓ n .normal}
     {ms : Fin ι.nsorts → Expr ζ ℓ n}
     {cs : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
-    (hE : EnvWF E) (hc : SingletonCase (E := E) η (s := s) c)
+    (hE : EnvWF E) (hc : SingletonCase E η c)
     (eq : js = ((E.get η).block.ctors s c).targetIndex ls ps fs)
     (hne : is' ≠ js')
     (hi : ∀ i, Read Γ (is i) ((E.get η).block.indexType ls s ps is i) (is' i))
