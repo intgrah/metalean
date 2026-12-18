@@ -41,12 +41,6 @@ instance instDecidable (I : Inductive ζ₁ ι) (s : Fin ι.nsorts) (c : Fin (ι
 
 variable {I : Inductive ζ₁ ι}
 
-theorem absent (hs : ∀ c, ¬I.IsStructure s c)
-    (t : Fin ι.nsorts) (c : Fin (ι.nctors t)) : ¬I.IsStructure t c := by
-  intro h
-  obtain rfl := h.sort_unique s
-  exact hs c h
-
 theorem map (h : I.IsStructure s c) (pre : Sigs.Prefix ζ₁ ζ₂) :
     (I.map pre).IsStructure s c where
   sort_unique := h.sort_unique

@@ -47,13 +47,6 @@ theorem field_zero (h : I.Subsingleton) {ls : Fin ι.nlevels → Level ℓ}
     ((I.ctors s c).ordinary f).level{ls} = .zero :=
   Level.ext fun ν => h.field_eval_zero (ls := ls) (ν := ν) (by simp [hz]) f
 
-theorem nctors_eq_one (h : I.Subsingleton) {s : Fin ι.nsorts} (c : Fin (ι.nctors s)) :
-    ι.nctors s = 1 := by
-  refine Nat.le_antisymm ?_ (Nat.zero_lt_of_lt c.isLt)
-  by_contra hlt
-  have h01 : (⟨0, by omega⟩ : Fin (ι.nctors s)) = ⟨1, by omega⟩ := h.unique s _ _
-  simp at h01
-
 end Subsingleton
 
 instance Subsingleton.instDecidable (I : Inductive ζ ι) : Decidable I.Subsingleton :=

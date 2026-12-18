@@ -136,11 +136,6 @@ open Field
 
 variable {Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfields)} {fd : Field ζ ι nfields}
 
-theorem FieldWF.type :
-    FieldWF E I Γ fd →
-    E[Γ] ⊢ fd.type typ
-  | ⟨htype, _⟩ => ⟨_, htype⟩
-
 theorem FieldWF.map (pre : Env.Prefix E E₂) :
     FieldWF E I Γ fd →
     FieldWF E₂ (I.map pre.sigs) (Γ.map pre.sigs) (fd.map pre.sigs) := by
@@ -1017,27 +1012,5 @@ theorem InductiveWF.iotaRhs_hasType {η : Head ζ (.inductive ι)} (hB : Inducti
 end
 
 end Recursor
-
-variable {ζ₁ ζ₂ : Sigs} {ι : IndSig}
-
-def Inductive.ctorTypeFn (I : Inductive ζ ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    Expr ζ ι.nlevels 0 :=
-  I.params.lam ((I.ctors s c).ordinaryTele.pi (.sort I.level))
-
-@[simp] theorem Inductive.ctorTypeFn_map (I : Inductive ζ₁ ι) (pre : Sigs.Prefix ζ₁ ζ₂)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    (I.ctorTypeFn s c).map pre = (I.map pre).ctorTypeFn s c := by
-  simp! [ctorTypeFn, map]
-  rfl
-
-theorem InductiveWF.ctorTypeFn {I : Inductive ζ ι} (hI : InductiveWF E I)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    ∃ u, E[(#t[] : Ctx ζ ι.nlevels 0 0)] ⊢ I.ctorTypeFn s c : I.params.pi (.sort u) :=
-  have hparams : E[I.params] ⊢ ok := by
-    simpa using hI.params.appendCtxWF .nil
-  have hfields :=
-    ((hI.ctors s c).ordinaryTeleAux _ le_rfl).appendCtxWF hparams
-  have ⟨u, ht⟩ := Ctx.pi_isType hfields (.sortDF (l := I.level))
-  ⟨u, Ctx.lam_congr (by simpa using hparams) (by simpa using ht)⟩
 
 end Metalean
