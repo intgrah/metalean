@@ -16,7 +16,7 @@ open FExpr
 /-- `Decidable.isFalse` or `Decidable.isTrue` -/
 @[fexpr_unfold]
 protected def FExpr.Decidable.ofBool (D : Decide.Consts) (v : Bool) (p h : FExpr) : FExpr :=
-  .ctor D.Decidable 0 v.toNat #[] #[p] #[h] #[]
+  .ctor D.Decidable 0 v.toNat #[] #[p] #[] #[h] #[]
 
 namespace Decide.Inductive
 
@@ -25,7 +25,7 @@ variable (F : FEnv) (hints : PArray Export.Hints)
 def decidableProof (d : FExpr) : EIO Failure FExpr := do
   let ⟨r, _⟩ ← (whnf F 0 hints {} #[] d).eval
   match r with
-  | .ctor _ _ _ _ _ #[q] _ => pure q
+  | .ctor _ _ _ _ _ _ #[q] _ => pure q
   | _ => throw .internal
 
 namespace Dite

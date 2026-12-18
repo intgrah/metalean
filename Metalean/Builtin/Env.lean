@@ -33,46 +33,52 @@ theorem Eq.wf : InductiveWF E Eq.block where
   params := .snoc
     (.snoc .nil ⟨_, trivial, .sortDF⟩)
     ⟨_, trivial, .var .sortDF⟩
+  inputs := nofun
   indices | ⟨0, _⟩ => .snoc .nil ⟨_, trivial, .var .sortDF⟩
   ctors | ⟨0, _⟩, ⟨0, _⟩ => {
-    ordinary f := Fin.elim0 f
-    recursive f := Fin.elim0 f
+    ordinary := nofun
+    recursive := nofun
+    levelOK := nofun
     targetIndices | ⟨0, _⟩ => .var (.var .sortDF)
   }
 
 namespace Iff
 
-@[reducible] def ctorSig : CtorSig 1 where
+@[reducible] def ctorSig : CtorSig where
   nfields := 2
   nrecFields := 0
-  recursiveArity := ![]
-  recursiveTarget := ![]
 
 @[reducible] def sig : IndSig where
   nlevels := 0
   nparams := 2
+  nnestables := 0
+  arity := nofun
   nsorts := 1
   nindices _ := 0
   nctors _ := 1
   ctors _ _ := ctorSig
+  fields _ _ := nofun
 
 /-- `Iff (a b : Prop) : Prop` -/
 @[reducible] def block : Inductive ζ sig where
   params := #t[.prop, .prop]
+  inputs := nofun
+  inputLevels := nofun
   indices _ := .nil
   level := .zero
   ctors _ _ := {
     ordinary
       | ⟨0, _⟩ => ⟨.forallE (.var ⟨0, by simp⟩) (.var ⟨1, by simp⟩), .zero⟩
       | ⟨1, _⟩ => ⟨.forallE (.var ⟨1, by simp⟩) (.var ⟨0, by simp⟩), .zero⟩
-    recursive f := Fin.elim0 f
-    targetIndices := ![]
+    recursive := nofun
+    targetIndices := nofun
   }
 
 @[simp] theorem block_map (pre : Sigs.Prefix ζ₁ ζ₂) :
     (@block ζ₁).map pre = @block ζ₂ := by
   dsimp [Inductive.map]
   congr
+  · exact Subsingleton.elim _ _
   funext s c
   refine Fin.cases ?_ (fun i => Fin.elim0 i) s
   refine Fin.cases ?_ (fun i => Fin.elim0 i) c
@@ -87,45 +93,49 @@ namespace Iff
   · exact Subsingleton.elim _ _
 
 variable (E) in
-theorem wf : InductiveWF E block :=
-  ⟨.snoc (.snoc .nil ⟨_, trivial, .sortDF⟩) ⟨_, trivial, .sortDF⟩,
-    fun _ => .nil,
-    fun _ _ => {
-      ordinary
-        | ⟨0, _⟩ => ⟨by typing, .inl rfl⟩
-        | ⟨1, _⟩ => ⟨by typing, .inl rfl⟩
-      recursive f := Fin.elim0 f
-      targetIndices i := Fin.elim0 i
-    }⟩
+theorem wf : InductiveWF E block where
+  params := .snoc (.snoc .nil ⟨_, trivial, .sortDF⟩) ⟨_, trivial, .sortDF⟩
+  inputs := nofun
+  indices _ := .nil
+  ctors _ _ := {
+    ordinary
+      | ⟨0, _⟩ => ⟨by typing, .inl rfl⟩
+      | ⟨1, _⟩ => ⟨by typing, .inl rfl⟩
+    recursive := nofun
+    levelOK := nofun
+    targetIndices := nofun
+  }
 
 end Iff
 
 namespace Nonempty
 
-@[reducible] def ctorSig : CtorSig 1 where
-  nfields := 1
-  nrecFields := 0
-  recursiveArity := ![]
-  recursiveTarget := ![]
+@[reducible] def ctorSig : CtorSig where
+  nfields := 0
+  nrecFields := 1
 
 @[reducible] def sig : IndSig where
   nlevels := 1
-  nparams := 1
+  nparams := 0
+  nnestables := 1
+  arity _ := 0
   nsorts := 1
   nindices _ := 0
   nctors _ := 1
   ctors _ _ := ctorSig
+  fields _ _ _ := .input 0
 
 /-- `Nonempty.{u} (α : Sort u) : Prop` -/
 @[reducible] def block : Inductive ζ sig where
-  params := #t[.sort (.param ⟨0, by decide⟩)]
+  params := .nil
+  inputs _ := .nil
+  inputLevels _ := .param 0
   indices _ := .nil
   level := .zero
-  ctors | ⟨0, _⟩, ⟨0, _⟩ => {
-    ordinary _ := ⟨.var ⟨0, by simp⟩,
-      .param ⟨0, by decide⟩⟩
-    recursive f := Fin.elim0 f
-    targetIndices := ![]
+  ctors _ _ := {
+    ordinary := nofun
+    recursive _ := .input ![]
+    targetIndices := nofun
   }
 
 @[simp] theorem block_map (pre : Sigs.Prefix ζ₁ ζ₂) :
@@ -136,19 +146,24 @@ namespace Nonempty
   refine Fin.cases ?_ (fun i => Fin.elim0 i) s
   refine Fin.cases ?_ (fun i => Fin.elim0 i) c
   dsimp [Ctor.map]
-  congr <;> exact Subsingleton.elim _ _
+  congr
+  · exact Subsingleton.elim _ _
+  · funext j
+    simp [RecField.map]
+    exact Subsingleton.elim _ _
+  · exact Subsingleton.elim _ _
 
 variable (E) in
-theorem wf : InductiveWF E block :=
-  ⟨.snoc .nil ⟨_, trivial, .sortDF⟩,
-    fun _ => .nil,
-    fun ⟨0, _⟩ ⟨0, _⟩ => {
-      ordinary
-        | ⟨0, _⟩ =>
-          ⟨.var .sortDF, .inl rfl⟩
-      recursive f := Fin.elim0 f
-      targetIndices i := Fin.elim0 i
-    }⟩
+theorem wf : InductiveWF E block where
+  params := .nil
+  inputs _ := .nil
+  indices _ := .nil
+  ctors _ _ := {
+    ordinary := nofun
+    recursive _ := .input nofun
+    levelOK _ := .inl rfl
+    targetIndices := nofun
+  }
 
 end Nonempty
 
@@ -178,15 +193,15 @@ recall propext : ∀ {a b : Prop}, Iff a b → @Eq.{1} Prop a b
 variable (ηeq ηiff) in
 def propextType : Expr ζ 0 0 :=
   .forallE .prop <| .forallE .prop <| .forallE
-      (.ind ηiff ⟨0, by decide⟩ ![] ![#0, #1] ![]) <|
-        .ind ηeq ⟨0, by decide⟩ (fun _ => .succ .zero) ![.prop, #0] ![#1]
+      (.ind ηiff 0 nofun ![#0, #1] nofun nofun) <|
+        Quot.eqApp ηeq .one .prop #0 #1
 
 recall Classical.choice : ∀ {α : Sort u}, Nonempty.{u} α → α
 
 variable (η) in
 def classicalChoiceType : Expr ζ 1 0 :=
   .forallE (.sort (.param 0)) <|
-    .forallE (.ind η ⟨0, by decide⟩ (fun _ => .param ⟨0, by decide⟩) ![#0] ![]) #0
+    .forallE (.ind η 0 (fun _ => .param 0) nofun (fun _ => .var 0) nofun) #0
 
 /-! ## Environment construction -/
 

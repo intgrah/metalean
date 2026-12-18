@@ -12,133 +12,210 @@ import Metalean.Meta.Judgement
 
 namespace Metalean.Normalisation
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level ℓ}
+variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
 
-abbrev Args (ζ : Sigs) (ℓ n p : Nat) := Subst ζ ℓ p n → Prop
+abbrev CandidateFamily (ζ : Sigs) (ℓ : Nat) :=
+  ∀ {n : Nat}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Candidates ζ ℓ n
 
-structure ConstructorDomains (D : Inductive ζ ι) (ls : Fin ι.nlevels → Level ℓ)
-    (m : Nat) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) where
-  ordinary : Args ζ ℓ m (ι.ctors s c).nfields
-  recursive (fs : Subst ζ ℓ (ι.ctors s c).nfields m) (hf : ordinary fs)
-    (r : Fin (ι.ctors s c).nrecFields) {p : Nat}
-    {Ξ : Ctx ζ ℓ (ι.nparams + (ι.ctors s c).nfields) (ι.nparams + (ι.ctors s c).nfields + p)}
-    (hΞ : Tele.Initial Ξ ((D.ctors s c).recursive r).tele{ls}) :
-    Args ζ ℓ m p
+variable {P : CandidateFamily ζ ℓ}
 
-theorem ConstructorDomains.ext {D : Inductive ζ ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    {W₁ W₂ : ConstructorDomains D ls m s c} (ho : W₁.ordinary = W₂.ordinary)
-    (hr : ∀ fs (hf₁ : W₁.ordinary fs) (hf₂ : W₂.ordinary fs) r {p : Nat}
-      {Ξ : Ctx ζ ℓ (ι.nparams + (ι.ctors s c).nfields) (ι.nparams + (ι.ctors s c).nfields + p)}
-      (hΞ : Tele.Initial Ξ ((D.ctors s c).recursive r).tele{ls}),
-      W₁.recursive fs hf₁ r hΞ = W₂.recursive fs hf₂ r hΞ) : W₁ = W₂ := by
-  cases W₁
-  cases W₂
-  cases ho
-  congr 1
-  funext fs hf r p Ξ hΞ
-  exact hr fs hf hf r hΞ
+def CandidateFamily.atType (P : CandidateFamily ζ ℓ) (E : Env ζ) (Γ : Ctx ζ ℓ 0 n)
+    (A : Expr ζ ℓ n) : Candidates ζ ℓ n :=
+  P Γ (typeName E Γ A)
 
-structure FieldDomains (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (D : Inductive ζ ι)
-    (ls : Fin ι.nlevels → Level ℓ) where
-  atExt {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : ConstructorDomains D ls m s c
+theorem CandidateFamily.conv (P : CandidateFamily ζ ℓ) {A B : Expr ζ ℓ n}
+    (he : E[Γ] ⊢ A ≡ B typ) : P.atType E Γ A = P.atType E Γ B := by
+  unfold atType
+  rw [typeName_eq he]
 
-variable {D : Inductive ζ ι} {σ : Subst ζ ℓ n m}
+inductive Atomic {E : Env ζ} {ℓ n : Nat} : Level ℓ → Form E ℓ n .normal → Prop where
+  | proof {x} : Atomic .zero x
+  | sort {u v} : Atomic u (.sort v)
+  | neutral {u z} : Atomic u (.ne z)
+  | quot {u η v α r} : Atomic u (.quot η v α r)
 
-def FieldDomains.map (hσ : Embedding E Γ Δ σ) (W : FieldDomains E Γ D ls) :
-    FieldDomains E Δ D ls :=
-  ⟨fun hτ => W.atExt (hσ.comp hτ)⟩
+mutual
 
-@[simp] theorem FieldDomains.map_map {p : Nat} {Θ : Ctx ζ ℓ 0 p} {τ : Subst ζ ℓ m p}
-    (hσ : Embedding E Γ Δ σ) (hτ : Embedding E Δ Θ τ) (W : FieldDomains E Γ D ls) :
-    (W.map hσ).map hτ = W.map (hσ.comp hτ) := by
-  simp only [FieldDomains.map, FieldDomains.mk.injEq]
-  funext k Ξ ρ hρ
-  congr 1
-  · exact (Subst.comp_assoc σ τ ρ).symm
-  · exact Subsingleton.helim (by rw [Subst.comp_assoc]) _ _
-
-variable {W : FieldDomains E Γ (E.get η).block ls}
-
-variable {s : Fin ι.nsorts} {a b : Expr ζ ℓ n} {ps : Fin ι.nparams → Form E ℓ n .normal}
-
-judgement Accessible (E : Env ζ) (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ) :
-    {n : Nat} → {Γ : Ctx ζ ℓ 0 n} → FieldDomains E Γ (E.get η).block ls →
-    (Fin ι.nparams → Form E ℓ n .normal) → Fin ι.nsorts → Expr ζ ℓ n → Prop where
+judgement Accessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
+    {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Head ζ (.inductive ι) →
+    Fin ι.nsorts → (Fin ι.nlevels → Level ℓ) →
+    (Fin ι.nparams → Form E ℓ n .normal) →
+    ((i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal) → Expr ζ ℓ n → Prop where
 
   E[Γ] ⊢ a ↠ a₀
-  E[Γ] ⊢ A ⇓ .ind η s ls ps is : .sort (E.get η).block.level{ls}
+  E[Γ] ⊢ A ⇓ .ind η s ls ps as is : .sort (E.get η).block.level{ls}
   E[Γ] ⊢ a₀ ⇓ₙₑ z : A
-  ──────────────────── neutral {n : Nat} {Γ : Ctx ζ ℓ 0 n} {W : FieldDomains E Γ (E.get η).block ls}
-    {ps s a a₀ A z is : _}
-  Accessible E η ls W ps s a
+  ──────────────────── neutral {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
+    {s ls ps as is a a₀ A z}
+  Accessible E P Γ η s ls ps as a
 
-  E[Γ] ⊢ a ↠ .ctor η s c ls qs fs rs
-  ∀ p, E[Γ] ⊢ qs p ⇓ ps p : (E.get η).block.paramType ls qs p
-  ∀ f, E[Γ] ⊢ fs f ⇓ fs' f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls qs fs f
-  ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : ((E.get η).block.ctors s c).recursiveFieldExpr η ls qs fs r
-  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ),
-    (W.atExt hσ s c).ordinary (Subst.comp fs σ)
-  ∀ r {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
-    (hf : (W.atExt hσ s c).ordinary (Subst.comp fs σ))
-    {p : Nat} {Ξ : Ctx ζ ℓ (ι.nparams + (ι.ctors s c).nfields) (ι.nparams + (ι.ctors s c).nfields + p)}
-    (hΞ : Tele.Initial Ξ (((E.get η).block.ctors s c).recursive r).tele{ls}) xs,
-    (W.atExt hσ s c).recursive _ hf r hΞ xs →
-    ∃ t, E[Δ] ⊢ ((rs r).subst σ).apps xs ↠ t
-  ∀ r {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
-    (hf : (W.atExt hσ s c).ordinary (Subst.comp fs σ)) xs,
-    (W.atExt hσ s c).recursive _ hf r .refl xs →
-    Accessible E η ls (W.map hσ) (fun p => (ps p).rename hσ.index)
-      ((ι.ctors s c).recursiveTarget r) (((rs r).subst σ).apps xs)
-  ──────────────────── ctor {n : Nat} {Γ : Ctx ζ ℓ 0 n} {W : FieldDomains E Γ (E.get η).block ls}
-    {ps s c a qs fs rs : _} {fs' : Fin (ι.ctors s c).nfields → Form E ℓ n .normal}
+  E[Γ] ⊢ a ↠ b.ctor s c fs rs
+  ∀ p, E[Γ] ⊢ b.params p ⇓ ps p : (E.get b.head).block.paramType b.levels b.params p
+  ∀ i, E[Γ ++ (E.get b.head).block.inputTele b.levels b.params i] ⊢ b.inputs i ⇓ as i :
+    .sort ((E.get b.head).block.inputLevels i){b.levels}
+  ∀ f, E[Γ] ⊢ fs f ⇓ fs' f :
+    ((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs f
+  ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : ((E.get b.head).block.ctors s c).recursiveFieldExpr b fs r
+  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → ∀ f,
+    P.atType E Δ ((((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs f).subst σ)
+      ((fs f).subst σ)
+  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → ∀ r,
+    FieldAccessible E P Δ ((((E.get b.head).block.ctors s c).recursiveFieldExpr b fs r).subst σ)
+      ((rs r).subst σ)
+  ──────────────────── ctor {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι}
+    {s c ps as a fs rs} {fs' : Fin (ι.ctors s c).nfields → Form E ℓ n .normal}
     {rs' : Fin (ι.ctors s c).nrecFields → Form E ℓ n .normal}
-  Accessible E η ls W ps s a
+  Accessible E P Γ b.head s b.levels ps as a
+
+judgement FieldAccessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
+    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
+
+  E[Γ] ⊢ A ≡ T typ
+  E[Γ] ⊢ T ⇓ x : .sort u
+  Atomic u x
+  P.atType E Γ A a
+  ──────────────────── atom {n : Nat} {Γ : Ctx ζ ℓ 0 n} {A T x u a}
+  FieldAccessible E P Γ A a
+
+  E[Γ] ⊢ A ≡ .forallE D B typ
+  E[Γ] ⊢ .forallE D B ⇓ .forallE d c : .sort u
+  u ≠ .zero
+  ∃ f₀, E[Γ] ⊢ f ↠ f₀
+  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → ∀ x,
+    P.atType E Δ (D.subst σ) x →
+    FieldAccessible E P Δ (B.subst (σ.extend x)) (.app (f.subst σ) x)
+  ──────────────────── pi {n : Nat} {Γ : Ctx ζ ℓ 0 n} {A D B d c u f}
+  FieldAccessible E P Γ A f
+
+  E[Γ] ⊢ A ≡ T typ
+  E[Γ] ⊢ T ⇓ .ind η s ls ps as is : .sort (E.get η).block.level{ls}
+  (E.get η).block.level{ls} ≠ .zero
+  Accessible E P Γ η s ls ps as a
+  ──────────────────── ind {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
+    {A T s ls ps as is a}
+  FieldAccessible E P Γ A a
+
+end
+
+variable {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level ℓ}
+  {s : Fin ι.nsorts} {a b A B : Expr ζ ℓ n} {ps : Fin ι.nparams → Form E ℓ n .normal}
+  {as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal} {σ : Subst ζ ℓ n m}
+
+theorem FieldAccessible.conv (he : E[Γ] ⊢ A ≡ B typ) (ha : FieldAccessible E P Γ A a) :
+    FieldAccessible E P Γ B a := by
+  cases ha with
+  | atom ht hn hx hp => exact .atom (he.symm.trans ht) hn hx (P.conv he ▸ hp)
+  | pi ht hn hu hh h => exact .pi (he.symm.trans ht) hn hu hh h
+  | ind ht hn hu h => exact .ind (he.symm.trans ht) hn hu h
+
+theorem FieldAccessible.atom_iff {u : Level ℓ} {x : Form E ℓ n .normal}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ A ⇓ x : .sort u) (hx : Atomic u x) :
+    FieldAccessible E P Γ A a ↔ P.atType E Γ A a := by
+  constructor
+  · intro ha
+    cases ha with
+    | atom _ _ _ hp => exact hp
+    | pi he hn hu _ _ =>
+      have e := ht.eq_of_defeq hE hΓ (he.sortEq hE hΓ ht.typed) hn
+      subst x
+      cases hx
+      exact (hu (he.level_eq hE hΓ ht.typed hn.typed).symm).elim
+    | ind he hn hu _ =>
+      have e := ht.eq_of_defeq hE hΓ (he.sortEq hE hΓ ht.typed) hn
+      subst x
+      cases hx
+      exact (hu (he.level_eq hE hΓ ht.typed hn.typed).symm).elim
+  · exact fun hp => .atom (.ofDefEq ht.typed) ht hx hp
+
+theorem FieldAccessible.ind_iff {is : Fin (ι.nindices s) → Form E ℓ n .normal}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : (E.get η).block.level{ls} ≠ .zero)
+    (ht : E[Γ] ⊢ A ⇓ .ind η s ls ps as is : .sort (E.get η).block.level{ls}) :
+    FieldAccessible E P Γ A a ↔ Accessible E P Γ η s ls ps as a := by
+  constructor
+  · intro ha
+    cases ha with
+    | atom he hn hx _ =>
+      have e := hn.eq_of_defeq hE hΓ (he.symm.sortEq hE hΓ hn.typed) ht
+      cases e
+      cases hx
+      exact (hu (he.level_eq hE hΓ ht.typed hn.typed)).elim
+    | pi he hn _ _ _ =>
+      have e := ht.eq_of_defeq hE hΓ (he.sortEq hE hΓ ht.typed) hn
+      cases e
+    | ind he hn _ ha =>
+      have e := ht.eq_of_defeq hE hΓ (he.sortEq hE hΓ ht.typed) hn
+      cases e
+      exact ha
+  · exact fun ha => .ind (.ofDefEq ht.typed) ht hu ha
+
+theorem FieldAccessible.pi_iff {u : Level ℓ} {D : Expr ζ ℓ n} {T : Expr ζ ℓ (n + 1)}
+    {d : Form E ℓ n .normal} {c : Form E ℓ (n + 1) .normal}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
+    (ht : E[Γ] ⊢ .forallE D T ⇓ .forallE d c : .sort u)
+    (hp : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → ∀ x,
+      P.atType E Δ (D.subst σ) x → E[Δ] ⊢ x : D.subst σ) :
+    FieldAccessible E P Γ (.forallE D T) a ↔
+      (∃ f, E[Γ] ⊢ a ↠ f) ∧
+      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → ∀ x,
+      P.atType E Δ (D.subst σ) x →
+      FieldAccessible E P Δ (T.subst (σ.extend x)) (.app (a.subst σ) x) := by
+  constructor
+  · intro ha
+    cases ha with
+    | atom he hn hx _ =>
+      have e := hn.eq_of_defeq hE hΓ (he.symm.sortEq hE hΓ hn.typed) ht
+      cases e
+      cases hx
+      exact (hu (he.level_eq hE hΓ ht.typed hn.typed)).elim
+    | pi he _ _ hh ha =>
+      have ⟨hd, hb, _⟩ := he.forallE_inj hE hΓ
+      exact ⟨hh, fun hσ x hx => by
+        have hd' := hd.substitution hσ.typed
+        have hb' := hb.substitution (SubstEq.extend (hp hσ x hx) hσ.typed)
+        exact (ha hσ x (P.conv hd' ▸ hx)).conv hb'.symm⟩
+    | ind he hn _ _ =>
+      have e := ht.eq_of_defeq hE hΓ (he.sortEq hE hΓ ht.typed) hn
+      cases e
+  · intro ⟨hh, ha⟩
+    exact .pi (.ofDefEq ht.typed) ht hu hh ha
 
 namespace Accessible
 
-theorem head (h : Accessible E η ls W ps s a) : ∃ b, E[Γ] ⊢ a ↠ b := by
+theorem head (h : Accessible E P Γ η s ls ps as a) : ∃ b, E[Γ] ⊢ a ↠ b := by
   cases h with
   | neutral hh | ctor hh => exact ⟨_, hh⟩
 
-theorem map (hσ : Embedding E Γ Δ σ) (ha : Accessible E η ls W ps s a) :
-    Accessible E η ls (W.map hσ) (fun p => (ps p).rename hσ.index) s (a.subst σ) := by
+theorem map (hσ : Embedding E Γ Δ σ) (ha : Accessible E P Γ η s ls ps as a) :
+    Accessible E P Δ η s ls (fun p => (ps p).rename hσ.index)
+      (fun i => (as i).rename (Ren.liftN hσ.index _)) (a.subst σ) := by
   cases ha with
   | neutral h ht hn => exact .neutral (h.map hσ) (ht.map hσ) (hn.map hσ)
-  | @ctor _ _ _ _ _ c _ qs fs rs fs' rs' h hp hf hr hw hh hc =>
-    refine .ctor (qs := Subst.comp qs σ) (fs := Subst.comp fs σ) (rs := Subst.comp rs σ)
+  | @ctor _ _ _ b _ _ _ _ _ fs rs fs' rs' h hp hi hf hr ho hc =>
+    exact .ctor (b := b.subst σ) (fs := fs.comp σ) (rs := rs.comp σ)
       (fs' := fun f => (fs' f).rename hσ.index) (rs' := fun r => (rs' r).rename hσ.index)
-      (h.map hσ) (fun p => ?_) (fun f => ?_) (fun r => ?_) (fun hτ => ?_) ?_ ?_
-    · simpa [Subst.comp] using (hp p).map hσ
-    · simpa [Subst.comp] using (hf f).map hσ
-    · simpa [Subst.comp] using (hr r).map hσ
-    · rw [Subst.comp_assoc]
-      exact hw (hσ.comp hτ)
-    · intro r k Θ τ hτ
-      rw [Subst.comp_assoc]
-      intro hw p Ξ hΞ xs hx
-      simpa [Subst.comp] using hh r (hσ.comp hτ) hw hΞ xs hx
-    intro r k Θ τ hτ
-    rw [Subst.comp_assoc]
-    intro hw xs hx
-    simpa [Subst.comp] using hc r (hσ.comp hτ) hw xs hx
+      (h.map hσ)
+      (fun p => by simpa [IndArgs.subst, Subst.comp] using (hp p).map hσ)
+      (fun i => by simpa [IndArgs.subst, Subst.comp] using (hi i).map_liftN hσ)
+      (fun f => by simpa [IndArgs.subst, Subst.comp] using (hf f).map hσ)
+      (fun r => by simpa [IndArgs.subst, Subst.comp] using (hr r).map hσ)
+      (fun hτ f => by simpa [IndArgs.subst, Subst.comp, Subst.comp_assoc] using ho (hσ.comp hτ) f)
+      (fun hτ r => by simpa [IndArgs.subst, Subst.comp, Subst.comp_assoc] using hc (hσ.comp hτ) r)
 
-theorem expand {A : Expr ζ ℓ n} (hs : E[Γ] ⊢ a ↝ b) (he : E[Γ] ⊢ a ≡ b : A)
-    (ha : Accessible E η ls W ps s b) : Accessible E η ls W ps s a := by
+theorem expand (hs : E[Γ] ⊢ a ↝ b) (he : E[Γ] ⊢ a ≡ b : A)
+    (ha : Accessible E P Γ η s ls ps as b) : Accessible E P Γ η s ls ps as a := by
   cases ha with
   | neutral h ht hn => exact .neutral (.step hs he h) ht hn
-  | ctor h hp hf hr ho hh hc => exact .ctor (.step hs he h) hp hf hr ho hh hc
+  | ctor h hp hi hf hr ho hc => exact .ctor (.step hs he h) hp hi hf hr ho hc
 
-theorem heads (hb : E[Γ] ⊢ a ↠ b) (ha : Accessible E η ls W ps s a) :
-    Accessible E η ls W ps s b := by
+theorem heads (hb : E[Γ] ⊢ a ↠ b) (ha : Accessible E P Γ η s ls ps as a) :
+    Accessible E P Γ η s ls ps as b := by
   cases ha with
   | neutral h ht hn =>
     obtain rfl := hb.unique h
     exact .neutral hb.target ht hn
-  | ctor h hp hf hr ho hh hc =>
+  | ctor h hp hi hf hr ho hc =>
     cases hb.unique h
-    exact .ctor hb.target hp hf hr ho hh hc
+    exact .ctor hb.target hp hi hf hr ho hc
 
 end Accessible
 

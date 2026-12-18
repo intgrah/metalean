@@ -37,16 +37,18 @@ def evaluate (r : Evaluation ζ ℓ n) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ 
   | .const η ls =>
     let A := (E.get η).constType{ls}
     project E Γ (name E Γ A.wkClosed (.const η ls)) (r 0 A Fin.elim0 ⊥, constant r η ls (E.get η))
-  | .ind η s ls ps is =>
-    inductiveCode E Γ η s ls (fun p => (ps p).subst σ) (fun i => (is i).subst σ)
-      r (fun p => r _ (ps p) σ ρ)
-  | .ctor η s c ls ps fs gs =>
-    constructorValue E Γ η s ls (fun p => (ps p).subst σ) c (fun i => (fs i).subst σ)
-      (fun i => (gs i).subst σ) (fun i => r _ (fs i) σ ρ) (fun i => r _ (gs i) σ ρ)
-  | .recr η s ls l ps ms mins is maj =>
-    let τ := Inductive.recrSubst ps ms mins is maj
-    recursor E Γ η s ls l (τ.comp σ) r (fun v => r _ (τ v) σ ρ)
-      ((Expr.recr η s ls l ps ms mins is maj).subst σ)
+  | .ind η s ls ps as is =>
+    let b : IndArgs ζ ℓ m _ := ⟨η, ls, ps, as⟩
+    inductiveCode E Γ (b.subst σ) s (Subst.comp is σ) r (fun p => r _ (ps p) σ ρ)
+      (fun c j => r _ (fieldFamily E b s c j) σ ρ)
+  | .ctor η s c ls ps as fs gs =>
+    let b : IndArgs ζ ℓ m _ := ⟨η, ls, ps, as⟩
+    constructorValue E Γ (b.subst σ) s c (Subst.comp fs σ) (Subst.comp gs σ)
+      (fun i => r _ (fs i) σ ρ) (fun i => r _ (gs i) σ ρ)
+  | .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a =>
+    let F : Eliminator ζ ℓ m _ := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
+    recursor E Γ s (fun c => r _ (caseBody E F s c) σ ρ) (F.subst σ) (Subst.comp is σ)
+      (a.subst σ) (r _ (Inductive.motiveResult (ms s) is a) σ ρ) (r _ a σ ρ)
   | .quot η u α p => pack (.quot η u (name E Γ (.sort u) (α.subst σ))
     (name E Γ (Quot.relType (α.subst σ)) (p.subst σ)))
   | .quotMk _ _ α _ a => pack (.quotMk (name E Γ (α.subst σ) (a.subst σ)) (r _ a σ ρ))
@@ -77,10 +79,9 @@ def evaluate (r : Evaluation ζ ℓ n) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ 
     {ρ : X → Val ζ ℓ n m} (e : Expr ζ ℓ m) (hr : ωScottContinuous r) (hρ : ωScottContinuous ρ) :
     ωScottContinuous fun x => evaluate E Γ (r x) σ (ρ x) e := by
   cases e with
-  | ind => fun_prop [evaluate, inductiveCode]
-  | ctor =>
-    simp only [evaluate, constructorValue]
-    split <;> fun_prop
+  | recr _ _ _ _ _ _ _ _ b =>
+    cases b
+    fun_prop [evaluate]
   | _ => fun_prop [evaluate]
 
 def evalStep : Evaluation ζ ℓ n →𝒄 Evaluation ζ ℓ n :=

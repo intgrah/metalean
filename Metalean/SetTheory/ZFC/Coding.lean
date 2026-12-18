@@ -39,6 +39,9 @@ def numeral : Nat → ZFSet
   | 0 => ∅
   | n + 1 => {numeral n}
 
+@[simp] theorem numeral_zero : numeral 0 = ∅ := by
+  rw [numeral]
+
 theorem numeral_succ_ne_empty (n : Nat) : numeral (n + 1) ≠ ∅ := fun h =>
   notMem_empty (numeral n) (h ▸ mem_singleton.mpr rfl)
 

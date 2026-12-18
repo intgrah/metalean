@@ -32,7 +32,7 @@ variable (C : Decide.Structure.Consts)
 @[fexpr_unfold] protected def Bool.Reflects := op₂ C.«Bool.Reflects»
 
 @[fexpr_unfold] protected def Decidable.intro (p b r : FExpr) : FExpr :=
-  .ctor C.Decidable 0 0 #[] #[p] #[b, r] #[]
+  .ctor C.Decidable 0 0 #[] #[p] #[] #[b, r] #[]
 
 @[fexpr_unfold] protected def Decidable.reflects_decide := op₂ C.«Decidable.reflects_decide»
 

@@ -35,10 +35,12 @@ def subject? (j : Expr) : Option Expr := do
 def context : TacticM Context := do
   let stx ← `(tactic| simp [Metalean.Level.imax_zero, Metalean.Expr.prop,
     Metalean.Quot.relType, Metalean.Quot.motiveType, Metalean.Expr.wk,
-    Metalean.Expr.inst, Metalean.Expr.subst, -Metalean.Expr.rename_rename,
+    Metalean.Expr.inst, -Metalean.Expr.rename_rename,
     Metalean.Ctor.ordinaryFieldExpr, Metalean.Ctor.fieldType,
     Metalean.Ctor.recursiveFieldExpr, Metalean.RecField.instantiatedType,
-    Metalean.RecField.instantiatedTelescope, Matrix.empty_eq, Fin.const_fin_one,
+    ↓Metalean.RecField.inst_eq, Metalean.RecField.instL, Metalean.RecField.subst,
+    Metalean.RecField.type, Metalean.IndArgs.ind,
+    Matrix.empty_eq, Fin.const_fin_one,
     Metalean.Inductive.paramType, Metalean.Inductive.indexType, Metalean.Ctx.proj])
   let s ← mkSimpContext stx false
   let some wk ← getUnfoldEqnFor? ``Metalean.Expr.wk (nonRec := true)
@@ -134,8 +136,27 @@ def fieldTypes (fields types : MVarId) : MetaM Unit := do
     throwError "typing needs field type congruence for{indentExpr (← types.getType)}"
   types.assign h
 
+def inductiveArgs (e : Expr) : MetaM Expr := do
+  let e ← whnf e
+  let_expr Metalean.Expr.ind _ _ _ _ η _ ls ps as _ := e
+    | let_expr Metalean.Expr.ctor _ _ _ _ η _ _ ls ps as _ _ := e
+        | let_expr Metalean.Expr.recr _ _ _ _ η _ ls ps as vs preds sections b _ _ := e
+            | throwError "expected an inductive expression, got {e}"
+          let_expr Metalean.BlockElim.mk _ _ _ _ u ms mins qs := (← whnf b)
+            | throwError "expected a block eliminator, got {b}"
+          let a ← mkAppM ``Metalean.IndArgs.mk #[η, ls, ps, as]
+          return ← mkAppM ``Metalean.Eliminator.mk #[a, vs, preds, sections, u, ms, mins, qs]
+      return ← mkAppM ``Metalean.IndArgs.mk #[η, ls, ps, as]
+  mkAppM ``Metalean.IndArgs.mk #[η, ls, ps, as]
+
 def premises (r : Name) (lhs rhs : Expr) (g : MVarId) : MetaM (List MVarId) := do
   let cfg : ApplyConfig := { newGoals := .nonDependentOnly }
+  if r == ``Defeq.indDF || r == ``Defeq.ctorDF || r == ``Defeq.recrDF then
+    let_expr Defeq _ env _ _ ctx _ _ _ := (← g.getType)
+      | throwError "expected a typing judgment"
+    let h ← mkAppOptM r #[none, some env, none, none, some ctx, none,
+      some (← inductiveArgs lhs), some (← inductiveArgs rhs)]
+    return ← g.apply h cfg
   if r == ``Defeq.zeta then
     if ← isDefEq lhs rhs then
       let [body] ← g.applyConst ``Defeq.left cfg
@@ -146,6 +167,9 @@ def premises (r : Name) (lhs rhs : Expr) (g : MVarId) : MetaM (List MVarId) := d
 partial def check (ctx : Context) (g : MVarId) : MetaM Unit := g.withContext do
   let target := (← instantiateMVars (← g.getType)).consumeMData
   if ← g.assumptionCore then return
+  if target.isAppOf ``Metalean.ChoiceEq then
+    return ← (← g.constructor).forM (check ctx)
+  if target.isAppOf ``Eq then return ← g.refl
   if target.isForall then
     let_expr Fin n := (← whnf target.bindingDomain!)
       | throwError "typing expected a finite family{indentExpr target}"
@@ -202,8 +226,11 @@ partial def check (ctx : Context) (g : MVarId) : MetaM Unit := g.withContext do
     check ctx ha
     check (← ctx.snoc ha) hb
     hi.assign (← mkAppM ``Defeq.inst_congr #[mkMVar hb, mkMVar hx])
-  | (``Defeq.ctorDF, [hp, hf, hr, hft, hrt, hi]) =>
+  | (``Defeq.ctorDF, [hη, hl, hp, has, hf, hr, hft, hrt, hi]) =>
+    check ctx hη
+    check ctx hl
     check ctx hp
+    check ctx has
     check ctx hf
     check ctx hr
     fieldTypes hf hft

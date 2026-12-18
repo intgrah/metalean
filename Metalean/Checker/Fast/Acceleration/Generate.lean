@@ -52,7 +52,7 @@ def literalNode (fn : Name) (p : Term) (vars : Array Term) (pattern : Bool)
   let some op := e.getAppFn.constName? | throwError "unsupported literal expression: {e}"
   let args ← e.getAppArgs.mapM visit
   if let .ctorInfo info ← getConstInfo op then
-    return ← `(FExpr.ctor $p 0 $(quote info.cidx) #[] #[] #[] #[$args,*])
+    return ← `(FExpr.ctor $p 0 $(quote info.cidx) #[] #[] #[] #[] #[$args,*])
   let pos ← if op == fn then `(pos) else `(($(mkIdent (.mkSimple op.getString!))).pos)
   `(FExpr.appList (.const $pos #[]) [$args,*])
 
@@ -142,7 +142,7 @@ partial def visit (fn : Name) (vars : Array Node) (ty : Name) (expr : Lean.Expr)
     if let .ctorInfo info ← getConstInfo op then
       let fields := (s.inputs.zip as).filterMap fun (n, a) => if n == ty then none else some a
       let recFields := (s.inputs.zip as).filterMap fun (n, a) => if n == ty then some a else none
-      return ← `(FExpr.ctor ($c).pos 0 $(quote info.cidx) #[] #[] #[$fields,*] #[$recFields,*])
+      return ← `(FExpr.ctor ($c).pos 0 $(quote info.cidx) #[] #[] #[] #[$fields,*] #[$recFields,*])
     let p ← if op == fn then `(pos) else `(($dep).pos)
     `(FExpr.appList (.const $p #[]) [$as,*])
   let raw ← build (args.map (·.raw))

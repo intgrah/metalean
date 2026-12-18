@@ -41,16 +41,19 @@ def get? (a : PArray α) (i : Nat) : Option α :=
   else if i / chunkSize = a.chunks.size then a.tail[i % chunkSize]?
   else none
 
+private def shareChunk (xs : Array α) : {ys : Array α // ys = xs} :=
+  ShareCommon.shareCommon' ⟨xs, rfl⟩
+
 def push (x : α) : PArray α → PArray α
   | ⟨chunks, tail, hc, ht⟩ =>
     if h : tail.size + 1 = chunkSize then
-      { chunks := chunks.push (tail.push x)
+      { chunks := chunks.push (shareChunk (tail.push x)).val
         tail := #[]
         chunks_size := by
           intro c hc'
           rcases Array.mem_push.mp hc' with hc' | rfl
           · exact hc c hc'
-          · simpa using h
+          · simpa [(shareChunk (tail.push x)).property] using h
         tail_size := by simp [chunkSize] }
     else
       { chunks
@@ -126,7 +129,7 @@ theorem getElem?_push (a : PArray α) (x : α) (i : Nat) :
     have hC : chunkSize = 256 := rfl
     have hdm := Nat.div_add_mod i 256
     have hml := Nat.mod_lt i (show 256 > 0 by decide)
-    simp only [push, get?, size, hC] at ht ⊢
+    simp only [push, (shareChunk (tail.push x)).property, get?, size, hC] at ht ⊢
     generalize i / 256 = q at *
     generalize i % 256 = r at *
     subst hdm
@@ -167,7 +170,7 @@ theorem push_inj {a b : PArray α} {x y : α} (h : a.push x = b.push y) : a = b 
   | mk chunks tail hc ht =>
   cases b with
   | mk chunks' tail' hc' ht' =>
-    simp only [push] at h
+    simp only [push, (shareChunk (tail.push x)).property, (shareChunk (tail'.push y)).property] at h
     split at h <;> split at h
     · have ⟨h₁, h₂⟩ := PArray.mk.inj h
       have ⟨h₃, h₄⟩ := Array.push_eq_push.mp h₁

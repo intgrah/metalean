@@ -36,39 +36,72 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
     {η : Head ζ (.const kind k)} {ls t}
   E[Γ] ⊢ᵍ .const η ls : t
 
-  E[Γ] ⊢ t ≡ .sort (E.get η).block.level{ls} typ
-  ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
-  ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps₁ is₁ i
+  E[Γ] ⊢ t ≡ .sort (E.get a₁.head).block.level{a₁.levels} typ
+  a₁.head = a₂.head
+  a₁.levels = a₂.levels
+  ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p : (E.get a₁.head).block.paramType a₁.levels a₁.params p
+  ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢ a₁.inputs i ≡ a₂.inputs i :
+    .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
+  ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
+    (E.get a₁.head).block.indexType a₁.levels s a₁.params is₁ i
   ──────────────────── ind {n} {Γ : Ctx ζ ℓ 0 n} {ι}
-    {η : Head ζ (.inductive ι)} {s ls ps₁ ps₂ is₁ is₂ t}
-  E[Γ] ⊢ᵍ .ind η s ls ps₂ is₂ : t
+    {a₁ a₂ : IndArgs ζ ℓ n ι} {s is₁ is₂ t}
+  E[Γ] ⊢ᵍ a₂.ind s is₂ : t
 
-  E[Γ] ⊢ t ≡ .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) typ
-  ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
-  ∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fds₁ f
+  E[Γ] ⊢ t ≡ a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁) typ
+  a₁.head = a₂.head
+  a₁.levels = a₂.levels
+  ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p : (E.get a₁.head).block.paramType a₁.levels a₁.params p
+  ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢ a₁.inputs i ≡ a₂.inputs i :
+    .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
+  ∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
+    ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f
   ∀ f, E[Γ] ⊢ recFds₁ f ≡ recFds₂ f :
-    ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps₁ fds₁ f
-  E[Γ] ⊢ .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) ≡
-    .ind η s ls ps₂ (((E.get η).block.ctors s c).targetIndex ls ps₂ fds₂) :
-      .sort (E.get η).block.level{ls}
-  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s c ls ps₁ ps₂ fds₁ fds₂} {recFds₁ : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
-    {recFds₂ t}
-  E[Γ] ⊢ᵍ .ctor η s c ls ps₂ fds₂ recFds₂ : t
+    ((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fds₁ f
+  ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f ≡
+    ((E.get a₂.head).block.ctors s c).ordinaryFieldExpr a₂.levels a₂.params fds₂ f :
+      .sort (fieldLevels f)
+  ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fds₁ f ≡
+    ((E.get a₂.head).block.ctors s c).recursiveFieldExpr a₂ fds₂ f : .sort (recFieldLevels f)
+  E[Γ] ⊢ a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁) ≡
+    a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fds₂) :
+      .sort (E.get a₁.head).block.level{a₁.levels}
+  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {a₁ a₂ : IndArgs ζ ℓ n ι} {s c fds₁ fds₂}
+    {recFds₁ : Subst ζ ℓ (ι.ctors s c).nrecFields n} {recFds₂ t}
+    {fieldLevels : Fin (ι.ctors s c).nfields → Level ℓ}
+    {recFieldLevels : Fin (ι.ctors s c).nrecFields → Level ℓ}
+  E[Γ] ⊢ᵍ a₂.ctor s c fds₂ recFds₂ : t
 
-  E[Γ] ⊢ t ≡ Inductive.motiveResult (ms₁ s) is₁ maj₁ typ
-  (E.get η).block.RecAllowed l
-  ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
-  ∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s : (E.get η).block.motiveType η ls ps₁ l s
-  ∀ s c, E[Γ] ⊢ mins₁ s c ≡ mins₂ s c : (E.get η).block.caseFnType η ls ps₁ ms₁ s c
-  ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps₁ is₁ i
-  E[Γ] ⊢ maj₁ ≡ maj₂ : .ind η s ls ps₁ is₁
-  E[Γ] ⊢ Inductive.motiveResult (ms₁ s) is₁ maj₁ ≡
-    Inductive.motiveResult (ms₂ s) is₂ maj₂ : .sort l
-  ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls l ps₁ ps₂ ms₁ ms₂} {mins₁ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-    {mins₂ is₁ is₂ maj₁ maj₂ t}
-  E[Γ] ⊢ᵍ .recr η s ls l ps₂ ms₂ mins₂ is₂ maj₂ : t
+  E[Γ] ⊢ t ≡ Inductive.motiveResult (F₁.motive s) is₁ maj₁ typ
+  F₁.args.head = F₂.args.head
+  F₁.args.levels = F₂.args.levels
+  ∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
+    (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p
+  ∀ i, E[Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i] ⊢
+    F₁.args.inputs i ≡ F₂.args.inputs i : .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}
+  F₁.predLevels = F₂.predLevels
+  ∀ i, E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
+      (F₁.args.inputs i)] ⊢ F₁.predicates i ≡ F₂.predicates i : .sort (F₁.predLevels i)
+  ∀ i, E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
+      (F₁.args.inputs i)] ⊢ F₁.sections i ≡ F₂.sections i : F₁.predicates i
+  F₁.level = F₂.level
+  (E.get F₁.args.head).block.RecAllowed E F₁.level
+  ∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E
+  ∀ s c, E[Γ] ⊢ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c
+  ∀ s c j, ChoiceEq E
+    (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
+    (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
+    (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+    (F₁.choices s c j) (F₂.choices s c j)
+  ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
+    (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i
+  E[Γ] ⊢ maj₁ ≡ maj₂ : F₁.args.ind s is₁
+  E[Γ] ⊢ Inductive.motiveResult (F₁.motive s) is₁ maj₁ ≡
+    Inductive.motiveResult (F₂.motive s) is₂ maj₂ : .sort F₁.level
+  ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {F₁ F₂ : Eliminator ζ ℓ n ι} {s is₁ is₂ maj₁ maj₂ t}
+  E[Γ] ⊢ᵍ F₂.apply s is₂ maj₂ : t
 
   E[Γ] ⊢ t ≡ .sort (.max .one l) typ
   E[Γ] ⊢ α : .sort l
@@ -143,22 +176,28 @@ private theorem generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
     E[Γ] ⊢ r ≡ t typ →
     E[Γ] ⊢ᵍ e₁ : r ∧ E[Γ] ⊢ᵍ e₂ : r := by
   intro h
-  induction h with
+  induction h using Defeq.rec
+    (motive_2 := fun {_} _ {_} _ _ {_} _ _ _ _ _ => True) with
   | var => exact fun ht => ⟨.var ht, .var ht⟩
   | sortDF => exact fun ht => ⟨.sort ht, .sort ht⟩
   | constDF => exact fun ht => ⟨.const ht, .const ht⟩
   | symm _ ih => exact fun ht => (ih ht).symm
   | trans _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₁ ht).1, (ih₂ ht).2⟩
   | defeqDF he _ _ ih => exact fun ht => ih (ht.trans (.ofDefEq he.symm))
-  | indDF hp hi => exact fun ht =>
-    ⟨.ind ht (fun p => (hp p).left) (fun i => (hi i).left), .ind ht hp hi⟩
-  | ctorDF hp hf hr _ _ hres => exact fun ht =>
-    ⟨.ctor ht (fun p => (hp p).left) (fun f => (hf f).left) (fun f => (hr f).left) hres.left,
-      .ctor ht hp hf hr hres⟩
-  | recrDF ha hp hm hc hi hj hres => exact fun ht =>
-    ⟨.recr ht ha (fun p => (hp p).left) (fun s => (hm s).left)
-      (fun s c => (hc s c).left) (fun i => (hi i).left) hj.left hres.left,
-      .recr ht ha hp hm hc hi hj hres⟩
+  | indDF hη hl hp ha hi => exact fun ht =>
+    ⟨.ind ht rfl rfl (fun p => (hp p).left) (fun i => (ha i).left) (fun i => (hi i).left),
+      .ind ht hη hl hp ha hi⟩
+  | ctorDF hη hl hp ha hf hr htf htr hres => exact fun ht =>
+    ⟨.ctor ht rfl rfl (fun p => (hp p).left) (fun i => (ha i).left)
+        (fun f => (hf f).left) (fun f => (hr f).left)
+        (fun f => (htf f).left) (fun f => (htr f).left) hres.left,
+      .ctor ht hη hl hp ha hf hr htf htr hres⟩
+  | recrDF hη hl hp ha hv hP hh hu hr hm hc hq hi hj hres => exact fun ht =>
+    ⟨.recr ht rfl rfl (fun p => (hp p).left) (fun i => (ha i).left) rfl
+        (fun i => (hP i).left) (fun i => (hh i).left) rfl hr
+        (fun s => (hm s).left) (fun s c => (hc s c).left) (fun s c j => (hq s c j).left)
+        (fun i => (hi i).left) hj.left hres.left,
+      .recr ht hη hl hp ha hv hP hh hu hr hm hc hq hi hj hres⟩
   | appDF _ _ hf ha hres _ _ ih =>
     have ⟨gi, gj⟩ := ih (IsType.typeEq hf.regular)
     exact fun ht => ⟨.app ht hf.left ha.left gi,
@@ -186,9 +225,9 @@ private theorem generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
     have ge := Generation.app (IsType.typeEq he.regular) hf hv (ihf (IsType.typeEq hf.regular)).1
     rw [Expr.inst_wkFrom_last] at he ge
     exact fun ht => ⟨.lam ht ⟨_, hd⟩ he ge, (ih ht).1⟩
-  | etaStruct _ _ _ _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₂ ht).1, (ih₁ ht).1⟩
+  | etaStruct _ _ _ _ _ _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₂ ht).1, (ih₁ ht).1⟩
   | proofIrrel _ _ _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₁ ht).1, (ih₂ ht).1⟩
-  | iota _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₁ ht).1, (ih₂ ht).1⟩
+  | iota _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₁ ht).1, (ih₂ ht).1⟩
   | quotDF hα hr => exact fun ht =>
     ⟨.quot ht hα.left hr.left, .quot ht hα.right (.defeqDF (Quot.relType_congr hα) hr.right)⟩
   | quotMkDF hα hr ha => exact fun ht =>
@@ -199,6 +238,7 @@ private theorem generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
     ⟨.quotInd ht hα.left hr.left hβ.left hf.left ha.left hres.left, .quotInd ht hα hr hβ hf ha hres⟩
   | quotIota _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₁ ht).1, (ih₂ ht).1⟩
   | delta _ _ _ ih => exact fun ht => ⟨.const ht, (ih ht).1⟩
+  | _ => trivial
 
 theorem generation :
     E[Γ] ⊢ e : t →
@@ -243,37 +283,41 @@ theorem const_inv {kind nlevels}
 
 section Inductive
 
-variable {ι : IndSig} {η : Head ζ (.inductive ι)}
+variable {ι : IndSig} {a₂ : IndArgs ζ ℓ n ι}
+  {F₂ : Eliminator ζ ℓ n ι}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {ls : Fin ι.nlevels → Level ℓ}
-  {ps₂ : Fin ι.nparams → Expr ζ ℓ n}
-  {is₂ : Fin (ι.nindices s) → Expr ζ ℓ n}
-  {fds₂ : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-  {recFds₂ : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
-  {ms₂ : Fin ι.nsorts → Expr ζ ℓ n}
-  {mins₂ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
+  {is₂ : Subst ζ ℓ (ι.nindices s) n}
+  {fds₂ : Subst ζ ℓ (ι.ctors s c).nfields n}
+  {recFds₂ : Subst ζ ℓ (ι.ctors s c).nrecFields n}
   {maj₂ : Expr ζ ℓ n}
 
 theorem ind_result :
-    E[Γ] ⊢ .ind η s ls ps₂ is₂ : t →
-    E[Γ] ⊢ t ≡ .sort (E.get η).block.level{ls} typ := by
-  intro h
-  cases h.generation with
-  | ind ht => exact ht
+    E[Γ] ⊢ a₂.ind s is₂ : t →
+    E[Γ] ⊢ t ≡ .sort (E.get a₂.head).block.level{a₂.levels} typ := by
+  cases a₂ with
+  | mk =>
+    intro h
+    cases h.generation with
+    | ind ht hη hl => simpa [← hη, ← hl] using ht
 
 theorem ctor_result :
-    E[Γ] ⊢ .ctor η s c ls ps₂ fds₂ recFds₂ : t →
-    E[Γ] ⊢ t ≡ .ind η s ls ps₂ (((E.get η).block.ctors s c).targetIndex ls ps₂ fds₂) typ := by
-  intro h
-  cases h.generation with
-  | ctor ht _ _ _ hres => exact ht.trans (.ofDefEq hres)
+    E[Γ] ⊢ a₂.ctor s c fds₂ recFds₂ : t →
+    E[Γ] ⊢ t ≡ a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fds₂) typ := by
+  cases a₂ with
+  | mk =>
+    intro h
+    cases h.generation with
+    | ctor ht _ _ _ _ _ _ _ _ hres => exact ht.trans (.ofDefEq hres)
 
 theorem recr_result :
-    E[Γ] ⊢ .recr η s ls l ps₂ ms₂ mins₂ is₂ maj₂ : t →
-    E[Γ] ⊢ t ≡ Inductive.motiveResult (ms₂ s) is₂ maj₂ typ := by
-  intro h
-  cases h.generation with
-  | recr ht _ _ _ _ _ _ hres => exact ht.trans (.ofDefEq hres)
+    E[Γ] ⊢ F₂.apply s is₂ maj₂ : t →
+    E[Γ] ⊢ t ≡ Inductive.motiveResult (F₂.motive s) is₂ maj₂ typ := by
+  cases F₂ with
+  | mk a =>
+    cases a
+    intro h
+    cases h.generation with
+    | recr ht _ _ _ _ _ _ _ _ _ _ _ _ _ _ hres => exact ht.trans (.ofDefEq hres)
 
 end Inductive
 

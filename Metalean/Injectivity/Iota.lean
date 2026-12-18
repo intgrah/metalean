@@ -6,177 +6,127 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Erased
-import Metalean.Typing.Structure
+public import Metalean.Injectivity.Case
+public import Metalean.Injectivity.Computation
+import Metalean.Syntax.Substitution
+import Metalean.Typing.Env
 
 @[expose] public noncomputable section
 
 namespace Metalean
 
-open IndSig
+open Inductive
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {ls : Fin ι.nlevels → Level ℓ} {l : Level ℓ}
+  {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
+  {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {a : IndArgs ζ ℓ m ι}
+  {fs : Subst ζ ℓ (ι.ctors s c).nfields m} {gs : Subst ζ ℓ (ι.ctors s c).nrecFields m}
+  {ts : Subst ζ ℓ (ι.ctors s c).nfields n} {us : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+  {F : Eliminator ζ ℓ m ι}
 
-theorem eliminate_case (hE : EnvWF E)
-    {ps : Fin ι.nparams → Expr ζ ℓ n} {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-    {gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
-    {xs : Val ζ ℓ n (ι.ctors s c).nfields} {ys : Val ζ ℓ n (ι.ctors s c).nrecFields}
-    {β : Args ζ ℓ n s} {y : Val ζ ℓ n (ι.recrEnd s)} {d : V ζ ℓ n}
-    (ha : E[Δ] ⊢ .ctor η s c ls ps fs gs :
-      .ind η s ls ps (((E.get η).block.ctors s c).targetIndex ls ps fs))
-    (q : indName E Δ η s ls ps (((E.get η).block.ctors s c).targetIndex ls ps fs) =
-      .ind η s ls (fun i => β (RecrBinder.param i).resolve) (fun i => β (RecrBinder.index i).resolve))
-    (x : y RecrBinder.major.resolve = constructorValue E Δ η s ls ps c fs gs xs ys)
-    (hs : (E.get η).block.level{ls} = .zero → (E.get η).block.Subsingleton ∧ xs = ⊥)
-    (k : ∀ ts us,
-      (∀ i, E[Δ] ⊢ fs i ≡ ts i : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i) →
-      (∀ i, E[Δ] ⊢ gs i ≡ us i : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs i) →
-      runCase E η s ls l β (fun _ => eval E Δ) y ⟨c, ts, us⟩ xs ys = d) :
-    eliminate E Δ η s ls l β (fun _ => eval E Δ) y = d := by
-  have ⟨hp, hf, hg⟩ := ha.ctor_typed hE
-  dsimp only [eliminate]
-  split
-  · rename_i hl
-    rw [x, constructorValue, ite_eq_left hl, unpack_pack, dataCase]
-    simpa [runAt] using k _ _ (fun i => eq_name (hf i)) (fun i => eq_name (hg i))
-  · rename_i hl
-    simp at hl
-    have ⟨h, hx⟩ := hs hl
-    have he : ∃ b, Matches E Δ η s ls β b := ⟨⟨c, fs, gs⟩, ps, ha, q⟩
-    rw [dite_eq_left he]
-    generalize eb : he.choose = b
-    have hb := he.choose_spec
-    rw [eb] at hb
-    have ⟨c', ts, us⟩ := b
-    obtain rfl := h.unique s c c'
-    have ⟨ps', ht, eq⟩ := hb
-    have ⟨f, g⟩ := erased_fields hE h hl ha ht (q.trans eq.symm)
-    have hy : ys = ⊥ := by
+theorem TeleJudgment.approximates_lam {k : Nat} {Ξ : Ctx ζ ℓ m (m + k)}
+    {b : Expr ζ ℓ (m + k)} (h : TeleJudgment E Δ Γ Ξ)
+    (hb : Approximates E Δ (fun _ => eval E Δ) (Γ ++ Ξ) b b) :
+    Approximates E Δ (fun _ => eval E Δ) Γ (Ξ.lam b) (Ξ.lam b) := by
+  induction Ξ using Tele.addInduction with
+  | nil => exact hb
+  | snoc k Ξ A ih =>
+    have .snoc h ⟨_, hA⟩ := h
+    exact ih h (.lambda (le_of_eq (OmegaCompletePartialOrder.ContinuousHom.leastFix_eq (evalStep E Δ)))
+      le_rfl hA hb)
+
+variable (hE : EnvWF E) (j : Block E Δ (E.get F.args.head).block)
+    (hF : EliminatorJudgment E Δ (fun _ => eval E Δ) Γ F F)
+    (hf : ∀ f, Judgment E Δ Γ (fs f) (fs f)
+      (((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f))
+    (hg : ∀ j, Judgment E Δ Γ (gs j) (gs j)
+      (((E.get F.args.head).block.ctors s c).recursiveFieldExpr F.args fs j))
+
+include hE j hF hf hg
+
+theorem apps_caseBody
+    (w : Admissible E Δ Γ σ ρ)
+    (ef : ∀ f, E[Δ] ⊢ (fs f).subst σ ≡ ts f :
+      ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels (F.args.params.comp σ) (fs.comp σ) f)
+    (eg : ∀ j, E[Δ] ⊢ (gs j).subst σ ≡ us j :
+      ((E.get F.args.head).block.ctors s c).recursiveFieldExpr (F.args.subst σ) (fs.comp σ) j) :
+    apps (apps (eval E Δ (caseBody E F s c) σ ρ) ts (fun i => eval E Δ (fs i) σ ρ))
+      us (fun i => eval E Δ (gs i) σ ρ) = eval E Δ (F.iotaRhs E s c fs gs) σ ρ := by
+  let χ := ι.ctors s c
+  let C := (E.get F.args.head).block.ctors s c
+  let Ξ := C.ordinaryFieldTele F.args.levels F.args.params
+  let Φ := C.recursiveFieldTele (F.args.subst (Subst.wkN χ.nfields)) (Expr.boundVars m χ.nfields 0)
+  let G := F.subst ((Subst.wkN χ.nfields).comp (Subst.wkN χ.nrecFields))
+  let b := G.iotaRhs E s c χ.fieldOrdinary χ.fieldRecursive
+  let ψ : Subst ζ ℓ (m + χ.nfields + χ.nrecFields) m := Fin.append (Fin.append Subst.id fs) gs
+  have ⟨hΞ, hΦ⟩ := j.fieldTele hE w.source hF.params hF.inputs s c
+  have ⟨v, u⟩ := Related.fields w hf hg ef eg hΞ hΦ
+  have hstep : (fun _ => eval E Δ) ≤ evalStep E Δ (fun _ => eval E Δ) :=
+    le_of_eq (OmegaCompletePartialOrder.ContinuousHom.leastFix_eq (evalStep E Δ))
+  have hb := PreservesElimination.caseRhs (preservesElimination hE Δ) hstep le_rfl hE w.source j hF s c
+  rw [Ctor.fieldTele, ← Tele.append_assoc] at hb
+  have e : caseBody E F s c = Ξ.lam (Φ.lam b) := by
+    simp [caseBody, Ξ, Φ, b, G, C, χ, Ctor.fieldTele, Ctx.lam, Tele.foldr_append]
+  rw [e, hΞ.apps_lam (hΦ.approximates_lam hb).agrees v, hΦ.apps_lam hb.agrees u.right, ← hb.agrees u]
+  have hψ : b.subst ψ = F.iotaRhs E s c fs gs := by
+    have hfs : Subst.comp (χ.fieldOrdinary (n := m)) ψ = fs := by
       funext i
-      exact False.elim (by simpa [h.no_recursive] using i.isLt)
-    rw [← hx, ← hy]
-    exact k ts us f g
+      simp [Subst.comp, ψ, CtorSig.fieldOrdinary, Expr.boundVars, χ]
+    have hgs : Subst.comp (χ.fieldRecursive (n := m)) ψ = gs := by
+      funext i
+      simp [Subst.comp, ψ, CtorSig.fieldRecursive, Expr.boundVars, χ]
+    simp only [b, Eliminator.iotaRhs_subst, hfs, hgs]
+    simp [G, ψ, χ, Subst.comp_assoc]
+  rw [← hψ, eval_subst]
+  simp [b, G, χ, ψ, Fin.append_comp _ _ (fun e => eval E Δ e σ ρ)]
 
-variable {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
-  {ps : Fin ι.nparams → Expr ζ ℓ m} {ms : Fin ι.nsorts → Expr ζ ℓ m}
-  {cs : (i : Fin ι.nsorts) → Fin (ι.nctors i) → Expr ζ ℓ m}
-  {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ m}
-  {gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ m}
-
-theorem runCase_subst (is : Fin (ι.nindices s) → Expr ζ ℓ m) (a : Expr ζ ℓ m) :
-    let ψ := Inductive.recrSubst ps ms cs is a
-    runCase E η s ls l (ψ.comp σ) (fun _ => eval E Δ) (fun i => eval E Δ (ψ i) σ ρ)
-      ⟨c, fun i => (fs i).subst σ, fun i => (gs i).subst σ⟩
-      (fun i => eval E Δ (fs i) σ ρ) (fun i => eval E Δ (gs i) σ ρ) =
-      eval E Δ ((E.get η).block.iotaRhs η ls l ps ms cs s c fs gs) σ ρ := by
-  let ψ := Inductive.recrSubst ps ms cs is a
-  have e := eval_subst E Δ (caseBody E η s ls l c) (Fin.append (Fin.append ψ fs) gs) σ ρ
-  rw [Fin.append_comp _ _ (fun t => eval E Δ t σ ρ), Fin.append_comp _ _ (fun t => eval E Δ t σ ρ)] at e
-  simp only [caseBody, Inductive.iotaRhs_subst, CtorSig.fieldOrdinary, CtorSig.fieldRecursive,
-    Expr.wkN_subst_append, Expr.subst, Fin.append_right, ψ, RecrBinder.resolve,
-    Inductive.recrSubst_param, Inductive.recrSubst_motive, Inductive.recrSubst_case,
-    Subst.append_comp, Fin.append_comp] at e
-  exact e.symm
-
-variable (hE : EnvWF E) (j : Block E Δ (E.get η).block)
-    (hal : (E.get η).block.LargeElim)
-    (hp : ∀ i, Judgment E Δ Γ (ps i) (ps i) ((E.get η).block.paramType ls ps i))
-    (hm : ∀ i, Judgment E Δ Γ (ms i) (ms i) ((E.get η).block.motiveType η ls ps l i))
-    (hc : ∀ i k, Judgment E Δ Γ (cs i k) (cs i k) ((E.get η).block.caseFnType η ls ps ms i k))
-    (hf : ∀ i, Judgment E Δ Γ (fs i) (fs i)
-      (((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i))
-    (hg : ∀ i, Judgment E Δ Γ (gs i) (gs i)
-      (((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs i))
-
-include hE j hal hp hm hc hf
-
-theorem iota_eliminate (w : Admissible E Δ Γ σ ρ)
-    (ha : E[Γ] ⊢ (E.get η).block.iotaLhs η ls l ps ms cs s c fs gs :
-      (E.get η).block.iotaType η ls ps ms s c fs gs) :
-    let ψ := Inductive.recrSubst ps ms cs (((E.get η).block.ctors s c).targetIndex ls ps fs)
-      (.ctor η s c ls ps fs gs)
-    eliminate E Δ η s ls l (canonical E Δ η s ls l (ψ.comp σ)) (fun _ => eval E Δ)
-      (fun i => eval E Δ (ψ i) σ ρ) =
-      eval E Δ ((E.get η).block.iotaRhs η ls l ps ms cs s c fs gs) σ ρ := by
-  let C := (E.get η).block.ctors s c
-  let is := C.targetIndex ls ps fs
-  let a := Expr.ctor η s c ls ps fs gs
-  let ψ := Inductive.recrSubst ps ms cs is a
-  let β := canonical E Δ η s ls l (ψ.comp σ)
-  let y := fun i => eval E Δ (ψ i) σ ρ
-  have ⟨_, _, _, _, hi, ht⟩ := Defeq.recr_typed hE ha
-  have t := w.refl.sub ht
-  simp only [Expr.subst, Ctor.targetIndex_subst] at t
-  have u := canonical_at (η := η) (ls := ls) (E := E) (Δ := Δ) l ps ms cs is a σ
-  have p (i) := u (.param i)
-  have q (i) := u (.index i)
-  have qi (i) : ψ (RecrBinder.index i).resolve = is i := by simp [ψ]
-  have pp (i) : ψ (RecrBinder.param i).resolve = ps i := by simp [ψ]
-  unfold ψ at qi pp
-  simp only [Inductive.recrBinderType, Inductive.paramType_subst, Inductive.indexType_subst,
-    pp, qi, is, C, Ctor.targetIndex_subst] at p q
-  refine eliminate_case (β := β) (y := y) (xs := fun i => eval E Δ (fs i) σ ρ)
-    (ys := fun i => eval E Δ (gs i) σ ρ) hE t
-    (congr(Expr.ind η s ls $((funext p).symm) $((funext q).symm))) ?_ ?_ ?_
-  · simp [y, ψ, a, eval_eq E Δ (.ctor ..), evaluate]
-  · intro e
-    have h := hal.subsingleton
-      (ls := ls) (ν := fun _ => 0) (by simp [e])
-    exact ⟨h, erased_values j h e w hp hf⟩
-  intro ts us f g
-  have hψ : E[Γ] ⊢ ψ ≡ ψ ⊣ (E.get η).block.recrTele η s ls l :=
-    Inductive.forall_recrSubst (motive := fun _ => Defeq E Γ) (fun i => (hp i).eq)
-      (fun i => (hm i).eq) (fun i k => (hc i k).eq) hi ht
-  have e : E[Δ] ⊢ ψ.comp σ ≡ β ⊣ (E.get η).block.recrTele η s ls l :=
-    fun i => eq_name (SubstEq.comp w.source hψ w.typed i)
-  have v := w.comp (ψ := Fin.append ps fs) (j.ordinaryTele ls s c).wf
-    (Ctor.forall_ordinarySubst le_rfl hp hf)
-  rw [Subst.append_comp, Fin.append_comp _ _ (fun t => eval E Δ t σ ρ)] at v
-  have pv : (fun i => ψ.comp σ (RecrBinder.param i).resolve) = fun i => (ps i).subst σ :=
-    funext fun i => congrArg (Expr.subst σ) (pp i)
-  have ev (b : RecrBinder ι s) :
-      eval E Δ (((E.get η).block.recrTele η s ls l).get b.resolve) (ψ.comp σ) y =
-      eval E Δ ((E.get η).block.recrBinderType η ls l ps ms is b) σ ρ := by
-    unfold y ψ
-    rw [← eval_subst, Inductive.recrTele_get_subst]
-  refine Eq.trans (case_agrees (β := ψ.comp σ) (ρ := y) hE j _ (.inl hal) e ?_ ?_ ?_ ?_ ?_).symm
-    (runCase_subst is a)
-  · rwa [pv]
-  · rwa [pv]
-  · intro i
-    rw [ev (.motive i)]
-    simp [ψ, y, Inductive.recrBinderType]
-    exact ⟨_, (hm i).fixed w⟩
-  · rw [ev (.case s c)]
-    simp [ψ, y, Inductive.recrBinderType]
-    exact ⟨_, (hc s c).fixed w⟩
-  · rw [pv]
-    simpa [ψ, y] using v
-
-include hg in
 theorem Judgment.iota
-    (ht : Judgment E Δ Γ ((E.get η).block.iotaType η ls ps ms s c fs gs)
-      ((E.get η).block.iotaType η ls ps ms s c fs gs) (.sort l))
-    (ha : Judgment E Δ Γ ((E.get η).block.iotaLhs η ls l ps ms cs s c fs gs)
-      ((E.get η).block.iotaLhs η ls l ps ms cs s c fs gs)
-      ((E.get η).block.iotaType η ls ps ms s c fs gs))
-    (hb : Judgment E Δ Γ ((E.get η).block.iotaRhs η ls l ps ms cs s c fs gs)
-      ((E.get η).block.iotaRhs η ls l ps ms cs s c fs gs)
-      ((E.get η).block.iotaType η ls ps ms s c fs gs)) :
-    Judgment E Δ Γ ((E.get η).block.iotaLhs η ls l ps ms cs s c fs gs)
-      ((E.get η).block.iotaRhs η ls l ps ms cs s c fs gs)
-      ((E.get η).block.iotaType η ls ps ms s c fs gs) := by
-  have h := Defeq.iota hal (fun i => (hp i).eq) (fun i => (hm i).eq) (fun i k => (hc i k).eq)
-    (fun i => (hf i).eq) (fun i => (hg i).eq) ht.eq ha.eq hb.eq
-  apply ofRight h hb
+    (hal : (E.get F.args.head).block.LargeElim E)
+    (ht : Judgment E Δ Γ (F.iotaType E s c fs gs) (F.iotaType E s c fs gs) (.sort F.level))
+    (hl : Judgment E Δ Γ (F.iotaLhs E s c fs gs) (F.iotaLhs E s c fs gs) (F.iotaType E s c fs gs))
+    (hr : Judgment E Δ Γ (F.iotaRhs E s c fs gs) (F.iotaRhs E s c fs gs) (F.iotaType E s c fs gs)) :
+    Judgment E Δ Γ (F.iotaLhs E s c fs gs) (F.iotaRhs E s c fs gs) (F.iotaType E s c fs gs) := by
+  have ⟨_, _, hp, ha, _, hP, hh, _, _, _, hm, hc, hq⟩ := hF
+  have e := Defeq.iota (F := F) hal (fun p => (hp p).eq) (fun i => (ha i).eq)
+    hP hh (fun s => (hm s).eq) (fun s c => (hc s c).eq)
+    (fun s c j => (hq s c j).eq) (fun f => (hf f).eq) (fun f => (hg f).eq) ht.eq hl.eq hr.eq
+  apply ofRight e hr
   intro σ ρ w
-  have d := iota_eliminate hE j hal hp hm hc hf w ha.eq
-  have e := w.refl.name h
-  unfold Inductive.iotaType Inductive.iotaLhs at e
-  rw [Inductive.iotaLhs, eval_eq, evaluate]
-  simp only [recursor]
-  rw [← Expr.subst_subst, ← eval_subst, IndSig.recrBody_subst, e, d]
-  exact hb.fixed w
+  let a := F.args.subst σ
+  let is := (F.targetIndices E s c fs).comp σ
+  let y := a.ctor s c (fs.comp σ) (gs.comp σ)
+  let t := name E Δ (a.ind s is) y
+  let G := canonical E Δ (F.subst σ)
+  let cases := fun d => eval E Δ (caseBody E F s d) σ ρ
+  let xs := fun i => eval E Δ (fs i) σ ρ
+  let ys := fun i => eval E Δ (gs i) σ ρ
+  have hy : E[Δ] ⊢ y : a.ind s is := by
+    have h := w.refl.sub (Defeq.ctor_congr (a₁ := F.args) (a₂ := F.args) hE (.id w.source)
+      rfl rfl (fun p => (hp p).eq) (fun i => (ha i).eq) (fun f => (hf f).eq) (fun j => (hg j).eq))
+    rw [IndArgs.ind_subst, IndArgs.ctor_subst] at h
+    exact h
+  have hz (hz : (E.get F.args.head).block.level{F.args.levels} = .zero) :
+      (E.get F.args.head).block.Subsingleton E ∧ xs = ⊥ ∧ ys = ⊥ := by
+    have hs := hal.subsingleton (ls := F.args.levels) (ν := fun _ => 0) (by simp [hz])
+    have ey : ys = ⊥ := by
+      funext i
+      have h := j.recursiveFieldExpr hE w.source rfl rfl hp ha hf i
+      dsimp only at h
+      rw [hs.recursive_zero hz i] at h
+      exact (hg i).empty h w
+    exact ⟨hs, erased_values j hs hz w hp hf, ey⟩
+  have ei : is = ((E.get a.head).block.ctors s c).targetIndex a.levels a.params (fs.comp σ) :=
+    F.targetIndices_subst E s c fs σ
+  have hd : eliminate E Δ s cases G (indexNames E Δ a s is) t
+      (eval E Δ (F.args.ctor s c fs gs) σ ρ) = eval E Δ (F.iotaRhs E s c fs gs) σ ρ := by
+    rw [ei] at hy ⊢
+    rw [eval_eq E Δ (F.args.ctor s c fs gs)]
+    exact eliminate_case hE w.target rfl rfl hy rfl hz fun _ _ ef eg =>
+      apps_caseBody hE j hF hf hg w ef eg
+  have hn := w.refl.name e
+  have h := hr.fixed w
+  rw [Eliminator.iotaType, motiveResult_subst] at hn h
+  rw [eval_eq E Δ (F.iotaLhs E s c fs gs)]
+  exact (congr(project E Δ $hn (eval E Δ (F.iotaType E s c fs gs) σ ρ, $hd))).trans h
 
 end Metalean

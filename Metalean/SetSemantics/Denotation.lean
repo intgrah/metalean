@@ -35,11 +35,41 @@ noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
     (fields : Slots n) (recFields : Slots k) : ZFSet :=
   pair (pair (numeral s.val) (numeral c.val)) (pair (encode fields) (encode recFields))
 
+inductive SemChoice : {α : IndArity} → FieldSig α → Type (u + 1) where
+  | skip {α : IndArity} {d : FieldSig α} : SemChoice d
+  | pi {α : IndArity} {d : FieldSig α} (body : ZFSet.{u} → SemChoice d) :
+    SemChoice (.pi d)
+  | leaf {α : IndArity} {s : Fin α.nsorts} : SemChoice (.leaf s)
+  | input {α : IndArity} {i : Fin α.nnestables} : SemChoice (.input i)
+  | nested {α κ : IndArity}
+    {fields : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → Fin (κ.ctors s c).nrecFields → FieldSig κ}
+    {t : Fin κ.nsorts} {ds : Fin κ.nnestables → FieldSig α}
+    (mins : (s : Fin κ.nsorts) → Slots.{u} (κ.nctors s))
+    (qs : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → (j : Fin (κ.ctors s c).nrecFields) →
+      Slots.{u} (κ.ctors s c).nfields → SemChoice (fields s c j))
+    (es : (i : Fin κ.nnestables) → Slots.{u} (κ.arity i) → SemChoice (ds i)) :
+    SemChoice (.nested κ fields t ds)
+
+abbrev IndSig.Inputs (ι : IndSig) :=
+  (i : Fin ι.nnestables) → Slots.{u} (ι.arity i) → Set ZFSet.{u}
+
+abbrev IndSig.Sections (ι : IndSig) :=
+  (i : Fin ι.nnestables) → Slots.{u} (ι.arity i) → ZFSet.{u} → ZFSet.{u}
+
+abbrev IndSig.Choices (ι : IndSig) :=
+  (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+    Slots.{u} (ι.ctors s c).nfields → SemChoice.{u} (ι.fields s c j)
+
 structure IndSig.Interp (ι : IndSig) where
   level : Nat
-  block : Slots.{u} ι.nparams → ι.Key → ZFSet.{u}
-  run (ps : Slots.{u} ι.nparams)
-    (mins : (s : Fin ι.nsorts) → Slots.{u} (ι.nctors s)) : ι.Key → ZFSet.{u} → ZFSet.{u}
+  carrier (ps : Slots.{u} ι.nparams) : ι.Inputs.{u} →o (ι.Key.{u} → Set ZFSet.{u})
+  run (ps : Slots.{u} ι.nparams) (hs : ι.Sections.{u})
+    (mins : (s : Fin ι.nsorts) → Slots.{u} (ι.nctors s)) (qs : ι.Choices.{u}) :
+    ι.Key.{u} → ZFSet.{u} → ZFSet.{u}
+
+noncomputable def IndSig.Interp.block {ι : IndSig} (J : ι.Interp) (ps : Slots ι.nparams)
+    (as : ι.Inputs) (key : ι.Key) : ZFSet :=
+  (⋃₀ S_ J.level).sep fun x => x ∈ J.carrier ps as key
 
 abbrev Sig.levels : Sig → Nat
   | .const _ n => n
@@ -69,12 +99,13 @@ theorem SemEnv.Agrees.trans {pre₁ : Sigs.Prefix ζ₁ ζ₂} {pre₂ : Sigs.Pr
   intro sig η ls
   rw [← Head.map_map, h₂, h₁]
 
-namespace Expr
 
 set_option hygiene false in
 notation:max ε:max "[" ν "; " γ "]⟦" e "⟧" => Expr.denote ε ν γ e
 
-noncomputable def denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
+mutual
+
+noncomputable def Expr.denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
     (γ : Fin n → ZFSet) : Expr ζ ℓ n → ZFSet
   | .var v =>
     γ v
@@ -82,12 +113,15 @@ noncomputable def denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
     S_ (l.eval ν)
   | .const η ls =>
     ε.get η ls
-  | .ind η s ls ps is =>
-    (ε.get η ls).block (ε[ν; γ]⟦ps ·⟧) ⟨s, (ε[ν; γ]⟦is ·⟧)⟩
-  | .ctor η s c ls _ fds recFds =>
+  | .ind η s ls ps as is =>
+    (ε.get η ls).block (ε[ν; γ]⟦ps ·⟧)
+      (fun i xs => {x | x ∈ ε[ν; Fin.append γ xs]⟦as i⟧}) ⟨s, (ε[ν; γ]⟦is ·⟧)⟩
+  | .ctor η s c ls _ _ fds recFds =>
     propVal (ε.get η ls).level (entryValue s c (ε[ν; γ]⟦fds ·⟧) (ε[ν; γ]⟦recFds ·⟧))
-  | .recr η s ls _ ps _ mins is maj =>
-    (ε.get η ls).run (ε[ν; γ]⟦ps ·⟧) (ε[ν; γ]⟦mins · ·⟧)
+  | .recr η s ls ps _ _ _ hs b is maj =>
+    let ⟨mins, qs⟩ := b.denote ε ν γ
+    (ε.get η ls).run (ε[ν; γ]⟦ps ·⟧)
+      (fun i xs x => ε[ν; Fin.snoc (Fin.append γ xs) x]⟦hs i⟧) mins qs
       ⟨s, (ε[ν; γ]⟦is ·⟧)⟩ ε[ν; γ]⟦maj⟧
   | .quot _ _ α r =>
     quotientCarrier ε[ν; γ]⟦α⟧ ε[ν; γ]⟦r⟧
@@ -105,6 +139,26 @@ noncomputable def denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
   | .letE _ value body =>
     ε[ν; Fin.snoc γ ε[ν; γ]⟦value⟧]⟦body⟧
 
+noncomputable def FieldElim.denote {n : Nat} {α : IndArity} {d : FieldSig α}
+    (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) (γ : Slots n) : FieldElim ζ ℓ n d → SemChoice d
+  | .skip => .skip
+  | .pi q => .pi fun x => q.denote ε ν (γ.snoc x)
+  | .leaf => .leaf
+  | .input => .input
+  | .nested b es =>
+    let ⟨mins, qs⟩ := b.denote ε ν γ
+    .nested mins qs fun i xs => (es i).denote ε ν (Fin.append γ xs)
+
+noncomputable def BlockElim.denote {n : Nat} {ι : IndSig}
+    (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) (γ : Slots n) :
+    BlockElim ζ ℓ n ι → ((s : Fin ι.nsorts) → Slots (ι.nctors s)) × ι.Choices
+  | ⟨_, _, mins, qs⟩ =>
+    ⟨(ε[ν; γ]⟦mins · ·⟧), fun s c j fs => (qs s c j).denote ε ν (Fin.append γ fs)⟩
+
+end
+
+namespace Expr
+
 @[app_unexpander denote]
 meta def denote_unexpand : Lean.PrettyPrinter.Unexpander
   | `($_ $ε $ν $γ $e) => `($ε[$ν; $γ]⟦$e⟧)
@@ -117,22 +171,44 @@ notation:max ε:max "[" γ "]⟦" e "⟧" => denote ε ![] γ e
     {n : Nat} (γ : Fin n → ZFSet) (e : Expr ζ₁ ℓ n) :
     ε₂[ν; γ]⟦e.map pre⟧ = ε₁[ν; γ]⟦e⟧ := by
   unfold SemEnv.Agrees at hmap
-  induction e <;> simp! [*]
+  induction e using Expr.rec
+    (motive_3 := fun _ _ b => ∀ γ,
+      (b.map pre).denote ε₂ ν γ = b.denote ε₁ ν γ)
+    (motive_2 := fun _ _ _ q => ∀ γ,
+      (q.map pre).denote ε₂ ν γ = q.denote ε₁ ν γ) <;>
+    simp! [FieldElim.denote, BlockElim.denote, hmap, *]
 
 @[simp] theorem denote_instL {ℓ' n : Nat} (ε : SemEnv ζ ℓ')
     (ν : Param ℓ' → Nat) (ls : Param ℓ → Level ℓ') (γ : Fin n → ZFSet) (e : Expr ζ ℓ n) :
     ε[ν; γ]⟦e{ls}⟧ =
       (ε.instL ls)[Level.eval ν ∘ ls; γ]⟦e⟧ := by
-  induction e <;> simp! [Level.eval_inst, SemEnv.instL, *]
+  change ε[ν; γ]⟦e.instL ls⟧ = (ε.instL ls)[Level.eval ν ∘ ls; γ]⟦e⟧
+  induction e using Expr.rec
+    (motive_3 := fun _ _ b => ∀ γ,
+      (b.instL ls).denote ε ν γ = b.denote (ε.instL ls) (Level.eval ν ∘ ls) γ)
+    (motive_2 := fun _ _ _ q => ∀ γ,
+      (q.instL ls).denote ε ν γ = q.denote (ε.instL ls) (Level.eval ν ∘ ls) γ) <;>
+    simp! [FieldElim.denote, BlockElim.denote, SemEnv.instL, Level.eval_inst, *]
 
 private theorem denote_snoc_lift {m n : Nat} (γ : Fin n → ZFSet) (ρ : Ren m n) (x : ZFSet) :
     Fin.snoc γ x ∘ ρ.lift = Fin.snoc (γ ∘ ρ) x := by
   funext v
   cases v using Fin.lastCases <;> simp
 
+private theorem denote_append_liftN {m n k : Nat} (γ : Slots n) (ρ : Ren m n) (xs : Slots k) :
+    Fin.append γ xs ∘ ρ.liftN k = Fin.append (γ ∘ ρ) xs := by
+  induction xs using Fin.snocInduction with
+  | elim0 => simp [Ren.liftN]
+  | snoc xs x ih => simp [Fin.append_snoc, Ren.liftN, denote_snoc_lift, ih]
+
 @[simp] theorem denote_rename {m n : Nat} (γ : Fin n → ZFSet) (ρ : Ren m n) (e : Expr ζ ℓ m) :
     ε[ν; γ]⟦e.rename ρ⟧ = ε[ν; γ ∘ ρ]⟦e⟧ := by
-  induction e generalizing n <;> simp! [denote_snoc_lift, *]
+  induction e using Expr.rec
+    (motive_3 := fun _ _ b => ∀ {n} (γ : Slots n) ρ,
+      (b.rename ρ).denote ε ν γ = b.denote ε ν (γ ∘ ρ))
+    (motive_2 := fun _ _ _ q => ∀ {n} (γ : Slots n) ρ,
+      (q.rename ρ).denote ε ν γ = q.denote ε ν (γ ∘ ρ)) generalizing n <;>
+    simp! [FieldElim.denote, BlockElim.denote, denote_snoc_lift, denote_append_liftN, *]
 
 @[simp] theorem denote_wkFrom {n : Nat} (γ : Fin (n + 1) → ZFSet) (cut : Nat) (e : Expr ζ ℓ n) :
     ε[ν; γ]⟦e.wkFrom cut⟧ = ε[ν; fun v => γ (Ren.wkFrom cut v)]⟦e⟧ :=
@@ -165,7 +241,7 @@ theorem denote_substLiftN {m n k : Nat} (γ : Fin (n + k) → ZFSet)
   funext v
   cases v using Fin.addCases <;> simp!
 
-private theorem denote_substLift {m n : Nat} (γ : Fin n → ZFSet) (σ : Subst ζ ℓ m n) (x : ZFSet) :
+theorem denote_substLift {m n : Nat} (γ : Fin n → ZFSet) (σ : Subst ζ ℓ m n) (x : ZFSet) :
     (ε[ν; Fin.snoc γ x]⟦σ.lift ·⟧) = Fin.snoc (ε[ν; γ]⟦σ ·⟧) x := by
   funext v
   cases v using Fin.lastCases <;> simp!
@@ -173,7 +249,12 @@ private theorem denote_substLift {m n : Nat} (γ : Fin n → ZFSet) (σ : Subst 
 @[simp] theorem denote_subst {m n : Nat} (γ : Fin n → ZFSet) (σ : Subst ζ ℓ m n)
     (e : Expr ζ ℓ m) :
     ε[ν; γ]⟦e.subst σ⟧ = ε[ν; (ε[ν; γ]⟦σ ·⟧)]⟦e⟧ := by
-  induction e generalizing n <;> simp! [denote_substLift, *]
+  induction e using Expr.rec
+    (motive_3 := fun _ _ b => ∀ {n} (γ : Slots n) σ,
+      (b.subst σ).denote ε ν γ = b.denote ε ν (ε[ν; γ]⟦σ ·⟧))
+    (motive_2 := fun _ _ _ q => ∀ {n} (γ : Slots n) σ,
+      (q.subst σ).denote ε ν γ = q.denote ε ν (ε[ν; γ]⟦σ ·⟧)) generalizing n <;>
+    simp! [FieldElim.denote, BlockElim.denote, denote_substLift, denote_substLiftN, *]
 
 theorem denote_substLiftN_append {m n k : Nat} (γ : Fin n → ZFSet) (σ : Subst ζ ℓ m n)
     (values : Fin k → ZFSet) (e : Expr ζ ℓ (m + k)) :
@@ -207,5 +288,59 @@ theorem denote_substLiftN_append {m n k : Nat} (γ : Fin n → ZFSet) (σ : Subs
   simp! [applyBound_eq_apps]
 
 end Expr
+
+theorem Subst.denote_wk {n : Nat} (γ : Slots n) (x : ZFSet) :
+    (ε[ν; Fin.snoc γ x]⟦Subst.wk ·⟧) = γ :=
+  Fin.snoc_comp_castSucc
+
+theorem Subst.denote_wkN {n k : Nat} (γ : Slots n) (xs : Slots k) :
+    (ε[ν; Fin.append γ xs]⟦Subst.wkN k ·⟧) = γ :=
+  funext (Fin.append_left γ xs)
+
+namespace FieldElim
+
+variable {α : IndArity} {d : FieldSig α}
+
+@[simp] theorem denote_map {ε₁ : SemEnv ζ₁ ℓ} {ε₂ : SemEnv ζ₂ ℓ}
+    (pre : Sigs.Prefix ζ₁ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
+    {n : Nat} (γ : Slots n) (q : FieldElim ζ₁ ℓ n d) :
+    (q.map pre).denote ε₂ ν γ = q.denote ε₁ ν γ := by
+  unfold SemEnv.Agrees at hmap
+  induction q using FieldElim.rec
+    (motive_3 := fun _ _ b => ∀ γ,
+      (b.map pre).denote ε₂ ν γ = b.denote ε₁ ν γ)
+    (motive_1 := fun _ e => ∀ γ, ε₂[ν; γ]⟦e.map pre⟧ = ε₁[ν; γ]⟦e⟧) <;>
+    simp! [FieldElim.denote, BlockElim.denote, hmap, *]
+
+@[simp] theorem denote_instL {ℓ' n : Nat} (ε : SemEnv ζ ℓ')
+    (ν : Param ℓ' → Nat) (ls : Param ℓ → Level ℓ') (γ : Slots n) (q : FieldElim ζ ℓ n d) :
+    (q.instL ls).denote ε ν γ = q.denote (ε.instL ls) (Level.eval ν ∘ ls) γ := by
+  induction q using FieldElim.rec
+    (motive_3 := fun _ _ b => ∀ γ,
+      (b.instL ls).denote ε ν γ = b.denote (ε.instL ls) (Level.eval ν ∘ ls) γ)
+    (motive_1 := fun _ e => ∀ γ, ε[ν; γ]⟦e.instL ls⟧ =
+      (ε.instL ls)[Level.eval ν ∘ ls; γ]⟦e⟧) <;>
+    simp! [FieldElim.denote, BlockElim.denote, SemEnv.instL, Level.eval_inst, *]
+
+@[simp] theorem denote_rename {m n : Nat} (γ : Slots n) (ρ : Ren m n) (q : FieldElim ζ ℓ m d) :
+    (q.rename ρ).denote ε ν γ = q.denote ε ν (γ ∘ ρ) := by
+  induction q using FieldElim.rec
+    (motive_3 := fun _ _ b => ∀ {n} (γ : Slots n) ρ,
+      (b.rename ρ).denote ε ν γ = b.denote ε ν (γ ∘ ρ))
+    (motive_1 := fun _ e => ∀ {n} (γ : Slots n) ρ,
+      ε[ν; γ]⟦e.rename ρ⟧ = ε[ν; γ ∘ ρ]⟦e⟧) generalizing n <;>
+    simp! [FieldElim.denote, BlockElim.denote, Expr.denote_snoc_lift, Expr.denote_append_liftN, *]
+
+@[simp] theorem denote_subst {m n : Nat} (γ : Slots n) (σ : Subst ζ ℓ m n)
+    (q : FieldElim ζ ℓ m d) :
+    (q.subst σ).denote ε ν γ = q.denote ε ν (ε[ν; γ]⟦σ ·⟧) := by
+  induction q using FieldElim.rec
+    (motive_3 := fun _ _ b => ∀ {n} (γ : Slots n) σ,
+      (b.subst σ).denote ε ν γ = b.denote ε ν (ε[ν; γ]⟦σ ·⟧))
+    (motive_1 := fun _ e => ∀ {n} (γ : Slots n) σ,
+      ε[ν; γ]⟦e.subst σ⟧ = ε[ν; (ε[ν; γ]⟦σ ·⟧)]⟦e⟧) generalizing n <;>
+    simp! [FieldElim.denote, BlockElim.denote, Expr.denote_substLift, Expr.denote_substLiftN, *]
+
+end FieldElim
 
 end Metalean

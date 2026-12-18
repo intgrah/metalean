@@ -6,287 +6,15 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Syntax.Inductive.Iota
-public import Metalean.Syntax.Quot
-public import Metalean.Syntax.Weakening
 
 @[expose] public section
 
 namespace Metalean
 
-variable {ζ : Sigs}
-variable {ℓ n m p a b k count nsorts nparams nfields arity : Nat}
-variable {ι : IndSig} {s target : Fin ι.nsorts}
-variable {χ : CtorSig ι.nsorts}
-variable (I : Inductive ζ ι) (ctor : Ctor ζ ι s χ)
-variable (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ)
-variable (ps : Fin ι.nparams → Expr ζ ℓ m) (ms : Fin ι.nsorts → Expr ζ ℓ m)
-variable (mins : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ m)
-variable (σ : Subst ζ ℓ m n)
-
-@[simp] theorem Expr.inst_app (f e : Expr ζ ℓ (n + 1)) (value : Expr ζ ℓ n) :
-    (f.app e).inst value = (f.inst value).app (e.inst value) := rfl
-
-@[simp] theorem Expr.subst_apps (e : Expr ζ ℓ m) (args : Fin k → Expr ζ ℓ m) :
-    (e.apps args).subst σ =
-      (e.subst σ).apps fun i => (args i).subst σ :=
-  Expr.apps_hom (Expr.subst σ) (fun _ _ => rfl) e args
-
-@[simp] theorem Expr.inst_wk (e₁ e₂ : Expr ζ ℓ n) : e₁.wk.inst e₂ = e₁ := by
-  change (e₁.wkFrom n).subst _ = e₁
-  rw [Expr.wkFrom_subst]
-  have hσ : ((fun v => (Subst.id.extend e₂) (Ren.wkFrom n v)) : Subst ζ ℓ n n) =
-      Subst.id := by
-    funext v
-    simp
-  rw [hσ, Expr.subst_id]
-
-theorem Expr.inst_subst (σ : Subst ζ ℓ n p) (t' : Expr ζ ℓ (n + 1)) (e : Expr ζ ℓ n) :
-    (t'.inst e).subst σ = (t'.subst σ.lift).inst (e.subst σ) := by
-  change (t'.subst _).subst σ = (t'.subst _).subst _
-  rw [Expr.subst_subst, Expr.subst_subst]
-  congr 1
-  funext v
-  cases v using Fin.lastCases with
-  | last => simp [Subst.comp]
-  | cast v =>
-    simpa [Subst.comp, Subst.id, Expr.inst] using
-      (Expr.inst_wk (σ v) (e.subst σ)).symm
-
-@[simp] theorem Expr.wkN_subst (σ : Subst ζ ℓ n p) (e : Expr ζ ℓ n) (k : Nat) :
-    (e.wkN k).subst (σ.liftN k) = (e.subst σ).wkN k := by
-  induction k with
-  | zero => rfl
-  | succ k ih => exact (Expr.wk_subst_lift _ _).trans (congrArg Expr.wk ih)
-
-@[simp] theorem Ctx.ofTypes_substN {k : Nat} (types : Fin k → Expr ζ ℓ n)
-    (σ : Subst ζ ℓ n p) :
-    Ctx.substN σ k (Ctx.ofTypes types) = Ctx.ofTypes fun i => (types i).subst σ := by
-  simp [Ctx.ofTypes, Ctx.ofEntries_substN]
-
-@[simp] theorem Expr.wkN_subst_append (e : Expr ζ ℓ m) (σ : Subst ζ ℓ m n)
-    (xs : Fin k → Expr ζ ℓ n) :
-    (e.wkN k).subst (Fin.append σ xs) = e.subst σ := by
-  rw [Expr.wkN_eq_rename, Expr.rename_subst]
-  have hσ : Subst.precomp (Fin.append σ xs) (Ren.wkN k) = σ := by
-    funext v
-    simp [Subst.precomp, Ren.wkN]
-  rw [hσ]
-
-theorem Expr.subst_closed (e : Expr ζ ℓ 0) (σ : Subst ζ ℓ 0 n) :
-    e.subst σ = e.wkClosed (n := n) := by
-  induction n with
-  | zero => rw [show σ = Subst.id from Subsingleton.elim _ _]; exact Expr.subst_id e
-  | succ n ih =>
-    rw [show σ = fun v => ((![] : Subst ζ ℓ 0 n) v).wkFrom n from Subsingleton.elim _ _]
-    exact (Expr.subst_wkFrom _ e).symm.trans (congrArg (Expr.wkFrom n) (ih _))
-
-@[simp]
-theorem Expr.wkClosed_subst (e : Expr ζ ℓ 0) (σ : Subst ζ ℓ m n) :
-    e.wkClosed.subst σ = e.wkClosed := by
-  induction m with
-  | zero => exact Expr.subst_closed e σ
-  | succ m ih =>
-    change (e.wkClosed (n := m).wkFrom m).subst σ = _
-    rw [Expr.wkFrom_subst]
-    exact ih _
-
-@[simp] theorem Subst.liftN_var (σ : Subst ζ ℓ n p) {k : Nat} (j : Fin k) :
-    (σ.liftN k) (j.natAdd n) = .var (j.natAdd p) := by
-  induction k with
-  | zero => exact absurd j.isLt (by omega)
-  | succ k ih =>
-    cases j using Fin.lastCases with
-    | last => simp
-    | cast j =>
-        change (σ.liftN k).lift (Fin.natAdd n j).castSucc = _
-        rw [Subst.lift_castSucc, ih j]
-        simp [Expr.wk]
-
-@[simp] theorem Subst.liftN_castLE (v : Fin m) (k : Nat) :
-    σ.liftN k (v.castLE (by omega)) = (σ v).wkN k := by
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-      have hv : v.castLE (show m ≤ m + (k + 1) by omega) =
-          (v.castLE (show m ≤ m + k by omega)).castSucc := rfl
-      rw [Subst.liftN, hv, Subst.lift_castSucc, ih, Expr.wkN]
-
-@[simp] theorem Subst.liftN_castAdd (σ : Subst ζ ℓ n m) (v : Fin n) (k : Nat) :
-    σ.liftN k (v.castAdd k) = (σ v).wkN k :=
-  Subst.liftN_castLE σ v k
-
-@[simp] theorem Expr.applyBound_subst (e : Expr ζ ℓ m) (k : Nat) :
-    (e.applyBound k).subst (σ.liftN k) = (e.subst σ).applyBound k := by
-  induction k with
-  | zero => rfl
-  | succ k ih => simp! [ih]
-
-theorem Expr.boundVars_subst (count suffix : Nat) :
-    (fun i => (Expr.boundVars m count suffix i).subst
-      ((σ.liftN count).liftN suffix)) =
-      (Expr.boundVars n count suffix : Fin count → Expr ζ ℓ (n + count + suffix)) := by
-  funext i
-  simp! [Expr.boundVars]
-
-@[simp] theorem Subst.append_comp
-    (ps : Fin a → Expr ζ ℓ m) (tail : Fin b → Expr ζ ℓ m)
-    (σ : Subst ζ ℓ m n) :
-    Subst.comp (Fin.append ps tail) σ =
-      Fin.append (fun i => (ps i).subst σ)
-        fun i => (tail i).subst σ :=
-  Fin.append_comp ps tail (Expr.subst σ)
-
-@[simp] theorem Expr.wkN_subst_case (e : Expr ζ ℓ n)
-    (χ : CtorSig nsorts)
-    (fds : Fin χ.nfields → Expr ζ ℓ n)
-    (recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n) :
-    (((e.wkN χ.nfields).wkN χ.nrecFields).wkN χ.nrecFields).subst
-        (χ.caseSubst fds recFds ihs) = e := by
-  rw [Expr.wkN_eq_rename, Expr.wkN_eq_rename, Expr.wkN_eq_rename,
-    Expr.rename_rename, Expr.rename_rename,
-    Expr.rename_subst]
-  have hσ : Subst.precomp (χ.caseSubst fds recFds ihs)
-      (Ren.comp
-        (Ren.comp (Ren.wkN χ.nrecFields) (Ren.wkN χ.nrecFields))
-        (Ren.wkN χ.nfields)) =
-      (Subst.id : Subst ζ ℓ n n) := by
-    funext v
-    simp [Subst.precomp, CtorSig.caseSubst, Ren.comp, Ren.wkN]
-  rw [hσ, Expr.subst_id]
-
-theorem Expr.wk_subst_extend (σ : Subst ζ ℓ n m) (e₁ : Expr ζ ℓ n)
-    (e₂ : Expr ζ ℓ m) :
-    e₁.wk.subst (σ.extend e₂) = e₁.subst σ := by
-  rw [show e₁.wk = e₁.wkFrom n from rfl, Expr.wkFrom_subst]
-  congr 1
-  funext v
-  simp
-
-def Subst.wk : Subst ζ ℓ n (n + 1) := fun v => .var v.castSucc
-
-theorem Expr.subst_wk (e : Expr ζ ℓ n) : e.subst Subst.wk = e.wk := by
-  rw [Expr.wk, Expr.wkFrom_eq_subst]
-  congr 1
-  funext v
-  simp [Subst.wk, Subst.wkFrom]
-
-theorem Expr.wk_subst (e : Expr ζ ℓ n) (σ : Subst ζ ℓ (n + 1) m) :
-    e.wk.subst σ = e.subst (Subst.wk.comp σ) := by
-  simp [← Expr.subst_wk]
-
-@[simp] theorem Subst.wk_comp_apply (σ : Subst ζ ℓ (n + 1) m) (v : Var n) :
-    Subst.wk.comp σ v = σ v.castSucc :=
-  rfl
-
-@[simp] theorem Subst.extend_wk_comp (σ : Subst ζ ℓ (n + 1) m) :
-    (Subst.wk.comp σ).extend (σ (Fin.last n)) = σ :=
-  Fin.snoc_init_self σ
-
-@[simp] theorem Subst.extend_wk :
-    (Subst.wk : Subst ζ ℓ n (n + 1)).extend (.var (Fin.last n)) = Subst.id :=
-  Subst.extend_wk_comp Subst.id
-
-@[simp] theorem Subst.extend_comp_wk (σ : Subst ζ ℓ n m) :
-    (σ.comp Subst.wk).extend (.var (Fin.last m)) = σ.lift := by
-  funext i
-  cases i using Fin.lastCases with
-  | last => simp
-  | cast i => simp [Subst.comp, Expr.subst_wk]
-
-theorem Ctx.entry_substN (k : Nat) (Γ : Ctx ζ ℓ m (m + k)) (j : Nat) (hb : n ≤ n + j)
-    (hp : n + j < n + k) (hb' : m ≤ m + j) (hp' : m + j < m + k) :
-    Ctx.entry (Ctx.substN σ k Γ) hb hp =
-      (Ctx.entry Γ hb' hp').subst (σ.liftN j) := by
-  induction k with
-  | zero => omega
-  | succ k ih =>
-    have .snoc Γ t := Γ
-    by_cases hjk : j = k
-    · subst j
-      simp [Ctx.substN]
-    · change (if _ : n + j = n + k then _
-            else Ctx.entry (Ctx.substN σ k Γ) hb (by omega)) =
-          (if _ : m + j = m + k then _
-            else Ctx.entry Γ hb' (by lia)).subst (σ.liftN j)
-      rw [dite_eq_right (show n + j ≠ n + k by omega),
-        dite_eq_right (show m + j ≠ m + k by omega)]
-      exact ih Γ (by omega) (by omega)
-
-theorem Ctx.get_subst (Γ : Ctx ζ ℓ 0 n) (σ : Subst ζ ℓ n m) (v : Var n)
-    (p : Nat) (hp : p < n) (hv : v.val = p) :
-    (Γ.get v).subst σ =
-      (Γ.entry (Nat.zero_le p) hp).subst
-        fun w : Var p => σ (w.castLE (by omega)) := by
-  induction Γ with
-  | nil => omega
-  | @snoc c Γ t ih =>
-    change (if _ : v.val = c then t.wk
-      else (Ctx.get (v.castLT (by omega)) Γ).wk).subst σ =
-      (if h : p = c then h.symm ▸ t
-        else Ctx.entry Γ (Nat.zero_le p) (by omega)).subst _
-    by_cases h : p = c
-    · subst h
-      simp [hv, Expr.wk_subst]
-      rfl
-    · rw [dite_eq_right (show ¬v.val = c by omega), dite_eq_right h,
-        Expr.wk_subst,
-        ih (σ := Subst.wk.comp σ)
-          (v := v.castLT (by omega)) (by omega) hv]
-      rfl
-
-theorem Ctx.get_subst_append_right (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n (n + k))
-    (σ : Subst ζ ℓ n m) (xs : Fin k → Expr ζ ℓ m) (i : Fin k) :
-    (Ctx.get (i.natAdd n) (Γ ++ Δ)).subst (Fin.append σ xs) =
-      (Δ.entry (by omega) (by omega)).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le)) := by
-  rw [Ctx.get_subst _ _ _ (n + i.val) (by omega) rfl,
-    Ctx.entry_append_right Γ Δ (by omega) (by omega) (by omega)]
-  simp
-
-@[simp] theorem Subst.lift_comp_extend (σ₁ : Subst ζ ℓ n m)
-    (σ₂ : Subst ζ ℓ m p) (e : Expr ζ ℓ p) :
-    σ₁.lift.comp (σ₂.extend e) = (σ₁.comp σ₂).extend e := by
-  funext v
-  cases v using Fin.lastCases with
-  | last => simp [Subst.comp]
-  | cast v => simp [Subst.comp, Expr.wk_subst_extend]
-
-theorem Ctx.get_eq_entry_rename (Γ : Ctx ζ ℓ 0 n) (v : Var n) (p : Nat) (hp : p < n)
-    (hv : v.val = p) :
-    Γ.get v = (Γ.entry (Nat.zero_le p) hp).rename fun slot : Var p => slot.castLE (by omega) := by
-  have hsubst := Ctx.get_subst Γ Subst.id v p hp hv
-  rw [Expr.subst_id] at hsubst
-  exact hsubst.trans (Expr.subst_vars _ _)
-
-theorem Expr.inst_subst_lift (σ : Subst ζ ℓ n p) (e' : Expr ζ ℓ (n + 1)) (e : Expr ζ ℓ p) :
-    (e'.subst σ.lift).inst e = e'.subst (σ.extend e) := by
-  simp [inst]
-
-@[simp] theorem Subst.liftN_comp_append (σ₁ : Subst ζ ℓ n m)
-    (σ₂ : Subst ζ ℓ m p) (xs : Fin k → Expr ζ ℓ p) :
-    (σ₁.liftN k).comp (Fin.append σ₂ xs) =
-      Fin.append (σ₁.comp σ₂) xs := by
-  funext v
-  cases v using Fin.addCases <;> simp [Subst.comp]
-
-theorem Ctx.Lifts.pi {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : Ctx ζ ℓ n b}
-    {τ : Subst ζ ℓ a b} (h : Ctx.Lifts σ Δ₁ Δ₂ τ) (e : Expr ζ ℓ a) :
-    (Δ₁.pi e).subst σ = Δ₂.pi (e.subst τ) :=
-  h.foldr Expr.forallE (fun _ _ _ => rfl) e
-
-theorem Ctx.Lifts.lam {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : Ctx ζ ℓ n b}
-    {τ : Subst ζ ℓ a b} (h : Ctx.Lifts σ Δ₁ Δ₂ τ) (e : Expr ζ ℓ a) :
-    (Δ₁.lam e).subst σ = Δ₂.lam (e.subst τ) :=
-  h.foldr Expr.lam (fun _ _ _ => rfl) e
-
-@[simp] theorem Ctx.pi_subst {k : Nat} (Δ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k)) :
-    (Ctx.pi e Δ).subst σ =
-      Ctx.pi (e.subst (σ.liftN k)) (Ctx.substN σ k Δ) :=
-  (Ctx.Lifts.substN (σ := σ) (Δ := Δ) rfl).pi e
-
-@[simp] theorem Ctx.lam_subst {k : Nat} (Δ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k)) :
-    (Δ.lam e).subst σ =
-      (Ctx.substN σ k Δ).lam (e.subst (σ.liftN k)) :=
-  (Ctx.Lifts.substN (σ := σ) (Δ := Δ) rfl).lam e
+variable {ζ : Sigs} {ℓ n m k : Nat}
+  {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+  (I : Inductive ζ ι) (ctor : Ctor ζ ι s c)
+  (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ m)
 
 @[simp] theorem Inductive.paramType_subst (f : Fin ι.nparams) (σ : Subst ζ ℓ m n) :
     (I.paramType ls ps f).subst σ =
@@ -301,105 +29,17 @@ theorem Ctx.Lifts.lam {σ : Subst ζ ℓ m n} {Δ₁ : Ctx ζ ℓ m a} {Δ₂ : 
         (fun i => (is i).subst σ) f := by
   simp [indexType]
 
-@[simp] theorem Ctor.targetIndex_subst (fds : Fin χ.nfields → Expr ζ ℓ m)
-    (i : Fin (ι.nindices s)) (σ : Subst ζ ℓ m n) :
-    (ctor.targetIndex ls ps fds i).subst σ =
-      ctor.targetIndex ls (fun i => (ps i).subst σ)
-        (fun i => (fds i).subst σ) i := by
-  simp [targetIndex]
-
-@[simp] theorem RecField.instantiatedTelescope_subst
-    (fd : RecField ζ ι a arity target)
-    (ls : Fin ι.nlevels → Level ℓ) (fieldSubst : Subst ζ ℓ (ι.nparams + a) m)
+@[simp] theorem Ctor.targetIndex_tuple_subst (fs : Subst ζ ℓ (ι.ctors s c).nfields m)
     (σ : Subst ζ ℓ m n) :
-    Ctx.substN σ arity (fd.instantiatedTelescope ls fieldSubst) =
-      fd.instantiatedTelescope ls (fieldSubst.comp σ) :=
-  Ctx.substN_substN fieldSubst σ fd.tele{ls}
+    Subst.comp (ctor.targetIndex ls ps fs) σ = ctor.targetIndex ls (Subst.comp ps σ) (fs.comp σ) :=
+  funext fun i => ctor.targetIndex_subst ls ps fs i σ
 
-@[simp] theorem RecField.instantiatedIndices_subst
-    (fd : RecField ζ ι a arity target)
-    (ls : Fin ι.nlevels → Level ℓ) (fieldSubst : Subst ζ ℓ (ι.nparams + a) m)
-    (σ : Subst ζ ℓ m n) (i : Fin (ι.nindices target)) :
-    (fd.instantiatedIndices ls fieldSubst i).subst (σ.liftN arity) =
-      fd.instantiatedIndices ls (fieldSubst.comp σ) i := by
-  simp [instantiatedIndices]
-
-@[simp] theorem RecField.instantiatedType_subst
-    (fd : RecField ζ ι a arity target)
-    (η : Head ζ (.inductive ι))
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ ℓ m)
-    (fieldSubst : Subst ζ ℓ (ι.nparams + a) m)
-    (σ : Subst ζ ℓ m n) :
-    (fd.instantiatedType η ls ps fieldSubst).subst σ =
-      fd.instantiatedType η ls (fun i => (ps i).subst σ)
-        (fieldSubst.comp σ) := by
-  simp! [instantiatedType]
-
-@[simp] theorem Ctor.fieldType_subst (f : Fin χ.nfields)
-    (previous : Fin f.val → Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
-    (ctor.fieldType ls ps f previous).subst σ =
-      ctor.fieldType ls (fun i => (ps i).subst σ) f fun i => (previous i).subst σ := by
-  simp [fieldType]
-
-@[simp] theorem Ctor.ordinaryFieldExpr_subst (fds : Fin χ.nfields → Expr ζ ℓ m)
-    (field : Fin χ.nfields) (σ : Subst ζ ℓ m n) :
-    (ctor.ordinaryFieldExpr ls ps fds field).subst σ =
-      ctor.ordinaryFieldExpr ls (fun i => (ps i).subst σ)
-        (fun i => (fds i).subst σ) field :=
-  ctor.fieldType_subst ls ps field _ σ
-
-theorem Ctor.recursiveFieldExpr_pi (fds : Fin χ.nfields → Expr ζ ℓ m)
-    (r : Fin χ.nrecFields) :
-    ctor.recursiveFieldExpr η ls ps fds r =
-      ((ctor.recursive r).tele{ls}.pi (.ind η (χ.recursiveTarget r) ls
-        (fun i => (Expr.var (i.castAdd χ.nfields)).wkN (χ.recursiveArity r))
-        (ctor.recursive r).indices{ls})).subst (Fin.append ps fds) := by
-  simp
-  rfl
-
-@[simp] theorem Ctor.recursiveFieldExpr_subst (fds : Fin χ.nfields → Expr ζ ℓ m)
-    (field : Fin χ.nrecFields) (σ : Subst ζ ℓ m n) :
-    (ctor.recursiveFieldExpr η ls ps fds field).subst σ =
-      ctor.recursiveFieldExpr η ls (fun i => (ps i).subst σ)
-        (fun i => (fds i).subst σ) field := by
-  simp [recursiveFieldExpr]
-
-theorem Subst.liftN_eq_append {a : Nat} (σ : Subst ζ ℓ a m) (count : Nat) :
-    σ.liftN count =
-      Fin.append (fun p => (σ p).wkN count) (Expr.boundVars m count 0) := by
-  funext v
-  cases v using Fin.addCases with
-  | left p => simp
-  | right f => rw [Subst.liftN_var, Fin.append_right]; rfl
-
-@[simp] theorem Ctor.ordinaryFieldTeleAux_subst (count : Nat)
-    (hcount : count ≤ χ.nfields) (σ : Subst ζ ℓ m n) :
-    (ctor.ordinaryFieldTeleAux η ls ps count hcount).substN σ count =
-      ctor.ordinaryFieldTeleAux η ls (fun i => (ps i).subst σ)
-        count hcount :=
-  Ctx.substN_substN (m := ι.nparams) ps σ _
-
-@[simp] theorem Ctor.recursiveFieldTeleAux_subst
-    (fds : Fin χ.nfields → Expr ζ ℓ m) (count : Nat)
-    (hcount : count ≤ χ.nrecFields) (σ : Subst ζ ℓ m n) :
-    (ctor.recursiveFieldTeleAux η ls ps fds count hcount).substN σ count =
-      ctor.recursiveFieldTeleAux η ls (fun i => (ps i).subst σ)
-        (fun i => (fds i).subst σ) count hcount := by
-  simp [recursiveFieldTeleAux]
-
-theorem Ctor.fieldTele_subst
-    (stop : Fin (χ.nrecFields + 1) := ⟨χ.nrecFields, Nat.lt_succ_self _⟩) :
-    Ctx.Lifts σ (ctor.fieldTele η ls ps stop)
-      (ctor.fieldTele η ls (fun i => (ps i).subst σ) stop)
-      ((σ.liftN χ.nfields).liftN stop.val) := by
-  refine (Ctx.Lifts.substN (ctor.ordinaryFieldTeleAux_subst η ls ps _ le_rfl σ)).append
-    (.substN ?_)
-  rw [Ctor.recursiveFieldTeleAux_subst]
-  have h := Expr.boundVars_subst σ χ.nfields 0
-  simp only [Subst.liftN] at h
-  rw [h]
-  simp
+@[simp] theorem Quot.compatType_subst (η : Head ζ (.inductive Eq.sig)) (u : Level ℓ)
+    (α r β f : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
+    (compatType η u α r β f).subst σ =
+      compatType η u (α.subst σ) (r.subst σ) (β.subst σ) (f.subst σ) := by
+  simp! [compatType, eqApp, Fin.fun_vecCons, Fin.const_fin_one]
+  exact funext nofun
 
 @[simp] theorem Inductive.motiveResult_subst
     (motive : Expr ζ ℓ m) (is : Fin k → Expr ζ ℓ m)
@@ -408,179 +48,6 @@ theorem Ctor.fieldTele_subst
       motiveResult (motive.subst σ)
         (fun i => (is i).subst σ) (maj.subst σ) := by
   simp [motiveResult]
-
-@[simp] theorem RecField.ihType_subst
-    (recFd : RecField ζ ι a arity target)
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ms : Fin ι.nsorts → Expr ζ ℓ m)
-    (fieldSubst : Subst ζ ℓ (ι.nparams + a) m)
-    (r : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
-    (recFd.ihType ls ms fieldSubst r).subst σ =
-      recFd.ihType ls
-        (fun s => (ms s).subst σ)
-        (fieldSubst.comp σ) (r.subst σ) := by
-  simp [ihType]
-
-@[simp] theorem RecField.iotaIH_subst
-    (recFd : RecField ζ ι a arity target)
-    (η : Head ζ (.inductive ι))
-    (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ ℓ m)
-    (ms : Fin ι.nsorts → Expr ζ ℓ m)
-    (mins : (s : Fin ι.nsorts) →
-      Fin (ι.nctors s) → Expr ζ ℓ m)
-    (fieldSubst : Subst ζ ℓ (ι.nparams + a) m)
-    (r : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
-    (recFd.iotaIH η ls l ps ms mins fieldSubst r).subst σ =
-      recFd.iotaIH η ls l (fun i => (ps i).subst σ)
-        (fun s => (ms s).subst σ)
-        (fun s ctor => (mins s ctor).subst σ)
-        (fieldSubst.comp σ) (r.subst σ) := by
-  simp! [iotaIH]
-
-theorem CtorSig.fieldSubst_eq {ι : IndSig}
-    (χ : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m) :
-    (fun v => (Subst.liftN ps χ.nfields v).wkN χ.nrecFields) =
-      Fin.append (χ.fieldParams ps) χ.fieldOrdinary := by
-  rw [Subst.liftN_eq_append, χ.targetSubst_fields]
-  funext v
-  exact Expr.wkN_eq_rename _ _
-
-@[simp] theorem CtorSig.fieldParams_subst {ι : IndSig}
-    (χ : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m)
-    (σ : Subst ζ ℓ m n) (i : Fin ι.nparams) :
-    (χ.fieldParams ps i).subst (χ.liftFieldSubst σ) =
-      χ.fieldParams (fun i => (ps i).subst σ) i := by
-  simp! [fieldParams, liftFieldSubst]
-
-@[simp] theorem CtorSig.fieldOrdinary_subst (χ : CtorSig nsorts)
-    (σ : Subst ζ ℓ m n) (i : Fin χ.nfields) :
-    (χ.fieldOrdinary (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
-        (χ.liftFieldSubst σ) =
-      χ.fieldOrdinary (n := n) i := by
-  simp! [fieldOrdinary, liftFieldSubst]
-
-@[simp] theorem CtorSig.fieldRecursive_subst (χ : CtorSig nsorts)
-    (σ : Subst ζ ℓ m n) (i : Fin χ.nrecFields) :
-    (χ.fieldRecursive (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
-        (χ.liftFieldSubst σ) =
-      χ.fieldRecursive (n := n) i := by
-  simp! [fieldRecursive, liftFieldSubst]
-
-@[simp] theorem CtorSig.caseParams_subst {ι : IndSig}
-    (χ : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ m)
-    (σ : Subst ζ ℓ m n) (i : Fin ι.nparams) :
-    (χ.caseParams ps i).subst (χ.liftCaseSubst σ) =
-      χ.caseParams (fun i => (ps i).subst σ) i :=
-  (Expr.wkN_subst (χ.liftFieldSubst σ) _ _).trans
-    (congrArg (Expr.wkN · _) (χ.fieldParams_subst ps σ i))
-
-@[simp] theorem CtorSig.caseOrdinary_subst (χ : CtorSig nsorts)
-    (σ : Subst ζ ℓ m n) (i : Fin χ.nfields) :
-    (χ.caseOrdinary (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
-        (χ.liftCaseSubst σ) =
-      χ.caseOrdinary (n := n) i :=
-  (Expr.wkN_subst (χ.liftFieldSubst σ) _ _).trans
-    (congrArg (Expr.wkN · _) (χ.fieldOrdinary_subst σ i))
-
-@[simp] theorem CtorSig.caseRecursive_subst (χ : CtorSig nsorts)
-    (σ : Subst ζ ℓ m n) (i : Fin χ.nrecFields) :
-    (χ.caseRecursive (ζ₁ := ζ) (ℓ := ℓ) (n := m) i).subst
-        (χ.liftCaseSubst σ) =
-      χ.caseRecursive (n := n) i :=
-  (Expr.wkN_subst (χ.liftFieldSubst σ) _ _).trans
-    (congrArg (Expr.wkN · _) (χ.fieldRecursive_subst σ i))
-
-@[simp] theorem CtorSig.caseParams_subst_case {ι : IndSig}
-    (χ : CtorSig ι.nsorts) (ps : Fin ι.nparams → Expr ζ ℓ n)
-    (fds : Fin χ.nfields → Expr ζ ℓ n)
-    (recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n)
-    (i : Fin ι.nparams) :
-    (χ.caseParams ps i).subst (χ.caseSubst fds recFds ihs) =
-      ps i :=
-  Expr.wkN_subst_case (ps i) χ fds recFds ihs
-
-@[simp] theorem CtorSig.caseOrdinary_subst_case (χ : CtorSig nsorts)
-    (fds : Fin χ.nfields → Expr ζ ℓ n)
-    (recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n)
-    (i : Fin χ.nfields) :
-    (χ.caseOrdinary i).subst (χ.caseSubst fds recFds ihs) =
-      fds i := by
-  simp! [caseOrdinary, fieldOrdinary, caseSubst]
-
-@[simp] theorem CtorSig.caseRecursive_subst_case (χ : CtorSig nsorts)
-    (fds : Fin χ.nfields → Expr ζ ℓ n)
-    (recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n)
-    (i : Fin χ.nrecFields) :
-    (χ.caseRecursive i).subst (χ.caseSubst fds recFds ihs) =
-      recFds i := by
-  simp! [caseRecursive, fieldRecursive, caseSubst]
-
-@[simp] theorem Ctor.ihTypeWith_subst (ps : Fin ι.nparams → Expr ζ ℓ m)
-    (fds : Fin χ.nfields → Expr ζ ℓ m) (recFds : Fin χ.nrecFields → Expr ζ ℓ m)
-    (f : Fin χ.nrecFields) (σ : Subst ζ ℓ m n) :
-    (ctor.ihTypeWith ls ms ps fds recFds f).subst σ =
-      ctor.ihTypeWith ls
-        (fun s => (ms s).subst σ)
-        (fun i => (ps i).subst σ) (fun i => (fds i).subst σ)
-        (fun i => (recFds i).subst σ) f := by
-  simp [Ctor.ihTypeWith]
-
-@[simp] theorem Ctor.ihType_subst (f : Fin χ.nrecFields) (σ : Subst ζ ℓ m n) :
-    (ctor.ihType ls ps ms f).subst (χ.liftFieldSubst σ) =
-      ctor.ihType ls (fun i => (ps i).subst σ)
-        (fun s => (ms s).subst σ) f := by
-  unfold Ctor.ihType Ctor.ihTypeWith
-  rw [RecField.ihType_subst]
-  congr 1
-  · funext s
-    simp [CtorSig.liftFieldSubst]
-  · rw [Subst.append_comp]
-    congr 1
-    · funext param
-      exact χ.fieldParams_subst ps σ param
-    · funext fds
-      exact χ.fieldOrdinary_subst σ fds
-  · exact χ.fieldRecursive_subst σ f
-
-@[simp] theorem Inductive.iotaIHs_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ m)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ m)
-    (f : Fin (ι.ctors s c).nrecFields) (σ : Subst ζ ℓ m n) :
-    (I.iotaIHs η ls l ps ms mins s c fds recFds f).subst σ =
-      I.iotaIHs η ls l (fun i => (ps i).subst σ)
-        (fun s => (ms s).subst σ)
-        (fun s c => (mins s c).subst σ) s c
-        (fun i => (fds i).subst σ)
-        (fun i => (recFds i).subst σ) f := by
-  simp [Inductive.iotaIHs]
-
-@[simp] theorem Inductive.iotaRhs_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ m)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
-    (I.iotaRhs η ls l ps ms mins s c fds recFds).subst σ =
-      I.iotaRhs η ls l (fun i => (ps i).subst σ)
-        (fun s => (ms s).subst σ)
-        (fun s c => (mins s c).subst σ) s c
-        (fun i => (fds i).subst σ)
-        fun i => (recFds i).subst σ := by
-  unfold Inductive.iotaRhs
-  simp
-
-@[simp] theorem Ctor.ihTele_subst :
-    Ctx.substN (χ.liftFieldSubst σ) χ.nrecFields
-        (ctor.ihTele ls ps ms) =
-      ctor.ihTele ls (fun i => (ps i).subst σ)
-        fun s => (ms s).subst σ := by
-  simp [Ctor.ihTele]
-
-theorem Inductive.caseTele_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (σ : Subst ζ ℓ m n) :
-    Ctx.Lifts σ (I.caseTele η ls ps ms s c)
-      (I.caseTele η ls (fun i => (ps i).subst σ) (fun s => (ms s).subst σ) s c)
-      ((ι.ctors s c).liftCaseSubst σ) :=
-  ((I.ctors s c).fieldTele_subst η ls ps σ).append
-    (.substN ((I.ctors s c).ihTele_subst ls ps ms σ))
 
 @[simp] theorem Inductive.indexTele_subst (s : Fin ι.nsorts)
     (ps : Fin ι.nparams → Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
@@ -624,53 +91,6 @@ theorem Inductive.caseTele_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     ← Ctx.entry_instL]
   rfl
 
-@[simp] theorem Inductive.motiveTele_subst (s : Fin ι.nsorts) (σ : Subst ζ ℓ m n) :
-    Ctx.substN σ (ι.nindices s + 1)
-        (I.motiveTele η ls ps s) =
-      I.motiveTele η ls (fun i => (ps i).subst σ) s := by
-  change (Ctx.substN σ (ι.nindices s) (I.indexTele ls s ps)).snoc
-      ((Expr.ind η s ls
-        (fun i => (ps i).wkN (ι.nindices s))
-        (fun i => .var ⟨m + i.val, by omega⟩)).subst
-          (σ.liftN (ι.nindices s))) = _
-  rw [indexTele_subst]
-  exact congr(Tele.snoc (I.indexTele ls s fun i => (ps i).subst σ)
-    (Expr.ind η s ls $(funext fun i => Expr.wkN_subst σ (ps i) _) $(funext (Subst.liftN_var σ))))
-
-@[simp] theorem Inductive.motiveType_subst (l : Level ℓ) (s : Fin ι.nsorts)
-    (σ : Subst ζ ℓ m n) :
-    (I.motiveType η ls ps l s).subst σ =
-      I.motiveType η ls (fun i => (ps i).subst σ) l s :=
-  (Ctx.Lifts.substN (I.motiveTele_subst η ls ps s σ)).pi (.sort l)
-
-@[simp] theorem Inductive.caseType_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (σ : Subst ζ ℓ m n) :
-    (I.caseType η ls ps ms s c).subst
-        ((ι.ctors s c).liftCaseSubst σ) =
-      I.caseType η ls (fun i => (ps i).subst σ)
-        (fun s => (ms s).subst σ)
-        s c := by
-  unfold Inductive.caseType
-  rw [Inductive.motiveResult_subst]
-  congr 1
-  · simp [CtorSig.liftCaseSubst]
-  · funext i
-    rw [Ctor.targetIndex_subst]
-    congr 1
-    · funext param
-      exact (ι.ctors s c).caseParams_subst ps σ param
-    · funext fds
-      exact (ι.ctors s c).caseOrdinary_subst σ fds
-  · simp
-
-@[simp] theorem Inductive.caseFnType_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (σ : Subst ζ ℓ m n) :
-    (I.caseFnType η ls ps ms s c).subst σ =
-      I.caseFnType η ls (fun i => (ps i).subst σ)
-        (fun s => (ms s).subst σ) s c := by
-  rw [caseFnType, (I.caseTele_subst η ls ps ms s c σ).pi, caseType_subst]
-  rfl
-
 theorem Inductive.paramType_eq_get_subst (ps : Fin ι.nparams → Expr ζ ℓ n)
     (f : Fin ι.nparams) :
     (I.params.get f){ls}.subst ps = I.paramType ls ps f := by
@@ -682,8 +102,8 @@ theorem Inductive.forall_paramSubst {ps₁ ps₂ : Fin ι.nparams → Expr ζ �
       ∀ p, motive (ps₁ p) (ps₂ p) (I.paramType ls ps₁ p) := by
   simp
 
-theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s χ}
-    {ls : Fin ι.nlevels → Level ℓ} {count : Nat} (hcount : count ≤ χ.nfields)
+theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s c}
+    {ls : Fin ι.nlevels → Level ℓ} {count : Nat} (hcount : count ≤ (ι.ctors s c).nfields)
     {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n} {fds₁ fds₂ : Fin count → Expr ζ ℓ n}
     {motive : Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop}
     (hps : ∀ p, motive (ps₁ p) (ps₂ p) (I.paramType ls ps₁ p))
@@ -699,46 +119,6 @@ theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s χ}
   | right f =>
     rw [Ctx.get_subst_append_right, ← Ctx.entry_instL]
     simpa [fieldType] using hfds f
-
-theorem Ctor.forall_caseSubst {ctor : Ctor ζ ι s χ} {η : Head ζ (.inductive ι)}
-    {ls : Fin ι.nlevels → Level ℓ} {Γ : Ctx ζ ℓ 0 n}
-    {ps : Fin ι.nparams → Expr ζ ℓ n} {ms : Fin ι.nsorts → Expr ζ ℓ n}
-    {fds : Fin χ.nfields → Expr ζ ℓ n} {recFds ihs : Fin χ.nrecFields → Expr ζ ℓ n}
-    {motive : Fin (n + χ.nfields + χ.nrecFields + χ.nrecFields) →
-      Expr ζ ℓ n → Expr ζ ℓ n → Prop}
-    (hΓ : ∀ v, motive (((v.castAdd χ.nfields).castAdd χ.nrecFields).castAdd χ.nrecFields)
-      (.var v) (Γ.get v))
-    (hfds : ∀ f, motive (((f.natAdd n).castAdd χ.nrecFields).castAdd χ.nrecFields)
-      (fds f) (ctor.ordinaryFieldExpr ls ps fds f))
-    (hrec : ∀ f, motive ((f.natAdd (n + χ.nfields)).castAdd χ.nrecFields)
-      (recFds f) (ctor.recursiveFieldExpr η ls ps fds f))
-    (hih : ∀ f, motive (f.natAdd (n + χ.nfields + χ.nrecFields))
-      (ihs f) (ctor.ihTypeWith ls ms ps fds recFds f))
-    (v : Fin (n + χ.nfields + χ.nrecFields + χ.nrecFields)) :
-    motive v (χ.caseSubst fds recFds ihs v)
-      ((Ctx.get v (Γ ++ (ctor.fieldTele η ls ps ++ ctor.ihTele ls ps ms))).subst
-        (χ.caseSubst fds recFds ihs)) := by
-  simp only [Ctor.fieldTele, ← Tele.append_assoc]
-  cases v using Fin.addCases with
-  | right f =>
-    simpa [CtorSig.caseSubst, Ctor.ihTele,
-      Ctor.ihType, CtorSig.fieldParams, CtorSig.fieldOrdinary, CtorSig.fieldRecursive] using hih f
-  | left v =>
-    simp only [Ctx.get_append, CtorSig.caseSubst, Fin.append_left, Expr.wkN_subst_append]
-    cases v using Fin.addCases with
-    | right f =>
-      simpa [Ctor.recursiveFieldTele, Ctor.recursiveFieldTeleAux,
-        Expr.boundVars, Ctor.recursiveFieldExpr] using hrec f
-    | left v =>
-      simp only [Ctx.get_append, Fin.append_left, Expr.wkN_subst_append]
-      cases v using Fin.addCases with
-      | left v =>
-        simp only [Ctx.get_append, Expr.wkN_subst_append, Expr.subst_id, Fin.append_left]
-        exact hΓ v
-      | right f =>
-        rw [Ctx.get_subst_append_right]
-        simpa [Ctor.ordinaryFieldTele, Ctor.ordinaryFieldExpr, Ctor.fieldType, Subst.liftN_eq_append,
-          Subst.comp, Expr.boundVars] using hfds f
 
 theorem Inductive.indexType_eq_get_subst (s : Fin ι.nsorts)
     (ps : Fin ι.nparams → Expr ζ ℓ n) (is : Fin (ι.nindices s) → Expr ζ ℓ n)
@@ -764,123 +144,143 @@ theorem Inductive.forall_argSubst {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ 
     intro i
     rw [argTele, ← Ctx.get_instL, Fin.append_right, Fin.append_right, I.indexType_eq_get_subst]
 
-@[simp] theorem Inductive.iotaLhs_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ m)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
-    (I.iotaLhs η ls l ps ms mins s c fds recFds).subst σ =
-      I.iotaLhs η ls l (fun i => (ps i).subst σ)
-        (fun s => (ms s).subst σ)
-        (fun s c => (mins s c).subst σ) s c
-        (fun i => (fds i).subst σ)
-        fun i => (recFds i).subst σ := by
-  simp! [iotaLhs]
+variable {cut : Nat}
 
-@[simp] theorem Inductive.iotaType_subst (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ m)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
-    (I.iotaType η ls ps ms s c fds recFds).subst σ =
-      I.iotaType η ls (fun i => (ps i).subst σ)
-        (fun s => (ms s).subst σ)
-        s c (fun i => (fds i).subst σ)
-        fun i => (recFds i).subst σ := by
-  simp [iotaType]
-
-@[simp] theorem Quot.minorQuotMk_inst (η : Head ζ .quot) (l : Level ℓ) (α r a : Expr ζ ℓ m) :
-    (minorQuotMk η l α r).inst a = .quotMk η l α r a := by
-  simp [Expr.inst, Expr.wk_subst_extend]
-
-theorem Expr.inst_wkFrom_last (t' : Expr ζ ℓ (n + 1)) :
-    (t'.wkFrom n).inst (.var (Fin.last n)) = t' := by
-  change (t'.wkFrom n).subst _ = t'
-  rw [Expr.wkFrom_subst]
-  have : (fun v : Var (n + 1) => (Subst.id.extend (Expr.var (Fin.last n))) (Ren.wkFrom n v))
-      = (Subst.id : Subst ζ ℓ (n + 1) (n + 1)) := by
-    funext v
-    cases v using Fin.lastCases with
-    | last => simp [Subst.id]
-    | cast v =>
-        simp
-  rw [this, Expr.subst_id]
-
-theorem Subst.wkFrom_eq_lift_wk :
-    (Subst.wkFrom n : Subst ζ ℓ (n + 1) (n + 2)) = Subst.wk.lift := by
-  funext v
-  cases v using Fin.lastCases with
-  | last => simp [Subst.wkFrom]
-  | cast v => simp [Subst.wkFrom, Subst.wk]
-
-def Subst.Renames (Γ₁ : Ctx ζ ℓ 0 n) (Γ₂ : Ctx ζ ℓ 0 m) (σ : Subst ζ ℓ n m) : Prop :=
-  ∀ v, ∃ w, σ v = .var w ∧ Γ₂.get w = (Γ₁.get v).subst σ
-
-theorem Subst.Renames.lift {Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
-    {t : Expr ζ ℓ n} (h : Subst.Renames Γ₁ Γ₂ σ) :
-    Subst.Renames (Γ₁.snoc t) (Γ₂.snoc (t.subst σ)) σ.lift := fun v => by
-  cases v using Fin.lastCases with
-  | last =>
-    exact ⟨Fin.last m, Subst.lift_last σ, by rw [Ctx.get_last, Ctx.get_last, Expr.wk_subst_lift]⟩
-  | cast v =>
-    have ⟨w, hw, htype⟩ := h v
-    refine ⟨w.castSucc, ?_, ?_⟩
-    · rw [Subst.lift_castSucc, hw]
-      simp [Expr.wk]
-    · rw [Γ₂.get_snoc (t.subst σ) w.castSucc (Nat.ne_of_lt w.isLt),
-        Γ₁.get_snoc t v.castSucc (Nat.ne_of_lt v.isLt), Expr.wk_subst_lift]
-      exact congrArg Expr.wk htype
-
-theorem Subst.renames_wkFrom {cut : Nat} (Γ₀ : Ctx ζ ℓ 0 cut) (t : Expr ζ ℓ cut)
-    (Δ : Ctx ζ ℓ cut n) :
-    Subst.Renames (Γ₀ ++ Δ) (Γ₀.insert t Δ) (Subst.wkFrom cut) := fun v =>
-  ⟨Ren.wkFrom cut v, rfl, (Ctx.get_insert Γ₀ t Δ v).trans (Expr.wkFrom_eq_subst cut _)⟩
-
-section
-
-variable {cut : Nat} (fd : RecField ζ ι nfields arity target)
-
-namespace Inductive
-
-@[simp] theorem paramType_wkFrom (f : Fin ι.nparams) :
+@[simp] theorem Inductive.paramType_wkFrom (f : Fin ι.nparams) :
     (I.paramType ls ps f).wkFrom cut =
       I.paramType ls (fun i => (ps i).wkFrom cut) f := by
   simp [Expr.wkFrom_eq_subst]
 
-@[simp] theorem paramType_wkN (f : Fin ι.nparams) (k : Nat) :
+@[simp] theorem Inductive.paramType_wkN (f : Fin ι.nparams) (k : Nat) :
     (I.paramType ls ps f).wkN k =
       I.paramType ls (fun i => (ps i).wkN k) f := by
   simp [Expr.wkN_eq_subst]
 
-@[simp] theorem motiveType_wkN (l : Level ℓ) (s : Fin ι.nsorts) (k : Nat) :
-    (I.motiveType η ls ps l s).wkN k =
-      I.motiveType η ls (fun i => (ps i).wkN k) l s := by
-  simp [Expr.wkN_eq_subst]
+@[simp] theorem Lifting.tele_subst (as : Fin k → Lifting ζ ℓ m) (σ : Subst ζ ℓ m n) :
+    (tele as).substN σ (2 * k) = tele fun j => (as j).subst σ := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    simp only [tele]
+    change (((tele fun j : Fin k => as j.castSucc).substN σ (2 * k)).snoc
+      (((as (Fin.last k)).subst (Subst.wkN (2 * k))).type.subst (σ.liftN _))).snoc
+      (((as (Fin.last k)).subst (Subst.wkN (2 * k))).predicate.subst (σ.liftN _).lift) = _
+    have ha := congrArg (as (Fin.last k)).subst (Subst.wkN_comp_liftN σ (2 * k))
+    rw [← subst_subst, ← subst_subst] at ha
+    rw [ih]
+    exact congrArg (fun a : Lifting ζ ℓ (n + 2 * k) =>
+      ((tele fun j : Fin k => (as j.castSucc).subst σ).snoc a.type).snoc a.predicate) ha
 
-@[simp] theorem caseFnType_wkN (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (k : Nat) :
-    (I.caseFnType η ls ps ms s c).wkN k =
-      I.caseFnType η ls (fun i => (ps i).wkN k)
-        (fun s => (ms s).wkN k) s c := by
-  simp [Expr.wkN_eq_subst]
+@[simp] theorem IndArgs.recField_subst (E : Env ζ) (a : IndArgs ζ ℓ m ι)
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields)
+    (σ : Subst ζ ℓ m n) :
+    (a.recField E s c j).subst (σ.liftN _) = (a.subst σ).recField E s c j := by
+  simp [recField, subst]
 
-end Inductive
+namespace Eliminator
 
-namespace RecField
+variable (E : Env ζ) (F : Eliminator ζ ℓ m ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+  (fs : Subst ζ ℓ (ι.ctors s c).nfields m) (xs : Subst ζ ℓ (ι.ctors s c).nrecFields m)
+  (σ : Subst ζ ℓ m n)
 
-@[simp] theorem instantiatedType_wkN (σ : Subst ζ ℓ (ι.nparams + nfields) m) (k : Nat) :
-    (fd.instantiatedType η ls ps σ).wkN k =
-      fd.instantiatedType η ls (fun p => (ps p).wkN k)
-        fun v => (σ v).wkN k := by
-  simp [Expr.wkN_eq_subst, -Expr.subst_vars]
+@[simp] theorem field_subst (j : Fin (ι.ctors s c).nrecFields) :
+    (F.field E s c j).subst (σ.liftN _) = (F.subst σ).field E s c j := by
+  simp only [field, RecField.interpret_subst, IndArgs.recField_subst, subst_subst,
+    Subst.wkN_comp_liftN]
+  rfl
 
-end RecField
+@[simp] theorem targetIndices_subst :
+    (F.targetIndices E s c fs).comp σ = (F.subst σ).targetIndices E s c (fs.comp σ) := by
+  funext i
+  exact Ctor.targetIndex_subst _ _ _ _ i σ
 
-namespace Ctor
+@[simp] theorem iotaType_subst :
+    (F.iotaType E s c fs xs).subst σ =
+      (F.subst σ).iotaType E s c (fs.comp σ) (xs.comp σ) := by
+  rw [iotaType, Inductive.motiveResult_subst, IndArgs.ctor_subst]
+  exact congrArg (fun is => Inductive.motiveResult ((F.motive s).subst σ) is
+    ((F.args.subst σ).ctor s c (fs.comp σ) (xs.comp σ))) (F.targetIndices_subst E s c fs σ)
 
-@[simp] theorem ordinaryFieldType_wkN (f : Fin χ.nfields)
-    (previous : Fin f.val → Expr ζ ℓ m) (k : Nat) :
-    (ctor.fieldType ls ps f previous).wkN k =
-      ctor.fieldType ls (fun i => (ps i).wkN k) f fun i => (previous i).wkN k := by
-  simp [Expr.wkN_eq_subst]
+@[simp] theorem iotaLhs_subst :
+    (F.iotaLhs E s c fs xs).subst σ =
+      (F.subst σ).iotaLhs E s c (fs.comp σ) (xs.comp σ) := by
+  rw [iotaLhs, apply_subst, targetIndices_subst, IndArgs.ctor_subst]
+  rfl
 
-end Ctor
+@[simp] theorem iotaIH_subst (j : Fin (ι.ctors s c).nrecFields) :
+    (F.iotaIH E s c fs xs j).subst σ =
+      (F.subst σ).iotaIH E s c (fs.comp σ) (xs.comp σ) j := by
+  rw [iotaIH, Expr.inst_subst, iotaIH, ← field_subst]
+  have h := congrArg (F.field E s c j).subst (Subst.append_comp_liftN σ fs)
+  rw [← Lifting.subst_subst, ← Lifting.subst_subst] at h
+  rw [h]
+  rfl
 
-end
+@[simp] theorem iotaRhs_subst :
+    (F.iotaRhs E s c fs xs).subst σ =
+      (F.subst σ).iotaRhs E s c (fs.comp σ) (xs.comp σ) := by
+  rw [iotaRhs, Expr.subst_apps, Expr.subst_apps, Fin.interleave_comp]
+  simp only [iotaIH_subst]
+  rfl
+
+theorem caseTele_subst :
+    Ctx.Lifts σ (F.caseTele E s c) ((F.subst σ).caseTele E s c)
+      ((ι.ctors s c).liftCaseSubst σ) := by
+  refine Ctx.Lifts.append (.substN (Ctor.ordinaryFieldTele_subst _ _ _ σ)) (.substN ?_)
+  simp
+
+@[simp] theorem caseType_subst :
+    (F.caseType E s c).subst ((ι.ctors s c).liftCaseSubst σ) =
+      (F.subst σ).caseType E s c := by
+  simp only [caseType, iotaType_subst, subst_subst, CtorSig.liftCaseSubst,
+    Subst.comp_assoc, Subst.wkN_comp_liftN]
+  congr 1
+  · rw [← Subst.comp_assoc, Subst.wkN_comp_liftN, Subst.comp_assoc]
+  · exact Expr.boundVars_subst σ _ _
+  · funext i
+    exact Subst.liftN_var _ _
+
+@[simp] theorem caseFnType_subst :
+    (F.caseFnType E s c).subst σ = (F.subst σ).caseFnType E s c := by
+  rw [caseFnType, (F.caseTele_subst E s c σ).pi, caseType_subst]
+  rfl
+
+@[simp] theorem caseType_subst_case (ihs : Subst ζ ℓ (ι.ctors s c).nrecFields m) :
+    (F.caseType E s c).subst ((ι.ctors s c).caseSubst fs xs ihs) =
+      F.iotaType E s c fs xs := by
+  rw [caseType, iotaType_subst, subst_subst]
+  have hw : ((Subst.wkN (ι.ctors s c).nfields).comp
+      (Subst.wkN (2 * (ι.ctors s c).nrecFields))).comp ((ι.ctors s c).caseSubst fs xs ihs) =
+      Subst.id := by
+    funext i
+    simp [Subst.wkN, Subst.comp, CtorSig.caseSubst]
+  rw [hw, subst_id]
+  congr 1
+  · funext i
+    simp [CtorSig.caseOrdinary, CtorSig.caseSubst, Subst.comp, Expr.boundVars]
+  · funext j
+    simp only [CtorSig.caseRecursive, CtorSig.caseSubst, Subst.comp, Expr.subst]
+    rw [Fin.append_right, Fin.interleave_left]
+
+@[simp] theorem motiveType_subst :
+    (F.motiveType s E).subst σ = (F.subst σ).motiveType s E := by
+  simp only [motiveType, Tele.foldr_snoc, Expr.subst, Ctx.pi_subst, Inductive.indexTele_subst,
+    IndArgs.ind_subst, IndArgs.subst_subst, Subst.wkN_comp_liftN]
+  have h := Expr.boundVars_subst σ (ι.nindices s) 0
+  rw [show Subst.comp (Expr.boundVars m (ι.nindices s) 0) (σ.liftN _) =
+    Expr.boundVars n (ι.nindices s) 0 from h, ← IndArgs.subst_subst]
+  rfl
+
+@[simp] theorem motiveType_wkN (k : Nat) :
+    (F.motiveType s E).wkN k = (F.subst (Subst.wkN k)).motiveType s E := by
+  rw [Expr.wkN_eq_subst, motiveType_subst]
+  rfl
+
+@[simp] theorem caseFnType_wkN (k : Nat) :
+    (F.caseFnType E s c).wkN k = (F.subst (Subst.wkN k)).caseFnType E s c := by
+  rw [Expr.wkN_eq_subst, caseFnType_subst]
+  rfl
+
+end Eliminator
 
 end Metalean

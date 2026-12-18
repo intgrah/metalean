@@ -47,4 +47,17 @@ def isDefEqLevel (ℓ : Nat) (l₁ l₂ : FLevel) : Except Failure (PLift (Level
   let ⟨l₂', h₂⟩ ← checkLevel ℓ l₂
   let ⟨heq⟩ ← guardProofOr ((⟦l₁'⟧ : Level ℓ) = ⟦l₂'⟧) (.reject .notDefEq)
   pure ⟨fun h₁' h₂' => by rw [h₁.unique h₁', h₂.unique h₂'] at heq; exact heq⟩
+
+def isDefEqLevels (ℓ : Nat) (ls₁ ls₂ : Array FLevel) :
+    Except Failure (PLift (∀ {m : Nat} {ls₁' ls₂' : Fin m → RawLevel ℓ}
+      (h₁ : ls₁.size = m) (h₂ : ls₂.size = m),
+      (∀ i, FLevel.Denotes (ls₁[i.val]'(h₁.symm ▸ i.isLt)) (ls₁' i)) →
+      (∀ i, FLevel.Denotes (ls₂[i.val]'(h₂.symm ▸ i.isLt)) (ls₂' i)) →
+      (fun i => (⟦ls₁' i⟧ : Level ℓ)) = (⟦ls₂' ·⟧))) := do
+  let ⟨hls⟩ ← guardProofOr (ls₁.size = ls₂.size) (.reject .notDefEq)
+  let hl ← Fin.sequenceM fun i : Fin ls₁.size =>
+    isDefEqLevel ℓ (ls₁[i.val]) (ls₂[i.val]'(hls ▸ i.isLt))
+  pure ⟨fun h₁ _ hd₁ hd₂ => funext fun i =>
+    hl.down ⟨i.val, h₁.symm ▸ i.isLt⟩ (hd₁ i) (hd₂ i)⟩
+
 end Metalean.Checker.Fast

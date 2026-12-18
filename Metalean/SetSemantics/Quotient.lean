@@ -86,9 +86,10 @@ variable {ζ : Sigs} {ε : SemEnv.{v} ζ 0}
 theorem denote_compatType {n : Nat} (γ : Slots n) (eqHead : Head ζ (.inductive Eq.sig))
     (l : Level 0) (α r β f : Expr ζ 0 n) :
     ε[γ]⟦Quot.compatType eqHead l α r β f⟧ =
-      quotientCompat (fun b x y => (ε.get eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩)
+      quotientCompat (fun b x y => (ε.get eqHead (fun _ => l)).block ![b, x] (fun i => i.elim0) ⟨0, ![y]⟩)
         ε[γ]⟦α⟧ ε[γ]⟦r⟧ ε[γ]⟦β⟧ ε[γ]⟦f⟧ := by
-  simp! [quotientCompat, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
+  have he (as : Eq.sig.Inputs.{v}) : as = fun i => i.elim0 := funext nofun
+  simp! [quotientCompat, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one, he]
 
 namespace SemDefeq
 
@@ -123,7 +124,7 @@ theorem quotInd :
 
 variable {eqHead : Head ζ (.inductive Eq.sig)}
   (hsep : EqualitySeparates fun b x y =>
-    (ε.get eqHead (fun _ => l₂)).block ![b, x] ⟨0, ![y]⟩)
+    (ε.get eqHead (fun _ => l₂)).block ![b, x] (fun i => i.elim0) ⟨0, ![y]⟩)
 
 include hsep in
 theorem quotLift :

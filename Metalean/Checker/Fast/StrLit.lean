@@ -20,36 +20,42 @@ def nil : FCtor where
   targetIndices := #[]
 
 def cons : FCtor where
-  ordinary := #[⟨.fvar 0, .succ (.param 0)⟩]
-  recursive := #[⟨#[], #[]⟩]
+  ordinary := #[]
+  recursive := #[.input 0 #[], .leaf 0 #[]]
   targetIndices := #[]
 
 def raw : FInductive where
-  params := #[.sort (.succ (.param 0))]
+  params := #[]
+  inputs := #[#[]]
+  inputLevels := #[.succ (.param 0)]
   indices := #[#[]]
   level := .succ (.param 0)
   ctors := #[#[nil, cons]]
 
 variable {ζ : Sigs} {E : Env ζ}
 
-theorem denotes_nil : FCtor.Denotes E nil (List.nilDecl (ζ := ζ)) where
+theorem denotes_nil : FCtor.Denotes E nil List.nilDecl where
   ordinarySize := rfl
   ordinary f := f.elim0
   recursiveSize := rfl
   recursive f := f.elim0
-  targetSize := rfl
-  targetIndices f := f.elim0
+  targetIndices := ⟨rfl, nofun⟩
 
-theorem denotes_cons : FCtor.Denotes E cons (List.consDecl (ζ := ζ)) where
+theorem denotes_cons : FCtor.Denotes E cons List.consDecl where
   ordinarySize := rfl
-  ordinary := fun ⟨0, _⟩ => ⟨.fvar (by simp), ⟨_, .succ (.param (by decide)), rfl⟩⟩
+  ordinary f := f.elim0
   recursiveSize := rfl
-  recursive := fun ⟨0, _⟩ => ⟨.nil, rfl, nofun⟩
-  targetSize := rfl
-  targetIndices f := f.elim0
+  recursive
+    | 0 => .input (i := 0) ⟨rfl, nofun⟩
+    | 1 => .leaf (t := 0) ⟨rfl, nofun⟩
+  targetIndices := ⟨rfl, nofun⟩
 
-theorem denotes : FInductive.Denotes E raw (List.block (ζ := ζ)) where
-  params := FCtx.Denotes.nil.snoc (.sort (.succ (.param (by decide))))
+theorem denotes : FInductive.Denotes E raw List.block where
+  params := .nil
+  inputsSize := rfl
+  inputs := fun ⟨0, _⟩ => .nil
+  inputLevelsSize := rfl
+  inputLevels := fun ⟨0, _⟩ => ⟨_, .succ (.param (by decide)), rfl⟩
   indicesSize := rfl
   indices := fun ⟨0, _⟩ => .nil
   level := ⟨_, .succ (.param (by decide)), rfl⟩
@@ -60,21 +66,22 @@ theorem denotes : FInductive.Denotes E raw (List.block (ζ := ζ)) where
     | ⟨0, _⟩, ⟨1, _⟩ => denotes_cons
 
 theorem noProj : raw.NoProj where
-  params := by simp [raw, FExpr.NoProj.sort]
+  params := by simp [raw]
+  inputs := by simp [raw]
   indices := by simp [raw]
   ctors := by
     intro cs hcs c hc
     obtain rfl : cs = #[nil, cons] := by simpa [raw] using hcs
     rcases (by simpa using hc : c = nil ∨ c = cons) with rfl | rfl
     · exact ⟨by simp [nil], by simp [nil], by simp [nil]⟩
-    · exact ⟨by simp [cons, FExpr.NoProj.fvar],
-      by simpa [cons] using (⟨by simp, by simp⟩ : FRecField.NoProj ⟨#[], #[]⟩),
-      by simp [cons]⟩
+    · exact ⟨by simp [cons], by
+        simp [cons]
+        exact ⟨.input (by simp), .leaf (by simp)⟩, by simp [cons]⟩
 
 end FList
 
 def FExpr.listChar (P : StrPos) : FExpr :=
-  .ind P.list 0 #[.zero] #[FExpr.char P.char] #[]
+  .ind P.list 0 #[.zero] #[] #[(0, FExpr.char P.char)] #[]
 
 theorem FExpr.Denotes.listChar {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {P : StrPos}
     {ηList : Head ζ (.inductive List.sig)} {ηChar : Head ζ (.inductive Char.sig)}
@@ -83,22 +90,17 @@ theorem FExpr.Denotes.listChar {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {P : Str
     FExpr.Denotes E k (FExpr.listChar P)
       (Expr.list ηList .zero (Expr.char ηChar) : Expr ζ ℓ n) := by
   have h : FExpr.Denotes E k (FExpr.listChar P)
-      (.ind ηList 0 (⟦![RawLevel.zero] ·⟧) ![Expr.char ηChar] ![] : Expr ζ ℓ n) := by
-    refine FExpr.Denotes.ind rfl rfl rfl hList rfl ?_ ?_ nofun
-    · intro i
-      rw [Fin.fin_one_eq_zero i]
-      exact .zero
-    · intro i
-      rw [Fin.fin_one_eq_zero i]
-      exact FExpr.Denotes.charType hChar
+      (.ind ηList 0 (⟦![RawLevel.zero] ·⟧) ![] ![Expr.char ηChar] ![] : Expr ζ ℓ n) :=
+    .ind rfl rfl rfl rfl hList rfl (fun ⟨0, _⟩ => .zero) nofun (fun ⟨0, _⟩ => rfl)
+      (fun ⟨0, _⟩ => .charType hChar) nofun
   convert h using 2
   funext i
   rw [Fin.fin_one_eq_zero i]
   rfl
 
-theorem FExpr.listChar_noProj (P : StrPos) : (FExpr.listChar P).NoProj :=
-  .ind (by simpa [FExpr.char] using (.ind (by simp) (by simp) : (FExpr.char P.char).NoProj))
-    (by simp)
+theorem FExpr.listChar_noProj (P : StrPos) : (FExpr.listChar P).NoProj := by
+  have h : (FExpr.char P.char).NoProj := .ind (by simp) (by simp) (by simp)
+  exact .ind (by simp) (by simpa using h) (by simp)
 
 theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : String}
     {cod : FExpr} {IList : FBlock List.sig} {IChar : FBlock Char.sig}
@@ -115,7 +117,7 @@ theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : S
   have ⟨_, _, hd₁, ht₁, hty₁⟩ := hOfNat hS (FExpr.Denotes.const₀ hηOfNat)
   obtain rfl := hd₁.unique (FExpr.Denotes.const₀ hηOfNat) (.const _ _)
   obtain rfl := ht₁.unique (.forallE (.nat hηNat) (.charType hηChar))
-    (.forallE (.ind (by simp) (by simp)) (.ind (by simp) (by simp)))
+    (.forallE (.ind (by simp) (by simp) (by simp)) (.ind (by simp) (by simp) (by simp)))
   have ⟨_, _, hd₂, ht₂, hty₂⟩ := hOfList hS (FExpr.Denotes.const₀ hηOfList)
   obtain rfl := hd₂.unique (FExpr.Denotes.const₀ hηOfList) (.const _ _)
   have .forallE hdom hC := ht₂

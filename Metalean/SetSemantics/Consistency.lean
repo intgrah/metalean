@@ -29,7 +29,7 @@ noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
     have .inductive hblock := hwf
     hblock
   let model (ls) : StrongInductiveModel.{u} pre I ls :=
-    ⟨m.interp, hE, hblock, m.soundness (m.separates hE)⟩
+    ⟨m.interp, hE, hblock, m.soundness (m.separates hE), fun η us => (m.inductiveModel η us).regular⟩
   let step : Env.Prefix pre (pre.snoc (.inductive I)) := .step .refl
   exact m.snoc (fun ls => (model ls).meaning) (.inductive fun ls =>
     .intro step (model ls) (fun _ _ => rfl) rfl rfl)
@@ -84,38 +84,38 @@ variable {η : Head ζ (.inductive Nonempty.sig)}
 theorem classicalChoice_valid (m : Env.Model.{u} E) (hblock : (E.get η).block = Nonempty.block)
     (ls : Fin 1 → Level 0) :
     ∃ v, v ∈ m.interp[![]]⟦(classicalChoiceType η){ls}⟧ := by
-  refine ⟨[zf|fun (α : $(S_ ((ls 0).eval ![])))
-    (_h : $((m.interp.get η ![ls 0]).block ![α] ⟨0, ![]⟩)) => $(Classical.epsilon (· ∈ α))], ?_⟩
-  simp! [classicalChoiceType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
-  refine lam_mem_pi fun α hα => lam_mem_pi fun witness hwitness => Classical.epsilon_spec ?_
-  have ⟨c, xs, hfields, _⟩ := (m.inductiveModel η ![ls 0]).invert hblock (ps := ![α]) hwitness
-  obtain rfl := Fin.eq_zero c
-  exact ⟨xs 0, by simpa! [Fin.append] using hfields 0⟩
+  have he (ps : Slots.{u} 0) : ps = ![] := funext nofun
+  simp! [classicalChoiceType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one, he]
+  refine Aczel.exists_mem_pi fun α hα => Aczel.exists_mem_pi fun witness hwitness => ?_
+  have hp : m.interp[![]] ⊨ ![] : (E.get η).block.params{![ls 0]} := nofun
+  have ha : SmallInputs m.interp (E.get η).block ![ls 0] ![] ![fun _ : Slots.{u} 0 => {x | x ∈ α}] := by
+    rw [hblock]
+    constructor
+    intro i xs _
+    obtain rfl := Fin.eq_zero i
+    exact ⟨α, hα, rfl⟩
+  have ⟨c, fs, rs, hf, hr, he⟩ := (m.inductiveModel η ![ls 0]).cases (s := 0) (is := ![]) hp ha hwitness
+  rw [hblock] at hr
+  exact ⟨rs 0, hr 0⟩
 
 end
 
 private theorem eq_refl {η : Head ζ (.inductive Eq.sig)}
     (m : Env.Model.{u} E) (hblock : (E.get η).block = Eq.block)
     {l : Level 0} {α x : ZFSet.{u}} (hα : α ∈ S_ (l.eval ![])) (hx : x ∈ α) :
-    proof ∈ (m.interp.get η (fun _ => l)).block ![α, x] ⟨0, ![x]⟩ := by
+    proof ∈ (m.interp.get η (fun _ => l)).block ![α, x] (fun i => i.elim0) ⟨0, ![x]⟩ := by
   have h := m.inductiveModel η fun _ => l
-  have hp (p : Fin 2) : m.interp[![α, x]] ⊨
-      (Expr.var p : Expr ζ 0 2) ≡ .var p :
-      (E.get η).block.paramType (fun _ => l) Expr.var p := by
+  have hp : m.interp[![]] ⊨ ![α, x] : (E.get η).block.params{fun _ : Fin 1 => l} := by
     rw [hblock]
+    intro p
     refine Fin.cases ?_ ?_ p
-    · exact ⟨rfl, hα⟩
+    · exact hα
     · intro p
       obtain rfl := Fin.eq_zero p
-      exact ⟨rfl, hx⟩
-  have hctor := h.ctor (γ := ![α, x]) (s := 0) (c := 0)
-    (ps₁ := Expr.var) (ps₂ := Expr.var)
-    (fds₁ := ![]) (fds₂ := ![]) (recFds₁ := ![]) (recFds₂ := ![]) hp nofun nofun
-  have .intro (I := I) _ _ _ hb hdecl := h
-  have hl : I.level = .zero := congrArg Inductive.level (hb.symm.trans hblock)
-  simp only [Fin.const_fin_one] at hdecl
-  simpa! [hblock, hdecl, StrongInductiveModel.meaning, hl, Eq.ctorDecl, Ctor.targetIndex,
-    Fin.fun_vecEmpty, Fin.const_fin_one] using hctor.mem
+      exact hx
+  have hm := h.mem (s := 0) (c := 0) (fs := ![]) (rs := ![]) (as := fun i => i.elim0)
+    hp ⟨nofun⟩ nofun nofun
+  simpa! [hblock, Eq.ctorDecl, Fin.fun_vecEmpty, Fin.const_fin_one] using hm
 
 section
 
@@ -126,7 +126,8 @@ theorem quotSound_valid (m : Env.Model.{u} E) (heq : (E.get ηeq).block = Eq.blo
     ∃ v, v ∈ m.interp[![]]⟦(quotSoundType ηeq ηquot){ls}⟧ := by
   refine ⟨[zf|fun (α : $(S_ ((ls 0).eval ![]))) (r : α → α → $(S_ 0))
     (a₁ a₂ : α) (_h : r a₁ a₂) => proof], ?_⟩
-  simp! [quotSoundType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
+  have he (as : Eq.sig.Inputs.{u}) : as = fun i => i.elim0 := funext nofun
+  simp! [quotSoundType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one, he]
   refine lam_mem_pi fun α hα => lam_mem_pi fun r hr => lam_mem_pi fun a ha =>
     lam_mem_pi fun b hb => lam_mem_pi fun witness hwitness => ?_
   have hra := Aczel.app_mem hr ha
@@ -145,10 +146,11 @@ variable {ηeq : Head ζ (.inductive Eq.sig)} {ηiff : Head ζ (.inductive Iff.s
 theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.block)
     (heq : (E.get ηeq).block = Eq.block) (ls : Fin 0 → Level 0) :
     ∃ v, v ∈ m.interp[![]]⟦(propextType ηeq ηiff){ls}⟧ := by
-  refine ⟨[zf|fun (a₁ a₂ : $(S_ 0))
-    (_h : $((m.interp.get ηiff ![]).block ![a₁, a₂] ⟨0, ![]⟩)) => proof], ?_⟩
-  simp! [propextType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one]
-  refine lam_mem_pi fun a ha => lam_mem_pi fun b hb => lam_mem_pi fun witness hwitness => ?_
+  have he (as : Eq.sig.Inputs.{u}) : as = fun i => i.elim0 := funext nofun
+  have hl (us : Fin 0 → Level 0) : us = ![] := funext nofun
+  simp! [propextType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one, he, hl]
+  refine Aczel.exists_mem_pi fun a ha => Aczel.exists_mem_pi fun b hb =>
+    Aczel.exists_mem_pi fun witness hwitness => ⟨proof, ?_⟩
   have ⟨c, xs, hfields, _⟩ := (m.inductiveModel ηiff ![]).invert hiff (ps := ![a, b]) hwitness
   obtain rfl := Fin.eq_zero c
   have hforward : xs 0 ∈ [zf|a → b] := by simpa! [Fin.append, Fin.snoc] using hfields 0
@@ -163,7 +165,7 @@ theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.bl
       rwa [eq_verum_of_mem ha (Aczel.app_mem hbackward hx), ← eq_verum_of_mem hb hx]
   rw [hab]
   simpa! [Fin.const_fin_one] using
-    eq_refl m heq (l := .succ .zero) (α := S_ 0) (by simpa using sort_mem_succ 0) hb
+    eq_refl m heq (l := .one) (α := S_ 0) (by simpa using sort_mem_succ 0) hb
 
 end
 

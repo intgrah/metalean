@@ -7,14 +7,15 @@ module
 
 public import Metalean.Syntax.Ctx
 public import Metalean.Level.Quot.Order
+public import Metalean.Syntax.Substitution.Basic
+import Metalean.Meta.DeriveDecEq
 
 @[expose] public section
 
 namespace Metalean
 
 variable {ζ ζ₁ ζ₂ ζ₃ : Sigs}
-  {ℓ ℓ' n nfields arity : Nat} {ι : IndSig} {s target : Fin ι.nsorts}
-  {χ : CtorSig ι.nsorts}
+  {ℓ ℓ' n m : Nat} {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
 
 structure Field (ζ : Sigs) (ι : IndSig) (nfields : Nat) where
   type : Expr ζ ι.nlevels (ι.nparams + nfields)
@@ -22,6 +23,8 @@ structure Field (ζ : Sigs) (ι : IndSig) (nfields : Nat) where
 deriving DecidableEq
 
 namespace Field
+
+variable {nfields : Nat}
 
 def map (pre : Sigs.Prefix ζ₁ ζ₂) (fd : Field ζ₁ ι nfields) : Field ζ₂ ι nfields where
   type := fd.type.map pre
@@ -37,35 +40,75 @@ def map (pre : Sigs.Prefix ζ₁ ζ₂) (fd : Field ζ₁ ι nfields) : Field ζ
 
 end Field
 
-/--
-Instead of saying that we have some type, and that the type looks like some pattern,
-with no recursive call negatively, we take a more intrinsic approach.
-Since we don't use free variables (we cannot even mention the inductive type),
-we just assume it is there and state what indices we are supplying it with.
-The parameters are fixed so there is nothign to supply.
-Since recursive occurrences are allowed to have things to the left of arrows, we
-also prescribe it a telescope of types.
--/
-structure RecField (ζ : Sigs) (ι : IndSig) (nfields arity : Nat) (target : Fin ι.nsorts) where
-  tele : Ctx ζ ι.nlevels (ι.nparams + nfields) (ι.nparams + nfields + arity)
-  indices : Fin (ι.nindices target) → Expr ζ ι.nlevels (ι.nparams + nfields + arity)
+inductive RecField (ζ : Sigs) (ℓ : Nat) {α : IndArity} : Nat → FieldSig α → Type where
+  | const {n : Nat} (type : Expr ζ ℓ n) (level : Level ℓ) :
+    RecField ζ ℓ n (.const : FieldSig α)
+  | pi {n : Nat} {d : FieldSig α} (dom : Expr ζ ℓ n) (level : Level ℓ)
+    (body : RecField ζ ℓ (n + 1) d) :
+    RecField ζ ℓ n (.pi d)
+  | leaf {n : Nat} {t : Fin α.nsorts} (is : Subst ζ ℓ (α.nindices t) n) :
+    RecField ζ ℓ n (.leaf t)
+  | input {n : Nat} {i : Fin α.nnestables} (xs : Subst ζ ℓ (α.arity i) n) :
+    RecField ζ ℓ n (.input i)
+  | nested {n : Nat} {κ : IndArity} {fields} {t : Fin κ.nsorts}
+    {ds : Fin κ.nnestables → FieldSig α} (η : Head ζ (.inductive ⟨κ, fields⟩))
+    (ls : Fin κ.nlevels → Level ℓ) (ps : Subst ζ ℓ κ.nparams n)
+    (args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i))
+    (is : Subst ζ ℓ (κ.nindices t) n) :
+    RecField ζ ℓ n (.nested κ fields t ds)
 deriving DecidableEq
 
 namespace RecField
 
-def map (pre : Sigs.Prefix ζ₁ ζ₂) (fd : RecField ζ₁ ι nfields arity target) :
-    RecField ζ₂ ι nfields arity target where
-  tele := fd.tele.map pre
-  indices i := (fd.indices i).map pre
+variable {α : IndArity} {d : FieldSig α}
 
-@[simp] theorem map_refl (fd : RecField ζ ι nfields arity target) :
+def map (pre : Sigs.Prefix ζ₁ ζ₂) {n : Nat} {d : FieldSig α} :
+    RecField ζ₁ ℓ n d → RecField ζ₂ ℓ n d
+  | .const t u => .const (t.map pre) u
+  | .pi t u b => .pi (t.map pre) u (b.map pre)
+  | .leaf is => .leaf (is.map pre)
+  | .input xs => .input (xs.map pre)
+  | .nested η ls ps args is =>
+    .nested (η.map pre) ls (ps.map pre) (fun i => (args i).map pre) (is.map pre)
+
+@[simp] theorem map_refl (fd : RecField ζ ℓ n d) :
     fd.map .refl = fd := by
-  simp [map]
+  induction fd <;> simp [map, funext_iff, *]
 
 @[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
-    (fd : RecField ζ₁ ι nfields arity target) :
+    (fd : RecField ζ₁ ℓ n d) :
     (fd.map pre₁).map pre₂ = fd.map (pre₁.trans pre₂) := by
-  simp [map]
+  induction fd <;> simp [map, funext_iff, *]
+
+def instL (ls : Param ℓ → Level ℓ') {n : Nat} {d : FieldSig α} :
+    RecField ζ ℓ n d → RecField ζ ℓ' n d
+  | .const t u => .const t{ls} u{ls}
+  | .pi t u b => .pi t{ls} u{ls} (b.instL ls)
+  | .leaf is => .leaf is{ls}
+  | .input xs => .input xs{ls}
+  | .nested η us ps args is => .nested η us{ls} ps{ls} (fun i => (args i).instL ls) is{ls}
+
+instance : InstLevel (Param ℓ → Level ℓ') (RecField ζ ℓ n d) (RecField ζ ℓ' n d) :=
+  ⟨fun ls => instL ls⟩
+
+theorem inst_eq (ls : Param ℓ → Level ℓ') (fd : RecField ζ ℓ n d) :
+    fd{ls} = fd.instL ls := rfl
+
+def subst {m n : Nat} {d : FieldSig α} (σ : Subst ζ ℓ m n) :
+    RecField ζ ℓ m d → RecField ζ ℓ n d
+  | .const t u => .const (t.subst σ) u
+  | .pi t u b => .pi (t.subst σ) u (b.subst σ.lift)
+  | .leaf is => .leaf (is.comp σ)
+  | .input xs => .input (xs.comp σ)
+  | .nested η ls ps args is =>
+    .nested η ls (ps.comp σ) (fun i => (args i).subst (σ.liftN _)) (is.comp σ)
+
+@[simp] theorem subst_id (fd : RecField ζ ℓ n d) : fd.subst Subst.id = fd := by
+  induction fd <;> simp [subst, *]
+
+@[simp] theorem subst_subst {p : Nat} (σ : Subst ζ ℓ m n) (τ : Subst ζ ℓ n p)
+    (fd : RecField ζ ℓ m d) : (fd.subst σ).subst τ = fd.subst (σ.comp τ) := by
+  induction fd generalizing n p <;> simp [subst, Subst.comp_assoc, *]
 
 end RecField
 
@@ -75,55 +118,57 @@ So for all purposes we just assume that all recursive fields come last, which is
 since this is just weakened from what the user wrote.
 That means we need some frontend translation.
 -/
-structure Ctor (ζ : Sigs) (ι : IndSig) (s : Fin ι.nsorts) (χ : CtorSig ι.nsorts) where
+structure Ctor (ζ : Sigs) (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) where
   /-- Non-recursive field -/
-  ordinary (f : Fin χ.nfields) : Field ζ ι f.val
+  ordinary (f : Fin (ι.ctors s c).nfields) : Field ζ ι f.val
   /-- Recursive fields come last and get all the non-recursive fields in the context. -/
-  recursive (f : Fin χ.nrecFields) :
-    RecField ζ ι χ.nfields (χ.recursiveArity f) (χ.recursiveTarget f)
+  recursive (f : Fin (ι.ctors s c).nrecFields) :
+    RecField ζ ι.nlevels (ι.nparams + (ι.ctors s c).nfields) (ι.fields s c f)
   /--
   The return type of the constructor has to choose a particular sort (within the
   mutual inductive block), and the indices for that sort. The parameters are fixed
   so there is nothing to choose.
   -/
-  targetIndices : Fin (ι.nindices s) → Expr ζ ι.nlevels (ι.nparams + χ.nfields)
+  targetIndices : Fin (ι.nindices s) → Expr ζ ι.nlevels (ι.nparams + (ι.ctors s c).nfields)
 deriving DecidableEq
 
 /-- This is a (possibly mutual) inductive block -/
 structure Inductive (ζ : Sigs) (ι : IndSig) where
   params : Ctx ζ ι.nlevels 0 ι.nparams
+  inputs (i : Fin ι.nnestables) : Ctx ζ ι.nlevels ι.nparams (ι.nparams + ι.arity i)
+  inputLevels : Fin ι.nnestables → Level ι.nlevels
   indices (s : Fin ι.nsorts) : Ctx ζ ι.nlevels ι.nparams (ι.nparams + ι.nindices s)
   level : Level ι.nlevels
-  ctors (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Ctor ζ ι s (ι.ctors s c)
+  ctors (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Ctor ζ ι s c
 deriving DecidableEq
 
 namespace Ctor
 
-def map (pre : Sigs.Prefix ζ₁ ζ₂) (ctor : Ctor ζ₁ ι s χ) : Ctor ζ₂ ι s χ where
+def map (pre : Sigs.Prefix ζ₁ ζ₂) (ctor : Ctor ζ₁ ι s c) : Ctor ζ₂ ι s c where
   ordinary f := (ctor.ordinary f).map pre
   recursive f := (ctor.recursive f).map pre
   targetIndices i := (ctor.targetIndices i).map pre
 
-@[simp] theorem map_refl (ctor : Ctor ζ ι s χ) : ctor.map .refl = ctor := by
+@[simp] theorem map_refl (ctor : Ctor ζ ι s c) : ctor.map .refl = ctor := by
   simp [map]
 
 @[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
-    (ctor : Ctor ζ₁ ι s χ) :
+    (ctor : Ctor ζ₁ ι s c) :
     (ctor.map pre₁).map pre₂ = ctor.map (pre₁.trans pre₂) := by
   simp [map]
 
-abbrev ordinaryTeleAux (ctor : Ctor ζ ι s χ) (count : Nat)
-    (hcount : count ≤ χ.nfields) :
+abbrev ordinaryTeleAux (ctor : Ctor ζ ι s c) (count : Nat)
+    (hcount : count ≤ (ι.ctors s c).nfields) :
     Ctx ζ ι.nlevels ι.nparams (ι.nparams + count) :=
   Ctx.ofEntries fun f => (ctor.ordinary (f.castLE hcount)).type
 
-abbrev ordinaryTele (ctor : Ctor ζ ι s χ) :
-    Ctx ζ ι.nlevels ι.nparams (ι.nparams + χ.nfields) :=
-  ctor.ordinaryTeleAux χ.nfields le_rfl
+abbrev ordinaryTele (ctor : Ctor ζ ι s c) :
+    Ctx ζ ι.nlevels ι.nparams (ι.nparams + (ι.ctors s c).nfields) :=
+  ctor.ordinaryTeleAux (ι.ctors s c).nfields le_rfl
 
 @[simp] theorem ordinaryTeleAux_map (pre : Sigs.Prefix ζ₁ ζ₂)
-    (ctor : Ctor ζ₁ ι s χ) (count : Nat)
-    (hcount : count ≤ χ.nfields) :
+    (ctor : Ctor ζ₁ ι s c) (count : Nat)
+    (hcount : count ≤ (ι.ctors s c).nfields) :
     (ctor.ordinaryTeleAux count hcount).map pre =
       (ctor.map pre).ordinaryTeleAux count hcount := by
   simp [ordinaryTeleAux, map, Field.map]
@@ -134,6 +179,8 @@ namespace Inductive
 
 def map (pre : Sigs.Prefix ζ₁ ζ₂) (I : Inductive ζ₁ ι) : Inductive ζ₂ ι where
   params := I.params.map pre
+  inputs i := (I.inputs i).map pre
+  inputLevels := I.inputLevels
   indices s := (I.indices s).map pre
   level := I.level
   ctors s c := (I.ctors s c).map pre
@@ -155,11 +202,68 @@ variable
   (pre : Sigs.Prefix ζ₁ ζ₂)
   (ls : Fin ι.nlevels → Level ℓ)
   (s : Fin ι.nsorts)
-  (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
+  (ps : Subst ζ₁ ℓ ι.nparams n)
 
 def paramType (f : Fin ι.nparams) : Expr ζ₁ ℓ n :=
   (I.params.entry (Nat.zero_le f.val) f.isLt){ls}.subst
     fun previous : Fin f.val => ps (previous.castLE (by omega))
+
+def inputType (i : Fin ι.nnestables) (xs : Subst ζ₁ ℓ (ι.arity i) n)
+    (j : Fin (ι.arity i)) : Expr ζ₁ ℓ n :=
+  ((I.inputs i).proj j){ls}.subst
+    (Fin.append ps fun previous => xs (previous.castLE j.isLt.le))
+
+def inputTele (i : Fin ι.nnestables) : Ctx ζ₁ ℓ n (n + ι.arity i) :=
+  (I.inputs i){ls}.substN ps (ι.arity i)
+
+@[simp] theorem inputType_map (i : Fin ι.nnestables) (xs : Subst ζ₁ ℓ (ι.arity i) n)
+    (j : Fin (ι.arity i)) :
+    (I.inputType ls ps i xs j).map pre =
+      (I.map pre).inputType ls (ps.map pre) i (xs.map pre) j := by
+  simp [inputType, map]
+  rfl
+
+@[simp] theorem inputType_instL (i : Fin ι.nnestables) (xs : Subst ζ₁ ℓ (ι.arity i) n)
+    (j : Fin (ι.arity i)) (ls' : Param ℓ → Level ℓ') :
+    (I.inputType ls ps i xs j){ls'} =
+      I.inputType ls{ls'} ps{ls'} i xs{ls'} j := by
+  simp [inputType]
+  rfl
+
+@[simp] theorem inputType_subst (i : Fin ι.nnestables) (xs : Subst ζ₁ ℓ (ι.arity i) n)
+    (j : Fin (ι.arity i)) (σ : Subst ζ₁ ℓ n m) :
+    (I.inputType ls ps i xs j).subst σ =
+      I.inputType ls (ps.comp σ) i (xs.comp σ) j := by
+  simp [inputType]
+
+@[simp] theorem inputTele_map (i : Fin ι.nnestables) :
+    (I.inputTele ls ps i).map pre = (I.map pre).inputTele ls (ps.map pre) i := by
+  simp [inputTele, map]
+
+@[simp] theorem inputTele_instL (i : Fin ι.nnestables) (ls' : Param ℓ → Level ℓ') :
+    (I.inputTele ls ps i){ls'} = I.inputTele ls{ls'} ps{ls'} i := by
+  simp [inputTele]
+  rfl
+
+@[simp] theorem inputTele_subst (i : Fin ι.nnestables) (σ : Subst ζ₁ ℓ n m) :
+    (I.inputTele ls ps i).substN σ (ι.arity i) = I.inputTele ls (ps.comp σ) i := by
+  simp [inputTele]
+
+@[simp] theorem inputTele_entry_subst (i : Fin ι.nnestables) (σ : Subst ζ₁ ℓ n m)
+    (xs : Subst ζ₁ ℓ (ι.arity i) m) (j : Fin (ι.arity i)) :
+    ((I.inputTele ls ps i).entry (by omega) (by omega)).subst
+        (Fin.append σ fun previous => xs (previous.castLE j.isLt.le)) =
+      I.inputType ls (ps.comp σ) i xs j := by
+  rw [inputTele, inputType, Ctx.entry_substN _ _ _ j.val (by omega) (by omega)
+    (by omega) (by omega), Expr.subst_subst, Subst.liftN_comp_append,
+    ← Ctx.entry_instL, Ctx.proj_eq_entry]
+
+theorem inputType_eq_get_subst (i : Fin ι.nnestables) (xs : Subst ζ₁ ℓ (ι.arity i) n)
+    (j : Fin (ι.arity i)) :
+    ((I.params ++ I.inputs i).get (j.natAdd ι.nparams)){ls}.subst (Fin.append ps xs) =
+      I.inputType ls ps i xs j := by
+  rw [Ctx.get_instL, Ctx.instL_append, Ctx.get_subst_append_right, ← Ctx.entry_instL,
+    inputType, Ctx.proj_eq_entry]
 
 def indexType
     (is : Fin (ι.nindices s) → Expr ζ₁ ℓ n)

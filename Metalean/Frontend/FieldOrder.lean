@@ -39,15 +39,7 @@ def FieldOrder.perm (order : FieldOrder) (n : Nat) : Except Failure (Equiv.Perm 
   pure (h ▸ (⟨fun i => order.toMeta[i], fun i => order.toLean[i], order.left, order.right⟩ :
     Equiv.Perm (Fin order.size)))
 
-abbrev FieldPerm {nsorts : Nat} (χ : CtorSig nsorts) :=
+abbrev FieldPerm (χ : CtorSig) :=
   Equiv.Perm (Fin (χ.nfields + χ.nrecFields))
-
-abbrev CaseOrders (ι : IndSig) :=
-  (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → FieldPerm (ι.ctors s c)
-
-def caseOrders (ι : IndSig) (orders : Array (Array FieldOrder)) : Except Failure (CaseOrders ι) :=
-  Fin.mapM fun s => Fin.mapM fun c => do
-    let some order := orders[s.val]?.bind (·[c.val]?) | throw .internal
-    order.perm ((ι.ctors s c).nfields + (ι.ctors s c).nrecFields)
 
 end Metalean.Frontend

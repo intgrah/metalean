@@ -5,179 +5,115 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Fin
+public import Metalean.Syntax.Inductive.Ctor
 public import Metalean.Syntax.Inductive.Recursor
 
 @[expose] public section
 
 namespace Metalean
 
-variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n nfields arity : Nat}
-  {ι : IndSig} {target : Fin ι.nsorts}
+variable {ζ : Sigs} {ℓ n m k : Nat} {ι : IndSig}
 
-variable (recFd : RecField ζ₁ ι nfields arity target)
-  (I : Inductive ζ₁ ι)
-  (pre : Sigs.Prefix ζ₁ ζ₂)
-  (η : Head ζ₁ (.inductive ι))
-  (ls : Fin ι.nlevels → Level ℓ)
-  (l : Level ℓ)
-  (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-  (ms : Fin ι.nsorts → Expr ζ₁ ℓ n)
-  (mins : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ₁ ℓ n)
-  (fieldSubst : Subst ζ₁ ℓ (ι.nparams + nfields) n)
-  (r : Expr ζ₁ ℓ n)
-  (ls' : Param ℓ → Level ℓ')
+namespace CtorSig
 
-namespace RecField
+variable (χ : CtorSig)
 
-def iotaIH : Expr ζ₁ ℓ n :=
-  (recFd.instantiatedTelescope ls fieldSubst).lam
-    (.recr η target ls l
-      (fun i => (ps i).wkN arity)
-      (fun s => (ms s).wkN arity)
-      (fun s c => (mins s c).wkN arity)
-      (recFd.instantiatedIndices ls fieldSubst) (r.applyBound arity))
+def liftCaseSubst (σ : Subst ζ ℓ m n) :
+    Subst ζ ℓ (m + χ.nfields + 2 * χ.nrecFields) (n + χ.nfields + 2 * χ.nrecFields) :=
+  (σ.liftN χ.nfields).liftN (2 * χ.nrecFields)
 
-@[simp] theorem iotaIH_map :
-    (recFd.iotaIH η ls l ps ms mins fieldSubst r).map pre =
-      (recFd.map pre).iotaIH (η.map pre) ls l
-        (fun i => (ps i).map pre)
-        (fun s => (ms s).map pre)
-        (fun s ctor => (mins s ctor).map pre)
-        (fieldSubst.map pre) (r.map pre) := by
-  refine (Ctx.map_lam pre _ _).trans
-    (congrArg₂ Ctx.lam ?_
-      (instantiatedTelescope_map pre recFd ls fieldSubst))
-  simp [instantiatedIndices]
+def caseSubst (fs : Subst ζ ℓ χ.nfields n) (xs ihs : Subst ζ ℓ χ.nrecFields n) :
+    Subst ζ ℓ (n + χ.nfields + 2 * χ.nrecFields) n :=
+  Fin.append (Fin.append Subst.id fs) (Fin.interleave xs ihs)
+
+def caseOrdinary : Subst ζ ℓ χ.nfields (n + χ.nfields + 2 * χ.nrecFields) :=
+  Expr.boundVars n χ.nfields (2 * χ.nrecFields)
+
+def caseRecursive : Subst ζ ℓ χ.nrecFields (n + χ.nfields + 2 * χ.nrecFields) :=
+  fun j => .var (Fin.natAdd (n + χ.nfields) (⟨2 * j.val, by omega⟩ : Fin (2 * χ.nrecFields)))
+
+end CtorSig
+
+namespace Lifting
+
+def tele : {k : Nat} → (Fin k → Lifting ζ ℓ n) → Ctx ζ ℓ n (n + 2 * k)
+  | 0 => fun _ => .nil
+  | k + 1 => fun as =>
+    let a := (as (Fin.last k)).subst (Subst.wkN (2 * k))
+    ((tele fun j : Fin k => as j.castSucc).snoc a.type).snoc a.predicate
+
+end Lifting
+
+def IndArgs.recField (a : IndArgs ζ ℓ n ι) (E : Env ζ) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
+    RecField ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j) :=
+  let fd := ((E.get a.head).block.ctors s c).recursive j
+  fd{a.levels}.subst (a.params.liftN _)
+
+theorem IndArgs.recField_type (a : IndArgs ζ ℓ n ι) (E : Env ζ) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
+    (a.recField E s c j).type (a.subst (Subst.wkN _)) =
+      ((E.get a.head).block.ctors s c).recursiveFieldExpr
+        (a.subst (Subst.wkN _)) (Expr.boundVars n (ι.ctors s c).nfields 0) j := by
+  rw [recField, Subst.liftN_eq_append]
   rfl
 
-@[simp] theorem iotaIH_instL :
-    (recFd.iotaIH η ls l ps ms mins fieldSubst r){ls'} =
-      recFd.iotaIH η ls{ls'} l{ls'} ps{ls'} ms{ls'}
-        (fun s ctor => (mins s ctor){ls'}) fieldSubst{ls'} r{ls'} := by
-  simp [iotaIH, InstLevel.inst_tuple]
+theorem IndArgs.fieldTele_eq (a : IndArgs ζ ℓ n ι) (E : Env ζ) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) :
+    ((E.get a.head).block.ctors s c).fieldTele a =
+      ((E.get a.head).block.ctors s c).ordinaryFieldTele a.levels a.params ++
+        Ctx.ofTypes fun j => (a.recField E s c j).type (a.subst (Subst.wkN _)) := by
+  simp [Ctor.fieldTele, Ctor.recursiveFieldTeleAux, recField_type]
 
-end RecField
+namespace Eliminator
 
-namespace Inductive
+variable (E : Env ζ) (F : Eliminator ζ ℓ n ι)
+  (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
 
-def iotaIHs
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) :
-    Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n :=
-  fun f => ((I.ctors s c).recursive f).iotaIH η ls l ps ms mins (Fin.append ps fds) (recFds f)
+def field (j : Fin (ι.ctors s c).nrecFields) :
+    Lifting ζ ℓ (n + (ι.ctors s c).nfields) :=
+  (F.args.recField E s c j).interpret E (F.subst (Subst.wkN _)) (F.choices s c j)
 
-theorem iotaIHs_map
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) :
-    (fun f => (I.iotaIHs η ls l ps ms mins s c
-      fds recFds f).map pre) =
-      (I.map pre).iotaIHs (η.map pre) ls l
-        (fun i => (ps i).map pre)
-        (fun s => (ms s).map pre)
-        (fun s c => (mins s c).map pre) s c
-        (fun i => (fds i).map pre)
-        fun i => (recFds i).map pre :=
-  funext <| by simp [iotaIHs, map, Ctor.map]
+theorem field_type {E : Env ζ} (F : Eliminator ζ ℓ n ι) {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+    (j : Fin (ι.ctors s c).nrecFields) :
+    (F.field E s c j).type =
+      ((E.get F.args.head).block.ctors s c).recursiveFieldExpr
+        (F.args.subst (Subst.wkN _)) (Expr.boundVars n (ι.ctors s c).nfields 0) j := by
+  rw [field, RecField.interpret_type]
+  exact F.args.recField_type E s c j
 
-@[simp] theorem iotaIHs_instL
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n)
-    (f : Fin (ι.ctors s c).nrecFields) :
-    (I.iotaIHs η ls l ps ms mins s c fds recFds f){ls'} =
-      I.iotaIHs η ls{ls'} l{ls'} ps{ls'} ms{ls'}
-        (fun s c => (mins s c){ls'}) s c fds{ls'} recFds{ls'} f := by
-  simp [iotaIHs]
+def targetIndices (fs : Subst ζ ℓ (ι.ctors s c).nfields n) : Subst ζ ℓ (ι.nindices s) n :=
+  ((E.get F.args.head).block.ctors s c).targetIndex F.args.levels F.args.params fs
 
-def iotaLhs
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
-  .recr η s ls l ps ms mins
-    (fun index => (I.ctors s c).targetIndex ls ps fds index)
-    (.ctor η s c ls ps fds recFds)
+variable (fs : Subst ζ ℓ (ι.ctors s c).nfields n)
+  (xs : Subst ζ ℓ (ι.ctors s c).nrecFields n)
 
-@[simp] theorem iotaLhs_map
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) :
-    (I.iotaLhs η ls l ps ms mins s c fds recFds).map pre =
-      (I.map pre).iotaLhs (η.map pre) ls l
-        (fun i => (ps i).map pre)
-        (fun s => (ms s).map pre)
-        (fun s c => (mins s c).map pre) s c
-        (fun i => (fds i).map pre)
-        fun i => (recFds i).map pre := by
-  simp! [iotaLhs, map]
+def iotaType : Expr ζ ℓ n :=
+  Inductive.motiveResult (F.motive s) (F.targetIndices E s c fs) (F.args.ctor s c fs xs)
 
-@[simp] theorem iotaLhs_instL
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) :
-    (I.iotaLhs η ls l ps ms mins s c fds recFds){ls'} =
-      I.iotaLhs η ls{ls'} l{ls'} ps{ls'} ms{ls'}
-        (fun s c => (mins s c){ls'}) s c fds{ls'} recFds{ls'} := by
-  simp [iotaLhs]
+def iotaLhs : Expr ζ ℓ n :=
+  F.apply s (F.targetIndices E s c fs) (F.args.ctor s c fs xs)
 
-def iotaRhs
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
-  (mins s c).apps fds
-    |>.apps recFds
-    |>.apps (I.iotaIHs η ls l ps ms mins s c fds recFds)
+def iotaIH (j : Fin (ι.ctors s c).nrecFields) : Expr ζ ℓ n :=
+  let a := (F.field E s c j).subst (Fin.append Subst.id fs)
+  a.value.inst (xs j)
 
-@[simp] theorem iotaRhs_map
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) :
-    (I.iotaRhs η ls l ps ms mins s c fds recFds).map pre =
-      (I.map pre).iotaRhs (η.map pre) ls l
-        (fun i => (ps i).map pre)
-        (fun s => (ms s).map pre)
-        (fun s c => (mins s c).map pre) s c
-        (fun i => (fds i).map pre)
-        fun i => (recFds i).map pre := by
-  simp [iotaRhs, iotaIHs_map I pre η ls l ps ms mins s c fds recFds]
+def iotaRhs : Expr ζ ℓ n :=
+  ((F.minor s c).apps fs).apps (Fin.interleave xs (F.iotaIH E s c fs xs))
 
-@[simp] theorem iotaRhs_instL
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) :
-    (I.iotaRhs η ls l ps ms mins s c fds recFds){ls'} =
-      I.iotaRhs η ls{ls'} l{ls'} ps{ls'} ms{ls'}
-        (fun s c => (mins s c){ls'}) s c fds{ls'} recFds{ls'} := by
-  simp [iotaRhs, InstLevel.inst_tuple]
+def caseTele : Ctx ζ ℓ n (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nrecFields) :=
+  let ctor := (E.get F.args.head).block.ctors s c
+  ctor.ordinaryFieldTele F.args.levels F.args.params ++ Lifting.tele (F.field E s c)
 
-def iotaType
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
-  motiveResult (ms s) (fun index => (I.ctors s c).targetIndex ls ps fds index)
-    (.ctor η s c ls ps fds recFds)
+def caseType : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nrecFields) :=
+  let χ := ι.ctors s c
+  let G := F.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nrecFields)))
+  G.iotaType E s c χ.caseOrdinary χ.caseRecursive
 
-@[simp] theorem iotaType_map
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) :
-    (I.iotaType η ls ps ms s c fds recFds).map pre =
-      (I.map pre).iotaType (η.map pre) ls
-        (fun i => (ps i).map pre)
-        (fun s => (ms s).map pre) s c
-        (fun i => (fds i).map pre)
-        fun i => (recFds i).map pre := by
-  simp! [iotaType, map]
+def caseFnType : Expr ζ ℓ n :=
+  (F.caseTele E s c).pi (F.caseType E s c)
 
-@[simp] theorem iotaType_instL
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fds : Fin (ι.ctors s c).nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ₁ ℓ n) :
-    (I.iotaType η ls ps ms s c fds recFds){ls'} =
-      I.iotaType η ls{ls'} ps{ls'} ms{ls'} s c fds{ls'} recFds{ls'} := by
-  simp [iotaType]
-
-end Inductive
+end Eliminator
 
 end Metalean

@@ -25,16 +25,19 @@ def reflect (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (x : V ζ ℓ n) :
   | .pi A B d f => lam A (bind E Γ A fun t => .ofFun fun y =>
     let a := r t (d, y)
     r (name E Γ (B.inst t) (.app s t)) (f t a, app x t a))
-  | .ind η i ls ps _ g =>
-    let I := (E.get η).block
-    if I.level{ls}.rel then
-      if h : ∃ c, I.IsStructure i c then
+  | .ind b i _ f g =>
+    let I := (E.get b.head).block
+    if I.level{b.levels}.rel then
+      if h : ∃ c, I.IsStructure E i c then
         let p := h.choose_spec
-        let fs := fun j => p.projTerm η ls ps j s
-        let ts := fun j => name E Γ (p.projType η ls ps j s) (fs j)
-        let types := fun j => g h.choose j (fun k => fs (k.castLE j.isLt.le))
-        let xs := fun j => (unpack x).field j fun z => pack (.ne (.proj η i h.choose ls ps j z))
-        pack (.ctor η i h.choose ls ps ts p.recursive (projectField r ts types xs) p.recursive)
+        let fs := fun j => p.projTerm b j s
+        let ts := fun j => name E Γ (p.projType b j s) (fs j)
+        let us := fun j => name E Γ (p.projRecursiveType b j s) (p.projRecursive b j s)
+        let types := fun j => f h.choose j (fun k => fs (k.castLE j.isLt.le))
+        let xs := fun j => (unpack x).field j fun z => pack (.ne (.proj b i h.choose j z))
+        let ys := fun j => (unpack x).recField j fun z => pack (.ne (.projRecursive b i h.choose j z))
+        let vs := projectField r ts types xs
+        pack (.ctor b i h.choose ts us vs fun j => r (us j) (g h.choose j fs vs, ys j))
       else x
     else ⊥
   | .quot .. => x
@@ -85,11 +88,11 @@ private theorem next_idempotent (r : Projection ζ ℓ n)
     apply bind_ext
     intro t ht hn y
     simp [reflect, bind_typed _ ht, hn, h]
-  | ind η i ls ps is g =>
+  | ind b i is f g =>
     simp only [reflect]
     split
     · split
-      · simp [projectField_idempotent r h]
+      · simp [projectField_idempotent r h, h]
       · rfl
     · rfl
   | sort => simp only [reflect]; split <;> simp
@@ -124,8 +127,8 @@ theorem project_decodeProp (s : Expr ζ ℓ n) (c x : V ζ ℓ n) :
       split
       · exact ih _ _ _
       · rfl
-    | ind η i ls ps is g =>
-      by_cases h : (E.get η).block.level{ls} = .zero <;> simp [restrict, reflect, h]
+    | ind b i is f g =>
+      by_cases h : (E.get b.head).block.level{b.levels} = .zero <;> simp [restrict, reflect, h]
     | _ => simp [restrict, reflect]
   · intro a ih s c x
     exact ContinuousHom.eq_ωSup (f := .ofFun fun r : Projection ζ ℓ n => r s (decodeProp E c, x))

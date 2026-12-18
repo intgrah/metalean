@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Order.Tower
-public import Metalean.Syntax.Expr
+public import Metalean.Syntax.Inductive.Recursor
 public import Mathlib.Order.BourbakiWitt
 public import Mathlib.Order.CompleteLattice.Lemmas
 
@@ -20,12 +20,13 @@ inductive Layer.Spine (ζ : Sigs) (ℓ n : Nat) where
   | var (i : Fin n)
   | const {k : Nat} {kind : ConstKind} (η : Head ζ (.const kind k)) (ls : Fin k → Level ℓ)
   | app (f : Layer.Spine ζ ℓ n) (a : Expr ζ ℓ n)
-  | proj {ι : IndSig} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
+  | proj {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (f : Fin (ι.ctors s c).nfields) (a : Layer.Spine ζ ℓ n)
+  | projRecursive {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (j : Fin (ι.ctors s c).nrecFields) (a : Layer.Spine ζ ℓ n)
   | quotLift (η : Head ζ .quot) (u v : Level ℓ) (α r β f h : Expr ζ ℓ n) (a : Layer.Spine ζ ℓ n)
-  | recr {ι : IndSig} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
-    (ls : Fin ι.nlevels → Level ℓ) (u : Level ℓ) (σ : Subst ζ ℓ (ι.recrEnd s) n)
+  | recr {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
+    (is : Fin (ι.nindices s) → Expr ζ ℓ n) (a : Expr ζ ℓ n)
 
 inductive Layer (ζ : Sigs) (ℓ n : Nat) (X : Type) [OmegaCompletePartialOrder X] where
   | bot
@@ -34,13 +35,13 @@ inductive Layer (ζ : Sigs) (ℓ n : Nat) (X : Type) [OmegaCompletePartialOrder 
   | sort (u : Level ℓ)
   | pi (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1)) (dom : X) (body : Expr ζ ℓ n → X →𝒄 X)
   | lam (A : Expr ζ ℓ n) (body : Expr ζ ℓ n → X →𝒄 X)
-  | ind {ι : IndSig} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
-    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
+  | ind {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     (types : (c : Fin (ι.nctors s)) → (i : Fin (ι.ctors s c).nfields) →
       (Fin i.val → Expr ζ ℓ n) → (Fin i.val → X) →𝒄 X)
-  | ctor {ι : IndSig} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
+    (recursive : (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nrecFields →
+      (Fin (ι.ctors s c).nfields → Expr ζ ℓ n) → (Fin (ι.ctors s c).nfields → X) →𝒄 X)
+  | ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n) (gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n)
     (xs : Fin (ι.ctors s c).nfields → X) (ys : Fin (ι.ctors s c).nrecFields → X)
   | quot (η : Head ζ .quot) (u : Level ℓ) (α r : Expr ζ ℓ n)
@@ -58,11 +59,11 @@ protected inductive LE : Layer ζ ℓ n X → Layer ζ ℓ n X → Prop where
   | sort {u} : Layer.LE (.sort u) (.sort u)
   | pi {a b f g A B} : a ≤ b → f ≤ g → Layer.LE (.pi A B a f) (.pi A B b g)
   | lam {A f g} : f ≤ g → Layer.LE (.lam A f) (.lam A g)
-  | ind {ι} {η : Head ζ (.inductive ι)} {s ls ps is f g} :
-    f ≤ g → Layer.LE (.ind η s ls ps is f) (.ind η s ls ps is g)
-  | ctor {ι} {η : Head ζ (.inductive ι)} {s c ls ps fs gs xs xs' ys ys'} :
+  | ind {ι} {b : IndArgs ζ ℓ n ι} {s is f f' g g'} :
+    f ≤ f' → g ≤ g' → Layer.LE (.ind b s is f g) (.ind b s is f' g')
+  | ctor {ι} {b : IndArgs ζ ℓ n ι} {s c fs gs xs xs' ys ys'} :
     xs ≤ xs' → ys ≤ ys' →
-    Layer.LE (.ctor η s c ls ps fs gs xs ys) (.ctor η s c ls ps fs gs xs' ys')
+    Layer.LE (.ctor b s c fs gs xs ys) (.ctor b s c fs gs xs' ys')
   | quot {η u α r} : Layer.LE (.quot η u α r) (.quot η u α r)
   | quotMk {t x y} : x ≤ y → Layer.LE (.quotMk t x) (.quotMk t y)
 
@@ -123,9 +124,9 @@ private lemma limit_cases (c : Chain (Layer ζ ℓ n X)) {P : Prop}
     (constant : ∀ k x, (∀ i, c (k + i) = x) → IsLUB (Set.range c) x → P)
     (hpi : ∀ A B, LimitCase c P (uncurry (pi A B)))
     (hlam : ∀ A, LimitCase c P (lam A))
-    (hi : ∀ {ι} (η : Head ζ (.inductive ι)) s ls ps is, LimitCase c P (ind η s ls ps is))
-    (hc : ∀ {ι} (η : Head ζ (.inductive ι)) s d ls ps fs gs,
-      LimitCase c P (uncurry (ctor η s d ls ps fs gs)))
+    (hi : ∀ {ι} (b : IndArgs ζ ℓ n ι) s is, LimitCase c P (uncurry (ind b s is)))
+    (hc : ∀ {ι} (b : IndArgs ζ ℓ n ι) s d fs gs,
+      LimitCase c P (uncurry (ctor b s d fs gs)))
     (hq : ∀ t, LimitCase c P (quotMk t)) : P := by
   have stable (k : Nat) (x : Layer ζ ℓ n X) (e : ∀ i, c (k + i) = x) :=
     constant k x e (tail_lub c e (by simp))
@@ -139,8 +140,8 @@ private lemma limit_cases (c : Chain (Layer ζ ℓ n X)) {P : Prop}
   | ne | propNe | sort | quot => exact rigid e fun _ h => by cases h; rfl
   | pi A B a g => exact (hpi A B).apply (a := (a, g)) e
   | lam A g => exact (hlam A).apply e
-  | ind η s ls ps is g => exact (hi η s ls ps is).apply e
-  | ctor η s d ls ps fs gs xs ys => exact (hc η s d ls ps fs gs).apply (a := (xs, ys)) e
+  | ind b s is f g => exact (hi b s is).apply (a := (f, g)) e
+  | ctor b s d fs gs xs ys => exact (hc b s d fs gs).apply (a := (xs, ys)) e
   | quotMk t x => exact (hq t).apply e
 
 lemma hasSup (c : Chain (Layer ζ ℓ n X)) : ∃ x, IsLUB (Set.range c) x := by
@@ -156,10 +157,10 @@ instance : OmegaCompletePartialOrder (Layer ζ ℓ n X) where
 lemma ωScottContinuous_of_cases [OrderBot Y] (f : Layer ζ ℓ n X → Y) (hb : f .bot = ⊥)
     (hpi : ∀ A B, ωScottContinuous (uncurry fun a b => f (pi A B a b)))
     (hlam : ∀ A, ωScottContinuous fun g => f (lam A g))
-    (hi : ∀ {ι} (η : Head ζ (.inductive ι)) s ls ps is,
-      ωScottContinuous fun g => f (ind η s ls ps is g))
-    (hc : ∀ {ι} (η : Head ζ (.inductive ι)) s d ls ps fs gs,
-      ωScottContinuous (uncurry fun xs ys => f (ctor η s d ls ps fs gs xs ys)))
+    (hi : ∀ {ι} (b : IndArgs ζ ℓ n ι) s is,
+      ωScottContinuous (uncurry fun g h => f (ind b s is g h)))
+    (hc : ∀ {ι} (b : IndArgs ζ ℓ n ι) s d fs gs,
+      ωScottContinuous (uncurry fun xs ys => f (ctor b s d fs gs xs ys)))
     (hq : ∀ t, ωScottContinuous fun x => f (quotMk t x)) : ωScottContinuous f := by
   have hm : Monotone f := by
     intro x y h
@@ -168,8 +169,8 @@ lemma ωScottContinuous_of_cases [OrderBot Y] (f : Layer ζ ℓ n X → Y) (hb :
     | ne | propNe | sort | quot => rfl
     | pi h k => exact (hpi _ _).monotone (Prod.mk_le_mk.mpr ⟨h, k⟩)
     | lam h => exact (hlam _).monotone h
-    | ind h => exact (hi _ _ _ _ _).monotone h
-    | ctor h k => exact (hc _ _ _ _ _ _ _).monotone (Prod.mk_le_mk.mpr ⟨h, k⟩)
+    | ind h k => exact (hi _ _ _).monotone (Prod.mk_le_mk.mpr ⟨h, k⟩)
+    | ctor h k => exact (hc _ _ _ _ _).monotone (Prod.mk_le_mk.mpr ⟨h, k⟩)
     | quotMk h => exact (hq _).monotone h
   refine ωScottContinuous.of_monotone_map_ωSup ⟨hm, fun c => ?_⟩
   have image {x k d} (e : ∀ i, c (k + i) = d i) (h : IsLUB (Set.range c) x)
@@ -180,8 +181,8 @@ lemma ωScottContinuous_of_cases [OrderBot Y] (f : Layer ζ ℓ n X → Y) (hb :
   · exact fun k x e h => image e h (by simp [Function.comp_def])
   · exact fun A B k d e h => image e h ((hpi A B).isLUB (c := d))
   · exact fun A k d e h => image e h ((hlam A).isLUB (c := d))
-  · exact fun η s ls ps is k d e h => image e h ((hi η s ls ps is).isLUB (c := d))
-  · exact fun η s b ls ps fs gs k d e h => image e h ((hc η s b ls ps fs gs).isLUB (c := d))
+  · exact fun b s is k d e h => image e h ((hi b s is).isLUB (c := d))
+  · exact fun b s j fs gs k d e h => image e h ((hc b s j fs gs).isLUB (c := d))
   · exact fun t k d e h => image e h ((hq t).isLUB (c := d))
 
 private lemma ωScottContinuous_constructor {W : Type} [OmegaCompletePartialOrder W]
@@ -203,21 +204,22 @@ private lemma ωScottContinuous_constructor {W : Type} [OmegaCompletePartialOrde
     ωScottContinuous fun z => quotMk t (f z) :=
   (ωScottContinuous_constructor (quotMk t)).comp hf
 
-variable {ι : IndSig} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
+variable {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
 
-@[fun_prop] lemma ωScottContinuous_ind (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ ℓ n) (is : Fin (ι.nindices s) → Expr ζ ℓ n)
+@[fun_prop] lemma ωScottContinuous_ind (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     {f : Z → (c : Fin (ι.nctors s)) → (i : Fin (ι.ctors s c).nfields) →
-      (Fin i.val → Expr ζ ℓ n) → (Fin i.val → X) →𝒄 X} (hf : ωScottContinuous f) :
-    ωScottContinuous fun z => ind η s ls ps is (f z) :=
-  (ωScottContinuous_constructor (ind η s ls ps is)).comp hf
+      (Fin i.val → Expr ζ ℓ n) → (Fin i.val → X) →𝒄 X}
+    {g : Z → (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nrecFields →
+      (Fin (ι.ctors s c).nfields → Expr ζ ℓ n) → (Fin (ι.ctors s c).nfields → X) →𝒄 X}
+    (hf : ωScottContinuous f) (hg : ωScottContinuous g) :
+    ωScottContinuous fun z => ind b s is (f z) (g z) :=
+  (ωScottContinuous_constructor (uncurry (ind b s is))).comp (Prod.ωScottContinuous.prodMk hf hg)
 
-@[fun_prop] lemma ωScottContinuous_ctor (c : Fin (ι.nctors s)) (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ ℓ n) (fs gs)
+@[fun_prop] lemma ωScottContinuous_ctor (c : Fin (ι.nctors s)) (fs gs)
     {x : Z → Fin (ι.ctors s c).nfields → X} {y : Z → Fin (ι.ctors s c).nrecFields → X}
     (hx : ωScottContinuous x) (hy : ωScottContinuous y) :
-    ωScottContinuous fun z => ctor η s c ls ps fs gs (x z) (y z) :=
-  (ωScottContinuous_constructor (uncurry (ctor η s c ls ps fs gs))).comp
+    ωScottContinuous fun z => ctor b s c fs gs (x z) (y z) :=
+  (ωScottContinuous_constructor (uncurry (ctor b s c fs gs))).comp
     (Prod.ωScottContinuous.prodMk hx hy)
 
 def mapFun (p : X →𝒄 Y) (q : Y →𝒄 X) : Layer ζ ℓ n X → Layer ζ ℓ n Y
@@ -227,9 +229,10 @@ def mapFun (p : X →𝒄 Y) (q : Y →𝒄 X) : Layer ζ ℓ n X → Layer ζ �
   | .sort u => .sort u
   | .pi A B d f => .pi A B (p d) fun a => (p.comp (f a)).comp q
   | .lam A f => .lam A fun a => (p.comp (f a)).comp q
-  | .ind η s ls ps is g =>
-    .ind η s ls ps is fun c i ts => .ofFun fun ys => p (g c i ts (q ∘ ys))
-  | .ctor η s c ls ps fs gs xs ys => .ctor η s c ls ps fs gs (p ∘ xs) (p ∘ ys)
+  | .ind b s is f g =>
+    .ind b s is (fun c i ts => .ofFun fun ys => p (f c i ts (q ∘ ys)))
+      (fun c j ts => .ofFun fun ys => p (g c j ts (q ∘ ys)))
+  | .ctor b s c fs gs xs ys => .ctor b s c fs gs (p ∘ xs) (p ∘ ys)
   | .quot η u α r => .quot η u α r
   | .quotMk t x => .quotMk t (p x)
 

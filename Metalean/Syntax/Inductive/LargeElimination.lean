@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Inductive.Basic
+public import Metalean.Syntax.Inductive.RecField
 public import Metalean.Level.Quot.Order
 import Mathlib.Tactic.MkIffOfInductiveProp
 
@@ -13,57 +13,94 @@ import Mathlib.Tactic.MkIffOfInductiveProp
 
 namespace Metalean
 
-variable {ζ ζ₁ ζ₂ : Sigs} {ℓ ℓ' : Nat}
+variable {ζ ζ₁ ζ₂ : Sigs} {E : Env ζ} {E₁ : Env ζ₁} {E₂ : Env ζ₂} {ℓ ℓ' : Nat}
   {ι : IndSig} {I : Inductive ζ ι} {s : Fin ι.nsorts}
   {u : Level ℓ} {ν : Param ℓ → Nat}
+
+inductive FieldSig.Nonrecursive {α : IndArity} : FieldSig α → Prop where
+  | const : Nonrecursive .const
+  | pi {d : FieldSig α} : Nonrecursive d → Nonrecursive (.pi d)
+  | input {i : Fin α.nnestables} : Nonrecursive (.input i)
+  | nested {κ : IndArity} {fields} {s : Fin κ.nsorts} {args : Fin κ.nnestables → FieldSig α} :
+    (∀ i, Nonrecursive (args i)) → Nonrecursive (.nested κ fields s args)
+
+instance FieldSig.Nonrecursive.instDecidable {α : IndArity} :
+    (d : FieldSig α) → Decidable d.Nonrecursive
+  | .const => .isTrue .const
+  | .pi d =>
+    match instDecidable d with
+    | .isTrue h => .isTrue (.pi h)
+    | .isFalse h => .isFalse fun | .pi hd => h hd
+  | .leaf _ => .isFalse nofun
+  | .input _ => .isTrue .input
+  | .nested _ _ _ args =>
+    letI := fun i => instDecidable (args i)
+    decidable_of_iff (∀ i, (args i).Nonrecursive)
+      ⟨.nested, fun | .nested h => h⟩
 
 namespace Inductive
 
 @[mk_iff subsingleton_iff]
-structure Subsingleton (I : Inductive ζ ι) : Prop where
+structure Subsingleton (I : Inductive ζ ι) (E : Env ζ) : Prop where
   single : ι.nsorts = 1
   unique : ∀ s, ∀ c₁ c₂ : Fin (ι.nctors s), c₁ = c₂
-  no_recursive : ∀ s c, (ι.ctors s c).nrecFields = 0
-  shape : ∀ s c, ι.nindices s = 0 ∨ I.level = .zero ∧ (ι.ctors s c).nfields = 0
+  no_recursive : ∀ s c j, (ι.fields s c j).Nonrecursive
+  shape : ∀ s c, ι.nindices s = 0 ∨
+    I.level = .zero ∧ (ι.ctors s c).nfields = 0 ∧ (ι.ctors s c).nrecFields = 0
   ordinary : ∀ s c f, ((I.ctors s c).ordinary f).level ≤ I.level
+  recursive : ∀ s c j, ((I.ctors s c).recursive j).level E I Level.param ≤ I.level
 
-def LargeElim (I : Inductive ζ ι) : Prop :=
-  I.Subsingleton ∨ Level.one ≤ I.level
+def LargeElim (I : Inductive ζ ι) (E : Env ζ) : Prop :=
+  I.Subsingleton E ∨ Level.one ≤ I.level
 
-def RecAllowed (I : Inductive ζ ι) (l : Level ℓ) : Prop :=
-  I.LargeElim ∨ l = .zero
+def RecAllowed (I : Inductive ζ ι) (E : Env ζ) (l : Level ℓ) : Prop :=
+  I.LargeElim E ∨ l = .zero
 
 namespace Subsingleton
 
-theorem field_eval_zero (h : I.Subsingleton) {ls : Fin ι.nlevels → Level ℓ}
+theorem field_eval_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
     (hz : I.level{ls}.eval ν = 0) {c : Fin (ι.nctors s)} (f : Fin (ι.ctors s c).nfields) :
     ((I.ctors s c).ordinary f).level{ls}.eval ν = 0 := by
   apply Nat.eq_zero_of_le_zero
   rw [← hz, Level.eval_inst, Level.eval_inst]
   exact h.ordinary s c f _
 
-theorem field_zero (h : I.Subsingleton) {ls : Fin ι.nlevels → Level ℓ}
+theorem field_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
     (hz : I.level{ls} = .zero) {c : Fin (ι.nctors s)} (f : Fin (ι.ctors s c).nfields) :
     ((I.ctors s c).ordinary f).level{ls} = .zero :=
   Level.ext fun ν => h.field_eval_zero (ls := ls) (ν := ν) (by simp [hz]) f
 
+theorem recursive_eval_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
+    (hz : I.level{ls}.eval ν = 0) {c : Fin (ι.nctors s)} (j : Fin (ι.ctors s c).nrecFields) :
+    (((I.ctors s c).recursive j).level E I Level.param){ls}.eval ν = 0 := by
+  apply Nat.eq_zero_of_le_zero
+  rw [← hz, Level.eval_inst, Level.eval_inst]
+  exact h.recursive s c j _
+
+theorem recursive_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
+    (hz : I.level{ls} = .zero) {c : Fin (ι.nctors s)} (j : Fin (ι.ctors s c).nrecFields) :
+    (((I.ctors s c).recursive j).level E I Level.param){ls} = .zero :=
+  Level.ext fun ν => h.recursive_eval_zero (by simp [hz]) j
+
 end Subsingleton
 
-instance Subsingleton.instDecidable (I : Inductive ζ ι) : Decidable I.Subsingleton :=
-  decidable_of_iff _ (subsingleton_iff I).symm
+instance Subsingleton.instDecidable (I : Inductive ζ ι) (E : Env ζ) :
+    Decidable (I.Subsingleton E) :=
+  decidable_of_iff _ (subsingleton_iff I E).symm
 
-instance LargeElim.instDecidable (I : Inductive ζ ι) : Decidable I.LargeElim := by
+instance LargeElim.instDecidable (I : Inductive ζ ι) (E : Env ζ) :
+    Decidable (I.LargeElim E) := by
   unfold LargeElim
   infer_instance
 
-instance RecAllowed.instDecidable (I : Inductive ζ ι) (l : Level ℓ) :
-    Decidable (I.RecAllowed l) := by
+instance RecAllowed.instDecidable (I : Inductive ζ ι) (E : Env ζ) (l : Level ℓ) :
+    Decidable (I.RecAllowed E l) := by
   unfold Inductive.RecAllowed
   infer_instance
 
 theorem LargeElim.subsingleton {ls : Fin ι.nlevels → Level ℓ}
-    (h : I.LargeElim) (hI : I.level{ls}.eval ν = 0) :
-    I.Subsingleton := by
+    (h : I.LargeElim E) (hI : I.level{ls}.eval ν = 0) :
+    I.Subsingleton E := by
   rcases h with h | hlevel
   · exact h
   have hp : 1 ≤ I.level{ls}.eval ν := by
@@ -71,24 +108,28 @@ theorem LargeElim.subsingleton {ls : Fin ι.nlevels → Level ℓ}
     exact hlevel fun p => (ls p).eval ν
   omega
 
-theorem RecAllowed.instL (h : I.RecAllowed u)
-    (ls' : Param ℓ → Level ℓ') : I.RecAllowed u{ls'} := by
+theorem RecAllowed.instL (h : I.RecAllowed E u)
+    (ls' : Param ℓ → Level ℓ') : I.RecAllowed E u{ls'} := by
   rcases h with h | rfl
   · exact .inl h
   · exact .inr rfl
 
-@[simp] theorem subsingleton_map (I : Inductive ζ₁ ι) (pre : Sigs.Prefix ζ₁ ζ₂) :
-    (I.map pre).Subsingleton ↔ I.Subsingleton := by
-  simp [subsingleton_iff, Inductive.map, Ctor.map, Field.map]
+@[simp] theorem subsingleton_map (I : Inductive ζ₁ ι) (pre : E₁.Prefix E₂) :
+    (I.map pre.sigs).Subsingleton E₂ ↔ I.Subsingleton E₁ := by
+  have h (s c j) : (((I.map pre.sigs).ctors s c).recursive j).level E₂
+      (I.map pre.sigs) Level.param = ((I.ctors s c).recursive j).level E₁ I Level.param :=
+    RecField.level_map pre I Level.param _
+  simp only [subsingleton_iff, h]
+  exact Iff.rfl
 
-@[simp] theorem largeElim_map (I : Inductive ζ₁ ι) (pre : Sigs.Prefix ζ₁ ζ₂) :
-    (I.map pre).LargeElim ↔ I.LargeElim := by
+@[simp] theorem largeElim_map (I : Inductive ζ₁ ι) (pre : E₁.Prefix E₂) :
+    (I.map pre.sigs).LargeElim E₂ ↔ I.LargeElim E₁ := by
   simp only [LargeElim, subsingleton_map]
   exact Iff.rfl
 
 @[simp] theorem recAllowed_map (I : Inductive ζ₁ ι)
-    (pre : Sigs.Prefix ζ₁ ζ₂) (l : Level ℓ) :
-    (I.map pre).RecAllowed l ↔ I.RecAllowed l :=
+    (pre : E₁.Prefix E₂) (l : Level ℓ) :
+    (I.map pre.sigs).RecAllowed E₂ l ↔ I.RecAllowed E₁ l :=
   or_congr (I.largeElim_map pre) Iff.rfl
 
 end Inductive

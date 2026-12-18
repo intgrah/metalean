@@ -27,6 +27,9 @@ theorem TeleWF.appendCtxWF :
     have ⟨u, _, ht⟩ := ht
     exact ih.snoc ⟨u, ht⟩
 
+theorem TeleWF.ctxWF (hΓ : TeleWF E P .nil Γ) : E[Γ] ⊢ ok := by
+  simpa using hΓ.appendCtxWF .nil
+
 theorem CtxWF.teleWF (hΓ : E[Γ] ⊢ ok) :
     TeleWF E (fun _ => True) .nil Γ := by
   induction hΓ with
@@ -55,6 +58,72 @@ theorem TeleWF.of_append {k : Nat} {Θ : Ctx ζ ℓ m k} (h : TeleWF E P Γ (Δ 
     rw [Tele.append_assoc]
     exact ht
 
+theorem SubstWF.var {Δ : Ctx ζ ℓ 0 n} (v : Var n) :
+    E[Γ] ⊢ Subst.id ⊣ Δ →
+    E[Γ] ⊢ .var v : Γ.get v := by
+  intro h
+  exact (Defeq.var_inv (h v)).conv (h v)
+
+theorem SubstWF.id_of_id {Δ : Ctx ζ ℓ 0 n} :
+    E[Γ] ⊢ Subst.id ⊣ Δ →
+    E[Γ] ⊢ Subst.id ⊣ Γ :=
+  fun h v => by rw [Expr.subst_id]; exact h.var v
+
+theorem SubstWF.snoc_id {Δ : Ctx ζ ℓ 0 n} {t : Expr ζ ℓ n} :
+    E[Γ] ⊢ Subst.id ⊣ Δ →
+    E[Δ] ⊢ t typ →
+    E[Γ.snoc t] ⊢ Subst.id ⊣ Δ.snoc t := by
+  intro h ht
+  simpa [SubstWF] using SubstEq.lift ht h
+
+theorem SubstWF.append_id (hΔ : TeleWF E P Γ₁ Δ) :
+    E[Γ] ⊢ Subst.id ⊣ Γ₁ →
+    E[Γ ++ Δ] ⊢ Subst.id ⊣ Γ₁ ++ Δ := by
+  intro h
+  induction hΔ with
+  | nil => exact h
+  | snoc _ ht ih =>
+    have ⟨u, _, ht⟩ := ht
+    exact ih.snoc_id ⟨u, ht⟩
+
+theorem TeleWF.substitution_congr_append {a : Nat}
+    {Γ₀ : Ctx ζ ℓ 0 a} {Δ : Ctx ζ ℓ a m} {σ₁ σ₂ : Subst ζ ℓ m n} {e₁ e₂ t : Expr ζ ℓ m}
+    (h : ∀ i : Var m, i.val < a → σ₁ i = σ₂ i) :
+    TeleWF E P Γ₀ Δ →
+    E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Γ₀ ++ Δ →
+    E[Γ₀ ++ Δ] ⊢ e₁ ≡ e₂ : t →
+    E[Γ] ⊢ σ₂ ⊣ Γ₀ ++ Δ ∧ E[Γ] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t.subst σ₁ := by
+  intro hΔ hσ he
+  induction hΔ with
+  | nil =>
+    obtain rfl : σ₁ = σ₂ := funext fun i => h i i.isLt
+    exact ⟨hσ.left, he.substitution hσ.left⟩
+  | @snoc m Δ t₁ hΔ ht₁ ih =>
+    have ⟨u₁, _, ht₁⟩ := ht₁
+    have h' (i : Var m) (hi : i.val < a) : Subst.wk.comp σ₁ i = Subst.wk.comp σ₂ i :=
+      h i.castSucc hi
+    have ⟨u, ht⟩ := he.regular
+    have hσ' := hσ.wk_comp
+    have hlast : E[Γ] ⊢ σ₁ (Fin.last m) ≡ σ₂ (Fin.last m) : t₁.subst (Subst.wk.comp σ₁) := by
+      simpa [Expr.wk_subst] using hσ (Fin.last m)
+    have ⟨hprefix', ht₁'⟩ := ih h' hσ' ht₁
+    have hlast' : E[Γ] ⊢ σ₂ (Fin.last m) : t₁.subst (Subst.wk.comp σ₂) :=
+      .defeqDF ht₁' hlast.right
+    have hright : E[Γ] ⊢ σ₂ ⊣ Γ₀ ++ Δ.snoc t₁ := by
+      simpa [SubstWF] using SubstEq.extend hlast' hprefix'
+    have hprefixLift' := hprefix'.lift ⟨u₁, ht₁⟩
+    have hprefixLift := hσ'.left.lift ⟨u₁, ht₁⟩
+    have htapp := (ih h' hσ' (.lamDF ht₁ .sortDF .sortDF ht ht)).2
+    have heapp := (ih h' hσ' (.lamDF ht₁ ht ht he he)).2
+    rw [Expr.subst, Expr.subst, Expr.subst] at htapp heapp
+    have hteq := ((ht.substitution hprefixLift).beta_inst hlast.left).symm.trans
+      ((htapp.app hlast).trans ((ht.substitution hprefixLift').beta_inst hlast'))
+    have hbeta₁ := (he.left.substitution hprefixLift).beta_inst hlast.left
+    have hbeta₂ := (he.right.substitution hprefixLift').beta_inst hlast'
+    refine ⟨hright, ?_⟩
+    simpa [Expr.inst] using
+      hbeta₁.symm.trans ((heapp.app hlast).trans (.defeqDF hteq.symm hbeta₂))
+
 theorem TeleWF.substitution_congr {m : Nat}
     {Δ : Ctx ζ ℓ 0 m} {σ₁ σ₂ : Subst ζ ℓ m n} {e₁ e₂ t : Expr ζ ℓ m} :
     TeleWF E P .nil Δ →
@@ -62,40 +131,90 @@ theorem TeleWF.substitution_congr {m : Nat}
     E[Δ] ⊢ e₁ ≡ e₂ : t →
     E[Γ] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t.subst σ₁ := by
   intro hΔ hσ he
-  induction hΔ with
-  | nil =>
-    obtain rfl : σ₁ = σ₂ := Subsingleton.elim _ _
-    exact he.substitution hσ.left
-  | @snoc m Δ t₁ hΔ ht₁ ih =>
-    have ⟨u₁, _, ht₁⟩ := ht₁
-    simp at ht₁
-    have ⟨u, ht⟩ := he.regular
-    have hσ' := hσ.wk_comp
-    have hlast : E[Γ] ⊢ σ₁ (Fin.last m) ≡ σ₂ (Fin.last m) : t₁.subst (Subst.wk.comp σ₁) := by
-      simpa [Expr.wk_subst] using hσ (Fin.last m)
-    have hprefix' : E[Γ] ⊢ Subst.wk.comp σ₂ ⊣ Δ := fun p => by
-      have ⟨l, hp⟩ := (TeleWF.appendCtxWF hΔ .nil).get p
-      simp at hp
-      exact .defeqDF (ih hσ' hp) (hσ' p).right
-    have hlast' : E[Γ] ⊢ σ₂ (Fin.last m) : t₁.subst (Subst.wk.comp σ₂) :=
-      .defeqDF (ih hσ' ht₁) hlast.right
-    have hprefixLift := hσ'.left.lift ⟨u₁, ht₁⟩
-    have hprefixLift' := hprefix'.lift ⟨u₁, ht₁⟩
-    have htapp := ih hσ' (.lamDF ht₁ .sortDF .sortDF ht ht)
-    have heapp := ih hσ' (.lamDF ht₁ ht ht he he)
-    rw [Expr.subst, Expr.subst, Expr.subst] at htapp heapp
-    have hteq := ((ht.substitution hprefixLift).beta_inst hlast.left).symm.trans
-      ((htapp.app hlast).trans ((ht.substitution hprefixLift').beta_inst hlast'))
-    have hbeta₁ := (he.left.substitution hprefixLift).beta_inst hlast.left
-    have hbeta₂ := (he.right.substitution hprefixLift').beta_inst hlast'
-    simpa [Expr.inst] using
-      hbeta₁.symm.trans ((heapp.app hlast).trans (.defeqDF hteq.symm hbeta₂))
+  have h := substitution_congr_append (Γ := Γ) (σ₁ := σ₁) (σ₂ := σ₂)
+    (e₁ := e₁) (e₂ := e₂) (t := t) (fun i hi => (Nat.not_lt_zero i.val hi).elim) hΔ
+  rw [Tele.nil_append] at h
+  exact (h hσ he).2
 
 theorem Defeq.substitution_congr (hΓ : E[Γ₁] ⊢ ok) {σ₁ σ₂ : Subst ζ ℓ n m}
     (hσ : E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁) {e₁ e₂ t : Expr ζ ℓ n} :
     E[Γ₁] ⊢ e₁ ≡ e₂ : t →
     E[Γ₂] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t.subst σ₁ :=
   TeleWF.substitution_congr hΓ.teleWF hσ
+
+theorem SubstWF.snoc_congr_id {Γ₂ : Ctx ζ ℓ 0 n} {A₁ A₂ : Expr ζ ℓ n} {u : Level ℓ}
+    (h₁ : E[Γ₁] ⊢ Subst.id ⊣ Γ₂) (h₂ : E[Γ₂] ⊢ Subst.id ⊣ Γ₁)
+    (h : E[Γ₁] ⊢ A₁ ≡ A₂ : .sort u) :
+    E[Γ₁.snoc A₁] ⊢ Subst.id ⊣ Γ₂.snoc A₂ ∧ E[Γ₂.snoc A₂] ⊢ Subst.id ⊣ Γ₁.snoc A₁ := by
+  have e : E[Γ₂] ⊢ A₁ ≡ A₂ : .sort u := by simpa using h.substitution h₂
+  exact ⟨.snocConv (.ofDefEq h.symm) (h₁.snoc_id ⟨_, e.right⟩),
+    .snocConv (.ofDefEq e) (h₂.snoc_id ⟨_, h.left⟩)⟩
+
+def TeleEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ₁ Δ₂ : Ctx ζ ℓ n m) : Prop :=
+  Tele.Forall₂ (fun Δ _ A B => ∃ u, E[Γ ++ Δ] ⊢ A ≡ B : .sort u) Δ₁ Δ₂
+
+theorem TeleWF.substN_congr {k : Nat} {Θ : Ctx ζ ℓ 0 m}
+    {Ξ : Ctx ζ ℓ m (m + k)} {ψ₁ ψ₂ : Subst ζ ℓ m n} (hΞ : TeleWF E P Θ Ξ) (hΘ : E[Θ] ⊢ ok) :
+    E[Γ] ⊢ ψ₁ ≡ ψ₂ ⊣ Θ →
+    TeleEq E Γ (Ξ.substN ψ₁ k) (Ξ.substN ψ₂ k) := by
+  intro h
+  induction Ξ using Tele.addInduction with
+  | nil => exact .nil
+  | snoc k Ξ t ih =>
+    have .snoc hΞ ⟨_, _, ht⟩ := hΞ
+    exact .snoc (ih hΞ) ⟨_, ht.substitution_congr (TeleWF.appendCtxWF hΞ hΘ) (h.liftN hΞ)⟩
+
+namespace TeleEq
+
+variable {Δ₁ Δ₂ : Ctx ζ ℓ n m}
+
+theorem left (h : TeleEq E Γ Δ₁ Δ₂) : TeleWF E (fun _ => True) Γ Δ₁ := by
+  induction h with
+  | nil => exact .nil
+  | snoc _ h ih =>
+    have ⟨u, ht⟩ := h
+    exact .snoc ih ⟨u, trivial, ht.left⟩
+
+theorem append {k : Nat} {Θ₁ Θ₂ : Ctx ζ ℓ m k}
+    (hΔ : TeleEq E Γ Δ₁ Δ₂) (hΘ : TeleEq E (Γ ++ Δ₁) Θ₁ Θ₂) :
+    TeleEq E Γ (Δ₁ ++ Θ₁) (Δ₂ ++ Θ₂) := by
+  induction hΘ with
+  | nil => exact hΔ
+  | snoc _ h ih =>
+    rw [Tele.append_assoc] at h
+    exact .snoc ih h
+
+theorem append_id {Γ₂ : Ctx ζ ℓ 0 n} (h : TeleEq E Γ₁ Δ₁ Δ₂)
+    (h₁ : E[Γ₁] ⊢ Subst.id ⊣ Γ₂) (h₂ : E[Γ₂] ⊢ Subst.id ⊣ Γ₁) :
+    E[Γ₁ ++ Δ₁] ⊢ Subst.id ⊣ Γ₂ ++ Δ₂ ∧ E[Γ₂ ++ Δ₂] ⊢ Subst.id ⊣ Γ₁ ++ Δ₁ := by
+  induction h with
+  | nil => exact ⟨h₁, h₂⟩
+  | snoc _ h ih =>
+    have ⟨_, ht⟩ := h
+    exact ih.1.snoc_congr_id ih.2 ht
+
+theorem pi {e₁ e₂ : Expr ζ ℓ m} {u : Level ℓ} (h : TeleEq E Γ Δ₁ Δ₂) :
+    E[Γ ++ Δ₁] ⊢ e₁ ≡ e₂ : .sort u →
+    ∃ v, E[Γ] ⊢ Δ₁.pi e₁ ≡ Δ₂.pi e₂ : .sort v := by
+  intro he
+  induction h generalizing u with
+  | nil => exact ⟨u, he⟩
+  | snoc _ h ih =>
+    have ⟨_, ht⟩ := h
+    exact ih (.forallEDF ht he (ht.snocConv he))
+
+theorem lam {e₁ e₂ t : Expr ζ ℓ m} (h : TeleEq E Γ Δ₁ Δ₂) :
+    E[Γ ++ Δ₁] ⊢ e₁ ≡ e₂ : t →
+    E[Γ] ⊢ Δ₁.lam e₁ ≡ Δ₂.lam e₂ : Δ₁.pi t := by
+  intro he
+  induction h with
+  | nil => exact he
+  | snoc _ h ih =>
+    have ⟨_, hA⟩ := h
+    have ⟨_, ht⟩ := he.regular
+    exact ih (.lamDF hA ht (hA.snocConv ht) he (hA.snocConv he))
+
+end TeleEq
 
 theorem SubstEq.extendFamily {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ₁ : Ctx ζ ℓ 0 b}
     {Δ : Ctx ζ ℓ a (a + k)} {σ₁ σ₂ : Subst ζ ℓ a b}
@@ -209,14 +328,14 @@ theorem Ctx.pi_isType_inv (Δ : Ctx ζ ℓ n m) {e : Expr ζ ℓ m} {l : Level �
 
 @[typing_rule]
 theorem Ctx.lam_congr {e₁ e₂ t : Expr ζ ℓ m} :
-    E[Γ ++ Δ] ⊢ ok →
+    TeleWF E P Γ Δ →
     E[Γ ++ Δ] ⊢ e₁ ≡ e₂ : t →
     E[Γ] ⊢ Δ.lam e₁ ≡ Δ.lam e₂ : Δ.pi t := by
   intro hΓΔ he
   induction Δ with
   | nil => exact he
   | snoc Δ t₁ ih =>
-    have .snoc hΓΔ ⟨_, ht₁⟩  := hΓΔ
+    have .snoc hΓΔ ⟨_, _, ht₁⟩ := hΓΔ
     have ⟨_, ht⟩ := he.regular
     exact ih hΓΔ (.lamDF ht₁ ht ht he he)
 
@@ -260,7 +379,7 @@ theorem Ctx.pi_applyFamily {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {σ : Subst ζ 
 
 theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     {e t : Expr ζ ℓ (n + k)} {xs : Fin k → Expr ζ ℓ n} :
-    E[Γ] ⊢ ok →
+    E[Γ] ⊢ Subst.id ⊣ Γ →
     TeleWF E P Γ Δ →
     (∀ p, E[Γ] ⊢ xs p :
       (Δ.entry (by omega) (by omega)).subst
@@ -285,7 +404,7 @@ theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     have hlast := hxs (Fin.last k)
     simp at hlast
     have hfun := ih hΔ hprefix (.lamDF ht₁ ht ht he he)
-    have hσ := SubstEq.extendFamily (Δ := Δ₀) (xs₁ := xs₀) (xs₂ := xs₀) (SubstWF.id hΓ) hprefix
+    have hσ := SubstEq.extendFamily (Δ := Δ₀) (xs₁ := xs₀) (xs₂ := xs₀) hΓ hprefix
     have hbeta := (he.substitution (hσ.lift ⟨u₁, ht₁⟩)).beta_inst hlast
     rw [Expr.subst, Expr.subst] at hfun
     rw [Expr.apps_last]

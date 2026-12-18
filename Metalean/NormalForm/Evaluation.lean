@@ -20,7 +20,7 @@ structure SingletonCase (E : Env ζ) {ι : IndSig} (η : Head ζ (.inductive ι)
   unique : ∀ j, j = c
   fields : IsEmpty (Fin (ι.ctors s c).nfields)
   recursive : IsEmpty (Fin (ι.ctors s c).nrecFields)
-  nonstruct : ¬(E.get η).block.IsStructure s c
+  nonstruct : ¬(E.get η).block.IsStructure E s c
 
 section
 set_option hygiene false
@@ -62,28 +62,32 @@ judgement Step (E : Env ζ) {ℓ : Nat} :
   (E.get η).block.level{ls} ≠ .zero
   E[Γ] ⊢ a ↝ a'
   ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps ms cs is a a'}
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a ↝ .recr η s ls u ps ms cs is a'
+    {s ls u ps as vs preds sections ms cs qs is a a'}
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ↝
+    .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a'
 
   (E.get η).block.level{ls} ≠ .zero
   ──────────────────── iota {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps ms cs is c ls' ps' fs rs}
-  E[Γ] ⊢ .recr η s ls u ps ms cs is (.ctor η s c ls' ps' fs rs) ↝
-    (E.get η).block.iotaRhs η ls u ps ms cs s c fs rs
+    {s ls u ps as vs preds sections ms cs qs is c ls' ps' as' fs rs}
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is (.ctor η s c ls' ps' as' fs rs) ↝
+    (⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩ : Eliminator ζ ℓ n ι).iotaRhs E s c fs rs
 
   (E.get η).block.level{ls} ≠ .zero
   E[Γ] ⊢ a whne
-  ∀ f, Expr.recr η s ls u ps ms cs is a ≠ h.projTerm η ls ps f a
+  ∀ f, Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ≠ h.projTerm ⟨η, ls, ps, as⟩ f a
+  ∀ j, Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ≠ h.projRecursive ⟨η, ls, ps, as⟩ j a
   ──────────────────── eta {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps ms cs is a c} (h : (E.get η).block.IsStructure s c)
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a ↝
-    (E.get η).block.iotaRhs η ls u ps ms cs s c (fun f => h.projTerm η ls ps f a) h.recursive
+    {s ls u ps as vs preds sections ms cs qs is a c} (h : (E.get η).block.IsStructure E s c)
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ↝
+    (⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩ : Eliminator ζ ℓ n ι).iotaRhs E s c
+      (fun f => h.projTerm ⟨η, ls, ps, as⟩ f a) (fun j => h.projRecursive ⟨η, ls, ps, as⟩ j a)
 
   (E.get η).block.level{ls} = .zero
   ──────────────────── proofStruct {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps ms cs is a c} (h : (E.get η).block.IsStructure s c)
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a ↝
-    (E.get η).block.iotaRhs η ls u ps ms cs s c (fun f => h.projTerm η ls ps f a) h.recursive
+    {s ls u ps as vs preds sections ms cs qs is a c} (h : (E.get η).block.IsStructure E s c)
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ↝
+    (⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩ : Eliminator ζ ℓ n ι).iotaRhs E s c
+      (fun f => h.projTerm ⟨η, ls, ps, as⟩ f a) (fun j => h.projRecursive ⟨η, ls, ps, as⟩ j a)
 
   (E.get η).block.level{ls} = .zero
   SingletonCase E η c
@@ -91,9 +95,9 @@ judgement Step (E : Env ζ) {ℓ : Nat} :
   ∀ i, E[Γ] ⊢ js i ⇓ is' i : (E.get η).block.indexType ls s ps js i
   js = ((E.get η).block.ctors s c).targetIndex ls ps fs
   ──────────────────── transport {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps ms cs is a c fs rs js} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a ↝
-    (E.get η).block.iotaRhs η ls u ps ms cs s c fs rs
+    {s ls u ps as vs preds sections ms cs qs is a c fs rs js} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ↝
+    (⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩ : Eliminator ζ ℓ n ι).iotaRhs E s c fs rs
 
 judgement WHNF (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Prop where
@@ -107,11 +111,11 @@ judgement WHNF (E : Env ζ) {ℓ : Nat} :
   ──────────────────── lam {n} {Γ : Ctx ζ ℓ 0 n} {A b}
   E[Γ] ⊢ .lam A b whnf
 
-  ──────────────────── ind {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s ls ps is}
-  E[Γ] ⊢ .ind η s ls ps is whnf
+  ──────────────────── ind {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s ls ps as is}
+  E[Γ] ⊢ .ind η s ls ps as is whnf
 
-  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s c ls ps fs rs}
-  E[Γ] ⊢ .ctor η s c ls ps fs rs whnf
+  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s c ls ps as fs rs}
+  E[Γ] ⊢ .ctor η s c ls ps as fs rs whnf
 
   ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {η u α r}
   E[Γ] ⊢ .quot η u α r whnf
@@ -143,17 +147,18 @@ judgement WHNE (E : Env ζ) {ℓ : Nat} :
 
   (E.get η).block.level{ls} ≠ .zero
   E[Γ] ⊢ a whne
-  ∀ c (h : (E.get η).block.IsStructure s c), ∃ f, Expr.recr η s ls u ps ms cs is a =
-    h.projTerm η ls ps f a
+  ∀ c (h : (E.get η).block.IsStructure E s c),
+    (∃ f, Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a = h.projTerm ⟨η, ls, ps, as⟩ f a) ∨
+    (∃ j, Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a = h.projRecursive ⟨η, ls, ps, as⟩ j a)
   ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps ms cs is a}
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a whne
+    {s ls u ps as vs preds sections ms cs qs is a}
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a whne
 
   (E.get η).block.level{ls} = .zero
   IsEmpty (Fin (ι.nctors s))
   ──────────────────── empty {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps ms cs is a}
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a whne
+    {s ls u ps as vs preds sections ms cs qs is a}
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a whne
 
   (E.get η).block.level{ls} = .zero
   SingletonCase E η c
@@ -162,8 +167,8 @@ judgement WHNE (E : Env ζ) {ℓ : Nat} :
   js = ((E.get η).block.ctors s c).targetIndex ls ps fs
   is' ≠ js'
   ──────────────────── mismatch {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps ms cs is a c fs js} {is' js' : Fin (ι.nindices s) → Form E ℓ n .normal}
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a whne
+    {s ls u ps as vs preds sections ms cs qs is a c fs js} {is' js' : Fin (ι.nindices s) → Form E ℓ n .normal}
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a whne
 
 judgement HeadReduces (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
@@ -228,27 +233,56 @@ judgement Neutral (E : Env ζ) {ℓ : Nat} :
 
   (E.get η).block.level{ls} ≠ .zero
   ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
+    .sort ((E.get η).block.inputLevels i){ls}
   E[Γ] ⊢ a ⇓ₙₑ a' : A
-  E[Γ] ⊢ A ≡ .ind η s ls ps h.indices typ
-  E[Γ] ⊢ h.projType η ls ps f a typ
-  Expr.recr η s ls u ps ms cs is a = h.projTerm η ls ps f a
+  E[Γ] ⊢ A ≡ .ind η s ls ps as h.indices typ
+  E[Γ] ⊢ h.projType ⟨η, ls, ps, as⟩ f a typ
+  Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a = h.projTerm ⟨η, ls, ps, as⟩ f a
   ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s c ls u ps ms cs is f a ps' a' A} (h : (E.get η).block.IsStructure s c)
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a ⇓ₙₑ .proj η h ls ps' f a' : h.projType η ls ps f a
+    {s c ls u ps as vs preds sections ms cs qs is f a ps' as' a' A} (h : (E.get η).block.IsStructure E s c)
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ⇓ₙₑ
+    .proj η h ls ps' as' f a' : h.projType ⟨η, ls, ps, as⟩ f a
 
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a whne
-  (E.get η).block.LargeElim
-  u ≠ Level.zero
-  ∀ c, ¬(E.get η).block.IsStructure s c
+  (E.get η).block.level{ls} ≠ .zero
   ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
-  ∀ t, E[Γ] ⊢ ms t ⇓ ms' t : (E.get η).block.motiveType η ls ps u t
-  ∀ t j, E[Γ] ⊢ cs t j ⇓ cs' t j : (E.get η).block.caseFnType η ls ps ms t j
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
+    .sort ((E.get η).block.inputLevels i){ls}
+  E[Γ] ⊢ a ⇓ₙₑ a' : A
+  E[Γ] ⊢ A ≡ .ind η s ls ps as h.indices typ
+  E[Γ] ⊢ h.projRecursiveType ⟨η, ls, ps, as⟩ j a typ
+  Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a = h.projRecursive ⟨η, ls, ps, as⟩ j a
+  ──────────────────── projRecursive {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
+    {s c ls u ps as vs preds sections ms cs qs is j a ps' as' a' A} (h : (E.get η).block.IsStructure E s c)
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ⇓ₙₑ
+    .projRecursive η h ls ps' as' j a' : h.projRecursiveType ⟨η, ls, ps, as⟩ j a
+
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a whne
+  (E.get η).block.LargeElim E
+  u ≠ Level.zero
+  ∀ c, ¬(E.get η).block.IsStructure E s c
+  ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
+    .sort ((E.get η).block.inputLevels i){ls}
+  ∀ i, E[(Γ ++ (E.get η).block.inputTele ls ps i).snoc (as i)] ⊢ preds i ⇓ preds' i : .sort (vs i)
+  ∀ i, E[(Γ ++ (E.get η).block.inputTele ls ps i).snoc (as i)] ⊢ sections i ⇓ sections' i : preds i
+  ∀ t,
+    let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
+    E[Γ] ⊢ ms t ⇓ ms' t : F.motiveType t E
+  ∀ t c,
+    let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
+    E[Γ] ⊢ cs t c ⇓ cs' t c : F.caseFnType E t c
+  ∀ t c j,
+    let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
+    ChoiceNormalises E (Γ ++ ((E.get η).block.ctors t c).ordinaryFieldTele ls ps)
+      (F.subst (Subst.wkN _)) (F.args.recField E t c j) (qs t c j) (qs' t c j)
   ∀ i, E[Γ] ⊢ is i ⇓ is' i : (E.get η).block.indexType ls s ps is i
-  E[Γ] ⊢ a ⇓ a' : .ind η s ls ps is
+  E[Γ] ⊢ a ⇓ a' : .ind η s ls ps as is
   E[Γ] ⊢ Inductive.motiveResult (ms s) is a typ
   ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps ms cs is a ps' ms' cs' is' a'}
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a ⇓ₙₑ .recr η s ls u ps' ms' cs' is' a' :
+    {s ls u ps as vs preds sections ms cs qs is a ps' as' preds' sections' ms' cs' qs' is' a'}
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ⇓ₙₑ
+    .recr η s ls ps' as' vs preds' sections' ⟨u, ms', cs', qs'⟩ is' a' :
     Inductive.motiveResult (ms s) is a
 
 judgement Canonical (E : Env ζ) {ℓ : Nat} :
@@ -282,40 +316,92 @@ judgement Canonical (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ .quotMk η u α r a ⇓ᵥ .quotMk η u α' r' a' : .quot η u β t
 
   ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
+    .sort ((E.get η).block.inputLevels i){ls}
   ∀ i, E[Γ] ⊢ is i ⇓ is' i : (E.get η).block.indexType ls s ps is i
   ──────────────────── ind {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls ps is ps' is'}
-  E[Γ] ⊢ .ind η s ls ps is ⇓ᵥ .ind η s ls ps' is' : .sort (E.get η).block.level{ls}
+    {s ls ps as is ps' as' is'}
+  E[Γ] ⊢ .ind η s ls ps as is ⇓ᵥ .ind η s ls ps' as' is' : .sort (E.get η).block.level{ls}
 
   (E.get η).block.level{ls} ≠ .zero
-  ∀ j, ¬(E.get η).block.IsStructure s j
-  E[Γ] ⊢ .ctor η s c ls ps fs rs : .ind η s ls qs is
+  ∀ j, ¬(E.get η).block.IsStructure E s j
+  E[Γ] ⊢ .ctor η s c ls ps as fs rs : .ind η s ls qs bs is
   ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
+    .sort ((E.get η).block.inputLevels i){ls}
   ∀ f, E[Γ] ⊢ fs f ⇓ fs' f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs f
-  ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs r
+  ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : ((E.get η).block.ctors s c).recursiveFieldExpr ⟨η, ls, ps, as⟩ fs r
   ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s c ls ps fs rs qs is ps' fs' rs'}
-  E[Γ] ⊢ .ctor η s c ls ps fs rs ⇓ᵥ .ctor η s c ls ps' fs' rs' : .ind η s ls qs is
+    {s c ls ps as fs rs qs bs is ps' as' fs' rs'}
+  E[Γ] ⊢ .ctor η s c ls ps as fs rs ⇓ᵥ .ctor η s c ls ps' as' fs' rs' : .ind η s ls qs bs is
 
   (E.get η).block.level{ls} ≠ .zero
-  E[Γ] ⊢ a : .ind η s ls ps is
+  E[Γ] ⊢ a : .ind η s ls ps as is
   E[Γ] ⊢ a whnf
   ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
-  ∀ f, E[Γ] ⊢ h.projTerm η ls ps f a ⇓ fs' f : h.projType η ls ps f a
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
+    .sort ((E.get η).block.inputLevels i){ls}
+  ∀ f, E[Γ] ⊢ h.projTerm ⟨η, ls, ps, as⟩ f a ⇓ fs' f : h.projType ⟨η, ls, ps, as⟩ f a
+  ∀ j, E[Γ] ⊢ h.projRecursive ⟨η, ls, ps, as⟩ j a ⇓ rs' j : h.projRecursiveType ⟨η, ls, ps, as⟩ j a
   ──────────────────── eta {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s c ls ps is a ps' fs'} (h : (E.get η).block.IsStructure s c)
-  E[Γ] ⊢ a ⇓ᵥ .ctor η s c ls ps' fs' (fun r => h.no_recursive.elim r) : .ind η s ls ps is
+    {s c ls ps as is a ps' as' fs' rs'} (h : (E.get η).block.IsStructure E s c)
+  E[Γ] ⊢ a ⇓ᵥ .ctor η s c ls ps' as' fs' rs' : .ind η s ls ps as is
 
   E[Γ] ⊢ A whnf
   ∀ D C, A ≠ Expr.forallE D C
-  ∀ {ι} (η : Head ζ (.inductive ι)) s ls ps is c,
-    A = .ind η s ls ps is → ¬(E.get η).block.IsStructure s c
+  ∀ {ι} (η : Head ζ (.inductive ι)) s ls ps as is c,
+    A = .ind η s ls ps as is → ¬(E.get η).block.IsStructure E s c
   E[Γ] ⊢ a whne
   E[Γ] ⊢ a ⇓ₙₑ a' : T
   E[Γ] ⊢ T ≡ A typ
   ∀ u, A = .sort u → E[Γ] ⊢ T ↠ .sort u : .sort (.succ u)
   ──────────────────── ne {n} {Γ : Ctx ζ ℓ 0 n} {A T a a'}
   E[Γ] ⊢ a ⇓ᵥ .ne a' : A
+
+judgement ChoiceNormalises (E : Env ζ) {ℓ : Nat} :
+    {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
+    {d : FieldSig ι.toIndArity} → RecField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
+
+  ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d}
+  ChoiceNormalises E Γ F fd .skip .skip
+
+  ChoiceNormalises E (Γ.snoc t) (F.subst Subst.wk) fd q q'
+  ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {t u} {fd : RecField ζ ℓ (n + 1) d} {q q'}
+  ChoiceNormalises E Γ F (.pi t u fd) (.pi q) (.pi q')
+
+  ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+    {t} {is : Subst ζ ℓ (ι.nindices t) n}
+  ChoiceNormalises E Γ F (.leaf is) .leaf .leaf
+
+  ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+    {i} {xs : Subst ζ ℓ (ι.arity i) n}
+  ChoiceNormalises E Γ F (.input xs) .input .input
+
+  (E.get η).block.RecAllowed E u
+  ∀ s,
+    let G := Eliminator.ofLiftings η ls ps
+      (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
+    E[Γ] ⊢ ms s ⇓ ms' s : G.motiveType s E
+  ∀ s c,
+    let G := Eliminator.ofLiftings η ls ps
+      (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
+    E[Γ] ⊢ cs s c ⇓ cs' s c : G.caseFnType E s c
+  ∀ s c j,
+    let G := Eliminator.ofLiftings η ls ps
+      (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
+    ChoiceNormalises E (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps)
+      (G.subst (Subst.wkN _)) (G.args.recField E s c j) (qs s c j) (qs' s c j)
+  ∀ i, ChoiceNormalises E (Γ ++ (E.get η).block.inputTele ls ps i) (F.subst (Subst.wkN _))
+    (args i) (es i) (es' i)
+  ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+    {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
+    {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
+    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es ms' cs' qs' es'}
+  ChoiceNormalises E Γ F (.nested η ls ps args is)
+    (.nested ⟨u, ms, cs, qs⟩ es) (.nested ⟨u, ms', cs', qs'⟩ es')
 
 end
 

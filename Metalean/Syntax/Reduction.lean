@@ -19,17 +19,14 @@ variable {ζ : Sigs}
 
 inductive Frame (ζ : Sigs) (ℓ n : Nat) where
   | app (a : Expr ζ ℓ n)
-  | recr {ι : IndSig} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
-    (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ ℓ n) (ms : Fin ι.nsorts → Expr ζ ℓ n)
-    (mins : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n)
+  | recr {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n)
   | quotLift (η : Head ζ .quot) (l₁ l₂ : Level ℓ) (α r β f h : Expr ζ ℓ n)
   | quotInd (η : Head ζ .quot) (l : Level ℓ) (α r β f : Expr ζ ℓ n)
 
 def Frame.plug {ℓ n : Nat} (e : Expr ζ ℓ n) : Frame ζ ℓ n → Expr ζ ℓ n
   | .app a => .app e a
-  | .recr η s ls l ps ms mins is => .recr η s ls l ps ms mins is e
+  | .recr F s is => F.apply s is e
   | .quotLift η l₁ l₂ α r β f h => .quotLift η l₁ l₂ α r β f h e
   | .quotInd η l α r β f => .quotInd η l α r β f e
 
@@ -53,18 +50,15 @@ judgement WHRed (E : Env ζ) {ℓ : Nat} :
   E ⊢ .const η (n := n) ls ⤳ (E.get η).defValue{ls}.wkClosed
 
   ──────────────────── iota {n : Nat} {ι : IndSig}
-    {η : Head ζ (.inductive ι)}
-    {ls₁ ls₂ : Fin ι.nlevels → Level ℓ} {l : Level ℓ}
-    {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n}
-    {ms : Fin ι.nsorts → Expr ζ ℓ n}
-    {mins : (s : Fin ι.nsorts) →
-      Fin (ι.nctors s) → Expr ζ ℓ n}
+    {F : Eliminator ζ ℓ n ι}
+    {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
+    {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     {is : Fin (ι.nindices s) → Expr ζ ℓ n}
     {fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
     {recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
-  E ⊢ .recr η s ls₁ l ps₁ ms mins is (.ctor η s c ls₂ ps₂ fds recFds) ⤳
-    (E.get η).block.iotaRhs η ls₁ l ps₁ ms mins s c fds recFds
+  E ⊢ F.apply s is (.ctor F.args.head s c ls ps as fds recFds) ⤳
+    F.iotaRhs E s c fds recFds
 
   ──────────────────── quotIota {n : Nat} {η : Head ζ .quot}
     {l₁ l₁' l₂ : Level ℓ} {α α' r r' β f h a : Expr ζ ℓ n}

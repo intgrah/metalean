@@ -44,6 +44,17 @@ local elab "map_fexpr " fe:ident " using " mode:ident : term <= expected => do
           let k ← if binder then `(under d) else `(d)
           let f ← `(rewrite under pre level $k)
           mapped := mapped.push (← if arr then `(Array.map $f $x) else `($f $x))
+      else if arr && elem.isAppOf ``Prod then
+        if shared then
+          let y := mkIdent (n.appendAfter "'")
+          binds := binds.push (y, ← `(replaceScopes pre off $x))
+          same ← `($same && ptrAddrUnsafe $x == ptrAddrUnsafe $y)
+          mapped := mapped.push y
+        else if inst then
+          mapped := mapped.push (← `((← instLScopes us $x)))
+        else
+          mapped := mapped.push (← `(Array.map (fun a => (a.1,
+            rewrite under pre level (under^[a.1] d) a.2)) $x))
       else if elem.isConstOf ``FLevel && !shared then
         mapped := mapped.push (← if inst then `($x{us}) else if arr then `(Array.map level $x) else `(level $x))
       else
@@ -58,29 +69,7 @@ local elab "map_fexpr " fe:ident " using " mode:ident : term <= expected => do
     alts := alts.push (← `(matchAltExpr| | $ctor $args* => $rhs))
   elabTerm (← `(match $fe:ident with $alts:matchAlt*)) expected
 
-def ReplaceCache.key (addr : USize) (off : Nat) : USize × Nat :=
-  (addr, off)
-
-structure ReplaceCache where
-  map : Std.HashMap (USize × Nat) FExpr := ∅
-  inverse : Std.HashMap (USize × Nat) FExpr := ∅
-  alive : Array FExpr := #[]
-  keep : Bool := false
-  span : Option Nat := none
-
-unsafe def ReplaceCache.record (c : ReplaceCache) (off : Nat) (fe r : @& FExpr) : ReplaceCache :=
-  let c := { c with map := c.map.insert (ReplaceCache.key (ptrAddrUnsafe fe) off) r }
-  if !c.keep then c else
-  let c := { c with alive := c.alive.push fe }
-  match c.span with
-  | none => c
-  | some k =>
-    if fe.fvarRange = 0 ∧ fe.data.looseBVarRange.toNat ≤ off + k
-        ∧ fe.data.looseBVarRange.toNat < Data.maxRange then
-      { c with inverse := c.inverse.insert (ReplaceCache.key (ptrAddrUnsafe r) off) fe, alive := c.alive.push r }
-    else c
-
-abbrev ReplaceM (ω : Type) := StateRefT ReplaceCache (ST ω)
+abbrev ReplaceM (ω : Type) := StateRefT (Std.HashMap (USize × Nat) FExpr) (ST ω)
 
 variable {ω : Type}
 
@@ -89,14 +78,13 @@ mutual
 @[specialize] unsafe def replaceCached (pre : Nat → FExpr → Option FExpr) (off : Nat) (fe : @& FExpr) :
     ReplaceM ω FExpr := do
   if let some r := pre off fe then return r
-  if (← get).span.isNone && (fe.data.approxDepth ≤ 3 || isExclusiveUnsafe fe) then
+  if fe.data.approxDepth ≤ 3 || isExclusiveUnsafe fe then
     return ← replaceCoreShared pre off fe
-  match (← get).map.get? (ReplaceCache.key (ptrAddrUnsafe fe) off) with
-  | some cached => return cached
-  | none =>
-    let r ← replaceCoreShared pre off fe
-    modify (·.record off fe r)
-    return r
+  let key := (ptrAddrUnsafe fe, off)
+  if let some r := (← get).get? key then return r
+  let r ← replaceCoreShared pre off fe
+  modify (·.insert key r)
+  return r
 
 @[specialize] unsafe def replaceArray (pre : Nat → FExpr → Option FExpr) (off : Nat) (xs : @& Array FExpr) :
     ReplaceM ω (Array FExpr) := do
@@ -106,6 +94,17 @@ mutual
     let y ← replaceCached pre off x
     changed := changed || !_root_.ptrEq x y
     ys := ys.push y
+  return if changed then ys else xs
+
+@[specialize] unsafe def replaceScopes (pre : Nat → FExpr → Option FExpr) (off : Nat)
+    (xs : @& Array (Nat × FExpr)) : ReplaceM ω (Array (Nat × FExpr)) := do
+  if xs.isEmpty then return xs
+  let mut ys := Array.mkEmpty xs.size
+  let mut changed := false
+  for (k, x) in xs do
+    let y ← replaceCached pre (off + k) x
+    changed := changed || ptrAddrUnsafe x != ptrAddrUnsafe y
+    ys := ys.push (k, y)
   return if changed then ys else xs
 
 @[specialize] unsafe def replaceCoreShared (pre : Nat → FExpr → Option FExpr) (off : Nat) (fe : @& FExpr) :
@@ -129,28 +128,6 @@ def closeStep (base k off : Nat) (fe : FExpr) : Option FExpr :=
     | .fvar i => some (if base ≤ i ∧ i < base + k then .bvar (k - 1 - (i - base) + off) else fe)
     | _ => none
 
-structure OpenClose where
-  opens : ReplaceCache := {}
-  closes : ReplaceCache := {}
-
-unsafe def OpenClose.openShared (base k : Nat) (fe : FExpr) : OpenClose → FExpr × OpenClose
-  | ⟨opens, closes⟩ =>
-    if k = 0 then (fe, ⟨opens, closes⟩) else
-    let (r, opens) := runST fun _ => (replaceCached (openStep base k) 0 fe).run
-      { opens with keep := true, span := some k }
-    (r, ⟨opens, closes⟩)
-
-unsafe def OpenClose.closeShared (base k : Nat) (fe : FExpr) : OpenClose → FExpr × OpenClose
-  | ⟨opens, closes⟩ =>
-    if k = 0 then (fe, ⟨opens, closes⟩) else
-    let inverse := opens.inverse
-    let step (off : Nat) (fe : FExpr) : Option FExpr :=
-      match closeStep base k off fe with
-      | some r => some r
-      | none => inverse.get? (ReplaceCache.key (ptrAddrUnsafe fe) off)
-    let (r, closes) := runST fun _ => (replaceCached step 0 fe).run { closes with keep := true }
-    (r, ⟨opens, closes⟩)
-
 variable {δ : Type*}
 
 mutual
@@ -170,13 +147,13 @@ termination_by (sizeOf fe, 0)
 end
 
 @[specialize] unsafe def replaceShared (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) : FExpr :=
-  runST fun _ => (replaceCached pre d fe).run' {}
+  runST fun _ => (replaceCached pre d fe).run' ∅
 
 @[implemented_by replaceShared]
 def replace (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) : FExpr :=
   rewrite Nat.succ pre id d fe
 
-opaque closeFVars (base k : Nat) (fe : FExpr) : FExpr :=
+def closeFVars (base k : Nat) (fe : FExpr) : FExpr :=
   if k = 0 then fe else replace (closeStep base k) 0 fe
 
 def instAtStep (fa : FExpr) (d : Nat) (fe : FExpr) : Option FExpr :=
@@ -206,14 +183,6 @@ def openBVars (base : Nat) (fe : FExpr) : (k : Nat) → FExpr
   | 0 => fe
   | k + 1 => openBVars (base + 1) (instAt (.fvar base) k fe) k
 
-@[implemented_by OpenClose.openShared]
-def OpenClose.open (base k : Nat) (fe : FExpr) (c : OpenClose) : FExpr × OpenClose :=
-  (openBVars base fe k, c)
-
-@[implemented_by OpenClose.closeShared]
-def OpenClose.close (base k : Nat) (fe : FExpr) (c : OpenClose) : FExpr × OpenClose :=
-  (closeFVars base k fe, c)
-
 def mkPiClosed (m : Nat) (ty : FExpr) (j : Nat) : List FExpr → FExpr
   | [] => closeFVars m j ty
   | d :: ds => .forallE (closeFVars m j d) (mkPiClosed m ty (j + 1) ds)
@@ -241,6 +210,10 @@ unsafe def instLCached (us : Array FLevel) (fe : @& FExpr) : InstLM ω FExpr := 
 
 unsafe def instLArray (us : Array FLevel) (xs : Array FExpr) : InstLM ω (Array FExpr) :=
   xs.mapM (instLCached us)
+
+unsafe def instLScopes (us : Array FLevel) (xs : Array (Nat × FExpr)) :
+    InstLM ω (Array (Nat × FExpr)) :=
+  xs.mapM fun (k, x) => do pure (k, ← instLCached us x)
 
 unsafe def instLCoreShared (us : Array FLevel) (fe : @& FExpr) : InstLM ω FExpr :=
   map_fexpr fe using instL
@@ -403,28 +376,124 @@ theorem LamBody.instAt {m : Nat} {f b : FExpr} (a : FExpr) (d : Nat) :
 theorem instL_of_not_hasLevelParam (us : Array FLevel) {fe : FExpr}
     (h : fe.data.hasLevelParam = false) :
     instL us fe = fe := by
-  have hmap {α : Type} (f : α → α) (xs : Array α) :
-      xs.map f = xs ↔ ∀ i (hi : i < xs.size), f xs[i] = xs[i] := by
-    constructor
-    · intro he i hi
-      simpa [hi] using congrArg (·[i]?) he
-    · intro he
-      exact Array.ext (by simp) fun i _ hi => by simp [he i hi]
-  induction fe using FExpr.rec
-      (motive_2 := fun es => ∀ e ∈ es, e.data.hasLevelParam = false → instL us e = e)
-      (motive_3 := fun es => ∀ e ∈ es, e.data.hasLevelParam = false → instL us e = e) with
-  | mk es ih e he hp => exact ih e (Array.mem_def.mp he) hp
-  | nil e he hp => cases he
-  | cons head tail ih₁ ih₂ e he hp =>
-    rcases List.mem_cons.mp he with rfl | he
-    · exact ih₁ hp
-    · exact ih₂ e he hp
-  | _ =>
-    simp only [instL] at *
-    rw [rewrite]
-    simp_all [instLStep, rewriteCore, Data.hasLevelParam_mk,
-      Data.hasLevelParam_mkApp, Data.hasLevelParam_mkBinder, Data.hasLevelParam_mkLet,
-      fold_hasLevelParam, FLevel.inst_of_not_hasParam, Array.getElem_mem]
+  let f := rewrite id instLStep (·{us}) ()
+  have hf (e : FExpr) : rewrite id instLStep (·{us}) () e = f e := rfl
+  have hcore (e : FExpr) (he : instLStep () e = none) :
+      f e = rewriteCore id instLStep (·{us}) () e := by
+    simp [f, rewrite, he]
+  have hiter (k : Nat) : (id : Unit → Unit)^[k] () = () := Subsingleton.elim _ _
+  have hmap {α : Type} (g : α → α) (xs : Array α) (hx : ∀ i (hi : i < xs.size), g xs[i] = xs[i]) :
+      xs.map g = xs :=
+    Array.ext (by simp) fun i _ hi => by simp [hx i hi]
+  have hlevels (ls : Array FLevel) (hl : ls.any FLevel.hasParam = false) :
+      ls.map (·{us}) = ls :=
+    hmap _ ls fun i hi => FLevel.inst_of_not_hasParam us (Bool.eq_false_iff.mpr (Array.any_eq_false.mp hl i hi))
+  have hargs (es : Array FExpr)
+      (ih : ∀ e ∈ es, e.data.hasLevelParam = false → f e = e)
+      (he : ∀ e ∈ es, e.data.hasLevelParam = false) :
+      es.map (rewrite id instLStep (·{us}) ()) = es :=
+    hmap f es fun i hi => ih es[i] (Array.getElem_mem hi) (he es[i] (Array.getElem_mem hi))
+  have hscopes (es : Array (Nat × FExpr))
+      (ih : ∀ e ∈ es, e.2.data.hasLevelParam = false → f e.2 = e.2)
+      (he : ∀ e ∈ es, e.2.data.hasLevelParam = false) :
+      es.map (fun e => (e.1, f e.2)) = es :=
+    hmap _ es fun i hi => by simp [ih es[i] (Array.getElem_mem hi) (he es[i] (Array.getElem_mem hi))]
+  change f fe = fe
+  revert h
+  apply FExpr.rec
+    (motive_1 := fun e => e.data.hasLevelParam = false → f e = e)
+    (motive_2 := fun es => ∀ e ∈ es, e.data.hasLevelParam = false → f e = e)
+    (motive_3 := fun es => ∀ e ∈ es, e.2.data.hasLevelParam = false → f e.2 = e.2)
+    (motive_4 := fun es => ∀ e ∈ es, e.data.hasLevelParam = false → f e = e)
+    (motive_5 := fun es => ∀ e ∈ es, e.2.data.hasLevelParam = false → f e.2 = e.2)
+    (motive_6 := fun e => e.2.data.hasLevelParam = false → f e.2 = e.2)
+  next => simp [f, rewrite, instLStep]
+  next => simp [f, rewrite, instLStep]
+  next =>
+    intro l hl
+    rw [hcore _ rfl]
+    simp only [data, Data.hasLevelParam_mk] at hl
+    simp [rewriteCore, FLevel.inst_of_not_hasParam us hl]
+  next =>
+    intro pos ls hl
+    rw [hcore _ rfl]
+    simp only [data, Data.hasLevelParam_mk] at hl
+    simp [rewriteCore, hlevels ls hl]
+  next =>
+    intro pos s ls ps as is ihp iha ihi h
+    simp only [data, fold_hasLevelParam, fold_scoped_hasLevelParam, Data.hasLevelParam_mk, and_assoc] at h
+    have ⟨hl, hp, ha, hi⟩ := h
+    rw [hcore _ rfl]
+    simp [rewriteCore, hf, hiter, hlevels ls hl, hargs ps ihp hp, hscopes as iha ha, hargs is ihi hi]
+  next =>
+    intro pos s c ls ps as fs xs ihp iha ihf ihx h
+    simp only [data, fold_hasLevelParam, fold_scoped_hasLevelParam, Data.hasLevelParam_mk, and_assoc] at h
+    have ⟨hl, hp, ha, hfs, hxs⟩ := h
+    rw [hcore _ rfl]
+    simp [rewriteCore, hf, hiter, hlevels ls hl, hargs ps ihp hp, hscopes as iha ha,
+      hargs fs ihf hfs, hargs xs ihx hxs]
+  next =>
+    intro pos s ls ps as vs preds secs l ms mins qs is maj ihp iha ihpred ihsec ihm ihc ihi ihmaj h
+    simp only [data, fold_hasLevelParam, fold_scoped_hasLevelParam, Data.hasLevelParam_mk,
+      Data.hasLevelParam_mkApp, Bool.or_eq_false_iff, and_assoc] at h
+    have ⟨hls, hvs, hu, hp, ha, hpred, hsec, hm, hc, hi, hmaj⟩ := h
+    rw [hcore _ rfl]
+    simp [rewriteCore, hf, hiter, hlevels ls hls, hlevels vs hvs, FLevel.inst_of_not_hasParam us hu,
+      hargs ps ihp hp, hscopes as iha ha, hscopes preds ihpred hpred, hscopes secs ihsec hsec,
+      hargs ms ihm hm, hargs mins ihc hc, hargs is ihi hi, ihmaj hmaj]
+  next =>
+    intro pos l α r ihα ihr h
+    rw [hcore _ rfl]
+    simp_all [rewriteCore, Data.hasLevelParam_mkApp, Data.hasLevelParam_mk, FLevel.inst_of_not_hasParam]
+  next =>
+    intro pos l α r a ihα ihr iha h
+    rw [hcore _ rfl]
+    simp_all [rewriteCore, Data.hasLevelParam_mkApp, Data.hasLevelParam_mk, FLevel.inst_of_not_hasParam]
+  next =>
+    intro pos l₁ l₂ α r β g w a ihα ihr ihβ ihg ihw iha h
+    rw [hcore _ rfl]
+    simp_all [rewriteCore, Data.hasLevelParam_mkApp, Data.hasLevelParam_mk, FLevel.inst_of_not_hasParam]
+  next =>
+    intro pos l α r β g a ihα ihr ihβ ihg iha h
+    rw [hcore _ rfl]
+    simp_all [rewriteCore, Data.hasLevelParam_mkApp, Data.hasLevelParam_mk, FLevel.inst_of_not_hasParam]
+  next =>
+    intro pos s j e ih h
+    rw [hcore _ rfl]
+    simp_all [rewriteCore, Data.hasLevelParam_mkApp, Data.hasLevelParam_mk]
+  next =>
+    intro g a ihg iha h
+    rw [hcore _ rfl]
+    simp_all [rewriteCore, Data.hasLevelParam_mkApp]
+  next =>
+    intro t b iht ihb h
+    rw [hcore _ rfl]
+    simp_all [rewriteCore, Data.hasLevelParam_mkBinder]
+  next =>
+    intro t b iht ihb h
+    rw [hcore _ rfl]
+    simp_all [rewriteCore, Data.hasLevelParam_mkBinder]
+  next =>
+    intro t v b iht ihv ihb h
+    rw [hcore _ rfl]
+    simp_all [rewriteCore, Data.hasLevelParam_mkLet]
+  next => simp [f, rewrite, instLStep, rewriteCore]
+  next => simp [f, rewrite, instLStep, rewriteCore]
+  next => exact fun _ ih e he hp => ih e (Array.mem_def.mp he) hp
+  next => exact fun _ ih e he hp => ih e (Array.mem_def.mp he) hp
+  next => exact fun _ he _ => nomatch he
+  next =>
+    intro e es ih ihs x hx hp
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ih hp
+    · exact ihs x hx hp
+  next => exact fun _ he _ => nomatch he
+  next =>
+    intro e es ih ihs x hx hp
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ih hp
+    · exact ihs x hx hp
+  next => exact fun _ _ ih => ih
 
 def instFVarsStep (args : Array FExpr) (_ : Unit) (fe : FExpr) : Option FExpr :=
   match fe with
@@ -476,15 +545,6 @@ theorem teleAux_push (binder : FExpr → FExpr → FExpr) (n : Nat) (tys : Array
 @[simp] theorem getElem_fvars (n k i : Nat) (h : i < (fvars n k).size) :
     (fvars n k)[i] = .fvar (n + i) := by
   simp [fvars]
-
-unsafe def ReplaceCache.instFVarsShared (args : Array FExpr) (fe : FExpr) (c : ReplaceCache) :
-    FExpr × ReplaceCache :=
-  runST fun _ => (replaceCached (instFVarsPre args) 0 fe).run { c with keep := true }
-
-@[implemented_by ReplaceCache.instFVarsShared]
-def ReplaceCache.instFVars (args : Array FExpr) (fe : FExpr) (c : ReplaceCache) :
-    FExpr × ReplaceCache :=
-  (fe.instFVars args, c)
 
 def peelLams : (max : Nat) → (f : FExpr) → (m : Nat) × {b : FExpr // LamBody m f b ∧ m ≤ max}
   | max + 1, .lam _ f =>

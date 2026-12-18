@@ -102,22 +102,20 @@ theorem Computable.quotMk (hΓ : E[Γ] ⊢ ok)
 
 theorem Valid.eqApp {ηeq : Head ζ (.inductive Eq.sig)}
     (hEq : (E.get ηeq).block = Eq.block)
-    (hd : IndFormation E ℓ ηeq)
+    (hd : ValidBlock E ℓ (E.get ηeq).block)
     (hβ : E[Γ] ⊨ β : .sort v) (ha : E[Γ] ⊨ a : β) (hb : E[Γ] ⊨ b : β) :
     E[Γ] ⊨ Quot.eqApp ηeq v β a b : .prop := by
-  have h := Valid.ind (Γ := Γ) (η := ηeq) (s := 0)
-    (ls := ![v]) (ps := ![β, a]) (is := ![b])
+  have h := Valid.ind (Γ := Γ) (a := ⟨ηeq, ![v], ![β, a], nofun⟩) (s := 0) (is := ![b])
     hE hd (fun
       | ⟨0, _⟩ => by simpa! [hEq, Inductive.paramType] using hβ
       | ⟨1, _⟩ => by simpa! [hEq, Inductive.paramType] using ha)
-    (fun
+    nofun (fun
       | ⟨0, _⟩ => by simpa! [hEq, Inductive.indexType, Ctx.proj] using hb)
-  rw [hEq] at h
-  simpa [Quot.eqApp] using h
+  simpa! [hEq, IndArgs.ind] using! h
 
 theorem Valid.compatType {ηeq : Head ζ (.inductive Eq.sig)}
     (hEq : (E.get ηeq).block = Eq.block)
-    (hd : IndFormation E ℓ ηeq)
+    (hd : ValidBlock E ℓ (E.get ηeq).block)
     (hα : E[Γ] ⊨ α : .sort u) (hr : E[Γ] ⊨ r : Quot.relType α)
     (hβ : E[Γ] ⊨ β : .sort v) (hf : E[Γ] ⊨ f : .forallE α β.wk) :
     E[Γ] ⊨ Quot.compatType ηeq v α r β f : .prop := by
@@ -141,9 +139,11 @@ theorem Valid.compatType {ηeq : Head ζ (.inductive Eq.sig)}
   rw [Expr.inst_wk] at hfa hfb
   have eq := Valid.eqApp hE hEq hd hc hfa hfb
   have h := hα.forallE hE ((hα.wk α).forallE hE (he.forallE hE (eq.wk _)))
-  unfold Quot.compatType
-  simpa (disch := omega) [Level.imax_zero, Expr.prop, Quot.eqApp, Expr.wk,
-    Expr.appList, Expr.wkFrom, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one] using h
+  convert h using 1
+  · simp (disch := omega) [Quot.compatType, Quot.eqApp, Expr.wk, Expr.appList,
+      Expr.wkFrom, Fin.fun_vecCons, Fin.const_fin_one]
+    exact funext nofun
+  · simp [Level.imax_zero, Expr.prop]
 
 theorem Valid.quot (hα : E[Γ] ⊨ α : .sort u) (hr : E[Γ] ⊨ r : Quot.relType α) :
     E[Γ] ⊨ .quot η u α r : .sort (.max .one u) := by
@@ -172,8 +172,7 @@ theorem Valid.quotLift (hα : E[Γ] ⊨ α : .sort u) (hr : E[Γ] ⊨ r : Quot.r
   have ep := hp.subst w
   have ea := ha.subst w
   simp only [Expr.subst, Expr.wk_subst_lift] at er ef ea ht
-  refine Computable.quotLift hE w.target (hα.subst w) er (hβ.subst w) ht ef ?_ ea
-  simpa [Quot.compatType, Quot.eqApp, Expr.subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
-    Fin.const_fin_one] using ep
+  rw [Quot.compatType_subst] at ep
+  exact Computable.quotLift hE w.target (hα.subst w) er (hβ.subst w) ht ef ep ea
 
 end Metalean.Normalisation

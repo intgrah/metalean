@@ -21,7 +21,7 @@ def relType (α : FExpr) : FExpr :=
   .forallE α (.forallE α (.sort .zero))
 
 def eqApp (eqPos : Nat) (l : FLevel) (α fe₁ fe₂ : FExpr) : FExpr :=
-  .ind eqPos 0 #[l] #[α, fe₁] #[fe₂]
+  .ind eqPos 0 #[l] #[α, fe₁] #[] #[fe₂]
 
 def compatType (eqPos : Nat) (l : FLevel) (α r β ff : FExpr) : FExpr :=
   .forallE α (.forallE α (.forallE (.appList r [.bvar 1, .bvar 0])
@@ -69,8 +69,8 @@ theorem FExpr.Denotes.eqApp {k eqPos : Nat} {ηeq : Head ζ (.inductive Eq.sig)}
     FExpr.Denotes E k (FExpr.eqApp eqPos l α fe₁ fe₂) (Quot.eqApp ηeq ⟦l'⟧ α' e₁ e₂) :=
   fun hl hα he₁ he₂ => by
     rw [Quot.eqApp, show (![⟦l'⟧] : Fin 1 → Level ℓ) = (⟦![l'] ·⟧) from funext (Fin.cases rfl nofun)]
-    exact .ind rfl rfl rfl hη rfl (fun ⟨0, _⟩ => hl) (fun | ⟨0, _⟩ => hα | ⟨1, _⟩ => he₁)
-      (fun ⟨0, _⟩ => he₂)
+    exact .ind rfl rfl rfl rfl hη rfl (fun ⟨0, _⟩ => hl) (fun | ⟨0, _⟩ => hα | ⟨1, _⟩ => he₁)
+      nofun nofun (fun ⟨0, _⟩ => he₂)
 
 theorem FExpr.Denotes.compatType {eqPos : Nat} {ηeq : Head ζ (.inductive Eq.sig)}
     (hη : ζ.lookup eqPos = some ⟨.inductive Eq.sig, ηeq⟩) {l : FLevel} {l' : RawLevel ℓ}

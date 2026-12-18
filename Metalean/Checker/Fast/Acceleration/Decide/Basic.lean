@@ -65,16 +65,16 @@ variable (D : Decide.Consts)
 /-- `Not` -/
 @[fexpr_unfold]
 protected def Not (p : FExpr) : FExpr :=
-  .forallE p (.ind D.False 0 #[] #[] #[])
+  .forallE p (.ind D.False 0 #[] #[] #[] #[])
 
 @[fexpr_unfold] protected def Eq (α a b : FExpr) : FExpr :=
-  .ind D.Eq 0 #[.succ .zero] #[α, a] #[b]
+  .ind D.Eq 0 #[.succ .zero] #[α, a] #[] #[b]
 
 @[fexpr_unfold] protected def Eq.refl (α a : FExpr) : FExpr :=
-  .ctor D.Eq 0 0 #[.succ .zero] #[α, a] #[] #[]
+  .ctor D.Eq 0 0 #[.succ .zero] #[α, a] #[] #[] #[]
 
 @[fexpr_unfold] protected def Decidable (p : FExpr) : FExpr :=
-  .ind D.Decidable 0 #[] #[p] #[]
+  .ind D.Decidable 0 #[] #[p] #[] #[]
 
 @[fexpr_unfold] protected def dite (α p d onTrue onFalse : FExpr) : FExpr :=
   .appList (.const D.dite #[.succ .zero]) [α, p, d, onTrue, onFalse]
@@ -85,7 +85,7 @@ variable (L : Decide.LeConsts) (N : Decide.EqNatConsts) (B : Decide.EqBoolConsts
   (D : Decide.DecideConsts)
 
 @[fexpr_unfold] protected def Nat.le (a b : FExpr) : FExpr :=
-  .ind L.«Nat.le» 0 #[] #[a] #[b]
+  .ind L.«Nat.le» 0 #[] #[a] #[] #[b]
 
 @[fexpr_unfold] protected def Nat.decLe := op₂ L.«Nat.decLe»
 

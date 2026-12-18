@@ -14,16 +14,12 @@ namespace Metalean
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m k p : Nat} {Δ : Ctx ζ ℓ 0 n}
   {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
 
-def apps (d : V ζ ℓ n) (ts : Fin k → Expr ζ ℓ n) (xs : Val ζ ℓ n k) : V ζ ℓ n :=
-  Fin.foldl k (fun f i => app f (ts i) (xs i)) d
-
 theorem eval_apps (f : Expr ζ ℓ m) (xs : Fin k → Expr ζ ℓ m) :
     eval E Δ (f.apps xs) σ ρ =
       apps (eval E Δ f σ ρ) (fun i => (xs i).subst σ) (fun i => eval E Δ (xs i) σ ρ) := by
   induction k with
   | zero => simp [apps]
-  | succ k ih =>
-    rw [Expr.apps_last, eval_app, ih, apps, apps, Fin.foldl_succ_last]
+  | succ k ih => simp [Expr.apps_last, eval_app, ih, apps_last, Fin.init_def]
 
 theorem eval_wkN (e : Expr ζ ℓ m) (ts : Fin k → Expr ζ ℓ n) (xs : Val ζ ℓ n k) :
     eval E Δ (e.wkN k) (Fin.append σ ts) (Fin.append ρ xs) = eval E Δ e σ ρ := by
@@ -59,17 +55,12 @@ theorem apps_lam (Θ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k))
   | snoc k Θ A ih =>
     have ⟨ht, hn, hx⟩ := h (Fin.last k)
     have e' (j : Fin k) (h : k ≤ k + 1) : j.castLE h = j.castSucc := rfl
-    simp [e'] at ht hn hx
-    have q := ih (.lam A e) (fun i => ts i.castSucc) (fun i => us i.castSucc) (fun i => xs i.castSucc)
-      (fun i => by simpa using h i.castSucc)
-    rw [apps, Fin.foldl_succ_last]
-    unfold apps at q
-    rw [show Ctx.lam e (Θ.snoc A) = Ctx.lam (.lam A e) Θ from rfl, q, eval_lam, app_lam]
-    have d := eq_typeName (IsType.typeEq ht.regular).left
-    unfold body family
-    simp only [bind_typed _ (d.conv ht), ← name_eq d ht, hn,
-      OmegaCompletePartialOrder.ContinuousHom.ofFun_apply, hx]
-    simp [Subst.extend, ← Fin.append_snoc, ← Fin.init_def]
+    simp [e', ← Fin.init_def] at ht hn hx
+    have q := ih (.lam A e) (Fin.init ts) (Fin.init us) (Fin.init xs)
+      (fun i => by simpa [Fin.init] using h i.castSucc)
+    rw [← hn] at hx
+    rw [apps_last, Ctx.lam, Tele.foldr_snoc, q, eval_lam, app_lam, body_apply ht hx, hn]
+    simp [Subst.extend, ← Fin.append_snoc]
 
 inductive Spine (σ : Subst ζ ℓ m n) (z : V ζ ℓ n) :
     {p : Nat} → Ctx ζ ℓ m p → Subst ζ ℓ p n → Subst ζ ℓ p n → V ζ ℓ n → V ζ ℓ n → Prop where
@@ -90,8 +81,7 @@ theorem Spine.append {Θ : Ctx ζ ℓ m p} (h : Spine σ z Θ β γ x y)
     have q := (ih (Fin.init ts) (Fin.init us) (Fin.init xs)).snoc A
       (ts (Fin.last k)) (us (Fin.last k)) (xs (Fin.last k))
     simp [Subst.extend, ← Fin.append_snoc] at q
-    simp [apps, Fin.foldl_succ_last]
-    exact q
+    rwa [apps_last, apps_last]
 
 theorem Spine.agree {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ m p}
     {t : Expr ζ ℓ n} {A : Expr ζ ℓ p} (s : Spine σ z Θ β γ x y)
@@ -165,5 +155,66 @@ theorem lam_agree {Γ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ 0 p} {Θ : Ctx ζ ℓ p
         (eval E Δ B (Fin.append (ψ.comp σ) ts) (Fin.append y xs), z)))
         (by simpa [Subst.extend, ← Fin.append_snoc] using b)
         (by simpa [Ctx.substN, Subst.extend, ← Fin.append_snoc] using d')
+
+variable {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ m p}
+
+def TeleJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m) (Ξ : Ctx ζ ℓ m p) : Prop :=
+  Ξ.Forall fun Φ A => ∃ u, Judgment E Δ (Γ ++ Φ) A A (.sort u)
+
+theorem TeleJudgment.wf (h : TeleJudgment E Δ Γ Ξ) : TeleWF E (fun _ => True) Γ Ξ :=
+  Tele.Forall.mono (fun _ ⟨u, ht⟩ => ⟨u, trivial, ht.eq⟩) h
+
+theorem Context.substN {Ξ : Ctx ζ ℓ m (m + k)} {ψ : Subst ζ ℓ m p} (h : Context E Δ (Γ ++ Ξ))
+    (j : ∀ i, Judgment E Δ Θ (ψ i) (ψ i) ((Γ.get i).subst ψ)) :
+    TeleJudgment E Δ Θ (Ξ.substN ψ k) := by
+  induction Ξ using Tele.addInduction with
+  | nil => exact .nil
+  | snoc k Ξ B ih =>
+    have .snoc h ⟨u, hB⟩ := h
+    have hw := Context.wf h
+    have hΞ : TeleWF E (fun _ => True) Γ Ξ := by
+      simpa using hw.teleWF.of_append.2
+    exact .snoc (ih h) ⟨u, hB.substitution hw (Judgment.liftN hΞ j)⟩
+
+theorem TeleJudgment.appendCtx (h : TeleJudgment E Δ Γ Ξ) (hΓ : Context E Δ Γ) :
+    Context E Δ (Γ ++ Ξ) := by
+  induction h with
+  | nil => exact hΓ
+  | snoc _ hB ih => exact .snoc ih hB
+
+theorem TeleJudgment.related {ξ ψ : Subst ζ ℓ p n} {x : Val ζ ℓ n p}
+    (h : TeleJudgment E Δ Γ Ξ) (v : Admissible E Δ (Γ ++ Ξ) ξ x)
+    (e : E[Δ] ⊢ ξ ≡ ψ ⊣ Γ ++ Ξ)
+    (w : Related E Δ Γ (fun i => ξ (i.castLE Ξ.le)) (fun i => ψ (i.castLE Ξ.le))
+      (fun i => x (i.castLE Ξ.le))) :
+    Related E Δ (Γ ++ Ξ) ξ ψ x := by
+  induction h with
+  | nil => exact w
+  | snoc _ ht ih =>
+    have ⟨_, hB⟩ := ht
+    exact v.related_snoc hB e (ih v.wk_comp e.wk_comp w)
+
+theorem TeleJudgment.apps_lam {Ξ : Ctx ζ ℓ m (m + k)} (h : TeleJudgment E Δ Γ Ξ)
+    {a : Expr ζ ℓ (m + k)} {ts : Subst ζ ℓ k n} {xs : Val ζ ℓ n k}
+    (j : ∀ {σ τ ρ}, Related E Δ (Γ ++ Ξ) σ τ ρ → eval E Δ a σ ρ = eval E Δ a τ ρ)
+    (v : Admissible E Δ (Γ ++ Ξ) (Fin.append σ ts) (Fin.append ρ xs)) :
+    apps (eval E Δ (Ξ.lam a) σ ρ) ts xs =
+      eval E Δ a (Fin.append σ ts) (Fin.append ρ xs) := by
+  induction Ξ using Tele.addInduction with
+  | nil => simp [apps, Ctx.lam]
+  | snoc k Ξ B ih =>
+    have .snoc h ⟨_, hB⟩ := h
+    cases ts using Fin.snocCases
+    cases xs using Fin.snocCases
+    simp only [apps_last, Fin.init_snoc, Fin.snoc_last, Ctx.lam, Tele.foldr_snoc]
+    rw [Fin.append_snoc, ← Subst.extend, Fin.append_snoc] at v ⊢
+    have v' := v.wk_comp
+    have ht := v.typed (Fin.last (m + k))
+    have hf := v.fixed (Fin.last (m + k))
+    simp [Expr.wk_subst_extend, eval_wk] at v' ht hf
+    have q := ih h (fun w => by
+      rw [eval_lam, eval_lam, typeName_eq (w.type hB.eq), body_agrees w hB j]) v'
+    rw [q, eval_lam, app_lam, body_apply ht hf]
+    exact (j (v'.refl.extend hB (eq_name ht) hf)).symm
 
 end Metalean

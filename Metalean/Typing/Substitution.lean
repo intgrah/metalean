@@ -27,22 +27,67 @@ private def SubstRen : Prop :=
 
 variable {E Γ₁ Γ₂ σ} {σ₁ σ₂ : Subst ζ ℓ n m} {σ' σ₁' σ₂' : Subst ζ ℓ (n + 1) m} {Γ : Ctx ζ ℓ 0 m}
 
-namespace Defeq
+private theorem SubstRen.ofRenames (hσ : Subst.Renames Γ₁ Γ₂ σ) :
+    SubstRen E Γ₁ Γ₂ σ := fun v =>
+  have ⟨w, hw, ht⟩ := hσ v
+  .renamed w hw ht
 
-private theorem substOf
-    (P : ∀ {n m : Nat}, Ctx ζ ℓ 0 n → Ctx ζ ℓ 0 m → Subst ζ ℓ n m → Prop)
+theorem Subst.renames_wkN {k : Nat} {Γ : Ctx ζ ℓ 0 n}
+    (Δ : Ctx ζ ℓ n (n + k)) :
+    Subst.Renames Γ (Γ ++ Δ) (Subst.wkN k) := fun v =>
+  ⟨v.castAdd k, rfl, (Ctx.get_append Γ Δ v).trans (Expr.wkN_eq_subst _ k)⟩
+
+private theorem ChoiceEq.subst_field {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
+    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {j : Fin (ι.ctors s c).nrecFields}
+    {C : Ctor ζ ι s c} {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
+    {q₁ q₂ : FieldElim ζ ℓ (m + (ι.ctors s c).nfields) (ι.fields s c j)} :
+    ChoiceEq E (Γ₂ ++ (C.ordinaryFieldTele ls ps).substN σ _)
+      ((F₁.subst (Subst.wkN _)).subst (σ.liftN _)) ((F₂.subst (Subst.wkN _)).subst (σ.liftN _))
+      ((F₁.args.recField E s c j).subst (σ.liftN _)) ((F₂.args.recField E s c j).subst (σ.liftN _)) q₁ q₂ →
+    ChoiceEq E (Γ₂ ++ C.ordinaryFieldTele ls (ps.comp σ))
+      ((F₁.subst σ).subst (Subst.wkN _)) ((F₂.subst σ).subst (Subst.wkN _))
+      ((F₁.subst σ).args.recField E s c j) ((F₂.subst σ).args.recField E s c j) q₁ q₂ := by
+  intro h
+  simpa using! h
+
+section
+
+variable {P : ∀ {n m : Nat}, Ctx ζ ℓ 0 n → Ctx ζ ℓ 0 m → Subst ζ ℓ n m → Prop}
+  (lift : ∀ {n m : Nat} {Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
+    {t : Expr ζ ℓ n}, P Γ₁ Γ₂ σ → P (Γ₁.snoc t) (Γ₂.snoc (t.subst σ)) σ.lift)
+
+include lift in
+private theorem liftN {k : Nat} (Δ : Ctx ζ ℓ n (n + k)) (hσ : P Γ₁ Γ₂ σ) :
+    P (Γ₁ ++ Δ) (Γ₂ ++ Δ.substN σ k) (σ.liftN k) := by
+  induction Δ using Tele.addInduction with
+  | nil => exact hσ
+  | snoc _ _ _ ih => exact lift ih
+
+include lift in
+private theorem liftInput {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
+    {ps : Subst ζ ℓ ι.nparams n} (i : Fin ι.nnestables) (hσ : P Γ₁ Γ₂ σ) :
+    P (Γ₁ ++ I.inputTele ls ps i) (Γ₂ ++ I.inputTele ls (ps.comp σ) i) (σ.liftN _) := by
+  rw [← Inductive.inputTele_subst]
+  exact liftN lift _ hσ
+
+variable (P)
+
+private theorem Defeq.substOf
     (image : ∀ {n m : Nat} {Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m},
       P Γ₁ Γ₂ σ → SubstRen E Γ₁ Γ₂ σ)
     (lift : ∀ {n m : Nat} {Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
       {t : Expr ζ ℓ n}, P Γ₁ Γ₂ σ → P (Γ₁.snoc t) (Γ₂.snoc (t.subst σ)) σ.lift)
-    {n : Nat} {Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m} {e₁ e₂ t : Expr ζ ℓ n}
-    {σ : Subst ζ ℓ n m} (hσ : P Γ₁ Γ₂ σ) :
+    {e₁ e₂ t : Expr ζ ℓ n} (hσ : P Γ₁ Γ₂ σ) :
     E[Γ₁] ⊢ e₁ ≡ e₂ : t →
     E[Γ₂] ⊢ e₁.subst σ ≡ e₂.subst σ : t.subst σ := by
   intro h
-  induction h generalizing m Γ₂ with
-    simp! -failIfUnchanged [Expr.inst_subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
-      Fin.const_fin_one] at *
+  induction h using Defeq.rec
+    (motive_2 := fun {n} Γ₁ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
+      ∀ {m} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, P Γ₁ Γ₂ σ →
+      ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
+        (q₁.subst σ) (q₂.subst σ)) generalizing m Γ₂ with
+    simp! -failIfUnchanged -proj [Expr.inst_subst, ↓Quot.compatType_subst,
+      -Eliminator.ofLiftings, -Eliminator.ofLiftings_subst, -Eliminator.subst_subst] at *
   | var _ ih =>
     cases image hσ _ with
     | typed d => exact d
@@ -53,13 +98,17 @@ private theorem substOf
   | trans _ _ ih₁ ih₂ => exact .trans (ih₁ hσ) (ih₂ hσ)
   | sortDF => exact .sortDF
   | constDF _ ih => exact .constDF (ih hσ)
-  | indDF _ _ ihp ihi => exact .indDF (fun p => ihp p hσ) (fun i => ihi i hσ)
-  | ctorDF _ _ _ _ _ _ ihp ihf ihr iht ihtr ihres =>
-    exact .ctorDF (fun p => ihp p hσ) (fun f => ihf f hσ) (fun f => ihr f hσ)
-      (fun f => iht f hσ) (fun f => ihtr f hσ) (ihres hσ)
-  | recrDF ha _ _ _ _ _ _ ihp ihm ihc ihi ihmaj ihres =>
-    exact .recrDF ha (fun p => ihp p hσ) (fun s => ihm s hσ)
-      (fun s c => ihc s c hσ) (fun i => ihi i hσ) (ihmaj hσ) (ihres hσ)
+  | indDF hη hl _ _ _ ihp iha ihi =>
+    exact .indDF hη hl (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ)) (fun i => ihi i hσ)
+  | ctorDF hη hl _ _ _ _ _ _ _ ihp iha ihf ihr iht ihtr ihres =>
+    exact .ctorDF hη hl (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ))
+      (fun f => ihf f hσ) (fun f => ihr f hσ) (fun f => iht f hσ) (fun f => ihtr f hσ) (ihres hσ)
+  | recrDF hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihi ihmaj ihres =>
+    exact .recrDF hη hl (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ)) hv
+      (fun i => ihP i (lift (liftInput lift i hσ))) (fun i => ihh i (lift (liftInput lift i hσ)))
+      hu hr (fun s => ihm s hσ) (fun s c => ihc s c hσ)
+      (fun s c j => (ihq s c j (liftN lift _ hσ)).subst_field)
+      (fun i => ihi i hσ) (ihmaj hσ) (ihres hσ)
   | appDF _ _ _ _ _ iht iht' ihf iha ihres =>
     exact .appDF (iht hσ) (iht' (lift hσ)) (ihf hσ) (iha hσ) (ihres hσ)
   | lamDF _ _ _ _ _ iht iht₁' iht₂' ihe₁ ihe₂ =>
@@ -88,11 +137,17 @@ private theorem substOf
         simp! [Expr.wkFrom_subst σ.lift.lift] at dewk
         rwa [hlift, ← Expr.subst_wkFrom σ.lift] at dewk)
       (ihe hσ)
-  | etaStruct hs _ _ _ ihp ihmaj ihr =>
-    exact .etaStruct hs (fun p => ihp p hσ) (ihmaj hσ) (ihr hσ)
+  | @etaStruct _ _ _ a _ _ _ _ hs _ _ _ _ ihp iha ihmaj ihr =>
+    exact .etaStruct (a := a.subst σ) hs (fun p => ihp p hσ)
+      (fun i => iha i (liftInput lift i hσ)) (ihmaj hσ) (ihr hσ)
   | proofIrrel _ _ _ ihp ih₁ ih₂ => exact .proofIrrel (ihp hσ) (ih₁ hσ) (ih₂ hσ)
-  | iota hl _ _ _ _ _ _ _ _ ihp ihm ihc ihf ihr iht ih₁ ih₂ =>
-    exact .iota hl (fun p => ihp p hσ) (fun s => ihm s hσ) (fun s c => ihc s c hσ)
+  | iota hl _ _ _ _ _ _ _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihf ihr iht ih₁ ih₂ =>
+    exact .iota hl (fun p => ihp p hσ)
+      (fun i => iha i (liftInput lift i hσ))
+      (fun i => ihP i (lift (liftInput lift i hσ)))
+      (fun i => ihh i (lift (liftInput lift i hσ)))
+      (fun s => ihm s hσ) (fun s c => ihc s c hσ)
+      (fun s c j => (ihq s c j (liftN lift _ hσ)).subst_field)
       (fun f => ihf f hσ) (fun f => ihr f hσ) (iht hσ) (ih₁ hσ) (ih₂ hσ)
   | quotDF _ _ ihα ihr => exact .quotDF (ihα hσ) (ihr hσ)
   | quotMkDF _ _ _ ihα ihr iha => exact .quotMkDF (ihα hσ) (ihr hσ) (iha hσ)
@@ -103,15 +158,56 @@ private theorem substOf
   | quotIota _ _ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha ih₁ ih₂ =>
     exact .quotIota (ihα hσ) (ihr hσ) (ihβ hσ) (ihf hσ) (ihh hσ) (iha hσ) (ih₁ hσ) (ih₂ hσ)
   | delta _ _ iht ihv => exact .delta (iht hσ) (ihv hσ)
+  | skip => exact .skip
+  | pi _ ih hσ => exact .pi (by simpa using ih (lift hσ))
+  | leaf => exact .leaf
+  | input => exact .input
+  | nested _ hr _ _ _ ihe ihm ihc ihq hσ =>
+    exact .nested (fun i => by simpa using! ihe i (liftInput lift _ hσ)) hr
+      (fun s => by simpa using ihm s hσ) (fun s c => by simpa using ihc s c hσ)
+      (fun s c j => by simpa using! (ihq s c j (liftN lift _ hσ)).subst_field)
+
+private theorem ChoiceEq.substOf
+    (image : ∀ {n m : Nat} {Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m},
+      P Γ₁ Γ₂ σ → SubstRen E Γ₁ Γ₂ σ)
+    (lift : ∀ {n m : Nat} {Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
+      {t : Expr ζ ℓ n}, P Γ₁ Γ₂ σ → P (Γ₁.snoc t) (Γ₂.snoc (t.subst σ)) σ.lift)
+    {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d}
+    (hσ : P Γ₁ Γ₂ σ) :
+    ChoiceEq E Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
+    ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
+      (q₁.subst σ) (q₂.subst σ) := by
+  intro h
+  induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) generalizing m Γ₂ with
+  | skip => exact .skip
+  | pi _ ih => exact .pi (by simpa using ih (lift hσ))
+  | leaf => exact .leaf
+  | input => exact .input
+  | nested _ hr hm hc _ ihe _ _ ihq =>
+    exact .nested (fun i => by simpa using! ihe i (liftInput lift _ hσ)) hr
+      (fun s => by simpa using (hm s).substOf P image lift hσ)
+      (fun s c => by simpa using (hc s c).substOf P image lift hσ)
+      (fun s c j => by simpa using! (ihq s c j (liftN lift _ hσ)).subst_field)
+  | _ => trivial
+
+end
+
+namespace Defeq
+
+theorem subst_renames {e₁ e₂ t : Expr ζ ℓ n} :
+    Subst.Renames Γ₁ Γ₂ σ →
+    E[Γ₁] ⊢ e₁ ≡ e₂ : t →
+    E[Γ₂] ⊢ e₁.subst σ ≡ e₂.subst σ : t.subst σ :=
+  substOf Subst.Renames SubstRen.ofRenames Subst.Renames.lift
 
 theorem wkFrom {cut n : Nat} {e₁ e₂ t : Expr ζ ℓ n}
     (Γ₀ : Ctx ζ ℓ 0 cut) (Δ : Ctx ζ ℓ cut n) (t₁ : Expr ζ ℓ cut) :
     E[Γ₀ ++ Δ] ⊢ e₁ ≡ e₂ : t →
     E[Γ₀.insert t₁ Δ] ⊢ e₁.wkFrom cut ≡ e₂.wkFrom cut : t.wkFrom cut := by
+  intro h
   simpa [Expr.wkFrom_eq_subst] using
-    substOf Subst.Renames
-      (fun hσ v => have ⟨w, hw, htype⟩ := hσ v; .renamed w hw htype)
-      Subst.Renames.lift (Subst.renames_wkFrom Γ₀ t₁ Δ)
+    h.subst_renames (Subst.renames_wkFrom Γ₀ t₁ Δ)
 
 theorem wk {e₁ e₂ t : Expr ζ ℓ m} (t₁ : Expr ζ ℓ m) :
     E[Γ] ⊢ e₁ ≡ e₂ : t →
@@ -119,6 +215,14 @@ theorem wk {e₁ e₂ t : Expr ζ ℓ m} (t₁ : Expr ζ ℓ m) :
   wkFrom Γ #t[] t₁
 
 end Defeq
+
+theorem ChoiceEq.subst_renames {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
+    Subst.Renames Γ₁ Γ₂ σ →
+    ChoiceEq E Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
+    ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
+      (q₁.subst σ) (q₂.subst σ) :=
+  ChoiceEq.substOf Subst.Renames SubstRen.ofRenames Subst.Renames.lift
 
 private theorem SubstRen.lift {t : Expr ζ ℓ n} (h : SubstRen E Γ₁ Γ₂ σ) :
     SubstRen E (Γ₁.snoc t) (Γ₂.snoc (t.subst σ)) σ.lift := fun v => by
@@ -148,6 +252,24 @@ private theorem SubstRen.inst
     simp
     change _ = (Γ.get v).wk.inst e
     simp
+
+private theorem SubstRen.snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
+    (ht : E[Γ] ⊢ t₁ ≡ t₂ : .sort l) :
+    SubstRen E (Γ.snoc t₁) (Γ.snoc t₂) Subst.id := fun v => by
+  cases v using Fin.lastCases with
+  | last =>
+    refine .typed ?_
+    rw [Ctx.get_last, Expr.subst_id]
+    refine .defeqDF (l := l) (t₁ := t₂.wk) ?_ ?_
+    · exact ht.symm.wk t₂
+    · rw [← Ctx.get_last Γ t₂]
+      refine .var (l := l) ?_
+      rw [Ctx.get_last]
+      exact (ht.right).wk t₂
+  | cast v =>
+    exact .renamed v.castSucc rfl <| by
+      rw [Expr.subst_id, Γ.get_snoc t₂ v.castSucc (Nat.ne_of_lt v.isLt),
+        Γ.get_snoc t₁ v.castSucc (Nat.ne_of_lt v.isLt)]
 
 namespace Defeq
 
@@ -204,24 +326,32 @@ theorem snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
     E[Γ.snoc t₁] ⊢ e₁' ≡ e₂' : t' →
     E[Γ.snoc t₂] ⊢ e₁' ≡ e₂' : t' := by
   intro ht d
-  have hσ : SubstRen E (Γ.snoc t₁) (Γ.snoc t₂) Subst.id := fun v => by
-    cases v using Fin.lastCases with
-    | last =>
-      refine .typed ?_
-      rw [Ctx.get_last, Expr.subst_id]
-      refine .defeqDF (l := l) (t₁ := t₂.wk) ?_ ?_
-      · exact ht.symm.wk t₂
-      · rw [← Ctx.get_last Γ t₂]
-        refine .var (l := l) ?_
-        rw [Ctx.get_last]
-        exact (ht.right).wk t₂
-    | cast v =>
-      exact .renamed v.castSucc rfl <| by
-        rw [Expr.subst_id, Γ.get_snoc t₂ v.castSucc (Nat.ne_of_lt v.isLt),
-          Γ.get_snoc t₁ v.castSucc (Nat.ne_of_lt v.isLt)]
-  simpa using d.substRen hσ
+  simpa using d.substRen (SubstRen.snocConv ht)
 
 end Defeq
+
+theorem ChoiceEq.substitution {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
+    E[Γ₂] ⊢ σ ⊣ Γ₁ →
+    ChoiceEq E Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
+    ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
+      (q₁.subst σ) (q₂.subst σ) :=
+  fun hσ => ChoiceEq.substOf (SubstRen E) id SubstRen.lift fun v => .typed (hσ v)
+
+theorem ChoiceEq.snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
+    {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ (m + 1) ι} {d : FieldSig ι.toIndArity}
+    {fd₁ fd₂ : RecField ζ ℓ (m + 1) d} {q₁ q₂ : FieldElim ζ ℓ (m + 1) d} :
+    E[Γ] ⊢ t₁ ≡ t₂ : .sort l →
+    ChoiceEq E (Γ.snoc t₁) F₁ F₂ fd₁ fd₂ q₁ q₂ →
+    ChoiceEq E (Γ.snoc t₂) F₁ F₂ fd₁ fd₂ q₁ q₂ := by
+  intro ht h
+  simpa using h.substOf (SubstRen E) id SubstRen.lift (SubstRen.snocConv ht)
+
+theorem IsType.subst_renames {t : Expr ζ ℓ n} :
+    E[Γ₁] ⊢ t typ →
+    Subst.Renames Γ₁ Γ₂ σ →
+    E[Γ₂] ⊢ t.subst σ typ :=
+  fun ⟨u, ht⟩ hσ => ⟨u, ht.subst_renames hσ⟩
 
 theorem IsType.substitution {t : Expr ζ ℓ n} :
     E[Γ₁] ⊢ t typ →

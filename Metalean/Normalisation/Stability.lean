@@ -41,9 +41,7 @@ theorem Layer.map
   induction h using Layer.rec
     (motive_2 := fun {n} Γ u A x R _ => ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m},
       ∀ hσ : Embedding E Γ Δ σ,
-      ∃ T, Shape E k L Δ u (A.subst σ) (x.rename hσ.index) T ∧ ∀ {a}, R a → T (a.subst σ))
-    (motive_3 := fun {_} _ _ {_} _ {_} _ _ _ => True) generalizing m with
-  | nil | snoc => trivial
+      ∃ T, Shape E k L Δ u (A.subst σ) (x.rename hσ.index) T ∧ ∀ {a}, R a → T (a.subst σ)) generalizing m with
   | intro hr hc _ ih =>
     have ⟨_, hs, hm⟩ := ih hσ
     exact ⟨_, .intro (hr.map hσ) (hc.map hσ) hs, fun ha => ⟨ha.typed.substitution hσ.typed, hm ha.rel⟩⟩
@@ -66,14 +64,14 @@ theorem Layer.map
   | quot _ ih hσ =>
     have ⟨_, hd, hm⟩ := ih hσ
     exact ⟨_, .quot hd, fun ha => ha.map hσ hm⟩
-  | @ind _ _ _ _ _ _ _ _ qs _ W hu ho hr _ _ _ Δ σ hσ =>
-    refine ⟨_, .ind (W := W.map hσ) (qs := Subst.comp qs σ) hu ?_ ?_, fun ha => ha.map hσ⟩
-    · intro l Θ τ hτ t c
-      rw [Subst.comp_assoc]
-      exact ho (hσ.comp hτ) t c
-    intro l Θ τ hτ t c fs hf r p Ξ hΞ
-    rw [Subst.comp_assoc]
-    exact hr (hσ.comp hτ) t c fs hf r hΞ
+  | @ind _ _ _ η s ls ps as is qs bs js D P hu hb hd he hr _ _ Δ σ hσ =>
+    refine ⟨_, .ind (D := D) (P := P) hu hb hd ?_ ?_, fun ha => ha.map hσ⟩
+    · intro Q hQ l Θ τ hτ
+      simpa [Extension.comp] using he Q hQ (hσ.comp hτ)
+    intro l Θ τ hτ a ha hw hx
+    have h := hr (hσ.comp hτ) (a := a)
+    rw [← Expr.subst_subst, Expr.subst] at h
+    exact h ha hw (by simpa [Extension.comp] using hx)
 
 namespace Reducible
 
@@ -116,12 +114,10 @@ theorem Layer.expand (h : Layer E k (Normalisation.below E k) Γ u A R)
     (hs : E[Γ] ⊢ a ↝ a') (he : E[Γ] ⊢ a ≡ a' : A) (ha : R a') : R a := by
   induction h using Layer.rec
     (motive_2 := fun Γ _ A _ R _ =>
-      ∀ {a a'}, E[Γ] ⊢ a ↝ a' → E[Γ] ⊢ a ≡ a' : A → R a' → R a)
-    (motive_3 := fun {_} _ _ {_} _ {_} _ _ _ => True) with
-  | nil | snoc => trivial
+      ∀ {a a'}, E[Γ] ⊢ a ↝ a' → E[Γ] ⊢ a ≡ a' : A → R a' → R a) with
   | intro hr _ _ ih => exact ⟨he.left, ih hs (.defeqDF hr.defeq he) ha.rel⟩
   | proof => trivial
-  | neutral _ hs he ha | quot _ _ hs he ha | ind _ _ _ _ _ hs he ha => exact ha.expand hs he
+  | neutral _ hs he ha | quot _ _ hs he ha | ind _ _ _ _ _ _ hs he ha => exact ha.expand hs he
   | sort _ hs he ha =>
     rw [below_eq] at ha ⊢
     have ⟨_, hr⟩ := ha

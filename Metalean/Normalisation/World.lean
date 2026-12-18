@@ -61,7 +61,7 @@ def comp (hσ : Extension E Γ Δ σ) (hτ : Extension E Δ Θ τ) :
     x.rename (hσ.comp hτ).index = (x.rename hσ.index).rename hτ.index :=
   (x.rename_rename hτ.index hσ.index).symm
 
-def snoc {D : Expr ζ ℓ m} (hσ : Extension E Γ Δ σ) (hA : E[Γ] ⊢ A typ)
+def snoc {D : Expr ζ ℓ m} (hσ : Extension E Γ Δ σ)
     (h : E[Δ] ⊢ A.subst σ ≡ D typ) :
     Extension E (Γ.snoc A) (Δ.snoc D) σ.lift where
   index := Ren.lift hσ.index
@@ -70,17 +70,37 @@ def snoc {D : Expr ζ ℓ m} (hσ : Extension E Γ Δ σ) (hA : E[Γ] ⊢ A typ)
     cases i using Fin.lastCases with
     | last => simp
     | cast i => simp [hσ.var]
-  typed := .snocConv h (SubstEq.lift hA hσ.typed)
+  typed := .snocConv h fun i => by
+    cases i using Fin.lastCases with
+    | last => simpa using CtxWF.varLast (hσ.target.snoc h.left)
+    | cast i => simpa using (hσ.typed i).wk (A.subst σ)
   target := .snoc hσ.target h.right
 
-theorem subst_injective (hσ : Extension E Γ Δ σ) : Function.Injective (Expr.subst σ) := by
-  intro a b he
-  let τ : Subst ζ ℓ m n := Function.extend hσ.index Subst.id (fun _ => a)
-  have hc : σ.comp τ = Subst.id := by
-    funext i
-    rw [Subst.comp, hσ.var, Expr.subst]
-    exact hσ.inj.extend_apply Subst.id (fun _ => a) i
-  simpa [hc] using congrArg (Expr.subst τ) he
+def liftN {k : Nat} (hσ : Extension E Γ Δ σ) (Ξ : Ctx ζ ℓ n (n + k))
+    (hΞ : E[Δ ++ Ξ.substN σ k] ⊢ ok) :
+    Extension E (Γ ++ Ξ) (Δ ++ Ξ.substN σ k) (σ.liftN k) where
+  index := Ren.liftN hσ.index k
+  inj := liftN_injective hσ.inj k
+  var := fun i => congrFun ((congrArg (Subst.liftN · k) (funext hσ.var)).trans
+    (Subst.liftN_vars hσ.index k)) i
+  typed := by
+    induction Ξ using Tele.addInduction with
+    | nil => exact hσ.typed
+    | snoc k Ξ t ih =>
+      have .snoc hΔ ht := hΞ
+      intro v
+      cases v using Fin.lastCases with
+      | last => simpa [Subst.liftN, Ctx.substN] using! CtxWF.varLast hΞ
+      | cast v => simpa [Subst.liftN, Ctx.substN] using! (ih hΔ v).wk (t.subst (σ.liftN k))
+  target := hΞ
+
+def conv {Δ' : Ctx ζ ℓ 0 m} (hσ : Extension E Γ Δ σ)
+    (hΔ : E[Δ'] ⊢ ok) (h : E[Δ'] ⊢ Subst.id ⊣ Δ) : Extension E Γ Δ' σ where
+  index := hσ.index
+  inj := hσ.inj
+  var := hσ.var
+  typed := by simpa using hσ.typed.comp h
+  target := hΔ
 
 end Extension
 
@@ -89,6 +109,9 @@ structure Embedding (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ 0 m)
   get : ∀ i, Δ.get (index i) = (Γ.get i).subst σ
 
 namespace Embedding
+
+theorem renames (hσ : Embedding E Γ Δ σ) : Subst.Renames Γ Δ σ :=
+  fun i => ⟨hσ.index i, hσ.var i, hσ.get i⟩
 
 instance : Subsingleton (Embedding E Γ Δ σ) where
   allEq h₁ h₂ := by
@@ -114,10 +137,29 @@ def wk (hΓ : E[Γ] ⊢ ok) (hA : E[Γ] ⊢ A typ) :
     Embedding E Γ (Γ.snoc A) Subst.wk :=
   ⟨.wk hΓ hA, fun i => by simp [Extension.wk, Expr.subst_wk]⟩
 
+def wkN {k : Nat} {Ξ : Ctx ζ ℓ n (n + k)} (h : E[Γ ++ Ξ] ⊢ ok) :
+    Embedding E Γ (Γ ++ Ξ) (Subst.wkN k) where
+  index := Fin.castAdd k
+  inj := Fin.castAdd_injective n k
+  var _ := rfl
+  typed := fun i => by
+    have hv := h.var (i.castAdd k)
+    rw [Ctx.get_append, Expr.wkN_eq_subst] at hv
+    exact hv
+  target := h
+  get := fun i => (Ctx.get_append Γ Ξ i).trans ((Γ.get i).wkN_eq_subst k)
+
 def snoc (hσ : Embedding E Γ Δ σ) (hA : E[Γ] ⊢ A typ) :
     Embedding E (Γ.snoc A) (Δ.snoc (A.subst σ)) σ.lift := by
-  refine ⟨hσ.toExtension.snoc hA (hA.substitution hσ.typed).typeEq, fun i => ?_⟩
+  refine ⟨hσ.toExtension.snoc (hA.substitution hσ.typed).typeEq, fun i => ?_⟩
   cases i using Fin.lastCases <;> simp [Extension.snoc, hσ.get]
+
+def liftN {k : Nat} {Ξ : Ctx ζ ℓ n (n + k)} (hσ : Embedding E Γ Δ σ)
+    (h : E[Γ ++ Ξ] ⊢ ok) :
+    Embedding E (Γ ++ Ξ) (Δ ++ Ξ.substN σ k) (σ.liftN k) := by
+  induction Ξ using Tele.addInduction with
+  | nil => exact hσ
+  | snoc k Ξ t ih => exact (ih h.init).snoc h.last
 
 end Embedding
 

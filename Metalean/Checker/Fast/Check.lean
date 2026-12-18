@@ -24,6 +24,8 @@ def fctor : FCtor where
 
 def raw : FInductive where
   params := #[.sort (.param 0), .fvar 0]
+  inputs := #[]
+  inputLevels := #[]
   indices := #[#[.fvar 0]]
   level := .zero
   ctors := #[#[fctor]]
@@ -33,12 +35,15 @@ theorem denotes_ctor : FCtor.Denotes E fctor Eq.ctorDecl where
   ordinary f := f.elim0
   recursiveSize := rfl
   recursive f := f.elim0
-  targetSize := rfl
-  targetIndices := fun ⟨0, _⟩ => .fvar (by decide)
+  targetIndices := ⟨rfl, fun ⟨0, _⟩ => .fvar (by decide)⟩
 
 theorem denotes : FInductive.Denotes E raw Eq.block where
   params :=
     (FCtx.Denotes.nil.snoc (.sort (.param (by decide)))).snoc (.fvar (by decide))
+  inputsSize := rfl
+  inputs := nofun
+  inputLevelsSize := rfl
+  inputLevels := nofun
   indicesSize := rfl
   indices := fun ⟨0, _⟩ => .snoc .nil (.fvar (by decide))
   level := ⟨.zero, .zero, rfl⟩
@@ -60,6 +65,7 @@ theorem noProj : raw.NoProj where
     rcases (by simpa [raw] using ht : t = .sort (.param 0) ∨ t = .fvar 0) with rfl | rfl
     · exact .sort _
     · exact .fvar 0
+  inputs := by simp [raw]
   indices := by
     intro ts hts t ht
     obtain rfl : ts = #[.fvar 0] := by simpa [raw] using hts
