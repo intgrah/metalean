@@ -54,7 +54,6 @@ theorem select_yes {k : Nat} {P : Fin k → Prop} {d : DecidablePred P} {i : Fin
 
 theorem select_no {k : Nat} {P : Fin k → Prop} {d : DecidablePred P}
     {yes : ∀ j, P j → α} {no : α} (h : ∀ j, ¬P j) : @select α k P d yes no = no :=
-  letI := d
   dite_eq_right (not_exists.mpr h)
 
 end
