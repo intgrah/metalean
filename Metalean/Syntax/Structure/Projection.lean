@@ -63,7 +63,7 @@ theorem projType_eq (f : Fin (ι.ctors s c).nfields) (maj : Expr ζ ℓ n) :
 @[simp] theorem projTerm_subst (f : Fin (ι.ctors s c).nfields) (maj : Expr ζ ℓ n) :
     (h.projTerm a f maj).subst σ = h.projTerm (a.subst σ) f (maj.subst σ) := by
   induction f using Fin.strong_induction_on generalizing n m with
-  | h f ih =>
+  | ind f ih =>
     have hi : Subst.comp (h.indices : Subst ζ ℓ (ι.nindices s) n) σ = h.indices :=
       funext h.no_indices.elim
     have ht : (h.projType (a.subst Subst.wk) f (.var (Fin.last n))).subst σ.lift =

@@ -97,7 +97,7 @@ termination_by i.val
     (hr : ωScottContinuous r) (hc : ωScottContinuous c) (hx : ωScottContinuous xs) :
     ωScottContinuous fun w => projectField (r w) ts (c w) (xs w) i := by
   induction i using Fin.strong_induction_on with
-  | h i ih =>
+  | ind i ih =>
     unfold projectField
     have h (j : Fin i.val) := ih (j.castLE i.isLt.le) j.isLt
     fun_prop
@@ -115,7 +115,7 @@ theorem projectField_eq_self_iff (r : Projection ζ ℓ n)
   intro h
   funext i
   induction i using Fin.strong_induction_on with
-  | h i ih =>
+  | ind i ih =>
     have e := funext fun j : Fin i.val => ih (j.castLE i.isLt.le) j.isLt
     rw [projectField, e, h]
 

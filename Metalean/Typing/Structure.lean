@@ -57,7 +57,7 @@ theorem projection_spec (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.l
       (h.projType (a₂.subst Subst.wk) f (.var (Fin.last n)))
       ((ι.ctors s c).caseOrdinary f) := by
   induction f using Fin.strong_induction_on generalizing n with
-  | h f ih =>
+  | ind f ih =>
     have hB := (hE.entryWF a₁.head).block
     have hC := hB.ctors s c
     apply projection_congr hE hΓ hη hl hp ha
@@ -249,7 +249,7 @@ theorem ext {is : Subst ζ ℓ (ι.nindices s) n} :
   have hf' (f : Fin (ι.ctors s c).nfields) :
       E[Γ] ⊢ fs₁ f ≡ fs₂ f : C.ordinaryFieldExpr a.levels a.params fs₁ f := by
     induction f using Fin.strong_induction_on with
-    | h f ih =>
+    | ind f ih =>
       have ht := hC.ordinaryFieldExpr_congr hB.params f hp ih
       exact hf f (h.projTerm_hasType hE hΓ f hp ha hm₁)
         (.defeqDF ht.symm (h.projTerm_hasType hE hΓ f hp ha hm₂))

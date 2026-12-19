@@ -123,7 +123,7 @@ theorem ctor {c : Fin (ι.nctors s)}
   have hf' (f : Fin (ι.ctors s c).nfields) :
       E[Γ] ⊢ fs₁ f ≡ fs₂ f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fs₁ f := by
     induction f using Fin.strong_induction_on with
-    | h f ih =>
+    | ind f ih =>
       have ht := (hB.ctors s c).ordinaryFieldExpr_congr hB.params f hp' ih
       exact hf f (hf₁ f) (.defeqDF ht.symm (hf₂ f))
   have hr' (j : Fin (ι.ctors s c).nrecFields) :

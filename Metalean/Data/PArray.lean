@@ -42,7 +42,7 @@ def get? (a : PArray α) (i : Nat) : Option α :=
   else none
 
 private def shareChunk (xs : Array α) : {ys : Array α // ys = xs} :=
-  ShareCommon.shareCommon' ⟨xs, rfl⟩
+  ShareCommon.shareCommon ⟨xs, rfl⟩
 
 def push (x : α) : PArray α → PArray α
   | ⟨chunks, tail, hc, ht⟩ =>

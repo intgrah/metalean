@@ -42,7 +42,7 @@ theorem erased_fields {a b : IndArgs ζ ℓ m ι}
   have hC := hI.ctors s c
   have hf (i : Fin (ι.ctors s c).nfields) : E[Γ] ⊢ fs i ≡ ts i : C.ordinaryFieldExpr a.levels a.params fs i := by
     induction i using Fin.strong_induction_on with
-    | h i ih =>
+    | ind i ih =>
       have he := hC.ordinaryFieldExpr_congr hI.params i hp ih
       rw [h.field_zero hz i] at he
       exact .proofIrrel he.left (hf₁ i) (.defeqDF he.symm (hf₂ i))

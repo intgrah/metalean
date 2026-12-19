@@ -180,7 +180,7 @@ theorem indName_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X₁ X₂ : Expr ζ ℓ
       have hB := (hE.entryWF η₁).block
       have hp p : E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η₁).block.paramType ls₁ ps₁ p := by
         induction p using Fin.strong_induction_on with
-        | h p ih =>
+        | ind p ih =>
           exact of_name_eq (Inductive.paramType_congrLt hB p hp₁ ih) (hp₁ p) (hp₂ p) (congrFun ep p)
       refine ⟨rfl, rfl, hp, ?_, ?_⟩
       · intro i
@@ -190,7 +190,7 @@ theorem indName_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X₁ X₂ : Expr ζ ℓ
         simpa [indArgsName, congrFun ea i] using h
       · intro i
         induction i using Fin.strong_induction_on with
-        | h i ih =>
+        | ind i ih =>
           exact of_name_eq (Inductive.indexType_congrLt hB i hp hi₁ ih) (hi₁ i) (hi₂ i) (congrFun ei i)
 
 def quotName (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .quot) (u : Level ℓ)

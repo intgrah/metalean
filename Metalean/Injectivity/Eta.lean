@@ -163,7 +163,7 @@ theorem eval_projections :
       eval E Δ (h.projTerm (b.subst Subst.wk) f (.var (Fin.last m)))
         (σ.extend t) (Fin.snoc ρ x) = field x f := by
     induction f using Fin.strong_induction_on generalizing m with
-    | h f ih =>
+    | ind f ih =>
       let A := b.ind s h.indices
       have ht := eq_name (w.refl.sub hm.eq)
       have wt := w.extend hm.eq.regular ht.right (by
