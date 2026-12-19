@@ -82,12 +82,12 @@ structure Constructor where
 deriving DecidableEq, Repr
 
 inductive Decl where
-  | «axiom» (c : ConstantDecl) (isUnsafe : Bool)
-  | «def» (c : ConstantDecl) (value : Expr) (safety : Safety) (hints : Hints)
-  | «theorem» (c : ConstantDecl) (value : Expr)
-  | «opaque» (c : ConstantDecl) (value : Expr) (isUnsafe : Bool)
+  | axiom (c : ConstantDecl) (isUnsafe : Bool)
+  | def (c : ConstantDecl) (value : Expr) (safety : Safety) (hints : Hints)
+  | theorem (c : ConstantDecl) (value : Expr)
+  | opaque (c : ConstantDecl) (value : Expr) (isUnsafe : Bool)
   | quot (name : Name)
-  | «inductive» (types : List InductiveType) (ctors : List Constructor)
+  | inductive (types : List InductiveType) (ctors : List Constructor)
 deriving DecidableEq, Repr
 
 def Decl.name : Decl → Name
