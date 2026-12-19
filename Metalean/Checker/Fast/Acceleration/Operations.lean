@@ -8,6 +8,7 @@ module
 public import Metalean.Checker.Fast.Spec
 public import Std.Data.HashMap.Lemmas
 
+import Metalean.Meta.Judgement
 import Metalean.Meta.Typing
 
 @[expose] public section
@@ -16,13 +17,13 @@ namespace Metalean.Checker.Fast
 
 variable {ζ : Sigs}
 
-inductive FEq (E : Env ζ) (a b t : FExpr) : Prop where
-  | intro {ea eb et : Expr ζ 0 0} :
-    FExpr.Denotes E 0 a ea →
-    FExpr.Denotes E 0 b eb →
-    FExpr.Denotes E 0 t et →
-    E[.nil] ⊢ ea ≡ eb : et →
-    FEq E a b t
+judgement FEq (E : Env ζ) (a b t : FExpr) : Prop where
+  FExpr.Denotes E 0 a ea
+  FExpr.Denotes E 0 b eb
+  FExpr.Denotes E 0 t et
+  E[.nil] ⊢ ea ≡ eb : et
+  ──────────────────── intro {ea eb et : Expr ζ 0 0}
+  FEq E a b t
 
 theorem FEq.at {E : Env ζ} {a b t : FExpr} {ℓ n : Nat} (Γ : Ctx ζ ℓ 0 n) :
     FEq E a b t →
