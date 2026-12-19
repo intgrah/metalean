@@ -4,6 +4,9 @@ Metalean is a verified typechecker for Lean.
 
 ## Type theory
 
+This is the ["post-renovation"](https://github.com/leanprover/lean4/issues/14977)
+version of Lean (4.38). It will not work on earlier versions.
+
 Metalean formalises a [declarative type theory](Metalean/Typing/Defs.lean)
 in Lean 4. It includes universe polymorphism, dependent products,
 an impredicative proof-irrelevant `Prop`, quotients, and indexed, mutual
