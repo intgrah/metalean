@@ -84,18 +84,18 @@ theorem FEq.natLit (hF : FEnv.Denotes F E) (hn : NatSpec F p) (a : Nat) :
     FEq E (.natLit p a) (.natLit p a) (FExpr.nat p) :=
   have ⟨_, hnat⟩ := hn.sig
   have ⟨η, hη, _⟩ := hF.inductive hnat
-  ⟨_, _, _, .natLit hη, .natLit hη, .nat hη, Expr.natLit_typed η a⟩
+  ⟨.natLit hη, .natLit hη, .nat hη, Expr.natLit_typed η a⟩
 
 theorem FEq.zeroLit (hF : FEnv.Denotes F E) (hn : NatSpec F p) :
     FEq E (FExpr.zero p) (.natLit p 0) (FExpr.nat p) :=
   have ⟨_, hnat⟩ := hn.sig
   have ⟨η, hη, _⟩ := hF.inductive hnat
-  ⟨_, _, _, .zero hη, .natLit hη, .nat hη, Expr.natLit_typed η 0⟩
+  ⟨.zero hη, .natLit hη, .nat hη, Expr.natLit_typed η 0⟩
 
 theorem FEq.succLit (hF : FEnv.Denotes F E) (hn : NatSpec F p) (a : Nat) :
     FEq E (FExpr.succ p (.natLit p a)) (.natLit p (a + 1)) (FExpr.nat p) :=
   have ⟨_, hnat⟩ := hn.sig
   have ⟨η, hη, _⟩ := hF.inductive hnat
-  ⟨_, _, _, .succLit hη, .natLit hη, .nat hη, Expr.natLit_typed η (a + 1)⟩
+  ⟨.succLit hη, .natLit hη, .nat hη, Expr.natLit_typed η (a + 1)⟩
 
 end Metalean.Checker.Fast

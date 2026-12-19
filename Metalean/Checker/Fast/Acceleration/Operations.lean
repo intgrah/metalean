@@ -16,17 +16,20 @@ namespace Metalean.Checker.Fast
 
 variable {ζ : Sigs}
 
-def FEq (E : Env ζ) (a b t : FExpr) : Prop :=
-  ∃ ea eb et : Expr ζ 0 0,
-  FExpr.Denotes E 0 a ea ∧ FExpr.Denotes E 0 b eb ∧
-    FExpr.Denotes E 0 t et ∧ E[.nil] ⊢ ea ≡ eb : et
+inductive FEq (E : Env ζ) (a b t : FExpr) : Prop where
+  | intro {ea eb et : Expr ζ 0 0} :
+    FExpr.Denotes E 0 a ea →
+    FExpr.Denotes E 0 b eb →
+    FExpr.Denotes E 0 t et →
+    E[.nil] ⊢ ea ≡ eb : et →
+    FEq E a b t
 
 theorem FEq.at {E : Env ζ} {a b t : FExpr} {ℓ n : Nat} (Γ : Ctx ζ ℓ 0 n) :
     FEq E a b t →
     ∃ ea eb et : Expr ζ ℓ n,
       FExpr.Denotes E 0 a ea ∧ FExpr.Denotes E 0 b eb ∧
       FExpr.Denotes E 0 t et ∧ E[Γ] ⊢ ea ≡ eb : et := by
-  intro ⟨_, _, _, ha, hb, ht, d⟩
+  intro ⟨ha, hb, ht, d⟩
   exact ⟨_, _, _, (ha.levelFree ℓ).wkClosed n, (hb.levelFree ℓ).wkClosed n,
     (ht.levelFree ℓ).wkClosed n, (d.instLevel fun p => (p.elim0 : Level ℓ)).wkClosed⟩
 

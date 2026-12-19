@@ -30,24 +30,24 @@ theorem FEq.trans {a b c t : FExpr} :
     FEq E a b t →
     FEq E b c t →
     FEq E a c t := by
-  intro ⟨ea, eb, et, hda, hdb, hdt, d₁⟩ ⟨eb', ec, et', hdb', hdc, hdt', d₂⟩
+  intro ⟨hda, hdb, hdt, d₁⟩ ⟨hdb', hdc, hdt', d₂⟩
   obtain rfl := hdb'.unique hdb
   obtain rfl := hdt'.unique hdt
-  exact ⟨ea, ec, _, hda, hdc, hdt', d₁.trans d₂⟩
+  exact ⟨hda, hdc, hdt', d₁.trans d₂⟩
 
 theorem FEq.conv {a b t t' : FExpr} {l : FLevel} :
     FEq E a b t →
     FEq E t t' (.sort l) →
     FEq E a b t' := by
-  intro ⟨ea, eb, et, hda, hdb, hdt, d⟩ ⟨et₁, et', _, hdt₁, hdt', .sort _, dt⟩
+  intro ⟨hda, hdb, hdt, d⟩ ⟨hdt₁, hdt', .sort _, dt⟩
   obtain rfl := hdt₁.unique hdt
-  exact ⟨ea, eb, et', hda, hdb, hdt', .defeqDF dt d⟩
+  exact ⟨hda, hdb, hdt', .defeqDF dt d⟩
 
 theorem FEq.symm {a b t : FExpr} :
     FEq E a b t →
     FEq E b a t := by
-  intro ⟨ea, eb, et, hda, hdb, hdt, d⟩
-  exact ⟨eb, ea, et, hdb, hda, hdt, d.symm⟩
+  intro ⟨hda, hdb, hdt, d⟩
+  exact ⟨hdb, hda, hdt, d.symm⟩
 
 private theorem FExpr.Denotes.instFVars_eq {n k : Nat} {fe : FExpr} {e : Expr ζ 0 n}
     (args : Array FExpr) :
@@ -115,7 +115,7 @@ private theorem FExpr.Denotes.instFVars_eq {n k : Nat} {fe : FExpr} {e : Expr ζ
 
 theorem FEq.instFVars {e e' t : FExpr}
     (h : FEq E e e' t) (args : Array FExpr) : e.instFVars args = e := by
-  have ⟨_, _, _, hd, _⟩ := h
+  have ⟨hd, _, _, _⟩ := h
   exact hd.instFVars_eq args rfl
 
 end
@@ -186,7 +186,7 @@ theorem Schema.Spec.inst {s : Schema} (h : s.Spec F) {ζ : Sigs} {E : Env ζ}
       FEq E (as[i]'(has ▸ hi)) (bs[i]'(hbs ▸ hi)) (s.ctx[i].instFVars as)) :
     FEq E (s.lhs.instFVars as) (s.rhs.instFVars bs) (s.ty.instFVars as) := by
   have ⟨Γ, _, _, _, hS, he₁, he₂, ht, d⟩ := h hF hE
-  have ⟨σ₁, h₁⟩ := Fin.exists_forall fun i : Fin s.ctx.size => hargs i i.isLt
+  have ⟨σ₁, h₁⟩ := Fin.exists_forall fun i : Fin s.ctx.size => (hargs i i.isLt).at (ℓ := 0) .nil
   have ⟨σ₂, hd⟩ := Fin.exists_forall h₁
   have hA : ArgsDenote E as σ₁ := ⟨has, fun i => (hd i).elim fun _ h => h.1⟩
   have hB : ArgsDenote E bs σ₂ := ⟨hbs, fun i => (hd i).elim fun _ h => h.2.1⟩
@@ -194,7 +194,7 @@ theorem Schema.Spec.inst {s : Schema} (h : s.Spec F) {ζ : Sigs} {E : Env ζ}
     have ⟨_, _, _, hτ, d⟩ := hd v
     rw [← hτ.unique ((hS.ctx.get v.val v.isLt).instFVars hA)]
     exact d
-  exact ⟨_, _, _, he₁.instFVars hA, he₂.instFVars hB, ht.instFVars hA,
+  exact ⟨he₁.instFVars hA, he₂.instFVars hB, ht.instFVars hA,
     Defeq.substitution_congr hS.ctxWF hσ d⟩
 
 theorem Schema.Spec.closed {ty lhs rhs : FExpr} (h : Schema.Spec F ⟨#[], ty, lhs, rhs⟩)
@@ -202,6 +202,6 @@ theorem Schema.Spec.closed {ty lhs rhs : FExpr} (h : Schema.Spec F ⟨#[], ty, l
     FEq E lhs rhs ty := by
   have ⟨Γ, _, _, _, _, ha, hb, ht, d⟩ := h hF hE
   cases Γ
-  exact ⟨_, _, _, ha, hb, ht, d⟩
+  exact ⟨ha, hb, ht, d⟩
 
 end Metalean.Checker.Fast
