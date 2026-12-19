@@ -54,19 +54,15 @@ instance : Literal Bool where
     else if h : e = FExpr.boolLit p false then some ⟨false, h⟩
     else none
 
-inductive Signature : Type → Type 1 where
+class inductive Signature : Type → Type 1 where
   | result {α : Type} (c : Literal α) : Signature α
   | arg {α β : Type} (c : Literal α) (s : Signature β) : Signature (α → β)
 
-class Represented (α : Type) where
-  signature : Signature α
-
 variable {α β : Type}
 
-instance [c : Literal α] : Represented α := ⟨.result c⟩
+instance [c : Literal α] : Signature α := .result c
 
-instance [c : Literal α] [s : Represented β] : Represented (α → β) :=
-  ⟨.arg c s.signature⟩
+instance [c : Literal α] [s : Signature β] : Signature (α → β) := .arg c s
 
 namespace Signature
 
@@ -120,14 +116,14 @@ end Signature
 
 variable (F : FEnv)
 
-structure OpSpec [s : Represented α] (f : α) (ps : s.signature.Layout) (pos : Nat) : Prop where
-  valid : s.signature.Valid F ps
+structure OpSpec [s : Signature α] (f : α) (ps : s.Layout) (pos : Nat) : Prop where
+  valid : s.Valid F ps
   opDef : ∃ t v, F[pos]? = some (.def 0 t v)
   eq : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → EnvWF E →
-    s.signature.Simulates E ps (.const pos #[]) f
+    s.Simulates E ps (.const pos #[]) f
 
-structure Op [s : Represented α] (f : α) where
-  layout : s.signature.Layout
+structure Op [s : Signature α] (f : α) where
+  layout : s.Layout
   pos : Nat
   spec : OpSpec F f layout pos
 
@@ -176,10 +172,10 @@ theorem Signature.run_sound {E : Env ζ} {s : Signature α} {ps : s.Layout} {e :
         exact ih (e := .app e (c.encode ps.1 x)) (args := args) (ps := ps.2)
           (f := fun _ => f () x) (check := check x) (h x) hr
 
-def Accel.register [s : Represented α] {f : α} (accel : Accel F) (op : Op F f)
-    (check : s.signature.Guard := s.signature.unrestricted) : Accel F where
+def Accel.register [s : Signature α] {f : α} (accel : Accel F) (op : Op F f)
+    (check : s.Guard := s.unrestricted) : Accel F where
   entries := accel.entries.insert op.pos
-    ⟨s.signature.inputs op.layout, s.signature.run op.layout check (fun _ => f)⟩
+    ⟨s.inputs op.layout, s.run op.layout check (fun _ => f)⟩
   sound := by
     intro pos entry he
     rw [Std.HashMap.getElem?_insert] at he

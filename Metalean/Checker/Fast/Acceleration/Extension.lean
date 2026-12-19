@@ -56,7 +56,7 @@ theorem Signature.Simulates.map {s : Signature α} {ps : s.Layout} {e : FExpr} {
   | result => exact FEq.map pre h
   | arg _ _ ih => exact fun x => ih (h x)
 
-def Op.push [Represented α] {f : α} (op : Op F f) (fe : FEntry) : Op (F.push fe) f where
+def Op.push [Signature α] {f : α} (op : Op F f) (fe : FEntry) : Op (F.push fe) f where
   layout := op.layout
   pos := op.pos
   spec := {
