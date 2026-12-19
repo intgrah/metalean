@@ -234,6 +234,24 @@ def instL (us : Array FLevel) (fe : FExpr) : FExpr :=
 
 instance : InstLevel (Array FLevel) FExpr FExpr := ⟨FExpr.instL⟩
 
+@[simp] theorem instL_empty (fe : FExpr) : fe{(#[] : Array FLevel)} = fe := by
+  simp [InstLevel.inst, instL]
+  induction fe using (measure (α := FExpr) sizeOf).wf.induction with
+  | h fe ih =>
+    have hi (x : FExpr) (hx : sizeOf x < sizeOf fe) :
+        rewrite id instLStep (fun l => l) () x = x := ih x hx
+    have hm {xs : Array FExpr} (hx : sizeOf xs ≤ sizeOf fe) :
+        xs.map (rewrite id instLStep (fun l => l) ()) = xs :=
+      (Array.map_congr_left (g := id) fun x h =>
+        hi x ((Array.sizeOf_lt_of_mem h).trans_le hx)).trans (Array.map_id xs)
+    have hs {xs : Array (Nat × FExpr)} (hx : sizeOf xs ≤ sizeOf fe) :
+        xs.map (fun x => (x.1, rewrite id instLStep (fun l => l) () x.2)) = xs :=
+      (Array.map_congr_left (g := id) fun x h => by
+        rw [hi x.2 ((sizeOf_scope_lt h).trans_le hx)]
+        rfl).trans (Array.map_id xs)
+    cases fe <;> rw [rewrite] <;> simp only [instLStep, rewriteCore] <;>
+      simp +arith [hm, hs, hi]
+
 theorem instAt_of_closed (a : FExpr) (d : Nat) {fe : FExpr}
     (h : fe.data.looseBVarRange.toNat ≤ d ∧ fe.data.looseBVarRange.toNat < Data.maxRange) :
     instAt a d fe = fe := by

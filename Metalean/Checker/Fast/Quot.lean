@@ -79,13 +79,11 @@ theorem FExpr.Denotes.compatType {eqPos : Nat} {ηeq : Head ζ (.inductive Eq.si
     FExpr.Denotes E 0 r r' →
     FExpr.Denotes E 0 β β' →
     FExpr.Denotes E 0 ff f →
-    FExpr.Denotes E 0 (FExpr.compatType eqPos l α r β ff) (Quot.compatType ηeq ⟦l'⟧ α' r' β' f) :=
-  fun hl hα hr hβ hf => .forallE hα (.forallE hα.wkOpen (.forallE
-    (.app (.app (hr.wkNOpen 2) (.bvar (by simp) (by decide))) (.bvar (by simp) (by decide)))
-    (FExpr.Denotes.eqApp hη hl
-      (hβ.wkNOpen 3)
-      (.app (hf.wkNOpen 3) (.bvar (by simp) (by decide)))
-      (.app (hf.wkNOpen 3) (.bvar (by simp) (by decide))))))
+    FExpr.Denotes E 0 (FExpr.compatType eqPos l α r β ff) (Quot.compatType ηeq ⟦l'⟧ α' r' β' f) := by
+  intro hl hα hr hβ hf
+  refine .forallE hα (.forallE hα.wkOpen (.forallE ?_ ?_)) <;>
+    denote [FExpr.Denotes.eqApp hη hl, hr.wkNOpen 2, hβ.wkNOpen 3, hf.wkNOpen 3,
+      Nat.zero_lt_succ, Nat.succ_lt_succ]
 
 theorem FExpr.Denotes.quotMotiveType {pos : Nat} {η : Head ζ .quot}
     (hη : ζ.lookup pos = some ⟨.quot, η⟩) {l : FLevel} {l' : RawLevel ℓ} {α r : FExpr}
@@ -103,8 +101,8 @@ theorem FExpr.Denotes.quotMinorType {pos : Nat} {η : Head ζ .quot}
     FExpr.Denotes E 0 α α' →
     FExpr.Denotes E 0 r r' →
     FExpr.Denotes E 0 β β' →
-    FExpr.Denotes E 0 (FExpr.quotMinorType pos l α r β) (Quot.minorType η ⟦l'⟧ α' r' β') :=
-  fun hl hα hr hβ =>
-    .forallE hα (.app hβ.wkOpen (.quotMk hη hl hα.wkOpen hr.wkOpen (.bvar (by omega) (by decide))))
+    FExpr.Denotes E 0 (FExpr.quotMinorType pos l α r β) (Quot.minorType η ⟦l'⟧ α' r' β') := by
+  intro hl hα hr hβ
+  denote [FExpr.Denotes.wkOpen, Nat.zero_lt_succ]
 
 end Metalean.Checker.Fast

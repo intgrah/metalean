@@ -18,7 +18,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat}
 def FExpr.motiveResult (motive : FExpr) (is : Array FExpr) (maj : FExpr) : FExpr :=
   .app (motive.apps is) maj
 
-theorem FExpr.Denotes.motiveResult {n k : Nat} {fmotive fmaj : FExpr} {is : Array FExpr}
+@[denotation_rule] theorem FExpr.Denotes.motiveResult {n k : Nat} {fmotive fmaj : FExpr} {is : Array FExpr}
     {motive maj : Expr ζ ℓ n} {is' : Fin k → Expr ζ ℓ n} :
     FExpr.Denotes E 0 fmotive motive →
     ArgsDenote E is is' →
@@ -372,48 +372,42 @@ section Elim
 
 variable {F : FEnv} {fB : FBlock ι}
 
+include hus' in
+theorem FRecField.Denotes.levelInst {d : FieldSig ι.toIndArity} {m : Nat} {ffd : FRecField}
+    {fd : RecField ζ ι.nlevels m d} (hF : FEnv.Denotes F E) :
+    FInductive.Denotes E fI I →
+    FRecField.Denotes E ffd fd →
+    ∃ fl l, ffd.level F fI us = some fl ∧ FLevel.Denotes fl l ∧
+      ⟦l⟧ = (fd.level E I Level.param){fun i => (⟦ls' i⟧ : Level ℓ)} := by
+  intro hI hfd
+  induction hfd with
+  | const _ hl => exact ⟨_, _, rfl, hl.inst hus hus', Level.mk_inst ..⟩
+  | pi _ hl _ ih =>
+    have ⟨_, _, he, hb, hb'⟩ := ih
+    exact ⟨_, _, by simp [FRecField.level, he], .imax (hl.inst hus hus') hb,
+      by rw [RecField.level, Level.inst_imax, ← hb', ← Level.mk_inst]; rfl⟩
+  | leaf =>
+    have ⟨_, hl, he⟩ := hI.levelInst hus hus'
+    exact ⟨_, _, rfl, hl, by simpa [RecField.level] using he⟩
+  | @input _ i _ _ _ =>
+    have hi : i.val < fI.inputLevels.size := hI.inputLevelsSize.symm ▸ i.isLt
+    have ⟨_, hl, he⟩ := hI.inputLevels i
+    exact ⟨_, _, by simp [FRecField.level, hi], hl.inst hus hus',
+      by rw [RecField.level, Level.inst_id, Level.mk_inst, he]⟩
+  | @nested _ _ _ _ _ _ _ fls ls _ _ _ _ _ _ hη hl _ _ _ _ =>
+    have ⟨_, hf, hJ⟩ := hF.block hη
+    have ⟨_, hv, he⟩ := hJ.levelInst (us := (Array.ofFn fls).map (·{us})) (by simp)
+      (ls' := fun i => (ls i){ls'}) (fun i => by simpa using (hl i).inst hus hus')
+    exact ⟨_, _, by simp [FRecField.level, hf], hv,
+      by simpa [RecField.level, Level.mk_inst] using he⟩
+
 theorem FRecField.Denotes.level {d : FieldSig ι.toIndArity} {m : Nat} {ffd : FRecField}
     {fd : RecField ζ ι.nlevels m d} (hF : FEnv.Denotes F E)
     (hI : FInductive.Denotes E fI I) (hfd : FRecField.Denotes E ffd fd) :
     ∃ fl l, ffd.level F fI (FLevel.params ι.nlevels) = some fl ∧
       FLevel.Denotes fl l ∧ ⟦l⟧ = fd.level E I Level.param := by
-  have hparam {fl : FLevel} {l : RawLevel ι.nlevels} (hl : FLevel.Denotes fl l) :
-      FLevel.Denotes fl{FLevel.params ι.nlevels} l := by
-    simpa using hl.inst (FLevel.size_params ι.nlevels) FLevel.denotes_params
-  induction hfd with
-  | const _ hl => exact ⟨_, _, rfl, hparam hl, rfl⟩
-  | @pi _ _ _ _ _ _ l₀ _ _ hl _ ih =>
-    have ⟨fl, l, he, hb, hb'⟩ := ih
-    exact ⟨_, _, by simp [FRecField.level, he], .imax (hparam hl) hb,
-      congrArg (Level.imax ⟦l₀⟧) hb'⟩
-  | leaf =>
-    have ⟨l, hl, he⟩ := hI.level
-    exact ⟨_, _, rfl, hparam hl, by simpa [RecField.level] using he⟩
-  | @input _ i _ _ _ =>
-    have hi : i.val < fI.inputLevels.size := hI.inputLevelsSize.symm ▸ i.isLt
-    have ⟨l, hl, he⟩ := hI.inputLevels i
-    exact ⟨_, _, by simp [FRecField.level, hi], hparam hl,
-      by simpa [RecField.level] using he⟩
-  | @nested _ pos κ fields _ _ η fls ls _ _ _ _ _ _ hη hl _ _ _ _ =>
-    have hp : pos < F.size := by
-      rw [hF.size, ← Sigs.position_of_lookup hη]
-      exact η.position_lt
-    have hget := getElem?_pos F pos hp
-    have ⟨_, hlookup, _⟩ := hF.get hget
-    have hs : (F[pos]'hp).sig = .inductive ⟨κ, fields⟩ :=
-      congrArg Sigma.fst (Option.some.inj (hlookup.symm.trans hη))
-    generalize he : F[pos]'hp = fe at hs
-    cases fe with
-    | «inductive» ι' fJ =>
-      have hι : ι' = ⟨κ, fields⟩ := Sig.inductive.inj hs
-      subst ι'
-      have hf := hget.trans (congrArg some he)
-      have ⟨_, hη', hJ⟩ := hF.inductive hf
-      obtain rfl := Sigs.lookup_head_eq hη' hη
-      have ⟨l, hl, he⟩ := hJ.levelInst (us := (Array.ofFn fls).map (·{FLevel.params ι.nlevels}))
-        (ls' := ls) (by simp) (fun i => by simpa using hparam (hl i))
-      exact ⟨_, l, by simp [FRecField.level, hf], hl, by simpa [RecField.level] using he⟩
-    | «axiom» | «opaque» | «def» | «init_quot» => cases hs
+  have ⟨_, _, h, hl, he⟩ := hfd.levelInst (FLevel.size_params _) FLevel.denotes_params hF hI
+  exact ⟨_, _, h, hl, he.trans (Level.inst_id _)⟩
 
 theorem FInductive.Denotes.largeElim (hF : FEnv.Denotes F E) (h : fB.largeElim F = true) :
     FInductive.Denotes E fB I →

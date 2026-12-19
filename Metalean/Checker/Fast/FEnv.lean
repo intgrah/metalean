@@ -217,13 +217,8 @@ theorem FRecField.Denotes.map {α : IndArity} {d : FieldSig α} {n : Nat}
     FRecField.Denotes E₁ ffd fd →
     FRecField.Denotes E₂ ffd (fd.map pre.sigs) := by
   intro h
-  induction h with
-  | const ht hl => exact .const (ht.map pre) hl
-  | pi ht hl _ ih => exact .pi (ht.map pre) hl ih
-  | leaf hi => exact .leaf (hi.map pre)
-  | input hx => exact .input (hx.map pre)
-  | nested hη hl hp _ hi ih =>
-    exact .nested (Sigs.lookup_map pre.sigs hη) hl (hp.map pre) ih (hi.map pre)
+  induction h <;> constructor <;>
+    denote [Sigs.lookup_map pre.sigs, FExpr.Denotes.map pre, ArgsDenote.map pre]
 
 theorem FCtor.Denotes.map {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     {fctor : FCtor} {ctor : Ctor ζ₁ ι s c} :
@@ -254,12 +249,8 @@ theorem FEntry.Denotes.map {fentry : FEntry} {entry : Entry ζ₁ fentry.sig} :
     FEntry.Denotes E₁ fentry entry →
     FEntry.Denotes E₂ fentry (entry.map pre.sigs) := by
   intro h
-  induction h with
-  | «axiom» ht => exact .axiom (ht.map pre)
-  | «opaque» ht => exact .opaque (ht.map pre)
-  | «def» ht hv => exact .def (ht.map pre) (hv.map pre)
-  | «inductive» hi => exact .inductive (hi.map pre)
-  | quot hη => exact .quot (Sigs.lookup_map pre.sigs hη)
+  induction h <;> constructor <;>
+    denote [Sigs.lookup_map pre.sigs, FExpr.Denotes.map pre, FInductive.Denotes.map pre]
 
 end
 
@@ -322,6 +313,23 @@ theorem FEnv.Denotes.inductive {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig}
   have .«inductive» hI := hden
   have hentry' : E.get (sig := .inductive ι) η = .inductive _ := hentry
   exact ⟨η, hη, by rw [hentry']; exact hI⟩
+
+theorem FEnv.Denotes.block {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig}
+    {η : Head ζ (.inductive ι)} (hF : FEnv.Denotes F E)
+    (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) :
+    ∃ I : FBlock ι, F[pos]? = some (.inductive ι I) ∧ FInductive.Denotes E I (E.get η).block := by
+  have hp : pos < F.size := by
+    rw [hF.size, ← Sigs.position_of_lookup hη]
+    exact η.position_lt
+  have hf := getElem?_pos F pos hp
+  generalize F[pos]'hp = fe at hf
+  have ⟨_, hlookup, _⟩ := hF.get hf
+  cases fe with
+  | «inductive» =>
+    have ⟨_, hη', hI⟩ := hF.inductive hf
+    cases hη.symm.trans hη'
+    exact ⟨_, hf, hI⟩
+  | «axiom» | «opaque» | «def» | «init_quot» => cases hlookup.symm.trans hη
 
 theorem FEnv.Denotes.constType {F : FEnv} {E : Env ζ} {pos : Nat} {fe : FEntry}
     (hfe : F[pos]? = some fe) {nlevels : Nat} {ft : FExpr}

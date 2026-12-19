@@ -11,6 +11,7 @@ public import Metalean.Data.Array
 public import Metalean.Syntax.Structure.Naturality
 
 meta import Lean.Elab.Term
+public meta import Lean.LabelAttribute
 import Metalean.Meta.Judgement
 import Std.Tactic.BVDecide
 meta import Std.Tactic.BVDecide.Reflect
@@ -18,6 +19,19 @@ meta import Std.Tactic.BVDecide.Reflect
 @[expose] public section
 
 namespace Metalean.Checker.Fast
+
+meta section
+
+register_label_attr denotation_rule
+
+open Lean Parser.Tactic.SolveByElim in
+scoped macro "denote" " [" hs:arg,* "]" : tactic => do
+  let rules := mkIdent `denotation_rule
+  `(tactic| solve_by_elim -symm -exfalso (maxDepth := 24) only [*, rfl, $hs,*] using $rules:ident)
+
+scoped macro "denote" : tactic => `(tactic| denote [])
+
+end
 
 /--
 Similar to `Lean.Expr.Data`
@@ -830,40 +844,8 @@ theorem Denotes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     Denotes E₁ k fe e →
     Denotes E₂ k fe (e.map pre.sigs) := by
   intro h
-  induction h with
-  | bvar hi hj => exact .bvar hi hj
-  | fvar hi => exact .fvar hi
-  | sort hl => exact .sort hl
-  | const hls hη hl => exact .const hls (Sigs.lookup_map pre.sigs hη) hl
-  | ind hls hps has his hη hs hl _ ha _ _ ihps ihas ihis =>
-    exact .ind hls hps has his (Sigs.lookup_map pre.sigs hη) hs hl ihps ha ihas ihis
-  | ctor hls hps has hfds hrs hη hs hc hl _ ha _ _ _ ihps ihas ihfds ihrs =>
-    exact .ctor hls hps has hfds hrs (Sigs.lookup_map pre.sigs hη) hs hc hl ihps ha ihas ihfds ihrs
-  | recr hls hps has hvs hpreds hsecs his hη hs hls' hl _ ha _ hv hP _ hh _ _ _ hq _ _
-      ihps ihas ihpreds ihsecs ihms ihmins ihis ihmaj =>
-    exact .recr hls hps has hvs hpreds hsecs his (Sigs.lookup_map pre.sigs hη) hs hls' hl
-      ihps ha ihas hv hP ihpreds hh ihsecs ihms ihmins (hq.map pre.sigs)
-      ihis ihmaj
-  | quot hη hl _ _ ihα ihr => exact .quot (Sigs.lookup_map pre.sigs hη) hl ihα ihr
-  | quotMk hη hl _ _ _ ihα ihr iha =>
-    exact .quotMk (Sigs.lookup_map pre.sigs hη) hl ihα ihr iha
-  | quotLift hη hl₁ hl₂ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
-    exact .quotLift (Sigs.lookup_map pre.sigs hη) hl₁ hl₂ ihα ihr ihβ ihf ihh iha
-  | quotInd hη hl _ _ _ _ _ ihα ihr ihβ ihf iha =>
-    exact .quotInd (Sigs.lookup_map pre.sigs hη) hl ihα ihr ihβ ihf iha
-  | proj _ ih => exact .proj ih
-  | app _ _ ihf iha => exact .app ihf iha
-  | lam _ _ iht ihb => exact .lam iht ihb
-  | forallE _ _ iht ihb => exact .forallE iht ihb
-  | letE _ _ _ iht ihv ihb => exact .letE iht ihv ihb
-  | natLit hη =>
-    rw [Expr.natLit_map]
-    exact .natLit (Sigs.lookup_map pre.sigs hη)
-  | strLit hn hl hc hofNat hofList =>
-    simp
-    exact .strLit (Sigs.lookup_map pre.sigs hn) (Sigs.lookup_map pre.sigs hl)
-      (Sigs.lookup_map pre.sigs hc) (Sigs.lookup_map pre.sigs hofNat)
-      (Sigs.lookup_map pre.sigs hofList)
+  induction h <;> simp <;> constructor <;>
+    solve_by_elim only [*, Sigs.lookup_map pre.sigs, FChoices.Denotes.map pre.sigs]
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n k num : Nat}
   {ηNat : Head ζ (.inductive Nat.sig)}

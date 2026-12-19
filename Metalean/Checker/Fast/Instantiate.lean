@@ -106,15 +106,6 @@ variable {ζ : Sigs} {E : Env ζ}
   {υ : Param ℓ → RawLevel ℓ'}
   {P : {m n : Nat} → Nat → Nat → δ → Subst ζ ℓ' m n → Prop}
 
-private theorem FExpr.rewrite_cases {d : δ} {fe : FExpr} (R : FExpr → Prop)
-    (hsome : ∀ {r}, pre d fe = some r → R r)
-    (hnone : pre d fe = none → R (FExpr.rewriteCore under pre level d fe)) :
-    R (FExpr.rewrite under pre level d fe) := by
-  rw [FExpr.rewrite]
-  split
-  · exact hsome ‹_›
-  · exact hnone ‹_›
-
 theorem FExpr.Denotes.rewrite
     (hlift : ∀ {m n k k₂ : Nat} {d : δ} {σ : Subst ζ ℓ' m n},
       P k k₂ d σ → P (k + 1) (k₂ + 1) (under d) σ.lift)
@@ -136,110 +127,36 @@ theorem FExpr.Denotes.rewrite
     | succ r ih =>
       rw [Function.iterate_succ_apply']
       exact hlift ih
-  have step {m n k k₂ : Nat} {d : δ} {fe : FExpr} {e : Expr ζ ℓ m} {σ : Subst ζ ℓ' m n}
-      (hp : P k k₂ d σ) (he : FExpr.Denotes E k fe e) :
-      (pre d fe = none → FExpr.Denotes E k₂ (FExpr.rewriteCore under pre level d fe)
-        (e{fun p => (⟦υ p⟧ : Level ℓ')}.subst σ)) →
-      FExpr.Denotes E k₂ (FExpr.rewrite under pre level d fe)
-        (e{fun p => (⟦υ p⟧ : Level ℓ')}.subst σ) :=
-    FExpr.rewrite_cases _ (hpre σ hp he)
   have hd := h
   induction h generalizing n k₂ d with
-  | bvar => exact step hP hd (fun hp => ((hvars d _).1 hp).elim)
-  | fvar => exact step hP hd (fun hp => ((hvars d _).2 hp).elim)
-  | sort hl =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore, ← Level.mk_inst]
-      exact .sort (hlevel hl))
-  | const hls hη hl =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple]
-      exact .const (by simpa using hls) hη (fun i => by simpa using hlevel (hl i)))
-  | ind hls hps has his hη hs hl hp ha hx hi ihps ihas ihis =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple]
-      exact .ind (by simpa using hls) (by simpa using hps) (by simpa using has) (by simpa using his)
-        hη hs (fun i => by simpa using hlevel (hl i)) (fun p => by simpa using ihps p σ hP (hp p))
-        (fun i => by simpa using ha i) (fun i => by simpa [ha i] using ihas i _ (hliftN _ hP) (hx i))
-        (fun i => by simpa using ihis i σ hP (hi i)))
-  | ctor hls hps has hfds hrs hη hs hc hl hp ha hx hf hr ihps ihas ihfds ihrs =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple]
-      exact .ctor (by simpa using hls) (by simpa using hps) (by simpa using has) (by simpa using hfds)
-        (by simpa using hrs) hη hs hc (fun i => by simpa using hlevel (hl i))
-        (fun p => by simpa using ihps p σ hP (hp p)) (fun i => by simpa using ha i)
-        (fun i => by simpa [ha i] using ihas i _ (hliftN _ hP) (hx i))
-        (fun f => by simpa using ihfds f σ hP (hf f)) (fun j => by simpa using ihrs j σ hP (hr j)))
+    (rw [FExpr.rewrite]; split; case h_1 _ hp => exact hpre σ hP hd hp)
+  | bvar => exact ((hvars d _).1 ‹_›).elim
+  | fvar => exact ((hvars d _).2 ‹_›).elim
+  | const | ind | ctor =>
+    simp [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple]
+    constructor <;> simp [*]
   | @recr _ _ _ _ ι _ _ _ _ _ _ _ ms mins _ _ _ _ _ _ _ _ _ _ _ ms' mins' _ _ _ _ _ _
-      hls hps has hvs hpreds hsecs his hη hs hl hu hp ha hx hv hP' hpd hh hsd hm hc hq hi hmaj
-      ihps ihas ihpreds ihsecs ihms ihmins ihis ihmaj =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple]
-      let ms₁ := fun i => ((ms' i){fun p => (⟦υ p⟧ : Level ℓ')}).subst σ
-      let cs₁ := fun i => ((mins' i){fun p => (⟦υ p⟧ : Level ℓ')}).subst σ
-      have hm' : (ms.map (FExpr.rewrite under pre level d)).size = ms.size := Array.size_map
-      have hc' : (mins.map (FExpr.rewrite under pre level d)).size = mins.size := Array.size_map
-      exact .recr
-        (by simpa using hls) (by simpa using hps) (by simpa using has) (by simpa using hvs)
-        (by simpa using hpreds) (by simpa using hsecs) (by simpa using his) hη hs
-        (fun i => by simpa using hlevel (hl i)) (hlevel hu) (fun p => by simpa using ihps p σ hP (hp p))
-        (fun i => by simpa using ha i) (fun i => by simpa [ha i] using ihas i _ (hliftN _ hP) (hx i))
-        (fun i => by simpa using hlevel (hv i)) (fun i => by simpa using hP' i)
-        (fun i => by
-          simpa [hP' i, Nat.add_assoc, Subst.liftN] using ihpreds i _ (hliftN (ι.arity i + 1) hP) (hpd i))
-        (fun i => by simpa using hh i)
-        (fun i => by
-          simpa [hh i, Nat.add_assoc, Subst.liftN] using ihsecs i _ (hliftN (ι.arity i + 1) hP) (hsd i))
-        (fun i => by simpa [ms₁] using ihms (Fin.cast hm' i) σ hP (hm (Fin.cast hm' i)))
-        (fun i => by simpa [cs₁] using ihmins (Fin.cast hc' i) σ hP (hc (Fin.cast hc' i)))
-        (by simpa [← Level.mk_inst] using!
-          ((hq.instL (fun p => ⟦υ p⟧)).subst σ).cast hm'.symm hc'.symm)
-        (fun i => by simpa using ihis i σ hP (hi i)) (ihmaj σ hP hmaj))
-  | quot hη hl hα hr ihα ihr =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore, ← Level.mk_inst]
-      exact .quot hη (hlevel hl) (ihα σ hP hα) (ihr σ hP hr))
-  | quotMk hη hl hα hr ha ihα ihr iha =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore, ← Level.mk_inst]
-      exact .quotMk hη (hlevel hl) (ihα σ hP hα) (ihr σ hP hr) (iha σ hP ha))
-  | quotLift hη hl₁ hl₂ hα hr hβ hf hh ha ihα ihr ihβ ihf ihh iha =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore, ← Level.mk_inst]
-      exact .quotLift hη (hlevel hl₁) (hlevel hl₂) (ihα σ hP hα) (ihr σ hP hr) (ihβ σ hP hβ)
-        (ihf σ hP hf) (ihh σ hP hh) (iha σ hP ha))
-  | quotInd hη hl hα hr hβ hf ha ihα ihr ihβ ihf iha =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore, ← Level.mk_inst]
-      exact .quotInd hη (hlevel hl) (ihα σ hP hα) (ihr σ hP hr) (ihβ σ hP hβ) (ihf σ hP hf) (iha σ hP ha))
-  | proj he ih =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore]
-      exact .proj (ih σ hP he))
-  | app hf ha ihf iha =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore]
-      exact .app (ihf σ hP hf) (iha σ hP ha))
-  | lam ht hb iht ihb =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore]
-      exact .lam (iht σ hP ht) (ihb σ.lift (hlift hP) hb))
-  | forallE ht hb iht ihb =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore]
-      exact .forallE (iht σ hP ht) (ihb σ.lift (hlift hP) hb))
-  | letE ht hv hb iht ihv ihb =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore]
-      exact .letE (iht σ hP ht) (ihv σ hP hv) (ihb σ.lift (hlift hP) hb))
-  | natLit hη =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore]
-      exact .natLit hη)
-  | strLit hn hl hc hofNat hofList =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore]
-      exact .strLit hn hl hc hofNat hofList)
+      _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp hpd hs hsd hm hc hq _ _
+      _ _ ihp ihs ihm ihc =>
+    simp [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple]
+    have hm' : (ms.map (FExpr.rewrite under pre level d)).size = ms.size := Array.size_map
+    have hc' : (mins.map (FExpr.rewrite under pre level d)).size = mins.size := Array.size_map
+    have hq' := ((hq.instL (fun p => ⟦υ p⟧)).subst σ).cast hm'.symm hc'.symm
+    simp only [← Level.mk_inst] at hq'
+    apply FExpr.Denotes.recr
+      (ms' := fun i => ((ms' (i.cast hm')).instL (fun p => ⟦υ p⟧)).subst σ)
+      (mins' := fun i => ((mins' (i.cast hc')).instL (fun p => ⟦υ p⟧)).subst σ) <;>
+      simp (failIfUnchanged := false) [*]
+    · exact fun i => by
+        simpa [Nat.add_assoc, Subst.liftN] using ihp i _ (hliftN (ι.arity i + 1) hP) (hpd i)
+    · exact fun i => by
+        simpa [Nat.add_assoc, Subst.liftN] using ihs i _ (hliftN (ι.arity i + 1) hP) (hsd i)
+    · exact fun i => ihm (i.cast hm') σ hP (hm _)
+    · exact fun i => ihc (i.cast hc') σ hP (hc _)
+    · exact hq'
+  | _ =>
+    simp [FExpr.rewriteCore, ← Level.mk_inst]
+    constructor <;> denote
 
 theorem FExpr.Denotes.rewrite_sameScope
     {Q : Nat → Nat → Nat → δ → Prop}
@@ -694,7 +611,7 @@ private theorem FExpr.Denotes.closeAt {m d k base : Nat} {fe : FExpr} {e : Expr 
     (by intro d i; simp [FExpr.closeStep]; split <;> simp)
     (fun hs h hp => by simpa [← Level.param.eq_def] using hpre hs h hp) ⟨hm, rfl, rfl⟩
 
-theorem FExpr.Denotes.abstractAt {m d x : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
+@[denotation_rule] theorem FExpr.Denotes.abstractAt {m d x : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
     (hx : x + d + 1 = m) :
     FExpr.Denotes E d fe e →
     FExpr.Denotes E (d + 1) (FExpr.abstractAt x d fe) e := by
@@ -740,53 +657,8 @@ theorem FExpr.Denotes.levelFree {n k : Nat} {fe : FExpr} {e : Expr ζ 0 n} (ℓ 
     FExpr.Denotes E k fe (e{fun p : Param 0 => (p.elim0 : Level ℓ)} : Expr ζ ℓ n) := by
   intro h
   let υ : Param 0 → RawLevel ℓ := Fin.elim0
-  have level {u : FLevel} {v : RawLevel 0} (hu : FLevel.Denotes u v) :
-      FLevel.Denotes u v{υ} := by
-    induction hu with
-    | zero => exact .zero
-    | succ _ ih => exact .succ ih
-    | max _ _ ih₁ ih₂ => exact .max ih₁ ih₂
-    | imax _ _ ih₁ ih₂ => exact .imax ih₁ ih₂
-    | param hp => omega
-  have hd : FExpr.Denotes E k fe e{fun p => (⟦υ p⟧ : Level ℓ)} := by
-    induction h with
-    | bvar hi hj => exact .bvar hi hj
-    | fvar hi => exact .fvar hi
-    | sort hl => simpa [Level.mk_inst] using FExpr.Denotes.sort (level hl)
-    | const hls hη hl =>
-      simpa [Level.mk_inst, InstLevel.inst_tuple] using
-        FExpr.Denotes.const hls hη (fun i => level (hl i))
-    | ind hls hps has his hη hs hl _ ha _ _ ihps ihas ihis =>
-      simpa [Level.mk_inst, InstLevel.inst_tuple] using
-        FExpr.Denotes.ind hls hps has his hη hs (fun i => level (hl i)) ihps ha ihas ihis
-    | ctor hls hps has hfds hrs hη hs hc hl _ ha _ _ _ ihps ihas ihfds ihrs =>
-      simpa [Level.mk_inst, InstLevel.inst_tuple] using
-        FExpr.Denotes.ctor hls hps has hfds hrs hη hs hc (fun i => level (hl i))
-          ihps ha ihas ihfds ihrs
-    | recr hls hps has hvs hpreds hsecs his hη hs hls' hl _ ha _ hv hp _ hh _ _ _ hq _ _
-        ihps ihas ihpreds ihsecs ihms ihmins ihis ihmaj =>
-      simpa [Level.mk_inst, InstLevel.inst_tuple] using
-        FExpr.Denotes.recr hls hps has hvs hpreds hsecs his hη hs (fun i => level (hls' i))
-          (level hl) ihps ha ihas (fun i => level (hv i)) hp ihpreds hh ihsecs ihms ihmins
-          (by simpa [← Level.mk_inst] using! hq.instL (fun p => ⟦υ p⟧))
-          ihis ihmaj
-    | quot hη hl _ _ ihα ihr =>
-      simpa [Level.mk_inst] using FExpr.Denotes.quot hη (level hl) ihα ihr
-    | quotMk hη hl _ _ _ ihα ihr iha =>
-      simpa [Level.mk_inst] using FExpr.Denotes.quotMk hη (level hl) ihα ihr iha
-    | quotLift hη hl₁ hl₂ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
-      simpa [Level.mk_inst] using
-        FExpr.Denotes.quotLift hη (level hl₁) (level hl₂) ihα ihr ihβ ihf ihh iha
-    | quotInd hη hl _ _ _ _ _ ihα ihr ihβ ihf iha =>
-      simpa [Level.mk_inst] using FExpr.Denotes.quotInd hη (level hl) ihα ihr ihβ ihf iha
-    | proj _ ih => exact .proj ih
-    | app _ _ ihf iha => exact .app ihf iha
-    | lam _ _ iht ihb => exact .lam iht ihb
-    | forallE _ _ iht ihb => exact .forallE iht ihb
-    | letE _ _ _ iht ihv ihb => exact .letE iht ihv ihb
-    | natLit hη => simpa using! FExpr.Denotes.natLit hη
-    | strLit hn hl hc ho hlist => simpa using! FExpr.Denotes.strLit hn hl hc ho hlist
-  convert hd using 2
+  have hυ : (fun p => (⟦υ p⟧ : Level ℓ)) = Fin.elim0 := funext fun p => p.elim0
+  simpa [hυ] using h.instL (us := #[]) (σ := υ) rfl (fun p => p.elim0)
 
 structure Subst.InstFVars {m n : Nat} (k : Nat) (args : Array FExpr)
     (σ : Subst ζ ℓ m n) : Prop where
@@ -908,7 +780,7 @@ end ArgsDenote
 
 namespace FExpr.Denotes
 
-theorem instMany {n k : Nat} {ft : FExpr} {e : Expr ζ ℓ (n + k)}
+@[denotation_rule] theorem instMany {n k : Nat} {ft : FExpr} {e : Expr ζ ℓ (n + k)}
     {args : Array FExpr} {σ : Subst ζ ℓ k n} (hargs : ArgsDenote E args σ) :
     FExpr.Denotes E k ft e →
     FExpr.Denotes E 0 (ft.instMany args.toList) (e.subst (Fin.append Subst.id σ)) := by
@@ -976,7 +848,7 @@ theorem instMany {n k : Nat} {ft : FExpr} {e : Expr ζ ℓ (n + k)}
   cases hlen
   exact hinst _ (fun i => hargs.denotes i) h
 
-theorem instFVars {m n : Nat} {ft : FExpr} {e : Expr ζ ℓ m} {args : Array FExpr}
+@[denotation_rule] theorem instFVars {m n : Nat} {ft : FExpr} {e : Expr ζ ℓ m} {args : Array FExpr}
     {σ : Subst ζ ℓ m n} :
     FExpr.Denotes E 0 ft e →
     ArgsDenote E args σ →

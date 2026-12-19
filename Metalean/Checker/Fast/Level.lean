@@ -41,6 +41,9 @@ instance : InstLevel (Array FLevel) FLevel FLevel := ⟨inst⟩
 @[simp] theorem inst_param (us : Array FLevel) (p : Nat) :
     (param p){us} = us[p]?.getD (param p) := rfl
 
+@[simp] theorem inst_empty (l : FLevel) : inst #[] l = l := by
+  induction l <;> simp [inst, *]
+
 theorem inst_of_not_hasParam (us : Array FLevel) {l : FLevel} (h : l.hasParam = false) :
     l{us} = l := by
   induction l <;> simp_all [hasParam, InstLevel.inst, inst]

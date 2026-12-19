@@ -34,6 +34,10 @@ theorem mapM_eq_pure {m : Type u → Type v} [Applicative m] [LawfulApplicative 
     funext i
     cases i using Fin.cases <;> rfl
 
+@[simp] theorem mapM_some {k : Nat} {α : Fin k → Type u} (xs : (i : Fin k) → α i) :
+    mapM (fun i => some (xs i)) = some xs :=
+  mapM_eq_pure fun _ => rfl
+
 def sequenceLtM {m : Type → Type v} [Monad m] {k : Nat} {P : Fin k → Prop}
     (f : (i : Fin k) → (∀ j < i, P j) → m (PLift (P i))) : m (PLift (∀ i, P i)) :=
   go 0 (Nat.zero_le k) fun _ h => absurd h (Nat.not_lt_zero _)
