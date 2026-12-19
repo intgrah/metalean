@@ -186,12 +186,14 @@ theorem Schema.Spec.inst {s : Schema} (h : s.Spec F) {ζ : Sigs} {E : Env ζ}
       FEq E (as[i]'(has ▸ hi)) (bs[i]'(hbs ▸ hi)) (s.ctx[i].instFVars as)) :
     FEq E (s.lhs.instFVars as) (s.rhs.instFVars bs) (s.ty.instFVars as) := by
   have ⟨Γ, _, _, _, hS, he₁, he₂, ht, d⟩ := h hF hE
-  choose σ₁ σ₂ τ hσ₁ hσ₂ hτ hd using fun i : Fin s.ctx.size => hargs i i.isLt
-  have hA : ArgsDenote E as σ₁ := ⟨has, hσ₁⟩
-  have hB : ArgsDenote E bs σ₂ := ⟨hbs, hσ₂⟩
+  have ⟨σ₁, h₁⟩ := Fin.exists_forall fun i : Fin s.ctx.size => hargs i i.isLt
+  have ⟨σ₂, hd⟩ := Fin.exists_forall h₁
+  have hA : ArgsDenote E as σ₁ := ⟨has, fun i => (hd i).elim fun _ h => h.1⟩
+  have hB : ArgsDenote E bs σ₂ := ⟨hbs, fun i => (hd i).elim fun _ h => h.2.1⟩
   have hσ : E[.nil] ⊢ σ₁ ≡ σ₂ ⊣ Γ := fun v => by
-    rw [← (hτ v).unique ((hS.ctx.get v.val v.isLt).instFVars hA)]
-    exact hd v
+    have ⟨_, _, _, hτ, d⟩ := hd v
+    rw [← hτ.unique ((hS.ctx.get v.val v.isLt).instFVars hA)]
+    exact d
   exact ⟨_, _, _, he₁.instFVars hA, he₂.instFVars hB, ht.instFVars hA,
     Defeq.substitution_congr hS.ctxWF hσ d⟩
 

@@ -236,8 +236,7 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FBlock ι} {fr : FEliminato
             simp [Fin.cast, hS.size, hx] at he
             obtain rfl := he
             exact hx'
-          have hden' := hr.ofLiftings hpos (by simp) hls' hfparams hden hq₁
-          rw [hls] at hden'
+          have hden' := hr.ofLiftings hpos (by simp) (hr.args.instLevels hl) hfparams hden hq₁
           have ⟨hr₁, hm₁, hc₁, hq₂⟩ := ihr (r := r₁) hS hI'
             (by rw [hS.size]; exact hden') ⟨hp', hr'⟩
           exact .nested hq' hr₁ hm₁ hc₁ hq₂

@@ -440,9 +440,9 @@ def preCtorOf {nsorts : Nat} (D : Frontend.Declaration nsorts) (params : FCtx)
     let ctor : FCtor := ⟨Array.ofFn fun f => (ords f).val, Array.ofFn fun r => (rs r).val,
       Array.ofFn fun i => (tis i).val⟩
     pure ⟨ctor, ⟨Array.size_ofFn, Array.size_ofFn, Array.size_ofFn⟩, fun {_ _} hE => by
-      choose ordinary ho using fun f => (ords f).property hE
-      choose recursive hr using fun r => (rs r).property hE
-      choose is hi using fun i => (tis i).property hE
+      have ⟨ordinary, ho⟩ := Fin.exists_forall fun f => (ords f).property hE
+      have ⟨recursive, hr⟩ := Fin.exists_forall fun r => (rs r).property hE
+      have ⟨is, hi⟩ := Fin.exists_forall fun i => (tis i).property hE
       exact ⟨⟨ordinary, recursive, is⟩, Array.size_ofFn, fun f => by simpa [ctor] using! ho f,
         Array.size_ofFn, fun j => by simpa [ctor] using! hr j, .ofFn hi⟩⟩
 
@@ -490,14 +490,14 @@ def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constr
       have ⟨l, hl⟩ := level.property
       have ⟨params', hp⟩ := TeleWF.of (a := 0) (ts := params) (fun j => hparamsWF j j.isLt) hE
         (b := D.sig.nparams) (by simpa using! hparamsSize)
-      choose as ha using fun i =>
+      have ⟨as, ha⟩ := Fin.exists_forall fun i =>
         TeleWF.of
           (fun j => (inputs i).property.2 j j.isLt) hE (congrArg (D.sig.nparams + ·) (inputs i).property.1)
-      choose vs hv using fun i => (inputLevels i).property
-      choose is hi using fun s =>
+      have ⟨vs, hv⟩ := Fin.exists_forall fun i => (inputLevels i).property
+      have ⟨is, hi⟩ := Fin.exists_forall fun s =>
         TeleWF.of
           (fun j => (indices s).property.2 j j.isLt) hE (congrArg (D.sig.nparams + ·) (indices s).property.1)
-      choose ctors hc using fun s c => (cs s c).property.2 hE
+      have ⟨ctors, hc⟩ := Fin.exists_forall fun s => Fin.exists_forall fun c => (cs s c).property.2 hE
       exact ⟨⟨params', as, fun i => ⟦vs i⟧, is, ⟦l⟧, ctors⟩, hp, Array.size_ofFn,
         fun i => by simpa [I, block] using! ha i, Array.size_ofFn,
         fun i => ⟨_, by simpa [I, block] using! hv i, rfl⟩, Array.size_ofFn,

@@ -7,6 +7,7 @@ module
 
 public import Metalean.Level.Quot.Basic
 
+import Metalean.Fin
 import Metalean.Meta.Judgement
 
 @[expose] public section
@@ -128,7 +129,7 @@ theorem Denotes.inst_of_hasParam_eq_false {l : FLevel} {l' : RawLevel ℓ}
     Denotes l l' →
     Denotes l l'{σ} := by
   intro h
-  choose fl hfl using fun p => denotes_exists (σ p)
+  have ⟨fl, hfl⟩ := Fin.exists_forall fun p => denotes_exists (σ p)
   have hi := h.inst (us := Array.ofFn fl) (by simp) (fun p => by simpa using hfl p)
   simpa [inst_of_not_hasParam _ hp] using hi
 
@@ -209,7 +210,6 @@ theorem LevelWF.choose {ℓ m : Nat} {ls : Array FLevel} (hls : ls.size = m) :
     (∀ i : Fin ls.size, LevelWF ℓ ls[i]) →
     ∃ ls' : Fin m → RawLevel ℓ, ∀ i, FLevel.Denotes (ls[i.val]'(hls.symm ▸ i.isLt)) (ls' i) := by
   intro h
-  choose ls' hls' using fun i : Fin m => h ⟨i.val, hls.symm ▸ i.isLt⟩
-  exact ⟨ls', hls'⟩
+  exact Fin.exists_forall fun i => h ⟨i.val, hls.symm ▸ i.isLt⟩
 
 end Metalean.Checker.Fast
