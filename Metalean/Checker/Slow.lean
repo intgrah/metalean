@@ -60,7 +60,7 @@ scoped instance (η : Head ζ (.inductive ι)) {s : Fin ι.nsorts} (c : Fin (ι.
     Decidable (SingletonCase E η c) :=
   decidable_of_iff
     ((∀ j, j = c) ∧ (∀ _ : Fin (ι.ctors s c).nfields, False) ∧
-      (∀ _ : Fin (ι.ctors s c).nrecFields, False) ∧ ¬(E.get η).block.IsStructure E s c)
+      (∀ _ : Fin (ι.ctors s c).nrecFields, False) ∧ ¬IsStructure ι s c)
     ⟨fun ⟨hu, hf, hr, hn⟩ => ⟨hu, ⟨hf⟩, ⟨hr⟩, hn⟩,
       fun h => ⟨h.unique, h.fields.elim, h.recursive.elim, h.nonstruct⟩⟩
 
@@ -84,7 +84,7 @@ def indices :=
 
 def proofRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Option (Expr ζ ℓ n)) :=
   let D := (E.get F.args.head).block
-  select (D.IsStructure E s)
+  select (IsStructure ι s)
     (fun c _ => pure (some (F.iotaRhs E s c
       (fun f => .proj f.val a) (fun j => .proj ((ι.ctors s c).nfields + j.val) a))))
     (select (SingletonCase E F.args.head) (fun c h => do
@@ -96,7 +96,7 @@ def proofRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
 
 variable (E) in
 def stuckRecr (a : Expr ζ ℓ n) : Option (Expr ζ ℓ n) :=
-  select ((E.get F.args.head).block.IsStructure E s) (fun c _ => some (F.iotaRhs E s c
+  select (IsStructure ι s) (fun c _ => some (F.iotaRhs E s c
     (fun f => .proj f.val a) (fun j => .proj ((ι.ctors s c).nfields + j.val) a))) none
 
 def dataRecr : Expr ζ ℓ n → FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
@@ -203,7 +203,7 @@ def readNeutral : Expr ζ ℓ n → FreeM (Query E ℓ) (Form E ℓ n .neutral �
   | .proj idx a => do
     let (a', A) ← of (.neutral Γ a)
     let .ind (ι := ι) η s ls ps as _ ← of (.head Γ A) | .invalid
-    select ((E.get η).block.Projection E s) (fun c h => do
+    select (Projectible ι s) (fun c h => do
       let some f := (ι.ctors s c).field? idx | .invalid
       pure (.proj idx a', h.projectionType E ⟨η, ls, ps, as⟩ f a)) .invalid
   | .recr η s ls ps as vs preds secs ⟨u, ms, cs, qs⟩ is a =>
@@ -249,7 +249,7 @@ def canonical (a : Expr ζ ℓ n) : Expr ζ ℓ n → FreeM (Query E ℓ) (Form 
     let ((d, _), _) ← of (.type Γ A)
     let b ← of (.term (Γ.snoc A) (.app a.wk (.var (Fin.last n))) B)
     pure (.lam d b)
-  | .ind (ι := ι) η s ls ps as _ => select ((E.get η).block.IsStructure E s) (fun c h => do
+  | .ind (ι := ι) η s ls ps as _ => select (IsStructure ι s) (fun c h => do
     let b := IndArgs.mk η ls ps as
     let ps' ← params Γ η ls ps
     let as' ← inputs Γ η ls ps as
@@ -288,7 +288,7 @@ variable {a b A T : Expr ζ ℓ n} {x : Form E ℓ n .normal} {z : Form E ℓ n 
 abbrev Runs {α : Type} (p : FreeM (Query E ℓ) α) (a : α) := Returns Query.body p a
 
 private theorem not_structure (h : SingletonCase E η c) :
-    ∀ j, ¬(E.get η).block.IsStructure E s j := by
+    ∀ j, ¬IsStructure ι s j := by
   intro j
   rw [h.unique j]
   exact h.nonstruct
@@ -310,7 +310,7 @@ private theorem readData_ne (h : E[Γ] ⊢ a whne) (hn : Runs (of (.neutral Γ a
 private theorem canonical_ne (h : E[Γ] ⊢ a whne)
     (hp : ∀ D C, A ≠ Expr.forallE D C)
     (hs : ∀ {ι} (η : Head ζ (.inductive ι)) s ls ps as is c,
-      A = .ind η s ls ps as is → ¬(E.get η).block.IsStructure E s c)
+      A = .ind η s ls ps as is → ¬IsStructure ι s c)
     (hn : Runs (of (.neutral Γ a)) (z, T))
     (ht : ∀ u, A = .sort u → Runs (E := E) (of (.head Γ T)) (.sort u)) :
     Runs (Query.canonical Γ a A) (.ne z) := by
@@ -616,8 +616,7 @@ def inferProjection (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
     have ⟨_, _, _, _, _, _, _, _, _, hm, _⟩ := Defeq.proj_typed hE hΓ ht
     exact ⟨_, hm⟩) fun t ht => by
     have hs (he : ∃ T, E[Γ] ⊢ .proj idx e : T) :
-        ∃ ι, ∃ b : IndArgs ζ ℓ n ι, ∃ s c, ∃ h : (E.get b.head).block.Projection E s c,
-        ∃ f : (ι.ctors s c).Field,
+        ∃ ι, ∃ b : IndArgs ζ ℓ n ι, ∃ s c, ∃ h : Projectible ι s c, ∃ f : (ι.ctors s c).Field,
         f.index = idx ∧ (whnfType hE hΓ t ht.regular).val = b.ind s h.indices := by
       have ⟨_, hp⟩ := he
       have ⟨ι, ⟨η, ls, _, _⟩, s, c, h, f, hf, _, _, hm, _⟩ := Defeq.proj_typed hE hΓ hp
@@ -634,11 +633,11 @@ def inferProjection (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
     cases T with
     | @ind _ ι η s ls ps as is =>
       have valid (he : ∃ T, E[Γ] ⊢ .proj idx e : T) :
-          ∃ c, (E.get η).block.Projection E s c ∧ ∃ f, (ι.ctors s c).field? idx = some f := by
+          ∃ c, Projectible ι s c ∧ ∃ f, (ι.ctors s c).field? idx = some f := by
         have ⟨_, ⟨_, _, _, _⟩, _, c, h, f, hf, eq⟩ := hs he
         cases eq
         exact ⟨c, h, f, hf ▸ CtorSig.field?_index f⟩
-      exact if hc : ∃ c, (E.get η).block.Projection E s c then by
+      exact if hc : ∃ c, Projectible ι s c then by
         have h := Fin.find_spec hc
         match hf : (ι.ctors s (Fin.find _ hc)).field? idx with
         | some f =>
@@ -1130,18 +1129,20 @@ def checkCtorDecl (hE : EnvWF E) (I : Inductive ζ ι)
 
 def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
     DecidableExists fun levels => EntryWF E (.inductive (pre.withLevels levels)) :=
-  match checkTele (fun _ => True) hE (Γ := .nil) .nil pre.params with
-  | .isFalse hn => .isFalse fun ⟨_, hwf⟩ => hn hwf.block.params
-  | .isTrue hparams =>
+  match decideAnd (inferInstance : Decidable (ι.FlagsWF pre.level)) fun _ =>
+    checkTele (fun _ => True) hE (Γ := .nil) .nil pre.params with
+  | .isFalse hn => .isFalse fun ⟨_, hwf⟩ => hn ⟨hwf.block.flags, hwf.block.params⟩
+  | .isTrue ⟨hflags, hparams⟩ =>
     have hΓp := hparams.ctxWF
+    let levelOK := fun u => pre.level = .zero ∧ ι.isImpredicative ∨ u ≤ pre.level
     let ordinary := Fin.decideFamily fun s : Fin ι.nsorts => fun _ =>
       Fin.decideFamily fun c : Fin (ι.nctors s) => fun _ =>
-        checkFields (fun u => pre.level = .zero ∨ u ≤ pre.level) hE hΓp (pre.ctors s c).ordinary
+        checkFields levelOK hE hΓp (pre.ctors s c).ordinary
     ordinary.bind (fun {levels} h => ⟨fun s c => (levels s c).ordinary, fun s c f =>
       have hf := (h.block.ctors s c).ordinary f
       ⟨hf.levelOK, hf.typeExact⟩⟩) fun us hord =>
     let recursive := Fin.mapM fun s : Fin ι.nsorts => Fin.mapM fun c : Fin (ι.nctors s) =>
-      have hΔ : TeleWF E (fun u => pre.level = .zero ∨ u ≤ pre.level) pre.params
+      have hΔ : TeleWF E levelOK pre.params
           (pre.ctors s c).ordinaryTele := .ofEntries fun f => ⟨_, hord s c f⟩
       Fin.mapM fun j => inferLevels hE (hΔ.appendCtxWF hΓp) ((pre.ctors s c).recursive j)
     have hr (levels) (hwf : EntryWF E (.inductive (pre.withLevels levels))) :
@@ -1160,14 +1161,14 @@ def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
         @Nat.decidableForallFin ι.nsorts _ fun s => @Nat.decidableForallFin (ι.nctors s) _ fun c =>
           checkCtorDecl hE I hΓp s c fun f => ⟨(hord s c f).2, (hord s c f).1⟩
       match d with
-      | .isTrue ⟨ha, hi, hc⟩ => .isTrue levels (.inductive ⟨hparams, ha, hi, hc⟩)
+      | .isTrue ⟨ha, hi, hc⟩ => .isTrue levels (.inductive ⟨hflags, hparams, ha, hi, hc⟩)
       | .isFalse hn => .isFalse fun ⟨ls, hwf⟩ => by
         have hv := Option.some.inj (hr ls hwf)
         have hu : us = fun s c => (ls s c).ordinary := by
           funext s c f
           have h₁ := (hord s c f).2
           have h₂ := ((hwf.block.ctors s c).ordinary f).typeExact
-          have hΔ : TeleWF E (fun u => pre.level = .zero ∨ u ≤ pre.level) pre.params
+          have hΔ : TeleWF E levelOK pre.params
               ((pre.ctors s c).ordinaryTeleAux f.val (by omega)) :=
             .ofEntries fun j => ⟨_, hord s c (j.castLE f.isLt.le)⟩
           exact DecidableExists.isTrue.inj

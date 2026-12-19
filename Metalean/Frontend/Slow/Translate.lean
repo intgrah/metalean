@@ -116,7 +116,7 @@ partial def translateBinding {n : Nat}
   | .recr blocks index s => do
     let root ← blocks[0]?
     let some ⟨.inductive ι, η⟩ := ζ.lookup root.pos | none
-    let (u, rest) ← recLevels ι.nlevels us
+    let (u, rest) ← recLevels ι us
     let ls ← translateLevels lps ι.nlevels rest
     let r ← elimination defs blocks index s u rest
     let Γ ← buildClosed r.binders.reverse

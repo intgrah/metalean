@@ -51,7 +51,7 @@ theorem Block.fieldType (j : Block E Δ (E.get η).block) (w : Admissible E Δ �
     fun k => ef (k.castLE i.isLt.le)))
 
 theorem projectedFields {b₁ b₂ : IndArgs ζ ℓ n ι}
-    (hE : EnvWF E) (h : (E.get b₁.head).block.Projection E s c)
+    (hE : EnvWF E) (h : Projectible ι s c)
     {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {gs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
     {t : Expr ζ ℓ n} (hw : E[Δ] ⊢ ok) (hη : b₁.head = b₂.head) (hl : b₁.levels = b₂.levels)
     (hp : ∀ p, E[Δ] ⊢ b₁.params p ≡ b₂.params p :
@@ -76,7 +76,7 @@ theorem projectedFields {b₁ b₂ : IndArgs ζ ℓ n ι}
     exact .defeqDF (hC.recursiveFieldExpr_congr hE (.id hw) j rfl rfl hp₁ ha₁ e) q
 
 theorem project_record {b : IndArgs ζ ℓ n ι}
-    (h : (E.get b.head).block.Projection E s c)
+    (h : Projectible ι s c)
     (hl : (E.get b.head).block.level{b.levels}.rel)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n) (xs : Val ζ ℓ n ι.nparams)
     (gs : (d : Fin (ι.nctors s)) → Fin (ι.ctors s d).nrecFields → V ζ ℓ n)
@@ -93,20 +93,18 @@ theorem project_record {b : IndArgs ζ ℓ n ι}
       eval E Δ (((E.get b.head).block.ctors s c).ordinary i).type{b.levels}
         (Fin.append a.params fun j : Fin i.val => fs (j.castLE i.isLt.le)) (Fin.append xs ws)) ys
     project E Δ t (inductiveCode E Δ b s is (fun _ => eval E Δ) xs gs, x) =
-      withFields E b.head s c (unpack x).major
+      withFields s c (unpack x).major
         (pack (.ctor a s c ts us vs fun j => project E Δ (us j) (apps (gs c j) fs vs, zs j))) := by
-  have hs : ∃ d, (E.get b.head).block.Projection E s d := ⟨c, h⟩
+  have hs : ∃ d, Projectible ι s d := ⟨c, h⟩
   obtain rfl := h.ctor_unique hs.choose
-  have hs' : ∃ d, (E.get (indArgsName E Δ b).head).block.Projection E s d := hs
-  have hl' : (E.get (indArgsName E Δ b).head).block.level{(indArgsName E Δ b).levels}.rel := hl
   dsimp only
-  rw [project_unfold, next, inductiveCode, unpack_pack, reflect, ite_eq_left hl', dite_eq_left hs']
-  rfl
+  rw [project_unfold, next, inductiveCode, unpack_pack, reflect]
+  simp [indArgsName, -Level.rel, hl, hs]
 
 variable {b : IndArgs ζ ℓ m ι}
 
 theorem record_fixed (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
-    (h : (E.get b.head).block.Projection E s c) (hl : (E.get b.head).block.level{b.levels}.rel)
+    (h : Projectible ι s c) (hl : (E.get b.head).block.level{b.levels}.rel)
     (w : Admissible E Δ Γ σ ρ)
     (hp : ∀ p, Judgment E Δ Γ (b.params p) (b.params p)
       ((E.get b.head).block.paramType b.levels b.params p))
@@ -180,9 +178,8 @@ theorem record_fixed (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
   have hl' : (E.get B.head).block.level{B.levels}.rel := hl
   dsimp only
   rw [hty, IndArgs.ctor_subst, IndArgs.ind.eq_def b, IndArgs.ctor.eq_def b,
-    eval_eq E Δ (.ind ..), eval_eq E Δ (.ctor ..), evaluate, evaluate]
-  dsimp only
-  rw [project_record (b := B) h hl', constructorValue, ite_eq_left hl']
+    eval_eq E Δ (.ind ..), eval_eq E Δ (.ctor ..), evaluate, evaluate,
+    project_record h hl', constructorValue, ite_eq_left hl']
   simp only [components_withFields_ctor, major_withFields_ctor, unpack_pack, Layer.field_ctor, Layer.recField_ctor]
   rw [hv]
   have en' := (funext en).symm

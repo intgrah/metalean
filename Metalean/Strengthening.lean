@@ -83,10 +83,8 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
       have hd : E[Δ] ⊢ (b.ind t is).subst σ ≡ a.ind s h.indices typ :=
         .ofDefEq ((hr.defeq.substitution w.typed).symm.trans eq)
       rw [IndArgs.ind_subst] at hd
-      have ⟨hk, hη, hs⟩ := hd.ind_head hE w.target
+      have ⟨hk, _, hs⟩ := hd.ind_head hE w.target
       cases hk
-      have hhead : η = a.head := eq_of_heq hη
-      subst η
       have hs := eq_of_heq hs
       subst t
       have hv := Defeq.defeqDF hr.defeq hm'

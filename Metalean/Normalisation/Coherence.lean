@@ -168,8 +168,7 @@ theorem Neutral.typed (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊢ a ⇓�
   simpa using h.typed_subst hE hΓ Subst.id (.id hΓ)
 
 theorem projectionType_prop {b : IndArgs ζ ℓ n ι} {c : Fin (ι.nctors s)}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : (E.get b.head).block.Projection E s c)
-    (f : (ι.ctors s c).Field)
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : Projectible ι s c) (f : (ι.ctors s c).Field)
     (ht : E[Γ] ⊢ b.ind s h.indices : .prop) (hm : E[Γ] ⊢ a : b.ind s h.indices) :
     E[Γ] ⊢ h.projectionType E b f a : .prop := by
   have hz := (Defeq.ind_result (a₂ := b) ht).sort_inj hE hΓ

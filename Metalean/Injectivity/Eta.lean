@@ -19,7 +19,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ct
 
 theorem Judgment.etaStruct
     (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
-    (h : (E.get b.head).block.IsStructure E s c)
+    (h : IsStructure ι s c)
     {maj : Expr ζ ℓ m} {is : Subst ζ ℓ (ι.nindices s) m}
     (hp : ∀ p, Judgment E Δ Γ (b.params p) (b.params p)
       ((E.get b.head).block.paramType b.levels b.params p))
@@ -38,9 +38,8 @@ theorem Judgment.etaStruct
   have hx := hm.fixed w
   rw [Projectible.rebuildTerm, IndArgs.ctor, eval_eq E Δ (.ctor ..), evaluate]
   by_cases hl : (E.get b.head).block.level{b.levels}.rel
-  · have ⟨he, _, _⟩ := j.projection_arguments hE h.toProjection hl w hp ha
-      (h.toProjectible.name_major w hm.eq) hx
-    have ⟨hn, hk⟩ := projection_names hE h.toProjection w hm.eq
+  · have ⟨he, _, _⟩ := j.projection_arguments hE h.toProjectible hl w hp ha (h.name_major w hm.eq) hx
+    have ⟨hn, hk⟩ := projection_names hE h.toProjectible w hm.eq
     have ev (f : Fin (ι.ctors s c).nfields) : eval E Δ (.proj f.val maj) σ ρ = field y f := by
       rw [eval_proj]
       exact projectionValue_of_components he (.inl f)
@@ -49,12 +48,10 @@ theorem Judgment.etaStruct
       rw [eval_proj]
       exact projectionValue_of_components he (.inr j)
     have hl' : (E.get B.head).block.level{B.levels}.rel := hl
-    have hnη : ¬ ((E.get B.head).block.Projection E s c ∧ ¬(E.get B.head).block.IsStructure E s c) :=
-      fun hh => hh.2 h
+    have hnη : ¬ (Projectible ι s c ∧ ¬IsStructure ι s c) := fun hh => hh.2 h
     have hy : y = x := by
-      rw [eval_eq E Δ (b.ind s h.indices), IndArgs.ind, evaluate] at hx
-      dsimp only at hx
-      rw [project_record (b := B) h.toProjection hl', withFields, ite_eq_right hnη] at hx
+      rw [eval_eq E Δ (b.ind s h.indices), IndArgs.ind, evaluate, project_record h.toProjectible hl',
+        withFields, ite_eq_right hnη] at hx
       have hy := congrArg (fun v => (unpack v).components) hx
       rw [unpack_pack] at hy
       exact hy.symm.trans hx

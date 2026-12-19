@@ -615,7 +615,7 @@ theorem Normalises.ind_ne {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin 
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {is : Fin (ι.nindices s) → Expr ζ ℓ n}
     (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hs : ∀ c, ¬(E.get η).block.IsStructure E s c)
+    (hs : ∀ c, ¬IsStructure ι s c)
     (hw : E[Γ] ⊢ a whne) (ha : E[Γ] ⊢ a ⇓ x : .ind η s ls ps as is) :
     ∃ z, x = .ne z := by
   cases ha.canonical .ind (.ne hw) (fun h => h.ind_inv.1.symm ▸ hz) with

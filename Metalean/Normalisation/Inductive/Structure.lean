@@ -37,7 +37,7 @@ variable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get η).b
 
 include hE hΓ hb hz hp hn hm hr
 
-theorem Accessible.projections (h : (E.get η).block.Projection E s c)
+theorem Accessible.projections (h : Projectible ι s c)
     (ha : E[Γ] ⊢ a : .ind η s ls ps as h.indices) (hw : E[Γ] ⊢ a whnf)
     (hx : Accessible E (fun Γ => ComputableAt E Γ) Γ η s ls ps' as' a) :
     let b := IndArgs.mk η ls ps as
@@ -117,12 +117,12 @@ theorem Accessible.canonical {is : Subst ζ ℓ (ι.nindices s) n}
     (ha : E[Γ] ⊢ a : .ind η s ls ps as is) (hw : E[Γ] ⊢ a whnf)
     (hx : Accessible E (fun Γ => ComputableAt E Γ) Γ η s ls ps' as' a) :
     ∃ y, E[Γ] ⊢ a ⇓ᵥ y : .ind η s ls ps as is := by
-  by_cases hs : ∃ c, (E.get η).block.IsStructure E s c
+  by_cases hs : ∃ c, IsStructure ι s c
   · have ⟨c, h⟩ := hs
     have he : is = h.indices := funext h.no_indices.elim
     subst is
     have ⟨hf, hj⟩ := hx.projections hE hΓ hb hz hp hn hm (fun hf j => hr hf j (h.no_recursive j))
-      h.toProjection ha hw
+      h.toProjectible ha hw
     have ⟨_, ef⟩ := Fin.exists_forall fun f => (hf f).reify hE hΓ
     have ⟨_, er⟩ := Fin.exists_forall fun j => (hj j).reify hE hΓ
     exact ⟨_, .eta h hz ha hw hn hm ef er⟩

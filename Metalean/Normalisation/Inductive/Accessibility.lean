@@ -45,14 +45,14 @@ structure ClosedUnderElim (E : Env ζ) (P : CandidateFamily ζ ℓ)
     (∃ v, D Γ A v) ∧ ∀ x, E[Γ] ⊢ x : A → P.atType E Γ A x →
     (∃ y, E[Γ] ⊢ x ⇓ y : A) ∧ R Γ (B.inst x)
   field : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι} {s c T is u}, E[Γ] ⊢ ok →
-    R Γ T → E[Γ] ⊢ T ↠ b.ind s is : .sort u → u ≠ .zero → (E.get b.head).block.Projection E s c →
+    R Γ T → E[Γ] ⊢ T ↠ b.ind s is : .sort u → u ≠ .zero → Projectible ι s c →
     let C := (E.get b.head).block.ctors s c
     ∀ fs f, (∀ g < f, E[Γ] ⊢ fs g : C.ordinaryFieldExpr b.levels b.params fs g) →
     (∀ g < f, P.atType E Γ (C.ordinaryFieldExpr b.levels b.params fs g) (fs g)) →
     (∃ v, D Γ (C.ordinaryFieldExpr b.levels b.params fs f) v) ∧
     R Γ (C.ordinaryFieldExpr b.levels b.params fs f)
   recursive : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι} {s c T is u}, E[Γ] ⊢ ok →
-    R Γ T → E[Γ] ⊢ T ↠ b.ind s is : .sort u → u ≠ .zero → (E.get b.head).block.Projection E s c →
+    R Γ T → E[Γ] ⊢ T ↠ b.ind s is : .sort u → u ≠ .zero → Projectible ι s c →
     let C := (E.get b.head).block.ctors s c
     ∀ fs, (∀ f, E[Γ] ⊢ fs f : C.ordinaryFieldExpr b.levels b.params fs f) →
     (∀ f, P.atType E Γ (C.ordinaryFieldExpr b.levels b.params fs f) (fs f)) →
@@ -371,7 +371,7 @@ private theorem transfer_field {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ �
     {is : Subst ζ ℓ (ι.nindices s) n} {u : Level ℓ} {c : Fin (ι.nctors s)}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (h : ElimType E Q D Γ B) (ht : E[Γ] ⊢ B ↠ .ind b.head s b.levels qs bs is : .sort u)
-    (hu : u ≠ .zero) (hs : (E.get b.head).block.Projection E s c)
+    (hu : u ≠ .zero) (hs : Projectible ι s c)
     (hp : ∀ p, E[Γ] ⊢ b.params p ≡ qs p : (E.get b.head).block.paramType b.levels b.params p)
     (fs : Subst ζ ℓ (ι.ctors s c).nfields n) (f : Fin (ι.ctors s c).nfields) :
     let C := (E.get b.head).block.ctors s c
@@ -459,7 +459,7 @@ theorem ElimType.mono {Q : CandidateFamily ζ ℓ} {D D' : TypeFamily ζ ℓ}
   refine .intro (R := R) ?_ hA
   have field {m} {Δ : Ctx ζ ℓ 0 m} {ι} {b : IndArgs ζ ℓ m ι} {s c T is u}
       (hΔ : E[Δ] ⊢ ok) (hT : R Δ T) (hr : E[Δ] ⊢ T ↠ b.ind s is : .sort u)
-      (hz : u ≠ .zero) (hs : (E.get b.head).block.Projection E s c)
+      (hz : u ≠ .zero) (hs : Projectible ι s c)
       (fs : Subst ζ ℓ (ι.ctors s c).nfields m) (f : Fin (ι.ctors s c).nfields) :
       let C := (E.get b.head).block.ctors s c
       (∀ g < f, E[Δ] ⊢ fs g : C.ordinaryFieldExpr b.levels b.params fs g) →

@@ -58,6 +58,7 @@ partial def specializations (table : Table) (defs : Export.Definitions)
           let depth := j + doms.length
           if ps.any fun e => (List.range depth).any (occurs · e) then none
           if blocks.any fun T => T.pos == p && T.matches ls ps depth then continue
+          if D.sig.isK || (B.sig.isImpredicative && D.sig.hasProjections.any id) then none
           blocks := blocks.push ⟨p, D, ls, ps.map (·.rename (· - depth)), motives, minors⟩
           motives := motives + D.sorts.size
           minors := minors + D.minorCount

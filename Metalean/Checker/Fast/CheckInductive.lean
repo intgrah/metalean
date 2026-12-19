@@ -99,7 +99,7 @@ def checkOrdFields (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin 
     let fd := fctor.ordinary[f.cast hord.symm]
     let ht ← checkAgainst F ι.nlevels hints accel (fI.params ++ fctor.ordinaryTemplates f.val)
       fd.type (.sort fd.level)
-    let hOK ← guardProof (fI.level.alwaysZero = true ∨
+    let hOK ← guardProof (fI.level.alwaysZero = true ∧ ι.isImpredicative ∨
       FLevel.leAt ι.nlevels fd.level fI.level = true)
     pure (PLift.up (And.intro ht.down hOK.down))
   pure ⟨by
@@ -136,8 +136,8 @@ def checkOrdFields (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin 
           simp only [ctor', Function.update_self]
           refine ⟨hty, ?_⟩
           have ⟨u, hu, he⟩ := hI.level
-          rcases hOK with hz | hle
-          · exact .inl (he.symm.trans (hu.interp_eq_zero hz))
+          rcases hOK with ⟨hz, hi⟩ | hle
+          · exact .inl ⟨he.symm.trans (hu.interp_eq_zero hz), hi⟩
           · right
             simpa [FLevel.leAt, FLevel.toRaw_eq_some_iff.mpr hl, FLevel.toRaw_eq_some_iff.mpr hu,
               he] using hle
@@ -296,11 +296,11 @@ def checkCtorDecl (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (�
     let fd := fctor.recursive[j.cast shape.recursive.symm]
     let h ← checkRecField F hints accel ι fI (fctor.ordinaryContext ι fI s c) fd
     let ⟨l, hl⟩ ← Option.attach (fd.level F fI (FLevel.params ι.nlevels))
-    let hOK ← guardProof (fI.level.alwaysZero = true ∨
+    let hOK ← guardProof (fI.level.alwaysZero = true ∧ ι.isImpredicative ∨
       FLevel.leAt ι.nlevels l fI.level = true)
     pure ⟨show RecFieldSpec F ι fI (fctor.ordinaryContext ι fI s c) fd ∧
       ∃ l, fd.level F fI (FLevel.params ι.nlevels) = some l ∧
-        (fI.level.alwaysZero = true ∨ FLevel.leAt ι.nlevels l fI.level = true) from
+        (fI.level.alwaysZero = true ∧ ι.isImpredicative ∨ FLevel.leAt ι.nlevels l fI.level = true) from
       ⟨h.down, l, hl, hOK.down⟩⟩
   have hrec := hrec.down
   let ⟨htgt⟩ ← checkIdx F ι.nlevels hints accel (fctor.ordinaryContext ι fI s c) ι fI s
@@ -322,8 +322,8 @@ def checkCtorDecl (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (�
       have ⟨_, _, hfl, hld, he⟩ := (hrfD r).level hS.env hI
       obtain rfl := Option.some.inj (hl.symm.trans hfl)
       have ⟨_, hu, hu'⟩ := hI.level
-      rcases hok with hz | hle
-      · exact .inl (hu'.symm.trans (hu.interp_eq_zero hz))
+      rcases hok with ⟨hz, hi⟩ | hle
+      · exact .inl ⟨hu'.symm.trans (hu.interp_eq_zero hz), hi⟩
       · right
         simpa [FLevel.leAt, FLevel.toRaw_eq_some_iff.mpr hld, FLevel.toRaw_eq_some_iff.mpr hu,
           he, hu'] using hle
@@ -340,6 +340,8 @@ def InductiveWFSpec (ι : IndSig) (fI : FInductive) : Prop :=
 
 def checkInductive (ι : IndSig) (fI : FBlock ι) :
     CheckM F ι.nlevels (PLift (InductiveWFSpec F ι fI)) := do
+  let ⟨u, hu⟩ ← checkLevel ι.nlevels fI.level
+  let ⟨hflags⟩ ← guardProof (ι.FlagsWF ⟦u⟧)
   let ⟨hparams⟩ ← checkTele F ι.nlevels hints accel #[] (fun _ => True) (fun _ => true)
     (fun _ _ => trivial) fI.params
   let hinputs ← Fin.sequenceM fun i : Fin ι.nnestables =>
@@ -384,6 +386,8 @@ def checkInductive (ι : IndSig) (fI : FBlock ι) :
         exact hwf.levelOK j
       exact ⟨fun f => ⟨(hwf.ordinary f).typeExact, (hwf.ordinary f).levelOK⟩,
         fun j => hfield (hwf.recursive j), hlevels, hwf.targetIndices⟩
-    exact ⟨I₂, { hI₁ with ctors := hcsD }, ⟨hwfp, hwfa, hwfi, hctors'⟩⟩⟩
+    have ⟨_, hl, he⟩ := hI₀.level
+    have h : ι.FlagsWF I₀.level := by rwa [← he, hl.unique hu]
+    exact ⟨I₂, { hI₁ with ctors := hcsD }, ⟨h, hwfp, hwfa, hwfi, hctors'⟩⟩⟩
 
 end Metalean.Checker.Fast

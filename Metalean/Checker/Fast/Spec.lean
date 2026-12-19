@@ -169,7 +169,6 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     (hfe : F[pos]? = some (.inductive ι I)) (hsc : s < I.ctors.size)
     (hcc : 0 < (I.ctors[s]'hsc).size)
     (hs : s < ι.nsorts) (hstruct : Projectible ι ⟨s, hs⟩ ⟨0, I.rowSize ⟨s, hs⟩ ▸ hcc⟩)
-    (hlarge : I.largeElim F = true)
     (hidx : ((I.ctors[s]'hsc)[0]'hcc).projType F ⟨pos, ls, ps, as⟩ G.size s idx fe = some ft) :
     FExpr.Denotes E 0 fe e →
     FExpr.Denotes E 0 (.ind pos s ls ps as is) T →
@@ -183,7 +182,6 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     cases hη₀.symm.trans hη
     subst s
     let c : Fin (ι.nctors t) := ⟨0, I.rowSize t ▸ hcc⟩
-    have hstruct : (E.get η₀).block.Projection E t c := ⟨hstruct, hI.largeElim hS.env hlarge⟩
     let fctor := I.ctor t c
     let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
     let fa : FIndArgs := ⟨pos, ls, ps, as⟩

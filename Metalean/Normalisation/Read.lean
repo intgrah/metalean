@@ -335,7 +335,7 @@ theorem Read.ctor (hE : EnvWF E)
     rw [Ctor.recursiveFieldExpr_subst] at he
     exact he
 
-theorem Read.proj (h : (E.get b.head).block.Projection E s c) (hE : EnvWF E)
+theorem Read.proj (h : Projectible ι s c) (hE : EnvWF E)
     (hz : (E.get b.head).block.level{b.levels} ≠ .zero) (f : (ι.ctors s c).Field)
     (ht : E[Γ] ⊢ b.ind s h.indices : .sort (E.get b.head).block.level{b.levels})
     (hm : Read Γ a (b.ind s h.indices) y) :
@@ -354,7 +354,7 @@ theorem Read.proj (h : (E.get b.head).block.Projection E s c) (hE : EnvWF E)
   simpa using! h.projection_congr (a₁ := b.subst σ) (a₂ := b.subst σ)
     hE hτ.id_of_id f rfl rfl (fun p => by simpa using hp' p) (fun i => by simpa using! ha' i) he
 
-theorem Read.etaStruct (h : (E.get b.head).block.IsStructure E s c) (hE : EnvWF E)
+theorem Read.etaStruct (h : IsStructure ι s c) (hE : EnvWF E)
     (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
     (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
     (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)

@@ -30,7 +30,7 @@ def inferType {n : Nat} (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Option (Expr �
     let some ⟨.ind (ι := ι) η s ls ps as _, _⟩ := whnfCore E t | none
     let ⟨hc⟩ ← guardProof (0 < ι.nctors s)
     let c : Fin (ι.nctors s) := ⟨0, hc⟩
-    let ⟨h⟩ ← guardProof ((E.get η).block.Projection E s c)
+    let ⟨h⟩ ← guardProof (Projectible ι s c)
     let f ← (ι.ctors s c).field? idx
     pure (h.projectionType E ⟨η, ls, ps, as⟩ f maj)
   | .recr _ s _ _ _ _ _ _ ⟨_, ms, _, _⟩ is maj => pure (Inductive.motiveResult (ms s) is maj)
@@ -64,7 +64,6 @@ def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx :
   let some ⟨.ind (ι := ι) η s _ _ _ _, _⟩ := whnfCore E t | none
   let some (.ind pos sort block) := table.get? name | none
   unless η.position = pos ∧ s.val = sort do none
-  unless (E.get η).block.LargeElim E do none
   let ⟨hc⟩ ← guardProof (0 < ι.nctors s)
   let c : Fin (ι.nctors s) := ⟨0, hc⟩
   let (_, f) ← block.projection (ι := ι) s c idx

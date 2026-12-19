@@ -21,7 +21,7 @@ structure SingletonCase (E : Env ζ) {ι : IndSig} (η : Head ζ (.inductive ι)
   unique : ∀ j, j = c
   fields : IsEmpty (Fin (ι.ctors s c).nfields)
   recursive : IsEmpty (Fin (ι.ctors s c).nrecFields)
-  nonstruct : ¬(E.get η).block.IsStructure E s c
+  nonstruct : ¬IsStructure ι s c
 
 section
 set_option hygiene false
@@ -85,14 +85,14 @@ judgement Step (E : Env ζ) {ℓ : Nat} :
   (E.get η).block.level{ls} ≠ .zero
   E[Γ] ⊢ a whne
   ──────────────────── eta {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps as vs preds sections ms cs qs is a c} (h : (E.get η).block.IsStructure E s c)
+    {s ls u ps as vs preds sections ms cs qs is a c} (h : IsStructure ι s c)
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ↝
     (⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩ : Eliminator ζ ℓ n ι).iotaRhs E s c
       (fun f => .proj f.val a) (fun j => .proj ((ι.ctors s c).nfields + j.val) a)
 
   (E.get η).block.level{ls} = .zero
   ──────────────────── proofStruct {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps as vs preds sections ms cs qs is a c} (h : (E.get η).block.IsStructure E s c)
+    {s ls u ps as vs preds sections ms cs qs is a c} (h : IsStructure ι s c)
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ↝
     (⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩ : Eliminator ζ ℓ n ι).iotaRhs E s c
       (fun f => .proj f.val a) (fun j => .proj ((ι.ctors s c).nfields + j.val) a)
@@ -159,7 +159,7 @@ judgement WHNE (E : Env ζ) {ℓ : Nat} :
 
   (E.get η).block.level{ls} ≠ .zero
   E[Γ] ⊢ a whne
-  ∀ c, ¬(E.get η).block.IsStructure E s c
+  ∀ c, ¬IsStructure ι s c
   ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
     {s ls u ps as vs preds sections ms cs qs is a}
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a whne
@@ -246,13 +246,13 @@ judgement Neutral (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ A ↠ .ind η s ls ps as is : .sort u
   E[Γ] ⊢ h.projectionType E ⟨η, ls, ps, as⟩ f a typ
   ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s c} {f : (ι.ctors s c).Field} {idx ls ps as is a a' A u} (h : (E.get η).block.Projection E s c)
+    {s c} {f : (ι.ctors s c).Field} {idx ls ps as is a a' A u} (h : Projectible ι s c)
   E[Γ] ⊢ .proj idx a ⇓ₙₑ .proj idx a' : h.projectionType E ⟨η, ls, ps, as⟩ f a
 
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a whne
   (E.get η).block.LargeElim E
   u ≠ Level.zero
-  ∀ c, ¬(E.get η).block.IsStructure E s c
+  ∀ c, ¬IsStructure ι s c
   ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
   ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
     .sort ((E.get η).block.inputLevels i){ls}
@@ -316,7 +316,7 @@ judgement Canonical (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ .ind η s ls ps as is ⇓ᵥ .ind η s ls ps' as' is' : .sort (E.get η).block.level{ls}
 
   (E.get η).block.level{ls} ≠ .zero
-  ∀ j, ¬(E.get η).block.IsStructure E s j
+  ∀ j, ¬IsStructure ι s j
   E[Γ] ⊢ .ctor η s c ls ps as fs rs : .ind η s ls qs bs is
   ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
   ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
@@ -337,13 +337,13 @@ judgement Canonical (E : Env ζ) {ℓ : Nat} :
   ∀ j : Fin (ι.ctors s c).nrecFields, E[Γ] ⊢ .proj ((ι.ctors s c).nfields + j.val) a ⇓ rs' j :
     h.projRecursiveType E ⟨η, ls, ps, as⟩ j a
   ──────────────────── eta {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s c ls ps as is a ps' as' fs' rs'} (h : (E.get η).block.IsStructure E s c)
+    {s c ls ps as is a ps' as' fs' rs'} (h : IsStructure ι s c)
   E[Γ] ⊢ a ⇓ᵥ .ctor η s c ls ps' as' fs' rs' : .ind η s ls ps as is
 
   E[Γ] ⊢ A whnf
   ∀ D C, A ≠ Expr.forallE D C
   ∀ {ι} (η : Head ζ (.inductive ι)) s ls ps as is c,
-    A = .ind η s ls ps as is → ¬(E.get η).block.IsStructure E s c
+    A = .ind η s ls ps as is → ¬IsStructure ι s c
   E[Γ] ⊢ a whne
   E[Γ] ⊢ a ⇓ₙₑ a' : T
   E[Γ] ⊢ T ≡ A typ

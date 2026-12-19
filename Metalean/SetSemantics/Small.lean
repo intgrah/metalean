@@ -43,7 +43,7 @@ theorem carrier_bounded {k : Nat} {as : ZFSet.{u} → ι.Inputs}
   by_cases hz : I.level{ls}.eval ![] = 0
   · exact hclosed.mono fun W hw key x hx => M.carrier_erased hz key x hx ▸ hw.empty
   have hlevel {l} (h : I.LevelOK l) : l{ls}.eval ![] ≤ k + 1 := by
-    rcases h with he | h
+    rcases h with ⟨he, _⟩ | h
     · simp [he] at hz
     · apply le_trans _ hl
       rw [Level.eval_inst, Level.eval_inst]

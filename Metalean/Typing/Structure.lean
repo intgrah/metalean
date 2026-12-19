@@ -9,20 +9,16 @@ public import Metalean.Typing.Structure.Projection
 
 @[expose] public section
 
-namespace Metalean.Inductive
+namespace Metalean
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {a a₁ a₂ : IndArgs ζ ℓ n ι} {maj maj₁ maj₂ : Expr ζ ℓ n}
   (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
 
-namespace Projection
+namespace Projectible
 
-open Projectible
-
-section
-
-variable (h : (E.get a₁.head).block.Projection E s c)
+variable (h : Projectible ι s c)
 
 include hE hΓ
 
@@ -122,12 +118,6 @@ theorem projectionType_congr (f : (ι.ctors s c).Field)
   | inl f => exact h.projType_congr hE hΓ f hη hl
   | inr j => exact h.projRecursiveType_congr hE hΓ j hη hl
 
-end
-
-variable (h : (E.get a.head).block.Projection E s c)
-
-include hE hΓ
-
 theorem projTerm_hasType (f : Fin (ι.ctors s c).nfields) :
     (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) →
     (∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
@@ -215,11 +205,11 @@ theorem rebuildTerm_hasType (is : Subst ζ ℓ (ι.nindices s) n) :
   rwa [h.indices_eq (((E.get a.head).block.ctors s c).targetIndex a.levels a.params
     (fun f => .proj f.val maj))] at ht
 
-end Projection
+end Projectible
 
 namespace IsStructure
 
-variable (h : (E.get a.head).block.IsStructure E s c)
+variable (h : IsStructure ι s c)
 
 include hE hΓ
 
@@ -275,4 +265,4 @@ theorem ext {is : Subst ζ ℓ (ι.nindices s) n} :
 
 end IsStructure
 
-end Metalean.Inductive
+end Metalean

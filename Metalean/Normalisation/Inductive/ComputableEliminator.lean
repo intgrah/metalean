@@ -73,7 +73,7 @@ theorem typed : E[Γ] ⊢ F.apply s is x : motiveResult (F.motive s) is x :=
     (fun i => (hi i).typed) hx.typed
 
 theorem neutral (hl : (E.get F.args.head).block.LargeElim E) (hu : F.level ≠ .zero)
-    (hs : ∀ c, ¬(E.get F.args.head).block.IsStructure E s c)
+    (hs : ∀ c, ¬IsStructure ι s c)
     (hw : E[Γ] ⊢ F.apply s is x whne) :
     E[Γ] ⊩ F.apply s is x : motiveResult (F.motive s) is x := by
   have hΞ i := ((h.block.inputArgs hE hΓ h.args.params i).1).snoc

@@ -31,6 +31,11 @@ namespace Metalean
   ctors _
     | 0 => Nat.le.refl.sig
     | 1 => Nat.le.step.sig
+  isImpredicative := true
+  isK := false
+  hasProjections := #v[false]
+  hasEta := #v[false]
+  hasLargeElim := false
   fields _
     | 0 => ![]
     | 1 => ![.leaf 0]
@@ -44,6 +49,11 @@ namespace Metalean
   nindices _ := 0
   nctors _ := 0
   ctors _ := Fin.elim0
+  isImpredicative := false
+  isK := false
+  hasProjections := #v[false]
+  hasEta := #v[false]
+  hasLargeElim := true
   fields _ := nofun
 
 @[reducible] protected def Decidable.isFalse.sig : CtorSig where
@@ -66,6 +76,11 @@ namespace Metalean
   ctors _
     | 0 => Decidable.isFalse.sig
     | 1 => Decidable.isTrue.sig
+  isImpredicative := false
+  isK := false
+  hasProjections := #v[false]
+  hasEta := #v[false]
+  hasLargeElim := true
   fields _
     | 0 => ![]
     | 1 => ![]
@@ -84,6 +99,11 @@ namespace Metalean
   nindices _ := 0
   nctors _ := 1
   ctors _ _ := PSigma.mk.sig
+  isImpredicative := false
+  isK := false
+  hasProjections := #v[true]
+  hasEta := #v[true]
+  hasLargeElim := true
   fields _ _ := ![.input 0]
 
 namespace Expr

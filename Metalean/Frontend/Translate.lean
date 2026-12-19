@@ -48,9 +48,9 @@ def ctorArgs {α : Type} (np : Nat) (χ : CtorSig)
   let (ps, fields) := (Fin.appendEquiv np _).symm a
   (ps, (Fin.appendEquiv _ _).symm (fields ∘ π.symm))
 
-def recLevels (nlevels : Nat)
+def recLevels (ι : IndSig)
     (us : List Export.Level) : Option (Export.Level × List Export.Level) := do
-  if us.length == nlevels + 1 then
+  if ι.hasLargeElim then
     let u :: rest := us | none
     pure (u, rest)
   else pure (.zero, us)

@@ -29,7 +29,7 @@ theorem Projectible.name_major (h : Projectible ι s c)
   simpa using ht
 
 theorem projection_names (hE : EnvWF E)
-    (h : (E.get b.head).block.Projection E s c)
+    (h : Projectible ι s c)
     (w : Admissible E Δ Γ σ ρ)
     {maj : Expr ζ ℓ m} (hm : E[Γ] ⊢ maj : b.ind s h.indices) :
     let t := name E Δ ((b.ind s h.indices).subst σ) (maj.subst σ)
@@ -41,7 +41,7 @@ theorem projection_names (hE : EnvWF E)
       name E Δ (h.projRecursiveType E a j t) (.proj ((ι.ctors s c).nfields + j.val) t) := by
   intro t a
   let B := b.subst σ
-  have hn := h.toProjectible.name_major w hm
+  have hn := h.name_major w hm
   have ⟨_, hT⟩ := hn.regular
   have ⟨hp, ha, _⟩ := hT.ind_typed hE w.target
   have ep p : E[Δ] ⊢ B.params p ≡ a.params p : (E.get B.head).block.paramType B.levels B.params p :=
@@ -62,7 +62,7 @@ theorem projectionValue_of_components {a : IndArgs ζ ℓ n ι} {ts us xs ys}
 
 theorem Block.projection_arguments {maj : Expr ζ ℓ m}
     (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
-    (h : (E.get b.head).block.Projection E s c)
+    (h : Projectible ι s c)
     (hl : (E.get b.head).block.level{b.levels}.rel)
     (w : Admissible E Δ Γ σ ρ)
     (hp : ∀ p, Judgment E Δ Γ (b.params p) (b.params p)
@@ -124,7 +124,7 @@ theorem Block.projection_arguments {maj : Expr ζ ℓ m}
       fun k : Fin f.val => ih (k.castLE f.isLt.le) k.isLt, Expr.subst]
     exact (congrArg (fun v => project E Δ (ts f) (v, field y f)) d.symm).trans (q f)
   · intro i ih
-    rw [eval_projRecursiveType h.toProjectible maj i ih,
+    rw [eval_projRecursiveType h maj i ih,
       ← (j.recField hE w.source rfl rfl hp ha c i).agrees vt']
     exact hz i
 

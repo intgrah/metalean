@@ -234,18 +234,14 @@ def FLevel.leAt (n : Nat) (a b : FLevel) : Bool :=
   | _ => false
 
 def FBlock.largeElim (F : FEnv) {ι : IndSig} (fI : FBlock ι) : Bool :=
-  fI.level.isNotZero || decide (ι.nsorts = 1 ∧
+  ι.hasLargeElim && (fI.level.isNotZero || decide (ι.nsorts = 1 ∧
     (∀ s, ι.nctors s ≤ 1) ∧
     (∀ s c j, (ι.fields s c j).Nonrecursive) ∧
-    (∀ s c, ι.nindices s = 0 ∨ fI.level.alwaysZero = true ∧ (ι.ctors s c).nfields = 0 ∧
+    (∀ s c, ι.hasEta.get s ∧ ι.nindices s = 0 ∨ fI.level.alwaysZero = true ∧ (ι.ctors s c).nfields = 0 ∧
       (ι.ctors s c).nrecFields = 0) ∧
     (∀ s c, ∀ f ∈ (fI.ctor s c).ordinary, FLevel.leAt ι.nlevels f.level fI.level = true) ∧
     ∀ s c, ∀ f ∈ (fI.ctor s c).recursive,
-      ((f.level F fI (FLevel.params ι.nlevels)).any (FLevel.leAt ι.nlevels · fI.level)) = true)
-
-def FBlock.isStructure (F : FEnv) {ι : IndSig} (fI : FBlock ι) (s c : Nat) : Bool :=
-  fI.largeElim F && decide (ι.nsorts = 1 ∧ s = 0 ∧ c = 0 ∧
-    ∀ t, ι.nctors t = 1 ∧ ι.nindices t = 0 ∧ ∀ d j, (ι.fields t d j).Nonrecursive)
+      ((f.level F fI (FLevel.params ι.nlevels)).any (FLevel.leAt ι.nlevels · fI.level)) = true))
 
 section Projection
 
@@ -428,6 +424,8 @@ theorem FInductive.Denotes.largeElim (hF : FEnv.Denotes F E) (h : fB.largeElim F
   intro hI
   have ⟨l, hl, he⟩ := hI.level
   rw [FBlock.largeElim] at h
+  have ⟨hen, h⟩ := Bool.and_eq_true_iff.mp h
+  refine ⟨hen, ?_⟩
   cases Bool.or_eq_true_iff.mp h with
   | inl h => exact .inr (he ▸ hl.one_le_of_isNotZero h)
   | inr h =>
@@ -462,16 +460,6 @@ def FBlock.checkRecAllowed (F : FEnv) (ℓ : Nat) {ι : IndSig} (fI : FBlock ι)
     return ⟨fun _ _ hl => .inr (hl.interp_eq_zero hz)⟩
   let ⟨h⟩ ← guardProof (fI.largeElim F = true)
   pure ⟨fun hF hI _ => .inl (hI.largeElim hF h)⟩
-
-theorem FInductive.Denotes.isStructure (hF : FEnv.Denotes F E)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (h : fB.isStructure F s.val c.val = true) :
-    FInductive.Denotes E fB I →
-    I.IsStructure E s c := by
-  intro hI
-  have ⟨hl, hs, _, _, ht⟩ := Bool.and_eq_true_iff.mp h |>.imp_right of_decide_eq_true
-  exact ⟨⟨⟨fun d => Fin.ext (by have := (ht s).1; omega),
-    ⟨fun i => (i.cast (ht s).2.1).elim0⟩⟩, hI.largeElim hF hl⟩,
-    fun t => Fin.ext (by omega), (ht s).2.2 c⟩
 
 end Elim
 

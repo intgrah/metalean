@@ -218,7 +218,7 @@ partial def translateBinding {n k : Nat} (us : List Export.Level)
       fun _ => bindingTele B us ctor.fields
   | .recr blocks index s => do
     let root ← blocks[0]?
-    let (u, rest) ← Frontend.recLevels root.block.sig.nlevels us
+    let (u, rest) ← Frontend.recLevels root.block.sig us
     let ls ← translateLevels lps rest
     let r ← Frontend.elimination defs blocks index s u rest
     let Γ ← buildClosed r.binders.reverse

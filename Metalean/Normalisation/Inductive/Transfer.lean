@@ -97,7 +97,7 @@ private theorem Computable.elimType_app {D : Expr ζ ℓ n} {B : Expr ζ ℓ (n 
 private theorem Computes.projectedOrdinary {b : IndArgs ζ ℓ n ι} {c : Fin (ι.nctors s)}
     {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {q : Nat}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hP : Computes E P k)
-    (h : (E.get b.head).block.Projection E s c) (hu : rank (E.get b.head).block.level{b.levels} ≤ k)
+    (h : Projectible ι s c) (hu : rank (E.get b.head).block.level{b.levels} ≤ k)
     (hb : ValidBlock E ℓ (E.get b.head).block)
     (hp : ∀ p, E[Γ] ⊩ b.params p : (E.get b.head).block.paramType b.levels b.params p)
     (hf : ∀ f : Fin (ι.ctors s c).nfields, f.val < q →
@@ -225,7 +225,7 @@ theorem Accessible.transfer {qs : Subst ζ ℓ ι.nparams n}
       E[Γ] ⊢ A ≡ B typ → rank u ≤ k → Positive E Γ u B → FieldAccessible E Q Γ A a) with
   | @neutral n Γ ι η s ls ps as is a a₀ A z hh ht ha he =>
     refine .neutral hh ht ha ?_
-    by_cases hpj : ∃ c, (E.get η).block.Projection E s c
+    by_cases hpj : ∃ c, Projectible ι s c
     · have ⟨c, hj⟩ := hpj
       rw [hj.indices_eq is] at ht
       have hB := Positive.ind (s := s) (is := hj.indices) hb hp hi hj.no_indices.elim

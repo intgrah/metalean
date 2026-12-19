@@ -46,8 +46,7 @@ theorem Normalises.eta {w : Level ℓ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu :
 theorem Neutral.projection {ι : IndSig} {b : IndArgs ζ ℓ n ι}
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {is : Subst ζ ℓ (ι.nindices s) n}
     {a : Expr ζ ℓ n} {z : Form E ℓ n .neutral}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : (E.get b.head).block.Projection E s c)
-    (f : (ι.ctors s c).Field)
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : Projectible ι s c) (f : (ι.ctors s c).Field)
     (ht : E[Γ] ⊢ A ↠ b.ind s is : .sort u) (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) :
     E[Γ] ⊢ .proj f.index a ⇓ₙₑ .proj f.index z : h.projectionType E b f a := by
   rw [h.indices_eq is] at ht

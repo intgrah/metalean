@@ -74,6 +74,11 @@ structure InductiveType where
   numParams : Nat
   ctors : List Name
   isUnsafe : Bool
+  isImpredicative : Bool
+  isK : Bool
+  hasProjections : Bool
+  hasEta : Bool
+  hasLargeElim : Bool
 deriving DecidableEq, Repr
 
 structure Constructor where

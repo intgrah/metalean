@@ -66,20 +66,19 @@ theorem Judgment.ctor {us : Fin (ι.ctors s c).nfields → Level ℓ}
     simp only [IndArgs.ctor, eval_eq E Δ (.ctor ..), evaluate, constructorValue]
     rw [hlev]
     split
-    · have heq := congr(pack (Layer.ctor $hb s c $(funext ef) $(funext eg)
+    · congr 1 <;> exact congr(pack (Layer.ctor $hb s c $(funext ef) $(funext eg)
         $(funext fun i => (hf i).agrees w) $(funext fun i => (hg i).agrees w)))
-      exact congr(withFields E $hη' s c $heq $heq)
     · rfl
   · intro σ ρ w
     let b := a₁.subst σ
     let d := indArgsName E Δ b
-    by_cases hs : (E.get a₁.head).block.level{a₁.levels}.rel ∧ (E.get a₁.head).block.Projection E s c
+    by_cases hs : (E.get a₁.head).block.level{a₁.levels}.rel ∧ Projectible ι s c
     · exact record_fixed hE j hs.2 hs.1 w (fun p => (hp p).left) (fun i => (ha i).left)
         (fun f => (hf f).left) (fun f => (hg f).left) h.left
     rw [IndArgs.ind, IndArgs.ctor, eval_eq E Δ (.ind ..), evaluate,
       eval_eq E Δ (.ctor ..), evaluate, project_unfold, next, inductiveCode, unpack_pack, reflect]
     by_cases hl : (E.get a₁.head).block.level{a₁.levels}.rel
-    · have hn : ¬ ∃ c, (E.get d.head).block.Projection E s c :=
+    · have hn : ¬ ∃ c, Projectible ι s c :=
         fun hd => hd.elim fun _ hd => hs ⟨hl, (hd.ctor_unique c).symm ▸ hd⟩
       have hl' : (E.get d.head).block.level{d.levels}.rel := hl
       rw [ite_eq_left hl', dite_eq_right hn]
@@ -114,7 +113,7 @@ private theorem erasedProjection {A maj : Expr ζ ℓ m} {idx : Nat}
 
 private theorem Block.erasedProjections {a : IndArgs ζ ℓ m ι} {maj : Expr ζ ℓ m}
     (hE : EnvWF E) (j : Block E Δ (E.get a.head).block) (hΓ : E[Γ] ⊢ ok)
-    (h : (E.get a.head).block.Projection E s c) (hz : (E.get a.head).block.level{a.levels} = .zero)
+    (h : Projectible ι s c) (hz : (E.get a.head).block.level{a.levels} = .zero)
     (hp : ∀ p, Judgment E Δ Γ (a.params p) (a.params p)
       ((E.get a.head).block.paramType a.levels a.params p))
     (ha : ∀ i, Judgment E Δ (Γ ++ (E.get a.head).block.inputTele a.levels a.params i)
@@ -154,7 +153,7 @@ private theorem Block.erasedProjections {a : IndArgs ζ ℓ m ι} {maj : Expr ζ
 
 theorem Judgment.projDF {maj₁ maj₂ : Expr ζ ℓ m} {f : (ι.ctors s c).Field} {u : Level ℓ}
     (hE : EnvWF E) (j : Block E Δ (E.get a₁.head).block)
-    (h : (E.get a₁.head).block.Projection E s c) (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
+    (h : Projectible ι s c) (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
     (hp : ∀ p, Judgment E Δ Γ (a₁.params p) (a₂.params p)
       ((E.get a₁.head).block.paramType a₁.levels a₁.params p))
     (ha : ∀ i, Judgment E Δ (Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i)
@@ -168,7 +167,7 @@ theorem Judgment.projDF {maj₁ maj₂ : Expr ζ ℓ m} {f : (ι.ctors s c).Fiel
   · intro σ ρ w
     by_cases hrel : (E.get a₁.head).block.level{a₁.levels}.rel
     · have ⟨hc, hf, hr⟩ := j.projection_arguments hE h hrel w (fun p => (hp p).left)
-        (fun i => (ha i).left) (h.toProjectible.name_major w hm.eq.left) (hm.fixed w)
+        (fun i => (ha i).left) (h.name_major w hm.eq.left) (hm.fixed w)
       have ⟨hn, hk⟩ := projection_names hE h w hm.eq.left
       have hfield (i : Fin (ι.ctors s c).nfields) :
           eval E Δ (.proj i.val maj₁) σ ρ = field (unpack (eval E Δ maj₁ σ ρ)).components i := by
@@ -190,7 +189,7 @@ theorem Judgment.projDF {maj₁ maj₂ : Expr ζ ℓ m} {f : (ι.ctors s c).Fiel
 theorem Judgment.projCtor {a : IndArgs ζ ℓ m ι}
     {fs : Subst ζ ℓ (ι.ctors s c).nfields m} {gs : Subst ζ ℓ (ι.ctors s c).nrecFields m}
     {f : (ι.ctors s c).Field} {u : Level ℓ}
-    (hE : EnvWF E) (j : Block E Δ (E.get a.head).block) (h : (E.get a.head).block.Projection E s c)
+    (hE : EnvWF E) (j : Block E Δ (E.get a.head).block) (h : Projectible ι s c)
     (hp : ∀ p, Judgment E Δ Γ (a.params p) (a.params p)
       ((E.get a.head).block.paramType a.levels a.params p))
     (ha : ∀ i, Judgment E Δ (Γ ++ (E.get a.head).block.inputTele a.levels a.params i)

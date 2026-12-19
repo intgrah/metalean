@@ -130,6 +130,7 @@ structure KTarget (ι : IndSig) (I : FInductive) (s : Nat) : Prop where
   recFields : (ι.ctors ⟨s, sort⟩ ⟨0, by omega⟩).nrecFields = 0
 
 def KTarget.check (ι : IndSig) (I : FInductive) (s : Nat) : Option (PLift (KTarget ι I s)) := do
+  guard ι.isK
   let ⟨hl⟩ ← guardProof (I.level = .zero)
   let ⟨hs⟩ ← guardProof (s < ι.nsorts)
   let ⟨h₁⟩ ← guardProof (ι.nsorts = 1)
@@ -430,7 +431,6 @@ partial def inferProj (G : FCtx) (pos s idx : Nat) (e te : FExpr) :
     let ⟨hcc⟩ ← guardProof (0 < (I.ctors[s]'hsc).size)
     have hs : s < ι.nsorts := I.ctorsSize ▸ hsc
     let ⟨h⟩ ← guardProof (Projectible ι ⟨s, hs⟩ ⟨0, I.rowSize ⟨s, hs⟩ ▸ hcc⟩)
-    let ⟨hl⟩ ← guardProof (I.largeElim F = true)
     let ⟨ft, hidx⟩ ← Option.attach
       (((I.ctors[s]'hsc)[0]'hcc).projType F ⟨pos, ls, ps, as⟩ G.size s idx e)
     pure ⟨ft,
@@ -438,7 +438,7 @@ partial def inferProj (G : FCtx) (pos s idx : Nat) (e te : FExpr) :
       obtain ⟨rfl, rfl⟩ := hsame
       have ⟨_, hu⟩ := hety.regular
       have ⟨_, htype, hc⟩ := ht hS hted hu
-      exact hS.proj hfe hsc hcc hs h hl hidx hed htype ((TypeEq.ofDefEq hc).conv hety)⟩
+      exact hS.proj hfe hsc hcc hs h hidx hed htype ((TypeEq.ofDefEq hc).conv hety)⟩
   | _ => failure
 
 partial def inferCore (G : FCtx) :
@@ -1286,8 +1286,8 @@ partial def majorToCtor (G : FCtx) (pos s : Nat) :
 partial def etaMajor (G : FCtx) (pos s : Nat) (maj : FExpr) :
     CheckM F ℓ {maj' : FExpr // RedSpec F ℓ G maj maj'} := do
   match F[pos]? with
-  | some (.inductive _ I) =>
-    if maj matches .ctor .. || !I.isStructure F s 0 then
+  | some (.inductive ι _) =>
+    if maj matches .ctor .. || !ι.hasEta[s]?.getD false then
       return ⟨maj, RedSpec.refl maj⟩
     match ← etaStruct G maj with
     | some r => pure r
@@ -1307,10 +1307,10 @@ partial def etaStructCore (G : FCtx) (fe₁ : FExpr) :
   | .ind pos s ls ps as is =>
     match hfe : F[pos]? with
     | some (.inductive ι I) => do
-      let ⟨hstruct⟩ ← guardProof (I.isStructure F s 0 = true)
-      let ⟨hsc⟩ ← guardProof (s < I.ctors.size)
-      let ⟨hcc⟩ ← guardProof (0 < (I.ctors[s]'hsc).size)
-      let ctor := (I.ctors[s]'hsc)[0]'hcc
+      let ⟨hs⟩ ← guardProof (s < ι.nsorts)
+      let ⟨hc⟩ ← guardProof (0 < ι.nctors ⟨s, hs⟩)
+      let ⟨hstruct⟩ ← guardProof (IsStructure ι ⟨s, hs⟩ ⟨0, hc⟩)
+      let ctor := I.ctor ⟨s, hs⟩ ⟨0, hc⟩
       pure ⟨ctor.rebuildTerm ⟨pos, ls, ps, as⟩ s fe₁, by
         intro ζ E n Γ e t hS hd he
         have ⟨_, hdt, hty⟩ := ht hS hd he
@@ -1322,8 +1322,7 @@ partial def etaStructCore (G : FCtx) (fe₁ : FExpr) :
         have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
         cases hη.symm.trans hη₀
         subst s
-        let c : Fin (ι.nctors s') := ⟨0, I.rowSize s' ▸ hcc⟩
-        have hstruct := hI.isStructure hS.env s' c hstruct
+        let c : Fin (ι.nctors s') := ⟨0, hc⟩
         let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
         have hcd : FCtor.Denotes E ctor ((E.get η₀).block.ctors s' c) := hI.ctors s' c
         have hm := (TypeEq.ofDefEq hTc).conv hty
@@ -1413,10 +1412,10 @@ partial def isUnitLike (G : FCtx) (fe : FExpr) :
   | .ind pos s ls ps as is =>
     match hfe : F[pos]? with
     | some (.inductive ι I) => do
-      let ⟨hstruct⟩ ← guardProof (I.isStructure F s 0 = true)
-      let ⟨hsc⟩ ← guardProof (s < I.ctors.size)
-      let ⟨hcc⟩ ← guardProof (0 < (I.ctors[s]'hsc).size)
-      let ctor := (I.ctors[s]'hsc)[0]'hcc
+      let ⟨hs⟩ ← guardProof (s < ι.nsorts)
+      let ⟨hc⟩ ← guardProof (0 < ι.nctors ⟨s, hs⟩)
+      let ⟨hstruct⟩ ← guardProof (IsStructure ι ⟨s, hs⟩ ⟨0, hc⟩)
+      let ctor := I.ctor ⟨s, hs⟩ ⟨0, hc⟩
       let hf ← Fin.sequenceM fun f : Fin (ctor.ordinary.size + ctor.recursive.size) =>
         isUnitLike G (.proj pos s f.val fe)
       pure ⟨fun {ζ E n Γ e₁ e₂ _} hS hd₁ he₁ he₂ => by
@@ -1429,10 +1428,8 @@ partial def isUnitLike (G : FCtx) (fe : FExpr) :
         have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
         cases hη.symm.trans hη₀
         subst s
-        have hc0 : 0 < ι.nctors s' := hI.ctorsRow s' ▸ hcc
-        let c : Fin (ι.nctors s') := ⟨0, hc0⟩
+        let c : Fin (ι.nctors s') := ⟨0, hc⟩
         let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
-        have hstruct := hI.isStructure hS.env s' c hstruct
         have hcd : FCtor.Denotes E ctor ((E.get η₀).block.ctors s' c) := hI.ctors s' c
         have hm₁ := (TypeEq.ofDefEq hTc).conv hty
         have hm₂ := (Defeq.uniqTy hS.wf hS.ctxWF he₁ hm₁).conv he₂

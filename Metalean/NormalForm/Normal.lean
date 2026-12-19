@@ -22,7 +22,7 @@ judgement Scrutinee {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig}
     (is : Fin (ι.nindices s) → Form E ℓ n .normal) : Form E ℓ n .normal → Prop where
 
   (E.get η).block.level{ls} ≠ .zero
-  ∀ c, ¬(E.get η).block.IsStructure E s c
+  ∀ c, ¬IsStructure ι s c
   ──────────────────── neutral {a}
   Scrutinee Γ η s ls ps as is (.ne a)
 
@@ -37,7 +37,7 @@ inductive Rigid {n : Nat} : Form E ℓ n .normal → Prop where
   | ne {z : _} : Rigid (.ne z)
   | quot {η u α r : _} : Rigid (.quot η u α r)
   | ind {ι} {η : Head ζ (.inductive ι)} {s ls ps as is} :
-    (∀ c, ¬(E.get η).block.IsStructure E s c) →
+    (∀ c, ¬IsStructure ι s c) →
     Rigid (.ind η s ls ps as is)
 
 set_option hygiene false in

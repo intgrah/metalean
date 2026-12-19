@@ -88,7 +88,7 @@ theorem Valid.ctor (hE : EnvWF E) (hb : ValidBlock E ℓ (E.get a.head).block)
 theorem Computable.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
-    (h : (E.get a.head).block.Projection E s c) (f : (ι.ctors s c).Field)
+    (h : Projectible ι s c) (f : (ι.ctors s c).Field)
     (hm : E[Γ] ⊩ maj : a.ind s h.indices)
     (ht : E[Γ] ⊩ h.projectionType E a f maj : .sort u) :
     E[Γ] ⊩ .proj f.index maj : h.projectionType E a f maj := by
@@ -135,7 +135,7 @@ theorem Valid.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
     (hp : ∀ p, E[Γ] ⊨ a.params p : (E.get a.head).block.paramType a.levels a.params p)
     (ha : ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊨ a.inputs i :
       .sort ((E.get a.head).block.inputLevels i){a.levels})
-    (h : (E.get a.head).block.Projection E s c) (f : (ι.ctors s c).Field)
+    (h : Projectible ι s c) (f : (ι.ctors s c).Field)
     (hm : E[Γ] ⊨ maj : a.ind s h.indices)
     (ht : E[Γ] ⊨ h.projectionType E a f maj : .sort u) :
     E[Γ] ⊨ .proj f.index maj : h.projectionType E a f maj := by

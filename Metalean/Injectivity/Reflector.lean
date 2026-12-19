@@ -28,7 +28,7 @@ def reflect (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (x : V ζ ℓ n) :
   | .ind (ι := ι) b i _ f g =>
     let I := (E.get b.head).block
     if I.level{b.levels}.rel then
-      if h : ∃ c, I.Projection E i c then
+      if h : ∃ c, Projectible _ i c then
         let p := h.choose_spec
         let fs := fun j : Fin (ι.ctors i h.choose).nfields => Expr.proj j.val s
         let ts := fun j => name E Γ (p.projType E b j s) (fs j)
@@ -39,7 +39,7 @@ def reflect (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (x : V ζ ℓ n) :
         let ys := fun j => (unpack (unpack x).components).recField j fun z =>
           pack (.ne (.proj ((ι.ctors i h.choose).nfields + j.val) z))
         let vs := projectField r ts types xs
-        withFields E b.head i h.choose (unpack x).major
+        withFields i h.choose (unpack x).major
           (pack (.ctor b i h.choose ts us vs fun j => r (us j) (g h.choose j fs vs, ys j)))
       else x
     else ⊥

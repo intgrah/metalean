@@ -164,7 +164,12 @@ def parseInductiveTypes (t : Tables) : List Json → Except String (List Inducti
         type := ← t.exprAt o "type"
         numParams
         ctors := ← t.namesAt o "ctors"
-        isUnsafe := ← boolAt o "isUnsafe" }
+        isUnsafe := ← boolAt o "isUnsafe"
+        isImpredicative := ← boolAt o "isImpredicative"
+        isK := ← boolAt o "isK"
+        hasProjections := ← boolAt o "hasProjections"
+        hasEta := ← boolAt o "hasEta"
+        hasLargeElim := ← boolAt o "hasLargeElim" }
 
 def parseConstructor (t : Tables) (o : Json) : Except String Constructor := do
   pure ⟨← t.nameAt o "name", ← t.exprAt o "type"⟩

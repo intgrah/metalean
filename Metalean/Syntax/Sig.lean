@@ -75,6 +75,11 @@ structure IndArity where
   nindices (s : Fin nsorts) : Nat
   nctors (s : Fin nsorts) : Nat
   ctors (s : Fin nsorts) (c : Fin (nctors s)) : CtorSig
+  isImpredicative : Bool
+  isK : Bool
+  hasProjections : Vector Bool nsorts
+  hasEta : Vector Bool nsorts
+  hasLargeElim : Bool
 deriving DecidableEq
 
 inductive FieldSig : IndArity → Type where
@@ -109,6 +114,11 @@ namespace Eq
   nindices _ := 1
   nctors _ := 1
   ctors _ _ := ctorSig
+  isImpredicative := false
+  isK := true
+  hasProjections := #v[false]
+  hasEta := #v[false]
+  hasLargeElim := true
   fields _ _ := ![]
 
 end Eq

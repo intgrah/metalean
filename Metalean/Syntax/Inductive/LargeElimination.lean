@@ -38,6 +38,21 @@ instance FieldSig.Nonrecursive.instDecidable {α : IndArity} :
     decidable_of_iff (∀ i, (args i).Nonrecursive)
       ⟨.nested, fun | .nested h => h⟩
 
+@[mk_iff]
+structure IndSig.FlagsWF (ι : IndSig) (u : Level ι.nlevels) : Prop where
+  impredicative : ι.isImpredicative → u = .zero
+  k : ι.isK → ι.nsorts = 1 ∧ u = .zero ∧
+    ∀ s, ι.nctors s = 1 ∧ ∀ c, (ι.ctors s c).nfields = 0 ∧ (ι.ctors s c).nrecFields = 0
+  projections : ∀ s : Fin ι.nsorts, ι.hasProjections[s] →
+    ¬ι.isImpredicative ∧ ι.nctors s = 1 ∧ ι.nindices s = 0
+  eta : ∀ s : Fin ι.nsorts, ι.hasEta[s] → ι.hasProjections[s] ∧
+    ∀ t c j, (ι.fields t c j).Nonrecursive
+  largeElim : ι.hasLargeElim → ¬ι.isImpredicative ∧
+    (Level.one ≤ u ∨ ι.nsorts = 1 ∧ ∀ s : Fin ι.nsorts, ι.nctors s = 0 ∨ ι.hasEta[s] ∨ ι.isK)
+
+instance (ι : IndSig) (u : Level ι.nlevels) : Decidable (ι.FlagsWF u) :=
+  decidable_of_iff _ (IndSig.flagsWF_iff ι u).symm
+
 namespace Inductive
 
 @[mk_iff subsingleton_iff]
@@ -45,13 +60,13 @@ structure Subsingleton (I : Inductive ζ ι) (E : Env ζ) : Prop where
   single : ι.nsorts = 1
   unique : ∀ s, ∀ c₁ c₂ : Fin (ι.nctors s), c₁ = c₂
   no_recursive : ∀ s c j, (ι.fields s c j).Nonrecursive
-  shape : ∀ s c, ι.nindices s = 0 ∨
+  shape : ∀ s c, ι.hasEta.get s ∧ ι.nindices s = 0 ∨
     I.level = .zero ∧ (ι.ctors s c).nfields = 0 ∧ (ι.ctors s c).nrecFields = 0
   ordinary : ∀ s c f, ((I.ctors s c).ordinary f).level ≤ I.level
   recursive : ∀ s c j, ((I.ctors s c).recursive j).level E I Level.param ≤ I.level
 
 def LargeElim (I : Inductive ζ ι) (E : Env ζ) : Prop :=
-  I.Subsingleton E ∨ Level.one ≤ I.level
+  ι.hasLargeElim ∧ (I.Subsingleton E ∨ Level.one ≤ I.level)
 
 def RecAllowed (I : Inductive ζ ι) (E : Env ζ) (l : Level ℓ) : Prop :=
   I.LargeElim E ∨ l = .zero
@@ -101,7 +116,7 @@ instance RecAllowed.instDecidable (I : Inductive ζ ι) (E : Env ζ) (l : Level 
 theorem LargeElim.subsingleton {ls : Fin ι.nlevels → Level ℓ}
     (h : I.LargeElim E) (hI : I.level{ls}.eval ν = 0) :
     I.Subsingleton E := by
-  rcases h with h | hlevel
+  rcases h.2 with h | hlevel
   · exact h
   have hp : 1 ≤ I.level{ls}.eval ν := by
     rw [Level.eval_inst]

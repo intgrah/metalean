@@ -181,6 +181,8 @@ def fieldScope (params fields : FieldOrder) (np leanPos target : Nat) : Scope ta
 
 structure SortData where
   name : Name
+  hasProjections : Bool
+  hasEta : Bool
   indicesRev : List Export.Expr
   level : Export.Level
   shapes : Array CtorShape
@@ -192,6 +194,9 @@ structure BlockShape (nsorts : Nat) where
   ordinary : Array Binder
   inputs : Array Input
   sorts : Fin nsorts → SortData
+  isImpredicative : Bool
+  isK : Bool
+  hasLargeElim : Bool
 
 def BlockShape.arity (B : BlockShape nsorts) : IndArity where
   nlevels := B.levelParams.length
@@ -202,6 +207,11 @@ def BlockShape.arity (B : BlockShape nsorts) : IndArity where
   nindices s := (B.sorts s).indicesRev.length
   nctors s := (B.sorts s).shapes.size
   ctors s c := ((B.sorts s).shapes[c.val]'c.isLt).toSig
+  isImpredicative := B.isImpredicative
+  isK := B.isK
+  hasProjections := Vector.ofFn fun s => (B.sorts s).hasProjections
+  hasEta := Vector.ofFn fun s => (B.sorts s).hasEta
+  hasLargeElim := B.hasLargeElim
 
 inductive FieldShape (α : IndArity) where
   | const (type : Export.Expr)
@@ -285,7 +295,8 @@ def shapeBlock (table : Table) (types : List Export.InductiveType) (ctors : List
     (defs : Export.Definitions := ∅) : Option (Declaration types.length) := do
   let ⟨hpos⟩ ← guardProof (0 < types.length)
   let first := types[0]
-  if types.any (·.isUnsafe) then none
+  if types.any fun t => t.isUnsafe || t.isImpredicative != first.isImpredicative ||
+      t.isK != first.isK || t.hasLargeElim != first.hasLargeElim then none
   let lps := first.levelParams
   if lps.eraseDups.length != lps.length then none
   if ctors.length != (types.map (·.ctors.length)).sum then none
@@ -310,8 +321,11 @@ def shapeBlock (table : Table) (types : List Export.InductiveType) (ctors : List
   let sorts ← Fin.mapM fun s : Fin types.length => do
     let sort := raw s
     let shapes ← sort.ctors.mapM (shapeCtor sortIdx? params.length inputs.toArray)
-    pure (SortData.mk types[s.val].name sort.indices.reverse sort.level shapes.toArray)
-  let B : BlockShape types.length := ⟨lps, params, order, ordinary.toArray, inputs.toArray, sorts⟩
+    let t := types[s.val]
+    pure (SortData.mk t.name t.hasProjections t.hasEta sort.indices.reverse sort.level shapes.toArray)
+  let B : BlockShape types.length :=
+    ⟨lps, params, order, ordinary.toArray, inputs.toArray, sorts,
+      first.isImpredicative, first.isK, first.hasLargeElim⟩
   let fields ← Fin.mapM fun s : Fin types.length =>
     Fin.mapM fun c : Fin (B.arity.nctors s) =>
       Fin.mapM fun j : Fin (B.arity.ctors s c).nrecFields =>

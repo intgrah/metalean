@@ -79,7 +79,7 @@ variable {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {b : IndArgs ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n}
 
 theorem Reflects.projections (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
-    (h : (E.get b.head).block.Projection E s c) (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
+    (h : Projectible ι s c) (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
     (ht : Reflects E Γ ρ a z (b.ind s h.indices)) :
     (∀ f : Fin (ι.ctors s c).nfields, Reflects E Γ ρ (.proj f.val a) (.proj f.val z)
       (h.projType E b f a)) ∧

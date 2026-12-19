@@ -82,7 +82,7 @@ def constructorValue (xs : Val ζ ℓ n (ι.ctors s c).nfields)
     let v := pack (.ctor (indArgsName E Γ b) s c
       (fun i => name E Γ (C.ordinaryFieldExpr b.levels b.params fs i) (fs i))
       (fun i => name E Γ (C.recursiveFieldExpr b fs i) (gs i)) xs ys)
-    withFields E b.head s c v v
+    withFields s c v v
   else ⊥
 
 @[fun_prop] theorem ωScottContinuous_constructorValue

@@ -94,7 +94,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ maj₁ ≡ maj₂ : a₁.ind s h.indices
   E[Γ] ⊢ h.projectionType E a₁ f maj₁ ≡ h.projectionType E a₂ f maj₂ : .sort u
   ──────────────────── projDF {n} {Γ : Ctx ζ ℓ 0 n} {ι}
-    {a₁ a₂ : IndArgs ζ ℓ n ι} {s c f maj₁ maj₂ u} (h : (E.get a₁.head).block.Projection E s c)
+    {a₁ a₂ : IndArgs ζ ℓ n ι} {s c f maj₁ maj₂ u} (h : Projectible ι s c)
   E[Γ] ⊢ .proj (CtorSig.Field.index f) maj₁ ≡ .proj (CtorSig.Field.index f) maj₂ :
     h.projectionType E a₁ f maj₁
 
@@ -107,7 +107,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ .proj (CtorSig.Field.index f) (a.ctor s c fs xs) : h.projectionType E a f (a.ctor s c fs xs)
   E[Γ] ⊢ Sum.elim fs xs f : h.projectionType E a f (a.ctor s c fs xs)
   ──────────────────── projCtor {n} {Γ : Ctx ζ ℓ 0 n} {ι}
-    {a : IndArgs ζ ℓ n ι} {s c f fs xs u} (h : (E.get a.head).block.Projection E s c)
+    {a : IndArgs ζ ℓ n ι} {s c f fs xs u} (h : Projectible ι s c)
   E[Γ] ⊢ .proj (CtorSig.Field.index f) (a.ctor s c fs xs) ≡ Sum.elim fs xs f :
     h.projectionType E a f (a.ctor s c fs xs)
 
@@ -200,7 +200,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ h.rebuildTerm a maj : a.ind s is
   ──────────────────── etaStruct {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {a : IndArgs ζ ℓ n ι} {s c is maj}
-    (h : (E.get a.head).block.IsStructure E s c)
+    (h : IsStructure ι s c)
   E[Γ] ⊢ h.rebuildTerm a maj ≡ maj : a.ind s is
 
   E[Γ] ⊢ p : .prop
@@ -520,6 +520,7 @@ structure CtorWF {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (ctor : Ctor ζ ι 
     I.IdxWF E (I.params ++ ctor.ordinaryTele) s Level.param (Subst.wkN _) ctor.targetIndices
 
 structure InductiveWF : Prop where
+  flags : ι.FlagsWF I.level
   params : TeleWF E (fun _ => True) .nil I.params
   inputs : ∀ i, TeleWF E (fun _ => True) I.params (I.inputs i)
   indices : ∀ s : Fin ι.nsorts,

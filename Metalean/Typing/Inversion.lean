@@ -84,7 +84,7 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ h.projectionType E a₁ f maj₁ ≡ h.projectionType E a₂ f maj₂ : .sort u
   E[Γ] ⊢ᵍ maj₂ : a₁.ind s h.indices
   ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {ι}
-    {a₁ a₂ : IndArgs ζ ℓ n ι} {s c f idx maj₁ maj₂ t u} (h : (E.get a₁.head).block.Projection E s c)
+    {a₁ a₂ : IndArgs ζ ℓ n ι} {s c f idx maj₁ maj₂ t u} (h : Projectible ι s c)
   E[Γ] ⊢ᵍ .proj idx maj₂ : t
 
   E[Γ] ⊢ t ≡ Inductive.motiveResult (F₁.motive s) is₁ maj₁ typ

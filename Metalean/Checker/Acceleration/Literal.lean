@@ -30,6 +30,11 @@ protected abbrev Nat.sig : IndSig where
   ctors _
     | 0 => Nat.zero.sig
     | 1 => Nat.succ.sig
+  isImpredicative := false
+  isK := false
+  hasProjections := #v[false]
+  hasEta := #v[false]
+  hasLargeElim := true
   fields _
     | 0 => ![]
     | 1 => ![.leaf 0]
@@ -53,6 +58,11 @@ protected abbrev List.sig : IndSig where
   ctors _
     | 0 => List.nil.sig
     | 1 => List.cons.sig
+  isImpredicative := false
+  isK := false
+  hasProjections := #v[false]
+  hasEta := #v[false]
+  hasLargeElim := true
   fields _
     | 0 => ![]
     | 1 => ![.input 0, .leaf 0]
@@ -76,6 +86,11 @@ protected abbrev Bool.sig : IndSig where
   ctors _
     | 0 => Bool.false.sig
     | 1 => Bool.true.sig
+  isImpredicative := false
+  isK := false
+  hasProjections := #v[false]
+  hasEta := #v[false]
+  hasLargeElim := true
   fields _
     | 0 => ![]
     | 1 => ![]
@@ -94,6 +109,11 @@ protected abbrev Char.sig : IndSig where
   nctors _ := 1
   ctors _
     | 0 => Char.mk.sig
+  isImpredicative := false
+  isK := false
+  hasProjections := #v[true]
+  hasEta := #v[true]
+  hasLargeElim := true
   fields _
     | 0 => ![]
 

@@ -29,6 +29,7 @@ so here we only need to prove well formedness
 
 variable (E) in
 theorem Eq.wf : InductiveWF E Eq.block where
+  flags := by simp [IndSig.flagsWF_iff, Eq.sig, Eq.ctorSig]
   params := .snoc
     (.snoc .nil ⟨_, trivial, .sortDF⟩)
     ⟨_, trivial, .var .sortDF⟩
@@ -56,6 +57,11 @@ namespace Iff
   nindices _ := 0
   nctors _ := 1
   ctors _ _ := ctorSig
+  isImpredicative := false
+  isK := false
+  hasProjections := #v[true]
+  hasEta := #v[true]
+  hasLargeElim := true
   fields _ _ := nofun
 
 /-- `Iff (a b : Prop) : Prop` -/
@@ -93,13 +99,14 @@ namespace Iff
 
 variable (E) in
 theorem wf : InductiveWF E block where
+  flags := by simp [IndSig.flagsWF_iff, sig, ctorSig]
   params := .snoc (.snoc .nil ⟨_, trivial, .sortDF⟩) ⟨_, trivial, .sortDF⟩
   inputs := nofun
   indices _ := .nil
   ctors _ _ := {
     ordinary
-      | ⟨0, _⟩ => ⟨by typing, .inl rfl⟩
-      | ⟨1, _⟩ => ⟨by typing, .inl rfl⟩
+      | ⟨0, _⟩ => ⟨by typing, .inr le_rfl⟩
+      | ⟨1, _⟩ => ⟨by typing, .inr le_rfl⟩
     recursive := nofun
     levelOK := nofun
     targetIndices := nofun
@@ -122,6 +129,11 @@ namespace Nonempty
   nindices _ := 0
   nctors _ := 1
   ctors _ _ := ctorSig
+  isImpredicative := true
+  isK := false
+  hasProjections := #v[false]
+  hasEta := #v[false]
+  hasLargeElim := false
   fields _ _ _ := .input 0
 
 /-- `Nonempty.{u} (α : Sort u) : Prop` -/
@@ -154,13 +166,14 @@ namespace Nonempty
 
 variable (E) in
 theorem wf : InductiveWF E block where
+  flags := by simp [IndSig.flagsWF_iff, sig]
   params := .nil
   inputs _ := .nil
   indices _ := .nil
   ctors _ _ := {
     ordinary := nofun
     recursive _ := .input nofun
-    levelOK _ := .inl rfl
+    levelOK _ := .inl ⟨rfl, rfl⟩
     targetIndices := nofun
   }
 

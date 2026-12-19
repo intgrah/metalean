@@ -18,24 +18,22 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ls : Fin ι.nlevels → Level ℓ} {F : Eliminator ζ ℓ n ι}
   {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
 
-theorem proofCases (_ : EnvWF E) (hl : (E.get η).block.LargeElim E)
+theorem proofCases (hE : EnvWF E) (hl : (E.get η).block.LargeElim E)
     (hz : (E.get η).block.level{ls} = .zero) (s : Fin ι.nsorts) :
-    IsEmpty (Fin (ι.nctors s)) ∨ (∃ c, (E.get η).block.IsStructure E s c) ∨
+    IsEmpty (Fin (ι.nctors s)) ∨ (∃ c, IsStructure ι s c) ∨
     (E.get η).block.level = .zero ∧ ∃ c : Fin (ι.nctors s), SingletonCase E η c := by
   rcases isEmpty_or_nonempty (Fin (ι.nctors s)) with he | hc
   · exact .inl he
   have ⟨c⟩ := hc
   have h := hl.subsingleton (ls := ls) (ν := fun _ => 0) (by simp [hz])
-  by_cases hs : (E.get η).block.IsStructure E s c
+  by_cases hs : IsStructure ι s c
   · exact .inr (.inl ⟨c, hs⟩)
-  rcases h.shape s c with hi | ⟨h₀, hf, hr⟩
+  rcases h.shape s c with ⟨heta, hi⟩ | ⟨h₀, hf, hr⟩
   · have hi' : IsEmpty (Fin (ι.nindices s)) := by
       rw [hi]
       infer_instance
-    have hc (t : Fin ι.nsorts) : t = s := by
-      have h₁ := h.single
-      exact Fin.ext (by omega)
-    exact .inr (.inl ⟨c, ⟨⟨fun j => h.unique s j c, hi'⟩, hl⟩, hc, h.no_recursive s c⟩)
+    exact .inr (.inl ⟨c, ⟨fun j => h.unique s j c, hi',
+      ((hE.entryWF η).block.flags.eta s heta).1⟩, h.no_recursive s c, heta⟩)
   have hf' : IsEmpty (Fin (ι.ctors s c).nfields) := by
     rw [hf]
     infer_instance
@@ -76,7 +74,7 @@ theorem singleton (hl : (E.get F.args.head).block.LargeElim E) (hu : F.level ≠
     (.mismatch hz hs hi' hj' rfl he)
 
 omit hi in
-theorem projections (hs : (E.get F.args.head).block.IsStructure E s c)
+theorem projections (hs : IsStructure ι s c)
     (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero →
       E[Γ] ⊢ x whne) :
     (∀ f, E[Γ] ⊩ .proj f.val x : hs.projType E F.args f x) ∧
@@ -88,13 +86,13 @@ theorem projections (hs : (E.get F.args.head).block.IsStructure E s c)
   have hf (f : Fin (ι.ctors s c).nfields) : E[Γ] ⊩ fs f : hs.projType E F.args f x := by
     induction f using WellFoundedLT.induction with
     | ind f ih =>
-      exact Computable.projection hE hΓ h.block h.args hs.toProjection (.inl f) hx'
+      exact Computable.projection hE hΓ h.block h.args hs.toProjectible (.inl f) hx'
         (h.block.fieldTypeAt hΓ h.args.params f ih)
   refine ⟨hf, fun j => ?_⟩
   have ht := h.block.recursive hE hΓ h.args hf j
-  refine ⟨Computable.projection hE hΓ h.block h.args hs.toProjection (.inr j) hx' ht, ?_⟩
+  refine ⟨Computable.projection hE hΓ h.block h.args hs.toProjectible (.inr j) hx' ht, ?_⟩
   by_cases hz : (E.get F.args.head).block.level{F.args.levels} = .zero
-  · have hl := (hE.entryWF F.args.head).block.projection_recursive_level hs.toProjection j
+  · have hl := (hE.entryWF F.args.head).block.projection_recursive_level hs.toProjectible j
     have he : ((C.recursive j).level E (E.get F.args.head).block Level.param){F.args.levels} =
         .zero := Level.ext fun ν => by
       apply Nat.eq_zero_of_le_zero
@@ -105,7 +103,7 @@ theorem projections (hs : (E.get F.args.head).block.IsStructure E s c)
     exact .proof ht
   exact .neutral (.proj (hn hz))
 
-theorem record (hu : F.level ≠ .zero) (hs : (E.get F.args.head).block.IsStructure E s c)
+theorem record (hu : F.level ≠ .zero) (hs : IsStructure ι s c)
     (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero →
       E[Γ] ⊢ x whne)
     (hr : ∀ j, Reflects E Γ ((F.field E s c j).subst
@@ -130,7 +128,7 @@ theorem record (hu : F.level ≠ .zero) (hs : (E.get F.args.head).block.IsStruct
 
 theorem reflected (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero →
       E[Γ] ⊢ x whne)
-    (hr : ∀ c, (E.get F.args.head).block.IsStructure E s c → ∀ j,
+    (hr : ∀ c, IsStructure ι s c → ∀ j,
       Reflects E Γ ((F.field E s c j).subst
         (Fin.append Subst.id fun f : Fin (ι.ctors s c).nfields => .proj f.val x))) :
     E[Γ] ⊩ F.apply s is x : motiveResult (F.motive s) is x := by
@@ -144,7 +142,7 @@ theorem reflected (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero
     · exact h.neutral hE hΓ hi hx hl hu he.elim (.empty hz he)
     · exact h.record hE hΓ hi hx hu hs hn (hr c hs)
     · exact h.singleton hE hΓ hi hx hl hu hz hs
-  by_cases hs : ∃ c, (E.get F.args.head).block.IsStructure E s c
+  by_cases hs : ∃ c, IsStructure ι s c
   · have ⟨c, hs⟩ := hs
     exact h.record hE hΓ hi hx hu hs hn (hr c hs)
   exact h.neutral hE hΓ hi hx hl hu (not_exists.mp hs)

@@ -218,7 +218,7 @@ theorem CtorWF.ordinaryBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero) :
     TeleWF E (fun u => rank u ≤ rank D.level{ls}) D.params{ls} C.ordinaryTele{ls} := by
   refine (h.ordinaryTeleAux _ le_rfl).instLevel ls ?_
   intro u hu
-  rcases hu with h₀ | hu
+  rcases hu with ⟨h₀, _⟩ | hu
   · simp [h₀] at hz
   unfold rank
   rw [Level.eval_inst, Level.eval_inst]
@@ -227,7 +227,7 @@ theorem CtorWF.ordinaryBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero) :
 theorem CtorWF.recursiveBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero)
     (r : Fin (ι.ctors s c).nrecFields) :
     rank ((C.recursive r).level E D Level.param){ls} ≤ rank D.level{ls} := by
-  rcases h.levelOK r with h₀ | hr
+  rcases h.levelOK r with ⟨h₀, _⟩ | hr
   · simp [h₀] at hz
   unfold rank
   rw [Level.eval_inst, Level.eval_inst]

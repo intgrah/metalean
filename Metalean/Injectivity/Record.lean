@@ -23,7 +23,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
   {x : V ζ ℓ n} {t : Expr ζ ℓ n}
 
 theorem record_components {B : IndArgs ζ ℓ n ι}
-    (h : (E.get B.head).block.Projection E s c)
+    (h : Projectible ι s c)
     (hl : (E.get B.head).block.level{B.levels}.rel)
     {is : Subst ζ ℓ (ι.nindices s) n} {ps : Val ζ ℓ n ι.nparams}
     {ds : (d : Fin (ι.nctors s)) → Fin (ι.ctors s d).nrecFields → V ζ ℓ n}
@@ -49,7 +49,7 @@ theorem record_components {B : IndArgs ζ ℓ n ι}
       (Fin.append a.params fun j => fs (j.castLE i.isLt.le)) (Fin.append ps ws)
   let vs := projectField (project E Δ) ts d ys
   let ws := fun j => project E Δ (us j) (apps (ds c j) fs vs, zs j)
-  have eq : withFields E B.head s c (unpack x).major (pack (.ctor a s c ts us vs ws)) = x :=
+  have eq : withFields s c (unpack x).major (pack (.ctor a s c ts us vs ws)) = x :=
     (project_record h hl is ps ds t x).symm.trans hx
   have hc : pack (.ctor a s c ts us vs ws) = y := by
     simpa using congrArg (fun v => (unpack v).components) eq

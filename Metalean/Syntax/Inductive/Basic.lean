@@ -334,7 +334,7 @@ namespace Inductive
 variable {ι : IndSig} (I : Inductive ζ ι)
 
 def LevelOK (l : Level ι.nlevels) : Prop :=
-  I.level = .zero ∨ l ≤ I.level
+  I.level = .zero ∧ ι.isImpredicative ∨ l ≤ I.level
 
 instance LevelOK.instDecidable (l : Level ι.nlevels) : Decidable (I.LevelOK l) := by
   unfold Inductive.LevelOK

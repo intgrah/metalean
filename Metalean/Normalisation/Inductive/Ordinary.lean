@@ -57,7 +57,7 @@ theorem Computes.ordinary {P Q : CandidateFamily ζ ℓ}
   | ind f ih =>
     have hC := hI.ctors s c
     have hr : rank ((I.ctors s c).ordinary f).level{ls} ≤ rank I.level{ls} := by
-      rcases (hC.ordinary f).levelOK with h₀ | hr
+      rcases (hC.ordinary f).levelOK with ⟨h₀, _⟩ | hr
       · simp [h₀] at hz
       unfold rank
       rw [Level.eval_inst, Level.eval_inst]

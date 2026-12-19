@@ -44,7 +44,7 @@ theorem Inductive.Sound.cases {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevel
   exact ⟨c, fs, rs, hf, hr, he⟩
 
 private theorem Inductive.Sound.projection_fields_erased
-    (h : Inductive.Sound E ε a.head a.levels) (hs : (E.get a.head).block.Projection E s c)
+    (h : Inductive.Sound E ε a.head a.levels) (hs : Projectible ι s c)
     (hp : ε[![]] ⊨ (ε[γ]⟦a.params ·⟧) : (E.get a.head).block.params{a.levels})
     (ha : SmallInputs ε (E.get a.head).block a.levels (ε[γ]⟦a.params ·⟧) (a.denoteInputs ε ![] γ))
     (hf : (Ctx.domains ε ![] (E.get a.head).block.params{a.levels}
@@ -53,10 +53,8 @@ private theorem Inductive.Sound.projection_fields_erased
       (a.denote ε ![] γ) (a.denoteInputs ε ![] γ) (Fin.append (ε[γ]⟦a.params ·⟧) fs))
     (hz : (E.get a.head).block.level{a.levels}.eval ![] = 0) :
     (∀ f, fs f = proof) ∧ (∀ j, rs j = proof) := by
-  have hsub := hs.largeElim.subsingleton hz
   have .intro (I := I₀) pre M hm hb hd := h
   rw [hb] at hp ha hf hr hz
-  rw [hb, Inductive.subsingleton_map] at hsub
   have hp₀ : M.interp[![]] ⊨ (ε[γ]⟦a.params ·⟧) : I₀.params{a.levels} := by
     simpa [Inductive.map, ← Ctx.map_instL, SemCtx.map pre.sigs hm] using hp
   have ha₀ := ha.of_map pre.sigs hm
@@ -70,10 +68,20 @@ private theorem Inductive.Sound.projection_fields_erased
     Ctx.domains_map pre.sigs hm] at hf
   simp only [Inductive.map, Ctor.map, ← RecField.map_instL, RecField.values_map pre.sigs hm,
     hcarrier] at hr
-  exact M.fields_erased hp₀ ha₀.erased hf le_rfl hr hz hsub
+  have hzero {l : Level ι.nlevels} (hl : l ≤ I₀.level) : l{a.levels}.eval ![] = 0 := by
+    have he : I₀.level{a.levels}.eval ![] = 0 := hz
+    apply Nat.eq_zero_of_le_zero
+    calc
+      l{a.levels}.eval ![] ≤ I₀.level{a.levels}.eval ![] := by
+        simpa [Level.eval_inst] using hl (Level.eval ![] ∘ a.levels)
+      _ = 0 := he
+  exact ⟨fun f => M.ordinary_eq_proof hp₀ hf f (hzero (M.wf.projection_field_level hs f)),
+    fun j => (M.semField hp₀ hf j).erased M.earlier ha₀.erased
+      (fun hz' key x hx => M.carrier_erased hz' key x hx)
+      (by simpa using hzero (M.wf.projection_recursive_level hs j)) (hr j)⟩
 
 theorem Inductive.Sound.projection (h : Inductive.Sound E ε a.head a.levels)
-    (hs : (E.get a.head).block.Projection E s c)
+    (hs : Projectible ι s c)
     (hp : ε[![]] ⊨ (ε[γ]⟦a.params ·⟧) : (E.get a.head).block.params{a.levels})
     (ha : SmallInputs ε (E.get a.head).block a.levels (ε[γ]⟦a.params ·⟧) (a.denoteInputs ε ![] γ))
     (hf : (Ctx.domains ε ![] (E.get a.head).block.params{a.levels}
@@ -92,7 +100,7 @@ theorem Inductive.Sound.projection (h : Inductive.Sound E ε a.head a.levels)
   · simp [propVal_of_ne_zero hz, fieldValue_entryValue f]
 
 theorem Inductive.Sound.projection_mem (h : Inductive.Sound E ε a.head a.levels)
-    (hs : (E.get a.head).block.Projection E s c)
+    (hs : Projectible ι s c)
     (hp : ε[![]] ⊨ (ε[γ]⟦a.params ·⟧) : (E.get a.head).block.params{a.levels})
     (ha : SmallInputs ε (E.get a.head).block a.levels (ε[γ]⟦a.params ·⟧) (a.denoteInputs ε ![] γ))
     (hm : ε[γ]⟦maj⟧ ∈ ε[γ]⟦a.ind s hs.indices⟧)
@@ -120,7 +128,7 @@ theorem Inductive.Sound.projection_mem (h : Inductive.Sound E ε a.head a.levels
     exact hv
 
 theorem Inductive.Sound.projection_iota {fds recFds} (h : Inductive.Sound E ε a.head a.levels)
-    (hs : (E.get a.head).block.Projection E s c)
+    (hs : Projectible ι s c)
     (hp : ε[![]] ⊨ (ε[γ]⟦a.params ·⟧) : (E.get a.head).block.params{a.levels})
     (ha : SmallInputs ε (E.get a.head).block a.levels (ε[γ]⟦a.params ·⟧) (a.denoteInputs ε ![] γ))
     (hf : ∀ f, ε[γ]⟦fds f⟧ ∈ ε[γ]⟦((E.get a.head).block.ctors s c).ordinaryFieldExpr
@@ -135,14 +143,14 @@ theorem Inductive.Sound.projection_iota {fds recFds} (h : Inductive.Sound E ε a
   cases f <;> exact hpj
 
 theorem Inductive.Sound.etaStruct {is} (h : Inductive.Sound E ε a.head a.levels)
-    (hs : (E.get a.head).block.IsStructure E s c)
+    (hs : IsStructure ι s c)
     (hp : ε[![]] ⊨ (ε[γ]⟦a.params ·⟧) : (E.get a.head).block.params{a.levels})
     (ha : SmallInputs ε (E.get a.head).block a.levels (ε[γ]⟦a.params ·⟧) (a.denoteInputs ε ![] γ))
     (hm : ε[γ]⟦maj⟧ ∈ ε[γ]⟦a.ind s is⟧) :
     ε[γ]⟦hs.rebuildTerm a maj⟧ = ε[γ]⟦maj⟧ := by
   have ⟨d, fs, rs, hf, hr, he⟩ := h.cases (s := s) hp ha hm
   obtain rfl := hs.ctor_unique d
-  have hproj := h.projection hs.toProjection hp ha hf hr he
+  have hproj := h.projection hs.toProjectible hp ha hf hr he
   have hfs : (fun (f : Fin (ι.ctors s d).nfields) => ε[γ]⟦.proj f.val maj⟧) = fs :=
     funext fun f => hproj (.inl f)
   have hrs : (fun (j : Fin (ι.ctors s d).nrecFields) =>

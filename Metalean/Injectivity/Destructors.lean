@@ -36,32 +36,26 @@ def Layer.components : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
     ωScottContinuous (components (ζ := ζ) (ℓ := ℓ) (n := n)) := by
   apply ωScottContinuous_of_cases components pack_bot <;> intros <;> fun_prop [components, Function.uncurry]
 
-def withFields {ι : IndSig} (E : Env ζ) (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
-    (c : Fin (ι.nctors s)) (x y : V ζ ℓ n) : V ζ ℓ n :=
-  if (E.get η).block.Projection E s c ∧ ¬(E.get η).block.IsStructure E s c then
-    pack (.record x y)
-  else y
+def withFields {ι : IndSig} (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (x y : V ζ ℓ n) : V ζ ℓ n :=
+  if Projectible ι s c ∧ ¬IsStructure ι s c then pack (.record x y) else y
 
-@[fun_prop] theorem ωScottContinuous_withFields {ι : IndSig} (E : Env ζ)
-    (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
+@[fun_prop] theorem ωScottContinuous_withFields {ι : IndSig} (s : Fin ι.nsorts)
     (c : Fin (ι.nctors s)) {x y : X → V ζ ℓ n} (hx : ωScottContinuous x) (hy : ωScottContinuous y) :
-    ωScottContinuous fun w => withFields E η s c (x w) (y w) := by
+    ωScottContinuous fun w => withFields s c (x w) (y w) := by
   simp only [withFields]
   split <;> fun_prop
 
 @[simp] theorem components_withFields_ctor {ι : IndSig} {b : IndArgs ζ ℓ n ι}
-    {η : Head ζ (.inductive ι)}
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs gs xs ys} (x : V ζ ℓ n) :
-    (unpack (withFields E η s c x (pack (.ctor b s c fs gs xs ys)))).components =
+    (unpack (withFields s c x (pack (.ctor b s c fs gs xs ys)))).components =
       pack (.ctor b s c fs gs xs ys) := by
   simp only [withFields]
   split <;> rw [unpack_pack] <;> rfl
 
 @[simp] theorem major_withFields_ctor {ι : IndSig} {b : IndArgs ζ ℓ n ι}
-    {η : Head ζ (.inductive ι)}
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs gs xs ys} :
     let x := pack (.ctor b s c fs gs xs ys)
-    (unpack (withFields E η s c x x)).major = x := by
+    (unpack (withFields s c x x)).major = x := by
   simp only [withFields]
   split <;> rw [unpack_pack] <;> rfl
 
