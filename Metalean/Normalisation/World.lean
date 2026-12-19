@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Mathlib.Data.Set.Image
 public import Metalean.NormalForm.Syntax
 public import Metalean.Typing.Telescope
 

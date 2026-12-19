@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Expr
-public import Metalean.Syntax.Substitution
 
 @[expose] public noncomputable section
 

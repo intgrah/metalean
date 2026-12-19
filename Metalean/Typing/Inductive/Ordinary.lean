@@ -7,9 +7,6 @@ module
 
 public import Metalean.Typing.Inductive.Basic
 
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Substitution
-
 @[expose] public section
 
 namespace Metalean

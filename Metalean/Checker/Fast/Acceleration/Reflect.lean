@@ -7,7 +7,6 @@ module
 
 public meta import Lean.Elab.PreDefinition.Main
 public import Metalean.Checker.Fast.Acceleration.Base
-public import Metalean.Frontend.Table
 
 public meta section
 

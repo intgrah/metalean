@@ -7,9 +7,6 @@ module
 
 public import Metalean.Typing.Structure.Projection
 
-import Metalean.Syntax.Substitution
-import Metalean.Typing.Substitution
-
 @[expose] public section
 
 namespace Metalean.Inductive.IsStructure

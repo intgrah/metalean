@@ -6,10 +6,8 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Interpret
-public import Metalean.Control.Guard
 public import Metalean.Syntax.Reduction
 
-import Metalean.Meta.IfRfl
 import Metalean.Meta.Judgement
 
 @[expose] public section

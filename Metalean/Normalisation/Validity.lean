@@ -5,12 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Normalisation.Join
 public import Metalean.Normalisation.Reflection
 
-import Metalean.Injectivity.Inversion
 import Metalean.Meta.Judgement
-import Metalean.Typing.Inversion
 
 @[expose] public section
 

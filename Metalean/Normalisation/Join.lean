@@ -6,10 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Stability
-public import Metalean.Typing.Env.Defs
-
-import Metalean.Injectivity.Inversion
-import Metalean.Typing.Inductive
 
 public section
 

@@ -9,9 +9,6 @@ public import Metalean.Injectivity.Case
 public import Metalean.Injectivity.Computation
 public import Metalean.Injectivity.Erased
 
-import Metalean.Syntax.Substitution
-import Metalean.Typing.Env
-
 @[expose] public noncomputable section
 
 namespace Metalean

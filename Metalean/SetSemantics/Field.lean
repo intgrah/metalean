@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.SetSemantics.Denotation
-public import Metalean.Syntax.Inductive.Iota
 
 @[expose] public noncomputable section
 

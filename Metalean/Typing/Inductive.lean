@@ -8,9 +8,6 @@ module
 public import Metalean.Typing.Inductive.Case
 public import Metalean.Typing.Inductive.Iota
 
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Substitution
-
 @[expose] public section
 
 namespace Metalean

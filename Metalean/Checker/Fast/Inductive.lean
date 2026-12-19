@@ -5,13 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Fast.CheckLevel
 public import Metalean.Checker.Fast.FEnv
 public import Metalean.Control.Fin
 public import Metalean.Control.Guard
-public import Metalean.Syntax.Inductive.Iota
-public import Metalean.Syntax.Structure
-public import Metalean.Syntax.Substitution
 
 @[expose] public section
 

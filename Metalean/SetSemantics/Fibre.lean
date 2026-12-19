@@ -6,9 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.SetSemantics.Inductive
-public import Metalean.SetSemantics.Validity
-
-import Metalean.SetTheory.ZFC.Aczel.Universe
 
 public section
 

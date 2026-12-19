@@ -8,13 +8,6 @@ module
 public import Metalean.Typing.Env.Defs
 public import Metalean.Typing.Inductive
 
-import Metalean.Syntax.Eq
-import Metalean.Syntax.Substitution
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Map
-import Metalean.Typing.Substitution
-import Metalean.Typing.Telescope
-
 @[expose] public section
 
 namespace Metalean

@@ -7,10 +7,6 @@ module
 
 public import Metalean.Normalisation.Read
 
-import Metalean.Syntax.Inductive.Iota.Substitution
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Substitution
-
 public section
 
 namespace Metalean.Normalisation

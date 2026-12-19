@@ -5,11 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Weakening
 public import Metalean.Typing.TypeEq
 
 import Metalean.Meta.Typing
-import Metalean.Syntax.Substitution
 
 @[expose] public section
 

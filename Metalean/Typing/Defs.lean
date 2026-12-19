@@ -5,9 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Env
-public import Metalean.Syntax.Inductive.Iota
-public import Metalean.Syntax.Quot
 public import Metalean.Syntax.Structure
 
 import Metalean.Meta.Judgement

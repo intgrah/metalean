@@ -8,8 +8,6 @@ module
 public import Metalean.Checker.Acceleration.LiteralTyping
 public import Metalean.Typing.Telescope
 
-import Metalean.Typing.InstLevel
-
 @[expose] public section
 
 namespace Metalean.Checker.Acceleration

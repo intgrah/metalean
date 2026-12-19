@@ -7,9 +7,6 @@ module
 
 public import Metalean.Normalisation.Inductive.Formation
 
-import Metalean.Injectivity.Inversion
-import Metalean.Typing.Quot
-
 public section
 
 namespace Metalean.Normalisation

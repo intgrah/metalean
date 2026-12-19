@@ -8,7 +8,6 @@ module
 public import Metalean.Typing.Inductive.Basic
 
 import Metalean.Meta.Typing
-import Metalean.Typing.Substitution
 
 @[expose] public section
 

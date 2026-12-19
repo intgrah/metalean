@@ -8,7 +8,6 @@ module
 public import Metalean.SetSemantics.Context
 public import Metalean.SetSemantics.Field
 public import Metalean.SetTheory.ZFC.ClosureFilter
-public import Metalean.Syntax.Inductive.LargeElimination
 public import Metalean.Typing.InstLevel
 
 @[expose] public section

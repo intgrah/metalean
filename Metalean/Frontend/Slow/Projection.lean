@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Control.Guard
 public import Metalean.Frontend.Slow.Whnf
 public import Metalean.Frontend.Table
 public import Metalean.Syntax.Expr.Zeta

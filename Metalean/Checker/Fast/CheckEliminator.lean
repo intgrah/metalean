@@ -9,8 +9,6 @@ public import Metalean.Checker.Fast.Spec
 public import Metalean.Checker.Fast.WF
 
 import Metalean.Meta.Judgement
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Substitution
 
 @[expose] public section
 

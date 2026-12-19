@@ -7,9 +7,7 @@ module
 
 public import Metalean.Normalisation.Inductive.Lifting
 
-import Metalean.Injectivity.Inversion
 import Metalean.Meta.Judgement
-import Metalean.Typing.Inductive
 
 @[expose] public section
 

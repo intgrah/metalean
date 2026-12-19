@@ -7,7 +7,6 @@ module
 
 public import Metalean.Control.Guard
 public import Metalean.Syntax.Reduction
-public import Metalean.Typing.Context
 
 import Metalean.Meta.IfRfl
 

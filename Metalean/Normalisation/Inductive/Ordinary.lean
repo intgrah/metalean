@@ -8,10 +8,6 @@ module
 public import Metalean.Normalisation.Inductive.Block
 public import Metalean.Normalisation.Inductive.Field
 
-import Metalean.Typing.Inductive
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Substitution
-
 public section
 
 namespace Metalean.Normalisation

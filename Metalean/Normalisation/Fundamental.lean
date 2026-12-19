@@ -8,12 +8,8 @@ module
 public import Metalean.Normalisation.Inductive.Prefix
 public import Metalean.Normalisation.Inductive.RecursorValidity
 
-import Metalean.Syntax.Inductive.Iota.Naturality
 import Metalean.Syntax.Structure.Naturality
-import Metalean.Typing.Inductive
 import Metalean.Typing.Map
-import Metalean.Typing.Quot
-import Metalean.Typing.Telescope
 
 public section
 

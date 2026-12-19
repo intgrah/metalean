@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.FieldMap
 public import Metalean.SetSemantics.Run
 public import Metalean.SetSemantics.Small
 public import Metalean.Typing.Inductive

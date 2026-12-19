@@ -9,9 +9,6 @@ public import Metalean.Typing.Inductive.Lifting
 public import Metalean.Typing.Inductive.Motive
 public import Metalean.Typing.Inductive.RecField
 
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Substitution
-
 @[expose] public section
 
 namespace Metalean

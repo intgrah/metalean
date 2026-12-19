@@ -7,7 +7,6 @@ module
 
 public import Metalean.Checker.Fast.Acceleration.Operations
 
-import Metalean.Typing.Context
 import Metalean.Typing.Map
 
 @[expose] public section

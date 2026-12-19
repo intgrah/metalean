@@ -7,9 +7,6 @@ module
 
 public import Metalean.Typing.Telescope
 
-import Metalean.Syntax.Substitution
-import Metalean.Typing.Substitution
-
 @[expose] public section
 
 namespace Metalean

@@ -7,8 +7,6 @@ module
 
 public import Metalean.NormalForm.Syntax
 
-import Metalean.Syntax.Substitution
-
 public section
 
 namespace Metalean.Normalisation

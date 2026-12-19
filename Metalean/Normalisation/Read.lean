@@ -8,13 +8,9 @@ module
 public import Metalean.NormalForm.Denotation
 public import Metalean.NormalForm.Normal
 public import Metalean.Normalisation.World
-public import Metalean.Syntax.Structure.Projection
 public import Metalean.Typing.Structure
 
 import Metalean.Meta.Judgement
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Quot
-import Metalean.Typing.Substitution
 
 @[expose] public section
 

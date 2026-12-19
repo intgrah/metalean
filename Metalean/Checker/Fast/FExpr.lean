@@ -8,7 +8,6 @@ module
 public import Metalean.Checker.Acceleration.Literal
 public import Metalean.Checker.Fast.Level
 public import Metalean.Data.Array
-public import Metalean.Syntax.Env
 public import Metalean.Syntax.Structure.Naturality
 
 meta import Lean.Elab.Term

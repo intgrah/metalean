@@ -7,10 +7,6 @@ module
 
 public import Metalean.Injectivity.Identity
 
-import Metalean.Syntax.Structure.Projection
-import Metalean.Typing.Inductive
-import Metalean.Typing.Structure
-
 @[expose] public section
 
 namespace Metalean

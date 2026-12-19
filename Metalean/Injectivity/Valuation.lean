@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Substitution
-public import Metalean.Typing.Telescope
 
 @[expose] public noncomputable section
 

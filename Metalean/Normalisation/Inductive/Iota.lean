@@ -12,8 +12,6 @@ public import Metalean.Typing.Env.Defs
 import Metalean.SubjectReduction
 import Metalean.Syntax.Structure.Projection
 import Metalean.Typing.Env
-import Metalean.Typing.Inductive
-import Metalean.Typing.Inversion
 
 public section
 

@@ -7,7 +7,6 @@ module
 
 public import Metalean.Checker.Fast.Elimination
 public import Metalean.Checker.Fast.Infer
-public import Metalean.Checker.Fast.WF
 
 @[expose] public section
 

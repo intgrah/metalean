@@ -10,9 +10,6 @@ public import Lean.Meta.Tactic.Simp
 public import Metalean.Checker.Acceleration.Rule
 public import Metalean.Checker.Fast.Acceleration.Check
 
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Telescope
-
 public meta section
 
 /-- FExpr builders unfolded by `fexpr_simp` -/

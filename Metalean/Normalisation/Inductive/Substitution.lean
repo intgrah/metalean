@@ -7,8 +7,6 @@ module
 
 public import Metalean.Normalisation.Inductive.Motive
 
-import Metalean.Typing.Inductive
-
 @[expose] public section
 
 namespace Metalean.Normalisation

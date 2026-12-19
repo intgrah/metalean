@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Typing.Env
-public import Metalean.Typing.Inversion
 
 @[expose] public noncomputable section
 

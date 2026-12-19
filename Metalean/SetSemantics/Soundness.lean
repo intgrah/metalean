@@ -8,9 +8,6 @@ module
 public import Metalean.SetSemantics.Environment
 public import Metalean.SetSemantics.Nested
 public import Metalean.SetSemantics.Structure
-public import Metalean.Typing.InstLevel
-
-import Metalean.SetTheory.ZFC.Aczel.Universe
 
 public section
 

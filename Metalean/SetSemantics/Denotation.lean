@@ -5,14 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Meta.ZF
 public import Metalean.SetSemantics.Telescope
-public import Metalean.SetTheory.ZFC.Aczel.Spine
 public import Metalean.SetTheory.ZFC.Coding
 public import Metalean.SetTheory.ZFC.Erasure
 public import Metalean.SetTheory.ZFC.Quotient
-public import Metalean.SetTheory.ZFC.Universe.Sort
-public import Metalean.Syntax.Env
 public import Metalean.Syntax.Substitution
 
 @[expose] public section

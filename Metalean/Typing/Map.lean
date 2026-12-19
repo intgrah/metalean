@@ -5,10 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Weakening
 public import Metalean.Typing.Defs
 
-import Metalean.Syntax.Inductive.Iota.Naturality
 import Metalean.Syntax.Structure.Naturality
 
 @[expose] public section

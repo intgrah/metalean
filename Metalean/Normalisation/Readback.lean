@@ -8,11 +8,6 @@ module
 public import Metalean.Normalisation.Inductive.Iota
 public import Metalean.Normalisation.Join
 
-import Metalean.Meta.Judgement
-import Metalean.Syntax.Structure.Projection
-import Metalean.Typing.Inversion
-import Metalean.Typing.Structure
-
 public section
 
 namespace Metalean.Normalisation

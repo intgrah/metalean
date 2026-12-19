@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Syntax.Env
-public import Metalean.Syntax.Substitution.Basic
 
 @[expose] public section
 

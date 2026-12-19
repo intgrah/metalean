@@ -7,8 +7,6 @@ module
 
 public import Metalean.Normalisation.Validity
 
-import Metalean.Typing.Inversion
-
 @[expose] public section
 
 namespace Metalean.Normalisation

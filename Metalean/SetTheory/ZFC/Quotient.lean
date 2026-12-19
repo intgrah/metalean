@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Mathlib.Logic.Relation
 public import Metalean.SetTheory.ZFC.Function
 
 @[expose] public section

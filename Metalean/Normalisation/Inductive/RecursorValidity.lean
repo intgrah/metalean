@@ -9,9 +9,6 @@ public import Metalean.Normalisation.Inductive.ChoiceValidity
 public import Metalean.Normalisation.Inductive.Elimination
 public import Metalean.Normalisation.Inductive.Parameters
 
-import Metalean.Typing.Env
-import Metalean.Typing.Inductive
-
 public section
 
 namespace Metalean.Normalisation

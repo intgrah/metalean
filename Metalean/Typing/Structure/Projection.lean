@@ -9,10 +9,6 @@ public import Metalean.Syntax.Structure.Projection
 public import Metalean.Typing.Inductive.Case
 public import Metalean.Typing.Inductive.Iota
 
-import Metalean.Syntax.Substitution
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Substitution
-
 @[expose] public section
 
 namespace Metalean.Inductive.IsStructure

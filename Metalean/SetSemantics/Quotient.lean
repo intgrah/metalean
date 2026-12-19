@@ -5,14 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Meta.ZF
 public import Metalean.SetSemantics.Realization
-public import Metalean.SetSemantics.Telescope
-public import Metalean.SetTheory.ZFC.Aczel
-public import Metalean.SetTheory.ZFC.Erasure
-public import Metalean.SetTheory.ZFC.Quotient
-public import Metalean.SetTheory.ZFC.Universe.Sort
-public import Metalean.Syntax.Quot
 
 public section
 

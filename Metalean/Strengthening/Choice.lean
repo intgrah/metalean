@@ -7,10 +7,6 @@ module
 
 public import Metalean.Strengthening.Basic
 
-import Metalean.Syntax.Substitution
-import Metalean.Typing.Env
-import Metalean.Typing.InstLevel
-
 public section
 
 namespace Metalean

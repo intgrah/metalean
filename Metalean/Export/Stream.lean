@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Export.Parser
+public import Std.Data.HashMap.Basic
 
 @[expose] public section
 

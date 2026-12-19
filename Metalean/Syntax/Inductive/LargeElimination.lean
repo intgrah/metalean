@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Level.Quot.Order
 public import Metalean.Syntax.Inductive.RecField
 
 import Mathlib.Tactic.MkIffOfInductiveProp

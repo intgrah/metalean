@@ -5,6 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Control.Fin
 public import Metalean.Frontend.Translate
 
 @[expose] public section

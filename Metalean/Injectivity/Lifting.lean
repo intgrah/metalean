@@ -8,8 +8,6 @@ module
 public import Metalean.Injectivity.Approximation
 public import Metalean.Injectivity.Input
 
-import Metalean.Typing.Env
-
 @[expose] public noncomputable section
 
 namespace Metalean

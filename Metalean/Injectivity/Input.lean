@@ -8,8 +8,6 @@ module
 public import Metalean.Injectivity.Block
 public import Metalean.Injectivity.Telescope
 
-import Metalean.Typing.Env
-
 @[expose] public noncomputable section
 
 namespace Metalean

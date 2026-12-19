@@ -9,7 +9,6 @@ public import Metalean.Checker.Fast.Acceleration.Generate
 public import Metalean.Checker.Fast.Acceleration.NatFix
 
 import all Init.Data.Nat.Bitwise.Basic
-import Init.Data.Nat.Gcd
 
 @[expose] public section
 

@@ -7,9 +7,6 @@ module
 
 public import Metalean.Normalisation.Readback
 
-import Metalean.Injectivity.Inversion
-import Metalean.Typing.Inversion
-
 public section
 
 namespace Metalean.Normalisation

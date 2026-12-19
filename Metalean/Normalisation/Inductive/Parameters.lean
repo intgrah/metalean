@@ -8,8 +8,6 @@ module
 public import Metalean.Normalisation.Inductive.Substitution
 public import Metalean.Normalisation.ValidEq
 
-import Metalean.Typing.Inductive
-
 public section
 
 namespace Metalean.Normalisation

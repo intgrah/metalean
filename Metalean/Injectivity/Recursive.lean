@@ -6,12 +6,8 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Approximation
-public import Metalean.Injectivity.Recursor
-public import Metalean.Typing.Inductive
 
 import Metalean.Typing.Inductive.Choice
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Substitution
 
 @[expose] public noncomputable section
 

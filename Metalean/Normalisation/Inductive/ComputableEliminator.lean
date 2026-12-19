@@ -9,8 +9,6 @@ public import Metalean.Normalisation.Inductive.Case
 public import Metalean.Normalisation.Inductive.Minor
 public import Metalean.Normalisation.Inductive.Reflection
 
-import Metalean.Typing.Inductive
-
 @[expose] public section
 
 namespace Metalean.Normalisation

@@ -5,8 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Std.Data.HashMap.Basic
-
 @[expose] public section
 
 namespace Metalean.Export

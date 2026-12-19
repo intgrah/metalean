@@ -7,7 +7,6 @@ module
 
 public meta import Lean.Elab.PreDefinition.Main
 public import Metalean.Checker.Fast.Acceleration.Schema
-public import Metalean.Checker.Fast.Operations
 
 @[expose] public section
 

@@ -7,7 +7,6 @@ module
 
 public import Metalean.Typing.Defs
 
-import Metalean.Syntax.Inductive.Iota.Naturality
 import Metalean.Syntax.Structure.Naturality
 
 @[expose] public section

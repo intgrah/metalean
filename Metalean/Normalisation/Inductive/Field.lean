@@ -7,7 +7,6 @@ module
 
 public import Metalean.Normalisation.Validity
 
-import Metalean.Injectivity.Inversion
 import Metalean.Meta.Judgement
 
 @[expose] public section

@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Control.Fin
 public import Metalean.Control.Guard
 public import Metalean.Syntax.Sig
 

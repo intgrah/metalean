@@ -5,10 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Injectivity.Block
 public import Metalean.Injectivity.Input
-
-import Metalean.Typing.Env
 
 @[expose] public noncomputable section
 

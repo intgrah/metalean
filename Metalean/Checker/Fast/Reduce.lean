@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Acceleration.Operations
-public import Metalean.Checker.Fast.CheckLevel
 
 @[expose] public section
 

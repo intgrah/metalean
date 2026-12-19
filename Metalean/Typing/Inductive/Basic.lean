@@ -9,8 +9,6 @@ public import Metalean.Typing.Env.Defs
 public import Metalean.Typing.InstLevel
 public import Metalean.Typing.Telescope
 
-import Metalean.Typing.Substitution
-
 @[expose] public section
 
 namespace Metalean

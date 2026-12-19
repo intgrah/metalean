@@ -7,7 +7,6 @@ module
 
 public import Metalean.Checker.Fast.CheckInductive
 public import Metalean.Checker.Fast.Translate
-public import Metalean.Syntax.Eq
 
 @[expose] public section
 

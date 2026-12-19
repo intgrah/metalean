@@ -7,8 +7,6 @@ module
 
 public import Metalean.SetTheory.ZFC.Universe.Type
 
-import Metalean.Data.Fin
-
 public section
 
 universe u

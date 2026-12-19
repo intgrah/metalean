@@ -6,10 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Choice
-public import Metalean.Injectivity.Inversion
 public import Metalean.SubjectReduction
-public import Metalean.Typing.Env
-public import Metalean.Typing.Inversion
 
 @[expose] public section
 

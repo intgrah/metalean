@@ -9,8 +9,6 @@ public import Metalean.Typing.Inductive.Interpret
 
 import Metalean.Meta.Typing
 import Metalean.Syntax.Inductive.Iota.Substitution
-import Metalean.Syntax.Substitution
-import Metalean.Typing.Substitution
 
 @[expose] public section
 

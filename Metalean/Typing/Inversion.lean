@@ -10,7 +10,6 @@ public import Metalean.Typing.Quot
 
 import Metalean.Meta.Judgement
 import Metalean.Meta.Typing
-import Metalean.Syntax.Substitution
 
 @[expose] public section
 

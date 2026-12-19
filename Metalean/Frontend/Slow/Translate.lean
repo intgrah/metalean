@@ -7,8 +7,6 @@ module
 
 public import Metalean.Frontend.Slow.Elimination
 public import Metalean.Syntax.Inductive.Pre
-public import Metalean.Syntax.Lookup
-public import Metalean.Syntax.Quot
 public import Metalean.Syntax.Structure
 
 @[expose] public section

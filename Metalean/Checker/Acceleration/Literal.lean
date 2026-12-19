@@ -5,8 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Expr
-public import Metalean.Syntax.Lookup
 public import Metalean.Syntax.Substitution
 
 @[expose] public section

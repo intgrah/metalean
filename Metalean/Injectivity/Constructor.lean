@@ -7,9 +7,6 @@ module
 
 public import Metalean.Injectivity.Structure
 
-import Metalean.Typing.Env
-import Metalean.Typing.Structure
-
 @[expose] public noncomputable section
 
 namespace Metalean

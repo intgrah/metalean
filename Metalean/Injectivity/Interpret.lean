@@ -7,8 +7,6 @@ module
 
 public import Metalean.Injectivity.Elimination
 
-import Metalean.Typing.Env
-
 @[expose] public noncomputable section
 
 namespace Metalean

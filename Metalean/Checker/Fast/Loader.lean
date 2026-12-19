@@ -8,7 +8,6 @@ module
 public import Metalean.Checker.Driver
 public import Metalean.Checker.Fast.Acceleration.Verify
 public import Metalean.Checker.Fast.Check
-public import Metalean.Data.Decidable
 
 @[expose] public section
 

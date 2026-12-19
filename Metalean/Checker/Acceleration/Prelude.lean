@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.Literal
-public import Metalean.Syntax.Sig
 
 @[expose] public section
 

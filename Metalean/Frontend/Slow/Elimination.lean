@@ -8,7 +8,6 @@ module
 public import Metalean.Frontend.Elimination
 public import Metalean.Frontend.Slow.Permutation
 public import Metalean.Syntax.Inductive.Iota
-public import Metalean.Syntax.Lookup
 
 @[expose] public section
 

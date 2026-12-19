@@ -8,10 +8,6 @@ module
 public import Metalean.Normalisation.Inductive.Ordinary
 public import Metalean.Normalisation.Inductive.Positive
 
-import Metalean.Injectivity.Inversion
-import Metalean.Typing.Inductive
-import Metalean.Typing.Substitution
-
 public section
 
 namespace Metalean.Normalisation

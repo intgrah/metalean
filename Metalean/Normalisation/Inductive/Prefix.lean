@@ -7,8 +7,6 @@ module
 
 public import Metalean.Normalisation.Inductive.Block
 
-import Metalean.Typing.InstLevel
-
 @[expose] public section
 
 namespace Metalean.Normalisation

@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Batteries.Data.Fin.Coding
 public import Mathlib.Data.Fintype.Basic
 public import Metalean.Data.Fin
 

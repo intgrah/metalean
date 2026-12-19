@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Syntax.Substitution
-public import Metalean.Syntax.Weakening
 public import Metalean.Typing.Defs
 
 import Metalean.Syntax.Structure.Projection

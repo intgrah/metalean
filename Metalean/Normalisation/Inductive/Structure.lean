@@ -8,11 +8,6 @@ module
 public import Metalean.Normalisation.Inductive.Args
 public import Metalean.Normalisation.Inductive.Transfer
 
-import Metalean.Injectivity.Inversion
-import Metalean.Syntax.Structure.Projection
-import Metalean.Typing.Inductive
-import Metalean.Typing.Structure
-
 public section
 
 namespace Metalean.Normalisation

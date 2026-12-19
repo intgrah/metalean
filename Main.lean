@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 import Cli
-import Metalean.Checker.Driver
 import Metalean.Checker.Fast.Loader
 import Metalean.Frontend.Slow.Loader
 

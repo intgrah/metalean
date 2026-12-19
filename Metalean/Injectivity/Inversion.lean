@@ -5,12 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Typing.Context
 public import Metalean.Typing.Env
-public import Metalean.Typing.Env.Defs
 
 import Metalean.Injectivity.Identity
-import Metalean.Typing.Inversion
 
 @[expose] public section
 

@@ -9,8 +9,6 @@ public import Metalean.SetSemantics.Block
 public import Metalean.SetSemantics.Interpretation
 public import Metalean.SetSemantics.Lifting
 
-import Metalean.Syntax.Structure.Projection
-
 public section
 
 universe u

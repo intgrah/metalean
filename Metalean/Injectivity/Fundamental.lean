@@ -9,7 +9,6 @@ public import Metalean.Injectivity.Constructor
 public import Metalean.Injectivity.Eta
 public import Metalean.Injectivity.Iota
 
-import Metalean.Syntax.Inductive.Iota.Naturality
 import Metalean.Syntax.Structure.Naturality
 import Metalean.Typing.Map
 

@@ -6,10 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Record
-public import Metalean.Injectivity.Structure
 
-import Metalean.Syntax.Inductive.Iota.Substitution
-import Metalean.Syntax.Structure.Projection
 import Metalean.Typing.Structure
 
 @[expose] public noncomputable section

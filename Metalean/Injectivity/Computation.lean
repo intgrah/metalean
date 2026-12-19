@@ -7,9 +7,6 @@ module
 
 public import Metalean.Injectivity.Abstraction
 
-import Metalean.Syntax.Substitution
-import Metalean.Typing.Env
-
 @[expose] public noncomputable section
 
 namespace Metalean
