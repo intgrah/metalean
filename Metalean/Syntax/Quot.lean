@@ -49,15 +49,15 @@ info: Quot.ind.{u} {α : Sort u} {r : α → α → Prop} {β : Quot r → Prop}
 #check Quot.ind
 
 /-- `Quot α r → Prop` -/
-abbrev motiveType (η : Head ζ .quot) (l : Level ℓ) (α r : Expr ζ ℓ n) : Expr ζ ℓ n :=
+abbrev motiveType (η : Head ζ .init_quot) (l : Level ℓ) (α r : Expr ζ ℓ n) : Expr ζ ℓ n :=
   .forallE (.quot η l α r) .prop
 
 /-- `Quot.mk α r a` -/
-abbrev minorQuotMk (η : Head ζ .quot) (l : Level ℓ) (α r : Expr ζ ℓ n) : Expr ζ ℓ (n + 1) :=
+abbrev minorQuotMk (η : Head ζ .init_quot) (l : Level ℓ) (α r : Expr ζ ℓ n) : Expr ζ ℓ (n + 1) :=
   .quotMk η l α.wk r.wk (.var (Fin.last n))
 
 /-- `∀ a : α, β (Quot.mk α r a)` -/
-abbrev minorType (η : Head ζ .quot) (l : Level ℓ)
+abbrev minorType (η : Head ζ .init_quot) (l : Level ℓ)
     (α r β : Expr ζ ℓ n) : Expr ζ ℓ n :=
   .forallE α (.app β.wk (minorQuotMk η l α r))
 

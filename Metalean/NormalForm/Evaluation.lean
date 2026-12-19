@@ -237,7 +237,7 @@ judgement Neutral (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ h ⇓ h' : Quot.compatType (E.get η).eqHead v α r β f
   E[Γ] ⊢ a ⇓ₙₑ a' : A
   E[Γ] ⊢ A ≡ .quot η u α r typ
-  ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+  ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .init_quot}
     {u v α r β f h a α' r' β' f' h' a' A}
   E[Γ] ⊢ .quotLift η u v α r β f h a ⇓ₙₑ .quotLift η u v α' r' β' f' h' a' : β
 

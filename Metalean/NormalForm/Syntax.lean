@@ -41,10 +41,10 @@ inductive Form (E : Env ζ) (ℓ : Nat) : (n : Nat) → Kind → Type where
     (fs : Fin (ι.ctors s c).nfields → Form E ℓ n .normal)
     (rs : Fin (ι.ctors s c).nrecFields → Form E ℓ n .normal) :
     Form E ℓ n .normal
-  | quot {n} (η : Head ζ .quot) (u : Level ℓ)
+  | quot {n} (η : Head ζ .init_quot) (u : Level ℓ)
     (α r : Form E ℓ n .normal) :
     Form E ℓ n .normal
-  | quotMk {n} (η : Head ζ .quot) (u : Level ℓ)
+  | quotMk {n} (η : Head ζ .init_quot) (u : Level ℓ)
     (α r a : Form E ℓ n .normal) :
     Form E ℓ n .normal
   | ne {n} : Form E ℓ n .neutral → Form E ℓ n .normal
@@ -64,7 +64,7 @@ inductive Form (E : Env ζ) (ℓ : Nat) : (n : Nat) → Kind → Type where
     (is : Fin (ι.nindices s) → Form E ℓ n .normal)
     (a : Form E ℓ n .normal) :
     Form E ℓ n .neutral
-  | quotLift {n} (η : Head ζ .quot) (u v : Level ℓ)
+  | quotLift {n} (η : Head ζ .init_quot) (u v : Level ℓ)
     (α r β f h : Form E ℓ n .normal) (a : Form E ℓ n .neutral) :
     Form E ℓ n .neutral
 deriving DecidableEq

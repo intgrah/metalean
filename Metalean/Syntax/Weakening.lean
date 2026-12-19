@@ -109,7 +109,7 @@ theorem wkFrom_subst (σ : Subst ζ ℓ (m + 1) n) (e : Expr ζ ℓ m) :
         (fun i => (as i).rename ((Ren.wkFrom cutPos).liftN _))
         fun i => (is i).wkFrom cutPos := rfl
 
-@[simp] theorem wkFrom_quot (η : Head ζ .quot) (l : Level ℓ)
+@[simp] theorem wkFrom_quot (η : Head ζ .init_quot) (l : Level ℓ)
     (α r : Expr ζ ℓ n) :
     (Expr.quot η l α r).wkFrom cutPos =
       .quot η l (α.wkFrom cutPos) (r.wkFrom cutPos) := rfl

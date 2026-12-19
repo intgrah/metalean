@@ -63,7 +63,7 @@ theorem ctorType {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ n ι}
 
 end EntryWF
 
-theorem EnvWF.eqBlock (η : Head ζ .quot) :
+theorem EnvWF.eqBlock (η : Head ζ .init_quot) :
     EnvWF E →
     (E.get (E.get η).eqHead).block = Eq.block := by
   intro hE

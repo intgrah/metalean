@@ -12,7 +12,7 @@ public section
 namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {η : Head ζ .quot} {u v : Level ℓ} {α r β f p a b : Expr ζ ℓ n}
+  {η : Head ζ .init_quot} {u v : Level ℓ} {α r β f p a b : Expr ζ ℓ n}
   {α' r' : Form E ℓ n .normal}
 
 variable (hE : EnvWF E)

@@ -85,8 +85,8 @@ theorem FExpr.Denotes.compatType {eqPos : Nat} {ηeq : Head ζ (.inductive Eq.si
     denote [FExpr.Denotes.eqApp hη hl, hr.wkNOpen 2, hβ.wkNOpen 3, hf.wkNOpen 3,
       Nat.zero_lt_succ, Nat.succ_lt_succ]
 
-theorem FExpr.Denotes.quotMotiveType {pos : Nat} {η : Head ζ .quot}
-    (hη : ζ.lookup pos = some ⟨.quot, η⟩) {l : FLevel} {l' : RawLevel ℓ} {α r : FExpr}
+theorem FExpr.Denotes.quotMotiveType {pos : Nat} {η : Head ζ .init_quot}
+    (hη : ζ.lookup pos = some ⟨.init_quot, η⟩) {l : FLevel} {l' : RawLevel ℓ} {α r : FExpr}
     {α' r' : Expr ζ ℓ n} :
     FLevel.Denotes l l' →
     FExpr.Denotes E 0 α α' →
@@ -94,8 +94,8 @@ theorem FExpr.Denotes.quotMotiveType {pos : Nat} {η : Head ζ .quot}
     FExpr.Denotes E 0 (FExpr.quotMotiveType pos l α r) (Quot.motiveType η ⟦l'⟧ α' r') :=
   fun hl hα hr => .forallE (.quot hη hl hα hr) (.sort .zero)
 
-theorem FExpr.Denotes.quotMinorType {pos : Nat} {η : Head ζ .quot}
-    (hη : ζ.lookup pos = some ⟨.quot, η⟩) {l : FLevel} {l' : RawLevel ℓ} {α r β : FExpr}
+theorem FExpr.Denotes.quotMinorType {pos : Nat} {η : Head ζ .init_quot}
+    (hη : ζ.lookup pos = some ⟨.init_quot, η⟩) {l : FLevel} {l' : RawLevel ℓ} {α r β : FExpr}
     {α' r' β' : Expr ζ ℓ n} :
     FLevel.Denotes l l' →
     FExpr.Denotes E 0 α α' →

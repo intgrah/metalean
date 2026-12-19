@@ -22,8 +22,8 @@ inductive Frame (ζ : Sigs) (ℓ n : Nat) where
   | proj (idx : Nat)
   | recr {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n)
-  | quotLift (η : Head ζ .quot) (l₁ l₂ : Level ℓ) (α r β f h : Expr ζ ℓ n)
-  | quotInd (η : Head ζ .quot) (l : Level ℓ) (α r β f : Expr ζ ℓ n)
+  | quotLift (η : Head ζ .init_quot) (l₁ l₂ : Level ℓ) (α r β f h : Expr ζ ℓ n)
+  | quotInd (η : Head ζ .init_quot) (l : Level ℓ) (α r β f : Expr ζ ℓ n)
 
 def Frame.plug {ℓ n : Nat} (e : Expr ζ ℓ n) : Frame ζ ℓ n → Expr ζ ℓ n
   | .app a => .app e a
@@ -67,11 +67,11 @@ judgement WHRed (E : Env ζ) {ℓ : Nat} :
   E ⊢ F.apply s is (.ctor F.args.head s c ls ps as fds recFds) ⤳
     F.iotaRhs E s c fds recFds
 
-  ──────────────────── quotIota {n : Nat} {η : Head ζ .quot}
+  ──────────────────── quotIota {n : Nat} {η : Head ζ .init_quot}
     {l₁ l₁' l₂ : Level ℓ} {α α' r r' β f h a : Expr ζ ℓ n}
   E ⊢ .quotLift η l₁ l₂ α r β f h (.quotMk η l₁' α' r' a) ⤳ f.app a
 
-  ──────────────────── quotIndIota {n : Nat} {η : Head ζ .quot}
+  ──────────────────── quotIndIota {n : Nat} {η : Head ζ .init_quot}
     {l l' : Level ℓ} {α α' r r' β f a : Expr ζ ℓ n}
   E ⊢ .quotInd η l α r β f (.quotMk η l' α' r' a) ⤳ f.app a
 

@@ -20,7 +20,7 @@ inductive Layer.Spine (ζ : Sigs) (ℓ n : Nat) where
   | const {k : Nat} {kind : ConstKind} (η : Head ζ (.const kind k)) (ls : Fin k → Level ℓ)
   | app (f : Layer.Spine ζ ℓ n) (a : Expr ζ ℓ n)
   | proj (idx : Nat) (a : Layer.Spine ζ ℓ n)
-  | quotLift (η : Head ζ .quot) (u v : Level ℓ) (α r β f h : Expr ζ ℓ n) (a : Layer.Spine ζ ℓ n)
+  | quotLift (η : Head ζ .init_quot) (u v : Level ℓ) (α r β f h : Expr ζ ℓ n) (a : Layer.Spine ζ ℓ n)
   | recr {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n) (a : Expr ζ ℓ n)
 
@@ -41,7 +41,7 @@ inductive Layer (ζ : Sigs) (ℓ n : Nat) (X : Type) [OmegaCompletePartialOrder 
     (fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n) (gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n)
     (xs : Fin (ι.ctors s c).nfields → X) (ys : Fin (ι.ctors s c).nrecFields → X)
   | record (major fields : X)
-  | quot (η : Head ζ .quot) (u : Level ℓ) (α r : Expr ζ ℓ n)
+  | quot (η : Head ζ .init_quot) (u : Level ℓ) (α r : Expr ζ ℓ n)
   | quotMk (t : Expr ζ ℓ n) (x : X)
 
 namespace Layer

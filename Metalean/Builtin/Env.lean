@@ -181,7 +181,7 @@ end Nonempty
 
 namespace ClassicalEnv
 
-variable {ηeq : Head ζ (.inductive Eq.sig)} {ηquot : Head ζ .quot}
+variable {ηeq : Head ζ (.inductive Eq.sig)} {ηquot : Head ζ .init_quot}
   {ηiff : Head ζ (.inductive Iff.sig)} {η : Head ζ (.inductive Nonempty.sig)}
 
 recall Quot.sound : ∀ {α : Sort u} {r : α → α → Prop} {a b : α},
@@ -221,7 +221,7 @@ abbrev sigs₁ : Sigs := Sigs.nil.snoc (.inductive Eq.sig)
 abbrev env₁ : Env sigs₁ := Env.nil.snoc (.inductive Eq.block)
 theorem wf₁ : EnvWF env₁ := .snoc .nil (.inductive (Eq.wf _))
 
-abbrev sigs₂ : Sigs := sigs₁.snoc .quot
+abbrev sigs₂ : Sigs := sigs₁.snoc .init_quot
 abbrev env₂ : Env sigs₂ := env₁.snoc (.quot .here)
 theorem wf₂ : EnvWF env₂ := .snoc wf₁ (.quot (Eq.block_map _))
 

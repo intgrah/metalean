@@ -238,13 +238,13 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
 
   E[Γ] ⊢ α₁ ≡ α₂ : .sort l
   E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
-  ──────────────────── quotDF {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot} {l α₁ α₂ r₁ r₂}
+  ──────────────────── quotDF {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .init_quot} {l α₁ α₂ r₁ r₂}
   E[Γ] ⊢ .quot η l α₁ r₁ ≡ .quot η l α₂ r₂ : .sort (.max .one l)
 
   E[Γ] ⊢ α₁ ≡ α₂ : .sort l
   E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
   E[Γ] ⊢ a₁ ≡ a₂ : α₁
-  ──────────────────── quotMkDF {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+  ──────────────────── quotMkDF {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .init_quot}
     {l α₁ α₂ r₁ r₂ a₁ a₂}
   E[Γ] ⊢ .quotMk η l α₁ r₁ a₁ ≡ .quotMk η l α₂ r₂ a₂ : .quot η l α₁ r₁
 
@@ -254,7 +254,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ f₁ ≡ f₂ : .forallE α₁ β₁.wk
   E[Γ] ⊢ h₁ ≡ h₂ : Quot.compatType (E.get η).eqHead l₂ α₁ r₁ β₁ f₁
   E[Γ] ⊢ a₁ ≡ a₂ : .quot η l₁ α₁ r₁
-  ──────────────────── quotLiftDF {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+  ──────────────────── quotLiftDF {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .init_quot}
     {l₁ l₂ α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ a₁ a₂}
   E[Γ] ⊢ .quotLift η l₁ l₂ α₁ r₁ β₁ f₁ h₁ a₁ ≡
     .quotLift η l₁ l₂ α₂ r₂ β₂ f₂ h₂ a₂ : β₁
@@ -265,7 +265,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ f₁ ≡ f₂ : Quot.minorType η l α₁ r₁ β₁
   E[Γ] ⊢ a₁ ≡ a₂ : .quot η l α₁ r₁
   E[Γ] ⊢ .app β₁ a₁ ≡ .app β₂ a₂ : .prop
-  ──────────────────── quotIndDF {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+  ──────────────────── quotIndDF {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .init_quot}
     {l α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ a₁ a₂}
   E[Γ] ⊢ .quotInd η l α₁ r₁ β₁ f₁ a₁ ≡ .quotInd η l α₂ r₂ β₂ f₂ a₂ : .app β₁ a₁
 
@@ -277,7 +277,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ a : α
   E[Γ] ⊢ .quotLift η l₁ l₂ α r β f h (.quotMk η l₁ α r a) : β
   E[Γ] ⊢ .app f a : β
-  ──────────────────── quotIota {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+  ──────────────────── quotIota {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .init_quot}
     {l₁ l₂ α r β f h a}
   E[Γ] ⊢ .quotLift η l₁ l₂ α r β f h (.quotMk η l₁ α r a) ≡ .app f a : β
 

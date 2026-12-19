@@ -24,7 +24,7 @@ theorem relType_congr :
   intro hα
   typing
 
-variable {η : Head ζ .quot} {l : Level ℓ} {α r β f : Expr ζ ℓ n}
+variable {η : Head ζ .init_quot} {l : Level ℓ} {α r β f : Expr ζ ℓ n}
 
 theorem minorType_congr {α' r' β' : Expr ζ ℓ n} :
     E[Γ] ⊢ α ≡ α' : .sort l →

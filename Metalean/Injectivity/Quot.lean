@@ -15,7 +15,7 @@ open OmegaCompletePartialOrder
 
 variable {ζ : Sigs} {ℓ n : Nat} {X : Type} [OmegaCompletePartialOrder X]
 
-def liftSpine (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .quot) (u v : Level ℓ)
+def liftSpine (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .init_quot) (u v : Level ℓ)
     (α r β f h : Expr ζ ℓ n) : Layer.Spine ζ ℓ n → Layer.Spine ζ ℓ n :=
   Layer.Spine.quotLift η u v (name E Γ (.sort u) α) (name E Γ (Quot.relType α) r)
     (name E Γ (.sort v) β) (name E Γ (.forallE α β.wk) f)

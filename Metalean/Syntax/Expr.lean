@@ -83,16 +83,16 @@ inductive Expr (ζ : Sigs) (ℓ : Nat) : (n : Nat) → Type
       (is : Fin (ι.nindices s) → Expr ζ ℓ n)
       (maj : Expr ζ ℓ n) : Expr ζ ℓ n
   /-- Quotient type former -/
-  | quot {n : Nat} (η : Head ζ .quot) (l : Level ℓ)
+  | quot {n : Nat} (η : Head ζ .init_quot) (l : Level ℓ)
       (α r : Expr ζ ℓ n) : Expr ζ ℓ n
   /-- Quotient type constructor -/
-  | quotMk {n : Nat} (η : Head ζ .quot) (l : Level ℓ)
+  | quotMk {n : Nat} (η : Head ζ .init_quot) (l : Level ℓ)
       (α r a : Expr ζ ℓ n) : Expr ζ ℓ n
   /-- Quotient type lift -/
-  | quotLift {n : Nat} (η : Head ζ .quot) (l₁ l₂ : Level ℓ)
+  | quotLift {n : Nat} (η : Head ζ .init_quot) (l₁ l₂ : Level ℓ)
       (α r β f h a : Expr ζ ℓ n) : Expr ζ ℓ n
   /-- Quotient type induction -/
-  | quotInd {n : Nat} (η : Head ζ .quot) (l : Level ℓ)
+  | quotInd {n : Nat} (η : Head ζ .init_quot) (l : Level ℓ)
       (α r β f a : Expr ζ ℓ n) : Expr ζ ℓ n
   /-- Function type eliminator -/
   | app {n : Nat} (e₁ e₂ : Expr ζ ℓ n) : Expr ζ ℓ n
@@ -452,21 +452,21 @@ instance : InstLevel (Param ℓ → Level ℓ') (Expr ζ ℓ n) (Expr ζ ℓ' n)
         (fun i => (preds i){ls}) (fun i => (sections i){ls}) (b.instL ls) is{ls} maj{ls} := rfl
 
 @[simp] theorem inst_quot (ls : Param ℓ → Level ℓ')
-    (η : Head ζ .quot) (l : Level ℓ) (α r : Expr ζ ℓ n) :
+    (η : Head ζ .init_quot) (l : Level ℓ) (α r : Expr ζ ℓ n) :
     (quot η l α r){ls} = .quot η l{ls} α{ls} r{ls} := rfl
 
 @[simp] theorem inst_quotMk (ls : Param ℓ → Level ℓ')
-    (η : Head ζ .quot) (l : Level ℓ) (α r a : Expr ζ ℓ n) :
+    (η : Head ζ .init_quot) (l : Level ℓ) (α r a : Expr ζ ℓ n) :
     (quotMk η l α r a){ls} = .quotMk η l{ls} α{ls} r{ls} a{ls} := rfl
 
 @[simp] theorem inst_quotLift (ls : Param ℓ → Level ℓ')
-    (η : Head ζ .quot) (l₁ l₂ : Level ℓ)
+    (η : Head ζ .init_quot) (l₁ l₂ : Level ℓ)
     (α r β f h a : Expr ζ ℓ n) :
     (quotLift η l₁ l₂ α r β f h a){ls} =
       .quotLift η l₁{ls} l₂{ls} α{ls} r{ls} β{ls} f{ls} h{ls} a{ls} := rfl
 
 @[simp] theorem inst_quotInd (ls : Param ℓ → Level ℓ')
-    (η : Head ζ .quot) (l : Level ℓ)
+    (η : Head ζ .init_quot) (l : Level ℓ)
     (α r β f a : Expr ζ ℓ n) :
     (quotInd η l α r β f a){ls} =
       .quotInd η l{ls} α{ls} r{ls} β{ls} f{ls} a{ls} := rfl

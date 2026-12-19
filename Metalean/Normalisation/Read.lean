@@ -144,7 +144,7 @@ end
 section
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {η : Head ζ .quot} {u v : Level ℓ} {α r β f p a : Expr ζ ℓ n}
+  {η : Head ζ .init_quot} {u v : Level ℓ} {α r β f p a : Expr ζ ℓ n}
   {α' r' β' f' p' x : Form E ℓ n .normal} {y : Form E ℓ n .neutral}
 
 theorem Read.quot (hα : Read Γ α (.sort u) α') (hr : Read Γ r (Quot.relType α) r') :

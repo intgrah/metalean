@@ -94,7 +94,7 @@ judgement NeutralTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Candidates ζ ℓ n 
   ──────────────────── intro {a b A} {z : Form E ℓ n .neutral}
   NeutralTerms E Γ a
 
-judgement QuotTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .quot)
+judgement QuotTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .init_quot)
     (u : Level ℓ) (α r : Form E ℓ n .normal) (P : Candidates ζ ℓ n) : Candidates ζ ℓ n where
 
   NeutralTerms E Γ a

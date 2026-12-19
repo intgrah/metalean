@@ -129,7 +129,7 @@ inductive Sig where
   | inductive (ι : IndSig)
   /-- No information carried here because we already know what
   the quotient constants look like and thus how to index into them -/
-  | quot
+  | init_quot
 deriving DecidableEq
 
 /-- Snoc list of signature shapes -/

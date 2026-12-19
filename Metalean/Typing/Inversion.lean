@@ -120,14 +120,14 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ t ≡ .sort (.max .one l) typ
   E[Γ] ⊢ α : .sort l
   E[Γ] ⊢ r : Quot.relType α
-  ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot} {l α r t}
+  ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .init_quot} {l α r t}
   E[Γ] ⊢ᵍ .quot η l α r : t
 
   E[Γ] ⊢ t ≡ .quot η l α₁ r₁ typ
   E[Γ] ⊢ α₁ ≡ α₂ : .sort l
   E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
   E[Γ] ⊢ a₁ ≡ a₂ : α₁
-  ──────────────────── quotMk {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+  ──────────────────── quotMk {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .init_quot}
     {l α₁ α₂ r₁ r₂ a₁ a₂ t}
   E[Γ] ⊢ᵍ .quotMk η l α₂ r₂ a₂ : t
 
@@ -138,7 +138,7 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ f₁ ≡ f₂ : .forallE α₁ β₁.wk
   E[Γ] ⊢ h₁ ≡ h₂ : Quot.compatType (E.get η).eqHead l₂ α₁ r₁ β₁ f₁
   E[Γ] ⊢ a₁ ≡ a₂ : .quot η l₁ α₁ r₁
-  ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+  ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .init_quot}
     {l₁ l₂ α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ a₁ a₂ t}
   E[Γ] ⊢ᵍ .quotLift η l₁ l₂ α₂ r₂ β₂ f₂ h₂ a₂ : t
 
@@ -149,7 +149,7 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ f₁ ≡ f₂ : Quot.minorType η l α₁ r₁ β₁
   E[Γ] ⊢ a₁ ≡ a₂ : .quot η l α₁ r₁
   E[Γ] ⊢ .app β₁ a₁ ≡ .app β₂ a₂ : .prop
-  ──────────────────── quotInd {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .quot}
+  ──────────────────── quotInd {n} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ .init_quot}
     {l α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ a₁ a₂ t}
   E[Γ] ⊢ᵍ .quotInd η l α₂ r₂ β₂ f₂ a₂ : t
 
@@ -266,7 +266,7 @@ theorem generation :
   fun h => (h.generation_pair (IsType.typeEq h.regular)).1
 
 variable {t₁ α r β f a f₂ a₂ : Expr ζ ℓ n}
-  {e' t' : Expr ζ ℓ (n + 1)} {η : Head ζ .quot} {l l₁ l₂ u : Level ℓ}
+  {e' t' : Expr ζ ℓ (n + 1)} {η : Head ζ .init_quot} {l l₁ l₂ u : Level ℓ}
 
 theorem var_inv {v : Var n} :
     E[Γ] ⊢ .var v : t →
@@ -426,7 +426,7 @@ theorem lam_inv :
 
 section QuotTyped
 
-variable {t : Expr ζ ℓ n} {η : Head ζ .quot} {l l₁ l₂ : Level ℓ} {α r β f h a : Expr ζ ℓ n}
+variable {t : Expr ζ ℓ n} {η : Head ζ .init_quot} {l l₁ l₂ : Level ℓ} {α r β f h a : Expr ζ ℓ n}
 
 theorem quotMk_typed :
     E[Γ] ⊢ .quotMk η l α r a : t →

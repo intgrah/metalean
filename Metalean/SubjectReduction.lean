@@ -47,7 +47,7 @@ theorem WHRed.delta_defeq {nlevels : Nat} {η : Head ζ (.const .def nlevels)}
   have ⟨u, htype⟩ := (hE.entryWF η).constType (Γ := Γ) ls
   exact hty.const_inv.symm.conv (.delta htype ((hE.entryWF η).defValue ls))
 
-private theorem Defeq.quotMk_conv {η : Head ζ .quot} {l lq : Level ℓ}
+private theorem Defeq.quotMk_conv {η : Head ζ .init_quot} {l lq : Level ℓ}
     {α αq r rq a : Expr ζ ℓ n} :
     EnvWF E →
     E[Γ] ⊢ ok →
@@ -61,7 +61,7 @@ private theorem Defeq.quotMk_conv {η : Head ζ .quot} {l lq : Level ℓ}
   exact ⟨ha', (Defeq.quotMkDF hα hr ha').symm⟩
 
 theorem WHRed.quotIota_defeq
-    {η : Head ζ .quot} {l₁ lq l₂ : Level ℓ}
+    {η : Head ζ .init_quot} {l₁ lq l₂ : Level ℓ}
     {α αq r rq β f h a : Expr ζ ℓ n} :
     EnvWF E →
     E[Γ] ⊢ ok →
@@ -76,7 +76,7 @@ theorem WHRed.quotIota_defeq
   have hiota := Defeq.quotIota hα.left hr.left hβ.left hf.left hh.left ha hredex.right happ.left
   exact ht.symm.conv (hleft.symm.trans (hredex.trans (hiota.trans happ)))
 
-theorem WHRed.quotIndIota_defeq {η : Head ζ .quot}
+theorem WHRed.quotIndIota_defeq {η : Head ζ .init_quot}
     {l lq : Level ℓ} {α αq r rq β f a : Expr ζ ℓ n} :
     EnvWF E →
     E[Γ] ⊢ ok →

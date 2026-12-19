@@ -165,7 +165,7 @@ theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
 
 end
 
-variable {η : Head ζ .quot} {l l₁ l₂ : Level ℓ}
+variable {η : Head ζ .init_quot} {l l₁ l₂ : Level ℓ}
   {α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ a₁ a₂ : Expr ζ ℓ n}
 
 theorem quot :

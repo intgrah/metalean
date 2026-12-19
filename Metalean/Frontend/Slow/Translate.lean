@@ -41,7 +41,7 @@ def saturate (arity : Nat) (args : List (Expr ζ ℓ n))
     let Γ ← tele ()
     pure (Γ.lam (← node Expr.var)).wkClosed
 
-def translateQuot (η : Head ζ .quot) (eqHead : Head ζ (.inductive Eq.sig))
+def translateQuot (η : Head ζ .init_quot) (eqHead : Head ζ (.inductive Eq.sig))
     (args : List (Expr ζ ℓ n)) (us : List (Level ℓ)) :
     Export.QuotKind → Option (Expr ζ ℓ n)
   | .type => do
@@ -82,7 +82,7 @@ partial def translateBinding {n : Nat}
     let ls ← translateLevels lps nlevels us
     pure ((Expr.const η ls).appList args)
   | .quot pos kind => do
-    let some ⟨.quot, η⟩ := ζ.lookup pos | none
+    let some ⟨.init_quot, η⟩ := ζ.lookup pos | none
     let us ← us.mapM (translateLevel lps)
     translateQuot η (E.get η).eqHead args us kind
   | .ind pos s B => do

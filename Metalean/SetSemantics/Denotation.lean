@@ -100,12 +100,12 @@ noncomputable def IndSig.Interp.block {ι : IndSig} (J : ι.Interp) (ps : Slots 
 abbrev Sig.levels : Sig → Nat
   | .const _ n => n
   | .inductive ι => ι.nlevels
-  | .quot => 0
+  | .init_quot => 0
 
 abbrev Sig.Value : Sig → Type (u + 1)
   | .const _ _ => ZFSet.{u}
   | .inductive ι => ι.Interp.{u}
-  | .quot => PUnit
+  | .init_quot => PUnit
 
 structure SemEnv (ζ : Sigs) (ℓ : Nat) where
   get {sig : Sig} (η : Head ζ sig) (ls : Fin sig.levels → Level ℓ) : sig.Value.{u}

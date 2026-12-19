@@ -86,7 +86,7 @@ theorem denote_compatType {n : Nat} (γ : Slots n) (eqHead : Head ζ (.inductive
 
 namespace SemDefeq
 
-variable {n : Nat} {γ : Slots n} {η : Head ζ .quot}
+variable {n : Nat} {γ : Slots n} {η : Head ζ .init_quot}
   {α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ a₁ a₂ : Expr ζ 0 n}
   {l l₁ l₂ : Level 0}
 

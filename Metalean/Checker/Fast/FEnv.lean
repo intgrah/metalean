@@ -92,7 +92,7 @@ def FEntry.sig : FEntry → Sig
   | .opaque nlevels _ => .const .opaque nlevels
   | .def nlevels _ _ => .const .def nlevels
   | .inductive ι _ => .inductive ι
-  | .init_quot _ => .quot
+  | .init_quot _ => .init_quot
 
 def FEntry.constType? : FEntry → Option (Nat × FExpr)
   | .axiom nlevels ft | .opaque nlevels ft | .def nlevels ft _ => some (nlevels, ft)
@@ -357,13 +357,13 @@ theorem FEnv.Denotes.constType {F : FEnv} {E : Env ζ} {pos : Nat} {fe : FEntry}
 theorem FEnv.Denotes.quot {F : FEnv} {E : Env ζ} {pos eqPos : Nat}
     (hfe : F[pos]? = some (.init_quot eqPos)) :
     FEnv.Denotes F E →
-    ∃ η : Head ζ .quot, ζ.lookup pos = some ⟨.quot, η⟩ ∧
+    ∃ η : Head ζ .init_quot, ζ.lookup pos = some ⟨.init_quot, η⟩ ∧
       ζ.lookup eqPos = some ⟨.inductive Eq.sig, (E.get η).eqHead⟩ := by
   intro hE
   have ⟨η, hη, hden⟩ := hE.get hfe
   generalize hentry : E.get η = entry at hden
   have .quot hηeq := hden
-  have hentry' : E.get (sig := .quot) η = .quot _ := hentry
+  have hentry' : E.get (sig := .init_quot) η = .quot _ := hentry
   exact ⟨η, hη, by rw [hentry']; exact hηeq⟩
 
 section

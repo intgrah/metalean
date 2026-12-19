@@ -120,7 +120,7 @@ private theorem eq_refl {η : Head ζ (.inductive Eq.sig)}
 
 section
 
-variable {ηeq : Head ζ (.inductive Eq.sig)} {ηquot : Head ζ .quot}
+variable {ηeq : Head ζ (.inductive Eq.sig)} {ηquot : Head ζ .init_quot}
 
 theorem quotSound_valid (m : Env.Model.{u} E) (heq : (E.get ηeq).block = Eq.block)
     (ls : Fin 1 → Level 0) :

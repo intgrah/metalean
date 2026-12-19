@@ -39,7 +39,7 @@ def projStep {n : Nat} (idx : Nat) :
     | none => none
   | _ => none
 
-def quotIotaStep {n : Nat} (η : Head ζ .quot) (l₁ l₂ : Level ℓ)
+def quotIotaStep {n : Nat} (η : Head ζ .init_quot) (l₁ l₂ : Level ℓ)
     (α r β f h : Expr ζ ℓ n) : (a : Expr ζ ℓ n) →
     Option {e : Expr ζ ℓ n // E ⊢ .quotLift η l₁ l₂ α r β f h a ⤳ e}
   | .quotMk η' _ _ _ _ => do

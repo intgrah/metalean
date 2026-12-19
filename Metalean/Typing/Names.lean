@@ -193,17 +193,17 @@ theorem indName_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X₁ X₂ : Expr ζ ℓ
         | ind i ih =>
           exact of_name_eq (Inductive.indexType_congrLt hB i hp hi₁ ih) (hi₁ i) (hi₂ i) (congrFun ei i)
 
-def quotName (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .quot) (u : Level ℓ)
+def quotName (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .init_quot) (u : Level ℓ)
     (α r : Expr ζ ℓ n) : Expr ζ ℓ n :=
   .quot η u (name E Γ (.sort u) α) (name E Γ (Quot.relType α) r)
 
-theorem quotName_eq {η : Head ζ .quot} {u : Level ℓ} {α₁ α₂ r₁ r₂ : Expr ζ ℓ n}
+theorem quotName_eq {η : Head ζ .init_quot} {u : Level ℓ} {α₁ α₂ r₁ r₂ : Expr ζ ℓ n}
     (hα : E[Γ] ⊢ α₁ ≡ α₂ : .sort u) (hr : E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁) :
     quotName E Γ η u α₁ r₁ = quotName E Γ η u α₂ r₂ :=
   congr(Expr.quot η u $(name_eq (.ofDefEq .sortDF) hα)
     $(name_eq (.ofDefEq (Quot.relType_congr hα)) hr))
 
-theorem quotName_inj {η : Head ζ .quot} {u₁ u₂ : Level ℓ} {α₁ α₂ r₁ r₂ : Expr ζ ℓ n}
+theorem quotName_inj {η : Head ζ .init_quot} {u₁ u₂ : Level ℓ} {α₁ α₂ r₁ r₂ : Expr ζ ℓ n}
     (h₁ : E[Γ] ⊢ .quot η u₁ α₁ r₁ typ) (h₂ : E[Γ] ⊢ .quot η u₂ α₂ r₂ typ)
     (e : quotName E Γ η u₁ α₁ r₁ = quotName E Γ η u₂ α₂ r₂) :
     u₁ = u₂ ∧ E[Γ] ⊢ α₁ ≡ α₂ : .sort u₁ ∧ E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁ := by

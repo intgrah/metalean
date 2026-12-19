@@ -17,7 +17,7 @@ inductive Entry (ζ : Sigs) : Sig → Type
   | opaque {ℓ : Nat} (t : Expr ζ ℓ 0) : Entry ζ (.const .opaque ℓ)
   | def {ℓ : Nat} (t e : Expr ζ ℓ 0) : Entry ζ (.const .def ℓ)
   | inductive {ι : IndSig} (I : Inductive ζ ι) : Entry ζ (.inductive ι)
-  | quot (η : Head ζ (.inductive Eq.sig)) : Entry ζ .quot
+  | quot (η : Head ζ (.inductive Eq.sig)) : Entry ζ .init_quot
 
 variable {sig sig₁ sig₂ : Sig} {ζ ζ₁ ζ₂ ζ₃ : Sigs}
   {nlevels : Nat} {ι : IndSig} {kind : ConstKind}
@@ -48,7 +48,7 @@ def defValue : Entry ζ (.const .def nlevels) → Expr ζ nlevels 0
 def block : Entry ζ (.inductive ι) → Inductive ζ ι
   | .inductive I => I
 
-def eqHead : Entry ζ .quot → Head ζ (.inductive Eq.sig)
+def eqHead : Entry ζ .init_quot → Head ζ (.inductive Eq.sig)
   | .quot η => η
 
 @[simp] theorem block_map (entry : Entry ζ₁ (.inductive ι)) (pre : Sigs.Prefix ζ₁ ζ₂) :
@@ -65,7 +65,7 @@ theorem defValue_map (entry : Entry ζ₁ (.const .def nlevels)) (pre : Sigs.Pre
   cases entry
   rfl
 
-theorem eqHead_map (entry : Entry ζ₁ .quot) (pre : Sigs.Prefix ζ₁ ζ₂) :
+theorem eqHead_map (entry : Entry ζ₁ .init_quot) (pre : Sigs.Prefix ζ₁ ζ₂) :
     (entry.map pre).eqHead = entry.eqHead.map pre := by
   cases entry
   rfl

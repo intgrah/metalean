@@ -22,7 +22,7 @@ variable {ζ : Sigs}
 section
 
 variable {E : Env ζ} (m : Env.Model.{u} E)
-  (hsep : ∀ (η : Head ζ .quot) (l : Level 0), EqualitySeparates fun b x y =>
+  (hsep : ∀ (η : Head ζ .init_quot) (l : Level 0), EqualitySeparates fun b x y =>
     (m.interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] (fun i => i.elim0) ⟨0, ![y]⟩)
 
 include hsep

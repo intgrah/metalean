@@ -755,24 +755,24 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
   Denotes E k (.recr pos s ls ps as vs preds secs l ms mins qs is maj)
     (.recr η s' (⟦ls' ·⟧) ps' as' (⟦vs' ·⟧) preds' secs' ⟨⟦l'⟧, ms₀, mins₀, qs'⟩ is' maj')
 
-  ζ.lookup pos = some ⟨.quot, η⟩
+  ζ.lookup pos = some ⟨.init_quot, η⟩
   FLevel.Denotes l l'
   Denotes E k α α'
   Denotes E k r r'
-  ──────────────────── quot {n k pos : Nat} {η : Head ζ .quot} {l : FLevel} {l' : RawLevel ℓ}
+  ──────────────────── quot {n k pos : Nat} {η : Head ζ .init_quot} {l : FLevel} {l' : RawLevel ℓ}
     {α r : FExpr} {α' r' : Expr ζ ℓ n}
   Denotes E k (.quot pos l α r) (.quot η ⟦l'⟧ α' r')
 
-  ζ.lookup pos = some ⟨.quot, η⟩
+  ζ.lookup pos = some ⟨.init_quot, η⟩
   FLevel.Denotes l l'
   Denotes E k α α'
   Denotes E k r r'
   Denotes E k a a'
-  ──────────────────── quotMk {n k pos : Nat} {η : Head ζ .quot} {l : FLevel} {l' : RawLevel ℓ}
+  ──────────────────── quotMk {n k pos : Nat} {η : Head ζ .init_quot} {l : FLevel} {l' : RawLevel ℓ}
     {α r a : FExpr} {α' r' a' : Expr ζ ℓ n}
   Denotes E k (.quotMk pos l α r a) (.quotMk η ⟦l'⟧ α' r' a')
 
-  ζ.lookup pos = some ⟨.quot, η⟩
+  ζ.lookup pos = some ⟨.init_quot, η⟩
   FLevel.Denotes l₁ l₁'
   FLevel.Denotes l₂ l₂'
   Denotes E k α α'
@@ -781,18 +781,18 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
   Denotes E k f f'
   Denotes E k h h'
   Denotes E k a a'
-  ──────────────────── quotLift {n k pos : Nat} {η : Head ζ .quot} {l₁ l₂ : FLevel}
+  ──────────────────── quotLift {n k pos : Nat} {η : Head ζ .init_quot} {l₁ l₂ : FLevel}
     {l₁' l₂' : RawLevel ℓ} {α r β f h a : FExpr} {α' r' β' f' h' a' : Expr ζ ℓ n}
   Denotes E k (.quotLift pos l₁ l₂ α r β f h a) (.quotLift η ⟦l₁'⟧ ⟦l₂'⟧ α' r' β' f' h' a')
 
-  ζ.lookup pos = some ⟨.quot, η⟩
+  ζ.lookup pos = some ⟨.init_quot, η⟩
   FLevel.Denotes l l'
   Denotes E k α α'
   Denotes E k r r'
   Denotes E k β β'
   Denotes E k f f'
   Denotes E k a a'
-  ──────────────────── quotInd {n k pos : Nat} {η : Head ζ .quot} {l : FLevel} {l' : RawLevel ℓ}
+  ──────────────────── quotInd {n k pos : Nat} {η : Head ζ .init_quot} {l : FLevel} {l' : RawLevel ℓ}
     {α r β f a : FExpr} {α' r' β' f' a' : Expr ζ ℓ n}
   Denotes E k (.quotInd pos l α r β f a) (.quotInd η ⟦l'⟧ α' r' β' f' a')
 

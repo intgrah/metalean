@@ -19,7 +19,7 @@ namespace Metalean
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m}
   {Δ : Ctx ζ ℓ 0 n} {a b A : Expr ζ ℓ m}
 
-private theorem liftSpine_congr {η : Head ζ .quot} {u v : Level ℓ}
+private theorem liftSpine_congr {η : Head ζ .init_quot} {u v : Level ℓ}
     {α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ : Expr ζ ℓ n} (hE : EnvWF E)
     (hα : E[Δ] ⊢ α₁ ≡ α₂ : .sort u) (hr : E[Δ] ⊢ r₁ ≡ r₂ : Quot.relType α₁)
     (hβ : E[Δ] ⊢ β₁ ≡ β₂ : .sort v) (hf : E[Δ] ⊢ f₁ ≡ f₂ : .forallE α₁ β₁.wk)
