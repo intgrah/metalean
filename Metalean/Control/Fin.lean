@@ -20,6 +20,20 @@ def mapM {m : Type u → Type v} [Applicative m] {k : Nat} {α : Fin k → Type 
       | ⟨0, _⟩ => a
       | ⟨j + 1, h⟩ => r ⟨j, Nat.lt_of_succ_lt_succ h⟩) <$> f 0 <*> mapM fun i => f i.succ
 
+theorem mapM_eq_pure {m : Type u → Type v} [Applicative m] [LawfulApplicative m]
+    {k : Nat} {α : Fin k → Type u} {f : (i : Fin k) → m (α i)} {xs : (i : Fin k) → α i}
+    (h : ∀ i, f i = pure (xs i)) : mapM f = pure xs := by
+  induction k with
+  | zero =>
+    rw [mapM]
+    exact congrArg pure (funext fun i => i.elim0)
+  | succ k ih =>
+    rw [mapM, h 0, ih (α := fun i => α i.succ) (xs := fun i => xs i.succ)
+      (fun i => h i.succ), map_pure, seq_pure, map_pure]
+    congr 1
+    funext i
+    cases i using Fin.cases <;> rfl
+
 def sequenceLtM {m : Type → Type v} [Monad m] {k : Nat} {P : Fin k → Prop}
     (f : (i : Fin k) → (∀ j < i, P j) → m (PLift (P i))) : m (PLift (∀ i, P i)) :=
   go 0 (Nat.zero_le k) fun _ h => absurd h (Nat.not_lt_zero _)

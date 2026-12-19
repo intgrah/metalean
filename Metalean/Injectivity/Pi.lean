@@ -97,7 +97,7 @@ theorem Judgment.lambda (hA : Judgment E Δ Γ A₁ A₂ (.sort u))
     (hb : Judgment E Δ (Γ.snoc A₁) b₁ b₂ B) (hb' : E[Γ.snoc A₂] ⊢ b₁ ≡ b₂ : B) :
     Judgment E Δ Γ (.lam A₁ b₁) (.lam A₂ b₂) (.forallE A₁ B) := by
   refine ⟨.lamDF hA.eq hB hB' hb.eq hb', fun w => ?_, fun {σ ρ} w => ?_⟩
-  · rw [eval_lam, eval_lam, typeName_eq (w.type hA.eq), body_agrees w hA hb]
+  · rw [eval_lam, eval_lam, typeName_eq (w.type hA.eq), body_agrees w hA hb.agrees]
   rw [eval_pi, eval_lam, project_pi]
   apply congrArg (lam _)
   conv => rhs; unfold body family

@@ -5,302 +5,106 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Inductive.Recursor
+public import Metalean.Syntax.Inductive.Iota
 public import Metalean.Syntax.Inductive.LargeElimination
-public import Metalean.Syntax.Env
 
 @[expose] public section
 
-namespace Metalean
+namespace Metalean.Inductive
 
-namespace Inductive
+variable {ζ ζ₁ ζ₂ : Sigs} {E : Env ζ} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
+  {ℓ n : Nat} {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
 
-variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n m : Nat}
-  {ι : IndSig} {η : Head ζ₁ (.inductive ι)}
-  {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-
-structure IsStructure (I : Inductive ζ₁ ι)
+structure IsStructure (I : Inductive ζ ι) (E : Env ζ)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Prop where
   sort_unique : ∀ s', s' = s
   ctor_unique : ∀ c', c' = c
   no_indices : IsEmpty (Fin (ι.nindices s))
-  no_recursive : IsEmpty (Fin (ι.ctors s c).nrecFields)
-  largeElim : I.LargeElim
+  no_recursive : ∀ j, (ι.fields s c j).Nonrecursive
+  largeElim : I.LargeElim E
 
 namespace IsStructure
 
-instance instDecidable (I : Inductive ζ₁ ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    Decidable (I.IsStructure s c) :=
+instance instDecidable (I : Inductive ζ ι) (E : Env ζ) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) : Decidable (I.IsStructure E s c) :=
   decidable_of_iff
     ((∀ other : Fin ι.nsorts, other = s) ∧ (∀ other : Fin (ι.nctors s), other = c) ∧
-      (∀ _ : Fin (ι.nindices s), False) ∧ (∀ _ : Fin (ι.ctors s c).nrecFields, False) ∧
-      I.LargeElim)
-    ⟨fun ⟨hs, hc, hi, hf, hl⟩ => ⟨hs, hc, ⟨hi⟩, ⟨hf⟩, hl⟩,
-      fun h => ⟨h.sort_unique, h.ctor_unique, h.no_indices.elim, h.no_recursive.elim,
-        h.largeElim⟩⟩
+      (∀ _ : Fin (ι.nindices s), False) ∧ (∀ j, (ι.fields s c j).Nonrecursive) ∧
+      I.LargeElim E)
+    ⟨fun ⟨hs, hc, hi, hf, hl⟩ => ⟨hs, hc, ⟨hi⟩, hf, hl⟩,
+      fun h => ⟨h.sort_unique, h.ctor_unique, h.no_indices.elim, h.no_recursive, h.largeElim⟩⟩
 
-variable {I : Inductive ζ₁ ι}
+variable {I : Inductive ζ ι}
 
-theorem map (h : I.IsStructure s c) (pre : Sigs.Prefix ζ₁ ζ₂) :
-    (I.map pre).IsStructure s c where
+theorem map {I : Inductive ζ₁ ι} (h : I.IsStructure E₁ s c) (pre : E₁.Prefix E₂) :
+    (I.map pre.sigs).IsStructure E₂ s c where
   sort_unique := h.sort_unique
   ctor_unique := h.ctor_unique
   no_indices := h.no_indices
   no_recursive := h.no_recursive
   largeElim := (I.largeElim_map pre).mpr h.largeElim
 
-def indices (h : I.IsStructure s c) {α : Sort _} : Fin (ι.nindices s) → α :=
+variable (h : I.IsStructure E s c) (a : IndArgs ζ ℓ n ι)
+
+def indices {α : Sort _} : Fin (ι.nindices s) → α :=
   h.no_indices.elim
 
-def recursive (h : I.IsStructure s c) {α : Sort _} : Fin (ι.ctors s c).nrecFields → α :=
-  h.no_recursive.elim
+def projectionCases (x : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nrecFields))
+    (t : Fin ι.nsorts) (d : Fin (ι.nctors t)) : Expr ζ ℓ n := by
+  obtain rfl := h.sort_unique t
+  obtain rfl := h.ctor_unique d
+  let ctor := I.ctors t d
+  let Δ := ctor.ordinaryFieldTele a.levels a.params
+  let b := a.subst (Subst.wkN (ι.ctors t d).nfields)
+  let Θ := Lifting.tele fun j =>
+    (((ctor.recursive j){a.levels}).subst (a.params.liftN _)).skip E b
+  exact (Δ ++ Θ).lam x
 
-def projection {n : Nat} (h : I.IsStructure s c)
-    (η : Head ζ₁ (.inductive ι))
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (f : Fin (ι.ctors s c).nfields)
-    (maj : Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n × Expr ζ₁ ℓ n :=
-  let previous := fun previous : Fin f.val =>
-    (projection h η ls ps
-      (previous.castLT (previous.isLt.trans f.isLt)) maj).2
-  let type := (I.ctors s c).fieldType ls ps f previous
-  let u := ((I.ctors s c).ordinary f).level{ls}
-  let ms : Fin ι.nsorts → Expr ζ₁ ℓ n := fun other => by
-    have hs := h.sort_unique other
-    subst other
-    let previous : Fin f.val →
-        Expr ζ₁ ℓ (n + ι.nindices s + 1) := fun previous =>
-      (h.projection (n := n + ι.nindices s + 1) η ls
-        (fun param => (ps param).wkN (ι.nindices s + 1))
-        (previous.castLT (previous.isLt.trans f.isLt))
-        (.var (Fin.last (n + ι.nindices s)))).2
-    exact Ctx.lam
-      ((I.ctors s c).fieldType ls
-        (fun param => (ps param).wkN (ι.nindices s + 1)) f previous)
-      (I.motiveTele η ls ps s)
-  let mins : (other : Fin ι.nsorts) →
-      Fin (ι.nctors other) → Expr ζ₁ ℓ n := fun other otherCtor => by
-    have hs := h.sort_unique other
-    subst other
-    have hc := h.ctor_unique otherCtor
-    subst otherCtor
-    exact Ctx.lam
-      ((ι.ctors s c).caseOrdinary (n := n) f)
-      (I.caseTele η ls ps ms s c)
-  (type, .recr η s ls u ps ms mins h.indices maj)
+def projection (u : Level ℓ) (type : Expr ζ ℓ (n + 1))
+    (x : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nrecFields)) :
+    Eliminator ζ ℓ n ι where
+  args := a
+  predLevels := I.inputLevels{a.levels}
+  predicates i := (a.inputs i).wk
+  sections i := .var (Fin.last (n + ι.arity i))
+  level := u
+  motive _ := .lam (a.ind s h.indices) type
+  minor := h.projectionCases a x
+  choices _ _ _ := .skip
 
-def projType (h : I.IsStructure s c)
-    (η : Head ζ₁ (.inductive ι))
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (f : Fin (ι.ctors s c).nfields)
-    (maj : Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
-  (h.projection η ls ps f maj).1
+def projTerm {n : Nat} (h : I.IsStructure E s c) (a : IndArgs ζ ℓ n ι)
+    (f : Fin (ι.ctors s c).nfields) (maj : Expr ζ ℓ n) : Expr ζ ℓ n :=
+  let ctor := I.ctors s c
+  let b := a.subst Subst.wk
+  let type := ctor.fieldType b.levels b.params f fun i =>
+    h.projTerm b (i.castLT (i.isLt.trans f.isLt)) (.var (Fin.last n))
+  let F := h.projection a (ctor.ordinary f).level{a.levels} type ((ι.ctors s c).caseOrdinary f)
+  F.apply s h.indices maj
+termination_by f.val
 
-def projTerm (h : I.IsStructure s c)
-    (η : Head ζ₁ (.inductive ι))
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (f : Fin (ι.ctors s c).nfields)
-    (maj : Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
-  (h.projection η ls ps f maj).2
+def projType (f : Fin (ι.ctors s c).nfields) (maj : Expr ζ ℓ n) : Expr ζ ℓ n :=
+  (I.ctors s c).ordinaryFieldExpr a.levels a.params (fun j => h.projTerm a j maj) f
 
-def rebuildTerm (h : I.IsStructure s c)
-    (η : Head ζ₁ (.inductive ι))
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (maj : Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
-  .ctor η s c ls ps (fun f => h.projTerm η ls ps f maj) h.recursive
+def projRecursiveType (j : Fin (ι.ctors s c).nrecFields) (maj : Expr ζ ℓ n) : Expr ζ ℓ n :=
+  (I.ctors s c).recursiveFieldExpr a (fun f => h.projTerm a f maj) j
 
-variable (h : I.IsStructure s c)
-  (pre : Sigs.Prefix ζ₁ ζ₂)
-  (ls' : Param ℓ → Level ℓ')
-  (η : Head ζ₁ (.inductive ι))
-  (ls : Fin ι.nlevels → Level ℓ)
-  (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-  (f : Fin (ι.ctors s c).nfields)
-  (maj : Expr ζ₁ ℓ n)
+def projRecursive (j : Fin (ι.ctors s c).nrecFields) (maj : Expr ζ ℓ n) : Expr ζ ℓ n :=
+  let type := h.projRecursiveType (a.subst Subst.wk) j (.var (Fin.last n))
+  let u := ((I.ctors s c).recursive j).level E I Level.param
+  let F := h.projection a u{a.levels} type ((ι.ctors s c).caseRecursive j)
+  F.apply s h.indices maj
 
-def projectionMotives : Fin ι.nsorts → Expr ζ₁ ℓ n := fun other => by
-  have hs := h.sort_unique other
-  subst other
-  let previous : Fin f.val →
-      Expr ζ₁ ℓ (n + ι.nindices s + 1) := fun previous =>
-    h.projTerm (n := n + ι.nindices s + 1) η ls
-      (fun param => (ps param).wkN (ι.nindices s + 1))
-      (previous.castLT (previous.isLt.trans f.isLt))
-      (.var (Fin.last (n + ι.nindices s)))
-  exact Ctx.lam
-    ((I.ctors s c).fieldType ls
-      (fun param => (ps param).wkN (ι.nindices s + 1)) f previous)
-    (I.motiveTele η ls ps s)
+def rebuildTerm (maj : Expr ζ ℓ n) : Expr ζ ℓ n :=
+  a.ctor s c (fun f => h.projTerm a f maj) (fun j => h.projRecursive a j maj)
 
-def projectionCases (ms : Fin ι.nsorts → Expr ζ₁ ℓ n) (other : Fin ι.nsorts)
-    (otherCtor : Fin (ι.nctors other)) : Expr ζ₁ ℓ n := by
-  have hs := h.sort_unique other
-  subst other
-  have hc := h.ctor_unique otherCtor
-  subst otherCtor
-  exact (I.caseTele η ls ps ms s c).lam ((ι.ctors s c).caseOrdinary f)
-
-theorem projTerm_eq_recr :
-    h.projTerm η ls ps f maj =
-      .recr η s ls ((I.ctors s c).ordinary f).level{ls} ps
-        (h.projectionMotives η ls ps f)
-        (h.projectionCases η ls ps f (h.projectionMotives η ls ps f)) h.indices maj := by
-  rw [projTerm, projection]
+theorem projTerm_eq_recr (f : Fin (ι.ctors s c).nfields) (maj : Expr ζ ℓ n) :
+    h.projTerm a f maj =
+      (h.projection a ((I.ctors s c).ordinary f).level{a.levels}
+        (h.projType (a.subst Subst.wk) f (.var (Fin.last n)))
+        ((ι.ctors s c).caseOrdinary f)).apply s h.indices maj := by
+  rw [projTerm]
   rfl
-
-theorem projection_map :
-    (h.projection η ls ps f maj).map (Expr.map pre) (Expr.map pre) =
-      (h.map pre).projection (η.map pre) ls
-        (fun param => (ps param).map pre) f
-        (maj.map pre) := by
-  fun_induction h.projection η ls ps f maj with
-  | case1 n ps f maj previous type u ms cases ihMajor ihMotive =>
-    have ihMajorTerm := fun previous => congrArg Prod.snd (ihMajor previous)
-    have ihMotiveTerm := fun previous => congrArg Prod.snd (ihMotive previous)
-    simp at ihMajorTerm ihMotiveTerm
-    rw [projection, Prod.map]
-    congr 1
-    · rw [Ctor.fieldType_map]
-      congr 1
-      funext previous
-      exact ihMajorTerm previous
-    · simp only [Expr.map]
-      congr 1
-      · funext other
-        have hs := h.sort_unique other
-        subst other
-        simp [ms, ihMotiveTerm, Inductive.map]
-      · funext other otherCtor
-        have hs := h.sort_unique other
-        subst other
-        have hc := h.ctor_unique otherCtor
-        subst otherCtor
-        simp only [cases]
-        simp [ms, ihMotiveTerm, Inductive.map]
-      · exact funext h.no_indices.elim
-
-@[simp] theorem projTerm_map :
-    (h.projTerm η ls ps f maj).map pre =
-      (h.map pre).projTerm (η.map pre) ls
-        (fun param => (ps param).map pre) f
-        (maj.map pre) :=
-  congrArg Prod.snd (h.projection_map pre η ls ps f maj)
-
-@[simp] theorem rebuildTerm_map :
-    (h.rebuildTerm η ls ps maj).map pre =
-      (h.map pre).rebuildTerm (η.map pre) ls
-        (fun param => (ps param).map pre)
-        (maj.map pre) := by
-  simp only [rebuildTerm, Expr.map]
-  congr 1
-  · funext f
-    exact h.projTerm_map pre η ls ps f maj
-  · exact funext h.no_recursive.elim
-
-theorem projection_instL :
-    (h.projection η ls ps f maj).map (·{ls'}) (·{ls'}) =
-      h.projection η ls{ls'} ps{ls'} f maj{ls'} := by
-  fun_induction h.projection η ls ps f maj with
-  | case1 n ps₁ field maj previous type u ms cases ihMajor ihMotive =>
-    have hwk : ((fun param => (ps₁ param).wkN (ι.nindices s + 1)) :
-        Fin ι.nparams → Expr ζ₁ ℓ (n + (ι.nindices s + 1))){ls'} =
-        (fun param => (ps₁ param){ls'}.wkN (ι.nindices s + 1)) := by
-      funext param
-      simp
-    have ihMajorTerm := fun previous => congrArg Prod.snd (ihMajor previous)
-    have ihMotiveTerm := fun previous => congrArg Prod.snd (ihMotive previous)
-    simp at ihMajorTerm ihMotiveTerm
-    rw [projection, Prod.map]
-    congr 1
-    · rw [Ctor.fieldType_instL]
-      congr 1
-      funext previous
-      exact ihMajorTerm previous
-    · simp only [Expr.inst_recr]
-      congr 1
-      · simp [u, InstLevel.inst_tuple]
-      · funext other
-        have hs := h.sort_unique other
-        subst other
-        simp [ms, ← hwk]
-        congr 2
-        funext previous
-        exact ihMotiveTerm previous
-      · funext other otherCtor
-        have hs := h.sort_unique other
-        subst other
-        have hc := h.ctor_unique otherCtor
-        subst otherCtor
-        simp [cases, ms, ← hwk]
-        congr 2
-        funext other
-        have hs := h.sort_unique other
-        subst other
-        simp
-        congr 2
-        funext previous
-        exact ihMotiveTerm previous
-      · exact funext h.no_indices.elim
-
-@[simp] theorem projTerm_instL :
-    (h.projTerm η ls ps f maj){ls'} =
-      h.projTerm η ls{ls'} ps{ls'} f maj{ls'} :=
-  congrArg Prod.snd (h.projection_instL ls' η ls ps f maj)
-
-@[simp] theorem rebuildTerm_instL :
-    (h.rebuildTerm η ls ps maj){ls'} =
-      h.rebuildTerm η ls{ls'} ps{ls'} maj{ls'} := by
-  simp only [rebuildTerm, Expr.inst_ctor]
-  congr 1
-  · funext f
-    exact h.projTerm_instL ls' η ls ps f maj
-  · exact funext h.no_recursive.elim
 
 end IsStructure
 
-end Inductive
-
-namespace Env.IsStructure
-
-variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
-  {ℓ n : Nat} {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-
-theorem map (pre : Env.Prefix E₁ E₂) {η : Head ζ₁ (.inductive ι)} :
-    (E₁.get η).block.IsStructure s c →
-    (E₂.get (η.map pre.sigs)).block.IsStructure s c := by
-  intro h
-  rw [Env.get_map, Entry.block_map]
-  exact h.map _
-
-@[simp high] theorem projTerm_map (pre : Env.Prefix E₁ E₂)
-    {η : Head ζ₁ (.inductive ι)} (h : (E₁.get η).block.IsStructure s c)
-    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (f : Fin (ι.ctors s c).nfields) (maj : Expr ζ₁ ℓ n) :
-    (h.projTerm η ls ps f maj).map pre.sigs =
-      (map pre h).projTerm (η.map pre.sigs) ls
-        (fun param => (ps param).map pre.sigs) f (maj.map pre.sigs) := by
-  rw [Inductive.IsStructure.projTerm_map]
-  generalize map pre h = h'
-  revert h'
-  rw [Env.get_map, Entry.block_map]
-  intro h'
-  rfl
-
-@[simp high] theorem rebuildTerm_map (pre : Env.Prefix E₁ E₂)
-    {η : Head ζ₁ (.inductive ι)} (h : (E₁.get η).block.IsStructure s c)
-    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (maj : Expr ζ₁ ℓ n) :
-    (h.rebuildTerm η ls ps maj).map pre.sigs =
-      (map pre h).rebuildTerm (η.map pre.sigs) ls
-        (fun p => (ps p).map pre.sigs) (maj.map pre.sigs) := by
-  simp only [Inductive.IsStructure.rebuildTerm, Expr.map, projTerm_map]
-  congr 1
-  exact funext h.no_recursive.elim
-
-end Env.IsStructure
-
-end Metalean
+end Metalean.Inductive

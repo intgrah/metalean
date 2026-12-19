@@ -28,11 +28,9 @@ variable {E : Env ζ} {Γ : Ctx ζ ℓ 0 n} {ρ : Val ζ ℓ n n}
   {A T f a : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)} {z : Layer.Spine ζ ℓ n}
 
 theorem Reflects.conv (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : Reflects E Γ (valuation E Γ) a z A)
-    (he : E[Γ] ⊢ A ≡ T typ) : Reflects E Γ (valuation E Γ) a z T := by
-  refine ⟨he.conv ha.typed, ?_⟩
-  have e := typeValue_eq hE hΓ he
-  unfold value at e
-  rw [ha.eq, name_eq he ha.typed, e]
+    (he : E[Γ] ⊢ A ≡ T typ) : Reflects E Γ (valuation E Γ) a z T :=
+  ⟨he.conv ha.typed, ha.eq.trans
+    congr(project E Γ $(name_eq he ha.typed) ($(typeValue_eq hE hΓ he), pack (.ne z)))⟩
 
 theorem Reflects.sort {u : Level ℓ} (ha : Reflects E Γ ρ a z (.sort u)) :
     unpack (eval E Γ a Subst.id ρ) = if u.rel then .ne z else .propNe z := by
@@ -40,11 +38,8 @@ theorem Reflects.sort {u : Level ℓ} (ha : Reflects E Γ ρ a z (.sort u)) :
   split <;> simp
 
 theorem Reflects.var {i : Fin n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ .var i : A) :
-    Reflects E Γ (valuation E Γ) (.var i) (.var i) A := by
-  refine ⟨ht, ?_⟩
-  change value E Γ (.var i) = project E Γ _ (value E Γ A, _)
-  rw [name_eq ht.var_inv ht, typeValue_eq hE hΓ ht.var_inv]
-  simpa [value, eval_eq E Γ (.var _), evaluate] using valuation_eq E Γ i
+    Reflects E Γ (valuation E Γ) (.var i) (.var i) A :=
+  Reflects.conv hE hΓ ⟨hΓ.var i, (eval_eq ..).trans (valuation_eq E Γ i)⟩ ht.var_inv.symm
 
 theorem Reflects.const {k : Nat} {kind : ConstKind} {η : Head ζ (.const kind k)}
     {ls : Fin k → Level ℓ} (h : kind ≠ .def) (ht : E[Γ] ⊢ .const η ls : A) :
@@ -83,91 +78,90 @@ theorem Reflects.quotLift {η : Head ζ .quot} {u v : Level ℓ} {α r β h : Ex
   rw [eval_eq E Γ (.quot ..), evaluate, project_unfold, next, unpack_pack, reflect] at hv
   simp [eval_eq E Γ (.quotLift ..), evaluate, hv, liftAt]
 
-variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
+variable {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+  {b : IndArgs ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n}
 
-theorem Reflects.proj (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
-    (h : (E.get η).block.IsStructure s c) (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hp : ∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p)
-    (ht : Reflects E Γ ρ a z (.ind η s ls ps h.indices)) (f : Fin (ι.ctors s c).nfields) :
-    Reflects E Γ ρ (h.projTerm η ls ps f a) (.proj η s c ls (parameterNames E Γ η ls ps) f z)
-      (h.projType η ls ps f a) := by
-  have ⟨ha, hval⟩ := ht
-  refine ⟨h.projTerm_hasType (hE.entryWF η).block f w.source hp ha, ?_⟩
-  have j : Block E Γ (E.get η).block := by
-    have ⟨_, _, pre, _, _, hi, he⟩ := hE.block_spec .refl η
-    change (E.get η).block = _ at he
-    rw [he]
-    exact .ofMap (interpret_prefix hE pre) hi
-  have hl : (E.get η).block.level{ls}.rel := by simp [hz]
-  have hb := (hE.entryWF η).block
-  have jp p := sound (Δ := Γ) hE (hp p)
-  have v := w.comp (ψ := ps) (j.params ls).wf (fun p => by
-    rw [← Ctx.get_instL, Inductive.paramType_eq_get_subst]
-    exact jp p)
-  have hx := (sound hE ha).fixed w
-  have ht := w.refl.sub ha
-  rw [eval_eq E Γ (.ind ..), evaluate] at hx hval
-  simp only [Expr.subst, h.indices_eq (fun i => (h.indices i : Expr ζ ℓ n).subst Subst.id)]
-    at ht hx hval
-  have e := eval_projection hE j h hl v ht hx
-  rw [project_record h hl] at hval
-  simp only [hval, field_ctor, Expr.subst_id] at e
-  let qs := parameterNames E Γ η ls ps
-  have ep p : E[Γ] ⊢ ps p ≡ qs p : (E.get η).block.paramType ls ps p := eq_name (hp p)
-  have ea := eq_name ha
-  have en := name_eq (h.projType_congr hb f ep ea) (h.projTerm_congr hb f ep ea)
-  have ef i := h.projTerm_congr hb i ep ea
-  simp only [h.projType_eq] at ef
-  have jf i := sound (Δ := Γ) hE (ef i).left
-  let t := name E Γ (.ind η s ls ps h.indices) a
-  have d := j.fieldType (qs := qs) (ts := fun i => h.projTerm η ls qs i t)
-    w jp jf (fun p => by simpa using ep p) (fun i => by simpa [t] using ef i) f
-  have ev := funext fun i : Fin f.val => (e (i.castLE f.isLt.le)).symm
-  rw [e f, projectField, ev, en]
-  simp [h.projType_eq, d, qs, t]
+theorem Reflects.projections (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
+    (h : (E.get b.head).block.IsStructure E s c) (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
+    (ht : Reflects E Γ ρ a z (b.ind s h.indices)) :
+    (∀ f, Reflects E Γ ρ (h.projTerm b f a) (.proj (indArgsName E Γ b) s c f z)
+      (h.projType b f a)) ∧
+    ∀ i, Reflects E Γ ρ (h.projRecursive b i a) (.projRecursive (indArgsName E Γ b) s c i z)
+      (h.projRecursiveType b i a) := by
+  have j : Block E Γ (E.get b.head).block := by
+    simpa [Env.Prefix.sigs] using (interpret_prefix (Δ := Γ) hE .refl).2 b.head
+  have hl : (E.get b.head).block.level{b.levels}.rel := by simp [hz]
+  have ⟨_, hA⟩ := ht.typed.regular
+  have ⟨hp, ha, _⟩ := hA.ind_typed hE w.source
+  have hp' p := sound (Δ := Γ) hE (hp p)
+  have ha' i := sound (Δ := Γ) hE (ha i)
+  have ⟨ev, er⟩ := j.eval_projections hE h hl w hp' ha' (sound hE ht.typed)
+  have ⟨hn, hk⟩ := projection_names hE h w ht.typed
+  simp only [Expr.subst_id, IndArgs.subst_id] at hn hk
+  have he := ht.eq
+  simp only [IndArgs.ind, eval_eq E Γ (.ind ..), evaluate, IndArgs.subst_id, Subst.comp_id,
+    project_record h hl, unpack_pack, Layer.field_ne, Layer.recField_ne] at he
+  have hv f := (ev f).trans (congrArg (fun x => field x f) he)
+  simp only [field_ctor] at hv
+  let B := indArgsName E Γ b
+  have ep p : E[Γ] ⊢ b.params p ≡ B.params p : (E.get b.head).block.paramType b.levels b.params p :=
+    eq_name (hp p)
+  have ea := inputs_eq_indArgsName hE w.source hp ha
+  have ef f := h.projTerm_congr (a₂ := B) hE (.id w.source) f rfl rfl ep ea (eq_name ht.typed)
+  have hf f := sound (Δ := Γ) hE (ef f).left
+  constructor
+  · intro f
+    refine ⟨(ef f).left, ?_⟩
+    have hd := j.fieldType w hp' hf (fun p => by simpa using ep p)
+      (fun i => by simpa [h.projType_eq] using ef i) f
+    simp only [hv] at hd
+    rw [hn f, h.projType_eq b, hd, hv f, projectField]
+    rfl
+  · intro i
+    refine ⟨h.projRecursive_hasType hE (.id w.source) i hp ha ht.typed, ?_⟩
+    have ⟨hΞ, _⟩ := j.fieldTele hE w.source hp' ha' s c
+    have hd := apps_fieldFamily w hΞ hf (fun f => by simpa [h.projType_eq] using ef f)
+      i (j.recField hE w.source rfl rfl hp' ha' c i)
+    simp only [hv] at hd
+    have hr := congrArg (fun x => recField x i) he
+    rw [recField_ctor] at hr
+    rw [er i, hk i]
+    simp only [Inductive.IsStructure.projRecursiveType, ← hd]
+    exact hr
 
-open IndSig
+theorem noMatch (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X : Expr ζ ℓ n}
+    (ht : E[Γ] ⊢ b.ind s is : X)
+    (hn : ∀ c fs rs, ¬E[Γ] ⊢ b.ctor s c fs rs : b.ind s is) :
+    ¬∃ v, Matches E Γ s (indArgsName E Γ b) (indexNames E Γ b s is) v := by
+  intro ⟨⟨c, fs, rs⟩, d, hd, he⟩
+  have ⟨_, hT⟩ := hd.regular
+  have ⟨hη, hl, hp, ha, hi⟩ := indName_inj hE hΓ he hT ht
+  have ⟨_, _, hf, hr⟩ := hd.ctor_typed hE hΓ
+  exact hn c fs rs (.defeqDF (.indDF hη hl hp ha hi)
+    (Defeq.ctor_congr hE (.id hΓ) hη hl hp ha hf hr).right)
 
-variable {u : Level ℓ} {ms : Fin ι.nsorts → Expr ζ ℓ n}
-  {cs : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
-  {is : Fin (ι.nindices s) → Expr ζ ℓ n} {b : Expr ζ ℓ n}
-
-theorem noMatch (hE : EnvWF E)
-    (hp : ∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p)
-    (hi : ∀ i, E[Γ] ⊢ is i : (E.get η).block.indexType ls s ps is i)
-    (hn : ∀ c fs rs, ¬E[Γ] ⊢ .ctor η s c ls ps fs rs : .ind η s ls ps is) :
-    ¬∃ a, Matches E Γ η s ls (canonical E Γ η s ls u (Inductive.recrSubst ps ms cs is b)) a := by
-  intro ⟨⟨j, gs, rs⟩, qs, ht, he⟩
-  have hI := hE.entryWF η
-  have ⟨hq, hg, hr⟩ := ht.ctor_typed hE
-  have hn' : indName E Γ η s ls ps is =
-      indName E Γ η s ls qs (((E.get η).block.ctors s j).targetIndex ls qs gs) := by
-    have e := canonical_at (η := η) (ls := ls) (E := E) (Δ := Γ) u ps ms cs is b Subst.id
-    have ep p := e (.param p)
-    have ei i := e (.index i)
-    simp [Inductive.recrBinderType] at ep ei
-    rw [he]
-    exact congr(Expr.ind η s ls $((funext ep).symm) $((funext ei).symm))
-  have ⟨_, hqp, hji⟩ := indName_inj hE (hI.ctorType s j hq hg) (.indDF hp hi) hn'.symm
-  exact hn j gs rs (.defeqDF (.indDF hqp hji) (Defeq.ctor_congr hI.block hqp hg hr).right)
-
-theorem Reflects.recr
-    (ht : E[Γ] ⊢ .recr η s ls u ps ms cs is a : T)
-    (hd : (E.get η).block.level{ls} ≠ .zero → ∃ z, eval E Γ a Subst.id ρ = pack (.ne z))
-    (hp : (E.get η).block.level{ls} = .zero →
-      ¬∃ v, Matches E Γ η s ls (canonical E Γ η s ls u (Inductive.recrSubst ps ms cs is a)) v) :
-    Reflects E Γ ρ (.recr η s ls u ps ms cs is a)
-      (.recr η s ls u (canonical E Γ η s ls u (Inductive.recrSubst ps ms cs is a)))
-      (Inductive.motiveResult (ms s) is a) := by
+theorem Reflects.recr {F : Eliminator ζ ℓ n ι}
+    (ht : E[Γ] ⊢ F.apply s is a : T)
+    (hd : (E.get F.args.head).block.level{F.args.levels} ≠ .zero →
+      ∃ z, eval E Γ a Subst.id ρ = pack (.ne z))
+    (hp : (E.get F.args.head).block.level{F.args.levels} = .zero →
+      ¬∃ v, Matches E Γ s (indArgsName E Γ F.args) (indexNames E Γ F.args s is) v) :
+    Reflects E Γ ρ (F.apply s is a)
+      (.recr (canonical E Γ F) s (indexNames E Γ F.args s is) (name E Γ (F.args.ind s is) a))
+      (Inductive.motiveResult (F.motive s) is a) := by
   refine ⟨ht.recr_result.conv ht, ?_⟩
-  rw [eval_eq, evaluate]
-  simp only [recursor]
-  rw [← eval_subst, ← Expr.subst_subst, IndSig.recrBody_subst]
-  simp only [Subst.comp_id, Expr.subst_id]
-  by_cases hz : (E.get η).block.level{ls} = .zero
-  · simp [eliminate, hz, hp hz]
+  rw [eval_eq, Eliminator.apply, Eliminator.blockElim, evaluate, recursor,
+    Eliminator.subst_id, Subst.comp_id, Expr.subst_id]
+  by_cases hz : (E.get F.args.head).block.level{F.args.levels} = .zero
+  · have hl : ¬(E.get (canonical E Γ F).args.head).block.level{(canonical E Γ F).args.levels}.rel := by
+      simp [canonical, indArgsName, hz]
+    have hn : ¬∃ v, Matches E Γ s (canonical E Γ F).args (indexNames E Γ F.args s is) v := hp hz
+    rw [eliminate, ite_eq_right hl, dite_eq_right hn]
+    rfl
   have ⟨_, he⟩ := hd hz
-  simp [eliminate, hz, he, dataCase]
+  have hl : (E.get (canonical E Γ F).args.head).block.level{(canonical E Γ F).args.levels}.rel := by
+    simp [canonical, indArgsName, hz]
+  rw [eliminate, ite_eq_left hl, he, unpack_pack, dataCase]
+  rfl
 
 end Metalean

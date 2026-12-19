@@ -18,18 +18,14 @@ open Relation
 
 variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 
-def iotaStep {n : Nat} {ι₁ : IndSig} (η₁ : Head ζ (.inductive ι₁)) (s₁ : Fin ι₁.nsorts)
-    (ls₁ : Fin ι₁.nlevels → Level ℓ) (l : Level ℓ)
-    (ps₁ : Fin ι₁.nparams → Expr ζ ℓ n) (ms : Fin ι₁.nsorts → Expr ζ ℓ n)
-    (mins : (t : Fin ι₁.nsorts) → Fin (ι₁.nctors t) → Expr ζ ℓ n)
-    (is : Fin (ι₁.nindices s₁) → Expr ζ ℓ n) :
-    (maj : Expr ζ ℓ n) →
-    Option {e : Expr ζ ℓ n // E ⊢ .recr η₁ s₁ ls₁ l ps₁ ms mins is maj ⤳ e}
-  | .ctor (ι := ι₂) η₂ s₂ _ ls₂ ps₂ _ _ => do
-    let ⟨rfl⟩ ← guardProof (ι₂ = ι₁)
-    let ⟨rfl⟩ ← guardProof (η₂ = η₁)
-    let ⟨rfl⟩ ← guardProof (s₂ = s₁)
-    guard ((E.get η₂).block.level{ls₁} ≠ .zero ∨ ls₁ = ls₂ ∧ ps₁ = ps₂)
+def iotaStep {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
+    (is : Subst ζ ℓ (ι.nindices s) n) :
+    (maj : Expr ζ ℓ n) → Option {e : Expr ζ ℓ n // E ⊢ F.apply s is maj ⤳ e}
+  | .ctor (ι := κ) η t _ ls ps as _ _ => do
+    let ⟨rfl⟩ ← guardProof (ι = κ)
+    let ⟨rfl⟩ ← guardProof (F.args.head = η)
+    let ⟨rfl⟩ ← guardProof (s = t)
+    guard ((E.get F.args.head).block.level{F.args.levels} ≠ .zero ∨ F.args = ⟨F.args.head, ls, ps, as⟩)
     pure ⟨_, .iota⟩
   | _ => none
 
@@ -51,12 +47,13 @@ def headStep {n : Nat} :
   | .app f a =>
     betaStep E a f <|> (headStep f).map fun ⟨_, h⟩ => ⟨_, .frame (K := .app a) h⟩
   | .const (kind := .def) _ _ => some ⟨_, .delta⟩
-  | .recr η s ls l ps ms mins is maj =>
-    if l = .zero then none
-    else iotaStep E η s ls l ps ms mins is maj <|>
+  | .recr η s ls ps as vs preds secs ⟨u, ms, mins, qs⟩ is maj =>
+    let F : Eliminator ζ ℓ n _ := ⟨⟨η, ls, ps, as⟩, vs, preds, secs, u, ms, mins, qs⟩
+    if u = .zero then none
+    else iotaStep E F s is maj <|>
       if (E.get η).block.level{ls} = .zero then none
       else (headStep maj).map fun ⟨_, h⟩ =>
-        ⟨_, .frame (K := .recr η s ls l ps ms mins is) h⟩
+        ⟨_, .frame (K := .recr F s is) h⟩
   | .letE _ _ _ => some ⟨_, .zeta⟩
   | .quotLift η l₁ l₂ α r β f h a =>
     quotIotaStep E η l₁ l₂ α r β f h a <|>

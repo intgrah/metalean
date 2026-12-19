@@ -33,6 +33,15 @@ theorem name_eq (hA : E[Γ] ⊢ A₁ ≡ A₂ typ) (h : E[Γ] ⊢ t₁ ≡ t₂ 
   ext u
   exact ⟨fun e => hA.conv (h.symm.trans e), fun e => h.trans (hA.symm.conv e)⟩
 
+theorem name_eq_of_id {Γ₁ Γ₂ : Ctx ζ ℓ 0 n}
+    (h₁ : E[Γ₁] ⊢ Subst.id ⊣ Γ₂) (h₂ : E[Γ₂] ⊢ Subst.id ⊣ Γ₁)
+    (hA : E[Γ₁] ⊢ A₁ ≡ A₂ typ) (h : E[Γ₁] ⊢ t₁ ≡ t₂ : A₁) :
+    name E Γ₁ A₁ t₁ = name E Γ₂ A₂ t₂ := by
+  rw [name_eq hA h]
+  apply congrArg (@Classical.epsilon _ ⟨t₂⟩)
+  ext u
+  exact ⟨fun e => by simpa using e.substitution h₂, fun e => by simpa using e.substitution h₁⟩
+
 theorem eq_typeName (h : E[Γ] ⊢ A typ) : E[Γ] ⊢ A ≡ typeName E Γ A typ :=
   Classical.epsilon_spec (p := fun B => E[Γ] ⊢ A ≡ B typ) ⟨A, h.typeEq⟩
 
@@ -68,48 +77,122 @@ theorem piName_inj (h₁ : E[Γ] ⊢ .forallE A₁ B₁ typ) (h₂ : E[Γ] ⊢ .
   have b := (eq_typeName ha₁).symm.snocConvTy (k.trans (eb ▸ k'.symm))
   exact ⟨h, b, h.snocConvTy b⟩
 
-variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
-  {ls ls₁ ls₂ : Fin ι.nlevels → Level ℓ} {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n}
+variable {ι : IndSig} {s : Fin ι.nsorts} {a₁ a₂ : IndArgs ζ ℓ n ι}
   {is₁ is₂ : Fin (ι.nindices s) → Expr ζ ℓ n}
 
-def indName (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
-    (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ n)
+def indArgsName (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : IndArgs ζ ℓ n ι) :
+    IndArgs ζ ℓ n ι :=
+  let I := (E.get a.head).block
+  let ps := fun p => name E Γ (I.paramType a.levels a.params p) (a.params p)
+  { a with
+    params := ps
+    inputs i := name E (Γ ++ I.inputTele a.levels ps i) (.sort (I.inputLevels i){a.levels}) (a.inputs i) }
+
+def indexNames (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
+    (is : Subst ζ ℓ (ι.nindices s) n) (i : Fin (ι.nindices s)) : Expr ζ ℓ n :=
+  name E Γ ((E.get a.head).block.indexType a.levels s a.params is i) (is i)
+
+def indName (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n) : Expr ζ ℓ n :=
-  let I := (E.get η).block
-  .ind η s ls (fun p => name E Γ (I.paramType ls ps p) (ps p))
-    (fun i => name E Γ (I.indexType ls s ps is i) (is i))
+  (indArgsName E Γ a).ind s (indexNames E Γ a s is)
 
-theorem indName_eq (hE : EnvWF E)
-    (hp : ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p)
-    (hi : ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps₁ is₁ i) :
-    indName E Γ η s ls ps₁ is₁ = indName E Γ η s ls ps₂ is₂ := by
-  have h := (hE.entryWF η).block
-  unfold indName
-  exact congr(Expr.ind η s ls $(funext fun p => name_eq (Inductive.paramType_congr h p hp) (hp p))
-    $(funext fun i => name_eq (Inductive.indexType_congr h i hp hi) (hi i)))
+theorem inputs_eq_indArgsName (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hp : ∀ p, E[Γ] ⊢ a₁.params p : (E.get a₁.head).block.paramType a₁.levels a₁.params p)
+    (ha : ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
+      a₁.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) (i : Fin ι.nnestables) :
+    E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
+      a₁.inputs i ≡ (indArgsName E Γ a₁).inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels} := by
+  have hB := (hE.entryWF a₁.head).block
+  have hσ : E[Γ] ⊢ a₁.params ≡ (indArgsName E Γ a₁).params ⊣ (E.get a₁.head).block.params{a₁.levels} :=
+    Inductive.paramSubstEq fun p => eq_name (hp p)
+  have ⟨e₁, e₂⟩ := hB.inputTele_congr i (.id hΓ) hσ
+  have ht : E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels (indArgsName E Γ a₁).params i] ⊢
+      a₁.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels} := by
+    simpa using (ha i).substitution e₂
+  simpa using! (eq_name ht).substitution e₁
 
-theorem indName_inj (hE : EnvWF E) {X₁ X₂ : Expr ζ ℓ n}
-    (h₁ : E[Γ] ⊢ .ind η s ls₁ ps₁ is₁ : X₁) (h₂ : E[Γ] ⊢ .ind η s ls₂ ps₂ is₂ : X₂)
-    (e : indName E Γ η s ls₁ ps₁ is₁ = indName E Γ η s ls₂ ps₂ is₂) :
-    ls₁ = ls₂ ∧
-      (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls₁ ps₁ p) ∧
-      ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls₁ s ps₁ is₁ i := by
-  unfold indName at e
-  simp only [Expr.ind.injEq, heq_eq_eq, true_and] at e
-  have ⟨el, ep, ei⟩ := e
-  subst ls₂
-  have ⟨hp₁, hi₁⟩ := h₁.ind_typed hE
-  have ⟨hp₂, hi₂⟩ := h₂.ind_typed hE
-  have hb := (hE.entryWF η).block
-  let I := (E.get η).block
-  have hp (p) : E[Γ] ⊢ I.paramType ls₁ ps₁ p ≡ I.paramType ls₁ ps₂ p typ :=
-    (Inductive.paramType_congr hb p (fun j => eq_name (hp₁ j))).trans
-      (ep ▸ (Inductive.paramType_congr hb p (fun j => eq_name (hp₂ j))).symm)
-  have hi (i) : E[Γ] ⊢ I.indexType ls₁ s ps₁ is₁ i ≡ I.indexType ls₁ s ps₂ is₂ i typ :=
-    (Inductive.indexType_congr hb i (fun j => eq_name (hp₁ j)) (fun j => eq_name (hi₁ j))).trans
-      (ep ▸ ei ▸ (Inductive.indexType_congr hb i (fun j => eq_name (hp₂ j)) (fun j => eq_name (hi₂ j))).symm)
-  exact ⟨rfl, fun p => of_name_eq (hp p) (hp₁ p) (hp₂ p) (congrFun ep p),
-    fun i => of_name_eq (hi i) (hi₁ i) (hi₂ i) (congrFun ei i)⟩
+theorem indArgsName_eq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
+    (hp : ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
+      (E.get a₁.head).block.paramType a₁.levels a₁.params p)
+    (ha : ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
+      a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) :
+    indArgsName E Γ a₁ = indArgsName E Γ a₂ := by
+  let b₁ := indArgsName E Γ a₁
+  let b₂ := indArgsName E Γ a₂
+  have hB := (hE.entryWF a₁.head).block
+  have ep : b₁.params = b₂.params := funext fun p => by
+    simpa [b₁, b₂, indArgsName, ← hη, ← hl] using
+      name_eq (Inductive.paramType_congr hB p hp) (hp p)
+  have ea : b₁.inputs = b₂.inputs := by
+    funext i
+    have hσ : E[Γ] ⊢ a₁.params ≡ b₁.params ⊣ (E.get a₁.head).block.params{a₁.levels} :=
+      Inductive.paramSubstEq fun p => eq_name (hp p).left
+    have h := (ha i).substitution (hB.inputTele_congr i (.id hΓ) hσ).2
+    simp only [b₁, b₂, indArgsName, ← hη, ← hl] at ep ⊢
+    rw [← ep]
+    exact name_eq (.ofDefEq .sortDF) (by simpa using! h)
+  exact congr(IndArgs.mk $hη $hl $ep $ea)
+
+theorem indArgsName_subst_eq {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ τ : Subst ζ ℓ n m}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hΔ : E[Δ] ⊢ ok) (w : E[Δ] ⊢ σ ≡ τ ⊣ Γ)
+    (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
+    (hp : ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
+      (E.get a₁.head).block.paramType a₁.levels a₁.params p)
+    (ha : ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
+      a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) :
+    indArgsName E Δ (a₁.subst σ) = indArgsName E Δ (a₂.subst τ) := by
+  apply indArgsName_eq hE hΔ hη hl
+  · intro p
+    simpa using! (hp p).substitution_congr hΓ w
+  · intro i
+    have h := (hE.entryWF a₁.head).block.inputTele i fun p => (hp p).left
+    simpa using! (ha i).substitution_congr (h.appendCtxWF hΓ) (w.liftN h)
+
+theorem indexNames_eq (hE : EnvWF E)
+    (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
+    (hp : ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
+      (E.get a₁.head).block.paramType a₁.levels a₁.params p)
+    (hi : ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
+      (E.get a₁.head).block.indexType a₁.levels s a₁.params is₁ i) :
+    indexNames E Γ a₁ s is₁ = indexNames E Γ a₂ s is₂ := by
+  funext i
+  simpa [indexNames, ← hη, ← hl] using
+    name_eq (Inductive.indexType_congr (hE.entryWF _).block i hp hi) (hi i)
+
+theorem indName_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X₁ X₂ : Expr ζ ℓ n}
+    (e : indName E Γ a₁ s is₁ = indName E Γ a₂ s is₂)
+    (h₁ : E[Γ] ⊢ a₁.ind s is₁ : X₁) (h₂ : E[Γ] ⊢ a₂.ind s is₂ : X₂) :
+    a₁.head = a₂.head ∧ a₁.levels = a₂.levels ∧
+    (∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
+      (E.get a₁.head).block.paramType a₁.levels a₁.params p) ∧
+    (∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
+      a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) ∧
+    ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get a₁.head).block.indexType a₁.levels s a₁.params is₁ i := by
+  cases a₁ with
+  | mk η₁ ls₁ ps₁ as₁ =>
+    cases a₂ with
+    | mk η₂ ls₂ ps₂ as₂ =>
+      simp only [indName, IndArgs.ind, indArgsName, Expr.ind.injEq, heq_eq_eq, true_and] at e
+      have ⟨eh, el, ep, ea, ei⟩ := e
+      subst η₂ ls₂
+      have ⟨hp₁, ha₁, hi₁⟩ := h₁.ind_typed hE hΓ
+      have ⟨hp₂, ha₂, hi₂⟩ := h₂.ind_typed hE hΓ
+      have hB := (hE.entryWF η₁).block
+      have hp p : E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η₁).block.paramType ls₁ ps₁ p := by
+        induction p using Fin.strong_induction_on with
+        | h p ih =>
+          exact of_name_eq (Inductive.paramType_congrLt hB p hp₁ ih) (hp₁ p) (hp₂ p) (congrFun ep p)
+      refine ⟨rfl, rfl, hp, ?_, ?_⟩
+      · intro i
+        have hσ := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq hp)
+        have h := (inputs_eq_indArgsName hE hΓ hp₂ ha₂ i).symm.substitution hσ.1
+        apply (inputs_eq_indArgsName hE hΓ hp₁ ha₁ i).trans
+        simpa [indArgsName, congrFun ea i] using h
+      · intro i
+        induction i using Fin.strong_induction_on with
+        | h i ih =>
+          exact of_name_eq (Inductive.indexType_congrLt hB i hp hi₁ ih) (hi₁ i) (hi₂ i) (congrFun ei i)
 
 def quotName (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .quot) (u : Level ℓ)
     (α r : Expr ζ ℓ n) : Expr ζ ℓ n :=

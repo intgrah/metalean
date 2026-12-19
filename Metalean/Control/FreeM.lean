@@ -78,6 +78,16 @@ theorem Returns.bind {f : α → FreeM Q β} (hp : Returns body p a)
     rw [bind_assoc] at h
     exact .call h
 
+theorem Returns.ite_true {r : Prop} [Decidable r] {m₁ m₂ : FreeM Q α} (hr : r) :
+    Returns body m₁ a →
+    Returns body (if r then m₁ else m₂) a := by
+  simp [hr]
+
+theorem Returns.ite_false {r : Prop} [Decidable r] {m₁ m₂ : FreeM Q α} (hr : ¬r) :
+    Returns body m₂ a →
+    Returns body (if r then m₁ else m₂) a := by
+  simp [hr]
+
 theorem Returns.of {q : Q α} (h : Returns body (body q) a) : Returns body (FreeM.of q) a :=
   .call (show Returns body (body q >>= pure) a by simpa using h)
 

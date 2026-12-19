@@ -5,178 +5,85 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Normalisation.Inductive.Prefix
+public import Metalean.Normalisation.Inductive.Formation
+import Metalean.Typing.Inductive
 
 public section
 
 namespace Metalean.Normalisation
 
-section
+variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
+  {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {a : IndArgs ζ ℓ n ι}
+  {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+  {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m p d : Nat}
-  {Γ : Ctx ζ ℓ 0 n} {Θ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ m (m + p)} {Δ : Ctx ζ ℓ m d}
-  {σ : Subst ζ ℓ m n} {xs : Subst ζ ℓ p n} {f : Expr ζ ℓ n}
+theorem ValidBlock.target (hb : ValidBlock E ℓ I) (hΓ : E[Γ] ⊢ ok)
+    (hp : ∀ p, E[Γ] ⊩ ps p : I.paramType ls ps p)
+    (hf : ∀ f, E[Γ] ⊩ fs f : (I.ctors s c).ordinaryFieldExpr ls ps fs f)
+    (i : Fin (ι.nindices s)) :
+    let is := (I.ctors s c).targetIndex ls ps fs
+    E[Γ] ⊩ is i : I.indexType ls s ps is i := by
+  have .intro _ _ _ ht _ _ _ := hb
+  have w := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs) I hΓ hp hf
+  have h := (ht ls s c i).subst w
+  simpa [Ctor.targetIndex, Subst.wkN] using! h
 
-variable (hE : EnvWF E)
-include hE
+theorem ValidBlock.recursive (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
+    (hf : ∀ f, E[Γ] ⊩ fs f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
+    (r : Fin (ι.ctors s c).nrecFields) :
+    let C := (E.get a.head).block.ctors s c
+    E[Γ] ⊩ C.recursiveFieldExpr a fs r :
+      .sort ((C.recursive r).level E (E.get a.head).block Level.param){a.levels} := by
+  have .intro _ _ _ _ _ hr _ := hb
+  have w := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs) _ hΓ ha.params hf
+  simp only [RecField.level_instL, Level.inst_param_tuple]
+  apply (hr a.levels r).computable hE w rfl rfl (by simp) ha
+  intro _ n Γ b s is he hΓ h hi
+  rw [← he] at hi ⊢
+  exact .ind hE hΓ (he.symm ▸ hb) h hi
 
-private theorem appsHead {B : Expr ζ ℓ d} (h : Tele.Initial Ξ Δ)
-    (w : ComputableSubst E (Θ ++ Ξ) Γ (Fin.append σ xs))
-    (hr : DataType E Γ ((Δ.pi B).subst σ))
-    (hf : E[Γ] ⊩ f : (Δ.pi B).subst σ)
-    (hb : ∀ {τ : Subst ζ ℓ d n}, DataType E Γ (B.subst τ) →
-      E[Γ] ⊩ f.apps xs : B.subst τ → ∃ t, E[Γ] ⊢ f.apps xs ↠ t) :
-    ∃ t, E[Γ] ⊢ f.apps xs ↠ t := by
-  induction h with
-  | refl =>
-    have ⟨ht, ha⟩ := hr.apps hE w.target w.entry
-    exact hb ht (ha hf)
-  | @snoc _ _ A _ ih =>
-    refine ih (B := .forallE A B) hr hf ?_
-    intro τ ht hg
-    rw [Expr.subst] at ht hg
-    rw [(ht.pi_inv hE w.target).2.2] at hg
-    exact hg.rel.head
+theorem Computable.ctor (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
+    (hf : ∀ f, E[Γ] ⊩ fs f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
+    (hr : ∀ r, E[Γ] ⊩ rs r : ((E.get a.head).block.ctors s c).recursiveFieldExpr a fs r) :
+    E[Γ] ⊩ a.ctor s c fs rs :
+      a.ind s (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs) := by
+  have hi := hb.target (s := s) (c := c) (fs := fs) hΓ ha.params hf
+  have ht := Defeq.ctor_congr (a₁ := a) (a₂ := a) (s := s) (c := c)
+    (fds₁ := fs) (fds₂ := fs) (recFds₁ := rs) (recFds₂ := rs) hE (.id hΓ) rfl rfl
+    (fun p => (ha.params p).typed) (fun i => (ha.input hE hΓ hb i).typed)
+    (fun f => (hf f).typed) (fun r => (hr r).typed)
+  by_cases hz : (E.get a.head).block.level{a.levels} = .zero
+  · have hd := Computable.ind hE hΓ hb ha hi
+    rw [hz] at hd
+    exact .of_proof hE hΓ hd ht
+  have ⟨_, _, hn, hm⟩ := ha.reify hE hΓ hb
+  have ⟨_, hf'⟩ := Fin.exists_forall fun f => (hf f).reify hE hΓ
+  have ⟨_, hr'⟩ := Fin.exists_forall fun r => (hr r).reify hE hΓ
+  rw [Computable.ind_eq hE hΓ hb ha hi hz hn hm]
+  refine ⟨ht, .ctor (b := a) (fs := fs) (rs := rs) (.refl .ctor) hn hm hf' hr' ?_ ?_⟩
+  · intro m Δ σ hσ f
+    have h := (hf f).map hσ
+    exact ComputableAt.intro (eq_typeName h.typed.regular).symm h
+  intro m Δ σ hσ r
+  have h := (hr r).map hσ
+  have .intro hd hx := h
+  exact ((hd.fieldAccessible hE (Computes.computable hE _) hσ.target le_rfl).mp hx).2
 
-theorem Computable.prefixHead {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
-    {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ d}
-    {is : Fin (ι.nindices s) → Expr ζ ℓ d} (h : Tele.Initial Ξ Δ)
-    (w : ComputableSubst E (Θ ++ Ξ) Γ (Fin.append σ xs))
-    (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hf : E[Γ] ⊩ f : (Δ.pi (.ind η s ls ps is)).subst σ) :
-    ∃ t, E[Γ] ⊢ f.apps xs ↠ t := by
-  refine appsHead hE h w (hf.piIndData hz) hf ?_
-  intro τ _ hg
-  have .intro hr ha := hg
-  obtain ⟨_, _, _, _, rfl⟩ := hr.ind_inv hz
-  exact ha.rel.head
-
-end
-
-variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {ℓ n m : Nat}
-  {pre : Env.Prefix E₀ E} {Γ : Ctx ζ ℓ 0 n}
-  {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
-  {ι : IndSig} {ls : Fin ι.nlevels → Level ℓ}
-  {ps : Fin ι.nparams → Expr ζ ℓ n} {a : Expr ζ ℓ n}
-  {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-  {rs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
-  {ps' : Fin ι.nparams → Form E ℓ n .normal}
-
-theorem Computable.recursiveApps {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ p (p + k)}
-    {ps : Fin ι.nparams → Expr ζ ℓ p} {is : Fin (ι.nindices s) → Expr ζ ℓ (p + k)}
-    {τ : Subst ζ ℓ p n} {xs : Fin k → Expr ζ ℓ n}
-    (hE : EnvWF E) (hz : (E.get η).block.level{ls} ≠ .zero)
-    (w : ComputableSubst E (Θ ++ Ξ) Γ (Fin.append τ xs))
-    (hf : E[Γ] ⊩ a : (Ξ.pi (.ind η s ls (fun p => (ps p).wkN k) is)).subst τ) :
-    E[Γ] ⊩ a.apps xs :
-      .ind η s ls (fun p => (ps p).subst τ) (fun i => (is i).subst (Fin.append τ xs)) := by
-  simpa using ((hf.piIndData hz).apps hE w.target w.entry).2 hf
-
-theorem Computable.recursive (hE : EnvWF E) (r : Fin (ι.ctors s c).nrecFields)
-    {xs : Fin ((ι.ctors s c).recursiveArity r) → Expr ζ ℓ m}
-    (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hσ : Embedding E Γ Δ σ)
-    (hr : E[Γ] ⊩ a : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs r)
-    (w : ComputableSubst E
-      (((E.get η).block.params ++ ((E.get η).block.ctors s c).ordinaryTele){ls} ++
-        (((E.get η).block.ctors s c).recursive r).tele{ls}) Δ
-      (Fin.append (Subst.comp (Fin.append ps fs) σ) xs)) :
-    let R := ((E.get η).block.ctors s c).recursive r
-    let t := (ι.ctors s c).recursiveTarget r
-    E[Δ] ⊩ (a.subst σ).apps xs :
-      .ind η t ls (fun p => (ps p).subst σ)
-        fun i => (R.indices i){ls}.subst (Fin.append (Subst.comp (Fin.append ps fs) σ) xs) := by
-  rw [Subst.append_comp] at w ⊢
-  have hr := hr.map hσ
-  rw [Ctor.recursiveFieldExpr_subst, Ctor.recursiveFieldExpr_pi] at hr
-  simpa using Computable.recursiveApps (ps := fun p => .var (p.castAdd (ι.ctors s c).nfields)) hE hz w hr
-
-theorem Earlier.recursiveIndices (he : Earlier ℓ pre) (h₀ : EnvWF E₀) (η : Head ζ₀ (.inductive ι))
-    (r : Fin (ι.ctors s c).nrecFields)
-    {xs : Fin ((ι.ctors s c).recursiveArity r) → Expr ζ ℓ m}
-    (w : let D := (E.get (η.map pre.sigs)).block
-      let C := D.ctors s c
-      ComputableSubst E ((D.params ++ C.ordinaryTele){ls} ++ (C.recursive r).tele{ls}) Δ
-        (Fin.append (Subst.comp (Fin.append ps fs) σ) xs))
-    (i : Fin (ι.nindices ((ι.ctors s c).recursiveTarget r))) :
-    let D := (E.get (η.map pre.sigs)).block
-    let R := (D.ctors s c).recursive r
-    let t := (ι.ctors s c).recursiveTarget r
-    let js := fun j => (R.indices j){ls}.subst (Fin.append (Subst.comp (Fin.append ps fs) σ) xs)
-    E[Δ] ⊩ js i : D.indexType ls t (fun p => (ps p).subst σ) js i := by
-  have hj := (he.recursiveSpec h₀ η ls s c r).2 i
-  rw [Subst.append_comp] at w ⊢
-  simpa using! hj.subst w
-
-theorem IndFormation.ctor (hE : EnvWF E) (hd : IndFormation E ℓ η)
-    (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hp : ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p)
-    (wf : ComputableSubst E ((E.get η).block.params ++
-      ((E.get η).block.ctors s c).ordinaryTele){ls} Γ (Fin.append ps fs))
-    (hr : ∀ r, E[Γ] ⊩ rs r : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs r) :
-    Accessible E η ls (FieldDomains.ofParams E Γ (E.get η).block ls ps) ps' s
-      (.ctor η s c ls ps fs rs) := by
-  have ⟨hp₀, hf⟩ := wf.ordinaryArgs
-  choose fs' hf' using fun f => (hf f).reify hE wf.target
-  choose rs' hr' using fun r => (hr r).reify hE wf.target
-  refine .ctor (.refl .ctor) hp hf' hr' ?_ ?_ ?_
-  · intro m Δ σ hσ
-    have w := wf.map hσ
-    rw [Subst.append_comp, Ctx.instL_append] at w
-    exact w
-  · intro r m Δ σ hσ _ p Ξ hΞ xs hx
-    have ha := (hr r).map hσ
-    rw [Ctor.recursiveFieldExpr_subst, Ctor.recursiveFieldExpr_pi] at ha
-    exact ha.prefixHead hE hΞ hx hz
-  intro r m Δ σ hσ _ xs hx
-  have ha := (hr r).recursive hE r hz hσ (xs := xs) (by rw [Subst.append_comp]; exact hx)
-  dsimp only at ha
-  rw [hd.computable hE hσ.target hz (ps' := fun p => (ps' p).rename hσ.index)
-    (fun p => by simpa using (hp₀ p).map hσ) (fun p => by simpa using (hp p).map hσ)
-    (ha.dataType fun ht => ht.ind_inv.1.symm ▸ hz)] at ha
-  simpa using ha.rel
-
-variable (hE : EnvWF E)
-include hE
-
-theorem Computable.ctor (hi : IndFormation E ℓ η)
-    (hΓ : E[Γ] ⊢ ok)
-    (hp : ∀ p, E[Γ] ⊩ ps p : (E.get η).block.paramType ls ps p)
-    (hf : ∀ f, E[Γ] ⊩ fs f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs f)
-    (hr : ∀ r, E[Γ] ⊩ rs r : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs r)
-    (hj : ∀ i, let D := (E.get η).block
-      let is := (D.ctors s c).targetIndex ls ps fs
-      E[Γ] ⊩ is i : D.indexType ls s ps is i) :
-    E[Γ] ⊩ .ctor η s c ls ps fs rs :
-      .ind η s ls ps (((E.get η).block.ctors s c).targetIndex ls ps fs) := by
-  have hI := (hE.entryWF η).block
-  choose ps' hp' using fun p => (hp p).reify hE hΓ
-  choose is' hj' using fun i => (hj i).reify hE hΓ
-  have he := Defeq.ctor_congr (η := η) (s := s) (c := c) (ls := ls) hI
-    (fun p => (hp p).typed) (fun f => (hf f).typed) (fun r => (hr r).typed)
-  by_cases hz : (E.get η).block.level{ls} = .zero
-  · exact .intro (Reducible.proof (hz ▸ normal_ind hp' hj')) ⟨he, trivial⟩
-  exact .intro (hi.form hΓ hz hp hp' hj') ⟨he, hi.ctor hE hz hp' (.ofOrdinary _ hΓ hp hf) hr⟩
-
-theorem Valid.ctor (hc : IndFormation E ℓ η)
-    (hp : ∀ p, E[Γ] ⊨ ps p : (E.get η).block.paramType ls ps p)
-    (hf : ∀ f, E[Γ] ⊨ fs f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs f)
-    (hr : ∀ r, E[Γ] ⊨ rs r : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs r)
-    (hj : ∀ i, let D := (E.get η).block
-      let is := (D.ctors s c).targetIndex ls ps fs
-      E[Γ] ⊨ is i : D.indexType ls s ps is i) :
-    E[Γ] ⊨ .ctor η s c ls ps fs rs :
-      .ind η s ls ps (((E.get η).block.ctors s c).targetIndex ls ps fs) := by
+theorem Valid.ctor (hE : EnvWF E) (hb : ValidBlock E ℓ (E.get a.head).block)
+    (hp : ∀ p, E[Γ] ⊨ a.params p : (E.get a.head).block.paramType a.levels a.params p)
+    (ha : ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊨ a.inputs i :
+      .sort ((E.get a.head).block.inputLevels i){a.levels})
+    (hf : ∀ f, E[Γ] ⊨ fs f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
+    (hr : ∀ r, E[Γ] ⊨ rs r : ((E.get a.head).block.ctors s c).recursiveFieldExpr a fs r) :
+    E[Γ] ⊨ a.ctor s c fs rs :
+      a.ind s (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs) := by
   constructor
   intro m Δ σ w
-  have ep := fun p => (hp p).subst w
-  have ef := fun f => (hf f).subst w
-  have er := fun r => (hr r).subst w
-  have ej := fun i => (hj i).subst w
-  simp only [Inductive.paramType_subst, Ctor.ordinaryFieldExpr_subst,
-    Ctor.recursiveFieldExpr_subst, Inductive.indexType_subst, Expr.subst, Ctor.targetIndex_subst]
-    at ep ef er ej ⊢
-  exact .ctor hE hc w.target ep ef er ej
+  rw [IndArgs.ctor_subst, IndArgs.ind_subst, Ctor.targetIndex_tuple_subst]
+  exact .ctor hE w.target hb (.of_valid w hp ha)
+    (fun f => by simpa [IndArgs.subst, Subst.comp] using (hf f).subst w)
+    (fun r => by simpa [Subst.comp] using! (hr r).subst w)
 
 end Metalean.Normalisation

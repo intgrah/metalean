@@ -77,19 +77,19 @@ elab_rules : tactic
 variable {F : FEnv} {ζ : Sigs} {E : Env ζ} {p : Nat}
 
 theorem FExpr.NoProj.nat (p : Nat) : (FExpr.nat p).NoProj :=
-  .ind (by simp) (by simp)
+  .ind (by simp) (by simp) (by simp)
 
 theorem FExpr.NoProj.bool (b : Nat) : (FExpr.bool b).NoProj :=
-  .ind (by simp) (by simp)
+  .ind (by simp) (by simp) (by simp)
 
 theorem FExpr.NoProj.boolLit (b : Nat) (v : Bool) : (FExpr.boolLit b v).NoProj := by
-  cases v <;> exact .ctor (by simp) (by simp) (by simp)
+  cases v <;> exact .ctor (by simp) (by simp) (by simp) (by simp)
 
 theorem FExpr.NoProj.zero (p : Nat) : (FExpr.zero p).NoProj :=
-  .ctor (by simp) (by simp) (by simp)
+  .ctor (by simp) (by simp) (by simp) (by simp)
 
 theorem FExpr.NoProj.succ (p : Nat) {fe : FExpr} (h : fe.NoProj) : (FExpr.succ p fe).NoProj :=
-  .ctor (by simp) (by simp) (by simp [h])
+  .ctor (by simp) (by simp) (by simp) (by simp [h])
 
 theorem FEq.left {a b t : FExpr} :
     FEq E a b t →

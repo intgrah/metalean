@@ -82,6 +82,25 @@ theorem Computable.apps {xs : Fin k → Expr ζ ℓ m} {f : Expr ζ ℓ m} {C : 
 
 end
 
+theorem ComputableSubst.liftN (hE : EnvWF E) (w : ComputableSubst E Γ Θ σ)
+    (h : E[Γ ++ Δ] ⊨ ok) :
+    ComputableSubst E (Γ ++ Δ) (Θ ++ Δ.substN σ k) (σ.liftN k) := by
+  induction Δ using Tele.addInduction with
+  | nil => exact w
+  | snoc k Δ A ih =>
+    have .snoc h ⟨_, ha⟩ := h
+    exact (ih h).lift hE (ha.subst (ih h))
+
+theorem ComputableSubst.extendFamily {xs : Fin k → Expr ζ ℓ m}
+    (w : ComputableSubst E Γ Θ σ)
+    (hx : ∀ i, E[Θ] ⊩ xs i :
+      (Δ.entry (by omega) (by omega)).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le))) :
+    ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs) := by
+  refine ⟨w.target, fun i => ?_⟩
+  cases i using Fin.addCases with
+  | left i => simpa using w.var i
+  | right i => simpa [Ctx.get_subst_append_right] using hx i
+
 theorem ComputableSubst.of_append {xs : Fin k → Expr ζ ℓ m}
     (w : ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs)) :
     ComputableSubst E Γ Θ σ :=
@@ -132,14 +151,14 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
     rw [heq]
     refine ⟨hg, hn hσ (.snoc .refl) xs w, ?_⟩
     intro l Ω τ hτ a ha
-    let ys := fun i => (xs i).subst τ
+    let ys := Subst.comp xs τ
     have ht := hb hτ a ha
     have happ := (hg.substitution hτ.typed).app ha.typed
     have h := he (hσ.comp hτ) (Fin.snoc ys a) (by
       rw [← Subst.comp_assoc]
       exact w.snocFamily hτ ha)
     simp only [Expr.subst_subst, Subst.lift_comp_extend, Subst.append_comp] at ht ⊢
-    simp [g, ys, Expr.apps_last, Fin.append_snoc, Expr.inst_subst_lift, Subst.extend, Subst.comp]
+    simp [g, ys, Expr.apps_last, Fin.append_snoc, Expr.inst_subst_lift, Subst.extend, Subst.comp_assoc]
       at h ht happ ⊢
     exact h ht happ
 

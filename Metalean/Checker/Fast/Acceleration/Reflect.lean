@@ -36,7 +36,7 @@ def constant (c : Term) (n : Name) (ls : List Lean.Level) (args : Array Term) :
       throwError "expected a fully applied single inductive: {n}"
     let ps := args.take v.numParams
     let is := args.extract v.numParams args.size
-    `(FExpr.ind $p 0 #[$us,*] #[$ps,*] #[$is,*])
+    `(FExpr.ind $p 0 #[$us,*] #[$ps,*] #[] #[$is,*])
   | .ctorInfo v =>
     unless v.numParams + v.numFields == args.size do throwError "partial constructor: {n}"
     let info ← getConstInfoInduct v.induct
@@ -44,7 +44,7 @@ def constant (c : Term) (n : Name) (ls : List Lean.Level) (args : Array Term) :
       throwError "unsupported recursive constructor: {n}"
     let ps := args.take v.numParams
     let fs := args.extract v.numParams args.size
-    `(FExpr.ctor $p 0 $(quote v.cidx) #[$us,*] #[$ps,*] #[$fs,*] #[])
+    `(FExpr.ctor $p 0 $(quote v.cidx) #[$us,*] #[$ps,*] #[] #[$fs,*] #[])
   | .recInfo _ => throwError "unsupported recursor: {n}"
   | .quotInfo _ => throwError "unsupported quotient: {n}"
   | _ => `(FExpr.appList (.const $p #[$us,*]) [$args,*])
@@ -76,6 +76,15 @@ partial def encode (ctx : Encoding) (e : Lean.Expr) : TermElabM Term := do
       let xs ← args.mapM go
       return ← `($f $xs*)
     match (n, args) with
+    | (``PSigma, #[α, β]) => do
+      let ls ← us.toArray.mapM level
+      let b ← go (β.liftLooseBVars 0 1)
+      `(FExpr.ind ($c).PSigma 0 #[$ls,*] #[$(← go α)] #[(1, .app $b (.bvar 0))] #[])
+    | (``PSigma.mk, #[α, β, a, b]) => do
+      let ls ← us.toArray.mapM level
+      let f ← go (β.liftLooseBVars 0 1)
+      `(FExpr.ctor ($c).PSigma 0 0 #[$ls,*] #[$(← go α)] #[(1, .app $f (.bvar 0))]
+        #[$(← go a)] #[$(← go b)])
     | (``Not, #[p]) => `(FExpr.forallE $(← go p) $(← go (mkConst ``False)))
     | (``Nat.succ, #[a]) => `(FExpr.succ ($c).Nat $(← go a))
     | (``Nat.zero, #[]) => `(FExpr.zero ($c).Nat)

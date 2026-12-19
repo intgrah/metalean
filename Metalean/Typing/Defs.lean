@@ -22,6 +22,9 @@ notation:65 E "[" Γ "]" " ⊢ " e₁:51 " ≡ " e₂:51 " : " t:lead => Defeq E
 set_option hygiene false in
 notation:65 E "[" Γ "]" " ⊢ " e:51 " : " t:lead => Defeq E Γ e e t
 
+set_option linter.longDeclaration false in
+mutual
+
 /-- Definitional equality with regularity -/
 judgement Defeq (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
@@ -47,49 +50,72 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
     {η : Head ζ (.const kind nlevels)} {ls l}
   E[Γ] ⊢ .const η ls : (E.get η).constType{ls}.wkClosed
 
-  ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
-  ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps₁ is₁ i
+  a₁.head = a₂.head
+  a₁.levels = a₂.levels
+  ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
+    (E.get a₁.head).block.paramType a₁.levels a₁.params p
+  ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
+    a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
+  ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
+    (E.get a₁.head).block.indexType a₁.levels s a₁.params is₁ i
   ──────────────────── indDF {n} {Γ : Ctx ζ ℓ 0 n} {ι}
-    {η : Head ζ (.inductive ι)} {s ls ps₁ ps₂ is₁ is₂}
-  E[Γ] ⊢ .ind η s ls ps₁ is₁ ≡ .ind η s ls ps₂ is₂ :
-    .sort (E.get η).block.level{ls}
+    {a₁ a₂ : IndArgs ζ ℓ n ι} {s is₁ is₂}
+  E[Γ] ⊢ a₁.ind s is₁ ≡ a₂.ind s is₂ : .sort (E.get a₁.head).block.level{a₁.levels}
 
-  ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
+  a₁.head = a₂.head
+  a₁.levels = a₂.levels
+  ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
+    (E.get a₁.head).block.paramType a₁.levels a₁.params p
+  ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
+    a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
   ∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
-    ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fds₁ f
+    ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f
   ∀ f, E[Γ] ⊢ recFds₁ f ≡ recFds₂ f :
-    ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps₁ fds₁ f
-  ∀ f, E[Γ] ⊢ ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fds₁ f ≡
-    ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₂ fds₂ f :
+    ((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fds₁ f
+  ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f ≡
+    ((E.get a₂.head).block.ctors s c).ordinaryFieldExpr a₂.levels a₂.params fds₂ f :
       .sort (fieldLevels f)
-  ∀ f, E[Γ] ⊢ ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps₁ fds₁ f ≡
-    ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps₂ fds₂ f :
-      .sort (recFieldLevels f)
-  E[Γ] ⊢ .ind η s ls ps₁
-      (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁) ≡
-    .ind η s ls ps₂
-      (((E.get η).block.ctors s c).targetIndex ls ps₂ fds₂) :
-      .sort (E.get η).block.level{ls}
-  ──────────────────── ctorDF {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s c ls ps₁ ps₂ fds₁ fds₂ recFds₁ recFds₂}
+  ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fds₁ f ≡
+    ((E.get a₂.head).block.ctors s c).recursiveFieldExpr a₂ fds₂ f : .sort (recFieldLevels f)
+  E[Γ] ⊢ a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁) ≡
+    a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fds₂) :
+      .sort (E.get a₁.head).block.level{a₁.levels}
+  ──────────────────── ctorDF {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {a₁ a₂ : IndArgs ζ ℓ n ι} {s c fds₁ fds₂ recFds₁ recFds₂}
     {fieldLevels : Fin (ι.ctors s c).nfields → Level ℓ}
     {recFieldLevels : Fin (ι.ctors s c).nrecFields → Level ℓ}
-  E[Γ] ⊢ .ctor η s c ls ps₁ fds₁ recFds₁ ≡ .ctor η s c ls ps₂ fds₂ recFds₂ :
-    .ind η s ls ps₁ (((E.get η).block.ctors s c).targetIndex ls ps₁ fds₁)
+  E[Γ] ⊢ a₁.ctor s c fds₁ recFds₁ ≡ a₂.ctor s c fds₂ recFds₂ :
+    a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁)
 
-  (E.get η).block.RecAllowed l
-  ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : (E.get η).block.paramType ls ps₁ p
-  ∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s : (E.get η).block.motiveType η ls ps₁ l s
-  ∀ s c, E[Γ] ⊢ mins₁ s c ≡ mins₂ s c : (E.get η).block.caseFnType η ls ps₁ ms₁ s c
-  ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps₁ is₁ i
-  E[Γ] ⊢ maj₁ ≡ maj₂ : .ind η s ls ps₁ is₁
-  E[Γ] ⊢ Inductive.motiveResult (ms₁ s) is₁ maj₁ ≡
-    Inductive.motiveResult (ms₂ s) is₂ maj₂ : .sort l
-  ──────────────────── recrDF {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls l ps₁ ps₂ ms₁ ms₂ mins₁ mins₂ is₁ is₂ maj₁ maj₂}
-  E[Γ] ⊢ .recr η s ls l ps₁ ms₁ mins₁ is₁ maj₁ ≡
-    .recr η s ls l ps₂ ms₂ mins₂ is₂ maj₂ :
-      Inductive.motiveResult (ms₁ s) is₁ maj₁
+  F₁.args.head = F₂.args.head
+  F₁.args.levels = F₂.args.levels
+  ∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
+    (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p
+  ∀ i, E[Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i] ⊢
+    F₁.args.inputs i ≡ F₂.args.inputs i : .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}
+  F₁.predLevels = F₂.predLevels
+  ∀ i, E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
+      (F₁.args.inputs i)] ⊢ F₁.predicates i ≡ F₂.predicates i : .sort (F₁.predLevels i)
+  ∀ i, E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
+      (F₁.args.inputs i)] ⊢ F₁.sections i ≡ F₂.sections i : F₁.predicates i
+  F₁.level = F₂.level
+  (E.get F₁.args.head).block.RecAllowed E F₁.level
+  ∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E
+  ∀ s c, E[Γ] ⊢ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c
+  ∀ s c j, ChoiceEq E
+    (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
+    (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
+    (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+    (F₁.choices s c j) (F₂.choices s c j)
+  ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
+    (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i
+  E[Γ] ⊢ maj₁ ≡ maj₂ : F₁.args.ind s is₁
+  E[Γ] ⊢ Inductive.motiveResult (F₁.motive s) is₁ maj₁ ≡
+    Inductive.motiveResult (F₂.motive s) is₂ maj₂ : .sort F₁.level
+  ──────────────────── recrDF {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {F₁ F₂ : Eliminator ζ ℓ n ι} {s is₁ is₂ maj₁ maj₂}
+  E[Γ] ⊢ F₁.apply s is₁ maj₁ ≡ F₂.apply s is₂ maj₂ :
+    Inductive.motiveResult (F₁.motive s) is₁ maj₁
 
   E[Γ] ⊢ t : .sort l₁
   E[Γ.snoc t] ⊢ t' : .sort l₂
@@ -142,13 +168,16 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   ──────────────────── eta {n} {Γ : Ctx ζ ℓ 0 n} {l₁ l₂ e t t'}
   E[Γ] ⊢ .lam t (.app e.wk (.var (Fin.last n))) ≡ e : .forallE t t'
 
-  ∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p
-  E[Γ] ⊢ maj : .ind η s ls ps is
-  E[Γ] ⊢ h.rebuildTerm η ls ps maj : .ind η s ls ps is
+  ∀ p, E[Γ] ⊢ a.params p :
+    (E.get a.head).block.paramType a.levels a.params p
+  ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
+    a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}
+  E[Γ] ⊢ maj : a.ind s is
+  E[Γ] ⊢ h.rebuildTerm a maj : a.ind s is
   ──────────────────── etaStruct {n} {Γ : Ctx ζ ℓ 0 n} {ι}
-    {η : Head ζ (.inductive ι)} {s c ls ps is maj}
-    (h : (E.get η).block.IsStructure s c)
-  E[Γ] ⊢ h.rebuildTerm η ls ps maj ≡ maj : .ind η s ls ps is
+    {a : IndArgs ζ ℓ n ι} {s c is maj}
+    (h : (E.get a.head).block.IsStructure E s c)
+  E[Γ] ⊢ h.rebuildTerm a maj ≡ maj : a.ind s is
 
   E[Γ] ⊢ p : .prop
   E[Γ] ⊢ h₁ : p
@@ -156,24 +185,32 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   ──────────────────── proofIrrel {n} {Γ : Ctx ζ ℓ 0 n} {p h₁ h₂}
   E[Γ] ⊢ h₁ ≡ h₂ : p
 
-  (E.get η).block.LargeElim
-  ∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p
-  ∀ s, E[Γ] ⊢ ms s : (E.get η).block.motiveType η ls ps u s
-  ∀ s c, E[Γ] ⊢ mins s c : (E.get η).block.caseFnType η ls ps ms s c
+  (E.get F.args.head).block.LargeElim E
+  ∀ p, E[Γ] ⊢ F.args.params p :
+    (E.get F.args.head).block.paramType F.args.levels F.args.params p
+  ∀ i, E[Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i] ⊢
+    F.args.inputs i : .sort ((E.get F.args.head).block.inputLevels i){F.args.levels}
+  ∀ i, E[(Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc
+      (F.args.inputs i)] ⊢ F.predicates i : .sort (F.predLevels i)
+  ∀ i, E[(Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc
+      (F.args.inputs i)] ⊢ F.sections i : F.predicates i
+  ∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E
+  ∀ s c, E[Γ] ⊢ F.minor s c : F.caseFnType E s c
+  ∀ s c j, ChoiceEq E
+    (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
+    (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
+    (F.args.recField E s c j) (F.args.recField E s c j)
+    (F.choices s c j) (F.choices s c j)
   ∀ f, E[Γ] ⊢ fds f :
-    ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fds f
+    ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fds f
   ∀ f, E[Γ] ⊢ recFds f :
-    ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fds f
-  E[Γ] ⊢ (E.get η).block.iotaType η ls ps ms s c fds recFds : .sort u
-  E[Γ] ⊢ (E.get η).block.iotaLhs η ls u ps ms mins s c fds recFds :
-    (E.get η).block.iotaType η ls ps ms s c fds recFds
-  E[Γ] ⊢ (E.get η).block.iotaRhs η ls u ps ms mins s c fds recFds :
-    (E.get η).block.iotaType η ls ps ms s c fds recFds
+    ((E.get F.args.head).block.ctors s c).recursiveFieldExpr F.args fds f
+  E[Γ] ⊢ F.iotaType E s c fds recFds : .sort F.level
+  E[Γ] ⊢ F.iotaLhs E s c fds recFds : F.iotaType E s c fds recFds
+  E[Γ] ⊢ F.iotaRhs E s c fds recFds : F.iotaType E s c fds recFds
   ──────────────────── iota {n} {Γ : Ctx ζ ℓ 0 n} {ι}
-    {η : Head ζ (.inductive ι)} {s c ls u ps ms mins fds recFds}
-  E[Γ] ⊢ (E.get η).block.iotaLhs η ls u ps ms mins s c fds recFds ≡
-    (E.get η).block.iotaRhs η ls u ps ms mins s c fds recFds :
-      (E.get η).block.iotaType η ls ps ms s c fds recFds
+    {F : Eliminator ζ ℓ n ι} {s c fds recFds}
+  E[Γ] ⊢ F.iotaLhs E s c fds recFds ≡ F.iotaRhs E s c fds recFds : F.iotaType E s c fds recFds
 
   E[Γ] ⊢ α₁ ≡ α₂ : .sort l
   E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
@@ -228,6 +265,60 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ .const η ls ≡ (E.get η).defValue{ls}.wkClosed :
     (E.get η).constType{ls}.wkClosed
 
+judgement ChoiceEq (E : Env ζ) {ℓ : Nat} :
+    {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} →
+    Eliminator ζ ℓ n ι → Eliminator ζ ℓ n ι →
+    {d : FieldSig ι.toIndArity} → RecField ζ ℓ n d → RecField ζ ℓ n d →
+    FieldElim ζ ℓ n d → FieldElim ζ ℓ n d → Prop where
+
+  ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {F₁ F₂ : Eliminator ζ ℓ n ι} {d : FieldSig ι.toIndArity}
+    {fd₁ fd₂ : RecField ζ ℓ n d}
+  ChoiceEq E Γ F₁ F₂ fd₁ fd₂ .skip .skip
+
+  ChoiceEq E (Γ.snoc t₁) (F₁.subst Subst.wk) (F₂.subst Subst.wk) b₁ b₂ q₁ q₂
+  ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {F₁ F₂ : Eliminator ζ ℓ n ι} {d : FieldSig ι.toIndArity}
+    {t₁ t₂ u} {b₁ b₂ : RecField ζ ℓ (n + 1) d} {q₁ q₂}
+  ChoiceEq E Γ F₁ F₂ (.pi t₁ u b₁) (.pi t₂ u b₂) (.pi q₁) (.pi q₂)
+
+  ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {F₁ F₂ : Eliminator ζ ℓ n ι} {s} {is₁ is₂ : Subst ζ ℓ (ι.nindices s) n}
+  ChoiceEq E Γ F₁ F₂ (.leaf is₁) (.leaf is₂) .leaf .leaf
+
+  ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {F₁ F₂ : Eliminator ζ ℓ n ι} {i} {xs₁ xs₂ : Subst ζ ℓ (ι.arity i) n}
+  ChoiceEq E Γ F₁ F₂ (.input xs₁) (.input xs₂) .input .input
+
+  ∀ i, ChoiceEq E (Γ ++ (E.get η).block.inputTele ls ps₁ i)
+    (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
+    (args₁ i) (args₂ i) (es₁ i) (es₂ i)
+  (E.get η).block.RecAllowed E u
+  ∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s :
+    (Eliminator.ofLiftings η ls ps₁
+      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, mins₁, qs₁⟩).motiveType s E
+  ∀ s c, E[Γ] ⊢ mins₁ s c ≡ mins₂ s c :
+    (Eliminator.ofLiftings η ls ps₁
+      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, mins₁, qs₁⟩).caseFnType E s c
+  ∀ s c j,
+    let G₁ := Eliminator.ofLiftings η ls ps₁
+      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, mins₁, qs₁⟩
+    let G₂ := Eliminator.ofLiftings η ls ps₂
+      (fun i => (args₂ i).interpret E (F₂.subst (Subst.wkN _)) (es₂ i)) ⟨u, ms₂, mins₂, qs₂⟩
+    ChoiceEq E (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps₁)
+      (G₁.subst (Subst.wkN _)) (G₂.subst (Subst.wkN _))
+      (G₁.args.recField E s c j) (G₂.args.recField E s c j) (qs₁ s c j) (qs₂ s c j)
+  ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {F₁ F₂ : Eliminator ζ ℓ n ι} {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
+    {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
+    {args₁ args₂ : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {ls ps₁ ps₂} {is₁ is₂ : Subst ζ ℓ (κ.nindices t) n} {u ms₁ ms₂ mins₁ mins₂ qs₁ qs₂ es₁ es₂}
+  ChoiceEq E Γ F₁ F₂
+    (.nested η ls ps₁ args₁ is₁) (.nested η ls ps₂ args₂ is₂)
+    (.nested ⟨u, ms₁, mins₁, qs₁⟩ es₁) (.nested ⟨u, ms₂, mins₂, qs₂⟩ es₂)
+
+end
+
 namespace Defeq
 
 @[app_unexpander Defeq]
@@ -253,21 +344,38 @@ theorem right :
 
 end Defeq
 
+section
+
 variable {E : Env ζ} {ℓ n m : Nat} {Γ Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m}
+
+theorem ChoiceEq.left {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
+    ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂ →
+    ChoiceEq E Γ F₁ F₁ fd₁ fd₁ q₁ q₁ := by
+  intro h
+  induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) with
+  | skip => exact .skip
+  | pi _ ih => exact .pi ih
+  | leaf => exact .leaf
+  | input => exact .input
+  | nested _ hr hm hc _ ihe _ _ ihq =>
+    exact .nested ihe hr (fun s => (hm s).left) (fun s c => (hc s c).left) ihq
+  | _ => trivial
 
 theorem Defeq.regular {e₁ e₂ t : Expr ζ ℓ n} :
     E[Γ] ⊢ e₁ ≡ e₂ : t →
     ∃ l : Level ℓ, E[Γ] ⊢ t : .sort l := by
   intro h
-  induction h with
+  induction h using Defeq.rec
+    (motive_2 := fun {_} _ {_} _ _ {_} _ _ _ _ _ => True) with
   | var ht => exact ⟨_, ht⟩
   | symm _ ih => exact ih
   | trans _ _ ih₁ => exact ih₁
   | sortDF => exact ⟨_, .sortDF⟩
   | constDF htype => exact ⟨_, htype.left⟩
   | indDF => exact ⟨_, .sortDF⟩
-  | ctorDF _ _ _ _ _ htype => exact ⟨_, htype.left⟩
-  | recrDF _ _ _ _ _ _ htype => exact ⟨_, htype.left⟩
+  | ctorDF _ _ _ _ _ _ _ _ htype => exact ⟨_, htype.left⟩
+  | recrDF _ _ _ _ _ _ _ _ _ _ _ _ _ _ htype => exact ⟨_, htype.left⟩
   | appDF _ _ _ _ htype => exact ⟨_, htype.left⟩
   | lamDF ht ht' => exact ⟨_, .forallEDF ht.left ht' ht'⟩
   | forallEDF => exact ⟨_, .sortDF⟩
@@ -275,9 +383,9 @@ theorem Defeq.regular {e₁ e₂ t : Expr ζ ℓ n} :
   | beta _ _ _ _ htype => exact ⟨_, htype⟩
   | zeta _ _ htype => exact ⟨_, htype⟩
   | eta ht ht' => exact ⟨_, .forallEDF ht ht' ht'⟩
-  | etaStruct _ _ _ _ _ ihmaj _ => exact ihmaj
+  | etaStruct _ _ _ _ _ _ _ ihmaj => exact ihmaj
   | proofIrrel hp => exact ⟨_, hp⟩
-  | iota _ _ _ _ _ _ htype _ _ _ _ _ _ _ _ _ _ => exact ⟨_, htype⟩
+  | iota _ _ _ _ _ _ _ _ _ _ htype => exact ⟨_, htype⟩
   | quotDF => exact ⟨_, .sortDF⟩
   | quotMkDF hα hr =>
     exact ⟨_, .quotDF hα.left hr.left⟩
@@ -285,6 +393,7 @@ theorem Defeq.regular {e₁ e₂ t : Expr ζ ℓ n} :
   | quotIndDF _ _ _ _ _ htype => exact ⟨_, htype.left⟩
   | quotIota _ _ hβ => exact ⟨_, hβ.left⟩
   | delta htype => exact ⟨_, htype⟩
+  | _ => trivial
 
 def SubstEq (E : Env ζ) {ℓ n m : Nat} (Γ₁ : Ctx ζ ℓ 0 n) (Γ₂ : Ctx ζ ℓ 0 m)
     (σ₁ σ₂ : Subst ζ ℓ n m) : Prop :=
@@ -323,9 +432,7 @@ def CtxWF (E : Env ζ) {ℓ n : Nat} (Γ : Ctx ζ ℓ 0 n) : Prop :=
 
 notation:65 E "[" Γ "]" " ⊢ " "ok" => CtxWF E Γ
 
-variable (E) {ι : IndSig} (I : Inductive ζ ι) {nfields : Nat} {s : Fin ι.nsorts}
-
-include E
+variable (E) {ι : IndSig} (I : Inductive ζ ι)
 
 def TeleWF (P : Level ℓ → Prop) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n m) : Prop :=
   Δ.Forall fun Δ' t => ∃ u, P u ∧ E[Γ ++ Δ'] ⊢ t : .sort u
@@ -334,28 +441,61 @@ def Inductive.IdxWF (Γ : Ctx ζ ℓ 0 n) (s : Fin ι.nsorts) (ls : Fin ι.nleve
     (ps : Fin ι.nparams → Expr ζ ℓ n) (is : Fin (ι.nindices s) → Expr ζ ℓ n) : Prop :=
   ∀ i, E[Γ] ⊢ is i : I.indexType ls s ps is i
 
-structure FieldWF (Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfields))
+end
+
+variable (E : Env ζ) {ι : IndSig} (I : Inductive ζ ι)
+
+structure FieldWF {nfields : Nat} (Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfields))
     (fd : Field ζ ι nfields) : Prop where
   typeExact : E[Γ] ⊢ fd.type : .sort fd.level
   levelOK : I.LevelOK fd.level
 
-structure RecFieldWF (Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfields))
-    {arity : Nat} (fd : RecField ζ ι nfields arity s) : Prop where
-  tele : TeleWF E (fun l => Level.imax l I.level ≤ I.level) Γ fd.tele
-  indices :
-    I.IdxWF E (Γ ++ fd.tele) s Level.param (fun p => .var ⟨p.val, by omega⟩) fd.indices
+judgement RecFieldWF :
+    {n : Nat} → Ctx ζ ι.nlevels 0 n → Subst ζ ι.nlevels ι.nparams n →
+    {d : FieldSig ι.toIndArity} → RecField ζ ι.nlevels n d → Prop where
 
-structure CtorWF {χ : CtorSig ι.nsorts} (ctor : Ctor ζ ι s χ) : Prop where
+  E[Γ] ⊢ t : .sort u
+  ──────────────────── const {n} {Γ : Ctx ζ ι.nlevels 0 n} {ps t u}
+  RecFieldWF Γ ps (.const t u)
+
+  E[Γ] ⊢ t : .sort u
+  RecFieldWF (Γ.snoc t) (ps.comp Subst.wk) b
+  ──────────────────── pi {n} {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nlevels ι.nparams n}
+    {t u} {d : FieldSig ι.toIndArity} {b : RecField ζ ι.nlevels (n + 1) d}
+  RecFieldWF Γ ps (.pi t u b)
+
+  I.IdxWF E Γ s Level.param ps is
+  ──────────────────── leaf {n} {Γ : Ctx ζ ι.nlevels 0 n} {s ps is}
+  RecFieldWF Γ ps (.leaf is)
+
+  ∀ j, E[Γ] ⊢ xs j : I.inputType Level.param ps i xs j
+  ──────────────────── input {n} {Γ : Ctx ζ ι.nlevels 0 n} {i ps xs}
+  RecFieldWF Γ ps (.input xs)
+
+  ∀ p, E[Γ] ⊢ qs p : (E.get η).block.paramType ls qs p
+  ∀ i, RecFieldWF (Γ ++ (E.get η).block.inputTele ls qs i)
+    (ps.comp (Subst.wkN (κ.arity i))) (args i)
+  ∀ i, (args i).level E I Level.param = ((E.get η).block.inputLevels i){ls}
+  (E.get η).block.IdxWF E Γ t ls qs is
+  ──────────────────── nested {n} {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nlevels ι.nparams n}
+    {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
+    {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
+    {args : (i : Fin κ.nnestables) → RecField ζ ι.nlevels (n + κ.arity i) (ds i)}
+    {ls qs is}
+  RecFieldWF Γ ps (.nested η ls qs args is)
+
+structure CtorWF {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (ctor : Ctor ζ ι s c) : Prop where
   ordinary : ∀ f,
     FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val (by omega)) (ctor.ordinary f)
   recursive : ∀ f,
-    RecFieldWF E I (I.params ++ ctor.ordinaryTele) (ctor.recursive f)
+    RecFieldWF E I (I.params ++ ctor.ordinaryTele) (Subst.wkN _) (ctor.recursive f)
+  levelOK : ∀ f, I.LevelOK ((ctor.recursive f).level E I Level.param)
   targetIndices :
-    I.IdxWF E (I.params ++ ctor.ordinaryTele) s Level.param
-      (fun p => .var ⟨p.val, by omega⟩) ctor.targetIndices
+    I.IdxWF E (I.params ++ ctor.ordinaryTele) s Level.param (Subst.wkN _) ctor.targetIndices
 
-structure InductiveWF (E : Env ζ) (I : Inductive ζ ι) : Prop where
+structure InductiveWF : Prop where
   params : TeleWF E (fun _ => True) .nil I.params
+  inputs : ∀ i, TeleWF E (fun _ => True) I.params (I.inputs i)
   indices : ∀ s : Fin ι.nsorts,
     TeleWF E (fun _ => True) I.params (I.indices s)
   ctors : ∀ (s : Fin ι.nsorts) (c : Fin (ι.nctors s)),

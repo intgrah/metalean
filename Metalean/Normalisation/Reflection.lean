@@ -74,10 +74,7 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
     (hΓ : E[Γ] ⊢ ok) : Readback (E := E) Γ A P := by
   induction h using Layer.rec
     (motive_2 := fun Γ u T x P _ => ∀ {A}, E[Γ] ⊢ ok → E[Γ] ⊢ A ↠ T : .sort u →
-      E[Γ] ⊢ T ⇓ᵥ x : .sort u → Readback (E := E) Γ A (Terms E Γ A P))
-    (motive_3 := fun {_} Γ _ {_} σ {_} Ξ P _ => E[Γ] ⊢ ok → FieldReadback E Γ σ Ξ P) with
-  | nil hp => exact ⟨fun xs _ => ⟨hp xs, fun i => i.elim0⟩⟩
-  | snoc _ _ hd hr ih ihd hΓ => exact .snoc hE hΓ hd hr (ih hΓ) (fun xs hx => ihd xs hx hΓ)
+      E[Γ] ⊢ T ⇓ᵥ x : .sort u → Readback (E := E) Γ A (Terms E Γ A P)) with
   | intro et ct _ ih => exact ih hΓ et ct
   | proof hΓ et ct =>
     exact .terms hE hΓ (fun ha => ⟨_, .proof ha.typed et ct⟩) (fun _ => trivial)
@@ -90,17 +87,14 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
     | mk hh hα hr hb =>
       exact hh.readback hE hΓ (Level.max_one_ne_zero _) et ct ha.typed fun hm =>
         ⟨_, .quotMk hα hr hb hm⟩
-  | @ind _ Γ ι η s ls ps is qs js W hu _ _ iho _ A hΓ et ct =>
-    refine .terms hE hΓ (fun {a} ha => ?_) fun ha => .neutral ha.heads (et.normal_type ct) ha
-    by_cases hs : ∃ c, (E.get η).block.IsStructure s c
-    · have ⟨c, hs⟩ := hs
-      exact Accessible.record hE hΓ hs hu et ct (by simpa using iho (.id hΓ) s c hΓ) ha
-    have hs := not_exists.mp hs
-    cases ha.rel with
-    | neutral hh _ hn =>
-      exact NeutralTerms.readback hE hΓ hu (.ind hs) et ct ha.typed (.intro hh hn)
-    | ctor hh hp hf hr =>
-      exact hh.readback hE hΓ hu et ct ha.typed fun hm => ⟨_, .ctor hu hs hm hp hf hr⟩
+  | ind hu _ _ _ hr _ hΓ et ct =>
+    refine .terms hE hΓ (fun ha => ?_) fun ha => .neutral ha.heads (et.normal_type ct) ha
+    have ⟨b, hh⟩ := ha.rel.head
+    apply hh.readback hE hΓ hu et ct ha.typed
+    intro hb
+    have h := hr (.id hΓ) (a := b)
+    simp [Embedding.id, Extension.id] at h
+    exact h hb hh.reduct.2 (ha.rel.heads hh)
   | sort _ hΓ et ct =>
     rw [below_eq]
     refine .terms hE hΓ (fun ha => ?_) fun ha => Reducible.neutral (ha.sort hE hΓ et)

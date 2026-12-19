@@ -6,6 +6,10 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Iota
+public import Metalean.Injectivity.Constructor
+public import Metalean.Injectivity.Eta
+import Metalean.Syntax.Structure.Naturality
+import Metalean.Syntax.Inductive.Iota.Naturality
 import Metalean.Typing.Map
 
 @[expose] public noncomputable section
@@ -14,19 +18,6 @@ namespace Metalean
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m}
   {Δ : Ctx ζ ℓ 0 n} {a b A : Expr ζ ℓ m}
-
-theorem arguments {k} {Θ : Ctx ζ ℓ 0 k} {ψ ξ : Subst ζ ℓ k m}
-    {σ τ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m} (w : Related E Δ Γ σ τ ρ)
-    (h : ∀ i, Judgment E Δ Γ (ψ i) (ξ i) ((Θ.get i).subst ψ)) :
-    E[Δ] ⊢ ψ.comp σ ≡ ξ.comp τ ⊣ Θ ∧
-      (fun i => eval E Δ (ψ i) σ ρ) = (fun i => eval E Δ (ξ i) τ ρ) :=
-  ⟨SubstEq.comp w.left.source (fun i => (h i).eq) w.eq, funext fun i => (h i).agrees w⟩
-
-theorem parameterNames_eq {ι : IndSig} {η : Head ζ (.inductive ι)}
-    {ls : Fin ι.nlevels → Level ℓ} {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n} (hE : EnvWF E)
-    (p : ∀ i, E[Δ] ⊢ ps₁ i ≡ ps₂ i : (E.get η).block.paramType ls ps₁ i) :
-    parameterNames E Δ η ls ps₁ = parameterNames E Δ η ls ps₂ :=
-  funext fun i => name_eq (Inductive.paramType_congr (hE.entryWF η).block i p) (p i)
 
 private theorem liftSpine_congr {η : Head ζ .quot} {u v : Level ℓ}
     {α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ : Expr ζ ℓ n} (hE : EnvWF E)
@@ -44,85 +35,34 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
     (blocks : ∀ {ι} (η : Head ζ₀ (.inductive ι)), Block E Δ (E.get (η.map pre.sigs)).block) :
     Interprets Δ pre := by
   intro m Γ a b A h
-  induction h with simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one] at *
-  | var _ ih =>
-    rw [← Ctx.get_map] at ih ⊢
-    exact .var ih.eq
+  have wk : ∀ {n}, (Subst.wk : Subst ζ₀ ℓ n (n + 1)).map pre.sigs = Subst.wk :=
+    fun {_} => rfl
+  induction h using Defeq.rec
+    (motive_2 := fun {_} Γ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
+      FieldElim.Rel E (fun {_} => Judgment E Δ) (Γ.map pre.sigs) (F₁.map pre.sigs) (F₂.map pre.sigs)
+        (fd₁.map pre.sigs) (fd₂.map pre.sigs) (q₁.map pre.sigs) (q₂.map pre.sigs)) with
+    simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
+      ← Entry.constType_map, ← Entry.defValue_map, ← Entry.eqHead_map,
+      ← Entry.block_map, ← Env.get_map pre, recField_map, wk,
+      -Eliminator.ofLiftings_subst,
+      RecField.map, Inductive.motiveResult, pre.level, pre.ctor, pre.target, eqInputs_map, pre.inputLevel] at *
+  | var _ ih => exact .var ih.eq
   | symm _ ih => exact ih.symm
   | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
   | sortDF => exact .sort _
   | constDF _ ht =>
-    rw [← Entry.constType_map, ← Env.get_map pre] at ht ⊢
     refine ⟨.constDF ht.eq, fun w => ?_, fun w => ?_⟩
     · simp [eval_eq E Δ (.const ..), evaluate]
     · simp [eval_eq E Δ (.const ..), evaluate, eval_closed, Expr.wkClosed_subst]
-  | @indDF _ _ ι η s ls ps₁ ps₂ is₁ is₂ _ _ ip ii =>
-    rw [← Entry.block_map, ← Env.get_map pre] at ip ii
-    have hp (i) := (ip i).eq
-    have hi (i) := (ii i).eq
-    have he : (E.get (η.map pre.sigs)).block.level = (E₀.get η).block.level := by
-      simp [Env.get_map, Inductive.map]
-    rw [← he]
-    apply Judgment.ofSort (.indDF hp hi)
-    · intro σ τ ρ w
-      have p (i) := w.sub (hp i)
-      have q (i) := w.sub (hi i)
-      simp only [Inductive.paramType_subst, Inductive.indexType_subst] at p q
-      have e := indName_eq hE p q
-      simp only [indName, Expr.ind.injEq, heq_eq_eq, true_and] at e
-      simp only [eval_eq E Δ (.ind ..), evaluate, inductiveCode, funext fun i => (ip i).agrees w]
-      congr 2
-      · exact e.1
-      · exact e.2
-      · funext c i ts
-        ext ys : 1
-        simp [parameterNames_eq hE p]
-    · intro σ ρ w e
-      rw [eval_eq E Δ (.ind ..), evaluate, decodeProp_unfold, inductiveCode, unpack_pack, restrict]
-      simp [e]
-  | @ctorDF _ _ _ η s c ls _ _ _ _ _ _ _ _ _ _ _ _ _ _ ip jf jg jt ju ji =>
-    have e : ((E₀.get η).block.ctors s c).map pre.sigs =
-        (E.get (η.map pre.sigs)).block.ctors s c := by simp [Env.get_map, Inductive.map]
-    rw [← Entry.block_map, ← Env.get_map pre] at ip
-    rw [e] at jf jg jt ju ji ⊢
-    rw [show (E₀.get η).block.level = (E.get (η.map pre.sigs)).block.level by
-      simp [Env.get_map, Inductive.map]] at ji
-    have h := Defeq.ctorDF (fun i => (ip i).eq) (fun i => (jf i).eq) (fun i => (jg i).eq)
+  | indDF hη hl _ _ _ ip ia ii =>
+    exact Block.ind hE (blocks _) rfl (congrArg (Head.map pre.sigs) hη) hl ip ia ii
+  | ctorDF hη hl _ _ _ _ _ _ _ ip ia jf jg jt ju ji =>
+    exact .ctor hE (blocks _) (congrArg (Head.map pre.sigs) hη) hl ip ia jf jg
       (fun i => (jt i).eq) (fun i => (ju i).eq) ji.eq
-    refine ⟨h, fun {σ τ ρ} w => ?_, fun {σ ρ} w => ?_⟩
-    · have p (i) := w.sub (ip i).eq
-      simp only [Inductive.paramType_subst] at p
-      have ef (i) := name_eq (w.type (jt i).eq) (w.sub (jf i).eq)
-      have eg (i) := name_eq (w.type (ju i).eq) (w.sub (jg i).eq)
-      simp only [Ctor.ordinaryFieldExpr_subst, Ctor.recursiveFieldExpr_subst] at ef eg
-      simp only [eval_eq E Δ (.ctor ..), evaluate, constructorValue,
-        parameterNames_eq hE p, ef, eg, funext fun i => (jf i).agrees w, funext fun i => (jg i).agrees w]
-    · let η' := η.map pre.sigs
-      by_cases hl : (E.get η').block.level{ls}.rel
-      · by_cases hs : (E.get η').block.IsStructure s c
-        · exact record_fixed hE (blocks _) hs hl w (fun i => (ip i).left) (fun i => (jf i).left) h.left
-        have e : ¬ ∃ d, (E.get η').block.IsStructure s d := by
-          rintro ⟨d, hd⟩
-          exact hs ((hd.ctor_unique c).symm ▸ hd)
-        rw [eval_eq E Δ (.ind ..), evaluate, project_unfold, next, inductiveCode, unpack_pack,
-          reflect, ite_eq_left hl, dite_eq_right e]
-      · rw [eval_eq E Δ (.ctor ..), evaluate, constructorValue, ite_eq_right hl,
-          eval_eq E Δ (.ind ..), evaluate, project_unfold, next, inductiveCode, unpack_pack,
-          reflect, ite_eq_right hl]
-  | @recrDF _ Γ _ η s ls l _ _ _ _ _ _ _ _ _ _ hal _ _ _ _ _ _ ip im ic ii ia it =>
-    have hal := (Inductive.recAllowed_map _ pre.sigs _).mpr hal
-    rw [← Entry.block_map, ← Env.get_map pre] at hal ip im ic ii
-    have h := Defeq.recrDF hal (fun i => (ip i).eq) (fun i => (im i).eq)
-      (fun i k => (ic i k).eq) (fun i => (ii i).eq) ia.eq it.eq
-    refine ⟨h, fun w => ?_, fun w => ?_⟩
-    · have ⟨e, k⟩ := arguments (Θ := (E.get (η.map pre.sigs)).block.recrTele (η.map pre.sigs) s ls l) w
-        (Inductive.forall_recrSubst (motive := fun _ => Judgment E Δ (Γ.map pre.sigs)) ip im ic ii ia)
-      have j := name_eq (w.type it.eq) (w.sub h)
-      rw [eval_eq, eval_eq, evaluate, evaluate]
-      simp only [recursor, ← eval_subst, ← Expr.subst_subst, IndSig.recrBody_subst]
-      rw [j, it.agrees w, canonical_eq hE e, k]
-    · rw [eval_eq E Δ (.recr ..), evaluate]
-      simp [recursor, ← eval_subst, ← Expr.subst_subst]
+  | recrDF hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ip ia iP ih im ic iq ii ix _ =>
+    exact .recr hE (blocks _) ⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia, hv,
+      fun i => (iP i).eq, fun i => (ih i).eq, fun i => (ih i).approximates le_rfl,
+      hu, pre.allowed hr, im, ic, iq⟩ ii ix
   | appDF _ _ _ _ _ ia ib iff ix hi => exact .application ia ib iff ix hi.eq
   | lamDF _ _ _ _ _ ia hB hB' ib hb' => exact .lambda ia hB.eq hB'.eq ib hb'.eq
   | forallEDF _ _ _ ia ib hB' => exact .pi ia ib hB'.eq
@@ -133,21 +73,14 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
     intro σ ρ w
     rw [eval_eq E Δ (.letE ..), evaluate, eval_inst]
   | eta _ _ _ _ _ ha hb hw hk ih => exact .eta ha.eq hb.eq hw.eq hk.eq ih
-  | @etaStruct _ _ _ η _ _ _ _ _ _ h _ _ _ ip ia ir =>
-    have hb : (E.get (η.map pre.sigs)).block = (E₀.get η).block.map pre.sigs := by
-      simp [Env.get_map]
-    generalize h.map pre.sigs = hs at ir ⊢
-    generalize e : (E₀.get η).block.map pre.sigs = I at hs ip ir ⊢
-    obtain rfl := hb.trans e
-    exact .etaStruct hE (blocks η) hs ip ia ir.eq
+  | etaStruct h _ _ _ _ ip ia im ir =>
+    exact .etaStruct hE (blocks _) (Env.IsStructure.map pre h) ip ia im ir.eq
   | proofIrrel _ _ _ ip ia ib => exact .proofIrrel ip ia ib
-  | @iota _ _ _ η s c ls l _ _ _ _ _ hal _ _ _ _ _ _ _ _ ip im ic jf jg it ia ib =>
-    have al := (Inductive.largeElim_map _ pre.sigs).mpr hal
-    rw [← Entry.block_map, ← Env.get_map pre]
-      at al ip im ic it ia ib
-    rw [show ((E₀.get η).block.ctors s c).map pre.sigs =
-      (E.get (η.map pre.sigs)).block.ctors s c by simp [Env.get_map, Inductive.map]] at jf jg
-    simpa [Env.get_map] using Judgment.iota (s := s) (c := c) hE (blocks η) al ip im ic jf jg it ia ib
+  | iota hal _ _ _ _ _ _ _ _ _ _ _ _ ip ia iP ih im ic iq jf jg it il ir =>
+    have hal := pre.large hal
+    exact .iota hE (blocks _) ⟨rfl, rfl, ip, ia, rfl, fun i => (iP i).eq,
+      fun i => (ih i).eq, fun i => (ih i).approximates le_rfl, rfl, .inl hal, im, ic, iq⟩
+      jf jg hal it il ir
   | @quotDF _ _ η u _ _ _ _ _ _ iα ir =>
     have hα := iα.eq
     have hr := ir.eq
@@ -168,8 +101,10 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
     refine ⟨.quotMkDF hα hr ha, fun w => ?_, fun w => ?_⟩
     · simp [eval_eq E Δ (.quotMk ..), evaluate, name_eq (w.type hα) (w.sub ha), ia.agrees w]
     · rw [eval_eq E Δ (.quot ..), evaluate, project_unfold, next, unpack_pack, reflect]
-  | quotLiftDF _ _ _ _ _ _ iα ir ib iff ih ia =>
-    rw [← Entry.eqHead_map, ← Env.get_map pre] at ih
+  | @quotLiftDF _ Γ η _ v α _ r _ β _ f _ h₁ h₂ _ _ _ _ _ _ _ _ iα ir ib iff ih ia =>
+    have hh : E[Γ.map pre.sigs] ⊢ h₁.map pre.sigs ≡ h₂.map pre.sigs :
+        Quot.compatType (E.get (η.map pre.sigs)).eqHead v (α.map pre.sigs) (r.map pre.sigs)
+          (β.map pre.sigs) (f.map pre.sigs) := ih.eq
     have h := Defeq.quotLiftDF iα.eq ir.eq ib.eq iff.eq ih.eq ia.eq
     refine ⟨h, fun w => ?_, fun w => ?_⟩
     · have e := name_eq (w.type ib.eq) (w.sub h)
@@ -177,8 +112,10 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
         ib.agrees w, iff.agrees w, ia.agrees w]
       rw [liftSpine_congr hE (w.sub iα.eq) (by simpa [Quot.relType] using w.sub ir.eq)
         (w.sub ib.eq) (by simpa using w.sub iff.eq)
-        (by simpa [Quot.compatType, Quot.eqApp, Expr.subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
-          Fin.const_fin_one] using w.sub ih.eq)]
+        (by
+          have hs := w.sub hh
+          rw [Quot.compatType_subst] at hs
+          exact hs)]
     · rw [eval_eq E Δ (.quotLift ..), evaluate, project_idempotent]
   | quotIndDF _ _ _ _ _ _ hα hr hβ hf ha ht =>
     refine ⟨.quotIndDF hα.eq hr.eq hβ.eq hf.eq ha.eq ht.eq, fun w => ?_, fun w => ?_⟩
@@ -188,7 +125,6 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
       simp at e
       rw [eval_eq E Δ (.quotInd ..), evaluate, ← e, project_decodeProp]
   | @quotIota _ _ η u v α r β f h a _ _ _ _ _ _ _ _ iα ir ib iF ih ia il ik =>
-    rw [← Entry.eqHead_map, ← Env.get_map pre] at ih
     have hα := iα.eq
     have ha := ia.eq
     have e := Defeq.quotIota hα ir.eq ib.eq iF.eq ih.eq ha il.eq ik.eq
@@ -207,9 +143,6 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
       eval_eq E Δ (.quotMk ..), evaluate, unpack_pack, liftAt, eq _ (eq_name t)]
     exact ik.fixed w
   | @delta _ _ _ η ls _ _ _ ht ih =>
-    rw [← Entry.constType_map, ← Env.get_map pre] at ht
-    rw [← Entry.constType_map,
-      ← Entry.defValue_map, ← Env.get_map pre] at ih ⊢
     let η := η.map pre.sigs
     have h := Defeq.delta ht.eq ih.eq
     apply Judgment.ofRight h ih
@@ -222,17 +155,23 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
     have d : constant (fun _ => eval E Δ) η ls (E.get η) =
         eval E Δ (E.get η).defValue{ls} Fin.elim0 ⊥ := by cases E.get η; rfl
     rwa [d]
+  | skip => exact .skip
+  | pi _ ih => exact .pi ih
+  | leaf => exact .leaf
+  | input => exact .input
+  | nested _ hr _ _ _ ie im ic iq => exact .nested ie (pre.allowed hr) im ic iq
 
 theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Prefix E₀ E) :
-    Interprets Δ pre := by
-  apply interpret hE
-  intro ι η
-  have ⟨ζ₂, E₂, pre₂, I, hl, hi, e⟩ := (hE.comap pre).block_spec pre η
-  rw [e]
-  exact .ofMap (interpret_prefix hE (pre₂.trans pre)) hi
+    Interprets Δ pre ∧ ∀ {ι} (η : Head ζ₀ (.inductive ι)), Block E Δ (E.get (η.map pre.sigs)).block := by
+  have blocks {ι} (η : Head ζ₀ (.inductive ι)) : Block E Δ (E.get (η.map pre.sigs)).block := by
+    have ⟨ζ₂, E₂, pre₂, I, hl, hi, e⟩ := (hE.comap pre).block_spec pre η
+    rw [e]
+    have ⟨j, bs⟩ := interpret_prefix hE (pre₂.trans pre)
+    exact .ofMap j bs hi
+  exact ⟨interpret hE pre blocks, blocks⟩
 termination_by ζ₀.length
 
 theorem sound (hE : EnvWF E) (h : E[Γ] ⊢ a ≡ b : A) : Judgment E Δ Γ a b A := by
-  simpa [Env.Prefix.sigs] using interpret_prefix (Δ := Δ) hE .refl h
+  simpa [Env.Prefix.sigs] using (interpret_prefix (Δ := Δ) hE .refl).1 h
 
 end Metalean

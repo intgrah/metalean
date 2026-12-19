@@ -7,8 +7,9 @@ module
 
 public import Metalean.Checker.Acceleration.Literal
 public import Metalean.Checker.Fast.Level
+public import Metalean.Data.Array
 public import Metalean.Syntax.Env
-public import Metalean.Syntax.Structure
+public import Metalean.Syntax.Structure.Naturality
 import Metalean.Meta.Judgement
 import Std.Tactic.BVDecide
 meta import Std.Tactic.BVDecide.Reflect
@@ -170,15 +171,69 @@ structure StrPos where
   ofList : Nat
 deriving DecidableEq, Hashable, Repr, Inhabited
 
+inductive FChoice where
+  | skip
+  | pi (q : FChoice)
+  | leaf
+  | input
+  | nested (motiveStart minorStart : Nat) (qs : Array (Array FChoice)) (args : Array FChoice)
+deriving Hashable, Inhabited
+
+def FChoice.decEq (a b : FChoice) : Decidable (a = b) := by
+  cases a with
+  | skip | leaf | input => cases b <;> simp <;> infer_instance
+  | pi q =>
+    letI := q.decEq
+    cases b <;> simp <;> infer_instance
+  | nested _ _ qs args =>
+    letI := qs.decEqOfMem fun row _ => row.decEqOfMem fun q _ => q.decEq
+    letI := args.decEqOfMem fun q _ => q.decEq
+    cases b <;> simp <;> infer_instance
+termination_by sizeOf a
+decreasing_by
+  · simp
+  · simp; grind [→ Array.sizeOf_lt_of_mem]
+  · simp; grind [→ Array.sizeOf_lt_of_mem]
+
+instance : DecidableEq FChoice := FChoice.decEq
+
+structure FChoices where
+  motiveStart : Nat
+  minorStart : Nat
+  fields : Array (Array FChoice)
+deriving DecidableEq, Hashable, Inhabited
+
+def Data.mkScope (k : Nat) (d : Data) : Data :=
+  let r := d.looseBVarRange.toNat
+  .mk (mixHash k.toUInt64 d.hash) (if r = maxRange then maxRange else r - k)
+    d.approxDepth d.hasLevelParam
+
+theorem sizeOf_scope_lt {α : Type} [SizeOf α] {xs : Array (Nat × α)} {x : Nat × α}
+    (h : x ∈ xs) : sizeOf x.2 < sizeOf xs := by
+  have hx := Array.sizeOf_lt_of_mem h
+  cases x
+  simp at hx ⊢
+  omega
+
+scoped macro_rules
+  | `(tactic| decreasing_trivial) =>
+    `(tactic| (
+      apply Nat.lt_of_lt_of_le (sizeOf_scope_lt ?h)
+      case' h => assumption
+      simp +arith))
+
 inductive FExpr where
   | bvar (i : Nat)
   | fvar (i : Nat)
   | sort (l : FLevel)
   | const (pos : Nat) (ls : Array (FLevel))
-  | ind (pos s : Nat) (ls : Array (FLevel)) (ps is : Array (FExpr))
-  | ctor (pos s c : Nat) (ls : Array (FLevel)) (ps fds recFds : Array (FExpr))
-  | recr (pos s : Nat) (ls : Array (FLevel)) (l : FLevel) (ps ms mins is : Array (FExpr))
-    (maj : FExpr)
+  | ind (pos s : Nat) (ls : Array FLevel) (ps : Array FExpr) (as : Array (Nat × FExpr))
+    (is : Array FExpr)
+  | ctor (pos s c : Nat) (ls : Array FLevel) (ps : Array FExpr) (as : Array (Nat × FExpr))
+    (fds recFds : Array FExpr)
+  | recr (pos s : Nat) (ls : Array FLevel) (ps : Array FExpr) (as : Array (Nat × FExpr))
+    (vs : Array FLevel) (preds secs : Array (Nat × FExpr)) (l : FLevel) (ms mins : Array FExpr)
+    (qs : FChoices) (is : Array FExpr) (maj : FExpr)
   | quot (pos : Nat) (l : FLevel) (α r : FExpr)
   | quotMk (pos : Nat) (l : FLevel) (α r a : FExpr)
   | quotLift (pos : Nat) (l₁ l₂ : FLevel) (α r β f h a : FExpr)
@@ -197,20 +252,30 @@ with
     | .sort l => .mk (mixHash 11 (hash l)) 0 0 l.hasParam
     | .const pos ls =>
       .mk (mixHash 5 (Data.levelsHash (hash pos) ls)) 0 0 (ls.any FLevel.hasParam)
-    | .ind pos s ls ps is =>
-      is.foldl (fun d x => Data.mkApp d x.data) (ps.foldl (fun d x => Data.mkApp d x.data)
-        (.mk (mixHash 19 (Data.levelsHash (mixHash (hash pos) (hash s)) ls)) 0 0
-          (ls.any FLevel.hasParam)))
-    | .ctor pos s c ls ps fds recFds =>
-      recFds.foldl (fun d x => Data.mkApp d x.data) (fds.foldl (fun d x => Data.mkApp d x.data)
-        (ps.foldl (fun d x => Data.mkApp d x.data)
-          (.mk (mixHash 23 (Data.levelsHash (mixHash (hash pos) (mixHash (hash s) (hash c))) ls))
-            0 0 (ls.any FLevel.hasParam))))
-    | .recr pos s ls l ps ms mins is maj =>
-      Data.mkApp (is.foldl (fun d x => Data.mkApp d x.data) (mins.foldl (fun d x => Data.mkApp d x.data)
-        (ms.foldl (fun d x => Data.mkApp d x.data) (ps.foldl (fun d x => Data.mkApp d x.data)
-          (.mk (mixHash 29 (Data.levelsHash (mixHash (hash pos) (mixHash (hash s) (hash l))) ls))
-            0 0 (ls.any FLevel.hasParam || l.hasParam)))))) maj.data
+    | .ind pos s ls ps as is =>
+      let d := Data.mk (mixHash 19 (Data.levelsHash (mixHash (hash pos) (hash s)) ls)) 0 0
+        (ls.any FLevel.hasParam)
+      let d := ps.foldl (fun d x => Data.mkApp d x.data) d
+      let d := as.foldl (fun d a => Data.mkApp d (Data.mkScope a.fst a.snd.data)) d
+      is.foldl (fun d x => Data.mkApp d x.data) d
+    | .ctor pos s c ls ps as fds recFds =>
+      let d := Data.mk (mixHash 23 (Data.levelsHash (mixHash (hash pos) (mixHash (hash s) (hash c))) ls))
+        0 0 (ls.any FLevel.hasParam)
+      let d := ps.foldl (fun d x => Data.mkApp d x.data) d
+      let d := as.foldl (fun d a => Data.mkApp d (Data.mkScope a.fst a.snd.data)) d
+      let d := fds.foldl (fun d x => Data.mkApp d x.data) d
+      recFds.foldl (fun d x => Data.mkApp d x.data) d
+    | .recr pos s ls ps as vs preds secs l ms mins qs is maj =>
+      let h := mixHash (hash pos) (mixHash (hash s) (mixHash (hash l) (hash qs)))
+      let d := Data.mk (mixHash 29 (Data.levelsHash (Data.levelsHash h ls) vs))
+        0 0 (ls.any FLevel.hasParam || vs.any FLevel.hasParam || l.hasParam)
+      let d := ps.foldl (fun d x => Data.mkApp d x.data) d
+      let d := as.foldl (fun d a => Data.mkApp d (Data.mkScope a.fst a.snd.data)) d
+      let d := preds.foldl (fun d a => Data.mkApp d (Data.mkScope a.fst a.snd.data)) d
+      let d := secs.foldl (fun d a => Data.mkApp d (Data.mkScope a.fst a.snd.data)) d
+      let d := ms.foldl (fun d x => Data.mkApp d x.data) d
+      let d := mins.foldl (fun d x => Data.mkApp d x.data) d
+      Data.mkApp (is.foldl (fun d x => Data.mkApp d x.data) d) maj.data
     | .quot pos l α r =>
       Data.mkApp (Data.mkApp (.mk (mixHash 31 (mixHash (hash pos) (hash l))) 0 0 l.hasParam)
         α.data) r.data
@@ -239,13 +304,23 @@ with
     | .fvar i => i + 1
     | .sort _ => 0
     | .const _ _ => 0
-    | .ind _ _ _ ps is => is.foldl (fun m x => max m x.fvarRange) (ps.foldl (fun m x => max m x.fvarRange) 0)
-    | .ctor _ _ _ _ ps fds recFds =>
-      recFds.foldl (fun m x => max m x.fvarRange) (fds.foldl (fun m x => max m x.fvarRange)
-        (ps.foldl (fun m x => max m x.fvarRange) 0))
-    | .recr _ _ _ _ ps ms mins is maj =>
-      max (is.foldl (fun m x => max m x.fvarRange) (mins.foldl (fun m x => max m x.fvarRange)
-        (ms.foldl (fun m x => max m x.fvarRange) (ps.foldl (fun m x => max m x.fvarRange) 0)))) maj.fvarRange
+    | .ind _ _ _ ps as is =>
+      let m := ps.foldl (fun m x => max m x.fvarRange) 0
+      let m := as.foldl (fun m a => max m a.snd.fvarRange) m
+      is.foldl (fun m x => max m x.fvarRange) m
+    | .ctor _ _ _ _ ps as fds recFds =>
+      let m := ps.foldl (fun m x => max m x.fvarRange) 0
+      let m := as.foldl (fun m a => max m a.snd.fvarRange) m
+      let m := fds.foldl (fun m x => max m x.fvarRange) m
+      recFds.foldl (fun m x => max m x.fvarRange) m
+    | .recr _ _ _ ps as _ preds secs _ ms mins _ is maj =>
+      let m := ps.foldl (fun m x => max m x.fvarRange) 0
+      let m := as.foldl (fun m a => max m a.snd.fvarRange) m
+      let m := preds.foldl (fun m a => max m a.snd.fvarRange) m
+      let m := secs.foldl (fun m a => max m a.snd.fvarRange) m
+      let m := ms.foldl (fun m x => max m x.fvarRange) m
+      let m := mins.foldl (fun m x => max m x.fvarRange) m
+      max (is.foldl (fun m x => max m x.fvarRange) m) maj.fvarRange
     | .quot _ _ α r => max (max 0 α.fvarRange) r.fvarRange
     | .quotMk _ _ α r a => max (max (max 0 α.fvarRange) r.fvarRange) a.fvarRange
     | .quotLift _ _ _ α r β f h a =>
@@ -272,8 +347,8 @@ namespace FExpr
 @[simp] theorem appList_cons (f a : FExpr) (args : List FExpr) :
     f.appList (a :: args) = (f.app a).appList args := rfl
 
-private theorem foldl_iff {α : Type} (f : α → FExpr → α) (p : α → Prop) (q : FExpr → Prop)
-    (step : ∀ a e, p (f a e) ↔ p a ∧ q e) (init : α) (es : Array FExpr) :
+private theorem foldl_iff {α β : Type} (f : α → β → α) (p : α → Prop) (q : β → Prop)
+    (step : ∀ a e, p (f a e) ↔ p a ∧ q e) (init : α) (es : Array β) :
     p (es.foldl f init) ↔ p init ∧ ∀ e ∈ es, q e := by
   cases es with
   | mk es =>
@@ -303,6 +378,31 @@ theorem fold_looseBVarRange (d : Data) (es : Array FExpr) (k : Nat) :
 theorem fold_fvarRange (n : Nat) (es : Array FExpr) (k : Nat) :
     es.foldl (fun a e => max a e.fvarRange) n ≤ k ↔ n ≤ k ∧ ∀ e ∈ es, e.fvarRange ≤ k :=
   foldl_iff _ (fun a => a ≤ k) (fun e => e.fvarRange ≤ k) (by simp) n es
+
+theorem fold_scoped_hasLevelParam (d : Data) (es : Array (Nat × FExpr)) :
+    (es.foldl (fun a e => Data.mkApp a (Data.mkScope e.1 e.2.data)) d).hasLevelParam = false ↔
+      d.hasLevelParam = false ∧ ∀ e ∈ es, e.2.data.hasLevelParam = false :=
+  foldl_iff _ (fun a : Data => a.hasLevelParam = false)
+    (fun e : Nat × FExpr => e.2.data.hasLevelParam = false)
+    (by simp [Data.hasLevelParam_mkApp, Data.mkScope, Data.hasLevelParam_mk]) d es
+
+theorem fold_scoped_fvarRange (n : Nat) (es : Array (Nat × FExpr)) (k : Nat) :
+    es.foldl (fun a e => max a e.2.fvarRange) n ≤ k ↔ n ≤ k ∧ ∀ e ∈ es, e.2.fvarRange ≤ k :=
+  foldl_iff _ (fun a => a ≤ k) (fun e : Nat × FExpr => e.2.fvarRange ≤ k) (by simp) n es
+
+theorem fold_scoped_looseBVarRange (d : Data) (es : Array (Nat × FExpr)) (k : Nat) :
+    (es.foldl (fun a e => Data.mkApp a (Data.mkScope e.1 e.2.data)) d).looseBVarRange.toNat ≤ k ↔
+      d.looseBVarRange.toNat ≤ k ∧ ∀ e ∈ es, (Data.mkScope e.1 e.2.data).looseBVarRange.toNat ≤ k :=
+  foldl_iff _ (fun a : Data => a.looseBVarRange.toNat ≤ k)
+    (fun e : Nat × FExpr => (Data.mkScope e.1 e.2.data).looseBVarRange.toNat ≤ k)
+    (by simp [Data.toNat_looseBVarRange_mkApp]) d es
+
+theorem fold_scoped_looseBVarRange_lt (d : Data) (es : Array (Nat × FExpr)) (k : Nat) :
+    (es.foldl (fun a e => Data.mkApp a (Data.mkScope e.1 e.2.data)) d).looseBVarRange.toNat < k ↔
+      d.looseBVarRange.toNat < k ∧ ∀ e ∈ es, (Data.mkScope e.1 e.2.data).looseBVarRange.toNat < k :=
+  foldl_iff _ (fun a : Data => a.looseBVarRange.toNat < k)
+    (fun e : Nat × FExpr => (Data.mkScope e.1 e.2.data).looseBVarRange.toNat < k)
+    (by simp [Data.toNat_looseBVarRange_mkApp]) d es
 
 abbrev EqM (ω : Type) := StateRefT (Std.HashSet (USize × USize)) (ST ω)
 
@@ -338,6 +438,8 @@ local elab "eq_fexpr " a:ident b:ident : term <= expected => do
         children := children.push (← `(eqCached false $x $y))
       else if ty.isAppOf ``Array && ty.appArg!.isConstOf ``FExpr then
         children := children.push (← `(eqArray $x $y))
+      else if ty.isAppOf ``Array && ty.appArg!.isAppOf ``Prod then
+        children := children.push (← `(eqScopes $x $y))
       else
         tests := tests.push (← `($x == $y))
     if [``natLit, ``strLit].contains name then tests := tests.reverse
@@ -381,6 +483,14 @@ unsafe def eqArray (xs ys : @& Array FExpr) : EqM ω Bool := do
   unless xs.size == ys.size do return false
   eqArrayFrom xs ys xs.size
 
+unsafe def eqScopes (xs ys : @& Array (Nat × FExpr)) : EqM ω Bool := do
+  if ptrAddrUnsafe xs == ptrAddrUnsafe ys then return true
+  unless xs.size == ys.size do return false
+  for (i, x) in xs, (j, y) in ys do
+    unless i == j do return false
+    unless ← eqCached false x y do return false
+  return true
+
 unsafe def eqSpine : (@& FExpr) → (@& FExpr) → EqM ω Bool
   | e₁@(.app f₁ a₁), e₂@(.app f₂ a₂) => do
     if ptrAddrUnsafe e₁ == ptrAddrUnsafe e₂ then return true
@@ -403,13 +513,15 @@ def decEq (a b : FExpr) : Decidable (a = b) :=
   if hh : a.data.hash ≠ b.data.hash then isFalse fun e => hh (e ▸ rfl)
   else by
     clear hh
+    revert b
     induction a using FExpr.rec
         (motive_2 := fun xs => ∀ ys, Decidable (xs = ys))
-        (motive_3 := fun xs => ∀ ys, Decidable (xs = ys)) generalizing b with
-    | mk xs ih ys => cases ys; simp; infer_instance
-    | nil ys => cases ys <;> simp <;> infer_instance
-    | cons x xs ih ihs ys => cases ys <;> simp <;> infer_instance
-    | _ => cases b <;> simp <;> infer_instance
+        (motive_3 := fun xs => ∀ ys, Decidable (xs = ys))
+        (motive_4 := fun xs => ∀ ys, Decidable (xs = ys))
+        (motive_5 := fun xs => ∀ ys, Decidable (xs = ys))
+        (motive_6 := fun xs => ∀ ys, Decidable (xs = ys))
+    repeat' exact fun y => by cases y <;> simp <;> infer_instance
+    repeat' (next ys => cases ys <;> simp <;> infer_instance)
 
 def ptrEq (fe₁ fe₂ : FExpr) : Bool :=
   unsafe _root_.ptrEq fe₁ fe₂
@@ -420,26 +532,102 @@ instance : Hashable FExpr := ⟨fun e => e.data.hash⟩
 
 end FExpr
 
+mutual
+
+judgement FChoices.Denotes {ζ : Sigs} {ℓ : Nat} (u : Level ℓ) :
+    {n : Nat} → Array (Expr ζ ℓ n) → Array (Expr ζ ℓ n) → FChoices → {ι : IndSig} →
+    (Fin ι.nsorts → Expr ζ ℓ n) →
+    ((s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n) →
+    ((s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+      FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)) → Prop where
+
+  ∀ s, ms[q.motiveStart + s.val]? = some (ms' s)
+  ∀ s c, cs[q.minorStart + (Fin.encodeSigma ι.nctors ⟨s, c⟩).val]? = some (cs' s c)
+  ∀ s c, q.fields[(Fin.encodeSigma ι.nctors ⟨s, c⟩).val]? = some (Array.ofFn (qs s c))
+  ∀ s c j, FChoice.Denotes u (ms.map (·.wkN (ι.ctors s c).nfields))
+    (cs.map (·.wkN (ι.ctors s c).nfields)) (qs s c j) (qs' s c j)
+  ──────────────────── intro {n} {ms cs : Array (Expr ζ ℓ n)} {q : FChoices} {ι : IndSig}
+    {ms' : Fin ι.nsorts → Expr ζ ℓ n} {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
+    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nrecFields → FChoice}
+    {qs' : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+      FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
+  FChoices.Denotes u ms cs q ms' cs' qs'
+
+judgement FChoice.Denotes {ζ : Sigs} {ℓ : Nat} (u : Level ℓ) :
+    {n : Nat} → Array (Expr ζ ℓ n) → Array (Expr ζ ℓ n) → FChoice →
+    {α : IndArity} → {d : FieldSig α} → FieldElim ζ ℓ n d → Prop where
+
+  ──────────────────── skip {n} {ms cs : Array (Expr ζ ℓ n)} {α} {d : FieldSig α}
+  FChoice.Denotes u ms cs .skip (.skip (d := d))
+
+  FChoice.Denotes u (ms.map Expr.wk) (cs.map Expr.wk) q q'
+  ──────────────────── pi {n} {ms cs : Array (Expr ζ ℓ n)} {α} {d : FieldSig α}
+    {q} {q' : FieldElim ζ ℓ (n + 1) d}
+  FChoice.Denotes u ms cs (.pi q) (.pi q')
+
+  ──────────────────── leaf {n} {ms cs : Array (Expr ζ ℓ n)} {α : IndArity} {s : Fin α.nsorts}
+  FChoice.Denotes u ms cs .leaf (.leaf (s := s))
+
+  ──────────────────── input {n} {ms cs : Array (Expr ζ ℓ n)} {α : IndArity} {i : Fin α.nnestables}
+  FChoice.Denotes u ms cs .input (.input (i := i))
+
+  FChoices.Denotes u ms cs ⟨a, b, qs⟩ (ι := ⟨κ, fields⟩) ms' cs' qs'
+  ∀ i, FChoice.Denotes u (ms.map (·.wkN (κ.arity i))) (cs.map (·.wkN (κ.arity i))) (es i) (es' i)
+  ──────────────────── nested {n} {ms cs : Array (Expr ζ ℓ n)} {α κ : IndArity} {fields}
+    {t : Fin κ.nsorts} {ds : Fin κ.nnestables → FieldSig α} {a b qs}
+    {es : Fin κ.nnestables → FChoice}
+    {ms' : Fin κ.nsorts → Expr ζ ℓ n}
+    {cs' : (s : Fin κ.nsorts) → Fin (κ.nctors s) → Expr ζ ℓ n}
+    {qs' : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → (j : Fin (κ.ctors s c).nrecFields) →
+      FieldElim ζ ℓ (n + (κ.ctors s c).nfields) (fields s c j)}
+    {es' : (i : Fin κ.nnestables) → FieldElim ζ ℓ (n + κ.arity i) (ds i)}
+  FChoice.Denotes u ms cs (.nested a b qs (Array.ofFn es))
+    (.nested (t := t) ⟨u, ms', cs', qs'⟩ es')
+
+end
+
+theorem FChoices.Denotes.map {ζ₁ ζ₂ : Sigs} (pre : Sigs.Prefix ζ₁ ζ₂)
+    {ℓ n : Nat} {u : Level ℓ} {ms cs : Array (Expr ζ₁ ℓ n)} {q : FChoices} {ι : IndSig}
+    {ms' : Fin ι.nsorts → Expr ζ₁ ℓ n} {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ₁ ℓ n}
+    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+      FieldElim ζ₁ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
+    (h : FChoices.Denotes u ms cs q ms' cs' qs) :
+    FChoices.Denotes u (ms.map (Expr.map pre)) (cs.map (Expr.map pre)) q
+      (fun s => (ms' s).map pre) (fun s c => (cs' s c).map pre)
+      (fun s c j => (qs s c j).map pre) := by
+  induction h using FChoices.Denotes.rec
+    (motive_2 := fun {_} ms cs q {_ _} q' _ =>
+      FChoice.Denotes u (ms.map (Expr.map pre)) (cs.map (Expr.map pre)) q (q'.map pre)) with
+  | intro hm hc hf _ ih =>
+    exact .intro (fun s => by simp [hm s]) (fun s c => by simp [hc s c]) hf
+      (fun s c j => by simpa [Function.comp_def] using ih s c j)
+  | skip => exact .skip
+  | pi _ ih => exact .pi (by simpa [Function.comp_def] using ih)
+  | leaf => exact .leaf
+  | input => exact .input
+  | nested _ _ ihq ihe =>
+    exact .nested ihq (fun i => by simpa [Function.comp_def] using ihe i)
+
 namespace FExpr
 
 def nat (n : Nat) : FExpr :=
-  .ind n 0 #[] #[] #[]
+  .ind n 0 #[] #[] #[] #[]
 
 def zero (n : Nat) : FExpr :=
-  .ctor n 0 0 #[] #[] #[] #[]
+  .ctor n 0 0 #[] #[] #[] #[] #[]
 
 def succ (n : Nat) (fe : FExpr) : FExpr :=
-  .ctor n 0 1 #[] #[] #[] #[fe]
+  .ctor n 0 1 #[] #[] #[] #[] #[fe]
 
 def bool (b : Nat) : FExpr :=
-  .ind b 0 #[] #[] #[]
+  .ind b 0 #[] #[] #[] #[]
 
 def boolLit (b : Nat) : Bool → FExpr
-  | false => .ctor b 0 0 #[] #[] #[] #[]
-  | true => .ctor b 0 1 #[] #[] #[] #[]
+  | false => .ctor b 0 0 #[] #[] #[] #[] #[]
+  | true => .ctor b 0 1 #[] #[] #[] #[] #[]
 
 def char (c : Nat) : FExpr :=
-  .ind c 0 #[] #[] #[]
+  .ind c 0 #[] #[] #[] #[]
 
 def op₁ (pos : Nat) (fe : FExpr) : FExpr :=
   .app (.const pos #[]) fe
@@ -454,10 +642,10 @@ def natArrow₂ (n : Nat) : FExpr :=
   .forallE (nat n) (natArrow n)
 
 def charList (P : StrPos) : List Char → FExpr
-  | [] => .ctor P.list 0 0 #[.zero] #[FExpr.char P.char] #[] #[]
+  | [] => .ctor P.list 0 0 #[.zero] #[] #[(0, FExpr.char P.char)] #[] #[]
   | c :: cs =>
-    .ctor P.list 0 1 #[.zero] #[FExpr.char P.char] #[op₁ P.ofNat (.natLit P.nat c.toNat)]
-      #[charList P cs]
+    .ctor P.list 0 1 #[.zero] #[] #[(0, FExpr.char P.char)] #[]
+      #[op₁ P.ofNat (.natLit P.nat c.toNat), charList P cs]
 
 def strLitExpand (P : StrPos) (str : String) : FExpr :=
   op₁ P.ofList (charList P str.toList)
@@ -487,53 +675,73 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
   s'.val = s
   ∀ i, FLevel.Denotes (ls[i.val]'(hls.symm ▸ i.isLt)) (ls' i)
   ∀ p, Denotes E k (ps[p.val]'(hps.symm ▸ p.isLt)) (ps' p)
+  ∀ i : Fin ι.nnestables, (as[i.val]'(has.symm ▸ i.isLt)).1 = ι.arity i
+  ∀ i, Denotes E (k + ι.arity i) (as[i.val]'(has.symm ▸ i.isLt)).2 (as' i)
   ∀ i, Denotes E k (is[i.val]'(his.symm ▸ i.isLt)) (is' i)
   ──────────────────── ind {n k pos s : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
     {s' : Fin ι.nsorts} {ls : Array FLevel} {ls' : Fin ι.nlevels → RawLevel ℓ}
     {ps is : Array FExpr} {ps' : Fin ι.nparams → Expr ζ ℓ n}
+    {as : Array (Nat × FExpr)} {as' : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {is' : Fin (ι.nindices s') → Expr ζ ℓ n} (hls : ls.size = ι.nlevels)
-    (hps : ps.size = ι.nparams) (his : is.size = ι.nindices s')
-  Denotes E k (.ind pos s ls ps is) (.ind η s' (⟦ls' ·⟧) ps' is')
+    (hps : ps.size = ι.nparams) (has : as.size = ι.nnestables) (his : is.size = ι.nindices s')
+  Denotes E k (.ind pos s ls ps as is) (.ind η s' (⟦ls' ·⟧) ps' as' is')
 
   ζ.lookup pos = some ⟨.inductive ι, η⟩
   s'.val = s
   c'.val = c
   ∀ i, FLevel.Denotes (ls[i.val]'(hls.symm ▸ i.isLt)) (ls' i)
   ∀ p, Denotes E k (ps[p.val]'(hps.symm ▸ p.isLt)) (ps' p)
+  ∀ i : Fin ι.nnestables, (as[i.val]'(has.symm ▸ i.isLt)).1 = ι.arity i
+  ∀ i, Denotes E (k + ι.arity i) (as[i.val]'(has.symm ▸ i.isLt)).2 (as' i)
   ∀ i, Denotes E k (fds[i.val]'(hfds.symm ▸ i.isLt)) (fds' i)
   ∀ i, Denotes E k (recFds[i.val]'(hrecFds.symm ▸ i.isLt)) (recFds' i)
   ──────────────────── ctor {n k pos s c : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
     {s' : Fin ι.nsorts} {c' : Fin (ι.nctors s')} {ls : Array FLevel}
     {ls' : Fin ι.nlevels → RawLevel ℓ} {ps fds recFds : Array FExpr}
+    {as : Array (Nat × FExpr)} {as' : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {ps' : Fin ι.nparams → Expr ζ ℓ n} {fds' : Fin (ι.ctors s' c').nfields → Expr ζ ℓ n}
     {recFds' : Fin (ι.ctors s' c').nrecFields → Expr ζ ℓ n} (hls : ls.size = ι.nlevels)
-    (hps : ps.size = ι.nparams) (hfds : fds.size = (ι.ctors s' c').nfields)
-    (hrecFds : recFds.size = (ι.ctors s' c').nrecFields)
-  Denotes E k (.ctor pos s c ls ps fds recFds)
-    (.ctor η s' c' (⟦ls' ·⟧) ps' fds' recFds')
+    (hps : ps.size = ι.nparams) (has : as.size = ι.nnestables)
+    (hfds : fds.size = (ι.ctors s' c').nfields) (hrecFds : recFds.size = (ι.ctors s' c').nrecFields)
+  Denotes E k (.ctor pos s c ls ps as fds recFds)
+    (.ctor η s' c' (⟦ls' ·⟧) ps' as' fds' recFds')
 
   ζ.lookup pos = some ⟨.inductive ι, η⟩
   s'.val = s
   ∀ i, FLevel.Denotes (ls[i.val]'(hls.symm ▸ i.isLt)) (ls' i)
   FLevel.Denotes l l'
   ∀ p, Denotes E k (ps[p.val]'(hps.symm ▸ p.isLt)) (ps' p)
-  ∀ t, Denotes E k (ms[t.val]'(hms.symm ▸ t.isLt)) (ms' t)
-  ∀ t c, Denotes E k
-    (mins[(Fin.encodeSigma ι.nctors ⟨t, c⟩).val]'
-      (hmins.symm ▸ (Fin.encodeSigma ι.nctors ⟨t, c⟩).isLt))
-    (mins' t c)
+  ∀ i : Fin ι.nnestables, (as[i.val]'(has.symm ▸ i.isLt)).1 = ι.arity i
+  ∀ i, Denotes E (k + ι.arity i) (as[i.val]'(has.symm ▸ i.isLt)).2 (as' i)
+  ∀ i, FLevel.Denotes (vs[i.val]'(hvs.symm ▸ i.isLt)) (vs' i)
+  ∀ i : Fin ι.nnestables, (preds[i.val]'(hpreds.symm ▸ i.isLt)).1 = ι.arity i + 1
+  ∀ i, Denotes E (k + ι.arity i + 1) (preds[i.val]'(hpreds.symm ▸ i.isLt)).2 (preds' i)
+  ∀ i : Fin ι.nnestables, (secs[i.val]'(hsecs.symm ▸ i.isLt)).1 = ι.arity i + 1
+  ∀ i, Denotes E (k + ι.arity i + 1) (secs[i.val]'(hsecs.symm ▸ i.isLt)).2 (secs' i)
+  ∀ i, Denotes E k ms[i] (ms' i)
+  ∀ i, Denotes E k mins[i] (mins' i)
+  FChoices.Denotes ⟦l'⟧ (Array.ofFn ms') (Array.ofFn mins') qs ms₀ mins₀ qs'
   ∀ i, Denotes E k (is[i.val]'(his.symm ▸ i.isLt)) (is' i)
   Denotes E k maj maj'
   ──────────────────── recr {n k pos s : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
     {s' : Fin ι.nsorts} {ls : Array FLevel} {ls' : Fin ι.nlevels → RawLevel ℓ} {l : FLevel}
     {l' : RawLevel ℓ} {ps ms mins is : Array FExpr} {maj : FExpr}
-    {ps' : Fin ι.nparams → Expr ζ ℓ n} {ms' : Fin ι.nsorts → Expr ζ ℓ n}
-    {mins' : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
+    {ps' : Fin ι.nparams → Expr ζ ℓ n}
+    {as : Array (Nat × FExpr)} {as' : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
+    {vs : Array FLevel} {vs' : Fin ι.nnestables → RawLevel ℓ}
+    {preds secs : Array (Nat × FExpr)}
+    {preds' secs' : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i + 1)}
+    {ms' : Fin ms.size → Expr ζ ℓ n} {mins' : Fin mins.size → Expr ζ ℓ n} {qs : FChoices}
+    {ms₀ : Fin ι.nsorts → Expr ζ ℓ n}
+    {mins₀ : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
+    {qs' : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nrecFields) →
+      FieldElim ζ ℓ (n + (ι.ctors t c).nfields) (ι.fields t c j)}
     {is' : Fin (ι.nindices s') → Expr ζ ℓ n} {maj' : Expr ζ ℓ n} (hls : ls.size = ι.nlevels)
-    (hps : ps.size = ι.nparams) (hms : ms.size = ι.nsorts) (hmins : mins.size = Fin.sum ι.nctors)
+    (hps : ps.size = ι.nparams) (has : as.size = ι.nnestables) (hvs : vs.size = ι.nnestables)
+    (hpreds : preds.size = ι.nnestables) (hsecs : secs.size = ι.nnestables)
     (his : is.size = ι.nindices s')
-  Denotes E k (.recr pos s ls l ps ms mins is maj)
-    (.recr η s' (⟦ls' ·⟧) ⟦l'⟧ ps' ms' mins' is' maj')
+  Denotes E k (.recr pos s ls ps as vs preds secs l ms mins qs is maj)
+    (.recr η s' (⟦ls' ·⟧) ps' as' (⟦vs' ·⟧) preds' secs' ⟨⟦l'⟧, ms₀, mins₀, qs'⟩ is' maj')
 
   ζ.lookup pos = some ⟨.quot, η⟩
   FLevel.Denotes l l'
@@ -576,16 +784,25 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
     {α r β f a : FExpr} {α' r' β' f' a' : Expr ζ ℓ n}
   Denotes E k (.quotInd pos l α r β f a) (.quotInd η ⟦l'⟧ α' r' β' f' a')
 
-  ζ.lookup pos = some ⟨.inductive ι, η⟩
+  ζ.lookup pos = some ⟨.inductive ι, a.head⟩
   s'.val = s
   f'.val = idx
   Denotes E k e e'
-  ──────────────────── proj {n k pos s idx : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
+  ──────────────────── proj {n k pos s idx : Nat} {ι : IndSig}
     {s' : Fin ι.nsorts} {c' : Fin (ι.nctors s')} {f' : Fin (ι.ctors s' c').nfields}
-    {ls' : Fin ι.nlevels → RawLevel ℓ} {ps' : Fin ι.nparams → Expr ζ ℓ n} {e : FExpr}
-    {e' : Expr ζ ℓ n}
-    (hstruct : (E.get η).block.IsStructure s' c')
-  Denotes E k (.proj pos s idx e) (hstruct.projTerm η (⟦ls' ·⟧) ps' f' e')
+    {a : IndArgs ζ ℓ n ι} {e : FExpr} {e' : Expr ζ ℓ n}
+    (hstruct : (E.get a.head).block.IsStructure E s' c')
+  Denotes E k (.proj pos s idx e) (hstruct.projTerm a f' e')
+
+  ζ.lookup pos = some ⟨.inductive ι, a.head⟩
+  s'.val = s
+  (ι.ctors s' c').nfields + j.val = idx
+  Denotes E k e e'
+  ──────────────────── projRecursive {n k pos s idx : Nat} {ι : IndSig}
+    {s' : Fin ι.nsorts} {c' : Fin (ι.nctors s')} {j : Fin (ι.ctors s' c').nrecFields}
+    {a : IndArgs ζ ℓ n ι} {e : FExpr} {e' : Expr ζ ℓ n}
+    (hstruct : (E.get a.head).block.IsStructure E s' c')
+  Denotes E k (.proj pos s idx e) (hstruct.projRecursive a j e')
 
   Denotes E k f f'
   Denotes E k a a'
@@ -636,13 +853,15 @@ theorem Denotes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   | fvar hi => exact .fvar hi
   | sort hl => exact .sort hl
   | const hls hη hl => exact .const hls (Sigs.lookup_map pre.sigs hη) hl
-  | ind hls hps his hη hs hl _ _ ihps ihis =>
-    exact .ind hls hps his (Sigs.lookup_map pre.sigs hη) hs hl ihps ihis
-  | ctor hls hps hfds hrs hη hs hc hl _ _ _ ihps ihfds ihrs =>
-    exact .ctor hls hps hfds hrs (Sigs.lookup_map pre.sigs hη) hs hc hl ihps ihfds ihrs
-  | recr hls hps hms hmins his hη hs hls' hl _ _ _ _ _ ihps ihms ihmins ihis ihmaj =>
-    exact .recr hls hps hms hmins his (Sigs.lookup_map pre.sigs hη) hs hls' hl
-      ihps ihms ihmins ihis ihmaj
+  | ind hls hps has his hη hs hl _ ha _ _ ihps ihas ihis =>
+    exact .ind hls hps has his (Sigs.lookup_map pre.sigs hη) hs hl ihps ha ihas ihis
+  | ctor hls hps has hfds hrs hη hs hc hl _ ha _ _ _ ihps ihas ihfds ihrs =>
+    exact .ctor hls hps has hfds hrs (Sigs.lookup_map pre.sigs hη) hs hc hl ihps ha ihas ihfds ihrs
+  | recr hls hps has hvs hpreds hsecs his hη hs hls' hl _ ha _ hv hP _ hh _ _ _ hq _ _
+      ihps ihas ihpreds ihsecs ihms ihmins ihis ihmaj =>
+    exact .recr hls hps has hvs hpreds hsecs his (Sigs.lookup_map pre.sigs hη) hs hls' hl
+      ihps ha ihas hv hP ihpreds hh ihsecs ihms ihmins (by simpa [Function.comp_def] using hq.map pre.sigs)
+      ihis ihmaj
   | quot hη hl _ _ ihα ihr => exact .quot (Sigs.lookup_map pre.sigs hη) hl ihα ihr
   | quotMk hη hl _ _ _ ihα ihr iha =>
     exact .quotMk (Sigs.lookup_map pre.sigs hη) hl ihα ihr iha
@@ -653,6 +872,9 @@ theorem Denotes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   | proj hstruct hη hs hf _ ih =>
     rw [Env.IsStructure.projTerm_map]
     exact .proj (Env.IsStructure.map pre hstruct) (Sigs.lookup_map pre.sigs hη) hs hf ih
+  | projRecursive hstruct hη hs hj _ ih =>
+    rw [Env.IsStructure.projRecursive_map]
+    exact .projRecursive (Env.IsStructure.map pre hstruct) (Sigs.lookup_map pre.sigs hη) hs hj ih
   | app _ _ ihf iha => exact .app ihf iha
   | lam _ _ iht ihb => exact .lam iht ihb
   | forallE _ _ iht ihb => exact .forallE iht ihb
@@ -677,17 +899,17 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n k num : Nat}
 theorem Denotes.nat {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩) :
     Denotes E k (FExpr.nat p) (Expr.nat ηNat : Expr ζ ℓ n) := by
   rw [Expr.nat, Fin.emptyFun ![] (⟦![] ·⟧)]
-  exact Denotes.ind rfl rfl rfl hη rfl nofun nofun nofun
+  exact .ind rfl rfl rfl rfl hη rfl nofun nofun nofun nofun nofun
 
 theorem Denotes.boolType {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Bool.sig, ηBool⟩) :
     Denotes E k (FExpr.bool p) (Expr.bool ηBool : Expr ζ ℓ n) := by
   rw [Expr.bool, Fin.emptyFun ![] (⟦![] ·⟧)]
-  exact Denotes.ind rfl rfl rfl hη rfl nofun nofun nofun
+  exact .ind rfl rfl rfl rfl hη rfl nofun nofun nofun nofun nofun
 
 theorem Denotes.zero {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩) :
     Denotes E k (FExpr.zero p) (Expr.zero ηNat : Expr ζ ℓ n) := by
   rw [Expr.zero, Fin.emptyFun ![] (⟦![] ·⟧)]
-  exact Denotes.ctor rfl rfl rfl rfl hη rfl rfl nofun nofun nofun nofun
+  exact .ctor rfl rfl rfl rfl rfl hη rfl rfl nofun nofun nofun nofun nofun nofun
 
 theorem Denotes.succ {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩)
     {fe : FExpr} {e : Expr ζ ℓ n} :
@@ -695,7 +917,7 @@ theorem Denotes.succ {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, 
     Denotes E k (FExpr.succ p fe) (Expr.succ ηNat e) := by
   intro h
   rw [Expr.succ, Fin.emptyFun ![] (⟦![] ·⟧)]
-  exact Denotes.ctor rfl rfl rfl rfl hη rfl rfl nofun nofun nofun fun ⟨0, _⟩ => h
+  exact .ctor rfl rfl rfl rfl rfl hη rfl rfl nofun nofun nofun nofun nofun fun ⟨0, _⟩ => h
 
 theorem Denotes.succLit {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩) :
     Denotes E k (FExpr.succ p (.natLit p num)) (Expr.natLit ηNat (num + 1) : Expr ζ ℓ n) :=
@@ -703,13 +925,15 @@ theorem Denotes.succLit {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.si
 
 theorem Denotes.boolLit {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Bool.sig, ηBool⟩) :
     (b : Bool) →
-    Denotes E k (FExpr.boolLit p b) (Expr.boolLit ηBool b : Expr ζ ℓ n)
-  | false => by
+    Denotes E k (FExpr.boolLit p b) (Expr.boolLit ηBool b : Expr ζ ℓ n) := by
+  intro b
+  cases b with
+  | false =>
     rw [Expr.boolLit, Expr.boolFalse, Fin.emptyFun ![] (⟦![] ·⟧)]
-    exact Denotes.ctor rfl rfl rfl rfl hη rfl rfl nofun nofun nofun nofun
-  | true => by
+    exact .ctor rfl rfl rfl rfl rfl hη rfl rfl nofun nofun nofun nofun nofun nofun
+  | true =>
     rw [Expr.boolLit, Expr.boolTrue, Fin.emptyFun ![] (⟦![] ·⟧)]
-    exact Denotes.ctor rfl rfl rfl rfl hη rfl rfl nofun nofun nofun nofun
+    exact .ctor rfl rfl rfl rfl rfl hη rfl rfl nofun nofun nofun nofun nofun nofun
 
 theorem Denotes.const₀ (hη : ζ.lookup pos = some ⟨.const kind 0, ηOp⟩) :
     Denotes E k (.const pos #[]) (.const ηOp ![] : Expr ζ ℓ n) := by
@@ -730,9 +954,9 @@ theorem Denotes.op₂ (hη : ζ.lookup pos = some ⟨.const kind 0, ηOp⟩)
   fun h₁ h₂ => .app (.app (Denotes.const₀ hη) h₁) h₂
 
 theorem Denotes.charType {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Char.sig, ηChar⟩) :
-    Denotes E k (FExpr.char p) (.ind ηChar 0 ![] ![] ![] : Expr ζ ℓ n) := by
-  rw [Fin.emptyFun ![] (⟦![] ·⟧)]
-  exact Denotes.ind rfl rfl rfl hη rfl nofun nofun nofun
+    Denotes E k (FExpr.char p) (Expr.char ηChar : Expr ζ ℓ n) := by
+  rw [Expr.char, Fin.emptyFun ![] (⟦![] ·⟧)]
+  exact .ind rfl rfl rfl rfl hη rfl nofun nofun nofun nofun nofun
 
 theorem Denotes.charList {P : StrPos}
     (hNat : ζ.lookup P.nat = some ⟨.inductive Nat.sig, ηNat⟩)
@@ -741,20 +965,22 @@ theorem Denotes.charList {P : StrPos}
     (hOfNat : ζ.lookup P.ofNat = some ⟨.const .def 0, ηOfNat⟩) :
     (cs : List Char) →
     Denotes E k (FExpr.charList P cs)
-      (Expr.charList ηNat ηList ηChar ηOfNat cs : Expr ζ ℓ n)
-  | [] => by
+      (Expr.charList ηNat ηList ηChar ηOfNat cs : Expr ζ ℓ n) := by
+  intro cs
+  induction cs with
+  | nil =>
     rw [Expr.charList_nil]
-    exact Denotes.ctor rfl rfl rfl rfl hList rfl rfl
-      (fun ⟨0, _⟩ => .zero)
-      (fun ⟨0, _⟩ => Denotes.charType hChar)
-      nofun nofun
-  | c :: cs => by
+    exact .ctor rfl rfl rfl rfl rfl hList rfl rfl
+      (fun ⟨0, _⟩ => .zero) nofun (fun ⟨0, _⟩ => rfl)
+      (fun ⟨0, _⟩ => Denotes.charType hChar) nofun nofun
+  | cons c cs ih =>
     rw [Expr.charList_cons]
-    exact Denotes.ctor rfl rfl rfl rfl hList rfl rfl
-      (fun ⟨0, _⟩ => .zero)
-      (fun ⟨0, _⟩ => Denotes.charType hChar)
-      (fun ⟨0, _⟩ => Denotes.op₁ hOfNat (.natLit hNat))
-      (fun ⟨0, _⟩ => Denotes.charList hNat hList hChar hOfNat cs)
+    exact .ctor rfl rfl rfl rfl rfl hList rfl rfl
+      (fun ⟨0, _⟩ => .zero) nofun (fun ⟨0, _⟩ => rfl)
+      (fun ⟨0, _⟩ => Denotes.charType hChar) nofun
+      (fun
+        | ⟨0, _⟩ => Denotes.op₁ hOfNat (.natLit hNat)
+        | ⟨1, _⟩ => ih)
 
 theorem Denotes.strLitExpand {P : StrPos}
     (hNat : ζ.lookup P.nat = some ⟨.inductive Nat.sig, ηNat⟩)

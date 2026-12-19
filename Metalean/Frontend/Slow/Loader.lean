@@ -47,7 +47,7 @@ def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
 
 def translateClosed (st : State) (lps : List Name) (e : Export.Expr) :
     Except Failure (Expr st.ζ lps.length 0) :=
-  translate st.env st.table lps (project st.env st.table) .nil Scope.empty e
+  translate st.env st.table st.definitions lps (project st.env st.table) .nil Scope.empty e
 
 def stepConst (st : State) (c : Export.ConstantDecl) {kind : ConstKind}
     (check : (t : Expr st.ζ c.levelParams.length 0) → (u : Level c.levelParams.length) →
@@ -71,7 +71,7 @@ def stepOpaque (st : State) (c : Export.ConstantDecl) (value : Export.Expr)
 
 def stepQuot (st : State) (name : Name) : Export.QuotKind → Except Failure State
   | .type => do
-    let some (.ind pos 0) := st.table.get? `Eq | throw (.reject .eqShape)
+    let some (.ind pos 0 _) := st.table.get? `Eq | throw (.reject .eqShape)
     let some ⟨.inductive ι, η⟩ := st.ζ.lookup pos | throw (.reject .eqShape)
     if hsig : ι = Eq.sig then
       let eqHead : Head st.ζ (.inductive Eq.sig) := hsig ▸ η

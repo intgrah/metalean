@@ -14,13 +14,39 @@ namespace Metalean.Frontend
 
 open Lean (Name)
 
+structure Constructor where
+  name : Name
+  fields : List Export.Expr
+  order : FieldOrder
+  indices : List Export.Expr
+
+structure SortDecl where
+  name : Name
+  indices : List Export.Expr
+  level : Export.Level
+  ctors : Array Constructor
+
+structure Block where
+  sig : IndSig
+  levelParams : List Name
+  params : List Export.Expr
+  order : FieldOrder
+  sorts : Array SortDecl
+
+structure Specialization where
+  pos : Nat
+  block : Block
+  levels : List Export.Level
+  params : List Export.Expr
+  motiveStart : Nat
+  minorStart : Nat
+
 inductive Binding where
   | const (pos : Nat)
-  | ind (pos s : Nat)
-  | ctor (pos s c : Nat) (order : FieldOrder)
-  | recr (pos s : Nat) (orders : Array (Array FieldOrder))
+  | ind (pos s : Nat) (block : Block)
+  | ctor (pos s c : Nat) (block : Block)
+  | recr (blocks : Array Specialization) (index s : Nat)
   | quot (pos : Nat) (kind : Export.QuotKind)
-deriving DecidableEq, Repr
 
 abbrev Table := Std.HashMap Name Binding
 
@@ -38,7 +64,7 @@ def Table.const (t : Table) (name : Name) : Except Failure Nat :=
 
 def Table.ind (t : Table) (name : Name) : Except Failure Nat :=
   match t.get? name with
-  | some (.ind pos 0) => pure pos
+  | some (.ind pos 0 _) => pure pos
   | _ => throw (.reject (.unknownName name))
 
 structure Projectible (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Prop where
@@ -51,9 +77,10 @@ def Table.projection (table : Table) (name : Name) {ι : IndSig}
       Fin ((ι.ctors s c).nfields + (ι.ctors s c).nrecFields)) := do
   let ⟨hc⟩ ← guardProofOr (∀ d : Fin (ι.nctors s), d = c) (.reject .shape)
   let ⟨hi⟩ ← guardProofOr (ι.nindices s = 0) (.reject .shape)
-  let some (.recr _ _ orders) := table.get? (name.str "rec") | throw .internal
-  let π ← caseOrders ι orders
+  let some (.ind _ _ block) := table.get? name | throw .internal
+  let some ctor := block.sorts[s.val]?.bind (·.ctors[c.val]?) | throw .internal
+  let π ← ctor.order.perm ((ι.ctors s c).nfields + (ι.ctors s c).nrecFields)
   let ⟨hf⟩ ← guardProofOr (idx < (ι.ctors s c).nfields + (ι.ctors s c).nrecFields) (.reject .arity)
-  pure (⟨hc, ⟨fun i => Nat.not_lt_zero i.val (hi ▸ i.isLt)⟩⟩, π s c ⟨idx, hf⟩)
+  pure (⟨hc, ⟨fun i => Nat.not_lt_zero i.val (hi ▸ i.isLt)⟩⟩, π ⟨idx, hf⟩)
 
 end Metalean.Frontend

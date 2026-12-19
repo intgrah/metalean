@@ -7,8 +7,8 @@ module
 
 public import Metalean.Typing.Defs
 public import Metalean.Syntax.Weakening
-import Metalean.Syntax.Structure.Projection
-import Metalean.Syntax.Substitution
+import Metalean.Syntax.Structure.Naturality
+import Metalean.Syntax.Inductive.Iota.Naturality
 
 @[expose] public section
 
@@ -17,41 +17,74 @@ namespace Metalean
 variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   {ℓ n : Nat} {Γ : Ctx ζ₁ ℓ 0 n} {e₁ e₂ t : Expr ζ₁ ℓ n}
 
+theorem recField_map {ι : IndSig} (pre : E₁.Prefix E₂) (a : IndArgs ζ₁ ℓ n ι)
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
+    (a.recField E₁ s c j).map pre.sigs = (a.map pre.sigs).recField E₂ s c j := by
+  simp [IndArgs.recField, Env.get_map, Inductive.map, Ctor.map]
+
+theorem eqInputs_map (pre : Sigs.Prefix ζ₁ ζ₂)
+    (as : (i : Fin Eq.sig.nnestables) → Expr ζ₁ ℓ (n + Eq.sig.arity i)) :
+    (fun i => (as i).map pre) = nofun :=
+  funext nofun
+
+theorem Env.Prefix.level (pre : Env.Prefix E₁ E₂) {ι} (η : Head ζ₁ (.inductive ι)) :
+    (E₁.get η).block.level = (E₂.get (η.map pre.sigs)).block.level := by
+  simp [Env.get_map, Inductive.map]
+
+theorem Env.Prefix.inputLevel (pre : Env.Prefix E₁ E₂) {ι}
+    (η : Head ζ₁ (.inductive ι)) (i : Fin ι.nnestables) :
+    (E₁.get η).block.inputLevels i = (E₂.get (η.map pre.sigs)).block.inputLevels i := by
+  simp [Env.get_map, Inductive.map]
+
+theorem Env.Prefix.ctor (pre : Env.Prefix E₁ E₂) {ι} (η : Head ζ₁ (.inductive ι)) (s k) :
+    ((E₁.get η).block.ctors s k).map pre.sigs =
+      (E₂.get (η.map pre.sigs)).block.ctors s k := by
+  simp [Env.get_map, Inductive.map]
+
+theorem Env.Prefix.large (pre : Env.Prefix E₁ E₂) {ι} {η : Head ζ₁ (.inductive ι)} :
+    (E₁.get η).block.LargeElim E₁ →
+    (E₂.get (η.map pre.sigs)).block.LargeElim E₂ := by
+  simp [Env.get_map pre, Inductive.largeElim_map _ pre]
+
+theorem Env.Prefix.allowed (pre : Env.Prefix E₁ E₂) {ι} {η : Head ζ₁ (.inductive ι)} {u : Level ℓ} :
+    (E₁.get η).block.RecAllowed E₁ u →
+    (E₂.get (η.map pre.sigs)).block.RecAllowed E₂ u := by
+  simp [Env.get_map pre, Inductive.recAllowed_map _ pre]
+
+theorem Env.Prefix.target (pre : Env.Prefix E₁ E₂) {ι} (a : IndArgs ζ₁ ℓ n ι)
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (fs : Subst ζ₁ ℓ (ι.ctors s c).nfields n) :
+    Subst.map pre.sigs (((E₁.get a.head).block.ctors s c).targetIndex a.levels a.params fs) =
+      ((E₂.get (a.head.map pre.sigs)).block.ctors s c).targetIndex a.levels
+        (a.params.map pre.sigs) (fs.map pre.sigs) := by
+  funext i
+  simp [pre.ctor]
+  rfl
+
 theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
     E₁[Γ] ⊢ e₁ ≡ e₂ : t →
     E₂[Γ.map pre.sigs] ⊢ e₁.map pre.sigs ≡ e₂.map pre.sigs : t.map pre.sigs := by
   intro h
-  have level {ι} (η : Head ζ₁ (.inductive ι)) :
-      (E₁.get η).block.level = (E₂.get (η.map pre.sigs)).block.level := by
-    simp [Env.get_map, Inductive.map]
-  have ctor {ι} (η : Head ζ₁ (.inductive ι)) (s k) :
-      ((E₁.get η).block.ctors s k).map pre.sigs =
-        (E₂.get (η.map pre.sigs)).block.ctors s k := by
-    simp [Env.get_map, Inductive.map]
-  have allowed {ι} {η : Head ζ₁ (.inductive ι)} {l : Level ℓ} :
-      (E₁.get η).block.RecAllowed l →
-      (E₂.get (η.map pre.sigs)).block.RecAllowed l := by
-    simp [Env.get_map]
-  have large {ι} {η : Head ζ₁ (.inductive ι)} :
-      (E₁.get η).block.LargeElim →
-      (E₂.get (η.map pre.sigs)).block.LargeElim := by
-    simp [Env.get_map]
-  induction h with
+  have wk : ∀ {n}, (Subst.wk : Subst ζ₁ ℓ n (n + 1)).map pre.sigs = Subst.wk :=
+    fun {_} => rfl
+  induction h using Defeq.rec
+    (motive_2 := fun {_} Γ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
+      ChoiceEq E₂ (Γ.map pre.sigs) (F₁.map pre.sigs) (F₂.map pre.sigs)
+        (fd₁.map pre.sigs) (fd₂.map pre.sigs) (q₁.map pre.sigs) (q₂.map pre.sigs)) with
     simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
-      ← Entry.constType_map,
-      ← Entry.defValue_map,
-      ← Entry.eqHead_map, ← Entry.block_map, ← Env.get_map pre,
-      level, ctor] at *
+      ← Entry.constType_map, ← Entry.defValue_map, ← Entry.eqHead_map,
+      ← Entry.block_map, ← Env.get_map pre, recField_map, wk, -Eliminator.ofLiftings_subst,
+      RecField.map, Inductive.motiveResult, pre.level, pre.ctor, pre.target, eqInputs_map, pre.inputLevel] at *
   | var _ ih => exact .var ih
   | symm _ ih => exact .symm ih
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | sortDF => exact .sortDF
   | constDF _ ih => exact .constDF ih
-  | indDF _ _ ihp ihi => exact .indDF ihp ihi
-  | ctorDF _ _ _ _ _ _ ihp ihf ihr iht ihtr ihres =>
-    exact .ctorDF ihp ihf ihr iht ihtr ihres
-  | recrDF ha _ _ _ _ _ _ ihp ihm ihc ihi ihmaj ihres =>
-    exact .recrDF (allowed ha) ihp ihm ihc ihi ihmaj ihres
+  | indDF hη hl _ _ _ ihp iha ihi => exact .indDF (congrArg (Head.map pre.sigs) hη) hl ihp iha ihi
+  | ctorDF hη hl _ _ _ _ _ _ _ ihp iha ihf ihr iht ihtr ihres =>
+    exact .ctorDF (congrArg (Head.map pre.sigs) hη) hl ihp iha ihf ihr iht ihtr ihres
+  | recrDF hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihi ihmaj ihres =>
+    exact .recrDF (congrArg (Head.map pre.sigs) hη) hl ihp iha hv ihP ihh hu (pre.allowed hr)
+      ihm ihc ihq ihi ihmaj ihres
   | appDF _ _ _ _ _ iht iht' ihf iha ihres =>
     exact .appDF iht iht' ihf iha ihres
   | lamDF _ _ _ _ _ iht iht₁' iht₂' ihe₁ ihe₂ =>
@@ -61,22 +94,23 @@ theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
   | beta _ _ _ _ _ _ iht iht' ihe' ihe ihres ihinst =>
     exact .beta iht iht' ihe' ihe ihres ihinst
   | zeta _ _ _ _ iht ihv ihr ihinst => exact .zeta iht ihv ihr ihinst
-  | eta _ _ _ _ _ iht iht' ihtwk ihewk ihe =>
-    exact .eta iht iht' ihtwk ihewk ihe
-  | etaStruct hs _ _ _ ihp ihmaj ihr =>
-    exact .etaStruct (Env.IsStructure.map pre hs) ihp ihmaj ihr
+  | eta _ _ _ _ _ iht iht' ihtwk ihewk ihe => exact .eta iht iht' ihtwk ihewk ihe
+  | etaStruct hs _ _ _ _ ihp iha ihmaj ihr =>
+    exact .etaStruct (Env.IsStructure.map pre hs) ihp iha ihmaj ihr
   | proofIrrel _ _ _ ihp ih₁ ih₂ => exact .proofIrrel ihp ih₁ ih₂
-  | iota hl _ _ _ _ _ _ _ _ ihp ihm ihc ihf ihr iht ih₁ ih₂ =>
-    exact .iota (large hl) ihp ihm ihc ihf ihr iht ih₁ ih₂
+  | iota hl _ _ _ _ _ _ _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihf ihr iht ih₁ ih₂ =>
+    exact .iota (pre.large hl) ihp iha ihP ihh ihm ihc ihq ihf ihr iht ih₁ ih₂
   | quotDF _ _ ihα ihr => exact .quotDF ihα ihr
   | quotMkDF _ _ _ ihα ihr iha => exact .quotMkDF ihα ihr iha
-  | quotLiftDF _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
-    exact .quotLiftDF ihα ihr ihβ ihf ihh iha
-  | quotIndDF _ _ _ _ _ _ ihα ihr ihβ ihf iha ihres =>
-    exact .quotIndDF ihα ihr ihβ ihf iha ihres
-  | quotIota _ _ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha ih₁ ih₂ =>
-    exact .quotIota ihα ihr ihβ ihf ihh iha ih₁ ih₂
+  | quotLiftDF _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha => exact .quotLiftDF ihα ihr ihβ ihf ihh iha
+  | quotIndDF _ _ _ _ _ _ ihα ihr ihβ ihf iha ihres => exact .quotIndDF ihα ihr ihβ ihf iha ihres
+  | quotIota _ _ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha ih₁ ih₂ => exact .quotIota ihα ihr ihβ ihf ihh iha ih₁ ih₂
   | delta _ _ iht ihv => exact .delta iht ihv
+  | skip => exact .skip
+  | pi _ ih => exact .pi ih
+  | leaf => exact .leaf
+  | input => exact .input
+  | nested _ hr _ _ _ ihe ihm ihc ihq => exact .nested ihe (pre.allowed hr) ihm ihc ihq
 
 theorem CtxWF.map (pre : Env.Prefix E₁ E₂) :
     E₁[Γ] ⊢ ok →
@@ -87,5 +121,81 @@ theorem CtxWF.map (pre : Env.Prefix E₁ E₂) :
   | snoc _ ht ih =>
     have ⟨u, ht⟩ := ht
     exact .snoc ih ⟨u, ht.map pre⟩
+
+theorem TeleWF.map (pre : Env.Prefix E₁ E₂) {m : Nat} {P : Level ℓ → Prop} {T : Ctx ζ₁ ℓ n m}
+    (h : TeleWF E₁ P Γ T) :
+    TeleWF E₂ P (Γ.map pre.sigs) (T.map pre.sigs) := by
+  induction h with
+  | nil => exact .nil
+  | snoc _ ht ih =>
+    have ⟨u, hu, ht⟩ := ht
+    exact .snoc ih ⟨u, hu, by simpa using ht.map pre⟩
+
+variable {ι : IndSig} {I : Inductive ζ₁ ι} {s : Fin ι.nsorts}
+
+theorem Inductive.IdxWF.map (pre : Env.Prefix E₁ E₂) {ls : Fin ι.nlevels → Level ℓ}
+    {ps : Subst ζ₁ ℓ ι.nparams n} {is : Subst ζ₁ ℓ (ι.nindices s) n} (h : I.IdxWF E₁ Γ s ls ps is) :
+    (I.map pre.sigs).IdxWF E₂ (Γ.map pre.sigs) s ls (ps.map pre.sigs) (is.map pre.sigs) := by
+  intro i
+  simpa using! (h i).map pre
+
+theorem FieldWF.map (pre : Env.Prefix E₁ E₂) {nfields : Nat}
+    {Γ : Ctx ζ₁ ι.nlevels 0 (ι.nparams + nfields)} {fd : Field ζ₁ ι nfields}
+    (h : FieldWF E₁ I Γ fd) :
+    FieldWF E₂ (I.map pre.sigs) (Γ.map pre.sigs) (fd.map pre.sigs) := by
+  have ⟨htype, hlevel⟩ := h
+  exact ⟨by simpa [Field.map] using htype.map pre, hlevel⟩
+
+private theorem subst_map_comp (pre : Sigs.Prefix ζ₁ ζ₂) {m k : Nat}
+    (σ : Subst ζ₁ ℓ n m) (τ : Subst ζ₁ ℓ m k) :
+    (σ.comp τ).map pre = (σ.map pre).comp (τ.map pre) :=
+  funext fun i => Expr.map_subst pre τ (σ i)
+
+theorem RecFieldWF.map (pre : Env.Prefix E₁ E₂) {Γ : Ctx ζ₁ ι.nlevels 0 n}
+    {ps : Subst ζ₁ ι.nlevels ι.nparams n} {d : FieldSig ι.toIndArity}
+    {fd : RecField ζ₁ ι.nlevels n d} (h : RecFieldWF E₁ I Γ ps fd) :
+    RecFieldWF E₂ (I.map pre.sigs) (Γ.map pre.sigs) (ps.map pre.sigs) (fd.map pre.sigs) := by
+  induction h with
+  | const ht => exact .const (ht.map pre)
+  | pi ht _ ih =>
+    have wk {k : Nat} : (Subst.wk : Subst ζ₁ ι.nlevels k (k + 1)).map pre.sigs = Subst.wk := rfl
+    refine .pi (ht.map pre) ?_
+    simpa [subst_map_comp, wk] using ih
+  | leaf hi => exact .leaf (hi.map pre)
+  | input hx =>
+    refine .input fun j => ?_
+    simpa using (hx j).map pre
+  | nested hp _ hl hi ih =>
+    refine .nested ?_ ?_ ?_ ?_
+    · intro p
+      simpa [Env.get_map pre] using! (hp p).map pre
+    · intro i
+      simpa [Env.get_map pre, subst_map_comp] using ih i
+    · intro i
+      rw [RecField.level_map pre, Env.get_map pre, Entry.block_map]
+      exact hl i
+    · simpa [Env.get_map pre] using hi.map pre
+
+theorem CtorWF.map (pre : Env.Prefix E₁ E₂) {c : Fin (ι.nctors s)} {ctor : Ctor ζ₁ ι s c}
+    (h : CtorWF E₁ I ctor) : CtorWF E₂ (I.map pre.sigs) (ctor.map pre.sigs) where
+  ordinary f := by
+    simpa [Inductive.map, Ctor.map, Field.map, Ctor.ordinaryTeleAux] using (h.ordinary f).map pre
+  recursive f := by
+    simpa [Inductive.map, Ctor.map, Field.map, Ctor.ordinaryTele, Ctor.ordinaryTeleAux] using
+      (h.recursive f).map pre
+  levelOK f := by
+    change (I.map pre.sigs).LevelOK (((ctor.recursive f).map pre.sigs).level E₂ (I.map pre.sigs) Level.param)
+    rw [RecField.level_map pre]
+    exact h.levelOK f
+  targetIndices := by
+    simpa [Inductive.map, Ctor.map, Field.map, Ctor.ordinaryTele, Ctor.ordinaryTeleAux] using!
+      h.targetIndices.map pre
+
+theorem InductiveWF.map (pre : Env.Prefix E₁ E₂) (h : InductiveWF E₁ I) :
+    InductiveWF E₂ (I.map pre.sigs) where
+  params := by simpa [Inductive.map] using h.params.map pre
+  inputs i := by simpa [Inductive.map] using (h.inputs i).map pre
+  indices s := by simpa [Inductive.map] using (h.indices s).map pre
+  ctors s c := by simpa [Inductive.map] using (h.ctors s c).map pre
 
 end Metalean

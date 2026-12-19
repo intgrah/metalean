@@ -10,6 +10,7 @@ public import Metalean.NormalForm.Evaluation
 public import Metalean.Typing.Env.Defs
 import Metalean.SubjectReduction
 import Metalean.Syntax.Structure.Projection
+import Metalean.Typing.Env
 import Metalean.Typing.Inductive
 import Metalean.Typing.Inversion
 
@@ -36,53 +37,38 @@ theorem Represents.indices
       (fun j => ((hi₁ j).sound (.id hΓ)).left) ih
     exact (hi₁ i).defeq hΓ ((hi₂ i).conv ht.symm)
 
-variable {u : Level ℓ} {c : Fin (ι.nctors s)}
-  {ms : Fin ι.nsorts → Expr ζ ℓ n}
-  {cs : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
+variable {F : Eliminator ζ ℓ n ι} {c : Fin (ι.nctors s)}
   {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
   {rs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
   {a : Expr ζ ℓ n}
 
-theorem iota
-    (hΓ : E[Γ] ⊢ ok) (hI : InductiveWF E (E.get η).block)
-    (hl : (E.get η).block.LargeElim)
-    (hp : ∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p)
-    (hm : ∀ t, E[Γ] ⊢ ms t : (E.get η).block.motiveType η ls ps u t)
-    (hc : ∀ t j, E[Γ] ⊢ cs t j : (E.get η).block.caseFnType η ls ps ms t j)
-    (hf : ∀ f, E[Γ] ⊢ fs f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs f)
-    (hr : ∀ r, E[Γ] ⊢ rs r : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs r)
-    (hi : ∀ i, E[Γ] ⊢ is₁ i ≡ ((E.get η).block.ctors s c).targetIndex ls ps fs i :
-      (E.get η).block.indexType ls s ps is₁ i)
-    (ha : E[Γ] ⊢ a ≡ .ctor η s c ls ps fs rs : .ind η s ls ps is₁) :
-    E[Γ] ⊢ .recr η s ls u ps ms cs is₁ a ≡
-      (E.get η).block.iotaRhs η ls u ps ms cs s c fs rs : Inductive.motiveResult (ms s) is₁ a := by
-  have ht := Inductive.motiveResult_congr (hm s) hi ha
-  have lhs := Inductive.iotaLhs_hasType (hI.ctors s c) (.inl hl) hΓ hp hm hc hf hr
-  have rhs := hI.iotaRhs_hasType (.inl hl) hΓ hp hm hc hf hr
-  have he := Defeq.iota hl hp hm hc hf hr ht.right lhs rhs
-  exact (Defeq.recr (.inl hl) hp hm hc hi ha).trans (.defeqDF ht.symm he)
+theorem iota {A : Expr ζ ℓ n}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (ht : E[Γ] ⊢ F.apply s is₁ a : A)
+    (ha : E[Γ] ⊢ a ≡ F.args.ctor s c fs rs : F.args.ind s is₁) :
+    E[Γ] ⊢ F.apply s is₁ a ≡ F.iotaRhs E s c fs rs : A := by
+  have ⟨hp, hi, hP, hh, hr, hm, hc, hq, hj, _⟩ := Defeq.recr_typed (F := F) hE hΓ ht
+  have he := Defeq.recr (F₁ := F) (F₂ := F) rfl rfl hp hi rfl hP hh rfl hr hm hc hq hj ha
+  have he' := ht.recr_result.symm.conv he
+  exact he'.trans (WHRed.iota_defeq (F := F) hE hΓ he'.right)
 
-theorem transport
-    (hΓ : E[Γ] ⊢ ok) (hI : InductiveWF E (E.get η).block)
-    (hl : (E.get η).block.LargeElim) (hz : (E.get η).block.level{ls} = .zero)
-    (hp : ∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p)
-    (hm : ∀ t, E[Γ] ⊢ ms t : (E.get η).block.motiveType η ls ps u t)
-    (hc : ∀ t j, E[Γ] ⊢ cs t j : (E.get η).block.caseFnType η ls ps ms t j)
-    (hi : ∀ i, Represents Γ (is₁ i) ((E.get η).block.indexType ls s ps is₁ i) (xs i))
-    (ht : ∀ i, Represents Γ (((E.get η).block.ctors s c).targetIndex ls ps fs i)
-      ((E.get η).block.indexType ls s ps (((E.get η).block.ctors s c).targetIndex ls ps fs) i)
-      (xs i))
-    (ha : E[Γ] ⊢ a : .ind η s ls ps is₁)
-    (hf : ∀ f, E[Γ] ⊢ fs f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs f)
-    (hr : ∀ r, E[Γ] ⊢ rs r : ((E.get η).block.ctors s c).recursiveFieldExpr η ls ps fs r) :
-    E[Γ] ⊢ .recr η s ls u ps ms cs is₁ a ≡
-      (E.get η).block.iotaRhs η ls u ps ms cs s c fs rs : Inductive.motiveResult (ms s) is₁ a := by
-  have he := Represents.indices hΓ hI hp hi ht
-  have h := Defeq.indDF hp he
+theorem transport {A : Expr ζ ℓ n}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hz : (E.get F.args.head).block.level{F.args.levels} = .zero)
+    (ht : E[Γ] ⊢ F.apply s is₁ a : A)
+    (hi : ∀ i, Represents Γ (is₁ i)
+      ((E.get F.args.head).block.indexType F.args.levels s F.args.params is₁ i) (xs i))
+    (hj : ∀ i, Represents Γ (F.targetIndices E s c fs i)
+      ((E.get F.args.head).block.indexType F.args.levels s F.args.params
+        (F.targetIndices E s c fs) i) (xs i))
+    (hc : E[Γ] ⊢ F.args.ctor s c fs rs : F.args.ind s (F.targetIndices E s c fs)) :
+    E[Γ] ⊢ F.apply s is₁ a ≡ F.iotaRhs E s c fs rs : A := by
+  have ⟨hp, ha, _, _, _, _, _, _, _, hm⟩ := Defeq.recr_typed (F := F) hE hΓ ht
+  have he := Represents.indices hΓ (hE.entryWF F.args.head).block hp hi hj
+  have h := Defeq.indDF (a₁ := F.args) (a₂ := F.args) rfl rfl hp ha he
   have hp' := h.left
   rw [hz] at hp'
-  have hb := Defeq.ctor_congr hI hp hf hr
-  exact iota hΓ hI hl hp hm hc hf hr he (.proofIrrel hp' ha (.defeqDF h.symm hb))
+  exact iota (F := F) hE hΓ ht (.proofIrrel hp' hm (.defeqDF h.symm hc))
 
 structure TypedStep (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A a b : Expr ζ ℓ n) : Prop where
   step : E[Γ] ⊢ a ↝ b
@@ -106,18 +92,70 @@ private theorem TypedStep.lamApps {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     simpa! [Ctx.lam, Expr.inst_subst_lift, Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using
       And.intro (hp.tail ⟨.beta, hb⟩) hb.right
 
-theorem TypedStep.projCtor {qs : Fin ι.nparams → Expr ζ ℓ n} {T : Expr ζ ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : (E.get η).block.IsStructure s c)
-    (hz : (E.get η).block.level{ls} ≠ .zero) (f : Fin (ι.ctors s c).nfields)
-    (ht : E[Γ] ⊢ h.projTerm η ls qs f (.ctor η s c ls ps fs rs) : T) :
-    Relation.TransGen (TypedStep E Γ T) (h.projTerm η ls qs f (.ctor η s c ls ps fs rs)) (fs f) := by
+private theorem TypedStep.iotaLam {T : Expr ζ ℓ n}
+    {x : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nrecFields)}
+    {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hz : (E.get F.args.head).block.level{F.args.levels} ≠ .zero)
+    (hx : F.minor s c = (F.caseTele E s c).lam x)
+    (ht : E[Γ] ⊢ F.apply s is₁ (.ctor F.args.head s c ls ps as fs rs) : T) :
+    Relation.TransGen (TypedStep E Γ T) (F.apply s is₁ (.ctor F.args.head s c ls ps as fs rs))
+      (x.subst ((ι.ctors s c).caseSubst fs rs (F.iotaIH E s c fs rs))) := by
+  have happs {k : Nat} {ys : Fin k → Expr ζ ℓ n} {a U : Expr ζ ℓ n}
+      (ht : E[Γ] ⊢ a.apps ys : U) :
+      ∃ V, (E[Γ] ⊢ a : V) ∧ ∀ {b}, (E[Γ] ⊢ b : V) →
+        Relation.ReflTransGen (TypedStep E Γ V) a b →
+        Relation.ReflTransGen (TypedStep E Γ U) (a.apps ys) (b.apps ys) ∧ (E[Γ] ⊢ b.apps ys : U) := by
+    induction k generalizing U with
+    | zero => exact ⟨U, ht, fun hb hs => ⟨hs, hb⟩⟩
+    | succ k ih =>
+      rw [Expr.apps_last] at ht
+      have ⟨_, _, hf, hy, he⟩ := ht.app_inv
+      have ⟨V, ha, hlift⟩ := ih hf
+      refine ⟨V, ha, fun hb hs => ?_⟩
+      have ⟨hw, hg⟩ := hlift hb hs
+      rw [Expr.apps_last, Expr.apps_last]
+      exact ⟨hw.lift (fun g => Expr.app g (ys (Fin.last k)))
+        (fun _ _ h => ⟨.app h.step, he.symm.conv (h.defeq.app hy)⟩), he.symm.conv (hg.app hy)⟩
+  have hi := WHRed.iota_defeq (F := F) hE hΓ ht
+  refine .head' ⟨?_, hi⟩ ?_
+  · cases F with
+    | mk b => cases b; exact .iota hz
+  have ht := hi.right
+  rw [Eliminator.iotaRhs, hx, Eliminator.caseTele, Ctx.lam, Tele.foldr_append] at ht ⊢
+  let Δ := ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
+  let Θ := Lifting.tele (F.field E s c)
+  let ys := Fin.interleave rs (F.iotaIH E s c fs rs)
+  change E[Γ] ⊢ ((Δ.lam (Θ.lam x)).apps fs).apps ys : T at ht
+  have ⟨_, hf, hlift⟩ := happs ht
+  have ⟨hs, hg⟩ := TypedStep.lamApps hE hΓ hf
+  have ⟨hw, hb⟩ := hlift hg hs
+  rw [Ctx.lam_subst] at hw hb
+  have he := hw.trans (TypedStep.lamApps hE hΓ hb).1
+  rw [Expr.subst_subst, Subst.liftN_comp_append, Subst.comp_id] at he
+  exact he
+
+variable {b : IndArgs ζ ℓ n ι} {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
+  {T : Expr ζ ℓ n}
+
+theorem TypedStep.projCtor
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : (E.get b.head).block.IsStructure E s c)
+    (hz : (E.get b.head).block.level{b.levels} ≠ .zero) (f : Fin (ι.ctors s c).nfields)
+    (ht : E[Γ] ⊢ h.projTerm b f (.ctor b.head s c ls ps as fs rs) : T) :
+    Relation.TransGen (TypedStep E Γ T) (h.projTerm b f (.ctor b.head s c ls ps as fs rs)) (fs f) := by
   rw [h.projTerm_eq_recr] at ht ⊢
-  have he := WHRed.iota_defeq hE hΓ ht
-  refine .head' ⟨.iota hz, he⟩ ?_
-  have hb := he.right
-  have hr := Fin.eq_zero_of_isEmpty h.no_recursive
-  rw [Inductive.iotaRhs, h.projectionCases_self,
-    Expr.apps_eq_self_of_zero hr, Expr.apps_eq_self_of_zero hr] at hb ⊢
-  simpa [Expr.boundVars] using (TypedStep.lamApps hE hΓ hb).1
+  have hs := TypedStep.iotaLam hE hΓ hz (h.projectionCases_self b _ _ _) ht
+  simp [CtorSig.caseOrdinary, CtorSig.caseSubst, Expr.boundVars, Expr.subst] at hs
+  exact hs
+
+theorem TypedStep.projRecursiveCtor
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : (E.get b.head).block.IsStructure E s c)
+    (hz : (E.get b.head).block.level{b.levels} ≠ .zero) (j : Fin (ι.ctors s c).nrecFields)
+    (ht : E[Γ] ⊢ h.projRecursive b j (.ctor b.head s c ls ps as fs rs) : T) :
+    Relation.TransGen (TypedStep E Γ T) (h.projRecursive b j (.ctor b.head s c ls ps as fs rs)) (rs j) := by
+  rw [Inductive.IsStructure.projRecursive] at ht ⊢
+  have hs := TypedStep.iotaLam hE hΓ hz (h.projectionCases_self b _ _ _) ht
+  rw [CtorSig.caseRecursive, Expr.subst, CtorSig.caseSubst, Fin.append_right, Fin.interleave_left] at hs
+  exact hs
 
 end Metalean.Normalisation

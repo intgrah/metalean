@@ -42,24 +42,11 @@ def applySaturated {α : Type} (applyArgs : α → List α → α) (arity : Nat)
   else
     return applyArgs (← eta ()) args
 
-def ctorArgs {α : Type} {nsorts : Nat} (np : Nat) (χ : CtorSig nsorts)
+def ctorArgs {α : Type} (np : Nat) (χ : CtorSig)
     (π : FieldPerm χ) (a : Fin (np + (χ.nfields + χ.nrecFields)) → α) :
     (Fin np → α) × (Fin χ.nfields → α) × (Fin χ.nrecFields → α) :=
   let (ps, fields) := (Fin.appendEquiv np _).symm a
   (ps, (Fin.appendEquiv _ _).symm (fields ∘ π.symm))
-
-structure RecrArgs (ι : IndSig) (s : Fin ι.nsorts) (α : Type) where
-  params : Fin ι.nparams → α
-  motives : Fin ι.nsorts → α
-  minor (t : Fin ι.nsorts) (c : Fin (ι.nctors t)) : α
-  indices : Fin (ι.nindices s) → α
-  major : α
-
-def recrArgs {α : Type} (ι : IndSig) (s : Fin ι.nsorts) (a : Fin (ι.recrEnd s) → α) :
-    RecrArgs ι s α :=
-  let get (b : ι.RecrBinder s) := a b.resolve
-  ⟨fun p => get (.param p), fun t => get (.motive t), fun t c => get (.case t c),
-    fun i => get (.index i), get .major⟩
 
 def recLevels (nlevels : Nat)
     (us : List Export.Level) : Except Failure (Export.Level × List Export.Level) := do

@@ -71,7 +71,7 @@ def sig := accel_expr% C (Σℕ)
 @[fexpr_unfold]
 def pair (m n : FExpr) : FExpr :=
   .ctor C.PSigma 0 0 #[.succ .zero, .succ .zero]
-    #[nat C.Nat, .lam (nat C.Nat) (nat C.Nat)] #[m, n] #[]
+    #[nat C.Nat] #[(1, .app (.lam (nat C.Nat) (nat C.Nat)) (.bvar 0))] #[m] #[n]
 
 @[fexpr_unfold]
 def measure := accel_expr% C (μ₀)

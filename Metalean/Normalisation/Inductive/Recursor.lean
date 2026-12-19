@@ -5,9 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Normalisation.Inductive.Case
+public import Metalean.Normalisation.Inductive.ComputableEliminator
 public import Metalean.Normalisation.Inductive.Iota
-public import Metalean.Normalisation.Inductive.Structure
 import Metalean.Injectivity.Inversion
 import Metalean.Syntax.Structure.Projection
 import Metalean.Typing.Inductive
@@ -17,285 +16,167 @@ public section
 
 namespace Metalean.Normalisation
 
-variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {pre : Env.Prefix E₀ E}
-  {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
+open Inductive
+
+variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {ls : Fin ι.nlevels → Level ℓ} {u : Level ℓ}
-  {ps qs : Fin ι.nparams → Expr ζ ℓ n} {ms : Fin ι.nsorts → Expr ζ ℓ n}
-  {cs : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
-  {is : Fin (ι.nindices s) → Expr ζ ℓ n} {a b : Expr ζ ℓ n}
+  {ls : Fin ι.nlevels → Level ℓ} {F : Eliminator ζ ℓ n ι}
+  {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
 
-private theorem proofCase (hl : (E.get η).block.LargeElim)
-    (hz : (E.get η).block.level{ls} = .zero) (c : Fin (ι.nctors s)) :
-    (E.get η).block.IsStructure s c ∨
-    (E.get η).block.level = .zero ∧ SingletonCase E η c := by
-  have h := hl.subsingleton (ls := ls) (ν := fun _ => 0) (by simp [hz])
-  have hr : IsEmpty (Fin (ι.ctors s c).nrecFields) := by
-    rw [h.no_recursive]
-    infer_instance
-  rcases h.shape s c with hi | ⟨h₀, hf⟩
-  · have hs := h.single
-    refine .inl ⟨fun t => ?_, fun j => h.unique s j c, ?_, hr, hl⟩
-    · exact Fin.ext (by omega)
-    · rw [hi]
-      infer_instance
-  by_cases hs : (E.get η).block.IsStructure s c
-  · exact .inl hs
-  refine .inr ⟨h₀, fun j => h.unique s j c, ?_, hr, hs⟩
-  rw [hf]
-  infer_instance
-
-theorem proofCases (hl : (E.get η).block.LargeElim)
+theorem proofCases (hl : (E.get η).block.LargeElim E)
     (hz : (E.get η).block.level{ls} = .zero) (s : Fin ι.nsorts) :
-    IsEmpty (Fin (ι.nctors s)) ∨ (∃ c, (E.get η).block.IsStructure s c) ∨
+    IsEmpty (Fin (ι.nctors s)) ∨ (∃ c, (E.get η).block.IsStructure E s c) ∨
     (E.get η).block.level = .zero ∧ ∃ c : Fin (ι.nctors s), SingletonCase E η c := by
   rcases isEmpty_or_nonempty (Fin (ι.nctors s)) with he | hc
   · exact .inl he
   have ⟨c⟩ := hc
-  rcases proofCase hl hz c with h | ⟨h₀, h⟩
-  · exact .inr (.inl ⟨c, h⟩)
-  · exact .inr (.inr ⟨h₀, c, h⟩)
+  have h := hl.subsingleton (ls := ls) (ν := fun _ => 0) (by simp [hz])
+  by_cases hs : (E.get η).block.IsStructure E s c
+  · exact .inr (.inl ⟨c, hs⟩)
+  rcases h.shape s c with hi | ⟨h₀, hf, hr⟩
+  · have h₁ := h.single
+    have hi' : IsEmpty (Fin (ι.nindices s)) := by
+      rw [hi]
+      infer_instance
+    exact .inr (.inl ⟨c, fun t => Fin.ext (by omega), fun j => h.unique s j c,
+      hi', h.no_recursive s c, hl⟩)
+  have hf' : IsEmpty (Fin (ι.ctors s c).nfields) := by
+    rw [hf]
+    infer_instance
+  have hr' : IsEmpty (Fin (ι.ctors s c).nrecFields) := by
+    rw [hr]
+    infer_instance
+  exact .inr (.inr ⟨h₀, c, fun j => h.unique s j c, hf', hr', hs⟩)
 
-theorem Computable.expandRecr (hE : EnvWF E)
-    (hΓ : E[Γ] ⊢ ok) (hl : (E.get η).block.LargeElim)
-    (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hp : ∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p)
-    (hm : ∀ t, E[Γ] ⊢ ms t : (E.get η).block.motiveType η ls ps u t)
-    (hc : ∀ t j, E[Γ] ⊢ cs t j : (E.get η).block.caseFnType η ls ps ms t j)
-    (hj : ∀ i, E[Γ] ⊢ is i : (E.get η).block.indexType ls s ps is i)
-    (hs : E[Γ] ⊢ a ↠ b) (ha : E[Γ] ⊢ a : .ind η s ls ps is)
-    (h : E[Γ] ⊩ .recr η s ls u ps ms cs is b : Inductive.motiveResult (ms s) is b) :
-    E[Γ] ⊩ .recr η s ls u ps ms cs is a : Inductive.motiveResult (ms s) is b := by
-  refine h.expandHeads hE hΓ (Expr.recr η s ls u ps ms cs is) hs ha ?_
-  intro d e hs he hb
-  exact ⟨.recr hz hs, .defeqDF
-    (Inductive.motiveResult_congr (hm s) hj (he.trans hb)) (.recr (.inl hl) hp hm hc hj he)⟩
+namespace ComputableEliminator
 
-theorem Computable.heads (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hz : (E.get η).block.level{ls} ≠ .zero)
-    (ha : E[Γ] ⊩ a : .ind η s ls ps is)
-    (hh : E[Γ] ⊢ a ↠ b) :
-    E[Γ] ⊩ b : .ind η s ls ps is := by
-  have .intro hr ha := ha
-  obtain ⟨_, _, _, _, rfl⟩ := hr.ind_inv hz
-  exact .intro hr ⟨(hh.here hE hΓ ha.typed).defeq.right, ha.rel.heads hh⟩
+variable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : ComputableEliminator E Γ F)
+  (hi : ∀ i, E[Γ] ⊩ is i : (E.get F.args.head).block.indexType F.args.levels s F.args.params is i)
+  (hx : E[Γ] ⊩ x : F.args.ind s is)
 
-section
+include hE hΓ h hi hx
 
-variable (w : ComputableSubst E ((E.get η).block.recrTele η s ls u) Γ
-    (Inductive.recrSubst ps ms cs is a))
-
-include w
-
-theorem ComputableSubst.recrArgs :
-    let D := (E.get η).block
-    (∀ p, E[Γ] ⊩ ps p : D.paramType ls ps p) ∧
-    (∀ t, E[Γ] ⊩ ms t : D.motiveType η ls ps u t) ∧
-    (∀ t c, E[Γ] ⊩ cs t c : D.caseFnType η ls ps ms t c) ∧
-    (∀ i, E[Γ] ⊩ is i : D.indexType ls s ps is i) ∧
-    E[Γ] ⊩ a : .ind η s ls ps is := by
-  have hw (b : IndSig.RecrBinder ι s) := w.var b.resolve
-  simp only [Inductive.recrTele_get_subst] at hw
-  refine ⟨fun p => ?_, fun t => ?_, fun t c => ?_, fun i => ?_, ?_⟩
-  · simpa! using hw (.param p)
-  · simpa! using hw (.motive t)
-  · simpa! using hw (.case t c)
-  · simpa! using hw (.index i)
-  · simpa! using hw .major
-
-theorem ComputableSubst.recrAt {t : Fin ι.nsorts} {js : Fin (ι.nindices t) → Expr ζ ℓ n}
-    (hj : ∀ i, let D := (E.get η).block
-      E[Γ] ⊩ js i : D.indexType ls t ps js i)
-    (hb : E[Γ] ⊩ b : .ind η t ls ps js) :
-    ComputableSubst E ((E.get η).block.recrTele η t ls u) Γ
-      (Inductive.recrSubst ps ms cs js b) := by
-  have ⟨hp, hm, hc, _, _⟩ := w.recrArgs
-  exact ⟨w.target, Inductive.forall_recrSubst (motive := fun _ a _ A => E[Γ] ⊩ a : A)
-    (ps₂ := ps) (ms₂ := ms) (mins₂ := cs) (is₂ := js) (maj₂ := b) hp hm hc hj hb⟩
-
-theorem ComputableSubst.recrMapAt {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
-    {t : Fin ι.nsorts} {js : Fin (ι.nindices t) → Expr ζ ℓ m} {b : Expr ζ ℓ m}
-    (hσ : Embedding E Γ Δ σ)
-    (hj : ∀ i, let D := (E.get η).block
-      E[Δ] ⊩ js i : D.indexType ls t (fun p => (ps p).subst σ) js i)
-    (hb : E[Δ] ⊩ b : .ind η t ls (fun p => (ps p).subst σ) js) :
-    ComputableSubst E ((E.get η).block.recrTele η t ls u) Δ
-      (Inductive.recrSubst (fun p => (ps p).subst σ) (fun s => (ms s).subst σ)
-        (fun s c => (cs s c).subst σ) js b) := by
-  have w := w.map hσ
-  rw [Inductive.recrSubst_comp] at w
-  exact w.recrAt hj hb
-
-variable (hE : EnvWF E)
-include hE
-
-theorem ComputableSubst.recrResult :
-    E[Γ] ⊩ Inductive.motiveResult (ms s) is a : .sort u := by
-  have ⟨_, hm, _, hj, ha⟩ := w.recrArgs
-  exact .motiveResult hE w.target (hm s) hj ha
-
-theorem ComputableSubst.recrTyped (hl : (E.get η).block.RecAllowed u) :
-    E[Γ] ⊢ .recr η s ls u ps ms cs is a : Inductive.motiveResult (ms s) is a := by
-  have ⟨hp, hm, hc, hj, ha⟩ := w.recrArgs
-  exact .recrDF hl (fun p => (hp p).typed) (fun t => (hm t).typed)
-    (fun t c => (hc t c).typed) (fun i => (hj i).typed) ha.typed (w.recrResult hE).typed
-
-theorem Computable.recrOfHeads
-    (hl : (E.get η).block.LargeElim) (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hh : E[Γ] ⊢ a ↠ b)
-    (h : ComputableSubst E ((E.get η).block.recrTele η s ls u) Γ
-      (Inductive.recrSubst ps ms cs is b) →
-      E[Γ] ⊩ .recr η s ls u ps ms cs is b : Inductive.motiveResult (ms s) is b) :
-    E[Γ] ⊩ .recr η s ls u ps ms cs is a : Inductive.motiveResult (ms s) is a := by
-  have hΓ := w.target
-  have ⟨hp, hm, hc, hj, ha⟩ := w.recrArgs
-  have he := h (w.recrAt hj (ha.heads hE hΓ hz hh))
-  exact (he.expandRecr hE hΓ hl hz (fun p => (hp p).typed) (fun t => (hm t).typed)
-    (fun t c => (hc t c).typed) (fun i => (hj i).typed) hh ha.typed).conv hE hΓ
-    (w.recrResult hE) (w.recrTyped hE (.inl hl))
-
-variable (hu : u ≠ .zero) (hl : (E.get η).block.LargeElim)
-
-include hu hl
-
-theorem Computable.recrNeutral (hs : ∀ c, ¬(E.get η).block.IsStructure s c)
-    (hw : E[Γ] ⊢ .recr η s ls u ps ms cs is a whne) :
-    E[Γ] ⊩ .recr η s ls u ps ms cs is a : Inductive.motiveResult (ms s) is a := by
-  have ⟨hp, hm, hc, hj, ha⟩ := w.recrArgs
-  choose ps' hp' using fun p => (hp p).reify hE w.target
-  choose ms' hm' using fun t => (hm t).reify hE w.target
-  choose cs' hc' using fun t c => (hc t c).reify hE w.target
-  choose is' hj' using fun i => (hj i).reify hE w.target
-  have ⟨_, ha'⟩ := ha.reify hE w.target
-  exact ((w.recrResult hE).decode hE w.target).reflect hE w.target
-    (.recr hw hl hu hs hp' hm' hc' hj' ha' ⟨_, (w.recrResult hE).typed⟩)
-
-theorem Computable.recrEmpty (hz : (E.get η).block.level{ls} = .zero)
-    (he : IsEmpty (Fin (ι.nctors s))) :
-    E[Γ] ⊩ .recr η s ls u ps ms cs is a : Inductive.motiveResult (ms s) is a :=
-  .recrNeutral w hE hu hl he.elim (.empty hz he)
-
-end
-
-variable {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-  {rs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
-
-theorem Computable.recrCtor (hE : EnvWF E)
-    (w : ComputableSubst E ((E.get η).block.recrTele η s ls u) Γ
-      (Inductive.recrSubst ps ms cs is (.ctor η s c ls qs fs rs)))
-    (hq : ∀ p, E[Γ] ⊢ ps p ≡ qs p : (E.get η).block.paramType ls ps p)
-    (hl : (E.get η).block.LargeElim) (hz : (E.get η).block.level{ls} ≠ .zero)
-    (ht : DataType E Γ ((E.get η).block.caseFnType η ls ps ms s c))
-    (hf : ∀ f, let C := (E.get η).block.ctors s c
-      E[Γ] ⊩ fs f : C.ordinaryFieldExpr ls ps fs f)
-    (hr : ∀ r, let C := (E.get η).block.ctors s c
-      E[Γ] ⊩ rs r : C.recursiveFieldExpr η ls ps fs r)
-    (hih : ∀ r, let D := (E.get η).block
-      let C := D.ctors s c
-      E[Γ] ⊩ D.iotaIHs η ls u ps ms cs s c fs rs r : C.ihTypeWith ls ms ps fs rs r) :
-    let a := Expr.ctor η s c ls qs fs rs
-    E[Γ] ⊩ .recr η s ls u ps ms cs is a : Inductive.motiveResult (ms s) is a := by
-  have hΓ := w.target
-  have hI := (hE.entryWF η).block
-  have ⟨hp, hm, hc, _, ha⟩ := w.recrArgs
-  have hb := Computable.iotaRhs (u := u) (cs := cs) hE hΓ ht (hc s c) hf hr hih
-  have hf := fun f => (hf f).typed
-  have hr := fun r => (hr r).typed
-  have eq := Defeq.ctor_congr (s := s) (c := c) hI hq hf hr
-  have et := Defeq.uniqTy hE hΓ ha.typed eq.right
-  have ⟨_, _, ei⟩ := et.ind_inj hE hΓ
-  have he := iota hΓ hI hl (fun p => (hp p).typed) (fun t => (hm t).typed)
-    (fun t j => (hc t j).typed) hf hr ei (et.symm.conv eq.symm)
-  exact (hb.conv hE hΓ (w.recrResult hE) he.right).expand (.iota hz) he
-
-theorem Computable.recrRecordProjections (hE : EnvWF E)
-    (h₀ : EnvWF E₀) (he : Earlier ℓ pre) (η : Head ζ₀ (.inductive ι))
-    (hc : IndFormation E ℓ (η.map pre.sigs)) (hu : u ≠ .zero)
-    (h : (E.get (η.map pre.sigs)).block.IsStructure s c)
-    (w : let ρ := Inductive.recrSubst ps ms cs h.indices a
-      ComputableSubst E ((E.get (η.map pre.sigs)).block.recrTele (η.map pre.sigs) s ls u) Γ ρ)
-    (hw : (E.get (η.map pre.sigs)).block.level{ls} ≠ .zero → E[Γ] ⊢ a whne)
-    (hg : ∀ f, E[Γ] ⊩ h.projTerm (η.map pre.sigs) ls ps f a :
-      h.projType (η.map pre.sigs) ls ps f a) :
-    let A := Inductive.motiveResult (ms s) h.indices a
-    let b := Expr.recr (η.map pre.sigs) s ls u ps ms cs h.indices a
-    E[Γ] ⊩ b : A := by
-  let η' := η.map pre.sigs
-  let fs := fun f => h.projTerm η' ls ps f a
-  have hΓ := w.target
-  have hI := (hE.entryWF η').block
-  have ⟨hp, hm, hcs, _, ha⟩ := w.recrArgs
-  have ep := fun p => (hp p).typed
-  have hf := hg
-  simp only [Inductive.IsStructure.projType_eq] at hf
-  by_cases hpj : ∃ f, Expr.recr η' s ls u ps ms cs h.indices a = fs f
-  · have ⟨f, hpj⟩ := hpj
-    have hb : E[Γ] ⊩ fs f : _ := hg f
-    rw [← hpj] at hb
-    exact hb.conv hE hΓ (w.recrResult hE) (w.recrTyped hE (.inl h.largeElim))
-  have hb := Computable.iotaRhs (u := u) (cs := cs)
-    (rs := h.recursive) hE hΓ (he.caseFnAt hE h₀ η s c hc hu w) (hcs s c) hf
-    h.no_recursive.elim h.no_recursive.elim
-  have hη := Defeq.etaStruct h ep ha.typed (h.rebuildTerm_hasType hI h.indices hΓ ep ha.typed)
-  have heq := iota hΓ hI h.largeElim ep (fun t => (hm t).typed)
-    (fun t j => (hcs t j).typed) (fun f => (hf f).typed) h.no_recursive.elim h.no_indices.elim
-    hη.symm
-  refine (hb.conv hE hΓ (w.recrResult hE) heq.right).expand ?_ heq
-  by_cases hz : (E.get η').block.level{ls} = .zero
-  · exact .proofStruct h hz
-  exact .eta h hz (hw hz) fun f e => hpj ⟨f, e⟩
-
-theorem Computable.recrSingleton
-    (hE : EnvWF E) (h₀ : EnvWF E₀) (he : Earlier ℓ pre) (η : Head ζ₀ (.inductive ι))
-    (hd : IndFormation E ℓ (η.map pre.sigs))
-    (hl : (E.get (η.map pre.sigs)).block.LargeElim) (hu : u ≠ .zero)
-    (w : ComputableSubst E ((E.get (η.map pre.sigs)).block.recrTele (η.map pre.sigs) s ls u) Γ
-      (Inductive.recrSubst ps ms cs is a))
-    (hz : (E.get (η.map pre.sigs)).block.level{ls} = .zero)
-    (h : SingletonCase E (η.map pre.sigs) c) :
-    E[Γ] ⊩ .recr (η.map pre.sigs) s ls u ps ms cs is a :
-      Inductive.motiveResult (ms s) is a := by
-  have hI := (hE.entryWF (η.map pre.sigs)).block
-  have ⟨hp, hm, hc, hi, ha⟩ := w.recrArgs
-  have hj := he.target h₀ η ls s c (fs := h.fields.elim) w.target hp h.fields.elim
-  choose xs hi' using fun i => (hi i).reify hE w.target
-  choose ys hj' using fun i => (hj i).reify hE w.target
-  by_cases hs : xs = ys
+theorem singleton (hl : (E.get F.args.head).block.LargeElim E) (hu : F.level ≠ .zero)
+    (hz : (E.get F.args.head).block.level{F.args.levels} = .zero)
+    (hs : SingletonCase E F.args.head c) :
+    E[Γ] ⊩ F.apply s is x : motiveResult (F.motive s) is x := by
+  let fs : Subst ζ ℓ (ι.ctors s c).nfields n := hs.fields.elim
+  let rs : Subst ζ ℓ (ι.ctors s c).nrecFields n := hs.recursive.elim
+  have hj := h.block.target (fs := fs) hΓ h.args.params hs.fields.elim
+  have ⟨xs, hi'⟩ := Fin.exists_forall fun i => (hi i).reify hE hΓ
+  have ⟨ys, hj'⟩ := Fin.exists_forall fun i => (hj i).reify hE hΓ
+  by_cases he : xs = ys
   · subst ys
-    have ht := he.caseFnAt hE h₀ η s c hd hu w
-    have he := transport (s := s) (c := c) (rs := h.recursive.elim) w.target hI hl hz
-      (fun p => (hp p).typed) (fun t => (hm t).typed) (fun t j => (hc t j).typed)
-      (fun i => (hi' i).represents hE w.target)
-      (fun i => (hj' i).represents hE w.target)
-      ha.typed h.fields.elim h.recursive.elim
-    have hb := Computable.iotaRhs (u := u) (cs := cs) (fs := h.fields.elim) (rs := h.recursive.elim)
-      hE w.target ht (hc s c) h.fields.elim h.recursive.elim h.recursive.elim
-    exact (hb.conv hE w.target (w.recrResult hE) he.right).expand (.transport hz h hi' hj' rfl) he
-  refine .recrNeutral w hE hu hl ?_ (.mismatch hz h hi' hj' rfl hs)
-  intro j
-  rw [h.unique j]
-  exact h.nonstruct
+    have hc := Computable.ctor (fs := fs) (rs := rs)
+      hE hΓ h.block h.args hs.fields.elim hs.recursive.elim
+    have hd := transport
+      hE hΓ hz (h.typed hE hΓ hi hx) (fun i => (hi' i).represents hE hΓ)
+      (fun i => (hj' i).represents hE hΓ) hc.typed
+    have hb := Computable.iotaRhs (fs := fs) (rs := rs)
+      hE hΓ (h.minorType hu s c) (h.minors s c) hs.fields.elim hs.recursive.elim hs.recursive.elim
+    have ht := Computable.motiveResult hE hΓ (h.motives s) hi hx
+    exact (hb.conv hE hΓ ht hd.right).expand (.transport hz hs hi' hj' rfl) hd
+  exact h.neutral hE hΓ hi hx hl hu (fun j => by rw [hs.unique j]; exact hs.nonstruct)
+    (.mismatch hz hs hi' hj' rfl he)
 
-theorem Computable.recrProof (hE : EnvWF E)
-    (h₀ : EnvWF E₀) (he : Earlier ℓ pre) (η : Head ζ₀ (.inductive ι))
-    (hc : IndFormation E ℓ (η.map pre.sigs))
-    (hl : (E.get (η.map pre.sigs)).block.LargeElim) (hu : u ≠ .zero)
-    (w : ComputableSubst E ((E.get (η.map pre.sigs)).block.recrTele (η.map pre.sigs) s ls u) Γ
-      (Inductive.recrSubst ps ms cs is a))
-    (hz : (E.get (η.map pre.sigs)).block.level{ls} = .zero) :
-    E[Γ] ⊩ .recr (η.map pre.sigs) s ls u ps ms cs is a :
-      Inductive.motiveResult (ms s) is a := by
-  rcases proofCases hl hz s with h | ⟨c, h⟩ | ⟨_, c, h⟩
-  · exact .recrEmpty w hE hu hl hz h
-  · obtain rfl := h.indices_eq is
-    have ⟨hp, _, _, _, ha⟩ := w.recrArgs
-    refine .recrRecordProjections hE h₀ he η hc hu h w (fun hn => (hn hz).elim) ?_
-    refine he.projections h₀ η h w.target hp ?_
-    intro f t ht
-    have hs := h.largeElim.subsingleton (ls := ls) (ν := fun _ => 0) (by simp [hz])
-    simp only [hs.field_zero hz] at ht
-    exact .of_proof hE w.target ht (h.projTerm_hasType (hE.entryWF _).block f w.target
-      (fun p => (hp p).typed) ha.typed)
-  · exact .recrSingleton hE h₀ he η hc hl hu w hz h
+omit hi in
+theorem projections (hs : (E.get F.args.head).block.IsStructure E s c)
+    (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero →
+      ∃ A z, E[Γ] ⊢ x ⇓ₙₑ z : A) :
+    (∀ f, E[Γ] ⊩ hs.projTerm F.args f x : hs.projType F.args f x) ∧
+    ∀ j, E[Γ] ⊩ hs.projRecursive F.args j x : hs.projRecursiveType F.args j x ∧
+      Reflected E Γ (hs.projRecursiveType F.args j x) (hs.projRecursive F.args j x) := by
+  let C := (E.get F.args.head).block.ctors s c
+  let fs := fun f => hs.projTerm F.args f x
+  have hx' := hx.typed
+  rw [hs.indices_eq is] at hx'
+  have hp p := (h.args.params p).typed
+  have ha i := (h.args.input hE hΓ h.block i).typed
+  have hproj :
+      (∀ f, (E[Γ] ⊩ hs.projType F.args f x : .sort (C.ordinary f).level{F.args.levels}) →
+        E[Γ] ⊩ fs f : hs.projType F.args f x) ∧
+      (∀ j, (E[Γ] ⊩ hs.projRecursiveType F.args j x :
+        .sort ((C.recursive j).level E (E.get F.args.head).block Level.param){F.args.levels}) →
+        E[Γ] ⊩ hs.projRecursive F.args j x : hs.projRecursiveType F.args j x ∧
+          Reflected E Γ (hs.projRecursiveType F.args j x) (hs.projRecursive F.args j x)) := by
+    by_cases hz : (E.get F.args.head).block.level{F.args.levels} = .zero
+    · have hh := hs.largeElim.subsingleton (ls := F.args.levels) (ν := fun _ => 0) (by simp [hz])
+      exact ⟨fun f ht => by
+        rw [hh.field_zero hz f] at ht
+        exact .of_proof hE hΓ ht (hs.projTerm_hasType hE (.id hΓ) f hp ha hx'),
+        fun j ht => by
+          rw [hh.recursive_zero hz j] at ht
+          exact ⟨.of_proof hE hΓ ht
+            (hs.projRecursive_hasType hE (.id hΓ) j hp ha hx'), .proof ht⟩⟩
+    have ⟨_, _, hn⟩ := hn hz
+    have ⟨_, _, hp', ha'⟩ := h.args.reify hE hΓ h.block
+    have he := Defeq.uniqTy hE hΓ (hn.typed hE hΓ) hx'
+    exact ⟨fun f ht => (ht.decode hE hΓ).reflect hE hΓ (hn.projection hs hE hΓ hz f hp' ha' he),
+      fun j ht => by
+        have hn' := hn.projectionRecursive hs hE hΓ hz j hp' ha' he
+        exact ⟨(ht.decode hE hΓ).reflect hE hΓ hn', .neutral hn'⟩⟩
+  have hf (f : Fin (ι.ctors s c).nfields) : E[Γ] ⊩ fs f : hs.projType F.args f x := by
+    induction f using WellFoundedLT.induction with
+    | ind f ih =>
+      exact hproj.1 f (h.block.fieldTypeAt hΓ h.args.params f ih)
+  exact ⟨hf, fun j => hproj.2 j (h.block.recursive hE hΓ h.args hf j)⟩
+
+theorem record (hu : F.level ≠ .zero) (hs : (E.get F.args.head).block.IsStructure E s c)
+    (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero →
+      ∃ A z, E[Γ] ⊢ x ⇓ₙₑ z : A)
+    (hr : ∀ j, Reflects E Γ ((F.field E s c j).subst
+      (Fin.append Subst.id fun f => hs.projTerm F.args f x))) :
+    E[Γ] ⊩ F.apply s is x : motiveResult (F.motive s) is x := by
+  have ⟨hf, hj⟩ := h.projections hE hΓ hx hs hn
+  let fs := fun f => hs.projTerm F.args f x
+  let rs := fun j => hs.projRecursive F.args j x
+  have ht := Computable.motiveResult hE hΓ (h.motives s) hi hx
+  have ht' := h.typed hE hΓ hi hx
+  by_cases hp : ∃ f, F.apply s is x = fs f
+  · have ⟨f, he⟩ := hp
+    have hv : E[Γ] ⊩ fs f : _ := hf f
+    rw [← he] at hv
+    exact hv.conv hE hΓ ht ht'
+  by_cases hp' : ∃ j, F.apply s is x = rs j
+  · have ⟨j, he⟩ := hp'
+    have hv : E[Γ] ⊩ rs j : _ := (hj j).1
+    rw [← he] at hv
+    exact hv.conv hE hΓ ht ht'
+  have hb := Computable.iotaRhs
+    hE hΓ (h.minorType hu s c) (h.minors s c) hf (fun j => (hj j).1) fun j =>
+      ((hr j).apply (rs j) (by rw [Eliminator.field_subst_type]; exact (hj j).1)
+        (by rw [Eliminator.field_subst_type]; exact (hj j).2)).2
+  have he := hs.rebuildTerm_eta hE (.id hΓ) (fun p => (h.args.params p).typed)
+    (fun i => (h.args.input hE hΓ h.block i).typed) hx.typed
+  have hd := iota hE hΓ ht' he
+  apply (hb.conv hE hΓ ht hd.right).expand _ hd
+  by_cases hz : (E.get F.args.head).block.level{F.args.levels} = .zero
+  · exact .proofStruct hs hz
+  have ⟨_, _, hn⟩ := hn hz
+  exact .eta hs hz hn.whne (fun f e => hp ⟨f, e⟩) (fun j e => hp' ⟨j, e⟩)
+
+theorem reflected (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero →
+      ∃ A z, E[Γ] ⊢ x ⇓ₙₑ z : A)
+    (hr : ∀ c (hs : (E.get F.args.head).block.IsStructure E s c) j,
+      Reflects E Γ ((F.field E s c j).subst (Fin.append Subst.id fun f => hs.projTerm F.args f x))) :
+    E[Γ] ⊩ F.apply s is x : motiveResult (F.motive s) is x := by
+  by_cases hu : F.level = .zero
+  · have ht := Computable.motiveResult hE hΓ (h.motives s) hi hx
+    rw [hu] at ht
+    exact .of_proof hE hΓ ht (h.typed hE hΓ hi hx)
+  have hl := h.allowed.resolve_right hu
+  by_cases hz : (E.get F.args.head).block.level{F.args.levels} = .zero
+  · rcases proofCases hl hz s with he | ⟨c, hs⟩ | ⟨_, c, hs⟩
+    · exact h.neutral hE hΓ hi hx hl hu he.elim (.empty hz he)
+    · exact h.record hE hΓ hi hx hu hs hn (hr c hs)
+    · exact h.singleton hE hΓ hi hx hl hu hz hs
+  by_cases hs : ∃ c, (E.get F.args.head).block.IsStructure E s c
+  · have ⟨c, hs⟩ := hs
+    exact h.record hE hΓ hi hx hu hs hn (hr c hs)
+  have ⟨_, _, hn⟩ := hn hz
+  exact h.neutral hE hΓ hi hx hl hu (not_exists.mp hs)
+    (.recr hz hn.whne fun c h => (hs ⟨c, h⟩).elim)
+
+end ComputableEliminator
 
 end Metalean.Normalisation

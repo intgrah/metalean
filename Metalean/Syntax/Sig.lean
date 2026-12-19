@@ -8,12 +8,11 @@ module
 public import Batteries.Data.Fin.Coding
 public import Mathlib.Data.Fintype.Basic
 public import Metalean.Data.Fin
+import Metalean.Meta.DeriveDecEq
 
 @[expose] public section
 
 namespace Metalean
-
-variable {nsorts : Nat}
 
 inductive ConstKind where
   | «axiom»
@@ -25,89 +24,59 @@ deriving DecidableEq, Repr
 This is the "shape" of a constructor, consisting of only numeric data.
 It tells you in what ways you can legally index into it
 -/
-structure CtorSig (nsorts : Nat) where
+structure CtorSig where
   nfields : Nat
   nrecFields : Nat
-  recursiveArity : Fin nrecFields → Nat
-  recursiveTarget : Fin nrecFields → Fin nsorts
 deriving DecidableEq
 
 /--
 This is the "shape" of an inductive type, consisting of only numeric data.
 It tells you in what ways you can legally index into it
 -/
-structure IndSig where
+structure IndArity where
   nlevels : Nat
   nparams : Nat
+  nnestables : Nat
+  arity (i : Fin nnestables) : Nat
   nsorts : Nat
   nindices (s : Fin nsorts) : Nat
   nctors (s : Fin nsorts) : Nat
-  ctors (s : Fin nsorts) (c : Fin (nctors s)) : CtorSig nsorts
+  ctors (s : Fin nsorts) (c : Fin (nctors s)) : CtorSig
 deriving DecidableEq
 
-namespace IndSig
+inductive FieldSig : IndArity → Type where
+  | const {ι : IndArity} : FieldSig ι
+  | pi {ι : IndArity} (body : FieldSig ι) : FieldSig ι
+  | leaf {ι : IndArity} (s : Fin ι.nsorts) : FieldSig ι
+  | input {ι : IndArity} (i : Fin ι.nnestables) : FieldSig ι
+  | nested {ι : IndArity} (κ : IndArity)
+    (fields : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) →
+      Fin (κ.ctors s c).nrecFields → FieldSig κ)
+    (t : Fin κ.nsorts) (args : Fin κ.nnestables → FieldSig ι) :
+    FieldSig ι
+deriving DecidableEq
 
-@[reducible] def motivesEnd (ι : IndSig) : Nat := ι.nparams + ι.nsorts
-@[reducible] def casesEnd (ι : IndSig) : Nat := ι.motivesEnd + Fin.sum ι.nctors
-@[reducible] def recrEnd (ι : IndSig) (s : Fin ι.nsorts) : Nat := ι.casesEnd + ι.nindices s + 1
-
-/-- It is sometimes convenient to defer addition of bounds -/
-inductive RecrBinder (ι : IndSig) (s : Fin ι.nsorts) where
-  | param (p : Fin ι.nparams)
-  | motive (t : Fin ι.nsorts)
-  | case (t : Fin ι.nsorts) (c : Fin (ι.nctors t))
-  | index (i : Fin (ι.nindices s))
-  | major
-
-namespace RecrBinder
-
-variable {ι : IndSig} {s : Fin ι.nsorts}
-
-/-- Reify the bound -/
-@[simp] abbrev resolve : RecrBinder ι s → Fin (ι.recrEnd s)
-  | .param p => (((p.castAdd ι.nsorts).castAdd (Fin.sum ι.nctors)).castAdd (ι.nindices s)).castSucc
-  | .motive t => (((t.natAdd ι.nparams).castAdd (Fin.sum ι.nctors)).castAdd (ι.nindices s)).castSucc
-  | .case t c => (((Fin.encodeSigma ι.nctors ⟨t, c⟩).natAdd ι.motivesEnd).castAdd (ι.nindices s)).castSucc
-  | .index i => (i.natAdd ι.casesEnd).castSucc
-  | .major => Fin.last _
-
-theorem resolve_surjective : Function.Surjective (@resolve ι s) := by
-  intro v
-  cases v using Fin.lastCases with
-  | last => exact ⟨.major, rfl⟩
-  | cast v =>
-    cases v using Fin.addCases with
-    | left v =>
-      cases v using Fin.addCases with
-      | left v =>
-        cases v using Fin.addCases with
-        | left p => exact ⟨.param p, rfl⟩
-        | right t => exact ⟨.motive t, rfl⟩
-      | right tag =>
-        obtain ⟨⟨t, c⟩, rfl⟩ : ∃ point, Fin.encodeSigma ι.nctors point = tag :=
-          ⟨_, Fin.encodeSigma_decodeSigma ..⟩
-        exact ⟨.case t c, rfl⟩
-    | right i => exact ⟨.index i, rfl⟩
-
-end RecrBinder
-
-end IndSig
+structure IndSig extends IndArity where
+  fields (s : Fin nsorts) (c : Fin (nctors s)) (j : Fin (ctors s c).nrecFields) :
+    FieldSig toIndArity
+deriving DecidableEq
 
 namespace Eq
 
-@[reducible] def ctorSig : CtorSig 1 where
+@[reducible] def ctorSig : CtorSig where
   nfields := 0
   nrecFields := 0
-  recursiveArity := ![]
-  recursiveTarget := ![]
 
 @[reducible] def sig : IndSig where
   nlevels := 1
   nparams := 2
+  nnestables := 0
+  arity := ![]
   nsorts := 1
   nindices _ := 1
   nctors _ := 1
   ctors _ _ := ctorSig
+  fields _ _ := ![]
 
 end Eq
 

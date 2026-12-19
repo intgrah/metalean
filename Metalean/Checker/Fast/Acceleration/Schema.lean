@@ -95,14 +95,49 @@ theorem FEq.instFVars {e e' t : FExpr}
   have hr : e.fvarRange ≤ 0 := hd.fvarRange_le
   have hp := h.noProjLeft
   clear h hd
-  induction hp <;> rw [FExpr.instFVars, FExpr.rewrite] <;>
-    simp only [FExpr.fvarRange, FExpr.fold_fvarRange, max_le_iff] at hr <;>
-    simp_all [FExpr.instFVars, FExpr.instFVarsStep, FExpr.rewriteCore] <;>
-    repeat' apply And.intro
-  all_goals
-    refine (Array.map_congr_left (g := id) ?_).trans (Array.map_id _)
-    intros
-    solve_by_elim
+  have hcore {a : FExpr} (ha : FExpr.instFVarsStep args () a = none) :
+      a.instFVars args = FExpr.rewriteCore id (FExpr.instFVarsStep args) id () a := by
+    simp [FExpr.instFVars, FExpr.rewrite, ha]
+  have hfold : FExpr.rewrite id (FExpr.instFVarsStep args) id () = FExpr.instFVars args := rfl
+  have hiter (k : Nat) : (id : Unit → Unit)^[k] () = () := Subsingleton.elim _ _
+  have hargs {xs : Array FExpr}
+      (ih : ∀ x ∈ xs, x.fvarRange ≤ 0 → x.instFVars args = x)
+      (hx : ∀ x ∈ xs, x.fvarRange ≤ 0) : xs.map (FExpr.instFVars args) = xs :=
+    (Array.map_congr_left (g := id) (fun x h => ih x h (hx x h))).trans (Array.map_id _)
+  have hscopes {xs : Array (Nat × FExpr)}
+      (ih : ∀ x ∈ xs, x.2.fvarRange ≤ 0 → x.2.instFVars args = x.2)
+      (hx : ∀ x ∈ xs, x.2.fvarRange ≤ 0) :
+      xs.map (fun x => (x.1, x.2.instFVars args)) = xs :=
+    (Array.map_congr_left (f := fun x => (x.1, x.2.instFVars args)) (g := id)
+      (fun x h => Prod.ext rfl (ih x h (hx x h)))).trans
+      (Array.map_id _)
+  induction hp with
+  | @ind _ _ _ ps as is _ _ _ ihps ihas ihis =>
+    simp only [FExpr.fvarRange, FExpr.fold_fvarRange, FExpr.fold_scoped_fvarRange, Nat.zero_le,
+      true_and, and_assoc] at hr
+    have ⟨hp, ha, hi⟩ := hr
+    rw [hcore rfl]
+    simp [FExpr.rewriteCore, hiter, hfold, hargs ihps hp, hscopes ihas ha, hargs ihis hi]
+  | @ctor _ _ _ _ ps as fs rs _ _ _ _ ihps ihas ihfs ihrs =>
+    simp only [FExpr.fvarRange, FExpr.fold_fvarRange, FExpr.fold_scoped_fvarRange, Nat.zero_le,
+      true_and, and_assoc] at hr
+    have ⟨hp, ha, hf, hrec⟩ := hr
+    rw [hcore rfl]
+    simp [FExpr.rewriteCore, hiter, hfold, hargs ihps hp, hscopes ihas ha,
+      hargs ihfs hf, hargs ihrs hrec]
+  | @recr _ _ _ ps as _ preds secs _ ms mins _ is maj _ _ _ _ _ _ _ _
+      ihps ihas ihpreds ihsecs ihms ihmins ihis ihmaj =>
+    simp only [FExpr.fvarRange, FExpr.fold_fvarRange, FExpr.fold_scoped_fvarRange, Nat.zero_le,
+      true_and, max_le_iff, and_assoc] at hr
+    have ⟨hp, ha, hpred, hsec, hm, hc, hi, hmaj⟩ := hr
+    rw [hcore rfl]
+    simp [FExpr.rewriteCore, hiter, hfold, hargs ihps hp, hscopes ihas ha,
+      hscopes ihpreds hpred, hscopes ihsecs hsec, hargs ihms hm, hargs ihmins hc,
+      hargs ihis hi, ihmaj hmaj]
+  | _ =>
+    rw [FExpr.instFVars, FExpr.rewrite]
+    simp only [FExpr.fvarRange, max_le_iff] at hr
+    simp_all [FExpr.instFVarsStep, FExpr.rewriteCore]
 
 end
 

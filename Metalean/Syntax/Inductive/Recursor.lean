@@ -5,296 +5,276 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Inductive.Ctor
+public import Metalean.Syntax.Inductive.RecField
 
 @[expose] public section
 
 namespace Metalean
 
-variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n nfields nsorts arity k : Nat}
-  {ι : IndSig} {s target : Fin ι.nsorts} {χ : CtorSig ι.nsorts}
+variable {ζ ζ₁ ζ₂ : Sigs} {ℓ ℓ' n m k : Nat} {ι : IndSig}
 
-variable (recFd : RecField ζ₁ ι nfields arity target)
-  (ctor : Ctor ζ₁ ι s χ)
-  (I : Inductive ζ₁ ι)
-  (pre : Sigs.Prefix ζ₁ ζ₂)
-  (η : Head ζ₁ (.inductive ι))
-  (ls : Fin ι.nlevels → Level ℓ)
-  (l : Level ℓ)
-  (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-  (ms : Fin ι.nsorts → Expr ζ₁ ℓ n)
-  (fieldSubst : Subst ζ₁ ℓ (ι.nparams + nfields) n)
-  (r : Expr ζ₁ ℓ n)
-  (ls' : Param ℓ → Level ℓ')
-
-abbrev Inductive.motiveResult (motive : Expr ζ₁ ℓ n)
-    (is : Fin k → Expr ζ₁ ℓ n) (maj : Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
+abbrev Inductive.motiveResult (motive : Expr ζ ℓ n) (is : Fin k → Expr ζ ℓ n) (maj : Expr ζ ℓ n) :
+    Expr ζ ℓ n :=
   (motive.apps is).app maj
+
+structure Eliminator (ζ : Sigs) (ℓ n : Nat) (ι : IndSig) where
+  args : IndArgs ζ ℓ n ι
+  predLevels : Fin ι.nnestables → Level ℓ
+  predicates (i : Fin ι.nnestables) : Expr ζ ℓ (n + ι.arity i + 1)
+  sections (i : Fin ι.nnestables) : Expr ζ ℓ (n + ι.arity i + 1)
+  level : Level ℓ
+  motive (s : Fin ι.nsorts) : Expr ζ ℓ n
+  minor (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Expr ζ ℓ n
+  choices (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
+    FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)
+deriving DecidableEq
+
+namespace Eliminator
+
+def map (pre : Sigs.Prefix ζ₁ ζ₂) (F : Eliminator ζ₁ ℓ n ι) : Eliminator ζ₂ ℓ n ι where
+  args := F.args.map pre
+  predLevels := F.predLevels
+  predicates i := (F.predicates i).map pre
+  sections i := (F.sections i).map pre
+  level := F.level
+  motive s := (F.motive s).map pre
+  minor s c := (F.minor s c).map pre
+  choices s c j := (F.choices s c j).map pre
+
+def instL (ls : Param ℓ → Level ℓ') (F : Eliminator ζ ℓ n ι) : Eliminator ζ ℓ' n ι where
+  args := F.args{ls}
+  predLevels := F.predLevels{ls}
+  predicates i := (F.predicates i){ls}
+  sections i := (F.sections i){ls}
+  level := F.level{ls}
+  motive s := (F.motive s){ls}
+  minor s c := (F.minor s c){ls}
+  choices s c j := (F.choices s c j).instL ls
+
+instance : InstLevel (Param ℓ → Level ℓ') (Eliminator ζ ℓ n ι) (Eliminator ζ ℓ' n ι) :=
+  ⟨instL⟩
+
+def subst (σ : Subst ζ ℓ n m) (F : Eliminator ζ ℓ n ι) : Eliminator ζ ℓ m ι where
+  args := F.args.subst σ
+  predLevels := F.predLevels
+  predicates i := (F.predicates i).subst (σ.liftN _).lift
+  sections i := (F.sections i).subst (σ.liftN _).lift
+  level := F.level
+  motive s := (F.motive s).subst σ
+  minor s c := (F.minor s c).subst σ
+  choices s c j := (F.choices s c j).subst (σ.liftN _)
+
+@[simp] theorem subst_id (F : Eliminator ζ ℓ n ι) : F.subst Subst.id = F := by
+  simp [subst]
+
+@[simp] theorem subst_subst (σ : Subst ζ ℓ n m) (τ : Subst ζ ℓ m k)
+    (F : Eliminator ζ ℓ n ι) : (F.subst σ).subst τ = F.subst (σ.comp τ) := by
+  simp [subst]
+
+variable (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
+
+theorem wkN_subst (σ : Subst ζ ℓ n m) (k : Nat) :
+    (F.subst (Subst.wkN k)).subst (σ.liftN k) = (F.subst σ).subst (Subst.wkN k) := by
+  simp
+
+def blockElim : BlockElim ζ ℓ n ι :=
+  ⟨F.level, F.motive, F.minor, F.choices⟩
+
+def apply (is : Subst ζ ℓ (ι.nindices s) n) (x : Expr ζ ℓ n) : Expr ζ ℓ n :=
+  .recr F.args.head s F.args.levels F.args.params F.args.inputs F.predLevels
+    F.predicates F.sections F.blockElim is x
+
+@[simp] theorem apply_subst (σ : Subst ζ ℓ n m) (is : Subst ζ ℓ (ι.nindices s) n)
+    (x : Expr ζ ℓ n) :
+    (F.apply s is x).subst σ = (F.subst σ).apply s (is.comp σ) (x.subst σ) := rfl
+
+def motiveType (E : Env ζ) : Expr ζ ℓ n :=
+  let Δ := (E.get F.args.head).block.indexTele F.args.levels s F.args.params
+  let a := F.args.subst (Subst.wkN (ι.nindices s))
+  (Δ.snoc (a.ind s (Expr.boundVars n _ 0))).pi (.sort F.level)
+
+end Eliminator
+
+structure Lifting (ζ : Sigs) (ℓ n : Nat) where
+  type : Expr ζ ℓ n
+  level : Level ℓ
+  predicate : Expr ζ ℓ (n + 1)
+  value : Expr ζ ℓ (n + 1)
+deriving DecidableEq
+
+namespace Lifting
+
+def map (pre : Sigs.Prefix ζ₁ ζ₂) (a : Lifting ζ₁ ℓ n) : Lifting ζ₂ ℓ n where
+  type := a.type.map pre
+  level := a.level
+  predicate := a.predicate.map pre
+  value := a.value.map pre
+
+def instL (ls : Param ℓ → Level ℓ') (a : Lifting ζ ℓ n) : Lifting ζ ℓ' n where
+  type := a.type{ls}
+  level := a.level{ls}
+  predicate := a.predicate{ls}
+  value := a.value{ls}
+
+instance : InstLevel (Param ℓ → Level ℓ') (Lifting ζ ℓ n) (Lifting ζ ℓ' n) := ⟨instL⟩
+
+def subst (σ : Subst ζ ℓ n m) (a : Lifting ζ ℓ n) : Lifting ζ ℓ m where
+  type := a.type.subst σ
+  level := a.level
+  predicate := a.predicate.subst σ.lift
+  value := a.value.subst σ.lift
+
+def const (type : Expr ζ ℓ n) (level : Level ℓ) : Lifting ζ ℓ n :=
+  ⟨type, level, type.wk, .var (Fin.last n)⟩
+
+def pi (t : Expr ζ ℓ n) (u : Level ℓ) (a : Lifting ζ ℓ (n + 1)) : Lifting ζ ℓ n :=
+  let x : Expr ζ ℓ (n + 1) := .var (Fin.last n)
+  let σ := (Subst.wk).lift.extend (x.applyBound 1)
+  { type := .forallE t a.type
+    level := .imax u a.level
+    predicate := .forallE t.wk (a.predicate.subst σ)
+    value := .lam t.wk (a.value.subst σ) }
+
+def ofEliminator (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
+    (is : Subst ζ ℓ (ι.nindices s) n) : Lifting ζ ℓ n :=
+  let x := Expr.var (Fin.last n)
+  { type := F.args.ind s is
+    level := F.level
+    predicate := Inductive.motiveResult (F.motive s).wk (fun i => (is i).wk) x
+    value := (F.subst Subst.wk).apply s (fun i => (is i).wk) x }
+
+@[simp] theorem subst_id (a : Lifting ζ ℓ n) : a.subst Subst.id = a := by
+  simp [subst]
+
+@[simp] theorem subst_subst (σ : Subst ζ ℓ n m) (τ : Subst ζ ℓ m k) (a : Lifting ζ ℓ n) :
+    (a.subst σ).subst τ = a.subst (σ.comp τ) := by
+  simp [subst]
+
+@[simp] theorem const_subst (σ : Subst ζ ℓ n m) (t : Expr ζ ℓ n) (u : Level ℓ) :
+    (const t u).subst σ = const (t.subst σ) u := by
+  simp [const, subst]
+
+@[simp] theorem pi_subst (σ : Subst ζ ℓ n m) (t : Expr ζ ℓ n) (u : Level ℓ)
+    (a : Lifting ζ ℓ (n + 1)) :
+    (pi t u a).subst σ = pi (t.subst σ) u (a.subst σ.lift) := by
+  let τ {j : Nat} : Subst ζ ℓ (j + 2) (j + 2) :=
+    (Subst.wk).lift.extend ((Expr.var (Fin.last j) : Expr ζ ℓ (j + 1)).applyBound 1)
+  have h : τ.comp σ.lift.lift = σ.lift.lift.comp τ := by
+    funext v
+    cases v using Fin.lastCases with
+    | last => simp [τ, Subst.comp, Expr.applyBound]
+    | cast v =>
+      cases v using Fin.lastCases with
+      | last => simp [τ, Subst.comp]
+      | cast v =>
+        have hw (e : Expr ζ ℓ m) : e.wk.wk.subst τ = e.wk.wk := by
+          dsimp only [τ]
+          rw [Expr.wk_subst_extend, Expr.wk_subst_lift, Expr.subst_wk]
+        simpa [τ, Subst.comp, Subst.wk] using (hw (σ v)).symm
+  simpa [pi, subst, τ] using
+    congrArg (fun ρ => Lifting.mk (.forallE (t.subst σ) (a.type.subst σ.lift))
+      (.imax u a.level) (.forallE (t.subst σ).wk (a.predicate.subst ρ))
+      (.lam (t.subst σ).wk (a.value.subst ρ))) h
+
+@[simp] theorem ofEliminator_subst (σ : Subst ζ ℓ n m) (F : Eliminator ζ ℓ n ι)
+    (s : Fin ι.nsorts) (is : Subst ζ ℓ (ι.nindices s) n) :
+    (ofEliminator F s is).subst σ = ofEliminator (F.subst σ) s (is.comp σ) := by
+  simp only [ofEliminator, subst, Expr.subst, IndArgs.ind_subst, Expr.subst_apps, Expr.wk_subst_lift,
+    Subst.lift_last, Eliminator.apply_subst, Eliminator.subst_subst, Subst.wk_comp_lift]
+  have hi : Subst.comp (fun i => (is i).wk) σ.lift = fun i => (is.comp σ i).wk :=
+    funext fun i => Expr.wk_subst_lift σ (is i)
+  simp [Eliminator.subst, hi, Subst.comp]
+
+end Lifting
+
+def inputLifting (F : Eliminator ζ ℓ n ι) (i : Fin ι.nnestables) : Lifting ζ ℓ (n + ι.arity i) :=
+  ⟨F.args.inputs i, F.predLevels i, F.predicates i, F.sections i⟩
+
+@[simp] theorem inputLifting_subst (F : Eliminator ζ ℓ n ι) (i : Fin ι.nnestables) (σ : Subst ζ ℓ n m) :
+    inputLifting (F.subst σ) i = (inputLifting F i).subst (σ.liftN _) :=
+  rfl
+
+def Eliminator.ofLiftings (η : Head ζ (.inductive ι))
+    (ls : Fin ι.nlevels → Level ℓ) (ps : Subst ζ ℓ ι.nparams n)
+    (as : (i : Fin ι.nnestables) → Lifting ζ ℓ (n + ι.arity i)) :
+    BlockElim ζ ℓ n ι → Eliminator ζ ℓ n ι
+  | ⟨u, ms, mins, qs⟩ =>
+    ⟨⟨η, ls, ps, fun i => (as i).type⟩, fun i => (as i).level,
+      fun i => (as i).predicate, fun i => (as i).value, u, ms, mins, qs⟩
+
+@[simp] theorem Eliminator.ofLiftings_subst (η : Head ζ (.inductive ι))
+    (ls : Fin ι.nlevels → Level ℓ) (ps : Subst ζ ℓ ι.nparams n)
+    (as : (i : Fin ι.nnestables) → Lifting ζ ℓ (n + ι.arity i))
+    (b : BlockElim ζ ℓ n ι) (σ : Subst ζ ℓ n m) :
+    (ofLiftings η ls ps as b).subst σ =
+      ofLiftings η ls (ps.comp σ) (fun i => (as i).subst (σ.liftN _)) (b.subst σ) := by
+  cases b
+  rfl
 
 namespace RecField
 
-/-- Induction hypothesis for a recursive field BEFORE earlier binders weaken it -/
-def ihType : Expr ζ₁ ℓ n :=
-  (recFd.instantiatedTelescope ls fieldSubst).pi
-    (Inductive.motiveResult ((ms target).wkN arity)
-      (recFd.instantiatedIndices ls fieldSubst) (r.applyBound arity))
+def skip (E : Env ζ) {d : FieldSig ι.toIndArity} (a : IndArgs ζ ℓ n ι)
+    (fd : RecField ζ ℓ n d) : Lifting ζ ℓ n :=
+  .const (fd.type a) (fd.level E (E.get a.head).block a.levels)
 
-@[simp] theorem ihType_map :
-    (recFd.ihType ls ms fieldSubst r).map pre =
-      (recFd.map pre).ihType ls
-        (fun s => (ms s).map pre)
-        (fieldSubst.map pre) (r.map pre) := by
-  refine (Ctx.map_pi pre _ _).trans (congrArg₂ Ctx.pi ?_ ?_)
-  · simp [instantiatedIndices]
-    rfl
-  · exact instantiatedTelescope_map pre recFd ls fieldSubst
+def interpret (E : Env ζ) {n : Nat} {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι) :
+    RecField ζ ℓ n d → FieldElim ζ ℓ n d → Lifting ζ ℓ n
+  | fd, .skip => fd.skip E F.args
+  | .pi t u b, .pi q => .pi t u (b.interpret E (F.subst Subst.wk) q)
+  | .leaf (t := t) is, .leaf => .ofEliminator F t is
+  | .input (i := i) xs, .input => (inputLifting F i).subst (Fin.append Subst.id xs)
+  | .nested (t := t) η ls ps args is, .nested b es =>
+    let as := fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)
+    .ofEliminator (.ofLiftings η ls ps as b) t is
 
-@[simp] theorem ihType_instL :
-    (recFd.ihType ls ms fieldSubst r){ls'} =
-      recFd.ihType ls{ls'} ms{ls'} fieldSubst{ls'} r{ls'} := by
-  simp! [ihType, InstLevel.inst_tuple]
+@[simp] theorem interpret_skip (E : Env ζ) {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι)
+    (fd : RecField ζ ℓ n d) : fd.interpret E F .skip = fd.skip E F.args := by
+  rw [interpret]
+
+@[simp] theorem interpret_type (E : Env ζ) {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι)
+    (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
+    (fd.interpret E F q).type = fd.type F.args := by
+  induction fd with
+  | const | leaf | input => cases q <;> rfl
+  | pi t u b ih =>
+    cases q with
+    | skip => rfl
+    | pi q =>
+      simp only [interpret, Lifting.pi, type, ih]
+      rfl
+  | nested η ls ps args is ih =>
+    cases q with
+    | skip => rfl
+    | nested b es =>
+      have ⟨u, ms, mins, qs⟩ := b
+      simp [interpret, Lifting.ofEliminator, IndArgs.ind, type, Eliminator.ofLiftings, Eliminator.subst, ih]
+
+@[simp] theorem skip_subst (E : Env ζ) {d : FieldSig ι.toIndArity} (a : IndArgs ζ ℓ n ι)
+    (σ : Subst ζ ℓ n m) (fd : RecField ζ ℓ n d) :
+    (fd.skip E a).subst σ = (fd.subst σ).skip E (a.subst σ) := by
+  simp [skip, IndArgs.subst]
+
+@[simp] theorem interpret_subst (E : Env ζ) {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι)
+    (σ : Subst ζ ℓ n m) (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
+    (fd.interpret E F q).subst σ = (fd.subst σ).interpret E (F.subst σ) (q.subst σ) := by
+  induction fd generalizing m with
+  | const | leaf => cases q <;> simp [subst, interpret, Eliminator.subst]
+  | pi t u b ih =>
+    cases q with
+    | skip => simp [subst, interpret, Eliminator.subst]
+    | pi q => simp [subst, interpret, ih]
+  | input xs =>
+    cases q with
+    | skip => simp [subst, interpret, Eliminator.subst]
+    | input =>
+      rw [interpret, subst, FieldElim.subst, interpret, inputLifting_subst,
+        Lifting.subst_subst, Lifting.subst_subst, Subst.append_comp_liftN]
+  | @nested n κ fields t ds η ls ps args is ih =>
+    cases q with
+    | skip => simp [subst, interpret, Eliminator.subst]
+    | nested b es =>
+      simp [subst, interpret, ih]
 
 end RecField
-
-namespace Ctor
-
-def ihTypeWith
-    (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (fds : Fin χ.nfields → Expr ζ₁ ℓ n)
-    (recFds : Fin χ.nrecFields → Expr ζ₁ ℓ n)
-    (f : Fin χ.nrecFields) : Expr ζ₁ ℓ n :=
-  (ctor.recursive f).ihType ls ms (Fin.append ps fds) (recFds f)
-
-def ihType
-    (f : Fin χ.nrecFields) :
-    Expr ζ₁ ℓ (n + χ.nfields + χ.nrecFields) :=
-  ctor.ihTypeWith ls
-    (fun s => ((ms s).wkN χ.nfields).wkN χ.nrecFields)
-    (χ.fieldParams ps) χ.fieldOrdinary χ.fieldRecursive f
-
-@[simp] theorem ihType_map
-    (f : Fin χ.nrecFields) :
-    (ctor.ihType ls ps ms f).map pre =
-      (ctor.map pre).ihType ls
-        (fun i => (ps i).map pre)
-        (fun s => (ms s).map pre) f := by
-  simp [ihType, ihTypeWith, map]
-
-@[simp] theorem ihType_instL
-    (f : Fin χ.nrecFields) :
-    (ctor.ihType ls ps ms f){ls'} =
-      ctor.ihType ls{ls'} ps{ls'} ms{ls'} f := by
-  simp [ihType, ihTypeWith]
-  congr 2 <;> (funext i; simp)
-
-def ihTele :
-    Ctx ζ₁ ℓ (n + χ.nfields + χ.nrecFields)
-      (n + χ.nfields + χ.nrecFields + χ.nrecFields) :=
-  Ctx.ofTypes (ctor.ihType ls ps ms)
-
-@[simp] theorem ihTele_map :
-    (ctor.ihTele ls ps ms).map pre =
-      (ctor.map pre).ihTele ls
-        (fun i => (ps i).map pre)
-        fun s => (ms s).map pre := by
-  simp [ihTele]
-
-@[simp] theorem ihTele_instL :
-    (ctor.ihTele ls ps ms){ls'} =
-      ctor.ihTele ls{ls'} ps{ls'} ms{ls'} := by
-  simp [ihTele, InstLevel.inst_tuple]
-
-end Ctor
-
-namespace Inductive
-
-def motiveTele (s : Fin ι.nsorts) :
-    Ctx ζ₁ ℓ n (n + ι.nindices s + 1) :=
-  (I.indexTele ls s ps).snoc
-    (.ind η s ls (fun i => (ps i).wkN (ι.nindices s))
-      fun index => .var ⟨n + index.val, by omega⟩)
-
-def motiveType (l : Level ℓ)
-    (s : Fin ι.nsorts) : Expr ζ₁ ℓ n :=
-  (I.motiveTele η ls ps s).pi (.sort l)
-
-@[simp] theorem motiveTele_instL
-    (s : Fin ι.nsorts) :
-    (I.motiveTele η ls ps s){ls'} =
-      I.motiveTele η ls{ls'} ps{ls'} s := by
-  unfold motiveTele
-  simp [funext_iff]
-
-@[simp] theorem motiveType_instL
-    (l : Level ℓ) (s : Fin ι.nsorts) :
-    (I.motiveType η ls ps l s){ls'} =
-      I.motiveType η ls{ls'} ps{ls'} l{ls'} s := by
-  simp! [motiveType]
-
-@[simp] theorem motiveTele_map (s : Fin ι.nsorts) :
-    (I.motiveTele η ls ps s).map pre =
-      (I.map pre).motiveTele (η.map pre) ls
-        (fun i => (ps i).map pre) s := by
-  simp! [motiveTele]
-
-@[simp] theorem motiveType_map (l : Level ℓ) (s : Fin ι.nsorts) :
-    (I.motiveType η ls ps l s).map pre =
-      (I.map pre).motiveType (η.map pre) ls (fun i => (ps i).map pre) l s := by
-  simp! [motiveType]
-
-def caseTele (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    Ctx ζ₁ ℓ n (n + (ι.ctors s c).nfields + (ι.ctors s c).nrecFields + (ι.ctors s c).nrecFields) :=
-  let C := I.ctors s c
-  C.fieldTele η ls ps ++ C.ihTele ls ps ms
-
-@[simp] theorem caseTele_map (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    (I.caseTele η ls ps ms s c).map pre =
-      (I.map pre).caseTele (η.map pre) ls
-        (fun i => (ps i).map pre) (fun s => (ms s).map pre) s c :=
-  (Ctx.map_append pre _ _).trans
-    congr(Tele.append
-      $(Ctor.fieldTele_map _ pre η ls ps)
-      $(Ctor.ihTele_map _ pre ls ps ms))
-
-@[simp] theorem caseTele_instL (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    (I.caseTele η ls ps ms s c){ls'} =
-      I.caseTele η ls{ls'} ps{ls'} ms{ls'} s c := by
-  simp [caseTele]
-  rw [Ctor.fieldTele_instL]
-
-end Inductive
-
-namespace CtorSig
-
-def caseParams {ι : IndSig} (χ : CtorSig ι.nsorts)
-    (ps : Fin ι.nparams → Expr ζ₁ ℓ n) :
-    Fin ι.nparams →
-      Expr ζ₁ ℓ (n + χ.nfields + χ.nrecFields + χ.nrecFields) :=
-  fun i => (χ.fieldParams ps i).wkN χ.nrecFields
-
-def caseOrdinary (χ : CtorSig nsorts) :
-    Fin χ.nfields → Expr ζ₁ ℓ (n + χ.nfields + χ.nrecFields + χ.nrecFields) :=
-  fun f => (χ.fieldOrdinary f).wkN χ.nrecFields
-
-def caseRecursive (χ : CtorSig nsorts) :
-    Fin χ.nrecFields → Expr ζ₁ ℓ (n + χ.nfields + χ.nrecFields + χ.nrecFields) :=
-  fun f => (χ.fieldRecursive f).wkN χ.nrecFields
-
-@[simp] theorem caseParams_map {ι : IndSig} (χ : CtorSig ι.nsorts)
-    (pre : Sigs.Prefix ζ₁ ζ₂) (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (i : Fin ι.nparams) :
-    (χ.caseParams ps i).map pre =
-      χ.caseParams (fun i => (ps i).map pre) i := by
-  simp [caseParams]
-
-@[simp] theorem caseOrdinary_map (χ : CtorSig nsorts)
-    (pre : Sigs.Prefix ζ₁ ζ₂) (i : Fin χ.nfields) :
-    (χ.caseOrdinary (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i).map pre =
-      χ.caseOrdinary i := by
-  simp [caseOrdinary]
-
-@[simp] theorem caseRecursive_map (χ : CtorSig nsorts)
-    (pre : Sigs.Prefix ζ₁ ζ₂) (i : Fin χ.nrecFields) :
-    (χ.caseRecursive (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i).map pre =
-      χ.caseRecursive i := by
-  simp [caseRecursive]
-
-@[simp] theorem caseParams_instL {ι : IndSig} (χ : CtorSig ι.nsorts)
-    (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
-    (i : Fin ι.nparams) :
-    (χ.caseParams ps i){ls'} = χ.caseParams ps{ls'} i := by
-  simp [caseParams]
-
-@[simp] theorem caseOrdinary_instL (χ : CtorSig nsorts)
-    (i : Fin χ.nfields) :
-    (χ.caseOrdinary (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i){ls'} =
-      χ.caseOrdinary i := by
-  simp [caseOrdinary]
-
-@[simp] theorem caseRecursive_instL (χ : CtorSig nsorts)
-    (i : Fin χ.nrecFields) :
-    (χ.caseRecursive (ζ₁ := ζ₁) (ℓ := ℓ) (n := n) i){ls'} =
-      χ.caseRecursive i := by
-  simp [caseRecursive]
-
-end CtorSig
-
-namespace Inductive
-
-def caseType (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    Expr ζ₁ ℓ (n + (ι.ctors s c).nfields + (ι.ctors s c).nrecFields + (ι.ctors s c).nrecFields) :=
-  letI χ := ι.ctors s c
-  motiveResult
-    ((((ms s).wkN χ.nfields).wkN χ.nrecFields).wkN χ.nrecFields)
-    (fun i => (I.ctors s c).targetIndex ls (χ.caseParams ps) χ.caseOrdinary i)
-    (.ctor η s c ls (χ.caseParams ps) χ.caseOrdinary χ.caseRecursive)
-
-@[simp] theorem caseType_map
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    (I.caseType η ls ps ms s c).map pre =
-      (I.map pre).caseType (η.map pre) ls
-        (fun i => (ps i).map pre)
-        (fun s => (ms s).map pre) s c := by
-  simp [caseType]
-  congr 2
-
-@[simp] theorem caseType_instL
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    (I.caseType η ls ps ms s c){ls'} =
-      I.caseType η ls{ls'} ps{ls'} ms{ls'} s c := by
-  simp! [caseType, InstLevel.inst_tuple]
-
-def caseFnType (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Expr ζ₁ ℓ n :=
-  (I.caseTele η ls ps ms s c).pi (I.caseType η ls ps ms s c)
-
-@[simp] theorem caseFnType_map
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    (I.caseFnType η ls ps ms s c).map pre =
-      (I.map pre).caseFnType (η.map pre) ls
-        (fun i => (ps i).map pre)
-        (fun s => (ms s).map pre) s c :=
-  (Ctx.map_pi pre _ _).trans
-    (congrArg₂ Ctx.pi (I.caseType_map pre η ls ps ms s c)
-      (I.caseTele_map pre η ls ps ms s c))
-
-@[simp] theorem caseFnType_instL (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-    (I.caseFnType η ls ps ms s c){ls'} =
-      I.caseFnType η ls{ls'} ps{ls'} ms{ls'} s c := by
-  simp [caseFnType]
-
-def motiveBinders : Ctx ζ₁ ℓ ι.nparams (ι.nparams + ι.nsorts) :=
-  Ctx.ofTypes (I.motiveType η ls Expr.var l)
-
-def caseBinders :
-    Ctx ζ₁ ℓ (ι.nparams + ι.nsorts)
-      (ι.nparams + ι.nsorts + Fin.sum ι.nctors) :=
-  Ctx.ofTypes fun tag =>
-    let ⟨s, c⟩ := Fin.decodeSigma ι.nctors tag
-    I.caseFnType η ls
-      (fun param => Expr.var (param.castAdd ι.nsorts))
-      (fun s => Expr.var (Fin.natAdd ι.nparams s)) s c
-
-def recrTele (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ) (l : Level ℓ) :
-    Ctx ζ₁ ℓ 0 (ι.nparams + ι.nsorts + Fin.sum ι.nctors + ι.nindices s + 1) :=
-  letI casesEnd := ι.nparams + ι.nsorts + Fin.sum ι.nctors
-  let ps : Fin ι.nparams → Expr ζ₁ ℓ casesEnd :=
-    fun param => .var (param.castLE (by omega))
-  I.params{ls} ++
-    I.motiveBinders η ls l ++
-    I.caseBinders η ls ++
-    I.motiveTele η ls ps s
-
-end Inductive
-
-namespace IndSig
-
-def recrBody (ι : IndSig) (s : Fin ι.nsorts) :
-    Expr ζ₁ ℓ (ι.nparams + ι.nsorts + Fin.sum ι.nctors + ι.nindices s + 1) :=
-  Inductive.motiveResult
-    (.var (RecrBinder.motive s).resolve)
-    (fun index => .var (RecrBinder.index index).resolve)
-    (.var RecrBinder.major.resolve)
-
-end IndSig
 
 end Metalean

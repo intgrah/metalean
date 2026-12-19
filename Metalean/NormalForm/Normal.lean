@@ -17,28 +17,32 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat}
 judgement Scrutinee {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig}
     (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ)
     (ps : Fin ι.nparams → Form E ℓ n .normal)
+    (as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal)
     (is : Fin (ι.nindices s) → Form E ℓ n .normal) : Form E ℓ n .normal → Prop where
 
   (E.get η).block.level{ls} ≠ .zero
-  ∀ c, ¬(E.get η).block.IsStructure s c
+  ∀ c, ¬(E.get η).block.IsStructure E s c
   ──────────────────── neutral {a}
-  Scrutinee Γ η s ls ps is (.ne a)
+  Scrutinee Γ η s ls ps as is (.ne a)
 
   (E.get η).block.level{ls} = .zero
-  ∀ c fs rs, ¬E[Γ] ⊢ .ctor η s c ls (fun p => (ps p).denote Γ) fs rs :
-    .ind η s ls (fun p => (ps p).denote Γ) (fun i => (is i).denote Γ)
+  ∀ c fs rs, ¬E[Γ] ⊢ .ctor η s c ls (fun p => (ps p).denote Γ)
+      (fun i => (as i).denote (Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i)) fs rs :
+    (Form.ind η s ls ps as is).denote Γ
   ──────────────────── proof
-  Scrutinee Γ η s ls ps is (.proof (.ind η s ls ps is))
+  Scrutinee Γ η s ls ps as is (.proof (.ind η s ls ps as is))
 
 inductive Rigid {n : Nat} : Form E ℓ n .normal → Prop where
   | ne {z : _} : Rigid (.ne z)
   | quot {η u α r : _} : Rigid (.quot η u α r)
-  | ind {ι} {η : Head ζ (.inductive ι)} {s ls ps is} :
-    (∀ c, ¬(E.get η).block.IsStructure s c) →
-    Rigid (.ind η s ls ps is)
+  | ind {ι} {η : Head ζ (.inductive ι)} {s ls ps as is} :
+    (∀ c, ¬(E.get η).block.IsStructure E s c) →
+    Rigid (.ind η s ls ps as is)
 
 set_option hygiene false in
 scoped notation:65 env "[" Γ "]" " ⊢ " x:66 " nf" => Normal (E := env) Γ x
+
+mutual
 
 judgement Normal {E : Env ζ} {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {k : Kind} → Form E ℓ n k → Prop where
@@ -66,16 +70,18 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
   E[Γ] ⊢ .lam a b nf
 
   ∀ p, E[Γ] ⊢ ps p nf
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i] ⊢ as i nf
   ∀ i, E[Γ] ⊢ is i nf
-  ──────────────────── ind {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s ls ps is}
-  E[Γ] ⊢ .ind η s ls ps is nf
+  ──────────────────── ind {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s ls ps as is}
+  E[Γ] ⊢ .ind η s ls ps as is nf
 
   (E.get η).block.level{ls} ≠ .zero
   ∀ p, E[Γ] ⊢ ps p nf
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i] ⊢ as i nf
   ∀ f, E[Γ] ⊢ fs f nf
   ∀ r, E[Γ] ⊢ rs r nf
-  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s c ls ps fs rs}
-  E[Γ] ⊢ .ctor η s c ls ps fs rs nf
+  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s c ls ps as fs rs}
+  E[Γ] ⊢ .ctor η s c ls ps as fs rs nf
 
   E[Γ] ⊢ α nf
   E[Γ] ⊢ r nf
@@ -109,23 +115,42 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
   E[Γ] ⊢ .app f a nf
 
   ∀ p, E[Γ] ⊢ ps p nf
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i] ⊢ as i nf
   E[Γ] ⊢ a nf
   (E.get η).block.level{ls} ≠ .zero
   ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s c}
-    {h : (E.get η).block.IsStructure s c} {ls ps f a}
-  E[Γ] ⊢ .proj η h ls ps f a nf
+    {h : (E.get η).block.IsStructure E s c} {ls ps as f a}
+  E[Γ] ⊢ .proj η h ls ps as f a nf
+
+  ∀ p, E[Γ] ⊢ ps p nf
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i] ⊢ as i nf
+  E[Γ] ⊢ a nf
+  (E.get η).block.level{ls} ≠ .zero
+  ──────────────────── projRecursive {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s c}
+    {h : (E.get η).block.IsStructure E s c} {ls ps as j a}
+  E[Γ] ⊢ .projRecursive η h ls ps as j a nf
 
   u ≠ .zero
-  (E.get η).block.LargeElim
+  (E.get η).block.LargeElim E
   ∀ p, E[Γ] ⊢ ps p nf
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i] ⊢ as i nf
+  ∀ i, let Δ := Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i
+    E[Δ.snoc ((as i).denote Δ)] ⊢ preds i nf
+  ∀ i, let Δ := Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i
+    E[Δ.snoc ((as i).denote Δ)] ⊢ sections i nf
   ∀ t, E[Γ] ⊢ ms t nf
   ∀ t c, E[Γ] ⊢ cs t c nf
+  ∀ t c j,
+    let ctor := (E.get η).block.ctors t c
+    let ps' := fun p => (ps p).denote Γ
+    ChoiceNormal (E := E) (Γ ++ ctor.ordinaryFieldTele ls ps')
+      ((ctor.recursive j){ls}.subst (Subst.liftN ps' _)) (qs t c j)
   ∀ i, E[Γ] ⊢ is i nf
   E[Γ] ⊢ a nf
-  Scrutinee Γ η s ls ps is a
+  Scrutinee Γ η s ls ps as is a
   ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps ms cs is a}
-  E[Γ] ⊢ .recr η s ls u ps ms cs is a nf
+    {s ls ps as vs preds sections u ms cs qs is a}
+  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a nf
 
   v ≠ .zero
   E[Γ] ⊢ α nf
@@ -136,5 +161,39 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
   E[Γ] ⊢ a nf
   ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η u v α r β f h a}
   E[Γ] ⊢ .quotLift η u v α r β f h a nf
+
+judgement ChoiceNormal {E : Env ζ} {ℓ : Nat} :
+    {n : Nat} → Ctx ζ ℓ 0 n → {α : IndArity} → {d : FieldSig α} →
+    RecField ζ ℓ n d → Form.Choice E ℓ n d → Prop where
+
+  ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α} {fd : RecField ζ ℓ n d}
+  ChoiceNormal Γ fd .skip
+
+  ChoiceNormal (Γ.snoc t) fd q
+  ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α}
+    {t u} {fd : RecField ζ ℓ (n + 1) d} {q}
+  ChoiceNormal Γ (.pi t u fd) (.pi q)
+
+  ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {t} {is : Subst ζ ℓ (α.nindices t) n}
+  ChoiceNormal Γ (.leaf is) .leaf
+
+  ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {i} {xs : Subst ζ ℓ (α.arity i) n}
+  ChoiceNormal Γ (.input xs) .input
+
+  ∀ s, E[Γ] ⊢ ms s nf
+  ∀ s c, E[Γ] ⊢ cs s c nf
+  ∀ s c j,
+    let ctor := (E.get η).block.ctors s c
+    ChoiceNormal (Γ ++ ctor.ordinaryFieldTele ls ps)
+      ((ctor.recursive j){ls}.subst (ps.liftN _)) (qs s c j)
+  ∀ i, ChoiceNormal (Γ ++ (E.get η).block.inputTele ls ps i) (args i) (es i)
+  ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {α κ : IndArity} {fields t}
+    {η : Head ζ (.inductive ⟨κ, fields⟩)}
+    {ds : Fin κ.nnestables → FieldSig α}
+    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es}
+  ChoiceNormal Γ (.nested η ls ps args is) (.nested ⟨u, ms, cs, qs⟩ es)
+
+end
 
 end Metalean.Normalisation

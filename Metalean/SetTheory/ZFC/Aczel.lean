@@ -76,6 +76,12 @@ theorem lam_mem_pi {a : ZFSet} {f b : ZFSet → ZFSet}
     (h : ∀ x ∈ a, f x ∈ b x) : lam a f ∈ pi a b :=
   mem_pi.mpr ⟨f, h, rfl⟩
 
+theorem exists_mem_pi {a : ZFSet} {b : ZFSet → ZFSet}
+    (h : ∀ x ∈ a, ∃ y, y ∈ b x) :
+    ∃ f, f ∈ pi a b :=
+  ⟨lam a (fun x => Classical.epsilon (· ∈ b x)), lam_mem_pi fun x hx =>
+    Classical.epsilon_spec (h x hx)⟩
+
 theorem app_mem {a fn x : ZFSet} {b : ZFSet → ZFSet}
     (hf : fn ∈ pi a b) (hx : x ∈ a) : app fn x ∈ b x := by
   obtain ⟨g, hg, rfl⟩ := mem_pi.mp hf

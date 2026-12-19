@@ -6,6 +6,8 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.SetSemantics.Environment
+public import Metalean.SetSemantics.Nested
+public import Metalean.SetSemantics.Structure
 public import Metalean.Typing.InstLevel
 import Metalean.SetTheory.ZFC.Aczel.Universe
 
@@ -23,14 +25,16 @@ section
 
 variable {E : Env ζ} (m : Env.Model.{u} E)
   (hsep : ∀ (η : Head ζ .quot) (l : Level 0), EqualitySeparates fun b x y =>
-    (m.interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] ⟨0, ![y]⟩)
+    (m.interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] (fun i => i.elim0) ⟨0, ![y]⟩)
 
 include hsep
 
 theorem Env.Model.soundness :
     SemSound E m.interp ![] := by
   intro n Γ e₁ e₂ t h γ hρ
-  induction h with
+  induction h using Defeq.rec
+    (motive_2 := fun {_} Γ {_} F₁ _ {_} fd₁ _ q₁ q₂ _ =>
+      SemChoiceEq E m.interp Γ F₁ fd₁ q₁ q₂) with
   | @var n Γ v _ _ _ => exact ⟨rfl, hρ.get v⟩
   | symm _ ih => exact (ih γ hρ).symm
   | trans _ _ ih₁ ih₂ => exact (ih₁ γ hρ).trans (ih₂ γ hρ)
@@ -93,31 +97,21 @@ theorem Env.Model.soundness :
   | @constDF n ℓ' kind Γ η ls _ _ _ =>
     refine ⟨rfl, ?_⟩
     simpa! using m.semDecls η ls
-  | @indDF _ _ _ η _ ls _ _ _ _ _ _ ihps ihis =>
-    have .intro pre model _ hb hs := m.inductiveModel η ls
-    constructor
-    · simp only [Expr.denote]
-      rw [funext fun p => (ihps p γ hρ).eq, funext fun i => (ihis i γ hρ).eq]
-    · simp only [Expr.denote, hs, hb]
-      exact (model.family _).small _
-  | ctorDF _ _ _ _ _ _ ihps ihfields ihrecFields _ _ _ =>
-    exact (m.inductiveModel _ _).ctor (fun p => ihps p γ hρ) (fun f => ihfields f γ hρ)
-      fun f => ihrecFields f γ hρ
-  | @recrDF _ _ _ η _ ls _ _ _ ms _ mins _ _ _ _ _ _ _ _ _ _ _ _
-      ihps _ ihmins ihis ihmaj _ =>
-    have .intro (I := I) pre model hmap hb hdecl := m.inductiveModel η ls
-    constructor
-    · simp only [Expr.denote]
-      rw [funext fun p => (ihps p γ hρ).eq,
-        funext₂ fun s c => (ihmins s c γ hρ).eq, funext fun i => (ihis i γ hρ).eq,
-        (ihmaj γ hρ).eq]
-    · rw [hb] at ihps ihmins
-      simp only [Expr.denote, Expr.denote_apps, hdecl, StrongInductiveModel.meaning]
-      have hp := model.paramsReachable pre hmap fun p => ihps p γ hρ
-      have hm := (ihmaj γ hρ).mem
-      simp only [Expr.denote, hdecl, StrongInductiveModel.meaning] at hm
-      exact model.run_mem pre hmap hdecl hp ms (m.interp[γ]⟦mins · ·⟧)
-        (fun s c => (ihmins s c γ hρ).mem) hm
+  | @indDF _ _ _ a₁ a₂ s is₁ is₂ hη hl _ _ _ ip ia ii =>
+    exact (m.inductiveModel _ _).ind (a₁ := a₁) (a₂ := a₂) hρ hη hl
+      (fun p => ip p γ hρ) ia (fun i => ii i γ hρ)
+  | @ctorDF _ _ _ a₁ a₂ s c _ _ _ _ _ _ hη hl _ _ _ _ _ _ _ ip ia jf jr _ _ _ =>
+    have hp := SemCtx.params (I := (E.get a₁.head).block) (ls := a₁.levels) (ps := a₁.params)
+      fun p => (ip p γ hρ).mem
+    have ha := SmallInputs.denote (a := a₁) hρ hp fun i δ hδ => (ia i δ hδ).mem
+    exact (m.inductiveModel _ _).ctor (a₁ := a₁) (a₂ := a₂) hη hl hp ha
+      (fun f => jf f γ hρ) (fun j => jr j γ hρ)
+  | @recrDF _ _ _ F₁ F₂ s _ _ _ _ hη hl _ _ _ _ _ _ hr _ _ _ _ _ _ ip ia _ ih im ic iq ii ix _ =>
+    have hp := SemCtx.params fun p => (ip p γ hρ).mem
+    have ha := SmallInputs.denote (a := F₁.args) hρ hp fun i δ hδ => (ia i δ hδ).mem
+    exact (m.inductiveModel _ _).recr (F₁ := F₁) (F₂ := F₂) hρ hη hl hp (funext fun p => (ip p γ hρ).eq)
+      ha ih hr (fun s => (im s γ hρ).mem) (fun s c => ic s c γ hρ) iq (funext fun i => (ii i γ hρ).eq)
+      (ix γ hρ)
   | quotDF _ _ ihα ihr => exact .quot (ihα γ hρ) (ihr γ hρ)
   | quotMkDF _ _ _ ihα ihr iha => exact .quotMk (ihα γ hρ) (ihr γ hρ) (iha γ hρ)
   | @quotLiftDF _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ ihf ihh iha =>
@@ -127,14 +121,25 @@ theorem Env.Model.soundness :
   | @quotIota _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ _ ihh iha ihlift _ =>
     exact ⟨SemDefeq.quotIota (hsep η _) (ihh γ hρ) (iha γ hρ),
       (ihlift γ hρ).mem⟩
-  | iota hallowed _ _ _ _ _ _ _ _ ihps _ _ ihfields ihrecFields _ ihlhs _ =>
-    exact ⟨(m.inductiveModel _ _).iota hallowed (fun p => ihps p γ hρ)
-      (fun f => ihfields f γ hρ) (fun f => ihrecFields f γ hρ), (ihlhs γ hρ).mem⟩
-  | etaStruct h _ _ _ ihps ihmaj _ =>
-    have heq := (m.inductiveModel _ _).etaStruct h (fun p => ihps p γ hρ) (ihmaj γ hρ)
-    exact ⟨heq, heq.symm ▸ (ihmaj γ hρ).mem⟩
+  | @iota _ _ _ F s c _ _ hl _ _ _ _ _ _ _ _ _ _ _ _ ip ia _ _ _ _ _ jf jr _ il _ =>
+    have hp := SemCtx.params (I := (E.get F.args.head).block) (ls := F.args.levels) (ps := F.args.params)
+      fun p => (ip p γ hρ).mem
+    have ha := SmallInputs.denote (a := F.args) hρ hp fun i δ hδ => (ia i δ hδ).mem
+    exact ⟨(m.inductiveModel _ _).iota (F := F) hl hp ha (fun f => (jf f γ hρ).mem)
+      (fun j => (jr j γ hρ).mem), (il γ hρ).mem⟩
+  | @etaStruct _ _ _ a s c _ _ h _ _ _ _ ip ia ix _ =>
+    have hp := SemCtx.params (I := (E.get a.head).block) (ls := a.levels) (ps := a.params)
+      fun p => (ip p γ hρ).mem
+    have ha := SmallInputs.denote (a := a) hρ hp fun i δ hδ => (ia i δ hδ).mem
+    have he := (m.inductiveModel _ _).etaStruct (a := a) h hp ha (ix γ hρ).mem
+    exact ⟨he, he.symm ▸ (ix γ hρ).mem⟩
   | @delta _ _ _ η ls _ _ _ _ _ =>
     exact ⟨by simpa! using m.defEq η ls, by simpa! using m.semDecls η ls⟩
+  | skip => exact .skip
+  | pi _ ih => exact .pi ih
+  | leaf => exact .leaf
+  | input => exact .input
+  | nested _ hl _ _ _ ie im ic iq => exact .nested m.inductiveModel ie hl im ic iq
 
 theorem Env.Model.soundness_inst {ℓ : Nat} (ls : Param ℓ → Level 0) :
     SemSound E (m.interp.instL ls) (Level.eval ![] ∘ ls) := by

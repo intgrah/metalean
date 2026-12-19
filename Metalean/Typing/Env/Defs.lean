@@ -8,6 +8,7 @@ module
 public import Metalean.Syntax.Eq
 public import Metalean.Typing.Defs
 import Metalean.Meta.Judgement
+import Metalean.Typing.Map
 
 @[expose] public section
 
@@ -65,5 +66,52 @@ However definitions are admissible because of let bindings/inlining.
 -/
 def Env.Con (E : Env ζ) : Prop :=
   ¬∀ t : Expr ζ 0 0, E[.nil] ⊢ t typ → ∃ e, E[.nil] ⊢ e : t
+
+namespace EntryWF
+
+variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
+
+theorem map {sig : Sig} {entry : Entry ζ₁ sig} (pre : Env.Prefix E₁ E₂) :
+    EntryWF E₁ entry →
+    EntryWF E₂ (entry.map pre.sigs) := by
+  intro h
+  induction h with
+  | «axiom» ht =>
+    have ⟨l, ht⟩ := ht
+    exact .axiom ⟨l, by simpa using ht.map pre⟩
+  | «opaque» he ht =>
+    have ⟨l, ht⟩ := ht
+    exact .opaque
+      (by simpa using he.map pre)
+      ⟨l, by simpa using ht.map pre⟩
+  | «def» ht he =>
+    have ⟨l, ht⟩ := ht
+    exact .def
+      ⟨l, by simpa using ht.map pre⟩
+      (by simpa using he.map pre)
+  | quot heq =>
+    exact .quot <| by
+      simpa [Env.get_map] using congrArg (Inductive.map pre.sigs) heq
+  | «inductive» hi => exact .inductive (hi.map pre)
+
+theorem block {ι : IndSig} {entry : Entry ζ (.inductive ι)} :
+    EntryWF E entry →
+    InductiveWF E entry.block := by
+  intro h
+  cases h with
+  | «inductive» hi => exact hi
+
+end EntryWF
+
+theorem EnvWF.entryWF {sig : Sig} (η : Head ζ sig) :
+    EnvWF E →
+    EntryWF E (E.get η) := by
+  intro hE
+  induction hE generalizing sig with
+  | nil => exact nomatch η
+  | snoc _ hentry ih =>
+    cases η with
+    | here => exact hentry.map (.step .refl)
+    | there η => exact (ih η).map (.step .refl)
 
 end Metalean

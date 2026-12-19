@@ -23,7 +23,7 @@ abbrev relType (α : Expr ζ ℓ n) : Expr ζ ℓ n :=
 /-- `Eq t e₁ e₂` -/
 abbrev eqApp (ηeq : Head ζ (.inductive Eq.sig)) (l : Level ℓ)
     (α e₁ e₂ : Expr ζ ℓ n) : Expr ζ ℓ n :=
-  .ind ηeq 0 ![l] ![α, e₁] ![e₂]
+  .ind ηeq 0 ![l] ![α, e₁] nofun ![e₂]
 
 /--
 info: Quot.lift.{u, v} {α : Sort u} {r : α → α → Prop} {β : Sort v} (f : α → β) (a : ∀ (a b : α), r a b → f a = f b) :

@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Fast.Inductive
+public import Metalean.Checker.Fast.Interpret
 public import Metalean.Control.Guard
 public import Metalean.Syntax.Reduction
 import Metalean.Meta.IfRfl
@@ -21,14 +21,14 @@ variable (F : FEnv) (n : Nat)
 
 inductive FFrame where
   | app (a : FExpr)
-  | recr (pos s : Nat) (ls : Array FLevel) (l : FLevel) (ps ms mins is : Array FExpr)
+  | recr (r : FEliminator) (s : Nat) (is : FCtx)
   | quotLift (pos : Nat) (l₁ l₂ : FLevel) (α r β f h : FExpr)
   | quotInd (pos : Nat) (l : FLevel) (α r β f : FExpr)
   | proj (pos s idx : Nat)
 
 def FFrame.plug (e : FExpr) : FFrame → FExpr
   | .app a => .app e a
-  | .recr pos s ls l ps ms mins is => .recr pos s ls l ps ms mins is e
+  | .recr r s is => r.apply s is e
   | .quotLift pos l₁ l₂ α r β f h => .quotLift pos l₁ l₂ α r β f h e
   | .quotInd pos l α r β f => .quotInd pos l α r β f e
   | .proj pos s idx => .proj pos s idx e
@@ -58,25 +58,20 @@ judgement FWHRed : FExpr → FExpr → Prop where
   ──────────────────── quotIndIota {pos₁ pos₂ : Nat} {l₁ l₂ : FLevel} {α₁ r₁ β f α₂ r₂ a : FExpr}
   FWHRed (.quotInd pos₁ l₁ α₁ r₁ β f (.quotMk pos₂ l₂ α₂ r₂ a)) (.app f a)
 
-  F[pos]? = some (.inductive ι I)
-  pos₂ = pos
+  F[r.args.pos]? = some (.inductive ι I)
+  pos = r.args.pos
   s₂ = s
-  ──────────────────── iota {pos pos₂ s s₂ c : Nat} {ι : IndSig} {I : FBlock ι}
-    {ls ls₂ : Array FLevel} {l : FLevel} {ps ms mins is ps₂ fds recFds : Array FExpr}
+  I.iotaRhs F r n ⟨s, hs⟩ ⟨c, hc⟩ fds recFds = some rhs
+  ──────────────────── iota {r : FEliminator} {pos s s₂ c : Nat} {ι : IndSig} {I : FBlock ι}
+    {ls : Array FLevel} {ps is fds recFds : FCtx} {as : Array (Nat × FExpr)} {rhs : FExpr}
     (hs : s < ι.nsorts) (hc : c < ι.nctors ⟨s, hs⟩)
-    (hrecFds : recFds.size = (I.ctor ⟨s, hs⟩ ⟨c, hc⟩).recursive.size)
-    (hmins : mins.size = Fin.sum ι.nctors)
-  FWHRed (.recr pos s ls l ps ms mins is (.ctor pos₂ s₂ c ls₂ ps₂ fds recFds))
-    ((I.ctor ⟨s, hs⟩ ⟨c, hc⟩).iotaRhs pos ls ps fds n
-      (fun r => (I.target ⟨s, hs⟩ ⟨c, hc⟩ r).val) l ms mins
-      (mins[(minorIndex ι ⟨s, hs⟩ ⟨c, hc⟩).val]'(hmins.symm ▸ (minorIndex ι ⟨s, hs⟩ ⟨c, hc⟩).isLt))
-      recFds hrecFds)
+  FWHRed (r.apply s is (.ctor pos s₂ c ls ps as fds recFds)) rhs
 
   ──────── natLitZero {p : Nat}
-  FWHRed (.natLit p 0) (.ctor p 0 0 #[] #[] #[] #[])
+  FWHRed (.natLit p 0) (.ctor p 0 0 #[] #[] #[] #[] #[])
 
   ──────── natLitSucc {p num : Nat}
-  FWHRed (.natLit p (num + 1)) (.ctor p 0 1 #[] #[] #[] #[.natLit p num])
+  FWHRed (.natLit p (num + 1)) (.ctor p 0 1 #[] #[] #[] #[] #[.natLit p num])
 
 abbrev FWHRedS : FExpr → FExpr → Prop := ReflTransGen (FWHRed F n)
 
@@ -92,10 +87,13 @@ theorem FFrame.denotes {K : FFrame} {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} 
   | app a =>
     have .app hf ha := h
     exact ⟨.app _, _, by rfl, hf, fun h₂ => .app h₂ ha⟩
-  | recr pos s ls l ps ms mins is =>
-    have .recr hls hps hms hmins his hη hs hls' hl hps' hms' hmins' his' hmaj := h
-    exact ⟨.recr _ _ _ _ _ _ _ _, _, by rfl, hmaj,
-      fun h₂ => .recr hls hps hms hmins his hη hs hls' hl hps' hms' hmins' his' h₂⟩
+  | recr r s is =>
+    change FExpr.Denotes E 0 (r.apply s is e₁) e₁' at h
+    unfold FEliminator.apply at h
+    cases h with
+    | recr hls hps has hvs hpreds hsecs his hη hs hl hu hp ha hinput hv hP hpred hh hsec hm hc hq hi hmaj =>
+      exact ⟨.recr ⟨⟨_, _, _, _⟩, _, _, _, _, _, _, _⟩ _ _, _, rfl, hmaj,
+        fun h₂ => .recr hls hps has hvs hpreds hsecs his hη hs hl hu hp ha hinput hv hP hpred hh hsec hm hc hq hi h₂⟩
   | quotLift pos l₁ l₂ α r β f g =>
     have .quotLift hη hl₁ hl₂ hα hr hβ hf hg ha := h
     exact ⟨.quotLift _ _ _ _ _ _ _ _, _, by rfl, ha,
@@ -104,12 +102,16 @@ theorem FFrame.denotes {K : FFrame} {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} 
     have .quotInd hη hl hα hr hβ hf ha := h
     exact ⟨.quotInd _ _ _ _ _ _, _, by rfl, ha, fun h₂ => .quotInd hη hl hα hr hβ hf h₂⟩
   | proj pos s idx =>
-    have .proj hstruct hη hs hidx he := h
-    rw [Inductive.IsStructure.projTerm_eq_recr]
-    exact ⟨.recr _ _ _ _ _ _ _ _, _, rfl, he, fun h₂ => by
-      change FExpr.Denotes E 0 _ (Expr.recr _ _ _ _ _ _ _ _ _)
-      rw [← Inductive.IsStructure.projTerm_eq_recr]
-      exact .proj hstruct hη hs hidx h₂⟩
+    cases h with
+    | proj hstruct hη hs hf hmaj =>
+      exact ⟨.recr _ _ _, _, hstruct.projTerm_eq_recr _ _ _, hmaj, fun h₂ => by
+        rw [Frame.plug, ← hstruct.projTerm_eq_recr]
+        exact .proj hstruct hη hs hf h₂⟩
+    | @projRecursive _ _ _ _ _ ι t c j a _ e hstruct hη hs hj hmaj =>
+      let u := (((E.get a.head).block.ctors t c).recursive j).level E (E.get a.head).block Level.param
+      let type := hstruct.projRecursiveType (a.subst Subst.wk) j (.var (Fin.last n))
+      let G := hstruct.projection a u{a.levels} type ((ι.ctors t c).caseRecursive j)
+      exact ⟨.recr G t hstruct.indices, e, rfl, hmaj, fun h₂ => .projRecursive hstruct hη hs hj h₂⟩
 
 theorem FWHRed.denotes {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
     FEnv.Denotes F E →
@@ -151,27 +153,21 @@ theorem FWHRed.denotes {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
     have .quotMk hη₂ _ _ _ ha := ha
     cases hη.symm.trans hη₂
     exact ⟨_, .app hf ha, .single .quotIndIota⟩
-  | @iota pos pos₂ s s₂ c ι I ls ls₂ l ps ms mins is ps₂ fds recFds hs hc hrecFds hmins
-      hfe hpos hs₂ =>
-    subst pos₂ s₂
-    have .recr hls hps hms hmins' his hη hs' hls' hl hps' hms' hmins'' his' hmaj := he
-    have .ctor hls₂ hps₂ hfds hrecFds' hη₂ hs₂' hc' hls₂' hps₂' hfds' hrecFds'' := hmaj
-    cases hη.symm.trans hη₂
-    have ⟨η₀, hη₀, hI⟩ := hE.inductive hfe
-    cases hη.symm.trans hη₀
-    obtain rfl : _ = (⟨s, hs⟩ : Fin ι.nsorts) := Fin.ext hs'
-    obtain rfl : _ = (⟨s, hs⟩ : Fin ι.nsorts) := Fin.ext hs₂'
-    obtain rfl : _ = (⟨c, hc⟩ : Fin (ι.nctors ⟨s, hs⟩)) := Fin.ext hc'
-    refine ⟨_, ?_, .single .iota⟩
-    exact (hI.ctors ⟨s, hs⟩ ⟨c, hc⟩).iotaRhs hls hls'
-      ⟨hps, hps'⟩
-      hη
-      (fun r => rfl)
-      ⟨hms, hms'⟩
-      hl hmins' hmins''
-      (hmins'' _ _)
-      ⟨hfds, hfds'⟩
-      ⟨hrecFds', hrecFds''⟩
+  | @iota fr pos s s₂ c ι I _ _ _ _ _ _ _ hs hc hfe hp hs₂ hstep =>
+    subst pos s₂
+    obtain ⟨κ, r, ms, cs, t, is, maj, ht, rfl, hr, hi, hmaj⟩ := he.recr_inv
+    have ⟨J, hJ, hI⟩ := hE.block hr.args.head
+    cases hJ.symm.trans hfe
+    obtain rfl : t = ⟨s, hs⟩ := Fin.ext ht
+    cases hmaj with
+    | @ctor _ _ _ _ _ _ η t' c' _ _ _ _ _ _ _ _ _ _
+        _ _ _ hf hx hη ht' hc' _ _ _ _ hfd hxd =>
+      cases hr.args.head.symm.trans hη
+      obtain rfl : t' = ⟨s, hs⟩ := Fin.ext ht'
+      obtain rfl : c' = ⟨c, hc⟩ := Fin.ext hc'
+      have ⟨rhs, hh, hd⟩ := hr.iotaRhs ⟨s, hs⟩ ⟨c, hc⟩ hE hI ⟨hf, hfd⟩ ⟨hx, hxd⟩
+      obtain rfl := Option.some.inj (hstep.symm.trans hh)
+      exact ⟨_, hd, .single .iota⟩
   | natLitZero =>
     have .natLit hη := he
     exact ⟨_, FExpr.Denotes.zero hη, .refl⟩
@@ -233,18 +229,18 @@ def litToCtor : (maj : FExpr) → {maj₂ : FExpr // FWHRedS F n maj maj₂}
   | .natLit _ (_ + 1) => ⟨_, .single .natLitSucc⟩
   | maj => ⟨maj, .refl⟩
 
-def iotaStep (pos s : Nat) (ls : Array FLevel) (l : FLevel) (ps ms mins is : Array FExpr) :
-    (maj : FExpr) → Option {e : FExpr // FWHRed F n (.recr pos s ls l ps ms mins is maj) e}
-  | .ctor pos₂ s₂ c _ _ _ recFds =>
-    match hfe : F[pos]? with
+def iotaStep (r : FEliminator) (s : Nat) (is : FCtx) :
+    (maj : FExpr) → Option {e : FExpr // FWHRed F n (r.apply s is maj) e}
+  | .ctor pos s₂ c _ _ _ fds recFds =>
+    match hfe : F[r.args.pos]? with
     | some (.inductive ι I) => do
-      let ⟨rfl⟩ ← guardProof (pos = pos₂)
-      let ⟨rfl⟩ ← guardProof (s = s₂)
+      let ⟨hp⟩ ← guardProof (pos = r.args.pos)
+      let ⟨hs₂⟩ ← guardProof (s₂ = s)
       let ⟨hs⟩ ← guardProof (s < ι.nsorts)
       let ⟨hc⟩ ← guardProof (c < ι.nctors ⟨s, hs⟩)
-      let ⟨hrecFds⟩ ← guardProof (recFds.size = (I.ctor ⟨s, hs⟩ ⟨c, hc⟩).recursive.size)
-      let ⟨hmins⟩ ← guardProof (mins.size = Fin.sum ι.nctors)
-      pure ⟨_, .iota hs hc hrecFds hmins hfe rfl rfl⟩
+      match h : I.iotaRhs F r n ⟨s, hs⟩ ⟨c, hc⟩ fds recFds with
+      | none => none
+      | some e => pure ⟨e, .iota hs hc hfe hp hs₂ h⟩
     | _ => none
   | _ => none
 

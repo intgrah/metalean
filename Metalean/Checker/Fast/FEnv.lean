@@ -20,10 +20,27 @@ structure FField where
   level : FLevel
 deriving DecidableEq
 
-structure FRecField where
-  tele : FCtx
-  indices : Array FExpr
-deriving DecidableEq
+inductive FRecField where
+  | const (type : FExpr) (level : FLevel)
+  | pi (dom : FExpr) (level : FLevel) (body : FRecField)
+  | leaf (target : Nat) (is : Array FExpr)
+  | input (i : Nat) (xs : Array FExpr)
+  | nested (pos s : Nat) (ls : Array FLevel) (ps : Array FExpr) (args : Array FRecField)
+    (is : Array FExpr)
+deriving Inhabited
+
+def FRecField.decEq (a b : FRecField) : Decidable (a = b) := by
+  cases a with
+  | const | leaf | input => cases b <;> simp <;> infer_instance
+  | pi _ _ d =>
+    letI := d.decEq
+    cases b <;> simp <;> infer_instance
+  | nested _ _ _ _ args _ =>
+    letI := args.decEqOfMem fun d _ => d.decEq
+    cases b <;> simp <;> infer_instance
+termination_by sizeOf a
+
+instance : DecidableEq FRecField := FRecField.decEq
 
 structure FCtor where
   ordinary : Array FField
@@ -33,6 +50,8 @@ deriving DecidableEq
 
 structure FInductive where
   params : FCtx
+  inputs : Array FCtx
+  inputLevels : Array FLevel
   indices : Array FCtx
   level : FLevel
   ctors : Array (Array FCtor)
@@ -43,11 +62,12 @@ structure FCtor.Shape (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
   ordinary : ctor.ordinary.size = (ι.ctors s c).nfields
   recursive : ctor.recursive.size = (ι.ctors s c).nrecFields
   target : ctor.targetIndices.size = ι.nindices s
-  indices : ∀ r : Fin (ι.ctors s c).nrecFields,
-    ctor.recursive[r.cast recursive.symm].indices.size = ι.nindices ((ι.ctors s c).recursiveTarget r)
 
 structure FBlock (ι : IndSig) extends FInductive where
   paramsSize : params.size = ι.nparams
+  inputsSize : inputs.size = ι.nnestables
+  inputSize : ∀ i : Fin ι.nnestables, inputs[i.cast inputsSize.symm].size = ι.arity i
+  inputLevelsSize : inputLevels.size = ι.nnestables
   indicesSize : indices.size = ι.nsorts
   indexSize : ∀ s : Fin ι.nsorts, indices[s.cast indicesSize.symm].size = ι.nindices s
   ctorsSize : ctors.size = ι.nsorts
@@ -87,33 +107,65 @@ structure FField.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {nfields : Nat} 
   type : FExpr.Denotes E 0 ffd.type fd.type
   level : ∃ l, FLevel.Denotes ffd.level l ∧ ⟦l⟧ = fd.level
 
-structure FRecField.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {nfields arity : Nat}
-    {target : Fin ι.nsorts}
-    (ffd : FRecField) (fd : RecField ζ ι nfields arity target) : Prop where
-  tele : FCtx.Denotes E ffd.tele fd.tele
-  size : ffd.indices.size = ι.nindices target
-  indices : ∀ i,
-    FExpr.Denotes E 0 (ffd.indices[i.val]'(size.symm ▸ i.isLt)) (fd.indices i)
+judgement FRecField.Denotes {ζ : Sigs} (E : Env ζ) {ℓ : Nat} {α : IndArity} :
+    {n : Nat} → {d : FieldSig α} → FRecField → RecField ζ ℓ n d → Prop where
+
+  FExpr.Denotes E 0 ft t
+  FLevel.Denotes fl l
+  ──────────────────── const {n} {ft fl} {t : Expr ζ ℓ n} {l : RawLevel ℓ}
+  Denotes E (.const ft fl) (.const t ⟦l⟧)
+
+  FExpr.Denotes E 0 ft t
+  FLevel.Denotes fl l
+  Denotes E fb b
+  ──────────────────── pi {n} {d : FieldSig α} {ft fl fb} {t : Expr ζ ℓ n} {l : RawLevel ℓ}
+    {b : RecField ζ ℓ (n + 1) d}
+  Denotes E (.pi ft fl fb) (.pi t ⟦l⟧ b)
+
+  ArgsDenote E fis is
+  ──────────────────── leaf {n t fis} {is : Subst ζ ℓ (α.nindices t) n}
+  Denotes E (.leaf t.val fis) (.leaf is)
+
+  ArgsDenote E fxs xs
+  ──────────────────── input {n i fxs} {xs : Subst ζ ℓ (α.arity i) n}
+  Denotes E (.input i.val fxs) (.input xs)
+
+  ζ.lookup pos = some ⟨.inductive ⟨κ, fields⟩, η⟩
+  ∀ i, FLevel.Denotes (fls i) (ls i)
+  ArgsDenote E fps ps
+  ∀ i, Denotes E (fas i) (args i)
+  ArgsDenote E fis is
+  ──────────────────── nested {n pos} {κ : IndArity} {fields} {t : Fin κ.nsorts}
+    {ds : Fin κ.nnestables → FieldSig α} {η : Head ζ (.inductive ⟨κ, fields⟩)}
+    {fls : Fin κ.nlevels → FLevel} {ls : Fin κ.nlevels → RawLevel ℓ}
+    {fps} {ps : Subst ζ ℓ κ.nparams n}
+    {fas : Fin κ.nnestables → FRecField}
+    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {fis} {is : Subst ζ ℓ (κ.nindices t) n}
+  Denotes E (.nested pos t.val (Array.ofFn fls) fps (Array.ofFn fas) fis)
+    (.nested η (⟦ls ·⟧) ps args is)
 
 structure FCtor.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {s : Fin ι.nsorts}
-    {χ : CtorSig ι.nsorts}
-    (fctor : FCtor) (ctor : Ctor ζ ι s χ) : Prop where
-  ordinarySize : fctor.ordinary.size = χ.nfields
+    {c : Fin (ι.nctors s)} (fctor : FCtor) (ctor : Ctor ζ ι s c) : Prop where
+  ordinarySize : fctor.ordinary.size = (ι.ctors s c).nfields
   ordinary : ∀ f,
     FField.Denotes E (fctor.ordinary[f.val]'(ordinarySize.symm ▸ f.isLt)) (ctor.ordinary f)
-  recursiveSize : fctor.recursive.size = χ.nrecFields
+  recursiveSize : fctor.recursive.size = (ι.ctors s c).nrecFields
   recursive : ∀ f,
     FRecField.Denotes E (fctor.recursive[f.val]'(recursiveSize.symm ▸ f.isLt))
       (ctor.recursive f)
-  targetSize : fctor.targetIndices.size = ι.nindices s
-  targetIndices : ∀ i,
-    FExpr.Denotes E 0
-      (fctor.targetIndices[i.val]'(targetSize.symm ▸ i.isLt)) (ctor.targetIndices i)
+  targetIndices : ArgsDenote E fctor.targetIndices ctor.targetIndices
 
 structure FInductive.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} (fI : FInductive)
     (I : Inductive ζ ι) :
     Prop where
   params : FCtx.Denotes E fI.params I.params
+  inputsSize : fI.inputs.size = ι.nnestables
+  inputs : ∀ i,
+    FCtx.Denotes E (fI.inputs[i.val]'(inputsSize.symm ▸ i.isLt)) (I.inputs i)
+  inputLevelsSize : fI.inputLevels.size = ι.nnestables
+  inputLevels : ∀ i, ∃ l,
+    FLevel.Denotes (fI.inputLevels[i.val]'(inputLevelsSize.symm ▸ i.isLt)) l ∧ ⟦l⟧ = I.inputLevels i
   indicesSize : fI.indices.size = ι.nsorts
   indices : ∀ s,
     FCtx.Denotes E (fI.indices[s.val]'(indicesSize.symm ▸ s.isLt)) (I.indices s)
@@ -160,29 +212,37 @@ theorem FField.Denotes.map {ffd : FField} {fd : Field ζ₁ ι nfields} :
   { type := h.type.map pre
     level := h.level }
 
-theorem FRecField.Denotes.map {arity : Nat} {target : Fin ι.nsorts}
-    {ffd : FRecField} {fd : RecField ζ₁ ι nfields arity target} :
+theorem FRecField.Denotes.map {α : IndArity} {d : FieldSig α} {n : Nat}
+    {ffd : FRecField} {fd : RecField ζ₁ ℓ n d} :
     FRecField.Denotes E₁ ffd fd →
-    FRecField.Denotes E₂ ffd (fd.map pre.sigs) := fun h =>
-  { tele := h.tele.map pre
-    size := h.size
-    indices i := (h.indices i).map pre }
+    FRecField.Denotes E₂ ffd (fd.map pre.sigs) := by
+  intro h
+  induction h with
+  | const ht hl => exact .const (ht.map pre) hl
+  | pi ht hl _ ih => exact .pi (ht.map pre) hl ih
+  | leaf hi => exact .leaf (hi.map pre)
+  | input hx => exact .input (hx.map pre)
+  | nested hη hl hp _ hi ih =>
+    exact .nested (Sigs.lookup_map pre.sigs hη) hl (hp.map pre) ih (hi.map pre)
 
-theorem FCtor.Denotes.map {s : Fin ι.nsorts} {χ : CtorSig ι.nsorts}
-    {fctor : FCtor} {ctor : Ctor ζ₁ ι s χ} :
+theorem FCtor.Denotes.map {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+    {fctor : FCtor} {ctor : Ctor ζ₁ ι s c} :
     FCtor.Denotes E₁ fctor ctor →
     FCtor.Denotes E₂ fctor (ctor.map pre.sigs) := fun h =>
   { ordinarySize := h.ordinarySize
     ordinary f := (h.ordinary f).map pre
     recursiveSize := h.recursiveSize
     recursive f := (h.recursive f).map pre
-    targetSize := h.targetSize
-    targetIndices i := (h.targetIndices i).map pre }
+    targetIndices := h.targetIndices.map pre }
 
 theorem FInductive.Denotes.map {fI : FInductive} {I : Inductive ζ₁ ι} :
     FInductive.Denotes E₁ fI I →
     FInductive.Denotes E₂ fI (I.map pre.sigs) := fun h =>
   { params := h.params.map pre
+    inputsSize := h.inputsSize
+    inputs i := (h.inputs i).map pre
+    inputLevelsSize := h.inputLevelsSize
+    inputLevels := h.inputLevels
     indicesSize := h.indicesSize
     indices s := (h.indices s).map pre
     level := h.level
@@ -314,9 +374,16 @@ section
 
 variable {E : Env ζ} {ι : IndSig}
 
-structure FRecField.NoProj (ffd : FRecField) : Prop where
-  tele : ∀ t ∈ ffd.tele, t.NoProj
-  indices : ∀ i ∈ ffd.indices, i.NoProj
+inductive FRecField.NoProj : FRecField → Prop where
+  | const {t l} : t.NoProj → NoProj (.const t l)
+  | pi {t l b} : t.NoProj → NoProj b → NoProj (.pi t l b)
+  | leaf {t is} : (∀ i ∈ is, FExpr.NoProj i) → NoProj (.leaf t is)
+  | input {i xs} : (∀ x ∈ xs, FExpr.NoProj x) → NoProj (.input i xs)
+  | nested {p s ls ps args is} :
+    (∀ x ∈ ps, FExpr.NoProj x) →
+    (∀ a ∈ args, NoProj a) →
+    (∀ x ∈ is, FExpr.NoProj x) →
+    NoProj (.nested p s ls ps args is)
 
 structure FCtor.NoProj (fctor : FCtor) : Prop where
   ordinary : ∀ f ∈ fctor.ordinary, f.type.NoProj
@@ -325,6 +392,7 @@ structure FCtor.NoProj (fctor : FCtor) : Prop where
 
 structure FInductive.NoProj (fI : FInductive) : Prop where
   params : ∀ t ∈ fI.params, t.NoProj
+  inputs : ∀ ts ∈ fI.inputs, ∀ t ∈ ts, t.NoProj
   indices : ∀ ts ∈ fI.indices, ∀ t ∈ ts, t.NoProj
   ctors : ∀ cs ∈ fI.ctors, ∀ c ∈ cs, c.NoProj
 
@@ -338,18 +406,52 @@ theorem FField.Denotes.unique {nfields : Nat} {ffd : FField} {fd₁ fd₂ : Fiel
     rw [← he₁, ← he₂, hl₁.unique hl₂]
   exact congr(Field.mk $(h₁.unique h₂ hnp) $hlevel)
 
-theorem FRecField.Denotes.unique {nfields arity : Nat} {target : Fin ι.nsorts} {ffd : FRecField}
-    {fd₁ fd₂ : RecField ζ ι nfields arity target} :
+theorem FRecField.Denotes.unique {α : IndArity} {d : FieldSig α} {n : Nat} {ffd : FRecField}
+    {fd₁ fd₂ : RecField ζ ℓ n d} :
     FRecField.Denotes E ffd fd₁ →
     FRecField.Denotes E ffd fd₂ →
     ffd.NoProj →
-    fd₁ = fd₂ := fun h₁ h₂ hnp =>
-  congr(RecField.mk $(h₁.tele.unique h₂.tele hnp.tele)
-    $(funext fun i => (h₁.indices i).unique (h₂.indices i)
-      (hnp.indices _ (Array.getElem_mem _))))
+    fd₁ = fd₂ := by
+  intro h₁ h₂ hn
+  induction h₁ with
+  | const ht₁ hl₁ =>
+    cases h₂ with
+    | const ht₂ hl₂ =>
+      cases hn with
+      | const ht => exact congr(RecField.const $(ht₁.unique ht₂ ht) ⟦$(hl₁.unique hl₂)⟧)
+  | pi ht₁ hl₁ _ ih =>
+    cases h₂ with
+    | pi ht₂ hl₂ hb₂ =>
+      cases hn with
+      | pi ht hb => exact congr(RecField.pi $(ht₁.unique ht₂ ht) ⟦$(hl₁.unique hl₂)⟧ $(ih hb₂ hb))
+  | leaf h₁ =>
+    cases h₂ with
+    | leaf h₂ =>
+      cases hn with
+      | leaf hi => exact congr(RecField.leaf $(h₁.unique h₂ hi))
+  | input h₁ =>
+    cases h₂ with
+    | input h₂ =>
+      cases hn with
+      | input hx => exact congr(RecField.input $(h₁.unique h₂ hx))
+  | @nested _ pos _ _ t _ η fls ls fps ps fas args fis is hη₁ hl₁ hp₁ _ hi₁ ih =>
+    generalize he : FRecField.nested pos t.val (Array.ofFn fls) fps (Array.ofFn fas) fis = f₂ at h₂
+    cases h₂ with
+    | nested hη₂ hl₂ hp₂ ha₂ hi₂ =>
+      obtain ⟨rfl, _, hls, rfl, has, rfl⟩ := FRecField.nested.inj he
+      obtain rfl := Array.ofFn_inj hls
+      obtain rfl := Array.ofFn_inj has
+      cases hη₁.symm.trans hη₂
+      cases hn with
+      | nested hp ha hi =>
+        exact congr(RecField.nested η
+          $(funext fun i => congr(⟦$((hl₁ i).unique (hl₂ i))⟧))
+          $(hp₁.unique hp₂ hp)
+          $(funext fun i => ih i (ha₂ i) (ha _ (Array.mem_ofFn.mpr ⟨i, rfl⟩)))
+          $(hi₁.unique hi₂ hi))
 
-theorem FCtor.Denotes.unique {s : Fin ι.nsorts} {χ : CtorSig ι.nsorts} {fctor : FCtor}
-    {ctor₁ ctor₂ : Ctor ζ ι s χ} :
+theorem FCtor.Denotes.unique {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fctor : FCtor}
+    {ctor₁ ctor₂ : Ctor ζ ι s c} :
     FCtor.Denotes E fctor ctor₁ →
     FCtor.Denotes E fctor ctor₂ →
     fctor.NoProj →
@@ -359,8 +461,7 @@ theorem FCtor.Denotes.unique {s : Fin ι.nsorts} {χ : CtorSig ι.nsorts} {fctor
       (hnp.ordinary _ (Array.getElem_mem _)))
     $(funext fun r => (h₁.recursive r).unique (h₂.recursive r)
       (hnp.recursive _ (Array.getElem_mem _)))
-    $(funext fun i => (h₁.targetIndices i).unique (h₂.targetIndices i)
-      (hnp.targetIndices _ (Array.getElem_mem _))))
+    $(h₁.targetIndices.unique h₂.targetIndices hnp.targetIndices))
 
 theorem FInductive.Denotes.unique {fI : FInductive} {I₁ I₂ : Inductive ζ ι} :
     FInductive.Denotes E fI I₁ →
@@ -372,11 +473,19 @@ theorem FInductive.Denotes.unique {fI : FInductive} {I₁ I₂ : Inductive ζ ι
   have ⟨l₂, hl₂, he₂⟩ := h₂.level
   have hlevel : I₁.level = I₂.level := by
     rw [← he₁, ← he₂, hl₁.unique hl₂]
+  have hlevels : I₁.inputLevels = I₂.inputLevels := by
+    funext i
+    have ⟨u₁, hu₁, he₁⟩ := h₁.inputLevels i
+    have ⟨u₂, hu₂, he₂⟩ := h₂.inputLevels i
+    rw [← he₁, ← he₂, hu₁.unique hu₂]
   exact congr(Inductive.mk $(h₁.params.unique h₂.params hnp.params)
+    $(funext fun i => (h₁.inputs i).unique (h₂.inputs i)
+      (hnp.inputs _ (Array.getElem_mem _)))
+    $hlevels
     $(funext fun s => (h₁.indices s).unique (h₂.indices s)
       (hnp.indices _ (Array.getElem_mem _)))
     $hlevel
-    $(funext fun s => funext fun c => (h₁.ctors s c).unique (h₂.ctors s c)
+    $(funext₂ fun s c => (h₁.ctors s c).unique (h₂.ctors s c)
       (hnp.ctors _ (Array.getElem_mem _) _ (Array.getElem_mem _))))
 
 end

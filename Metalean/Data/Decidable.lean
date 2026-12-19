@@ -10,7 +10,6 @@ module
 universe u v
 
 def decideAnd {p q : Prop} (d : Decidable p) (f : p → Decidable q) : Decidable (p ∧ q) :=
-  letI := d
   if hp : p then
     letI := f hp
     decidable_of_iff q ⟨fun hq => ⟨hp, hq⟩, And.right⟩

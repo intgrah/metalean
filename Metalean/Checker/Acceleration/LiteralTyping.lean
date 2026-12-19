@@ -18,19 +18,23 @@ namespace List
 
 variable {ζ : Sigs}
 
-def nilDecl : Ctor ζ List.sig 0 List.nil.sig where
+def nilDecl : Ctor ζ List.sig 0 0 where
   ordinary f := f.elim0
   recursive f := f.elim0
   targetIndices f := f.elim0
 
-def consDecl : Ctor ζ List.sig 0 List.cons.sig where
-  ordinary _ := ⟨.var ⟨0, Nat.lt_of_lt_of_le Nat.one_pos (Nat.le_add_right _ _)⟩, .succ (.param 0)⟩
-  recursive | ⟨0, _⟩ => ⟨.nil, nofun⟩
+@[reducible] def consDecl : Ctor ζ List.sig 0 1 where
+  ordinary f := f.elim0
+  recursive
+    | 0 => .input ![]
+    | 1 => .leaf ![]
   targetIndices f := f.elim0
 
 /-- `List.{u} (α : Type u) : Type u` -/
 @[reducible] def block : Inductive ζ List.sig where
-  params := #t[.sort (.succ (.param 0))]
+  params := .nil
+  inputs _ := .nil
+  inputLevels := ![.succ (.param 0)]
   indices _ := .nil
   level := .succ (.param 0)
   ctors
@@ -46,6 +50,9 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 @[typing_rule]
 theorem natLit_typed (η : Head ζ (.inductive Nat.sig)) (num : Nat) :
     E[Γ] ⊢ (natLit η num : Expr ζ ℓ n) : Expr.nat η := by
+  have h : ((E.get η).block.ctors 0 1).recursive 0 = .leaf ![] := by
+    cases ((E.get η).block.ctors 0 1).recursive 0 with
+    | leaf is => rw [Matrix.empty_eq is]
   induction num <;> typing
 
 variable {ηNat : Head ζ (.inductive Nat.sig)} {ηList : Head ζ (.inductive List.sig)}

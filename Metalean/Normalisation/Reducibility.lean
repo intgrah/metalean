@@ -21,6 +21,8 @@ def rank (u : Level ℓ) := u.eval fun _ => 1
 abbrev Lower (ζ : Sigs) (ℓ k : Nat) :=
   ∀ {n}, Ctx ζ ℓ 0 n → (u : Level ℓ) → rank u < k → Candidates ζ ℓ n
 
+abbrev TypeFamily (ζ : Sigs) (ℓ : Nat) :=
+  ∀ {n : Nat}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Level ℓ → Prop
 mutual
 
 judgement Layer (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
@@ -60,36 +62,24 @@ judgement Shape (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
   Shape E k L Γ (.max .one u) (.quot η u α₀ r₀) (.quot η u α r) (QuotTerms E Γ η u α r P)
 
   (E.get η).block.level{ls} ≠ .zero
-  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) t c,
-    Domains E k L Δ (rank (E.get η).block.level{ls}) (Subst.comp qs σ)
-      ((E.get η).block.ctors t c).ordinaryTele{ls} (W.atExt hσ t c).ordinary
-  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) t c fs
-    (hf : (W.atExt hσ t c).ordinary fs) r {p : Nat}
-    {Ξ : Ctx ζ ℓ (ι.nparams + (ι.ctors t c).nfields) (ι.nparams + (ι.ctors t c).nfields + p)}
-    (hΞ : Tele.Initial Ξ (((E.get η).block.ctors t c).recursive r).tele{ls}),
-    Domains E k L Δ (rank (E.get η).block.level{ls}) (Fin.append (Subst.comp qs σ) fs) Ξ
-      ((W.atExt hσ t c).recursive fs hf r hΞ)
+  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A v}, D Δ A v → rank v ≤ rank (E.get η).block.level{ls}
+  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A v}, E[Δ] ⊢ ok → D Δ A v → Layer E k L Δ v A (P.atType E Δ A)
+  ∀ Q : CandidateFamily ζ ℓ,
+    (∀ {p} {Θ : Ctx ζ ℓ 0 p} {B w}, E[Θ] ⊢ ok → D Θ B w → Q.atType E Θ B = P.atType E Θ B) →
+    ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ),
+    let ps' := fun p => (ps p).rename hσ.index
+    let as' := fun i => (as i).rename (Ren.liftN hσ.index _)
+    Accessible E P Δ η s ls ps' as' = Accessible E Q Δ η s ls ps' as'
+  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) {a},
+    E[Δ] ⊢ a : (Expr.ind η s ls qs bs js).subst σ →
+    E[Δ] ⊢ a whnf →
+    Accessible E P Δ η s ls (fun p => (ps p).rename hσ.index)
+      (fun i => (as i).rename (Ren.liftN hσ.index _)) a →
+    ∃ y, E[Δ] ⊢ a ⇓ᵥ y : (Expr.ind η s ls qs bs js).subst σ
   ──────────────────── ind {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {η : Head ζ (.inductive ι)}
-    {s ls ps is qs js} {W : FieldDomains E Γ (E.get η).block ls}
-  Shape E k L Γ (E.get η).block.level{ls} (.ind η s ls qs js) (.ind η s ls ps is)
-    (Accessible E η ls W ps s)
-
-judgement Domains (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
-    {n : Nat} → Ctx ζ ℓ 0 n → Nat → {m : Nat} → Subst ζ ℓ m n →
-    {p : Nat} → Ctx ζ ℓ m (m + p) → Args ζ ℓ n p → Prop where
-
-  ∀ xs, P xs
-  ──────────────────── nil {n : Nat} {Γ : Ctx ζ ℓ 0 n} {j m} {σ : Subst ζ ℓ m n} {P : Args ζ ℓ n 0}
-  Domains E k L Γ j σ .nil P
-
-  rank u ≤ j
-  Domains E k L Γ j σ Ξ P
-  ∀ xs, P xs → Layer E k L Γ u (A.subst (Fin.append σ xs)) (Q xs)
-  ∀ xs a, R (Fin.snoc xs a) ↔ P xs ∧ Q xs a
-  ──────────────────── snoc {n : Nat} {Γ : Ctx ζ ℓ 0 n} {j m} {σ : Subst ζ ℓ m n}
-    {p : Nat} {Ξ : Ctx ζ ℓ m (m + p)} {A : Expr ζ ℓ (m + p)} {u : Level ℓ}
-    {P : Args ζ ℓ n p} {Q : Subst ζ ℓ p n → Candidates ζ ℓ n} {R : Args ζ ℓ n (p + 1)}
-  Domains E k L Γ j σ (Ξ.snoc A) R
+    {s ls ps as is qs bs js} {D : TypeFamily ζ ℓ} {P : CandidateFamily ζ ℓ}
+  Shape E k L Γ (E.get η).block.level{ls} (.ind η s ls qs bs js) (.ind η s ls ps as is)
+    (Accessible E P Γ η s ls ps as)
 
 end
 
@@ -107,21 +97,22 @@ theorem Layer.typeNorm (h : Layer E k L Γ u A P) :
 
 theorem Layer.ind_inv {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
     {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
+    {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {is : Fin (ι.nindices s) → Expr ζ ℓ n}
     (hz : (E.get η).block.level{ls} ≠ .zero)
-    (h : Layer E k L Γ u (.ind η s ls ps is) P) :
+    (h : Layer E k L Γ u (.ind η s ls ps as is) P) :
     let v := (E.get η).block.level{ls}
-    ∃ ps' is', ∃ W : FieldDomains E Γ (E.get η).block ls,
-      E[Γ] ⊢ .ind η s ls ps is ⇓ .ind η s ls ps' is' : .sort v ∧
-      P = Terms E Γ (.ind η s ls ps is) (Accessible E η ls W ps' s) := by
+    ∃ ps' as' is', ∃ Q : CandidateFamily ζ ℓ,
+      E[Γ] ⊢ .ind η s ls ps as is ⇓ .ind η s ls ps' as' is' : .sort v ∧
+      P = Terms E Γ (.ind η s ls ps as is) (Accessible E Q Γ η s ls ps' as') := by
   have .intro hr hc hs := h
   obtain rfl := hr.unique (.refl .ind hr.defeq.left)
   have ht := hr.normal_type hc
-  obtain ⟨rfl, _, _, rfl⟩ := ht.ind_inv
+  obtain ⟨rfl, _, _, _, rfl⟩ := ht.ind_inv
   generalize he : (E.get η).block.level{ls} = w at hs
   cases hs with
   | proof => exact (hz he).elim
-  | ind => exact ⟨_, _, _, ht, rfl⟩
+  | ind => exact ⟨_, _, _, _, ht, rfl⟩
 
 def below (E : Env ζ) (k : Nat) : Lower ζ ℓ k :=
   Nat.strongRecOn (motive := Lower ζ ℓ) k fun _ ih {_} Δ u hu a =>
@@ -147,9 +138,7 @@ private theorem Layer.reindex {k' : Nat} (h : Layer E k (Normalisation.below E k
     Layer E k' (Normalisation.below E k') Γ u A P := by
   induction h using Layer.rec
     (motive_2 := fun Γ u A x P _ => min k (rank u) ≤ k' →
-      Shape E k' (Normalisation.below E k') Γ u A x P)
-    (motive_3 := fun {_} Γ j {_} σ {_} Ξ P _ => min k j ≤ k' →
-      Domains E k' (Normalisation.below E k') Γ j σ Ξ P) with
+      Shape E k' (Normalisation.below E k') Γ u A x P) with
   | intro hr hc _ ih => exact .intro hr hc (ih hk)
   | proof => exact .proof
   | neutral hu => exact .neutral hu
@@ -164,12 +153,8 @@ private theorem Layer.reindex {k' : Nat} (h : Layer E k (Normalisation.below E k
   | quot _ ih hk =>
     simp [rank] at hk
     exact .quot (ih (by unfold rank; omega))
-  | ind hu _ _ iho ihr hk =>
-    exact .ind hu (fun hσ t c => iho hσ t c hk)
-      (fun {_ _ _} hσ t c fs hf r {_ _} hΞ => ihr hσ t c fs hf r hΞ hk)
-  | nil hp => exact .nil hp
-  | snoc hu _ _ hr ih ihd hk =>
-    exact .snoc hu (ih hk) (fun xs hx => ihd xs hx (by omega)) hr
+  | ind hu hb _ he hr ih hk =>
+    exact .ind hu hb (fun hw h => ih hw h ((min_le_min_left _ (hb h)).trans hk)) he hr
 
 theorem Layer.mono {k' : Nat} (h : Layer E k (Normalisation.below E k) Γ u A P) (hk : k ≤ k') :
     Layer E k' (Normalisation.below E k') Γ u A P :=
@@ -227,7 +212,7 @@ end Normalisation
 open Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {ι : IndSig} {D : Inductive ζ ι}
-  {s : Fin ι.nsorts} {χ : CtorSig ι.nsorts} {C : Ctor ζ ι s χ}
+  {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {C : Ctor ζ ι s c}
   {ls : Fin ι.nlevels → Level ℓ}
 
 theorem CtorWF.ordinaryBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero) :
@@ -241,13 +226,12 @@ theorem CtorWF.ordinaryBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero) :
   exact hu _
 
 theorem CtorWF.recursiveBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero)
-    (r : Fin χ.nrecFields) :
-    TeleWF E (fun u => rank u ≤ rank D.level{ls}) (D.params ++ C.ordinaryTele){ls}
-      (C.recursive r).tele{ls} := by
-  refine (h.recursive r).tele.instLevel ls ?_
-  intro u hu
-  have hp := (Level.eval_eq_zero_iff (ν := fun _ => 1) (by simp) _).not.mpr hz
-  simp only [rank, Level.eval_inst] at hp ⊢
-  exact Level.eval_le_of_imax_le hu hp
+    (r : Fin (ι.ctors s c).nrecFields) :
+    rank ((C.recursive r).level E D Level.param){ls} ≤ rank D.level{ls} := by
+  rcases h.levelOK r with h₀ | hr
+  · simp [h₀] at hz
+  unfold rank
+  rw [Level.eval_inst, Level.eval_inst]
+  exact hr _
 
 end Metalean

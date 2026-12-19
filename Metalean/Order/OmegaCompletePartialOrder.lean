@@ -94,6 +94,19 @@ theorem leastFix_eq (f : X →𝒄 X) : leastFix f = f (leastFix f) := by
   have e := fixedPoints.ωSup_iterate_mem_fixedPoint (leastFix.step (X := X)) ⊥ bot_le
   exact congrArg (fun g : (X →𝒄 X) →𝒄 X => g f) e.symm
 
+theorem leastFix_induction_le (f : X →𝒄 X) {P : X → Prop}
+    (hb : P ⊥) (hs : ∀ x, x ≤ f x → x ≤ leastFix f → P x → P (f x))
+    (hc : ∀ c : Chain X, (∀ i, P (c i)) → P (ωSup c)) : P (leastFix f) := by
+  let Q (x : X) := x ≤ f x ∧ x ≤ leastFix f ∧ P x
+  have step (x : X) (h : Q x) : Q (f x) := by
+    have ⟨hx, he, ih⟩ := h
+    exact ⟨f.monotone hx, (f.monotone he).trans_eq (leastFix_eq f).symm, hs x hx he ih⟩
+  have lim (c : Chain X) (h : ∀ i, Q (c i)) : Q (ωSup c) :=
+    ⟨ωSup_le _ _ fun i => (h i).1.trans (f.monotone (le_ωSup c i)),
+      ωSup_le _ _ fun i => (h i).2.1, hc c fun i => (h i).2.2⟩
+  have ⟨_, _, h⟩ : Q (leastFix f) := leastFix_induction f ⟨bot_le, bot_le, hb⟩ step lim
+  exact h
+
 end ContinuousHom
 
 variable {m k : Nat}

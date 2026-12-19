@@ -43,34 +43,38 @@ private theorem Shape.proof_eq {k : Nat} {L : Lower ζ ℓ k} {x : Form E ℓ n 
   | pi hv => exact (hv ((Level.imax_eq_zero_iff _ _).mp hu)).elim
   | quot => exact (Level.max_one_ne_zero _ hu).elim
 
-theorem Domains.typed {k : Nat} {L : Lower ζ ℓ k} {m p j : Nat} {Θ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ m (m + p)}
-    {σ τ : Subst ζ ℓ m n} {P : Args ζ ℓ n p}
-    {xs : Subst ζ ℓ p n} (hστ : E[Γ] ⊢ σ ≡ τ ⊣ Θ)
-    (h : Domains E k L Γ j σ Ξ P) (hx : P xs) :
-    E[Γ] ⊢ Fin.append σ xs ≡ Fin.append τ xs ⊣ Θ ++ Ξ := by
-  induction h using Domains.rec
-    (motive_1 := fun _ _ _ _ _ => True)
-    (motive_2 := fun _ _ _ _ _ _ => True) with
-  | nil => simpa using hστ
-  | snoc _ _ hd hr ih =>
-    cases xs using Fin.snocCases with
-    | snoc xs a =>
-      have ⟨hx, ha⟩ := (hr xs a).mp hx
-      rw [Fin.append_snoc, Fin.append_snoc, ← Subst.extend, ← Subst.extend]
-      exact SubstEq.extend ((hd xs hx).typed ha) (ih hστ hx)
-  | _ => trivial
+private theorem CandidateFamily.amalgamate {D₁ D₂ : TypeFamily ζ ℓ}
+    {P₁ P₂ : CandidateFamily ζ ℓ}
+    (he : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A B u v},
+      E[Δ] ⊢ ok → D₁ Δ A u → D₂ Δ B v → E[Δ] ⊢ A ≡ B typ →
+      P₁.atType E Δ A = P₂.atType E Δ B)
+    (ht : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₁ Δ A u → E[Δ] ⊢ A typ)
+    (ht' : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₂ Δ A u → E[Δ] ⊢ A typ) :
+    ∃ Q : CandidateFamily ζ ℓ,
+      (∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₁ Δ A u → Q.atType E Δ A = P₁.atType E Δ A) ∧
+      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₂ Δ A u → Q.atType E Δ A = P₂.atType E Δ A := by
+  classical
+  let Q : CandidateFamily ζ ℓ := fun Γ x =>
+    if ∃ A u, D₁ Γ A u ∧ typeName E Γ A = x then P₁ Γ x else P₂ Γ x
+  refine ⟨Q, fun {_ _ A u} _ hd => ite_eq_left (show ∃ B w, D₁ _ B w ∧ typeName E _ B =
+    typeName E _ A from ⟨A, u, hd, rfl⟩), ?_⟩
+  intro m Δ B v hΔ hd
+  dsimp only [atType, Q]
+  split
+  next h =>
+    have ⟨A, u, hd', eq⟩ := h
+    have h₁ := eq_typeName (ht hΔ hd')
+    rw [eq] at h₁
+    have e := he hΔ hd' hd (h₁.trans (eq_typeName (ht' hΔ hd)).symm)
+    simpa [atType, eq] using e
+  next => rfl
 
 theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ)
     (h₁ : Layer E k L Γ u A R) (h₂ : Layer E k L Γ v B S) : R = S := by
   induction h₁ using Layer.rec
     (motive_2 := fun Γ u A x R _ => ∀ {v B S}, E[Γ] ⊢ ok → u = v →
-      (E[Γ] ⊢ A ≡ B typ) → Shape E k L Γ v B x S → R = S)
-    (motive_3 := fun {n} Γ j {m} σ {p} Ξ P _ =>
-      ∀ {Θ : Ctx ζ ℓ 0 m} {τ : Subst ζ ℓ m n} {Q : Args ζ ℓ n p},
-      E[Γ] ⊢ ok → E[Θ] ⊢ ok → E[Γ] ⊢ σ ≡ τ ⊣ Θ →
-      TeleWF E (fun u => rank u ≤ j) Θ Ξ →
-      Domains E k L Γ j τ Ξ Q → P = Q) generalizing v with
+      (E[Γ] ⊢ A ≡ B typ) → Shape E k L Γ v B x S → R = S) generalizing v with
   | intro hr hc _ ih =>
     have .intro hr' hc' hs := h₂
     have ht := hr.normal_type hc
@@ -103,44 +107,15 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     | quot hp =>
       have ⟨_, he, _⟩ := ht.quot_inj hE hΓ
       rw [ih hΓ (.ofDefEq he) hp]
-  | @ind n Γ ι η s ls ps is qs₁ _ W₁ hu hd₁ _ iho ihr _ _ _ hΓ he ht hs =>
+  | @ind n Γ ι η s ls ps as is qs₁ bs₁ js₁ D₁ P₁ hu _ hd₁ he₁ _ ih _ _ _ hΓ he ht hs =>
     cases hs with
     | proof => exact (hu he).elim
-    | @ind _ _ _ _ _ _ _ _ qs₂ _ W₂ _ hd₂ hr₂ =>
-      have hd := (hE.entryWF η).block
-      have hΘ := hd.paramClosedWF ls
-      have hp : E[Γ] ⊢ qs₁ ≡ qs₂ ⊣ (E.get η).block.params{ls} :=
-        Inductive.paramSubstEq (ht.ind_inj hE hΓ).2.1
-      suffices W₁ = W₂ by rw [this]
-      cases W₁
-      cases W₂
-      congr 1
-      funext m Δ σ hσ t c
-      have hστ := hp.comp hΓ hσ.typed
-      refine ConstructorDomains.ext (iho hσ t c hσ.target hΘ hστ
-        ((hd.ctors t c).ordinaryBound hu) (hd₂ hσ t c)) ?_
-      intro fs hf₁ hf₂ r p Ξ hΞ
-      have ht := ((hd.ctors t c).ordinaryBound hu).appendCtxWF hΘ
-      have hw := (hd₁ hσ t c).typed hστ hf₁
-      rw [← Ctx.instL_append] at ht hw
-      exact ihr hσ t c fs hf₁ r hΞ hσ.target ht hw
-        (hΞ.restrict ((hd.ctors t c).recursiveBound hu r)) (hr₂ hσ t c fs hf₂ r hΞ)
-  | nil hp _ _ _ _ h₂ =>
-    have .nil hq := h₂
-    exact funext fun xs => propext (iff_of_true (hp xs) (hq xs))
-  | snoc _ hp _ hr ih ihd hΓ hΘ hστ ht h₂ =>
-    have .snoc ht ⟨_, _, hA⟩ := ht
-    have .snoc _ hp' hd' hr' := h₂
-    obtain rfl := ih hΓ hΘ hστ ht hp'
-    funext xs
-    cases xs using Fin.snocCases with
-    | snoc xs a =>
-      apply propext
-      rw [hr, hr']
-      apply and_congr_right
-      intro hx
-      have he := hA.substitution_congr (TeleWF.appendCtxWF ht hΘ) (hp.typed hστ hx)
-      rw [ihd xs hx hΓ (.ofDefEq he) (hd' xs hx)]
+    | @ind _ _ _ _ _ _ _ _ _ qs₂ bs₂ js₂ D₂ P₂ _ _ hd₂ he₂ =>
+      have ⟨Q, h₁, h₂⟩ := CandidateFamily.amalgamate (D₁ := D₁) (D₂ := D₂) (P₁ := P₁) (P₂ := P₂)
+        (E := E) (fun hw h₁ h₂ e => ih hw h₁ hw e (hd₂ hw h₂))
+        (fun hw h => ⟨_, (hd₁ hw h).typeNorm.choose_spec.typed⟩)
+        (fun hw h => ⟨_, (hd₂ hw h).typeNorm.choose_spec.typed⟩)
+      simpa [Embedding.id, Extension.id] using (he₁ Q h₁ (.id hΓ)).trans (he₂ Q h₂ (.id hΓ)).symm
 
 theorem Layer.transport {k₁ k₂ : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (he : E[Γ] ⊢ A ≡ B typ)

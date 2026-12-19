@@ -102,9 +102,11 @@ theorem wkFrom_subst (σ : Subst ζ ℓ (m + 1) n) (e : Expr ζ ℓ m) :
 @[simp] theorem wkFrom_ind (η : Head ζ (.inductive ι))
     (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ)
     (ps : Fin ι.nparams → Expr ζ ℓ n)
+    (as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i))
     (is : Fin (ι.nindices s) → Expr ζ ℓ n) :
-    (Expr.ind η s ls ps is).wkFrom cutPos =
+    (Expr.ind η s ls ps as is).wkFrom cutPos =
       .ind η s ls (fun i => (ps i).wkFrom cutPos)
+        (fun i => (as i).rename ((Ren.wkFrom cutPos).liftN _))
         fun i => (is i).wkFrom cutPos := rfl
 
 @[simp] theorem wkFrom_quot (η : Head ζ .quot) (l : Level ℓ)

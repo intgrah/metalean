@@ -34,7 +34,7 @@ def Hints.compare : Export.Hints → Export.Hints → Ordering
 variable (F : FEnv) (ℓ : Nat) (hints : PArray Export.Hints)
 
 def isBoolTrue : FExpr → Bool
-  | .ctor b 0 1 #[] #[] #[] #[] =>
+  | .ctor b 0 1 #[] #[] #[] #[] #[] =>
     match F[b]? with
     | some (.inductive ι _) => decide (ι = Bool.sig)
     | _ => false
@@ -90,9 +90,9 @@ def succForm (G : FCtx) : (fe₁ : FExpr) → Option {fe₂ : FExpr // RedSpec F
   | .natLit nat (num + 1) =>
     let ⟨fe₂, h⟩ := litToCtor F G.size (.natLit nat (num + 1))
     some ⟨fe₂, RedSpec.ofRed h⟩
-  | .ctor pos 0 1 ls ps fds recFds =>
+  | .ctor pos 0 1 ls ps as fds recFds =>
     if isNat F pos ∧ recFds.size = 1 then
-      some ⟨.ctor pos 0 1 ls ps fds recFds, RedSpec.refl _⟩
+      some ⟨.ctor pos 0 1 ls ps as fds recFds, RedSpec.refl _⟩
     else none
   | _ => none
 

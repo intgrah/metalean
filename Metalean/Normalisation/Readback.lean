@@ -49,49 +49,45 @@ theorem Normalises.eta {w : Level ℓ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu :
 
 variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
+  {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
+  {as' : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
   {ps' : Fin ι.nparams → Form E ℓ n .normal} {a : Expr ζ ℓ n} {z : Form E ℓ n .neutral}
 
-theorem Neutral.projection (h : (E.get η).block.IsStructure s c)
+theorem Neutral.projection (h : (E.get η).block.IsStructure E s c)
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hz : (E.get η).block.level{ls} ≠ .zero)
     (f : Fin (ι.ctors s c).nfields)
     (hp : ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p)
-    (ht : E[Γ] ⊢ A ≡ .ind η s ls ps h.indices typ)
+    (hi : ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
+      .sort ((E.get η).block.inputLevels i){ls})
+    (ht : E[Γ] ⊢ A ≡ .ind η s ls ps as h.indices typ)
     (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) :
-    E[Γ] ⊢ h.projTerm η ls ps f a ⇓ₙₑ .proj η h ls ps' f z : h.projType η ls ps f a := by
-  have hd := h.projTerm_hasType (hE.entryWF η).block f hΓ
-    (fun p => (hp p).typed) (ht.conv (ha.typed hE hΓ))
-  rw [h.projTerm_eq_recr]
-  exact .proj h hz hp ha ht hd.regular (h.projTerm_eq_recr ..).symm
+    E[Γ] ⊢ h.projTerm ⟨η, ls, ps, as⟩ f a ⇓ₙₑ .proj η h ls ps' as' f z :
+      h.projType ⟨η, ls, ps, as⟩ f a := by
+  have hd := h.projTerm_hasType (a := ⟨η, ls, ps, as⟩) hE (.id hΓ) f
+    (fun p => (hp p).typed) (fun i => (hi i).typed) (ht.conv (ha.typed hE hΓ))
+  have he := h.projTerm_eq_recr ⟨η, ls, ps, as⟩ f a
+  rw [he]
+  exact .proj h hz hp hi ha ht hd.regular he.symm
+
+theorem Neutral.projectionRecursive (h : (E.get η).block.IsStructure E s c)
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hz : (E.get η).block.level{ls} ≠ .zero)
+    (j : Fin (ι.ctors s c).nrecFields)
+    (hp : ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p)
+    (hi : ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
+      .sort ((E.get η).block.inputLevels i){ls})
+    (ht : E[Γ] ⊢ A ≡ .ind η s ls ps as h.indices typ)
+    (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) :
+    E[Γ] ⊢ h.projRecursive ⟨η, ls, ps, as⟩ j a ⇓ₙₑ .projRecursive η h ls ps' as' j z :
+      h.projRecursiveType ⟨η, ls, ps, as⟩ j a := by
+  have hd := h.projRecursive_hasType (a := ⟨η, ls, ps, as⟩) hE (.id hΓ) j
+    (fun p => (hp p).typed) (fun i => (hi i).typed) (ht.conv (ha.typed hE hΓ))
+  exact .projRecursive h hz hp hi ha ht hd.regular rfl
 
 structure Readback (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (P : Candidates ζ ℓ n) : Prop where
   reify : ∀ {a}, P a → ∃ x : Form E ℓ n .normal, E[Γ] ⊢ a ⇓ x : A
   reflect : ∀ {a z}, E[Γ] ⊢ a ⇓ₙₑ z : A → P a
 
-section
-
-variable {m p k : Nat} {σ : Subst ζ ℓ m n} {Ξ : Ctx ζ ℓ m (m + p)}
-  {P : Args ζ ℓ n p} {Q : Subst ζ ℓ p n → Candidates ζ ℓ n} {R : Args ζ ℓ n (p + 1)}
-
-judgement Projections (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (P : Args ζ ℓ n p)
-    (xs ts : Subst ζ ℓ p n) : Prop where
-
-  ∀ i, ∃ z, E[Γ] ⊢ xs i ⇓ₙₑ z : ts i
-  ──────────────────── neutral
-  Projections E Γ P xs ts
-
-  P fs
-  ∀ i, Relation.TransGen (TypedStep E Γ (ts i)) (xs i) (fs i)
-  ──────────────────── ctor {fs}
-  Projections E Γ P xs ts
-
-structure FieldReadback (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (σ : Subst ζ ℓ m n)
-    (Ξ : Ctx ζ ℓ m (m + p)) (P : Args ζ ℓ n p) : Prop where
-  read : ∀ xs,
-    let ts := fun i : Fin p => (Ξ.proj i).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le))
-    Projections E Γ P xs ts →
-    P xs ∧ ∀ i, ∃ y, E[Γ] ⊢ xs i ⇓ y : ts i
-
-private theorem Layer.expandSteps {S T : Candidates ζ ℓ n} {b B : Expr ζ ℓ n}
+theorem Layer.expandSteps {k : Nat} {S T : Candidates ζ ℓ n} {b B : Expr ζ ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hs : Layer E k (Normalisation.below E k) Γ u A S)
     (ht : Layer E k (Normalisation.below E k) Γ u B T)
@@ -101,78 +97,5 @@ private theorem Layer.expandSteps {S T : Candidates ζ ℓ n} {b B : Expr ζ ℓ
     rw [ht.unique hE hΓ (Defeq.uniqTy hE hΓ (ht.typed hb) h.defeq.right) hs] at hb
     exact hs.expand h.step h.defeq hb
   | head h _ ih => exact hs.expand h.step h.defeq ih
-
-theorem FieldReadback.snoc {B : Expr ζ ℓ (m + p)} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hd : ∀ xs, P xs → Layer E k (Normalisation.below E k) Γ u (B.subst (Fin.append σ xs)) (Q xs))
-    (hr : ∀ xs a, R (Fin.snoc xs a) ↔ P xs ∧ Q xs a)
-    (ih : FieldReadback E Γ σ Ξ P)
-    (ihd : ∀ xs, P xs → Readback (E := E) Γ (B.subst (Fin.append σ xs)) (Q xs)) :
-    FieldReadback E Γ σ (Ξ.snoc B) R := by
-  constructor
-  intro xs ts hx
-  have ht : ts (Fin.last p) = B.subst (Fin.append σ (Fin.init xs)) := by
-    simp [ts]
-    rfl
-  have hh : Projections E Γ P (Fin.init xs) (Fin.init ts) ∧
-      (P (Fin.init xs) → Q (Fin.init xs) (xs (Fin.last p))) := by
-    cases hx with
-    | neutral h =>
-      refine ⟨.neutral (fun i => h i.castSucc), fun hp => ?_⟩
-      have ⟨_, ha⟩ := h (Fin.last p)
-      exact (ihd _ hp).reflect (by rwa [ht] at ha)
-    | @ctor fs hf h =>
-      have ⟨hf, hb⟩ := (hr (Fin.init fs) (fs (Fin.last p))).mp (by simpa using hf)
-      refine ⟨.ctor hf (fun i => h i.castSucc), fun hp => ?_⟩
-      exact (hd _ hp).expandSteps hE hΓ (hd _ hf) (by simpa [ht] using h (Fin.last p)) hb
-  have ⟨hp, hn⟩ := ih.read (Fin.init xs) (by simpa [ts, Fin.init_def] using hh.1)
-  have ha := hh.2 hp
-  refine ⟨by simpa using (hr _ _).mpr ⟨hp, ha⟩, ?_⟩
-  intro i
-  cases i using Fin.lastCases with
-  | cast i => simpa [ts, Fin.init_def] using hn i
-  | last => rw [ht]; exact (ihd _ hp).reify ha
-
-end
-
-theorem FieldReadback.projections {P : Args ζ ℓ n (ι.ctors s c).nfields}
-    (h : (E.get η).block.IsStructure s c)
-    (hd : FieldReadback E Γ ps ((E.get η).block.ctors s c).ordinaryTele{ls} P)
-    (hx : Projections E Γ P (fun f => h.projTerm η ls ps f a) (fun f => h.projType η ls ps f a)) :
-    ∀ f, ∃ y, E[Γ] ⊢ h.projTerm η ls ps f a ⇓ y : h.projType η ls ps f a := by
-  have hr := hd.read (fun f => h.projTerm η ls ps f a)
-  simp only [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctor.ordinaryTele, Ctor.ordinaryTeleAux,
-    Ctx.entry_ofEntries] at hr
-  simp only [h.projType_eq, Ctor.ordinaryFieldExpr, Ctor.fieldType] at hx ⊢
-  exact (hr hx).2
-
-theorem Accessible.record {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
-    {W : FieldDomains E Γ (E.get η).block ls} {is : Fin (ι.nindices s) → Expr ζ ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : (E.get η).block.IsStructure s c)
-    (hz : (E.get η).block.level{ls} ≠ .zero)
-    (et : E[Γ] ⊢ A ↠ .ind η s ls ps is : .sort (E.get η).block.level{ls})
-    (ct : E[Γ] ⊢ .ind η s ls ps is ⇓ᵥ .ind η s ls ps' is' : .sort (E.get η).block.level{ls})
-    (hr : FieldReadback E Γ ps ((E.get η).block.ctors s c).ordinaryTele{ls}
-      (W.atExt (.id hΓ) s c).ordinary)
-    (ha : Terms E Γ A (Accessible E η ls W ps' s) a) :
-    ∃ y, E[Γ] ⊢ a ⇓ y : A := by
-  obtain rfl := h.indices_eq is
-  have ⟨b, hh⟩ := ha.rel.head
-  refine hh.readback hE hΓ hz et ct ha.typed fun hb => ?_
-  have .ind hp _ := ct
-  suffices Projections E Γ (W.atExt (.id hΓ) s c).ordinary
-      (fun f => h.projTerm η ls ps f b) (fun f => h.projType η ls ps f b) by
-    choose ys hy using hr.projections h this
-    exact ⟨_, .eta h hz hb hh.reduct.2 hp hy⟩
-  cases ha.rel with
-  | neutral he _ hn =>
-    obtain rfl := hh.unique he
-    have ht := Defeq.uniqTy hE hΓ (hn.typed hE hΓ) hb
-    exact .neutral fun f => ⟨_, hn.projection h hE hΓ hz f hp ht⟩
-  | @ctor _ _ _ _ _ c' _ qs fs rs _ _ he _ _ _ hf =>
-    obtain rfl := hh.unique he
-    obtain rfl := h.ctor_unique c'
-    exact .ctor (fs := fs) (by simpa using hf (.id hΓ)) fun f =>
-      TypedStep.projCtor hE hΓ h hz f (h.projTerm_hasType (hE.entryWF η).block f hΓ
-        (fun p => (hp p).typed) hb)
 
 end Metalean.Normalisation

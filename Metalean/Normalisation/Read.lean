@@ -10,7 +10,10 @@ public import Metalean.NormalForm.Normal
 public import Metalean.Normalisation.World
 public import Metalean.Syntax.Structure.Projection
 public import Metalean.Typing.Structure
+import Metalean.Meta.Judgement
+import Metalean.Typing.InstLevel
 import Metalean.Typing.Quot
+import Metalean.Typing.Substitution
 
 @[expose] public section
 
@@ -90,27 +93,27 @@ theorem proof (hp : Read Γ A .prop d) (ha : E[Γ] ⊢ a : A) : Read Γ a A d.pr
     hp.proof (ha.substitution hσ.typed)⟩
 
 private theorem binder {e C : Expr ζ ℓ (n + 1)} {d : Form E ℓ m .normal}
-    (ht : E[Γ] ⊢ A typ) (hσ : Extension E Γ Δ σ)
+    (hσ : Extension E Γ Δ σ)
     (hd : Represents Δ (A.subst σ) (.sort u) d) (hc : Read (Γ.snoc A) e C c) :
     E[Δ.snoc (d.denote Δ)] ⊢ c.rename (Ren.lift hσ.index) nf ∧
     ∀ {Θ : Ctx ζ ℓ 0 m}, E[Θ] ⊢ Subst.id ⊣ Δ →
       E[Θ.snoc (A.subst σ)] ⊢ e.subst σ.lift ≡
         (c.rename (Ren.lift hσ.index)).denote (Θ.snoc (d.denote Θ)) : C.subst σ.lift := by
   have h := hd.sound (.id hσ.target)
-  refine ⟨(hc.atExt (hσ.snoc ht (.ofDefEq h))).1, ?_⟩
-  have hb := (hc.atExt (hσ.snoc ht (.ofDefEq h.left))).2
+  refine ⟨(hc.atExt (hσ.snoc (.ofDefEq h))).1, ?_⟩
+  have hb := (hc.atExt (hσ.snoc (.ofDefEq h.left))).2
   intro Θ hτ
   have hw : E[Θ.snoc (A.subst σ)] ⊢ Subst.id ⊣ Δ.snoc (A.subst σ) := by
     simpa [SubstWF] using SubstEq.lift ⟨u, h.left⟩ hτ
   have he := hd.sound hτ
   exact he.symm.snocConv (hb.sound (.snocConv (.ofDefEq he) hw))
 
-theorem forallE {C : Expr ζ ℓ (n + 1)} (ht : E[Γ] ⊢ A typ)
+theorem forallE {C : Expr ζ ℓ (n + 1)}
     (hd : Read Γ A (.sort u) d) (hc : Read (Γ.snoc A) C (.sort v) c) :
     Read Γ (.forallE A C) (.sort (.imax u v)) (.forallE d c) := by
   refine ⟨fun hσ => ?_⟩
   have ⟨nd, hd⟩ := hd.atExt hσ
-  have ⟨nc, hc⟩ := binder ht hσ hd hc
+  have ⟨nc, hc⟩ := binder hσ hd hc
   refine ⟨.forallE nd nc, ⟨fun hτ => ?_⟩⟩
   have h := hd.sound hτ
   exact .forallEDF h (hc hτ) (h.snocConv (hc hτ))
@@ -121,7 +124,7 @@ theorem lam {C e : Expr ζ ℓ (n + 1)}
     Read Γ (.lam A e) (.forallE A C) (.lam d c) := by
   refine ⟨fun {m Δ σ} hσ => ?_⟩
   have ⟨nd, hd⟩ := hd.atExt hσ
-  have ⟨nc, hc⟩ := binder ht.forallE_inv.1 hσ hd hc
+  have ⟨nc, hc⟩ := binder hσ hd hc
   have hr := fun {Θ : Ctx ζ ℓ 0 m} (hτ : E[Θ] ⊢ Subst.id ⊣ Δ) =>
     TypeEq.lam_congr (.ofDefEq (hd.sound hτ)) (hc hτ)
   exact ⟨.lam nd nc hv (ht.substitution hσ.typed) (hr (.id hσ.target)).right, ⟨hr⟩⟩
@@ -180,107 +183,214 @@ theorem Read.quotLift (hv : v ≠ .zero)
   simp only [Expr.subst, Expr.wk_subst_lift] at hr hf ha
   refine ⟨.quotLift hv nα nr nβ nfn np na, ⟨fun hτ =>
     .quotLiftDF (hα.sound hτ) (hr.sound hτ) (hβ.sound hτ) (hf.sound hτ) ?_ (ha.sound hτ)⟩⟩
-  simpa [Quot.compatType, Quot.eqApp, Expr.subst, Fin.fun_vecCons, Fin.fun_vecEmpty,
-    Fin.const_fin_one] using hp.sound hτ
+  have h := hp.sound hτ
+  rw [Quot.compatType_subst] at h
+  exact h
 
 end
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
-  {j : Fin (ι.nctors s)} {ls : Fin ι.nlevels → Level ℓ} {u : Level ℓ}
-  {ps : Fin ι.nparams → Expr ζ ℓ n} {ps' : Fin ι.nparams → Form E ℓ n .normal}
-  {is : Fin (ι.nindices s) → Expr ζ ℓ n} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
+judgement ChoiceRead {ζ : Sigs} (E : Env ζ) {ℓ : Nat} :
+    {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
+    {d : FieldSig ι.toIndArity} → RecField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
+
+  ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d}
+  ChoiceRead E Γ F fd .skip .skip
+
+  ChoiceRead E (Γ.snoc t) (F.subst Subst.wk) fd q q'
+  ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {t u} {fd : RecField ζ ℓ (n + 1) d} {q q'}
+  ChoiceRead E Γ F (.pi t u fd) (.pi q) (.pi q')
+
+  ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+    {t} {is : Subst ζ ℓ (ι.nindices t) n}
+  ChoiceRead E Γ F (.leaf is) .leaf .leaf
+
+  ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+    {i} {xs : Subst ζ ℓ (ι.arity i) n}
+  ChoiceRead E Γ F (.input xs) .input .input
+
+  (E.get η).block.RecAllowed E u
+  ∀ s,
+    let G := Eliminator.ofLiftings η ls ps
+      (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
+    Read Γ (ms s) (G.motiveType s E) (ms' s)
+  ∀ s c,
+    let G := Eliminator.ofLiftings η ls ps
+      (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
+    Read Γ (cs s c) (G.caseFnType E s c) (cs' s c)
+  ∀ s c j,
+    let G := Eliminator.ofLiftings η ls ps
+      (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
+    ChoiceRead E (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps)
+      (G.subst (Subst.wkN _)) (G.args.recField E s c j) (qs s c j) (qs' s c j)
+  ∀ i, ChoiceRead E (Γ ++ (E.get η).block.inputTele ls ps i) (F.subst (Subst.wkN _))
+    (args i) (es i) (es' i)
+  ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+    {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
+    {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
+    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es ms' cs' qs' es'}
+  ChoiceRead E Γ F (.nested η ls ps args is) (.nested ⟨u, ms, cs, qs⟩ es)
+    (.nested ⟨u, ms', cs', qs'⟩ es')
+
+variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
+  {σ : Subst ζ ℓ n m} {ι : IndSig} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
+  {c : Fin (ι.nctors s)} {ps : Fin ι.nparams → Form E ℓ n .normal}
+  {as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
+  {is : Subst ζ ℓ (ι.nindices s) n} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
   {a : Expr ζ ℓ n} {x : Form E ℓ n .normal} {y : Form E ℓ n .neutral}
 
-theorem Read.ind
-    (hp : ∀ p, Read Γ (ps p) ((E.get η).block.paramType ls ps p) (ps' p))
-    (hi : ∀ i, Read Γ (is i) ((E.get η).block.indexType ls s ps is i) (is' i)) :
-    Read Γ (.ind η s ls ps is) (.sort (E.get η).block.level{ls}) (.ind η s ls ps' is') := by
-  refine ⟨fun hσ => ⟨.ind (fun p => ((hp p).atExt hσ).1) (fun i => ((hi i).atExt hσ).1),
-    ⟨fun hτ => .indDF (fun p => ?_) (fun i => ?_)⟩⟩⟩
-  · simpa using ((hp p).atExt hσ).2.sound hτ
-  · simpa using ((hi i).atExt hσ).2.sound hτ
+theorem Read.params (hσ : Extension E Γ Δ σ)
+    (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
+    {Θ : Ctx ζ ℓ 0 m} (hτ : E[Θ] ⊢ Subst.id ⊣ Δ) (p : Fin ι.nparams) :
+    E[Θ] ⊢ (b.subst σ).params p ≡ ((ps p).rename hσ.index).denote Θ :
+      (E.get b.head).block.paramType b.levels (b.subst σ).params p := by
+  simpa [IndArgs.subst] using ((hp p).atExt hσ).2.sound hτ
 
-theorem Read.ctor
-    {fs : Fin (ι.ctors s j).nfields → Expr ζ ℓ n}
-    {rs : Fin (ι.ctors s j).nrecFields → Expr ζ ℓ n}
-    {fs' : Fin (ι.ctors s j).nfields → Form E ℓ n .normal}
-    {rs' : Fin (ι.ctors s j).nrecFields → Form E ℓ n .normal}
-    (hI : InductiveWF E (E.get η).block) (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hp : ∀ p, Read Γ (ps p) ((E.get η).block.paramType ls ps p) (ps' p))
+theorem Read.input (hE : EnvWF E)
+    (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
+    (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
+      (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}) (as i))
+    (hσ : Extension E Γ Δ σ) (i : Fin ι.nnestables) :
+    let I := (E.get b.head).block
+    let x := (as i).rename (Ren.liftN hσ.index _)
+    let Ξ := I.inputTele b.levels (b.subst σ).params i
+    let Ω := fun Θ => I.inputTele b.levels (fun p => ((ps p).rename hσ.index).denote Θ) i
+    (E[Δ ++ Ω Δ] ⊢ x nf ∧
+      ∀ {Θ : Ctx ζ ℓ 0 m}, E[Θ] ⊢ Subst.id ⊣ Δ →
+        E[Θ ++ Ξ] ⊢ (b.subst σ).inputs i ≡ x.denote (Θ ++ Ω Θ) : .sort (I.inputLevels i){b.levels}) ∧
+    ∀ {e t : Expr ζ ℓ (n + ι.arity i + 1)} {y : Form E ℓ (n + ι.arity i + 1) .normal},
+    Read ((Γ ++ I.inputTele b.levels b.params i).snoc (b.inputs i)) e t y →
+    let z := y.rename (Ren.lift (Ren.liftN hσ.index _))
+    E[(Δ ++ Ω Δ).snoc (x.denote (Δ ++ Ω Δ))] ⊢ z nf ∧
+    ∀ {Θ : Ctx ζ ℓ 0 m}, E[Θ] ⊢ Subst.id ⊣ Δ →
+      E[(Θ ++ Ξ).snoc ((b.subst σ).inputs i)] ⊢ e.subst (σ.liftN _).lift ≡
+        z.denote ((Θ ++ Ω Θ).snoc (x.denote (Θ ++ Ω Θ))) : t.subst (σ.liftN _).lift := by
+  intro I x Ξ Ω
+  have hB := (hE.entryWF b.head).block
+  have hΞ' : TeleWF E (fun _ => True) Δ Ξ :=
+    hB.inputTele i fun p => (Read.params hσ hp (.id hσ.target) p).left
+  have hv {Θ : Ctx ζ ℓ 0 m} (hτ : E[Θ] ⊢ Subst.id ⊣ Δ) :=
+    hB.inputTele_congr i hτ.id_of_id (Inductive.paramSubstEq (Read.params hσ hp hτ))
+  let hw := hσ.liftN ((E.get b.head).block.inputTele b.levels b.params i) (by
+    rw [Inductive.inputTele_subst]
+    exact hΞ'.appendCtxWF hσ.target)
+  have hid : E[Δ ++ Ω Δ] ⊢ Subst.id ⊣ Δ ++
+      ((E.get b.head).block.inputTele b.levels b.params i).substN σ (ι.arity i) := by
+    rw [Inductive.inputTele_subst]
+    exact (hv (.id hσ.target)).2
+  have hΩ : TeleWF E (fun _ => True) Δ (Ω Δ) :=
+    hB.inputTele i fun p => Inductive.paramType_conv hB p (Read.params hσ hp (.id hσ.target))
+  let hw' := hw.conv (hΩ.appendCtxWF hσ.target) hid
+  have ⟨hn, hd⟩ := (ha i).atExt hw'
+  have hΩ' {Θ : Ctx ζ ℓ 0 m} (hτ : E[Θ] ⊢ Subst.id ⊣ Δ) :
+      E[Θ ++ Ω Θ] ⊢ Subst.id ⊣ Δ ++ Ω Δ := by
+    simpa using ((hv (.id hσ.target)).1.comp (hτ.append_id hΞ')).comp (hv hτ).2
+  refine ⟨⟨hn, fun hτ => ?_⟩, ?_⟩
+  · simpa using! (hd.sound (hΩ' hτ)).substitution (hv hτ).1
+  · intro e t y hy z
+    have ⟨hn', hy'⟩ := Read.binder hw' hd hy
+    refine ⟨hn', fun hτ => ?_⟩
+    have he := hd.sound (hΩ' hτ)
+    simpa using! (hy' (hΩ' hτ)).substitution ((hv hτ).1.snoc_id ⟨_, he.left⟩)
+
+theorem Read.ind (hE : EnvWF E)
+    (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
+    (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
+      (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}) (as i))
+    (hi : ∀ i, Read Γ (is i) ((E.get b.head).block.indexType b.levels s b.params is i) (is' i)) :
+    Read Γ (b.ind s is) (.sort (E.get b.head).block.level{b.levels}) (.ind b.head s b.levels ps as is') := by
+  refine ⟨fun hσ => ⟨.ind (fun p => ((hp p).atExt hσ).1)
+    (fun i => (Read.input hE hp ha hσ i).1.1) (fun i => ((hi i).atExt hσ).1),
+    ⟨fun hτ => Defeq.indDF (a₁ := b.subst _) (a₂ := ⟨b.head, b.levels, _, _⟩)
+      rfl rfl (Read.params hσ hp hτ)
+      (fun i => (Read.input hE hp ha hσ i).1.2 hτ) (fun i => ?_)⟩⟩⟩
+  simpa [IndArgs.subst] using ((hi i).atExt hσ).2.sound hτ
+
+theorem Read.ctor (hE : EnvWF E)
+    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+    {fs' : Fin (ι.ctors s c).nfields → Form E ℓ n .normal}
+    {rs' : Fin (ι.ctors s c).nrecFields → Form E ℓ n .normal}
+    (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
+    (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
+    (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
+      (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}) (as i))
     (hf : ∀ f, Read Γ (fs f)
-      (((E.get η).block.ctors s j).ordinaryFieldExpr ls ps fs f) (fs' f))
-    (hr : ∀ r, Read Γ (rs r)
-      (((E.get η).block.ctors s j).recursiveFieldExpr η ls ps fs r) (rs' r)) :
-    Read Γ (.ctor η s j ls ps fs rs)
-      (.ind η s ls ps (((E.get η).block.ctors s j).targetIndex ls ps fs))
-      (.ctor η s j ls ps' fs' rs') := by
+      (((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs f) (fs' f))
+    (hr : ∀ j, Read Γ (rs j)
+      (((E.get b.head).block.ctors s c).recursiveFieldExpr b fs j) (rs' j)) :
+    Read Γ (b.ctor s c fs rs)
+      (b.ind s (((E.get b.head).block.ctors s c).targetIndex b.levels b.params fs))
+      (.ctor b.head s c b.levels ps as fs' rs') := by
   refine ⟨fun hσ => ⟨.ctor hz (fun p => ((hp p).atExt hσ).1)
-    (fun f => ((hf f).atExt hσ).1) (fun r => ((hr r).atExt hσ).1), ?_⟩⟩
-  simp only [Expr.subst, Ctor.targetIndex_subst]
-  refine ⟨fun hτ => .ctor_congr hI (fun p => ?_) (fun f => ?_) (fun r => ?_)⟩
-  · simpa using ((hp p).atExt hσ).2.sound hτ
-  · simpa using ((hf f).atExt hσ).2.sound hτ
-  · simpa using ((hr r).atExt hσ).2.sound hτ
+    (fun i => (Read.input hE hp ha hσ i).1.1) (fun f => ((hf f).atExt hσ).1)
+    (fun j => ((hr j).atExt hσ).1), ?_⟩⟩
+  rw [IndArgs.ctor_subst, IndArgs.ind_subst, Ctor.targetIndex_tuple_subst]
+  refine ⟨fun hτ => Defeq.ctor_congr (a₂ := ⟨b.head, b.levels, _, _⟩)
+    hE hτ.id_of_id rfl rfl (Read.params hσ hp hτ)
+    (fun i => (Read.input hE hp ha hσ i).1.2 hτ) (fun f => ?_) (fun j => ?_)⟩
+  · have he := ((hf f).atExt hσ).2.sound hτ
+    rw [Ctor.ordinaryFieldExpr_subst] at he
+    exact he
+  · have he := ((hr j).atExt hσ).2.sound hτ
+    rw [Ctor.recursiveFieldExpr_subst] at he
+    exact he
 
-theorem Read.proj (h : (E.get η).block.IsStructure s j) (hI : InductiveWF E (E.get η).block)
-    (hz : (E.get η).block.level{ls} ≠ .zero) (f : Fin (ι.ctors s j).nfields)
-    (hp : ∀ p, Read Γ (ps p) ((E.get η).block.paramType ls ps p) (ps' p))
-    (ha : Read Γ a (.ind η s ls ps h.indices) y) :
-    Read Γ (h.projTerm η ls ps f a) (h.projType η ls ps f a) (.proj η h ls ps' f y) := by
-  refine ⟨fun {_ _ σ} hσ => ⟨.proj (fun p => ((hp p).atExt hσ).1) (ha.atExt hσ).1 hz, ?_⟩⟩
-  simp only [Inductive.IsStructure.projTerm_subst, Inductive.IsStructure.projType_subst]
-  refine ⟨fun hτ => h.projTerm_congr hI f (fun p => ?_) ?_⟩
-  · simpa using ((hp p).atExt hσ).2.sound hτ
-  · have e := (ha.atExt hσ).2.sound hτ
-    rw [Expr.subst] at e
-    rwa [h.indices_eq (fun i => Expr.subst σ (h.indices i))] at e
+theorem Read.proj (h : (E.get b.head).block.IsStructure E s c) (hE : EnvWF E)
+    (hz : (E.get b.head).block.level{b.levels} ≠ .zero) (f : Fin (ι.ctors s c).nfields)
+    (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
+    (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
+      (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}) (as i))
+    (hm : Read Γ a (b.ind s h.indices) y) :
+    Read Γ (h.projTerm b f a) (h.projType b f a) (.proj b.head h b.levels ps as f y) := by
+  refine ⟨fun {_ _ σ} hσ => ⟨.proj (fun p => ((hp p).atExt hσ).1)
+    (fun i => (Read.input hE hp ha hσ i).1.1) (hm.atExt hσ).1 hz, ?_⟩⟩
+  rw [h.projTerm_subst, h.projType_subst]
+  refine ⟨fun hτ => h.projTerm_congr (a₁ := b.subst σ)
+    hE hτ.id_of_id f rfl rfl (Read.params hσ hp hτ) (fun i => (Read.input hE hp ha hσ i).1.2 hτ) ?_⟩
+  have he := (hm.atExt hσ).2.sound hτ
+  rwa [IndArgs.ind_subst, h.indices_eq (Subst.comp h.indices σ)] at he
 
-theorem Read.recr
-    {ms : Fin ι.nsorts → Expr ζ ℓ n}
-    {cs : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-    {ms' : Fin ι.nsorts → Form E ℓ n .normal}
-    {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Form E ℓ n .normal}
-    (hu : u ≠ .zero) (hl : (E.get η).block.LargeElim)
-    (hp : ∀ p, Read Γ (ps p) ((E.get η).block.paramType ls ps p) (ps' p))
-    (hm : ∀ t, Read Γ (ms t) ((E.get η).block.motiveType η ls ps u t) (ms' t))
-    (hc : ∀ t j, Read Γ (cs t j) ((E.get η).block.caseFnType η ls ps ms t j) (cs' t j))
-    (hi : ∀ i, Read Γ (is i) ((E.get η).block.indexType ls s ps is i) (is' i))
-    (ha : Read Γ a (.ind η s ls ps is) x)
-    (hs : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ} (hσ : Extension E Γ Δ σ),
-      Scrutinee Δ η s ls (fun p => (ps' p).rename hσ.index)
-        (fun i => (is' i).rename hσ.index) (x.rename hσ.index)) :
-    Read Γ (.recr η s ls u ps ms cs is a) (Inductive.motiveResult (ms s) is a)
-      (.recr η s ls u ps' ms' cs' is' x) := by
-  refine ⟨fun hσ => ⟨.recr hu hl (fun p => ((hp p).atExt hσ).1) (fun t => ((hm t).atExt hσ).1)
-    (fun t j => ((hc t j).atExt hσ).1) (fun i => ((hi i).atExt hσ).1) (ha.atExt hσ).1 (hs hσ),
-    ?_⟩⟩
-  rw [Inductive.motiveResult_subst]
-  refine ⟨fun hτ => .recr (.inl hl) (fun p => ?_) (fun t => ?_) (fun t j => ?_)
-    (fun i => ?_) ((ha.atExt hσ).2.sound hτ)⟩
-  · simpa using ((hp p).atExt hσ).2.sound hτ
-  · simpa using ((hm t).atExt hσ).2.sound hτ
-  · simpa using ((hc t j).atExt hσ).2.sound hτ
-  · simpa using ((hi i).atExt hσ).2.sound hτ
+theorem Read.projRecursive (h : (E.get b.head).block.IsStructure E s c) (hE : EnvWF E)
+    (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
+    (j : Fin (ι.ctors s c).nrecFields)
+    (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
+    (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
+      (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}) (as i))
+    (hm : Read Γ a (b.ind s h.indices) y) :
+    Read Γ (h.projRecursive b j a) (h.projRecursiveType b j a) (.projRecursive b.head h b.levels ps as j y) := by
+  refine ⟨fun {_ _ σ} hσ => ⟨.projRecursive (fun p => ((hp p).atExt hσ).1)
+    (fun i => (Read.input hE hp ha hσ i).1.1) (hm.atExt hσ).1 hz, ?_⟩⟩
+  rw [h.projRecursive_subst, h.projRecursiveType_subst]
+  refine ⟨fun hτ => h.projRecursive_congr (a₁ := b.subst σ)
+    hE hτ.id_of_id j rfl rfl (Read.params hσ hp hτ) (fun i => (Read.input hE hp ha hσ i).1.2 hτ) ?_⟩
+  have he := (hm.atExt hσ).2.sound hτ
+  rwa [IndArgs.ind_subst, h.indices_eq (Subst.comp h.indices σ)] at he
 
-theorem Read.etaStruct (h : (E.get η).block.IsStructure s j)
-    (hI : InductiveWF E (E.get η).block)
-    (hz : (E.get η).block.level{ls} ≠ .zero)
-    (hp : ∀ p, Read Γ (ps p) ((E.get η).block.paramType ls ps p) (ps' p))
-    (ha : E[Γ] ⊢ a : .ind η s ls ps is)
-    {fs' : Fin (ι.ctors s j).nfields → Form E ℓ n .normal}
-    (hf : ∀ f, Read Γ (h.projTerm η ls ps f a) (h.projType η ls ps f a) (fs' f)) :
-    Read Γ a (.ind η s ls ps is) (.ctor η s j ls ps' fs' h.recursive) := by
-  simp only [Inductive.IsStructure.projType_eq] at hf
-  have hr : Read Γ (h.rebuildTerm η ls ps a) (.ind η s ls ps is)
-      (.ctor η s j ls ps' fs' h.recursive) := by
-    have hc := Read.ctor (rs := h.recursive) (rs' := h.recursive) hI hz hp hf h.no_recursive.elim
+theorem Read.etaStruct (h : (E.get b.head).block.IsStructure E s c) (hE : EnvWF E)
+    (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
+    (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
+    (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
+      (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}) (as i))
+    (hm : E[Γ] ⊢ a : b.ind s is)
+    {fs : Fin (ι.ctors s c).nfields → Form E ℓ n .normal}
+    {rs : Fin (ι.ctors s c).nrecFields → Form E ℓ n .normal}
+    (hf : ∀ f, Read Γ (h.projTerm b f a) (h.projType b f a) (fs f))
+    (hr : ∀ j, Read Γ (h.projRecursive b j a) (h.projRecursiveType b j a) (rs j)) :
+    Read Γ a (b.ind s is) (.ctor b.head s c b.levels ps as fs rs) := by
+  have hc := Read.ctor
+    hE hz hp ha hf hr
+  have hb : Read Γ (h.rebuildTerm b a) (b.ind s is) (.ctor b.head s c b.levels ps as fs rs) := by
     rwa [(h.indices_eq is).trans (h.indices_eq _).symm]
   refine ⟨fun hσ => ?_⟩
-  have ⟨hn, he⟩ := hr.atExt hσ
-  rw [Inductive.IsStructure.rebuildTerm_subst] at he
-  refine ⟨hn, he.expand (Defeq.etaStruct h (fun p => ?_) (ha.substitution hσ.typed)
-    (he.sound (.id hσ.target)).left).symm⟩
-  simpa using (((hp p).atExt hσ).2.sound (.id hσ.target)).left
+  have ⟨hn, he⟩ := hb.atExt hσ
+  rw [h.rebuildTerm_subst, IndArgs.ind_subst] at he
+  have hτ := (Extension.id hσ.target).typed
+  have ht := hm.substitution hσ.typed
+  rw [IndArgs.ind_subst] at ht
+  exact ⟨hn, he.expand (h.rebuildTerm_eta hE hτ
+    (fun p => (Read.params hσ hp hτ p).left)
+    (fun i => ((Read.input hE hp ha hσ i).1.2 hτ).left) ht)⟩
 
 end Metalean.Normalisation

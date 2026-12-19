@@ -192,17 +192,17 @@ theorem Accelerator.Sound.reduce {pos : Nat} {op : Accelerator} {G : FCtx} {args
 
 theorem RedSpec.zeroLit {G : FCtx} {p : Nat} {I : FBlock Nat.sig}
     (hfe : F[p]? = some (.inductive Nat.sig I)) :
-    RedSpec F ℓ G (.ctor p 0 0 #[] #[] #[] #[]) (.natLit p 0) := by
+    RedSpec F ℓ G (FExpr.zero p) (.natLit p 0) := by
   intro ζ E n Γ e₁ t hS hd he
   have ⟨ηNat, hη, _⟩ := hS.env.inductive hfe
-  rw [hd.unique (FExpr.Denotes.zero hη) (.ctor (by simp) (by simp) (by simp))] at he ⊢
+  rw [hd.unique (FExpr.Denotes.zero hη) (.ctor (by simp) (by simp) (by simp) (by simp))] at he ⊢
   exact ⟨_, .natLit hη, he⟩
 
 def natLitExt (F : FEnv) (ℓ : Nat) (G : FCtx) : (fe₁ : FExpr) →
     Option ((nat num : Nat) × PLift (RedSpec F ℓ G fe₁ (.natLit nat num)))
   | .natLit nat num => some ⟨nat, num, ⟨RedSpec.refl _⟩⟩
-  | .ctor pos s c ls ps fds recFds =>
-    if hzero : FExpr.ctor pos s c ls ps fds recFds = .ctor pos 0 0 #[] #[] #[] #[] then
+  | .ctor pos s c ls ps as fds recFds =>
+    if hzero : FExpr.ctor pos s c ls ps as fds recFds = FExpr.zero pos then
       match hfe : F[pos]? with
       | some (.inductive ι _) =>
         if hι : ι = Nat.sig then
@@ -226,11 +226,11 @@ instance : Literal Nat where
 
 theorem RedSpec.succLit {G : FCtx} {p : Nat} {I : FBlock Nat.sig}
     (hfe : F[p]? = some (.inductive Nat.sig I)) (num : Nat) :
-    RedSpec F ℓ G (.ctor p 0 1 #[] #[] #[] #[.natLit p num]) (.natLit p (num + 1)) := by
+    RedSpec F ℓ G (FExpr.succ p (.natLit p num)) (.natLit p (num + 1)) := by
   intro ζ E n Γ e₁ t hS hd he
   have ⟨ηNat, hη, _⟩ := hS.env.inductive hfe
   rw [hd.unique (FExpr.Denotes.succLit hη)
-    (.ctor (by simp) (by simp) fun r hr => by
+    (.ctor (by simp) (by simp) (by simp) fun r hr => by
       obtain rfl : r = .natLit p num := by simpa using hr
       exact .natLit p num)] at he ⊢
   exact ⟨_, .natLit hη, he⟩
@@ -238,34 +238,22 @@ theorem RedSpec.succLit {G : FCtx} {p : Nat} {I : FBlock Nat.sig}
 theorem RedSpec.succArg {G : FCtx} {p : Nat} {I : FBlock Nat.sig} {x y : FExpr}
     (hfe : F[p]? = some (.inductive Nat.sig I)) :
     RedSpec F ℓ G x y →
-    RedSpec F ℓ G (.ctor p 0 1 #[] #[] #[] #[x])
-      (.ctor p 0 1 #[] #[] #[] #[y]) := by
-  intro h ζ E n Γ e₁ t hS hd he
+    RedSpec F ℓ G (FExpr.succ p x) (FExpr.succ p y) := by
+  intro h ζ E n Γ e t hS hd he
   have ⟨ηNat, hη, _⟩ := hS.env.inductive hfe
-  have .ctor (s' := s') (c' := c') (ls' := ls') (ps' := ps') (fds' := fds') (recFds' := recFds')
-    _ _ _ _ hη₂ hs hc _ _ _ hrecFdsd := hd
-  cases hη.symm.trans hη₂
-  obtain rfl : s' = 0 := Fin.ext hs
-  obtain rfl : c' = 1 := Fin.ext (by simpa using hc)
-  have hls0 : (fun i => (⟦ls' i⟧ : Level ℓ)) = ![] := funext nofun
-  have hps0 : ps' = ![] := funext nofun
-  have hfds0 : fds' = ![] := funext nofun
-  have hrec0 : recFds' = ![recFds' ⟨0, by decide⟩] := funext fun ⟨0, _⟩ => rfl
-  have heq : (Expr.ctor ηNat 0 1 (⟦ls' ·⟧) ps' fds' recFds' : Expr ζ ℓ n) =
-      Expr.succ ηNat (recFds' ⟨0, by decide⟩) := by
-    rw [hls0, hps0, hfds0]
-    exact congr(Expr.ctor ηNat 0 1 ![] ![] ![] $hrec0)
-  rw [heq] at he ⊢
-  have .ctor (ps₁ := ps₁) (fds₁ := fds₁) _ _ _ hrecTy _ := he.generation
-  obtain rfl : ps₁ = ![] := funext nofun
-  obtain rfl : fds₁ = ![] := funext nofun
-  have hx : E[Γ] ⊢ recFds' ⟨0, by decide⟩ : Expr.nat ηNat := by
-    simpa [Ctor.recursiveFieldExpr, RecField.instantiatedType,
-      RecField.instantiatedTelescope, Matrix.empty_eq, Expr.nat] using
-      (hrecTy ⟨0, by decide⟩).right
-  have ⟨_, hy', hc'⟩ := h hS (by simpa using hrecFdsd ⟨0, by decide⟩) hx
-  refine ⟨_, FExpr.Denotes.succ hη hy',
-    Defeq.retype (t₁ := Expr.nat ηNat) hS.wf hS.ctxWF ?_ he⟩
-  typing
+  unfold FExpr.succ at hd
+  cases hd with
+  | @ctor _ _ _ _ _ ι η s c _ ls _ _ _ _ as ps fs rs hls hps has hfs hrs
+      hη' hs hc hl hp ha hu hf hr =>
+    cases hη.symm.trans hη'
+    obtain rfl : s = 0 := Fin.ext hs
+    obtain rfl : c = 1 := Fin.ext hc
+    let a : IndArgs ζ ℓ n Nat.sig := ⟨ηNat, (⟦ls ·⟧), ps, as⟩
+    have ⟨_, _, _, hrec⟩ := Defeq.ctor_typed (a := a) (s := 0) (c := 1) hS.wf hS.ctxWF he
+    have ⟨b, hb, hh⟩ := h hS (hr 0) (hrec 0)
+    have heq : E[Γ] ⊢ a.ctor 0 1 fs rs ≡ a.ctor 0 1 fs ![b] : a.ind 0 ![] := by typing
+    have hd' : FExpr.Denotes E 0 (FExpr.succ p y) (a.ctor 0 1 fs ![b]) :=
+      .ctor hls hps has hfs hrs hη hs hc hl hp ha hu hf (fun ⟨0, _⟩ => hb)
+    exact ⟨_, hd', Defeq.retype hS.wf hS.ctxWF heq he⟩
 
 end Metalean.Checker.Fast
