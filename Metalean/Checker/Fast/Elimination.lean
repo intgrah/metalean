@@ -89,19 +89,19 @@ partial def applyField (n : Nat) (I : FInductive) (r : FEliminator) (args : FCtx
 end
 
 def eliminate (r : Elimination) (blocks : Array Specialization)
-    (index s : Nat) (ls : Array FLevel) (u : FLevel) (mins : FCtx) : Except Failure FExpr := do
-  let some root := blocks[0]? | throw .internal
-  let some (.inductive ι I) := (F[root.pos]? : Option FEntry) | throw .internal
-  let some path := r.path blocks index 0 | throw .internal
-  let some qs := fieldElims r blocks root | throw .internal
+    (index s : Nat) (ls : Array FLevel) (u : FLevel) (mins : FCtx) : Option FExpr := do
+  let root ← blocks[0]?
+  let .inductive ι I ← F[root.pos]? | failure
+  let path ← r.path blocks index 0
+  let qs ← fieldElims r blocks root
   let π ← root.block.order.perm (ι.nparams + ι.nnestables)
   let a := indArgs ι root.pos ls π (fun p => .fvar p.val)
   let ms := FExpr.fvars r.params.length r.motives.length
   let n := r.binders.length
   let recursor := a.eliminator I n u ms mins qs
   let is := FExpr.fvars (n - r.major.length) (r.major.length - 1)
-  let some e := applyEliminator F s is (.fvar (n - 1)) n recursor path | throw .internal
-  unless e.fvarRange ≤ n do throw (.reject .positivity)
+  let e ← applyEliminator F s is (.fvar (n - 1)) n recursor path
+  unless e.fvarRange ≤ n do failure
   return e
 
 end Metalean.Checker.Fast

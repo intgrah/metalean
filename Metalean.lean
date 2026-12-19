@@ -66,7 +66,6 @@ public import Metalean.Export.Basic
 public import Metalean.Export.Normalize
 public import Metalean.Export.Parser
 public import Metalean.Export.Stream
-public import Metalean.Failure
 public import Metalean.Fin
 public import Metalean.Frontend.Elimination
 public import Metalean.Frontend.FieldOrder

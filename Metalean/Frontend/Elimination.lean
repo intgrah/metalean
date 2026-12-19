@@ -39,7 +39,7 @@ def Specialization.matches (S : Specialization) (ls : List Export.Level)
   S.levels == ls && S.params.map (·.rename (· + depth)) == ps
 
 partial def specializations (table : Table) (defs : Export.Definitions)
-    (pos : Nat) (B : Block) : Except Failure (Array Specialization) := do
+    (pos : Nat) (B : Block) : Option (Array Specialization) := do
   let root : Specialization := ⟨pos, B, B.levelParams.map .param, boundVars B.params.length 0, 0, 0⟩
   let mut blocks := #[root]
   let mut motives := B.sorts.size
@@ -56,7 +56,7 @@ partial def specializations (table : Table) (defs : Export.Definitions)
           let ps := args.take D.params.length
           if !ps.any (mentionsSort fun nm => B.sorts.findFinIdx? (·.name == nm)) then continue
           let depth := j + doms.length
-          if ps.any fun e => (List.range depth).any (occurs · e) then throw (.reject .positivity)
+          if ps.any fun e => (List.range depth).any (occurs · e) then none
           if blocks.any fun T => T.pos == p && T.matches ls ps depth then continue
           blocks := blocks.push ⟨p, D, ls, ps.map (·.rename (· - depth)), motives, minors⟩
           motives := motives + D.sorts.size
@@ -65,9 +65,9 @@ partial def specializations (table : Table) (defs : Export.Definitions)
   pure blocks
 
 def blockBindings (table : Table) (defs : Export.Definitions)
-    (pos : Nat) (B : Block) : Except Failure (List (Name × Binding)) := do
+    (pos : Nat) (B : Block) : Option (List (Name × Binding)) := do
   let blocks ← specializations table defs pos B
-  let some first := B.sorts[0]? | throw (.reject .shape)
+  let first ← B.sorts[0]?
   let mut bindings := #[]
   for (sort, s) in B.sorts.toList.zipIdx do
     bindings := bindings.push (sort.name, Binding.ind pos s B)
@@ -104,21 +104,21 @@ deriving Inhabited
 
 partial def traversal (defs : Export.Definitions) (blocks : Array Specialization)
     {α : IndArity} (depth : Nat) (e : Export.Expr) (d : FieldSig α) :
-    Except Failure Traversal := do
+    Option Traversal := do
   let (doms, cod) := peelFieldForalls defs e
   let some occ := occurrence? blocks (depth + doms.length) cod | return .skip
   match d with
-  | .const => throw (.reject .positivity)
+  | .const => none
   | .leaf _ => return .leaf
   | .input _ => return .input
   | .pi b =>
-    let .forallE _ body := Export.whnf defs e | throw (.reject .shape)
+    let .forallE _ body := Export.whnf defs e | none
     return .pi (← traversal defs blocks (depth + 1) body b)
   | .nested κ _ _ ds =>
-    let some S := blocks[occ.index]? | throw .internal
+    let S ← blocks[occ.index]?
     let π ← S.block.order.perm (κ.nparams + κ.nnestables)
     let args ← (List.finRange κ.nnestables).mapM fun i => do
-      let some arg := S.params[(π.symm (i.natAdd _)).val]? | throw .internal
+      let arg ← S.params[(π.symm (i.natAdd _)).val]?
       traversal defs blocks (κ.arity i) (applyBound arg (κ.arity i)) (ds i)
     return .nested occ.index args.toArray
 
@@ -146,8 +146,8 @@ def mkForalls (ts : List Export.Expr) (t : Export.Expr) : Export.Expr :=
 
 def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
     (S : Specialization) (s : Fin S.block.sig.nsorts) (c : Fin (S.block.sig.nctors s))
-    (nm nc : Nat) : Except Failure Minor := do
-  let some ctor := S.block.sorts[s.val]?.bind (·.ctors[c.val]?) | throw .internal
+    (nm nc : Nat) : Option Minor := do
+  let ctor ← S.block.sorts[s.val]?.bind (·.ctors[c.val]?)
   let fields := S.specialize ctor.fields
   let nf := fields.length
   let χ := S.block.sig.ctors s c
@@ -156,7 +156,7 @@ def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
   for (t, j) in fields.zipIdx do
     let (doms, cod) := peelFieldForalls defs t
     if let some occ := occurrence? blocks (j + doms.length) cod then
-      let some T := blocks[occ.index]? | throw .internal
+      let T ← blocks[occ.index]?
       let offset := nf + ihs.size
       let ms := Export.Expr.bvar (nm + offset + doms.length - 1 - (T.motiveStart + occ.sort))
       let x := applyBound (.bvar (offset - 1 - j)) doms.length
@@ -178,20 +178,20 @@ def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
   let mut sources := #[]
   let mut qs := #[]
   for i in [:χ.nfields] do
-    let some j := ctor.order.toLean[i]? | throw .internal
+    let j ← ctor.order.toLean[i]?
     sources := sources.push j.val
   for i in List.finRange χ.nrecFields do
-    let some j := ctor.order.toLean[χ.nfields + i.val]? | throw .internal
-    let some t := fields[j.val]? | throw .internal
+    let j ← ctor.order.toLean[χ.nfields + i.val]?
+    let t ← fields[j.val]?
     qs := qs.push (← traversal defs blocks j.val t (S.block.sig.fields s c i))
     sources := sources.push j.val
     sources := sources.push ((ihPos.findIdx? (· == j.val)).map (nf + ·) |>.getD j.val)
-  unless (List.range count).all sources.contains do throw (.reject .shape)
+  unless (List.range count).all sources.contains do none
   let mut domains := #[]
   for (src, k) in sources.toList.zipIdx do
-    let some dom := binds[src]? | throw .internal
+    let dom ← binds[src]?
     for j in [:src] do
-      if occurs (src - 1 - j) dom && sources.idxOf j ≥ k then throw (.reject .positivity)
+      if occurs (src - 1 - j) dom && sources.idxOf j ≥ k then none
     let dom := dom.rename fun v =>
       if v < src then k - 1 - sources.idxOf (src - 1 - v)
       else v - src + k + nc + 1
@@ -201,13 +201,13 @@ def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
   pure ⟨type, domains.toList.foldr .lam body, qs⟩
 
 def elimination (defs : Export.Definitions) (blocks : Array Specialization)
-    (index s : Nat) (u : Export.Level) (ls : List Export.Level) : Except Failure Elimination := do
-  let some root := blocks[0]? | throw .internal
-  unless root.levels.length == ls.length do throw (.reject .arity)
+    (index s : Nat) (u : Export.Level) (ls : List Export.Level) : Option Elimination := do
+  let root ← blocks[0]?
+  unless root.levels.length == ls.length do none
   let levels := root.block.levelParams.zip ls
   let inst := fun p => (levels.lookup p).getD (.param p)
-  let some S := blocks[index]? | throw .internal
-  let some sort := S.block.sorts[s]? | throw .internal
+  let S ← blocks[index]?
+  let sort ← S.block.sorts[s]?
   let mut motives := #[]
   for T in blocks do
     for decl in T.block.sorts do

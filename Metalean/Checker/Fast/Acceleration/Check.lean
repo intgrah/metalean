@@ -23,24 +23,24 @@ structure NatSpec (p : Nat) : Prop where
   sig : ∃ I, F[p]? = some (.inductive Nat.sig I)
 
 def inductiveSig (ι : IndSig) (pos : Nat) :
-    Except Failure (PLift (∃ I, F[pos]? = some (.inductive ι I))) :=
+    Option (PLift (∃ I, F[pos]? = some (.inductive ι I))) :=
   match F[pos]? with
   | some (.inductive ι' I) =>
-    if hι : ι' = ι then pure ⟨by subst ι'; exact ⟨I, rfl⟩⟩ else throw .internal
-  | _ => throw .internal
+    if hι : ι' = ι then pure ⟨by subst ι'; exact ⟨I, rfl⟩⟩ else failure
+  | _ => failure
 
-def natAt (p : Nat) : Except Failure (PLift (NatSpec F p)) := do
+def natAt (p : Nat) : Option (PLift (NatSpec F p)) := do
   let ⟨hsig⟩ ← inductiveSig F Nat.sig p
   pure ⟨⟨hsig⟩⟩
 
 def Op.at {α : Type} [s : Represented α] {f : α} (op : Op F f) (ps : s.signature.Layout)
-    : Except Failure (PLift (OpSpec F f ps op.pos)) :=
+    : Option (PLift (OpSpec F f ps op.pos)) :=
   letI := s.signature.layoutDecEq
-  if h : op.layout = ps then pure ⟨h ▸ op.spec⟩ else throw .internal
+  if h : op.layout = ps then pure ⟨h ▸ op.spec⟩ else failure
 
-def constDef (pos : Nat) : Except Failure (PLift (∃ t v, F[pos]? = some (.def 0 t v))) :=
+def constDef (pos : Nat) : Option (PLift (∃ t v, F[pos]? = some (.def 0 t v))) :=
   match F[pos]? with
   | some (.def 0 t v) => pure ⟨t, v, rfl⟩
-  | _ => throw .internal
+  | _ => failure
 
 end Metalean.Checker.Fast

@@ -60,7 +60,7 @@ def fuelRec (pos : Nat) : Fuel.Rec where
   base _ := zero C.Nat
 
 def verify (hd : Decide.DecLe F C) (pos : Nat) (sub : Op F Nat.sub) :
-    EIO Failure (Op F Nat.div) := do
+    OptionT BaseIO (Op F Nat.div) := do
   let ⟨hop⟩ ← constDef F pos
   let ⟨h⟩ ← Fuel.verify F C hints hd (fuelRec C pos) sub (f := HDiv.hDiv) (fuel_proof% Nat.div)
   pure ⟨(C.Nat, C.Nat, C.Nat), pos, .arg h.natSpec.sig (.arg h.natSpec.sig (.result h.natSpec.sig)), hop, h.eq⟩
@@ -80,7 +80,7 @@ def fuelRec : Fuel.Rec where
   base x := x
 
 def verify : (F : FEnv) → (C : Consts) → PArray Export.Hints →
-    Decide.DecLe F C → Nat → Op F Nat.sub → EIO Failure (Op F Nat.mod) :=
+    Decide.DecLe F C → Nat → Op F Nat.sub → OptionT BaseIO (Op F Nat.mod) :=
   verify_guard% Nat.mod fuelRec
 
 end Mod
@@ -91,7 +91,7 @@ instance : CoeOut Consts NatFix.Consts := ⟨Consts.toNatFix⟩
 
 def verify : (F : FEnv) → (C : Consts) → PArray Export.Hints →
     Decide.DecEqNat F C → Decide.DecEqBool F C → Nat →
-    Op F Nat.beq → Op F Nat.mod → EIO Failure (Op F Nat.gcd) :=
+    Op F Nat.beq → Op F Nat.mod → OptionT BaseIO (Op F Nat.gcd) :=
   verify_fix% Nat.gcd
 
 end Gcd
@@ -112,7 +112,7 @@ def verify : (F : FEnv) → (C : Consts) → PArray Export.Hints →
     FExpr → (fl : Bool → Bool → Bool) →
     Decide.DecEqNat F C → Decide.DecEqBool F C → Decide.DecideEqNat F C → Nat →
     Op F Nat.beq → Op F Nat.mod → Op F Nat.div → Op F Nat.add →
-    EIO Failure (Op F (Nat.bitwise fl)) :=
+    OptionT BaseIO (Op F (Nat.bitwise fl)) :=
   verify_fix% Nat.bitwise
 
 bitwise_verifier verifyLand LandConsts Nat.land

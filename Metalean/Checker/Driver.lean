@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Export.Stream
-public import Metalean.Failure
 public import Std.Sync.Channel
 
 @[expose] public section
@@ -20,11 +19,17 @@ structure Options where
   verbose : Bool := false
   jobs : Nat := 8
 
-structure LineFailure where
-  line : Nat
-  failure : Failure
+inductive Status where
+  | reject
+  | decline
+  | malformed
+deriving Repr
 
-abbrev DriverM := ExceptT LineFailure IO
+structure Diagnostic where
+  line : Nat
+  status : Status
+
+abbrev DriverM := ExceptT Diagnostic IO
 
 def progressEvery : Nat := 4096
 
@@ -33,10 +38,34 @@ structure Declaration where
   line : Nat
   decl : Decl
 
-def Declaration.check {α : Type} (d : Declaration) (act : EIO Failure α) : DriverM α := do
-  match ← act.toBaseIO with
-  | .ok a => pure a
-  | .error f => throw ⟨d.line, f⟩
+def Declaration.isUnsafe (d : Declaration) : Bool :=
+  match d.decl with
+  | .axiom _ u | .opaque _ _ u => u
+  | .def _ _ safety _ => safety != .safe
+  | .inductive types _ => types.any (·.isUnsafe)
+  | .theorem .. | .quot .. => false
+
+def reject {α : Type} (line : Nat) : DriverM α :=
+  throw ⟨line, .reject⟩
+
+def Declaration.unsupportedLiteral (d : Declaration) (nat str : Bool) : Bool :=
+  match d.decl with
+  | .axiom c _ => go c.type
+  | .def c v .. | .opaque c v _ | .theorem c v => go c.type || go v
+  | .inductive types ctors => types.any (go ·.type) || ctors.any (go ·.type)
+  | .quot _ => false
+where
+  go : Export.Expr → Bool
+    | .natLit _ => !nat
+    | .stringLit _ => !str
+    | .app f a | .lam f a | .forallE f a => go f || go a
+    | .letE t v b => go t || go v || go b
+    | .proj _ _ e => go e
+    | .bvar _ | .sort _ | .const .. => false
+
+def Declaration.failed {α : Type} (d : Declaration) (nat str : Bool) : DriverM α :=
+  if d.isUnsafe || (!(nat && str) && d.unsupportedLiteral nat str) then throw ⟨d.line, .decline⟩
+  else reject d.line
 
 def produce (lines : Lines) (refs : RefCounts) (malformedLine : Option Nat)
     (channel : Std.CloseableChannel.Sync Declaration) : DriverM Unit := do
@@ -44,15 +73,16 @@ def produce (lines : Lines) (refs : RefCounts) (malformedLine : Option Nat)
   let mut refs := refs
   let mut index := 0
   for line in lines do
-    if malformedLine == some line.number then throw ⟨line.number, .reject .parse⟩
-    let .ok r := Record.parse line.bytes | throw ⟨line.number, .reject .parse⟩
-    let .ok (t, decl) := tables.resolve r | throw ⟨line.number, .reject .parse⟩
-    let some (t, remaining) := t.evict refs r | throw ⟨line.number, .reject .parse⟩
+    if malformedLine == some line.number then throw ⟨line.number, .malformed⟩
+    let .ok r := Record.parse line.bytes | throw ⟨line.number, .malformed⟩
+    let .ok (t, decl) := tables.resolve r | throw ⟨line.number, .malformed⟩
+    let some (t, remaining) := t.evict refs r | throw ⟨line.number, .malformed⟩
     tables := t
     refs := remaining
     if let some decl := decl then
       index := index + 1
-      if (← (channel.send ⟨index, line.number, decl⟩).toBaseIO) matches .error .closed then break
+      let d : Declaration := ⟨index, line.number, decl⟩
+      if (← (channel.send d).toBaseIO) matches .error .closed then break
 
 def close {α : Type} (channel : Std.CloseableChannel.Sync α) : IO Unit := do
   match ← channel.close.toBaseIO with
@@ -109,22 +139,21 @@ def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM 
   let producer ← IO.asTask (prio := .dedicated) do
     try (produce lines refs malformedLine channel).run finally close channel
   let pool ← Pool.start (max opts.jobs 1)
-  let checked : Except LineFailure Unit ←
+  let checked : Except Diagnostic Unit ←
     try (check ⟨total, opts.verbose, pool, channel⟩ |>.run : IO _)
     finally
       shutdown pool.queue
       shutdown channel
-  let parsed : Except LineFailure Unit ← (IO.ofExcept (← IO.wait producer) : IO _)
+  let parsed : Except Diagnostic Unit ← (IO.ofExcept (← IO.wait producer) : IO _)
   match parsed, checked with
   | .ok (), .ok () => pure ()
   | .error p, .error c => throw (if c.line < p.line then c else p)
   | .error e, .ok () | .ok (), .error e => throw e
 
-def exitCode : Failure → UInt32
-  | .reject .parse => 3
-  | .reject _ => 1
-  | .decline _ => 2
-  | .internal => 3
+def exitCode : Status → UInt32
+  | .reject => 1
+  | .decline => 2
+  | .malformed => 3
 
 def run (opts : Options) (check : Declarations → DriverM Unit) : IO UInt32 := do
   try

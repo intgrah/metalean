@@ -22,7 +22,7 @@ structure Consts extends Decide.LeConsts where
   protected «Nat.lt_succ_self» : ℕ
   protected «Nat.div_rec_fuel_lemma» : ℕ
 
-def Consts.resolve (t : Table) : Except Failure Consts := do
+def Consts.resolve (t : Table) : Option Consts := do
   pure ⟨← Decide.LeConsts.resolve t, ← t.const ``Nat.sub, ← t.const ``Nat.lt_succ_self,
     ← t.const ``Nat.div_rec_fuel_lemma⟩
 
@@ -59,7 +59,7 @@ structure Spec : Prop where
   ltSuccSelfType : Schema.Spec F (ltSuccSelfType C)
   fuelLemmaType : Schema.Spec F (fuelLemmaType C)
 
-def check : EIO Failure (PLift (Spec F C)) := do
+def check : OptionT BaseIO (PLift (Spec F C)) := do
   let test := Schema.check F hints
   pure ⟨(← test (ltCongr C)).down, (← test (ltSuccSelfType C)).down,
     (← test (fuelLemmaType C)).down⟩
@@ -93,7 +93,7 @@ structure RecSpec : Prop where
   goCongr : Schema.Spec F (goCongr C R)
   stepCongr : Schema.Spec F (stepCongr C R)
 
-def checkRec : EIO Failure (PLift (RecSpec F C R)) := do
+def checkRec : OptionT BaseIO (PLift (RecSpec F C R)) := do
   let test := Schema.check F hints
   pure ⟨(← test (unfold C R)).down,
     (← test (onTrueType C R)).down, (← test (onFalseType C R)).down,
@@ -203,14 +203,14 @@ end
 
 def verify (hd : Decide.DecLe F C) (R : Rec) (sub : Op F Nat.sub)
     {f : Nat → Nat → Nat} (hc : R.Computes F C f) :
-    EIO Failure (PLift (Eval F C R f)) := do
+    OptionT BaseIO (PLift (Eval F C R f)) := do
   let ⟨hn⟩ ← natAt F C.Nat
   let ⟨hsub⟩ ← sub.at F (C.Nat, C.Nat, C.Nat)
   if hs : sub.pos = C.«Nat.sub» then
     let ⟨hf⟩ ← check F C hints
     let ⟨h⟩ ← checkRec F C hints R
     pure ⟨⟨hn, fun _ _ hF hE => h.eval hd hf hF hE hn (hs ▸ hsub) hc⟩⟩
-  else throw .internal
+  else failure
 
 end Fuel
 

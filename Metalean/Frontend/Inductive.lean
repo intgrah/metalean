@@ -29,14 +29,14 @@ def peelForalls : Export.Expr → List Export.Expr × Export.Expr
   | e => ([], e)
 
 def takeForallsRevWhnf (defs : Export.Definitions) (e : Export.Expr) (k : Nat) :
-    Except Failure (List Export.Expr × Export.Expr) :=
+    Option (List Export.Expr × Export.Expr) :=
   go [] e k
 where
   go (rev : List Export.Expr) (e : Export.Expr) :
-      Nat → Except Failure (List Export.Expr × Export.Expr)
+      Nat → Option (List Export.Expr × Export.Expr)
     | 0 => pure (rev, Export.whnf defs e)
     | k + 1 => do
-      let .forallE type body := Export.whnf defs e | throw (.reject .arity)
+      let .forallE type body := Export.whnf defs e | none
       go (type :: rev) body k
 
 partial def peelFieldForalls (defs : Export.Definitions) (e : Export.Expr) :
@@ -112,13 +112,13 @@ structure RawSort where
 
 def readCtor (defs : Export.Definitions) (sortIdx? : Name → Option (Fin nsorts))
     (lps : List Name) (np ni : Nat) (s : Fin nsorts) (ctor : Export.Constructor) :
-    Except Failure RawCtor := do
+    Option RawCtor := do
   let (_, rest) ← takeForallsRevWhnf defs ctor.type np
   let (fields, result) := peelForalls rest
-  let (.const name us, args) := spineOf result | throw (.reject .shape)
+  let (.const name us, args) := spineOf result | none
   unless sortIdx? name == some s && levelArgsOk lps us && paramArgsOk np fields.length args do
-    throw (.reject .shape)
-  unless args.length == np + ni do throw (.reject .arity)
+    none
+  unless args.length == np + ni do none
   pure ⟨ctor.name, fields, args.drop np⟩
 
 structure Binder where
@@ -158,7 +158,7 @@ def CtorShape.toSig (shape : CtorShape) : CtorSig :=
   ⟨shape.ords.size, shape.recs.size⟩
 
 def shapeCtor (sortIdx? : Name → Option (Fin nsorts)) (np : Nat)
-    (inputs : Array Input) (ctor : RawCtor) : Except Failure CtorShape := do
+    (inputs : Array Input) (ctor : RawCtor) : Option CtorShape := do
   let fields := ctor.fields.zipIdx.map fun (type, j) => Binder.mk j type
   let (recs, ords) := fields.partition fun f =>
     mentionsSort sortIdx? f.type || inputs.any fun i => occurs (np + f.leanPos - 1 - i.leanPos) f.type
@@ -221,14 +221,14 @@ def BlockShape.sortIdx? (B : BlockShape nsorts) (name : Name) : Option (Fin nsor
   (List.finRange nsorts).find? fun s => (B.sorts s).name == name
 
 partial def describe (defs : Export.Definitions) (table : Table) (B : BlockShape nsorts)
-    (depth : Nat) (e : Export.Expr) : Except Failure (FieldShape B.arity) := do
+    (depth : Nat) (e : Export.Expr) : Option (FieldShape B.arity) := do
   let affected := fun t => mentionsSort B.sortIdx? t ||
     B.inputs.any fun i => occurs (B.params.length + depth - 1 - i.leanPos) t
   if !affected e then return .const e
   let e := Export.whnf defs e
   if !affected e then return .const e
   if let .forallE t b := e then
-    if affected t then throw (.reject .positivity)
+    if affected t then none
     return .pi t (← describe defs table B (depth + 1) b)
   let (head, args) := spineOf e
   if let .bvar j := head then
@@ -237,26 +237,26 @@ partial def describe (defs : Export.Definitions) (table : Table) (B : BlockShape
   if let .const name ls := head then
     if let some s := B.sortIdx? name then
       unless levelArgsOk B.levelParams ls && paramArgsOk B.params.length depth args do
-        throw (.reject .positivity)
+        none
       let is := args.drop B.params.length
-      if is.any affected then throw (.reject .positivity)
+      if is.any affected then none
       return .leaf s is
     if let some (.ind pos s D) := table.get? name then
       let κ := D.sig
-      let ⟨hs⟩ ← guardProofOr (s < κ.nsorts) .internal
-      unless args.length == D.params.length + κ.nindices ⟨s, hs⟩ do throw (.reject .arity)
+      let ⟨hs⟩ ← guardProof (s < κ.nsorts)
+      unless args.length == D.params.length + κ.nindices ⟨s, hs⟩ do none
       let π ← D.order.perm (κ.nparams + κ.nnestables)
       let params ← (List.finRange κ.nparams).mapM fun p => do
-        let some arg := args[(π.symm (p.castAdd _)).val]? | throw .internal
-        if affected arg then throw (.reject .positivity)
+        let arg ← args[(π.symm (p.castAdd _)).val]?
+        if affected arg then none
         pure arg
       let inputs ← Fin.mapM fun i : Fin κ.nnestables => do
-        let some arg := args[(π.symm (i.natAdd _)).val]? | throw .internal
+        let arg ← args[(π.symm (i.natAdd _)).val]?
         describe defs table B (depth + κ.arity i) (applyBound arg (κ.arity i))
       let is := args.drop D.params.length
-      if is.any affected then throw (.reject .positivity)
+      if is.any affected then none
       return .nested pos κ ⟨s, hs⟩ ls params inputs is
-  throw (.reject .positivity)
+  none
 
 structure Declaration (nsorts : Nat) extends BlockShape nsorts where
   fields (s : Fin nsorts) (c : Fin (toBlockShape.arity.nctors s))
@@ -280,30 +280,25 @@ structure BlockResult (P : IndSig → Type) where
   pre : P ι
   bindings : List (Name × Binding)
 
-def blockFailure (types : List Export.InductiveType) : Failure → Failure
-  | .reject (.unknownName name) =>
-    if types.any (·.name == name) then .reject .positivity else .reject (.unknownName name)
-  | f => f
-
 def shapeBlock (table : Table) (types : List Export.InductiveType) (ctors : List Export.Constructor)
-    (defs : Export.Definitions := ∅) : Except Failure (Declaration types.length) := do
-  let ⟨hpos⟩ ← guardProofOr (0 < types.length) (.reject .shape)
+    (defs : Export.Definitions := ∅) : Option (Declaration types.length) := do
+  let ⟨hpos⟩ ← guardProof (0 < types.length)
   let first := types[0]
-  if types.any (·.isUnsafe) then throw (.decline .unsafe)
+  if types.any (·.isUnsafe) then none
   let lps := first.levelParams
-  if lps.eraseDups.length != lps.length then throw (.reject .duplicateLevelParam)
-  if ctors.length != (types.map (·.ctors.length)).sum then throw (.reject .shape)
+  if lps.eraseDups.length != lps.length then none
+  if ctors.length != (types.map (·.ctors.length)).sum then none
   let byName := Std.HashMap.ofList (ctors.map fun c => (c.name, c))
-  if byName.size != ctors.length then throw (.reject .duplicateName)
+  if byName.size != ctors.length then none
   let sortIdx? : Name → Option (Fin types.length) := fun nm => types.findFinIdx? (·.name == nm)
   let (rev, _) ← takeForallsRevWhnf defs first.type first.numParams
   let params := rev.reverse
   let raw ← Fin.mapM fun s : Fin types.length => do
     let ty := types[s.val]
     let (_, rest) ← takeForallsRevWhnf defs ty.type first.numParams
-    let (indices, .sort level) := peelFieldForalls defs rest | throw (.reject .shape)
+    let (indices, .sort level) := peelFieldForalls defs rest | none
     let ctors ← ty.ctors.mapM fun cname => do
-      let some c := byName.get? cname | throw (.reject .shape)
+      let c ← byName.get? cname
       readCtor defs sortIdx? lps params.length indices.length s c
     pure (RawSort.mk indices level ctors)
   let (ordinary, inputs) := (params.zipIdx.map fun (t, j) => Binder.mk j t).partitionMap fun p =>

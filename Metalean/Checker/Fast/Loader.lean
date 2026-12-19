@@ -8,6 +8,7 @@ module
 public import Metalean.Checker.Fast.Check
 public import Metalean.Checker.Fast.Acceleration.Verify
 public import Metalean.Checker.Driver
+public import Metalean.Data.Decidable
 
 @[expose] public section
 
@@ -17,7 +18,7 @@ open Lean (Name)
 open Frontend (Table Binding)
 open Driver (Declaration Declarations DriverM)
 
-abbrev Outcome (P : Prop) := Option (Except IO.Error (Except Failure (PLift P)))
+abbrev Outcome (P : Prop) := Option (Except IO.Error (HalfDecidable P))
 
 structure Pending where
   line : Nat
@@ -105,25 +106,28 @@ def FState.apply : (st : FState) → Change st.F → FState
         FEnv.denotes_push hex hwf (denotes hs) }
 
 def later {F : FEnv} {fe : FEntry} (ds : Declarations) (d : Declaration)
-    (check : EIO Failure (PLift (EntryWFSpec F fe))) : BaseIO (Justification F fe) := do
+    (check : OptionT BaseIO (PLift (EntryWFSpec F fe))) : BaseIO (Justification F fe) := do
   let task ← ds.pool.submit do
     let start ← IO.monoNanosNow
-    let r ← check.toBaseIO
+    let r ← check.run
     match ← (ds.log d start).toBaseIO with
-    | .ok () => pure (.ok r)
     | .error e => pure (.error e)
+    | .ok () =>
+      match r with
+      | some ⟨h⟩ => pure (.ok ⟨true, fun _ => h⟩)
+      | none => pure (.ok ⟨false, nofun⟩)
   pure (.later d.line task)
 
-def checkLevelParams (lps : List Name) : Except Failure Unit := do
+def checkLevelParams (lps : List Name) : Option Unit := do
   if lps.eraseDups.length != lps.length then
-    throw (.reject .duplicateLevelParam)
+    failure
 
-def FState.checkFresh (st : FState) (names : List Name) : Except Failure Unit := do
-  if names.eraseDups.length != names.length then throw (.reject .duplicateName)
-  if names.any st.table.contains then throw (.reject .duplicateName)
+def FState.checkFresh (st : FState) (names : List Name) : Option Unit := do
+  if names.eraseDups.length != names.length then failure
+  if names.any st.table.contains then failure
 
 def stepAxiom (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl) :
-    EIO Failure (Change st.F) := do
+    OptionT BaseIO (Change st.F) := do
   checkLevelParams c.levelParams
   let ⟨ft, ht⟩ ← translateClosed st.F st.table st.definitions c.levelParams st.hints st.accel c.type
   st.checkFresh [c.name]
@@ -131,7 +135,7 @@ def stepAxiom (st : FState) (ds : Declarations) (d : Declaration) (c : Export.Co
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.axiom ht, wf⟩)
 
 def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl)
-    (value : Export.Expr) (hints : Export.Hints) : EIO Failure (Change st.F) := do
+    (value : Export.Expr) (hints : Export.Hints) : OptionT BaseIO (Change st.F) := do
   checkLevelParams c.levelParams
   let (⟨ft, ht⟩, ⟨v, hv⟩) ←
     translateClosedPair st.F st.table st.definitions c.levelParams st.hints st.accel c.type value
@@ -141,7 +145,7 @@ def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : Export.Cons
     EntryWF.def ht hv, wf⟩)
 
 def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl)
-    (value : Export.Expr) (requireProp : Bool) : EIO Failure (Change st.F) := do
+    (value : Export.Expr) (requireProp : Bool) : OptionT BaseIO (Change st.F) := do
   checkLevelParams c.levelParams
   let (⟨ft, ht⟩, v) ←
     translateClosedPair st.F st.table st.definitions c.levelParams st.hints st.accel c.type value
@@ -150,47 +154,43 @@ def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : Export.C
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.opaque ht, wf⟩)
 
 def stepQuot (st : FState) (name : Name) :
-    Export.QuotKind → EIO Failure (Change st.F)
+    Export.QuotKind → OptionT BaseIO (Change st.F)
   | .type => do
-    let some (.ind eqPos 0 _) := st.table.get? `Eq | throw (.reject .eqShape)
+    let some (.ind eqPos 0 _) := st.table.get? `Eq | failure
     st.checkFresh [name]
     let ⟨⟨hex⟩, ⟨hwf⟩⟩ ← checkQuot st.F eqPos
     pure (.add ⟨[(name, .quot st.F.size .type)], none, _, .opaque, hex, .now hwf⟩)
   | kind => do
-    let some (.quot pos .type) := st.table.get? `Quot | throw (.reject .shape)
+    let some (.quot pos .type) := st.table.get? `Quot | failure
     st.checkFresh [name]
     pure (.bind name (.quot pos kind))
 
 def stepInductive (st : FState) (ds : Declarations) (d : Declaration)
     (types : List Export.InductiveType) (ctors : List Export.Constructor) :
-    EIO Failure (Change st.F) := do
-  let result ← tryCatch (analyzeBlock st.F st.table st.hints st.accel
-    types ctors st.definitions) (throw ∘ Frontend.blockFailure types)
+    OptionT BaseIO (Change st.F) := do
+  let result ← analyzeBlock st.F st.table st.hints st.accel types ctors st.definitions
   let bindings := result.bindings
   st.checkFresh (bindings.map (·.1))
   let ⟨I, hI⟩ ← result.pre.eval
   let wf ← later ds d (checkInductiveEntry st.F st.hints st.accel result.ι I).eval
   pure (.add ⟨bindings, none, _, .opaque, EntryWF.inductive (fI := I) hI, wf⟩)
 
-def change (st : FState) (ds : Declarations) (d : Declaration) : EIO Failure (Change st.F) :=
+def change (st : FState) (ds : Declarations) (d : Declaration) : OptionT BaseIO (Change st.F) :=
   match d.decl with
-  | .axiom c isUnsafe =>
-    if isUnsafe then throw (.decline .unsafe) else stepAxiom st ds d c
-  | .def c value safety hints =>
-    if safety != .safe then throw (.decline .unsafe)
-    else stepDef st ds d c value hints
+  | .axiom c false => stepAxiom st ds d c
+  | .def c value .safe hints => stepDef st ds d c value hints
   | .theorem c value => stepOpaque st ds d c value true
-  | .opaque c value isUnsafe =>
-    if isUnsafe then throw (.decline .unsafe) else stepOpaque st ds d c value false
+  | .opaque c value false => stepOpaque st ds d c value false
   | .quot name => do stepQuot st name (← Frontend.quotKind name)
   | .inductive types ctors => stepInductive st ds d types ctors
+  | .axiom .. | .def .. | .opaque .. => failure
 
 def Pending.result (p : Pending) : DriverM (PLift p.P) := do
   match ← IO.wait p.task with
   | none => throwThe IO.Error (.userError s!"line {p.line}: check abandoned")
   | some (.error e) => throwThe IO.Error e
-  | some (.ok (.error f)) => throw ⟨p.line, f⟩
-  | some (.ok (.ok h)) => pure h
+  | some (.ok r) =>
+    if h : r.decide then pure ⟨r.sound h⟩ else Driver.reject p.line
 
 def settle (pending : Std.Queue Pending) (wait : Bool) :
     DriverM {q : Std.Queue Pending //
@@ -216,19 +216,20 @@ def check (ds : Declarations) :
     DriverM {F : FEnv // ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E} := do
   let mut st := FState.initial
   for d in ds do
-    match ← (change st ds d).toBaseIO with
-    | .error f =>
+    let some c ← (change st ds d).run | do
       discard (settle st.pending true)
-      throw ⟨d.line, f⟩
-    | .ok c =>
-      let start ← IO.monoNanosNow
-      let logNow := c matches .bind ..
-      st := st.apply c
-      st := { st with accel := ← d.check (verifyAccel st.F st.hints st.table d.decl.name
-        (st.F.size - 1) st.accel) }
-      if logNow then ds.log d start
-      let ⟨pending, h, _⟩ ← settle st.pending false
-      st := { st with pending, denotes := st.denotes ∘ h }
+      d.failed (st.table.ind ``Nat).isSome (strPos st.table).isSome
+    let start ← IO.monoNanosNow
+    let logNow := c matches .bind ..
+    st := st.apply c
+    if let some accel ← (verifyOp st.F st.hints st.table st.accel
+        (st.F.size - 1) d.decl.name).run then
+      st := { st with accel }
+    else
+      IO.eprintln s!"warning: {d.decl.name}: is not verifiable"
+    if logNow then ds.log d start
+    let ⟨pending, h, _⟩ ← settle st.pending false
+    st := { st with pending, denotes := st.denotes ∘ h }
   let ⟨_, _, h⟩ ← settle st.pending true
   pure ⟨st.F, st.denotes (h rfl)⟩
 

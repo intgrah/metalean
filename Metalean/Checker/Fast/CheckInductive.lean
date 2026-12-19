@@ -61,7 +61,7 @@ def checkTeleEntries (G : FCtx) (Q : FLevel → Bool) (ts : FCtx) :
     CheckM F ℓ (PLift (TeleEntriesSpec F ℓ G Q ts)) :=
   Fin.sequenceM fun j : Fin ts.size => do
     let r ← inferSortedLevel F ℓ hints accel (G ++ ts.extract 0 j) ts[j]
-    let hQ ← guardProofOr (Q r.val = true) (Failure.reject .fieldLevel)
+    let hQ ← guardProof (Q r.val = true)
     pure ⟨r.val, r.property, hQ.down⟩
 
 def checkTele (G : FCtx) (P : Level ℓ → Prop) (Q : FLevel → Bool)
@@ -105,8 +105,8 @@ def checkOrdFields (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin 
     let fd := fctor.ordinary[f.cast hord.symm]
     let ht ← checkAgainst F ι.nlevels hints accel (fI.params ++ fctor.ordinaryTemplates f.val)
       fd.type (.sort fd.level)
-    let hOK ← guardProofOr (fI.level.alwaysZero = true ∨
-      FLevel.leAt ι.nlevels fd.level fI.level = true) (Failure.reject .fieldLevel)
+    let hOK ← guardProof (fI.level.alwaysZero = true ∨
+      FLevel.leAt ι.nlevels fd.level fI.level = true)
     pure (PLift.up (And.intro ht.down hOK.down))
   pure ⟨by
     suffices h : ∀ count, count ≤ (ι.ctors s c).nfields → OrdFieldsSpec F ι fI s c fctor count from
@@ -193,8 +193,8 @@ partial def checkRecField (ι : IndSig) (fI : FBlock ι) (G : FCtx) :
         (Defeq.params_wkN (Θ := .snoc .nil t') hpt) hbd
       exact ⟨_, .pi htd' hu hbd', .pi hty hbt⟩⟩
   | .leaf s is => do
-    let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .shape)
-    let ⟨hi⟩ ← guardProofOr (is.size = ι.nindices ⟨s, hs⟩) (.reject .arity)
+    let ⟨hs⟩ ← guardProof (s < ι.nsorts)
+    let ⟨hi⟩ ← guardProof (is.size = ι.nindices ⟨s, hs⟩)
     let ⟨hidx⟩ ← checkIdx F ι.nlevels hints accel G ι fI ⟨s, hs⟩
       (FLevel.params ι.nlevels) (FExpr.fvars 0 ι.nparams) is hi
     pure ⟨by
@@ -204,9 +204,9 @@ partial def checkRecField (ι : IndSig) (fI : FBlock ι) (G : FCtx) :
         have ⟨_, hid, hit⟩ := hidx (by simp) hS hI (hH.indices _) FLevel.denotes_params hpd hpt his
         exact ⟨_, .leaf hid, .leaf hit⟩⟩
   | .input i xs => do
-    let ⟨hi⟩ ← guardProofOr (i < ι.nnestables) (.reject .shape)
+    let ⟨hi⟩ ← guardProof (i < ι.nnestables)
     let k : Fin ι.nnestables := ⟨i, hi⟩
-    let ⟨hx⟩ ← guardProofOr (xs.size = ι.arity k) (.reject .arity)
+    let ⟨hx⟩ ← guardProof (xs.size = ι.arity k)
     let hxs ← Fin.sequenceM fun j : Fin (ι.arity k) =>
       checkAgainst F ι.nlevels hints accel G xs[j.cast hx.symm]
         (fI.inputs[k.cast fI.inputsSize.symm][j.cast (fI.inputSize k).symm].instFVars
@@ -232,16 +232,16 @@ partial def checkRecField (ι : IndSig) (fI : FBlock ι) (G : FCtx) :
           hxs
         exact ⟨_, .input hargs, .input ht⟩⟩
   | .nested pos s ls ps as is => do
-    let ⟨.inductive κ J, hJ⟩ ← requireSome (.reject .shape) F[pos]? | throw (.reject .shape)
-    let ⟨hs⟩ ← guardProofOr (s < κ.nsorts) (.reject .shape)
-    let ⟨ha⟩ ← guardProofOr (as.size = κ.nnestables) (.reject .arity)
-    let ⟨hi⟩ ← guardProofOr (is.size = κ.nindices ⟨s, hs⟩) (.reject .arity)
+    let ⟨.inductive κ J, hJ⟩ ← Option.attach F[pos]? | failure
+    let ⟨hs⟩ ← guardProof (s < κ.nsorts)
+    let ⟨ha⟩ ← guardProof (as.size = κ.nnestables)
+    let ⟨hi⟩ ← guardProof (is.size = κ.nindices ⟨s, hs⟩)
     let ⟨hp⟩ ← checkParams F ι.nlevels hints accel G κ J ls ps
     let hargs ← Fin.sequenceM fun i : Fin κ.nnestables => do
       let fd := as[i.cast ha.symm]
       let Δ := FCtx.instTele J.inputs[i.cast J.inputsSize.symm] ls ps G.size
       let h ← checkRecField ι fI (G ++ Δ) fd
-      let ⟨l, hl⟩ ← requireSome (.reject .shape) (fd.level F fI (FLevel.params ι.nlevels))
+      let ⟨l, hl⟩ ← Option.attach (fd.level F fI (FLevel.params ι.nlevels))
       let he ← isDefEqLevel ι.nlevels l J.inputLevels[i.cast J.inputLevelsSize.symm]{ls}
       pure ⟨show RecFieldSpec F ι fI (G ++ Δ) fd ∧
         ∃ l, fd.level F fI (FLevel.params ι.nlevels) = some l ∧
@@ -301,9 +301,9 @@ def checkCtorDecl (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (�
   let hrec ← Fin.sequenceM fun j : Fin (ι.ctors s c).nrecFields => do
     let fd := fctor.recursive[j.cast shape.recursive.symm]
     let h ← checkRecField F hints accel ι fI (fctor.ordinaryContext ι fI s c) fd
-    let ⟨l, hl⟩ ← requireSome (.reject .shape) (fd.level F fI (FLevel.params ι.nlevels))
-    let hOK ← guardProofOr (fI.level.alwaysZero = true ∨
-      FLevel.leAt ι.nlevels l fI.level = true) (Failure.reject .fieldLevel)
+    let ⟨l, hl⟩ ← Option.attach (fd.level F fI (FLevel.params ι.nlevels))
+    let hOK ← guardProof (fI.level.alwaysZero = true ∨
+      FLevel.leAt ι.nlevels l fI.level = true)
     pure ⟨show RecFieldSpec F ι fI (fctor.ordinaryContext ι fI s c) fd ∧
       ∃ l, fd.level F fI (FLevel.params ι.nlevels) = some l ∧
         (fI.level.alwaysZero = true ∨ FLevel.leAt ι.nlevels l fI.level = true) from

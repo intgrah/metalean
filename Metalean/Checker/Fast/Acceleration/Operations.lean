@@ -71,7 +71,7 @@ def layoutDecEq {α : Type} : (s : Signature α) → DecidableEq s.Layout
     inferInstanceAs (DecidableEq (Nat × s.Layout))
 
 def Guard {α : Type} : Signature α → Type
-  | .result _ => Except Failure Unit
+  | .result _ => Option Unit
   | .arg (α := δ) _ s => δ → s.Guard
 
 def unrestricted {α : Type} : (s : Signature α) → s.Guard
@@ -96,7 +96,7 @@ inductive Valid (F : FEnv) : {α : Type} → (s : Signature α) → s.Layout →
     Valid F (.arg c s) (p, ps)
 
 def run {α : Type} : (s : Signature α) → s.Layout → s.Guard → (Unit → α) →
-    List FExpr → Except Failure (Option FExpr)
+    List FExpr → Option (Option FExpr)
   | .result c => fun p check f args => do
     if !args.isEmpty then return none
     check
@@ -123,10 +123,10 @@ structure Op [s : Represented α] (f : α) where
 
 structure Accelerator where
   inputs : List LiteralInput
-  run (args : List FExpr) : Except Failure (Option FExpr)
+  run (args : List FExpr) : Option (Option FExpr)
 
 def Accelerator.Sound (pos : Nat) (op : Accelerator) : Prop :=
-  ∀ args r, op.run args = .ok (some r) →
+  ∀ args r, op.run args = some (some r) →
     ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → EnvWF E →
     ∃ t, FEq E (.appList (.const pos #[]) args) r t
 
@@ -138,27 +138,27 @@ variable {F} {ℓ : Nat}
 
 theorem Signature.run_sound {E : Env ζ} {s : Signature α} {ps : s.Layout} {e : FExpr}
     {f : Unit → α} {check : s.Guard} {args : List FExpr} {r : FExpr}
-    (h : s.Simulates E ps e (f ())) (hr : s.run ps check f args = .ok (some r)) :
+    (h : s.Simulates E ps e (f ())) (hr : s.run ps check f args = some (some r)) :
     ∃ t, FEq E (.appList e args) r t := by
   induction s generalizing e args with
   | result c =>
     cases args with
     | nil =>
       cases check with
-      | error err => contradiction
-      | «ok» u =>
-        obtain rfl : c.encode ps (f ()) = r := Option.some.inj (Except.ok.inj hr)
+      | none => contradiction
+      | some u =>
+        obtain rfl : c.encode ps (f ()) = r := Option.some.inj (Option.some.inj hr)
         exact ⟨_, h⟩
-    | cons => cases (show (none : Option FExpr) = some r from Except.ok.inj hr)
+    | cons => cases (show (none : Option FExpr) = some r from Option.some.inj hr)
   | arg c s ih =>
     cases args with
-    | nil => cases (show (none : Option FExpr) = some r from Except.ok.inj hr)
+    | nil => cases (show (none : Option FExpr) = some r from Option.some.inj hr)
     | cons a args =>
       simp only [Signature.run] at hr
       cases ha : c.decode ps.1 a with
       | none =>
         rw [ha] at hr
-        cases (show (none : Option FExpr) = some r from Except.ok.inj hr)
+        cases (show (none : Option FExpr) = some r from Option.some.inj hr)
       | some v =>
         rw [ha] at hr
         have ⟨x, hx⟩ := v
@@ -182,7 +182,7 @@ def Accel.register [s : Represented α] {f : α} (accel : Accel F) (op : Op F f)
     · exact accel.sound _ _ he
 
 theorem Accelerator.Sound.reduce {pos : Nat} {op : Accelerator} {G : FCtx} {args : List FExpr}
-    {r : FExpr} (h : op.Sound F pos) (hr : op.run args = .ok (some r)) :
+    {r : FExpr} (h : op.Sound F pos) (hr : op.run args = some (some r)) :
     RedSpec F ℓ G (.appList (.const pos #[]) args) r := by
   intro ζ E n Γ e t hS hd he
   have ⟨_, eq⟩ := h args r hr hS.env hS.wf

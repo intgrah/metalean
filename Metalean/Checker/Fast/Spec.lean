@@ -12,7 +12,6 @@ public import Metalean.Typing.Inversion
 public import Metalean.Control.Fin
 public import Metalean.Control.Guard
 public import Metalean.Export.Basic
-public import Metalean.Failure
 public import Metalean.Injectivity.Inversion
 public import Metalean.SubjectReduction
 public import Metalean.Typing.Context
@@ -24,6 +23,9 @@ import Metalean.Typing.Structure
 @[expose] public section
 
 namespace Metalean.Checker.Fast
+
+scoped instance : MonadLift Option (OptionT BaseIO) where
+  monadLift x := OptionT.mk (pure x)
 
 section
 
@@ -143,12 +145,12 @@ structure Caches where
   push : Std.DHashMap (FCtx × FExpr)
     (fun ⟨G, t⟩ => {G' : FCtx // G' = G.push t}) := ∅
 
-abbrev CheckM := StateRefT (Caches F ℓ) (EIO Failure)
+abbrev CheckM := StateRefT (Caches F ℓ) (OptionT BaseIO)
 
-def CheckM.eval {α : Type} (x : CheckM F ℓ α) : EIO Failure α :=
+def CheckM.eval {α : Type} (x : CheckM F ℓ α) : OptionT BaseIO α :=
   x.run' {}
 
-instance {α : Type} : Inhabited (CheckM F ℓ α) := ⟨throw .internal⟩
+instance {α : Type} : Inhabited (CheckM F ℓ α) := ⟨failure⟩
 
 variable {F ℓ}
 

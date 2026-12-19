@@ -27,13 +27,13 @@ def State.initial : State where
   env := .nil
   wf := .nil
 
-def checkLevelParams (lps : List Name) : Except Failure Unit := do
+def checkLevelParams (lps : List Name) : Option Unit := do
   if lps.eraseDups.length != lps.length then
-    throw (.reject .duplicateLevelParam)
+    none
 
-def bind (st : State) (name : Name) (b : Binding) : Except Failure Table := do
+def bind (st : State) (name : Name) (b : Binding) : Option Table := do
   if st.table.contains name then
-    throw (.reject .duplicateName)
+    none
   else
     pure (st.table.insert name b)
 
@@ -46,67 +46,66 @@ def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
   definitions := st.definitions
 
 def translateClosed (st : State) (lps : List Name) (e : Export.Expr) :
-    Except Failure (Expr st.ζ lps.length 0) :=
+    Option (Expr st.ζ lps.length 0) :=
   translate st.env st.table st.definitions lps (project st.env st.table) .nil Scope.empty e
 
 def stepConst (st : State) (c : Export.ConstantDecl) {kind : ConstKind}
     (check : (t : Expr st.ζ c.levelParams.length 0) → (u : Level c.levelParams.length) →
       st.env[.nil] ⊢ t : .sort u →
-      Except Failure {entry : Entry st.ζ (.const kind c.levelParams.length) // EntryWF st.env entry}) :
-    Except Failure State := do
+      Option {entry : Entry st.ζ (.const kind c.levelParams.length) // EntryWF st.env entry}) :
+    Option State := do
   checkLevelParams c.levelParams
   let t ← translateClosed st c.levelParams c.type
   let table ← bind st c.name (.const st.ζ.length)
-  let .isTrue u ht := checkIsType st.wf .nil t | throw (.reject .notSort)
+  let .isTrue u ht := checkIsType st.wf .nil t | none
   let ⟨entry, hwf⟩ ← check t u ht
   pure (extend { st with table } entry hwf)
 
 def stepOpaque (st : State) (c : Export.ConstantDecl) (value : Export.Expr)
-    (requireProp : Bool) : Except Failure State :=
+    (requireProp : Bool) : Option State :=
   stepConst st c fun t u ht => do
     let e ← translateClosed st c.levelParams value
-    if requireProp ∧ u ≠ .zero then throw (.reject .nonPropTheorem)
-    let .isTrue he := checkAgainst st.wf .nil e t ⟨u, ht⟩ | throw (.reject .illTyped)
+    if requireProp ∧ u ≠ .zero then none
+    let .isTrue he := checkAgainst st.wf .nil e t ⟨u, ht⟩ | none
     pure ⟨.opaque t, .opaque he ⟨u, ht⟩⟩
 
-def stepQuot (st : State) (name : Name) : Export.QuotKind → Except Failure State
+def stepQuot (st : State) (name : Name) : Export.QuotKind → Option State
   | .type => do
-    let some (.ind pos 0 _) := st.table.get? `Eq | throw (.reject .eqShape)
-    let some ⟨.inductive ι, η⟩ := st.ζ.lookup pos | throw (.reject .eqShape)
+    let some (.ind pos 0 _) := st.table.get? `Eq | none
+    let some ⟨.inductive ι, η⟩ := st.ζ.lookup pos | none
     if hsig : ι = Eq.sig then
       let eqHead : Head st.ζ (.inductive Eq.sig) := hsig ▸ η
-      let ⟨hblock⟩ ← guardProofOr ((st.env.get eqHead).block = Eq.block) (.reject .eqShape)
+      let ⟨hblock⟩ ← guardProof ((st.env.get eqHead).block = Eq.block)
       let table ← bind st name (.quot st.ζ.length .type)
       pure (extend { st with table } (.quot eqHead) (.quot hblock))
-    else throw (.reject .eqShape)
+    else none
   | kind => do
-    let some (.quot pos .type) := st.table.get? `Quot | throw (.reject .shape)
+    let some (.quot pos .type) := st.table.get? `Quot | none
     let table ← bind st name (.quot pos kind)
     pure { st with table }
 
 def stepInductive (st : State) (types : List Export.InductiveType)
-    (ctors : List Export.Constructor) : Except Failure State := do
-  let result ← tryCatch (analyzeBlock st.env st.table (project st.env st.table)
-    types ctors st.definitions) (throw ∘ blockFailure types)
+    (ctors : List Export.Constructor) : Option State := do
+  let result ← analyzeBlock st.env st.table (project st.env st.table) types ctors st.definitions
   let mut table := st.table
   for (name, binding) in result.bindings do
-    if table.contains name then throw (.reject .duplicateName)
+    if table.contains name then none
     table := table.insert name binding
-  let .isTrue levels hwf := checkPreInductive st.wf result.pre | throw (.reject .invalidInductive)
+  let .isTrue levels hwf := checkPreInductive st.wf result.pre | none
   pure (extend { st with table } (.inductive (result.pre.withLevels levels)) hwf)
 
-def step (st : State) : Export.Decl → Except Failure State
+def step (st : State) : Export.Decl → Option State
   | .axiom c false => stepConst st c fun t u ht => pure ⟨.axiom t, .axiom ⟨u, ht⟩⟩
   | .def c value .safe _ => do
     let next ← stepConst st c fun t u ht => do
       let e ← translateClosed st c.levelParams value
-      let .isTrue he := checkAgainst st.wf .nil e t ⟨u, ht⟩ | throw (.reject .illTyped)
+      let .isTrue he := checkAgainst st.wf .nil e t ⟨u, ht⟩ | none
       pure ⟨.def t e, .def ⟨u, ht⟩ he⟩
     pure { next with definitions := st.definitions.insert c.name (c.levelParams, value) }
   | .theorem c value => stepOpaque st c value true
   | .opaque c value false => stepOpaque st c value false
   | .quot name => do stepQuot st name (← quotKind name)
   | .inductive types ctors => stepInductive st types ctors
-  | .axiom .. | .def .. | .opaque .. => throw (.decline .unsafe)
+  | .axiom .. | .def .. | .opaque .. => none
 
 end Metalean.Frontend.Slow

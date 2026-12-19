@@ -153,7 +153,7 @@ def CtxSpec (Δ : FCtx) : Prop :=
 
 variable (hints : PArray Export.Hints)
 
-def checkCtx (Δ : FCtx) : EIO Failure (PLift (CtxSpec F Δ)) :=
+def checkCtx (Δ : FCtx) : OptionT BaseIO (PLift (CtxSpec F Δ)) :=
   if h : Δ.size = 0 then
     pure ⟨fun _ _ hF hE => ⟨0, .nil, by
       rw [Array.eq_empty_of_size_eq_zero h]
@@ -209,9 +209,9 @@ structure Schema.TermSpec (n : Nat) (e : FExpr) : Prop where
   levelFree : e.data.hasLevelParam = false
   wf : WFSpec F 0 n 0 e
 
-def Schema.checkTerm (n : Nat) (e : FExpr) : Except Failure (PLift (TermSpec F n e)) := do
-  let ⟨hn⟩ ← guardProofOr e.NoProj Failure.internal
-  let ⟨hl⟩ ← guardProofOr (e.data.hasLevelParam = false) Failure.internal
+def Schema.checkTerm (n : Nat) (e : FExpr) : Option (PLift (TermSpec F n e)) := do
+  let ⟨hn⟩ ← guardProof e.NoProj
+  let ⟨hl⟩ ← guardProof (e.data.hasLevelParam = false)
   let ⟨hw⟩ ← FExpr.wf F 0 n 0 e
   pure ⟨hn, hl, hw⟩
 
@@ -224,10 +224,10 @@ structure Schema.Spec (s : Schema) : Prop where
   rhs : Schema.TermSpec F s.ctx.size s.rhs
   defeq : DefEqAtSpec F 0 s.ctx s.ty s.lhs s.rhs
 
-def Schema.check (s : Schema) : EIO Failure (PLift (s.Spec F)) := do
+def Schema.check (s : Schema) : OptionT BaseIO (PLift (s.Spec F)) := do
   let ⟨hctx⟩ ← checkCtx F hints s.ctx
-  let ⟨hn⟩ ← guardProofOr (∀ t ∈ s.ctx, t.NoProj) Failure.internal
-  let ⟨hf⟩ ← guardProofOr (∀ t ∈ s.ctx, t.data.hasLevelParam = false) Failure.internal
+  let ⟨hn⟩ ← guardProof (∀ t ∈ s.ctx, t.NoProj)
+  let ⟨hf⟩ ← guardProof (∀ t ∈ s.ctx, t.data.hasLevelParam = false)
   let ⟨ht⟩ ← Schema.checkTerm F s.ctx.size s.ty
   let ⟨hl⟩ ← Schema.checkTerm F s.ctx.size s.lhs
   let ⟨hr⟩ ← Schema.checkTerm F s.ctx.size s.rhs

@@ -30,7 +30,7 @@ variable (F : FEnv) (hints : PArray Export.Hints)
 
 set_option linter.auxLemma false in
 def evaluateEqNat (D : Decide.EqNatConsts) (t : Table) (beq : Op F Nat.beq) (b : Nat) :
-    EIO Failure (PLift (∀ x y, Evaluates F D
+    OptionT BaseIO (PLift (∀ x y, Evaluates F D
       (FExpr.Eq D (nat D.Nat) (.natLit D.Nat x) (.natLit D.Nat y))
       (FExpr.instDecidableEqNat D (.natLit D.Nat x) (.natLit D.Nat y)) (Nat.beq x y))) := do
   let C : Decide.BoolConsts := ⟨D.toConsts, b⟩
@@ -48,7 +48,7 @@ def evaluateEqNat (D : Decide.EqNatConsts) (t : Table) (beq : Op F Nat.beq) (b :
   Decision.verify F hints R beq.pos hop
 
 def verifyDecEqNat (D : Decide.EqNatConsts) (t : Table) (beq : Op F Nat.beq) :
-    EIO Failure (PLift (DecEqNat F D)) := do
+    OptionT BaseIO (PLift (DecEqNat F D)) := do
   let ⟨he⟩ ← evaluateEqNat F hints D t beq beq.layout.2.2
   let ⟨hd⟩ ← Dite.check F hints D
   pure ⟨fun a b => (he a b).reduces hd⟩

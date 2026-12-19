@@ -19,7 +19,7 @@ open Lean (Name)
 
 variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 
-def inferType {n : Nat} (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Except Failure (Expr ζ ℓ n)
+def inferType {n : Nat} (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Option (Expr ζ ℓ n)
   | .var v => pure (Γ.get v)
   | .sort l => pure (.sort (.succ l))
   | .const η ls => pure (E.get η).constType{ls}.wkClosed
@@ -33,14 +33,14 @@ def inferType {n : Nat} (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Except Failure
   | .quotInd _ _ _ _ β _ e => pure (.app β e)
   | .app f a => do
     let t ← inferType Γ f
-    let some ⟨.forallE _ b, _⟩ := whnfCore E t | throw (.decline .unchecked)
+    let some ⟨.forallE _ b, _⟩ := whnfCore E t | none
     pure (b.inst a)
   | .lam t b => do pure (.forallE t (← inferType (Γ.snoc t) b))
   | .forallE t b => do
     let tt ← inferType Γ t
-    let some ⟨.sort u, _⟩ := whnfCore E tt | throw (.decline .unchecked)
+    let some ⟨.sort u, _⟩ := whnfCore E tt | none
     let tb ← inferType (Γ.snoc t) b
-    let some ⟨.sort v, _⟩ := whnfCore E tb | throw (.decline .unchecked)
+    let some ⟨.sort v, _⟩ := whnfCore E tb | none
     pure (.sort (.imax u v))
   | .letE _ v b => inferType Γ (b.inst v)
 termination_by e => e.zetaHeight (fun _ => 0)
@@ -92,15 +92,15 @@ def projectField {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
 termination_by f.val
 
 def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx : Nat)
-    (e : Expr ζ ℓ n) : Except Failure (Expr ζ ℓ n) := do
+    (e : Expr ζ ℓ n) : Option (Expr ζ ℓ n) := do
   let t ← inferType E Γ e
-  let some ⟨.ind (ι := ι) η s ls ps as _, _⟩ := whnfCore E t | throw (.reject .shape)
-  let some (.ind pos sort _) := table.get? name | throw (.reject (.unknownName name))
-  unless η.position = pos ∧ s.val = sort do throw (.reject .shape)
-  let ⟨hc⟩ ← guardProofOr (ι.nctors s = 1) (.reject .shape)
+  let some ⟨.ind (ι := ι) η s ls ps as _, _⟩ := whnfCore E t | none
+  let some (.ind pos sort _) := table.get? name | none
+  unless η.position = pos ∧ s.val = sort do none
+  let ⟨hc⟩ ← guardProof (ι.nctors s = 1)
   let c : Fin (ι.nctors s) := ⟨0, by omega⟩
   let a : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
-  unless (E.get η).block.LargeElim E do throw (.reject .shape)
+  unless (E.get η).block.LargeElim E do none
   let (⟨h⟩, f) ← table.projection (ι := ι) name s c idx
   if hs : (E.get η).block.IsStructure E s c then
     return Fin.addCases (fun i => hs.projTerm a i e) (fun j => hs.projRecursive a j e) f

@@ -7,7 +7,6 @@ module
 
 public import Metalean.Control.Fin
 public import Metalean.Control.Guard
-public import Metalean.Failure
 public import Metalean.Syntax.Sig
 
 @[expose] public section
@@ -22,9 +21,9 @@ structure FieldOrder where
   right : ∀ i : Fin size, toMeta[toLean[i]] = i
 deriving DecidableEq, Repr
 
-def FieldOrder.ofPositions (xs : Array Nat) : Except Failure FieldOrder := do
+def FieldOrder.ofPositions (xs : Array Nat) : Option FieldOrder := do
   let toLean : Vector (Fin xs.size) xs.size ← Vector.ofFnM fun i : Fin xs.size =>
-    if h : xs[i] < xs.size then pure ⟨xs[i], h⟩ else throw Failure.internal
+    if h : xs[i] < xs.size then pure ⟨xs[i], h⟩ else none
   let mut toMeta := Vector.ofFn (id : Fin xs.size → Fin xs.size)
   for h : i in [:xs.size] do
     have hi := h.upper
@@ -32,10 +31,10 @@ def FieldOrder.ofPositions (xs : Array Nat) : Except Failure FieldOrder := do
   if h : (∀ i : Fin xs.size, toLean[toMeta[i]] = i) ∧
       (∀ i : Fin xs.size, toMeta[toLean[i]] = i) then
     pure ⟨xs.size, toMeta, toLean, h.1, h.2⟩
-  else throw .internal
+  else none
 
-def FieldOrder.perm (order : FieldOrder) (n : Nat) : Except Failure (Equiv.Perm (Fin n)) := do
-  let ⟨h⟩ ← guardProofOr (order.size = n) Failure.internal
+def FieldOrder.perm (order : FieldOrder) (n : Nat) : Option (Equiv.Perm (Fin n)) := do
+  let ⟨h⟩ ← guardProof (order.size = n)
   pure (h ▸ (⟨fun i => order.toMeta[i], fun i => order.toLean[i], order.left, order.right⟩ :
     Equiv.Perm (Fin order.size)))
 

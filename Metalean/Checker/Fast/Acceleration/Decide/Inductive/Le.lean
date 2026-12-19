@@ -28,7 +28,7 @@ def decideBool (C : Decide.EqBoolConsts) (P β yes no : FExpr) : FExpr :=
 variable (F : FEnv) (hints : PArray Export.Hints)
 
 def verifyDecLe (D : Decide.LeConsts) (t : Table) (ble : Op F Nat.ble) :
-    EIO Failure (PLift (DecLe F D)) := do
+    OptionT BaseIO (PLift (DecLe F D)) := do
   let C : Decide.EqBoolConsts := ⟨⟨D.toConsts, ble.layout.2.2⟩, ← t.const ``instDecidableEqBool⟩
   let q ← decidableProof F hints
     (FExpr.instDecidableEqBool C (boolLit C.Bool false) (boolLit C.Bool true))

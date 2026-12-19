@@ -9,7 +9,6 @@ public import Metalean.Control.Fin
 public import Metalean.Control.Guard
 public import Metalean.Checker.Fast.CheckLevel
 public import Metalean.Checker.Fast.Inductive
-public import Metalean.Failure
 import Metalean.Meta.IfRfl
 
 @[expose] public section
@@ -132,14 +131,14 @@ theorem FChoices.Denotes.wf {ζ : Sigs} {ℓ n : Nat} {u : Level ℓ}
 mutual
 
 partial def FChoices.wf (m k : Nat) (ι : IndSig) (q : FChoices) :
-    Except Failure (PLift (q.WF m k ι)) := do
-  let ⟨hm⟩ ← guardProofOr (q.motiveStart + ι.nsorts ≤ m) (.reject .arity)
-  let ⟨hc⟩ ← guardProofOr (q.minorStart + Fin.sum ι.nctors ≤ k) (.reject .arity)
-  let ⟨hqs⟩ ← guardProofOr (q.fields.size = Fin.sum ι.nctors) (.reject .arity)
+    Option (PLift (q.WF m k ι)) := do
+  let ⟨hm⟩ ← guardProof (q.motiveStart + ι.nsorts ≤ m)
+  let ⟨hc⟩ ← guardProof (q.minorStart + Fin.sum ι.nctors ≤ k)
+  let ⟨hqs⟩ ← guardProof (q.fields.size = Fin.sum ι.nctors)
   let hf ← Fin.sequenceM fun s : Fin ι.nsorts =>
     Fin.sequenceM fun c : Fin (ι.nctors s) => do
       let row := q.fields[(minorIndex ι s c).cast hqs.symm]
-      let ⟨hr⟩ ← guardProofOr (row.size = (ι.ctors s c).nrecFields) (.reject .arity)
+      let ⟨hr⟩ ← guardProof (row.size = (ι.ctors s c).nrecFields)
       let hq ← Fin.sequenceM fun j : Fin (ι.ctors s c).nrecFields =>
         FChoice.wf m k (ι.fields s c j) row[j.cast hr.symm]
       return ⟨show ∃ qs : Fin (ι.ctors s c).nrecFields → FChoice, row = Array.ofFn qs ∧
@@ -163,7 +162,7 @@ partial def FChoices.wf (m k : Nat) (ι : IndSig) (q : FChoices) :
       (congrArg some (hrows s c).1)⟩
 
 partial def FChoice.wf (m k : Nat) {α : IndArity} :
-    (d : FieldSig α) → (q : FChoice) → Except Failure (PLift (q.WF m k d))
+    (d : FieldSig α) → (q : FChoice) → Option (PLift (q.WF m k d))
   | _, .skip => pure ⟨fun _ _ _ _ _ => ⟨_, .skip⟩⟩
   | .pi b, .pi q => do
     let ⟨h⟩ ← q.wf m k b
@@ -174,7 +173,7 @@ partial def FChoice.wf (m k : Nat) {α : IndArity} :
   | .input i, .input => pure ⟨fun _ _ _ _ _ => ⟨_, .input⟩⟩
   | .nested κ fields t args, .nested a b qs es => do
     let ⟨h⟩ ← FChoices.wf m k ⟨κ, fields⟩ ⟨a, b, qs⟩
-    let ⟨hs⟩ ← guardProofOr (es.size = κ.nnestables) (.reject .arity)
+    let ⟨hs⟩ ← guardProof (es.size = κ.nnestables)
     let he ← Fin.sequenceM fun i : Fin κ.nnestables => es[i.cast hs.symm].wf m k (args i)
     pure ⟨by
       intro ζ ℓ n u ms cs hm hc
@@ -184,7 +183,7 @@ partial def FChoice.wf (m k : Nat) {α : IndArity} :
       have hes : es = Array.ofFn (fun i : Fin κ.nnestables => es[i.cast hs.symm]) :=
         Array.ext (by simp [hs]) (by intro i h₁ h₂; simp)
       exact ⟨.nested ⟨u, ms', cs', qs'⟩ es', hes.symm ▸ .nested hq hes'⟩⟩
-  | _, _ => throw (.reject .shape)
+  | _, _ => none
 
 end
 
@@ -406,7 +405,7 @@ abbrev WFCache (ℓ : Nat) :=
   Std.DHashMap (Nat × Nat × FExpr)
     (fun ⟨n, k, fe⟩ => PLift (WFSpec F ℓ n k fe))
 
-abbrev WFM (ℓ : Nat) := StateT (WFCache F ℓ) (Except Failure)
+abbrev WFM (ℓ : Nat) := StateT (WFCache F ℓ) Option
 
 mutual
 
@@ -425,101 +424,101 @@ partial def FExpr.wfArrM (ℓ n k : Nat) (es : FCtx) : WFM F ℓ (PLift (ArrWF F
 
 partial def FExpr.wfScopesM (ℓ n k : Nat) {m : Nat} (arity : Fin m → Nat)
     (es : Array (Nat × FExpr)) : WFM F ℓ (PLift (ScopesWF F ℓ n k arity es)) := do
-  let ⟨h⟩ ← guardProofOr (es.size = m) (.reject .arity)
-  let hc ← guardProofOr (∀ i : Fin m, es[i.cast h.symm].1 = arity i) (.reject .arity)
+  let ⟨h⟩ ← guardProof (es.size = m)
+  let hc ← guardProof (∀ i : Fin m, es[i.cast h.symm].1 = arity i)
   let he ← Fin.sequenceM fun i : Fin m => wfM ℓ (n + arity i) (k + arity i) es[i.cast h.symm].2
   pure ⟨⟨h, hc.down, he.down⟩⟩
 
 partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WFSpec F ℓ n k fe))
   | .bvar j => do
-    let ⟨hj⟩ ← guardProofOr (j < k) (.reject .unboundVariable)
-    let ⟨hn⟩ ← guardProofOr (j < n) (.reject .unboundVariable)
+    let ⟨hj⟩ ← guardProof (j < k)
+    let ⟨hn⟩ ← guardProof (j < n)
     pure ⟨WFSpec.bvar hj hn⟩
   | .fvar i => do
-    let ⟨hi⟩ ← guardProofOr (i + k < n) (.reject .unboundVariable)
+    let ⟨hi⟩ ← guardProof (i + k < n)
     pure ⟨WFSpec.fvar hi⟩
   | .sort l => do pure ⟨WFSpec.sort ⟨_, (← checkLevel ℓ l).property⟩⟩
   | .const pos ls =>
     match hfe : F[pos]? with
     | some (.axiom nlevels _) | some (.opaque nlevels _) | some (.def nlevels _ _) => do
-      let ⟨hls⟩ ← guardProofOr (ls.size = nlevels) (.reject .arity)
+      let ⟨hls⟩ ← guardProof (ls.size = nlevels)
       let ⟨hls'⟩ ← checkLevels ℓ ls
       pure ⟨WFSpec.const hfe rfl hls hls'⟩
-    | _ => throw .internal
+    | _ => failure
   | .ind pos s ls ps as is =>
     match hpos : F[pos]? with
     | some (.inductive ι _) => do
-      let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .arity)
-      let ⟨hls⟩ ← guardProofOr (ls.size = ι.nlevels) (.reject .arity)
-      let ⟨hps⟩ ← guardProofOr (ps.size = ι.nparams) (.reject .arity)
-      let ⟨his⟩ ← guardProofOr (is.size = ι.nindices ⟨s, hs⟩) (.reject .arity)
+      let ⟨hs⟩ ← guardProof (s < ι.nsorts)
+      let ⟨hls⟩ ← guardProof (ls.size = ι.nlevels)
+      let ⟨hps⟩ ← guardProof (ps.size = ι.nparams)
+      let ⟨his⟩ ← guardProof (is.size = ι.nindices ⟨s, hs⟩)
       pure ⟨WFSpec.ind hpos hs hls hps his (← checkLevels ℓ ls).down
         (← wfArrM ℓ n k ps).down (← wfScopesM ℓ n k ι.arity as).down (← wfArrM ℓ n k is).down⟩
-    | _ => throw .internal
+    | _ => failure
   | .ctor pos s c ls ps as fds recFds =>
     match hpos : F[pos]? with
     | some (.inductive ι _) => do
-      let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .arity)
-      let ⟨hc⟩ ← guardProofOr (c < ι.nctors ⟨s, hs⟩) (.reject .arity)
+      let ⟨hs⟩ ← guardProof (s < ι.nsorts)
+      let ⟨hc⟩ ← guardProof (c < ι.nctors ⟨s, hs⟩)
       let χ := ι.ctors ⟨s, hs⟩ ⟨c, hc⟩
-      let ⟨hls⟩ ← guardProofOr (ls.size = ι.nlevels) (.reject .arity)
-      let ⟨hps⟩ ← guardProofOr (ps.size = ι.nparams) (.reject .arity)
-      let ⟨hf⟩ ← guardProofOr (fds.size = χ.nfields) (.reject .arity)
-      let ⟨hr⟩ ← guardProofOr (recFds.size = χ.nrecFields) (.reject .arity)
+      let ⟨hls⟩ ← guardProof (ls.size = ι.nlevels)
+      let ⟨hps⟩ ← guardProof (ps.size = ι.nparams)
+      let ⟨hf⟩ ← guardProof (fds.size = χ.nfields)
+      let ⟨hr⟩ ← guardProof (recFds.size = χ.nrecFields)
       pure ⟨WFSpec.ctor hpos hs hc hls hps hf hr (← checkLevels ℓ ls).down
         (← wfArrM ℓ n k ps).down (← wfScopesM ℓ n k ι.arity as).down
         (← wfArrM ℓ n k fds).down (← wfArrM ℓ n k recFds).down⟩
-    | _ => throw .internal
+    | _ => failure
   | .recr pos s ls ps as vs preds secs l ms mins qs is maj =>
     match hpos : F[pos]? with
     | some (.inductive ι _) => do
-      let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .arity)
-      let ⟨hls⟩ ← guardProofOr (ls.size = ι.nlevels) (.reject .arity)
-      let ⟨hps⟩ ← guardProofOr (ps.size = ι.nparams) (.reject .arity)
-      let ⟨hvs⟩ ← guardProofOr (vs.size = ι.nnestables) (.reject .arity)
-      let ⟨his⟩ ← guardProofOr (is.size = ι.nindices ⟨s, hs⟩) (.reject .arity)
+      let ⟨hs⟩ ← guardProof (s < ι.nsorts)
+      let ⟨hls⟩ ← guardProof (ls.size = ι.nlevels)
+      let ⟨hps⟩ ← guardProof (ps.size = ι.nparams)
+      let ⟨hvs⟩ ← guardProof (vs.size = ι.nnestables)
+      let ⟨his⟩ ← guardProof (is.size = ι.nindices ⟨s, hs⟩)
       let arity := fun i => ι.arity i + 1
       pure ⟨WFSpec.recr hpos hs hls hps hvs his (← checkLevels ℓ ls).down
         ⟨_, (← checkLevel ℓ l).property⟩ (← wfArrM ℓ n k ps).down (← wfScopesM ℓ n k ι.arity as).down
         (← checkLevels ℓ vs).down (← wfScopesM ℓ n k arity preds).down
         (← wfScopesM ℓ n k arity secs).down (← wfArrM ℓ n k ms).down (← wfArrM ℓ n k mins).down
         (← qs.wf ms.size mins.size ι).down (← wfArrM ℓ n k is).down (← wfM ℓ n k maj).down⟩
-    | _ => throw .internal
+    | _ => failure
   | .quot pos l α r =>
     match hpos : F[pos]? with
     | some (.quot _) => do
       pure ⟨WFSpec.quot hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down (← wfM ℓ n k r).down⟩
-    | _ => throw .internal
+    | _ => failure
   | .quotMk pos l α r a =>
     match hpos : F[pos]? with
     | some (.quot _) => do
       pure ⟨WFSpec.quotMk hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down
         (← wfM ℓ n k r).down (← wfM ℓ n k a).down⟩
-    | _ => throw .internal
+    | _ => failure
   | .quotLift pos l₁ l₂ α r β f h a =>
     match hpos : F[pos]? with
     | some (.quot _) => do
       pure ⟨WFSpec.quotLift hpos ⟨_, (← checkLevel ℓ l₁).property⟩ ⟨_, (← checkLevel ℓ l₂).property⟩
         (← wfM ℓ n k α).down (← wfM ℓ n k r).down (← wfM ℓ n k β).down
         (← wfM ℓ n k f).down (← wfM ℓ n k h).down (← wfM ℓ n k a).down⟩
-    | _ => throw .internal
+    | _ => failure
   | .quotInd pos l α r β f a =>
     match hpos : F[pos]? with
     | some (.quot _) => do
       pure ⟨WFSpec.quotInd hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down
         (← wfM ℓ n k r).down (← wfM ℓ n k β).down (← wfM ℓ n k f).down (← wfM ℓ n k a).down⟩
-    | _ => throw .internal
+    | _ => failure
   | .proj pos s idx e =>
     match hfe : F[pos]? with
     | some (.inductive ι fI) => do
-      let ⟨hs⟩ ← guardProofOr (s < ι.nsorts) (.reject .arity)
-      let ⟨hc⟩ ← guardProofOr (0 < ι.nctors ⟨s, hs⟩) (.reject .shape)
-      let ⟨hstruct⟩ ← guardProofOr (fI.isStructure F s 0 = true) (.reject .shape)
+      let ⟨hs⟩ ← guardProof (s < ι.nsorts)
+      let ⟨hc⟩ ← guardProof (0 < ι.nctors ⟨s, hs⟩)
+      let ⟨hstruct⟩ ← guardProof (fI.isStructure F s 0 = true)
       let χ := ι.ctors ⟨s, hs⟩ ⟨0, hc⟩
-      let ⟨hidx⟩ ← guardProofOr (idx < χ.nfields + χ.nrecFields) (.reject .arity)
+      let ⟨hidx⟩ ← guardProof (idx < χ.nfields + χ.nrecFields)
       let ⟨he⟩ ← wfM ℓ n k e
       pure ⟨WFSpec.proj hfe hs hc hstruct hidx he⟩
-    | _ => throw .internal
+    | _ => failure
   | .app f a => do pure ⟨WFSpec.app (← wfM ℓ n k f).down (← wfM ℓ n k a).down⟩
   | .lam t b => do pure ⟨WFSpec.lam (← wfM ℓ n k t).down (← wfM ℓ (n + 1) (k + 1) b).down⟩
   | .forallE t b => do pure ⟨WFSpec.forallE (← wfM ℓ n k t).down (← wfM ℓ (n + 1) (k + 1) b).down⟩
@@ -528,19 +527,21 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
   | .natLit p _ =>
     match hNat : F[p]? with
     | some (.inductive ι _) => do
-      let ⟨rfl⟩ ← guardProofOr (ι = Nat.sig) (.decline .literal)
+      let ⟨rfl⟩ ← guardProof (ι = Nat.sig)
       pure ⟨fun {_ _} hE =>
         have ⟨η, hη, _⟩ := hE.get hNat
         ⟨_, .natLit (ηNat := η) hη⟩⟩
-    | _ => throw (.decline .literal)
+    | _ => failure
   | .strLit P _ =>
-    match hNat : F[P.nat]?, hList : F[P.list]?, hChar : F[P.char]?, hOfNat : F[P.ofNat]?,
-        hOfList : F[P.ofList]? with
-    | some (.inductive ιNat _), some (.inductive ιList _), some (.inductive ιChar _),
-        some (.def 0 _ _), some (.def 0 _ _) => do
-      let ⟨rfl⟩ ← guardProofOr (ιNat = Nat.sig) (.decline .literal)
-      let ⟨rfl⟩ ← guardProofOr (ιList = List.sig) (.decline .literal)
-      let ⟨rfl⟩ ← guardProofOr (ιChar = Char.sig) (.decline .literal)
+    do
+      let ⟨.inductive ιNat _, hNat⟩ ← F[P.nat]?.attach | failure
+      let ⟨.inductive ιList _, hList⟩ ← F[P.list]?.attach | failure
+      let ⟨.inductive ιChar _, hChar⟩ ← F[P.char]?.attach | failure
+      let ⟨.def 0 _ _, hOfNat⟩ ← F[P.ofNat]?.attach | failure
+      let ⟨.def 0 _ _, hOfList⟩ ← F[P.ofList]?.attach | failure
+      let ⟨rfl⟩ ← guardProof (ιNat = Nat.sig)
+      let ⟨rfl⟩ ← guardProof (ιList = List.sig)
+      let ⟨rfl⟩ ← guardProof (ιChar = Char.sig)
       pure ⟨fun {_ _} hE =>
         have ⟨ηNat, hηNat, _⟩ := hE.get hNat
         have ⟨ηList, hηList, _⟩ := hE.get hList
@@ -549,11 +550,10 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
         have ⟨ηOfList, hηOfList, _⟩ := hE.get hOfList
         ⟨_, .strLit (ηNat := ηNat) (ηList := ηList) (ηChar := ηChar) (ηOfNat := ηOfNat)
           (ηOfList := ηOfList) hηNat hηList hηChar hηOfNat hηOfList⟩⟩
-    | _, _, _, _, _ => throw (.decline .literal)
 
 end
 
-def FExpr.wf (ℓ n k : Nat) (fe : FExpr) : Except Failure (PLift (WFSpec F ℓ n k fe)) :=
+def FExpr.wf (ℓ n k : Nat) (fe : FExpr) : Option (PLift (WFSpec F ℓ n k fe)) :=
   (FExpr.wfM F ℓ n k fe).run' ∅
 
 end Metalean.Checker.Fast

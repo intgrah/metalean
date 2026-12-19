@@ -9,7 +9,6 @@ public import Metalean.Checker.Fast.CheckLevel
 public import Metalean.Checker.Fast.FEnv
 public import Metalean.Control.Fin
 public import Metalean.Control.Guard
-public import Metalean.Failure
 public import Metalean.Syntax.Inductive.Iota
 public import Metalean.Syntax.Structure
 public import Metalean.Syntax.Substitution
@@ -462,10 +461,10 @@ def RecAllowedSpec (F : FEnv) (ℓ : Nat) {ι : IndSig} (fI : FBlock ι) (l : FL
   I.RecAllowed E ⟦l'⟧
 
 def FBlock.checkRecAllowed (F : FEnv) (ℓ : Nat) {ι : IndSig} (fI : FBlock ι) (l : FLevel) :
-    Except Failure (PLift (RecAllowedSpec F ℓ fI l)) := do
+    Option (PLift (RecAllowedSpec F ℓ fI l)) := do
   if hz : l.alwaysZero then
     return ⟨fun _ _ hl => .inr (hl.interp_eq_zero hz)⟩
-  let ⟨h⟩ ← guardProofOr (fI.largeElim F = true) (.reject .recursorLevel)
+  let ⟨h⟩ ← guardProof (fI.largeElim F = true)
   pure ⟨fun hF hI _ => .inl (hI.largeElim hF h)⟩
 
 theorem FInductive.Denotes.isStructure (hF : FEnv.Denotes F E)

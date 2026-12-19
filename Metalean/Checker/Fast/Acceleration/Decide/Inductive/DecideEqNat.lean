@@ -31,7 +31,7 @@ structure Spec : Prop where
   congr : Schema.Spec F (congr D)
   lit : ∀ v, Schema.Spec F (lit D v)
 
-def check : EIO Failure (PLift (Spec F D)) := do
+def check : OptionT BaseIO (PLift (Spec F D)) := do
   let ⟨hc⟩ ← Schema.check F hints (congr D)
   let ⟨hl⟩ ← checkBools fun v => Schema.check F hints (lit D v)
   pure ⟨hc, hl⟩
@@ -55,7 +55,7 @@ end DecideEqNat
 variable (F : FEnv) (hints : PArray Export.Hints)
 
 def verifyDecideEqNat (D : Decide.DecideConsts) (t : Table) (beq : Op F Nat.beq) :
-    EIO Failure (PLift (DecideEqNat F D)) := do
+    OptionT BaseIO (PLift (DecideEqNat F D)) := do
   let ⟨he⟩ ← evaluateEqNat F hints D t beq D.Bool
   let ⟨h⟩ ← DecideEqNat.check F hints D
   pure ⟨by

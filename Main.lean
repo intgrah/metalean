@@ -10,7 +10,8 @@ import Metalean.Frontend.Slow.Loader
 import Metalean.Checker.Fast.Loader
 import Metalean.Checker.Driver
 
-/-! # Main
+/-!
+# Main
 This is the entry point, as the name suggests
 -/
 
@@ -30,7 +31,9 @@ def runSlow (p : Parsed) : IO UInt32 :=
     let mut st := Frontend.Slow.State.initial
     for d in ds do
       let start ← IO.monoNanosNow
-      st ← d.check (.ofExcept (Frontend.Slow.step st d.decl))
+      let some next := Frontend.Slow.step st d.decl
+        | d.failed false false
+      st := next
       ds.log d start
 
 def fastCmd : Cmd := `[Cli|

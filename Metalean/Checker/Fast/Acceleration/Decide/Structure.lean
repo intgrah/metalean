@@ -73,7 +73,7 @@ structure Spec : Prop where
   lit : ∀ v, Schema.Spec F (lit C v)
   reflectsLit : ∀ v, Schema.Spec F (reflectsLit C v)
 
-def check : EIO Failure (PLift (Spec F C)) := do
+def check : OptionT BaseIO (PLift (Spec F C)) := do
   let ⟨hc⟩ ← Schema.check F hints (congr C)
   let ⟨hi⟩ ← Schema.check F hints (intro C)
   let ⟨hr⟩ ← Schema.check F hints (reflectsCongr C)
@@ -107,14 +107,14 @@ theorem Spec.reduces (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
 
 end Dite
 
-def reflectionNames (t : Table) : Except Failure (Nat × Nat) := do
+def reflectionNames (t : Table) : Option (Nat × Nat) := do
   pure (← t.const ``Bool.Reflects, ← t.const ``Decidable.reflects_decide)
 
 def verifyDecision {op : Nat → Nat → Bool} (D : Decide.Consts) (t : Table)
     (test : Op F op) (relation : FExpr → FExpr → FExpr) (decision : Nat)
     (inst : ∀ args x y, (relation x y).instFVars args =
       relation (x.instFVars args) (y.instFVars args) := by intros; fexpr_simp) :
-    EIO Failure (PLift (∀ a b,
+    OptionT BaseIO (PLift (∀ a b,
       Reduces F D (relation (.natLit D.Nat a) (.natLit D.Nat b))
         (op₂ decision (.natLit D.Nat a) (.natLit D.Nat b)) (op a b))) := do
   let ⟨hn⟩ ← D.natSpec F
@@ -143,15 +143,15 @@ def verifyDecision {op : Nat → Nat → Bool} (D : Decide.Consts) (t : Table)
     exact h.reduces hF hE hP ht he hdec href (hop.eq hF hE a b)⟩
 
 def verifyDecLe (D : Decide.LeConsts) (t : Table) (ble : Op F Nat.ble) :
-    EIO Failure (PLift (DecLe F D)) :=
+    OptionT BaseIO (PLift (DecLe F D)) :=
   verifyDecision F hints D t ble (FExpr.Nat.le D) D.«Nat.decLe»
 
 def verifyDecEqNat (D : Decide.EqNatConsts) (t : Table) (beq : Op F Nat.beq) :
-    EIO Failure (PLift (DecEqNat F D)) :=
+    OptionT BaseIO (PLift (DecEqNat F D)) :=
   verifyDecision F hints D t beq (FExpr.Eq D (nat D.Nat)) D.instDecidableEqNat
 
 def verifyDecEqBool (D : Decide.EqBoolConsts) (t : Table) :
-    EIO Failure (PLift (DecEqBool F D)) := do
+    OptionT BaseIO (PLift (DecEqBool F D)) := do
   let (reflectsPos, decidePos) ← reflectionNames t
   let C : Consts := ⟨D, reflectsPos, decidePos⟩
   let ⟨h⟩ ← Dite.check F hints C
@@ -171,7 +171,7 @@ def verifyDecEqBool (D : Decide.EqBoolConsts) (t : Table) :
         (Schema.Spec.closed (hl (β == γ)) hF hE)⟩
 
 def verifyDecideEqNat (D : Decide.DecideConsts) (_ : Table) (beq : Op F Nat.beq) :
-    EIO Failure (PLift (DecideEqNat F D)) := do
+    OptionT BaseIO (PLift (DecideEqNat F D)) := do
   let ⟨hn⟩ ← D.natSpec F
   let ⟨hbeq⟩ ← beq.at F (D.Nat, D.Nat, D.Bool)
   let unfoldDec := schema% (y : nat D.Nat) (x : nat D.Nat) ⊢

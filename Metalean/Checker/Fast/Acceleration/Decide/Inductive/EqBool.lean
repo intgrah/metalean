@@ -50,7 +50,7 @@ theorem reduces {q : FExpr} (hq : (proofType D β γ q).Spec F) (hr : (reduce D 
 
 variable (F D β γ)
 
-def check : EIO Failure (PLift (Reduces F D
+def check : OptionT BaseIO (PLift (Reduces F D
     (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))
     (FExpr.instDecidableEqBool D (boolLit D.Bool β) (boolLit D.Bool γ)) (β == γ))) := do
   let q ← decidableProof F hints
@@ -64,7 +64,7 @@ end EqBool
 variable (F : FEnv) (hints : PArray Export.Hints)
 
 def verifyDecEqBool (D : Decide.EqBoolConsts) (_ : Table) :
-    EIO Failure (PLift (DecEqBool F D)) :=
+    OptionT BaseIO (PLift (DecEqBool F D)) :=
   checkBools fun β => checkBools fun γ => EqBool.check F hints D β γ
 
 end Decide.Inductive

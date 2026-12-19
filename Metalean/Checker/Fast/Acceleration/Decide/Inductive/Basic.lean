@@ -22,11 +22,11 @@ namespace Decide.Inductive
 
 variable (F : FEnv) (hints : PArray Export.Hints)
 
-def decidableProof (d : FExpr) : EIO Failure FExpr := do
+def decidableProof (d : FExpr) : OptionT BaseIO FExpr := do
   let ⟨r, _⟩ ← (whnf F 0 hints {} #[] d).eval
   match r with
   | .ctor _ _ _ _ _ _ #[q] _ => pure q
-  | _ => throw .internal
+  | _ => failure
 
 namespace Dite
 
@@ -45,7 +45,7 @@ structure Spec : Prop where
   congr : Schema.Spec F (congr D)
   lit : ∀ v, Schema.Spec F (lit D v)
 
-def check : EIO Failure (PLift (Spec F D)) := do
+def check : OptionT BaseIO (PLift (Spec F D)) := do
   let ⟨hc⟩ ← Schema.check F hints (congr D)
   let ⟨hl⟩ ← checkBools fun v => Schema.check F hints (lit D v)
   pure ⟨hc, hl⟩
@@ -151,7 +151,7 @@ attribute [local simp ↓] instRelation instNegative instBranch
 attribute [local simp high] instRelation instNegative instBranch
 
 def verify {op : Nat → Nat → Bool} (hop : OpSpec F op (R.C.Nat, R.C.Nat, R.C.Bool) pos) :
-    EIO Failure (PLift (∀ a b,
+    OptionT BaseIO (PLift (∀ a b,
       Evaluates F R.C (R.relation (.natLit R.C.Nat a) (.natLit R.C.Nat b))
         (op₂ R.decision (.natLit R.C.Nat a) (.natLit R.C.Nat b)) (op a b))) := do
   let ⟨hn⟩ ← R.C.natSpec F

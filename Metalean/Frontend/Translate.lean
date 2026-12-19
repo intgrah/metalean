@@ -33,9 +33,9 @@ def pushN (ρ : Scope n) : (k : Nat) → Scope (n + k)
 
 end Scope
 
-def applySaturated {α : Type} (applyArgs : α → List α → α) (arity : Nat) (args : List α)
-    (node : (Fin arity → α) → Except Failure α)
-    (eta : Unit → Except Failure α) : Except Failure α := do
+def applySaturated {α : Type} (applyArgs : α → List α → α)
+    (arity : Nat) (args : List α) (node : (Fin arity → α) → Option α)
+    (eta : Unit → Option α) : Option α := do
   if h : arity ≤ args.length then
     let a := (args.take arity).toArray
     return applyArgs (← node fun i => a[i.val]'(by simp [a]; omega)) (args.drop arity)
@@ -49,9 +49,9 @@ def ctorArgs {α : Type} (np : Nat) (χ : CtorSig)
   (ps, (Fin.appendEquiv _ _).symm (fields ∘ π.symm))
 
 def recLevels (nlevels : Nat)
-    (us : List Export.Level) : Except Failure (Export.Level × List Export.Level) := do
+    (us : List Export.Level) : Option (Export.Level × List Export.Level) := do
   if us.length == nlevels + 1 then
-    let u :: rest := us | throw (.reject .arity)
+    let u :: rest := us | none
     pure (u, rest)
   else pure (.zero, us)
 

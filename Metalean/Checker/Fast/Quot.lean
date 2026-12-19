@@ -7,7 +7,6 @@ module
 
 public import Metalean.Checker.Fast.Instantiate
 public import Metalean.Export.Basic
-public import Metalean.Failure
 
 @[expose] public section
 
@@ -33,7 +32,7 @@ def quotMotiveType (pos : Nat) (l : FLevel) (α r : FExpr) : FExpr :=
 def quotMinorType (pos : Nat) (l : FLevel) (α r β : FExpr) : FExpr :=
   .forallE α (.app β (.quotMk pos l α r (.bvar 0)))
 
-def quotTerm (pos eqPos : Nat) : Export.QuotKind → List FLevel → Except Failure FExpr
+def quotTerm (pos eqPos : Nat) : Export.QuotKind → List FLevel → Option FExpr
   | .type, [u] =>
     pure (lamTele 0 #[.sort u, relType (.fvar 0)] (.quot pos u (.fvar 0) (.fvar 1)))
   | .ctor, [u] =>
@@ -50,7 +49,7 @@ def quotTerm (pos eqPos : Nat) : Export.QuotKind → List FLevel → Except Fail
       #[.sort u, relType (.fvar 0), quotMotiveType pos u (.fvar 0) (.fvar 1),
         quotMinorType pos u (.fvar 0) (.fvar 1) (.fvar 2), .quot pos u (.fvar 0) (.fvar 1)]
       (.quotInd pos u (.fvar 0) (.fvar 1) (.fvar 2) (.fvar 3) (.fvar 4)))
-  | _, _ => throw (.reject .arity)
+  | _, _ => none
 
 end FExpr
 

@@ -25,7 +25,7 @@ structure Consts extends toFuel : Fuel.Consts, Decide.EqNatConsts, Decide.EqBool
   protected «Nat.lt_of_lt_of_le» : ℕ
   protected «Nat.le_of_lt_succ» : ℕ
 
-def Consts.resolve (t : Table) : Except Failure Consts := do
+def Consts.resolve (t : Table) : Option Consts := do
   pure {
     toFuel := ← Fuel.Consts.resolve t
     instDecidableEqNat := ← t.const ``instDecidableEqNat
@@ -182,7 +182,7 @@ structure Spec (beq : Nat) : Prop where
   decEqBoolType : Schema.Spec F (decEqBoolType C)
   trueType : Schema.Spec F (trueType C)
 
-def check (beq : Nat) : EIO Failure (PLift (Spec F C beq)) := do
+def check (beq : Nat) : OptionT BaseIO (PLift (Spec F C beq)) := do
   let test := Schema.check F hints
   pure ⟨(← test (goStep C)).down, (← test (recursionType C)).down,
     (← test (recursionBeta C)).down, (← test (recProofType C)).down,
@@ -198,7 +198,7 @@ structure FixSpec (pos : Nat) (G : FExpr) : Prop where
   funType : Schema.Spec F (funType C G)
   unfold : Schema.Spec F (unfold C pos G)
 
-def checkFix (pos : Nat) (G : FExpr) : EIO Failure (PLift (FixSpec F C pos G)) := do
+def checkFix (pos : Nat) (G : FExpr) : OptionT BaseIO (PLift (FixSpec F C pos G)) := do
   let ⟨ht⟩ ← Schema.check F hints (funType C G)
   let ⟨hu⟩ ← Schema.check F hints (unfold C pos G)
   pure ⟨ht, hu⟩

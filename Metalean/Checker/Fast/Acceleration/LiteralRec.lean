@@ -23,7 +23,7 @@ structure LiteralInfo (F : FEnv) (α : Type) [c : Literal α] where
 
 class ResolveLiteral (α : Type) [Literal α] where
   resolve (F : FEnv) (hints : PArray Export.Hints) (t : Table) :
-    EIO Failure (LiteralInfo F α)
+    OptionT BaseIO (LiteralInfo F α)
 
 instance : ResolveLiteral Nat where
   resolve F _ t := do

@@ -20,8 +20,8 @@ def natScalarBound : Nat := 2 ^ 63
 def natSizeInBytes (num : Nat) : Nat :=
   if num < natScalarBound then 8 else (num.log2 + 64) / 64 * 8
 
-def bounded (num : Nat) : Except Failure Unit :=
-  if natSizeInBytes num > natMaxSize then throw (.reject .natSize) else pure ()
+def bounded (num : Nat) : Option Unit :=
+  if natSizeInBytes num > natMaxSize then failure else pure ()
 
 def Hints.compare : Export.Hints → Export.Hints → Ordering
   | .regular h₁, .regular h₂ => if h₁ = h₂ then .eq else if h₁ > h₂ then .lt else .gt
@@ -40,14 +40,14 @@ def isBoolTrue : FExpr → Bool
     | _ => false
   | _ => false
 
-def powBounded (base exponent : Nat) : Except Failure Unit :=
-  if exponent ≥ 2 ^ 32 then throw (.reject .natSize)
+def powBounded (base exponent : Nat) : Option Unit :=
+  if exponent ≥ 2 ^ 32 then failure
   else if base > 1 && exponent ≠ 0 && natSizeInBytes base > natMaxSize / exponent then
-    throw (.reject .natSize)
+    failure
   else pure ()
 
-def shiftLeftBounded (base shift : Nat) : Except Failure Unit :=
-  if base ≠ 0 && shift > 8 * natMaxSize then throw (.reject .natSize)
+def shiftLeftBounded (base shift : Nat) : Option Unit :=
+  if base ≠ 0 && shift > 8 * natMaxSize then failure
   else bounded (base <<< shift)
 
 variable (G : FCtx) (normalize : (e : FExpr) → CheckM F ℓ { r : FExpr // RedSpec F ℓ G e r })
@@ -72,9 +72,9 @@ def Accel.reduce (accel : Accel F) (fe : FExpr) :
     unless op.inputs.length == args.length do return none
     let some ⟨xs, hxs⟩ ← reduceArgs F ℓ G normalize (.const pos #[]) op.inputs args | return none
     match hr : op.run xs with
-    | .error err => throw err
-    | .ok none => return none
-    | .ok (some r) =>
+    | none => failure
+    | some none => return none
+    | some (some r) =>
       have hfe : FExpr.appList (.const pos #[]) args = fe := by
         rw [← hhead]
         exact fe.appList_appHead []

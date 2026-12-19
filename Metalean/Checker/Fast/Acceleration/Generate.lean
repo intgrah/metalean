@@ -295,7 +295,7 @@ elab "literal_verifiers " ids:ident,* : command => do
       let ds := deps.map (localId "dep")
       let ops := deps.map mkIdent
       `(def $name:ident (F : FEnv) (hints : PArray Export.Hints) (t : Table) (pos : Nat)$[ ($ds : Op F $ops)]* :
-          EIO Failure (Op F $id) := do
+          OptionT BaseIO (Op F $id) := do
         let ⟨hop⟩ ← constDef F pos
         ($body))
     Command.elabCommand cmd
@@ -312,7 +312,7 @@ elab "bitwise_verifier " id:ident c:ident op:ident : command => do
         (hdb : Decide.DecEqBool F C) (hde : Decide.DecideEqNat F C) (pos : Nat)
         (beq : Op F Nat.beq) (mod : Op F Nat.mod) (div : Op F Nat.div)
         (add : Op F Nat.add) :
-        EIO Failure (Op F $op) :=
+        OptionT BaseIO (Op F $op) :=
       verify F C hints $f $fl hd hdb hde pos beq mod div add)
   Command.elabCommand cmd
 
@@ -526,7 +526,7 @@ elab "verify_fix% " id:ident : term <= expected => do
     let ⟨hop⟩ ← constDef F pos
     let ⟨hf⟩ ← Fuel.check F C hints
     let ⟨hfix⟩ ← NatFix.check F C hints beq.pos
-    let some (.def 0 _ $pat) := F[C.$unary:ident]? | throw .internal
+    let some (.def 0 _ $pat) := F[C.$unary:ident]? | failure
     let stepFn := $g
     let ⟨fix⟩ ← NatFix.checkFix F C hints pos stepFn
     ($body))) expected

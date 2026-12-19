@@ -28,7 +28,7 @@ structure LeConsts extends Consts where
   protected «Nat.le» : ℕ
   protected «Nat.decLe» : ℕ
 
-def LeConsts.resolve (t : Table) : Except Failure LeConsts := do
+def LeConsts.resolve (t : Table) : Option LeConsts := do
   pure ⟨⟨← t.ind ``Nat, ← t.const ``dite, ← t.ind ``Decidable, ← t.ind ``Eq, ← t.ind ``False⟩,
     ← t.ind ``Nat.le, ← t.const ``Nat.decLe⟩
 
@@ -101,11 +101,11 @@ namespace Decide
 
 variable (F : FEnv)
 
-def Consts.natSpec (D : Consts) : Except Failure (PLift (NatSpec F D.Nat)) := do
+def Consts.natSpec (D : Consts) : Option (PLift (NatSpec F D.Nat)) := do
   natAt F D.Nat
 
-def checkBools {P : Bool → Prop} (c : ∀ v, EIO Failure (PLift (P v))) :
-    EIO Failure (PLift (∀ v, P v)) := do
+def checkBools {P : Bool → Prop} (c : ∀ v, OptionT BaseIO (PLift (P v))) :
+    OptionT BaseIO (PLift (∀ v, P v)) := do
   let ⟨hf⟩ ← c false
   let ⟨ht⟩ ← c true
   pure ⟨fun

@@ -20,14 +20,6 @@ open Lean (Name)
 
 variable (F : FEnv) (hints : PArray Export.Hints) (table : Table)
 
-def warnUnverified (name : Name) (f : Failure) : EIO Failure Unit :=
-  EIO.adapt (fun _ => .internal) <| IO.eprintln
-    s!"warning: {name}: is not verifiable ({repr f})"
-
-def need {α : Type} : Option α → Except Failure α
-  | some a => pure a
-  | none => throw .internal
-
 structure Registry extends Accel F where
   add : Option (Op F Nat.add) := none
   pred : Option (Op F Nat.pred) := none
@@ -51,7 +43,7 @@ def Registry.push {F : FEnv} (r : Registry F) (fe : FEntry) : Registry (F.push f
   div := r.div.map (·.push fe)
   mod := r.mod.map (·.push fe)
 
-def verifyOp (r : Registry F) (pos : Nat) (name : Name) : EIO Failure (Registry F) := do
+def verifyOp (r : Registry F) (pos : Nat) (name : Name) : OptionT BaseIO (Registry F) := do
   if name == ``Nat.add then
     let op ← verifyAdd F hints table pos
     return { r with add := some op, toAccel := r.register op fun a b => bounded (a + b) }
@@ -59,13 +51,13 @@ def verifyOp (r : Registry F) (pos : Nat) (name : Name) : EIO Failure (Registry 
     let op ← verifyPred F hints table pos
     return { r with pred := some op, toAccel := r.register op }
   if name == ``Nat.sub then
-    let op ← verifySub F hints table pos (← need r.pred)
+    let op ← verifySub F hints table pos (← r.pred)
     return { r with sub := some op, toAccel := r.register op }
   if name == ``Nat.mul then
-    let op ← verifyMul F hints table pos (← need r.add)
+    let op ← verifyMul F hints table pos (← r.add)
     return { r with mul := some op, toAccel := r.register op fun a b => bounded (a * b) }
   if name == ``Nat.pow then
-    let op ← verifyPow F hints table pos (← need r.mul)
+    let op ← verifyPow F hints table pos (← r.mul)
     return { r with toAccel := r.register op powBounded }
   if name == ``Nat.beq then
     let op ← verifyBeq F hints table pos
@@ -75,8 +67,8 @@ def verifyOp (r : Registry F) (pos : Nat) (name : Name) : EIO Failure (Registry 
     return { r with ble := some op, toAccel := r.register op }
   if name == ``Nat.div || name == ``Nat.mod then
     let C ← Fuel.Consts.resolve table
-    let ⟨hd⟩ ← Decide.verifyDecLe F hints C table (← need r.ble)
-    let sub ← need r.sub
+    let ⟨hd⟩ ← Decide.verifyDecLe F hints C table (← r.ble)
+    let sub ← r.sub
     if name == ``Nat.div then
       let op ← Div.verify F ⟨C, ← table.const ``Nat.div.go⟩ hints hd pos sub
       return { r with div := some op, toAccel := r.register op }
@@ -84,10 +76,10 @@ def verifyOp (r : Registry F) (pos : Nat) (name : Name) : EIO Failure (Registry 
     return { r with mod := some op, toAccel := r.register op }
   if name == ``Nat.gcd || name == ``Nat.land || name == ``Nat.lor || name == ``Nat.xor then
     let C ← NatFix.Consts.resolve table
-    let beq ← need r.beq
+    let beq ← r.beq
     let ⟨hd⟩ ← Decide.verifyDecEqNat F hints C table beq
     let ⟨hb⟩ ← Decide.verifyDecEqBool F hints C table
-    let mod ← need r.mod
+    let mod ← r.mod
     if name == ``Nat.gcd then
       let G : Gcd.Consts := ⟨C, ← table.const ``Nat.gcd._unary, ← table.const ``Nat.mod_lt,
         ← table.const ``Nat.zero_lt_of_ne_zero⟩
@@ -96,8 +88,8 @@ def verifyOp (r : Registry F) (pos : Nat) (name : Name) : EIO Failure (Registry 
     let B : Bitwise.Consts := ⟨C, ← table.const ``Decidable.decide, ← table.const ``Nat.bitwise._unary,
       ← table.const ``Nat.bitwise_rec_lemma⟩
     let ⟨he⟩ ← Decide.verifyDecideEqNat F hints B table beq
-    let div ← need r.div
-    let add ← need r.add
+    let div ← r.div
+    let add ← r.add
     if name == ``Nat.land then
       let op ← Bitwise.verifyLand F ⟨B, ← table.const ``Bool.and⟩ hints hd hb he pos beq mod div add
       return { r with toAccel := r.register op }
@@ -108,16 +100,11 @@ def verifyOp (r : Registry F) (pos : Nat) (name : Name) : EIO Failure (Registry 
     let op ← Bitwise.verifyXor F X hints hd hb he pos beq mod div add
     return { r with toAccel := r.register op }
   if name == ``Nat.shiftLeft then
-    let op ← verifyShiftLeft F hints table pos (← need r.mul)
+    let op ← verifyShiftLeft F hints table pos (← r.mul)
     return { r with toAccel := r.register op shiftLeftBounded }
   if name == ``Nat.shiftRight then
-    let op ← verifyShiftRight F hints table pos (← need r.div)
+    let op ← verifyShiftRight F hints table pos (← r.div)
     return { r with toAccel := r.register op }
   return r
-
-def verifyAccel (name : Name) (pos : Nat) (accel : Registry F) : EIO Failure (Registry F) :=
-  tryCatch (verifyOp F hints table accel pos name) fun f => do
-    warnUnverified name f
-    pure accel
 
 end Metalean.Checker.Fast

@@ -108,7 +108,7 @@ def checkDef (nlevels : Nat) (ft v : FExpr) :
 def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) (requireProp : Bool) :
     CheckM F nlevels (PLift (EntryWFSpec F (.opaque nlevels ft))) := do
   let ⟨l, ht⟩ ← inferSortedLevel F nlevels hints accel #[] ft
-  if requireProp && !l.alwaysZero then throw (.reject .nonPropTheorem)
+  if requireProp && !l.alwaysZero then failure
   let ⟨hc⟩ ← checkAgainst F nlevels hints accel #[] v.val ft
   have hv := TypedSpec.ofCheck ht hc
   pure ⟨fun {_ _ _} hF hE (.opaque ht') =>
@@ -119,11 +119,11 @@ def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) (requ
     ⟨_, .opaque ht'', .opaque hty ⟨l, hsort⟩⟩⟩
 
 def checkQuot (eqPos : Nat) :
-    Except Failure (PLift (EntryWF F (.quot eqPos)) × PLift (EntryWFSpec F (.quot eqPos))) :=
+    Option (PLift (EntryWF F (.quot eqPos)) × PLift (EntryWFSpec F (.quot eqPos))) :=
   match hfe : F[eqPos]? with
   | some (.inductive ι I) => do
-    let ⟨hι⟩ ← guardProofOr (ι = Eq.sig) (Failure.reject .eqShape)
-    let ⟨hI⟩ ← guardProofOr (I.toFInductive = FEq.raw) (Failure.reject .eqShape)
+    let ⟨hι⟩ ← guardProof (ι = Eq.sig)
+    let ⟨hI⟩ ← guardProof (I.toFInductive = FEq.raw)
     let hex : EntryWF F (.quot eqPos) := fun {_ _} hF => by
       obtain rfl : ι = Eq.sig := hι
       have ⟨η, hη, _⟩ := hF.get hfe
@@ -140,7 +140,7 @@ def checkQuot (eqPos : Nat) :
       rw [hentry'']
       rw [hI] at hI'
       exact hI'.unique FEq.denotes FEq.noProj⟩⟩
-  | _ => throw (Failure.reject .eqShape)
+  | _ => failure
 
 def checkInductiveEntry (ι : IndSig) (I : FBlock ι) :
     CheckM F ι.nlevels (PLift (EntryWFSpec F (.inductive ι I))) := do
