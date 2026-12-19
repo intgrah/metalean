@@ -420,7 +420,7 @@ theorem FRecField.Denotes.level {d : FieldSig ι.toIndArity} {m : Nat} {ffd : FR
       have ⟨l, hl, he⟩ := hJ.levelInst (us := (Array.ofFn fls).map (·{FLevel.params ι.nlevels}))
         (ls' := ls) (by simp) (fun i => by simpa using hparam (hl i))
       exact ⟨_, l, by simp [FRecField.level, hf], hl, by simpa [RecField.level] using he⟩
-    | «axiom» | «opaque» | «def» | quot => cases hs
+    | «axiom» | «opaque» | «def» | «init_quot» => cases hs
 
 theorem FInductive.Denotes.largeElim (hF : FEnv.Denotes F E) (h : fB.largeElim F = true) :
     FInductive.Denotes E fB I →

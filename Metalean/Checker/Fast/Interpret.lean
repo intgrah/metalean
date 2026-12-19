@@ -31,7 +31,7 @@ theorem FEnv.Denotes.block {pos : Nat} {η : Head ζ (.inductive ι)} (hF : FEnv
     have ⟨_, hη', hI⟩ := hF.inductive hf
     obtain rfl := Sigs.lookup_head_eq hη' hη
     exact ⟨I, hf, hI⟩
-  | «axiom» | «opaque» | «def» | quot => cases hs
+  | «axiom» | «opaque» | «def» | «init_quot» => cases hs
 
 theorem FExpr.Denotes.wkN_liftN {k : Nat} {ft : FExpr} {t : Expr ζ ℓ (n + k)} (j : Nat) :
     FExpr.Denotes E k ft t →

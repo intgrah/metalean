@@ -239,7 +239,7 @@ theorem letE (ht : WFSpec F ℓ n k t) (hv : WFSpec F ℓ n k v) (hb : WFSpec F 
 
 section
 
-variable {eqPos : Nat} (hpos : F[pos]? = some (.quot eqPos))
+variable {eqPos : Nat} (hpos : F[pos]? = some (.init_quot eqPos))
 
 include hpos
 
@@ -485,25 +485,25 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
     | _ => failure
   | .quot pos l α r =>
     match hpos : F[pos]? with
-    | some (.quot _) => do
+    | some (.init_quot _) => do
       pure ⟨WFSpec.quot hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down (← wfM ℓ n k r).down⟩
     | _ => failure
   | .quotMk pos l α r a =>
     match hpos : F[pos]? with
-    | some (.quot _) => do
+    | some (.init_quot _) => do
       pure ⟨WFSpec.quotMk hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down
         (← wfM ℓ n k r).down (← wfM ℓ n k a).down⟩
     | _ => failure
   | .quotLift pos l₁ l₂ α r β f h a =>
     match hpos : F[pos]? with
-    | some (.quot _) => do
+    | some (.init_quot _) => do
       pure ⟨WFSpec.quotLift hpos ⟨_, (← checkLevel ℓ l₁).property⟩ ⟨_, (← checkLevel ℓ l₂).property⟩
         (← wfM ℓ n k α).down (← wfM ℓ n k r).down (← wfM ℓ n k β).down
         (← wfM ℓ n k f).down (← wfM ℓ n k h).down (← wfM ℓ n k a).down⟩
     | _ => failure
   | .quotInd pos l α r β f a =>
     match hpos : F[pos]? with
-    | some (.quot _) => do
+    | some (.init_quot _) => do
       pure ⟨WFSpec.quotInd hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down
         (← wfM ℓ n k r).down (← wfM ℓ n k β).down (← wfM ℓ n k f).down (← wfM ℓ n k a).down⟩
     | _ => failure

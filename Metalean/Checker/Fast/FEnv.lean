@@ -85,18 +85,18 @@ inductive FEntry where
   | opaque (nlevels : Nat) (ft : FExpr)
   | def (nlevels : Nat) (ft fv : FExpr)
   | inductive (ι : IndSig) (I : FBlock ι)
-  | quot (eqPos : Nat)
+  | init_quot (eqPos : Nat)
 
 def FEntry.sig : FEntry → Sig
   | .axiom nlevels _ => .const .axiom nlevels
   | .opaque nlevels _ => .const .opaque nlevels
   | .def nlevels _ _ => .const .def nlevels
   | .inductive ι _ => .inductive ι
-  | .quot _ => .quot
+  | .init_quot _ => .quot
 
 def FEntry.constType? : FEntry → Option (Nat × FExpr)
   | .axiom nlevels ft | .opaque nlevels ft | .def nlevels ft _ => some (nlevels, ft)
-  | .inductive _ _ | .quot _ => none
+  | .inductive _ _ | .init_quot _ => none
 
 abbrev FEnv := PArray FEntry
 
@@ -199,7 +199,7 @@ judgement FEntry.Denotes {ζ : Sigs} (E : Env ζ) :
 
   ζ.lookup eqPos = some ⟨.inductive Eq.sig, η⟩
   ──────────────────── quot {eqPos} {η : Head ζ (.inductive Eq.sig)}
-  Denotes E (.quot eqPos) (.quot η)
+  Denotes E (.init_quot eqPos) (.quot η)
 
 section
 
@@ -347,7 +347,7 @@ theorem FEnv.Denotes.constType {F : FEnv} {E : Env ζ} {pos : Nat} {fe : FEntry}
   | quot => cases ht
 
 theorem FEnv.Denotes.quot {F : FEnv} {E : Env ζ} {pos eqPos : Nat}
-    (hfe : F[pos]? = some (.quot eqPos)) :
+    (hfe : F[pos]? = some (.init_quot eqPos)) :
     FEnv.Denotes F E →
     ∃ η : Head ζ .quot, ζ.lookup pos = some ⟨.quot, η⟩ ∧
       ζ.lookup eqPos = some ⟨.inductive Eq.sig, (E.get η).eqHead⟩ := by

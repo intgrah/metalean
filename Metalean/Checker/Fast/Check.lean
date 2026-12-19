@@ -118,12 +118,12 @@ def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) (requ
     ⟨_, .opaque ht'', .opaque hty ⟨l, hsort⟩⟩⟩
 
 def checkQuot (eqPos : Nat) :
-    Option (PLift (EntryWF F (.quot eqPos)) × PLift (EntryWFSpec F (.quot eqPos))) :=
+    Option (PLift (EntryWF F (.init_quot eqPos)) × PLift (EntryWFSpec F (.init_quot eqPos))) :=
   match hfe : F[eqPos]? with
   | some (.inductive ι I) => do
     let ⟨hι⟩ ← guardProof (ι = Eq.sig)
     let ⟨hI⟩ ← guardProof (I.toFInductive = FEq.raw)
-    let hex : EntryWF F (.quot eqPos) := fun {_ _} hF => by
+    let hex : EntryWF F (.init_quot eqPos) := fun {_ _} hF => by
       obtain rfl : ι = Eq.sig := hι
       have ⟨η, hη, _⟩ := hF.get hfe
       exact ⟨.quot η, .quot hη⟩

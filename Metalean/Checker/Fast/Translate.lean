@@ -207,7 +207,7 @@ def translateQuot {n k : Nat} (us : List Export.Level)
     (args : List (Witnessed F lps.length n k)) (pos : Nat) (kind : Export.QuotKind) :
     Option (Witnessed F lps.length n k) :=
     match hfe : F[pos]? with
-    | some (.quot eqPos) => do
+    | some (.init_quot eqPos) => do
       let us ← us.mapM (translateLevel lps)
       let eta := fun () => do
         witness F (← FExpr.quotTerm pos eqPos kind (us.map Subtype.val))

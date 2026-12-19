@@ -648,7 +648,7 @@ partial def inferCore (G : FCtx) :
       ⟨_, _, .quotMk hη hl hα'D hr'D ha'D, .quot hη hl hα'D hr'D, .quotMkDF hα'T hr'T ha'T⟩⟩
   | .quotLift pos l₁ l₂ α r β f h a =>
     match hfe : F[pos]? with
-    | some (.quot eqPos) => do
+    | some (.init_quot eqPos) => do
       let ⟨hα⟩ ← checkAgainst G α (.sort l₁)
       let ⟨hr⟩ ← checkAgainst G r (FExpr.relType α)
       let ⟨hβ⟩ ← checkAgainst G β (.sort l₂)
