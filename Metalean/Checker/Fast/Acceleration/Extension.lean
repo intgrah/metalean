@@ -35,15 +35,8 @@ theorem FEnv.getElem?_push_of_getElem? {F : FEnv} {pos : Nat} {fe fe₀ : FEntry
 
 variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂} {α : Type}
 
-theorem FEq.map {a b t : FExpr} (pre : Env.Prefix E₁ E₂) (h : FEq E₁ a b t) :
-    FEq E₂ a b t where
-  noProjLeft := h.noProjLeft
-  noProjRight := h.noProjRight
-  noProjType := h.noProjType
-  defeq {ℓ n} Γ := by
-    have ⟨_, _, _, ha, hb, ht, d⟩ := h.defeq (ℓ := ℓ) .nil
-    exact ⟨_, _, _, (ha.map pre).wkClosed n, (hb.map pre).wkClosed n, (ht.map pre).wkClosed n,
-      (d.map pre).wkClosed⟩
+theorem FEq.map {a b t : FExpr} (pre : Env.Prefix E₁ E₂) : FEq E₁ a b t → FEq E₂ a b t
+  | ⟨_, _, _, ha, hb, ht, d⟩ => ⟨_, _, _, ha.map pre, hb.map pre, ht.map pre, d.map pre⟩
 
 theorem Signature.Valid.push {s : Signature α} {ps : s.Layout} (fe : FEntry)
     (h : s.Valid F ps) : s.Valid (F.push fe) ps := by

@@ -59,8 +59,8 @@ elab_rules : tactic
     let mut as := #[]
     let mut bs := #[]
     for arg in hs.getElems do
-      let t ← Lean.Meta.whnf (← instantiateMVars (← inferType (← elabTerm arg none)))
-      unless t.isAppOfArity ``FEq 5 do throwErrorAt arg "expected FEq: {t}"
+      let ty ← instantiateMVars (← inferType (← elabTerm arg none))
+      let some t ← whnfUntil ty ``FEq | throwErrorAt arg "expected FEq: {ty}"
       as := as.push (← Term.exprToSyntax t.getAppArgs[2]!)
       bs := bs.push (← Term.exprToSyntax t.getAppArgs[3]!)
     if as.isEmpty then
@@ -75,21 +75,6 @@ elab_rules : tactic
 
 variable {F : FEnv} {ζ : Sigs} {E : Env ζ} {p : Nat}
 
-theorem FExpr.NoProj.nat (p : Nat) : (FExpr.nat p).NoProj :=
-  .ind (by simp) (by simp) (by simp)
-
-theorem FExpr.NoProj.bool (b : Nat) : (FExpr.bool b).NoProj :=
-  .ind (by simp) (by simp) (by simp)
-
-theorem FExpr.NoProj.boolLit (b : Nat) (v : Bool) : (FExpr.boolLit b v).NoProj := by
-  cases v <;> exact .ctor (by simp) (by simp) (by simp) (by simp)
-
-theorem FExpr.NoProj.zero (p : Nat) : (FExpr.zero p).NoProj :=
-  .ctor (by simp) (by simp) (by simp) (by simp)
-
-theorem FExpr.NoProj.succ (p : Nat) {fe : FExpr} (h : fe.NoProj) : (FExpr.succ p fe).NoProj :=
-  .ctor (by simp) (by simp) (by simp) (by simp [h])
-
 theorem FEq.left {a b t : FExpr} :
     FEq E a b t →
     FEq E a a t :=
@@ -99,22 +84,18 @@ theorem FEq.natLit (hF : FEnv.Denotes F E) (hn : NatSpec F p) (a : Nat) :
     FEq E (.natLit p a) (.natLit p a) (FExpr.nat p) :=
   have ⟨_, hnat⟩ := hn.sig
   have ⟨η, hη, _⟩ := hF.inductive hnat
-  ⟨.natLit p a, .natLit p a, .nat p, fun _ _ _ =>
-    ⟨_, _, _, .natLit hη, .natLit hη, .nat hη, Expr.natLit_typed η a⟩⟩
+  ⟨_, _, _, .natLit hη, .natLit hη, .nat hη, Expr.natLit_typed η a⟩
 
 theorem FEq.zeroLit (hF : FEnv.Denotes F E) (hn : NatSpec F p) :
     FEq E (FExpr.zero p) (.natLit p 0) (FExpr.nat p) :=
   have ⟨_, hnat⟩ := hn.sig
   have ⟨η, hη, _⟩ := hF.inductive hnat
-  ⟨.zero p, .natLit p 0, .nat p, fun _ _ _ =>
-    ⟨_, _, _, .zero hη, .natLit hη, .nat hη, Expr.natLit_typed η 0⟩⟩
+  ⟨_, _, _, .zero hη, .natLit hη, .nat hη, Expr.natLit_typed η 0⟩
 
 theorem FEq.succLit (hF : FEnv.Denotes F E) (hn : NatSpec F p) (a : Nat) :
     FEq E (FExpr.succ p (.natLit p a)) (.natLit p (a + 1)) (FExpr.nat p) :=
   have ⟨_, hnat⟩ := hn.sig
   have ⟨η, hη, _⟩ := hF.inductive hnat
-  ⟨.succ p (.natLit p a), .natLit _ _, .nat p,
-    fun _ _ _ => ⟨_, _, _, .succLit hη, .natLit hη, .nat hη,
-      Expr.natLit_typed η (a + 1)⟩⟩
+  ⟨_, _, _, .succLit hη, .natLit hη, .nat hη, Expr.natLit_typed η (a + 1)⟩
 
 end Metalean.Checker.Fast

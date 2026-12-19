@@ -374,66 +374,40 @@ section
 
 variable {E : Env ζ} {ι : IndSig}
 
-inductive FRecField.NoProj : FRecField → Prop where
-  | const {t l} : t.NoProj → NoProj (.const t l)
-  | pi {t l b} : t.NoProj → NoProj b → NoProj (.pi t l b)
-  | leaf {t is} : (∀ i ∈ is, FExpr.NoProj i) → NoProj (.leaf t is)
-  | input {i xs} : (∀ x ∈ xs, FExpr.NoProj x) → NoProj (.input i xs)
-  | nested {p s ls ps args is} :
-    (∀ x ∈ ps, FExpr.NoProj x) →
-    (∀ a ∈ args, NoProj a) →
-    (∀ x ∈ is, FExpr.NoProj x) →
-    NoProj (.nested p s ls ps args is)
-
-structure FCtor.NoProj (fctor : FCtor) : Prop where
-  ordinary : ∀ f ∈ fctor.ordinary, f.type.NoProj
-  recursive : ∀ r ∈ fctor.recursive, r.NoProj
-  targetIndices : ∀ i ∈ fctor.targetIndices, i.NoProj
-
-structure FInductive.NoProj (fI : FInductive) : Prop where
-  params : ∀ t ∈ fI.params, t.NoProj
-  inputs : ∀ ts ∈ fI.inputs, ∀ t ∈ ts, t.NoProj
-  indices : ∀ ts ∈ fI.indices, ∀ t ∈ ts, t.NoProj
-  ctors : ∀ cs ∈ fI.ctors, ∀ c ∈ cs, c.NoProj
-
 theorem FField.Denotes.unique {nfields : Nat} {ffd : FField} {fd₁ fd₂ : Field ζ ι nfields} :
     FField.Denotes E ffd fd₁ →
     FField.Denotes E ffd fd₂ →
-    ffd.type.NoProj →
     fd₁ = fd₂ := by
-  intro ⟨h₁, ⟨l₁, hl₁, he₁⟩⟩ ⟨h₂, ⟨l₂, hl₂, he₂⟩⟩ hnp
+  intro h₁ h₂
+  have ⟨ht₁, ⟨l₁, hl₁, he₁⟩⟩ := h₁
+  have ⟨ht₂, ⟨l₂, hl₂, he₂⟩⟩ := h₂
   have hlevel : fd₁.level = fd₂.level := by
     rw [← he₁, ← he₂, hl₁.unique hl₂]
-  exact congr(Field.mk $(h₁.unique h₂ hnp) $hlevel)
+  exact congr(Field.mk $(ht₁.unique ht₂) $hlevel)
 
 theorem FRecField.Denotes.unique {α : IndArity} {d : FieldSig α} {n : Nat} {ffd : FRecField}
     {fd₁ fd₂ : RecField ζ ℓ n d} :
     FRecField.Denotes E ffd fd₁ →
     FRecField.Denotes E ffd fd₂ →
-    ffd.NoProj →
     fd₁ = fd₂ := by
-  intro h₁ h₂ hn
+  intro h₁ h₂
   induction h₁ with
   | const ht₁ hl₁ =>
     cases h₂ with
     | const ht₂ hl₂ =>
-      cases hn with
-      | const ht => exact congr(RecField.const $(ht₁.unique ht₂ ht) ⟦$(hl₁.unique hl₂)⟧)
+      exact congr(RecField.const $(ht₁.unique ht₂) ⟦$(hl₁.unique hl₂)⟧)
   | pi ht₁ hl₁ _ ih =>
     cases h₂ with
     | pi ht₂ hl₂ hb₂ =>
-      cases hn with
-      | pi ht hb => exact congr(RecField.pi $(ht₁.unique ht₂ ht) ⟦$(hl₁.unique hl₂)⟧ $(ih hb₂ hb))
+      exact congr(RecField.pi $(ht₁.unique ht₂) ⟦$(hl₁.unique hl₂)⟧ $(ih hb₂))
   | leaf h₁ =>
     cases h₂ with
     | leaf h₂ =>
-      cases hn with
-      | leaf hi => exact congr(RecField.leaf $(h₁.unique h₂ hi))
+      exact congr(RecField.leaf $(h₁.unique h₂))
   | input h₁ =>
     cases h₂ with
     | input h₂ =>
-      cases hn with
-      | input hx => exact congr(RecField.input $(h₁.unique h₂ hx))
+      exact congr(RecField.input $(h₁.unique h₂))
   | @nested _ pos _ _ t _ η fls ls fps ps fas args fis is hη₁ hl₁ hp₁ _ hi₁ ih =>
     generalize he : FRecField.nested pos t.val (Array.ofFn fls) fps (Array.ofFn fas) fis = f₂ at h₂
     cases h₂ with
@@ -442,33 +416,27 @@ theorem FRecField.Denotes.unique {α : IndArity} {d : FieldSig α} {n : Nat} {ff
       obtain rfl := Array.ofFn_inj hls
       obtain rfl := Array.ofFn_inj has
       cases hη₁.symm.trans hη₂
-      cases hn with
-      | nested hp ha hi =>
-        exact congr(RecField.nested η
-          $(funext fun i => congr(⟦$((hl₁ i).unique (hl₂ i))⟧))
-          $(hp₁.unique hp₂ hp)
-          $(funext fun i => ih i (ha₂ i) (ha _ (Array.mem_ofFn.mpr ⟨i, rfl⟩)))
-          $(hi₁.unique hi₂ hi))
+      exact congr(RecField.nested η
+        $(funext fun i => congr(⟦$((hl₁ i).unique (hl₂ i))⟧))
+        $(hp₁.unique hp₂)
+        $(funext fun i => ih i (ha₂ i))
+        $(hi₁.unique hi₂))
 
 theorem FCtor.Denotes.unique {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fctor : FCtor}
     {ctor₁ ctor₂ : Ctor ζ ι s c} :
     FCtor.Denotes E fctor ctor₁ →
     FCtor.Denotes E fctor ctor₂ →
-    fctor.NoProj →
-    ctor₁ = ctor₂ := fun h₁ h₂ hnp =>
+    ctor₁ = ctor₂ := fun h₁ h₂ =>
   congr(Ctor.mk
-    $(funext fun f => (h₁.ordinary f).unique (h₂.ordinary f)
-      (hnp.ordinary _ (Array.getElem_mem _)))
-    $(funext fun r => (h₁.recursive r).unique (h₂.recursive r)
-      (hnp.recursive _ (Array.getElem_mem _)))
-    $(h₁.targetIndices.unique h₂.targetIndices hnp.targetIndices))
+    $(funext fun f => (h₁.ordinary f).unique (h₂.ordinary f))
+    $(funext fun r => (h₁.recursive r).unique (h₂.recursive r))
+    $(h₁.targetIndices.unique h₂.targetIndices))
 
 theorem FInductive.Denotes.unique {fI : FInductive} {I₁ I₂ : Inductive ζ ι} :
     FInductive.Denotes E fI I₁ →
     FInductive.Denotes E fI I₂ →
-    fI.NoProj →
     I₁ = I₂ := by
-  intro h₁ h₂ hnp
+  intro h₁ h₂
   have ⟨l₁, hl₁, he₁⟩ := h₁.level
   have ⟨l₂, hl₂, he₂⟩ := h₂.level
   have hlevel : I₁.level = I₂.level := by
@@ -478,15 +446,12 @@ theorem FInductive.Denotes.unique {fI : FInductive} {I₁ I₂ : Inductive ζ ι
     have ⟨u₁, hu₁, he₁⟩ := h₁.inputLevels i
     have ⟨u₂, hu₂, he₂⟩ := h₂.inputLevels i
     rw [← he₁, ← he₂, hu₁.unique hu₂]
-  exact congr(Inductive.mk $(h₁.params.unique h₂.params hnp.params)
-    $(funext fun i => (h₁.inputs i).unique (h₂.inputs i)
-      (hnp.inputs _ (Array.getElem_mem _)))
+  exact congr(Inductive.mk $(h₁.params.unique h₂.params)
+    $(funext fun i => (h₁.inputs i).unique (h₂.inputs i))
     $hlevels
-    $(funext fun s => (h₁.indices s).unique (h₂.indices s)
-      (hnp.indices _ (Array.getElem_mem _)))
+    $(funext fun s => (h₁.indices s).unique (h₂.indices s))
     $hlevel
-    $(funext₂ fun s c => (h₁.ctors s c).unique (h₂.ctors s c)
-      (hnp.ctors _ (Array.getElem_mem _) _ (Array.getElem_mem _))))
+    $(funext₂ fun s c => (h₁.ctors s c).unique (h₂.ctors s c)))
 
 end
 

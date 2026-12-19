@@ -217,12 +217,11 @@ theorem get {n : Nat} {G : FCtx} {Γ : Ctx ζ ℓ 0 n} (i : Nat) (hi : i < n) :
 theorem unique {a b : Nat} {G : FCtx} {Δ₁ Δ₂ : Ctx ζ ℓ a b} :
     FCtx.Denotes E G Δ₁ →
     FCtx.Denotes E G Δ₂ →
-    (∀ t ∈ G, t.NoProj) →
     Δ₁ = Δ₂ := by
-  intro h₁ h₂ hnp
+  intro h₁ h₂
   obtain rfl := h₁.size
   exact Ctx.ext Δ₁ Δ₂ fun p hp hp' =>
-    (h₁.entry hp hp').unique (h₂.entry hp hp') (hnp _ (Array.getElem_mem _))
+    (h₁.entry hp hp').unique (h₂.entry hp hp')
 
 @[elab_as_elim]
 theorem push_elim {a : Nat} {G : FCtx} {ft : FExpr} {motive : {b : Nat} → Ctx ζ ℓ a b → Prop}

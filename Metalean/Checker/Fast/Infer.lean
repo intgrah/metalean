@@ -48,17 +48,9 @@ theorem InputsSpec.at {pos : Nat}
     ArgsDenote E ps eps →
     (∀ p, E[Γ] ⊢ eps p : B.paramType (⟦ls' ·⟧) eps p) →
     (∀ i, FExpr.Denotes E (0 + ι.arity i) (as[i.val]'(has.symm ▸ i.isLt)).2 (as' i)) →
-    ∃ eas : (i : Fin ι.nnestables) → Expr ζ ℓ (G.size + ι.arity i),
-      (∀ i, FExpr.Denotes E (ι.arity i) (as[i.val]'(has.symm ▸ i.isLt)).2 (eas i)) ∧
-      ∀ i, E[Γ ++ B.inputTele (⟦ls' ·⟧) eps i] ⊢
-        eas i : .sort (B.inputLevels i){fun j => (⟦ls' j⟧ : Level ℓ)} := by
-  intro ha hS hI hB hls' hargs hepsT had
-  suffices ∀ i : Fin ι.nnestables, ∃ e,
-      FExpr.Denotes E (ι.arity i) (as[i.val]'(has.symm ▸ i.isLt)).2 e ∧
-      E[Γ ++ B.inputTele (⟦ls' ·⟧) eps i] ⊢ e : .sort (B.inputLevels i){fun j => (⟦ls' j⟧ : Level ℓ)} by
-    have ⟨es, he⟩ := Fin.exists_forall this
-    exact ⟨es, forall_and.mp he⟩
-  intro i
+    ∀ i, E[Γ ++ B.inputTele (⟦ls' ·⟧) eps i] ⊢
+      as' i : .sort (B.inputLevels i){fun j => (⟦ls' j⟧ : Level ℓ)} := by
+  intro ha hS hI hB hls' hargs hepsT had i
   have ⟨_, _, hcheck⟩ := ha i
   have had := had i
   rw [Nat.zero_add] at had
@@ -68,8 +60,7 @@ theorem InputsSpec.at {pos : Nat}
       (.sort (B.inputLevels i){fun j => (⟦ls' j⟧ : Level ℓ)} : Expr ζ ℓ (G.size + ι.arity i)) := by
     rw [← he, ← Level.mk_inst]
     exact .sort (hu.inst hls hls')
-  have ⟨e, heD, heT⟩ := hcheck.at hS' (had.openBVars rfl) hlD ⟨_, .sortDF⟩
-  exact ⟨e, had.unopenBVars rfl heD, heT⟩
+  exact hcheck hS' (had.openBVars rfl) hlD ⟨_, .sortDF⟩
 
 def PredicatesSpec (F : FEnv) (ℓ : Nat) (G : FCtx) {ι : IndSig} (I : FBlock ι)
     (r : FEliminator) : Prop :=
@@ -84,42 +75,31 @@ def PredicatesSpec (F : FEnv) (ℓ : Nat) (G : FCtx) {ι : IndSig} (I : FBlock �
 
 theorem PredicatesSpec.at {fr : FEliminator} {r : Eliminator ζ ℓ G.size ι}
     {ms : Fin fr.motives.size → Expr ζ ℓ G.size} {cs : Fin fr.minors.size → Expr ζ ℓ G.size}
-    {a : IndArgs ζ ℓ G.size ι} (hr : FEliminator.Denotes E fr r ms cs) :
+    (hr : FEliminator.Denotes E fr r ms cs) :
     PredicatesSpec F ℓ G I fr →
     Sem F G E Γ →
-    FInductive.Denotes E I (E.get a.head).block →
-    FIndArgs.Denotes E fr.args a →
-    (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) →
-    (∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
-      a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}) →
-    ∃ ps hs : (i : Fin ι.nnestables) → Expr ζ ℓ (G.size + ι.arity i + 1),
-      (∀ i, FExpr.Denotes E (ι.arity i + 1) fr.predicates[i.cast hr.predicatesSize.symm].2 (ps i)) ∧
-      (∀ i, FExpr.Denotes E (ι.arity i + 1) fr.sections[i.cast hr.sectionsSize.symm].2 (hs i)) ∧
-      (∀ i, E[(Γ ++ (E.get a.head).block.inputTele a.levels a.params i).snoc (a.inputs i)] ⊢
-        ps i : .sort (r.predLevels i)) ∧
-      ∀ i, E[(Γ ++ (E.get a.head).block.inputTele a.levels a.params i).snoc (a.inputs i)] ⊢
-        hs i : ps i := by
-  intro h hS hI ha hp haT
-  have ⟨ls, hls, he⟩ := ha.levels
+    FInductive.Denotes E I (E.get r.args.head).block →
+    (∀ p, E[Γ] ⊢ r.args.params p : (E.get r.args.head).block.paramType r.args.levels r.args.params p) →
+    (∀ i, E[Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i] ⊢
+      r.args.inputs i : .sort ((E.get r.args.head).block.inputLevels i){r.args.levels}) →
+    (∀ i, E[(Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i).snoc (r.args.inputs i)] ⊢
+      r.predicates i : .sort (r.predLevels i)) ∧
+    ∀ i, E[(Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i).snoc (r.args.inputs i)] ⊢
+      r.sections i : r.predicates i := by
+  intro h hS hI hp haT
+  have ⟨ls, hls, he⟩ := hr.args.levels
   have ⟨vs, hvs, hv⟩ := hr.predLevels
-  suffices ∀ i : Fin ι.nnestables, ∃ p b : Expr ζ ℓ (G.size + ι.arity i + 1),
-      FExpr.Denotes E (ι.arity i + 1) fr.predicates[i.cast hr.predicatesSize.symm].2 p ∧
-      FExpr.Denotes E (ι.arity i + 1) fr.sections[i.cast hr.sectionsSize.symm].2 b ∧
-      E[(Γ ++ (E.get a.head).block.inputTele a.levels a.params i).snoc (a.inputs i)] ⊢
-        p : .sort (r.predLevels i) ∧
-      E[(Γ ++ (E.get a.head).block.inputTele a.levels a.params i).snoc (a.inputs i)] ⊢ b : p by
-    choose ps hs hpD hsD hpT hsT using this
-    exact ⟨ps, hs, hpD, hsD, hpT, hsT⟩
+  rw [← he] at hp
+  apply forall_and.mp
   intro i
   have ⟨_, _, _, _, _, hcheckP, hcheckh⟩ := h i
-  rw [← he] at hp
-  have hS' := hS.append ((hI.inputs i).instTele ha.levelsSize hls ha.params)
-    ((hS.wf.entryWF a.head).block.inputTele i hp)
+  have hS' := hS.append ((hI.inputs i).instTele hr.args.levelsSize hls hr.args.params)
+    ((hS.wf.entryWF r.args.head).block.inputTele i hp)
   rw [he] at hS'
-  have hS'' := hS'.snoc ((ha.inputs i).openBVars rfl) (haT i)
-  have ⟨p, hpD, hpT⟩ := hcheckP.at hS'' ((hr.predicates i).openBVars rfl) (.sort (hvs i)) ⟨_, .sortDF⟩
-  have ⟨b, hbD, hbT⟩ := hcheckh.at hS'' ((hr.sections i).openBVars rfl) hpD ⟨_, hpT⟩
-  exact ⟨p, b, (hr.predicates i).unopenBVars rfl hpD, (hr.sections i).unopenBVars rfl hbD, hv ▸ hpT, hbT⟩
+  have hS'' := hS'.snoc ((hr.args.inputs i).openBVars rfl) (haT i)
+  have hpD := (hr.predicates i).openBVars rfl
+  have hpT := hcheckP hS'' hpD (.sort (hvs i)) ⟨_, .sortDF⟩
+  exact ⟨hv ▸ hpT, hcheckh hS'' ((hr.sections i).openBVars rfl) hpD ⟨_, hpT⟩⟩
 
 structure KTarget (ι : IndSig) (I : FInductive) (s : Nat) : Prop where
   level : I.level = .zero
@@ -203,14 +183,13 @@ def IdxSpec (G : FCtx) (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts)
     ⦃ls' : Fin ι.nlevels → RawLevel ℓ⦄ ⦃σ : Subst ζ ℓ ι.nparams n⦄
     ⦃is₀ : Fin (ι.nindices s) → Expr ζ ℓ n⦄ (hus : us.size = ι.nlevels),
   Sem F G E Γ →
-  (hI : FInductive.Denotes E fI I) →
+  FInductive.Denotes E fI I →
   Metalean.TeleWF E (fun _ => True) I.params (I.indices s) →
   (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (ls' i)) →
   ArgsDenote E ps σ →
   (∀ p, E[Γ] ⊢ σ p : I.paramType (⟦ls' ·⟧) σ p) →
   ArgsDenote E is is₀ →
-  ∃ is' : Fin (ι.nindices s) → Expr ζ ℓ n,
-    ArgsDenote E is is' ∧ I.IdxWF E Γ s (⟦ls' ·⟧) σ is'
+  I.IdxWF E Γ s (⟦ls' ·⟧) σ is₀
 
 def prefixInfer (G : FCtx) (fe : FExpr) :
     CheckM F ℓ (Option ((G₀ : FCtx) × (ft : FExpr) ×'
@@ -421,8 +400,7 @@ partial def inferProj (G : FCtx) (pos s idx : Nat) (e te : FExpr) :
     CheckM F ℓ {ft : FExpr // ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄
       ⦃a t : Expr ζ ℓ n⦄, Sem F G E Γ →
       FExpr.Denotes E 0 e a → FExpr.Denotes E 0 te t → E[Γ] ⊢ a : t →
-      ∃ b u, FExpr.Denotes E 0 (.proj pos s idx e) b ∧
-        FExpr.Denotes E 0 ft u ∧ E[Γ] ⊢ b : u} := do
+      ∃ u, FExpr.Denotes E 0 ft u ∧ E[Γ] ⊢ .proj idx a : u} := do
   let ⟨.ind pos₂ s₂ ls ps as is, ht⟩ ← whnf G te | failure
   match hfe : F[pos]? with
   | some (.inductive ι I) =>
@@ -456,7 +434,7 @@ partial def inferCore (G : FCtx) :
         pure ⟨t{ls}, fun {_ _ _ _ _} hS (.const hls hη hls') => by
           have ⟨_, η₀, hη₀, ht⟩ := FEnv.Denotes.constType hfe hct hS.env
           cases hη.symm.trans hη₀
-          exact ⟨_, _, .const hls hη hls', ((ht.instL hls hls').wkClosed _),
+          exact ⟨_, ((ht.instL hls hls').wkClosed _),
             .constDF ((hS.wf.entryWF η₀).constType _).choose_spec⟩⟩
       | none => failure
     | none => failure
@@ -465,8 +443,8 @@ partial def inferCore (G : FCtx) :
     let ⟨ft, hp⟩ ← inferProj G pos s idx e te
     pure ⟨ft, fun {_ _ _ _ _} hS hden => by
       have .proj hed := hden
-      have ⟨_, _, hed', hted, hety⟩ := hte hS hed
-      exact hp hS hed' hted hety⟩
+      have ⟨_, hted, hety⟩ := hte hS hed
+      exact hp hS hed hted hety⟩
   | .app f a => do
     let ⟨tf, hf⟩ ← infer G f
     let ⟨ft₁, b, hpi⟩ ← ensureForall G tf
@@ -491,22 +469,17 @@ partial def inferCore (G : FCtx) :
         intro ζ E n Γ e hS hd
         have hn := hS.size
         subst n
-        have .ind (s' := s') (ls' := ls') hls hps has his' hη hs' hls' hpd hscope had hid := hd
+        have .ind (s' := s') (ps' := eps) hls hps has his' hη hs' hls' hpd _ had hid := hd
         have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
         cases hη.symm.trans hη₀
         obtain rfl : s' = (⟨s, hs⟩ : Fin ι.nsorts) := Fin.ext hs'
         have hB := (hS.wf.entryWF η₀).block
         have ⟨_, hl, hleq⟩ := hI.levelInst hls hls'
-        have ⟨eps, hargs, hepsT⟩ := hpsT hls hS hI hB hls' ⟨hps, hpd⟩
-        have ⟨eis, heisD, heisT⟩ := hisT hls hS hI (hB.indices _) hls' hargs hepsT ⟨his', hid⟩
-        let vs : Fin ι.nlevels → Level ℓ := fun i => ⟦ls' i⟧
-        have ⟨eas, heasD, heasT⟩ := ha.down.at hls has hS hI hB hls' hargs hepsT had
-        let a : IndArgs ζ ℓ G.size ι := ⟨η₀, vs, eps, eas⟩
-        exact ⟨a.ind ⟨s, hs⟩ eis, _, .ind hls hps has his' hη rfl hls' hargs.denotes hscope
-          (fun i => by simpa using heasD i) heisD.denotes,
-          .sort hl, by
-            rw [hleq]
-            typing⟩⟩
+        have hargs : ArgsDenote E ps eps := ⟨hps, hpd⟩
+        have hepsT := hpsT hls hS hI hB hls' hargs
+        have heasT := ha.down.at hls has hS hI hB hls' hargs hepsT had
+        have heisT := hisT hls hS hI (hB.indices _) hls' hargs hepsT ⟨his', hid⟩
+        exact ⟨_, .sort hl, by rw [hleq]; typing⟩⟩
     | _ => failure
   | .ctor pos s c ls ps as fds recFds =>
     match hfe : F[pos]? with
@@ -533,7 +506,8 @@ partial def inferCore (G : FCtx) :
         intro ζ E n Γ e hS hd
         have hn := hS.size
         subst n
-        have .ctor (s' := s') (c' := c') (ls' := ls') hls hps has hfs hrs
+        have .ctor (s' := s') (c' := c') (ls' := ls') (ps' := eps) (as' := eas) (fds' := efs)
+          (recFds' := ers) hls hps has hfs hrs
           hη hs' hc' hl hpd hscope had hfd hrd := hd
         have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
         cases hη.symm.trans hη₀
@@ -543,29 +517,29 @@ partial def inferCore (G : FCtx) :
         have hC : FCtor.Denotes E ctor ((E.get η₀).block.ctors ⟨s, hs⟩ ⟨c, hc⟩) :=
           hI.ctors ⟨s, hs⟩ ⟨c, hc⟩
         have hW := hB.ctors ⟨s, hs⟩ ⟨c, hc⟩
-        have ⟨eps, hargs, hepsT⟩ := hpsT hls hS hI hB hl ⟨hps, hpd⟩
-        have ⟨eas, heasD, heasT⟩ := ha.down.at hls has hS hI hB hl hargs hepsT had
+        have hargs : ArgsDenote E ps eps := ⟨hps, hpd⟩
+        have hepsT := hpsT hls hS hI hB hl hargs
+        have heasT := ha.down.at hls has hS hI hB hl hargs hepsT had
         let vs : Fin ι.nlevels → Level ℓ := fun i => ⟦ls' i⟧
         let b : IndArgs ζ ℓ G.size ι := ⟨η₀, vs, eps, eas⟩
-        have haD : FIndArgs.Denotes E a b := ⟨hη₀, hls, ⟨ls', hl, rfl⟩, hargs, has, hscope, heasD⟩
-        have ⟨efs, hfsD, hefsT⟩ := CheckSpec.fixArgs hS
-          (((E.get η₀).block.ctors ⟨s, hs⟩ ⟨c, hc⟩).ordinaryFieldExpr vs eps) ⟨hfs, hfd⟩
-          (fun _ hxs => hC.ordinaryFieldExpr hls hl hargs hxs)
-          (fun xs f hxs => ⟨_, hW.fieldType (ls := vs) f (previous := fun g => xs (g.castLE f.isLt.le))
+        have haD : FIndArgs.Denotes E a b :=
+          ⟨hη₀, hls, ⟨ls', hl, rfl⟩, hargs, has, hscope, fun i => by simpa using had i⟩
+        have hfsD : ArgsDenote E fds efs := ⟨hfs, hfd⟩
+        have hefsT := CheckSpec.fixArgs hS
+          (((E.get η₀).block.ctors ⟨s, hs⟩ ⟨c, hc⟩).ordinaryFieldExpr vs eps efs) hfsD
+          (hC.ordinaryFieldExpr hls hl hargs hfsD)
+          (fun f hxs => ⟨_, hW.fieldType (ls := vs) f (previous := fun g => efs (g.castLE f.isLt.le))
             hepsT (fun g => hxs (g.castLE f.isLt.le) g.isLt)⟩)
           hfdsT.down
-        have hrecT (j : Fin (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nrecFields) :
-            ∃ x : Expr ζ ℓ G.size,
-              FExpr.Denotes E 0 (recFds[j.val]'(hrs.symm ▸ j.isLt)) x ∧
-              E[Γ] ⊢ x : ((E.get η₀).block.ctors ⟨s, hs⟩ ⟨c, hc⟩).recursiveFieldExpr b efs j := by
+        have hersT (j : Fin (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nrecFields) :
+            E[Γ] ⊢ ers j : ((E.get η₀).block.ctors ⟨s, hs⟩ ⟨c, hc⟩).recursiveFieldExpr b efs j := by
           have ⟨t₁, ht₁, ht⟩ := hrecFdsT.down j
           have ⟨t₂, ht₂, htd⟩ := hC.recursiveFieldExpr hS.env haD hfsD j
           obtain rfl : t₂ = t₁ := Option.some.inj (ht₂.symm.trans ht₁)
-          exact ht.at hS (hrd j) htd (hW.recursiveFieldExpr (a := b) hS.wf hS.ctxWF j hepsT heasT hefsT)
-        choose ers hersD hersT using hrecT
+          exact ht hS (hrd j) htd (hW.recursiveFieldExpr (a := b) hS.wf hS.ctxWF j hepsT heasT hefsT)
         have hi := hC.instTargetIndices hls hl hargs hfsD
         have hiT i := hW.targetIndex i (Ctor.forall_ordinarySubst le_rfl hepsT hefsT)
-        exact ⟨_, _, haD.ctor ⟨s, hs⟩ ⟨c, hc⟩ hfsD ⟨hrs, hersD⟩, haD.ind ⟨s, hs⟩ hi, by typing⟩⟩
+        exact ⟨_, haD.ind ⟨s, hs⟩ hi, by typing⟩⟩
     | _ => failure
   | .recr pos s ls ps as vs preds secs l ms mins qs is maj =>
     match hfe : F[pos]? with
@@ -577,8 +551,8 @@ partial def inferCore (G : FCtx) :
       let ⟨hpsT⟩ ← checkParams G ι I ls ps
       let ha ← checkInputs G I a
       let hP ← checkPredicates G I r
-      let hm ← Fin.mapM fun i : Fin ms.size => infer G ms[i]
-      let hc ← Fin.mapM fun i : Fin mins.size => infer G mins[i]
+      for m in ms do discard <| infer G m
+      for c in mins do discard <| infer G c
       let hr ← checkEliminator G I r
       let ⟨hisT⟩ ← checkIdx G ι I ⟨s, hs⟩ ls ps is his
       let ⟨hmaj⟩ ← checkAgainst G maj (a.ind s is)
@@ -587,64 +561,46 @@ partial def inferCore (G : FCtx) :
         intro ζ E n Γ e hS hd
         have hn := hS.size
         subst n
-        have ⟨κ, R, _, _, t, _, _, ht, _, hR, hi, hx⟩ :=
+        obtain ⟨κ, R, _, _, t, _, _, ht, rfl, hR, hi, hx⟩ :=
           FExpr.Denotes.recr_inv (fr := r) hd
         have ⟨η, hη, hI⟩ := hS.env.inductive hfe
         have hκ : κ = ι := Sig.inductive.inj (congrArg Sigma.fst (Option.some.inj (hR.args.head.symm.trans hη)))
         subst κ
         have ht' : t = (⟨s, hs⟩ : Fin ι.nsorts) := Fin.ext ht
         subst t
-        have hB := (hS.wf.entryWF η).block
-        have ⟨ls', hl, _⟩ := hR.args.levels
-        have ⟨eps, hps, hpsT'⟩ := hpsT hR.args.levelsSize hS hI hB hl hR.args.params
-        have ⟨eas, hasD, hasT⟩ := ha.down.at hR.args.levelsSize hR.args.inputsSize
-          hS hI hB hl hps hpsT' (fun i => by simpa using hR.args.inputs i)
-        let b : IndArgs ζ ℓ G.size ι := ⟨η, (⟦ls' ·⟧), eps, eas⟩
-        have hb : FIndArgs.Denotes E a b :=
-          ⟨hη, hR.args.levelsSize, ⟨ls', hl, rfl⟩, hps, hR.args.inputsSize, hR.args.arity, hasD⟩
-        have ⟨ep, eh, hpd, hsd, hpt, hst⟩ :=
-          hP.down.at hR hS hI hb hpsT' hasT
-        have hmot (i : Fin ms.size) :
-            ∃ x : Expr ζ ℓ G.size, FExpr.Denotes E 0 ms[i] x ∧ ∃ t, E[Γ] ⊢ x : t := by
-          have ⟨x, t, hx, _, ht⟩ := (hm i).property hS (hR.motives i)
-          exact ⟨x, hx, t, ht⟩
-        have hmin (i : Fin mins.size) :
-            ∃ x : Expr ζ ℓ G.size, FExpr.Denotes E 0 mins[i] x ∧ ∃ t, E[Γ] ⊢ x : t := by
-          have ⟨x, t, hx, _, ht⟩ := (hc i).property hS (hR.minors i)
-          exact ⟨x, hx, t, ht⟩
-        choose xs hxs hxt using hmot
-        choose ys hys hyt using hmin
-        have ⟨mot, min, choices, hq⟩ :=
-          hR.choices.wf R.level (Array.ofFn xs) (Array.ofFn ys) (by simp [r]) (by simp [r])
-        let R' : Eliminator ζ ℓ G.size ι :=
-          ⟨b, R.predLevels, ep, eh, R.level, mot, min, choices⟩
-        have hR' : FEliminator.Denotes E r R' xs ys :=
-          ⟨hb, hR.level, hR.predLevelsSize, hR.predLevels, hR.predicatesSize, hR.predicateArity, hpd,
-            hR.sectionsSize, hR.sectionArity, hsd, hxs, hys, hq⟩
-        have ⟨hrec, hmotT, hminT, hqT⟩ := hr.down.sound hS hI hR' hxt hyt
-          ⟨hpsT', fun i => ⟨hasT i, rfl, hpt i⟩⟩
-        have ⟨eis, hisD, hisT'⟩ := hisT hR.args.levelsSize hS hI (hB.indices ⟨s, hs⟩) hl hps hpsT' hi
-        have ⟨x, hxD, hxT⟩ := hmaj.at hS hx (hb.ind ⟨s, hs⟩ hisD) (by typing)
-        have ⟨m', hm', hmD⟩ := hR'.motive ⟨s, hs⟩
+        have hhead := Sigs.lookup_head_eq hR.args.head hη
+        subst η
+        have hB := (hS.wf.entryWF R.args.head).block
+        have ⟨ls', hl, he⟩ := hR.args.levels
+        have hps := hpsT hR.args.levelsSize hS hI hB hl hR.args.params
+        have has := ha.down.at hR.args.levelsSize hR.args.inputsSize
+          hS hI hB hl hR.args.params hps (fun i => by simpa using hR.args.inputs i)
+        have his := hisT hR.args.levelsSize hS hI (hB.indices ⟨s, hs⟩) hl hR.args.params hps hi
+        rw [he] at hps has his
+        have ⟨hp, hh⟩ := hP.down.at hR hS hI hps has
+        have ⟨hrec, hmotT, hminT, hqT⟩ := hr.down.sound hS hI hR
+          ⟨hps, fun i => ⟨has i, rfl, hp i⟩⟩
+        have hxT := hmaj hS hx (hR.args.ind ⟨s, hs⟩ hi) (by typing)
+        have ⟨m', hm', hmD⟩ := hR.motive ⟨s, hs⟩
         obtain rfl : m' = m := Option.some.inj (hm'.symm.trans hms)
-        exact ⟨_, _, hR'.apply ⟨s, hs⟩ hisD hxD, FExpr.Denotes.motiveResult hmD hisD hxD, by typing⟩⟩
+        exact ⟨_, FExpr.Denotes.motiveResult hmD hi hx, by typing⟩⟩
     | _ => failure
   | .quot pos l α r => do
     let ⟨hα⟩ ← checkAgainst G α (.sort l)
     let ⟨hr⟩ ← checkAgainst G r (FExpr.relType α)
     pure ⟨.sort (.max (.succ .zero) l), fun {_ _ _ _ _} hS (.quot hη hl hαd hrd) =>
-      have ⟨_, hα'D, hα'T⟩ := hα.at hS hαd (.sort hl) ⟨_, .sortDF⟩
-      have ⟨_, hr'D, hr'T⟩ := hr.at hS hrd hα'D.relType ⟨_, Quot.relType_congr hα'T⟩
-      ⟨_, _, .quot hη hl hα'D hr'D, .sort (.max (.succ .zero) hl), .quotDF hα'T hr'T⟩⟩
+      have hαt := hα hS hαd (.sort hl) ⟨_, .sortDF⟩
+      have hrt := hr hS hrd hαd.relType ⟨_, Quot.relType_congr hαt⟩
+      ⟨_, .sort (.max (.succ .zero) hl), .quotDF hαt hrt⟩⟩
   | .quotMk pos l α r a => do
     let ⟨hα⟩ ← checkAgainst G α (.sort l)
     let ⟨hr⟩ ← checkAgainst G r (FExpr.relType α)
     let ⟨ha⟩ ← checkAgainst G a α
     pure ⟨.quot pos l α r, fun {_ _ _ _ _} hS (.quotMk hη hl hαd hrd had) =>
-      have ⟨_, hα'D, hα'T⟩ := hα.at hS hαd (.sort hl) ⟨_, .sortDF⟩
-      have ⟨_, hr'D, hr'T⟩ := hr.at hS hrd hα'D.relType ⟨_, Quot.relType_congr hα'T⟩
-      have ⟨_, ha'D, ha'T⟩ := ha.at hS had hα'D ⟨_, hα'T⟩
-      ⟨_, _, .quotMk hη hl hα'D hr'D ha'D, .quot hη hl hα'D hr'D, .quotMkDF hα'T hr'T ha'T⟩⟩
+      have hαt := hα hS hαd (.sort hl) ⟨_, .sortDF⟩
+      have hrt := hr hS hrd hαd.relType ⟨_, Quot.relType_congr hαt⟩
+      have hat := ha hS had hαd ⟨_, hαt⟩
+      ⟨_, .quot hη hl hαd hrd, .quotMkDF hαt hrt hat⟩⟩
   | .quotLift pos l₁ l₂ α r β f h a =>
     match hfe : F[pos]? with
     | some (.init_quot eqPos) => do
@@ -657,17 +613,15 @@ partial def inferCore (G : FCtx) :
       pure ⟨β, fun {_ _ _ _ _} hS (.quotLift hη hl₁ hl₂ hαd hrd hβd hfd hhd had) => by
         have ⟨η₀, hη₀, hηeq⟩ := FEnv.Denotes.quot hfe hS.env
         cases hη.symm.trans hη₀
-        have ⟨_, hα'D, hα'T⟩ := hα.at hS hαd (.sort hl₁) ⟨_, .sortDF⟩
-        have ⟨_, hr'D, hr'T⟩ := hr.at hS hrd hα'D.relType ⟨_, Quot.relType_congr hα'T⟩
-        have ⟨_, hβ'D, hβ'T⟩ := hβ.at hS hβd (.sort hl₂) ⟨_, .sortDF⟩
-        have ⟨_, hf'D, hf'T⟩ := hf.at hS hfd (.forallE hα'D hβ'D.wkOpen)
-          ⟨_, .forallEDF hα'T (hβ'T.wk _) (hβ'T.wk _)⟩
-        have ⟨_, hh'D, hh'T⟩ := hh.at hS hhd
-          (FExpr.Denotes.compatType hηeq hl₂ hα'D hr'D hβ'D hf'D)
-          ⟨_, Quot.compatType_congr (hS.wf.eqBlock _) hα'T hr'T hβ'T hf'T⟩
-        have ⟨_, ha'D, ha'T⟩ := ha.at hS had (.quot hη hl₁ hα'D hr'D) ⟨_, .quotDF hα'T hr'T⟩
-        exact ⟨_, _, .quotLift hη hl₁ hl₂ hα'D hr'D hβ'D hf'D hh'D ha'D, hβ'D,
-          .quotLiftDF hα'T hr'T hβ'T hf'T hh'T ha'T⟩⟩
+        have hαt := hα hS hαd (.sort hl₁) ⟨_, .sortDF⟩
+        have hrt := hr hS hrd hαd.relType ⟨_, Quot.relType_congr hαt⟩
+        have hβt := hβ hS hβd (.sort hl₂) ⟨_, .sortDF⟩
+        have hft := hf hS hfd (.forallE hαd hβd.wkOpen)
+          ⟨_, .forallEDF hαt (hβt.wk _) (hβt.wk _)⟩
+        have hht := hh hS hhd (FExpr.Denotes.compatType hηeq hl₂ hαd hrd hβd hfd)
+          ⟨_, Quot.compatType_congr (hS.wf.eqBlock _) hαt hrt hβt hft⟩
+        have hat := ha hS had (.quot hη hl₁ hαd hrd) ⟨_, .quotDF hαt hrt⟩
+        exact ⟨_, hβd, .quotLiftDF hαt hrt hβt hft hht hat⟩⟩
     | _ => failure
   | .quotInd pos l α r β f a => do
     let ⟨hα⟩ ← checkAgainst G α (.sort l)
@@ -676,31 +630,29 @@ partial def inferCore (G : FCtx) :
     let ⟨hf⟩ ← checkAgainst G f (FExpr.quotMinorType pos l α r β)
     let ⟨ha⟩ ← checkAgainst G a (.quot pos l α r)
     pure ⟨.app β a, fun {_ _ _ _ _} hS (.quotInd hη hl hαd hrd hβd hfd had) =>
-      have ⟨_, hα'D, hα'T⟩ := hα.at hS hαd (.sort hl) ⟨_, .sortDF⟩
-      have ⟨_, hr'D, hr'T⟩ := hr.at hS hrd hα'D.relType ⟨_, Quot.relType_congr hα'T⟩
-      have ⟨_, hβ'D, hβ'T⟩ := hβ.at hS hβd (FExpr.Denotes.quotMotiveType hη hl hα'D hr'D) (by typing)
-      have ⟨_, hf'D, hf'T⟩ := hf.at hS hfd (FExpr.Denotes.quotMinorType hη hl hα'D hr'D hβ'D)
-        ⟨_, Quot.minorType_congr hα'T hr'T hβ'T⟩
-      have ⟨_, ha'D, ha'T⟩ := ha.at hS had (.quot hη hl hα'D hr'D) ⟨_, .quotDF hα'T hr'T⟩
-      ⟨_, _, .quotInd hη hl hα'D hr'D hβ'D hf'D ha'D, .app hβ'D ha'D,
-        .quotIndDF hα'T hr'T hβ'T hf'T ha'T
-          (.appDF (t' := .prop) (.quotDF hα'T hr'T) .sortDF hβ'T ha'T .sortDF)⟩⟩
+      have hαt := hα hS hαd (.sort hl) ⟨_, .sortDF⟩
+      have hrt := hr hS hrd hαd.relType ⟨_, Quot.relType_congr hαt⟩
+      have hβt := hβ hS hβd (FExpr.Denotes.quotMotiveType hη hl hαd hrd) (by typing)
+      have hft := hf hS hfd (FExpr.Denotes.quotMinorType hη hl hαd hrd hβd)
+        ⟨_, Quot.minorType_congr hαt hrt hβt⟩
+      have hat := ha hS had (.quot hη hl hαd hrd) ⟨_, .quotDF hαt hrt⟩
+      ⟨_, .app hβd had, .quotIndDF hαt hrt hβt hft hat
+        (.appDF (t' := .prop) (.quotDF hαt hrt) .sortDF hβt hat .sortDF)⟩⟩
   | .natLit p num => do
     bounded num
     pure ⟨FExpr.nat p, fun {_ _ _ _ _} _ (.natLit hη) =>
-      ⟨_, _, .natLit hη, .nat hη, Expr.natLit_typed _ num⟩⟩
+      ⟨_, .nat hη, Expr.natLit_typed _ num⟩⟩
   | .strLit P str => do
     let ⟨tOfNat, hOfNat⟩ ← infer G (.const P.ofNat #[])
     let ⟨.forallE dom cod, hOfList⟩ ← infer G (.const P.ofList #[]) | failure
     let ⟨.inductive ιList IList, hList⟩ ← F[P.list]?.attach | failure
     let ⟨.inductive ιChar IChar, hChar⟩ ← F[P.char]?.attach | failure
-    let ⟨hcod⟩ ← guardProof cod.NoProj
     let ⟨h⟩ ← guardProof (ιList = List.sig ∧ IList.toFInductive = FList.raw ∧ ιChar = Char.sig ∧
       IChar.level = .succ .zero ∧ tOfNat = .forallE (FExpr.nat P.nat) (FExpr.char P.char) ∧
       dom = FExpr.listChar P ∧ cod.data.looseBVarRange.toNat = 0 ∧ cod.fvarRange ≤ G.size)
     pure ⟨cod, by
       obtain ⟨rfl, hraw, rfl, hl, rfl, rfl, hc, hr⟩ := h
-      exact InferSpec.strLit hOfNat hOfList hList hraw hChar hl hcod hc hr⟩
+      exact InferSpec.strLit hOfNat hOfList hList hraw hChar hl hc hr⟩
 
 partial def inferOnly (G : FCtx) (fe : FExpr) :
     CheckM F ℓ {ft : FExpr // InferOnlySpec F ℓ G fe ft} := do
@@ -809,8 +761,7 @@ partial def inferOnlyCore (G : FCtx) :
       have .proj hed := hd
       have ⟨_, _, _, _, _, _, _, _, _, ha, _⟩ := he.proj_typed hS.wf hS.ctxWF
       have ⟨_, htd, ht⟩ := hte hS hed ha
-      have ⟨_, _, hd', htd', ht'⟩ := hp hS hed htd ht
-      exact ⟨_, htd', (FExpr.Denotes.defeq hS.wf hS.ctxWF hd' (.proj hed) ht' he).right⟩⟩
+      exact hp hS hed htd ht⟩
   | fe => do
     let ⟨ft, h⟩ ← inferCore G fe
     pure ⟨ft, h.toOnly⟩
@@ -902,9 +853,10 @@ partial def inferOnlyPiTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
 partial def isTypeEqOpen (G : FCtx) (k : Nat) (hk : k ≤ G.size) (ft₁ ft₂ : FExpr) :
     CheckM F ℓ (PLift (TypeEqSpec F ℓ G ft₁ ft₂ k)) := do
   if heq : ft₁ = ft₂ then
-    return ⟨fun {_ _ _ _ _ _} hS hd₁ hd₂ ⟨_, ht₁⟩ ⟨_, ht₂⟩ => by
+    return ⟨fun {_ _ _ _ _ _} _ hd₁ hd₂ ⟨_, ht₁⟩ _ => by
       subst heq
-      exact .ofDefEq (FExpr.Denotes.defeq hS.wf hS.ctxWF hd₁ hd₂ ht₁ ht₂)⟩
+      cases hd₁.unique hd₂
+      exact .ofDefEq ht₁⟩
   let ⟨h⟩ ← checkTypeEq G (ft₁.openBVars (G.size - k) k) (ft₂.openBVars (G.size - k) k)
   pure ⟨fun {_ _ _ _ _ _} hS hd₁ hd₂ ht₁ ht₂ => by
     have hn := hS.size
@@ -967,14 +919,13 @@ partial def checkParams (G : FCtx) (ι : IndSig) (fI : FBlock ι) (us : Array FL
       Sem F G E Γ → FInductive.Denotes E fI I → Metalean.InductiveWF E I →
       (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (ls i)) →
       ArgsDenote E ps σ →
-      ∃ e, ArgsDenote E ps e ∧ ∀ p, E[Γ] ⊢ e p : I.paramType (⟦ls ·⟧) e p)) := do
+      ∀ p, E[Γ] ⊢ σ p : I.paramType (⟦ls ·⟧) σ p)) := do
   let ⟨hps⟩ ← guardProof (ps.size = ι.nparams)
   let h ← Fin.sequenceM fun p : Fin ι.nparams =>
     checkAgainst G ps[p.cast hps.symm] (fI.paramType us ps (p.cast fI.paramsSize.symm))
-  pure ⟨fun {_ _ _ _ I ls _} hus hS hI hB hus' hσ =>
-    CheckSpec.fixArgs hS (I.paramType (⟦ls ·⟧)) hσ
-      (fun _ he => hI.paramType hus hus' he)
-      (fun _ p h => Inductive.paramType_isType hB p h) h.down⟩
+  pure ⟨fun {_ _ _ _ I ls σ} hus hS hI hB hus' hσ =>
+    CheckSpec.fixArgs hS (I.paramType (⟦ls ·⟧) σ) hσ
+      (hI.paramType hus hus' hσ) (fun p h => Inductive.paramType_isType hB p h) h.down⟩
 
 partial def checkIdx (G : FCtx) (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts)
     (us : Array FLevel) (ps is : FCtx) (his : is.size = ι.nindices s) :
@@ -982,11 +933,10 @@ partial def checkIdx (G : FCtx) (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsort
   let h ← Fin.sequenceM fun i : Fin (ι.nindices s) =>
     checkAgainst G is[i.cast his.symm]
       (fI.indexType us ps (s.cast fI.indicesSize.symm) is (i.cast (fI.indexSize s).symm))
-  pure ⟨fun {_ _ _ _ I ls' σ _} hus hS hI hidx hus' hps hσ his₀ =>
-    CheckSpec.fixArgs hS (I.indexType (⟦ls' ·⟧) s σ) his₀
-      (fun _ he => hI.indexType hus hus' hps s he)
-      (fun _ i he => Inductive.indexType_isType hidx i hS.ctxWF hσ he)
-      h.down⟩
+  pure ⟨fun {_ _ _ _ I ls' σ is₀} hus hS hI hidx hus' hps hσ his₀ =>
+    CheckSpec.fixArgs hS (I.indexType (⟦ls' ·⟧) s σ is₀) his₀
+      (hI.indexType hus hus' hps s his₀)
+      (fun i he => Inductive.indexType_isType hidx i hS.ctxWF hσ he) h.down⟩
 
 partial def checkInputs (G : FCtx) {ι : IndSig} (I : FBlock ι) (a : FIndArgs) :
     CheckM F ℓ (PLift (InputsSpec F ℓ G I a)) :=
@@ -1452,9 +1402,9 @@ partial def inferSortedLevel (G : FCtx) (fe : FExpr) :
   let ⟨tt, ht⟩ ← infer G fe
   let ⟨l, hl⟩ ← ensureSort G tt
   pure ⟨l, fun {_ _ _ _ _} hS hd =>
-    have ⟨_, _, hd', htt, hty⟩ := ht hS hd
+    have ⟨_, htt, hty⟩ := ht hS hd
     have ⟨_, hl', hconv⟩ := hl hS htt hty.regular
-    ⟨_, _, hd', .sort hl', hconv.conv hty⟩⟩
+    ⟨_, .sort hl', hconv.conv hty⟩⟩
 
 partial def inferOnlySortedLevel (G : FCtx) (ft : FExpr) :
     CheckM F ℓ {l : FLevel // InferOnlySpec F ℓ G ft (.sort l)} := do
@@ -1611,8 +1561,8 @@ partial def isDefEqFields (G : FCtx) (xs ys : FCtx) (h : ys.size = xs.size) :
     let x := xs[i.val]'i.isLt
     let y := ys[i.val]'(by omega)
     if heq : x = y then
-      return ⟨fun {_ _ _ _ _ _ _} hS hd₁ hd₂ he₁ he₂ =>
-        FExpr.Denotes.defeq (fe := x) hS.wf hS.ctxWF hd₁ (heq ▸ hd₂) he₁ he₂⟩
+      have hxy : DefEqSpec F ℓ G x y := heq ▸ DefEqSpec.refl x
+      return ⟨fun {_ _ _ _ _ _ _} hS hd₁ hd₂ he₁ he₂ => hxy hS hd₁ hd₂ he₁ he₂⟩
     let ⟨ft, ht⟩ ← inferOnly G x
     if let some ⟨hp⟩ ← isProp G ft then
       return ⟨fun {_ _ _ _ _ _ _} hS hd _ => hp.irrel ht hS hd⟩
@@ -1888,18 +1838,13 @@ partial def isDefEqCore (G : FCtx) :
 
 end
 
-def isDefEqAt (G : FCtx) (ft fe₁ fe₂ : FExpr)
-    (hnt : ft.NoProj) (hn₁ : fe₁.NoProj) (hn₂ : fe₂.NoProj) :
+def isDefEqAt (G : FCtx) (ft fe₁ fe₂ : FExpr) :
     CheckM F ℓ (PLift (DefEqAtSpec F ℓ G ft fe₁ fe₂)) := do
   let ⟨h₁⟩ ← checkTyped F ℓ hints accel G fe₁ ft
   let ⟨h₂⟩ ← checkAgainst F ℓ hints accel G fe₂ ft
   let ⟨h⟩ ← isDefEq F ℓ hints accel G fe₁ fe₂
   pure ⟨fun {_ _ _ _ _ _ _} hS hdt hd₁ hd₂ => by
-    have ⟨_, _, hd₁', hdt₁, hty₁⟩ := h₁ hS hd₁ hdt
-    obtain rfl := hd₁.unique hd₁' hn₁
-    obtain rfl := hdt.unique hdt₁ hnt
-    have ⟨_, hd₂', hty₂⟩ := h₂.at hS hd₂ hdt hty₁.regular
-    obtain rfl := hd₂.unique hd₂' hn₂
-    exact h hS hd₁ hd₂ hty₁ hty₂⟩
+    have hty₁ := h₁ hS hd₁ hdt
+    exact h hS hd₁ hd₂ hty₁ (h₂ hS hd₂ hdt hty₁.regular)⟩
 
 end Metalean.Checker.Fast

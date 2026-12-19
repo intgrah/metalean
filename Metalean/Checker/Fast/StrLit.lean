@@ -66,19 +66,6 @@ theorem denotes : FInductive.Denotes E raw List.block where
     | ⟨0, _⟩, ⟨0, _⟩ => denotes_nil
     | ⟨0, _⟩, ⟨1, _⟩ => denotes_cons
 
-theorem noProj : raw.NoProj where
-  params := by simp [raw]
-  inputs := by simp [raw]
-  indices := by simp [raw]
-  ctors := by
-    intro cs hcs c hc
-    obtain rfl : cs = #[nil, cons] := by simpa [raw] using hcs
-    rcases (by simpa using hc : c = nil ∨ c = cons) with rfl | rfl
-    · exact ⟨by simp [nil], by simp [nil], by simp [nil]⟩
-    · exact ⟨by simp [cons], by
-        simp [cons]
-        exact ⟨.input (by simp), .leaf (by simp)⟩, by simp [cons]⟩
-
 end FList
 
 def FExpr.listChar (P : StrPos) : FExpr :=
@@ -99,10 +86,6 @@ theorem FExpr.Denotes.listChar {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {P : Str
   rw [Fin.fin_one_eq_zero i]
   rfl
 
-theorem FExpr.listChar_noProj (P : StrPos) : (FExpr.listChar P).NoProj := by
-  have h : (FExpr.char P.char).NoProj := .ind (by simp) (by simp) (by simp)
-  exact .ind (by simp) (by simpa using h) (by simp)
-
 theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : String}
     {cod : FExpr} {IList : FBlock List.sig} {IChar : FBlock Char.sig}
     (hOfNat : InferSpec F ℓ G (.const P.ofNat #[]) (.forallE (FExpr.nat P.nat) (FExpr.char P.char)))
@@ -110,23 +93,20 @@ theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : S
     (hList : F[P.list]? = some (.inductive List.sig IList)) (hraw : IList.toFInductive = FList.raw)
     (hChar : F[P.char]? = some (.inductive Char.sig IChar))
     (hCharLevel : IChar.level = .succ .zero)
-    (hcod : cod.NoProj) (hc : cod.data.looseBVarRange.toNat = 0) (hr : cod.fvarRange ≤ G.size) :
+    (hc : cod.data.looseBVarRange.toNat = 0) (hr : cod.fvarRange ≤ G.size) :
     InferSpec F ℓ G (.strLit P str) cod := by
   intro ζ E n Γ e₀ hS hden
   have .strLit (ηNat := ηNat) (ηList := ηList) (ηChar := ηChar) (ηOfNat := ηOfNat)
     (ηOfList := ηOfList) hηNat hηList hηChar hηOfNat hηOfList := hden
-  have ⟨_, _, hd₁, ht₁, hty₁⟩ := hOfNat hS (FExpr.Denotes.const₀ hηOfNat)
-  obtain rfl := hd₁.unique (FExpr.Denotes.const₀ hηOfNat) (.const _ _)
+  have ⟨_, ht₁, hty₁⟩ := hOfNat hS (FExpr.Denotes.const₀ hηOfNat)
   obtain rfl := ht₁.unique (.forallE (.nat hηNat) (.charType hηChar))
-    (.forallE (.ind (by simp) (by simp) (by simp)) (.ind (by simp) (by simp) (by simp)))
-  have ⟨_, _, hd₂, ht₂, hty₂⟩ := hOfList hS (FExpr.Denotes.const₀ hηOfList)
-  obtain rfl := hd₂.unique (FExpr.Denotes.const₀ hηOfList) (.const _ _)
+  have ⟨_, ht₂, hty₂⟩ := hOfList hS (FExpr.Denotes.const₀ hηOfList)
   have .forallE hdom hC := ht₂
-  obtain rfl := hdom.unique (.listChar hηList hηChar) (FExpr.listChar_noProj P)
+  obtain rfl := hdom.unique (.listChar hηList hηChar)
   have ⟨ηL, hηL, hI⟩ := hS.env.inductive hList
   cases hηList.symm.trans hηL
   rw [hraw] at hI
-  have hL : (E.get ηList).block = List.block := hI.unique FList.denotes FList.noProj
+  have hL : (E.get ηList).block = List.block := hI.unique FList.denotes
   have ⟨ηC, hηC, hIC⟩ := hS.env.inductive hChar
   cases hηChar.symm.trans hηC
   have hCl : (E.get ηChar).block.level = .succ .zero := by
@@ -138,10 +118,9 @@ theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : S
   subst hn
   have h₀ := hC.unbind (Nat.le_add_left _ _) hc
   have ⟨S, hSd⟩ := h₀.strengthen hr hc
-  obtain rfl := h₀.unique hSd.wk hcod
+  obtain rfl := h₀.unique hSd.wk
   have ⟨_, hsort⟩ := hty₂.regular
   have ⟨_, _, _, hcodT, _⟩ := hsort.forallE_ty_inv
-  refine ⟨_, _, .strLit hηNat hηList hηChar hηOfNat hηOfList, hSd, ?_⟩
-  typing
+  exact ⟨_, hSd, by typing⟩
 
 end Metalean.Checker.Fast

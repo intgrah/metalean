@@ -50,59 +50,32 @@ theorem denotes : FInductive.Denotes E raw Eq.block where
   ctorsRow := fun ⟨0, _⟩ => rfl
   ctors := fun ⟨0, _⟩ ⟨0, _⟩ => denotes_ctor
 
-theorem noProj_ctor : fctor.NoProj where
-  ordinary := by simp [fctor]
-  recursive := by simp [fctor]
-  targetIndices := by
-    intro i hi
-    obtain rfl : i = .fvar 1 := by simpa [fctor] using hi
-    exact .fvar 1
-
-theorem noProj : raw.NoProj where
-  params := by
-    intro t ht
-    rcases (by simpa [raw] using ht : t = .sort (.param 0) ∨ t = .fvar 0) with rfl | rfl
-    · exact .sort _
-    · exact .fvar 0
-  inputs := by simp [raw]
-  indices := by
-    intro ts hts t ht
-    obtain rfl : ts = #[.fvar 0] := by simpa [raw] using hts
-    obtain rfl : t = .fvar 0 := by simpa using ht
-    exact .fvar 0
-  ctors := by
-    intro cs hcs c hc
-    obtain rfl : cs = #[fctor] := by simpa [raw] using hcs
-    obtain rfl : c = fctor := by simpa using hc
-    exact noProj_ctor
-
 end FEq
 
 variable (F : FEnv) (hints : PArray Export.Hints) (accel : Accel F)
 
 def EntryWFSpec (fe : FEntry) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃entry₀ : Entry ζ fe.sig⦄,
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃entry : Entry ζ fe.sig⦄,
   FEnv.Denotes F E →
   EnvWF E →
-  FEntry.Denotes E fe entry₀ →
-  ∃ entry : Entry ζ fe.sig, FEntry.Denotes E fe entry ∧ Metalean.EntryWF E entry
+  FEntry.Denotes E fe entry →
+  Metalean.EntryWF E entry
 
 def checkAxiom (nlevels : Nat) (ft : FExpr) :
     CheckM F nlevels (PLift (EntryWFSpec F (.axiom nlevels ft))) := do
   let ⟨_, ht⟩ ← inferSortedLevel F nlevels hints accel #[] ft
   pure ⟨fun {_ _ _} hF hE (.axiom ht') =>
     have hS := Sem.nil (ℓ := nlevels) hF hE
-    have ⟨_, _, ht'', .sort _, hty⟩ := ht hS ht'
-    ⟨_, .axiom ht'', .axiom ⟨_, hty⟩⟩⟩
+    have ⟨_, .sort _, hty⟩ := ht hS ht'
+    .axiom ⟨_, hty⟩⟩
 
 def checkDef (nlevels : Nat) (ft v : FExpr) :
     CheckM F nlevels (PLift (EntryWFSpec F (.def nlevels ft v))) := do
   let ⟨hv⟩ ← checkTyped F nlevels hints accel #[] v ft
   pure ⟨fun {_ _ _} hF hE (.def ht' hv') =>
     have hS := Sem.nil (ℓ := nlevels) hF hE
-    have ⟨_, _, hv'', ht'', hty⟩ := hv hS hv' ht'
-    have ⟨l, hsort⟩ := hty.regular
-    ⟨_, .def ht'' hv'', .def ⟨l, hsort⟩ hty⟩⟩
+    have hty := hv hS hv' ht'
+    .def hty.regular hty⟩
 
 def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) (requireProp : Bool) :
     CheckM F nlevels (PLift (EntryWFSpec F (.opaque nlevels ft))) := do
@@ -113,9 +86,8 @@ def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) (requ
   pure ⟨fun {_ _ _} hF hE (.opaque ht') =>
     have hS := Sem.nil (ℓ := nlevels) hF hE
     have ⟨_, hv'⟩ := v.property hF
-    have ⟨_, _, _, ht'', hty⟩ := hv hS hv' ht'
-    have ⟨l, hsort⟩ := hty.regular
-    ⟨_, .opaque ht'', .opaque hty ⟨l, hsort⟩⟩⟩
+    have hty := hv hS hv' ht'
+    .opaque hty hty.regular⟩
 
 def checkQuot (eqPos : Nat) :
     Option (PLift (EntryWF F (.init_quot eqPos)) × PLift (EntryWFSpec F (.init_quot eqPos))) :=
@@ -135,10 +107,10 @@ def checkQuot (eqPos : Nat) :
       obtain rfl : η' = η := Sigs.lookup_head_eq hη'' hη
       have ⟨I', hI', hentry'⟩ := hden.inductive_inv
       have hentry'' : E.get (sig := Sig.inductive Eq.sig) η' = Entry.inductive I' := hentry'
-      refine ⟨_, .quot hη, .quot ?_⟩
+      refine .quot ?_
       rw [hentry'']
       rw [hI] at hI'
-      exact hI'.unique FEq.denotes FEq.noProj⟩⟩
+      exact hI'.unique FEq.denotes⟩⟩
   | _ => failure
 
 def checkInductiveEntry (ι : IndSig) (I : FBlock ι) :
@@ -146,7 +118,6 @@ def checkInductiveEntry (ι : IndSig) (I : FBlock ι) :
   let ⟨h⟩ ← checkInductive F hints accel ι I
   pure ⟨fun {_ E _} hF hE hd => by
     obtain ⟨I', hI', rfl⟩ := hd.inductive_inv
-    have ⟨_, hI, hwf⟩ := h hF hE hI'
-    exact ⟨_, .inductive hI, .inductive hwf⟩⟩
+    exact .inductive (h hF hE hI')⟩
 
 end Metalean.Checker.Fast

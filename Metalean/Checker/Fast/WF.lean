@@ -62,7 +62,7 @@ theorem ArrWF.choose {ℓ n k m : Nat} {es : FCtx} (hes : es.size = m) {ζ : Sig
     FEnv.Denotes F E →
     ∃ es' : Fin m → Expr ζ ℓ n,
       ∀ i, FExpr.Denotes E k (es[i.val]'(hes.symm ▸ i.isLt)) (es' i) :=
-  fun h hE => Classical.axiomOfChoice fun i => h ⟨i.val, hes.symm ▸ i.isLt⟩ hE
+  fun h hE => Fin.exists_forall fun i => h ⟨i.val, hes.symm ▸ i.isLt⟩ hE
 
 structure ScopesWF (F : FEnv) (ℓ n k : Nat) {m : Nat} (arity : Fin m → Nat)
     (es : Array (Nat × FExpr)) : Prop where
@@ -74,7 +74,7 @@ theorem ScopesWF.choose {ℓ n k m : Nat} {arity : Fin m → Nat} {es : Array (N
     {ζ : Sigs} {E : Env ζ} (h : ScopesWF F ℓ n k arity es) (hE : FEnv.Denotes F E) :
     ∃ xs : (i : Fin m) → Expr ζ ℓ (n + arity i),
       ∀ i, FExpr.Denotes E (k + arity i) es[i.cast h.size.symm].2 (xs i) :=
-  Classical.axiomOfChoice fun i => h.denotes i hE
+  Fin.exists_forall fun i => h.denotes i hE
 
 def FChoices.WF (m k : Nat) (ι : IndSig) (q : FChoices) : Prop :=
   ∀ {ζ : Sigs} {ℓ n : Nat} (u : Level ℓ) (ms cs : Array (Expr ζ ℓ n)),
@@ -85,47 +85,6 @@ def FChoice.WF (m k : Nat) {α : IndArity} (d : FieldSig α) (q : FChoice) : Pro
   ∀ {ζ : Sigs} {ℓ n : Nat} (u : Level ℓ) (ms cs : Array (Expr ζ ℓ n)),
   ms.size = m → cs.size = k →
   ∃ q' : FieldElim ζ ℓ n d, FChoice.Denotes u ms cs q q'
-
-theorem FChoices.Denotes.wf {ζ : Sigs} {ℓ n : Nat} {u : Level ℓ}
-    {ms cs : Array (Expr ζ ℓ n)} {q : FChoices} {ι : IndSig}
-    {ms' : Fin ι.nsorts → Expr ζ ℓ n}
-    {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
-      FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)} :
-    FChoices.Denotes u ms cs q ms' cs' qs →
-    q.WF ms.size cs.size ι := by
-  intro h
-  induction h using FChoices.Denotes.rec
-    (motive_2 := fun {_} ms cs q {_ d} _ _ => q.WF ms.size cs.size d) with
-  | @intro _ _ _ q ι _ _ _ _ hm hc hr _ ih =>
-    intro ζ ℓ n u₁ ms₁ cs₁ hms hcs
-    have hm' (s : Fin ι.nsorts) : q.motiveStart + s.val < ms₁.size := by
-      rw [hms]
-      exact (Array.getElem?_eq_some_iff.mp (hm s)).choose
-    have hc' (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
-        q.minorStart + (minorIndex ι s c).val < cs₁.size := by
-      rw [hcs]
-      exact (Array.getElem?_eq_some_iff.mp (hc s c)).choose
-    choose rs hrs using fun s c j => ih s c j u₁
-      (ms₁.map (·.wkN (ι.ctors s c).nfields)) (cs₁.map (·.wkN (ι.ctors s c).nfields))
-      (by simpa using hms) (by simpa using hcs)
-    exact ⟨(fun s => ms₁[q.motiveStart + s.val]'(hm' s)),
-      (fun s c => cs₁[q.minorStart + (minorIndex ι s c).val]'(hc' s c)), rs,
-      .intro (fun s => Array.getElem?_eq_getElem (hm' s))
-        (fun s c => Array.getElem?_eq_getElem (hc' s c)) hr hrs⟩
-  | skip => exact fun _ _ _ _ _ => ⟨_, .skip⟩
-  | pi _ ih =>
-    exact fun u₁ ms₁ cs₁ hms hcs =>
-      have ⟨_, hq⟩ := ih u₁ (ms₁.map Expr.wk) (cs₁.map Expr.wk) (by simpa using hms) (by simpa using hcs)
-      ⟨_, .pi hq⟩
-  | leaf => exact fun _ _ _ _ _ => ⟨_, .leaf⟩
-  | input => exact fun _ _ _ _ _ => ⟨_, .input⟩
-  | @nested _ _ _ _ κ _ _ _ _ _ _ _ _ _ _ _ _ _ ihq ihe =>
-    intro ζ ℓ n u₁ ms₁ cs₁ hms hcs
-    have ⟨_, _, _, hq⟩ := ihq u₁ ms₁ cs₁ hms hcs
-    choose es hes using fun i => ihe i u₁
-      (ms₁.map (·.wkN (κ.arity i))) (cs₁.map (·.wkN (κ.arity i))) (by simpa using hms) (by simpa using hcs)
-    exact ⟨_, .nested hq hes⟩
 
 mutual
 
@@ -150,7 +109,7 @@ partial def FChoices.wf (m k : Nat) (ι : IndSig) (q : FChoices) :
       cs[q.minorStart + (minorIndex ι s c).val]'(by have := (minorIndex ι s c).isLt; omega)
     have hrows (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) := (hf.down s c).choose_spec
     have hfields (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :=
-      Classical.axiomOfChoice fun j => (hrows s c).2 j u
+      Fin.exists_forall fun j => (hrows s c).2 j u
         (ms.map (·.wkN (ι.ctors s c).nfields)) (cs.map (·.wkN (ι.ctors s c).nfields))
         (by simp [hms]) (by simp [hcs])
     refine ⟨ms', cs', fun s c => (hfields s c).choose, .intro
@@ -177,7 +136,7 @@ partial def FChoice.wf (m k : Nat) {α : IndArity} :
     pure ⟨by
       intro ζ ℓ n u ms cs hm hc
       have ⟨ms', cs', qs', hq⟩ := h u ms cs hm hc
-      have ⟨es', hes'⟩ := Classical.axiomOfChoice fun i => he.down i u
+      have ⟨es', hes'⟩ := Fin.exists_forall fun i => he.down i u
         (ms.map (·.wkN (κ.arity i))) (cs.map (·.wkN (κ.arity i))) (by simp [hm]) (by simp [hc])
       have hes : es = Array.ofFn (fun i : Fin κ.nnestables => es[i.cast hs.symm]) :=
         Array.ext (by simp [hs]) (by intro i h₁ h₂; simp)

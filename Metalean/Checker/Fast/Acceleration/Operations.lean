@@ -16,14 +16,19 @@ namespace Metalean.Checker.Fast
 
 variable {ζ : Sigs}
 
-structure FEq (E : Env ζ) (a b t : FExpr) : Prop where
-  noProjLeft : a.NoProj
-  noProjRight : b.NoProj
-  noProjType : t.NoProj
-  defeq : ∀ ⦃ℓ n : Nat⦄ (Γ : Ctx ζ ℓ 0 n),
+def FEq (E : Env ζ) (a b t : FExpr) : Prop :=
+  ∃ ea eb et : Expr ζ 0 0,
+  FExpr.Denotes E 0 a ea ∧ FExpr.Denotes E 0 b eb ∧
+    FExpr.Denotes E 0 t et ∧ E[.nil] ⊢ ea ≡ eb : et
+
+theorem FEq.at {E : Env ζ} {a b t : FExpr} {ℓ n : Nat} (Γ : Ctx ζ ℓ 0 n) :
+    FEq E a b t →
     ∃ ea eb et : Expr ζ ℓ n,
       FExpr.Denotes E 0 a ea ∧ FExpr.Denotes E 0 b eb ∧
-        FExpr.Denotes E 0 t et ∧ E[Γ] ⊢ ea ≡ eb : et
+      FExpr.Denotes E 0 t et ∧ E[Γ] ⊢ ea ≡ eb : et := by
+  intro ⟨_, _, _, ha, hb, ht, d⟩
+  exact ⟨_, _, _, (ha.levelFree ℓ).wkClosed n, (hb.levelFree ℓ).wkClosed n,
+    (ht.levelFree ℓ).wkClosed n, (d.instLevel fun p => (p.elim0 : Level ℓ)).wkClosed⟩
 
 abbrev LiteralInput :=
   (F : FEnv) → (ℓ : Nat) → (G : FCtx) → (e : FExpr) → Option { r : FExpr // RedSpec F ℓ G e r }
@@ -187,8 +192,8 @@ theorem Accelerator.Sound.reduce {pos : Nat} {op : Accelerator} {G : FCtx} {args
     RedSpec F ℓ G (.appList (.const pos #[]) args) r := by
   intro ζ E n Γ e t hS hd he
   have ⟨_, eq⟩ := h args r hr hS.env hS.wf
-  have ⟨_, _, _, ha, hb, _, d⟩ := eq.defeq Γ
-  obtain rfl := ha.unique hd eq.noProjLeft
+  have ⟨_, _, _, ha, hb, _, d⟩ := eq.at Γ
+  obtain rfl := ha.unique hd
   exact ⟨_, hb, Defeq.retype hS.wf hS.ctxWF d he⟩
 
 theorem RedSpec.zeroLit {G : FCtx} {p : Nat} {I : FBlock Nat.sig}
@@ -196,7 +201,7 @@ theorem RedSpec.zeroLit {G : FCtx} {p : Nat} {I : FBlock Nat.sig}
     RedSpec F ℓ G (FExpr.zero p) (.natLit p 0) := by
   intro ζ E n Γ e₁ t hS hd he
   have ⟨ηNat, hη, _⟩ := hS.env.inductive hfe
-  rw [hd.unique (FExpr.Denotes.zero hη) (.ctor (by simp) (by simp) (by simp) (by simp))] at he ⊢
+  rw [hd.unique (.zero hη)] at he ⊢
   exact ⟨_, .natLit hη, he⟩
 
 def natLitExt (F : FEnv) (ℓ : Nat) (G : FCtx) : (fe₁ : FExpr) →
@@ -230,10 +235,7 @@ theorem RedSpec.succLit {G : FCtx} {p : Nat} {I : FBlock Nat.sig}
     RedSpec F ℓ G (FExpr.succ p (.natLit p num)) (.natLit p (num + 1)) := by
   intro ζ E n Γ e₁ t hS hd he
   have ⟨ηNat, hη, _⟩ := hS.env.inductive hfe
-  rw [hd.unique (FExpr.Denotes.succLit hη)
-    (.ctor (by simp) (by simp) (by simp) fun r hr => by
-      obtain rfl : r = .natLit p num := by simpa using hr
-      exact .natLit p num)] at he ⊢
+  rw [hd.unique (.succLit hη)] at he ⊢
   exact ⟨_, .natLit hη, he⟩
 
 theorem RedSpec.succArg {G : FCtx} {p : Nat} {I : FBlock Nat.sig} {x y : FExpr}

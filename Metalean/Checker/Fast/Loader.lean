@@ -82,9 +82,8 @@ theorem FEnv.denotes_push {F : FEnv} {fe : FEntry}
     (∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E) →
     ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes (F.push fe) E
   | ⟨_, E, hE, hF⟩ =>
-    have ⟨_, hden₀⟩ := hex hF
-    have ⟨entry, hden, hwf'⟩ := hwf hF hE hden₀
-    ⟨_, E.snoc entry, hE.snoc hwf', .snoc hF hden⟩
+    have ⟨entry, hden⟩ := hex hF
+    ⟨_, E.snoc entry, hE.snoc (hwf hF hE hden), .snoc hF hden⟩
 
 def FState.apply : (st : FState) → Change st.F → FState
   | ⟨F, hints, accel, table, definitions, pending, denotes⟩, .bind name b =>

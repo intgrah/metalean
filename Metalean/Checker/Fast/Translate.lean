@@ -51,6 +51,14 @@ variable (F : FEnv) (table : Table) (defs : Export.Definitions) (lps : List Name
 abbrev Witnessed (F : FEnv) (ℓ n k : Nat) :=
   {e : FExpr // WFSpec F ℓ n k e}
 
+theorem Witnessed.denotation {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} (hF : FEnv.Denotes F E) :
+    ∃ f : Witnessed F ℓ n k → Expr ζ ℓ n,
+    ∀ {x : Witnessed F ℓ n k} {e}, FExpr.Denotes E k x.val e ↔ f x = e := by
+  apply forall_existsUnique_iff.mp
+  intro x
+  have ⟨e, he⟩ := x.property hF
+  exact ⟨e, he, fun _ h => h.unique he⟩
+
 theorem mem_witnessed {ℓ n k : Nat} {args : List (Witnessed F ℓ n k)} {a : FExpr}
     (ha : a ∈ args.map Subtype.val) :
     WFSpec F ℓ n k a :=
