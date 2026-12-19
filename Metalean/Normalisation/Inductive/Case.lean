@@ -7,6 +7,7 @@ module
 
 public import Metalean.Normalisation.Inductive.Constructor
 public import Metalean.Syntax.Inductive.Iota.Substitution
+
 import Metalean.Typing.Inductive
 
 public section

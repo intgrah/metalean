@@ -5,9 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetTheory.ZFC.IndexedW
-public import Metalean.SetTheory.ZFC.Coding
 public import Metalean.SetTheory.ZFC.Aczel.Universe
+public import Metalean.SetTheory.ZFC.Coding
+public import Metalean.SetTheory.ZFC.IndexedW
 
 @[expose] public section
 

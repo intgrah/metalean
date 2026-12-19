@@ -5,8 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Constructor
 public import Metalean.SetSemantics.Case
+public import Metalean.SetSemantics.Constructor
+
 import Metalean.Syntax.Structure.Projection
 
 public section

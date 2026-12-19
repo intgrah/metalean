@@ -5,9 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Typing.Env.Defs
 public import Metalean.SetSemantics.Denotation
 public import Metalean.SetSemantics.Telescope
+public import Metalean.Typing.Env.Defs
 
 @[expose] public section
 

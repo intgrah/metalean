@@ -5,12 +5,13 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Normalisation.Renaming
-public import Metalean.Normalisation.Coherence
 public import Metalean.Level.Quot.Relevance
+public import Metalean.Normalisation.Coherence
+public import Metalean.Normalisation.Renaming
 public import Metalean.Typing.Env.Defs
-import Metalean.Meta.Judgement
+
 import Metalean.Injectivity.Inversion
+import Metalean.Meta.Judgement
 
 @[expose] public section
 

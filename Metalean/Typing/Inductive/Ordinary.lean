@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Typing.Inductive.Basic
+
 import Metalean.Typing.InstLevel
 import Metalean.Typing.Substitution
 

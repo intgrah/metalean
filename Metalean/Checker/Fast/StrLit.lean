@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Spec
+
 import Metalean.Meta.Typing
 
 @[expose] public section

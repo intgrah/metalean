@@ -7,8 +7,9 @@ module
 
 public import Metalean.Checker.Fast.FCtx
 public import Metalean.Data.PArray
-public import Metalean.Syntax.Eq
 public import Metalean.Syntax.Env
+public import Metalean.Syntax.Eq
+
 import Metalean.Meta.Judgement
 
 @[expose] public section

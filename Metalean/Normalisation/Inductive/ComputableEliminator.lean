@@ -5,9 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Normalisation.Inductive.Case
 public import Metalean.Normalisation.Inductive.Minor
 public import Metalean.Normalisation.Inductive.Reflection
-public import Metalean.Normalisation.Inductive.Case
+
 import Metalean.Typing.Inductive
 
 @[expose] public section

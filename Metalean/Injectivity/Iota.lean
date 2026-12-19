@@ -5,9 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Injectivity.Erased
 public import Metalean.Injectivity.Case
 public import Metalean.Injectivity.Computation
+public import Metalean.Injectivity.Erased
+
 import Metalean.Syntax.Substitution
 import Metalean.Typing.Env
 

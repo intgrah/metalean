@@ -5,9 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.SetSemantics.Block
 public import Metalean.SetSemantics.Interpretation
 public import Metalean.SetSemantics.Lifting
-public import Metalean.SetSemantics.Block
+
 import Metalean.Syntax.Structure.Projection
 
 public section

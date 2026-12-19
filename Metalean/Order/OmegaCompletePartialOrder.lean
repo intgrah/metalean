@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Data.Fin.Tuple.Basic
 public import Mathlib.Order.OmegaCompletePartialOrder
+
 import Mathlib.Order.ScottContinuity.Prod
 
 @[expose] public section

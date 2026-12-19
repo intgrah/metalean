@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.SetSemantics.Properties
+
 import Metalean.Typing.Inductive.Ordinary
 
 public section

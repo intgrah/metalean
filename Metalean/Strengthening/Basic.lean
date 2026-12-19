@@ -7,12 +7,13 @@ module
 
 public import Metalean.Normalisation.Reification
 public import Metalean.Typing.Inductive
-import Metalean.Normalisation.Renaming
-import Metalean.Normalisation.Coherence
+
 import Metalean.Injectivity.Inversion
 import Metalean.Meta.Judgement
-import Metalean.Typing.Inversion
+import Metalean.Normalisation.Coherence
+import Metalean.Normalisation.Renaming
 import Metalean.Typing.Env
+import Metalean.Typing.Inversion
 
 public section
 

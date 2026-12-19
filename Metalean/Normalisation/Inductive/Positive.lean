@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Inductive.Block
+
 import Metalean.Meta.Judgement
 import Metalean.Typing.Inductive
 

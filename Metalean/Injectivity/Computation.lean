@@ -6,8 +6,9 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Abstraction
-import Metalean.Typing.Env
+
 import Metalean.Syntax.Substitution
+import Metalean.Typing.Env
 
 @[expose] public noncomputable section
 

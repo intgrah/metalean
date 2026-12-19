@@ -6,8 +6,9 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Readback
-import Metalean.Typing.Inversion
+
 import Metalean.Injectivity.Inversion
+import Metalean.Typing.Inversion
 
 public section
 

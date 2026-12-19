@@ -8,6 +8,7 @@ module
 public import Metalean.NormalForm.Denotation
 public import Metalean.NormalForm.Evaluation
 public import Metalean.Typing.Env.Defs
+
 import Metalean.SubjectReduction
 import Metalean.Syntax.Structure.Projection
 import Metalean.Typing.Env

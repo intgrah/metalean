@@ -7,6 +7,7 @@ module
 
 public import Metalean.Syntax.Eq
 public import Metalean.Typing.Defs
+
 import Metalean.Meta.Judgement
 import Metalean.Typing.Map
 

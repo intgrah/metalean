@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.FExpr
+
 meta import Lean.Elab.Term
 
 @[expose] public section

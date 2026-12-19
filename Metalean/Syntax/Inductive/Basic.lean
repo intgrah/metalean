@@ -5,9 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Ctx
 public import Metalean.Level.Quot.Order
+public import Metalean.Syntax.Ctx
 public import Metalean.Syntax.Substitution.Basic
+
 import Metalean.Meta.DeriveDecEq
 
 @[expose] public section

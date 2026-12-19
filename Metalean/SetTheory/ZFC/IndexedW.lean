@@ -5,9 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.SetTheory.Cardinal.Inaccessible
 public import Metalean.SetTheory.ZFC.Erasure
 public import Metalean.SetTheory.ZFC.Universe.Sort
-public import Metalean.SetTheory.Cardinal.Inaccessible
+
 import Mathlib.SetTheory.Ordinal.Univ
 
 @[expose] public section

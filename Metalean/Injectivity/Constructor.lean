@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Structure
+
 import Metalean.Typing.Env
 import Metalean.Typing.Structure
 

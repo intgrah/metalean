@@ -5,16 +5,17 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Typing.Defs
-public import Metalean.Typing.Env.Defs
 public import Metalean.Syntax.Reduction
 public import Metalean.Syntax.Structure
-import Metalean.Typing.Inversion
+public import Metalean.Typing.Defs
+public import Metalean.Typing.Env.Defs
+
+import Metalean.Injectivity.Inversion
+import Metalean.Syntax.Substitution
 import Metalean.Typing.Env
+import Metalean.Typing.Inversion
 import Metalean.Typing.Structure
 import Metalean.Typing.Substitution
-import Metalean.Syntax.Substitution
-import Metalean.Injectivity.Inversion
 
 @[expose] public section
 

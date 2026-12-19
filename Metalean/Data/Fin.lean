@@ -8,6 +8,7 @@ module
 public import Batteries.Data.Fin.Coding
 public import Mathlib.Data.Fin.VecNotation
 public import Metalean.Data.Decidable
+
 import Mathlib.Algebra.NeZero
 
 @[expose] public section

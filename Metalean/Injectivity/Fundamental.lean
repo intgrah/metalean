@@ -5,11 +5,12 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Injectivity.Iota
 public import Metalean.Injectivity.Constructor
 public import Metalean.Injectivity.Eta
-import Metalean.Syntax.Structure.Naturality
+public import Metalean.Injectivity.Iota
+
 import Metalean.Syntax.Inductive.Iota.Naturality
+import Metalean.Syntax.Structure.Naturality
 import Metalean.Typing.Map
 
 @[expose] public noncomputable section

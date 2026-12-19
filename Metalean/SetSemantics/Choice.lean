@@ -5,9 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Validity
-public import Metalean.SetSemantics.Interpretation
 public import Metalean.SetSemantics.Block
+public import Metalean.SetSemantics.Interpretation
+public import Metalean.SetSemantics.Validity
 
 public section
 

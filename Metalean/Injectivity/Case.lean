@@ -5,10 +5,11 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Injectivity.Recursive
+public import Metalean.Injectivity.Abstraction
 public import Metalean.Injectivity.Interpret
 public import Metalean.Injectivity.Minor
-public import Metalean.Injectivity.Abstraction
+public import Metalean.Injectivity.Recursive
+
 import Metalean.Typing.Env
 
 @[expose] public noncomputable section

@@ -5,10 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Order.Tower
-public import Metalean.Syntax.Inductive.Recursor
 public import Mathlib.Order.BourbakiWitt
 public import Mathlib.Order.CompleteLattice.Lemmas
+public import Metalean.Order.Tower
+public import Metalean.Syntax.Inductive.Recursor
 
 @[expose] public noncomputable section
 

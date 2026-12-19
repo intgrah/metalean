@@ -5,9 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Injectivity.Input
-public import Metalean.Injectivity.Formation
 public import Metalean.Injectivity.FieldFamily
+public import Metalean.Injectivity.Formation
+public import Metalean.Injectivity.Input
+
 import Metalean.Typing.Env
 
 @[expose] public noncomputable section

@@ -6,9 +6,10 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Read
+
+import Metalean.Syntax.Inductive.Iota.Substitution
 import Metalean.Typing.InstLevel
 import Metalean.Typing.Substitution
-import Metalean.Syntax.Inductive.Iota.Substitution
 
 public section
 

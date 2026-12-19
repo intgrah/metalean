@@ -5,9 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Mathlib.Order.FixedPoints
 public import Mathlib.Data.Set.Lattice.Indexed
 public import Mathlib.Order.CompleteLattice.Basic
+public import Mathlib.Order.FixedPoints
 
 @[expose] public section
 

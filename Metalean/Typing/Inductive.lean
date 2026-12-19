@@ -7,8 +7,9 @@ module
 
 public import Metalean.Typing.Inductive.Case
 public import Metalean.Typing.Inductive.Iota
-import Metalean.Typing.Substitution
+
 import Metalean.Typing.InstLevel
+import Metalean.Typing.Substitution
 
 @[expose] public section
 

@@ -6,8 +6,9 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Typing.Structure.Projection
-import Metalean.Typing.Substitution
+
 import Metalean.Syntax.Substitution
+import Metalean.Typing.Substitution
 
 @[expose] public section
 

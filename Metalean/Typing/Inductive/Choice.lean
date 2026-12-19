@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Typing.Env
+
 import Metalean.Meta.Judgement
 import Metalean.Typing.InstLevel
 import Metalean.Typing.Substitution

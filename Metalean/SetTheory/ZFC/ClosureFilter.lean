@@ -5,9 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetTheory.ZFC.Closure
 public import Mathlib.Order.Filter.Basic
 public import Mathlib.Order.Filter.Finite
+public import Metalean.SetTheory.ZFC.Closure
 
 @[expose] public section
 

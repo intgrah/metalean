@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Validity
+
 import Metalean.Injectivity.Inversion
 import Metalean.Meta.Judgement
 

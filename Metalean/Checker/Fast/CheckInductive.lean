@@ -9,9 +9,10 @@ public import Metalean.Checker.Fast.Infer
 public import Metalean.Checker.Fast.WF
 public import Metalean.Level.Quot.Order
 public import Metalean.Typing.Inductive
+
+import Metalean.Syntax.Substitution
 import Metalean.Typing.Env
 import Metalean.Typing.Telescope
-import Metalean.Syntax.Substitution
 
 @[expose] public section
 

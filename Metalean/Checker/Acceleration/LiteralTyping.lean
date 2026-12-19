@@ -8,6 +8,7 @@ module
 public import Metalean.Checker.Acceleration.Literal
 public import Metalean.Typing.Defs
 public import Metalean.Typing.Substitution
+
 import Metalean.Meta.Typing
 
 @[expose] public section

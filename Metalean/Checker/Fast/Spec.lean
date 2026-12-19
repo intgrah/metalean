@@ -6,19 +6,20 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.LiteralTyping
+public import Metalean.Checker.Fast.Coherence
 public import Metalean.Checker.Fast.Quot
 public import Metalean.Checker.Fast.Whnf
-public import Metalean.Typing.Inversion
 public import Metalean.Control.Fin
 public import Metalean.Control.Guard
 public import Metalean.Export.Basic
 public import Metalean.Injectivity.Inversion
 public import Metalean.SubjectReduction
 public import Metalean.Typing.Context
-public import Metalean.Checker.Fast.Coherence
+public import Metalean.Typing.Inversion
+
 import Metalean.Typing.Env
-import Metalean.Typing.Telescope
 import Metalean.Typing.Structure
+import Metalean.Typing.Telescope
 
 @[expose] public section
 

@@ -1,9 +1,9 @@
 module
 
-public import Metalean.Typing.Substitution
 public meta import Lean.Elab.Tactic.Simp
 public meta import Lean.LabelAttribute
 public meta import Mathlib.Tactic.FinCases
+public import Metalean.Typing.Substitution
 
 public meta section
 

@@ -5,8 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Mathlib.SetTheory.ZFC.VonNeumann
 public import Mathlib.SetTheory.Cardinal.Regular
+public import Mathlib.SetTheory.ZFC.VonNeumann
 
 public section
 

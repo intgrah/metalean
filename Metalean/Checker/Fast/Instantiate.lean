@@ -7,8 +7,9 @@ module
 
 public import Metalean.Checker.Fast.Operations
 public import Metalean.Syntax.Structure.Projection
-import Mathlib.Tactic.MkIffOfInductiveProp
+
 meta import Lean.Elab.Command
+import Mathlib.Tactic.MkIffOfInductiveProp
 meta import Metalean.Checker.Fast.Operations
 
 @[expose] public section

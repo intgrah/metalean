@@ -5,8 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetTheory.ZFC.VonNeumann
 public import Metalean.SetTheory.Cardinal.Inaccessible
+public import Metalean.SetTheory.ZFC.VonNeumann
 
 public section
 

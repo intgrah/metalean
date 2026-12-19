@@ -5,8 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Fast.Acceleration.LiteralRec
 public meta import Lean.Elab.PreDefinition.Main
+public import Metalean.Checker.Fast.Acceleration.LiteralRec
 
 public meta section
 

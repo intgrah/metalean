@@ -5,9 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Typing.Context
 public import Metalean.Control.Guard
 public import Metalean.Syntax.Reduction
+public import Metalean.Typing.Context
+
 import Metalean.Meta.IfRfl
 
 @[expose] public section

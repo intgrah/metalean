@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.NormalForm.Evaluation
+
 import Metalean.Level.Quot.Relevance
 
 @[expose] public section

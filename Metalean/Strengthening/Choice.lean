@@ -6,9 +6,10 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Strengthening.Basic
-import Metalean.Typing.InstLevel
-import Metalean.Typing.Env
+
 import Metalean.Syntax.Substitution
+import Metalean.Typing.Env
+import Metalean.Typing.InstLevel
 
 public section
 

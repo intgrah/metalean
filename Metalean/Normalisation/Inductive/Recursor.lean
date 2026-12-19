@@ -7,6 +7,7 @@ module
 
 public import Metalean.Normalisation.Inductive.ComputableEliminator
 public import Metalean.Normalisation.Inductive.Iota
+
 import Metalean.Injectivity.Inversion
 import Metalean.Syntax.Structure.Projection
 import Metalean.Typing.Inductive

@@ -7,6 +7,7 @@ module
 
 public import Metalean.Checker.Fast.Spec
 public import Std.Data.HashMap.Lemmas
+
 import Metalean.Meta.Typing
 
 @[expose] public section

@@ -7,9 +7,10 @@ module
 
 public import Metalean.Injectivity.Applications
 public import Metalean.Injectivity.Lifting
+
+import Metalean.Syntax.Inductive.Iota.Substitution
 import Metalean.Typing.Env
 import Metalean.Typing.Inductive
-import Metalean.Syntax.Inductive.Iota.Substitution
 
 @[expose] public noncomputable section
 

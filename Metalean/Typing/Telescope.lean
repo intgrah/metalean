@@ -5,8 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Typing.Inversion
 public import Metalean.Syntax.Substitution
+public import Metalean.Typing.Inversion
+
 import Metalean.Meta.Typing
 
 @[expose] public section

@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Typing.Context
+
 import Metalean.Meta.DeriveDecEq
 
 @[expose] public section

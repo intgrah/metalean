@@ -5,8 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Export.Basic
 public import Lean.Data.Json.Parser
+public import Metalean.Export.Basic
 
 @[expose] public section
 

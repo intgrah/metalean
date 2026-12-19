@@ -6,9 +6,10 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Field
+
+import Metalean.Syntax.Structure.Projection
 import Metalean.Typing.Env
 import Metalean.Typing.Structure
-import Metalean.Syntax.Structure.Projection
 
 @[expose] public noncomputable section
 

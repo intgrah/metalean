@@ -5,8 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Fast.Acceleration.Simulate
 public meta import Lean.Meta.Tactic.FunInd
+public import Metalean.Checker.Fast.Acceleration.Simulate
 
 public meta section
 

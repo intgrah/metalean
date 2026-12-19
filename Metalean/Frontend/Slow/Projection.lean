@@ -5,11 +5,11 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Control.Guard
 public import Metalean.Frontend.Slow.Whnf
 public import Metalean.Frontend.Table
-public import Metalean.Syntax.Structure
 public import Metalean.Syntax.Expr.Zeta
-public import Metalean.Control.Guard
+public import Metalean.Syntax.Structure
 
 @[expose] public section
 

@@ -7,6 +7,7 @@ module
 
 public import Metalean.Checker.Fast.Acceleration.Arithmetic
 public import Metalean.Checker.Fast.Acceleration.Decide.Select
+
 import all Init.Data.Nat.Bitwise.Basic
 import Init.Data.Nat.Gcd
 

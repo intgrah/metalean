@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Candidates
+
 import Metalean.Meta.Judgement
 
 @[expose] public section

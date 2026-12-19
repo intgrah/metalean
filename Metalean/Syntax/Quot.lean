@@ -5,8 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Expr
 public import Metalean.Level.Quot.Basic
+public import Metalean.Syntax.Expr
 
 @[expose] public section
 

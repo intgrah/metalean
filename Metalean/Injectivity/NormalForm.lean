@@ -5,8 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.NormalForm.Normal
 public import Metalean.Injectivity.Spine
+public import Metalean.NormalForm.Normal
+
 import Metalean.Meta.Judgement
 import Metalean.Syntax.Structure.Projection
 import Metalean.Typing.Structure

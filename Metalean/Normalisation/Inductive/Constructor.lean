@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Inductive.Formation
+
 import Metalean.Typing.Inductive
 
 public section

@@ -7,9 +7,9 @@ module
 
 public import Mathlib.Algebra.Order.Ring.Nat
 public import Mathlib.Order.SuccPred.Nat
+public import Metalean.Data.Fin
 public import Metalean.Meta.ZF
 public import Metalean.SetTheory.ZFC.Aczel.Spine
-public import Metalean.Data.Fin
 public import Metalean.SetTheory.ZFC.Aczel.Universe
 
 @[expose] public section

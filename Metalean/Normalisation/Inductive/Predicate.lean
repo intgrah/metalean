@@ -7,6 +7,7 @@ module
 
 public import Metalean.Normalisation.Inductive.Choice
 public import Metalean.Normalisation.Inductive.Lifting
+
 import Metalean.Typing.Inductive
 
 @[expose] public section

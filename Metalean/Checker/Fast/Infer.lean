@@ -10,6 +10,7 @@ public import Metalean.Checker.Fast.Reduce
 public import Metalean.Checker.Fast.StrLit
 public import Metalean.Injectivity.Inversion
 public import Metalean.Typing.Structure
+
 import Metalean.Meta.IfRfl
 import Metalean.Meta.Typing
 import Metalean.Typing.Env

@@ -7,6 +7,7 @@ module
 
 public import Metalean.Injectivity.Inversion
 public import Metalean.Injectivity.Reflection
+
 import Metalean.Typing.Inversion
 
 @[expose] public section

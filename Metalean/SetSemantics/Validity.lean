@@ -5,8 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Inputs
 public import Metalean.SetSemantics.FieldMap
+public import Metalean.SetSemantics.Inputs
+
 import Metalean.Meta.Judgement
 
 public section

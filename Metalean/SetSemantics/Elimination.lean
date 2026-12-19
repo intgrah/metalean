@@ -5,8 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Choice
 public import Metalean.SetSemantics.Case
+public import Metalean.SetSemantics.Choice
 public import Metalean.SetSemantics.Constructor
 public import Metalean.SetSemantics.Fibre
 

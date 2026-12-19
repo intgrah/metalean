@@ -7,6 +7,7 @@ module
 
 public import Metalean.Injectivity.Input
 public import Metalean.Typing.Inductive.Choice
+
 import Metalean.Typing.Env
 import Metalean.Typing.InstLevel
 

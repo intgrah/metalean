@@ -5,8 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Typing.Defs
 public import Metalean.Syntax.Eq
+public import Metalean.Typing.Defs
+
 import Metalean.Meta.Typing
 
 @[expose] public section

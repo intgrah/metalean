@@ -5,9 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Normalisation.Inductive.ChoiceValidity
 public import Metalean.Normalisation.Inductive.Elimination
 public import Metalean.Normalisation.Inductive.Parameters
-public import Metalean.Normalisation.Inductive.ChoiceValidity
+
 import Metalean.Typing.Env
 import Metalean.Typing.Inductive
 

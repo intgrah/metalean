@@ -6,8 +6,9 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Inductive.Formation
-import Metalean.Typing.Quot
+
 import Metalean.Injectivity.Inversion
+import Metalean.Typing.Quot
 
 public section
 

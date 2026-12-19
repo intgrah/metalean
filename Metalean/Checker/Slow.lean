@@ -8,11 +8,12 @@ module
 public import Metalean.Control.FreeM
 public import Metalean.NormalForm.Determinism
 public import Metalean.Normalisation.Fundamental
-import Metalean.Injectivity.Inversion
 public import Metalean.Syntax.Inductive.Pre
 public import Metalean.Typing.Env
 public import Metalean.Typing.InstLevel
 public import Metalean.Typing.Inversion
+
+import Metalean.Injectivity.Inversion
 import Metalean.Meta.Typing
 
 @[expose] public section

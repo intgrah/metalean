@@ -6,8 +6,9 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Quotient
-import Metalean.Typing.Quot
+
 import Metalean.Typing.Inductive
+import Metalean.Typing.Quot
 import Metalean.Typing.Telescope
 
 @[expose] public section

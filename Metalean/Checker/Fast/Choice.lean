@@ -7,6 +7,7 @@ module
 
 public import Metalean.Checker.Fast.Instantiate
 public import Metalean.Injectivity.Inversion
+
 import Metalean.Strengthening
 import Metalean.Typing.InstLevel
 import Metalean.Typing.Substitution

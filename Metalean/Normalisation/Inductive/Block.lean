@@ -7,10 +7,11 @@ module
 
 public import Metalean.Normalisation.Telescope
 public import Metalean.Typing.Env
+
 import Metalean.Meta.Judgement
+import Metalean.Typing.Inductive
 import Metalean.Typing.InstLevel
 import Metalean.Typing.Map
-import Metalean.Typing.Inductive
 
 @[expose] public section
 

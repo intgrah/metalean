@@ -7,6 +7,7 @@ module
 
 public import Metalean.Injectivity.Approximation
 public import Metalean.Injectivity.Field
+
 import Metalean.Typing.Env
 
 @[expose] public noncomputable section

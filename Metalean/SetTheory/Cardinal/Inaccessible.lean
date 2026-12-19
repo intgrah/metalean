@@ -5,8 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Mathlib.SetTheory.Cardinal.Regular
 public import Mathlib.Data.W.Cardinal
+public import Mathlib.SetTheory.Cardinal.Regular
 
 public section
 

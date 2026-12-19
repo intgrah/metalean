@@ -6,16 +6,17 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Typing.Env.Defs
+
+import Metalean.Injectivity.Inversion
+import Metalean.Normalisation.Coherence
+import Metalean.Normalisation.Renaming
 import Metalean.Strengthening.Choice
 import Metalean.Strengthening.Recursor
-import Metalean.Normalisation.Renaming
-import Metalean.Normalisation.Coherence
-import Metalean.Injectivity.Inversion
-import Metalean.Typing.Inversion
-import Metalean.Typing.Inductive
-import Metalean.Typing.Env
-import Metalean.Typing.InstLevel
 import Metalean.Syntax.Substitution
+import Metalean.Typing.Env
+import Metalean.Typing.Inductive
+import Metalean.Typing.InstLevel
+import Metalean.Typing.Inversion
 
 namespace Metalean
 

@@ -5,11 +5,12 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Typing.Inductive.Choice
-public import Metalean.Normalisation.ValidEq
 public import Metalean.Normalisation.Inductive.Choice
 public import Metalean.Normalisation.Inductive.FieldSubstitution
 public import Metalean.Normalisation.Inductive.Minor
+public import Metalean.Normalisation.ValidEq
+public import Metalean.Typing.Inductive.Choice
+
 import Metalean.Typing.Inductive
 
 public section

@@ -8,6 +8,7 @@ module
 public import Metalean.Normalisation.Inductive.Heads
 public import Metalean.Normalisation.Inductive.InputSections
 public import Metalean.Normalisation.Inductive.SectionReflection
+
 import Metalean.Injectivity.Inversion
 import Metalean.Typing.Env
 import Metalean.Typing.Inductive

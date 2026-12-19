@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public meta import Lean.Parser.Command
+
 import Lean.Parser.Command
 
 @[expose] public section

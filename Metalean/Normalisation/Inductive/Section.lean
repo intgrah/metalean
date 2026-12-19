@@ -7,6 +7,7 @@ module
 
 public import Metalean.Normalisation.Inductive.Predicate
 public import Metalean.Normalisation.Inductive.Reflection
+
 import Metalean.Meta.Judgement
 import Metalean.Typing.Inductive
 

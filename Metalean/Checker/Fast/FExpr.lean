@@ -10,10 +10,11 @@ public import Metalean.Checker.Fast.Level
 public import Metalean.Data.Array
 public import Metalean.Syntax.Env
 public import Metalean.Syntax.Structure.Naturality
+
+meta import Lean.Elab.Term
 import Metalean.Meta.Judgement
 import Std.Tactic.BVDecide
 meta import Std.Tactic.BVDecide.Reflect
-meta import Lean.Elab.Term
 
 @[expose] public section
 

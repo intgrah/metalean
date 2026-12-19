@@ -7,9 +7,10 @@ module
 
 public import Metalean.NormalForm.Determinism
 public import Metalean.Normalisation.World
+
 import Metalean.Syntax.Structure.Projection
-import Metalean.Typing.Structure
 import Metalean.Typing.Inductive.Basic
+import Metalean.Typing.Structure
 
 @[expose] public section
 

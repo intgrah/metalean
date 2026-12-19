@@ -5,12 +5,13 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Syntax.Structure.Projection
 public import Metalean.Typing.Inductive.Case
 public import Metalean.Typing.Inductive.Iota
-public import Metalean.Syntax.Structure.Projection
-import Metalean.Typing.Substitution
-import Metalean.Typing.InstLevel
+
 import Metalean.Syntax.Substitution
+import Metalean.Typing.InstLevel
+import Metalean.Typing.Substitution
 
 @[expose] public section
 

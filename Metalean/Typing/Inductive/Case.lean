@@ -8,6 +8,7 @@ module
 public import Metalean.Typing.Inductive.Lifting
 public import Metalean.Typing.Inductive.Motive
 public import Metalean.Typing.Inductive.RecField
+
 import Metalean.Syntax.Inductive.Iota.Substitution
 
 @[expose] public section

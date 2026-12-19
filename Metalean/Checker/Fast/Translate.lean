@@ -5,9 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Checker.Fast.Elimination
 public import Metalean.Checker.Fast.Infer
 public import Metalean.Checker.Fast.WF
-public import Metalean.Checker.Fast.Elimination
 
 @[expose] public section
 

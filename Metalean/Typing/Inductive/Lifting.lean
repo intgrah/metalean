@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Typing.Telescope
+
 import Metalean.Typing.Substitution
 
 @[expose] public section

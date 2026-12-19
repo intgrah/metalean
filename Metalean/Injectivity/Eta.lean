@@ -7,8 +7,9 @@ module
 
 public import Metalean.Injectivity.Projection
 public import Metalean.Typing.Structure
-import Metalean.Typing.Env
+
 import Metalean.Syntax.Structure.Projection
+import Metalean.Typing.Env
 
 @[expose] public noncomputable section
 

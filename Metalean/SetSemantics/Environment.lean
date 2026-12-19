@@ -7,6 +7,7 @@ module
 
 public import Metalean.SetSemantics.Inductive
 public import Metalean.SetSemantics.Quotient
+
 import Metalean.Typing.Env
 
 @[expose] public section

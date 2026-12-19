@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Judgment
+
 import Metalean.Meta.Judgement
 import Metalean.Typing.InstLevel
 import Metalean.Typing.Map

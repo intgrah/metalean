@@ -5,8 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.SetSemantics.Soundness
 public import Metalean.Builtin.Env
+public import Metalean.SetSemantics.Soundness
+
 import Metalean.Meta.Typing
 
 public section

@@ -5,9 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Injectivity.Choice
 public import Metalean.Injectivity.Field
 public import Metalean.Injectivity.Lifting
-public import Metalean.Injectivity.Choice
+
 import Metalean.Typing.Env
 
 @[expose] public noncomputable section

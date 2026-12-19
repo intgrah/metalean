@@ -5,10 +5,11 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Control.Fin
-public import Metalean.Control.Guard
 public import Metalean.Checker.Fast.CheckLevel
 public import Metalean.Checker.Fast.Inductive
+public import Metalean.Control.Fin
+public import Metalean.Control.Guard
+
 import Metalean.Meta.IfRfl
 
 @[expose] public section

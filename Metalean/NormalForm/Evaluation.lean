@@ -7,6 +7,7 @@ module
 
 public import Metalean.NormalForm.Syntax
 public import Metalean.Typing.Quot
+
 import Metalean.Meta.Judgement
 
 @[expose] public section

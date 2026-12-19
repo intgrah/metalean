@@ -5,9 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Mathlib.Logic.Equiv.Fin.Basic
 public import Metalean.Export.Normalize
 public import Metalean.Frontend.Table
-public import Mathlib.Logic.Equiv.Fin.Basic
 
 @[expose] public section
 

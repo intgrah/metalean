@@ -6,10 +6,10 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Level
-public import Metalean.Level.Quot.Basic
-public import Metalean.Level.Raw.Normalize
 public import Metalean.Control.Fin
 public import Metalean.Control.Guard
+public import Metalean.Level.Quot.Basic
+public import Metalean.Level.Raw.Normalize
 
 @[expose] public section
 

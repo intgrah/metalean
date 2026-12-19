@@ -8,11 +8,12 @@ module
 public import Metalean.Injectivity.NormalForm
 public import Metalean.NormalForm.Determinism
 public import Metalean.Normalisation.Eliminator
+
 import Metalean.Injectivity.Inversion
 import Metalean.Typing.Env
-import Metalean.Typing.Structure
 import Metalean.Typing.Inductive
 import Metalean.Typing.Inversion
+import Metalean.Typing.Structure
 
 public section
 

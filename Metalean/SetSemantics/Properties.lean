@@ -7,6 +7,7 @@ module
 
 public import Metalean.SetSemantics.Block
 public import Metalean.SetSemantics.Validity
+
 import Metalean.Typing.Inductive.Ordinary
 
 public section
