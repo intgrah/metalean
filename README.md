@@ -1,56 +1,106 @@
-# metalean
+# Metalean
 
-Verified typechecker for idealised type theory of Lean.
+Metalean is a verified typechecker for Lean.
 
-The slow (safe) checker is sound and complete and terminates.
+## Type theory
 
-We support mutual inductive types (but not nested inductive types), η laws for structures, and universe polymorphism including the dreaded `Sort u`.
+Metalean formalises a [declarative type theory](Metalean/Typing/Defs.lean)
+in Lean 4. It includes universe polymorphism, dependent products,
+an impredicative proof-irrelevant `Prop`, quotients, and indexed, mutual
+and nested inductive types [[Lamiaux et al. 2026](#ref-pldi-2026)].
+Definitional equality is transitive and includes η for functions and structures.
 
-## Metatheoretic results
+[Universe level comparison](Metalean/Level/Raw/Decide.lean) uses a complete algorithm
+[[2026](#ref-csl-2026)]. The [frontend](Metalean/Frontend/Translate.lean)
+η-expands partially applied constructors and recursors and permutes
+constructor fields to place recursive arguments last.
 
-### Soundness
+## Metatheory
 
-As in [DIWN (2026)](https://arxiv.org/pdf/2607.13662), we use semantics in the language of domain theory to avoid talking about normal forms, since Lean is non-normalising.
+### [Definitional inversion](Metalean/Injectivity/Inversion.lean)
 
-Consequences include the elusive "definitional inversion", consisting of injectivity of type constructors (on the diagonal) and no-confusion (on the off-diagonal), uniqueness of typing, uniqueness of sorts, subject reduction, which are the same consequences as DIWN, but extended to work with Lean's type theory.
+A domain-theoretic model establishes injectivity and disjointness of
+type formers independently of normalisation
+[[Carneiro et al. 2026](#ref-carneiro-et-al-2026)]. Consequences
+include uniqueness of typing up to definitional equality and
+[subject reduction](Metalean/SubjectReduction.lean) for weak-head reduction.
 
-### Consistency
+### [Normalisation](Metalean/Normalisation/Reification.lean)
 
-As in [Carneiro (2019)](https://github.com/digama0/lean-type-theory/releases), we take a naive (obvious) translation into ZFC Set theory with an axiom assuming the nth inaccessible cardinal exists for all ordinal n below omega, thus constructing Grothendieck universes that denote `Type u`. Grothendieck universes provide the necessary closure under the usual type formers. The `Prop` universe is denoted as `{{{}}, {}}`, containing a generic true proposition (with a canonical proof) and a generic false proposition. Inductive types are denoted by fixed point constructions. We show that the type theoretic notions of propositional extensionality, quotient types, and the axiom of choice, have a model.
+A [logical relation](Metalean/Normalisation/Reducibility.lean) establishes
+normalisation for well-typed open terms [[Abel et al. 2018](#ref-popl-2018)].
+Two terms of the same type are definitionally equal exactly when their
+normal forms coincide. As in Felicissimo et al. [[2027](#ref-popl-2027), §4.1],
+we define [weak-head reduction and normalisation](Metalean/NormalForm/Evaluation.lean)
+mutually.
 
-From soundness of the model, we obtain consistency. The precise statement of consistency, defines a barebones environment containing the bare minimum of (`Eq`, `Iff`, `Nonempty`, `propext`, `Quot.sound`, `Classical.choice`). Assuming that no further additions to the environment are _axioms_, we have that `∀ P : Prop, P` is uninhabited.
+### [Consistency](Metalean/SetSemantics/Consistency.lean)
 
-## Object language
-
-Terms [(Expr.lean)](Metalean/Syntax/Expr.lean)
-
-`Expr (ζ : Sigs) (ℓ : Nat) (n : Nat)` seems like a silly type signature for expressions.
-
-- `ζ : Sigs` is a snoc-list of the "shape" of the environment. It describes, in what ways can a term legally refer to something in the environment. For example, you can say you want "the 7th entry in the environment, which I assume to be an inductive type, and in that inductive type, I want the second sort (out of a mutual block containing 2 inductives), and the third constructor, applied to some parameters, some fields, and some recursive fields", and `Expr.ctor` can do this, and it will be a _total_ operation.
-- `ℓ : Nat` represents the number of universe variables.
-- `n : Nat` represents the number of binders in the local context.
-
-Typing [(Defs.lean)](Metalean/Typing/Defs.lean)
-
-- We include transitivity as a rule.
-- "Unit-like" η is admissible from regular η for structures.
-- "K-like" reduction (for subsingleton inductive propositions) is admissible from proof irrelevance.
-- We include quotient lifting.
-- Quotient induction is admissible from proof irrelevance.
+The set-theoretic model assumes a strictly increasing sequence of
+[inaccessible cardinals](Metalean/SetTheory/Cardinal/Inaccessible.lean)
+[[Carneiro 2019](#ref-carneiro-2019), §§ 2 and 6].
+It validates `propext`, `Quot.sound` and `Classical.choice`. Every
+well-formed extension of the [initial environment](Metalean/Builtin/Env.lean)
+by declarations other than axioms is consistent.
 
 ## Checkers
 
-- There is a "logical" checker [(Checker)](Metalean/Checker/Slow/Infer.lean), which is EXTREMELY slow. This is because, it uses the exact same `Expr ζ ℓ n` type as the metatheory which, while nice to prove things about, contains atrocities such as `Fin k → Expr ζ ℓ n` for k-tuples, does not support nat/str literals, and type indices that are not erased at runtime.
+The [slow checker](Metalean/Checker/Slow.lean) is a terminating, sound
+and complete decision procedure for type inference, type checking and
+definitional equality in the formal theory
+[[Lennon-Bertrand 2025](#ref-fscd-2025)]. It uses the
+same [term representation](Metalean/Syntax/Expr.lean) as the metatheory.
+It does not support natural number and string literals, and thus is currently impractical
+for actual use.
 
-- For this reason there is a "fast" (still slow!) checker [(Checker)](Metalean/Checker/Fast/Infer.lean) that attempts to mimic the official Lean kernel. It uses a raw `FExpr` type that is related to `Expr ζ ℓ n` extrinsically. It supports nat/str literals, and the corresponding accelerated operations. It uses some `unsafe`/`implemented_by` for performance reasons, which you just have to trust.
+The [fast checker](Metalean/Checker/Fast/Infer.lean) supports literals,
+memoises comparisons and checks declarations in parallel. Its
+[acceptance guarantee](Metalean/Checker/Fast/Loader.lean#L215-L234)
+relates the resulting environment to a well-formed environment of the
+formal theory. The executable relies on unsafe optimisations.
 
-## Differences from Lean
+### Usage
 
-- No nested inductives (yet).
-- No unsafe or partial definitions.
-- Inductive/quotient type formers, constructors and recursors are primitive term formers that carry their subterms, instead of being opaque constants that only denote the heads of these (example: `Nat.rec.{u}` is a constant in its own right, in the official typechecker. Here, it always comes with baggage, i.e. `Nat.rec.{}). This results in subtly supporting function η in more cases than what official Lean checks for, since when these are partially applied, the translator inserts function bindings.
-- Since recursive fields in an inductive type constructor cannot be depended on in a meaningful way (since it would violate positivity), we consider all recursive fields to be effectively declared as coming last. This is justifiable, since we are merely weakening the context in which they are available. It means that the frontend must permute the fields sometimes, and remember that it permuted them.
+Both checkers take an [NDJSON export](https://github.com/leanprover/lean4export/blob/master/format_ndjson.md)
+from [lean4export](https://github.com/leanprover/lean4export).
+Both decline unsafe and partial definitions.
 
-## Acknowledgements
+```sh
+lake build metalean
+.lake/build/bin/metalean fast example.ndjson
+.lake/build/bin/metalean slow example.ndjson
+```
 
-I would like to thank the Lean4lean project, as a huge inspiration.
+`--verbose` reports per-declaration timings. `fast --jobs N` sets the
+number of workers (default: 8).
+
+[Exit codes](Metalean/Checker/Driver.lean): `0` accepted, `1` rejected,
+`2` unsupported feature, `3` malformed input or internal error.
+
+## Related work
+
+[Lean4Lean](https://github.com/digama0/lean4lean) is a translation of
+the official Lean type checker written in Lean [[Carneiro 2024](#ref-carneiro-2024)].
+It has the goal and perspective of directly verifying the same algorithm as Lean.
+
+[con-leche](https://github.com/leanprover/con-leche) proves that the
+declarations in an accepted export admit a set-theoretic model
+[[con-leche 2026](#ref-con-leche-2026)].
+
+[MetaRocq](https://github.com/MetaRocq/metarocq) formalises type checking
+and erasure for Rocq [[Sozeau et al. 2025](#ref-jacm-2025)].
+[Rocq4All](https://github.com/MetaRocq/Rocq4All)
+extends this to Lean and Rocq.
+
+## References
+
+- <a id="ref-popl-2018"></a>[Abel et al. 2018] Andreas Abel, Joakim Öhman and Andrea Vezzosi. [Decidability of Conversion for Type Theory in Type Theory](https://doi.org/10.1145/3158111). _POPL 2018_.
+- <a id="ref-carneiro-2019"></a>[Carneiro 2019] Mario Carneiro. [The Type Theory of Lean](https://github.com/digama0/lean-type-theory/releases/tag/v1.0). Master’s thesis, Carnegie Mellon University, 2019.
+- <a id="ref-carneiro-2024"></a>[Carneiro 2024] Mario Carneiro. [Lean4Lean: Towards a Verified Typechecker for Lean, in Lean](https://arxiv.org/abs/2403.14064). Preprint, 2024.
+- <a id="ref-jacm-2025"></a>[Sozeau et al. 2025] Matthieu Sozeau, Yannick Forster, Meven Lennon-Bertrand, Jakob Botsch Nielsen, Nicolas Tabareau and Théo Winterhalter. [Correct and Complete Type Checking and Certified Erasure for Coq, in Coq](https://doi.org/10.1145/3706056). _Journal of the ACM_ 72(1), 2025.
+- <a id="ref-fscd-2025"></a>[Lennon-Bertrand 2025] Meven Lennon-Bertrand. [What Does It Take to Certify a Conversion Checker?](https://doi.org/10.4230/LIPIcs.FSCD.2025.27) _FSCD 2025_.
+- <a id="ref-csl-2026"></a>[Géran 2026] Yoan Géran. [A Canonical Form for Universe Levels in Impredicative Type Theory](https://doi.org/10.4230/LIPIcs.CSL.2026.39). _CSL 2026_.
+- <a id="ref-pldi-2026"></a>[Lamiaux et al. 2026] Thomas Lamiaux, Yannick Forster, Matthieu Sozeau and Nicolas Tabareau. [Nested Inductive Types: Justified and Usable Nested Inductive Types in Lean and Rocq](https://doi.org/10.1145/3808322). _PLDI 2026_.
+- <a id="ref-carneiro-et-al-2026"></a>[Carneiro et al. 2026] Mario Carneiro, Thierry Coquand, Adrien Frabetti Mathieu, Meven Lennon-Bertrand, Paul-André Melliès and Stephanie Weirich. [Definitional Inversion, Without Normalisation](https://arxiv.org/abs/2607.13662). Preprint, 2026.
+- <a id="ref-con-leche-2026"></a>[con-leche 2026] con-leche. [Model existence for accepted JSON exports and exclusion of proofs of `False`](https://github.com/leanprover/con-leche/blob/master/ConLeche/MainTheorem.lean#L44-L59).
+- <a id="ref-popl-2027"></a>[Felicissimo et al. 2027] Thiago Felicissimo, Rafael Bocquet, Kenji Maillard, Nicolas Tabareau, Éric Tanter and Théo Winterhalter. [Consolidating Equality in a Proof Irrelevant Universe](https://doi.org/10.1145/3871769). _POPL 2027_, to appear. [Preprint](https://inria.hal.science/hal-05688985v3).
