@@ -18,88 +18,23 @@ import Std.Data.HashSet.Lemmas
 
 namespace Metalean.Checker.Fast
 
-def requireScope (xs : Array (Nat × FExpr)) (i k : Nat) :
-    Option {hi : i < xs.size // xs[i].1 = k} := do
-  let ⟨hi⟩ ← guardProof (i < xs.size)
-  let hk ← guardProof (xs[i].1 = k)
-  pure ⟨hi, hk.down⟩
-
-def FBlock.inputCtx {ι : IndSig} (I : FBlock ι) (G : FCtx) (ls : Array FLevel) (ps : FCtx)
+def FBlock.inputCtx {ι : IndSig} (I : FBlock ι) (G : FCtx) (a : FIndArgs)
     (i : Fin ι.nnestables) : FCtx :=
-  G ++ FCtx.instTele I.inputs[i.cast I.inputsSize.symm] ls ps G.size
+  G ++ FCtx.instTele I.inputs[i.cast I.inputsSize.symm] a.levels a.params G.size
 
 variable {F : FEnv} {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {G : FCtx} {Γ : Ctx ζ ℓ 0 G.size}
-  {ι : IndSig} {I : FBlock ι} {B : Inductive ζ ι} {ls : Array FLevel}
-  {ls' : Fin ι.nlevels → RawLevel ℓ} {ps : FCtx} {eps : Subst ζ ℓ ι.nparams G.size}
+  {ι : IndSig} {I : FBlock ι}
 
-def InputsSpec (F : FEnv) (ℓ : Nat) (G : FCtx) {ι : IndSig} (I : FBlock ι) (a : FIndArgs) : Prop :=
-  ∀ i : Fin ι.nnestables, ∃ hi : i.val < a.inputs.size, a.inputs[i.val].1 = ι.arity i ∧
-    CheckSpec F ℓ (I.inputCtx G a.levels a.params i) (a.inputs[i.val].2.openBVars G.size (ι.arity i))
-      (.sort (I.inputLevels[i.cast I.inputLevelsSize.symm]){a.levels})
-
-theorem InputsSpec.at {pos : Nat}
-    {as : Array (Nat × FExpr)} {as' : (i : Fin ι.nnestables) → Expr ζ ℓ (G.size + ι.arity i)}
-    (hls : ls.size = ι.nlevels) (has : as.size = ι.nnestables) :
-    InputsSpec F ℓ G I ⟨pos, ls, ps, as⟩ →
+theorem FIndArgs.Denotes.inputCtx {fa : FIndArgs} {a : IndArgs ζ ℓ G.size ι}
+    (i : Fin ι.nnestables) :
+    FIndArgs.Denotes E fa a →
     Sem F G E Γ →
-    FInductive.Denotes E I B →
-    Metalean.InductiveWF E B →
-    (∀ i, FLevel.Denotes (ls[i.val]'(hls.symm ▸ i.isLt)) (ls' i)) →
-    ArgsDenote E ps eps →
-    (∀ p, E[Γ] ⊢ eps p : B.paramType (⟦ls' ·⟧) eps p) →
-    (∀ i, FExpr.Denotes E (0 + ι.arity i) (as[i.val]'(has.symm ▸ i.isLt)).2 (as' i)) →
-    ∀ i, E[Γ ++ B.inputTele (⟦ls' ·⟧) eps i] ⊢
-      as' i : .sort (B.inputLevels i){fun j => (⟦ls' j⟧ : Level ℓ)} := by
-  intro ha hS hI hB hls' hargs hepsT had i
-  have ⟨_, _, hcheck⟩ := ha i
-  have had := had i
-  rw [Nat.zero_add] at had
-  have hS' := hS.append ((hI.inputs i).instTele hls hls' hargs) (hB.inputTele i hepsT)
-  have ⟨u, hu, he⟩ := hI.inputLevels i
-  have hlD : FExpr.Denotes E 0 (.sort (I.inputLevels[i.cast I.inputLevelsSize.symm]){ls})
-      (.sort (B.inputLevels i){fun j => (⟦ls' j⟧ : Level ℓ)} : Expr ζ ℓ (G.size + ι.arity i)) := by
-    rw [← he, ← Level.mk_inst]
-    exact .sort (hu.inst hls hls')
-  exact hcheck hS' (had.openBVars rfl) hlD ⟨_, .sortDF⟩
-
-def PredicatesSpec (F : FEnv) (ℓ : Nat) (G : FCtx) {ι : IndSig} (I : FBlock ι)
-    (r : FEliminator) : Prop :=
-  ∀ i : Fin ι.nnestables, ∃ (ht : i.val < r.args.inputs.size) (hv : i.val < r.predLevels.size)
-    (hp : i.val < r.predicates.size) (hb : i.val < r.sections.size),
-    (r.args.inputs[i.val].1 = ι.arity i ∧ r.predicates[i.val].1 = ι.arity i + 1 ∧
-      r.sections[i.val].1 = ι.arity i + 1) ∧
-    let Δ := (I.inputCtx G r.args.levels r.args.params i).push (r.args.inputs[i.val].2.openBVars G.size (ι.arity i))
-    let pred := r.predicates[i.val].2.openBVars G.size (ι.arity i + 1)
-    CheckSpec F ℓ Δ pred (.sort r.predLevels[i.val]) ∧
-      CheckSpec F ℓ Δ (r.sections[i.val].2.openBVars G.size (ι.arity i + 1)) pred
-
-theorem PredicatesSpec.at {fr : FEliminator} {r : Eliminator ζ ℓ G.size ι}
-    {ms : Fin fr.motives.size → Expr ζ ℓ G.size} {cs : Fin fr.minors.size → Expr ζ ℓ G.size}
-    (hr : FEliminator.Denotes E fr r ms cs) :
-    PredicatesSpec F ℓ G I fr →
-    Sem F G E Γ →
-    FInductive.Denotes E I (E.get r.args.head).block →
-    (∀ p, E[Γ] ⊢ r.args.params p : (E.get r.args.head).block.paramType r.args.levels r.args.params p) →
-    (∀ i, E[Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i] ⊢
-      r.args.inputs i : .sort ((E.get r.args.head).block.inputLevels i){r.args.levels}) →
-    (∀ i, E[(Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i).snoc (r.args.inputs i)] ⊢
-      r.predicates i : .sort (r.predLevels i)) ∧
-    ∀ i, E[(Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i).snoc (r.args.inputs i)] ⊢
-      r.sections i : r.predicates i := by
-  intro h hS hI hp haT
-  have ⟨ls, hls, he⟩ := hr.args.levels
-  have ⟨vs, hvs, hv⟩ := hr.predLevels
-  rw [← he] at hp
-  apply forall_and.mp
-  intro i
-  have ⟨_, _, _, _, _, hcheckP, hcheckh⟩ := h i
-  have hS' := hS.append ((hI.inputs i).instTele hr.args.levelsSize hls hr.args.params)
-    ((hS.wf.entryWF r.args.head).block.inputTele i hp)
-  rw [he] at hS'
-  have hS'' := hS'.snoc ((hr.args.inputs i).openBVars rfl) (haT i)
-  have hpD := (hr.predicates i).openBVars rfl
-  have hpT := hcheckP hS'' hpD (.sort (hvs i)) ⟨_, .sortDF⟩
-  exact ⟨hv ▸ hpT, hcheckh hS'' ((hr.sections i).openBVars rfl) hpD ⟨_, hpT⟩⟩
+    FInductive.Denotes E I (E.get a.head).block →
+    FCtx.Denotes E (I.inputCtx G fa i) (Γ ++ (E.get a.head).block.inputTele a.levels a.params i) := by
+  intro hd hS hI
+  have ⟨_, hl, he⟩ := hd.levels
+  rw [← he]
+  exact hS.ctx.append ((hI.inputs i).instTele hd.levelsSize hl hd.params)
 
 structure KTarget (ι : IndSig) (I : FInductive) (s : Nat) : Prop where
   level : I.level = .zero
@@ -174,7 +109,7 @@ where
       pure ⟨G₂, by simp [h₂, h₁]⟩
 
 def FBlock.pushInputs {ι : IndSig} (I : FBlock ι) (G : FCtx) (a : FIndArgs)
-    (i : Fin ι.nnestables) : CheckM F ℓ {G' : FCtx // G' = I.inputCtx G a.levels a.params i} :=
+    (i : Fin ι.nnestables) : CheckM F ℓ {G' : FCtx // G' = I.inputCtx G a i} :=
   appendCtx F ℓ G (FCtx.instTele I.inputs[i.cast I.inputsSize.symm] a.levels a.params G.size)
 
 def IdxSpec (G : FCtx) (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts)
@@ -462,23 +397,18 @@ partial def inferCore (G : FCtx) :
     | some (.inductive ι I) => do
       let ⟨hs⟩ ← guardProof (s < ι.nsorts)
       let ⟨his⟩ ← guardProof (is.size = ι.nindices ⟨s, hs⟩)
-      let ⟨hpsT⟩ ← checkParams G ι I ls ps
-      let ha ← checkInputs G I ⟨pos, ls, ps, as⟩
+      let ⟨ha⟩ ← checkIndArgs G I ⟨pos, ls, ps, as⟩
       let ⟨hisT⟩ ← checkIdx G ι I ⟨s, hs⟩ ls ps is his
       pure ⟨.sort I.level{ls}, by
         intro ζ E n Γ e hS hd
         have hn := hS.size
         subst n
-        have .ind (s' := s') (ps' := eps) hls hps has his' hη hs' hls' hpd _ had hid := hd
-        have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
-        cases hη.symm.trans hη₀
-        obtain rfl : s' = (⟨s, hs⟩ : Fin ι.nsorts) := Fin.ext hs'
-        have hB := (hS.wf.entryWF η₀).block
-        have ⟨_, hl, hleq⟩ := hI.levelInst hls hls'
-        have hargs : ArgsDenote E ps eps := ⟨hps, hpd⟩
-        have hepsT := hpsT hls hS hI hB hls' hargs
-        have heasT := ha.down.at hls has hS hI hB hls' hargs hepsT had
-        have heisT := hisT hls hS hI (hB.indices _) hls' hargs hepsT ⟨his', hid⟩
+        have ⟨η, hη, hI⟩ := hS.env.inductive hfe
+        obtain ⟨t, _, _, _, _, rfl, rfl, hd, hi⟩ := hd.ind_inv hη
+        obtain ⟨_, hls, rfl⟩ := hd.levels
+        have ⟨_, hl, hleq⟩ := hI.levelInst hd.levelsSize hls
+        have ⟨hepsT, heasT⟩ := ha hS hI hd
+        have heisT := hisT hd.levelsSize hS hI ((hS.wf.entryWF η).block.indices t) hls hd.params hepsT hi
         exact ⟨_, .sort hl, by rw [hleq]; typing⟩⟩
     | _ => failure
   | .ctor pos s c ls ps as fds recFds =>
@@ -490,9 +420,8 @@ partial def inferCore (G : FCtx) :
       have ⟨hordSize, hrec, _⟩ := I.arity ⟨s, hs⟩ ⟨c, hc⟩
       let ⟨hfds⟩ ← guardProof (fds.size = ctor.ordinary.size)
       let ⟨hrecFds⟩ ← guardProof (recFds.size = ctor.recursive.size)
-      let ⟨hpsT⟩ ← checkParams G ι I ls ps
       let a : FIndArgs := ⟨pos, ls, ps, as⟩
-      let ha ← checkInputs G I a
+      let ⟨ha⟩ ← checkIndArgs G I a
       let hfdsT ← Fin.sequenceM fun f : Fin (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nfields =>
         checkAgainst G fds[f.cast (hfds.trans hordSize).symm]
           (ctor.ordinaryFieldExpr ls ps fds (f.cast hordSize.symm))
@@ -506,40 +435,29 @@ partial def inferCore (G : FCtx) :
         intro ζ E n Γ e hS hd
         have hn := hS.size
         subst n
-        have .ctor (s' := s') (c' := c') (ls' := ls') (ps' := eps) (as' := eas) (fds' := efs)
-          (recFds' := ers) hls hps has hfs hrs
-          hη hs' hc' hl hpd hscope had hfd hrd := hd
-        have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
-        cases hη.symm.trans hη₀
-        obtain rfl : s' = (⟨s, hs⟩ : Fin ι.nsorts) := Fin.ext hs'
-        obtain rfl : c' = (⟨c, hc⟩ : Fin (ι.nctors ⟨s, hs⟩)) := Fin.ext hc'
-        have hB := (hS.wf.entryWF η₀).block
-        have hC : FCtor.Denotes E ctor ((E.get η₀).block.ctors ⟨s, hs⟩ ⟨c, hc⟩) :=
-          hI.ctors ⟨s, hs⟩ ⟨c, hc⟩
-        have hW := hB.ctors ⟨s, hs⟩ ⟨c, hc⟩
-        have hargs : ArgsDenote E ps eps := ⟨hps, hpd⟩
-        have hepsT := hpsT hls hS hI hB hl hargs
-        have heasT := ha.down.at hls has hS hI hB hl hargs hepsT had
+        have ⟨η₀, hη, hI⟩ := hS.env.inductive hfe
+        obtain ⟨t, d, _, eps, eas, efs, ers, rfl, rfl, rfl, haD, hfsD, hrsD⟩ := hd.ctor_inv hη
+        obtain ⟨ls', hl, rfl⟩ := haD.levels
+        have hC := hI.ctors t d
+        have hW := (hS.wf.entryWF η₀).block.ctors t d
+        have ⟨hepsT, heasT⟩ := ha hS hI haD
         let vs : Fin ι.nlevels → Level ℓ := fun i => ⟦ls' i⟧
         let b : IndArgs ζ ℓ G.size ι := ⟨η₀, vs, eps, eas⟩
-        have haD : FIndArgs.Denotes E a b :=
-          ⟨hη₀, hls, ⟨ls', hl, rfl⟩, hargs, has, hscope, fun i => by simpa using had i⟩
-        have hfsD : ArgsDenote E fds efs := ⟨hfs, hfd⟩
         have hefsT := CheckSpec.fixArgs hS
-          (((E.get η₀).block.ctors ⟨s, hs⟩ ⟨c, hc⟩).ordinaryFieldExpr vs eps efs) hfsD
-          (hC.ordinaryFieldExpr hls hl hargs hfsD)
+          (((E.get η₀).block.ctors t d).ordinaryFieldExpr vs eps efs) hfsD
+          (hC.ordinaryFieldExpr haD.levelsSize hl haD.params hfsD)
           (fun f hxs => ⟨_, hW.fieldType (ls := vs) f (previous := fun g => efs (g.castLE f.isLt.le))
             hepsT (fun g => hxs (g.castLE f.isLt.le) g.isLt)⟩)
           hfdsT.down
-        have hersT (j : Fin (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nrecFields) :
-            E[Γ] ⊢ ers j : ((E.get η₀).block.ctors ⟨s, hs⟩ ⟨c, hc⟩).recursiveFieldExpr b efs j := by
+        have hersT (j : Fin (ι.ctors t d).nrecFields) :
+            E[Γ] ⊢ ers j : ((E.get η₀).block.ctors t d).recursiveFieldExpr b efs j := by
           have ⟨t₁, ht₁, ht⟩ := hrecFdsT.down j
           have ⟨t₂, ht₂, htd⟩ := hC.recursiveFieldExpr hS.env haD hfsD j
           obtain rfl : t₂ = t₁ := Option.some.inj (ht₂.symm.trans ht₁)
-          exact ht hS (hrd j) htd (hW.recursiveFieldExpr (a := b) hS.wf hS.ctxWF j hepsT heasT hefsT)
-        have hi := hC.instTargetIndices hls hl hargs hfsD
+          exact ht hS (hrsD.denotes j) htd (hW.recursiveFieldExpr (a := b) hS.wf hS.ctxWF j hepsT heasT hefsT)
+        have hi := hC.instTargetIndices haD.levelsSize hl haD.params hfsD
         have hiT i := hW.targetIndex i (Ctor.forall_ordinarySubst le_rfl hepsT hefsT)
-        exact ⟨_, haD.ind ⟨s, hs⟩ hi, by typing⟩⟩
+        exact ⟨_, haD.ind t hi, by typing⟩⟩
     | _ => failure
   | .recr pos s ls ps as vs preds secs l ms mins qs is maj =>
     match hfe : F[pos]? with
@@ -548,9 +466,8 @@ partial def inferCore (G : FCtx) :
       let r : FEliminator := ⟨a, vs, preds, secs, l, ms, mins, qs⟩
       let ⟨hs⟩ ← guardProof (s < ι.nsorts)
       let ⟨his⟩ ← guardProof (is.size = ι.nindices ⟨s, hs⟩)
-      let ⟨hpsT⟩ ← checkParams G ι I ls ps
-      let ha ← checkInputs G I a
-      let hP ← checkPredicates G I r
+      let ⟨ha⟩ ← checkIndArgs G I a
+      let ⟨hP⟩ ← checkPredicates G I r
       for m in ms do discard <| infer G m
       for c in mins do discard <| infer G c
       let hr ← checkEliminator G I r
@@ -561,27 +478,19 @@ partial def inferCore (G : FCtx) :
         intro ζ E n Γ e hS hd
         have hn := hS.size
         subst n
-        obtain ⟨κ, R, _, _, t, _, _, ht, rfl, hR, hi, hx⟩ :=
-          FExpr.Denotes.recr_inv (fr := r) hd
-        have ⟨η, hη, hI⟩ := hS.env.inductive hfe
-        have hκ : κ = ι := Sig.inductive.inj (congrArg Sigma.fst (Option.some.inj (hR.args.head.symm.trans hη)))
-        subst κ
-        have ht' : t = (⟨s, hs⟩ : Fin ι.nsorts) := Fin.ext ht
-        subst t
-        have hhead := Sigs.lookup_head_eq hR.args.head hη
-        subst η
+        obtain ⟨_, R, _, _, t, _, _, rfl, rfl, hR, hi, hx⟩ := FExpr.Denotes.recr_inv (fr := r) hd
+        have ⟨_, hη, hI⟩ := hS.env.inductive hfe
+        cases hR.args.head.symm.trans hη
         have hB := (hS.wf.entryWF R.args.head).block
-        have ⟨ls', hl, he⟩ := hR.args.levels
-        have hps := hpsT hR.args.levelsSize hS hI hB hl hR.args.params
-        have has := ha.down.at hR.args.levelsSize hR.args.inputsSize
-          hS hI hB hl hR.args.params hps (fun i => by simpa using hR.args.inputs i)
-        have his := hisT hR.args.levelsSize hS hI (hB.indices ⟨s, hs⟩) hl hR.args.params hps hi
-        rw [he] at hps has his
-        have ⟨hp, hh⟩ := hP.down.at hR hS hI hps has
+        have ⟨_, hl, he⟩ := hR.args.levels
+        have ⟨hps, has⟩ := ha hS hI hR.args
+        have his := hisT hR.args.levelsSize hS hI (hB.indices t) hl hR.args.params (he.symm ▸ hps) hi
+        rw [he] at his
+        have ⟨hp, hh⟩ := hP hS hI hR hps has
         have ⟨hrec, hmotT, hminT, hqT⟩ := hr.down.sound hS hI hR
           ⟨hps, fun i => ⟨has i, rfl, hp i⟩⟩
-        have hxT := hmaj hS hx (hR.args.ind ⟨s, hs⟩ hi) (by typing)
-        have ⟨m', hm', hmD⟩ := hR.motive ⟨s, hs⟩
+        have hxT := hmaj hS hx (hR.args.ind t hi) (by typing)
+        have ⟨m', hm', hmD⟩ := hR.motive t
         obtain rfl : m' = m := Option.some.inj (hm'.symm.trans hms)
         exact ⟨_, FExpr.Denotes.motiveResult hmD hi hx, by typing⟩⟩
     | _ => failure
@@ -711,36 +620,21 @@ partial def inferOnlyCore (G : FCtx) :
       let ctor := I.ctor ⟨s, hs⟩ ⟨c, hc⟩
       pure ⟨.ind pos s ls ps as (ctor.instTargetIndices ls ps fds), by
         intro ζ E n Γ e t hS hd he
-        cases hd with
-        | @ctor _ _ _ _ _ ι' η s' c' _ ls' _ _ _ _ as' ps' fs' rs'
-            hls hps has hfs _ hη hs' hc' hl hp ha hu hf _ =>
-          have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
-          cases hη₀.symm.trans hη
-          obtain rfl : s' = ⟨s, hs⟩ := Fin.ext hs'
-          obtain rfl : c' = ⟨c, hc⟩ := Fin.ext hc'
-          let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
-          have hargs := (hI.ctors ⟨s, hs⟩ ⟨c, hc⟩).instTargetIndices hls hl ⟨hps, hp⟩ ⟨hfs, hf⟩
-          exact ⟨_, .ind hls hps has hargs.size hη₀ rfl hl hp ha hu hargs.denotes,
-            (Defeq.ctor_result (a₂ := a) (s := ⟨s, hs⟩) (c := ⟨c, hc⟩) he).conv he⟩⟩
+        have ⟨_, hη, hI⟩ := hS.env.inductive hfe
+        obtain ⟨s', c', _, _, _, _, _, rfl, rfl, rfl, ha, hf, _⟩ := hd.ctor_inv hη
+        obtain ⟨_, hl, rfl⟩ := ha.levels
+        have hi := (hI.ctors s' c').instTargetIndices ha.levelsSize hl ha.params hf
+        exact ⟨_, ha.ind s' hi, (Defeq.ctor_result (a₂ := ⟨_, _, _, _⟩) (s := s') (c := c') he).conv he⟩⟩
     | _ => failure
   | .recr pos s ls ps as vs preds secs l ms mins qs is maj => do
     let ⟨m, hm⟩ ← Option.attach ms[qs.motiveStart + s]?
     pure ⟨FExpr.motiveResult m is maj, by
       intro ζ E n Γ e t hS hd he
-      cases hd with
-      | @recr _ _ _ _ ι η s' _ ls' _ l' _ _ _ _ _ ps' _ as' _ vs' _ _ preds' secs'
-          ms' _ _ ms₀ mins₀ qs' is' maj' _ _ _ _ _ _ his _ hs _ _ _ _ _ _ _ _ _ _ hms _ hq hi hmaj =>
-        have .intro hmot _ _ _ := hq
-        have ⟨hb, hb'⟩ := Array.getElem_of_getElem? hm
-        have hslot : ms' ⟨qs.motiveStart + s, hb⟩ = ms₀ s' := by
-          simpa [hs, Array.getElem?_ofFn, hb] using hmot s'
-        have hmd : FExpr.Denotes E 0 (ms[qs.motiveStart + s]'hb) (ms' ⟨qs.motiveStart + s, hb⟩) :=
-          hms ⟨qs.motiveStart + s, hb⟩
-        rw [hb', hslot] at hmd
-        let r : Eliminator ζ ℓ n ι :=
-          ⟨⟨η, (⟦ls' ·⟧), ps', as'⟩, (⟦vs' ·⟧), preds', secs', ⟦l'⟧, ms₀, mins₀, qs'⟩
-        exact ⟨_, .motiveResult hmd ⟨his, hi⟩ hmaj,
-          (Defeq.recr_result (F₂ := r) (s := s') (is₂ := is') (maj₂ := maj') he).conv he⟩⟩
+      let fr : FEliminator := ⟨⟨pos, ls, ps, as⟩, vs, preds, secs, l, ms, mins, qs⟩
+      obtain ⟨_, r, _, _, s', _, _, rfl, rfl, hr, hi, hmaj⟩ := FExpr.Denotes.recr_inv (fr := fr) hd
+      have ⟨_, hm', hmd⟩ := hr.motive s'
+      obtain rfl := Option.some.inj (hm'.symm.trans hm)
+      exact ⟨_, .motiveResult hmd hi hmaj, (Defeq.recr_result (F₂ := r) (s := s') he).conv he⟩⟩
   | .quot pos l α r =>
     pure ⟨.sort (.max (.succ .zero) l), fun {_ _ _ _ _ _} _ (.quot _ hl _ _) he =>
       ⟨_, .sort (.max (.succ .zero) hl), he.quot_inv.conv he⟩⟩
@@ -938,29 +832,78 @@ partial def checkIdx (G : FCtx) (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsort
       (hI.indexType hus hus' hps s his₀)
       (fun i he => Inductive.indexType_isType hidx i hS.ctxWF hσ he) h.down⟩
 
-partial def checkInputs (G : FCtx) {ι : IndSig} (I : FBlock ι) (a : FIndArgs) :
-    CheckM F ℓ (PLift (InputsSpec F ℓ G I a)) :=
-  Fin.sequenceM fun i : Fin ι.nnestables => do
-    let ⟨hi, hk⟩ ← requireScope a.inputs i (ι.arity i)
-    let ⟨Δ, hΔ⟩ ← I.pushInputs F ℓ G a i
-    let ht ← checkAgainst Δ (a.inputs[i.val].2.openBVars G.size (ι.arity i))
-      (.sort (I.inputLevels[i.cast I.inputLevelsSize.symm]){a.levels})
-    pure ⟨⟨hi, hk, hΔ ▸ ht.down⟩⟩
+partial def checkIndArgs (G : FCtx) {ι : IndSig} (I : FBlock ι) (fa : FIndArgs) :
+    CheckM F ℓ (PLift (∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃a : IndArgs ζ ℓ G.size ι⦄,
+      Sem F G E Γ →
+      FInductive.Denotes E I (E.get a.head).block →
+      FIndArgs.Denotes E fa a →
+      (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) ∧
+      ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
+        a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels})) := do
+  let ⟨hp⟩ ← checkParams G ι I fa.levels fa.params
+  let ⟨hs⟩ ← guardProof (fa.inputs.size = ι.nnestables)
+  let ha ← Fin.sequenceM fun i : Fin ι.nnestables => do
+    let ⟨Δ, hΔ⟩ ← I.pushInputs F ℓ G fa i
+    let t := fa.inputs[i.cast hs.symm].2.openBVars G.size (ι.arity i)
+    let u := (I.inputLevels[i.cast I.inputLevelsSize.symm]){fa.levels}
+    let ⟨h⟩ ← checkAgainst Δ t (.sort u)
+    pure ⟨show CheckSpec F ℓ (I.inputCtx G fa i) t (.sort u) from hΔ ▸ h⟩
+  pure ⟨by
+    intro ζ E Γ a hS hI hd
+    have hB := (hS.wf.entryWF a.head).block
+    have ⟨_, hl, he⟩ := hd.levels
+    have hps := hp hd.levelsSize hS hI hB hl hd.params
+    rw [he] at hps
+    refine ⟨hps, fun i => ?_⟩
+    have hw := (hB.inputTele i hps).appendCtxWF hS.ctxWF
+    have ⟨_, hu, hu'⟩ := hI.inputLevels i
+    have ht := ha.down i ⟨hS.env, hS.wf, hd.inputCtx i hS hI, hw⟩
+      ((hd.inputs i).openBVars rfl) (.sort (hu.inst hd.levelsSize hl)) ⟨_, .sortDF⟩
+    rw [Level.mk_inst, he, hu'] at ht
+    exact ht⟩
 
-partial def checkPredicates (G : FCtx) {ι : IndSig} (I : FBlock ι) (r : FEliminator) :
-    CheckM F ℓ (PLift (PredicatesSpec F ℓ G I r)) :=
-  Fin.sequenceM fun i : Fin ι.nnestables => do
-    let ⟨ht, hk⟩ ← requireScope r.args.inputs i (ι.arity i)
-    let ⟨hv⟩ ← guardProof (i.val < r.predLevels.size)
-    let ⟨hp, hj⟩ ← requireScope r.predicates i (ι.arity i + 1)
-    let ⟨hb, hd⟩ ← requireScope r.sections i (ι.arity i + 1)
-    let ⟨Δ, hΔ⟩ ← I.pushInputs F ℓ G r.args i
-    let input := r.args.inputs[i.val].2.openBVars G.size (ι.arity i)
+partial def checkPredicates (G : FCtx) {ι : IndSig} (I : FBlock ι) (fr : FEliminator) :
+    CheckM F ℓ (PLift (∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃r : Eliminator ζ ℓ G.size ι⦄
+      ⦃ms : Fin fr.motives.size → Expr ζ ℓ G.size⦄ ⦃cs : Fin fr.minors.size → Expr ζ ℓ G.size⦄,
+      Sem F G E Γ →
+      FInductive.Denotes E I (E.get r.args.head).block →
+      FEliminator.Denotes E fr r ms cs →
+      (∀ p, E[Γ] ⊢ r.args.params p : (E.get r.args.head).block.paramType r.args.levels r.args.params p) →
+      (∀ i, E[Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i] ⊢
+        r.args.inputs i : .sort ((E.get r.args.head).block.inputLevels i){r.args.levels}) →
+      (∀ i, E[(Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i).snoc (r.args.inputs i)] ⊢
+        r.predicates i : .sort (r.predLevels i)) ∧
+      ∀ i, E[(Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i).snoc (r.args.inputs i)] ⊢
+        r.sections i : r.predicates i)) := do
+  let ⟨ht⟩ ← guardProof (fr.args.inputs.size = ι.nnestables)
+  let ⟨hv⟩ ← guardProof (fr.predLevels.size = ι.nnestables)
+  let ⟨hp⟩ ← guardProof (fr.predicates.size = ι.nnestables)
+  let ⟨hb⟩ ← guardProof (fr.sections.size = ι.nnestables)
+  let h ← Fin.sequenceM fun i : Fin ι.nnestables => do
+    let ⟨Δ, hΔ⟩ ← I.pushInputs F ℓ G fr.args i
+    let input := fr.args.inputs[i.cast ht.symm].2.openBVars G.size (ι.arity i)
     let ⟨Ξ, hΞ⟩ ← pushCtx F ℓ Δ input
-    let pred := r.predicates[i.val].2.openBVars G.size (ι.arity i + 1)
-    let hP ← checkAgainst Ξ pred (.sort r.predLevels[i.val])
-    let hh ← checkAgainst Ξ (r.sections[i.val].2.openBVars G.size (ι.arity i + 1)) pred
-    pure ⟨⟨ht, hv, hp, hb, ⟨hk, hj, hd⟩, hΔ ▸ hΞ ▸ hP.down, hΔ ▸ hΞ ▸ hh.down⟩⟩
+    let pred := fr.predicates[i.cast hp.symm].2.openBVars G.size (ι.arity i + 1)
+    let sec := fr.sections[i.cast hb.symm].2.openBVars G.size (ι.arity i + 1)
+    let u := fr.predLevels[i.cast hv.symm]
+    let ⟨hP⟩ ← checkAgainst Ξ pred (.sort u)
+    let ⟨hh⟩ ← checkAgainst Ξ sec pred
+    let Θ := (I.inputCtx G fr.args i).push input
+    pure ⟨show CheckSpec F ℓ Θ pred (.sort u) ∧ CheckSpec F ℓ Θ sec pred by
+      subst Ξ Δ
+      exact ⟨hP, hh⟩⟩
+  pure ⟨by
+    intro ζ E Γ r _ _ hS hI hr hps ha
+    have ⟨_, hvs, he⟩ := hr.predLevels
+    apply forall_and.mp
+    intro i
+    have ⟨hP, hh⟩ := h.down i
+    have hΔ := hr.args.inputCtx i hS hI
+    have hw := ((hS.wf.entryWF r.args.head).block.inputTele i hps).appendCtxWF hS.ctxWF
+    have hΞ := (Sem.mk hS.env hS.wf hΔ hw).snoc ((hr.args.inputs i).openBVars rfl) (ha i)
+    have hd := (hr.predicates i).openBVars rfl
+    have ht := hP hΞ hd (.sort (hvs i)) ⟨_, .sortDF⟩
+    exact ⟨he ▸ ht, hh hΞ ((hr.sections i).openBVars rfl) hd ⟨_, ht⟩⟩⟩
 
 partial def checkEliminator (G : FCtx) {ι : IndSig} (I : FBlock ι) (r : FEliminator) :
     CheckM F ℓ (PLift (FEliminator.Checked F ℓ G I r)) := do
@@ -1177,39 +1120,30 @@ partial def toCtorWhenK (G : FCtx) (pos s : Nat) (maj : FExpr) :
             have ⟨_, htu⟩ := hty.regular
             have hred : RedSpec F ℓ G ft (.ind pos s ls ps as is) := hq ▸ hr
             have ⟨_, hdI, hTc⟩ := hred hS hdt htu
-            have .ind (s' := s') (ls' := ls') (ps' := ps') (as' := as')
-              hls hps has his hη hs' hls' hpd hscope had hid := hdI
-            have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
-            cases hη.symm.trans hη₀
-            obtain rfl : s' = (⟨s, hK.sort⟩ : Fin ι.nsorts) := Fin.ext hs'
+            have ⟨η₀, hη, hI⟩ := hS.env.inductive hfe
+            obtain ⟨t, _, ps', as', _, rfl, rfl, hargs, _⟩ := hdI.ind_inv hη
+            obtain ⟨ls', hls, rfl⟩ := hargs.levels
             let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
-            let c : Fin (ι.nctors ⟨s, hK.sort⟩) := ⟨0, by rw [hK.ctor]; exact Nat.zero_lt_one⟩
-            have hcd := hI.ctors ⟨s, hK.sort⟩ c
-            have hfE : IsEmpty (Fin (ι.ctors ⟨s, hK.sort⟩ c).nfields) :=
+            let c : Fin (ι.nctors t) := ⟨0, by rw [hK.ctor]; exact Nat.zero_lt_one⟩
+            have hcd := hI.ctors t c
+            have hfE : IsEmpty (Fin (ι.ctors t c).nfields) :=
               ⟨fun f => (hK.fields ▸ f : Fin 0).elim0⟩
-            have hxE : IsEmpty (Fin (ι.ctors ⟨s, hK.sort⟩ c).nrecFields) :=
+            have hxE : IsEmpty (Fin (ι.ctors t c).nrecFields) :=
               ⟨fun j => (hK.recFields ▸ j : Fin 0).elim0⟩
-            let fs : Subst ζ ℓ (ι.ctors ⟨s, hK.sort⟩ c).nfields n := hfE.elim
-            let xs : Subst ζ ℓ (ι.ctors ⟨s, hK.sort⟩ c).nrecFields n := hxE.elim
+            let fs : Subst ζ ℓ (ι.ctors t c).nfields n := hfE.elim
+            let xs : Subst ζ ℓ (ι.ctors t c).nrecFields n := hxE.elim
             have hm := (TypeEq.ofDefEq hTc).conv hty
             have ⟨_, hind⟩ := hm.regular
             have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := a) hS.wf hS.ctxWF hind
-            have hctorD : FExpr.Denotes E 0 (.ctor pos s 0 ls ps as #[] #[])
-                (a.ctor ⟨s, hK.sort⟩ c fs xs) :=
-              .ctor hls hps has (by simp [hK.fields, c]) (by simp [hK.recFields, c]) hη rfl rfl
-                hls' hpd hscope had hfE.elim hxE.elim
-            have hargs : ArgsDenote E ps ps' := ⟨hps, hpd⟩
             have hfargs : ArgsDenote E #[] fs := ⟨by simp [hK.fields, c], hfE.elim⟩
-            have hi := hcd.instTargetIndices hls hls' hargs hfargs
-            have hctorTyD : FExpr.Denotes E 0 ctorTy
-                (a.ind ⟨s, hK.sort⟩ (((E.get η₀).block.ctors ⟨s, hK.sort⟩ c).targetIndex
-                  a.levels a.params fs)) :=
-              .ind hls hps has hi.size hη rfl hls' hpd hscope had hi.denotes
+            have hxargs : ArgsDenote E #[] xs := ⟨by simp [hK.recFields, c], hxE.elim⟩
+            have hctorD := hargs.ctor t c hfargs hxargs
+            have hi := hcd.instTargetIndices hargs.levelsSize hls hargs.params hfargs
             have hctorT := Defeq.ctor_congr (a₁ := a) (a₂ := a) (c := c)
               (fds₁ := fs) (fds₂ := fs) (recFds₁ := xs) (recFds₂ := xs)
               hS.wf (.id hS.ctxWF) rfl rfl hp ha hfE.elim hxE.elim
             have ⟨_, hctorTy⟩ := hctorT.regular
-            have hcc := hc hS (.ind hls hps has his hη rfl hls' hpd hscope had hid) hctorTyD hind hctorTy
+            have hcc := hc hS hdI (hargs.ind t hi) hind hctorTy
             have hctor := (TypeEq.ofDefEq hcc).symm.conv hctorT
             have ⟨l₀, hl₀, he₀⟩ := hI.level
             have hzero : (E.get η₀).block.level = .zero := by
@@ -1267,13 +1201,10 @@ partial def etaStructCore (G : FCtx) (fe₁ : FExpr) :
         have ⟨_, htu⟩ := hty.regular
         have hred' : RedSpec F ℓ G ft (.ind pos s ls ps as is) := hq ▸ hred
         have ⟨_, hdI, hTc⟩ := hred' hS hdt htu
-        have .ind (s' := s') (ls' := ls') (ps' := ps') (as' := as')
-          hls hps' has _ hη hs' hls' hpd hscope had _ := hdI
-        have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
-        cases hη.symm.trans hη₀
-        subst s
+        have ⟨η₀, hη, hI⟩ := hS.env.inductive hfe
+        obtain ⟨s', ls', ps', as', _, rfl, rfl, hargs, _⟩ := hdI.ind_inv hη
         let c : Fin (ι.nctors s') := ⟨0, hc⟩
-        let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
+        let a : IndArgs ζ ℓ n ι := ⟨η₀, ls', ps', as'⟩
         have hcd : FCtor.Denotes E ctor ((E.get η₀).block.ctors s' c) := hI.ctors s' c
         have hm := (TypeEq.ofDefEq hTc).conv hty
         have ⟨_, hind⟩ := hm.regular
@@ -1281,15 +1212,13 @@ partial def etaStructCore (G : FCtx) (fe₁ : FExpr) :
         have heta := hstruct.rebuildTerm_eta hS.wf (.id hS.ctxWF) hp ha hm
         have hden : FExpr.Denotes E 0 (ctor.rebuildTerm ⟨pos, ls, ps, as⟩ s'.val fe₁)
             (hstruct.rebuildTerm a e) :=
-          .ctor hls hps' has (by simpa [FExpr.projFields] using hcd.ordinarySize)
-            (by simpa using hcd.recursiveSize)
-            hη rfl rfl hls' hpd hscope had
-            (fun f => by
+          hargs.ctor s' c
+            ⟨by simpa [FExpr.projFields] using hcd.ordinarySize, fun f => by
               simp [FExpr.projFields]
-              exact .proj hd)
-            (fun j => by
+              exact .proj hd⟩
+            ⟨by simpa using hcd.recursiveSize, fun j => by
               simp [hcd.ordinarySize]
-              exact .proj hd)
+              exact .proj hd⟩
         exact ⟨_, hden, Defeq.retype hS.wf hS.ctxWF heta he⟩⟩
     | _ => failure
   | _ => failure
@@ -1373,13 +1302,10 @@ partial def isUnitLike (G : FCtx) (fe : FExpr) :
         have ⟨_, htu⟩ := hty.regular
         have hred' : RedSpec F ℓ G ft (.ind pos s ls ps as is) := hq ▸ hred
         have ⟨_, hdI, hTc⟩ := hred' hS hdt htu
-        have .ind (s' := s') (ls' := ls') (ps' := ps') (as' := as')
-          _ _ _ _ hη hs' _ _ _ _ _ := hdI
-        have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
-        cases hη.symm.trans hη₀
-        subst s
+        have ⟨η₀, hη, hI⟩ := hS.env.inductive hfe
+        obtain ⟨s', ls', ps', as', _, rfl, rfl, _, _⟩ := hdI.ind_inv hη
         let c : Fin (ι.nctors s') := ⟨0, hc⟩
-        let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
+        let a : IndArgs ζ ℓ n ι := ⟨η₀, ls', ps', as'⟩
         have hcd : FCtor.Denotes E ctor ((E.get η₀).block.ctors s' c) := hI.ctors s' c
         have hm₁ := (TypeEq.ofDefEq hTc).conv hty
         have hm₂ := (Defeq.uniqTy hS.wf hS.ctxWF he₁ hm₁).conv he₂
@@ -1569,36 +1495,54 @@ partial def isDefEqFields (G : FCtx) (xs ys : FCtx) (h : ys.size = xs.size) :
     let ⟨hxy⟩ ← isDefEq G x y
     pure ⟨fun {_ _ _ _ _ _ _} hS hd₁ hd₂ he₁ he₂ => hxy hS hd₁ hd₂ he₁ he₂⟩
 
-partial def isDefEqInputs (G : FCtx) {ι : IndSig} (I : FBlock ι) (a : FIndArgs)
-    (bs : Array (Nat × FExpr)) :
-    CheckM F ℓ (PLift (∀ i : Fin ι.nnestables, ∃ (h₁ : i.val < a.inputs.size) (h₂ : i.val < bs.size),
-      a.inputs[i.val].1 = ι.arity i ∧ bs[i.val].1 = ι.arity i ∧
-      DefEqSpec F ℓ (I.inputCtx G a.levels a.params i)
-        (a.inputs[i.val].2.openBVars G.size (ι.arity i)) (bs[i.val].2.openBVars G.size (ι.arity i)))) :=
-  Fin.sequenceM fun i : Fin ι.nnestables => do
-    let ⟨h₁, hk₁⟩ ← requireScope a.inputs i (ι.arity i)
-    let ⟨h₂, hk₂⟩ ← requireScope bs i (ι.arity i)
-    let ⟨Δ, hΔ⟩ ← I.pushInputs F ℓ G a i
-    let h ← isDefEq Δ (a.inputs[i.val].2.openBVars G.size (ι.arity i)) (bs[i.val].2.openBVars G.size (ι.arity i))
-    pure ⟨⟨h₁, h₂, hk₁, hk₂, hΔ ▸ h.down⟩⟩
+partial def isDefEqIndArgs (G : FCtx) {ι : IndSig} (I : FBlock ι) (fa₁ fa₂ : FIndArgs) :
+    CheckM F ℓ (PLift (∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃a₁ a₂ : IndArgs ζ ℓ G.size ι⦄,
+      Sem F G E Γ →
+      FInductive.Denotes E I (E.get a₁.head).block →
+      FIndArgs.Denotes E fa₁ a₁ →
+      FIndArgs.Denotes E fa₂ a₂ →
+      a₁.levels = a₂.levels ∧
+      (∀ p, EqWhenTyped E Γ (a₁.params p) (a₂.params p)) ∧
+      ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢ ok →
+        EqWhenTyped E (Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i)
+          (a₁.inputs i) (a₂.inputs i))) := do
+  let ⟨hl⟩ ← isDefEqLevels ℓ fa₁.levels fa₂.levels
+  let ⟨hp⟩ ← guardProof (fa₂.params.size = fa₁.params.size)
+  let ⟨ep⟩ ← isDefEqArr G fa₁.params fa₂.params hp
+  let ⟨hs₁⟩ ← guardProof (fa₁.inputs.size = ι.nnestables)
+  let ⟨hs₂⟩ ← guardProof (fa₂.inputs.size = ι.nnestables)
+  let ha ← Fin.sequenceM fun i : Fin ι.nnestables => do
+    let ⟨Δ, hΔ⟩ ← I.pushInputs F ℓ G fa₁ i
+    let x := fa₁.inputs[i.cast hs₁.symm].2.openBVars G.size (ι.arity i)
+    let y := fa₂.inputs[i.cast hs₂.symm].2.openBVars G.size (ι.arity i)
+    let ⟨h⟩ ← isDefEq Δ x y
+    pure ⟨show DefEqSpec F ℓ (I.inputCtx G fa₁ i) x y from hΔ ▸ h⟩
+  pure ⟨by
+    intro ζ E Γ a₁ a₂ hS hI hd₁ hd₂
+    have ⟨_, hl₁, he₁⟩ := hd₁.levels
+    have ⟨_, hl₂, he₂⟩ := hd₂.levels
+    refine ⟨he₁.symm.trans ((hl hd₁.levelsSize hd₂.levelsSize hl₁ hl₂).trans he₂), ?_, ?_⟩
+    · exact fun p _ _ ht₁ ht₂ => ep (p.cast hd₁.params.size.symm) hS
+        (hd₁.params.denotes p) (hd₂.params.denotes p) ht₁ ht₂
+    · exact fun i hw _ _ ht₁ ht₂ => ha.down i ⟨hS.env, hS.wf, hd₁.inputCtx i hS hI, hw⟩
+        ((hd₁.inputs i).openBVars rfl) ((hd₂.inputs i).openBVars rfl) ht₁ ht₂⟩
 
 partial def isDefEqOverInputs (G : FCtx) {ι : IndSig} (I : FBlock ι) (a : FIndArgs)
     (xs₁ xs₂ : Array (Nat × FExpr)) :
     CheckM F ℓ (PLift (∀ i : Fin ι.nnestables,
       ∃ (ht : i.val < a.inputs.size) (h₁ : i.val < xs₁.size) (h₂ : i.val < xs₂.size),
-      (a.inputs[i.val].1 = ι.arity i ∧ xs₁[i.val].1 = ι.arity i + 1 ∧ xs₂[i.val].1 = ι.arity i + 1) ∧
-      DefEqSpec F ℓ ((I.inputCtx G a.levels a.params i).push (a.inputs[i.val].2.openBVars G.size (ι.arity i)))
-        (xs₁[i.val].2.openBVars G.size (ι.arity i + 1)) (xs₂[i.val].2.openBVars G.size (ι.arity i + 1)))) :=
+      DefEqSpec F ℓ ((I.inputCtx G a i).push (a.inputs[i.val].2.openBVars G.size (ι.arity i)))
+        (xs₁[i.val].2.openBVars G.size (ι.arity i + 1)) (xs₂[i.val].2.openBVars G.size (ι.arity i + 1)))) := do
+  let ⟨ht⟩ ← guardProof (a.inputs.size = ι.nnestables)
+  let ⟨h₁⟩ ← guardProof (xs₁.size = ι.nnestables)
+  let ⟨h₂⟩ ← guardProof (xs₂.size = ι.nnestables)
   Fin.sequenceM fun i : Fin ι.nnestables => do
-    let ⟨ht, hk⟩ ← requireScope a.inputs i (ι.arity i)
-    let ⟨h₁, hk₁⟩ ← requireScope xs₁ i (ι.arity i + 1)
-    let ⟨h₂, hk₂⟩ ← requireScope xs₂ i (ι.arity i + 1)
     let ⟨Δ, hΔ⟩ ← I.pushInputs F ℓ G a i
-    let input := a.inputs[i.val].2.openBVars G.size (ι.arity i)
+    let input := a.inputs[i.cast ht.symm].2.openBVars G.size (ι.arity i)
     let ⟨Ξ, hΞ⟩ ← pushCtx F ℓ Δ input
-    let h ← isDefEq Ξ (xs₁[i.val].2.openBVars G.size (ι.arity i + 1))
-      (xs₂[i.val].2.openBVars G.size (ι.arity i + 1))
-    pure ⟨⟨ht, h₁, h₂, ⟨hk, hk₁, hk₂⟩, hΔ ▸ hΞ ▸ h.down⟩⟩
+    let h ← isDefEq Ξ (xs₁[i.cast h₁.symm].2.openBVars G.size (ι.arity i + 1))
+      (xs₂[i.cast h₂.symm].2.openBVars G.size (ι.arity i + 1))
+    pure ⟨⟨ht.symm ▸ i.isLt, h₁.symm ▸ i.isLt, h₂.symm ▸ i.isLt, hΔ ▸ hΞ ▸ h.down⟩⟩
 
 partial def isDefEqCore (G : FCtx) :
     (fe₁ fe₂ : FExpr) → CheckM F ℓ (PLift (DefEqSpec F ℓ G fe₁ fe₂))
@@ -1646,11 +1590,8 @@ partial def isDefEqCore (G : FCtx) :
   | .ind pos₁ s₁ ls₁ ps₁ as₁ is₁, .ind pos₂ s₂ ls₂ ps₂ as₂ is₂ => do
     let ⟨hpos⟩ ← guardProof (pos₁ = pos₂ ∧ s₁ = s₂)
     let ⟨.inductive ι I, hI⟩ ← Option.attach F[pos₁]? | failure
-    let ⟨hl⟩ ← isDefEqLevels ℓ ls₁ ls₂
-    let ⟨hp⟩ ← guardProof (ps₂.size = ps₁.size)
     let ⟨hi⟩ ← guardProof (is₂.size = is₁.size)
-    let ⟨ep⟩ ← isDefEqArr G ps₁ ps₂ hp
-    let ea ← isDefEqInputs G I ⟨pos₁, ls₁, ps₁, as₁⟩ as₂
+    let ⟨ha⟩ ← isDefEqIndArgs G I ⟨pos₁, ls₁, ps₁, as₁⟩ ⟨pos₂, ls₂, ps₂, as₂⟩
     let ⟨ei⟩ ← isDefEqArr G is₁ is₂ hi
     pure ⟨by
       intro ζ E n Γ _ _ _ _ hS hd₁ hd₂ he₁ he₂
@@ -1658,30 +1599,19 @@ partial def isDefEqCore (G : FCtx) :
       have hn := hS.size
       subst n
       have ⟨_, hη, hD⟩ := hS.env.inductive hI
-      have .ind hl₁ hp₁ _ hi₁ hη₁ hs₁ hdl₁ hdp₁ _ hda₁ hdi₁ := hd₁
-      have .ind hl₂ _ _ _ hη₂ hs₂ hdl₂ hdp₂ _ hda₂ hdi₂ := hd₂
-      cases hη.symm.trans hη₁
-      cases hη.symm.trans hη₂
-      obtain rfl := Fin.ext (hs₂.trans hs₁.symm)
-      rw [← hl hl₁ hl₂ hdl₁ hdl₂] at he₂ ⊢
-      simp only [Nat.zero_add] at hda₁ hda₂
-      apply EqWhenTyped.ind hS.wf hS.ctxWF ?_ ?_ ?_ he₁ he₂
-      · exact fun p _ _ ht₁ ht₂ => ep ⟨p.val, hp₁.symm ▸ p.isLt⟩ hS (hdp₁ p) (hdp₂ p) ht₁ ht₂
-      · intro i hw _ _ ht₁ ht₂
-        have ⟨_, _, _, _, h⟩ := ea.down i
-        have hΔ := hS.ctx.append ((hD.inputs i).instTele hl₁ hdl₁ ⟨hp₁, hdp₁⟩)
-        exact h ⟨hS.env, hS.wf, hΔ, hw⟩ ((hda₁ i).openBVars rfl) ((hda₂ i).openBVars rfl) ht₁ ht₂
-      · exact fun i _ _ ht₁ ht₂ => ei ⟨i.val, hi₁.symm ▸ i.isLt⟩ hS (hdi₁ i) (hdi₂ i) ht₁ ht₂⟩
+      obtain ⟨_, _, _, _, _, rfl, rfl, ha₁, hi₁⟩ := hd₁.ind_inv hη
+      obtain ⟨_, _, _, _, _, hs, rfl, ha₂, hi₂⟩ := hd₂.ind_inv hη
+      obtain rfl := Fin.ext hs
+      obtain ⟨rfl, hp, ht⟩ := ha hS hD ha₁ ha₂
+      exact EqWhenTyped.ind hS.wf hS.ctxWF hp ht (fun i _ _ hx hy =>
+        ei (i.cast hi₁.size.symm) hS (hi₁.denotes i) (hi₂.denotes i) hx hy) he₁ he₂⟩
   | .ctor pos₁ s₁ c₁ ls₁ ps₁ as₁ fds₁ recFds₁,
       .ctor pos₂ s₂ c₂ ls₂ ps₂ as₂ fds₂ recFds₂ => do
     let ⟨hpos⟩ ← guardProof (pos₁ = pos₂ ∧ s₁ = s₂ ∧ c₁ = c₂)
     let ⟨.inductive ι I, hI⟩ ← Option.attach F[pos₁]? | failure
-    let ⟨hl⟩ ← isDefEqLevels ℓ ls₁ ls₂
-    let ⟨hp⟩ ← guardProof (ps₂.size = ps₁.size)
     let ⟨hf⟩ ← guardProof (fds₂.size = fds₁.size)
     let ⟨hr⟩ ← guardProof (recFds₂.size = recFds₁.size)
-    let ⟨ep⟩ ← isDefEqArr G ps₁ ps₂ hp
-    let ea ← isDefEqInputs G I ⟨pos₁, ls₁, ps₁, as₁⟩ as₂
+    let ⟨ha⟩ ← isDefEqIndArgs G I ⟨pos₁, ls₁, ps₁, as₁⟩ ⟨pos₂, ls₂, ps₂, as₂⟩
     let ⟨ef⟩ ← isDefEqFields G fds₁ fds₂ hf
     let ⟨er⟩ ← isDefEqFields G recFds₁ recFds₂ hr
     pure ⟨by
@@ -1690,38 +1620,28 @@ partial def isDefEqCore (G : FCtx) :
       have hn := hS.size
       subst n
       have ⟨_, hη, hD⟩ := hS.env.inductive hI
-      have .ctor hl₁ hp₁ _ hf₁ hr₁ hη₁ hs₁ hc₁ hdl₁ hdp₁ _ hda₁ hdf₁ hdr₁ := hd₁
-      have .ctor hl₂ _ _ _ _ hη₂ hs₂ hc₂ hdl₂ hdp₂ _ hda₂ hdf₂ hdr₂ := hd₂
-      cases hη.symm.trans hη₁
-      cases hη.symm.trans hη₂
-      obtain rfl := Fin.ext (hs₂.trans hs₁.symm)
-      obtain rfl := Fin.ext (hc₂.trans hc₁.symm)
-      rw [← hl hl₁ hl₂ hdl₁ hdl₂] at he₂ ⊢
-      simp only [Nat.zero_add] at hda₁ hda₂
-      apply EqWhenTyped.ctor hS.wf hS.ctxWF ?_ ?_ ?_ ?_ he₁ he₂
-      · exact fun p _ _ ht₁ ht₂ => ep ⟨p.val, hp₁.symm ▸ p.isLt⟩ hS (hdp₁ p) (hdp₂ p) ht₁ ht₂
-      · intro i hw _ _ ht₁ ht₂
-        have ⟨_, _, _, _, h⟩ := ea.down i
-        have hΔ := hS.ctx.append ((hD.inputs i).instTele hl₁ hdl₁ ⟨hp₁, hdp₁⟩)
-        exact h ⟨hS.env, hS.wf, hΔ, hw⟩ ((hda₁ i).openBVars rfl) ((hda₂ i).openBVars rfl) ht₁ ht₂
-      · exact fun f _ ht₁ ht₂ => ef ⟨f.val, hf₁.symm ▸ f.isLt⟩ hS (hdf₁ f) (hdf₂ f) ht₁ ht₂
-      · exact fun j _ ht₁ ht₂ => er ⟨j.val, hr₁.symm ▸ j.isLt⟩ hS (hdr₁ j) (hdr₂ j) ht₁ ht₂⟩
+      obtain ⟨_, _, _, _, _, _, _, rfl, rfl, rfl, ha₁, hf₁, hr₁⟩ := hd₁.ctor_inv hη
+      obtain ⟨_, _, _, _, _, _, _, hs, hc, rfl, ha₂, hf₂, hr₂⟩ := hd₂.ctor_inv hη
+      obtain rfl := Fin.ext hs
+      obtain rfl := Fin.ext hc
+      obtain ⟨rfl, hp, ht⟩ := ha hS hD ha₁ ha₂
+      exact EqWhenTyped.ctor hS.wf hS.ctxWF hp ht
+        (fun f _ hx hy => ef (f.cast hf₁.size.symm) hS (hf₁.denotes f) (hf₂.denotes f) hx hy)
+        (fun j _ hx hy => er (j.cast hr₁.size.symm) hS (hr₁.denotes j) (hr₂.denotes j) hx hy) he₁ he₂⟩
   | .recr pos₁ s₁ ls₁ ps₁ as₁ vs₁ preds₁ secs₁ l₁ ms₁ mins₁ qs₁ is₁ maj₁,
       .recr pos₂ s₂ ls₂ ps₂ as₂ vs₂ preds₂ secs₂ l₂ ms₂ mins₂ qs₂ is₂ maj₂ => do
     let ⟨hpos⟩ ← guardProof (pos₁ = pos₂ ∧ s₁ = s₂ ∧ qs₁ = qs₂)
     let ⟨.inductive ι I, hI⟩ ← Option.attach F[pos₁]? | failure
-    let a : FIndArgs := ⟨pos₁, ls₁, ps₁, as₁⟩
-    let hv ← isDefEqLevels ℓ vs₁ vs₂
-    let ⟨hls⟩ ← isDefEqLevels ℓ ls₁ ls₂
+    let a₁ : FIndArgs := ⟨pos₁, ls₁, ps₁, as₁⟩
+    let a₂ : FIndArgs := ⟨pos₂, ls₂, ps₂, as₂⟩
+    let ⟨hv⟩ ← isDefEqLevels ℓ vs₁ vs₂
     let ⟨hl⟩ ← isDefEqLevel ℓ l₁ l₂
-    let ⟨hp⟩ ← guardProof (ps₂.size = ps₁.size)
     let ⟨hm⟩ ← guardProof (ms₂.size = ms₁.size)
     let ⟨hc⟩ ← guardProof (mins₂.size = mins₁.size)
     let ⟨hi⟩ ← guardProof (is₂.size = is₁.size)
-    let ⟨ep⟩ ← isDefEqArr G ps₁ ps₂ hp
-    let eA ← isDefEqInputs G I a as₂
-    let eP ← isDefEqOverInputs G I a preds₁ preds₂
-    let eh ← isDefEqOverInputs G I a secs₁ secs₂
+    let ⟨ha⟩ ← isDefEqIndArgs G I a₁ a₂
+    let ⟨eP⟩ ← isDefEqOverInputs G I a₁ preds₁ preds₂
+    let ⟨eh⟩ ← isDefEqOverInputs G I a₁ secs₁ secs₂
     let ⟨em⟩ ← isDefEqArr G ms₁ ms₂ hm
     let ⟨ec⟩ ← isDefEqArr G mins₁ mins₂ hc
     let ⟨ei⟩ ← isDefEqArr G is₁ is₂ hi
@@ -1732,33 +1652,36 @@ partial def isDefEqCore (G : FCtx) :
       have hn := hS.size
       subst n
       have ⟨_, hη, hD⟩ := hS.env.inductive hI
-      have .recr hl₁ hp₁ _ hv₁ _ _ hi₁ hη₁ hs₁ hdl₁ hdu₁ hdp₁ _ hda₁ hdv₁ _ hdP₁ _ hdh₁
-        hdm₁ hdmn₁ hq₁ hdi₁ hdmaj₁ := hd₁
-      have .recr hl₂ _ _ hv₂ _ _ _ hη₂ hs₂ hdl₂ hdu₂ hdp₂ _ hda₂ hdv₂ _ hdP₂ _ hdh₂
-        hdm₂ hdmn₂ hq₂ hdi₂ hdmaj₂ := hd₂
-      cases hη.symm.trans hη₁
-      cases hη.symm.trans hη₂
-      obtain rfl := Fin.ext (hs₂.trans hs₁.symm)
-      rw [← hls hl₁ hl₂ hdl₁ hdl₂, ← hv.down hv₁ hv₂ hdv₁ hdv₂, ← hl hdu₁ hdu₂] at he₂ ⊢
-      rw [← hl hdu₁ hdu₂, Array.ofFn_congr hm, Array.ofFn_congr hc] at hq₂
-      simp only [Nat.zero_add] at hda₁ hda₂ hdP₁ hdP₂ hdh₁ hdh₂
-      have hΔ i := hS.ctx.append ((hD.inputs i).instTele hl₁ hdl₁ ⟨hp₁, hdp₁⟩)
-      have hΞ i := (hΔ i).snoc ((hda₁ i).openBVars rfl)
-      apply EqWhenTyped.recr hS.wf hS.ctxWF hq₁ hq₂ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ he₁ he₂
-      · exact fun p _ _ ht₁ ht₂ => ep ⟨p.val, hp₁.symm ▸ p.isLt⟩ hS (hdp₁ p) (hdp₂ p) ht₁ ht₂
-      · intro i hw _ _ ht₁ ht₂
-        have ⟨_, _, _, _, h⟩ := eA.down i
-        exact h ⟨hS.env, hS.wf, hΔ i, hw⟩ ((hda₁ i).openBVars rfl) ((hda₂ i).openBVars rfl) ht₁ ht₂
-      · intro i hw _ _ ht₁ ht₂
-        have ⟨_, _, _, _, h⟩ := eP.down i
-        exact h ⟨hS.env, hS.wf, hΞ i, hw⟩ ((hdP₁ i).openBVars rfl) ((hdP₂ i).openBVars rfl) ht₁ ht₂
-      · intro i hw _ _ ht₁ ht₂
-        have ⟨_, _, _, _, h⟩ := eh.down i
-        exact h ⟨hS.env, hS.wf, hΞ i, hw⟩ ((hdh₁ i).openBVars rfl) ((hdh₂ i).openBVars rfl) ht₁ ht₂
-      · exact fun i _ _ ht₁ ht₂ => em i hS (hdm₁ i) (hdm₂ (i.cast hm.symm)) ht₁ ht₂
-      · exact fun i _ _ ht₁ ht₂ => ec i hS (hdmn₁ i) (hdmn₂ (i.cast hc.symm)) ht₁ ht₂
-      · exact fun i _ _ ht₁ ht₂ => ei ⟨i.val, hi₁.symm ▸ i.isLt⟩ hS (hdi₁ i) (hdi₂ i) ht₁ ht₂
-      · exact fun _ _ ht₁ ht₂ => ea hS hdmaj₁ hdmaj₂ ht₁ ht₂⟩
+      obtain ⟨_, ⟨⟨_, _, _, _⟩, _, _, _, _, _, _, _⟩, _, _, _, _, _, rfl, rfl, hr₁, hi₁, hx₁⟩ :=
+        FExpr.Denotes.recr_inv (fr := ⟨a₁, vs₁, preds₁, secs₁, l₁, ms₁, mins₁, qs₁⟩) hd₁
+      obtain ⟨_, ⟨⟨_, _, _, _⟩, _, _, _, _, _, _, _⟩, _, _, _, _, _, hs, rfl, hr₂, hi₂, hx₂⟩ :=
+        FExpr.Denotes.recr_inv (fr := ⟨a₂, vs₂, preds₂, secs₂, l₂, ms₂, mins₂, qs₁⟩) hd₂
+      cases hη.symm.trans hr₁.args.head
+      cases hη.symm.trans hr₂.args.head
+      obtain rfl := Fin.ext hs
+      obtain ⟨rfl, hp, ht⟩ := ha hS hD hr₁.args hr₂.args
+      obtain ⟨_, hv₁, rfl⟩ := hr₁.predLevels
+      obtain ⟨_, hv₂, rfl⟩ := hr₂.predLevels
+      obtain ⟨_, hl₁, rfl⟩ := hr₁.level
+      obtain ⟨_, hl₂, rfl⟩ := hr₂.level
+      have hq₂ := hr₂.choices.cast hm hc
+      dsimp only at hq₂
+      rw [← hl hl₁ hl₂] at hq₂
+      rw [← hv hr₁.predLevelsSize hr₂.predLevelsSize hv₁ hv₂, ← hl hl₁ hl₂] at he₂ ⊢
+      have hΞ i := (hr₁.args.inputCtx i hS hD).snoc ((hr₁.args.inputs i).openBVars rfl)
+      apply EqWhenTyped.recr hS.wf hS.ctxWF hr₁.choices hq₂ hp ht ?_ ?_ ?_ ?_ ?_ ?_ he₁ he₂
+      · intro i hw _ _ hx hy
+        have ⟨_, _, _, h⟩ := eP i
+        exact h ⟨hS.env, hS.wf, hΞ i, hw⟩
+          ((hr₁.predicates i).openBVars rfl) ((hr₂.predicates i).openBVars rfl) hx hy
+      · intro i hw _ _ hx hy
+        have ⟨_, _, _, h⟩ := eh i
+        exact h ⟨hS.env, hS.wf, hΞ i, hw⟩
+          ((hr₁.sections i).openBVars rfl) ((hr₂.sections i).openBVars rfl) hx hy
+      · exact fun i _ _ hx hy => em i hS (hr₁.motives i) (hr₂.motives (i.cast hm.symm)) hx hy
+      · exact fun i _ _ hx hy => ec i hS (hr₁.minors i) (hr₂.minors (i.cast hc.symm)) hx hy
+      · exact fun i _ _ hx hy => ei (i.cast hi₁.size.symm) hS (hi₁.denotes i) (hi₂.denotes i) hx hy
+      · exact fun _ _ hx hy => ea hS hx₁ hx₂ hx hy⟩
   | .quot pos₁ l₁ α₁ r₁, .quot pos₂ l₂ α₂ r₂ => do
     let ⟨rfl⟩ ← guardProof (pos₁ = pos₂)
     let ⟨hl⟩ ← isDefEqLevel ℓ l₁ l₂

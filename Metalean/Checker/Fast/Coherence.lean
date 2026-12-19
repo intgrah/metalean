@@ -111,8 +111,8 @@ theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
       FieldElim ζ ℓ (n + (ι.ctors t c).nfields) (ι.fields t c j)}
     {maj₁ maj₂ : Expr ζ ℓ n} {m k : Nat} {q : FChoices}
     {xs₁ xs₂ : Fin m → Expr ζ ℓ n} {ys₁ ys₂ : Fin k → Expr ζ ℓ n}
-    (hq₁ : FChoices.Denotes l (Array.ofFn xs₁) (Array.ofFn ys₁) q ms₁ mins₁ qs₁)
-    (hq₂ : FChoices.Denotes l (Array.ofFn xs₂) (Array.ofFn ys₂) q ms₂ mins₂ qs₂) :
+    (hq₁ : FChoices.Denotes l xs₁ ys₁ q ms₁ mins₁ qs₁)
+    (hq₂ : FChoices.Denotes l xs₂ ys₂ q ms₂ mins₂ qs₂) :
     (∀ p, EqWhenTyped E Γ (ps₁ p) (ps₂ p)) →
     (∀ i, E[Γ ++ (E.get η).block.inputTele ls ps₁ i] ⊢ ok →
       EqWhenTyped E (Γ ++ (E.get η).block.inputTele ls ps₁ i) (as₁ i) (as₂ i)) →
@@ -142,10 +142,24 @@ theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
   have hh' i := hh i (hΞ i) (hh₁ i) (by simpa using (hh₂ i).substitution (hτ i))
   have hq := FChoices.Denotes.congr (F₁ := F₁) (F₂ := F₂)
     hE hΓ rfl rfl hq₁ hq₂ hx hy hp₁ hp₂ hq₁' hq₂'
-  have .intro hms₁ hmins₁ _ _ := hq₁
-  have .intro hms₂ hmins₂ _ _ := hq₂
-  have hm t := eq_of_lookup (hms₁ t) (hms₂ t) hx (hm₁ t) (hm₂ t)
-  have hc t c := eq_of_lookup (hmins₁ t c) (hmins₂ t c) hy (hc₁ t c) (hc₂ t c)
+  have .intro hb₁ hms₁ hmins₁ _ := hq₁
+  have .intro _ hms₂ hmins₂ _ := hq₂
+  have hm (t : Fin ι.nsorts) := by
+    have ht₁ : E[Γ] ⊢ ms₁ t : F₁.motiveType t E := hm₁ t
+    have ht₂ : E[Γ] ⊢ ms₂ t : F₂.motiveType t E := hm₂ t
+    rw [← hms₁ t] at ht₁
+    rw [← hms₂ t] at ht₂
+    have he := hx (hb₁.motive t) ht₁ ht₂
+    rw [hms₁ t, hms₂ t] at he
+    exact he
+  have hc (t : Fin ι.nsorts) (c : Fin (ι.nctors t)) := by
+    have ht₁ : E[Γ] ⊢ mins₁ t c : F₁.caseFnType E t c := hc₁ t c
+    have ht₂ : E[Γ] ⊢ mins₂ t c : F₂.caseFnType E t c := hc₂ t c
+    rw [← hmins₁ t c] at ht₁
+    rw [← hmins₂ t c] at ht₂
+    have he := hy (hb₁.minor t c) ht₁ ht₂
+    rw [hmins₁ t c, hmins₂ t c] at he
+    exact he
   exact Defeq.retype hE hΓ (Defeq.recr (F₁ := F₁) (F₂ := F₂)
     rfl rfl hp' ha' rfl hP' hh' rfl hr hm hc hq (fun i => hi i (hi₁ i) (hi₂ i)) (hmaj hj₁ hj₂)) h₁
 

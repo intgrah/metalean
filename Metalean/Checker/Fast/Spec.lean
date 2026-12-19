@@ -172,48 +172,43 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     E[Γ] ⊢ e : T →
     ∃ t, FExpr.Denotes E 0 ft t ∧ E[Γ] ⊢ .proj idx e : t := by
   intro hd ht he
-  cases ht with
-  | @ind _ _ _ _ ι' η t _ ls' _ _ ps' _ as' is' hls hps has _ hη hs hl hp haa ha _ =>
-    have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
-    cases hη₀.symm.trans hη
-    subst s
-    let c : Fin (ι.nctors t) := ⟨0, I.rowSize t ▸ hcc⟩
-    let fctor := I.ctor t c
-    let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
-    let fa : FIndArgs := ⟨pos, ls, ps, as⟩
-    have hproj : fctor.projType F fa n t.val idx fe = some ft := hS.size ▸ hidx
-    have haD : FIndArgs.Denotes E fa a :=
-      ⟨hη₀, hls, ⟨ls', hl, rfl⟩, ⟨hps, hp⟩, has, haa, fun i => by simpa using ha i⟩
-    have he' : E[Γ] ⊢ e : a.ind t is' := he
-    have ⟨_, heT⟩ := he'.regular
-    have ⟨hpt, hat, _⟩ := heT.ind_typed hS.wf hS.ctxWF
-    have hm : E[Γ] ⊢ e : a.ind t hstruct.indices := hstruct.indices_eq is' ▸ he
-    have hc : FCtor.Denotes E fctor ((E.get η₀).block.ctors t c) := hI.ctors t c
-    let fs := FExpr.projFields pos t.val fctor.ordinary.size fe
-    have hf : ArgsDenote E fs (fun j : Fin (ι.ctors t c).nfields => .proj j.val e) := by
-      refine ⟨by simp [fs, FExpr.projFields, hc.ordinarySize], ?_⟩
-      intro j
-      simpa [fs, FExpr.projFields] using FExpr.Denotes.proj hd
-    by_cases h : idx < fctor.ordinary.size
-    · let f : Fin (ι.ctors t c).nfields := ⟨idx, hc.ordinarySize ▸ h⟩
-      have hft : fctor.ordinaryFieldExpr ls ps fs ⟨idx, h⟩ = ft := by
-        simpa [FCtor.projType, fa, fs, h] using hproj
-      refine ⟨_, ?_, hstruct.projTerm_hasType hS.wf (.id hS.ctxWF) f hpt hat hm⟩
-      rw [← hft]
-      exact hc.ordinaryFieldExpr hls hl haD.params hf f
-    · let j := idx - fctor.ordinary.size
-      have hj : j < fctor.recursive.size := by
-        by_contra hj
-        simp [FCtor.projType, guardProof, h, j, hj] at hproj
-      let r : Fin (ι.ctors t c).nrecFields := ⟨j, hc.recursiveSize ▸ hj⟩
-      have ⟨u, hu, ht⟩ := hc.recursiveFieldExpr hS.env haD hf r
-      have hft : fctor.recursiveFieldExpr fs n F fa ⟨j, hj⟩ = some ft := by
-        simpa [FCtor.projType, guardProof, fa, fs, j, h, hj] using hproj
-      obtain rfl := Option.some.inj (hu.symm.trans hft)
-      have hr : (ι.ctors t c).nfields + r.val = idx :=
-        hc.ordinarySize ▸ Nat.add_sub_of_le (Nat.le_of_not_gt h)
-      have he := hstruct.projRecursive_hasType hS.wf (.id hS.ctxWF) r hpt hat hm
-      exact ⟨_, ht, hr ▸ he⟩
+  have ⟨η, hη, hI⟩ := hS.env.inductive hfe
+  obtain ⟨t, _, ps', as', is', rfl, rfl, haD, _⟩ := ht.ind_inv hη
+  obtain ⟨ls', hl, rfl⟩ := haD.levels
+  let c : Fin (ι.nctors t) := ⟨0, I.rowSize t ▸ hcc⟩
+  let fctor := I.ctor t c
+  let a : IndArgs ζ ℓ n ι := ⟨η, (⟦ls' ·⟧), ps', as'⟩
+  let fa : FIndArgs := ⟨pos, ls, ps, as⟩
+  have hproj : fctor.projType F fa n t.val idx fe = some ft := hS.size ▸ hidx
+  have ⟨_, heT⟩ := he.regular
+  have ⟨hpt, hat, _⟩ := Defeq.ind_typed (a := a) hS.wf hS.ctxWF heT
+  have hm : E[Γ] ⊢ e : a.ind t hstruct.indices := hstruct.indices_eq is' ▸ he
+  have hc : FCtor.Denotes E fctor ((E.get η).block.ctors t c) := hI.ctors t c
+  let fs := FExpr.projFields pos t.val fctor.ordinary.size fe
+  have hf : ArgsDenote E fs (fun j : Fin (ι.ctors t c).nfields => .proj j.val e) := by
+    refine ⟨by simp [fs, FExpr.projFields, hc.ordinarySize], ?_⟩
+    intro j
+    simpa [fs, FExpr.projFields] using FExpr.Denotes.proj hd
+  by_cases h : idx < fctor.ordinary.size
+  · let f : Fin (ι.ctors t c).nfields := ⟨idx, hc.ordinarySize ▸ h⟩
+    have hft : fctor.ordinaryFieldExpr ls ps fs ⟨idx, h⟩ = ft := by
+      simpa [FCtor.projType, fa, fs, h] using hproj
+    refine ⟨_, ?_, hstruct.projTerm_hasType hS.wf (.id hS.ctxWF) f hpt hat hm⟩
+    rw [← hft]
+    exact hc.ordinaryFieldExpr haD.levelsSize hl haD.params hf f
+  · let j := idx - fctor.ordinary.size
+    have hj : j < fctor.recursive.size := by
+      by_contra hj
+      simp [FCtor.projType, guardProof, h, j, hj] at hproj
+    let r : Fin (ι.ctors t c).nrecFields := ⟨j, hc.recursiveSize ▸ hj⟩
+    have ⟨u, hu, ht⟩ := hc.recursiveFieldExpr hS.env haD hf r
+    have hft : fctor.recursiveFieldExpr fs n F fa ⟨j, hj⟩ = some ft := by
+      simpa [FCtor.projType, guardProof, fa, fs, j, h, hj] using hproj
+    obtain rfl := Option.some.inj (hu.symm.trans hft)
+    have hr : (ι.ctors t c).nfields + r.val = idx :=
+      hc.ordinarySize ▸ Nat.add_sub_of_le (Nat.le_of_not_gt h)
+    have he := hstruct.projRecursive_hasType hS.wf (.id hS.ctxWF) r hpt hat hm
+    exact ⟨_, ht, hr ▸ he⟩
 
 @[elab_as_elim]
 theorem Sem.prefix_elim {G₀ G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}

@@ -98,11 +98,6 @@ theorem toNat_looseBVarRange_mk (h : UInt64) (r : Nat) (dep : UInt32) (lp : Bool
     bv_decide
   rw [hshift, UInt64.toNat_toUInt32, Nat.mod_eq_of_lt (by omega), hr]
 
-theorem hasLevelParam_mk (h : UInt64) (r : Nat) (dep : UInt32) (lp : Bool) :
-    (mk h r dep lp).hasLevelParam = lp := by
-  unfold mk hasLevelParam
-  bv_decide
-
 theorem toNat_looseBVarRange_mkApp (f a : Data) :
     (mkApp f a).looseBVarRange.toNat = max f.looseBVarRange.toNat a.looseBVarRange.toNat := by
   have h : (mkApp f a).looseBVarRange =
@@ -111,26 +106,13 @@ theorem toNat_looseBVarRange_mkApp (f a : Data) :
     bv_decide
   simp [h, apply_ite UInt32.toNat, UInt32.le_iff_toNat_le, max_def]
 
-theorem hasLevelParam_mkApp (f a : Data) :
-    (mkApp f a).hasLevelParam = (f.hasLevelParam || a.hasLevelParam) := by
-  unfold mkApp hasLevelParam looseBVarRange approxDepth
-  bv_decide
-
 theorem toNat_looseBVarRange_mkBinder (t b : Data) :
     (mkBinder t b).looseBVarRange.toNat = min (binderRange t b) maxRange :=
   toNat_looseBVarRange_mk ..
 
-theorem hasLevelParam_mkBinder (t b : Data) :
-    (mkBinder t b).hasLevelParam = (t.hasLevelParam || b.hasLevelParam) :=
-  hasLevelParam_mk ..
-
 theorem toNat_looseBVarRange_mkLet (t v b : Data) :
     (mkLet t v b).looseBVarRange.toNat = min (binderRange (mkApp t v) b) maxRange :=
   toNat_looseBVarRange_mk ..
-
-theorem hasLevelParam_mkLet (t v b : Data) :
-    (mkLet t v b).hasLevelParam = (t.hasLevelParam || v.hasLevelParam || b.hasLevelParam) :=
-  hasLevelParam_mk ..
 
 theorem closed_of_binderRange {t b : Data} {k : Nat} (hle : min (binderRange t b) maxRange ≤ k)
     (hlt : min (binderRange t b) maxRange < maxRange) :
@@ -363,12 +345,6 @@ theorem fold_looseBVarRange_lt (d : Data) (es : Array FExpr) (k : Nat) :
   foldl_iff _ (fun a : Data => a.looseBVarRange.toNat < k) (fun e => e.data.looseBVarRange.toNat < k)
     (by simp [Data.toNat_looseBVarRange_mkApp]) d es
 
-theorem fold_hasLevelParam (d : Data) (es : Array FExpr) :
-    (es.foldl (fun a e => Data.mkApp a e.data) d).hasLevelParam = false ↔
-      d.hasLevelParam = false ∧ ∀ e ∈ es, e.data.hasLevelParam = false :=
-  foldl_iff _ (fun a : Data => a.hasLevelParam = false) (fun e => e.data.hasLevelParam = false)
-    (by simp [Data.hasLevelParam_mkApp]) d es
-
 theorem fold_looseBVarRange (d : Data) (es : Array FExpr) (k : Nat) :
     (es.foldl (fun a e => Data.mkApp a e.data) d).looseBVarRange.toNat ≤ k ↔
       d.looseBVarRange.toNat ≤ k ∧ ∀ e ∈ es, e.data.looseBVarRange.toNat ≤ k :=
@@ -378,13 +354,6 @@ theorem fold_looseBVarRange (d : Data) (es : Array FExpr) (k : Nat) :
 theorem fold_fvarRange (n : Nat) (es : Array FExpr) (k : Nat) :
     es.foldl (fun a e => max a e.fvarRange) n ≤ k ↔ n ≤ k ∧ ∀ e ∈ es, e.fvarRange ≤ k :=
   foldl_iff _ (fun a => a ≤ k) (fun e => e.fvarRange ≤ k) (by simp) n es
-
-theorem fold_scoped_hasLevelParam (d : Data) (es : Array (Nat × FExpr)) :
-    (es.foldl (fun a e => Data.mkApp a (Data.mkScope e.1 e.2.data)) d).hasLevelParam = false ↔
-      d.hasLevelParam = false ∧ ∀ e ∈ es, e.2.data.hasLevelParam = false :=
-  foldl_iff _ (fun a : Data => a.hasLevelParam = false)
-    (fun e : Nat × FExpr => e.2.data.hasLevelParam = false)
-    (by simp [Data.hasLevelParam_mkApp, Data.mkScope, Data.hasLevelParam_mk]) d es
 
 theorem fold_scoped_fvarRange (n : Nat) (es : Array (Nat × FExpr)) (k : Nat) :
     es.foldl (fun a e => max a e.2.fvarRange) n ≤ k ↔ n ≤ k ∧ ∀ e ∈ es, e.2.fvarRange ≤ k :=
@@ -532,81 +501,110 @@ instance : Hashable FExpr := ⟨fun e => e.data.hash⟩
 
 end FExpr
 
+abbrev minorIndex (ι : IndSig) (t : Fin ι.nsorts) (c : Fin (ι.nctors t)) : Fin (Fin.sum ι.nctors) :=
+  Fin.encodeSigma ι.nctors ⟨t, c⟩
+
+structure FChoices.Bounds (q : FChoices) (ι : IndSig) (m k : Nat) : Prop where
+  motives : ∀ s : Fin ι.nsorts, q.motiveStart + s.val < m
+  minors : ∀ s c, q.minorStart + (minorIndex ι s c).val < k
+  rows : ∀ s c, (minorIndex ι s c).val < q.fields.size
+  fields : ∀ s c, (q.fields[(minorIndex ι s c).val]'(rows s c)).size = (ι.ctors s c).nrecFields
+
+namespace FChoices.Bounds
+
+variable {q : FChoices} {ι : IndSig} {m k : Nat}
+
+def motive (h : q.Bounds ι m k) (s : Fin ι.nsorts) : Fin m :=
+  ⟨_, h.motives s⟩
+
+def minor (h : q.Bounds ι m k) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Fin k :=
+  ⟨_, h.minors s c⟩
+
+def field (h : q.Bounds ι m k) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (j : Fin (ι.ctors s c).nrecFields) : FChoice :=
+  (q.fields[(minorIndex ι s c).val]'(h.rows s c))[j.cast (h.fields s c).symm]
+
+end FChoices.Bounds
+
 mutual
 
-judgement FChoices.Denotes {ζ : Sigs} {ℓ : Nat} (u : Level ℓ) :
-    {n : Nat} → Array (Expr ζ ℓ n) → Array (Expr ζ ℓ n) → FChoices → {ι : IndSig} →
+judgement FChoices.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
+    {n : Nat} → (Fin m → Expr ζ ℓ n) → (Fin k → Expr ζ ℓ n) → FChoices → {ι : IndSig} →
     (Fin ι.nsorts → Expr ζ ℓ n) →
     ((s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n) →
     ((s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
       FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)) → Prop where
 
-  ∀ s, ms[q.motiveStart + s.val]? = some (ms' s)
-  ∀ s c, cs[q.minorStart + (Fin.encodeSigma ι.nctors ⟨s, c⟩).val]? = some (cs' s c)
-  ∀ s c, q.fields[(Fin.encodeSigma ι.nctors ⟨s, c⟩).val]? = some (Array.ofFn (qs s c))
-  ∀ s c j, FChoice.Denotes u (ms.map (·.wkN (ι.ctors s c).nfields))
-    (cs.map (·.wkN (ι.ctors s c).nfields)) (qs s c j) (qs' s c j)
-  ──────────────────── intro {n} {ms cs : Array (Expr ζ ℓ n)} {q : FChoices} {ι : IndSig}
-    {ms' : Fin ι.nsorts → Expr ζ ℓ n} {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nrecFields → FChoice}
+  ∀ s, ms (h.motive s) = ms' s
+  ∀ s c, cs (h.minor s c) = cs' s c
+  ∀ s c j, FChoice.Denotes u (fun i => (ms i).wkN (ι.ctors s c).nfields)
+    (fun i => (cs i).wkN (ι.ctors s c).nfields) (h.field s c j) (qs' s c j)
+  ──────────────────── intro {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n}
+    {q : FChoices} {ι : IndSig} {ms' : Fin ι.nsorts → Expr ζ ℓ n}
+    {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
     {qs' : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
-      FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
+      FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)} (h : q.Bounds ι m k)
   FChoices.Denotes u ms cs q ms' cs' qs'
 
-judgement FChoice.Denotes {ζ : Sigs} {ℓ : Nat} (u : Level ℓ) :
-    {n : Nat} → Array (Expr ζ ℓ n) → Array (Expr ζ ℓ n) → FChoice →
+judgement FChoice.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
+    {n : Nat} → (Fin m → Expr ζ ℓ n) → (Fin k → Expr ζ ℓ n) → FChoice →
     {α : IndArity} → {d : FieldSig α} → FieldElim ζ ℓ n d → Prop where
 
-  ──────────────────── skip {n} {ms cs : Array (Expr ζ ℓ n)} {α} {d : FieldSig α}
+  ──────────────────── skip {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n} {α} {d : FieldSig α}
   FChoice.Denotes u ms cs .skip (.skip (d := d))
 
-  FChoice.Denotes u (ms.map Expr.wk) (cs.map Expr.wk) q q'
-  ──────────────────── pi {n} {ms cs : Array (Expr ζ ℓ n)} {α} {d : FieldSig α}
-    {q} {q' : FieldElim ζ ℓ (n + 1) d}
+  FChoice.Denotes u (fun i => (ms i).wk) (fun i => (cs i).wk) q q'
+  ──────────────────── pi {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n} {α}
+    {d : FieldSig α} {q} {q' : FieldElim ζ ℓ (n + 1) d}
   FChoice.Denotes u ms cs (.pi q) (.pi q')
 
-  ──────────────────── leaf {n} {ms cs : Array (Expr ζ ℓ n)} {α : IndArity} {s : Fin α.nsorts}
+  ──────────────────── leaf {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n}
+    {α : IndArity} {s : Fin α.nsorts}
   FChoice.Denotes u ms cs .leaf (.leaf (s := s))
 
-  ──────────────────── input {n} {ms cs : Array (Expr ζ ℓ n)} {α : IndArity} {i : Fin α.nnestables}
+  ──────────────────── input {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n}
+    {α : IndArity} {i : Fin α.nnestables}
   FChoice.Denotes u ms cs .input (.input (i := i))
 
   FChoices.Denotes u ms cs ⟨a, b, qs⟩ (ι := ⟨κ, fields⟩) ms' cs' qs'
-  ∀ i, FChoice.Denotes u (ms.map (·.wkN (κ.arity i))) (cs.map (·.wkN (κ.arity i))) (es i) (es' i)
-  ──────────────────── nested {n} {ms cs : Array (Expr ζ ℓ n)} {α κ : IndArity} {fields}
-    {t : Fin κ.nsorts} {ds : Fin κ.nnestables → FieldSig α} {a b qs}
-    {es : Fin κ.nnestables → FChoice}
+  ∀ i, FChoice.Denotes u (fun j => (ms j).wkN (κ.arity i)) (fun j => (cs j).wkN (κ.arity i))
+    es[i.cast hs.symm] (es' i)
+  ──────────────────── nested {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n}
+    {α κ : IndArity} {fields} {t : Fin κ.nsorts} {ds : Fin κ.nnestables → FieldSig α}
+    {a b qs} {es : Array FChoice}
     {ms' : Fin κ.nsorts → Expr ζ ℓ n}
     {cs' : (s : Fin κ.nsorts) → Fin (κ.nctors s) → Expr ζ ℓ n}
     {qs' : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → (j : Fin (κ.ctors s c).nrecFields) →
       FieldElim ζ ℓ (n + (κ.ctors s c).nfields) (fields s c j)}
     {es' : (i : Fin κ.nnestables) → FieldElim ζ ℓ (n + κ.arity i) (ds i)}
-  FChoice.Denotes u ms cs (.nested a b qs (Array.ofFn es))
+    (hs : es.size = κ.nnestables)
+  FChoice.Denotes u ms cs (.nested a b qs es)
     (.nested (t := t) ⟨u, ms', cs', qs'⟩ es')
 
 end
 
 theorem FChoices.Denotes.map {ζ₁ ζ₂ : Sigs} (pre : Sigs.Prefix ζ₁ ζ₂)
-    {ℓ n : Nat} {u : Level ℓ} {ms cs : Array (Expr ζ₁ ℓ n)} {q : FChoices} {ι : IndSig}
+    {ℓ n m k : Nat} {u : Level ℓ} {ms : Fin m → Expr ζ₁ ℓ n} {cs : Fin k → Expr ζ₁ ℓ n}
+    {q : FChoices} {ι : IndSig}
     {ms' : Fin ι.nsorts → Expr ζ₁ ℓ n} {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ₁ ℓ n}
     {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
       FieldElim ζ₁ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
     (h : FChoices.Denotes u ms cs q ms' cs' qs) :
-    FChoices.Denotes u (ms.map (Expr.map pre)) (cs.map (Expr.map pre)) q
+    FChoices.Denotes u (fun i => (ms i).map pre) (fun i => (cs i).map pre) q
       (fun s => (ms' s).map pre) (fun s c => (cs' s c).map pre)
       (fun s c j => (qs s c j).map pre) := by
   induction h using FChoices.Denotes.rec
     (motive_2 := fun {_} ms cs q {_ _} q' _ =>
-      FChoice.Denotes u (ms.map (Expr.map pre)) (cs.map (Expr.map pre)) q (q'.map pre)) with
-  | intro hm hc hf _ ih =>
-    exact .intro (fun s => by simp [hm s]) (fun s c => by simp [hc s c]) hf
-      (fun s c j => by simpa [Function.comp_def] using ih s c j)
+      FChoice.Denotes u (fun i => (ms i).map pre) (fun i => (cs i).map pre) q (q'.map pre)) with
+  | intro h hm hc _ ih =>
+    exact .intro h (fun s => by rw [hm s]) (fun s c => by rw [hc s c])
+      (fun s c j => by simpa using ih s c j)
   | skip => exact .skip
-  | pi _ ih => exact .pi (by simpa [Function.comp_def] using ih)
+  | pi _ ih => exact .pi (by simpa using ih)
   | leaf => exact .leaf
   | input => exact .input
-  | nested _ _ ihq ihe =>
-    exact .nested ihq (fun i => by simpa [Function.comp_def] using ihe i)
+  | nested hs _ _ ihq ihe =>
+    exact .nested hs ihq (fun i => by simpa using ihe i)
 
 namespace FExpr
 
@@ -720,7 +718,7 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
   ∀ i, Denotes E (k + ι.arity i + 1) (secs[i.val]'(hsecs.symm ▸ i.isLt)).2 (secs' i)
   ∀ i, Denotes E k ms[i] (ms' i)
   ∀ i, Denotes E k mins[i] (mins' i)
-  FChoices.Denotes ⟦l'⟧ (Array.ofFn ms') (Array.ofFn mins') qs ms₀ mins₀ qs'
+  FChoices.Denotes ⟦l'⟧ ms' mins' qs ms₀ mins₀ qs'
   ∀ i, Denotes E k (is[i.val]'(his.symm ▸ i.isLt)) (is' i)
   Denotes E k maj maj'
   ──────────────────── recr {n k pos s : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
@@ -844,7 +842,7 @@ theorem Denotes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   | recr hls hps has hvs hpreds hsecs his hη hs hls' hl _ ha _ hv hP _ hh _ _ _ hq _ _
       ihps ihas ihpreds ihsecs ihms ihmins ihis ihmaj =>
     exact .recr hls hps has hvs hpreds hsecs his (Sigs.lookup_map pre.sigs hη) hs hls' hl
-      ihps ha ihas hv hP ihpreds hh ihsecs ihms ihmins (by simpa [Function.comp_def] using hq.map pre.sigs)
+      ihps ha ihas hv hP ihpreds hh ihsecs ihms ihmins (hq.map pre.sigs)
       ihis ihmaj
   | quot hη hl _ _ ihα ihr => exact .quot (Sigs.lookup_map pre.sigs hη) hl ihα ihr
   | quotMk hη hl _ _ _ ihα ihr iha =>

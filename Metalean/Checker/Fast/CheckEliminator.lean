@@ -71,24 +71,6 @@ end
 
 variable {ζ : Sigs} {E : Env ζ} {F : FEnv} {G : FCtx} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
-private theorem checkEntry {xs : Array FExpr} {es : Fin xs.size → Expr ζ ℓ n}
-    {i : Nat} {ft : FExpr} {e t : Expr ζ ℓ n} (hS : Sem F G E Γ)
-    (hi : (Array.ofFn es)[i]? = some e) :
-    (∀ j, FExpr.Denotes E 0 xs[j] (es j)) →
-    (∃ x, xs[i]? = some x ∧ CheckSpec F ℓ G x ft) →
-    FExpr.Denotes E 0 ft t →
-    E[Γ] ⊢ t typ →
-    E[Γ] ⊢ e : t := by
-  intro hd ⟨x, hx, hc⟩ hft hty
-  rw [Array.getElem?_ofFn] at hi
-  split at hi
-  next h =>
-    rw [← Option.some.inj hi]
-    rw [getElem?_pos xs i h] at hx
-    obtain rfl := Option.some.inj hx
-    exact hc hS (hd ⟨i, h⟩) hft hty
-  next => contradiction
-
 theorem FEliminator.Checked.sound {ι : IndSig} {I : FBlock ι} {fr : FEliminator}
     {r : Eliminator ζ ℓ n ι} {ms : Fin fr.motives.size → Expr ζ ℓ n}
     {cs : Fin fr.minors.size → Expr ζ ℓ n} :
@@ -122,18 +104,21 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FBlock ι} {fr : FEliminato
         Subst.comp ps{r.args.levels} σ = r.args.params →
         Metalean.RecFieldWF E (E.get r.args.head).block Δ ps fd →
         FRecField.Denotes E ffd fd →
-        FChoice.Denotes r.level (Array.ofFn ms) (Array.ofFn cs) fq q →
+        FChoice.Denotes r.level ms cs fq q →
         ChoiceEq E Γ r r (fd{r.args.levels}.subst σ) (fd{r.args.levels}.subst σ) q q)
       generalizing n with
   | @intro G ι I fr hs hf hrec hm hq hc ih =>
     have hB := (hS.wf.entryWF r.args.head).block
     have ⟨us, hu, heu⟩ := hr.level
     have ⟨ls, hl, hel⟩ := hr.args.levels
-    have .intro hmot hmin hrow hfield := hr.choices
+    have .intro hb _ _ hfield := hr.choices
     have hm' (s : Fin ι.nsorts) : E[Γ] ⊢ r.motive s : r.motiveType s E := by
       have hd := hr.motiveType s hI
       rw [hS.size] at hm
-      exact checkEntry hS (hmot s) hr.motives (hm s) hd
+      have ⟨_, he, hmd⟩ := hr.motive s
+      have ⟨_, he', hm'⟩ := hm s
+      obtain rfl := Option.some.inj (he'.symm.trans he)
+      exact hm' hS hmd hd
         (hB.motiveType hS.ctxWF hP.params fun i => (hP.inputs i).type)
     have hq' (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
         ChoiceEq E
@@ -148,17 +133,18 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FBlock ι} {fr : FEliminato
         (by simpa [hS.size, FBlock.ctor] using ht) (hC.ordinaryFieldTele hP.params)
       have hargs : ArgsDenote E (fr.args.params ++ FExpr.fvars G.size k) (r.args.params.liftN k) := by
         simpa [hS.size] using hr.args.params.liftN k
-      have ⟨_, he⟩ := getElem?_eq_some_iff.mp (hrow s c)
       exact ih s c j hS' hI (hr.wkN k) hP.wkN (Defeq.motives_wkN hm')
         hargs (hC.ordinaryCtx hB) (hC.boundOrdinarySubstWF hP.params) (by simp [Eliminator.subst, IndArgs.subst])
         (hC.recursive j) ((hI.ctors s c).recursive j)
-        (by simpa [Fin.cast, minorIndex, he, Function.comp_def] using! hfield s c j)
+        (by simpa [FChoices.Bounds.field, Fin.cast, Function.comp_def] using! hfield s c j)
     exact ⟨heu ▸ hrec hS.env hI hu, hm', (fun s c => by
       have ⟨t, he, ht⟩ := hr.caseFnType s c hS.env hI
       have ⟨b, t', hb, he', hb'⟩ := hc s c
       rw [hS.size, he, Option.some.injEq] at he'
       obtain rfl := he'
-      exact checkEntry hS (hmin s c) hr.minors ⟨b, hb, hb'⟩ ht
+      have ⟨_, he, hbd⟩ := hr.minor s c
+      obtain rfl := Option.some.inj (hb.symm.trans he)
+      exact hb' hS hbd ht
         (Eliminator.caseFnType_congr hS.wf hS.ctxWF s c
           rfl rfl hP.params hP.inputs rfl hm' (hq' s c)).left), hq'⟩
   | skip _ _ _ _ _ _ _ _ _ _ _ hq =>
@@ -195,7 +181,7 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FBlock ι} {fr : FEliminato
       cases hw with
       | nested hps₁ hw₁ hlevels _ =>
         cases hq with
-        | @nested _ _ _ _ _ _ _ _ _ _ _ es ms₁ cs₁ qs₁ es₁ hq₁ he₁ =>
+        | @nested _ _ _ _ _ _ _ _ _ _ _ es ms₁ cs₁ qs₁ es₁ _ hq₁ he₁ =>
           have ⟨J', hJ', hI'⟩ := hS.env.block hpos
           have hsig := congrArg FEntry.sig (Option.some.inj (hJ.symm.trans hJ'))
           have hκ := Sig.inductive.inj hsig
@@ -244,10 +230,9 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FBlock ι} {fr : FEliminato
             rw [hlevels i, Level.inst_inst] at h
             exact h
           have hden (i : Fin κ.nnestables) : FLifting.Denotes E (fxs i) (xs i) := by
-            have he := he₁ i
-            simp only [Array.map_ofFn, Function.comp_def] at he
-            have ⟨x, hx, hx'⟩ := (ha₁ i).interpret hS.env (hr.wkN (κ.arity i)) hI (hargs.liftN _) he
+            have ⟨x, hx, hx'⟩ := (ha₁ i).interpret hS.env (hr.wkN (κ.arity i)) hI (hargs.liftN _) (he₁ i)
             have he := hxs i
+            simp [Fin.cast] at hx
             simp [Fin.cast, hS.size, hx] at he
             obtain rfl := he
             exact hx'

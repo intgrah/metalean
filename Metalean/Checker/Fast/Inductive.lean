@@ -15,9 +15,6 @@ namespace Metalean.Checker.Fast
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat}
 
-abbrev minorIndex (ι : IndSig) (t : Fin ι.nsorts) (c : Fin (ι.nctors t)) : Fin (Fin.sum ι.nctors) :=
-  Fin.encodeSigma ι.nctors ⟨t, c⟩
-
 def FExpr.motiveResult (motive : FExpr) (is : Array FExpr) (maj : FExpr) : FExpr :=
   .app (motive.apps is) maj
 

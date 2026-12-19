@@ -77,13 +77,11 @@ theorem ScopesWF.choose {ℓ n k m : Nat} {arity : Fin m → Nat} {es : Array (N
   Fin.exists_forall fun i => h.denotes i hE
 
 def FChoices.WF (m k : Nat) (ι : IndSig) (q : FChoices) : Prop :=
-  ∀ {ζ : Sigs} {ℓ n : Nat} (u : Level ℓ) (ms cs : Array (Expr ζ ℓ n)),
-  ms.size = m → cs.size = k →
+  ∀ {ζ : Sigs} {ℓ n : Nat} (u : Level ℓ) (ms : Fin m → Expr ζ ℓ n) (cs : Fin k → Expr ζ ℓ n),
   ∃ ms' cs' qs', FChoices.Denotes u ms cs q (ι := ι) ms' cs' qs'
 
 def FChoice.WF (m k : Nat) {α : IndArity} (d : FieldSig α) (q : FChoice) : Prop :=
-  ∀ {ζ : Sigs} {ℓ n : Nat} (u : Level ℓ) (ms cs : Array (Expr ζ ℓ n)),
-  ms.size = m → cs.size = k →
+  ∀ {ζ : Sigs} {ℓ n : Nat} (u : Level ℓ) (ms : Fin m → Expr ζ ℓ n) (cs : Fin k → Expr ζ ℓ n),
   ∃ q' : FieldElim ζ ℓ n d, FChoice.Denotes u ms cs q q'
 
 mutual
@@ -99,48 +97,39 @@ partial def FChoices.wf (m k : Nat) (ι : IndSig) (q : FChoices) :
       let ⟨hr⟩ ← guardProof (row.size = (ι.ctors s c).nrecFields)
       let hq ← Fin.sequenceM fun j : Fin (ι.ctors s c).nrecFields =>
         FChoice.wf m k (ι.fields s c j) row[j.cast hr.symm]
-      return ⟨show ∃ qs : Fin (ι.ctors s c).nrecFields → FChoice, row = Array.ofFn qs ∧
-        ∀ j, FChoice.WF m k (ι.fields s c j) (qs j) from
-        ⟨fun j => row[j.cast hr.symm], Array.ext (by simp [hr]) (by intro i h₁ h₂; simp), hq.down⟩⟩
+      return ⟨show ∃ h : row.size = (ι.ctors s c).nrecFields,
+        ∀ j, FChoice.WF m k (ι.fields s c j) row[j.cast h.symm] from ⟨hr, hq.down⟩⟩
   pure ⟨by
-    intro ζ ℓ n u ms cs hms hcs
-    let ms' (s : Fin ι.nsorts) := ms[q.motiveStart + s.val]'(by have := s.isLt; omega)
-    let cs' (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :=
-      cs[q.minorStart + (minorIndex ι s c).val]'(by have := (minorIndex ι s c).isLt; omega)
-    have hrows (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) := (hf.down s c).choose_spec
-    have hfields (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :=
-      Fin.exists_forall fun j => (hrows s c).2 j u
-        (ms.map (·.wkN (ι.ctors s c).nfields)) (cs.map (·.wkN (ι.ctors s c).nfields))
-        (by simp [hms]) (by simp [hcs])
-    refine ⟨ms', cs', fun s c => (hfields s c).choose, .intro
-      (fun s => Array.getElem?_eq_getElem _) (fun s c => Array.getElem?_eq_getElem _) ?_
-      (fun s c => (hfields s c).choose_spec)⟩
-    intro s c
-    exact (Array.getElem?_eq_getElem ((minorIndex ι s c).cast hqs.symm).isLt).trans
-      (congrArg some (hrows s c).1)⟩
+    intro ζ ℓ n u ms cs
+    have h : q.Bounds ι m k :=
+      ⟨fun s => lt_of_lt_of_le (Nat.add_lt_add_left s.isLt _) hm,
+        fun s c => lt_of_lt_of_le (Nat.add_lt_add_left (minorIndex ι s c).isLt _) hc,
+        fun s c => hqs.symm ▸ (minorIndex ι s c).isLt, fun s c => (hf.down s c).choose⟩
+    have hfields s c j := (hf.down s c).choose_spec j u
+      (fun i => (ms i).wkN (ι.ctors s c).nfields) (fun i => (cs i).wkN (ι.ctors s c).nfields)
+    exact ⟨_, _, _, .intro h (fun _ => rfl) (fun _ _ => rfl)
+      (fun s c j => (hfields s c j).choose_spec)⟩⟩
 
 partial def FChoice.wf (m k : Nat) {α : IndArity} :
     (d : FieldSig α) → (q : FChoice) → Option (PLift (q.WF m k d))
-  | _, .skip => pure ⟨fun _ _ _ _ _ => ⟨_, .skip⟩⟩
+  | _, .skip => pure ⟨fun _ _ _ => ⟨_, .skip⟩⟩
   | .pi b, .pi q => do
     let ⟨h⟩ ← q.wf m k b
-    pure ⟨fun u ms cs hm hc =>
-      have ⟨_, hq⟩ := h u (ms.map Expr.wk) (cs.map Expr.wk) (by simp [hm]) (by simp [hc])
+    pure ⟨fun u ms cs =>
+      have ⟨_, hq⟩ := h u (fun i => (ms i).wk) (fun i => (cs i).wk)
       ⟨_, .pi hq⟩⟩
-  | .leaf s, .leaf => pure ⟨fun _ _ _ _ _ => ⟨_, .leaf⟩⟩
-  | .input i, .input => pure ⟨fun _ _ _ _ _ => ⟨_, .input⟩⟩
+  | .leaf s, .leaf => pure ⟨fun _ _ _ => ⟨_, .leaf⟩⟩
+  | .input i, .input => pure ⟨fun _ _ _ => ⟨_, .input⟩⟩
   | .nested κ fields t args, .nested a b qs es => do
     let ⟨h⟩ ← FChoices.wf m k ⟨κ, fields⟩ ⟨a, b, qs⟩
     let ⟨hs⟩ ← guardProof (es.size = κ.nnestables)
     let he ← Fin.sequenceM fun i : Fin κ.nnestables => es[i.cast hs.symm].wf m k (args i)
     pure ⟨by
-      intro ζ ℓ n u ms cs hm hc
-      have ⟨ms', cs', qs', hq⟩ := h u ms cs hm hc
+      intro ζ ℓ n u ms cs
+      have ⟨ms', cs', qs', hq⟩ := h u ms cs
       have ⟨es', hes'⟩ := Fin.exists_forall fun i => he.down i u
-        (ms.map (·.wkN (κ.arity i))) (cs.map (·.wkN (κ.arity i))) (by simp [hm]) (by simp [hc])
-      have hes : es = Array.ofFn (fun i : Fin κ.nnestables => es[i.cast hs.symm]) :=
-        Array.ext (by simp [hs]) (by intro i h₁ h₂; simp)
-      exact ⟨.nested ⟨u, ms', cs', qs'⟩ es', hes.symm ▸ .nested hq hes'⟩⟩
+        (fun j => (ms j).wkN (κ.arity i)) (fun j => (cs j).wkN (κ.arity i))
+      exact ⟨.nested ⟨u, ms', cs', qs'⟩ es', .nested hs hq hes'⟩⟩
   | _, _ => none
 
 end
@@ -274,8 +263,7 @@ theorem recr {maj : FExpr} (hls : ls.size = ι.nlevels) (hps : ps.size = ι.npar
     have ⟨_, hη, _⟩ := hE.inductive hpos
     have ⟨ms', hm'⟩ := hm.choose rfl hE
     have ⟨mins', hc'⟩ := hc.choose rfl hE
-    have ⟨_, _, _, hq'⟩ := hq ⟦Exists.choose hl⟧ (Array.ofFn ms') (Array.ofFn mins')
-      Array.size_ofFn Array.size_ofFn
+    have ⟨_, _, _, hq'⟩ := hq ⟦Exists.choose hl⟧ ms' mins'
     ⟨_, .recr hls hps ha.size hvs hP.size hh.size his hη rfl
       (LevelWF.choose hls hus).choose_spec hl.choose_spec (hp.choose hps hE).choose_spec
       ha.count (ha.choose hE).choose_spec (LevelWF.choose hvs hv).choose_spec hP.count

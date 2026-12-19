@@ -30,39 +30,7 @@ private theorem wkN {j : Nat} {Θ₁ Θ₂ : Ctx ζ ℓ n (n + j)}
   have ⟨_, h₂⟩ := Defeq.infer_wkN hE hΓ₂ hΘ₂ hx₂
   exact ((h i h₁ h₂).wkN).retype hE hΘ₁ hx₁
 
-theorem eq_of_lookup {i : Nat} {x₁ x₂ t₁ t₂ : Expr ζ ℓ n}
-    (h₁ : (Array.ofFn xs₁)[i]? = some x₁) (h₂ : (Array.ofFn xs₂)[i]? = some x₂) :
-    (∀ j ⦃t₁ t₂⦄, E[Γ₁] ⊢ xs₁ j : t₁ → E[Γ₂] ⊢ xs₂ j : t₂ → E[Γ₁] ⊢ xs₁ j ≡ xs₂ j : t₁) →
-    E[Γ₁] ⊢ x₁ : t₁ →
-    E[Γ₂] ⊢ x₂ : t₂ →
-    E[Γ₁] ⊢ x₁ ≡ x₂ : t₁ := by
-  rw [Array.getElem?_ofFn] at h₁ h₂
-  split at h₁
-  next hi =>
-    rw [dite_eq_left hi] at h₂
-    rw [← Option.some.inj h₁, ← Option.some.inj h₂]
-    exact fun h ha hb => h ⟨i, hi⟩ ha hb
-  next => contradiction
-
-variable {q : FChoices} {ms₁ ms₂ : Fin ι.nsorts → Expr ζ ℓ n}
-  {cs₁ cs₂ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-  {qs₁ qs₂ : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
-    FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
-
-private theorem FChoices.Denotes.pair (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (j : Fin (ι.ctors s c).nrecFields) :
-    FChoices.Denotes u (Array.ofFn xs₁) (Array.ofFn ys₁) q ms₁ cs₁ qs₁ →
-    FChoices.Denotes u (Array.ofFn xs₂) (Array.ofFn ys₂) q ms₂ cs₂ qs₂ →
-    ∃ fq, FChoice.Denotes u (Array.ofFn fun i => (xs₁ i).wkN (ι.ctors s c).nfields)
-      (Array.ofFn fun i => (ys₁ i).wkN (ι.ctors s c).nfields) fq (qs₁ s c j) ∧
-      FChoice.Denotes u (Array.ofFn fun i => (xs₂ i).wkN (ι.ctors s c).nfields)
-        (Array.ofFn fun i => (ys₂ i).wkN (ι.ctors s c).nfields) fq (qs₂ s c j) := by
-  intro (.intro _ _ hf₁ hq₁) (.intro _ _ hf₂ hq₂)
-  have he := Array.ofFn_inj (Option.some.inj ((hf₁ s c).symm.trans (hf₂ s c)))
-  have h := hq₁ s c j
-  rw [he] at h
-  simp only [Array.map_ofFn, Function.comp_def] at h hq₂
-  exact ⟨_, h, hq₂ s c j⟩
+variable {q : FChoices}
 
 theorem FChoice.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Inductive ζ ι}
     {F₁ F₂ F' : Eliminator ζ ℓ n ι} {Δ : Ctx ζ ι.nlevels 0 p}
@@ -73,8 +41,8 @@ theorem FChoice.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Induct
     (hΓ₁ : E[Γ₁] ⊢ ok) (hΓ₂ : E[Γ₂] ⊢ ok)
     (hσ₁ : E[Γ₁] ⊢ σ₁ ⊣ Δ{ls}) (hσ₂ : E[Γ₂] ⊢ σ₂ ⊣ Δ{ls})
     (he : fd{ls}.subst σ₁ = fd₁) :
-    FChoice.Denotes u (Array.ofFn xs₁) (Array.ofFn ys₁) fq q₁ →
-    FChoice.Denotes u (Array.ofFn xs₂) (Array.ofFn ys₂) fq q₂ →
+    FChoice.Denotes u xs₁ ys₁ fq q₁ →
+    FChoice.Denotes u xs₂ ys₂ fq q₂ →
     (∀ i ⦃t₁ t₂⦄, E[Γ₁] ⊢ xs₁ i : t₁ → E[Γ₂] ⊢ xs₂ i : t₂ → E[Γ₁] ⊢ xs₁ i ≡ xs₂ i : t₁) →
     (∀ i ⦃t₁ t₂⦄, E[Γ₁] ⊢ ys₁ i : t₁ → E[Γ₂] ⊢ ys₂ i : t₂ → E[Γ₁] ⊢ ys₁ i ≡ ys₂ i : t₁) →
     ChoiceEq E Γ₁ F₁ F' fd₁ fd' q₁ q' →
@@ -116,7 +84,6 @@ theorem FChoice.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Induct
             let Θ₂ : Ctx ζ ℓ n (n + 1) := .snoc .nil (t{ls}.subst σ₂)
             have hΘ₁ : E[Γ₁ ++ Θ₁] ⊢ ok := hΓ₁.snoc ⟨_, hty.substitution hσ₁⟩
             have hΘ₂ : E[Γ₂ ++ Θ₂] ⊢ ok := hΓ₂.snoc ⟨_, hty.substitution hσ₂⟩
-            simp only [Array.map_ofFn, Function.comp_def] at hq₁ hq₂
             exact .pi (ih hb hΘ₁ hΘ₂ (SubstEq.lift ⟨_, hty⟩ hσ₁)
               (SubstEq.lift ⟨_, hty⟩ hσ₂) rfl hq₁ hq₂
               (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hx) (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hy) h₂)
@@ -126,13 +93,9 @@ theorem FChoice.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Induct
     | @nested p Δ _ _ _ _ _ _ args vs params is hp ha _ _ =>
       cases he
       cases hq₁ with
-      | @nested _ _ _ _ _ _ _ _ a b fq fqs _ _ _ _ hqs₁ hes₁ =>
-        generalize hfe : FChoice.nested a b fq (Array.ofFn fqs) = fq' at hq₂
+      | nested _ hqs₁ hes₁ =>
         cases hq₂ with
-        | skip => cases hfe
-        | nested hqs₂ hes₂ =>
-          obtain ⟨rfl, rfl, rfl, he⟩ := FChoice.nested.inj hfe
-          obtain rfl := Array.ofFn_inj he
+        | nested _ hqs₂ hes₂ =>
           cases h₂ with
           | nested he₂ _ hm₂ hc₂ hq₂ =>
             have hB := (hE.entryWF η).block
@@ -146,16 +109,23 @@ theorem FChoice.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Induct
               have hs₂ := hB.liftInput i hp hσ₂
               have hΘ₁ := (hB.inputTele i (hp' hσ₁)).appendCtxWF hΓ₁
               have hΘ₂ := (hB.inputTele i (hp' hσ₂)).appendCtxWF hΓ₂
-              have h₁ := hes₁ i
-              have h₂ := hes₂ i
-              simp only [Array.map_ofFn, Function.comp_def] at h₁ h₂
-              exact ihe i (ha i) hΘ₁ hΘ₂ hs₁ hs₂ rfl h₁ h₂
+              exact ihe i (ha i) hΘ₁ hΘ₂ hs₁ hs₂ rfl (hes₁ i) (hes₂ i)
                 (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hx) (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hy) (he₂ i)
-            have .intro hms₁ hcs₁ _ _ := hqs₁
-            have .intro hms₂ hcs₂ _ _ := hqs₂
+            have .intro hb₁ hms₁ hcs₁ hf₁ := hqs₁
+            have .intro _ hms₂ hcs₂ hf₂ := hqs₂
             exact .nested he hr
-              (fun s => eq_of_lookup (hms₁ s) (hms₂ s) hx (hm₁ s).left (hm₂ s))
-              (fun s c => eq_of_lookup (hcs₁ s c) (hcs₂ s c) hy (hc₁ s c).left (hc₂ s c))
+              (fun s => by
+                have ht₁ := (hm₁ s).left
+                have ht₂ := hm₂ s
+                rw [← hms₁ s] at ht₁
+                rw [← hms₂ s] at ht₂
+                simpa [hms₁ s, hms₂ s] using hx (hb₁.motive s) ht₁ ht₂)
+              (fun s c => by
+                have ht₁ := (hc₁ s c).left
+                have ht₂ := hc₂ s c
+                rw [← hcs₁ s c] at ht₁
+                rw [← hcs₂ s c] at ht₂
+                simpa [hcs₁ s c, hcs₂ s c] using hy (hb₁.minor s c) ht₁ ht₂)
               (fun s c j => by
                 have hC := hB.ctors s c
                 have hΔ := hC.ordinaryTele vs{ls}
@@ -164,16 +134,15 @@ theorem FChoice.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Induct
                 rw [← Ctx.instL_append] at hs₁ hs₂
                 have hΘ₁ := (hC.ordinaryFieldTele (hp' hσ₁)).appendCtxWF hΓ₁
                 have hΘ₂ := (hC.ordinaryFieldTele (hp' hσ₂)).appendCtxWF hΓ₂
-                have ⟨_, h₁, h₂⟩ := hqs₁.pair s c j hqs₂
-                exact ihq s c j (hC.recursive j) hΘ₁ hΘ₂ hs₁ hs₂ rfl h₁ h₂
+                exact ihq s c j (hC.recursive j) hΘ₁ hΘ₂ hs₁ hs₂ rfl (hf₁ s c j) (hf₂ s c j)
                   (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hx) (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hy) (hq₂ s c j))
   | _ => trivial
 
 theorem FChoices.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator ζ ℓ n ι}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hη : F₁.args.head = F₂.args.head) (hl : F₁.args.levels = F₂.args.levels) :
-    FChoices.Denotes u (Array.ofFn xs₁) (Array.ofFn ys₁) q F₁.motive F₁.minor F₁.choices →
-    FChoices.Denotes u (Array.ofFn xs₂) (Array.ofFn ys₂) q F₂.motive F₂.minor F₂.choices →
+    FChoices.Denotes u xs₁ ys₁ q F₁.motive F₁.minor F₁.choices →
+    FChoices.Denotes u xs₂ ys₂ q F₂.motive F₂.minor F₂.choices →
     (∀ i ⦃t₁ t₂⦄, E[Γ] ⊢ xs₁ i : t₁ → E[Γ] ⊢ xs₂ i : t₂ → E[Γ] ⊢ xs₁ i ≡ xs₂ i : t₁) →
     (∀ i ⦃t₁ t₂⦄, E[Γ] ⊢ ys₁ i : t₁ → E[Γ] ⊢ ys₂ i : t₂ → E[Γ] ⊢ ys₁ i ≡ ys₂ i : t₁) →
     (∀ p, E[Γ] ⊢ F₁.args.params p :
@@ -201,11 +170,12 @@ theorem FChoices.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator ζ 
   rw [← Ctx.instL_append] at hs₁ hs₂
   have hΘ₁ := (hC.ordinaryFieldTele hp₁).appendCtxWF hΓ
   have hΘ₂ := (hC.ordinaryFieldTele hp₂).appendCtxWF hΓ
-  have ⟨_, hd₁, hd₂⟩ := hq₁.pair s c j hq₂
+  have .intro _ _ _ hf₁ := hq₁
+  have .intro _ _ _ hf₂ := hq₂
   have h := h₂ s c j
   unfold IndArgs.recField at h ⊢
   rw [← hη, ← hl] at h ⊢
-  exact FChoice.Denotes.congr hE (hC.recursive j) hΘ₁ hΘ₂ hs₁ hs₂ rfl hd₁ hd₂
+  exact FChoice.Denotes.congr hE (hC.recursive j) hΘ₁ hΘ₂ hs₁ hs₂ rfl (hf₁ s c j) (hf₂ s c j)
     (wkN hE hΓ hΓ hΘ₁ hΘ₂ hx) (wkN hE hΓ hΓ hΘ₁ hΘ₂ hy) (h₁ s c j) h
 
 end Metalean.Checker.Fast

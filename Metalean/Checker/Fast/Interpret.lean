@@ -193,7 +193,7 @@ structure FEliminator.Denotes (E : Env ζ) (fr : FEliminator) (r : Eliminator ζ
     (r.sections i)
   motives : ∀ i, FExpr.Denotes E 0 fr.motives[i] (ms i)
   minors : ∀ i, FExpr.Denotes E 0 fr.minors[i] (cs i)
-  choices : FChoices.Denotes r.level (Array.ofFn ms) (Array.ofFn cs) fr.choices
+  choices : FChoices.Denotes r.level ms cs fr.choices
     r.motive r.minor r.choices
 
 variable {fr : FEliminator} {r : Eliminator ζ ℓ n ι}
@@ -209,7 +209,7 @@ theorem FEliminator.Denotes.wkN (j : Nat) :
     h.sectionsSize, h.sectionArity, fun i => (h.sections i).wkN_liftN j,
     fun i => (h.motives i).wkN j, fun i => (h.minors i).wkN j, by
       have hc := h.choices.subst (Subst.wkN j)
-      simp only [Expr.wkN_eq_subst, Array.map_ofFn, Function.comp_def] at hc ⊢
+      simp only [Expr.wkN_eq_subst]
       exact hc⟩
 
 theorem FEliminator.Denotes.apply (s : Fin ι.nsorts) {fis : FCtx} {is : Subst ζ ℓ (ι.nindices s) n}
@@ -233,28 +233,16 @@ theorem FEliminator.Denotes.motive (s : Fin ι.nsorts) :
     FEliminator.Denotes E fr r ms cs →
     ∃ t, fr.motives[fr.choices.motiveStart + s.val]? = some t ∧ FExpr.Denotes E 0 t (r.motive s) := by
   intro h
-  have .intro hm _ _ _ := h.choices
-  have he := hm s
-  rw [Array.getElem?_ofFn] at he
-  split at he
-  next hi =>
-    rw [← Option.some.inj he]
-    exact ⟨_, getElem?_pos fr.motives _ hi, h.motives ⟨_, hi⟩⟩
-  next => contradiction
+  have .intro hb hm _ _ := h.choices
+  exact ⟨_, getElem?_pos fr.motives _ (hb.motives s), hm s ▸ h.motives (hb.motive s)⟩
 
 theorem FEliminator.Denotes.minor (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     FEliminator.Denotes E fr r ms cs →
     ∃ t, fr.minors[fr.choices.minorStart + (minorIndex ι s c).val]? = some t ∧
       FExpr.Denotes E 0 t (r.minor s c) := by
   intro h
-  have .intro _ hc _ _ := h.choices
-  have he := hc s c
-  rw [Array.getElem?_ofFn] at he
-  split at he
-  next hi =>
-    rw [← Option.some.inj he]
-    exact ⟨_, getElem?_pos fr.minors _ hi, h.minors ⟨_, hi⟩⟩
-  next => contradiction
+  have .intro hb _ hc _ := h.choices
+  exact ⟨_, getElem?_pos fr.minors _ (hb.minors s c), hc s c ▸ h.minors (hb.minor s c)⟩
 
 theorem FLifting.Denotes.pi {ft : FExpr} {t : Expr ζ ℓ n} {u : RawLevel ℓ} {fl : FLevel}
     {fx : FLifting} {x : Lifting ζ ℓ (n + 1)} :
@@ -335,7 +323,7 @@ theorem FEliminator.Denotes.ofLiftings {κ : IndSig} {η : Head ζ (.inductive �
     (∀ i, FLevel.Denotes fls[i.cast hls.symm] (ls i)) →
     ArgsDenote E fps ps →
     (∀ i, FLifting.Denotes E (fxs i) (xs i)) →
-    FChoices.Denotes r.level (Array.ofFn ms) (Array.ofFn cs) fm mot min qs →
+    FChoices.Denotes r.level ms cs fm mot min qs →
     FEliminator.Denotes E
       (.ofLiftings n pos fls fps (Array.ofFn fun i => (κ.arity i, fxs i))
         fr.level fr.motives fr.minors fm)
@@ -402,7 +390,7 @@ theorem FRecField.Denotes.interpret {d : FieldSig ι.toIndArity} {ffd : FRecFiel
     (hF : FEnv.Denotes F E) (hr : FEliminator.Denotes E fr r ms cs)
     (hI : FInductive.Denotes E I (E.get r.args.head).block) (hσ : ArgsDenote E args σ) :
     FRecField.Denotes E ffd fd →
-    FChoice.Denotes r.level (Array.ofFn ms) (Array.ofFn cs) fq q →
+    FChoice.Denotes r.level ms cs fq q →
     ∃ x, ffd.interpret F I fr args n fq = some x ∧
       FLifting.Denotes E x ((fd{r.args.levels}.subst σ).interpret E r q) := by
   intro hd hq
@@ -411,7 +399,6 @@ theorem FRecField.Denotes.interpret {d : FieldSig ι.toIndArity} {ffd : FRecFiel
     (cases hq; case skip => exact hfd.skip hF hr hI hσ)
   | @pi _ _ ft fl _ _ _ _ ht hl hb ih =>
     case pi hq =>
-      simp only [Array.map_ofFn, Function.comp_def] at hq
       have ⟨x, hx, hx'⟩ := ih (hr.wkN 1) hI hσ.lift hq hb
       have ⟨us, hus, he⟩ := hr.args.levels
       have hu := hl.inst hr.args.levelsSize hus
@@ -435,25 +422,27 @@ theorem FRecField.Denotes.interpret {d : FieldSig ι.toIndArity} {ffd : FRecFiel
       (hr.args.inputs i).instMany ha, ⟨_, hvs i, congrFun he i⟩,
       (hr.predicates i).instMany_lift ha, (hr.sections i).instMany_lift ha⟩
   | @nested _ p κ fields t ds η fls ls fps ps fas as fis is hη hl hp ha hi ih =>
-    case nested es _ _ _ hqs _ hes =>
+    case nested es hs _ _ _ hqs _ hes =>
       have ⟨J, hJ, _⟩ := hF.block hη
       have ⟨_, hls, he⟩ := hr.args.instLevels hl
-      simp only [Array.map_ofFn, Function.comp_def] at hes
       choose xs hx hd using fun i => ih i (hr.wkN (κ.arity i)) hI (hσ.liftN _) (hes i) (ha i)
       let liftings := fun i => (κ.arity i, xs i)
       let levels := (Array.ofFn fls).map (·{fr.args.levels})
       have hmap : (Fin.mapM fun i : Fin κ.nnestables => do
           let x ← (fas i).interpret F I fr (args ++ FExpr.fvars n (κ.arity i))
-            (n + κ.arity i) (es i)
+            (n + κ.arity i) es[i.cast hs.symm]
           return (κ.arity i, x)) = some liftings :=
-        Fin.mapM_eq_pure fun i => by simp [hx, liftings]
+        Fin.mapM_eq_pure fun i => by
+          have h := hx i
+          simp [Fin.cast] at h
+          simp [h, liftings, Fin.cast]
       have hr' := hr.ofLiftings (fls := levels) hη (by simp [levels])
         hls (hr.args.instArgs hσ hp) hd hqs
       rw [he] at hr'
       have ⟨x, heq, hx'⟩ := hr'.ofEliminator t (hr.args.instArgs hσ hi)
       exact ⟨x, by
         simp at hmap
-        simpa [FRecField.interpret, hJ, guardProof, Fin.cast, hmap, liftings, levels] using heq,
+        simpa [FRecField.interpret, hJ, guardProof, hs, Fin.cast, hmap, liftings, levels] using heq,
         hx'⟩
 
 theorem FLifting.Denotes.tele {k b : Nat} {fields : Fin k → Option FLifting}
@@ -511,14 +500,16 @@ theorem FEliminator.Denotes.field (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     FEliminator.Denotes E fr r ms cs →
     ∃ x, I.field F fr n s c j = some x ∧ FLifting.Denotes E x (r.field E s c j) := by
   intro hr
-  have .intro _ _ hfields hqs := hr.choices
+  have .intro hb _ _ hqs := hr.choices
   have hq := hqs s c j
-  simp only [Array.map_ofFn, Function.comp_def] at hq
   have ⟨x, hx, hd⟩ := ((hI.ctors s c).recursive j).interpret hF (hr.wkN _) hI
     (hr.args.params.liftN _) hq
   exact ⟨x, by
-    rw [FBlock.field, hfields s c]
-    simpa [FBlock.ctor, Fin.cast] using! hx, hd⟩
+    have hj : j.val < (fr.choices.fields[(minorIndex ι s c).val]'(hb.rows s c)).size :=
+      (hb.fields s c).symm ▸ j.isLt
+    rw [FBlock.field, getElem?_pos fr.choices.fields _ (hb.rows s c)]
+    simpa [getElem?_pos (fr.choices.fields[(minorIndex ι s c).val]'(hb.rows s c)) j.val hj,
+      FChoices.Bounds.field, FBlock.ctor, Fin.cast] using! hx, hd⟩
 
 theorem FEliminator.Denotes.iotaRhs (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     {fs xs : FCtx} {fds : Subst ζ ℓ (ι.ctors s c).nfields n}
@@ -611,7 +602,35 @@ theorem FEliminator.Denotes.caseFnType (s : Fin ι.nsorts) (c : Fin (ι.nctors s
   rw [Eliminator.subst_subst] at h
   exact ⟨_, by simp [FBlock.caseFnType, FBlock.ctor, Fin.cast, hfm, htele, χ, xs], ht.piTele h⟩
 
-theorem FExpr.Denotes.recr_inv {s : Nat} {fis : FCtx} {fmaj : FExpr} {e : Expr ζ ℓ n} :
+variable {pos s : Nat} {fls : Array FLevel} {fps : FCtx} {fas : Array (Nat × FExpr)}
+  {η : Head ζ (.inductive ι)} {e : Expr ζ ℓ n}
+
+theorem FExpr.Denotes.ind_inv {fis : FCtx}
+    (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) :
+    FExpr.Denotes E 0 (.ind pos s fls fps fas fis) e →
+    ∃ t : Fin ι.nsorts, ∃ ls ps as is,
+      t.val = s ∧ e = .ind η t ls ps as is ∧
+      FIndArgs.Denotes E ⟨pos, fls, fps, fas⟩ ⟨η, ls, ps, as⟩ ∧ ArgsDenote E fis is := by
+  intro h
+  have .ind hls hps has his hη' hs hl hp ha hd hi := h
+  cases hη.symm.trans hη'
+  exact ⟨_, _, _, _, _, hs, rfl, ⟨hη, hls, ⟨_, hl, rfl⟩, ⟨hps, hp⟩, has, ha,
+    fun i => by simpa using hd i⟩, his, hi⟩
+
+theorem FExpr.Denotes.ctor_inv {c : Nat} {ffs fxs : FCtx}
+    (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) :
+    FExpr.Denotes E 0 (.ctor pos s c fls fps fas ffs fxs) e →
+    ∃ (t : Fin ι.nsorts) (d : Fin (ι.nctors t)), ∃ ls ps as fs xs,
+      t.val = s ∧ d.val = c ∧ e = .ctor η t d ls ps as fs xs ∧
+      FIndArgs.Denotes E ⟨pos, fls, fps, fas⟩ ⟨η, ls, ps, as⟩ ∧
+      ArgsDenote E ffs fs ∧ ArgsDenote E fxs xs := by
+  intro h
+  have .ctor hls hps has hfs hxs hη' hs hc hl hp ha hd hf hx := h
+  cases hη.symm.trans hη'
+  exact ⟨_, _, _, _, _, _, _, hs, hc, rfl, ⟨hη, hls, ⟨_, hl, rfl⟩, ⟨hps, hp⟩, has, ha,
+    fun i => by simpa using hd i⟩, ⟨hfs, hf⟩, hxs, hx⟩
+
+theorem FExpr.Denotes.recr_inv {fis : FCtx} {fmaj : FExpr} :
     FExpr.Denotes E 0 (fr.apply s fis fmaj) e →
     ∃ (ι : IndSig) (r : Eliminator ζ ℓ n ι) (ms : Fin fr.motives.size → Expr ζ ℓ n)
       (cs : Fin fr.minors.size → Expr ζ ℓ n) (t : Fin ι.nsorts) (is : Subst ζ ℓ (ι.nindices t) n)

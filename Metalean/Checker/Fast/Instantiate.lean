@@ -18,49 +18,55 @@ variable {ℓ ℓ' : Nat} {δ : Type*}
 
 section
 
-variable {ζ : Sigs} {m n : Nat} {u : Level ℓ} {ms cs : Array (Expr ζ ℓ m)} {q : FChoices}
-  {ι : IndSig} {ms' : Fin ι.nsorts → Expr ζ ℓ m}
+variable {ζ : Sigs} {m n a b : Nat} {u : Level ℓ} {ms : Fin a → Expr ζ ℓ m}
+  {cs : Fin b → Expr ζ ℓ m} {q : FChoices} {ι : IndSig} {ms' : Fin ι.nsorts → Expr ζ ℓ m}
   {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ m}
   {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
     FieldElim ζ ℓ (m + (ι.ctors s c).nfields) (ι.fields s c j)}
 
+theorem FChoices.Denotes.cast {a' b' : Nat} (ha : a = a') (hb : b = b') :
+    FChoices.Denotes u ms cs q ms' cs' qs →
+    FChoices.Denotes u (fun i => ms (i.cast ha.symm)) (fun i => cs (i.cast hb.symm)) q ms' cs' qs := by
+  subst a' b'
+  exact id
+
 theorem FChoices.Denotes.instL (ls : Param ℓ → Level ℓ')
     (h : FChoices.Denotes u ms cs q ms' cs' qs) :
-    FChoices.Denotes u{ls} (ms.map (·{ls})) (cs.map (·{ls})) q
+    FChoices.Denotes u{ls} (fun i => (ms i){ls}) (fun i => (cs i){ls}) q
       (fun s => (ms' s){ls}) (fun s c => (cs' s c){ls})
       (fun s c j => (qs s c j).instL ls) := by
   induction h using FChoices.Denotes.rec
     (motive_2 := fun {_} ms cs q {_ _} q' _ =>
-      FChoice.Denotes u{ls} (ms.map (·{ls})) (cs.map (·{ls})) q (q'.instL ls)) with
-  | intro hm hc hf _ ih =>
-    exact .intro (fun s => by simp [hm s]) (fun s c => by simp [hc s c]) hf
-      (fun s c j => by simpa [Function.comp_def] using ih s c j)
+      FChoice.Denotes u{ls} (fun i => (ms i){ls}) (fun i => (cs i){ls}) q (q'.instL ls)) with
+  | intro h hm hc _ ih =>
+    exact .intro h (fun s => by rw [hm s]) (fun s c => by rw [hc s c])
+      (fun s c j => by simpa using ih s c j)
   | skip => exact .skip
-  | pi _ ih => exact .pi (by simpa [Function.comp_def] using ih)
+  | pi _ ih => exact .pi (by simpa using ih)
   | leaf => exact .leaf
   | input => exact .input
-  | nested _ _ ihq ihe =>
-    exact .nested ihq (fun i => by simpa [Function.comp_def] using ihe i)
+  | nested hs _ _ ihq ihe =>
+    exact .nested hs ihq (fun i => by simpa using ihe i)
 
 theorem FChoices.Denotes.subst (σ : Subst ζ ℓ m n)
     (h : FChoices.Denotes u ms cs q ms' cs' qs) :
-    FChoices.Denotes u (ms.map (·.subst σ)) (cs.map (·.subst σ)) q
+    FChoices.Denotes u (fun i => (ms i).subst σ) (fun i => (cs i).subst σ) q
       (fun s => (ms' s).subst σ) (fun s c => (cs' s c).subst σ)
       (fun s c j => (qs s c j).subst (σ.liftN (ι.ctors s c).nfields)) := by
   induction h using FChoices.Denotes.rec
     (motive_2 := fun {m} ms cs q {_ _} q' _ =>
       ∀ {n} (σ : Subst ζ ℓ m n),
-      FChoice.Denotes u (ms.map (·.subst σ)) (cs.map (·.subst σ)) q (q'.subst σ)) generalizing n with
-  | @intro _ _ _ _ ι _ _ _ _ hm hc hf _ ih =>
-    exact .intro (fun s => by simp [hm s]) (fun s c => by simp [hc s c]) hf
-      (fun s c j => by simpa [Function.comp_def] using ih s c j (σ.liftN (ι.ctors s c).nfields))
+      FChoice.Denotes u (fun i => (ms i).subst σ) (fun i => (cs i).subst σ) q (q'.subst σ))
+      generalizing n with
+  | @intro _ _ _ _ ι _ _ _ h hm hc _ ih =>
+    exact .intro h (fun s => by rw [hm s]) (fun s c => by rw [hc s c])
+      (fun s c j => by simpa using ih s c j (σ.liftN (ι.ctors s c).nfields))
   | skip => exact .skip
-  | @pi _ _ _ _ _ _ _ _ ih _ σ => exact .pi (by simpa [Function.comp_def] using ih σ.lift)
+  | @pi _ _ _ _ _ _ _ _ ih _ σ => exact .pi (by simpa using ih σ.lift)
   | leaf => exact .leaf
   | input => exact .input
-  | @nested _ _ _ _ κ _ _ _ _ _ _ _ _ _ _ _ _ _ ihq ihe _ σ =>
-    exact .nested (ihq σ)
-      (fun i => by simpa [Function.comp_def] using ihe i (σ.liftN (κ.arity i)))
+  | @nested _ _ _ _ κ _ _ _ _ _ _ _ _ _ _ _ hs _ _ ihq ihe _ σ =>
+    exact .nested hs (ihq σ) (fun i => by simpa using ihe i (σ.liftN (κ.arity i)))
 
 theorem FChoices.Denotes.unique {ms₂ : Fin ι.nsorts → Expr ζ ℓ m}
     {cs₂ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ m}
@@ -73,31 +79,20 @@ theorem FChoices.Denotes.unique {ms₂ : Fin ι.nsorts → Expr ζ ℓ m}
   induction h₁ using FChoices.Denotes.rec
     (motive_2 := fun {_} ms cs q {_ _} q₁ _ =>
       ∀ {q₂}, FChoice.Denotes u ms cs q q₂ → q₁ = q₂) with
-  | intro hm₁ hc₁ hf₁ _ ih =>
-    exact fun h₂ => by
-      cases h₂ with
-      | intro hm₂ hc₂ hf₂ hq₂ =>
-        exact ⟨funext fun s => Option.some.inj ((hm₁ s).symm.trans (hm₂ s)),
-          funext₂ fun s c => Option.some.inj ((hc₁ s c).symm.trans (hc₂ s c)),
-          funext₃ fun s c j => by
-            have h := Array.ofFn_inj (Option.some.inj ((hf₁ s c).symm.trans (hf₂ s c)))
-            exact ih s c j (by simpa [h] using hq₂ s c j)⟩
+  | intro _ hm₁ hc₁ _ ih =>
+    intro _ _ _ (.intro _ hm₂ hc₂ hq₂)
+    exact ⟨funext fun s => (hm₁ s).symm.trans (hm₂ s),
+      funext₂ fun s c => (hc₁ s c).symm.trans (hc₂ s c),
+      funext₃ fun s c j => ih s c j (hq₂ s c j)⟩
   | @skip _ _ _ _ _ _ h₂ => cases h₂; rfl
   | @pi _ _ _ _ _ _ _ _ ih _ h₂ =>
     cases h₂ with
     | pi h₂ => exact congrArg FieldElim.pi (ih h₂)
   | @leaf _ _ _ _ _ _ h₂ => cases h₂; rfl
   | @input _ _ _ _ _ _ h₂ => cases h₂; rfl
-  | @nested _ _ _ _ _ _ _ _ a b rs es₁ _ _ _ _ _ _ ihq ihe _ h₂ =>
-    generalize he : FChoice.nested a b rs (Array.ofFn es₁) = q₂ at h₂
+  | @nested _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihq ihe _ h₂ =>
     cases h₂ with
-    | skip => exact nomatch he
-    | nested hq₂ he₂ =>
-      have ⟨ha, hb, hr, hfs⟩ := FChoice.nested.inj he
-      obtain rfl := Array.ofFn_inj hfs
-      obtain rfl := ha
-      obtain rfl := hb
-      obtain rfl := hr
+    | nested _ hq₂ he₂ =>
       have ⟨hm, hc, hq⟩ := ihq hq₂
       have he := funext fun i => ihe i (he₂ i)
       rw [hm, hc, hq, he]
@@ -197,9 +192,8 @@ theorem FExpr.Denotes.rewrite
           simpa [hh i, Nat.add_assoc, Subst.liftN] using ihsecs i _ (hliftN (ι.arity i + 1) hP) (hsd i))
         (fun i => by simpa [ms₁] using ihms (Fin.cast hm' i) σ hP (hm (Fin.cast hm' i)))
         (fun i => by simpa [cs₁] using ihmins (Fin.cast hc' i) σ hP (hc (Fin.cast hc' i)))
-        (by
-          rw [← Array.ofFn_congr hm'.symm ms₁, ← Array.ofFn_congr hc'.symm cs₁]
-          simpa [ms₁, cs₁, Function.comp_def, ← Level.mk_inst] using! (hq.instL (fun p => ⟦υ p⟧)).subst σ)
+        (by simpa [← Level.mk_inst] using!
+          ((hq.instL (fun p => ⟦υ p⟧)).subst σ).cast hm'.symm hc'.symm)
         (fun i => by simpa using ihis i σ hP (hi i)) (ihmaj σ hP hmaj))
   | quot hη hl hα hr ihα ihr =>
     exact step hP hd (fun _ => by
@@ -457,7 +451,7 @@ theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr ζ ℓ 
       (fun i => ihsecs i (hlift _ hσ).lift (hscoped hsec (hh i)))
       (fun i => ihms i hσ (hm _ i.isLt))
       (fun i => ihmins i hσ (hc _ i.isLt))
-      (by simpa [Function.comp_def] using hq.subst σ)
+      (hq.subst σ)
       (fun i => ihis i hσ (hi _ (his.symm ▸ i.isLt))) (ihmaj hσ hmaj)
   | proj _ ih => exact .proj (ih hσ hs.2)
   | lam _ _ iht ihb =>
@@ -741,79 +735,58 @@ theorem FExpr.Denotes.instL {n k : Nat} {fe : FExpr} {e : Expr ζ ℓ n} {us : A
       | _ => contradiction)
     rfl
 
-theorem FExpr.Denotes.instL_skip {n k : Nat} {fe : FExpr} {e : Expr ζ ℓ n}
-    (hp : fe.data.hasLevelParam = false) (σ : Param ℓ → RawLevel ℓ') :
-    FExpr.Denotes E k fe e →
-    FExpr.Denotes E k fe e{fun p : Param ℓ => (⟦σ p⟧ : Level ℓ')} := by
-  intro h
-  choose fl hfl using fun p => FLevel.denotes_exists (σ p)
-  have hi := h.instL (us := Array.ofFn fl) (by simp) (fun p => by simpa using hfl p)
-  change FExpr.Denotes E k (FExpr.instL (Array.ofFn fl) fe) _ at hi
-  simpa [FExpr.instL_of_not_hasLevelParam _ hp] using hi
-
 theorem FExpr.Denotes.levelFree {n k : Nat} {fe : FExpr} {e : Expr ζ 0 n} (ℓ : Nat) :
     FExpr.Denotes E k fe e →
     FExpr.Denotes E k fe (e{fun p : Param 0 => (p.elim0 : Level ℓ)} : Expr ζ ℓ n) := by
   intro h
+  let υ : Param 0 → RawLevel ℓ := Fin.elim0
   have level {u : FLevel} {v : RawLevel 0} (hu : FLevel.Denotes u v) :
-      u.hasParam = false := by
+      FLevel.Denotes u v{υ} := by
     induction hu with
-    | zero => rfl
-    | succ _ ih => exact ih
-    | max _ _ ih₁ ih₂ | imax _ _ ih₁ ih₂ => simp [FLevel.hasParam, ih₁, ih₂]
+    | zero => exact .zero
+    | succ _ ih => exact .succ ih
+    | max _ _ ih₁ ih₂ => exact .max ih₁ ih₂
+    | imax _ _ ih₁ ih₂ => exact .imax ih₁ ih₂
     | param hp => omega
-  have levels {us : Array FLevel} {m : Nat} {vs : Fin m → RawLevel 0} (hs : us.size = m)
-      (hu : ∀ i, FLevel.Denotes (us[i.val]'(hs.symm ▸ i.isLt)) (vs i)) :
-      us.any FLevel.hasParam = false :=
-    Array.any_eq_false.mpr fun i hi => Bool.eq_false_iff.mp (level (hu ⟨i, hs ▸ hi⟩))
-  have entries {α : Type} {xs : Array α} {m : Nat} (hs : xs.size = m) {P : α → Prop}
-      (hx : ∀ i : Fin m, P (xs[i.val]'(hs.symm ▸ i.isLt))) : ∀ x ∈ xs, P x := by
-    intro x h
-    have ⟨i, hi, he⟩ := Array.mem_iff_getElem.mp h
-    exact he ▸ hx ⟨i, hs ▸ hi⟩
-  have args {xs : Array FExpr} {m : Nat} (hs : xs.size = m)
-      (hx : ∀ i : Fin m, (xs[i.val]'(hs.symm ▸ i.isLt)).data.hasLevelParam = false) :
-      ∀ x ∈ xs, x.data.hasLevelParam = false := entries hs hx
-  have scopes {xs : Array (Nat × FExpr)} {m : Nat} (hs : xs.size = m)
-      (hx : ∀ i : Fin m, (xs[i.val]'(hs.symm ▸ i.isLt)).2.data.hasLevelParam = false) :
-      ∀ x ∈ xs, x.2.data.hasLevelParam = false := entries hs hx
-  have hf : fe.data.hasLevelParam = false := by
+  have hd : FExpr.Denotes E k fe e{fun p => (⟦υ p⟧ : Level ℓ)} := by
     induction h with
-    | const hls _ hl => simpa [FExpr.data, Data.hasLevelParam_mk] using levels hls hl
-    | ind hls hps has his _ _ hl _ _ _ _ ihps ihas ihis =>
-      simp only [FExpr.data, Data.hasLevelParam_mk, FExpr.fold_hasLevelParam,
-        FExpr.fold_scoped_hasLevelParam]
-      exact ⟨⟨⟨levels hls hl, args hps ihps⟩, scopes has ihas⟩, args his ihis⟩
-    | ctor hls hps has hfds hrs _ _ _ hl _ _ _ _ _ ihps ihas ihfds ihrs =>
-      simp only [FExpr.data, Data.hasLevelParam_mk, FExpr.fold_hasLevelParam,
-        FExpr.fold_scoped_hasLevelParam]
-      exact ⟨⟨⟨⟨levels hls hl, args hps ihps⟩, scopes has ihas⟩, args hfds ihfds⟩, args hrs ihrs⟩
-    | recr hls hps has hvs hpreds hsecs his _ _ hls' hl _ _ _ hv _ _ _ _ _ _ _ _ _
+    | bvar hi hj => exact .bvar hi hj
+    | fvar hi => exact .fvar hi
+    | sort hl => simpa [Level.mk_inst] using FExpr.Denotes.sort (level hl)
+    | const hls hη hl =>
+      simpa [Level.mk_inst, InstLevel.inst_tuple] using
+        FExpr.Denotes.const hls hη (fun i => level (hl i))
+    | ind hls hps has his hη hs hl _ ha _ _ ihps ihas ihis =>
+      simpa [Level.mk_inst, InstLevel.inst_tuple] using
+        FExpr.Denotes.ind hls hps has his hη hs (fun i => level (hl i)) ihps ha ihas ihis
+    | ctor hls hps has hfds hrs hη hs hc hl _ ha _ _ _ ihps ihas ihfds ihrs =>
+      simpa [Level.mk_inst, InstLevel.inst_tuple] using
+        FExpr.Denotes.ctor hls hps has hfds hrs hη hs hc (fun i => level (hl i))
+          ihps ha ihas ihfds ihrs
+    | recr hls hps has hvs hpreds hsecs his hη hs hls' hl _ ha _ hv hp _ hh _ _ _ hq _ _
         ihps ihas ihpreds ihsecs ihms ihmins ihis ihmaj =>
-      simp only [FExpr.data, Data.hasLevelParam_mk, Data.hasLevelParam_mkApp,
-        FExpr.fold_hasLevelParam, FExpr.fold_scoped_hasLevelParam, Bool.or_eq_false_iff, and_assoc]
-      exact ⟨levels hls hls', levels hvs hv, level hl, args hps ihps, scopes has ihas,
-        scopes hpreds ihpreds, scopes hsecs ihsecs, args rfl ihms, args rfl ihmins, args his ihis,
-        ihmaj⟩
-    | sort hl => simpa [FExpr.data, Data.hasLevelParam_mk] using level hl
-    | quot _ hl _ _ ihα ihr =>
-      simp [FExpr.data, Data.hasLevelParam_mk, Data.hasLevelParam_mkApp, level hl, ihα, ihr]
-    | quotMk _ hl _ _ _ ihα ihr iha =>
-      simp [FExpr.data, Data.hasLevelParam_mk, Data.hasLevelParam_mkApp, level hl, ihα, ihr, iha]
-    | quotLift _ hl₁ hl₂ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
-      simp [FExpr.data, Data.hasLevelParam_mk, Data.hasLevelParam_mkApp, level hl₁, level hl₂,
-        ihα, ihr, ihβ, ihf, ihh, iha]
-    | quotInd _ hl _ _ _ _ _ ihα ihr ihβ ihf iha =>
-      simp [FExpr.data, Data.hasLevelParam_mk, Data.hasLevelParam_mkApp, level hl, ihα, ihr, ihβ,
-        ihf, iha]
-    | proj _ ih =>
-      simpa [FExpr.data, Data.hasLevelParam_mk, Data.hasLevelParam_mkApp] using ih
-    | app _ _ ihf iha => simp [FExpr.data, Data.hasLevelParam_mkApp, ihf, iha]
-    | lam _ _ iht ihb | forallE _ _ iht ihb =>
-      simp [FExpr.data, Data.hasLevelParam_mkBinder, iht, ihb]
-    | letE _ _ _ iht ihv ihb => simp [FExpr.data, Data.hasLevelParam_mkLet, iht, ihv, ihb]
-    | bvar | fvar | natLit | strLit => simp [FExpr.data, Data.hasLevelParam_mk]
-  convert h.instL_skip hf (fun p : Param 0 => (p.elim0 : RawLevel ℓ)) using 2
+      simpa [Level.mk_inst, InstLevel.inst_tuple] using
+        FExpr.Denotes.recr hls hps has hvs hpreds hsecs his hη hs (fun i => level (hls' i))
+          (level hl) ihps ha ihas (fun i => level (hv i)) hp ihpreds hh ihsecs ihms ihmins
+          (by simpa [← Level.mk_inst] using! hq.instL (fun p => ⟦υ p⟧))
+          ihis ihmaj
+    | quot hη hl _ _ ihα ihr =>
+      simpa [Level.mk_inst] using FExpr.Denotes.quot hη (level hl) ihα ihr
+    | quotMk hη hl _ _ _ ihα ihr iha =>
+      simpa [Level.mk_inst] using FExpr.Denotes.quotMk hη (level hl) ihα ihr iha
+    | quotLift hη hl₁ hl₂ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
+      simpa [Level.mk_inst] using
+        FExpr.Denotes.quotLift hη (level hl₁) (level hl₂) ihα ihr ihβ ihf ihh iha
+    | quotInd hη hl _ _ _ _ _ ihα ihr ihβ ihf iha =>
+      simpa [Level.mk_inst] using FExpr.Denotes.quotInd hη (level hl) ihα ihr ihβ ihf iha
+    | proj _ ih => exact .proj ih
+    | app _ _ ihf iha => exact .app ihf iha
+    | lam _ _ iht ihb => exact .lam iht ihb
+    | forallE _ _ iht ihb => exact .forallE iht ihb
+    | letE _ _ _ iht ihv ihb => exact .letE iht ihv ihb
+    | natLit hη => simpa using! FExpr.Denotes.natLit hη
+    | strLit hn hl hc ho hlist => simpa using! FExpr.Denotes.strLit hn hl hc ho hlist
+  convert hd using 2
 
 structure Subst.InstFVars {m n : Nat} (k : Nat) (args : Array FExpr)
     (σ : Subst ζ ℓ m n) : Prop where
