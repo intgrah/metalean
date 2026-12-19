@@ -18,8 +18,8 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ct
 
 judgement Reflected (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A x : Expr ζ ℓ n) : Prop where
 
-  E[Γ] ⊢ x ⇓ₙₑ z : A
-  ──────────────────── neutral {z}
+  E[Γ] ⊢ x whne
+  ──────────────────── neutral
   Reflected E Γ A x
 
   E[Γ] ⊩ A : .prop
@@ -64,10 +64,7 @@ theorem ReflectsInputs.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   have hy := Computable.last hE hΔ ht
   rw [← Expr.subst_wk] at hy
   let Ξ := (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc (F.args.inputs i)
-  have hn : E[Ξ] ⊢ Expr.var (Fin.last (n + k)) ⇓ₙₑ .var (Fin.last (n + k)) :
-      (F.args.inputs i).subst Subst.wk := by
-    simpa [Expr.subst_wk] using Neutral.var (hw.target.get (Fin.last (n + k)))
-  have hh := hr.apply _ hy (.neutral hn)
+  have hh := hr.apply _ hy (.neutral .var)
   simpa [inputLifting, Lifting.subst, Expr.inst_subst_lift] using hh
 
 theorem Reflects.const {u : Level ℓ} (ht : E[Γ] ⊩ A : .sort u) :
@@ -97,11 +94,7 @@ theorem Reflects.pi {t : Expr ζ ℓ n} {u v : Level ℓ} {b : Lifting ζ ℓ (n
   rw [Expr.inst_subst_lift] at hy
   apply (h hσ x hx).apply _ hy
   cases hr with
-  | neutral hn =>
-    have ⟨_, hx'⟩ := hx.reify hE hσ.target
-    have hn' := Neutral.app (hn.map hσ) (.refl .pi hp.typed) hx' ⟨_, hc'.typed⟩
-    rw [Expr.inst_subst_lift] at hn'
-    exact .neutral hn'
+  | neutral hn => exact .neutral (.app (hn.map hσ))
   | proof hz =>
     have he := (Defeq.uniqTy hE hΓ hπ.typed hz.typed).sort_inj hE hΓ
     rw [(Level.imax_eq_zero_iff u v).mp he] at hc

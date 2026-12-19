@@ -469,8 +469,9 @@ theorem FInductive.Denotes.isStructure (hF : FEnv.Denotes F E)
     I.IsStructure E s c := by
   intro hI
   have ⟨hl, hs, _, _, ht⟩ := Bool.and_eq_true_iff.mp h |>.imp_right of_decide_eq_true
-  exact ⟨fun t => Fin.ext (by omega), fun d => Fin.ext (by have := (ht s).1; omega),
-    ⟨fun i => (i.cast (ht s).2.1).elim0⟩, (ht s).2.2 c, hI.largeElim hF hl⟩
+  exact ⟨⟨⟨fun d => Fin.ext (by have := (ht s).1; omega),
+    ⟨fun i => (i.cast (ht s).2.1).elim0⟩⟩, hI.largeElim hF hl⟩,
+    fun t => Fin.ext (by omega), (ht s).2.2 c⟩
 
 end Elim
 

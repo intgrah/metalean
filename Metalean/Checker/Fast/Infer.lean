@@ -416,10 +416,9 @@ partial def infer (G : FCtx) (fe : FExpr) :
     { c with infer := c.infer.insert (G, fe) (.checked r) }
   pure r
 
-partial def inferProj (G : FCtx) (pos s idx : Nat) (e te : FExpr) (checkStruct : Bool) :
+partial def inferProj (G : FCtx) (pos s idx : Nat) (e te : FExpr) :
     CheckM F ℓ {ft : FExpr // ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄
-      ⦃e₀ a t : Expr ζ ℓ n⦄, Sem F G E Γ →
-      FExpr.Denotes E 0 (.proj pos s idx e) e₀ →
+      ⦃a t : Expr ζ ℓ n⦄, Sem F G E Γ →
       FExpr.Denotes E 0 e a → FExpr.Denotes E 0 te t → E[Γ] ⊢ a : t →
       ∃ b u, FExpr.Denotes E 0 (.proj pos s idx e) b ∧
         FExpr.Denotes E 0 ft u ∧ E[Γ] ⊢ b : u} := do
@@ -427,17 +426,19 @@ partial def inferProj (G : FCtx) (pos s idx : Nat) (e te : FExpr) (checkStruct :
   match hfe : F[pos]? with
   | some (.inductive ι I) =>
     let ⟨hsame⟩ ← guardProof (pos₂ = pos ∧ s₂ = s)
-    if checkStruct && !I.isStructure F s 0 then failure
     let ⟨hsc⟩ ← guardProof (s < I.ctors.size)
     let ⟨hcc⟩ ← guardProof (0 < (I.ctors[s]'hsc).size)
+    have hs : s < ι.nsorts := I.ctorsSize ▸ hsc
+    let ⟨h⟩ ← guardProof (Projectible ι ⟨s, hs⟩ ⟨0, I.rowSize ⟨s, hs⟩ ▸ hcc⟩)
+    let ⟨hl⟩ ← guardProof (I.largeElim F = true)
     let ⟨ft, hidx⟩ ← Option.attach
       (((I.ctors[s]'hsc)[0]'hcc).projType F ⟨pos, ls, ps, as⟩ G.size s idx e)
     pure ⟨ft,
-      fun {_ _ _ _ _ _ _} hS hden hed hted hety => by
+      fun {_ _ _ _ _ _} hS hed hted hety => by
       obtain ⟨rfl, rfl⟩ := hsame
       have ⟨_, hu⟩ := hety.regular
       have ⟨_, htype, hc⟩ := ht hS hted hu
-      exact hS.proj hfe hsc hcc hidx hden hed htype ((TypeEq.ofDefEq hc).conv hety)⟩
+      exact hS.proj hfe hsc hcc hs h hl hidx hed htype ((TypeEq.ofDefEq hc).conv hety)⟩
   | _ => failure
 
 partial def inferCore (G : FCtx) :
@@ -461,13 +462,11 @@ partial def inferCore (G : FCtx) :
     | none => failure
   | .proj pos s idx e => do
     let ⟨te, hte⟩ ← infer G e
-    let ⟨ft, hp⟩ ← inferProj G pos s idx e te true
-    pure ⟨ft, fun {ζ E n _ _} hS hden => by
-      have ⟨_, hed⟩ : ∃ x : Expr ζ ℓ n, FExpr.Denotes E 0 e x := by
-        cases hden with
-        | proj _ _ _ _ hd | projRecursive _ _ _ _ hd => exact ⟨_, hd⟩
+    let ⟨ft, hp⟩ ← inferProj G pos s idx e te
+    pure ⟨ft, fun {_ _ _ _ _} hS hden => by
+      have .proj hed := hden
       have ⟨_, _, hed', hted, hety⟩ := hte hS hed
-      exact hp hS hden hed' hted hety⟩
+      exact hp hS hed' hted hety⟩
   | .app f a => do
     let ⟨tf, hf⟩ ← infer G f
     let ⟨ft₁, b, hpi⟩ ← ensureForall G tf
@@ -804,22 +803,14 @@ partial def inferOnlyCore (G : FCtx) :
       ⟨_, .app hβd had, he.quotInd_inv.conv he⟩⟩
   | .proj pos s idx e => do
     let ⟨te, hte⟩ ← inferOnly G e
-    let ⟨ft, hp⟩ ← inferProj G pos s idx e te false
+    let ⟨ft, hp⟩ ← inferProj G pos s idx e te
     pure ⟨ft, by
       intro ζ E n Γ e₀ t hS hd he
-      have ⟨a, u, hed, ha⟩ : ∃ a u : Expr ζ ℓ n, FExpr.Denotes E 0 e a ∧ E[Γ] ⊢ a : u := by
-        cases hd with
-        | proj hstruct _ _ _ hed =>
-          rw [hstruct.projTerm_eq_recr] at he
-          have ⟨_, _, _, _, _, _, _, _, _, hmaj⟩ := Defeq.recr_typed hS.wf hS.ctxWF he
-          exact ⟨_, _, hed, hmaj⟩
-        | projRecursive hstruct _ _ _ hed =>
-          simp only [Inductive.IsStructure.projRecursive] at he
-          have ⟨_, _, _, _, _, _, _, _, _, hmaj⟩ := Defeq.recr_typed hS.wf hS.ctxWF he
-          exact ⟨_, _, hed, hmaj⟩
+      have .proj hed := hd
+      have ⟨_, _, _, _, _, _, _, _, _, ha, _⟩ := he.proj_typed hS.wf hS.ctxWF
       have ⟨_, htd, ht⟩ := hte hS hed ha
-      have ⟨_, _, hd', htd', ht'⟩ := hp hS hd hed htd ht
-      exact ⟨_, htd', (FExpr.Denotes.defeq hS.wf hS.ctxWF hd' hd ht' he).right⟩⟩
+      have ⟨_, _, hd', htd', ht'⟩ := hp hS hed htd ht
+      exact ⟨_, htd', (FExpr.Denotes.defeq hS.wf hS.ctxWF hd' (.proj hed) ht' he).right⟩⟩
   | fe => do
     let ⟨ft, h⟩ ← inferCore G fe
     pure ⟨ft, h.toOnly⟩
@@ -1165,7 +1156,7 @@ partial def reduceProjCtor (G : FCtx) (pos s idx : Nat) {e₁ : FExpr} :
   | ⟨.ctor pos₂ s₂ _ _ _ _ fds xs, h⟩ =>
     if hsel : pos₂ = pos ∧ s₂ = s ∧ idx < (fds ++ xs).size then
       some ⟨(fds ++ xs)[idx]'hsel.2.2, RedSpec.trans (RedSpec.frame (.proj pos s idx) h)
-        (RedSpec.projCtor hsel.1 hsel.2.1 hsel.2.2)⟩
+        (RedSpec.projCtor hsel.2.2)⟩
     else none
   | _ => none
 
@@ -1320,8 +1311,6 @@ partial def etaStructCore (G : FCtx) (fe₁ : FExpr) :
       let ⟨hsc⟩ ← guardProof (s < I.ctors.size)
       let ⟨hcc⟩ ← guardProof (0 < (I.ctors[s]'hsc).size)
       let ctor := (I.ctors[s]'hsc)[0]'hcc
-      let ⟨hsI⟩ ← guardProof (s < I.indices.size)
-      let ⟨hps⟩ ← guardProof (ps.size = I.params.size)
       pure ⟨ctor.rebuildTerm ⟨pos, ls, ps, as⟩ s fe₁, by
         intro ζ E n Γ e t hS hd he
         have ⟨_, hdt, hty⟩ := ht hS hd he
@@ -1333,26 +1322,25 @@ partial def etaStructCore (G : FCtx) (fe₁ : FExpr) :
         have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
         cases hη.symm.trans hη₀
         subst s
-        have hc0 : 0 < ι.nctors s' := hI.ctorsRow s' ▸ hcc
-        let c : Fin (ι.nctors s') := ⟨0, hc0⟩
+        let c : Fin (ι.nctors s') := ⟨0, I.rowSize s' ▸ hcc⟩
+        have hstruct := hI.isStructure hS.env s' c hstruct
         let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
-        have hstruct' := hI.isStructure hS.env s' c hstruct
         have hcd : FCtor.Denotes E ctor ((E.get η₀).block.ctors s' c) := hI.ctors s' c
         have hm := (TypeEq.ofDefEq hTc).conv hty
         have ⟨_, hind⟩ := hm.regular
         have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := a) hS.wf hS.ctxWF hind
-        have heta := hstruct'.rebuildTerm_eta hS.wf (.id hS.ctxWF) hp ha hm
+        have heta := hstruct.rebuildTerm_eta hS.wf (.id hS.ctxWF) hp ha hm
         have hden : FExpr.Denotes E 0 (ctor.rebuildTerm ⟨pos, ls, ps, as⟩ s'.val fe₁)
-            (hstruct'.rebuildTerm a e) := by
-          unfold FCtor.rebuildTerm FExpr.projFields Inductive.IsStructure.rebuildTerm IndArgs.ctor
-          exact .ctor hls hps' has (by simpa using hcd.ordinarySize) (by simpa using hcd.recursiveSize)
+            (hstruct.rebuildTerm a e) :=
+          .ctor hls hps' has (by simpa [FExpr.projFields] using hcd.ordinarySize)
+            (by simpa using hcd.recursiveSize)
             hη rfl rfl hls' hpd hscope had
             (fun f => by
-              simp
-              exact .proj hstruct' hη rfl rfl hd)
+              simp [FExpr.projFields]
+              exact .proj hd)
             (fun j => by
               simp [hcd.ordinarySize]
-              exact .projRecursive hstruct' hη rfl rfl hd)
+              exact .proj hd)
         exact ⟨_, hden, Defeq.retype hS.wf hS.ctxWF heta he⟩⟩
     | _ => failure
   | _ => failure
@@ -1444,20 +1432,20 @@ partial def isUnitLike (G : FCtx) (fe : FExpr) :
         have hc0 : 0 < ι.nctors s' := hI.ctorsRow s' ▸ hcc
         let c : Fin (ι.nctors s') := ⟨0, hc0⟩
         let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
-        have hstruct' := hI.isStructure hS.env s' c hstruct
+        have hstruct := hI.isStructure hS.env s' c hstruct
         have hcd : FCtor.Denotes E ctor ((E.get η₀).block.ctors s' c) := hI.ctors s' c
         have hm₁ := (TypeEq.ofDefEq hTc).conv hty
         have hm₂ := (Defeq.uniqTy hS.wf hS.ctxWF he₁ hm₁).conv he₂
         have ⟨_, hind⟩ := hm₁.regular
         have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := a) hS.wf hS.ctxWF hind
-        have heq := hstruct'.ext hS.wf (.id hS.ctxWF) hp ha hm₁ hm₂
+        have heq := hstruct.ext hS.wf (.id hS.ctxWF) hp ha hm₁ hm₂
           (fun f => by
             have hlt : f.val < ctor.ordinary.size := hcd.ordinarySize.symm ▸ f.isLt
-            exact hf.down ⟨f.val, by omega⟩ hS (.proj hstruct' hη rfl rfl hd₁))
+            exact hf.down ⟨f.val, by omega⟩ hS (.proj hd₁))
           (fun j => by
             have hlt : j.val < ctor.recursive.size := hcd.recursiveSize.symm ▸ j.isLt
             exact hf.down ⟨(ι.ctors s' c).nfields + j.val, by have := hcd.ordinarySize; omega⟩ hS
-              (.projRecursive hstruct' hη rfl rfl hd₁))
+              (.proj hd₁))
         exact Defeq.retype hS.wf hS.ctxWF heq he₁⟩
     | _ => failure
   | _ => failure

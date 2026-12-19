@@ -220,14 +220,10 @@ theorem FExpr.Denotes.rewrite
     exact step hP hd (fun _ => by
       simp [FExpr.rewriteCore, ← Level.mk_inst]
       exact .quotInd hη (hlevel hl) (ihα σ hP hα) (ihr σ hP hr) (ihβ σ hP hβ) (ihf σ hP hf) (iha σ hP ha))
-  | @proj _ _ _ _ _ _ _ _ _ a _ _ hstruct hη hs hf he ih =>
+  | proj he ih =>
     exact step hP hd (fun _ => by
       simp [FExpr.rewriteCore]
-      exact .proj (a := IndArgs.subst σ a{fun p => ⟦υ p⟧}) hstruct hη hs hf (ih σ hP he))
-  | @projRecursive _ _ _ _ _ _ _ _ _ a _ _ hstruct hη hs hj he ih =>
-    exact step hP hd (fun _ => by
-      simp [FExpr.rewriteCore]
-      exact .projRecursive (a := IndArgs.subst σ a{fun p => ⟦υ p⟧}) hstruct hη hs hj (ih σ hP he))
+      exact .proj (ih σ hP he))
   | app hf ha ihf iha =>
     exact step hP hd (fun _ => by
       simp [FExpr.rewriteCore]
@@ -393,7 +389,9 @@ theorem FExpr.Denotes.rewriteInv
     clear h' hpre step hlifts
     intro _ h
     simp only [FExpr.rewriteCore, id_eq, Array.map_id] at h
-    cases h <;> (try align_denotations) <;> (try assumption) <;> constructor <;> apply_rules only [*]
+    cases h
+    try align_denotations
+    constructor <;> apply_rules only [*]
 
 end RewriteInv
 
@@ -548,12 +546,7 @@ theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr ζ ℓ 
       (fun i => ihmins i hσ (hc _ i.isLt))
       (by simpa [Function.comp_def] using hq.subst σ)
       (fun i => ihis i hσ (hi _ (his.symm ▸ i.isLt))) (ihmaj hσ hmaj)
-  | @proj _ _ _ _ _ _ _ _ _ a _ _ hstruct hη hs' hf _ ih =>
-    rw [hstruct.projTerm_subst]
-    exact .proj (a := a.subst σ) hstruct hη hs' hf (ih hσ hs.2)
-  | @projRecursive _ _ _ _ _ _ _ _ _ a _ _ hstruct hη hs' hj _ ih =>
-    rw [hstruct.projRecursive_subst]
-    exact .projRecursive (a := a.subst σ) hstruct hη hs' hj (ih hσ hs.2)
+  | proj _ ih => exact .proj (ih hσ hs.2)
   | lam _ _ iht ihb =>
     have hc hd := Data.closed_of_mkBinder (hs.2 hd).1 (hs.2 hd).2
     exact .lam (iht hσ ⟨by omega, fun hd => (hc hd).1⟩)
@@ -1146,7 +1139,6 @@ theorem FExpr.Denotes.unique {n k : Nat} {fe : FExpr} {e₁ e₂ : Expr ζ ℓ n
   induction h₁ with
   | bvar => cases h₂; exact congrArg Expr.var (Fin.ext (by simp; omega))
   | proj => cases hn
-  | projRecursive => cases hn
   | recr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hq _ _
       ihps ihas ihpreds ihsecs ihms ihmins ihis ihmaj =>
     cases hn with

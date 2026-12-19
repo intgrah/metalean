@@ -38,11 +38,11 @@ theorem FieldAccessible.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
         F.args.levels s (F.args.params.comp σ) is i) →
       E[Γ] ⊩ x : (F.args.subst σ).ind s is →
       E[Γ] ⊩ (F.subst σ).apply s is x : motiveResult ((F.motive s).subst σ) is x) with
-  | @neutral n Γ ι η s ls ps as _ _ _ _ _ hh _ hn m Δ σ F is hΔ hF w hs hη hl _ hz _ _ hi hx =>
+  | @neutral n Γ ι η s ls ps as _ _ _ _ _ hh _ hn _ m Δ σ F is hΔ hF w hs hη hl _ hz _ _ hi hx =>
     subst η ls
     have hf := hF.computable hE hΔ w (hs.reflects hE)
     exact hf.ofHeads hE w.target hi hz hx hh fun hy =>
-      hF.reflected hE hΔ w (hs.reflects hE) s is hi _ hy (fun _ => ⟨_, _, hn⟩)
+      hF.reflected hE hΔ w (hs.reflects hE) s is hi _ hy (fun _ => hn.whne)
   | @ctor n Γ ι b s c ps as x fs rs _ _ hh hq hj _ hr ho hc ih m Δ σ F is hΔ hF w hs hη hl hu hz hp ha hi hx =>
     cases b with
     | mk η ls qs bs =>

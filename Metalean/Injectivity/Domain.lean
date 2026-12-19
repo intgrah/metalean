@@ -19,10 +19,7 @@ inductive Layer.Spine (ζ : Sigs) (ℓ n : Nat) where
   | var (i : Fin n)
   | const {k : Nat} {kind : ConstKind} (η : Head ζ (.const kind k)) (ls : Fin k → Level ℓ)
   | app (f : Layer.Spine ζ ℓ n) (a : Expr ζ ℓ n)
-  | proj {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (f : Fin (ι.ctors s c).nfields) (a : Layer.Spine ζ ℓ n)
-  | projRecursive {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (j : Fin (ι.ctors s c).nrecFields) (a : Layer.Spine ζ ℓ n)
+  | proj (idx : Nat) (a : Layer.Spine ζ ℓ n)
   | quotLift (η : Head ζ .quot) (u v : Level ℓ) (α r β f h : Expr ζ ℓ n) (a : Layer.Spine ζ ℓ n)
   | recr {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n) (a : Expr ζ ℓ n)
@@ -43,6 +40,7 @@ inductive Layer (ζ : Sigs) (ℓ n : Nat) (X : Type) [OmegaCompletePartialOrder 
   | ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n) (gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n)
     (xs : Fin (ι.ctors s c).nfields → X) (ys : Fin (ι.ctors s c).nrecFields → X)
+  | record (major fields : X)
   | quot (η : Head ζ .quot) (u : Level ℓ) (α r : Expr ζ ℓ n)
   | quotMk (t : Expr ζ ℓ n) (x : X)
 
@@ -63,6 +61,7 @@ protected inductive LE : Layer ζ ℓ n X → Layer ζ ℓ n X → Prop where
   | ctor {ι} {b : IndArgs ζ ℓ n ι} {s c fs gs xs xs' ys ys'} :
     xs ≤ xs' → ys ≤ ys' →
     Layer.LE (.ctor b s c fs gs xs ys) (.ctor b s c fs gs xs' ys')
+  | record {x y xs ys} : x ≤ y → xs ≤ ys → Layer.LE (.record x xs) (.record y ys)
   | quot {η u α r} : Layer.LE (.quot η u α r) (.quot η u α r)
   | quotMk {t x y} : x ≤ y → Layer.LE (.quotMk t x) (.quotMk t y)
 
@@ -126,6 +125,7 @@ private lemma limit_cases (c : Chain (Layer ζ ℓ n X)) {P : Prop}
     (hi : ∀ {ι} (b : IndArgs ζ ℓ n ι) s is, LimitCase c P (uncurry (ind b s is)))
     (hc : ∀ {ι} (b : IndArgs ζ ℓ n ι) s d fs gs,
       LimitCase c P (uncurry (ctor b s d fs gs)))
+    (hr : LimitCase c P (uncurry record))
     (hq : ∀ t, LimitCase c P (quotMk t)) : P := by
   have stable (k : Nat) (x : Layer ζ ℓ n X) (e : ∀ i, c (k + i) = x) :=
     constant k x e (tail_lub c e (by simp))
@@ -141,6 +141,7 @@ private lemma limit_cases (c : Chain (Layer ζ ℓ n X)) {P : Prop}
   | lam A g => exact (hlam A).apply e
   | ind b s is f g => exact (hi b s is).apply (a := (f, g)) e
   | ctor b s d fs gs xs ys => exact (hc b s d fs gs).apply (a := (xs, ys)) e
+  | record x xs => exact hr.apply (a := (x, xs)) e
   | quotMk t x => exact (hq t).apply e
 
 lemma hasSup (c : Chain (Layer ζ ℓ n X)) : ∃ x, IsLUB (Set.range c) x := by
@@ -160,6 +161,7 @@ lemma ωScottContinuous_of_cases [OrderBot Y] (f : Layer ζ ℓ n X → Y) (hb :
       ωScottContinuous (uncurry fun g h => f (ind b s is g h)))
     (hc : ∀ {ι} (b : IndArgs ζ ℓ n ι) s d fs gs,
       ωScottContinuous (uncurry fun xs ys => f (ctor b s d fs gs xs ys)))
+    (hr : ωScottContinuous (uncurry fun x xs => f (record x xs)))
     (hq : ∀ t, ωScottContinuous fun x => f (quotMk t x)) : ωScottContinuous f := by
   have hm : Monotone f := by
     intro x y h
@@ -170,6 +172,7 @@ lemma ωScottContinuous_of_cases [OrderBot Y] (f : Layer ζ ℓ n X → Y) (hb :
     | lam h => exact (hlam _).monotone h
     | ind h k => exact (hi _ _ _).monotone (Prod.mk_le_mk.mpr ⟨h, k⟩)
     | ctor h k => exact (hc _ _ _ _ _).monotone (Prod.mk_le_mk.mpr ⟨h, k⟩)
+    | record h k => exact hr.monotone (Prod.mk_le_mk.mpr ⟨h, k⟩)
     | quotMk h => exact (hq _).monotone h
   refine ωScottContinuous.of_monotone_map_ωSup ⟨hm, fun c => ?_⟩
   have image {x k d} (e : ∀ i, c (k + i) = d i) (h : IsLUB (Set.range c) x)
@@ -182,6 +185,7 @@ lemma ωScottContinuous_of_cases [OrderBot Y] (f : Layer ζ ℓ n X → Y) (hb :
   · exact fun A k d e h => image e h ((hlam A).isLUB (c := d))
   · exact fun b s is k d e h => image e h ((hi b s is).isLUB (c := d))
   · exact fun b s j fs gs k d e h => image e h ((hc b s j fs gs).isLUB (c := d))
+  · exact fun k d e h => image e h (hr.isLUB (c := d))
   · exact fun t k d e h => image e h ((hq t).isLUB (c := d))
 
 private lemma ωScottContinuous_constructor {W : Type} [OmegaCompletePartialOrder W]
@@ -198,6 +202,11 @@ private lemma ωScottContinuous_constructor {W : Type} [OmegaCompletePartialOrde
 @[fun_prop] lemma ωScottContinuous_lam {f : Z → Expr ζ ℓ n → X →𝒄 X} (A)
     (hf : ωScottContinuous f) : ωScottContinuous fun z => lam A (f z) :=
   (ωScottContinuous_constructor (lam A)).comp hf
+
+@[fun_prop] lemma ωScottContinuous_record {x y : Z → X}
+    (hx : ωScottContinuous x) (hy : ωScottContinuous y) :
+    ωScottContinuous fun z => (record (x z) (y z) : Layer ζ ℓ n X) :=
+  (ωScottContinuous_constructor (uncurry record)).comp (Prod.ωScottContinuous.prodMk hx hy)
 
 @[fun_prop] lemma ωScottContinuous_quotMk (t : Expr ζ ℓ n) {f : Z → X} (hf : ωScottContinuous f) :
     ωScottContinuous fun z => quotMk t (f z) :=
@@ -232,6 +241,7 @@ def mapFun (p : X →𝒄 Y) (q : Y →𝒄 X) : Layer ζ ℓ n X → Layer ζ �
     .ind b s is (fun c i ts => .ofFun fun ys => p (f c i ts (q ∘ ys)))
       (fun c j ts => .ofFun fun ys => p (g c j ts (q ∘ ys)))
   | .ctor b s c fs gs xs ys => .ctor b s c fs gs (p ∘ xs) (p ∘ ys)
+  | .record x xs => .record (p x) (p xs)
   | .quot η u α r => .quot η u α r
   | .quotMk t x => .quotMk t (p x)
 

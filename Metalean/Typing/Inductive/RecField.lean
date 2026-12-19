@@ -128,6 +128,17 @@ variable {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {ctor : Ctor ζ ι s c}
   {a a₁ a₂ : IndArgs ζ ℓ n ι}
   {fds fds₁ fds₂ : Subst ζ ℓ (ι.ctors s c).nfields n}
 
+theorem InductiveWF.projection_recursive_level (h : InductiveWF E I) (hs : I.Projection E s c)
+    (j : Fin (ι.ctors s c).nrecFields) :
+    ((I.ctors s c).recursive j).level E I Level.param ≤ I.level := by
+  cases (h.ctors s c).levelOK j with
+  | inl hj =>
+    rcases hs.largeElim with hl | hl
+    · exact hl.recursive s c j
+    · have := hl (fun _ => 0)
+      simp [hj] at this
+  | inr hj => exact hj
+
 theorem CtorWF.ordinaryCtx (h : CtorWF E I ctor) (hB : InductiveWF E I) :
     E[I.params ++ ctor.ordinaryTele] ⊢ ok :=
   (h.ordinaryTeleAux _ le_rfl).appendCtxWF hB.params.ctxWF

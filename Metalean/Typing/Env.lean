@@ -168,6 +168,29 @@ theorem ctor_typed {a : IndArgs ζ ℓ n ι} :
       rw [← hη, ← hl]
       exact Inductive.paramType_conv (hE.entryWF _).block p hp
 
+theorem proj_typed {idx : Nat} :
+    EnvWF E →
+    E[Γ] ⊢ ok →
+    E[Γ] ⊢ .proj idx maj : t →
+    ∃ (ι : IndSig) (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+      (h : (E.get a.head).block.Projection E s c) (f : (ι.ctors s c).Field), f.index = idx ∧
+    (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) ∧
+    (∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
+      a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}) ∧
+    E[Γ] ⊢ maj : a.ind s h.indices ∧
+    E[Γ] ⊢ t ≡ h.projectionType E a f maj typ := by
+  intro hE hΓ h
+  cases h.generation with
+  | @proj _ _ ι a₁ a₂ s c f _ _ _ _ _ hc hidx ht hη hl hp ha hm hres _ =>
+    refine ⟨ι, a₂, s, c, ⟨hc.toProjectible, hη ▸ hc.largeElim⟩, f, hidx, ?_,
+      Defeq.inputs_right hE hΓ hη hl hp ha,
+      .defeqDF (.indDF hη hl hp ha hc.no_indices.elim) hm.right, ht.trans (.ofDefEq hres)⟩
+    cases a₁
+    cases a₂
+    intro p
+    rw [← hη, ← hl]
+    exact Inductive.paramType_conv (hE.entryWF _).block p hp
+
 theorem recr_typed {F : Eliminator ζ ℓ n ι} :
     EnvWF E →
     E[Γ] ⊢ ok →

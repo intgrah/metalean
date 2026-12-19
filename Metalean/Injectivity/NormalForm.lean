@@ -36,7 +36,7 @@ judgement Image (E : Env ζ) {ℓ : Nat} :
   ──────────────────── lam {n} {Γ : Ctx ζ ℓ 0 n} {a A B u} {x : Form E ℓ n .normal} {y}
   Image E Γ a (.lam x y)
 
-  ValueImage E Γ a (unpack (value E Γ a)) x
+  ValueImage E Γ a (unpack (unpack (value E Γ a)).major) x
   ──────────────────── rigid {n} {Γ : Ctx ζ ℓ 0 n} {a x}
   Image E Γ a x
 
@@ -78,6 +78,7 @@ judgement ValueImage (E : Env ζ) {ℓ : Nat} :
   ──────────────────── quotMk {n} {Γ : Ctx ζ ℓ 0 n} {a A η u α r t d x y z}
   ValueImage E Γ a (.quotMk t d) (.quotMk η u x y z)
 
+  ∀ u, E[Γ] ⊢ a : .sort u → unpack (value E Γ a) = .ne z
   SpineImage E Γ z x
   ──────────────────── ne {n} {Γ : Ctx ζ ℓ 0 n} {a z x}
   ValueImage E Γ a (.ne z) (.ne x)
@@ -101,17 +102,9 @@ judgement SpineImage (E : Env ζ) {ℓ : Nat} :
   ──────────────────── app {n} {Γ : Ctx ζ ℓ 0 n} {f a x y}
   SpineImage E Γ (.app f a) (.app x y)
 
-  IndArgsImage E Γ b ps as
   SpineImage E Γ a x
-  ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι}
-    {s c f a ps as x} {h : (E.get b.head).block.IsStructure E s c}
-  SpineImage E Γ (.proj b s c f a) (.proj b.head h b.levels ps as f x)
-
-  IndArgsImage E Γ b ps as
-  SpineImage E Γ a x
-  ──────────────────── projRecursive {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι}
-    {s c j a ps as x} {h : (E.get b.head).block.IsStructure E s c}
-  SpineImage E Γ (.projRecursive b s c j a) (.projRecursive b.head h b.levels ps as j x)
+  ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {idx a x}
+  SpineImage E Γ (.proj idx a) (.proj idx x)
 
   IndArgsImage E Γ F.args ps as
   ∀ i, let Δ := Γ ++ (E.get F.args.head).block.inputTele F.args.levels (fun p => (ps p).denote Γ) i
@@ -197,23 +190,23 @@ variable {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 private theorem ValueImage.notProof (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (ha : E[Γ] ⊢ a : A) (hA : E[Γ] ⊢ A : .prop)
-    (h : ValueImage E Γ a (unpack (value E Γ a)) x) : False := by
+    (h : ValueImage E Γ a (unpack (unpack (value E Γ a)).major) x) : False := by
   have he : value E Γ a = ⊥ := (sound hE ha).empty (sound hE hA) (admissible hΓ)
-  rw [he, unpack_bot] at h
+  simp [he, Layer.major] at h
   cases h
 
 private theorem ValueImage.notLam {B : Expr ζ ℓ (n + 1)}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : .forallE A B)
-    (h : ValueImage E Γ a (unpack (value E Γ a)) x) : False := by
+    (h : ValueImage E Γ a (unpack (unpack (value E Γ a)).major) x) : False := by
   have he := (sound hE ha).fixed (admissible hΓ)
   rw [eval_pi, project_pi] at he
   unfold value at h
   rw [← he] at h
   unfold lam at h
   split at h
-  · rw [unpack_bot] at h
+  · simp [Layer.major] at h
     cases h
-  · rw [unpack_pack] at h
+  · simp [Layer.major] at h
     cases h
 
 theorem Image.unique (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
@@ -268,8 +261,8 @@ theorem Image.unique (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       rw [← typeValue_eq hE hΓ (Defeq.uniqTy hE hΓ ha hb), hA] at hB
       cases hB
       rw [ihα hΓ hα, ihr hΓ hr, iht hΓ ht])
-    (fun _ ih hΓ _ h₂ => by
-      have .ne h := h₂
+    (fun _ _ ih hΓ _ h₂ => by
+      have .ne _ h := h₂
       rw [ih hΓ h])
     (fun _ _ ih hΓ _ h₂ => by
       have .propNe _ h := h₂
@@ -279,13 +272,8 @@ theorem Image.unique (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (fun _ _ ihf iha hΓ _ h₂ => by
       have .app hf ha := h₂
       rw [ihf hΓ hf, iha hΓ ha])
-    (fun _ _ ihb iha hΓ _ h₂ => by
-      have .proj hb ha := h₂
-      obtain ⟨rfl, rfl⟩ := ihb hΓ hb
-      rw [iha hΓ ha])
-    (fun _ _ ihb iha hΓ _ h₂ => by
-      have .projRecursive hb ha := h₂
-      obtain ⟨rfl, rfl⟩ := ihb hΓ hb
+    (fun _ iha hΓ _ h₂ => by
+      have .proj ha := h₂
       rw [iha hΓ ha])
     (fun hb _ _ _ _ _ _ _ ihb ihp ihs ihm ihc ihq ihi iha hΓ _ h₂ => by
       have .intro _ hΔ hA _ := hb
@@ -318,11 +306,12 @@ theorem Image.unique (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     h₁ hΓ h₂
 
 private theorem Image.ne_value (h : Image E Γ a (.ne z)) (hp : ¬E[Γ] ⊢ a : .prop) :
-    ∃ s, value E Γ a = pack (.ne s) := by
+    ∃ s, (unpack (value E Γ a)).major = pack (.ne s) ∧
+      ∀ u, E[Γ] ⊢ a : .sort u → unpack (value E Γ a) = .ne s := by
   have .rigid hv := h
-  generalize e : unpack (value E Γ a) = v at hv
+  generalize e : unpack (unpack (value E Γ a)).major = v at hv
   cases hv with
-  | ne => exact ⟨_, by simpa using congrArg pack e⟩
+  | ne h => exact ⟨_, by simpa using congrArg pack e, h⟩
   | propNe ha => exact (hp ha).elim
 
 private noncomputable def denoteIndArgs {ι : IndSig} (Γ : Ctx ζ ℓ 0 n)
@@ -341,31 +330,45 @@ private theorem imageOfNeutral (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   have hv : value E Γ a =
       project E Γ (name E Γ (x.denote Γ) a) (value E Γ (x.denote Γ), pack (.ne s)) := h.eq
   apply Image.rigid
-  rw [← value_eq hE hΓ he]
   rcases hx with hx | ⟨v, rfl⟩
-  · suffices value E Γ a = pack (.ne s) by
-      rw [this, unpack_pack]
-      exact .ne hs
+  · suffices (unpack (value E Γ a)).major = pack (.ne s) by
+      rw [← value_eq hE hΓ he, this, unpack_pack]
+      refine .ne ?_ hs
+      intro v hb
+      have e := Defeq.uniqTy hE hΓ h.typed (he.symm.retype hE hΓ hb).right
+      have hsort := (h.conv hE hΓ e).sort
+      rw [value, hsort] at this
+      split at this
+      · rw [← value_eq hE hΓ he, value, hsort, ite_eq_left ‹_›]
+      · have eq := congrArg unpack this
+        simp [Layer.major] at eq
     cases hx with
     | ne =>
-      have ⟨_, hA⟩ := hi.ne_value fun hp => hu ((Defeq.uniqTy hE hΓ ht hp).sort_inj hE hΓ)
-      rw [hv, hA, project_ne]
-    | quot => rw [hv, Form.denote, value, eval_eq, evaluate, project_unfold, next, unpack_pack, reflect]
+      have ⟨_, _, hA⟩ := hi.ne_value fun hp => hu ((Defeq.uniqTy hE hΓ ht hp).sort_inj hE hΓ)
+      rw [hv, project_unfold, next, hA u ht, reflect, unpack_pack]
+      rfl
+    | quot =>
+      rw [hv, Form.denote, value, eval_eq, evaluate, project_unfold, next, unpack_pack, reflect,
+        unpack_pack]
+      rfl
     | @ind ι η s ls ps as is hn =>
       let d := denoteIndArgs Γ η ls ps as
-      have e := (Defeq.ind_result (a₂ := d) ht).sort_inj hE hΓ
+      have e : u = (E.get η).block.level{ls} := (Defeq.ind_result (a₂ := d) ht).sort_inj hE hΓ
       rw [hv, Form.denote, value, eval_eq, evaluate, inductiveCode, project_unfold, next, unpack_pack, reflect]
-      change u = (E.get η).block.level{ls} at e
-      simp [indArgsName, ← e, hu, hn]
+      simp [indArgsName, ← e, hu]
+      split
+      · next hp => simp [withFields, hn, Layer.major, hp.choose_spec]
+      · simp [Layer.major]
   · simp only [Form.denote] at h
-    unfold value
-    rw [h.sort]
+    rw [← value_eq hE hΓ he, value, h.sort]
     by_cases hv : v = .zero
     · subst v
-      simp
+      simp [Layer.major]
       exact .propNe (he.retype hE hΓ h.typed).right hs
-    simp [hv]
-    exact .ne hs
+    simp [hv, Layer.major]
+    exact .ne (fun _ _ => by
+      rw [← value_eq hE hΓ he, value, h.sort]
+      simp [hv]) hs
 
 private theorem lam_body {B e : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
     (hd : E[Γ] ⊢ A typ) (hb : E[Γ.snoc A] ⊢ e : B)
@@ -441,7 +444,8 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
   | sort =>
     intro b A he
     apply Image.rigid
-    rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate, unpack_pack]
+    rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate]
+    simp [Layer.major]
     exact .sort
   | forallE _ _ id ic =>
     intro b A he
@@ -449,8 +453,8 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     have e := eq_typeName ⟨_, h₁⟩
     have ec := eq_typeName ⟨_, Defeq.snocConvTy e h₂⟩
     apply Image.rigid
-    rw [← value_eq hE hΓ he, Form.denote, value, eval_pi, pi, unpack_pack]
-    simp only [Expr.subst_id, Subst.lift_id]
+    rw [← value_eq hE hΓ he, Form.denote, value, eval_pi, pi]
+    simp [Layer.major]
     exact .pi ⟨_, h₁⟩ (id hΓ (e.sortEq hE hΓ h₁))
       (ic (hΓ.snoc ⟨_, h₁⟩) ((e.symm.snocConvTy ec).sortEq hE (hΓ.snoc ⟨_, h₁⟩) h₂))
   | lam _ _ hu ht ha id ib =>
@@ -465,8 +469,8 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     let d := denoteIndArgs Γ η ls ps as
     have ⟨hp, ha, hi⟩ := Defeq.ind_typed (a := d) hE hΓ he.left
     apply Image.rigid
-    rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate, inductiveCode, unpack_pack]
-    simp only [IndArgs.subst_id, Subst.comp_id]
+    rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate, inductiveCode]
+    simp [Layer.major]
     exact .ind (.ofQuoted hE hΓ ip ia hp ha) (fun i => ii i hΓ (eq_name (hi i)))
   | @ctor _ Γ ι η s c ls ps as fs rs hz _ _ _ _ ip ia ifs ir =>
     intro b A he
@@ -482,15 +486,15 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     intro b A he
     have ⟨hα, hr⟩ := he.left.quot_formation_inv
     apply Image.rigid
-    rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate, unpack_pack]
-    simp only [Expr.subst_id]
+    rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate]
+    simp [Layer.major]
     exact .quot (iα hΓ (eq_name hα)) (ir hΓ (eq_name hr))
   | quotMk _ _ _ iα ir ia =>
     intro b A he
     have ⟨hα, hr, ha⟩ := he.left.quotMk_typed
     apply Image.rigid
-    rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate, unpack_pack]
-    simp only [Expr.subst_id]
+    rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate]
+    simp [Layer.major]
     refine .quotMk (he.left.quotMk_inv.conv he.right) ?_ (iα hΓ (eq_name hα))
       (ir hΓ (eq_name hr)) (ia hΓ (eq_name ha))
     rw [value, eval_eq, evaluate, unpack_pack]
@@ -510,23 +514,18 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     have ⟨_, _, hf, ht, he⟩ := ha.app_inv
     have ⟨_, hs, hv⟩ := iff hΓ hf
     exact ⟨_, .app hs (ia hΓ (eq_name ht)), (hv.app hE (admissible hΓ) ht).conv hE hΓ he.symm⟩
-  | @proj _ Γ ι η s c h ls ps as f a _ _ _ hz ip ix ia =>
+  | proj _ hu ht hm ia =>
     intro A ha
-    rw [Form.denote, h.projTerm_eq_recr] at ha
-    have ⟨hp, hx, _, _, _, _, _, _, _, ht⟩ := ha.recr_typed hE hΓ
-    have ⟨_, hs, hv⟩ := ia hΓ ht
-    have hv := (hv.projections hE (admissible hΓ) h hz).1 f
-    rw [← h.projTerm_eq_recr] at ha
-    exact ⟨_, .proj (.ofQuoted hE hΓ ip ix hp hx) hs,
-      hv.conv hE hΓ (Defeq.uniqTy hE hΓ hv.typed ha)⟩
-  | @projRecursive _ Γ ι η s c h ls ps as j a _ _ _ hz ip ix ia =>
-    intro A ha
-    rw [Form.denote, Inductive.IsStructure.projRecursive] at ha
-    have ⟨hp, hx, _, _, _, _, _, _, _, ht⟩ := ha.recr_typed hE hΓ
-    have ⟨_, hs, hv⟩ := ia hΓ ht
-    have hv := (hv.projections hE (admissible hΓ) h hz).2 j
-    exact ⟨_, .projRecursive (.ofQuoted hE hΓ ip ix hp hx) hs,
-      hv.conv hE hΓ (Defeq.uniqTy hE hΓ hv.typed ha)⟩
+    rw [Form.denote] at ha
+    have ⟨ι, b, s, c, h, f, hf, _, _, hd, _⟩ := ha.proj_typed hE hΓ
+    have he := (Defeq.uniqTy hE hΓ hm hd).sortEq hE hΓ ht
+    have hz := (Defeq.ind_result (a₂ := b) he.right).sort_inj hE hΓ
+    have ⟨_, hs, hv⟩ := ia hΓ hd
+    have ⟨ho, hr⟩ := hv.projections hE (admissible hΓ) h (hz ▸ hu)
+    cases hf
+    cases f with
+    | inl i => exact ⟨_, .proj hs, (ho i).conv hE hΓ (Defeq.uniqTy hE hΓ (ho i).typed ha)⟩
+    | inr j => exact ⟨_, .proj hs, (hr j).conv hE hΓ (Defeq.uniqTy hE hΓ (hr j).typed ha)⟩
   | @recr n Γ ι η s ls ps as vs preds sections u ms cs qs is a
       _ _ _ _ _ _ _ _ _ _ _ hs ip ix iP ih im ic iq ii ia =>
     intro A ha
@@ -547,11 +546,11 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     have hw i : E[Δ i] ⊢ ok :=
       .snoc (((hE.entryWF η).block.inputTele i hp).appendCtxWF hΓ) ⟨_, hx i⟩
     have hd (hz : (E.get η).block.level{ls} ≠ .zero) :
-        ∃ z, value E Γ (a.denote Γ) = pack (.ne z) := by
+        ∃ z, (unpack (value E Γ (a.denote Γ))).major = pack (.ne z) := by
       cases hs with
       | proof h => exact (hz h).elim
       | neutral =>
-        apply (ia hΓ ht).ne_value
+        refine Exists.imp (fun _ h => h.1) ((ia hΓ ht).ne_value ?_)
         intro he
         have eq := congrArg unpack (typeValue_eq hE hΓ (Defeq.uniqTy hE hΓ ht he))
         simp [Expr.prop, value, IndArgs.ind, eval_eq E Γ (.ind ..), eval_eq E Γ (.sort ..),

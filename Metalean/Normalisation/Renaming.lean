@@ -63,21 +63,17 @@ private theorem mapStep {h : E[Γ] ⊢ a ↝ b} (ih : (ren% Step.below E) h)
   | app _ _ ih => exact .app (ih hσ hρ hv)
   | quotLift _ _ ih => exact .quotLift (ih hσ hρ hv)
   | quotIota => exact .quotIota
+  | proj _ _ ih => exact .proj (ih hσ hρ hv)
+  | @projCtor _ _ _ _ _ _ f _ _ _ _ _ _ hf => cases f <;> exact .projCtor hf
   | recr hz _ _ ih => exact .recr hz (ih hσ hρ hv)
   | iota hz =>
     rw [Eliminator.iotaRhs_subst]
     exact .iota hz
-  | eta hs hz _ hn hj _ ih =>
+  | eta hs hz _ _ ih =>
     rw [Eliminator.iotaRhs_subst]
-    unfold Subst.comp
-    simp only [Inductive.IsStructure.projTerm_subst, Inductive.IsStructure.projRecursive_subst]
     exact .eta hs hz (ih hσ hρ hv)
-      (fun f he => hn f (Expr.subst_injective hρ hv (by simpa using! he)))
-      (fun j he => hj j (Expr.subst_injective hρ hv (by simpa using! he)))
   | proofStruct hs hz =>
     rw [Eliminator.iotaRhs_subst]
-    unfold Subst.comp
-    simp only [Inductive.IsStructure.projTerm_subst, Inductive.IsStructure.projRecursive_subst]
     exact .proofStruct hs hz
   | @transport _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ c fs _ js is' hz hc _ _ he _ ih₁ _ ih₂ =>
     subst js
@@ -109,11 +105,8 @@ private theorem mapWHNE {h : E[Γ] ⊢ a whne} (ih : (ren% WHNE.below E) h)
   | const hn => exact .const hn
   | app _ _ ih => exact .app (ih hσ hρ hv)
   | quotLift _ _ ih => exact .quotLift (ih hσ hρ hv)
-  | recr hz _ hn _ ih =>
-    exact .recr hz (ih hσ hρ hv) fun c hs =>
-      (hn c hs).elim
-        (fun ⟨f, he⟩ => .inl ⟨f, by simpa using! congrArg (Expr.subst σ) he⟩)
-        (fun ⟨j, he⟩ => .inr ⟨j, by simpa using! congrArg (Expr.subst σ) he⟩)
+  | proj _ _ ih => exact .proj (ih hσ hρ hv)
+  | recr hz _ hn _ ih => exact .recr hz (ih hσ hρ hv) hn
   | empty hz he => exact .empty hz he
   | @mismatch _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ c fs js is' js' hz hc _ _ he hn _ ih₁ _ ih₂ =>
     subst js
@@ -169,32 +162,10 @@ private theorem mapNeutral {h : E[Γ] ⊢ a ⇓ₙₑ z : A} (ih : (ren% Neutral
         rw [Quot.compatType_subst] at h
         exact h)
       (iha hσ hρ hv) (hty ht)
-  | @proj _ _ ι η s c ls _ ps _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs
-      hz _ _ _ ht hd he _ ihp _ ihas _ iha =>
+  | proj h hf _ _ hd _ iha _ iht =>
     have hd := hd.subst_renames hσ
-    rw [Inductive.IsStructure.projType_subst] at hd ⊢
-    have ht := hty ht
-    have hi : (fun i => (hs.indices i : Expr ζ ℓ n).subst σ) = hs.indices :=
-      funext hs.no_indices.elim
-    rw [Expr.subst, hi] at ht
-    exact .proj hs hz (fun p => by simpa using ihp p hσ hρ hv)
-      (fun i => by
-        simpa using ihas i (hσ.liftN ((E.get η).block.inputTele ls ps i))
-          (liftN_injective hρ _) (hvl _))
-      (iha hσ hρ hv) ht hd (by simpa using! congrArg (Expr.subst σ) he)
-  | @projRecursive _ _ ι η s c ls _ ps _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs
-      hz _ _ _ ht hd he _ ihp _ ihas _ iha =>
-    have hd := hd.subst_renames hσ
-    rw [Inductive.IsStructure.projRecursiveType_subst] at hd ⊢
-    have ht := hty ht
-    have hi : (fun i => (hs.indices i : Expr ζ ℓ n).subst σ) = hs.indices :=
-      funext hs.no_indices.elim
-    rw [Expr.subst, hi] at ht
-    exact .projRecursive hs hz (fun p => by simpa using ihp p hσ hρ hv)
-      (fun i => by
-        simpa using ihas i (hσ.liftN ((E.get η).block.inputTele ls ps i))
-          (liftN_injective hρ _) (hvl _))
-      (iha hσ hρ hv) ht hd (by simpa using! congrArg (Expr.subst σ) he)
+    rw [Projectible.projectionType_subst] at hd ⊢
+    exact .proj h hf (iha hσ hρ hv) (iht hσ hρ hv) hd
   | @recr _ _ ι η s ls u ps as vs preds sections ms cs qs is a _ _ _ _ _ _ _ _ _
       _ hl hu hs _ _ _ _ _ _ _ _ _ ht _ ihw _ ihp _ ihas _ ihP _ ihsec _ ihm _ ihc _ ihq _ ihi _ iha =>
     have ht := ht.subst_renames hσ

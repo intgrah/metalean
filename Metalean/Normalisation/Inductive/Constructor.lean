@@ -85,4 +85,62 @@ theorem Valid.ctor (hE : EnvWF E) (hb : ValidBlock E ℓ (E.get a.head).block)
     (fun f => by simpa [IndArgs.subst, Subst.comp] using (hf f).subst w)
     (fun r => by simpa [Subst.comp] using! (hr r).subst w)
 
+theorem Computable.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
+    (h : (E.get a.head).block.Projection E s c) (f : (ι.ctors s c).Field)
+    (hm : E[Γ] ⊩ maj : a.ind s h.indices)
+    (ht : E[Γ] ⊩ h.projectionType E a f maj : .sort u) :
+    E[Γ] ⊩ .proj f.index maj : h.projectionType E a f maj := by
+  have hp p := (ha.params p).typed
+  have hi i := (ha.input hE hΓ hb i).typed
+  have hproj {x y} (he : E[Γ] ⊢ x ≡ y : a.ind s h.indices) :=
+    h.projection_congr (a₂ := a) hE (.id hΓ) f rfl rfl hp hi he
+  by_cases hz : (E.get a.head).block.level{a.levels} = .zero
+  · have hB := (hE.entryWF a.head).block
+    have hl {v : Level ι.nlevels} (hv : v ≤ (E.get a.head).block.level) :
+        v{a.levels} = .zero := Level.ext fun ν => by
+      apply Nat.eq_zero_of_le_zero
+      rw [← Level.eval_zero ν, ← hz, Level.eval_inst, Level.eval_inst]
+      exact hv _
+    apply Computable.of_proof hE hΓ _ (hproj hm.typed).left
+    cases f with
+    | inl f =>
+      have he := h.projection_spec hE (.id hΓ) rfl rfl hp hi f hm.typed
+      rw [(Defeq.uniqTy hE hΓ ht.typed he.left).sort_inj hE hΓ,
+        hl (hB.projection_field_level h f)] at ht
+      exact ht
+    | inr j =>
+      have he := h.recursive_projection_spec hE (.id hΓ) rfl rfl hp hi j hm.typed
+      rw [(Defeq.uniqTy hE hΓ ht.typed he.left).sort_inj hE hΓ,
+        hl (hB.projection_recursive_level h j)] at ht
+      exact ht
+  have ⟨_, _, hn, hs⟩ := ha.reify hE hΓ hb
+  have hd := hm.typed
+  rw [Computable.ind_eq hE hΓ hb ha h.no_indices.elim hz hn hs] at hm
+  have ⟨b, hh⟩ := hm.rel.head
+  have he := (hh.here hE hΓ hd).defeq
+  have ⟨hf, hr⟩ := (hm.rel.heads hh).projections hE hΓ hb hz ha.params hn hs
+    (fun hf j => hb.recursive hE hΓ ha hf j) h he.right hh.reduct.2
+  apply Computable.expandHeads hE hΓ (Expr.proj f.index) hh hd
+  · intro x y hs hxy hyb
+    exact ⟨.proj hs, (hproj hxy).retype hE hΓ (hproj (he.trans (hxy.trans hyb).symm)).right⟩
+  have he' := (hproj he).right
+  cases f with
+  | inl f => exact (hf f).conv hE hΓ ht he'
+  | inr j => exact (hr j).conv hE hΓ ht he'
+
+theorem Valid.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
+    (hE : EnvWF E) (hb : ValidBlock E ℓ (E.get a.head).block)
+    (hp : ∀ p, E[Γ] ⊨ a.params p : (E.get a.head).block.paramType a.levels a.params p)
+    (ha : ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊨ a.inputs i :
+      .sort ((E.get a.head).block.inputLevels i){a.levels})
+    (h : (E.get a.head).block.Projection E s c) (f : (ι.ctors s c).Field)
+    (hm : E[Γ] ⊨ maj : a.ind s h.indices)
+    (ht : E[Γ] ⊨ h.projectionType E a f maj : .sort u) :
+    E[Γ] ⊨ .proj f.index maj : h.projectionType E a f maj := by
+  refine ⟨fun w => ?_⟩
+  simpa using Computable.projection hE w.target hb (.of_valid w hp ha) h f
+    (by simpa using hm.subst w) (by simpa using ht.subst w)
+
 end Metalean.Normalisation

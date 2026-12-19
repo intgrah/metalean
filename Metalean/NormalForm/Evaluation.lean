@@ -60,6 +60,15 @@ judgement Step (E : Env ζ) {ℓ : Nat} :
   ──────────────────── quotIota {n} {Γ : Ctx ζ ℓ 0 n} {η u u' v α α' r r' β f h a}
   E[Γ] ⊢ .quotLift η u v α r β f h (.quotMk η u' α' r' a) ↝ .app f a
 
+  E[Γ] ⊢ a ↝ a'
+  ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {idx a a'}
+  E[Γ] ⊢ .proj idx a ↝ .proj idx a'
+
+  f.index = idx
+  ──────────────────── projCtor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
+    {s c} {f : (ι.ctors s c).Field} {idx ls ps as fs rs}
+  E[Γ] ⊢ .proj idx (.ctor η s c ls ps as fs rs) ↝ Sum.elim fs rs f
+
   (E.get η).block.level{ls} ≠ .zero
   E[Γ] ⊢ a ↝ a'
   ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
@@ -75,20 +84,18 @@ judgement Step (E : Env ζ) {ℓ : Nat} :
 
   (E.get η).block.level{ls} ≠ .zero
   E[Γ] ⊢ a whne
-  ∀ f, Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ≠ h.projTerm ⟨η, ls, ps, as⟩ f a
-  ∀ j, Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ≠ h.projRecursive ⟨η, ls, ps, as⟩ j a
   ──────────────────── eta {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
     {s ls u ps as vs preds sections ms cs qs is a c} (h : (E.get η).block.IsStructure E s c)
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ↝
     (⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩ : Eliminator ζ ℓ n ι).iotaRhs E s c
-      (fun f => h.projTerm ⟨η, ls, ps, as⟩ f a) (fun j => h.projRecursive ⟨η, ls, ps, as⟩ j a)
+      (fun f => .proj f.val a) (fun j => .proj ((ι.ctors s c).nfields + j.val) a)
 
   (E.get η).block.level{ls} = .zero
   ──────────────────── proofStruct {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
     {s ls u ps as vs preds sections ms cs qs is a c} (h : (E.get η).block.IsStructure E s c)
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ↝
     (⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩ : Eliminator ζ ℓ n ι).iotaRhs E s c
-      (fun f => h.projTerm ⟨η, ls, ps, as⟩ f a) (fun j => h.projRecursive ⟨η, ls, ps, as⟩ j a)
+      (fun f => .proj f.val a) (fun j => .proj ((ι.ctors s c).nfields + j.val) a)
 
   (E.get η).block.level{ls} = .zero
   SingletonCase E η c
@@ -146,11 +153,13 @@ judgement WHNE (E : Env ζ) {ℓ : Nat} :
   ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η u v α r β f h a}
   E[Γ] ⊢ .quotLift η u v α r β f h a whne
 
+  E[Γ] ⊢ a whne
+  ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {idx a}
+  E[Γ] ⊢ .proj idx a whne
+
   (E.get η).block.level{ls} ≠ .zero
   E[Γ] ⊢ a whne
-  ∀ c (h : (E.get η).block.IsStructure E s c),
-    (∃ f, Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a = h.projTerm ⟨η, ls, ps, as⟩ f a) ∨
-    (∃ j, Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a = h.projRecursive ⟨η, ls, ps, as⟩ j a)
+  ∀ c, ¬(E.get η).block.IsStructure E s c
   ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
     {s ls u ps as vs preds sections ms cs qs is a}
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a whne
@@ -232,31 +241,13 @@ judgement Neutral (E : Env ζ) {ℓ : Nat} :
     {u v α r β f h a α' r' β' f' h' a' A}
   E[Γ] ⊢ .quotLift η u v α r β f h a ⇓ₙₑ .quotLift η u v α' r' β' f' h' a' : β
 
-  (E.get η).block.level{ls} ≠ .zero
-  ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
-  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
-    .sort ((E.get η).block.inputLevels i){ls}
+  f.index = idx
   E[Γ] ⊢ a ⇓ₙₑ a' : A
-  E[Γ] ⊢ A ≡ .ind η s ls ps as h.indices typ
-  E[Γ] ⊢ h.projType ⟨η, ls, ps, as⟩ f a typ
-  Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a = h.projTerm ⟨η, ls, ps, as⟩ f a
+  E[Γ] ⊢ A ↠ .ind η s ls ps as is : .sort u
+  E[Γ] ⊢ h.projectionType E ⟨η, ls, ps, as⟩ f a typ
   ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s c ls u ps as vs preds sections ms cs qs is f a ps' as' a' A} (h : (E.get η).block.IsStructure E s c)
-  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ⇓ₙₑ
-    .proj η h ls ps' as' f a' : h.projType ⟨η, ls, ps, as⟩ f a
-
-  (E.get η).block.level{ls} ≠ .zero
-  ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
-  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
-    .sort ((E.get η).block.inputLevels i){ls}
-  E[Γ] ⊢ a ⇓ₙₑ a' : A
-  E[Γ] ⊢ A ≡ .ind η s ls ps as h.indices typ
-  E[Γ] ⊢ h.projRecursiveType ⟨η, ls, ps, as⟩ j a typ
-  Expr.recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a = h.projRecursive ⟨η, ls, ps, as⟩ j a
-  ──────────────────── projRecursive {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s c ls u ps as vs preds sections ms cs qs is j a ps' as' a' A} (h : (E.get η).block.IsStructure E s c)
-  E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ⇓ₙₑ
-    .projRecursive η h ls ps' as' j a' : h.projRecursiveType ⟨η, ls, ps, as⟩ j a
+    {s c} {f : (ι.ctors s c).Field} {idx ls ps as is a a' A u} (h : (E.get η).block.Projection E s c)
+  E[Γ] ⊢ .proj idx a ⇓ₙₑ .proj idx a' : h.projectionType E ⟨η, ls, ps, as⟩ f a
 
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a whne
   (E.get η).block.LargeElim E
@@ -342,8 +333,9 @@ judgement Canonical (E : Env ζ) {ℓ : Nat} :
   ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p
   ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
     .sort ((E.get η).block.inputLevels i){ls}
-  ∀ f, E[Γ] ⊢ h.projTerm ⟨η, ls, ps, as⟩ f a ⇓ fs' f : h.projType ⟨η, ls, ps, as⟩ f a
-  ∀ j, E[Γ] ⊢ h.projRecursive ⟨η, ls, ps, as⟩ j a ⇓ rs' j : h.projRecursiveType ⟨η, ls, ps, as⟩ j a
+  ∀ f : Fin (ι.ctors s c).nfields, E[Γ] ⊢ .proj f.val a ⇓ fs' f : h.projType E ⟨η, ls, ps, as⟩ f a
+  ∀ j : Fin (ι.ctors s c).nrecFields, E[Γ] ⊢ .proj ((ι.ctors s c).nfields + j.val) a ⇓ rs' j :
+    h.projRecursiveType E ⟨η, ls, ps, as⟩ j a
   ──────────────────── eta {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
     {s c ls ps as is a ps' as' fs' rs'} (h : (E.get η).block.IsStructure E s c)
   E[Γ] ⊢ a ⇓ᵥ .ctor η s c ls ps' as' fs' rs' : .ind η s ls ps as is

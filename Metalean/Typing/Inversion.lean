@@ -73,6 +73,20 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
     {recFieldLevels : Fin (ι.ctors s c).nrecFields → Level ℓ}
   E[Γ] ⊢ᵍ a₂.ctor s c fds₂ recFds₂ : t
 
+  CtorSig.Field.index f = idx
+  E[Γ] ⊢ t ≡ h.projectionType E a₁ f maj₁ typ
+  a₁.head = a₂.head
+  a₁.levels = a₂.levels
+  ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p : (E.get a₁.head).block.paramType a₁.levels a₁.params p
+  ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢ a₁.inputs i ≡ a₂.inputs i :
+    .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
+  E[Γ] ⊢ maj₁ ≡ maj₂ : a₁.ind s h.indices
+  E[Γ] ⊢ h.projectionType E a₁ f maj₁ ≡ h.projectionType E a₂ f maj₂ : .sort u
+  E[Γ] ⊢ᵍ maj₂ : a₁.ind s h.indices
+  ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {a₁ a₂ : IndArgs ζ ℓ n ι} {s c f idx maj₁ maj₂ t u} (h : (E.get a₁.head).block.Projection E s c)
+  E[Γ] ⊢ᵍ .proj idx maj₂ : t
+
   E[Γ] ⊢ t ≡ Inductive.motiveResult (F₁.motive s) is₁ maj₁ typ
   F₁.args.head = F₂.args.head
   F₁.args.levels = F₂.args.levels
@@ -192,6 +206,12 @@ private theorem generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
         (fun f => (hf f).left) (fun f => (hr f).left)
         (fun f => (htf f).left) (fun f => (htr f).left) hres.left,
       .ctor ht hη hl hp ha hf hr htf htr hres⟩
+  | projDF h hη hl hp ha hm hres _ _ ihm _ =>
+    have ⟨hg₁, hg₂⟩ := ihm (IsType.typeEq hm.regular)
+    exact fun ht =>
+      ⟨.proj h rfl ht rfl rfl (fun p => (hp p).left) (fun i => (ha i).left) hm.left hres.left hg₁,
+        .proj h rfl ht hη hl hp ha hm hres hg₂⟩
+  | projCtor _ _ _ _ _ _ _ _ _ _ _ _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₁ ht).1, (ih₂ ht).1⟩
   | recrDF hη hl hp ha hv hP hh hu hr hm hc hq hi hj hres => exact fun ht =>
     ⟨.recr ht rfl rfl (fun p => (hp p).left) (fun i => (ha i).left) rfl
         (fun i => (hP i).left) (fun i => (hh i).left) rfl hr

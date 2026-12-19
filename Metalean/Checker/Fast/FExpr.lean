@@ -784,25 +784,9 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
     {α r β f a : FExpr} {α' r' β' f' a' : Expr ζ ℓ n}
   Denotes E k (.quotInd pos l α r β f a) (.quotInd η ⟦l'⟧ α' r' β' f' a')
 
-  ζ.lookup pos = some ⟨.inductive ι, a.head⟩
-  s'.val = s
-  f'.val = idx
   Denotes E k e e'
-  ──────────────────── proj {n k pos s idx : Nat} {ι : IndSig}
-    {s' : Fin ι.nsorts} {c' : Fin (ι.nctors s')} {f' : Fin (ι.ctors s' c').nfields}
-    {a : IndArgs ζ ℓ n ι} {e : FExpr} {e' : Expr ζ ℓ n}
-    (hstruct : (E.get a.head).block.IsStructure E s' c')
-  Denotes E k (.proj pos s idx e) (hstruct.projTerm a f' e')
-
-  ζ.lookup pos = some ⟨.inductive ι, a.head⟩
-  s'.val = s
-  (ι.ctors s' c').nfields + j.val = idx
-  Denotes E k e e'
-  ──────────────────── projRecursive {n k pos s idx : Nat} {ι : IndSig}
-    {s' : Fin ι.nsorts} {c' : Fin (ι.nctors s')} {j : Fin (ι.ctors s' c').nrecFields}
-    {a : IndArgs ζ ℓ n ι} {e : FExpr} {e' : Expr ζ ℓ n}
-    (hstruct : (E.get a.head).block.IsStructure E s' c')
-  Denotes E k (.proj pos s idx e) (hstruct.projRecursive a j e')
+  ──────────────────── proj {n k pos s idx : Nat} {e : FExpr} {e' : Expr ζ ℓ n}
+  Denotes E k (.proj pos s idx e) (.proj idx e')
 
   Denotes E k f f'
   Denotes E k a a'
@@ -869,12 +853,7 @@ theorem Denotes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     exact .quotLift (Sigs.lookup_map pre.sigs hη) hl₁ hl₂ ihα ihr ihβ ihf ihh iha
   | quotInd hη hl _ _ _ _ _ ihα ihr ihβ ihf iha =>
     exact .quotInd (Sigs.lookup_map pre.sigs hη) hl ihα ihr ihβ ihf iha
-  | proj hstruct hη hs hf _ ih =>
-    rw [Env.IsStructure.projTerm_map]
-    exact .proj (Env.IsStructure.map pre hstruct) (Sigs.lookup_map pre.sigs hη) hs hf ih
-  | projRecursive hstruct hη hs hj _ ih =>
-    rw [Env.IsStructure.projRecursive_map]
-    exact .projRecursive (Env.IsStructure.map pre hstruct) (Sigs.lookup_map pre.sigs hη) hs hj ih
+  | proj _ ih => exact .proj ih
   | app _ _ ihf iha => exact .app ihf iha
   | lam _ _ iht ihb => exact .lam iht ihb
   | forallE _ _ iht ihb => exact .forallE iht ihb

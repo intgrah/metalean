@@ -165,51 +165,46 @@ theorem Sem.snoc {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
 theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     (hS : Sem F G E Γ) {pos s idx : Nat} {ι : IndSig} {I : FBlock ι}
     {ls : Array FLevel} {ps is : FCtx} {as : Array (Nat × FExpr)}
-    {fe ft : FExpr} {e₀ e T : Expr ζ ℓ n}
+    {fe ft : FExpr} {e T : Expr ζ ℓ n}
     (hfe : F[pos]? = some (.inductive ι I)) (hsc : s < I.ctors.size)
     (hcc : 0 < (I.ctors[s]'hsc).size)
+    (hs : s < ι.nsorts) (hstruct : Projectible ι ⟨s, hs⟩ ⟨0, I.rowSize ⟨s, hs⟩ ▸ hcc⟩)
+    (hlarge : I.largeElim F = true)
     (hidx : ((I.ctors[s]'hsc)[0]'hcc).projType F ⟨pos, ls, ps, as⟩ G.size s idx fe = some ft) :
-    FExpr.Denotes E 0 (.proj pos s idx fe) e₀ →
     FExpr.Denotes E 0 fe e →
     FExpr.Denotes E 0 (.ind pos s ls ps as is) T →
     E[Γ] ⊢ e : T →
     ∃ e' t, FExpr.Denotes E 0 (.proj pos s idx fe) e' ∧
       FExpr.Denotes E 0 ft t ∧ E[Γ] ⊢ e' : t := by
-  intro hd₀ hd ht he
+  intro hd ht he
   cases ht with
   | @ind _ _ _ _ ι' η t _ ls' _ _ ps' _ as' is' hls hps has _ hη hs hl hp haa ha _ =>
     have ⟨η₀, hη₀, hI⟩ := hS.env.inductive hfe
     cases hη₀.symm.trans hη
     subst s
     let c : Fin (ι.nctors t) := ⟨0, I.rowSize t ▸ hcc⟩
+    have hstruct : (E.get η₀).block.Projection E t c := ⟨hstruct, hI.largeElim hS.env hlarge⟩
     let fctor := I.ctor t c
     let a : IndArgs ζ ℓ n ι := ⟨η₀, (⟦ls' ·⟧), ps', as'⟩
     let fa : FIndArgs := ⟨pos, ls, ps, as⟩
     have hproj : fctor.projType F fa n t.val idx fe = some ft := hS.size ▸ hidx
-    have hstruct : (E.get η₀).block.IsStructure E t c := by
-      cases hd₀ with
-      | @proj _ _ _ _ _ _ t₂ c₂ _ _ _ _ hstruct₂ hη₂ hs₂ _ _
-      | @projRecursive _ _ _ _ _ _ t₂ c₂ _ _ _ _ hstruct₂ hη₂ hs₂ _ _ =>
-        cases hη₂.symm.trans hη₀
-        obtain rfl : t₂ = t := Fin.ext hs₂
-        exact (hstruct₂.ctor_unique c).symm ▸ hstruct₂
     have haD : FIndArgs.Denotes E fa a :=
       ⟨hη₀, hls, ⟨ls', hl, rfl⟩, ⟨hps, hp⟩, has, haa, fun i => by simpa using ha i⟩
     have he' : E[Γ] ⊢ e : a.ind t is' := he
     have ⟨_, heT⟩ := he'.regular
     have ⟨hpt, hat, _⟩ := heT.ind_typed hS.wf hS.ctxWF
-    have hm : E[Γ] ⊢ e : a.ind t hstruct.indices := hstruct.indices_eq (a := a) is' ▸ he
+    have hm : E[Γ] ⊢ e : a.ind t hstruct.indices := hstruct.indices_eq is' ▸ he
     have hc : FCtor.Denotes E fctor ((E.get η₀).block.ctors t c) := hI.ctors t c
     let fs := FExpr.projFields pos t.val fctor.ordinary.size fe
-    have hf : ArgsDenote E fs (fun j => hstruct.projTerm a j e) := by
+    have hf : ArgsDenote E fs (fun j : Fin (ι.ctors t c).nfields => .proj j.val e) := by
       refine ⟨by simp [fs, FExpr.projFields, hc.ordinarySize], ?_⟩
       intro j
-      simpa [fs, FExpr.projFields] using FExpr.Denotes.proj hstruct hη₀ rfl rfl hd
+      simpa [fs, FExpr.projFields] using FExpr.Denotes.proj hd
     by_cases h : idx < fctor.ordinary.size
     · let f : Fin (ι.ctors t c).nfields := ⟨idx, hc.ordinarySize ▸ h⟩
       have hft : fctor.ordinaryFieldExpr ls ps fs ⟨idx, h⟩ = ft := by
         simpa [FCtor.projType, fa, fs, h] using hproj
-      refine ⟨_, _, .proj hstruct hη₀ rfl rfl hd, ?_,
+      refine ⟨_, _, .proj hd, ?_,
         hstruct.projTerm_hasType hS.wf (.id hS.ctxWF) f hpt hat hm⟩
       rw [← hft]
       exact hc.ordinaryFieldExpr hls hl haD.params hf f
@@ -224,8 +219,8 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
       obtain rfl := Option.some.inj (hu.symm.trans hft)
       have hr : (ι.ctors t c).nfields + r.val = idx :=
         hc.ordinarySize ▸ Nat.add_sub_of_le (Nat.le_of_not_gt h)
-      exact ⟨_, _, .projRecursive hstruct hη₀ rfl hr hd,
-        ht, hstruct.projRecursive_hasType hS.wf (.id hS.ctxWF) r hpt hat hm⟩
+      have he := hstruct.projRecursive_hasType hS.wf (.id hS.ctxWF) r hpt hat hm
+      exact ⟨_, _, .proj hd, ht, hr ▸ he⟩
 
 @[elab_as_elim]
 theorem Sem.prefix_elim {G₀ G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
@@ -512,6 +507,9 @@ theorem RedSpec.frame {G : FCtx} {fe₁ fe₂ : FExpr} (K : FFrame) :
     | app fa =>
       have ⟨_, _, hf, _, _⟩ := he.app_inv
       exact ⟨_, hf⟩
+    | proj =>
+      have ⟨_, _, _, _, _, _, _, _, _, hm, _⟩ := Defeq.proj_typed hS.wf hS.ctxWF he
+      exact ⟨_, hm⟩
     | recr r s is =>
       have ⟨_, _, _, _, _, _, _, _, _, hm⟩ := Defeq.recr_typed hS.wf hS.ctxWF he
       exact ⟨_, hm⟩
@@ -522,7 +520,7 @@ theorem RedSpec.frame {G : FCtx} {fe₁ fe₂ : FExpr} (K : FFrame) :
       have .quotInd _ _ _ _ _ ha _ := he.generation
       exact ⟨_, ha.right⟩
   have ⟨e₂, hd₂, hc₀⟩ := h hS hd₁ ht₁
-  exact ⟨_, hK hd₂, K'.plug_defeq (fun hf => Defeq.retype hS.wf hS.ctxWF hc₀ hf) he⟩
+  exact ⟨_, hK hd₂, K'.plug_defeq hS.wf hS.ctxWF (fun hf => Defeq.retype hS.wf hS.ctxWF hc₀ hf) he⟩
 
 theorem RedSpec.appList {G : FCtx} {fe₁ fe₂ : FExpr} (as : List FExpr) :
     RedSpec F ℓ G fe₁ fe₂ →
@@ -561,40 +559,10 @@ theorem DefEqSpec.proj {G : FCtx} {pos s idx : Nat} {e₁ e₂ : FExpr} :
     DefEqSpec F ℓ G e₁ e₂ →
     DefEqSpec F ℓ G (.proj pos s idx e₁) (.proj pos s idx e₂) := by
   intro h _ _ _ _ _ _ _ _ hS hd₁ hd₂ he₁ he₂
-  cases hd₁ with
-  | @proj _ _ _ _ _ _ s₁ c₁ f₁ a₁ _ _ hstruct₁ hη₁ hs₁ hf₁ hed₁ =>
-    cases a₁
-    cases hd₂ with
-    | @proj _ _ _ _ _ _ s₂ c₂ f₂ a₂ _ _ hstruct₂ hη₂ hs₂ hf₂ hed₂ =>
-      cases a₂
-      cases hη₂.symm.trans hη₁
-      obtain rfl := Fin.ext (hs₂.trans hs₁.symm)
-      exact hstruct₁.projTerm_congr_defeq hstruct₂ rfl f₁ f₂
-        (hf₁.trans hf₂.symm) hS.wf hS.ctxWF he₁ he₂ fun ht₁ ht₂ => h hS hed₁ hed₂ ht₁ ht₂
-    | @projRecursive _ _ _ _ _ _ s₂ c₂ j₂ a₂ _ _ _ hη₂ hs₂ hj₂ _ =>
-      cases a₂
-      cases hη₂.symm.trans hη₁
-      obtain rfl := Fin.ext (hs₂.trans hs₁.symm)
-      obtain rfl := hstruct₁.ctor_unique c₂
-      have := f₁.isLt
-      omega
-  | @projRecursive _ _ _ _ _ _ s₁ c₁ j₁ a₁ _ _ hstruct₁ hη₁ hs₁ hj₁ hed₁ =>
-    cases a₁
-    cases hd₂ with
-    | @proj _ _ _ _ _ _ s₂ c₂ f₂ a₂ _ _ _ hη₂ hs₂ hf₂ _ =>
-      cases a₂
-      cases hη₂.symm.trans hη₁
-      obtain rfl := Fin.ext (hs₂.trans hs₁.symm)
-      obtain rfl := hstruct₁.ctor_unique c₂
-      have := f₂.isLt
-      omega
-    | @projRecursive _ _ _ _ _ _ s₂ c₂ j₂ a₂ _ _ hstruct₂ hη₂ hs₂ hj₂ hed₂ =>
-      cases a₂
-      cases hη₂.symm.trans hη₁
-      obtain rfl := Fin.ext (hs₂.trans hs₁.symm)
-      obtain rfl := hstruct₁.ctor_unique c₂
-      exact hstruct₁.projRecursive_congr_defeq hstruct₂ rfl j₁ j₂
-        (by omega) hS.wf hS.ctxWF he₁ he₂ fun ht₁ ht₂ => h hS hed₁ hed₂ ht₁ ht₂
+  have .proj hm₁ := hd₁
+  have .proj hm₂ := hd₂
+  have ⟨_, _, _, _, _, _, _, _, _, ht₂, _⟩ := he₂.proj_typed hS.wf hS.ctxWF
+  exact Defeq.proj_congr_defeq hS.wf hS.ctxWF he₁ fun ht₁ => h hS hm₁ hm₂ ht₁ ht₂
 
 theorem RedSpec.arg {G : FCtx} {ff a₁ a₂ : FExpr} :
     RedSpec F ℓ G a₁ a₂ →
@@ -614,30 +582,26 @@ theorem RedSpec.strLit {G : FCtx} {P : StrPos} {str : String} :
 
 theorem RedSpec.projCtor {G : FCtx} {pos pos₂ s s₂ idx c : Nat} {ls₂ : Array FLevel}
     {ps₂ fds recFds : Array FExpr} {as₂ : Array (Nat × FExpr)}
-    (hpos : pos₂ = pos) (hs : s₂ = s) (hidx : idx < (fds ++ recFds).size) :
+    (hidx : idx < (fds ++ recFds).size) :
     RedSpec F ℓ G (.proj pos s idx (.ctor pos₂ s₂ c ls₂ ps₂ as₂ fds recFds))
       (fds ++ recFds)[idx] := by
-  subst pos₂ s₂
   intro _ _ _ _ _ _ hS hd he
-  cases hd with
-  | @proj _ _ _ _ _ _ s₁ c₁ f _ _ _ hstruct hη hs₁ hf hctor =>
-    have .ctor (c' := c₂) _ _ _ hfs _ hη₂ hs₂ _ _ _ _ _ hfd _ := hctor
-    cases hη₂.symm.trans hη
-    obtain rfl := Fin.ext (hs₂.trans hs₁.symm)
-    obtain rfl := hstruct.ctor_unique c₂
-    subst idx
-    have hlt : f.val < fds.size := hfs.symm ▸ f.isLt
+  have .proj hctor := hd
+  have .ctor (ι := ι) (s' := t) (c' := c') _ _ _ hfs hxs _ _ _ _ _ _ _ hfd hrec := hctor
+  by_cases hlt : idx < fds.size
+  · let f : Fin (ι.ctors t c').nfields := ⟨idx, hfs ▸ hlt⟩
     rw [Array.getElem_append_left hlt]
-    exact ⟨_, hfd f, hstruct.projTerm_ctor_defeq f hS.wf hS.ctxWF he⟩
-  | @projRecursive _ _ _ _ _ _ s₁ c₁ j _ _ _ hstruct hη hs₁ hj hctor =>
-    have .ctor (c' := c₂) _ _ _ hfs _ hη₂ hs₂ _ _ _ _ _ _ hrec := hctor
-    cases hη₂.symm.trans hη
-    obtain rfl := Fin.ext (hs₂.trans hs₁.symm)
-    obtain rfl := hstruct.ctor_unique c₂
-    have hle : fds.size ≤ idx := by omega
-    have hj' : idx - fds.size = j.val := by omega
+    exact ⟨_, hfd f, WHRed.proj_defeq (f := .inl f) hS.wf hS.ctxWF he⟩
+  · have hle := Nat.le_of_not_gt hlt
+    have hj : idx - fds.size < recFds.size := by
+      rw [Array.size_append] at hidx
+      omega
+    let j : Fin (ι.ctors t c').nrecFields := ⟨idx - fds.size, hxs ▸ hj⟩
+    have hr : CtorSig.Field.index (σ := ι.ctors t c') (.inr j) = idx := by
+      simpa [CtorSig.Field.index, j, ← hfs] using (Nat.add_sub_of_le hle)
+    have heq := WHRed.proj_defeq (f := .inr j) hS.wf hS.ctxWF (hr.symm ▸ he)
     rw [Array.getElem_append_right hle]
-    exact ⟨_, by simpa [hj'] using hrec j, hstruct.projRecursive_ctor_defeq j hS.wf hS.ctxWF he⟩
+    exact ⟨_, hrec j, hr ▸ heq⟩
 
 theorem PropSpec.irrel {G : FCtx} {fe ft : FExpr} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     {e₁ e₂ t : Expr ζ ℓ n} (hp : PropSpec F ℓ G ft) (ht : InferOnlySpec F ℓ G fe ft)

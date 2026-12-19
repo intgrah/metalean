@@ -85,8 +85,8 @@ def indices :=
 def proofRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Option (Expr ζ ℓ n)) :=
   let D := (E.get F.args.head).block
   select (D.IsStructure E s)
-    (fun c h => pure (some (F.iotaRhs E s c
-      (fun f => h.projTerm F.args f a) (fun j => h.projRecursive F.args j a))))
+    (fun c _ => pure (some (F.iotaRhs E s c
+      (fun f => .proj f.val a) (fun j => .proj ((ι.ctors s c).nfields + j.val) a))))
     (select (SingletonCase E F.args.head) (fun c h => do
       let js := (D.ctors s c).targetIndex F.args.levels F.args.params h.fields.elim
       let xs ← indices Γ F.args.head s F.args.levels F.args.params is
@@ -94,39 +94,10 @@ def proofRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
       pure (if xs = ys then some (F.iotaRhs E s c h.fields.elim h.recursive.elim)
         else none)) (pure none))
 
-def decideProjection {c : Fin (ι.nctors s)}
-    (h : (E.get F.args.head).block.IsStructure E s c) (a : Expr ζ ℓ n)
-    (u : Level ℓ) (t : Expr ζ ℓ (n + 1))
-    (x : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nrecFields)) :
-    Decidable (F.apply s is a = (h.projection F.args u t x).apply s h.indices a) :=
-  let G := h.projection F.args u t x
-  decidable_of_iff
-    (F.predLevels = G.predLevels ∧ F.predicates = G.predicates ∧ F.sections = G.sections ∧
-      F.blockElim = G.blockElim)
-    (by
-      have hi : is = h.indices := funext h.no_indices.elim
-      simp [G, Eliminator.apply, Inductive.IsStructure.projection, hi])
-
-scoped instance {c : Fin (ι.nctors s)} (h : (E.get F.args.head).block.IsStructure E s c)
-    (f : Fin (ι.ctors s c).nfields) (a : Expr ζ ℓ n) :
-    Decidable (F.apply s is a = h.projTerm F.args f a) := by
-  rw [h.projTerm_eq_recr]
-  exact decideProjection s F is h a _ _ _
-
-scoped instance {c : Fin (ι.nctors s)} (h : (E.get F.args.head).block.IsStructure E s c)
-    (j : Fin (ι.ctors s c).nrecFields) (a : Expr ζ ℓ n) :
-    Decidable (F.apply s is a = h.projRecursive F.args j a) := by
-  rw [Inductive.IsStructure.projRecursive]
-  exact decideProjection s F is h a _ _ _
-
 variable (E) in
 def stuckRecr (a : Expr ζ ℓ n) : Option (Expr ζ ℓ n) :=
-  let D := (E.get F.args.head).block
-  select (D.IsStructure E s) (fun c h =>
-    let fs := fun f => h.projTerm F.args f a
-    let rs := fun j => h.projRecursive F.args j a
-    if (∃ f, F.apply s is a = fs f) ∨ (∃ j, F.apply s is a = rs j) then none
-    else some (F.iotaRhs E s c fs rs)) none
+  select ((E.get F.args.head).block.IsStructure E s) (fun c _ => some (F.iotaRhs E s c
+    (fun f => .proj f.val a) (fun j => .proj ((ι.ctors s c).nfields + j.val) a))) none
 
 def dataRecr : Expr ζ ℓ n → FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
   | .ctor (ι := ι') _ t c _ _ _ fs rs =>
@@ -137,7 +108,11 @@ def dataRecr : Expr ζ ℓ n → FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
         exact pure (some (F.iotaRhs E s c fs rs))
       else .invalid
     else .invalid
-  | a => pure (stuckRecr E s F is a)
+  | a => pure (stuckRecr E s F a)
+
+def projStep (idx : Nat) : Expr ζ ℓ n → Option (Expr ζ ℓ n)
+  | .ctor (ι := ι) _ s c _ _ _ fs rs => ((ι.ctors s c).field? idx).map (Sum.elim fs rs)
+  | _ => none
 
 def betaStep (a : Expr ζ ℓ n) : Expr ζ ℓ n → Option (Expr ζ ℓ n)
   | .lam _ b => some (b.inst a)
@@ -157,12 +132,15 @@ def reduce : Expr ζ ℓ n → FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
   | .quotLift η u v d r b f h a => do
     if let some a' ← reduce a then pure (some (.quotLift η u v d r b f h a'))
     else pure (quotIotaStep f a)
+  | .proj idx a => do
+    if let some a' ← reduce a then pure (some (.proj idx a'))
+    else pure (projStep idx a)
   | .recr η s ls ps as vs preds secs ⟨u, ms, cs, qs⟩ is a =>
     let F : Eliminator ζ ℓ n _ := ⟨⟨η, ls, ps, as⟩, vs, preds, secs, u, ms, cs, qs⟩
     if (E.get η).block.level{ls} = .zero then proofRecr Γ s F is a
     else do
       if let some a' ← reduce a then pure (some (F.apply s is a'))
-      else dataRecr s F is a
+      else dataRecr s F a
   | _ => pure none
 
 def readBlock : FreeM (Query E ℓ) (Form.BlockElim E ℓ n ι) := do
@@ -196,20 +174,14 @@ def readRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Form E ℓ n .neutral ×
   let D := (E.get b.head).block
   let ps' ← params Γ b.head b.levels b.params
   let as' ← inputs Γ b.head b.levels b.params b.inputs
-  select (D.IsStructure E s) (fun _ h => do
-    let (a', _) ← of (.neutral Γ a)
-    select (fun f => F.apply s is a = h.projTerm b f a) (fun f _ =>
-      pure (.proj b.head h b.levels ps' as' f a', h.projType b f a))
-      (select (fun j => F.apply s is a = h.projRecursive b j a) (fun j _ =>
-        pure (.projRecursive b.head h b.levels ps' as' j a', h.projRecursiveType b j a)) .invalid)) do
-    let Δ := fun i => (Γ ++ D.inputTele b.levels b.params i).snoc (b.inputs i)
-    let preds ← Fin.mapM fun i => of (.term (Δ i) (F.predicates i) (.sort (F.predLevels i)))
-    let secs ← Fin.mapM fun i => of (.term (Δ i) (F.sections i) (F.predicates i))
-    let elim ← readBlock Γ F
-    let is' ← indices Γ b.head s b.levels b.params is
-    let a' ← of (.term Γ a (b.ind s is))
-    pure (.recr b.head s b.levels ps' as' F.predLevels preds secs elim is' a',
-      Inductive.motiveResult (F.motive s) is a)
+  let Δ := fun i => (Γ ++ D.inputTele b.levels b.params i).snoc (b.inputs i)
+  let preds ← Fin.mapM fun i => of (.term (Δ i) (F.predicates i) (.sort (F.predLevels i)))
+  let secs ← Fin.mapM fun i => of (.term (Δ i) (F.sections i) (F.predicates i))
+  let elim ← readBlock Γ F
+  let is' ← indices Γ b.head s b.levels b.params is
+  let a' ← of (.term Γ a (b.ind s is))
+  pure (.recr b.head s b.levels ps' as' F.predLevels preds secs elim is' a',
+    Inductive.motiveResult (F.motive s) is a)
 
 def readNeutral : Expr ζ ℓ n → FreeM (Query E ℓ) (Form E ℓ n .neutral × Expr ζ ℓ n)
   | .var i => pure (.var i, Γ.get i)
@@ -228,6 +200,12 @@ def readNeutral : Expr ζ ℓ n → FreeM (Query E ℓ) (Form E ℓ n .neutral �
     let h' ← of (.term Γ h (Quot.compatType (E.get η).eqHead v d r b f))
     let (a', _) ← of (.neutral Γ a)
     pure (.quotLift η u v d'.1 r' b'.1 f' h' a', b)
+  | .proj idx a => do
+    let (a', A) ← of (.neutral Γ a)
+    let .ind (ι := ι) η s ls ps as _ ← of (.head Γ A) | .invalid
+    select ((E.get η).block.Projection E s) (fun c h => do
+      let some f := (ι.ctors s c).field? idx | .invalid
+      pure (.proj idx a', h.projectionType E ⟨η, ls, ps, as⟩ f a)) .invalid
   | .recr η s ls ps as vs preds secs ⟨u, ms, cs, qs⟩ is a =>
     readRecr Γ s ⟨⟨η, ls, ps, as⟩, vs, preds, secs, u, ms, cs, qs⟩ is a
   | _ => .invalid
@@ -271,12 +249,13 @@ def canonical (a : Expr ζ ℓ n) : Expr ζ ℓ n → FreeM (Query E ℓ) (Form 
     let ((d, _), _) ← of (.type Γ A)
     let b ← of (.term (Γ.snoc A) (.app a.wk (.var (Fin.last n))) B)
     pure (.lam d b)
-  | .ind η s ls ps as _ => select ((E.get η).block.IsStructure E s) (fun c h => do
+  | .ind (ι := ι) η s ls ps as _ => select ((E.get η).block.IsStructure E s) (fun c h => do
     let b := IndArgs.mk η ls ps as
     let ps' ← params Γ η ls ps
     let as' ← inputs Γ η ls ps as
-    let fs' ← Fin.mapM fun f => of (.term Γ (h.projTerm b f a) (h.projType b f a))
-    let rs' ← Fin.mapM fun j => of (.term Γ (h.projRecursive b j a) (h.projRecursiveType b j a))
+    let fs' ← Fin.mapM fun f => of (.term Γ (.proj f.val a) (h.projType E b f a))
+    let rs' ← Fin.mapM fun j =>
+      of (.term Γ (.proj ((ι.ctors s c).nfields + j.val) a) (h.projRecursiveType E b j a))
     pure (.ctor η s c ls ps' as' fs' rs')) (readData Γ a)
   | _ => readData Γ a
 
@@ -315,7 +294,7 @@ private theorem not_structure (h : SingletonCase E η c) :
   exact h.nonstruct
 
 private theorem dataRecr_ne (h : E[Γ] ⊢ a whne) :
-    dataRecr (E := E) s F is a = pure (stuckRecr E s F is a) := by
+    dataRecr (E := E) s F a = pure (stuckRecr E s F a) := by
   cases h <;> rfl
 
 private theorem readType_ne (h : E[Γ] ⊢ a whne)
@@ -366,7 +345,12 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
   | F_1 Γ a b h ih =>
     cases ih with
     | beta | zeta | delta | quotIota => exact .done
-    | app _ _ ih | quotLift _ _ ih => exact .bind ih .done
+    | app _ _ ih | quotLift _ _ ih | proj _ _ ih => exact .bind ih .done
+    | projCtor hf =>
+      cases hf
+      refine .bind .done ?_
+      simp [projStep]
+      exact .done
     | recr hz _ _ ih =>
       exact .ite_false hz (.bind ih .done)
     | iota hz =>
@@ -374,13 +358,10 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
       refine .bind .done ?_
       simp [dataRecr]
       exact .done
-    | eta hs hz hn hf hj _ ihn =>
+    | eta hs hz hn _ ihn =>
       exact .ite_false hz (.bind ihn (by
         rw [dataRecr_ne hn, stuckRecr, select_yes hs (fun c _ => hs.ctor_unique c)]
-        dsimp only
-        split
-        next hg => exact ((not_or.mpr ⟨not_exists.mpr hf, not_exists.mpr hj⟩) hg).elim
-        next => exact .done))
+        exact .done))
     | proofStruct hs hz =>
       refine .ite_true hz ?_
       rw [proofRecr, select_yes hs (fun c _ => hs.ctor_unique c)]
@@ -405,20 +386,12 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
       cases kind with
       | «def» => exact (hn rfl).elim
       | «axiom» | «opaque» => exact .done
-    | app hn _ ih | quotLift hn _ ih =>
+    | app hn _ ih | quotLift hn _ ih | proj hn _ ih =>
       exact .bind ih (by cases hn <;> exact .done)
-    | @recr _ _ ι η s ls u ps as vs preds sections ms cs qs is a hz hn hp _ ih =>
+    | recr hz hn hs _ ih =>
       exact .ite_false hz (.bind ih (by
-        rw [dataRecr_ne hn, stuckRecr]
-        by_cases hs : ∃ c, (E.get η).block.IsStructure E s c
-        · have ⟨c, hc⟩ := hs
-          rw [select_yes hc (fun j _ => hc.ctor_unique j)]
-          dsimp only
-          split
-          next => exact .done
-          next hg => exact (hg (hp c hc)).elim
-        · rw [select_no (fun c hc => hs ⟨c, hc⟩)]
-          exact .done))
+        rw [dataRecr_ne hn, stuckRecr, select_no hs]
+        exact .done))
     | empty hz he =>
       refine .ite_true hz ?_
       rw [proofRecr, select_no (fun i _ => he.elim i), select_no (fun i _ => he.elim i)]
@@ -465,36 +438,14 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
       have ⟨_, _, _, hα⟩ := ihα.2 _ rfl
       have ⟨_, _, _, hβ⟩ := ihβ.2 _ rfl
       exact .of (.bind hα (.bind ihr.1 (.bind hβ (.bind ihf.1 (.bind ihh.1 (.bind iha .done))))))
-    | @proj _ _ ι η s c ls u ps as vs preds secs ms cs qs is f a _ _ _ _ hs
-        _ _ _ _ _ _ he _ ihp _ ihas _ iha =>
-      let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
-      let G : Eliminator ζ ℓ n ι := ⟨b, vs, preds, secs, u, ms, cs, qs⟩
-      have he' : G.apply s is a = hs.projTerm b f a := he
-      exact .of (.bind (.mapM fun p => (ihp p).1) (.bind (.mapM fun i => (ihas i).1) (by
-        rw [select_yes hs (fun c _ => hs.ctor_unique c)]
-        exact .bind iha (by
-          dsimp only
-          rw [select_yes (P := fun f => G.apply s is a = hs.projTerm G.args f a)
-            he' (fun f hf => proj_injective hs a (hf.symm.trans he'))]
-          exact .done))))
-    | @projRecursive _ _ ι η s c ls u ps as vs preds secs ms cs qs is j a _ _ _ _ hs
-        _ _ _ _ _ _ he _ ihp _ ihas _ iha =>
-      let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
-      let G : Eliminator ζ ℓ n ι := ⟨b, vs, preds, secs, u, ms, cs, qs⟩
-      have he' : G.apply s is a = hs.projRecursive b j a := he
-      exact .of (.bind (.mapM fun p => (ihp p).1) (.bind (.mapM fun i => (ihas i).1) (by
-        rw [select_yes hs (fun c _ => hs.ctor_unique c)]
-        exact .bind iha (by
-          dsimp only
-          rw [select_no (P := fun f => G.apply s is a = hs.projTerm G.args f a)
-            (fun f hf => proj_ne_projRecursive hs f j (hf.symm.trans he')),
-            select_yes (P := fun j => G.apply s is a = hs.projRecursive G.args j a)
-              he' (fun j hj => projRecursive_injective hs a (hj.symm.trans he'))]
-          exact .done))))
-    | recr _ _ _ hs _ _ _ _ _ _ _ _ _ _ _ _ _ ihp _ ihas _ ihP _ ihsec _ ihm _ ihc _ ihq _ ihi _ iha =>
-      exact .of (.bind (.mapM fun p => (ihp p).1) (.bind (.mapM fun i => (ihas i).1) (by
-        rw [select_no hs]
-        exact .bind (.mapM fun i => (ihP i).1) (.bind (.mapM fun i => (ihsec i).1)
+    | proj hs hf _ _ _ _ iha _ iht =>
+      cases hf
+      refine .of (.bind iha (.bind iht ?_))
+      simp only [select_yes hs (fun c _ => hs.ctor_unique c), CtorSig.field?_index]
+      exact .done
+    | recr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihp _ ihas _ ihP _ ihsec _ ihm _ ihc _ ihq _ ihi _ iha =>
+      exact .of (.bind (.mapM fun p => (ihp p).1) (.bind (.mapM fun i => (ihas i).1)
+        (.bind (.mapM fun i => (ihP i).1) (.bind (.mapM fun i => (ihsec i).1)
           (.bind (.bind (.mapM fun t => (ihm t).1) (.bind (.mapM fun t => .mapM fun c => (ihc t c).1)
             (.bind (.mapM fun t => .mapM fun c => .mapM fun j => ihq t c j) .done)))
             (.bind (.mapM fun i => (ihi i).1) (.bind iha.1 .done)))))))
@@ -658,6 +609,58 @@ def expectForall (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t 
     | forallE A B => exact .isTrue (A, B) hw
     | _ => exact .isFalse fun ⟨_, h⟩ => by have ⟨_, _, he⟩ := hs _ _ h; cases he
 
+def inferProjection (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
+    (r : DecidableExists fun t => E[Γ] ⊢ e : t) :
+    DecidableExists fun t => E[Γ] ⊢ .proj idx e : t :=
+  r.bind (fun ht => by
+    have ⟨_, _, _, _, _, _, _, _, _, hm, _⟩ := Defeq.proj_typed hE hΓ ht
+    exact ⟨_, hm⟩) fun t ht => by
+    have hs (he : ∃ T, E[Γ] ⊢ .proj idx e : T) :
+        ∃ ι, ∃ b : IndArgs ζ ℓ n ι, ∃ s c, ∃ h : (E.get b.head).block.Projection E s c,
+        ∃ f : (ι.ctors s c).Field,
+        f.index = idx ∧ (whnfType hE hΓ t ht.regular).val = b.ind s h.indices := by
+      have ⟨_, hp⟩ := he
+      have ⟨ι, ⟨η, ls, _, _⟩, s, c, h, f, hf, _, _, hm, _⟩ := Defeq.proj_typed hE hΓ hp
+      have hn := (normaliseType hE hΓ _ hm.regular).property.1
+      have ⟨_, _, _, _, hx⟩ := hn.ind_inv
+      have ⟨_, hc⟩ := normalType_shape hE hΓ (Defeq.uniqTy hE hΓ ht hm) hn
+      rw [hx] at hc
+      generalize (whnfType hE hΓ t ht.regular).val = T at hc ⊢
+      cases hc with
+      | @ind _ _ _ _ _ _ ps as is =>
+        exact ⟨_, ⟨η, ls, ps, as⟩, _, _, h, f, hf, by rw [h.indices_eq is]; rfl⟩
+    have hw := normalType_typed hE hΓ ht
+    generalize (whnfType hE hΓ t ht.regular).val = T at hw hs
+    cases T with
+    | @ind _ ι η s ls ps as is =>
+      have valid (he : ∃ T, E[Γ] ⊢ .proj idx e : T) :
+          ∃ c, (E.get η).block.Projection E s c ∧ ∃ f, (ι.ctors s c).field? idx = some f := by
+        have ⟨_, ⟨_, _, _, _⟩, _, c, h, f, hf, eq⟩ := hs he
+        cases eq
+        exact ⟨c, h, f, hf ▸ CtorSig.field?_index f⟩
+      exact if hc : ∃ c, (E.get η).block.Projection E s c then by
+        have h := Fin.find_spec hc
+        match hf : (ι.ctors s (Fin.find _ hc)).field? idx with
+        | some f =>
+          let a := IndArgs.mk η ls ps as
+          have ht := Defeq.ind_typed (a := a) hE hΓ hw.regular.choose_spec
+          rw [h.indices_eq is] at hw
+          rw [← CtorSig.index_of_field? hf]
+          exact .isTrue _ (h.projection_hasType hE (.id hΓ) f ht.1 ht.2.1 hw)
+        | none =>
+          exact .isFalse fun he => by
+            have ⟨c, _, _, eq⟩ := valid he
+            obtain rfl := h.ctor_unique c
+            rw [hf] at eq
+            cases eq
+      else .isFalse fun he => by
+        have ⟨c, h, _⟩ := valid he
+        exact hc ⟨c, h⟩
+    | _ =>
+      exact .isFalse fun he => by
+        have ⟨_, _, _, _, _, _, _, eq⟩ := hs he
+        cases eq
+
 def expectType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {e : Expr ζ ℓ n}
     (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     (DecidableExists fun A => E[Γ] ⊢ e : A) → Decidable (E[Γ] ⊢ e : t)
@@ -739,6 +742,7 @@ def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst
     @Nat.decidableForallFin _ _ fun f =>
       expectType hE τ.ok _ ((hB.ctors s c).recursiveFieldExpr (a := a) hE τ.ok f hp ha hf)
         (inferSubst hE τ (recFds f))
+  | .proj idx maj => inferProjection hE τ.ok idx (inferSubst hE τ maj)
   | .recr η s ls ps as vs preds secs ⟨u, ms, cs, qs⟩ is maj =>
     let a := (IndArgs.mk η ls ps as).subst τ.subst
     let xs := fun i => Lifting.mk (a.inputs i) (vs i)

@@ -54,7 +54,7 @@ def inductiveCode (is : Fin (ι.nindices s) → Expr ζ ℓ n)
   pack (.ind a s (indexNames E Γ b s is)
     (fun c i ts => .ofFun fun ys => r _ (((E.get b.head).block.ctors s c).ordinary i).type{b.levels}
       (Fin.append a.params ts) (Fin.append xs ys))
-    fun c j ts => if (ι.fields s c j).Nonrecursive then .ofFun fun ys => apps (gs c j) ts ys else ⊥)
+    fun c j ts => .ofFun fun ys => apps (gs c j) ts ys)
 
 @[fun_prop] theorem ωScottContinuous_inductiveCode (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     {r : X → Evaluation ζ ℓ n} {xs : X → Val ζ ℓ n ι.nparams}
@@ -69,7 +69,7 @@ def inductiveCode (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     intro c
     apply ωScottContinuous.of_apply₂
     intro j
-    split <;> fun_prop
+    fun_prop
 
 variable (c : Fin (ι.nctors s)) (fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n)
   (gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n)
@@ -79,9 +79,10 @@ def constructorValue (xs : Val ζ ℓ n (ι.ctors s c).nfields)
   let I := (E.get b.head).block
   let C := I.ctors s c
   if I.level{b.levels}.rel then
-    pack (.ctor (indArgsName E Γ b) s c
+    let v := pack (.ctor (indArgsName E Γ b) s c
       (fun i => name E Γ (C.ordinaryFieldExpr b.levels b.params fs i) (fs i))
       (fun i => name E Γ (C.recursiveFieldExpr b fs i) (gs i)) xs ys)
+    withFields E b.head s c v v
   else ⊥
 
 @[fun_prop] theorem ωScottContinuous_constructorValue

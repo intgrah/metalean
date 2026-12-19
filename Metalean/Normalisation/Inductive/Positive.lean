@@ -70,6 +70,23 @@ judgement Positive (E : Env ζ) : {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ →
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
   Positive E Γ (E.get η).block.level{ls} (.ind η s ls ps as is)
 
+theorem Positive.map {u : Level ℓ} {A : Expr ζ ℓ n} {σ : Subst ζ ℓ n m}
+    (hσ : Embedding E Γ Δ σ) (h : Positive E Γ u A) :
+    Positive E Δ u (A.subst σ) := by
+  cases h with
+  | computed ht => exact .computed (ht.map hσ)
+  | pi hd hc =>
+    apply Positive.pi (hd.map hσ)
+    intro p Θ τ hτ x hx
+    rw [Expr.subst_subst, Subst.lift_comp_extend]
+    exact hc (hσ.comp hτ) x (by simpa using hx)
+  | ind hb hp ha hi =>
+    apply Positive.ind hb (fun p => by simpa [Subst.comp] using (hp p).map hσ) ?_
+      (fun i => by simpa [Subst.comp] using (hi i).map hσ)
+    intro i p Θ τ hτ xs hx
+    rw [Expr.subst_subst, Subst.liftN_comp_append]
+    exact ha i (hσ.comp hτ) xs (by simpa [Subst.comp_assoc] using hx)
+
 theorem Positive.normal {u : Level ℓ} {A : Expr ζ ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (h : Positive E Γ u A) : ∃ x, E[Γ] ⊢ A ⇓ x : .sort u := by
   induction h with

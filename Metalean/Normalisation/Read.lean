@@ -11,6 +11,7 @@ public import Metalean.Normalisation.World
 public import Metalean.Typing.Structure
 
 import Metalean.Meta.Judgement
+import Metalean.Typing.Env
 
 @[expose] public section
 
@@ -334,36 +335,24 @@ theorem Read.ctor (hE : EnvWF E)
     rw [Ctor.recursiveFieldExpr_subst] at he
     exact he
 
-theorem Read.proj (h : (E.get b.head).block.IsStructure E s c) (hE : EnvWF E)
-    (hz : (E.get b.head).block.level{b.levels} ≠ .zero) (f : Fin (ι.ctors s c).nfields)
-    (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
-    (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
-      (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}) (as i))
+theorem Read.proj (h : (E.get b.head).block.Projection E s c) (hE : EnvWF E)
+    (hz : (E.get b.head).block.level{b.levels} ≠ .zero) (f : (ι.ctors s c).Field)
+    (ht : E[Γ] ⊢ b.ind s h.indices : .sort (E.get b.head).block.level{b.levels})
     (hm : Read Γ a (b.ind s h.indices) y) :
-    Read Γ (h.projTerm b f a) (h.projType b f a) (.proj b.head h b.levels ps as f y) := by
-  refine ⟨fun {_ _ σ} hσ => ⟨.proj (fun p => ((hp p).atExt hσ).1)
-    (fun i => (Read.input hE hp ha hσ i).1.1) (hm.atExt hσ).1 hz, ?_⟩⟩
-  rw [h.projTerm_subst, h.projType_subst]
-  refine ⟨fun hτ => h.projTerm_congr (a₁ := b.subst σ)
-    hE hτ.id_of_id f rfl rfl (Read.params hσ hp hτ) (fun i => (Read.input hE hp ha hσ i).1.2 hτ) ?_⟩
-  have he := (hm.atExt hσ).2.sound hτ
-  rwa [IndArgs.ind_subst, h.indices_eq (Subst.comp h.indices σ)] at he
-
-theorem Read.projRecursive (h : (E.get b.head).block.IsStructure E s c) (hE : EnvWF E)
-    (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
-    (j : Fin (ι.ctors s c).nrecFields)
-    (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
-    (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
-      (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}) (as i))
-    (hm : Read Γ a (b.ind s h.indices) y) :
-    Read Γ (h.projRecursive b j a) (h.projRecursiveType b j a) (.projRecursive b.head h b.levels ps as j y) := by
-  refine ⟨fun {_ _ σ} hσ => ⟨.projRecursive (fun p => ((hp p).atExt hσ).1)
-    (fun i => (Read.input hE hp ha hσ i).1.1) (hm.atExt hσ).1 hz, ?_⟩⟩
-  rw [h.projRecursive_subst, h.projRecursiveType_subst]
-  refine ⟨fun hτ => h.projRecursive_congr (a₁ := b.subst σ)
-    hE hτ.id_of_id j rfl rfl (Read.params hσ hp hτ) (fun i => (Read.input hE hp ha hσ i).1.2 hτ) ?_⟩
-  have he := (hm.atExt hσ).2.sound hτ
-  rwa [IndArgs.ind_subst, h.indices_eq (Subst.comp h.indices σ)] at he
+    Read Γ (.proj f.index a) (h.projectionType E b f a) (.proj f.index y) := by
+  refine ⟨fun {_ Δ σ} w => ?_⟩
+  have ⟨hn, hm⟩ := hm.atExt w
+  have hA : E[Δ] ⊢ (b.subst σ).ind s h.indices : .sort (E.get b.head).block.level{b.levels} := by
+    simpa using ht.substitution w.typed
+  have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := b.subst σ) hE w.target hA
+  refine ⟨.proj hn hz (ht.substitution w.typed) (hm.sound (.id w.target)).right, ⟨fun {Θ} hτ => ?_⟩⟩
+  have he : E[Θ] ⊢ a.subst σ ≡ (y.rename w.index).denote Θ : (b.subst σ).ind s h.indices := by
+    simpa using! hm.sound hτ
+  have hp' p := (hp p).substitution hτ
+  have ha' i := (ha i).substitution
+    (SubstEq.liftN ((hE.entryWF b.head).block.inputTele i hp) hτ)
+  simpa using! h.projection_congr (a₁ := b.subst σ) (a₂ := b.subst σ)
+    hE hτ.id_of_id f rfl rfl (fun p => by simpa using hp' p) (fun i => by simpa using! ha' i) he
 
 theorem Read.etaStruct (h : (E.get b.head).block.IsStructure E s c) (hE : EnvWF E)
     (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
@@ -373,8 +362,8 @@ theorem Read.etaStruct (h : (E.get b.head).block.IsStructure E s c) (hE : EnvWF 
     (hm : E[Γ] ⊢ a : b.ind s is)
     {fs : Fin (ι.ctors s c).nfields → Form E ℓ n .normal}
     {rs : Fin (ι.ctors s c).nrecFields → Form E ℓ n .normal}
-    (hf : ∀ f, Read Γ (h.projTerm b f a) (h.projType b f a) (fs f))
-    (hr : ∀ j, Read Γ (h.projRecursive b j a) (h.projRecursiveType b j a) (rs j)) :
+    (hf : ∀ f, Read Γ (.proj f.val a) (h.projType E b f a) (fs f))
+    (hr : ∀ j, Read Γ (.proj ((ι.ctors s c).nfields + j.val) a) (h.projRecursiveType E b j a) (rs j)) :
     Read Γ a (b.ind s is) (.ctor b.head s c b.levels ps as fs rs) := by
   have hc := Read.ctor
     hE hz hp ha hf hr

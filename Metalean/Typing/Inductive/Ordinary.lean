@@ -16,6 +16,17 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ls : Fin ι.nlevels → Level ℓ} {ps ps₁ ps₂ : Subst ζ ℓ ι.nparams n}
   {fds fds₁ fds₂ : Subst ζ ℓ (ι.ctors s c).nfields n}
 
+theorem InductiveWF.projection_field_level (h : InductiveWF E I) (hs : I.Projection E s c)
+    (f : Fin (ι.ctors s c).nfields) :
+    ((I.ctors s c).ordinary f).level ≤ I.level := by
+  cases (h.ctors s c).ordinary f |>.levelOK with
+  | inl hf =>
+    rcases hs.largeElim with hl | hl
+    · exact hl.ordinary s c f
+    · have := hl (fun _ => 0)
+      simp [hf] at this
+  | inr hf => exact hf
+
 theorem CtorWF.fieldType (hctor : CtorWF E I ctor) (f : Fin (ι.ctors s c).nfields)
     {previous : Fin f.val → Expr ζ ℓ n} :
     (∀ p, E[Γ] ⊢ ps p : I.paramType ls ps p) →

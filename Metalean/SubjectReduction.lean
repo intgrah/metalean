@@ -140,108 +140,44 @@ theorem WHRed.iota_defeq
         hlhs hrhs
   exact hty.recr_result.symm.conv (hrec.trans (.defeqDF hres.symm hstep))
 
-theorem Inductive.IsStructure.projTerm_ctor_defeq
-    {ι : IndSig} {a : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    (h : (E.get a.head).block.IsStructure E s c)
+theorem WHRed.proj_defeq
+    {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
-    {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {recFds : Subst ζ ℓ (ι.ctors s c).nrecFields n}
-    (f : Fin (ι.ctors s c).nfields) :
+    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+    {f : (ι.ctors s c).Field} :
     EnvWF E →
     E[Γ] ⊢ ok →
-    E[Γ] ⊢ h.projTerm a f (.ctor a.head s c ls ps as fds recFds) : t ⤳ fds f := by
+    E[Γ] ⊢ .proj f.index (.ctor η s c ls ps as fs xs) : t ⤳ Sum.elim fs xs f := by
   intro hE hΓ hty
-  have hty' := hty
-  rw [h.projTerm_eq_recr] at hty'
-  have ⟨hp, ha, _, _, _, _, _, _, _, hm⟩ := hty'.recr_typed hE hΓ
+  have ⟨ι', a, s', c', h, f', hf', hp, ha, hm, ht⟩ := hty.proj_typed hE hΓ
+  let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
+  have hres := Defeq.ctor_result (a₂ := b) hm
+  obtain ⟨rfl, hη, hs⟩ := TypeEq.ind_head hE hΓ hres
+  obtain rfl := eq_of_heq hs
+  obtain rfl := h.ctor_unique c
+  have hf : f' = f := CtorSig.Field.index_injective hf'
+  subst f'
+  have hhead : a.head = η := eq_of_heq hη
+  subst η
   have he := Defeq.ctor_conv hE hΓ hm
   have ⟨_, _, hf, hx⟩ := he.right.ctor_typed hE hΓ
-  have hproj := h.projTerm_congr hE (.id hΓ) f rfl rfl hp ha he
-  have hiota := h.projTerm_ctor hE (.id hΓ) f hp ha hf hx
-  exact Defeq.retype hE hΓ (hproj.trans (Defeq.retype hE hΓ hiota hproj.right)) hty
+  have hproj := h.projection_congr hE (.id hΓ) f rfl rfl hp ha he
+  have hiota := h.projection_ctor hE (.id hΓ) f hp ha hf hx
+  exact ht.symm.conv (hproj.trans (Defeq.retype hE hΓ hiota hproj.right))
 
-theorem Inductive.IsStructure.projTerm_congr_defeq
-    {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
-    {c₁ c₂ : Fin (ι.nctors s)}
-    (h₁ : (E.get a₁.head).block.IsStructure E s c₁) (h₂ : (E.get a₂.head).block.IsStructure E s c₂)
-    (hη : a₁.head = a₂.head) {maj₁ maj₂ : Expr ζ ℓ n}
-    (f₁ : Fin (ι.ctors s c₁).nfields) (f₂ : Fin (ι.ctors s c₂).nfields)
-    (hf : f₁.val = f₂.val) :
+theorem Defeq.proj_congr_defeq
+    {idx : Nat} {maj₁ maj₂ : Expr ζ ℓ n} :
     EnvWF E →
     E[Γ] ⊢ ok →
-    E[Γ] ⊢ h₁.projTerm a₁ f₁ maj₁ : t₁ →
-    E[Γ] ⊢ h₂.projTerm a₂ f₂ maj₂ : t₂ →
-    (∀ {T₁ T₂ : Expr ζ ℓ n}, E[Γ] ⊢ maj₁ : T₁ → E[Γ] ⊢ maj₂ : T₂ →
-      E[Γ] ⊢ maj₁ ≡ maj₂ : T₁) →
-    E[Γ] ⊢ h₁.projTerm a₁ f₁ maj₁ ≡ h₂.projTerm a₂ f₂ maj₂ : t₁ := by
-  intro hE hΓ hty₁ hty₂ hmaj
-  obtain rfl := h₁.ctor_unique c₂
-  obtain rfl := Fin.ext hf
-  cases a₂ with
-  | mk η ls ps as =>
-    change a₁.head = η at hη
-    subst η
-    have hty₁' := hty₁
-    have hty₂' := hty₂
-    rw [h₁.projTerm_eq_recr] at hty₁'
-    rw [h₂.projTerm_eq_recr] at hty₂'
-    have ⟨_, _, _, _, _, _, _, _, _, hm₁⟩ := hty₁'.recr_typed hE hΓ
-    have ⟨_, _, _, _, _, _, _, _, _, hm₂⟩ := hty₂'.recr_typed hE hΓ
-    have hm := hmaj hm₁ hm₂
-    have ⟨hl, hp, ha, _⟩ := (Defeq.uniqTy hE hΓ hm.right hm₂).ind_inj hE hΓ
-    exact Defeq.retype hE hΓ (h₁.projTerm_congr hE (.id hΓ) f₁ rfl hl hp ha hm) hty₁
+    E[Γ] ⊢ .proj idx maj₁ : t₁ →
+    (∀ {T}, E[Γ] ⊢ maj₁ : T → E[Γ] ⊢ maj₁ ≡ maj₂ : T) →
+    E[Γ] ⊢ .proj idx maj₁ ≡ .proj idx maj₂ : t₁ := by
+  intro hE hΓ hty hmaj
+  obtain ⟨_, _, _, _, h, f, rfl, hp, ha, hm, ht⟩ := hty.proj_typed hE hΓ
+  exact ht.symm.conv (h.projection_congr hE (.id hΓ) f rfl rfl hp ha (hmaj hm))
 
-theorem Inductive.IsStructure.projRecursive_ctor_defeq
-    {ι : IndSig} {a : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    (h : (E.get a.head).block.IsStructure E s c)
-    {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
-    {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
-    {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {recFds : Subst ζ ℓ (ι.ctors s c).nrecFields n}
-    (j : Fin (ι.ctors s c).nrecFields) :
-    EnvWF E →
-    E[Γ] ⊢ ok →
-    E[Γ] ⊢ h.projRecursive a j (.ctor a.head s c ls ps as fds recFds) : t ⤳ recFds j := by
-  intro hE hΓ hty
-  have hty' := hty
-  simp only [Inductive.IsStructure.projRecursive] at hty'
-  have ⟨hp, ha, _, _, _, _, _, _, _, hm⟩ := hty'.recr_typed hE hΓ
-  have he := Defeq.ctor_conv hE hΓ hm
-  have ⟨_, _, hf, hx⟩ := he.right.ctor_typed hE hΓ
-  have hproj := h.projRecursive_congr hE (.id hΓ) j rfl rfl hp ha he
-  have hiota := h.projRecursive_ctor hE (.id hΓ) j hp ha hf hx
-  exact Defeq.retype hE hΓ (hproj.trans (Defeq.retype hE hΓ hiota hproj.right)) hty
-
-theorem Inductive.IsStructure.projRecursive_congr_defeq
-    {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
-    {c₁ c₂ : Fin (ι.nctors s)}
-    (h₁ : (E.get a₁.head).block.IsStructure E s c₁) (h₂ : (E.get a₂.head).block.IsStructure E s c₂)
-    (hη : a₁.head = a₂.head) {maj₁ maj₂ : Expr ζ ℓ n}
-    (j₁ : Fin (ι.ctors s c₁).nrecFields) (j₂ : Fin (ι.ctors s c₂).nrecFields)
-    (hj : j₁.val = j₂.val) :
-    EnvWF E →
-    E[Γ] ⊢ ok →
-    E[Γ] ⊢ h₁.projRecursive a₁ j₁ maj₁ : t₁ →
-    E[Γ] ⊢ h₂.projRecursive a₂ j₂ maj₂ : t₂ →
-    (∀ {T₁ T₂ : Expr ζ ℓ n}, E[Γ] ⊢ maj₁ : T₁ → E[Γ] ⊢ maj₂ : T₂ →
-      E[Γ] ⊢ maj₁ ≡ maj₂ : T₁) →
-    E[Γ] ⊢ h₁.projRecursive a₁ j₁ maj₁ ≡ h₂.projRecursive a₂ j₂ maj₂ : t₁ := by
-  intro hE hΓ hty₁ hty₂ hmaj
-  obtain rfl := h₁.ctor_unique c₂
-  obtain rfl := Fin.ext hj
-  cases a₂ with
-  | mk η ls ps as =>
-    change a₁.head = η at hη
-    subst η
-    have hty₁' := hty₁
-    have hty₂' := hty₂
-    simp only [Inductive.IsStructure.projRecursive] at hty₁' hty₂'
-    have ⟨_, _, _, _, _, _, _, _, _, hm₁⟩ := hty₁'.recr_typed hE hΓ
-    have ⟨_, _, _, _, _, _, _, _, _, hm₂⟩ := hty₂'.recr_typed hE hΓ
-    have hm := hmaj hm₁ hm₂
-    have ⟨hl, hp, ha, _⟩ := (Defeq.uniqTy hE hΓ hm.right hm₂).ind_inj hE hΓ
-    exact Defeq.retype hE hΓ (h₁.projRecursive_congr hE (.id hΓ) j₁ rfl hl hp ha hm) hty₁
-
-theorem Frame.plug_defeq (K : Frame ζ ℓ n) :
+theorem Frame.plug_defeq (K : Frame ζ ℓ n) (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
     (∀ {t₁}, E[Γ] ⊢ e₁ : t₁ ⤳ e₂) →
     E[Γ] ⊢ K.plug e₁ : t ⤳ K.plug e₂ := by
   intro hred hty
@@ -249,6 +185,7 @@ theorem Frame.plug_defeq (K : Frame ζ ℓ n) :
   | app a =>
     have ⟨_, _, hf, he, ht⟩ := hty.app_inv
     exact ht.symm.conv ((hred hf).app he)
+  | proj => exact Defeq.proj_congr_defeq hE hΓ hty hred
   | recr F s is =>
     cases F with
     | mk a vs preds sections u ms cs qs =>
@@ -277,10 +214,11 @@ theorem WHRed.defeq :
     E[Γ] ⊢ e₁ : t ⤳ e₂ := by
   intro hE hred hΔ h
   induction hred generalizing Γ t with
-  | @frame _ _ K _ ih => exact K.plug_defeq (ih hΔ) h
+  | @frame _ _ K _ ih => exact K.plug_defeq hE hΔ (ih hΔ) h
   | beta => exact WHRed.beta_defeq hE hΔ h
   | zeta => exact WHRed.zeta_defeq h
   | delta => exact WHRed.delta_defeq hE h
+  | proj => exact WHRed.proj_defeq hE hΔ h
   | iota => exact WHRed.iota_defeq hE hΔ h
   | quotIota => exact WHRed.quotIota_defeq hE hΔ h
   | quotIndIota => exact WHRed.quotIndIota_defeq hE hΔ h
@@ -309,7 +247,7 @@ theorem WHRed.klike_defeq
     E[Γ] ⊢ F.apply s is maj : t ⤳ F.iotaRhs E s c fds recFds := by
   intro hE hΓ hprop hmaj hctor hrec
   have hm := Defeq.proofIrrel hprop hmaj hctor
-  have hr := (Frame.recr F s is).plug_defeq (hm.retype hE hΓ) hrec
+  have hr := (Frame.recr F s is).plug_defeq hE hΓ (hm.retype hE hΓ) hrec
   exact hr.trans (WHRed.iota_defeq (F := F) hE hΓ hr.right)
 
 end Metalean

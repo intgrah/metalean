@@ -9,6 +9,7 @@ public import Metalean.Typing.Env.Defs
 
 import Metalean.Strengthening.Choice
 import Metalean.Strengthening.Recursor
+import Metalean.Typing.Structure
 
 namespace Metalean
 
@@ -67,6 +68,33 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
       (by simpa [-Expr.subst_subst] using! hr r)
     exact ⟨_, Defeq.ctor_congr
       hE (.id hΓ) rfl rfl hp' ha' hf' hr'⟩
+  | proj idx x ix =>
+    have ⟨ι, a, s, c, h, f, hidx, _, _, hm, _⟩ :=
+      Defeq.proj_typed (maj := (x.subst τ).subst σ) hE w.target he
+    have ⟨_, _, hm', ht, eq⟩ := (ix hΓ w hτ).inferType hE hm
+    have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ ht
+    have ⟨_, hr, hc⟩ := hn.type_inv
+    have htarget := computes hE w.target eq.right
+    have ⟨_, _, _, _, hshape⟩ := htarget.ind_inv
+    have hx := ((hn.map w).eq_of_defeq hE w.target eq htarget).trans hshape
+    cases hc with
+    | @ind _ _ κ η t ls ps as is _ _ _ hp ha _ =>
+      let b := IndArgs.mk η ls ps as
+      have hd : E[Δ] ⊢ (b.ind t is).subst σ ≡ a.ind s h.indices typ :=
+        .ofDefEq ((hr.defeq.substitution w.typed).symm.trans eq)
+      rw [IndArgs.ind_subst] at hd
+      have ⟨hk, hη, hs⟩ := hd.ind_head hE w.target
+      cases hk
+      have hhead : η = a.head := eq_of_heq hη
+      subst η
+      have hs := eq_of_heq hs
+      subst t
+      have hv := Defeq.defeqDF hr.defeq hm'
+      rw [h.indices_eq is] at hv
+      rw [← hidx]
+      exact ⟨_, h.projection_hasType (a := b) hE (.id hΓ) f
+        (fun p => (hp p).typed) (fun i => (ha i).typed) hv⟩
+    | _ => cases hx
   | recr η s ls ps as vs preds secs b is x ip ia iP ih ib ii ix =>
     cases b with
     | mk u ms cs qs =>

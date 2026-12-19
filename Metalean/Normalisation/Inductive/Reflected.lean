@@ -38,7 +38,7 @@ theorem ofEliminator_inst (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
 theorem Reflects.ofEliminator (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : ComputableEliminator E Γ F)
     (hi : ∀ i, E[Γ] ⊩ is i : (E.get F.args.head).block.indexType F.args.levels s F.args.params is i)
     (he : ∀ x, E[Γ] ⊩ x : F.args.ind s is →
-      ((E.get F.args.head).block.level{F.args.levels} ≠ .zero → ∃ A z, E[Γ] ⊢ x ⇓ₙₑ z : A) →
+      ((E.get F.args.head).block.level{F.args.levels} ≠ .zero → E[Γ] ⊢ x whne) →
       E[Γ] ⊩ F.apply s is x : motiveResult (F.motive s) is x) :
     Reflects E Γ (.ofEliminator F s is) := by
   constructor
@@ -48,7 +48,7 @@ theorem Reflects.ofEliminator (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : Computabl
   have ht := Computable.motiveResult (F := F) hE hΓ (h.motives s) hi hx
   exact ⟨ht, he x hx fun hz => by
     cases hr with
-    | neutral hn => exact ⟨_, _, hn⟩
+    | neutral hn => exact hn
     | proof h₀ =>
       have hA := Computable.ind hE hΓ h.block h.args hi
       exact (hz ((Defeq.uniqTy hE hΓ hA.typed h₀.typed).sort_inj hE hΓ)).elim⟩
@@ -59,7 +59,7 @@ theorem ValidEliminator.reflected (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : Valid
     (hi : ∀ i, E[Δ] ⊩ is i : (E.get F.args.head).block.indexType
       F.args.levels s (F.args.params.comp σ) is i)
     (x : Expr ζ ℓ m) (hx : E[Δ] ⊩ x : (F.args.subst σ).ind s is)
-    (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero → ∃ A z, E[Δ] ⊢ x ⇓ₙₑ z : A) :
+    (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero → E[Δ] ⊢ x whne) :
     E[Δ] ⊩ (F.subst σ).apply s is x : motiveResult ((F.motive s).subst σ) is x := by
   induction h using ValidEliminator.rec
     (motive_2 := fun {n} Γ {ι} F {d} fd q _ =>
@@ -73,7 +73,7 @@ theorem ValidEliminator.reflected (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : Valid
     have hh := h.computable hE hΓ w hr
     apply hh.reflected hE w.target hi hx hn
     intro c hs j
-    let fs := fun f => hs.projTerm (F.subst σ).args f x
+    let fs : Subst ζ ℓ (ι.ctors s c).nfields m := fun f => .proj f.val x
     have hf := (hh.projections hE w.target hx hs hn).1
     have hΞ := hF.args.ordinaryCtx hΓ s c
     have hw := w.extendOrdinary (F := F) (s := s) (c := c) (fs := fs) hf

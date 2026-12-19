@@ -79,12 +79,13 @@ variable {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {b : IndArgs ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n}
 
 theorem Reflects.projections (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
-    (h : (E.get b.head).block.IsStructure E s c) (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
+    (h : (E.get b.head).block.Projection E s c) (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
     (ht : Reflects E Γ ρ a z (b.ind s h.indices)) :
-    (∀ f, Reflects E Γ ρ (h.projTerm b f a) (.proj (indArgsName E Γ b) s c f z)
-      (h.projType b f a)) ∧
-    ∀ i, Reflects E Γ ρ (h.projRecursive b i a) (.projRecursive (indArgsName E Γ b) s c i z)
-      (h.projRecursiveType b i a) := by
+    (∀ f : Fin (ι.ctors s c).nfields, Reflects E Γ ρ (.proj f.val a) (.proj f.val z)
+      (h.projType E b f a)) ∧
+    ∀ i : Fin (ι.ctors s c).nrecFields,
+    Reflects E Γ ρ (.proj ((ι.ctors s c).nfields + i.val) a) (.proj ((ι.ctors s c).nfields + i.val) z)
+      (h.projRecursiveType E b i a) := by
   have j : Block E Γ (E.get b.head).block := by
     simpa [Env.Prefix.sigs] using (interpret_prefix (Δ := Γ) hE .refl).2 b.head
   have hl : (E.get b.head).block.level{b.levels}.rel := by simp [hz]
@@ -92,39 +93,39 @@ theorem Reflects.projections (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
   have ⟨hp, ha, _⟩ := hA.ind_typed hE w.source
   have hp' p := sound (Δ := Γ) hE (hp p)
   have ha' i := sound (Δ := Γ) hE (ha i)
-  have ⟨ev, er⟩ := j.eval_projections hE h hl w hp' ha' (sound hE ht.typed)
   have ⟨hn, hk⟩ := projection_names hE h w ht.typed
   simp only [Expr.subst_id, IndArgs.subst_id] at hn hk
   have he := ht.eq
   simp only [IndArgs.ind, eval_eq E Γ (.ind ..), evaluate, IndArgs.subst_id, Subst.comp_id,
-    project_record h hl, unpack_pack, Layer.field_ne, Layer.recField_ne] at he
-  have hv f := (ev f).trans (congrArg (fun x => field x f) he)
-  simp only [field_ctor] at hv
+    project_record h hl, unpack_pack, Layer.components, Layer.field_ne, Layer.recField_ne] at he
+  have eq := congrArg (fun x => (unpack x).components) he.symm
+  simp only [components_withFields_ctor] at eq
+  have hv (f : Fin (ι.ctors s c).nfields) := projectionValue_of_components eq (.inl f)
+  simp only [CtorSig.Field.index, Sum.elim_inl] at hv
   let B := indArgsName E Γ b
   have ep p : E[Γ] ⊢ b.params p ≡ B.params p : (E.get b.head).block.paramType b.levels b.params p :=
     eq_name (hp p)
   have ea := inputs_eq_indArgsName hE w.source hp ha
-  have ef f := h.projTerm_congr (a₂ := B) hE (.id w.source) f rfl rfl ep ea (eq_name ht.typed)
+  have ef f := h.projTerm_congr (a₁ := b) (a₂ := B) hE (.id w.source) f rfl rfl ep ea (eq_name ht.typed)
   have hf f := sound (Δ := Γ) hE (ef f).left
   constructor
   · intro f
     refine ⟨(ef f).left, ?_⟩
     have hd := j.fieldType w hp' hf (fun p => by simpa using ep p)
-      (fun i => by simpa [h.projType_eq] using ef i) f
-    simp only [hv] at hd
-    rw [hn f, h.projType_eq b, hd, hv f, projectField]
+      (fun i => by simpa [Projectible.projType] using ef i) f
+    simp only [eval_proj, hv] at hd
+    rw [hn f, eval_proj, hv f, projectField]
+    simp only [Projectible.projType, hd]
     rfl
   · intro i
     refine ⟨h.projRecursive_hasType hE (.id w.source) i hp ha ht.typed, ?_⟩
     have ⟨hΞ, _⟩ := j.fieldTele hE w.source hp' ha' s c
-    have hd := apps_fieldFamily w hΞ hf (fun f => by simpa [h.projType_eq] using ef f)
+    have hd := apps_fieldFamily w hΞ hf (fun f => by simpa [Projectible.projType] using ef f)
       i (j.recField hE w.source rfl rfl hp' ha' c i)
-    simp only [hv] at hd
-    have hr := congrArg (fun x => recField x i) he
-    rw [recField_ctor] at hr
-    rw [er i, hk i]
-    simp only [Inductive.IsStructure.projRecursiveType, ← hd]
-    exact hr
+    simp only [eval_proj, hv] at hd
+    rw [hk i, eval_proj]
+    simp only [Projectible.projRecursiveType, ← hd]
+    exact projectionValue_of_components eq (.inr i)
 
 theorem noMatch (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X : Expr ζ ℓ n}
     (ht : E[Γ] ⊢ b.ind s is : X)
@@ -140,7 +141,7 @@ theorem noMatch (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X : Expr ζ ℓ n}
 theorem Reflects.recr {F : Eliminator ζ ℓ n ι}
     (ht : E[Γ] ⊢ F.apply s is a : T)
     (hd : (E.get F.args.head).block.level{F.args.levels} ≠ .zero →
-      ∃ z, eval E Γ a Subst.id ρ = pack (.ne z))
+      ∃ z, (unpack (eval E Γ a Subst.id ρ)).major = pack (.ne z))
     (hp : (E.get F.args.head).block.level{F.args.levels} = .zero →
       ¬∃ v, Matches E Γ s (indArgsName E Γ F.args) (indexNames E Γ F.args s is) v) :
     Reflects E Γ ρ (F.apply s is a)

@@ -85,6 +85,32 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ a₁.ctor s c fds₁ recFds₁ ≡ a₂.ctor s c fds₂ recFds₂ :
     a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁)
 
+  a₁.head = a₂.head
+  a₁.levels = a₂.levels
+  ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
+    (E.get a₁.head).block.paramType a₁.levels a₁.params p
+  ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
+    a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
+  E[Γ] ⊢ maj₁ ≡ maj₂ : a₁.ind s h.indices
+  E[Γ] ⊢ h.projectionType E a₁ f maj₁ ≡ h.projectionType E a₂ f maj₂ : .sort u
+  ──────────────────── projDF {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {a₁ a₂ : IndArgs ζ ℓ n ι} {s c f maj₁ maj₂ u} (h : (E.get a₁.head).block.Projection E s c)
+  E[Γ] ⊢ .proj (CtorSig.Field.index f) maj₁ ≡ .proj (CtorSig.Field.index f) maj₂ :
+    h.projectionType E a₁ f maj₁
+
+  ∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p
+  ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
+    a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}
+  ∀ i, E[Γ] ⊢ fs i : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs i
+  ∀ j, E[Γ] ⊢ xs j : ((E.get a.head).block.ctors s c).recursiveFieldExpr a fs j
+  E[Γ] ⊢ h.projectionType E a f (a.ctor s c fs xs) : .sort u
+  E[Γ] ⊢ .proj (CtorSig.Field.index f) (a.ctor s c fs xs) : h.projectionType E a f (a.ctor s c fs xs)
+  E[Γ] ⊢ Sum.elim fs xs f : h.projectionType E a f (a.ctor s c fs xs)
+  ──────────────────── projCtor {n} {Γ : Ctx ζ ℓ 0 n} {ι}
+    {a : IndArgs ζ ℓ n ι} {s c f fs xs u} (h : (E.get a.head).block.Projection E s c)
+  E[Γ] ⊢ .proj (CtorSig.Field.index f) (a.ctor s c fs xs) ≡ Sum.elim fs xs f :
+    h.projectionType E a f (a.ctor s c fs xs)
+
   F₁.args.head = F₂.args.head
   F₁.args.levels = F₂.args.levels
   ∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
@@ -373,6 +399,8 @@ theorem Defeq.regular {e₁ e₂ t : Expr ζ ℓ n} :
   | constDF htype => exact ⟨_, htype.left⟩
   | indDF => exact ⟨_, .sortDF⟩
   | ctorDF _ _ _ _ _ _ _ _ htype => exact ⟨_, htype.left⟩
+  | projDF _ _ _ _ _ _ ht => exact ⟨_, ht.left⟩
+  | projCtor _ _ _ _ _ ht => exact ⟨_, ht⟩
   | recrDF _ _ _ _ _ _ _ _ _ _ _ _ _ _ htype => exact ⟨_, htype.left⟩
   | appDF _ _ _ _ htype => exact ⟨_, htype.left⟩
   | lamDF ht ht' => exact ⟨_, .forallEDF ht.left ht' ht'⟩

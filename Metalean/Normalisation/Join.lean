@@ -104,7 +104,7 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     | quot hp =>
       have ⟨_, he, _⟩ := ht.quot_inj hE hΓ
       rw [ih hΓ (.ofDefEq he) hp]
-  | @ind n Γ ι η s ls ps as is qs₁ bs₁ js₁ D₁ P₁ hu _ hd₁ he₁ _ ih _ _ _ hΓ he ht hs =>
+  | @ind n Γ ι η s ls ps as is qs₁ bs₁ js₁ D₁ P₁ hu _ hd₁ he₁ _ _ ih _ _ _ hΓ he ht hs =>
     cases hs with
     | proof => exact (hu he).elim
     | @ind _ _ _ _ _ _ _ _ _ qs₂ bs₂ js₂ D₂ P₂ _ _ hd₂ he₂ =>

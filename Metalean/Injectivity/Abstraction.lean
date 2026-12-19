@@ -16,21 +16,6 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
   {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ m ι} {s : Fin ι.nsorts}
   {r : Evaluation ζ ℓ n}
 
-theorem Context.approximates_lam {p : Nat} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ p (p + k)}
-    {ψ₁ ψ₂ : Subst ζ ℓ p m} {b₁ b₂ : Expr ζ ℓ (m + k)}
-    (h : Context E Δ (Θ ++ Ξ)) (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
-    (hp : ∀ i, Judgment E Δ Γ (ψ₁ i) (ψ₂ i) ((Θ.get i).subst ψ₁))
-    (hb : Approximates E Δ r (Γ ++ Ξ.substN ψ₁ k) b₁ b₂) :
-    Approximates E Δ r Γ ((Ξ.substN ψ₁ k).lam b₁) ((Ξ.substN ψ₂ k).lam b₂) := by
-  induction Ξ using Tele.addInduction with
-  | nil => exact hb
-  | snoc k Ξ t ih =>
-    have .snoc h ⟨_, ht⟩ := h
-    have hw : TeleWF E (fun _ => True) Θ Ξ := by
-      simpa using (Context.wf h).teleWF.of_append.2
-    have jt := ht.substitution_congr h (Judgment.liftN hw hp)
-    exact ih h (Approximates.lambda hr he jt hb)
-
 theorem Approximates.lam_ofTypes {ts₁ ts₂ : Subst ζ ℓ k m} {b₁ b₂ : Expr ζ ℓ (m + k)}
     (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
     (ht : ∀ i, ∃ u, Judgment E Δ Γ (ts₁ i) (ts₂ i) (.sort u))

@@ -31,6 +31,36 @@ noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
     (fields : Slots n) (recFields : Slots k) : ZFSet :=
   pair (pair (numeral s.val) (numeral c.val)) (pair (encode fields) (encode recFields))
 
+noncomputable def decodeFields : ZFSet → Σ n, Slots n :=
+  Function.invFun fun xs => encode xs.2
+
+noncomputable def fieldValue (v : ZFSet) (idx : Nat) : ZFSet :=
+  let fs := decodeFields (fst (snd v))
+  let rs := decodeFields (snd (snd v))
+  if h : idx < fs.1 + rs.1 then Fin.append fs.2 rs.2 ⟨idx, h⟩ else proof
+
+private theorem decodeFields_encode {k : Nat} (xs : Slots.{u} k) :
+    decodeFields (encode xs) = ⟨k, xs⟩ :=
+  Function.leftInverse_invFun encode_sigma_injective ⟨k, xs⟩
+
+@[simp] theorem fieldValue_proof (idx : Nat) : fieldValue (proof : ZFSet.{u}) idx = proof := by
+  have h : decodeFields (∅ : ZFSet.{u}) = ⟨0, Fin.elim0⟩ := decodeFields_encode Fin.elim0
+  simp [fieldValue, h]
+
+theorem fieldValue_entryValue {m l : Nat} {σ : CtorSig} {s : Fin m} {c : Fin l}
+    {fs : Slots.{u} σ.nfields} {rs : Slots.{u} σ.nrecFields} (f : σ.Field) :
+    fieldValue (entryValue s c fs rs) f.index = Sum.elim fs rs f := by
+  rw [fieldValue, entryValue, snd_pair, fst_pair, snd_pair, decodeFields_encode, decodeFields_encode]
+  cases f with
+  | inl i =>
+    have hi : i.val < σ.nfields + σ.nrecFields := by omega
+    rw [CtorSig.Field.index, dite_eq_left hi]
+    exact Fin.append_left fs rs i
+  | inr j =>
+    have hj : σ.nfields + j.val < σ.nfields + σ.nrecFields := by omega
+    rw [CtorSig.Field.index, dite_eq_left hj]
+    exact Fin.append_right fs rs j
+
 inductive SemChoice : {α : IndArity} → FieldSig α → Type (u + 1) where
   | skip {α : IndArity} {d : FieldSig α} : SemChoice d
   | pi {α : IndArity} {d : FieldSig α} (body : ZFSet.{u} → SemChoice d) :
@@ -114,6 +144,7 @@ noncomputable def Expr.denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ →
       (fun i xs => {x | x ∈ ε[ν; Fin.append γ xs]⟦as i⟧}) ⟨s, (ε[ν; γ]⟦is ·⟧)⟩
   | .ctor η s c ls _ _ fds recFds =>
     propVal (ε.get η ls).level (entryValue s c (ε[ν; γ]⟦fds ·⟧) (ε[ν; γ]⟦recFds ·⟧))
+  | .proj idx maj => fieldValue ε[ν; γ]⟦maj⟧ idx
   | .recr η s ls ps _ _ _ hs b is maj =>
     let ⟨mins, qs⟩ := b.denote ε ν γ
     (ε.get η ls).run (ε[ν; γ]⟦ps ·⟧)

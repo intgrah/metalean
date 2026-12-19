@@ -41,9 +41,6 @@ be primitive term formers. This means that they carry their subterms,
 instead of having to use an `app` node. This means that, when parsing
 the input, we have to saturate partially applied constants with lambdas.
 As a result, this subtly supporting function η in more cases.
-
-Projections (.1, .2, etc.) are not included, since they are definitionally
-equal to eliminators of structures.
 -/
 inductive Expr (ζ : Sigs) (ℓ : Nat) : (n : Nat) → Type
   /-- De Bruijn index -/
@@ -72,6 +69,7 @@ inductive Expr (ζ : Sigs) (ℓ : Nat) : (n : Nat) → Type
       (as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i))
       (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ n)
       (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n) : Expr ζ ℓ n
+  | proj {n : Nat} (idx : Nat) (maj : Expr ζ ℓ n) : Expr ζ ℓ n
   /-- Inductive type eliminator -/
   | recr {n : Nat} {ι : IndSig}
       (η : Head ζ (.inductive ι))
@@ -165,6 +163,7 @@ mutual
   | .ctor η s c ls ps as fds recFds =>
     .ctor (η.map pre) s c ls (fun i => (ps i).map pre) (fun i => (as i).map pre)
       (fun i => (fds i).map pre) fun i => (recFds i).map pre
+  | .proj idx maj => .proj idx (maj.map pre)
   | .recr η s ls ps as vs preds sections b is maj =>
     .recr (η.map pre) s ls
       (fun i => (ps i).map pre) (fun i => (as i).map pre) vs
@@ -236,6 +235,7 @@ mutual
     .ctor η s c ls (fun i => (ps i).rename ρ)
       (fun i => (as i).rename (ρ.liftN _))
       (fun i => (fds i).rename ρ) fun i => (recFds i).rename ρ
+  | .proj idx maj => .proj idx (maj.rename ρ)
   | .recr η s ls ps as vs preds sections b is maj =>
     .recr η s ls
       (fun i => (ps i).rename ρ) (fun i => (as i).rename (ρ.liftN _)) vs
@@ -283,6 +283,7 @@ mutual
     .ctor η s c us{ls} (fun i => (ps i).instL ls)
       (fun i => (as i).instL ls)
       (fun i => (fds i).instL ls) fun i => (recFds i).instL ls
+  | .proj idx maj => .proj idx (maj.instL ls)
   | .recr η s ls₁ ps as vs preds sections b is maj =>
     .recr η s ls₁{ls}
       (fun i => (ps i).instL ls) (fun i => (as i).instL ls) vs{ls}
@@ -764,6 +765,7 @@ mutual
     .ctor η s c ls (fun i => (ps i).subst σ)
       (fun i => (as i).subst (σ.liftN _))
       (fun i => (fds i).subst σ) fun i => (recFds i).subst σ
+  | .proj idx maj => .proj idx (maj.subst σ)
   | .recr η s ls ps as vs preds sections b is maj =>
     .recr η s ls
       (fun i => (ps i).subst σ) (fun i => (as i).subst (σ.liftN _)) vs

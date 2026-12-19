@@ -335,21 +335,10 @@ theorem WFSpec.const {ℓ n k pos : Nat} {fe : FEntry} {kind : ConstKind} {nleve
   have ⟨_, hls'⟩ := LevelWF.choose hls hls'
   exact ⟨_, .const hls hη hls'⟩
 
-theorem WFSpec.proj {ℓ n k pos s idx : Nat} {ι : IndSig} {fI : FBlock ι} {e : FExpr}
-    (hfe : F[pos]? = some (.inductive ι fI)) (hs : s < ι.nsorts)
-    (hc : 0 < ι.nctors ⟨s, hs⟩) (hstruct : fI.isStructure F s 0 = true)
-    (hidx : idx < (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nfields + (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nrecFields) :
+theorem WFSpec.proj {ℓ n k pos s idx : Nat} {e : FExpr} :
     WFSpec F ℓ n k e →
-    WFSpec F ℓ n k (.proj pos s idx e) := fun he {ζ _} hE => by
-  have ⟨η, hη, hI⟩ := hE.inductive hfe
-  let a : IndArgs ζ ℓ n ι :=
-    ⟨η, fun _ => .zero, fun _ => .sort .zero, fun _ => .sort .zero⟩
-  have h := hI.isStructure hE ⟨s, hs⟩ ⟨0, hc⟩ hstruct
-  by_cases hf : idx < (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nfields
-  · exact ⟨_, .proj (a := a) (f' := ⟨idx, hf⟩) h hη rfl rfl (he hE).choose_spec⟩
-  · exact ⟨_, .projRecursive (a := a)
-      (j := ⟨idx - (ι.ctors ⟨s, hs⟩ ⟨0, hc⟩).nfields, by omega⟩)
-      h hη rfl (Nat.add_sub_of_le (by omega)) (he hE).choose_spec⟩
+    WFSpec F ℓ n k (.proj pos s idx e) :=
+  fun he {_ _} hE => ⟨_, .proj (he hE).choose_spec⟩
 
 theorem EntryWF.axiom {nlevels : Nat} {ft : FExpr} :
     WFSpec F nlevels 0 0 ft →
@@ -507,17 +496,7 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
       pure ⟨WFSpec.quotInd hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down
         (← wfM ℓ n k r).down (← wfM ℓ n k β).down (← wfM ℓ n k f).down (← wfM ℓ n k a).down⟩
     | _ => failure
-  | .proj pos s idx e =>
-    match hfe : F[pos]? with
-    | some (.inductive ι fI) => do
-      let ⟨hs⟩ ← guardProof (s < ι.nsorts)
-      let ⟨hc⟩ ← guardProof (0 < ι.nctors ⟨s, hs⟩)
-      let ⟨hstruct⟩ ← guardProof (fI.isStructure F s 0 = true)
-      let χ := ι.ctors ⟨s, hs⟩ ⟨0, hc⟩
-      let ⟨hidx⟩ ← guardProof (idx < χ.nfields + χ.nrecFields)
-      let ⟨he⟩ ← wfM ℓ n k e
-      pure ⟨WFSpec.proj hfe hs hc hstruct hidx he⟩
-    | _ => failure
+  | .proj _ _ _ e => do pure ⟨WFSpec.proj (← wfM ℓ n k e).down⟩
   | .app f a => do pure ⟨WFSpec.app (← wfM ℓ n k f).down (← wfM ℓ n k a).down⟩
   | .lam t b => do pure ⟨WFSpec.lam (← wfM ℓ n k t).down (← wfM ℓ (n + 1) (k + 1) b).down⟩
   | .forallE t b => do pure ⟨WFSpec.forallE (← wfM ℓ n k t).down (← wfM ℓ (n + 1) (k + 1) b).down⟩

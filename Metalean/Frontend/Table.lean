@@ -7,6 +7,7 @@ module
 
 public import Metalean.Export.Basic
 public import Metalean.Frontend.FieldOrder
+public import Metalean.Syntax.Structure
 
 @[expose] public section
 
@@ -67,20 +68,14 @@ def Table.ind (t : Table) (name : Name) : Option Nat :=
   | some (.ind pos 0 _) => some pos
   | _ => none
 
-structure Projectible (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Prop where
-  ctor_unique : ∀ d, d = c
-  no_indices : IsEmpty (Fin (ι.nindices s))
-
-def Table.projection (table : Table) (name : Name) {ι : IndSig}
+def Block.projection (block : Block) {ι : IndSig}
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (idx : Nat) :
     Option (PLift (Projectible ι s c) ×
       Fin ((ι.ctors s c).nfields + (ι.ctors s c).nrecFields)) := do
-  let ⟨hc⟩ ← guardProof (∀ d : Fin (ι.nctors s), d = c)
-  let ⟨hi⟩ ← guardProof (ι.nindices s = 0)
-  let some (.ind _ _ block) := table.get? name | none
+  let h ← guardProof (Projectible ι s c)
   let ctor ← block.sorts[s.val]?.bind (·.ctors[c.val]?)
   let π ← ctor.order.perm ((ι.ctors s c).nfields + (ι.ctors s c).nrecFields)
   let ⟨hf⟩ ← guardProof (idx < (ι.ctors s c).nfields + (ι.ctors s c).nrecFields)
-  pure (⟨hc, ⟨fun i => Nat.not_lt_zero i.val (hi ▸ i.isLt)⟩⟩, π ⟨idx, hf⟩)
+  pure (h, π ⟨idx, hf⟩)
 
 end Metalean.Frontend

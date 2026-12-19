@@ -49,6 +49,10 @@ theorem Defeq.instLevel (ls : Param ℓ → Level ℓ') :
     exact .indDF hη (congrArg (InstLevel.inst ls) hl) ihp iha ihi
   | ctorDF hη hl _ _ _ _ _ _ _ ihp iha ihf ihr iht ihtr ihres =>
     exact .ctorDF hη (congrArg (InstLevel.inst ls) hl) ihp iha ihf ihr iht ihtr ihres
+  | @projDF _ _ _ _ a₂ _ _ _ _ _ _ h hη hl _ _ _ _ ihp iha ihm iht =>
+    exact .projDF (a₂ := a₂{ls}) h hη (congrArg (InstLevel.inst ls) hl) ihp iha ihm iht
+  | @projCtor _ _ _ a _ _ f _ _ _ h _ _ _ _ _ _ _ ihp iha ihf ihx iht ihl ihr =>
+    cases f <;> exact .projCtor (a := a{ls}) h ihp iha ihf ihx iht ihl ihr
   | recrDF hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihi ihmaj ihres =>
     exact .recrDF hη (congrArg (InstLevel.inst ls) hl) ihp iha (congrArg (InstLevel.inst ls) hv)
       ihP ihh (congrArg (InstLevel.inst ls) hu) (hr.instL ls) ihm ihc ihq ihi ihmaj ihres

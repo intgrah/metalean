@@ -85,8 +85,9 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
     | mk hh hα hr hb =>
       exact hh.readback hE hΓ (Level.max_one_ne_zero _) et ct ha.typed fun hm =>
         ⟨_, .quotMk hα hr hb hm⟩
-  | ind hu _ _ _ hr _ hΓ et ct =>
-    refine .terms hE hΓ (fun ha => ?_) fun ha => .neutral ha.heads (et.normal_type ct) ha
+  | ind hu _ _ _ hr ht _ hΓ et ct =>
+    have hs := (ht.expand hE et).mono (D' := fun _ _ _ => True) (fun _ _ => trivial) (fun _ _ => rfl)
+    refine .terms hE hΓ (fun ha => ?_) fun ha => .neutral ha.heads (et.normal_type ct) ha hs
     have ⟨b, hh⟩ := ha.rel.head
     apply hh.readback hE hΓ hu et ct ha.typed
     intro hb

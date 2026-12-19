@@ -103,50 +103,58 @@ private theorem Stuck.mismatch {c : Fin (ι.nctors s)}
   simp only [Subst.comp, ← Ctor.targetIndex_subst, ← Inductive.indexType_subst] at e
   exact Read.eq_of_defeq hE w.target e ((hi i).map w) ((hj i).map w)
 
-theorem Neutral.typed (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
-    E[Γ] ⊢ a : A := by
-  revert hΓ
+theorem Neutral.typed_subst {m : Nat} {Δ : Ctx ζ ℓ 0 m}
+    (hE : EnvWF E) (hΔ : E[Δ] ⊢ ok) (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
+    ∀ σ : Subst ζ ℓ n m, E[Δ] ⊢ σ ⊣ Γ →
+    E[Δ] ⊢ a.subst σ : A.subst σ := by
   apply Neutral.rec
     (motive_1 := fun _ _ _ _ => True)
     (motive_2 := fun _ _ _ => True)
     (motive_3 := fun _ _ _ => True)
     (motive_4 := fun _ _ _ _ _ => True)
     (motive_5 := fun _ _ _ _ _ => True)
-    (motive_6 := fun Γ a _ A _ => E[Γ] ⊢ ok → E[Γ] ⊢ a : A)
+    (motive_6 := fun {n} Γ a _ A _ => ∀ σ : Subst ζ ℓ n m,
+      E[Δ] ⊢ σ ⊣ Γ → E[Δ] ⊢ a.subst σ : A.subst σ)
     (motive_7 := fun _ _ _ _ _ => True)
     (motive_8 := fun {_} Γ {_} F {_} fd q _ _ => ChoiceEq E Γ F F fd fd q q)
     (t := h) <;> try ((repeat intro _); exact True.intro)
   next =>
     intro n Γ i ht
     have ⟨_, ht⟩ := ht
-    exact fun _ => .var ht
+    exact fun _ hσ => (Defeq.var ht).substitution hσ
   next =>
     intro n k kind Γ η ls h ht
     have ⟨_, ht⟩ := ht
-    exact fun _ => .constDF ht
+    exact fun _ hσ => (Defeq.constDF ht).substitution hσ
   next =>
     intro n Γ f f' a a' F A B u _ hr ha _ ih _ _
-    exact fun hΓ => (Defeq.defeqDF hr.defeq (ih hΓ)).app ha.typed
+    exact fun σ hσ => by
+      simpa [Expr.inst_subst] using
+        (Defeq.defeqDF (hr.defeq.substitution hσ) (ih σ hσ)).app (ha.typed.substitution hσ)
   next =>
     intro n Γ η u v α r β f h a α' r' β' f' h' a' A hα hr hβ hf hp _ he _ _ _ _ _ ih
-    exact fun hΓ => .quotLiftDF hα.typed hr.typed hβ.typed hf.typed hp.typed (he.conv (ih hΓ))
+    exact fun σ hσ =>
+      .quotLiftDF (hα.typed.substitution hσ) (by simpa [Quot.relType] using hr.typed.substitution hσ)
+        (hβ.typed.substitution hσ) (by simpa using hf.typed.substitution hσ)
+        (by rw [← Quot.compatType_subst]; exact hp.typed.substitution hσ)
+        ((he.substitution hσ).conv (ih σ hσ))
   next =>
-    intro n Γ ι η s c ls u ps as vs preds sections ms cs qs is f a ps' as' a' A hs _ hp ha _ ht _ eq _ _ ih hΓ
-    rw [eq]
-    exact hs.projTerm_hasType (a := ⟨η, ls, ps, as⟩) hE (.id hΓ) f
-      (fun p => (hp p).typed) (fun i => (ha i).typed) (ht.conv (ih hΓ))
-  next =>
-    intro n Γ ι η s c ls u ps as vs preds sections ms cs qs is j a ps' as' a' A hs _ hp ha _ ht _ eq _ _ ih hΓ
-    rw [eq]
-    exact hs.projRecursive_hasType (a := ⟨η, ls, ps, as⟩) hE (.id hΓ) j
-      (fun p => (hp p).typed) (fun i => (ha i).typed) (ht.conv (ih hΓ))
+    intro n Γ ι η s c f idx ls ps as is a _ A u hs hidx _ ht _ ih _ σ hσ
+    let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
+    rw [hs.indices_eq is] at ht
+    have hd : E[Δ] ⊢ A.subst σ ≡ (b.subst σ).ind s hs.indices : .sort u := by
+      have he : E[Δ] ⊢ A.subst σ ≡ (b.ind s hs.indices).subst σ : .sort u := ht.defeq.substitution hσ
+      simpa using he
+    have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := b.subst σ) hE hΔ hd.right
+    rw [← hidx]
+    simpa using hs.projection_hasType hE (.id hΔ) f hp ha (.defeqDF hd (ih σ hσ))
   next =>
     intro n Γ ι η s ls u ps as vs preds sections ms cs qs is a _ _ _ _ _ _ _ _ _
-      _ hl _ _ hp ha hP hh hm hc _ hi hj _ _ _ _ _ _ _ _ ihq _ _ _
+      _ hl _ _ hp ha hP hh hm hc _ hi hj _ _ _ _ _ _ _ _ ihq _ _ σ hσ
     let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
-    exact Defeq.recr (F₁ := F) (F₂ := F) rfl rfl (fun p => (hp p).typed) (fun i => (ha i).typed) rfl
+    exact (Defeq.recr (F₁ := F) (F₂ := F) rfl rfl (fun p => (hp p).typed) (fun i => (ha i).typed) rfl
       (fun i => (hP i).typed) (fun i => (hh i).typed) rfl (.inl hl)
-      (fun t => (hm t).typed) (fun t c => (hc t c).typed) ihq (fun i => (hi i).typed) hj.typed
+      (fun t => (hm t).typed) (fun t c => (hc t c).typed) ihq (fun i => (hi i).typed) hj.typed).substitution hσ
   next => exact .skip
   next => exact fun _ ih => .pi ih
   next => exact .leaf
@@ -154,6 +162,31 @@ theorem Neutral.typed (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊢ a ⇓�
   next =>
     exact fun hr hm hc _ _ _ _ ihq ihe =>
       .nested ihe hr (fun t => (hm t).typed) (fun t c => (hc t c).typed) ihq
+
+theorem Neutral.typed (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
+    E[Γ] ⊢ a : A := by
+  simpa using h.typed_subst hE hΓ Subst.id (.id hΓ)
+
+theorem projectionType_prop {b : IndArgs ζ ℓ n ι} {c : Fin (ι.nctors s)}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : (E.get b.head).block.Projection E s c)
+    (f : (ι.ctors s c).Field)
+    (ht : E[Γ] ⊢ b.ind s h.indices : .prop) (hm : E[Γ] ⊢ a : b.ind s h.indices) :
+    E[Γ] ⊢ h.projectionType E b f a : .prop := by
+  have hz := (Defeq.ind_result (a₂ := b) ht).sort_inj hE hΓ
+  have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := b) hE hΓ ht
+  have hB := (hE.entryWF b.head).block
+  have hl {v : Level ι.nlevels} (hv : v ≤ (E.get b.head).block.level) :
+      v{b.levels} = .zero := Level.ext fun ν => by
+    apply Nat.eq_zero_of_le_zero
+    rw [← Level.eval_zero ν, hz, Level.eval_inst, Level.eval_inst]
+    exact hv _
+  cases f with
+  | inl f =>
+    have he := h.projection_spec hE (.id hΓ) rfl rfl hp ha f hm
+    simpa [Projectible.projectionType, hl (hB.projection_field_level h f)] using he.left
+  | inr j =>
+    have he := h.recursive_projection_spec hE (.id hΓ) rfl rfl hp ha j hm
+    simpa [Projectible.projectionType, hl (hB.projection_recursive_level h j)] using he.left
 
 theorem Normalises.read (hE : EnvWF E) (h : E[Γ] ⊢ a ⇓ x : A) : Read Γ a A x := by
   apply Normalises.rec
@@ -170,6 +203,7 @@ theorem Normalises.read (hE : EnvWF E) (h : E[Γ] ⊢ a ⇓ x : A) : Read Γ a A
     (t := h) <;> try ((repeat intro _); exact True.intro)
   next => exact ⟨fun h => nomatch h⟩
   next => exact fun _ => ⟨fun h => nomatch h⟩
+  next => exact fun _ _ => ⟨fun h => nomatch h⟩
   next => exact fun _ _ => ⟨fun h => nomatch h⟩
   next => exact fun _ _ => ⟨fun h => nomatch h⟩
   next =>
@@ -222,21 +256,23 @@ theorem Normalises.read (hE : EnvWF E) (h : E[Γ] ⊢ a ⇓ x : A) : Read Γ a A
       ((Defeq.quotDF hα.typed hr.typed).substitution w.typed)).right
     exact .quotLift (fun e => hu (eq.symm.trans e)) iα ir iβ ifn ip (ra.conv he)
   next =>
-    intro n Γ ι η s c ls _ ps as _ _ _ _ _ _ _ f a _ _ _ _ hs hz hp ha _ ht _ he ip ia ih
-      m Δ σ w u hu hA
-    rw [he]
+    intro n Γ ι η s c f idx ls ps as is a _ A _ hs hidx hm ht _ ih _ m Δ σ w v hv hvtype
     let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
-    have h := hs.indType (a := b) (fun p => (hp p).typed) (fun i => (ha i).typed)
-    have ra := ih w hz ((ht.substitution w.typed).symm.sortEq hE w.target (h.substitution w.typed)).right
-    exact Read.proj hs hE hz f ip ia (ra.conv ht)
-  next =>
-    intro n Γ ι η s c ls _ ps as _ _ _ _ _ _ _ j a _ _ _ _ hs hz hp ha _ ht _ he ip ia ih
-      m Δ σ w u hu hA
-    rw [he]
-    let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
-    have h := hs.indType (a := b) (fun p => (hp p).typed) (fun i => (ha i).typed)
-    have ra := ih w hz ((ht.substitution w.typed).symm.sortEq hE w.target (h.substitution w.typed)).right
-    exact Read.projRecursive hs hE hz j ip ia (ra.conv ht)
+    rw [hs.indices_eq is] at ht
+    have hb := (Defeq.ind_result (a₂ := b) ht.defeq.right).conv ht.defeq.right
+    have he := TypeEq.ofDefEq ht.defeq
+    have hz : (E.get b.head).block.level{b.levels} ≠ .zero := by
+      intro hz
+      have hm' := (he.substitution w.typed).conv (hm.typed_subst hE w.target σ w.typed)
+      have hb₀ : E[Γ] ⊢ b.ind s hs.indices : .sort (E.get b.head).block.level{b.levels} := hb
+      rw [hz] at hb₀
+      have hm₀ : E[Δ] ⊢ a.subst σ : (b.ind s hs.indices).subst σ := hm'
+      have hb' := projectionType_prop (b := b.subst σ) hE w.target hs f
+        (by simpa using hb₀.substitution w.typed) (by simpa using hm₀)
+      exact hv ((Defeq.uniqTy hE w.target hvtype (by simpa using! hb')).sort_inj hE w.target)
+    have ra := ih w hz ((he.symm.substitution w.typed).sortEq hE w.target (hb.substitution w.typed)).right
+    rw [← hidx]
+    exact Read.proj (b := b) hs hE hz f hb (ra.conv he)
   next =>
     intro n Γ ι η s ls u ps as vs preds sections ms cs qs is a ps' as' _ _ _ _ _ is' _
       hw hl hu hs hp ha _ _ _ _ _ hi hx _ ihw ip ia iP ih im ic iq ii ix _ _ _ _ _ _ _

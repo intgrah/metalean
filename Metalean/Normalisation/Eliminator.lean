@@ -7,6 +7,8 @@ module
 
 public import Metalean.Normalisation.Choice
 
+import Metalean.Typing.Inductive.Motive
+
 public section
 
 namespace Metalean.Normalisation

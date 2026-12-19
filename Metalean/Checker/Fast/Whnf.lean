@@ -100,17 +100,9 @@ theorem FFrame.denotes {K : FFrame} {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} 
   | quotInd pos l α r β f =>
     have .quotInd hη hl hα hr hβ hf ha := h
     exact ⟨.quotInd _ _ _ _ _ _, _, by rfl, ha, fun h₂ => .quotInd hη hl hα hr hβ hf h₂⟩
-  | proj pos s idx =>
-    cases h with
-    | proj hstruct hη hs hf hmaj =>
-      exact ⟨.recr _ _ _, _, hstruct.projTerm_eq_recr _ _ _, hmaj, fun h₂ => by
-        rw [Frame.plug, ← hstruct.projTerm_eq_recr]
-        exact .proj hstruct hη hs hf h₂⟩
-    | @projRecursive _ _ _ _ _ ι t c j a _ e hstruct hη hs hj hmaj =>
-      let u := (((E.get a.head).block.ctors t c).recursive j).level E (E.get a.head).block Level.param
-      let type := hstruct.projRecursiveType (a.subst Subst.wk) j (.var (Fin.last n))
-      let G := hstruct.projection a u{a.levels} type ((ι.ctors t c).caseRecursive j)
-      exact ⟨.recr G t hstruct.indices, e, rfl, hmaj, fun h₂ => .projRecursive hstruct hη hs hj h₂⟩
+  | proj _ _ idx =>
+    have .proj hmaj := h
+    exact ⟨.proj idx, _, rfl, hmaj, fun h₂ => .proj h₂⟩
 
 theorem FWHRed.denotes {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
     FEnv.Denotes F E →

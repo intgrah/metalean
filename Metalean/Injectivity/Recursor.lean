@@ -82,7 +82,7 @@ def eliminate (F : Eliminator ζ ℓ n ι) (is : Subst ζ ℓ (ι.nindices s) n)
     (a : Expr ζ ℓ n) (x : V ζ ℓ n) : V ζ ℓ n :=
   let z := Layer.Spine.recr F s is a
   if (E.get F.args.head).block.level{F.args.levels}.rel then
-    dataCase s cases z (unpack x)
+    dataCase s cases z (unpack (unpack x).major)
   else if h : ∃ v, Matches E Γ s F.args is v then
     let v := h.choose
     apps (apps (cases v.c) v.fs ⊥) v.gs ⊥

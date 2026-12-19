@@ -25,19 +25,22 @@ def reflect (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (x : V ζ ℓ n) :
   | .pi A B d f => lam A (bind E Γ A fun t => .ofFun fun y =>
     let a := r t (d, y)
     r (name E Γ (B.inst t) (.app s t)) (f t a, app x t a))
-  | .ind b i _ f g =>
+  | .ind (ι := ι) b i _ f g =>
     let I := (E.get b.head).block
     if I.level{b.levels}.rel then
-      if h : ∃ c, I.IsStructure E i c then
+      if h : ∃ c, I.Projection E i c then
         let p := h.choose_spec
-        let fs := fun j => p.projTerm b j s
-        let ts := fun j => name E Γ (p.projType b j s) (fs j)
-        let us := fun j => name E Γ (p.projRecursiveType b j s) (p.projRecursive b j s)
+        let fs := fun j : Fin (ι.ctors i h.choose).nfields => Expr.proj j.val s
+        let ts := fun j => name E Γ (p.projType E b j s) (fs j)
+        let us := fun j => name E Γ (p.projRecursiveType E b j s)
+          (.proj ((ι.ctors i h.choose).nfields + j.val) s)
         let types := fun j => f h.choose j (fun k => fs (k.castLE j.isLt.le))
-        let xs := fun j => (unpack x).field j fun z => pack (.ne (.proj b i h.choose j z))
-        let ys := fun j => (unpack x).recField j fun z => pack (.ne (.projRecursive b i h.choose j z))
+        let xs := fun j => (unpack (unpack x).components).field j fun z => pack (.ne (.proj j.val z))
+        let ys := fun j => (unpack (unpack x).components).recField j fun z =>
+          pack (.ne (.proj ((ι.ctors i h.choose).nfields + j.val) z))
         let vs := projectField r ts types xs
-        pack (.ctor b i h.choose ts us vs fun j => r (us j) (g h.choose j fs vs, ys j))
+        withFields E b.head i h.choose (unpack x).major
+          (pack (.ctor b i h.choose ts us vs fun j => r (us j) (g h.choose j fs vs, ys j)))
       else x
     else ⊥
   | .quot .. => x
@@ -92,7 +95,8 @@ private theorem next_idempotent (r : Projection ζ ℓ n)
     simp only [reflect]
     split
     · split
-      · simp [projectField_idempotent r h, h]
+      · simp only [withFields]
+        split <;> simp [Layer.components, Layer.major, projectField_idempotent r h, h]
       · rfl
     · rfl
   | sort => simp only [reflect]; split <;> simp

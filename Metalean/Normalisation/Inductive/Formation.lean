@@ -86,7 +86,9 @@ theorem ValidBlock.ind_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     .intro (.refl .ind hn.typed) (hn.canonical_type .ind) (.ind hz (fun h => h.1)
       (fun hΔ h => by
         rw [hP.eq hΔ h.1 h.2]
-        exact (h.2.decode hE hΔ).mono h.1) he hc)
+        exact (h.2.decode hE hΔ).mono h.1) he hc
+      ((Positive.ind (s := s) (is := is) hb ha.params (fun i _ _ _ hw xs hx =>
+        .computed (ha.inputs i hw xs hx)) hi).elimType hE hΓ hP le_rfl))
   exact ⟨.universe hred, fun {_ _} _ hq ht => by
     rw [← funext fun p => (hp p).unique (hq p), ← funext fun i => (hs i).unique (ht i)]
     exact hred.eq_computable hE hΓ⟩

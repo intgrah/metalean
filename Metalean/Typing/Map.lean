@@ -81,6 +81,12 @@ theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
   | indDF hη hl _ _ _ ihp iha ihi => exact .indDF (congrArg (Head.map pre.sigs) hη) hl ihp iha ihi
   | ctorDF hη hl _ _ _ _ _ _ _ ihp iha ihf ihr iht ihtr ihres =>
     exact .ctorDF (congrArg (Head.map pre.sigs) hη) hl ihp iha ihf ihr iht ihtr ihres
+  | @projDF _ _ _ _ a₂ _ _ _ _ _ _ h hη hl _ _ _ _ ihp iha ihm iht =>
+    exact .projDF (a₂ := a₂.map pre.sigs) ⟨h.toProjectible, pre.large h.largeElim⟩
+      (congrArg (Head.map pre.sigs) hη) hl ihp iha ihm iht
+  | @projCtor _ _ _ a _ _ f _ _ _ h _ _ _ _ _ _ _ ihp iha ihf ihx iht ihl ihr =>
+    cases f <;> exact .projCtor (a := a.map pre.sigs) ⟨h.toProjectible, pre.large h.largeElim⟩
+      ihp iha ihf ihx iht ihl ihr
   | recrDF hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihi ihmaj ihres =>
     exact .recrDF (congrArg (Head.map pre.sigs) hη) hl ihp iha hv ihP ihh hu (pre.allowed hr)
       ihm ihc ihq ihi ihmaj ihres
@@ -95,7 +101,8 @@ theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
   | zeta _ _ _ _ iht ihv ihr ihinst => exact .zeta iht ihv ihr ihinst
   | eta _ _ _ _ _ iht iht' ihtwk ihewk ihe => exact .eta iht iht' ihtwk ihewk ihe
   | etaStruct hs _ _ _ _ ihp iha ihmaj ihr =>
-    exact .etaStruct (Env.IsStructure.map pre hs) ihp iha ihmaj ihr
+    exact .etaStruct ⟨⟨hs.toProjectible, pre.large hs.largeElim⟩, hs.sort_unique, hs.no_recursive⟩
+      ihp iha ihmaj ihr
   | proofIrrel _ _ _ ihp ih₁ ih₂ => exact .proofIrrel ihp ih₁ ih₂
   | iota hl _ _ _ _ _ _ _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihf ihr iht ih₁ ih₂ =>
     exact .iota (pre.large hl) ihp iha ihP ihh ihm ihc ihq ihf ihr iht ih₁ ih₂

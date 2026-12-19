@@ -104,6 +104,19 @@ theorem Env.Model.soundness :
     have ha := SmallInputs.denote (a := a₁) hρ hp fun i δ hδ => (ia i δ hδ).mem
     exact (m.inductiveModel _ _).ctor (a₁ := a₁) (a₂ := a₂) hη hl hp ha
       (fun f => jf f γ hρ) (fun j => jr j γ hρ)
+  | @projDF _ _ _ a₁ _ _ _ f _ _ _ h _ _ _ _ _ _ ip ia im _ =>
+    have hp := SemCtx.params (I := (E.get a₁.head).block) (ls := a₁.levels) (ps := a₁.params)
+      fun p => (ip p γ hρ).mem
+    have ha := SmallInputs.denote (a := a₁) hρ hp fun i δ hδ => (ia i δ hδ).mem
+    have hm := im γ hρ
+    exact ⟨by simp [Expr.denote, hm.eq],
+      (m.inductiveModel _ _).projection_mem (a := a₁) h hp ha hm.mem f⟩
+  | @projCtor _ _ _ a s c f fs xs _ h _ _ _ _ _ _ _ ip ia jf jr _ ij _ =>
+    have hp := SemCtx.params (I := (E.get a.head).block) (ls := a.levels) (ps := a.params)
+      fun p => (ip p γ hρ).mem
+    have ha := SmallInputs.denote (a := a) hρ hp fun i δ hδ => (ia i δ hδ).mem
+    exact ⟨(m.inductiveModel _ _).projection_iota (a := a) h hp ha
+      (fun f => (jf f γ hρ).mem) (fun j => (jr j γ hρ).mem) f, (ij γ hρ).mem⟩
   | @recrDF _ _ _ F₁ F₂ s _ _ _ _ hη hl _ _ _ _ _ _ hr _ _ _ _ _ _ ip ia _ ih im ic iq ii ix _ =>
     have hp := SemCtx.params fun p => (ip p γ hρ).mem
     have ha := SmallInputs.denote (a := F₁.args) hρ hp fun i δ hδ => (ia i δ hδ).mem

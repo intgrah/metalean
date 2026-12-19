@@ -107,7 +107,8 @@ theorem eliminate_case {a : IndArgs ζ ℓ m ι}
   · have hF : (E.get F.args.head).block.level{F.args.levels}.rel := by simp [hη, hl, hz]
     have hA : (E.get a.head).block.level{a.levels}.rel := by simp [hz]
     have ⟨_, _, hf, hg⟩ := ha.ctor_typed hE hΓ
-    rw [eliminate, ite_eq_left hF, constructorValue, ite_eq_left hA, unpack_pack, dataCase]
+    rw [eliminate, ite_eq_left hF, constructorValue, ite_eq_left hA, major_withFields_ctor,
+      unpack_pack, dataCase]
     simpa [runAt] using k _ _ (fun i => eq_name (hf i)) (fun i => eq_name (hg i))
 
 end Metalean

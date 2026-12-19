@@ -21,8 +21,6 @@ def rank (u : Level ℓ) := u.eval fun _ => 1
 abbrev Lower (ζ : Sigs) (ℓ k : Nat) :=
   ∀ {n}, Ctx ζ ℓ 0 n → (u : Level ℓ) → rank u < k → Candidates ζ ℓ n
 
-abbrev TypeFamily (ζ : Sigs) (ℓ : Nat) :=
-  ∀ {n : Nat}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Level ℓ → Prop
 mutual
 
 judgement Layer (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
@@ -76,6 +74,7 @@ judgement Shape (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
     Accessible E P Δ η s ls (fun p => (ps p).rename hσ.index)
       (fun i => (as i).rename (Ren.liftN hσ.index _)) a →
     ∃ y, E[Δ] ⊢ a ⇓ᵥ y : (Expr.ind η s ls qs bs js).subst σ
+  ElimType E P D Γ (.ind η s ls qs bs js)
   ──────────────────── ind {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {η : Head ζ (.inductive ι)}
     {s ls ps as is qs bs js} {D : TypeFamily ζ ℓ} {P : CandidateFamily ζ ℓ}
   Shape E k L Γ (E.get η).block.level{ls} (.ind η s ls qs bs js) (.ind η s ls ps as is)
@@ -153,8 +152,8 @@ private theorem Layer.reindex {k' : Nat} (h : Layer E k (Normalisation.below E k
   | quot _ ih hk =>
     simp [rank] at hk
     exact .quot (ih (by unfold rank; omega))
-  | ind hu hb _ he hr ih hk =>
-    exact .ind hu hb (fun hw h => ih hw h ((min_le_min_left _ (hb h)).trans hk)) he hr
+  | ind hu hb _ he hr ht ih hk =>
+    exact .ind hu hb (fun hw h => ih hw h ((min_le_min_left _ (hb h)).trans hk)) he hr ht
 
 theorem Layer.mono {k' : Nat} (h : Layer E k (Normalisation.below E k) Γ u A P) (hk : k ≤ k') :
     Layer E k' (Normalisation.below E k') Γ u A P :=

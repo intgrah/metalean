@@ -270,44 +270,12 @@ theorem FExpr.Denotes.coherent {k n : Nat} {fe : FExpr}
     · rw [← heq]
       exact he₁
     · exact Defeq.retype hE hΔ hT he₁
-  | @proj _ _ _ _ _ ι t c f a _ maj₁ hstruct hη hs hf _ ih =>
+  | proj _ ih =>
     cases h₂ with
-    | @proj _ _ _ _ _ ι₂ t₂ c₂ f₂ a₂ _ maj₂ hstruct₂ hη₂ hs₂ hf₂ hm₂ =>
-      have hι := Sig.inductive.inj (congrArg Sigma.fst (Option.some.inj (hη₂.symm.trans hη)))
-      subst ι₂
-      obtain rfl := Fin.ext (hs.trans hs₂.symm)
-      simp only [Inductive.IsStructure.projTerm_subst] at he₁ he₂ ⊢
-      exact Inductive.IsStructure.projTerm_congr_defeq (a₂ := a₂.subst σ₂)
-        hstruct hstruct₂ (Sigs.lookup_head_eq hη hη₂)
-        f f₂ (hf.trans hf₂.symm)
-        hE hΔ he₁ he₂ fun ht₁ ht₂ => ih hm₂ hΔ hσ ht₁ ht₂
-    | @projRecursive _ _ _ _ _ ι₂ t₂ c₂ j a₂ _ _ hstruct₂ hη₂ hs₂ hj₂ hm₂ =>
-      have hι := Sig.inductive.inj (congrArg Sigma.fst (Option.some.inj (hη₂.symm.trans hη)))
-      subst ι₂
-      obtain rfl := Fin.ext (hs.trans hs₂.symm)
-      obtain rfl := hstruct.ctor_unique c₂
-      have hf' := f.isLt
-      omega
-  | @projRecursive _ _ _ _ _ ι t c j a _ maj₁ hstruct hη hs hj _ ih =>
-    cases h₂ with
-    | @proj _ _ _ _ _ ι₂ t₂ c₂ f a₂ _ _ hstruct₂ hη₂ hs₂ hf₂ hm₂ =>
-      have hι := Sig.inductive.inj (congrArg Sigma.fst (Option.some.inj (hη₂.symm.trans hη)))
-      subst ι₂
-      obtain rfl := Fin.ext (hs.trans hs₂.symm)
-      obtain rfl := hstruct.ctor_unique c₂
-      have hf := f.isLt
-      omega
-    | @projRecursive _ _ _ _ _ ι₂ t₂ c₂ j₂ a₂ _ maj₂ hstruct₂ hη₂ hs₂ hj₂ hm₂ =>
-      have hι := Sig.inductive.inj (congrArg Sigma.fst (Option.some.inj (hη₂.symm.trans hη)))
-      subst ι₂
-      obtain rfl := Fin.ext (hs.trans hs₂.symm)
-      obtain rfl := hstruct.ctor_unique c₂
-      have hj' : j.val = j₂.val := by omega
-      simp only [Inductive.IsStructure.projRecursive_subst] at he₁ he₂ ⊢
-      exact Inductive.IsStructure.projRecursive_congr_defeq (a₂ := a₂.subst σ₂)
-        hstruct hstruct₂ (Sigs.lookup_head_eq hη hη₂)
-        j j₂ hj'
-        hE hΔ he₁ he₂ fun ht₁ ht₂ => ih hm₂ hΔ hσ ht₁ ht₂
+    | proj hm₂ =>
+      simp only [Expr.subst] at he₁ he₂ ⊢
+      have ⟨_, _, _, _, _, _, _, _, _, ht₂, _⟩ := he₂.proj_typed hE hΔ
+      exact Defeq.proj_congr_defeq hE hΔ he₁ fun ht₁ => ih hm₂ hΔ hσ ht₁ ht₂
   | ind _ _ _ _ hη hs hl _ _ _ _ ihps ihas ihis =>
     cases h₂ with
     | ind _ _ _ _ hη₂ hs₂ hl₂ hp₂ _ ha₂ hi₂ =>

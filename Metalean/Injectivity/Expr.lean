@@ -30,6 +30,36 @@ def constant (r : Evaluation ζ ℓ n) {k : Nat} {kind : ConstKind}
   | .axiom _ | .opaque _ => pack (.ne (.const η ls))
   | .def _ v => r 0 v{ls} Fin.elim0 ⊥
 
+def Layer.projection (idx : Nat) : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
+  | .ctor (ι := ι) _ s c _ _ xs ys =>
+    match (ι.ctors s c).field? idx with
+    | some f => Sum.elim xs ys f
+    | none => ⊥
+  | _ => ⊥
+
+@[simp] theorem Layer.projection_ctor {ι : IndSig} {b : IndArgs ζ ℓ n ι}
+    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs gs xs ys} (f : (ι.ctors s c).Field) :
+    Layer.projection f.index (.ctor b s c fs gs xs ys) = Sum.elim xs ys f := by
+  simp [projection]
+
+def projectionValue (idx : Nat) (x : V ζ ℓ n) : V ζ ℓ n :=
+  (unpack (unpack x).components).projection idx
+
+@[simp] theorem projectionValue_bot (idx : Nat) : projectionValue idx (⊥ : V ζ ℓ n) = ⊥ := by
+  simp only [projectionValue, unpack_bot]
+  rw [show (⊥ : Layer ζ ℓ n (V ζ ℓ n)).components = ⊥ from pack_bot, unpack_bot]
+  rfl
+
+@[fun_prop] theorem ωScottContinuous_projectionValue (idx : Nat) :
+    ωScottContinuous (projectionValue (ζ := ζ) (ℓ := ℓ) (n := n) idx) := by
+  refine ωScottContinuous.comp (g := Layer.projection idx) ?_ (by fun_prop)
+  apply Layer.ωScottContinuous_of_cases _ rfl <;> intros <;> simp only [Layer.projection]
+  case hc =>
+    split
+    · cases ‹CtorSig.Field _› <;> simp only [Sum.elim_inl, Sum.elim_inr] <;> fun_prop
+    · fun_prop
+  all_goals fun_prop
+
 def evaluate (r : Evaluation ζ ℓ n) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) :
     Expr ζ ℓ m → V ζ ℓ n
   | .var i => ρ i
@@ -45,6 +75,7 @@ def evaluate (r : Evaluation ζ ℓ n) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ 
     let b : IndArgs ζ ℓ m _ := ⟨η, ls, ps, as⟩
     constructorValue E Γ (b.subst σ) s c (Subst.comp fs σ) (Subst.comp gs σ)
       (fun i => r _ (fs i) σ ρ) (fun i => r _ (gs i) σ ρ)
+  | .proj idx a => projectionValue idx (r _ a σ ρ)
   | .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a =>
     let F : Eliminator ζ ℓ m _ := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
     recursor E Γ s (fun c => r _ (caseBody E F s c) σ ρ) (F.subst σ) (Subst.comp is σ)

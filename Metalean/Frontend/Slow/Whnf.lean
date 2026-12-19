@@ -29,6 +29,16 @@ def iotaStep {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.ns
     pure ⟨_, .iota⟩
   | _ => none
 
+def projStep {n : Nat} (idx : Nat) :
+    (maj : Expr ζ ℓ n) → Option {e : Expr ζ ℓ n // E ⊢ .proj idx maj ⤳ e}
+  | .ctor (ι := ι) _ s c _ _ _ _ _ =>
+    match h : (ι.ctors s c).field? idx with
+    | some f => by
+      obtain rfl := CtorSig.index_of_field? h
+      exact some ⟨_, .proj⟩
+    | none => none
+  | _ => none
+
 def quotIotaStep {n : Nat} (η : Head ζ .quot) (l₁ l₂ : Level ℓ)
     (α r β f h : Expr ζ ℓ n) : (a : Expr ζ ℓ n) →
     Option {e : Expr ζ ℓ n // E ⊢ .quotLift η l₁ l₂ α r β f h a ⤳ e}
@@ -47,6 +57,8 @@ def headStep {n : Nat} :
   | .app f a =>
     betaStep E a f <|> (headStep f).map fun ⟨_, h⟩ => ⟨_, .frame (K := .app a) h⟩
   | .const (kind := .def) _ _ => some ⟨_, .delta⟩
+  | .proj idx maj =>
+    projStep E idx maj <|> (headStep maj).map fun ⟨_, h⟩ => ⟨_, .frame (K := .proj idx) h⟩
   | .recr η s ls ps as vs preds secs ⟨u, ms, mins, qs⟩ is maj =>
     let F : Eliminator ζ ℓ n _ := ⟨⟨η, ls, ps, as⟩, vs, preds, secs, u, ms, mins, qs⟩
     if u = .zero then none

@@ -49,26 +49,6 @@ theorem Normalises.typed (h : E[Γ] ⊢ a ⇓ x : A) : E[Γ] ⊢ a : A := by
   | proof ha => exact ha
   | term _ ht _ ha => exact .defeqDF ht.defeq.symm ha.defeq.left
 
-theorem WHNE.proj {ι : IndSig} {a₀ : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
-    {c : Fin (ι.nctors s)}
-    (h : (E.get a₀.head).block.IsStructure E s c) (hz : (E.get a₀.head).block.level{a₀.levels} ≠ .zero)
-    (f : Fin (ι.ctors s c).nfields) (ha : E[Γ] ⊢ a whne) :
-    E[Γ] ⊢ h.projTerm a₀ f a whne := by
-  rw [h.projTerm_eq_recr]
-  refine .recr hz ha fun j hj => ?_
-  obtain rfl := h.ctor_unique j
-  exact .inl ⟨f, (h.projTerm_eq_recr ..).symm⟩
-
-theorem WHNE.projRecursive {ι : IndSig} {a₀ : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
-    {c : Fin (ι.nctors s)}
-    (h : (E.get a₀.head).block.IsStructure E s c) (hz : (E.get a₀.head).block.level{a₀.levels} ≠ .zero)
-    (j : Fin (ι.ctors s c).nrecFields) (ha : E[Γ] ⊢ a whne) :
-    E[Γ] ⊢ h.projRecursive a₀ j a whne := by
-  unfold Inductive.IsStructure.projRecursive
-  refine .recr hz ha fun c' hc => ?_
-  obtain rfl := h.ctor_unique c'
-  exact .inr ⟨j, rfl⟩
-
 theorem Neutral.whne {z : Form E ℓ n .neutral} (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
     E[Γ] ⊢ a whne := by
   apply Neutral.rec
@@ -87,59 +67,8 @@ theorem Neutral.whne {z : Form E ℓ n .neutral} (h : E[Γ] ⊢ a ⇓ₙₑ z : 
   case const hn _ => exact .const hn
   case app ih _ _ => exact .app ih
   case quotLift ih => exact .quotLift ih
-  case proj hs hz _ _ _ _ _ he _ _ ih =>
-    rw [he]
-    exact ih.proj hs hz _
-  case projRecursive hs hz _ _ _ _ _ he _ _ ih =>
-    rw [he]
-    exact ih.projRecursive hs hz _
+  case proj _ _ _ _ _ ih _ => exact .proj ih
   case recr => assumption
-
-private theorem lam_injective {p : Nat} (Δ : Ctx ζ ℓ p n) :
-    Function.Injective (fun a => Δ.lam a) := by
-  induction Δ with
-  | nil => exact fun _ _ h => h
-  | snoc _ _ ih => exact fun _ _ h => (Expr.lam.inj (ih h)).2
-
-private theorem projection_body_unique {ι : IndSig} {a₀ : IndArgs ζ ℓ n ι}
-    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (h : (E.get a₀.head).block.IsStructure E s c)
-    {u₁ u₂ : Level ℓ} {T₁ T₂ : Expr ζ ℓ (n + 1)}
-    {x₁ x₂ : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nrecFields)}
-    (he : (h.projection a₀ u₁ T₁ x₁).apply s h.indices a =
-      (h.projection a₀ u₂ T₂ x₂).apply s h.indices a) : x₁ = x₂ := by
-  simp only [Eliminator.apply, Eliminator.blockElim, Expr.recr.injEq, BlockElim.mk.injEq, heq_eq_eq] at he
-  have hm : h.projectionCases a₀ x₁ = h.projectionCases a₀ x₂ := by
-    tauto
-  let C := (E.get a₀.head).block.ctors s c
-  let Δ := C.ordinaryFieldTele a₀.levels a₀.params
-  let Θ := Lifting.tele fun j => (a₀.recField E s c j).skip E (a₀.subst (Subst.wkN _))
-  exact lam_injective (Δ ++ Θ) (congrFun (congrFun hm s) c)
-
-theorem proj_injective {ι : IndSig} {a₀ : IndArgs ζ ℓ n ι}
-    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (h : (E.get a₀.head).block.IsStructure E s c)
-    (a : Expr ζ ℓ n) :
-    Function.Injective (fun f => h.projTerm a₀ f a) := by
-  intro f g he
-  simp only [h.projTerm_eq_recr] at he
-  exact Fin.ext (Nat.add_left_cancel (congrArg Fin.val (Expr.var.inj (projection_body_unique h he))))
-
-theorem projRecursive_injective {ι : IndSig} {a₀ : IndArgs ζ ℓ n ι}
-    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (h : (E.get a₀.head).block.IsStructure E s c)
-    (a : Expr ζ ℓ n) :
-    Function.Injective (fun j => h.projRecursive a₀ j a) := by
-  intro i j he
-  exact Fin.ext (Nat.eq_of_mul_eq_mul_left (by decide)
-    (Nat.add_left_cancel (congrArg Fin.val (Expr.var.inj (projection_body_unique h he)))))
-
-theorem proj_ne_projRecursive {ι : IndSig} {a₀ : IndArgs ζ ℓ n ι}
-    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (h : (E.get a₀.head).block.IsStructure E s c)
-    (f : Fin (ι.ctors s c).nfields) (j : Fin (ι.ctors s c).nrecFields) :
-    h.projTerm a₀ f a ≠ h.projRecursive a₀ j a := by
-  intro he
-  rw [h.projTerm_eq_recr] at he
-  have hv := congrArg Fin.val (Expr.var.inj (projection_body_unique h he))
-  simp at hv
-  omega
 
 private theorem HeadReduces.sort_inv (h : E[Γ] ⊢ .sort u ↠ a : A) : a = .sort u := by
   cases h with
@@ -204,6 +133,16 @@ private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
       cases h₂ with
       | quotIota => cases h
       | quotLift h' => rw [ih.1 h']
+    | proj h _ ih =>
+      cases h₂ with
+      | projCtor => cases h
+      | proj h' => rw [ih.1 h']
+    | projCtor hf =>
+      cases h₂ with
+      | projCtor hf' =>
+        obtain rfl := CtorSig.Field.index_injective (hf.trans hf'.symm)
+        rfl
+      | proj h => cases h
     | recr hz h _ ih =>
       cases h₂ with
       | recr _ h' => rw [ih.1 h']
@@ -216,7 +155,7 @@ private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
       | iota => rfl
       | eta _ _ hn => cases hn
       | proofStruct _ he | transport he => exact (hz he).elim
-    | eta h hz hn _ _ _ ih =>
+    | eta h hz hn _ ih =>
       cases h₂ with
       | recr _ hr => exact (ih hr).elim
       | iota => cases hn
@@ -252,6 +191,8 @@ private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
     | app _ _ ih => cases hn with | app hf => exact ih.2 hf
     | quotLift _ _ ih => cases hn with | quotLift ha => exact ih.2 ha
     | quotIota => cases hn with | quotLift ha => cases ha
+    | proj _ _ ih => cases hn with | proj ha => exact ih.2 ha
+    | projCtor => cases hn with | proj ha => cases ha
     | recr hz _ _ ih =>
       cases hn with
       | recr _ ha => exact ih.2 ha
@@ -260,12 +201,9 @@ private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
       cases hn with
       | recr _ ha => cases ha
       | empty he | mismatch he => exact hz he
-    | eta h' hz _ hp hr =>
+    | eta h' hz =>
       cases hn with
-      | recr _ _ he =>
-        rcases he _ h' with ⟨f, hf⟩ | ⟨j, hj⟩
-        · exact hp f hf
-        · exact hr j hj
+      | recr _ _ he => exact he _ h'
       | empty he | mismatch he => exact hz he
     | @proofStruct _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ c h' hz =>
       cases hn with
@@ -304,14 +242,15 @@ private theorem detWHNE {h : E[Γ] ⊢ a whne} (ih : (det% WHNE.below E) h)
     cases hs with
     | quotLift h => exact ih h
     | quotIota => cases ha
+  | proj ha _ ih =>
+    cases hs with
+    | proj h => exact ih h
+    | projCtor => cases ha
   | recr hz ha hp _ ih =>
     cases hs with
     | recr _ h => exact ih h
     | iota => cases ha
-    | eta h _ _ hn hr =>
-      rcases hp _ h with ⟨f, hf⟩ | ⟨j, hj⟩
-      · exact hn f hf
-      · exact hr j hj
+    | eta h => exact hp _ h
     | proofStruct _ h | transport h => exact hz h
   | empty hz he =>
     cases hs with
@@ -400,36 +339,17 @@ private theorem detNeutral {a₁ a₂ : Form E ℓ n .neutral} {h : E[Γ] ⊢ a 
       rw [(ihα hα (.inl rfl)).1, (ihr hr (.inl rfl)).1, (ihβ hβ (.inl rfl)).1,
         (ihf hf (.inl rfl)).1, (ihh hh (.inl rfl)).1, (iha ha).1]
       exact ⟨rfl, rfl⟩
-  | @proj _ _ _ η _ _ ls _ ps as _ _ _ _ _ _ _ _ a _ _ _ _ hs
-      _ _ _ _ _ _ he _ ihp _ ihas _ iha =>
+  | proj hp hf _ _ _ _ iha _ iht =>
     cases h₂ with
-    | recr _ _ _ hn => exact (hn _ hs).elim
-    | @projRecursive _ _ _ _ _ c' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he' =>
-      obtain rfl := hs.ctor_unique c'
-      exact (proj_ne_projRecursive (a₀ := ⟨η, ls, ps, as⟩) hs _ _ (he.symm.trans he')).elim
-    | @proj _ _ _ _ _ c' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp has ha _ _ he' =>
-      obtain rfl := hs.ctor_unique c'
-      obtain rfl := proj_injective (a₀ := ⟨η, ls, ps, as⟩) hs a (he.symm.trans he')
-      rw [funext fun p => (ihp p (hp p) (.inl rfl)).1,
-        funext fun i => (ihas i (has i) (.inl rfl)).1, (iha ha).1]
+    | @proj _ _ _ _ _ c' _ _ _ _ _ _ _ _ _ _ _ hf' ha ht _ =>
+      obtain ⟨rfl, rfl⟩ := iha ha
+      cases iht ht
+      obtain rfl := hp.ctor_unique c'
+      obtain rfl := CtorSig.Field.index_injective (hf.trans hf'.symm)
       exact ⟨rfl, rfl⟩
-  | @projRecursive _ _ _ η _ _ ls _ ps as _ _ _ _ _ _ _ _ a _ _ _ _ hs
-      _ _ _ _ _ _ he _ ihp _ ihas _ iha =>
-    cases h₂ with
-    | recr _ _ _ hn => exact (hn _ hs).elim
-    | @proj _ _ _ _ _ c' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ he' =>
-      obtain rfl := hs.ctor_unique c'
-      exact (proj_ne_projRecursive (a₀ := ⟨η, ls, ps, as⟩) hs _ _ (he'.symm.trans he)).elim
-    | @projRecursive _ _ _ _ _ c' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp has ha _ _ he' =>
-      obtain rfl := hs.ctor_unique c'
-      obtain rfl := projRecursive_injective (a₀ := ⟨η, ls, ps, as⟩) hs a (he.symm.trans he')
-      rw [funext fun p => (ihp p (hp p) (.inl rfl)).1,
-        funext fun i => (ihas i (has i) (.inl rfl)).1, (iha ha).1]
-      exact ⟨rfl, rfl⟩
-  | recr _ _ _ hn =>
+  | recr =>
     rename_i _ ihp _ ihas _ ihpred _ ihsection _ ihm _ ihc _ ihq _ ihi _ iha
     cases h₂ with
-    | proj hs | projRecursive hs => exact (hn _ hs).elim
     | recr _ _ _ _ hp has hpred hsection hm hc hq hi ha =>
       rw [funext fun p => (ihp p (hp p) (.inl rfl)).1,
         funext fun i => (ihas i (has i) (.inl rfl)).1,

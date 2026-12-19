@@ -32,4 +32,18 @@ noncomputable def snd (p : ZFSet) : ZFSet :=
   rw [snd, dite_eq_left h]
   exact (pair_inj.mp h.choose_spec.choose_spec).2.symm
 
+theorem pair_ne_empty (a b : ZFSet.{u}) : pair a b ≠ ∅ := by
+  intro h
+  have hm : {a} ∈ pair a b := by simp [pair]
+  exact notMem_empty {a} (h ▸ hm)
+
+private theorem not_exists_empty_pair : ¬∃ a b, (∅ : ZFSet.{u}) = pair a b :=
+  fun ⟨a, b, h⟩ => pair_ne_empty a b h.symm
+
+@[simp] theorem fst_empty : fst (∅ : ZFSet.{u}) = ∅ := by
+  simp [fst, not_exists_empty_pair]
+
+@[simp] theorem snd_empty : snd (∅ : ZFSet.{u}) = ∅ := by
+  simp [snd, not_exists_empty_pair]
+
 end ZFSet

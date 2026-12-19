@@ -36,6 +36,7 @@ def rename? {m n : Nat} (ρ : Fin m → Option (Fin n)) : Expr ζ ℓ m → Opti
       (← Fin.mapM fun i => rename? (liftMapN? ρ (ι.arity i)) (as i))
       (← Fin.mapM fun f => rename? ρ (fds f))
       (← Fin.mapM fun r => rename? ρ (recFds r)))
+  | .proj idx maj => .proj idx <$> rename? ρ maj
   | .recr (ι := ι) η s ls ps as vs preds sections b is maj => do
     some (.recr η s ls (← Fin.mapM fun p => rename? ρ (ps p))
       (← Fin.mapM fun i => rename? (liftMapN? ρ (ι.arity i)) (as i)) vs

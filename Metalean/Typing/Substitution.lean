@@ -103,6 +103,14 @@ private theorem Defeq.substOf
   | ctorDF hη hl _ _ _ _ _ _ _ ihp iha ihf ihr iht ihtr ihres =>
     exact .ctorDF hη hl (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ))
       (fun f => ihf f hσ) (fun f => ihr f hσ) (fun f => iht f hσ) (fun f => ihtr f hσ) (ihres hσ)
+  | @projDF _ _ _ a₁ a₂ _ _ _ _ _ _ h hη hl _ _ _ _ ihp iha ihm iht =>
+    exact .projDF (a₁ := a₁.subst σ) (a₂ := a₂.subst σ) h hη hl
+      (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ)) (ihm hσ) (iht hσ)
+  | @projCtor _ _ _ a _ _ f _ _ _ h _ _ _ _ _ _ _ ihp iha ihf ihx iht ihl ihr =>
+    cases f <;>
+      exact .projCtor (a := a.subst σ) h (fun p => ihp p hσ)
+        (fun i => iha i (liftInput lift i hσ)) (fun i => ihf i hσ)
+        (fun j => ihx j hσ) (iht hσ) (ihl hσ) (ihr hσ)
   | recrDF hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihi ihmaj ihres =>
     exact .recrDF hη hl (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ)) hv
       (fun i => ihP i (lift (liftInput lift i hσ))) (fun i => ihh i (lift (liftInput lift i hσ)))

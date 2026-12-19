@@ -34,6 +34,7 @@ def Expr.zetaHeight {n : Nat} (ρ : Var n → Nat) : Expr ζ ℓ n → Nat
       Finset.univ.sup (fun i => Expr.zetaHeight (liftHeight ρ (ι.arity i)) (as i)) +
       Finset.univ.sup (fun i => Expr.zetaHeight ρ (fs i)) +
       Finset.univ.sup (fun i => Expr.zetaHeight ρ (gs i))
+  | .proj _ a => 1 + Expr.zetaHeight ρ a
   | .recr (ι := ι) _ _ _ ps as _ preds sections b is a =>
     1 + Finset.univ.sup (fun i => Expr.zetaHeight ρ (ps i)) +
       Finset.univ.sup (fun i => Expr.zetaHeight (liftHeight ρ (ι.arity i)) (as i)) +

@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Inductive.Iota
+public import Metalean.Syntax.Structure
 
 import Metalean.Meta.Judgement
 
@@ -19,6 +19,7 @@ variable {ζ : Sigs}
 
 inductive Frame (ζ : Sigs) (ℓ n : Nat) where
   | app (a : Expr ζ ℓ n)
+  | proj (idx : Nat)
   | recr {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n)
   | quotLift (η : Head ζ .quot) (l₁ l₂ : Level ℓ) (α r β f h : Expr ζ ℓ n)
@@ -26,6 +27,7 @@ inductive Frame (ζ : Sigs) (ℓ n : Nat) where
 
 def Frame.plug {ℓ n : Nat} (e : Expr ζ ℓ n) : Frame ζ ℓ n → Expr ζ ℓ n
   | .app a => .app e a
+  | .proj idx => .proj idx e
   | .recr F s is => F.apply s is e
   | .quotLift η l₁ l₂ α r β f h => .quotLift η l₁ l₂ α r β f h e
   | .quotInd η l α r β f => .quotInd η l α r β f e
@@ -48,6 +50,11 @@ judgement WHRed (E : Env ζ) {ℓ : Nat} :
 
   ──────────────────── delta {n nlevels : Nat} {η : Head ζ (.const .def nlevels)} {ls}
   E ⊢ .const η (n := n) ls ⤳ (E.get η).defValue{ls}.wkClosed
+
+  ──────────────────── proj {n : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
+    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {f : (ι.ctors s c).Field}
+    {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n} {as fs xs}
+  E ⊢ .proj f.index (.ctor η s c ls ps as fs xs) ⤳ Sum.elim fs xs f
 
   ──────────────────── iota {n : Nat} {ι : IndSig}
     {F : Eliminator ζ ℓ n ι}

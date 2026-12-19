@@ -53,22 +53,7 @@ inductive Form (E : Env ζ) (ℓ : Nat) : (n : Nat) → Kind → Type where
     kind ≠ .def → Form E ℓ n .neutral
   | app {n} :
     Form E ℓ n .neutral → Form E ℓ n .normal → Form E ℓ n .neutral
-  | proj {n ι} (η : Head ζ (.inductive ι)) {s c}
-    (h : (E.get η).block.IsStructure E s c)
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Form E ℓ n .normal)
-    (as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal)
-    (f : Fin (ι.ctors s c).nfields)
-    (a : Form E ℓ n .neutral) :
-    Form E ℓ n .neutral
-  | projRecursive {n ι} (η : Head ζ (.inductive ι)) {s c}
-    (h : (E.get η).block.IsStructure E s c)
-    (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Form E ℓ n .normal)
-    (as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal)
-    (j : Fin (ι.ctors s c).nrecFields)
-    (a : Form E ℓ n .neutral) :
-    Form E ℓ n .neutral
+  | proj {n} (idx : Nat) : Form E ℓ n .neutral → Form E ℓ n .neutral
   | recr {n ι} (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
     (ls : Fin ι.nlevels → Level ℓ)
     (ps : Fin ι.nparams → Form E ℓ n .normal)
@@ -130,10 +115,7 @@ mutual
   | .var i => .var (ρ i)
   | .const η ls h => .const η ls h
   | .app f a => .app (f.rename ρ) (a.rename ρ)
-  | .proj η h ls ps as f a => .proj η h ls (fun p => (ps p).rename ρ)
-    (fun i => (as i).rename (ρ.liftN _)) f (a.rename ρ)
-  | .projRecursive η h ls ps as j a => .projRecursive η h ls (fun p => (ps p).rename ρ)
-    (fun i => (as i).rename (ρ.liftN _)) j (a.rename ρ)
+  | .proj idx a => .proj idx (a.rename ρ)
   | .recr η s ls ps as vs preds sections b is a => .recr η s ls
     (fun p => (ps p).rename ρ) (fun i => (as i).rename (ρ.liftN _)) vs
     (fun i => (preds i).rename (ρ.liftN _).lift) (fun i => (sections i).rename (ρ.liftN _).lift)
@@ -235,14 +217,7 @@ noncomputable def Form.denote {n : Nat} {k : Kind} (Γ : Ctx ζ ℓ 0 n) :
   | .var i => .var i
   | .const η ls _ => .const η ls
   | .app f a => .app (f.denote Γ) (a.denote Γ)
-  | .proj η h ls ps as f a =>
-    let ps' := fun p => (ps p).denote Γ
-    let I := (E.get η).block
-    h.projTerm ⟨η, ls, ps', fun i => (as i).denote (Γ ++ I.inputTele ls ps' i)⟩ f (a.denote Γ)
-  | .projRecursive η h ls ps as j a =>
-    let ps' := fun p => (ps p).denote Γ
-    let I := (E.get η).block
-    h.projRecursive ⟨η, ls, ps', fun i => (as i).denote (Γ ++ I.inputTele ls ps' i)⟩ j (a.denote Γ)
+  | .proj idx a => .proj idx (a.denote Γ)
   | .recr η s ls ps as vs preds sections b is a =>
     let ps' := fun p => (ps p).denote Γ
     let I := (E.get η).block

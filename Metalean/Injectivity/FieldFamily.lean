@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Input
+public import Metalean.Injectivity.Approximation
 
 @[expose] public noncomputable section
 
@@ -31,6 +32,51 @@ theorem Context.lam_congr {p : Nat} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ p (p 
     have jt := ht.substitution_congr h (Judgment.liftN hw hp)
     have ⟨_, hB⟩ := hb.eq.regular
     exact ih h (jt.lambda hB (jt.eq.snocConv hB) hb (jt.eq.snocConv hb.eq))
+
+theorem Context.approximates_lam {p : Nat} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ p (p + k)}
+    {ψ₁ ψ₂ : Subst ζ ℓ p m} {b₁ b₂ : Expr ζ ℓ (m + k)} {r : Evaluation ζ ℓ n}
+    (h : Context E Δ (Θ ++ Ξ)) (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
+    (hp : ∀ i, Judgment E Δ Γ (ψ₁ i) (ψ₂ i) ((Θ.get i).subst ψ₁))
+    (hb : Approximates E Δ r (Γ ++ Ξ.substN ψ₁ k) b₁ b₂) :
+    Approximates E Δ r Γ ((Ξ.substN ψ₁ k).lam b₁) ((Ξ.substN ψ₂ k).lam b₂) := by
+  induction Ξ using Tele.addInduction with
+  | nil => exact hb
+  | snoc k Ξ t ih =>
+    have .snoc h ⟨_, ht⟩ := h
+    have hw : TeleWF E (fun _ => True) Θ Ξ := by
+      simpa using (Context.wf h).teleWF.of_append.2
+    have jt := ht.substitution_congr h (Judgment.liftN hw hp)
+    exact ih h (Approximates.lambda hr he jt hb)
+
+theorem Approximates.input_apply {i : Fin ι.nnestables} {xs₁ xs₂ : Subst ζ ℓ (ι.arity i) m}
+    {r : Evaluation ζ ℓ n} (hΓ : E[Γ] ⊢ ok)
+    (h : TeleJudgment E Δ Γ ((E.get a₁.head).block.inputTele a₁.levels a₁.params i))
+    (ha : Approximates E Δ r (Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i)
+      (a₁.inputs i) (a₂.inputs i))
+    (hx : ∀ j, Judgment E Δ Γ (xs₁ j) (xs₂ j)
+      ((E.get a₁.head).block.inputType a₁.levels a₁.params i xs₁ j)) :
+    Approximates E Δ r Γ ((a₁.inputs i).subst (Fin.append Subst.id xs₁))
+      ((a₂.inputs i).subst (Fin.append Subst.id xs₂)) := by
+  let Ξ := (E.get a₁.head).block.inputTele a₁.levels a₁.params i
+  let ψ₁ : Subst ζ ℓ (m + ι.arity i) m := Fin.append Subst.id xs₁
+  let ψ₂ : Subst ζ ℓ (m + ι.arity i) m := Fin.append Subst.id xs₂
+  have hΓ' := h.wf.appendCtxWF hΓ
+  have hx' (j : Fin (ι.arity i)) :
+      Judgment E Δ Γ (xs₁ j) (xs₂ j)
+        ((Ξ.entry (by omega) (by omega)).subst
+          (Fin.append Subst.id fun q : Fin j.val => xs₁ (q.castLE j.isLt.le))) := by
+    simpa [Ξ] using hx j
+  have hj (v : Var (m + ι.arity i)) :
+      Judgment E Δ Γ (ψ₁ v) (ψ₂ v) (((Γ ++ Ξ).get v).subst ψ₁) :=
+    Judgment.extendFamily (Judgment.id hΓ) hx' v
+  have he : E[Γ] ⊢ ψ₁ ≡ ψ₂ ⊣ Γ ++ Ξ := fun v => (hj v).eq
+  apply ha.substitution (fun w => funext fun i => (hj i).agrees w)
+  intro σ τ ρ w
+  have v := w.left.comp hΓ' fun i => (hj i).left
+  have e := SubstEq.comp w.left.source he w.eq
+  simp only [ψ₁, ψ₂, Subst.append_comp, Subst.id_comp,
+    Fin.append_comp _ _ (fun e => eval E Δ e σ ρ), eval_id] at v e ⊢
+  exact h.related v e (by simpa using w)
 
 theorem Block.fieldFamily_agrees (d : Block E Δ (E.get a₁.head).block)
     (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)

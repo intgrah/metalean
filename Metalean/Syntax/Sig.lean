@@ -29,6 +29,39 @@ structure CtorSig where
   nrecFields : Nat
 deriving DecidableEq
 
+abbrev CtorSig.Field (σ : CtorSig) := Fin σ.nfields ⊕ Fin σ.nrecFields
+
+def CtorSig.Field.index {σ : CtorSig} : σ.Field → Nat
+  | .inl i => i.val
+  | .inr j => σ.nfields + j.val
+
+theorem CtorSig.Field.index_injective {σ : CtorSig} : Function.Injective (index (σ := σ)) := by
+  intro f g
+  cases f <;> cases g <;> simp [index, Fin.ext_iff] <;> omega
+
+def CtorSig.field? (σ : CtorSig) (idx : Nat) : Option σ.Field :=
+  if h : idx < σ.nfields then some (.inl ⟨idx, h⟩)
+  else if h : idx - σ.nfields < σ.nrecFields then some (.inr ⟨idx - σ.nfields, h⟩)
+  else none
+
+@[simp] theorem CtorSig.field?_index {σ : CtorSig} (f : σ.Field) :
+    σ.field? f.index = some f := by
+  cases f with
+  | inl i => simp [field?, Field.index]
+  | inr j => simp [field?, Field.index]
+
+theorem CtorSig.index_of_field? {σ : CtorSig} {idx : Nat} {f : σ.Field}
+    (h : σ.field? idx = some f) : f.index = idx := by
+  simp only [field?] at h
+  split at h
+  · cases h
+    rfl
+  split at h
+  · cases h
+    simp only [Field.index]
+    omega
+  contradiction
+
 /--
 This is the "shape" of an inductive type, consisting of only numeric data.
 It tells you in what ways you can legally index into it

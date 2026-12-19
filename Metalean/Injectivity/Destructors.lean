@@ -20,6 +20,51 @@ abbrev Body (ζ : Sigs) (ℓ n : Nat) := Expr ζ ℓ n → V ζ ℓ n →𝒄 V 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {X : Type} [OmegaCompletePartialOrder X]
 
+def Layer.major : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
+  | .record x _ => x
+  | x => pack x
+
+def Layer.components : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
+  | .record _ xs => xs
+  | x => pack x
+
+@[fun_prop] theorem Layer.ωScottContinuous_major :
+    ωScottContinuous (major (ζ := ζ) (ℓ := ℓ) (n := n)) := by
+  apply ωScottContinuous_of_cases major pack_bot <;> intros <;> fun_prop [major, Function.uncurry]
+
+@[fun_prop] theorem Layer.ωScottContinuous_components :
+    ωScottContinuous (components (ζ := ζ) (ℓ := ℓ) (n := n)) := by
+  apply ωScottContinuous_of_cases components pack_bot <;> intros <;> fun_prop [components, Function.uncurry]
+
+def withFields {ι : IndSig} (E : Env ζ) (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) (x y : V ζ ℓ n) : V ζ ℓ n :=
+  if (E.get η).block.Projection E s c ∧ ¬(E.get η).block.IsStructure E s c then
+    pack (.record x y)
+  else y
+
+@[fun_prop] theorem ωScottContinuous_withFields {ι : IndSig} (E : Env ζ)
+    (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) {x y : X → V ζ ℓ n} (hx : ωScottContinuous x) (hy : ωScottContinuous y) :
+    ωScottContinuous fun w => withFields E η s c (x w) (y w) := by
+  simp only [withFields]
+  split <;> fun_prop
+
+@[simp] theorem components_withFields_ctor {ι : IndSig} {b : IndArgs ζ ℓ n ι}
+    {η : Head ζ (.inductive ι)}
+    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs gs xs ys} (x : V ζ ℓ n) :
+    (unpack (withFields E η s c x (pack (.ctor b s c fs gs xs ys)))).components =
+      pack (.ctor b s c fs gs xs ys) := by
+  simp only [withFields]
+  split <;> rw [unpack_pack] <;> rfl
+
+@[simp] theorem major_withFields_ctor {ι : IndSig} {b : IndArgs ζ ℓ n ι}
+    {η : Head ζ (.inductive ι)}
+    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs gs xs ys} :
+    let x := pack (.ctor b s c fs gs xs ys)
+    (unpack (withFields E η s c x x)).major = x := by
+  simp only [withFields]
+  split <;> rw [unpack_pack] <;> rfl
+
 def Layer.apply : Layer ζ ℓ n (V ζ ℓ n) → Body ζ ℓ n
   | .ne z => fun t => .const (pack (.ne (.app z t)))
   | .lam _ f => f

@@ -7,6 +7,8 @@ module
 
 public import Metalean.Injectivity.Expr
 
+import Metalean.Syntax.Structure.Projection
+
 @[expose] public noncomputable section
 
 namespace Metalean
@@ -14,6 +16,11 @@ namespace Metalean
 open OmegaCompletePartialOrder
 
 variable {ζ : Sigs} {ℓ n m k : Nat} (E : Env ζ) (Γ : Ctx ζ ℓ 0 n)
+
+theorem eval_proj {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {idx : Nat}
+    {maj : Expr ζ ℓ m} {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m} :
+    eval E Δ (.proj idx maj) σ ρ = projectionValue idx (eval E Δ maj σ ρ) :=
+  eval_eq ..
 
 @[simp] theorem fieldFamily_subst {ι : IndSig} (b : IndArgs ζ ℓ m ι)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields)
@@ -101,6 +108,9 @@ private theorem eval_subst_of_lift
         (Subst.comp fs (τ.comp σ)) (Subst.comp gs (τ.comp σ)))) (htuple gs)
       simp only [Expr.subst, eval_eq E Γ (.ctor ..), evaluate]
       simpa [b, IndArgs.subst, funext (Subst.comp.eq_def _ σ)] using! hd
+    | proj idx a =>
+      simp only [Expr.subst, eval_eq E Γ (.proj ..), evaluate]
+      exact mono (hh a) (projectionValue idx)
     | @recr m ι η s ls ps as vs preds sections b is a =>
       have ⟨u, ms, cs, qs⟩ := b
       let G : Eliminator ζ ℓ m ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩

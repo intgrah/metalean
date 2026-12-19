@@ -64,8 +64,8 @@ theorem Layer.map
   | quot _ ih hσ =>
     have ⟨_, hd, hm⟩ := ih hσ
     exact ⟨_, .quot hd, fun ha => ha.map hσ hm⟩
-  | @ind _ _ _ η s ls ps as is qs bs js D P hu hb hd he hr _ _ Δ σ hσ =>
-    refine ⟨_, .ind (D := D) (P := P) hu hb hd ?_ ?_, fun ha => ha.map hσ⟩
+  | @ind _ _ _ η s ls ps as is qs bs js D P hu hb hd he hr ht _ _ Δ σ hσ =>
+    refine ⟨_, .ind (D := D) (P := P) hu hb hd ?_ ?_ (ElimType.closed.map hσ ht), fun ha => ha.map hσ⟩
     · intro Q hQ l Θ τ hτ
       simpa [Extension.comp] using he Q hQ (hσ.comp hτ)
     intro l Θ τ hτ a ha hw hx
@@ -117,7 +117,7 @@ theorem Layer.expand (h : Layer E k (Normalisation.below E k) Γ u A R)
       ∀ {a a'}, E[Γ] ⊢ a ↝ a' → E[Γ] ⊢ a ≡ a' : A → R a' → R a) with
   | intro hr _ _ ih => exact ⟨he.left, ih hs (.defeqDF hr.defeq he) ha.rel⟩
   | proof => trivial
-  | neutral _ hs he ha | quot _ _ hs he ha | ind _ _ _ _ _ _ hs he ha => exact ha.expand hs he
+  | neutral _ hs he ha | quot _ _ hs he ha | ind _ _ _ _ _ _ _ hs he ha => exact ha.expand hs he
   | sort _ hs he ha =>
     rw [below_eq] at ha ⊢
     have ⟨_, hr⟩ := ha

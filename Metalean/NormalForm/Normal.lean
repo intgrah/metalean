@@ -115,21 +115,12 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
   ──────────────────── app {n} {Γ : Ctx ζ ℓ 0 n} {f a}
   E[Γ] ⊢ .app f a nf
 
-  ∀ p, E[Γ] ⊢ ps p nf
-  ∀ i, E[Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i] ⊢ as i nf
   E[Γ] ⊢ a nf
-  (E.get η).block.level{ls} ≠ .zero
-  ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s c}
-    {h : (E.get η).block.IsStructure E s c} {ls ps as f a}
-  E[Γ] ⊢ .proj η h ls ps as f a nf
-
-  ∀ p, E[Γ] ⊢ ps p nf
-  ∀ i, E[Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i] ⊢ as i nf
-  E[Γ] ⊢ a nf
-  (E.get η).block.level{ls} ≠ .zero
-  ──────────────────── projRecursive {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s c}
-    {h : (E.get η).block.IsStructure E s c} {ls ps as j a}
-  E[Γ] ⊢ .projRecursive η h ls ps as j a nf
+  u ≠ .zero
+  E[Γ] ⊢ A : .sort u
+  E[Γ] ⊢ a.denote Γ : A
+  ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {idx a A u}
+  E[Γ] ⊢ .proj idx a nf
 
   u ≠ .zero
   (E.get η).block.LargeElim E

@@ -68,6 +68,25 @@ theorem Earlier.validEq (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre
         (fun f => (jf f hΓ).left) (fun j => (jg j hΓ).left))
       (.ctor (a := a₂.map pre.sigs) hE ha₂.block ha₂.params ha₂.inputs
         (fun f => (jf f hΓ).conv hE (jt f hΓ)) (fun j => (jg j hΓ).conv hE (ju j hΓ)))
+  | @projDF _ _ _ a₁ a₂ s c f _ _ _ h hη hl _ _ _ _ ip ia im it =>
+    have ⟨ha₁, ha₂⟩ := ValidEq.indArgs (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs)
+      hE hΓ (hp.block h₀ a₁.head) (congrArg (Head.map pre.sigs) hη) hl (fun p => ip p hΓ) ia
+    have hm₂ := Defeq.defeqDF
+      (Defeq.indDF (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs) (s := s)
+        (is₁ := h.indices) (is₂ := h.indices) (congrArg (Head.map pre.sigs) hη) hl
+        (fun p => (ip p hΓ).defeq) (fun i => (ia i (ha₁.inputCtx hΓ i)).defeq)
+        h.no_indices.elim) (im hΓ).defeq.right
+    have hT := Valid.ind (a := a₂.map pre.sigs) (s := s) (is := h.indices) hE
+      ha₂.block ha₂.params ha₂.inputs h.no_indices.elim
+    have h₁ : (E.get (a₁.head.map pre.sigs)).block.Projection E s c :=
+      ⟨h.toProjectible, pre.large h.largeElim⟩
+    have h₂ : (E.get (a₂.head.map pre.sigs)).block.Projection E s c :=
+      congrArg (Head.map pre.sigs) hη ▸ h₁
+    exact .of_valid hE hd
+      (.projection hE ha₁.block ha₁.params ha₁.inputs h₁ f (im hΓ).left (it hΓ).left)
+      (.projection hE ha₂.block ha₂.params ha₂.inputs h₂ f ((im hΓ).right.conv hE hT hm₂) (it hΓ).right)
+  | projCtor _ _ _ _ _ _ _ _ _ _ _ _ _ il ir =>
+    exact ⟨hd, (il hΓ).left, (ir hΓ).left⟩
   | @recrDF _ _ _ F₁ F₂ s _ _ _ _ hη hl _ _ hv _ _ _ hr _ _ _ _ _ _ ip ia iP ih im ic iq ii ix _ =>
     exact ValidEq.recr (F₁ := F₁.map pre.sigs) (F₂ := F₂.map pre.sigs)
       hE hΓ (hp.block h₀ F₁.args.head) hd (congrArg (Head.map pre.sigs) hη) hl
