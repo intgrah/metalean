@@ -30,13 +30,6 @@ def ctorDecl :
 
 @[simp] theorem block_map (pre : Sigs.Prefix ζ₁ ζ₂) :
     (@block ζ₁).map pre = @block ζ₂ := by
-  dsimp [Inductive.map]
-  congr
-  · exact Subsingleton.elim _ _
-  funext s c
-  refine Fin.cases ?_ (fun i => Fin.elim0 i) s
-  refine Fin.cases ?_ (fun i => Fin.elim0 i) c
-  dsimp [Ctor.map]
-  congr <;> exact Subsingleton.elim _ _
+  simp [Inductive.map, block, funext_iff, Ctor.map, ctorDecl]
 
 end Metalean.Eq
