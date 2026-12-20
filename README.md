@@ -78,7 +78,7 @@ lake build metalean
 number of workers (default: 8).
 
 [Exit codes](Metalean/Checker/Driver.lean): `0` accepted, `1` rejected,
-`2` unsupported feature, `3` malformed input or internal error.
+`2` unsupported feature, `3` I/O or internal error.
 
 ## Related work
 

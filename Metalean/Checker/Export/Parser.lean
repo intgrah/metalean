@@ -19,15 +19,12 @@ public structure Position where
   index : Nat
   total : Nat
 
-public inductive ParseError where
-  | invalid (line : Nat) (message : String)
-  | malformed (line : Nat) (message : String)
+public structure ParseError where
+  line : Nat
+  message : String
 
 def scanError (line : Nat) (start : USize) (e : ScanErr) : ParseError :=
-  let message := ScanErr.render { e with offset := e.offset - start.toNat }
-  match e.what with
-  | .badUtf8 | .badSurrogate | .badByteArrayVal | .badNatVal => .invalid line message
-  | _ => .malformed line message
+  ⟨line, ScanErr.render { e with offset := e.offset - start.toNat }⟩
 
 structure Records where
   handle : IO.FS.Handle
@@ -53,7 +50,7 @@ inductive ChunkResult (α : Type) where
       else if next == 0 then
         return .more start line acc
       else
-        return .done (← f (.error (.malformed line ErrTag.noProgress.describe)) acc).value
+        return .done (← f (.error ⟨line, ErrTag.noProgress.describe⟩) acc).value
     | .err e =>
       let p := skipWs buf start
       if _hn : start < p + 1 ∧ byteAt buf p == 10 then
@@ -279,8 +276,8 @@ public def parse (input : System.FilePath) (emit : Position → EEntry → IO Bo
     match record with
     | .error e => throw e
     | .line line r =>
-      let (t, entry?) ← liftExcept ((tables.resolve r).mapError (ParseError.malformed line))
-      let some t := foldExprIdsM Tables.release t r | throw (.malformed line "invalid reference count")
+      let (t, entry?) ← liftExcept ((tables.resolve r).mapError (ParseError.mk line))
+      let some t := foldExprIdsM Tables.release t r | throw ⟨line, "invalid reference count"⟩
       tables := t
       if let some entry := entry? then
         index := index + 1

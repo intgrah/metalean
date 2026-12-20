@@ -20,7 +20,6 @@ structure Options where
 inductive Status where
   | reject
   | decline
-  | malformed
 deriving Repr
 
 structure Diagnostic where
@@ -65,10 +64,6 @@ def Declaration.failed {α : Type} (d : Declaration) (nat str bytes : Bool) : Dr
   if d.isUnsafe || (!(nat && str && bytes) && d.unsupportedLiteral nat str bytes) then
     throw { line := d.line, status := .decline }
   else reject d.line
-
-def parseDiagnostic : Export.ParseError → Diagnostic
-  | .invalid line msg => ⟨line, .reject, some msg⟩
-  | .malformed line msg => ⟨line, .malformed, some msg⟩
 
 def close {α : Type} (channel : Std.CloseableChannel.Sync α) : IO Unit := do
   match ← channel.close.toBaseIO with
@@ -132,7 +127,7 @@ def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM 
       shutdown pool.queue
       shutdown channel
   let parsed : Except Export.ParseError Unit ← (IO.ofExcept (← IO.wait producer) : IO _)
-  match parsed.mapError parseDiagnostic, checked with
+  match parsed.mapError (fun e => Diagnostic.mk e.line .reject (some e.message)), checked with
   | .ok (), .ok () => pure ()
   | .error p, .error c => throw (if c.line < p.line then c else p)
   | .error e, .ok () | .ok (), .error e => throw e
@@ -140,7 +135,6 @@ def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM 
 def exitCode : Status → UInt32
   | .reject => 1
   | .decline => 2
-  | .malformed => 3
 
 def run (opts : Options) (check : Declarations → DriverM Unit) : IO UInt32 := do
   try
