@@ -13,6 +13,16 @@ namespace Fin
 
 variable {α β : Type*} {k : Nat}
 
+def tabulate {γ : Fin k → Type*} (f : ∀ i, γ i) : {g : ∀ i, γ i // g = f} :=
+  let xs := Vector.ofFn fun i => (⟨i, f i⟩ : Sigma γ)
+  have hx (i : Fin k) : xs[i] = ⟨i, f i⟩ := by simp [xs]
+  ⟨fun i => cast (congrArg γ (Sigma.mk.inj (hx i)).1) xs[i].2, by
+    funext i
+    exact eq_of_heq ((cast_heq _ _).trans (Sigma.mk.inj (hx i)).2)⟩
+
+@[simp] theorem tabulate_eq {γ : Fin k → Type*} (f : ∀ i, γ i) : (tabulate f).val = f :=
+  (tabulate f).property
+
 theorem exists_forall {γ : Fin k → Sort*} {p : ∀ i, γ i → Prop}
     (h : ∀ i, ∃ x, p i x) :
     ∃ f : ∀ i, γ i, ∀ i, p i (f i) := by

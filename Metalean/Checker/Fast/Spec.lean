@@ -31,13 +31,13 @@ structure Sem (G : FCtx) {ζ : Sigs} {ℓ : Nat} (E : Env ζ) {n : Nat} (Γ : Ct
   ctxWF : E[Γ] ⊢ ok
 
 def InferSpec (G : FCtx) (fe ft : FExpr) (k : Nat := 0) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e : Expr ζ ℓ n⦄,
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃e : Expr ζ ℓ G.size⦄,
   Sem F G E Γ →
   FExpr.Denotes E k fe e →
   ∃ t, FExpr.Denotes E 0 ft t ∧ E[Γ] ⊢ e : t
 
 def InferOnlySpec (G : FCtx) (fe ft : FExpr) (k : Nat := 0) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e t : Expr ζ ℓ n⦄,
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃e t : Expr ζ ℓ G.size⦄,
   Sem F G E Γ →
   FExpr.Denotes E k fe e →
   E[Γ] ⊢ e : t →
@@ -163,10 +163,9 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     (hS : Sem F G E Γ) {pos s idx : Nat} {ι : IndSig} {I : FBlock ι}
     {ls : Array FLevel} {ps is : FCtx} {as : Array (Nat × FExpr)}
     {fe ft : FExpr} {e T : Expr ζ ℓ n}
-    (hfe : F[pos]? = some (.inductive ι I)) (hsc : s < I.ctors.size)
-    (hcc : 0 < (I.ctors[s]'hsc).size)
-    (hs : s < ι.nsorts) (hstruct : Projectible ι ⟨s, hs⟩ ⟨0, I.rowSize ⟨s, hs⟩ ▸ hcc⟩)
-    (hidx : ((I.ctors[s]'hsc)[0]'hcc).projType F ⟨pos, ls, ps, as⟩ G.size s idx fe = some ft) :
+    (hfe : F[pos]? = some (.inductive ι I)) (hs : s < ι.nsorts)
+    (hcc : 0 < ι.nctors ⟨s, hs⟩) (hstruct : Projectible ι ⟨s, hs⟩ ⟨0, hcc⟩)
+    (hidx : (I.ctor ⟨s, hs⟩ ⟨0, hcc⟩).projType F ⟨pos, ls, ps, as⟩ G.size idx fe = some ft) :
     FExpr.Denotes E 0 fe e →
     FExpr.Denotes E 0 (.ind pos s ls ps as is) T →
     E[Γ] ⊢ e : T →
@@ -175,22 +174,22 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
   have ⟨η, hη, hI⟩ := hS.env.inductive hfe
   obtain ⟨t, _, ps', as', is', rfl, rfl, haD, _⟩ := ht.ind_inv hη
   obtain ⟨ls', hl, rfl⟩ := haD.levels
-  let c : Fin (ι.nctors t) := ⟨0, I.rowSize t ▸ hcc⟩
+  let c : Fin (ι.nctors t) := ⟨0, hcc⟩
   let fctor := I.ctor t c
   let a : IndArgs ζ ℓ n ι := ⟨η, (⟦ls' ·⟧), ps', as'⟩
   let fa : FIndArgs := ⟨pos, ls, ps, as⟩
-  have hproj : fctor.projType F fa n t.val idx fe = some ft := hS.size ▸ hidx
+  have hproj : fctor.projType F fa n idx fe = some ft := hS.size ▸ hidx
   have ⟨_, heT⟩ := he.regular
   have ⟨hpt, hat, _⟩ := Defeq.ind_typed (a := a) hS.wf hS.ctxWF heT
   have hm : E[Γ] ⊢ e : a.ind t hstruct.indices := hstruct.indices_eq is' ▸ he
   have hc : FCtor.Denotes E fctor ((E.get η).block.ctors t c) := hI.ctors t c
   let fs := FExpr.projFields pos t.val fctor.ordinary.size fe
   have hf : ArgsDenote E fs (fun j : Fin (ι.ctors t c).nfields => .proj j.val e) := by
-    refine ⟨by simp [fs, FExpr.projFields, hc.ordinarySize], ?_⟩
+    refine ⟨Array.size_ofFn, ?_⟩
     intro j
     simpa [fs, FExpr.projFields] using FExpr.Denotes.proj hd
   by_cases h : idx < fctor.ordinary.size
-  · let f : Fin (ι.ctors t c).nfields := ⟨idx, hc.ordinarySize ▸ h⟩
+  · let f : Fin (ι.ctors t c).nfields := ⟨idx, h⟩
     have hft : fctor.ordinaryFieldExpr ls ps fs ⟨idx, h⟩ = ft := by
       simpa [FCtor.projType, fa, fs, h] using hproj
     refine ⟨_, ?_, hstruct.projTerm_hasType hS.wf (.id hS.ctxWF) f hpt hat hm⟩
@@ -200,13 +199,13 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     have hj : j < fctor.recursive.size := by
       by_contra hj
       simp [FCtor.projType, guardProof, h, j, hj] at hproj
-    let r : Fin (ι.ctors t c).nrecFields := ⟨j, hc.recursiveSize ▸ hj⟩
+    let r : Fin (ι.ctors t c).nrecFields := ⟨j, hj⟩
     have ⟨u, hu, ht⟩ := hc.recursiveFieldExpr hS.env haD hf r
     have hft : fctor.recursiveFieldExpr fs n F fa ⟨j, hj⟩ = some ft := by
       simpa [FCtor.projType, guardProof, fa, fs, j, h, hj] using hproj
     obtain rfl := Option.some.inj (hu.symm.trans hft)
     have hr : (ι.ctors t c).nfields + r.val = idx :=
-      hc.ordinarySize ▸ Nat.add_sub_of_le (Nat.le_of_not_gt h)
+      Nat.add_sub_of_le (Nat.le_of_not_gt h)
     have he := hstruct.projRecursive_hasType hS.wf (.id hS.ctxWF) r hpt hat hm
     exact ⟨_, ht, hr ▸ he⟩
 
@@ -229,17 +228,33 @@ theorem Sem.prefix_elim {G₀ G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 
     intro m k Γ₀ Δ hS₀ t'
     exact step (k := k + 1) Γ₀ (Δ.snoc t') hS₀
 
+theorem InferSpec.apply {G : FCtx} {fe ft : FExpr} {k n : Nat} {E : Env ζ}
+    {Γ : Ctx ζ ℓ 0 n} {e : Expr ζ ℓ n} (h : InferSpec F ℓ G fe ft k)
+    (hS : Sem F G E Γ) (hd : FExpr.Denotes E k fe e) :
+    ∃ t, FExpr.Denotes E 0 ft t ∧ E[Γ] ⊢ e : t := by
+  have hn := hS.size
+  subst n
+  exact h hS hd
+
+theorem InferOnlySpec.apply {G : FCtx} {fe ft : FExpr} {k n : Nat} {E : Env ζ}
+    {Γ : Ctx ζ ℓ 0 n} {e t : Expr ζ ℓ n} (h : InferOnlySpec F ℓ G fe ft k)
+    (hS : Sem F G E Γ) (hd : FExpr.Denotes E k fe e) (he : E[Γ] ⊢ e : t) :
+    ∃ t', FExpr.Denotes E 0 ft t' ∧ E[Γ] ⊢ e : t' := by
+  have hn := hS.size
+  subst n
+  exact h hS hd he
+
 theorem InferSpec.extend {G₀ G : FCtx} {fe ft : FExpr}
     (hr : fe.fvarRange ≤ G₀.size) (hc : fe.data.looseBVarRange.toNat = 0) :
     FCtx.Extends G₀ G →
     InferSpec F ℓ G₀ fe ft →
     InferSpec F ℓ G fe ft := by
-  intro hx h ζ E n Γ e₀ hS hd
+  intro hx h ζ E Γ e₀ hS hd
   revert e₀
   refine hS.prefix_elim hx ?_
   intro m k Γ₀ Δ hS₀ e₀ hd
   have ⟨_, he₀⟩ := hd.strengthenN (hS₀.size ▸ hr) hc
-  have ⟨t, ht, hty⟩ := h hS₀ he₀
+  have ⟨t, ht, hty⟩ := h.apply hS₀ he₀
   rw [hd.unique (he₀.wkN k)]
   exact ⟨t.wkN k, ht.wkN k, hty.wkN⟩
 
@@ -255,7 +270,7 @@ theorem RedSpec.extend {G₀ G : FCtx} {fe₁ fe₂ ft : FExpr}
   refine hS.prefix_elim hx ?_
   intro m k Γ₀ Δ hS₀ e₁ ty hd hty hwf
   have ⟨_, he₀⟩ := hd.strengthenN (hS₀.size ▸ hr) hc
-  have ⟨_, _, ht⟩ := hinf hS₀ he₀
+  have ⟨_, _, ht⟩ := hinf.apply hS₀ he₀
   have ⟨e₂, he₂, heq⟩ := h hS₀ he₀ ht
   rw [hd.unique (he₀.wkN k)] at hty ⊢
   exact ⟨e₂.wkN k, he₂.wkN k, heq.wkN.retype hS.wf hwf hty⟩
@@ -275,8 +290,8 @@ theorem DefEqSpec.extend {G₀ G : FCtx} {fe₁ fe₂ ft₁ ft₂ : FExpr}
   intro m k Γ₀ Δ hS₀ e₁ e₂ ty₁ hd₁ hd₂ hty₁ hwf
   have ⟨_, hu₁⟩ := hd₁.strengthenN (hS₀.size ▸ hr₁) hc₁
   have ⟨_, hu₂⟩ := hd₂.strengthenN (hS₀.size ▸ hr₂) hc₂
-  have ⟨_, _, ht₁⟩ := hinf₁ hS₀ hu₁
-  have ⟨_, _, ht₂⟩ := hinf₂ hS₀ hu₂
+  have ⟨_, _, ht₁⟩ := hinf₁.apply hS₀ hu₁
+  have ⟨_, _, ht₂⟩ := hinf₂.apply hS₀ hu₂
   have heq := h hS₀ hu₁ hu₂ ht₁ ht₂
   rw [hd₁.unique (hu₁.wkN k)] at hty₁ ⊢
   rw [hd₂.unique (hu₂.wkN k)]
@@ -284,22 +299,20 @@ theorem DefEqSpec.extend {G₀ G : FCtx} {fe₁ fe₂ ft₁ ft₂ : FExpr}
 
 theorem InferSpec.fvar {G : FCtx} {i : Nat} (hi : i < G.size) :
     InferSpec F ℓ G (.fvar i) G[i] := by
-  intro ζ E n Γ e₀ hS hden
-  have hn := hS.size
-  subst hn
+  intro ζ E Γ e₀ hS hden
   rw [hden.unique (.fvar (by simpa using hi))]
   exact ⟨_, hS.ctx.get i hi, hS.ctxWF.var _⟩
 
 theorem InferSpec.sort {G : FCtx} (l : FLevel) :
     InferSpec F ℓ G (.sort l) (.sort (.succ l)) :=
-  fun {_ _ _ _ _} _ (.sort hl) => ⟨_, .sort (.succ hl), .sortDF⟩
+  fun {_ _ _ _} _ (.sort hl) => ⟨_, .sort (.succ hl), .sortDF⟩
 
 theorem CheckSpec.ofInfer {G : FCtx} {fe te ft : FExpr} :
     InferSpec F ℓ G fe te →
     TypeEqSpec F ℓ G te ft →
     CheckSpec F ℓ G fe ft :=
   fun he hconv {_ _ _ _ _} hS hed {_} htd htt =>
-    have ⟨_, hte, hety⟩ := he hS hed
+    have ⟨_, hte, hety⟩ := he.apply hS hed
     (hconv hS hte htd hety.regular htt).conv hety
 
 theorem TypedSpec.ofCheck {G : FCtx} {fe ft : FExpr} {l : FLevel} :
@@ -307,7 +320,7 @@ theorem TypedSpec.ofCheck {G : FCtx} {fe ft : FExpr} {l : FLevel} :
     CheckSpec F ℓ G fe ft →
     TypedSpec F ℓ G fe ft :=
   fun htt hc {_ _ _ _ _ _} hS hed htd =>
-    have ⟨_, .sort _, hty⟩ := htt hS htd
+    have ⟨_, .sort _, hty⟩ := htt.apply hS htd
     hc hS hed htd ⟨_, hty⟩
 
 theorem InferSpec.app {G : FCtx} {f a tf t b : FExpr} :
@@ -315,7 +328,7 @@ theorem InferSpec.app {G : FCtx} {f a tf t b : FExpr} :
     ForallSpec F ℓ G tf t b →
     CheckSpec F ℓ G a t →
     InferSpec F ℓ G (.app f a) (FExpr.instAt a 0 b) :=
-  fun hf hpi ha {_ _ _ _ _} hS (.app hfd had) =>
+  fun hf hpi ha {_ _ _ _} hS (.app hfd had) =>
     have ⟨_, htf, hfty⟩ := hf hS hfd
     have ⟨_, _, ht₁, hb, hconv⟩ := hpi hS htf hfty.regular
     have hfty' := hconv.conv hfty
@@ -326,45 +339,70 @@ theorem InferSpec.app {G : FCtx} {f a tf t b : FExpr} :
     have ⟨_, ht'⟩ := hinv.2
     ⟨_, hb.inst had, .appDF ht ht' hfty' haty (ht'.inst_congr haty)⟩
 
-theorem InferSpec.base {G : FCtx} {k : Nat} {fe ty : FExpr} (hk : k ≤ G.size) :
-    InferSpec F ℓ G (fe.openBVars (G.size - k) k) ty →
-    InferSpec F ℓ G fe ty k := by
-  intro h ζ E n Γ e₀ hS hden
-  have hn := hS.size
-  subst hn
-  exact h hS hden.openBVars
+def TeleSpec (F : FEnv) (ℓ : Nat) (only : Bool) (G : FCtx) (fe ft : FExpr) (k : Nat := 0) : Prop :=
+  if only then InferOnlySpec F ℓ G fe ft k else InferSpec F ℓ G fe ft k
 
-theorem InferSpec.lam {G : FCtx} {k : Nat} {t b ty : FExpr} {l : FLevel}
-    {ds : List FExpr} (hk : k ≤ G.size) :
-    InferSpec F ℓ G (t.openBVars (G.size - k) k) (.sort l) →
-    InferSpec F ℓ (G.push (t.openBVars (G.size - k) k)) b
+namespace TeleSpec
+
+variable {only : Bool} {G : FCtx} {k : Nat}
+
+theorem iff {fe ft : FExpr} :
+    TeleSpec F ℓ only G fe ft k ↔
+      ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃e : Expr ζ ℓ G.size⦄,
+      Sem F G E Γ → FExpr.Denotes E k fe e →
+      (only → ∃ t, E[Γ] ⊢ e : t) →
+      ∃ t, FExpr.Denotes E 0 ft t ∧ E[Γ] ⊢ e : t := by
+  cases only with
+  | false => exact ⟨fun h {_ _ _ _} hS hd _ => h hS hd, fun h {_ _ _ _} hS hd => h hS hd nofun⟩
+  | true =>
+    exact ⟨fun h {_ _ _ _} hS hd he => (he rfl).elim fun _ ht => h hS hd ht,
+      fun h {_ _ _ _ _} hS hd he => h hS hd fun _ => ⟨_, he⟩⟩
+
+theorem base {fe ty : FExpr} (hk : k ≤ G.size) :
+    TeleSpec F ℓ only G (fe.openBVars (G.size - k) k) ty →
+    TeleSpec F ℓ only G fe ty k := by
+  rw [iff, iff]
+  exact fun h {_ _ _ _} hS hd => h hS hd.openBVars
+
+theorem lam {t b ty : FExpr} {ds : List FExpr} (hk : k ≤ G.size) :
+    (only = false → ∃ l, InferSpec F ℓ G (t.openBVars (G.size - k) k) (.sort l)) →
+    TeleSpec F ℓ only (G.push (t.openBVars (G.size - k) k)) b
       (FExpr.mkPi (G.push (t.openBVars (G.size - k) k)).size ty ds) (k + 1) →
-    InferSpec F ℓ G (.lam t b)
+    TeleSpec F ℓ only G (.lam t b)
       (FExpr.mkPi G.size ty (t.openBVars (G.size - k) k :: ds)) k := by
-  intro htt hr ζ E n Γ e₀ hS hden
-  have hn := hS.size
-  subst hn
-  have .lam htd hbd := hden
+  rw [iff, iff]
+  intro htt hr ζ E Γ e hS hden he
+  rw [Array.size_push] at hr
+  have .lam (t' := t') htd hbd := hden
   have hd := htd.openBVars (base := G.size - k)
-  have ⟨_, .sort _, hts⟩ := htt hS hd
-  have ⟨_, htb', hbty⟩ := hr (hS.snoc hd hts) hbd
+  have ht : E[Γ] ⊢ t' typ := by
+    cases only with
+    | true => exact (he rfl).choose_spec.lam_inv.choose_spec.1
+    | false =>
+      have ⟨_, .sort _, hts⟩ := (htt rfl).choose_spec hS hd
+      exact ⟨_, hts⟩
+  have ⟨_, hts⟩ := ht
+  have ⟨_, htb', hbty⟩ := hr (hS.snoc hd hts) hbd fun h =>
+    have ⟨_, _, hb, _⟩ := (he h).choose_spec.lam_inv
+    ⟨_, hb⟩
   have ⟨_, htb''⟩ := hbty.regular
-  simp only [Array.size_push] at htb'
   exact ⟨_, .forallE hd htb'.abstractAt, .lamDF hts htb'' htb'' hbty hbty⟩
 
-theorem InferSpec.pi {G : FCtx} {k : Nat} {t b : FExpr} {l₁ l₂ : FLevel}
-    (hk : k ≤ G.size) :
-    InferSpec F ℓ G (t.openBVars (G.size - k) k) (.sort l₁) →
-    InferSpec F ℓ (G.push (t.openBVars (G.size - k) k)) b (.sort l₂) (k + 1) →
-    InferSpec F ℓ G (.forallE t b) (.sort (.imax l₁ l₂)) k := by
-  intro htt hr ζ E n Γ e₀ hS hden
-  have hn := hS.size
-  subst hn
+theorem pi {t b : FExpr} {l₁ l₂ : FLevel} (hk : k ≤ G.size) :
+    TeleSpec F ℓ only G (t.openBVars (G.size - k) k) (.sort l₁) →
+    TeleSpec F ℓ only (G.push (t.openBVars (G.size - k) k)) b (.sort l₂) (k + 1) →
+    TeleSpec F ℓ only G (.forallE t b) (.sort (.imax l₁ l₂)) k := by
+  rw [iff, iff, iff]
+  intro htt hr ζ E Γ e hS hden he
+  rw [Array.size_push] at hr
   have .forallE htd hbd := hden
   have hd := htd.openBVars (base := G.size - k)
-  have ⟨_, .sort hl₁', hts⟩ := htt hS hd
-  have ⟨_, .sort hl₂', hbs⟩ := hr (hS.snoc hd hts) hbd
+  have hinv h := (he h).choose_spec.forallE_inv
+  have ⟨_, .sort hl₁', hts⟩ := htt hS hd fun h => ⟨_, (hinv h).1.choose_spec⟩
+  have ⟨_, .sort hl₂', hbs⟩ := hr (hS.snoc hd hts) hbd fun h => ⟨_, (hinv h).2.choose_spec⟩
   exact ⟨_, .sort (.imax hl₁' hl₂'), .forallEDF hts hbs hbs⟩
+
+end TeleSpec
 
 theorem CheckSpec.fixArgs {G : FCtx} {E : Env ζ} {n k : Nat} {Γ : Ctx ζ ℓ 0 n}
     (hS : Sem F G E Γ) {xs : Array FExpr} {fts : Fin k → FExpr} {e : Subst ζ ℓ k n}
@@ -384,7 +422,7 @@ theorem InferOnlySpec.app {G : FCtx} {f a tf t b : FExpr} :
     InferOnlySpec F ℓ G f tf →
     ForallSpec F ℓ G tf t b →
     InferOnlySpec F ℓ G (.app f a) (FExpr.instAt a 0 b) :=
-  fun hf hpi {_ _ _ _ _ _} hS (.app hfd had) he =>
+  fun hf hpi {_ _ _ _ _} hS (.app hfd had) he =>
     have ⟨_, _, hfty, haty, _⟩ := he.app_inv
     have ⟨_, htf, hfty'⟩ := hf hS hfd hfty
     have ⟨_, _, _, hb, hconv⟩ := hpi hS htf hfty'.regular
@@ -410,7 +448,7 @@ theorem InferOnlySpec.appPending {G : FCtx} {f a t b : FExpr} {rev : List FExpr}
 theorem InferOnlySpec.letE {G : FCtx} {t v b r : FExpr} :
     InferOnlySpec F ℓ G (FExpr.instAt v 0 b) r →
     InferOnlySpec F ℓ G (.letE t v b) r :=
-  fun hr {_ _ _ _ _ _} hS (.letE _ hvd hbd) he =>
+  fun hr {_ _ _ _ _} hS (.letE _ hvd hbd) he =>
     have ⟨_, ⟨_, hts⟩, hvty, hbody, _⟩ := he.letE_inv
     have ⟨_, hr', hbty⟩ := hr hS (hbd.inst hvd) hbody
     have ⟨_, hrs⟩ := hbty.regular
@@ -428,7 +466,7 @@ theorem InferOnlySpec.letPending {G : FCtx} {t v b r : FExpr} {rev : List FExpr}
 theorem InferSpec.toOnly {G : FCtx} {fe ft : FExpr} :
     InferSpec F ℓ G fe ft →
     InferOnlySpec F ℓ G fe ft :=
-  fun h {_ _ _ _ _ _} hS hd _ => h hS hd
+  fun h {_ _ _ _ _} hS hd _ => h hS hd
 
 theorem RedSpec.ofRed {G : FCtx} {fe₁ fe₂ : FExpr} :
     FWHRedS F G.size fe₁ fe₂ →
@@ -571,7 +609,7 @@ theorem PropSpec.irrel {G : FCtx} {fe ft : FExpr} {E : Env ζ} {n : Nat} {Γ : C
     E[Γ] ⊢ e₂ : t →
     E[Γ] ⊢ e₁ ≡ e₂ : t := by
   intro he₁ he₂
-  have ⟨_, hdt, hty⟩ := ht hS hd he₁
+  have ⟨_, hdt, hty⟩ := ht.apply hS hd he₁
   have hty₂ := (Defeq.uniqTy hS.wf hS.ctxWF he₁ hty).conv he₂
   exact Defeq.retype hS.wf hS.ctxWF (.proofIrrel (hp hS hdt hty.regular) hty hty₂) he₁
 

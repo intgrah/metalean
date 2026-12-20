@@ -22,11 +22,11 @@ def indArgs (ι : IndSig) (pos : Nat) (ls : Array FLevel)
     (ι.arity i, (as i).apps (Array.ofFn fun j : Fin (ι.arity i) => .bvar j.rev.val))
   ⟨pos, ls, Array.ofFn ps, inputs⟩
 
-def FIndArgs.eliminator (a : FIndArgs) (I : FInductive) (n : Nat) (u : FLevel)
+def FIndArgs.eliminator {ι : IndSig} (a : FIndArgs) (I : FBlock ι) (n : Nat) (u : FLevel)
     (ms mins : FCtx) (qs : FChoices) : FEliminator :=
   let preds := a.inputs.map fun (k, t) => (k + 1, (t.openBVars n k).closeFVars n (k + 1))
   let secs := a.inputs.map fun (k, _) => (k + 1, FExpr.bvar 0)
-  ⟨a, I.inputLevels.map (·{a.levels}), preds, secs, u, ms, mins, qs⟩
+  ⟨a, I.inputLevels.toArray.map (·{a.levels}), preds, secs, u, ms, mins, qs⟩
 
 variable (r : Elimination) (blocks : Array Specialization) in
 mutual
@@ -57,15 +57,15 @@ partial def applyEliminator (n : Nat) (r : FEliminator) : Path → Option FExpr
   | .here => some (r.apply t is maj)
   | .field s c j p => do
     let some (.inductive ι I) := F[r.args.pos]? | none
-    let ctor ← (← I.ctors[s]?)[c]?
     let ⟨hs⟩ ← guardProof (s < ι.nsorts)
     let ⟨hc⟩ ← guardProof (c < ι.nctors ⟨s, hs⟩)
+    let ctor := I.ctor ⟨s, hs⟩ ⟨c, hc⟩
     let qs ← r.choices.fields[(minorIndex ι ⟨s, hs⟩ ⟨c, hc⟩).val]?
     let args := r.args.params ++ FExpr.fvars n ctor.ordinary.size
     applyField (n + ctor.ordinary.size) I r args (← ctor.recursive[j]?) (← qs[j]?) p
   | .pi .. | .arg .. | .nested .. => none
 
-partial def applyField (n : Nat) (I : FInductive) (r : FEliminator) (args : FCtx) :
+partial def applyField {ι : IndSig} (n : Nat) (I : FBlock ι) (r : FEliminator) (args : FCtx) :
     FRecField → FChoice → Path → Option FExpr
   | .pi _ _ b, .pi q, .pi p =>
     applyField (n + 1) I r (args.push (.fvar n)) b q p

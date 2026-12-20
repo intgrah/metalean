@@ -392,7 +392,7 @@ def preRecField {α : IndArity} {n : Nat} (G : FCtx) (ρ : Scope n) :
     let levels := Array.ofFn fun i => (ls i).val
     let params := Array.ofFn fun i => (ps i).val
     let as ← Fin.mapM fun i : Fin κ.nnestables => do
-      let Δ := FCtx.instTele J.inputs[i.cast J.inputsSize.symm] levels params n
+      let Δ := FCtx.instTele (J.inputs i).toArray levels params n
       preRecField (G ++ Δ) (ρ.pushN (κ.arity i)) (args i)
     pure do
       let xs ← Fin.mapM as
@@ -419,7 +419,7 @@ def buildBinders {n : Nat} (binders : Array Frontend.Binder)
 def preCtorOf {nsorts : Nat} (D : Frontend.Declaration nsorts) (params : FCtx)
     (s : Fin nsorts) (c : Fin (D.sig.nctors s)) :
     OptionT BaseIO (CheckM F D.sig.nlevels
-      {ctor : FCtor // ctor.Shape D.sig s c ∧ CtorWF F D.sig s c ctor}) := do
+      {ctor : FCtor D.sig s c // CtorWF F D.sig s c ctor}) := do
   let shape := (D.sorts s).shapes[c.val]'c.isLt
   let scope := Frontend.fieldScope D.order shape.decl.order D.sig.nparams
   let ⟨fields, hsize, hfields⟩ ← buildBinders F table defs D.levelParams
@@ -441,14 +441,14 @@ def preCtorOf {nsorts : Nat} (D : Frontend.Declaration nsorts) (params : FCtx)
         pure ⟨⟨fields[j], level.val⟩, fun {_ _} hE =>
           ⟨⟨_, ⟦l.val⟧⟩, (hfields j j.isLt hE).choose_spec, l.val, l.property, rfl⟩⟩
     let rs ← Fin.mapM recs
-    let ctor : FCtor := ⟨Array.ofFn fun f => (ords f).val, Array.ofFn fun r => (rs r).val,
-      Array.ofFn fun i => (tis i).val⟩
-    pure ⟨ctor, ⟨Array.size_ofFn, Array.size_ofFn, Array.size_ofFn⟩, fun {_ _} hE => by
+    let ctor : FCtor D.sig s c := ⟨Vector.ofFn fun f => (ords f).val,
+      Vector.ofFn fun r => (rs r).val, Vector.ofFn fun i => (tis i).val⟩
+    pure ⟨ctor, fun {_ _} hE => by
       have ⟨ordinary, ho⟩ := Fin.exists_forall fun f => (ords f).property hE
       have ⟨recursive, hr⟩ := Fin.exists_forall fun r => (rs r).property hE
       have ⟨is, hi⟩ := Fin.exists_forall fun i => (tis i).property hE
-      exact ⟨⟨ordinary, recursive, is⟩, Array.size_ofFn, fun f => by simpa [ctor] using! ho f,
-        Array.size_ofFn, fun j => by simpa [ctor] using! hr j, .ofFn hi⟩⟩
+      exact ⟨⟨ordinary, recursive, is⟩, fun f => by simpa [ctor] using! ho f,
+        fun j => by simpa [ctor] using! hr j, .ofFn hi⟩⟩
 
 def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constructor)
     (defs : Export.Definitions := ∅) :
@@ -474,22 +474,13 @@ def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constr
     Fin.mapM (preCtorOf F table defs hints accel D params s)
   let finish : CheckM F D.sig.nlevels {I : FBlock D.sig // InductiveWF F D.sig I} := do
     let cs ← Fin.mapM fun s => Fin.mapM (pre s)
-    let block : FInductive := {
-      params
-      inputs := Array.ofFn fun i => (inputs i).val
-      inputLevels := Array.ofFn fun i => (inputLevels i).val
-      indices := Array.ofFn fun s => (indices s).val
+    let I : FBlock D.sig := {
+      params := ⟨params, hparamsSize⟩
+      inputs := (Fin.tabulate fun i => ⟨(inputs i).val, (inputs i).property.1⟩).val
+      inputLevels := Vector.ofFn fun i => (inputLevels i).val
+      indices := (Fin.tabulate fun s => ⟨(indices s).val, (indices s).property.1⟩).val
       level := level.val
-      ctors := Array.ofFn fun s => Array.ofFn fun c => (cs s c).val }
-    have hrows : ∀ s : Fin D.sig.nsorts, block.ctors[s.cast Array.size_ofFn.symm].size =
-        D.sig.nctors s := by
-      intro s
-      simp [block]
-      rfl
-    let I : FBlock D.sig := ⟨block, hparamsSize, Array.size_ofFn,
-      fun i => by simpa [block] using! (inputs i).property.1,
-      Array.size_ofFn, Array.size_ofFn, fun s => by simpa [block] using! (indices s).property.1,
-      Array.size_ofFn, hrows, fun s c => by simpa [block] using! (cs s c).property.1⟩
+      ctor := (Fin.tabulate fun s => (Fin.tabulate fun c => (cs s c).val).val).val }
     pure ⟨I, fun {_ _} hE => by
       have ⟨l, hl⟩ := level.property
       have ⟨params', hp⟩ := TeleWF.of (a := 0) (ts := params) (fun j => hparamsWF j j.isLt) hE
@@ -501,12 +492,12 @@ def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constr
       have ⟨is, hi⟩ := Fin.exists_forall fun s =>
         TeleWF.of
           (fun j => (indices s).property.2 j j.isLt) hE (congrArg (D.sig.nparams + ·) (indices s).property.1)
-      have ⟨ctors, hc⟩ := Fin.exists_forall fun s => Fin.exists_forall fun c => (cs s c).property.2 hE
-      exact ⟨⟨params', as, fun i => ⟦vs i⟧, is, ⟦l⟧, ctors⟩, hp, Array.size_ofFn,
-        fun i => by simpa [I, block] using! ha i, Array.size_ofFn,
-        fun i => ⟨_, by simpa [I, block] using! hv i, rfl⟩, Array.size_ofFn,
-        fun s => by simpa [I, block] using! hi s, ⟨l, hl, rfl⟩, Array.size_ofFn, hrows,
-        fun s c => by simpa [I, block] using! hc s c⟩⟩
+      have ⟨ctors, hc⟩ := Fin.exists_forall fun s => Fin.exists_forall fun c => (cs s c).property hE
+      refine ⟨⟨params', as, fun i => ⟦vs i⟧, is, ⟦l⟧, ctors⟩, hp, ?_, ?_, ?_, ⟨l, hl, rfl⟩, ?_⟩
+      · simpa [I] using! ha
+      · exact fun i => ⟨_, by simpa [I] using! hv i, rfl⟩
+      · simpa [I] using! hi
+      · simpa [I] using! hc⟩
   pure {
     ι := D.sig
     pre := finish

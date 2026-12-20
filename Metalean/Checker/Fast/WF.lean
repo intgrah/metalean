@@ -35,12 +35,12 @@ def EntryWF (fe : FEntry) : Prop :=
   FEnv.Denotes F E →
   ∃ entry : Entry ζ fe.sig, FEntry.Denotes E fe entry
 
-def InductiveWF (ι : IndSig) (fI : FInductive) : Prop :=
+def InductiveWF (ι : IndSig) (fI : FBlock ι) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
   FEnv.Denotes F E →
-  ∃ I : Inductive ζ ι, FInductive.Denotes E fI I
+  ∃ I : Inductive ζ ι, FBlock.Denotes E fI I
 
-def CtorWF (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (fctor : FCtor) : Prop :=
+def CtorWF (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (fctor : FCtor ι s c) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
   FEnv.Denotes F E →
   ∃ ctor : Ctor ζ ι s c, FCtor.Denotes E fctor ctor

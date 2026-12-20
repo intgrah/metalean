@@ -147,10 +147,10 @@ theorem FRecField.Denotes.instType {d : FieldSig ι.toIndArity} {ffd : FRecField
       (fun i => by simp) (fun i => by simpa using! (hd i).closeFVars rfl) hi'.denotes
 
 theorem FCtor.Denotes.recursiveFieldExpr {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    {fc : FCtor} {ctor : Ctor ζ ι s c} {fs : FCtx} {fds : Subst ζ ℓ (ι.ctors s c).nfields n}
+    {fc : FCtor ι s c} {ctor : Ctor ζ ι s c} {fs : FCtx} {fds : Subst ζ ℓ (ι.ctors s c).nfields n}
     (hF : FEnv.Denotes F E) (ha : FIndArgs.Denotes E fa a) (hf : ArgsDenote E fs fds)
     (hc : FCtor.Denotes E fc ctor) (j : Fin (ι.ctors s c).nrecFields) :
-    ∃ t, fc.recursiveFieldExpr fs n F fa (j.cast hc.recursiveSize.symm) = some t ∧
+    ∃ t, fc.recursiveFieldExpr fs n F fa j = some t ∧
       FExpr.Denotes E 0 t (ctor.recursiveFieldExpr a fds j) :=
   (hc.recursive j).instType hF ha (ha.params.append hf)
 
@@ -298,9 +298,9 @@ theorem FEliminator.Denotes.ofLiftings {κ : IndSig} {η : Head ζ (.inductive �
   simpa using! h
 
 theorem FRecField.Denotes.skip {d : FieldSig ι.toIndArity} {ffd : FRecField}
-    {fd : RecField ζ ι.nlevels m d} {args : FCtx} {σ : Subst ζ ℓ m n} {I : FInductive}
+    {fd : RecField ζ ι.nlevels m d} {args : FCtx} {σ : Subst ζ ℓ m n} {I : FBlock ι}
     (hF : FEnv.Denotes F E) (hr : FEliminator.Denotes E fr r ms cs)
-    (hI : FInductive.Denotes E I (E.get r.args.head).block) (hσ : ArgsDenote E args σ) :
+    (hI : FBlock.Denotes E I (E.get r.args.head).block) (hσ : ArgsDenote E args σ) :
     FRecField.Denotes E ffd fd →
     ∃ x, ffd.interpret F I fr args n .skip = some x ∧
       FLifting.Denotes E x ((fd{r.args.levels}.subst σ).interpret E r .skip) := by
@@ -314,10 +314,10 @@ theorem FRecField.Denotes.skip {d : FieldSig ι.toIndArity} {ffd : FRecField}
   exact ⟨ht', ⟨l, hl', by simpa [RecField.skip, Lifting.const] using he⟩, ht'.wk, .fvar (by simp)⟩
 
 theorem FRecField.Denotes.interpret {d : FieldSig ι.toIndArity} {ffd : FRecField}
-    {fd : RecField ζ ι.nlevels m d} {args : FCtx} {σ : Subst ζ ℓ m n} {I : FInductive}
+    {fd : RecField ζ ι.nlevels m d} {args : FCtx} {σ : Subst ζ ℓ m n} {I : FBlock ι}
     {fq : FChoice} {q : FieldElim ζ ℓ n d}
     (hF : FEnv.Denotes F E) (hr : FEliminator.Denotes E fr r ms cs)
-    (hI : FInductive.Denotes E I (E.get r.args.head).block) (hσ : ArgsDenote E args σ) :
+    (hI : FBlock.Denotes E I (E.get r.args.head).block) (hσ : ArgsDenote E args σ) :
     FRecField.Denotes E ffd fd →
     FChoice.Denotes r.level ms cs fq q →
     ∃ x, ffd.interpret F I fr args n fq = some x ∧
@@ -398,7 +398,7 @@ variable {I : FBlock ι}
 
 theorem FEliminator.Denotes.field (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (j : Fin (ι.ctors s c).nrecFields)
-    (hF : FEnv.Denotes F E) (hI : FInductive.Denotes E I (E.get r.args.head).block) :
+    (hF : FEnv.Denotes F E) (hI : FBlock.Denotes E I (E.get r.args.head).block) :
     FEliminator.Denotes E fr r ms cs →
     ∃ x, I.field F fr n s c j = some x ∧ FLifting.Denotes E x (r.field E s c j) := by
   intro hr
@@ -411,12 +411,12 @@ theorem FEliminator.Denotes.field (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
       (hb.fields s c).symm ▸ j.isLt
     rw [FBlock.field, getElem?_pos fr.choices.fields _ (hb.rows s c)]
     simpa [getElem?_pos (fr.choices.fields[(minorIndex ι s c).val]'(hb.rows s c)) j.val hj,
-      FChoices.Bounds.field, FBlock.ctor, Fin.cast] using! hx, hd⟩
+      FChoices.Bounds.field, Fin.cast] using! hx, hd⟩
 
 theorem FEliminator.Denotes.iotaRhs (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     {fs xs : FCtx} {fds : Subst ζ ℓ (ι.ctors s c).nfields n}
     {ys : Subst ζ ℓ (ι.ctors s c).nrecFields n}
-    (hF : FEnv.Denotes F E) (hI : FInductive.Denotes E I (E.get r.args.head).block) :
+    (hF : FEnv.Denotes F E) (hI : FBlock.Denotes E I (E.get r.args.head).block) :
     FEliminator.Denotes E fr r ms cs →
     ArgsDenote E fs fds →
     ArgsDenote E xs ys →
@@ -445,9 +445,9 @@ theorem FEliminator.Denotes.iotaRhs (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     h.params.denotes h.arity (fun i => by simpa using h.inputs i) hf.denotes hx.denotes
 
 theorem FEliminator.Denotes.motiveType (s : Fin ι.nsorts)
-    (hI : FInductive.Denotes E I (E.get r.args.head).block) :
+    (hI : FBlock.Denotes E I (E.get r.args.head).block) :
     FEliminator.Denotes E fr r ms cs →
-    FExpr.Denotes E 0 (I.motiveType n fr (s.cast I.indicesSize.symm)) (r.motiveType s E) := by
+    FExpr.Denotes E 0 (I.motiveType n fr s) (r.motiveType s E) := by
   intro hr
   have ⟨ls, hl, he⟩ := hr.args.levels
   have ⟨u, hu, heu⟩ := hr.level
@@ -456,14 +456,12 @@ theorem FEliminator.Denotes.motiveType (s : Fin ι.nsorts)
   have hi := (hr.args.wkN (ι.nindices s)).ind s (ArgsDenote.fvars n _)
   have ht := (hΔ.snoc hi).piTele (.sort hu)
   rw [heu] at ht
-  have hs : (I.indices[s.val]'(I.indicesSize.symm ▸ s.isLt)).size = ι.nindices s :=
-    I.indexSize s
-  simpa [FInductive.motiveType, FCtx.instTele, Fin.cast, hs] using! ht
+  simpa [FBlock.motiveType, FCtx.instTele] using! ht
 
 theorem FEliminator.Denotes.iotaType (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     {fs xs : FCtx} {fds : Subst ζ ℓ (ι.ctors s c).nfields n}
     {ys : Subst ζ ℓ (ι.ctors s c).nrecFields n} {fm : FExpr}
-    (hI : FInductive.Denotes E I (E.get r.args.head).block) :
+    (hI : FBlock.Denotes E I (E.get r.args.head).block) :
     FEliminator.Denotes E fr r ms cs →
     FExpr.Denotes E 0 fm (r.motive s) →
     ArgsDenote E fs fds →
@@ -478,7 +476,7 @@ theorem FEliminator.Denotes.iotaType (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
   denote [hr.args]
 
 theorem FEliminator.Denotes.caseFnType (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (hF : FEnv.Denotes F E) (hI : FInductive.Denotes E I (E.get r.args.head).block) :
+    (hF : FEnv.Denotes F E) (hI : FBlock.Denotes E I (E.get r.args.head).block) :
     FEliminator.Denotes E fr r ms cs →
     ∃ t, I.caseFnType F fr n s c = some t ∧ FExpr.Denotes E 0 t (r.caseFnType E s c) := by
   intro hr
@@ -502,7 +500,7 @@ theorem FEliminator.Denotes.caseFnType (s : Fin ι.nsorts) (c : Fin (ι.nctors s
     (r := (r.subst (Subst.wkN χ.nfields)).subst (Subst.wkN (2 * χ.nrecFields)))
     s c hI hr' hm' hf hx
   rw [Eliminator.subst_subst] at h
-  exact ⟨_, by simp [FBlock.caseFnType, FBlock.ctor, Fin.cast, hfm, htele, χ, xs], ht.piTele h⟩
+  exact ⟨_, by simp [FBlock.caseFnType, hfm, htele, χ, xs], ht.piTele h⟩
 
 variable {pos s : Nat} {fls : Array FLevel} {fps : FCtx} {fas : Array (Nat × FExpr)}
   {η : Head ζ (.inductive ι)} {e : Expr ζ ℓ n}

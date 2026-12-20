@@ -16,38 +16,31 @@ namespace FEq
 
 variable {ζ : Sigs} {E : Env ζ}
 
-def fctor : FCtor where
-  ordinary := #[]
-  recursive := #[]
-  targetIndices := #[.fvar 1]
+def fctor : FCtor Eq.sig 0 0 where
+  ordinary := #v[]
+  recursive := #v[]
+  targetIndices := #v[.fvar 1]
 
-def raw : FInductive where
-  params := #[.sort (.param 0), .fvar 0]
-  inputs := #[]
-  inputLevels := #[]
-  indices := #[#[.fvar 0]]
+def raw : FBlock Eq.sig where
+  params := #v[.sort (.param 0), .fvar 0]
+  inputs := nofun
+  inputLevels := #v[]
+  indices _ := #v[.fvar 0]
   level := .zero
-  ctors := #[#[fctor]]
+  ctor := fun ⟨0, _⟩ ⟨0, _⟩ => fctor
 
 theorem denotes_ctor : FCtor.Denotes E fctor Eq.ctorDecl where
-  ordinarySize := rfl
   ordinary f := f.elim0
-  recursiveSize := rfl
   recursive f := f.elim0
   targetIndices := ⟨rfl, fun ⟨0, _⟩ => .fvar (by decide)⟩
 
-theorem denotes : FInductive.Denotes E raw Eq.block where
+theorem denotes : FBlock.Denotes E raw Eq.block where
   params :=
     (FCtx.Denotes.nil.snoc (.sort (.param (by decide)))).snoc (.fvar (by decide))
-  inputsSize := rfl
   inputs := nofun
-  inputLevelsSize := rfl
   inputLevels := nofun
-  indicesSize := rfl
   indices := fun ⟨0, _⟩ => .snoc .nil (.fvar (by decide))
   level := ⟨.zero, .zero, rfl⟩
-  ctorsSize := rfl
-  ctorsRow := fun ⟨0, _⟩ => rfl
   ctors := fun ⟨0, _⟩ ⟨0, _⟩ => denotes_ctor
 
 end FEq
@@ -90,28 +83,15 @@ def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) (requ
     .opaque hty hty.regular⟩
 
 def checkQuot (eqPos : Nat) :
-    Option (PLift (EntryWF F (.init_quot eqPos)) × PLift (EntryWFSpec F (.init_quot eqPos))) :=
-  match hfe : F[eqPos]? with
-  | some (.inductive ι I) => do
-    let ⟨hι⟩ ← guardProof (ι = Eq.sig)
-    let ⟨hI⟩ ← guardProof (I.toFInductive = FEq.raw)
-    let hex : EntryWF F (.init_quot eqPos) := fun {_ _} hF => by
-      obtain rfl : ι = Eq.sig := hι
-      have ⟨η, hη, _⟩ := hF.get hfe
-      exact ⟨.quot η, .quot hη⟩
-    pure ⟨⟨hex⟩, ⟨fun {ζ E _} hF _ hd => by
-      obtain rfl : ι = Eq.sig := hι
-      have .quot (η := η) hη := hd
-      have ⟨η', hη', hden⟩ := hF.get hfe
-      have hη'' : ζ.lookup eqPos = some ⟨Sig.inductive Eq.sig, η'⟩ := hη'
-      obtain rfl : η' = η := Sigs.lookup_head_eq hη'' hη
-      have ⟨I', hI', hentry'⟩ := hden.inductive_inv
-      have hentry'' : E.get (sig := Sig.inductive Eq.sig) η' = Entry.inductive I' := hentry'
-      refine .quot ?_
-      rw [hentry'']
-      rw [hI] at hI'
-      exact hI'.unique FEq.denotes⟩⟩
-  | _ => failure
+    Option (PLift (EntryWF F (.init_quot eqPos)) × PLift (EntryWFSpec F (.init_quot eqPos))) := do
+  let ⟨hfe⟩ ← guardProof (F[eqPos]? = some (.inductive Eq.sig FEq.raw))
+  let hex : EntryWF F (.init_quot eqPos) := fun {_ _} hF =>
+    have ⟨η, hη, _⟩ := hF.inductive hfe
+    ⟨.quot η, .quot hη⟩
+  pure ⟨⟨hex⟩, ⟨fun {_ _ _} hF _ (.quot hη) => by
+    have ⟨_, hη', hI⟩ := hF.inductive hfe
+    cases Sigs.lookup_head_eq hη' hη
+    exact .quot (hI.unique FEq.denotes)⟩⟩
 
 def checkInductiveEntry (ι : IndSig) (I : FBlock ι) :
     CheckM F ι.nlevels (PLift (EntryWFSpec F (.inductive ι I))) := do
