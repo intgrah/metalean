@@ -28,28 +28,24 @@ def options (p : Parsed) : Checker.Driver.Options where
 def runFast (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) (discard ∘ Checker.Fast.check)
 
-def runVerified (method : Checker.Frontend.Safe.Method) (p : Parsed) : IO UInt32 :=
+def runVerified {σ : Type} (initial : σ) (step : σ → Checker.EEntry → Option σ)
+    (nat str bytes : Bool) (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) fun ds => do
-    let mut st := Checker.Frontend.Safe.State.initial
+    let mut st := initial
     for d in ds do
       let start ← IO.monoNanosNow
-      if d.isUnsafe then d.failed true true true
-      st ← (Checker.Frontend.Safe.step method st d.decl).elim (d.failed true true true) pure
-      ds.log d start
-
-def runSafe := runVerified @Checker.Safe.syntaxEngine
-
-def runNbE := runVerified @Checker.NbE.engine
-
-def runSlow (p : Parsed) : IO UInt32 :=
-  Checker.Driver.run (options p) fun ds => do
-    let mut st := Checker.Frontend.Slow.State.initial
-    for d in ds do
-      let start ← IO.monoNanosNow
-      let some next := Checker.Frontend.Slow.step st d.decl
-        | d.failed false false false
+      if d.isUnsafe then d.failed nat str bytes
+      let some next := step st d.decl | d.failed nat str bytes
       st := next
       ds.log d start
+
+open Checker.Frontend
+
+def runSafe := runVerified Safe.State.initial (Safe.step @Checker.Safe.syntaxEngine) true true true
+
+def runNbE := runVerified Safe.State.initial (Safe.step @Checker.NbE.engine) true true true
+
+def runSlow := runVerified Slow.State.initial Slow.step false false false
 
 def fastCmd : Cmd := `[Cli|
   fast VIA runFast;
