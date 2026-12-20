@@ -30,11 +30,9 @@ so here we only need to prove well formedness
 variable (E) in
 theorem Eq.wf : InductiveWF E Eq.block where
   flags := by simp [IndSig.flagsWF_iff, Eq.sig, Eq.ctorSig]
-  params := .snoc
-    (.snoc .nil ⟨_, trivial, .sortDF⟩)
-    ⟨_, trivial, .var .sortDF⟩
+  params := (Tele.Forall.nil.snoc ⟨_, trivial, .sortDF⟩).snoc ⟨_, trivial, .var .sortDF⟩
   inputs := nofun
-  indices | ⟨0, _⟩ => .snoc .nil ⟨_, trivial, .var .sortDF⟩
+  indices | ⟨0, _⟩ => Tele.Forall.nil.snoc ⟨_, trivial, .var .sortDF⟩
   ctors | ⟨0, _⟩, ⟨0, _⟩ => {
     ordinary := nofun
     recursive := nofun
@@ -100,7 +98,7 @@ namespace Iff
 variable (E) in
 theorem wf : InductiveWF E block where
   flags := by simp [IndSig.flagsWF_iff, sig, ctorSig]
-  params := .snoc (.snoc .nil ⟨_, trivial, .sortDF⟩) ⟨_, trivial, .sortDF⟩
+  params := (Tele.Forall.nil.snoc ⟨_, trivial, .sortDF⟩).snoc ⟨_, trivial, .sortDF⟩
   inputs := nofun
   indices _ := .nil
   ctors _ _ := {
@@ -189,62 +187,62 @@ recall Quot.sound : ∀ {α : Sort u} {r : α → α → Prop} {a b : α},
 
 variable (ηeq ηquot) in
 def quotSoundType : Expr ζ 1 0 :=
-  let r := (#1 : Expr ζ 1 5)
+  let r : Expr ζ 1 5 := .var 1
   .forallE (.sort (.param ⟨0, by decide⟩)) <|
-    .forallE (.forallE #0 (.forallE #0 .prop)) <|
-      .forallE #0 <|
-        .forallE #0 <|
-          .forallE (.appList #1 [#2, #3]) <|
+    .forallE (.forallE (.var 0) (.forallE (.var 0) .prop)) <|
+      .forallE (.var 0) <|
+        .forallE (.var 0) <|
+          .forallE (.appList (.var 1) [.var 2, .var 3]) <|
             Quot.eqApp ηeq (.max .one (.param ⟨0, by decide⟩))
-              (.quot ηquot (.param ⟨0, by decide⟩) #0 r)
-              (.quotMk ηquot (.param ⟨0, by decide⟩) #0 r #2)
-              (.quotMk ηquot (.param ⟨0, by decide⟩) #0 r #3)
+              (.quot ηquot (.param ⟨0, by decide⟩) (.var 0) r)
+              (.quotMk ηquot (.param ⟨0, by decide⟩) (.var 0) r (.var 2))
+              (.quotMk ηquot (.param ⟨0, by decide⟩) (.var 0) r (.var 3))
 
 recall propext : ∀ {a b : Prop}, Iff a b → @Eq.{1} Prop a b
 
 variable (ηeq ηiff) in
 def propextType : Expr ζ 0 0 :=
   .forallE .prop <| .forallE .prop <| .forallE
-      (.ind ηiff 0 nofun ![#0, #1] nofun nofun) <|
-        Quot.eqApp ηeq .one .prop #0 #1
+      (.ind ηiff 0 nofun ![.var 0, .var 1] nofun nofun) <|
+        Quot.eqApp ηeq .one .prop (.var 0) (.var 1)
 
 recall Classical.choice : ∀ {α : Sort u}, Nonempty.{u} α → α
 
 variable (η) in
 def classicalChoiceType : Expr ζ 1 0 :=
   .forallE (.sort (.param 0)) <|
-    .forallE (.ind η 0 (fun _ => .param 0) nofun (fun _ => .var 0) nofun) #0
+    .forallE (.ind η 0 (fun _ => .param 0) nofun (fun _ => .var 0) nofun) (.var 0)
 
 /-! ## Environment construction -/
 
 abbrev sigs₁ : Sigs := Sigs.nil.snoc (.inductive Eq.sig)
 abbrev env₁ : Env sigs₁ := Env.nil.snoc (.inductive Eq.block)
-theorem wf₁ : EnvWF env₁ := .snoc .nil (.inductive (Eq.wf _))
+theorem wf₁ : EnvWF env₁ := EnvWF.nil.snoc (.inductive (Eq.wf _))
 
 abbrev sigs₂ : Sigs := sigs₁.snoc .init_quot
-abbrev env₂ : Env sigs₂ := env₁.snoc (.quot .here)
-theorem wf₂ : EnvWF env₂ := .snoc wf₁ (.quot (Eq.block_map _))
+abbrev env₂ : Env sigs₂ := env₁.snoc (.quot (by repeat econstructor))
+theorem wf₂ : EnvWF env₂ := wf₁.snoc (.quot (Eq.block_map _))
 
 abbrev sigs₃ : Sigs := sigs₂.snoc (.inductive Iff.sig)
 abbrev env₃ : Env sigs₃ := env₂.snoc (.inductive Iff.block)
-theorem wf₃ : EnvWF env₃ := .snoc wf₂ (.inductive (Iff.wf _))
+theorem wf₃ : EnvWF env₃ := wf₂.snoc (.inductive (Iff.wf _))
 
 abbrev sigs₄ : Sigs := sigs₃.snoc (.inductive Nonempty.sig)
 abbrev env₄ : Env sigs₄ := env₃.snoc (.inductive Nonempty.block)
-theorem wf₄ : EnvWF env₄ := .snoc wf₃ (.inductive (Nonempty.wf _))
+theorem wf₄ : EnvWF env₄ := wf₃.snoc (.inductive (Nonempty.wf _))
 
 abbrev sigs₅ : Sigs := sigs₄.snoc (.const .axiom 1)
-abbrev env₅ : Env sigs₅ := env₄.snoc (.axiom (quotSoundType Head.here.there.there.there Head.here.there.there))
-theorem wf₅ : EnvWF env₅ := .snoc wf₄ (.axiom (by typing))
+abbrev env₅ : Env sigs₅ := env₄.snoc (.axiom (quotSoundType (by repeat econstructor) (by repeat econstructor)))
+theorem wf₅ : EnvWF env₅ := wf₄.snoc (.axiom (by typing))
 
-abbrev sigs₆ : Sigs := .snoc sigs₅ (.const .axiom 0)
-abbrev env₆ : Env sigs₆ := .snoc env₅
-  (.axiom (propextType Head.here.there.there.there.there Head.here.there.there))
-theorem wf₆ : EnvWF env₆ := .snoc wf₅ (.axiom (by typing))
+abbrev sigs₆ : Sigs := sigs₅.snoc (.const .axiom 0)
+abbrev env₆ : Env sigs₆ :=
+  env₅.snoc (.axiom (propextType (by repeat econstructor) (by repeat econstructor)))
+theorem wf₆ : EnvWF env₆ := wf₅.snoc (.axiom (by typing))
 
 abbrev sigs₇ : Sigs := sigs₆.snoc (.const .axiom 1)
-abbrev env₇ : Env sigs₇ := env₆.snoc (.axiom (classicalChoiceType Head.here.there.there))
-theorem wf₇ : EnvWF env₇ := .snoc wf₆ (.axiom (by typing))
+abbrev env₇ : Env sigs₇ := env₆.snoc (.axiom (classicalChoiceType (by repeat econstructor)))
+theorem wf₇ : EnvWF env₇ := wf₆.snoc (.axiom (by typing))
 
 protected abbrev ζ : Sigs := sigs₇
 protected abbrev E : Env ClassicalEnv.ζ := env₇

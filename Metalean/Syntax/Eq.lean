@@ -17,14 +17,14 @@ def ctorDecl :
     Ctor ζ sig 0 0 where
   ordinary := nofun
   recursive := nofun
-  targetIndices _ := #1
+  targetIndices _ := .var 1
 
 /-- `Eq.{u} (α : Sort u) (a : α) : α → Prop` -/
 @[reducible] def block : Inductive ζ sig where
-  params := #t[.sort (.param ⟨0, by decide⟩), #0]
+  params := #t[.sort (.param ⟨0, by decide⟩), .var 0]
   inputs := nofun
   inputLevels := nofun
-  indices _ := #t[#0]
+  indices _ := #t[.var 0]
   level := .zero
   ctors | ⟨0, _⟩, ⟨0, _⟩ => ctorDecl
 

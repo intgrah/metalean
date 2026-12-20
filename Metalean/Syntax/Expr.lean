@@ -130,10 +130,6 @@ deriving DecidableEq
 
 end
 
-syntax:max "#" num : term
-
-macro_rules | `(#$i:num) => `(Expr.var ⟨$i, by decide⟩)
-
 @[match_pattern] def Expr.appList (η : Expr ζ ℓ n) (args : List (Expr ζ ℓ n)) : Expr ζ ℓ n :=
   args.foldl .app η
 

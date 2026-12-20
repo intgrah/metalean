@@ -182,14 +182,10 @@ noncomputable def Env.Model.classical : Model.{u} ClassicalEnv.E :=
   have hfree : pre.Forall fun entry => ¬ IsAxiom entry := by
     (repeat constructor) <;> nofun
   let m₄ : Model.{u} env₄ := Model.nil.extend pre hfree wf₄
-  let m₅ : Model.{u} env₅ := m₄.addAxiom
-    (type := quotSoundType Head.here.there.there.there Head.here.there.there)
-    (quotSound_valid m₄ (by simp! [Env.get, Entry.block]))
+  let m₅ : Model.{u} env₅ := m₄.addAxiom (quotSound_valid m₄ (Eq.block_map _))
   let m₆ : Model.{u} env₆ := m₅.addAxiom
-    (type := propextType Head.here.there.there.there.there Head.here.there.there)
-    (propext_valid m₅ (by simp! [Env.get, Entry.block]) (by simp! [Env.get, Entry.block]))
-  m₆.addAxiom (type := classicalChoiceType Head.here.there.there)
-    (classicalChoice_valid m₆ (by simp! [Env.get, Entry.block]))
+    (propext_valid m₅ (Iff.block_map _) (Eq.block_map _))
+  m₆.addAxiom (classicalChoice_valid m₆ (Nonempty.block_map _))
 
 def Con : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ (pre : Env.Prefix ClassicalEnv.E E),
