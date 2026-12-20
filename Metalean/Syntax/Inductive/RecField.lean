@@ -152,7 +152,7 @@ def level (E : Env ζ) (I : Inductive ζ ι) (ls : Fin ι.nlevels → Level ℓ)
 @[simp] theorem level_map {E₁ : Env ζ₁} {E₂ : Env ζ₂} (pre : E₁.Prefix E₂)
     (I : Inductive ζ₁ ι) (ls : Fin ι.nlevels → Level ℓ) (fd : RecField ζ₁ ℓ n d) :
     (fd.map pre.sigs).level E₂ (I.map pre.sigs) ls = fd.level E₁ I ls := by
-  induction fd <;> simp [level, map, Env.get_map, *] <;> rfl
+  induction fd <;> simp [level, map, Env.get_map pre, *] <;> rfl
 
 @[simp] theorem level_instL (ls' : Param ℓ → Level ℓ') (E : Env ζ) (I : Inductive ζ ι)
     (ls : Fin ι.nlevels → Level ℓ) (fd : RecField ζ ℓ n d) :

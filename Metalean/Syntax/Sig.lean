@@ -143,25 +143,38 @@ def length : Sigs → Nat
   | .nil => 0
   | .snoc pre _ => pre.length + 1
 
-/-- Data that one is a prefix of the other -/
-inductive Prefix (ζ : Sigs) : Sigs → Type
-  | refl : Prefix ζ ζ
+inductive IsPrefix (ζ : Sigs) : Sigs → Prop
+  | refl : IsPrefix ζ ζ
   | step {ζ' : Sigs} {sig : Sig} :
-    Prefix ζ ζ' → Prefix ζ (.snoc ζ' sig)
+    IsPrefix ζ ζ' → IsPrefix ζ (.snoc ζ' sig)
 
-def Prefix.trans {ζ₁ ζ₂ ζ₃ : Sigs} (pre : Prefix ζ₁ ζ₂) :
-    Prefix ζ₂ ζ₃ → Prefix ζ₁ ζ₃
-  | .refl => pre
-  | .step suffix => .step (pre.trans suffix)
+theorem IsPrefix.trans {ζ₁ ζ₂ ζ₃ : Sigs} (pre₁ : IsPrefix ζ₁ ζ₂) (pre₂ : IsPrefix ζ₂ ζ₃) :
+    IsPrefix ζ₁ ζ₃ := by
+  induction pre₂ with
+  | refl => exact pre₁
+  | step _ ih => exact .step ih
 
-@[simp] theorem Prefix.refl_trans {ζ₁ ζ₂ : Sigs} (pre : Prefix ζ₁ ζ₂) :
-    Prefix.refl.trans pre = pre := by
-  induction pre <;> simp! [*]
+structure Prefix (ζ₁ ζ₂ : Sigs) : Type where
+  valid : IsPrefix ζ₁ ζ₂
 
-theorem Prefix.trans_assoc {ζ₁ ζ₂ ζ₃ ζ₄ : Sigs} (pre₁ : Prefix ζ₁ ζ₂)
-    (pre₂ : Prefix ζ₂ ζ₃) (pre₃ : Prefix ζ₃ ζ₄) :
-    (pre₁.trans pre₂).trans pre₃ = pre₁.trans (pre₂.trans pre₃) := by
-  induction pre₃ <;> simp! [*]
+def Prefix.refl {ζ : Sigs} : Prefix ζ ζ := ⟨.refl⟩
+
+def Prefix.step {ζ₁ ζ₂ : Sigs} {sig : Sig} (pre : Prefix ζ₁ ζ₂) :
+    Prefix ζ₁ (.snoc ζ₂ sig) := ⟨.step pre.valid⟩
+
+def Prefix.trans {ζ₁ ζ₂ ζ₃ : Sigs} (pre₁ : Prefix ζ₁ ζ₂) (pre₂ : Prefix ζ₂ ζ₃) :
+    Prefix ζ₁ ζ₃ := ⟨pre₁.valid.trans pre₂.valid⟩
+
+inductive At (sig : Sig) : Sigs → Nat → Prop
+  | here {ζ : Sigs} : At sig (.snoc ζ sig) ζ.length
+  | there {ζ : Sigs} {sig₁ : Sig} {p : Nat} :
+    At sig ζ p → At sig (.snoc ζ sig₁) p
+
+theorem At.map {ζ₁ ζ₂ : Sigs} {sig : Sig} {p : Nat}
+    (pre : IsPrefix ζ₁ ζ₂) (h : At sig ζ₁ p) : At sig ζ₂ p := by
+  induction pre with
+  | refl => exact h
+  | step _ ih => exact .there ih
 
 end Sigs
 
@@ -172,34 +185,29 @@ says that you want a constant named Nat. Because this is indexed by the
 shape of the thing you want, you already know what shape of thing you are looking for.
 So the thing that you get is guaranteed to have that shape.
 -/
-inductive Head : Sigs → Sig → Type
-  | here {ζ : Sigs} {sig : Sig} :
-    Head (.snoc ζ sig) sig
-  | there {ζ : Sigs} {sig sig₁ : Sig} :
-    Head ζ sig → Head (.snoc ζ sig₁) sig
+structure Head (ζ : Sigs) (sig : Sig) where
+  position : Nat
+  valid : Sigs.At sig ζ position
 deriving DecidableEq
 
 namespace Head
 
-def map {sig : Sig} {ζ₁ ζ₂ : Sigs} : Sigs.Prefix ζ₁ ζ₂ →
-    Head ζ₁ sig → Head ζ₂ sig
-  | .refl => id
-  | .step rest => fun η => (η.map rest).there
+def here {ζ : Sigs} {sig : Sig} : Head (.snoc ζ sig) sig :=
+  ⟨ζ.length, .here⟩
+
+def there {ζ : Sigs} {sig sig₁ : Sig} (η : Head ζ sig) : Head (.snoc ζ sig₁) sig :=
+  ⟨η.position, .there η.valid⟩
+
+def map {sig : Sig} {ζ₁ ζ₂ : Sigs} (pre : Sigs.Prefix ζ₁ ζ₂)
+    (η : Head ζ₁ sig) : Head ζ₂ sig :=
+  ⟨η.position, η.valid.map pre.valid⟩
 
 @[simp] theorem map_refl {ζ : Sigs} {sig : Sig} (η : Head ζ sig) :
     η.map .refl = η := rfl
 
 @[simp] theorem map_map {ζ₁ ζ₂ ζ₃ : Sigs} {sig : Sig} (pre₁ : Sigs.Prefix ζ₁ ζ₂)
     (pre₂ : Sigs.Prefix ζ₂ ζ₃) (η : Head ζ₁ sig) :
-    (η.map pre₁).map pre₂ = η.map (pre₁.trans pre₂) := by
-  induction pre₂ with
-  | refl => rfl
-  | step _ ih => exact congrArg Head.there ih
-
-/-- Oldest-first numeric position -/
-def position {ζ : Sigs} {sig : Sig} : Head ζ sig → Nat
-  | @here pre _ => pre.length
-  | there η => η.position
+    (η.map pre₁).map pre₂ = η.map (pre₁.trans pre₂) := rfl
 
 end Head
 

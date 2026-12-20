@@ -288,11 +288,13 @@ theorem FEnv.Denotes.get {F : FEnv} {E : Env ζ} {pos : Nat} {fentry : FEntry}
     · simp only [hpos, ↓reduceIte, Option.some.injEq] at hfe
       subst hfe
       refine ⟨.here, by simp! [hpos, hE.size], ?_⟩
+      rw [Env.get_here]
       exact he.map (.step .refl)
     · simp only [hpos] at hfe
       have ⟨η, hη, hden⟩ := ih hfe
       refine ⟨η.there,
         by simp! [hη, show pos ≠ ζ.length by rw [← hE.size]; exact hpos], ?_⟩
+      rw [Env.get_there]
       exact hden.map (.step .refl)
 
 theorem FEnv.Denotes.lookup {E : Env ζ} {F : FEnv} (hE : FEnv.Denotes F E) {pos : Nat}

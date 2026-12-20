@@ -22,9 +22,26 @@ variable {ζ : Sigs}
 
 def SemEnv.snoc {sig : Sig} (ε : SemEnv.{u} ζ 0)
     (fresh : (Fin sig.levels → Level 0) → sig.Value.{u}) : SemEnv (.snoc ζ sig) 0 where
-  get
-    | .here => fresh
-    | .there η => ε.get η
+  get {s} η :=
+    if h : η.position = ζ.length then
+      have he : s = sig := η.valid.unique (h.symm ▸ Sigs.At.here)
+      he.symm ▸ fresh
+    else
+      ε.get (sig := s) ⟨η.position, by
+        have ⟨p, hp⟩ := η
+        cases hp with
+        | here => exact absurd rfl h
+        | there hp => exact hp⟩
+
+@[simp] theorem SemEnv.snoc_here {sig : Sig} (ε : SemEnv.{u} ζ 0)
+    (fresh : (Fin sig.levels → Level 0) → sig.Value.{u}) :
+    (ε.snoc fresh).get .here = fresh := by
+  simp [snoc, Head.here]
+
+@[simp] theorem SemEnv.snoc_there {sig sig₁ : Sig} (ε : SemEnv.{u} ζ 0)
+    (fresh : (Fin sig₁.levels → Level 0) → sig₁.Value.{u}) (η : Head ζ sig) :
+    (ε.snoc fresh).get η.there = ε.get η := by
+  simp [snoc, Head.there, Nat.ne_of_lt η.position_lt]
 
 inductive Entry.Sound (pre : Env ζ) (ε : SemEnv.{u} ζ 0) :
     {sig : Sig} → Entry ζ sig → ((Fin sig.levels → Level 0) → sig.Value.{u}) → Prop
@@ -53,32 +70,34 @@ structure Env.Model (E : Env ζ) where
   inductiveModel : ∀ {ι} (η : Head ζ (.inductive ι)) ls, Inductive.Sound E interp η ls
 
 def Env.Model.nil : Model.{u} .nil where
-  interp := ⟨nofun⟩
-  semDecls := nofun
-  defEq := nofun
-  inductiveModel := nofun
+  interp := ⟨fun η => nomatch η.valid⟩
+  semDecls η := nomatch η.valid
+  defEq η := nomatch η.valid
+  inductiveModel η := nomatch η.valid
 
 def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
     (m : Model.{u} pre) (fresh : (Fin sig.levels → Level 0) → sig.Value.{u})
     (h : Entry.Sound pre m.interp entry fresh) : Model.{u} (pre.snoc entry) := by
   let p : Env.Prefix pre (pre.snoc entry) := .step .refl
   have ha : SemEnv.Agrees (.step .refl : Sigs.Prefix ζ (ζ.snoc sig)) m.interp (m.interp.snoc fresh) :=
-    fun _ _ => rfl
+    fun η ls => congrFun (m.interp.snoc_there fresh η) ls
   refine ⟨m.interp.snoc fresh, ?_, ?_, ?_⟩
   · intro kind n η ls
-    cases η <;> rw [Env.get, Entry.constType_map,
-      ← Expr.map_instL, Expr.denote_map _ ha]
+    cases η using Head.casesSnoc <;>
+      simp only [Env.get_here, Env.get_there, SemEnv.snoc_here, SemEnv.snoc_there,
+        Entry.constType_map, ← Expr.map_instL, Expr.denote_map _ ha]
     · cases h with
       | «axiom» hm | «opaque» hm | «def» hm => exact hm ls
     · exact m.semDecls _ ls
   · intro n η ls
-    cases η <;> rw [Env.get, Entry.defValue_map,
-      ← Expr.map_instL, Expr.denote_map _ ha]
+    cases η using Head.casesSnoc <;>
+      simp only [Env.get_here, Env.get_there, SemEnv.snoc_here, SemEnv.snoc_there,
+        Entry.defValue_map, ← Expr.map_instL, Expr.denote_map _ ha]
     · cases h
       rfl
     · exact m.defEq _ ls
   · intro ι η ls
-    cases η with
+    cases η using Head.casesSnoc with
     | here =>
       have .inductive hi := h
       exact hi ls

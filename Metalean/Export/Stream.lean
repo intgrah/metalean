@@ -73,7 +73,7 @@ def noteUses (refs : RefCounts) (r : Record) : RefCounts := Id.run do
   let mut overflow := refs.overflow
   let counts := refs.counts
   let mut counts := match r with
-    | .app i .. | .expr i .. => growTo counts (i + 1)
+    | .app i .. | .lam i .. | .forallE i .. | .expr i .. => growTo counts (i + 1)
     | _ => counts
   for i in r.exprIds do
     if h : i < counts.size then

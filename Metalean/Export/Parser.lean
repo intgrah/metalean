@@ -8,6 +8,7 @@ module
 public import Lean.Data.Json.Parser
 public import LeanExport.Scan.Scanner
 public import Metalean.Export.Basic
+public import Std.Internal.Parsec.ByteArray
 
 @[expose] public section
 
@@ -33,6 +34,8 @@ inductive Record where
   | level (id : Nat) (key : String) (value : Json)
   | expr (id : Nat) (key : String) (value : Json)
   | app (id fn arg : Nat)
+  | lam (id type body : Nat)
+  | forallE (id type body : Nat)
   | decl (key : String) (value : Json)
 
 namespace Record
@@ -56,21 +59,77 @@ def ofJson (j : Json) : Except String Record := do
   if k == "meta" then return .meta
   return .decl k v
 
-open Std.Internal.Parsec String in
+section
+
+open Std.Internal.Parsec ByteArray
+
+@[inline] def literal (s : String) : Parser Unit := fun it =>
+  let stop := it.pos + s.utf8ByteSize
+  if it.array.extract it.pos stop == s.toUTF8 then .success ⟨it.array, stop⟩ ()
+  else .error it (.other "field")
+
+@[inline] def index : Parser Nat := do
+  if (← peek!) == '0'.toUInt8 then
+    skip
+    return 0
+  digits
+
 def compactApp : Parser Record := do
-  skipString "{\"app\":{\"arg\":"
-  let arg ← Json.Parser.nat
-  skipString ",\"fn\":"
-  let fn ← Json.Parser.nat
-  skipString "},\"ie\":"
-  let id ← Json.Parser.nat
-  skipChar '}'
+  literal "{\"app\":{\"arg\":"
+  let arg ← index
+  literal ",\"fn\":"
+  let fn ← index
+  literal "},\"ie\":"
+  let id ← index
+  skipByteChar '}'
   eof
   pure (.app id fn arg)
 
+def binder : Parser (Nat × Nat) := do
+  literal "{\"binderInfo\":\""
+  literal "default" <|> literal "implicit" <|> literal "instImplicit" <|> literal "strictImplicit"
+  literal "\",\"body\":"
+  let body ← index
+  literal ",\"name\":"
+  discard index
+  literal ",\"type\":"
+  let type ← index
+  skipByteChar '}'
+  pure (type, body)
+
+def compactLam : Parser Record := do
+  literal "{\"ie\":"
+  let id ← index
+  literal ",\"lam\":"
+  let (type, body) ← binder
+  skipByteChar '}'
+  eof
+  pure (.lam id type body)
+
+def compactForall : Parser Record := do
+  literal "{\"forallE\":"
+  let (type, body) ← binder
+  literal ",\"ie\":"
+  let id ← index
+  skipByteChar '}'
+  eof
+  pure (.forallE id type body)
+
+def compact (line : ByteArray) : Option Record := do
+  let c ← line[2]?
+  let p ← match Char.ofNat c.toNat with
+    | 'a' => some compactApp
+    | 'f' => some compactForall
+    | 'i' => some compactLam
+    | _ => none
+  let .success _ r := p line.iter | none
+  pure r
+
+end
+
 def parse (line : ByteArray) : Except String Record := do
+  if let some r := compact line then return r
   let some s := String.fromUTF8? line | throw "utf8"
-  if let .success _ r := compactApp ⟨s, s.startPos⟩ then return r
   ofJson (← Json.parse s)
 
 def refs (keys : List String) : Json → List Nat
@@ -79,6 +138,7 @@ def refs (keys : List String) : Json → List Nat
 
 def exprIds : Record → List Nat
   | .app id fn arg => [id, fn, arg]
+  | .lam id type body | .forallE id type body => [id, type, body]
   | .expr id "lam" o | .expr id "forallE" o => id :: refs ["type", "body"] o
   | .expr id "letE" o => id :: refs ["type", "value", "body"] o
   | .expr id "proj" o => id :: refs ["struct"] o
@@ -96,7 +156,8 @@ def exprIds : Record → List Nat
 end Record
 
 def put {α : Type} (a : Array (Option α)) (i : Nat) (v : α) : Array (Option α) :=
-  if i < a.size then a.set! i (some v) else put (a.push none) i v
+  if i = a.size then a.push (some v)
+  else if h : i < a.size then a.set i (some v) else put (a.push none) i v
 termination_by i + 1 - a.size
 
 structure Tables where
@@ -242,6 +303,14 @@ def resolve (t : Tables) : Record → Except String (Tables × Option Decl)
     let some f := t.getExpr? fn | throw "fn"
     let some a := t.getExpr? arg | throw "arg"
     pure ({ t with exprs := put t.exprs i (.app f a) }, none)
+  | .lam i type body => do
+    let some a := t.getExpr? type | throw "type"
+    let some b := t.getExpr? body | throw "body"
+    pure ({ t with exprs := put t.exprs i (.lam a b) }, none)
+  | .forallE i type body => do
+    let some a := t.getExpr? type | throw "type"
+    let some b := t.getExpr? body | throw "body"
+    pure ({ t with exprs := put t.exprs i (.forallE a b) }, none)
   | .decl k o => do pure (t, some (← t.parseDecl o k))
 
 end Tables

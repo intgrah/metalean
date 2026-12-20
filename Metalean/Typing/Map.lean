@@ -19,7 +19,7 @@ variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
 theorem recField_map {ι : IndSig} (pre : E₁.Prefix E₂) (a : IndArgs ζ₁ ℓ n ι)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
     (a.recField E₁ s c j).map pre.sigs = (a.map pre.sigs).recField E₂ s c j := by
-  simp [IndArgs.recField, Env.get_map, Inductive.map, Ctor.map]
+  simp [IndArgs.recField, Env.get_map pre, Inductive.map, Ctor.map]
 
 theorem eqInputs_map (pre : Sigs.Prefix ζ₁ ζ₂)
     (as : (i : Fin Eq.sig.nnestables) → Expr ζ₁ ℓ (n + Eq.sig.arity i)) :
@@ -28,17 +28,17 @@ theorem eqInputs_map (pre : Sigs.Prefix ζ₁ ζ₂)
 
 theorem Env.Prefix.level (pre : Env.Prefix E₁ E₂) {ι} (η : Head ζ₁ (.inductive ι)) :
     (E₁.get η).block.level = (E₂.get (η.map pre.sigs)).block.level := by
-  simp [Env.get_map, Inductive.map]
+  simp [Env.get_map pre, Inductive.map]
 
 theorem Env.Prefix.inputLevel (pre : Env.Prefix E₁ E₂) {ι}
     (η : Head ζ₁ (.inductive ι)) (i : Fin ι.nnestables) :
     (E₁.get η).block.inputLevels i = (E₂.get (η.map pre.sigs)).block.inputLevels i := by
-  simp [Env.get_map, Inductive.map]
+  simp [Env.get_map pre, Inductive.map]
 
 theorem Env.Prefix.ctor (pre : Env.Prefix E₁ E₂) {ι} (η : Head ζ₁ (.inductive ι)) (s k) :
     ((E₁.get η).block.ctors s k).map pre.sigs =
       (E₂.get (η.map pre.sigs)).block.ctors s k := by
-  simp [Env.get_map, Inductive.map]
+  simp [Env.get_map pre, Inductive.map]
 
 theorem Env.Prefix.large (pre : Env.Prefix E₁ E₂) {ι} {η : Head ζ₁ (.inductive ι)} :
     (E₁.get η).block.LargeElim E₁ →

@@ -74,7 +74,7 @@ variable (F₁ : Eliminator ζ₁ ℓ n ι) (pre : E₁.Prefix E₂) (ls : Param
 
 @[simp] theorem field_map (j : Fin (ι.ctors s c).nrecFields) :
     (F₁.field E₁ s c j).map pre.sigs = (F₁.map pre.sigs).field E₂ s c j := by
-  simp [field, IndArgs.recField, Env.get_map, Inductive.map, Ctor.map]
+  simp [field, IndArgs.recField, Env.get_map pre, Inductive.map, Ctor.map]
 
 @[simp] theorem field_instL (j : Fin (ι.ctors s c).nrecFields) :
     (F.field E s c j){ls} = F{ls}.field E s c j := by
@@ -87,7 +87,7 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
     (F₁.targetIndices E₁ s c fs₁).map pre.sigs =
       (F₁.map pre.sigs).targetIndices E₂ s c (fs₁.map pre.sigs) := by
   funext i
-  simp [targetIndices, Env.get_map, Inductive.map]
+  simp [targetIndices, Env.get_map pre, Inductive.map]
   rfl
 
 @[simp] theorem targetIndices_instL :
@@ -136,7 +136,7 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
 
 @[simp] theorem caseTele_map :
     (F₁.caseTele E₁ s c).map pre.sigs = (F₁.map pre.sigs).caseTele E₂ s c := by
-  simp [caseTele, Env.get_map, Inductive.map]
+  simp [caseTele, Env.get_map pre, Inductive.map]
   rfl
 
 @[simp] theorem caseTele_instL :

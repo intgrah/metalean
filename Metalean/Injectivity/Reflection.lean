@@ -86,8 +86,8 @@ theorem Reflects.projections (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
     ∀ i : Fin (ι.ctors s c).nrecFields,
     Reflects E Γ ρ (.proj ((ι.ctors s c).nfields + i.val) a) (.proj ((ι.ctors s c).nfields + i.val) z)
       (h.projRecursiveType E b i a) := by
-  have j : Block E Γ (E.get b.head).block := by
-    simpa [Env.Prefix.sigs] using (interpret_prefix (Δ := Γ) hE .refl).2 b.head
+  have j : Block E Γ (E.get b.head).block :=
+    (interpret_prefix (Δ := Γ) hE .refl).2 b.head
   have hl : (E.get b.head).block.level{b.levels}.rel := by simp [hz]
   have ⟨_, hA⟩ := ht.typed.regular
   have ⟨hp, ha, _⟩ := hA.ind_typed hE w.source

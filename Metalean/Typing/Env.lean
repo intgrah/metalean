@@ -78,20 +78,19 @@ theorem EnvWF.block_spec {ι : IndSig} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : E
       ζ₂.length < ζ₀.length ∧ InductiveWF E₂ I ∧
         (E.get (η.map pre.sigs)).block = I.map (pre₂.trans pre).sigs := by
   induction hE with
-  | nil => cases η
+  | nil => exact nomatch η.valid
   | @snoc ζ₁ sig E₀ entry hE hentry ih =>
-    cases η with
+    cases η using Head.casesSnoc with
     | here =>
       cases entry with
       | «inductive» I =>
         have .«inductive» hi := hentry
         refine ⟨_, E₀, .step .refl, I, Nat.lt_succ_self _, hi, ?_⟩
-        rw [Env.get_map, Env.Prefix.sigs_trans]
+        rw [Env.get_map pre, Env.get_here]
         exact Inductive.map_map (.step .refl) pre.sigs I
     | there η =>
       have ⟨ζ₂, E₂, pre₂, I, hlen, hi, hget⟩ := ih (Env.Prefix.trans (.step .refl) pre) η
       refine ⟨ζ₂, E₂, pre₂.step, I, Nat.lt_succ_of_lt hlen, hi, ?_⟩
-      rw [Env.Prefix.sigs_trans, ← Head.map_map] at hget
       rw [← Env.Prefix.trans_assoc] at hget
       exact hget
 
@@ -101,20 +100,19 @@ theorem EnvWF.def_spec {ℓ' : Nat} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvW
       ζ₂.length < ζ₀.length ∧ E₂[.nil] ⊢ e : t ∧
         E.get (η.map pre.sigs) = (Entry.def t e).map (pre₂.trans pre).sigs := by
   induction hE with
-  | nil => cases η
+  | nil => exact nomatch η.valid
   | @snoc ζ₁ sig E₀ entry hE hentry ih =>
-    cases η with
+    cases η using Head.casesSnoc with
     | here =>
       cases entry with
       | «def» t e =>
         have .«def» _ he := hentry
         refine ⟨_, E₀, .step .refl, t, e, Nat.lt_succ_self _, he, ?_⟩
-        rw [Env.get_map, Env.Prefix.sigs_trans]
+        rw [Env.get_map pre, Env.get_here]
         exact Entry.map_map (.step .refl) pre.sigs (.def t e)
     | there η =>
       have ⟨ζ₂, E₂, pre₂, t, e, hlen, he, hget⟩ := ih (Env.Prefix.trans (.step .refl) pre) η
       refine ⟨ζ₂, E₂, pre₂.step, t, e, Nat.lt_succ_of_lt hlen, he, ?_⟩
-      rw [Env.Prefix.sigs_trans, ← Head.map_map] at hget
       rw [← Env.Prefix.trans_assoc] at hget
       exact hget
 

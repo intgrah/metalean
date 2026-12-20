@@ -32,8 +32,12 @@ noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
   let model (ls) : StrongInductiveModel.{u} pre I ls :=
     ⟨m.interp, hE, hblock, m.soundness (m.separates hE), fun η us => (m.inductiveModel η us).regular⟩
   let step : Env.Prefix pre (pre.snoc (.inductive I)) := .step .refl
-  exact m.snoc (fun ls => (model ls).meaning) (.inductive fun ls =>
-    .intro step (model ls) (fun _ _ => rfl) rfl rfl)
+  refine m.snoc (fun ls => (model ls).meaning) (.inductive fun ls =>
+    .intro step (model ls) ?_ ?_ ?_)
+  · exact fun η us => congrFun (m.interp.snoc_there _ η) us
+  · rw [Env.get_here, Entry.block_map]
+    rfl
+  · rw [SemEnv.snoc_here]
 
 inductive IsAxiom : {ζ : Sigs} → {sig : Sig} → Entry ζ sig → Prop
   | intro {ζ : Sigs} {ℓ : Nat} (t : Expr ζ ℓ 0) : IsAxiom (.axiom t)
@@ -46,17 +50,17 @@ noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   induction pre with
   | refl => exact m
   | @step ζ₂ sig E₁ E₂ entry pre ih =>
-    have hwf : EntryWF E₂ entry :=
-      have .snoc _ hwf := hE
-      hwf
-    have hprefix : pre.Forall fun entry => ¬ IsAxiom entry :=
-      have .step hprefix _ := h
-      hprefix
+    have hwf : EntryWF E₂ entry := hE.snoc_inv.2
+    have ⟨hprefix, hfree⟩ := Env.Prefix.Forall.rec
+      (motive := fun {_ _ _} p _ => Env.Prefix.rec (motive := fun {_} _ _ _ => Prop)
+        (fun {_} => True) (fun {_ _ _ _ e} q _ =>
+          (q.Forall fun entry => ¬ IsAxiom entry) ∧ ¬ IsAxiom e) p)
+      (fun {_} => trivial) (fun {_ _ _ _ _ _} hp he _ => ⟨hp, he⟩) h
     have hpre : EnvWF E₂ := hE.comap (.step .refl)
     let m := ih hprefix hpre m
     have sound : SemSound E₂ m.interp ![] := m.soundness (m.separates hpre)
     cases entry with
-    | «axiom» type => exact (have .step _ hfree := h; hfree (.intro type)).elim
+    | «axiom» type => exact (hfree (.intro type)).elim
     | «opaque» t =>
       have hex : ∃ e, E₂[.nil] ⊢ e : t :=
         have @EntryWF.opaque _ _ _ e _ heq _ := hwf

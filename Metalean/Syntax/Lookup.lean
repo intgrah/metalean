@@ -13,16 +13,25 @@ namespace Metalean
 
 variable {ζ ζ₁ ζ₂ : Sigs} {sig : Sig}
 
-theorem Head.position_lt (η : Head ζ sig) : η.position < ζ.length := by
-  induction η with
+theorem Sigs.At.lt {p : Nat} (h : At sig ζ p) : p < ζ.length := by
+  induction h with
   | here => exact Nat.lt_succ_self _
-  | there η ih => exact Nat.lt_succ_of_lt ih
+  | there _ ih => exact Nat.lt_succ_of_lt ih
+
+theorem Head.position_lt (η : Head ζ sig) : η.position < ζ.length :=
+  η.valid.lt
+
+theorem Head.casesSnoc {sig₁ : Sig}
+    {motive : ∀ {s}, Head (ζ.snoc s) sig → Prop} (η : Head (ζ.snoc sig₁) sig)
+    (here : motive .here) (there : ∀ {s} (η : Head ζ sig), motive (η.there (sig₁ := s))) :
+    motive η := by
+  have ⟨p, h⟩ := η
+  cases h with
+  | here => exact here
+  | there h => exact there ⟨p, h⟩
 
 @[simp] theorem Head.position_map (pre : Sigs.Prefix ζ ζ₂) (η : Head ζ sig) :
-    (η.map pre).position = η.position := by
-  induction pre with
-  | refl => rfl
-  | step pre ih => exact ih
+    (η.map pre).position = η.position := rfl
 
 namespace Sigs
 
@@ -32,11 +41,18 @@ def lookup (p : Nat) : (ζ : Sigs) → Option (Σ sig : Sig, Head ζ sig)
     if p = ζ.length then some ⟨sig, .here⟩
     else (ζ.lookup p).map fun ⟨sig', η⟩ => ⟨sig', .there η⟩
 
+theorem At.lookup {p : Nat} (h : At sig ζ p) :
+    ζ.lookup p = some ⟨sig, ⟨p, h⟩⟩ := by
+  induction h with
+  | here => simp [Sigs.lookup, Head.here]
+  | there h ih => simp [Sigs.lookup, Nat.ne_of_lt h.lt, ih, Head.there]
+
 @[simp] theorem lookup_position (η : Head ζ sig) :
-    ζ.lookup η.position = some ⟨sig, η⟩ := by
-  induction η with
-  | here => simp!
-  | there η ih => simp! [Nat.ne_of_lt η.position_lt, ih]
+    ζ.lookup η.position = some ⟨sig, η⟩ :=
+  η.valid.lookup
+
+theorem At.unique {p : Nat} {sig₁ : Sig} (h : At sig ζ p) (h₁ : At sig₁ ζ p) : sig = sig₁ :=
+  congrArg Sigma.fst (Option.some.inj (h.lookup.symm.trans h₁.lookup))
 
 theorem position_of_lookup {p : Nat} {x : Σ sig, Head ζ sig} (h : ζ.lookup p = some x) :
     x.2.position = p := by
@@ -46,7 +62,7 @@ theorem position_of_lookup {p : Nat} {x : Σ sig, Head ζ sig} (h : ζ.lookup p 
     unfold lookup at h
     split at h
     · cases h
-      simp! [*]
+      simp [Head.here, *]
     · obtain ⟨y, hy, rfl⟩ := Option.map_eq_some_iff.mp h
       exact ih hy
 

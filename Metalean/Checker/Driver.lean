@@ -78,8 +78,7 @@ def produce (lines : Lines) (refs : RefCounts) (malformedLine : Option Nat)
     if malformedLine == some line.number then throw ⟨line.number, .malformed⟩
     let .ok r := Record.parse line.bytes | throw ⟨line.number, .malformed⟩
     let .ok (t, decl) := tables.resolve r
-      | if r matches .expr _ "byteArrayVal" _ then reject line.number
-        else throw ⟨line.number, .malformed⟩
+      | throw ⟨line.number, if r matches .expr _ "byteArrayVal" _ then .reject else .malformed⟩
     let some (t, remaining) := t.evict refs r | throw ⟨line.number, .malformed⟩
     tables := t
     refs := remaining

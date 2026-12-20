@@ -49,6 +49,15 @@ inductive EnvWF : {ζ : Sigs} → Env ζ → Prop
     EntryWF E entry →
     EnvWF (.snoc E entry)
 
+theorem EnvWF.snoc_inv {sig : Sig} {entry : Entry ζ sig} :
+    EnvWF (E.snoc entry) → EnvWF E ∧ EntryWF E entry := by
+  intro h
+  generalize he : E.snoc entry = E' at h
+  cases h with
+  | snoc hE hentry =>
+    obtain ⟨rfl, rfl⟩ := Env.snoc_inj he
+    exact ⟨hE, hentry⟩
+
 theorem EnvWF.comap {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     (pre : E₁.Prefix E₂) :
     EnvWF E₂ →
@@ -56,7 +65,7 @@ theorem EnvWF.comap {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   intro hE
   induction pre with
   | refl => exact hE
-  | step _ ih => have .snoc hE _ := hE; exact ih hE
+  | step _ ih => exact ih hE.snoc_inv.1
 
 /--
 It is not the case that every closed type has a closed inhabitant
@@ -92,7 +101,7 @@ theorem map {sig : Sig} {entry : Entry ζ₁ sig} (pre : Env.Prefix E₁ E₂) :
       (by simpa using he.map pre)
   | quot heq =>
     exact .quot <| by
-      simpa [Env.get_map] using congrArg (Inductive.map pre.sigs) heq
+      simpa [Env.get_map pre] using congrArg (Inductive.map pre.sigs) heq
   | «inductive» hi => exact .inductive (hi.map pre)
 
 theorem block {ι : IndSig} {entry : Entry ζ (.inductive ι)} :
@@ -109,10 +118,10 @@ theorem EnvWF.entryWF {sig : Sig} (η : Head ζ sig) :
     EntryWF E (E.get η) := by
   intro hE
   induction hE generalizing sig with
-  | nil => exact nomatch η
+  | nil => exact nomatch η.valid
   | snoc _ hentry ih =>
-    cases η with
-    | here => exact hentry.map (.step .refl)
-    | there η => exact (ih η).map (.step .refl)
+    cases η using Head.casesSnoc with
+    | here => rw [Env.get_here]; exact hentry.map (.step .refl)
+    | there η => rw [Env.get_there]; exact (ih η).map (.step .refl)
 
 end Metalean

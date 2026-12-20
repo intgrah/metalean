@@ -425,8 +425,8 @@ private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s
     ChoiceImage E Δ fd (choiceName E Δ G fd (x.denote Δ fd)) x := by
   intro Δ G fd ih hq
   have hΔ := (((hE.entryWF F.args.head).block.ctors s c).ordinaryFieldTele hp).appendCtxWF hΓ
-  have jB : Block E Γ (E.get F.args.head).block := by
-    simpa [Env.Prefix.sigs] using (interpret_prefix (Δ := Γ) hE .refl).2 F.args.head
+  have jB : Block E Γ (E.get F.args.head).block :=
+    (interpret_prefix (Δ := Γ) hE .refl).2 F.args.head
   have ht := jB.recField hE hΓ rfl rfl
     (fun p => sound hE (hp p)) (fun i => sound hE (ha i)) c j
   exact ih G hΔ ⟨_, ht.eq⟩ hq

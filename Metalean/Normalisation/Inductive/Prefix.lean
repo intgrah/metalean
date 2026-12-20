@@ -28,7 +28,7 @@ theorem Validity.of_prefix (hE : EnvWF E)
       exact ⟨fun p hp => ih _ (hp.trans_eq hk) (p.trans pre) rfl⟩
   constructor
   intro n Γ a A hΓ he
-  simpa [Env.Prefix.sigs] using (aux .refl).valid hΓ he
+  simpa [show (Env.Prefix.refl : E.Prefix E).sigs = .refl from rfl] using (aux .refl).valid hΓ he
 
 namespace Earlier
 

@@ -75,7 +75,7 @@ namespace Eliminator
 
 @[simp] theorem motiveType_map (pre : E₁.Prefix E₂) (F : Eliminator ζ₁ ℓ n ι) (s : Fin ι.nsorts) :
     (F.motiveType s E₁).map pre.sigs = (F.map pre.sigs).motiveType s E₂ := by
-  simp [motiveType, Env.get_map]
+  simp [motiveType, Env.get_map pre]
   rfl
 
 @[simp] theorem motiveType_instL (ls : Param ℓ → Level ℓ') (E : Env ζ) (F : Eliminator ζ ℓ n ι)
@@ -154,7 +154,7 @@ namespace RecField
 
 @[simp] theorem skip_map (pre : E₁.Prefix E₂) (a : IndArgs ζ₁ ℓ n ι) (fd : RecField ζ₁ ℓ n d) :
     (fd.skip E₁ a).map pre.sigs = (fd.map pre.sigs).skip E₂ (a.map pre.sigs) := by
-  simp [skip, Env.get_map]
+  simp [skip, Env.get_map pre]
 
 @[simp] theorem skip_instL (ls : Param ℓ → Level ℓ') (E : Env ζ) (a : IndArgs ζ ℓ n ι)
     (fd : RecField ζ ℓ n d) : (fd.skip E a){ls} = fd{ls}.skip E a{ls} := by

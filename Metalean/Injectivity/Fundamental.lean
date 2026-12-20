@@ -176,6 +176,7 @@ theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre :
 termination_by ζ₀.length
 
 theorem sound (hE : EnvWF E) (h : E[Γ] ⊢ a ≡ b : A) : Judgment E Δ Γ a b A := by
-  simpa [Env.Prefix.sigs] using (interpret_prefix (Δ := Δ) hE .refl).1 h
+  simpa [show (Env.Prefix.refl : E.Prefix E).sigs = .refl from rfl] using
+    (interpret_prefix (Δ := Δ) hE .refl).1 h
 
 end Metalean

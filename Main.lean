@@ -7,6 +7,7 @@ module
 
 import Cli
 import Metalean.Checker.Fast.Loader
+import Metalean.Frontend.Safe.Loader
 import Metalean.Frontend.Slow.Loader
 
 /-!
@@ -24,6 +25,15 @@ def options (p : Parsed) : Checker.Driver.Options where
 
 def runFast (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) (discard ∘ Checker.Fast.check)
+
+def runSafe (p : Parsed) : IO UInt32 :=
+  Checker.Driver.run (options p) fun ds => do
+    let mut st := Frontend.Safe.State.initial
+    for d in ds do
+      let start ← IO.monoNanosNow
+      if d.isUnsafe then d.failed true true true
+      st ← (Frontend.Safe.step st d.decl).elim (d.failed true true true) pure
+      ds.log d start
 
 def runSlow (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) fun ds => do
@@ -48,6 +58,18 @@ def fastCmd : Cmd := `[Cli|
     input : String; "The NDJSON export to check."
 ]
 
+def safeCmd : Cmd := `[Cli|
+  safe VIA runSafe;
+  "Check a lean4export NDJSON file with the safe checker."
+
+  FLAGS:
+    v, verbose; "Print scanning progress, then each declaration's number out of total, name and time
+      taken to check it."
+
+  ARGS:
+    input : String; "The NDJSON export to check."
+]
+
 def slowCmd : Cmd := `[Cli|
   slow VIA runSlow;
   "Check a lean4export NDJSON file with the slow checker."
@@ -66,6 +88,7 @@ def mainCmd : Cmd := `[Cli|
 
   SUBCOMMANDS:
     fastCmd;
+    safeCmd;
     slowCmd
 ]
 
