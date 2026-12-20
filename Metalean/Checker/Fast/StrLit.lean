@@ -25,7 +25,7 @@ def cons : FCtor List.sig 0 1 where
   recursive := #v[.input 0 #[], .leaf 0 #[]]
   targetIndices := #v[]
 
-def raw : FBlock List.sig where
+def raw : FInductive List.sig where
   params := #v[]
   inputs _ := #v[]
   inputLevels := #v[.succ (.param 0)]
@@ -49,7 +49,7 @@ theorem denotes_cons : FCtor.Denotes E cons List.consDecl where
     | 1 => .leaf (t := 0) ⟨rfl, nofun⟩
   targetIndices := ⟨rfl, nofun⟩
 
-theorem denotes : FBlock.Denotes E raw List.block where
+theorem denotes : FInductive.Denotes E raw List.block where
   params := .nil
   inputs := fun ⟨0, _⟩ => .nil
   inputLevels := fun ⟨0, _⟩ => ⟨_, .succ (.param (by decide)), rfl⟩
@@ -80,7 +80,7 @@ theorem FExpr.Denotes.listChar {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {P : Str
   rfl
 
 theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : String}
-    {cod : FExpr} {IChar : FBlock Char.sig}
+    {cod : FExpr} {IChar : FInductive Char.sig}
     (hOfNat : InferSpec F ℓ G (.const P.ofNat #[]) (.forallE (FExpr.nat P.nat) (FExpr.char P.char)))
     (hOfList : InferSpec F ℓ G (.const P.ofList #[]) (.forallE (FExpr.listChar P) cod))
     (hList : F[P.list]? = some (.inductive List.sig FList.raw))
@@ -112,7 +112,7 @@ theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : S
   exact ⟨_, hSd, by typing⟩
 
 theorem InferSpec.byteArrayLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : ByteArrayPos} {bs : ByteArray}
-    {IUInt8 : FBlock .singleField}
+    {IUInt8 : FInductive .singleField}
     (ho : InferSpec F ℓ G (.const P.ofNat #[]) (.forallE (FExpr.nat P.nat) (FExpr.uint8 P)))
     (hl : F[P.list]? = some (.inductive List.sig FList.raw))
     (hu : F[P.uint8]? = some (.inductive .singleField IUInt8))

@@ -17,28 +17,28 @@ open Lean (Name)
 
 structure Constructor where
   name : Name
-  fields : List Export.Expr
+  fields : List EExpr
   order : FieldOrder
-  indices : List Export.Expr
+  indices : List EExpr
 
 structure SortDecl where
   name : Name
-  indices : List Export.Expr
-  level : Export.Level
+  indices : List EExpr
+  level : ELevel
   ctors : Array Constructor
 
 structure Block where
   sig : IndSig
   levelParams : List Name
-  params : List Export.Expr
+  params : List EExpr
   order : FieldOrder
   sorts : Array SortDecl
 
 structure Specialization where
   pos : Nat
   block : Block
-  levels : List Export.Level
-  params : List Export.Expr
+  levels : List ELevel
+  params : List EExpr
   motiveStart : Nat
   minorStart : Nat
 

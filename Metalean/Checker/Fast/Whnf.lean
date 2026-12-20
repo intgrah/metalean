@@ -61,7 +61,7 @@ judgement FWHRed : FExpr → FExpr → Prop where
   pos = r.args.pos
   s₂ = s
   I.iotaRhs F r n ⟨s, hs⟩ ⟨c, hc⟩ fds recFds = some rhs
-  ──────────────────── iota {r : FEliminator} {pos s s₂ c : Nat} {ι : IndSig} {I : FBlock ι}
+  ──────────────────── iota {r : FEliminator} {pos s s₂ c : Nat} {ι : IndSig} {I : FInductive ι}
     {ls : Array FLevel} {ps is fds recFds : FCtx} {as : Array (Nat × FExpr)} {rhs : FExpr}
     (hs : s < ι.nsorts) (hc : c < ι.nctors ⟨s, hs⟩)
   FWHRed (r.apply s is (.ctor pos s₂ c ls ps as fds recFds)) rhs

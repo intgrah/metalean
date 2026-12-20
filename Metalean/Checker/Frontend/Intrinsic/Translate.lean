@@ -28,7 +28,7 @@ def bindName (table : Table) (name : Name) (b : Binding) : Option Table := do
 def bindBlock (table : Table) (bindings : List (Name × Binding)) : Option Table :=
   bindings.foldlM (fun t (name, b) => bindName t name b) table
 
-def translateLevel (lps : List Name) : Export.Level → Option (Level lps.length)
+def translateLevel (lps : List Name) : ELevel → Option (Level lps.length)
   | .zero => pure .zero
   | .succ l => .succ <$> translateLevel lps l
   | .max l₁ l₂ => do pure (.max (← translateLevel lps l₁) (← translateLevel lps l₂))
@@ -38,7 +38,7 @@ def translateLevel (lps : List Name) : Export.Level → Option (Level lps.length
 def tupleOf {α : Type*} (k : Nat) (xs : List α) : Option (Fin k → α) :=
   if h : xs.length = k then pure fun i => xs[i.val]'(by omega) else none
 
-def translateLevels (lps : List Name) (k : Nat) (us : List Export.Level) :
+def translateLevels (lps : List Name) (k : Nat) (us : List ELevel) :
     Option (Fin k → Level lps.length) := do
   tupleOf k (← us.mapM (translateLevel lps))
 
@@ -96,7 +96,7 @@ variable (E : Env ζ) (table : Bindings) (defs : Export.Definitions)
 mutual
 
 partial def translateBinding {n : Nat}
-    (us : List Export.Level) (args : List (Expr ζ lps.length n)) :
+    (us : List ELevel) (args : List (Expr ζ lps.length n)) :
     Binding → Option (Expr ζ lps.length n)
   | .const pos => do
     let some ⟨.const _ nlevels, η⟩ := E.lookup pos | none
@@ -148,7 +148,7 @@ partial def translateBinding {n : Nat}
     applySaturated (fun e xs => e.appList xs) r.binders.reverse.length args
       (fun σ => pure (body.subst σ)) fun _ => pure (Γ.lam body).wkClosed
 
-partial def bindingTele (B : Block) (us : List Export.Level) (ts : List Export.Expr) (k : Nat) :
+partial def bindingTele (B : Block) (us : List ELevel) (ts : List EExpr) (k : Nat) :
     Option (Ctx ζ lps.length 0 k) := do
   let levels := B.levelParams.zip us
   let rev := (B.params ++ ts).reverse.map (·.instLevels fun p => (levels.lookup p).getD (.param p))
@@ -156,7 +156,7 @@ partial def bindingTele (B : Block) (us : List Export.Level) (ts : List Export.E
   let Γ ← buildClosed rev
   pure (h ▸ Γ)
 
-partial def buildClosed : (rev : List Export.Expr) → Option (Ctx ζ lps.length 0 rev.length)
+partial def buildClosed : (rev : List EExpr) → Option (Ctx ζ lps.length 0 rev.length)
   | [] => pure #t[]
   | t :: rest => do
     let Γ ← buildClosed rest
@@ -165,7 +165,7 @@ partial def buildClosed : (rev : List Export.Expr) → Option (Ctx ζ lps.length
 
 partial def translateWith {m n : Nat} (Γ : Ctx ζ lps.length 0 m)
     (σ : Subst ζ lps.length n m) (ρ : Scope n)
-    (args : List (Expr ζ lps.length n)) : Export.Expr → Option (Expr ζ lps.length n)
+    (args : List (Expr ζ lps.length n)) : EExpr → Option (Expr ζ lps.length n)
   | .bvar i => do pure ((Expr.var (← ρ i)).appList args)
   | .sort l => do pure ((Expr.sort (← translateLevel lps l)).appList args)
   | .const name us => do translateBinding us args (← table.names.get? name)
@@ -194,12 +194,12 @@ partial def translateWith {m n : Nat} (Γ : Ctx ζ lps.length 0 m)
 
 end
 
-def translate {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n) (e : Export.Expr) :
+def translate {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n) (e : EExpr) :
     Option (Expr ζ lps.length n) :=
   translateWith E table defs lps project Γ Subst.id ρ [] e
 
 def buildFrom {m : Nat} (base : Ctx ζ lps.length 0 m) (ρ : Scope m) :
-    (rev : List Export.Expr) → Option (Ctx ζ lps.length m (m + rev.length))
+    (rev : List EExpr) → Option (Ctx ζ lps.length m (m + rev.length))
   | [] => pure #t[]
   | t :: rest => do
     let Γ ← buildFrom base ρ rest
@@ -255,12 +255,12 @@ def preCtorOf (D : Declaration nsorts) (params : Ctx ζ D.levelParams.length 0 D
   let targetIndices ← tupleOf (D.sig.nindices s) indices
   pure { ordinary, recursive, targetIndices }
 
-def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (types : List Export.InductiveType)
-    (ctors : List Export.Constructor) (defs : Export.Definitions := ∅) :
+def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (I : EInductive)
+    (defs : Export.Definitions := ∅) :
     Option (BlockResult (PreInductive ζ)) := do
-  let D ← shapeBlock table.names types ctors defs
-  let ⟨hpos⟩ ← guardProof (0 < types.length)
-  let levels ← Fin.mapM fun s : Fin types.length => translateLevel D.levelParams (D.sorts s).level
+  let D ← shapeBlock table.names I defs
+  let ⟨hpos⟩ ← guardProof (0 < I.types.length)
+  let levels ← Fin.mapM fun s : Fin I.types.length => translateLevel D.levelParams (D.sorts s).level
   let level := levels ⟨0, hpos⟩
   if ∃ s, levels s ≠ level then none
   let Δ ← buildBinders E table defs D.levelParams project .nil D.ordinary
@@ -270,10 +270,10 @@ def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (types
     buildFrom E table defs D.levelParams project params (paramScope D.order D.inputs[i].leanPos _)
       D.inputs[i].bindersRev
   let inputLevels ← Fin.mapM fun i : Fin D.inputs.size => translateLevel D.levelParams D.inputs[i].level
-  let indices ← Fin.mapM fun s : Fin types.length =>
+  let indices ← Fin.mapM fun s : Fin I.types.length =>
     buildFrom E table defs D.levelParams project params (paramScope D.order D.params.length _)
       (D.sorts s).indicesRev
-  let ctors ← Fin.mapM fun s : Fin types.length =>
+  let ctors ← Fin.mapM fun s : Fin I.types.length =>
     Fin.mapM fun c : Fin (D.sig.nctors s) => preCtorOf E table defs project D params s c
   pure {
     ι := D.sig

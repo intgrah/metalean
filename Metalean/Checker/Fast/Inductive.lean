@@ -43,7 +43,7 @@ structure FEliminator where
   level : FLevel
   motives : FCtx
   minors : FCtx
-  choices : FChoices
+  choices : FBlockElim
 
 def FEliminator.apply (r : FEliminator) (s : Nat) (is : FCtx) (x : FExpr) : FExpr :=
   .recr r.args.pos s r.args.levels r.args.params r.args.inputs r.predLevels r.predicates
@@ -70,7 +70,7 @@ def FLifting.ofEliminator (n : Nat) (r : FEliminator) (s : Nat) (is : FCtx) : Op
   return ⟨r.args.ind s is, r.level, .motiveResult m is (.fvar n), r.apply s is (.fvar n)⟩
 
 def FEliminator.ofLiftings (n pos : Nat) (ls : Array FLevel) (ps : FCtx)
-    (as : Array (Nat × FLifting)) (l : FLevel) (ms mins : FCtx) (qs : FChoices) : FEliminator where
+    (as : Array (Nat × FLifting)) (l : FLevel) (ms mins : FCtx) (qs : FBlockElim) : FEliminator where
   args := ⟨pos, ls, ps, as.map fun (k, a) => (k, a.type.closeFVars n k)⟩
   predLevels := as.map (·.2.level)
   predicates := as.map fun (k, a) => (k + 1, a.predicate.closeFVars n (k + 1))
@@ -84,7 +84,7 @@ namespace FRecField
 
 variable (F : FEnv)
 
-def level {ι : IndSig} (I : FBlock ι) (us : Array FLevel) : FRecField → Option FLevel
+def level {ι : IndSig} (I : FInductive ι) (us : Array FLevel) : FRecField → Option FLevel
   | .const _ l => some l{us}
   | .pi _ l b => return .imax l{us} (← b.level I us)
   | .leaf .. => some I.level{us}
@@ -113,8 +113,8 @@ def instType (a : FIndArgs) (args : FCtx) (n : Nat) : FRecField → Option FExpr
         (Array.ofFn inputs) (is.map fun x => x{a.levels}.instFVars args)
     else none
 
-def interpret {ι : IndSig} (I : FBlock ι) (r : FEliminator) (args : FCtx) (n : Nat) :
-    FRecField → FChoice → Option FLifting
+def interpret {ι : IndSig} (I : FInductive ι) (r : FEliminator) (args : FCtx) (n : Nat) :
+    FRecField → FFieldElim → Option FLifting
   | fd, .skip => do
     return .const n (← fd.instType F r.args args n) (← fd.level F I r.args.levels)
   | .pi t u b, .pi q => do
@@ -179,9 +179,9 @@ def FLifting.apps (n k : Nat) (fields : Fin k → Option FLifting) (fs xs : FCtx
     let ih := a.value.instFVars ((FExpr.fvars 0 n ++ fs).push x)
     return .app (.app rhs x) ih) (minor.apps fs)
 
-namespace FBlock
+namespace FInductive
 
-variable (F : FEnv) {ι : IndSig} (I : FBlock ι) (r : FEliminator) (n : Nat)
+variable (F : FEnv) {ι : IndSig} (I : FInductive ι) (r : FEliminator) (n : Nat)
   (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
 
 def field (j : Fin (ι.ctors s c).nrecFields) : Option FLifting := do
@@ -207,7 +207,7 @@ def iotaRhs (fs xs : FCtx) : Option FExpr := do
   let minor ← r.minors[r.choices.minorStart + (minorIndex ι s c).val]?
   FLifting.apps n _ (I.field F r n s c) fs xs minor
 
-variable (fI : FBlock ι) (us : Array FLevel) (ps : Array FExpr)
+variable (fI : FInductive ι) (us : Array FLevel) (ps : Array FExpr)
 
 def paramType (p : Fin fI.params.size) : FExpr :=
   fI.params[p]{us}.instFVars (ps.extract 0 p)
@@ -220,14 +220,14 @@ def motiveType (n : Nat) (r : FEliminator) (s : Fin ι.nsorts) : FExpr :=
   let Δ := FCtx.instTele (fI.indices s).toArray a.levels a.params n
   FExpr.piTele n (Δ.push (a.ind s.val (FExpr.fvars n Δ.size))) (.sort r.level)
 
-end FBlock
+end FInductive
 
 def FLevel.leAt (n : Nat) (a b : FLevel) : Bool :=
   match (a.toRaw n, b.toRaw n) with
   | (some u, some v) => decide ((⟦u⟧ : Level n) ≤ ⟦v⟧)
   | _ => false
 
-def FBlock.largeElim (F : FEnv) {ι : IndSig} (fI : FBlock ι) : Bool :=
+def FInductive.largeElim (F : FEnv) {ι : IndSig} (fI : FInductive ι) : Bool :=
   ι.hasLargeElim && (fI.level.isNotZero || decide (ι.nsorts = 1 ∧
     (∀ s, ι.nctors s ≤ 1) ∧
     (∀ s c j, (ι.fields s c j).Nonrecursive) ∧
@@ -263,11 +263,11 @@ end Projection
 
 section Lemmas
 
-variable {ι : IndSig} {fI : FBlock ι} {I : Inductive ζ ι} {us : Array FLevel}
+variable {ι : IndSig} {fI : FInductive ι} {I : Inductive ζ ι} {us : Array FLevel}
   {ls' : Fin ι.nlevels → RawLevel ℓ} {n : Nat} {ps : Array FExpr} {ps' : Fin ι.nparams → Expr ζ ℓ n}
 
-theorem FBlock.Denotes.levelInst (hus : us.size = ι.nlevels) :
-    FBlock.Denotes E fI I →
+theorem FInductive.Denotes.levelInst (hus : us.size = ι.nlevels) :
+    FInductive.Denotes E fI I →
     (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (ls' i)) →
     ∃ l : RawLevel ℓ, FLevel.Denotes fI.level{us} l ∧
       ⟦l⟧ = I.level{fun p : Param ι.nlevels => (⟦ls' p⟧ : Level ℓ)} := by
@@ -275,19 +275,19 @@ theorem FBlock.Denotes.levelInst (hus : us.size = ι.nlevels) :
   have ⟨fl₀, hl₀, hl₀'⟩ := hI.level
   exact ⟨_, hl₀.inst hus hus', by rw [Level.mk_inst, hl₀']⟩
 
-variable (hI : FBlock.Denotes E fI I) (hus : us.size = ι.nlevels)
+variable (hI : FInductive.Denotes E fI I) (hus : us.size = ι.nlevels)
   (hus' : ∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (ls' i))
   (hps : ArgsDenote E ps ps')
 
 include hI hus' hps in
-theorem FBlock.Denotes.paramType (p : Fin ι.nparams) :
+theorem FInductive.Denotes.paramType (p : Fin ι.nparams) :
     FExpr.Denotes E 0 (fI.paramType us ps p)
       (I.paramType (⟦ls' ·⟧) ps' p) :=
   have h := hI.params.entry (p := p.val) (Nat.zero_le _) (by simp)
   (h.instL hus hus').instFVars (hps.extract p.val)
 
 include hI hus' hps in
-theorem FBlock.Denotes.indexType (s : Fin ι.nsorts) {is : Array FExpr}
+theorem FInductive.Denotes.indexType (s : Fin ι.nsorts) {is : Array FExpr}
     {is' : Fin (ι.nindices s) → Expr ζ ℓ n} (his : ArgsDenote E is is')
     (i : Fin (ι.nindices s)) :
     FExpr.Denotes E 0
@@ -355,12 +355,12 @@ end OrdinaryTele
 
 section Elim
 
-variable {F : FEnv} {fB : FBlock ι}
+variable {F : FEnv} {fB : FInductive ι}
 
 include hus' in
 theorem FRecField.Denotes.levelInst {d : FieldSig ι.toIndArity} {m : Nat} {ffd : FRecField}
     {fd : RecField ζ ι.nlevels m d} (hF : FEnv.Denotes F E) :
-    FBlock.Denotes E fI I →
+    FInductive.Denotes E fI I →
     FRecField.Denotes E ffd fd →
     ∃ fl l, ffd.level F fI us = some fl ∧ FLevel.Denotes fl l ∧
       ⟦l⟧ = (fd.level E I Level.param){fun i => (⟦ls' i⟧ : Level ℓ)} := by
@@ -387,18 +387,18 @@ theorem FRecField.Denotes.levelInst {d : FieldSig ι.toIndArity} {m : Nat} {ffd 
 
 theorem FRecField.Denotes.level {d : FieldSig ι.toIndArity} {m : Nat} {ffd : FRecField}
     {fd : RecField ζ ι.nlevels m d} (hF : FEnv.Denotes F E)
-    (hI : FBlock.Denotes E fI I) (hfd : FRecField.Denotes E ffd fd) :
+    (hI : FInductive.Denotes E fI I) (hfd : FRecField.Denotes E ffd fd) :
     ∃ fl l, ffd.level F fI (FLevel.params ι.nlevels) = some fl ∧
       FLevel.Denotes fl l ∧ ⟦l⟧ = fd.level E I Level.param := by
   have ⟨_, _, h, hl, he⟩ := hfd.levelInst (FLevel.size_params _) FLevel.denotes_params hF hI
   exact ⟨_, _, h, hl, he.trans (Level.inst_id _)⟩
 
-theorem FBlock.Denotes.largeElim (hF : FEnv.Denotes F E) (h : fB.largeElim F = true) :
-    FBlock.Denotes E fB I →
+theorem FInductive.Denotes.largeElim (hF : FEnv.Denotes F E) (h : fB.largeElim F = true) :
+    FInductive.Denotes E fB I →
     I.LargeElim E := by
   intro hI
   have ⟨l, hl, he⟩ := hI.level
-  rw [FBlock.largeElim] at h
+  rw [FInductive.largeElim] at h
   have ⟨hen, h⟩ := Bool.and_eq_true_iff.mp h
   refine ⟨hen, ?_⟩
   cases Bool.or_eq_true_iff.mp h with
@@ -419,14 +419,14 @@ theorem FBlock.Denotes.largeElim (hF : FEnv.Denotes F E) (h : fB.largeElim F = t
         simpa [FLevel.leAt, FLevel.toRaw_eq_some_iff.mpr hu, FLevel.toRaw_eq_some_iff.mpr hl,
           hu', he] using h⟩
 
-def RecAllowedSpec (F : FEnv) (ℓ : Nat) {ι : IndSig} (fI : FBlock ι) (l : FLevel) : Prop :=
+def RecAllowedSpec (F : FEnv) (ℓ : Nat) {ι : IndSig} (fI : FInductive ι) (l : FLevel) : Prop :=
   ∀ {ζ : Sigs} {E : Env ζ} {I : Inductive ζ ι} {l' : RawLevel ℓ},
   FEnv.Denotes F E →
-  FBlock.Denotes E fI I →
+  FInductive.Denotes E fI I →
   FLevel.Denotes l l' →
   I.RecAllowed E ⟦l'⟧
 
-def FBlock.checkRecAllowed (F : FEnv) (ℓ : Nat) {ι : IndSig} (fI : FBlock ι) (l : FLevel) :
+def FInductive.checkRecAllowed (F : FEnv) (ℓ : Nat) {ι : IndSig} (fI : FInductive ι) (l : FLevel) :
     Option (PLift (RecAllowedSpec F ℓ fI l)) := do
   if hz : l.alwaysZero then
     return ⟨fun _ _ hl => .inr (hl.interp_eq_zero hz)⟩

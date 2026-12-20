@@ -37,12 +37,12 @@ def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
   table := st.table
   definitions := st.definitions
 
-def translateClosed (st : State) (lps : List Name) (e : Export.Expr) :
+def translateClosed (st : State) (lps : List Name) (e : EExpr) :
     Option (Expr st.ζ lps.length 0) :=
   translate st.env ⟨st.table, ∅⟩ st.definitions lps
     (Intrinsic.project (projectionStep st.env) st.table) .nil Scope.empty e
 
-def stepConst (st : State) (c : Export.ConstantDecl) {kind : ConstKind}
+def stepConst (st : State) (c : EConst) {kind : ConstKind}
     (check : (t : Expr st.ζ c.levelParams.length 0) → (u : Level c.levelParams.length) →
       st.env[.nil] ⊢ t : .sort u →
       Option {entry : Entry st.ζ (.const kind c.levelParams.length) // EntryWF st.env entry}) :
@@ -54,7 +54,7 @@ def stepConst (st : State) (c : Export.ConstantDecl) {kind : ConstKind}
   let ⟨entry, hwf⟩ ← check t u ht
   pure (extend { st with table } entry hwf)
 
-def stepOpaque (st : State) (c : Export.ConstantDecl) (value : Export.Expr)
+def stepOpaque (st : State) (c : EConst) (value : EExpr)
     (requireProp : Bool) : Option State :=
   stepConst st c fun t u ht => do
     let e ← translateClosed st c.levelParams value
@@ -77,15 +77,14 @@ def stepQuot (st : State) (name : Name) : Export.QuotKind → Option State
     let table ← bindName st.table name (.quot pos kind)
     pure { st with table }
 
-def stepInductive (st : State) (types : List Export.InductiveType)
-    (ctors : List Export.Constructor) : Option State := do
+def stepInductive (st : State) (I : EInductive) : Option State := do
   let result ← analyzeBlock st.env ⟨st.table, ∅⟩
-    (Intrinsic.project (projectionStep st.env) st.table) types ctors st.definitions
+    (Intrinsic.project (projectionStep st.env) st.table) I st.definitions
   let table ← bindBlock st.table result.bindings
   let .isTrue levels hwf := checkPreInductive st.wf result.pre | none
   pure (extend { st with table } (.inductive (result.pre.withLevels levels)) hwf)
 
-def step (st : State) : Export.Decl → Option State
+def step (st : State) : EEntry → Option State
   | .axiom c false => stepConst st c fun t u ht => pure ⟨.axiom t, .axiom ⟨u, ht⟩⟩
   | .def c value .safe _ => do
     let next ← stepConst st c fun t u ht => do
@@ -96,7 +95,7 @@ def step (st : State) : Export.Decl → Option State
   | .theorem c value => stepOpaque st c value true
   | .opaque c value false => stepOpaque st c value false
   | .quot name => do stepQuot st name (← quotKind name)
-  | .inductive types ctors => stepInductive st types ctors
+  | .inductive I => stepInductive st I
   | .axiom .. | .def .. | .opaque .. => none
 
 end Metalean.Checker.Frontend.Slow

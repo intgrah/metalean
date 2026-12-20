@@ -12,8 +12,6 @@ public import Std.Sync.Channel
 
 namespace Metalean.Checker.Driver
 
-open Export (Decl Lines Record RefCounts Tables)
-
 structure Options where
   input : System.FilePath
   verbose : Bool := false
@@ -36,13 +34,13 @@ def progressEvery : Nat := 4096
 structure Declaration where
   index : Nat
   line : Nat
-  decl : Decl
+  decl : EEntry
 
 def Declaration.isUnsafe (d : Declaration) : Bool :=
   match d.decl with
   | .axiom _ u | .opaque _ _ u => u
   | .def _ _ safety _ => safety != .safe
-  | .inductive types _ => types.any (·.isUnsafe)
+  | .inductive I => I.types.any (·.isUnsafe)
   | .theorem .. | .quot .. => false
 
 def reject {α : Type} (line : Nat) : DriverM α :=
@@ -52,10 +50,10 @@ def Declaration.unsupportedLiteral (d : Declaration) (nat str bytes : Bool) : Bo
   match d.decl with
   | .axiom c _ => go c.type
   | .def c v .. | .opaque c v _ | .theorem c v => go c.type || go v
-  | .inductive types ctors => types.any (go ·.type) || ctors.any (go ·.type)
+  | .inductive I => I.types.any (go ·.type) || I.ctors.any (go ·.type)
   | .quot _ => false
 where
-  go : Export.Expr → Bool
+  go : EExpr → Bool
     | .natLit _ => !nat
     | .stringLit _ => !str
     | .byteArrayLit _ => !bytes
@@ -69,14 +67,14 @@ def Declaration.failed {α : Type} (d : Declaration) (nat str bytes : Bool) : Dr
     throw ⟨d.line, .decline⟩
   else reject d.line
 
-def produce (lines : Lines) (refs : RefCounts) (malformedLine : Option Nat)
+def produce (lines : Export.Lines) (refs : Export.RefCounts) (malformedLine : Option Nat)
     (channel : Std.CloseableChannel.Sync Declaration) : DriverM Unit := do
-  let mut tables : Tables := {}
+  let mut tables : Export.Tables := {}
   let mut refs := refs
   let mut index := 0
   for line in lines do
     if malformedLine == some line.number then throw ⟨line.number, .malformed⟩
-    let .ok r := Record.parse line.bytes | throw ⟨line.number, .malformed⟩
+    let .ok r := Export.Record.parse line.bytes | throw ⟨line.number, .malformed⟩
     let .ok (t, decl) := tables.resolve r
       | throw ⟨line.number, if r matches .expr _ "byteArrayVal" _ then .reject else .malformed⟩
     let some (t, remaining) := t.evict refs r | throw ⟨line.number, .malformed⟩
@@ -133,7 +131,7 @@ def Declarations.log (ds : Declarations) (d : Declaration) (start : Nat) : IO Un
 
 def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM Unit := do
   let handle ← IO.FS.Handle.mk opts.input .read
-  let lines : Lines := ⟨handle⟩
+  let lines : Export.Lines := ⟨handle⟩
   let ⟨total, refs, malformedLine⟩ ← lines.scan fun line => do
     if opts.verbose && line % progressEvery == 0 then IO.eprint s!"\rscanned {line} lines"
   if opts.verbose && malformedLine.isNone then IO.eprintln s!"\rscanned {total} declarations"

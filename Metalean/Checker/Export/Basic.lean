@@ -7,34 +7,34 @@ module
 
 @[expose] public section
 
-namespace Metalean.Checker.Export
+namespace Metalean.Checker
 
 open Lean (Name)
 
-inductive Level where
+inductive ELevel where
   | zero
-  | succ (l : Level)
-  | max (l₁ l₂ : Level)
-  | imax (l₁ l₂ : Level)
+  | succ (l : ELevel)
+  | max (l₁ l₂ : ELevel)
+  | imax (l₁ l₂ : ELevel)
   | param (name : Name)
 deriving DecidableEq, Repr
 
 def maskUnder (m : UInt64) : UInt64 := (m >>> 1) ||| (m &&& ((1 : UInt64) <<< 63))
 
-inductive Expr where
+inductive EExpr where
   | bvar (i : Nat)
-  | sort (l : Level)
-  | const (name : Name) (levels : List Level)
-  | app (fn arg : Expr)
-  | lam (type body : Expr)
-  | forallE (type body : Expr)
-  | letE (type value body : Expr)
-  | proj (typeName : Name) (idx : Nat) (struct : Expr)
+  | sort (l : ELevel)
+  | const (name : Name) (levels : List ELevel)
+  | app (fn arg : EExpr)
+  | lam (type body : EExpr)
+  | forallE (type body : EExpr)
+  | letE (type value body : EExpr)
+  | proj (typeName : Name) (idx : Nat) (struct : EExpr)
   | natLit (n : Nat)
   | stringLit (s : String)
   | byteArrayLit (bs : ByteArray)
 with
-  @[computed_field] looseMask : Expr → UInt64
+  @[computed_field] looseMask : EExpr → UInt64
     | .bvar i => if i ≥ 63 then (1 : UInt64) <<< 63 else (1 : UInt64) <<< i.toUInt64
     | .sort _ | .const _ _ | .natLit _ | .stringLit _ | .byteArrayLit _ => 0
     | .app f a => f.looseMask ||| a.looseMask
@@ -42,6 +42,8 @@ with
     | .letE t v b => t.looseMask ||| v.looseMask ||| maskUnder b.looseMask
     | .proj _ _ s => s.looseMask
 deriving DecidableEq, Repr
+
+namespace Export
 
 inductive Safety where
   | safe
@@ -62,16 +64,18 @@ inductive QuotKind where
   | ind
 deriving DecidableEq, Repr
 
-structure ConstantDecl where
+end Export
+
+structure EConst where
   name : Name
   levelParams : List Name
-  type : Expr
+  type : EExpr
 deriving DecidableEq, Repr
 
-structure InductiveType where
+structure EInductiveType where
   name : Name
   levelParams : List Name
-  type : Expr
+  type : EExpr
   numParams : Nat
   ctors : List Name
   isUnsafe : Bool
@@ -82,26 +86,31 @@ structure InductiveType where
   hasLargeElim : Bool
 deriving DecidableEq, Repr
 
-structure Constructor where
+structure ECtor where
   name : Name
-  type : Expr
+  type : EExpr
 deriving DecidableEq, Repr
 
-inductive Decl where
-  | axiom (c : ConstantDecl) (isUnsafe : Bool)
-  | def (c : ConstantDecl) (value : Expr) (safety : Safety) (hints : Hints)
-  | theorem (c : ConstantDecl) (value : Expr)
-  | opaque (c : ConstantDecl) (value : Expr) (isUnsafe : Bool)
+structure EInductive where
+  types : List EInductiveType
+  ctors : List ECtor
+deriving DecidableEq, Repr
+
+inductive EEntry where
+  | axiom (c : EConst) (isUnsafe : Bool)
+  | def (c : EConst) (value : EExpr) (safety : Export.Safety) (hints : Export.Hints)
+  | theorem (c : EConst) (value : EExpr)
+  | opaque (c : EConst) (value : EExpr) (isUnsafe : Bool)
   | quot (name : Name)
-  | inductive (types : List InductiveType) (ctors : List Constructor)
+  | inductive (I : EInductive)
 deriving DecidableEq, Repr
 
-def Decl.name : Decl → Name
+def EEntry.name : EEntry → Name
   | .axiom c _
   | .def c _ _ _
   | .theorem c _
   | .opaque c _ _ => c.name
   | .quot name => name
-  | .inductive types _ => (types.head?.map (·.name)).getD .anonymous
+  | .inductive I => (I.types.head?.map (·.name)).getD .anonymous
 
-end Metalean.Checker.Export
+end Metalean.Checker

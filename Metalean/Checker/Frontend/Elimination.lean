@@ -13,16 +13,16 @@ namespace Metalean.Checker.Frontend
 
 open Lean (Name)
 
-def boundVars (n k : Nat) : List Export.Expr :=
+def boundVars (n k : Nat) : List EExpr :=
   (List.range n).map fun i => .bvar (n + k - 1 - i)
 
-def applyArgs (e : Export.Expr) (args : List Export.Expr) : Export.Expr :=
+def applyArgs (e : EExpr) (args : List EExpr) : EExpr :=
   args.foldl .app e
 
 def Block.minorCount (B : Block) : Nat :=
   B.sorts.foldl (fun n s => n + s.ctors.size) 0
 
-def Specialization.inst (S : Specialization) (depth : Nat) (e : Export.Expr) : Export.Expr :=
+def Specialization.inst (S : Specialization) (depth : Nat) (e : EExpr) : EExpr :=
   let ls := S.block.levelParams.zip S.levels
   let ps := S.params.reverse.toArray
   (e.instLevels fun p => (ls.lookup p).getD (.param p)).subst fun i =>
@@ -31,11 +31,11 @@ def Specialization.inst (S : Specialization) (depth : Nat) (e : Export.Expr) : E
     | some a => a.rename (· + depth)
     | none => .bvar i
 
-def Specialization.specialize (S : Specialization) (ts : List Export.Expr) : List Export.Expr :=
+def Specialization.specialize (S : Specialization) (ts : List EExpr) : List EExpr :=
   ts.zipIdx.map fun (t, j) => S.inst j t
 
-def Specialization.matches (S : Specialization) (ls : List Export.Level)
-    (ps : List Export.Expr) (depth : Nat) : Bool :=
+def Specialization.matches (S : Specialization) (ls : List ELevel)
+    (ps : List EExpr) (depth : Nat) : Bool :=
   S.levels == ls && S.params.map (·.rename (· + depth)) == ps
 
 partial def specializations (table : Table) (defs : Export.Definitions)
@@ -84,9 +84,9 @@ def blockBindings (table : Table) (defs : Export.Definitions)
 structure Occurrence where
   index : Nat
   sort : Nat
-  indices : List Export.Expr
+  indices : List EExpr
 
-def occurrence? (blocks : Array Specialization) (depth : Nat) (e : Export.Expr) :
+def occurrence? (blocks : Array Specialization) (depth : Nat) (e : EExpr) :
     Option Occurrence := do
   let (.const name ls, args) := spineOf e | none
   for (S, i) in blocks.toList.zipIdx do
@@ -104,7 +104,7 @@ inductive Traversal where
 deriving Inhabited
 
 partial def traversal (defs : Export.Definitions) (blocks : Array Specialization)
-    {α : IndArity} (depth : Nat) (e : Export.Expr) (d : FieldSig α) :
+    {α : IndArity} (depth : Nat) (e : EExpr) (d : FieldSig α) :
     Option Traversal := do
   let (doms, cod) := peelFieldForalls defs e
   let some occ := occurrence? blocks (depth + doms.length) cod | return .skip
@@ -124,25 +124,25 @@ partial def traversal (defs : Export.Definitions) (blocks : Array Specialization
     return .nested occ.index args.toArray
 
 structure Minor where
-  type : Export.Expr
-  adapter : Export.Expr
+  type : EExpr
+  adapter : EExpr
   choices : Array Traversal
 
 structure Elimination where
-  params : List Export.Expr
-  motives : List Export.Expr
+  params : List EExpr
+  motives : List EExpr
   minors : Array Minor
-  major : List Export.Expr
+  major : List EExpr
 
-def Elimination.binders (r : Elimination) : List Export.Expr :=
+def Elimination.binders (r : Elimination) : List EExpr :=
   r.params ++ r.motives ++ r.minors.toList.map (·.type) ++ r.major
 
-def Specialization.major (S : Specialization) (sort : SortDecl) : List Export.Expr :=
+def Specialization.major (S : Specialization) (sort : SortDecl) : List EExpr :=
   let indices := S.specialize sort.indices
   let params := S.params.map fun a => a.rename (· + indices.length)
   indices ++ [applyArgs (.const sort.name S.levels) (params ++ boundVars indices.length 0)]
 
-def mkForalls (ts : List Export.Expr) (t : Export.Expr) : Export.Expr :=
+def mkForalls (ts : List EExpr) (t : EExpr) : EExpr :=
   ts.foldr .forallE t
 
 def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
@@ -159,7 +159,7 @@ def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
     if let some occ := occurrence? blocks (j + doms.length) cod then
       let T ← blocks[occ.index]?
       let offset := nf + ihs.size
-      let ms := Export.Expr.bvar (nm + offset + doms.length - 1 - (T.motiveStart + occ.sort))
+      let ms := EExpr.bvar (nm + offset + doms.length - 1 - (T.motiveStart + occ.sort))
       let x := applyBound (.bvar (offset - 1 - j)) doms.length
       let move := fun k v => if v < k then v else
         if v < k + j then v + (offset - j) else v + (offset - j) + nm
@@ -170,7 +170,7 @@ def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
   let fds := fields.zipIdx.map fun (t, j) => t.rename fun v => if v < j then v else v + nm
   let binds := fds ++ ihs.toList
   let count := binds.length
-  let motive := Export.Expr.bvar (nm + count - 1 - (S.motiveStart + s.val))
+  let motive := EExpr.bvar (nm + count - 1 - (S.motiveStart + s.val))
   let params := S.params.map fun a => a.rename (· + count + nm)
   let value := applyArgs (.const ctor.name S.levels) (params ++ boundVars nf ihs.size)
   let indices := ctor.indices.map fun i =>
@@ -197,12 +197,12 @@ def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
       if v < src then k - 1 - sources.idxOf (src - 1 - v)
       else v - src + k + nc + 1
     domains := domains.push dom
-  let args := (List.range count).map fun j => Export.Expr.bvar (sources.size - 1 - sources.idxOf j)
+  let args := (List.range count).map fun j => EExpr.bvar (sources.size - 1 - sources.idxOf j)
   let body := applyArgs (.bvar sources.size) args
   pure ⟨type, domains.toList.foldr .lam body, qs⟩
 
 def elimination (defs : Export.Definitions) (blocks : Array Specialization)
-    (index s : Nat) (u : Export.Level) (ls : List Export.Level) : Option Elimination := do
+    (index s : Nat) (u : ELevel) (ls : List ELevel) : Option Elimination := do
   let root ← blocks[0]?
   unless root.levels.length == ls.length do none
   let levels := root.block.levelParams.zip ls

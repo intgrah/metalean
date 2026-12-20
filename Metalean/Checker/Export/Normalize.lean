@@ -10,11 +10,11 @@ public import Metalean.Level.Inst
 
 @[expose] public section
 
-namespace Metalean.Checker.Export
+namespace Metalean.Checker
 
-namespace Expr
+namespace EExpr
 
-def rename (ρ : Nat → Nat) : Expr → Expr
+def rename (ρ : Nat → Nat) : EExpr → EExpr
   | .bvar i => .bvar (ρ i)
   | .app f a => .app (f.rename ρ) (a.rename ρ)
   | .lam t b => .lam (t.rename ρ) (b.rename fun | 0 => 0 | i + 1 => ρ i + 1)
@@ -24,7 +24,7 @@ def rename (ρ : Nat → Nat) : Expr → Expr
   | .proj name idx e => .proj name idx (e.rename ρ)
   | e => e
 
-def subst (σ : Nat → Expr) : Expr → Expr
+def subst (σ : Nat → EExpr) : EExpr → EExpr
   | .bvar i => σ i
   | .app f a => .app (f.subst σ) (a.subst σ)
   | .lam t b => .lam (t.subst σ) (b.subst fun | 0 => .bvar 0 | i + 1 => (σ i).rename (· + 1))
@@ -35,20 +35,20 @@ def subst (σ : Nat → Expr) : Expr → Expr
   | .proj name idx e => .proj name idx (e.subst σ)
   | e => e
 
-def inst (e' v : Expr) : Expr := e'.subst fun | 0 => v | i + 1 => .bvar i
+def inst (e' v : EExpr) : EExpr := e'.subst fun | 0 => v | i + 1 => .bvar i
 
-end Expr
+end EExpr
 
-def Level.inst (σ : Lean.Name → Level) : Level → Level
+def ELevel.inst (σ : Lean.Name → ELevel) : ELevel → ELevel
   | .zero => .zero
   | .succ l => .succ (l.inst σ)
   | .max l r => .max (l.inst σ) (r.inst σ)
   | .imax l r => .imax (l.inst σ) (r.inst σ)
   | .param p => σ p
 
-instance : InstLevel (Lean.Name → Level) Level Level := ⟨Level.inst⟩
+instance : InstLevel (Lean.Name → ELevel) ELevel ELevel := ⟨ELevel.inst⟩
 
-def Expr.instLevels (σ : Lean.Name → Level) : Expr → Expr
+def EExpr.instLevels (σ : Lean.Name → ELevel) : EExpr → EExpr
   | .sort l => .sort l{σ}
   | .const name ls => .const name ls{σ}
   | .app f a => .app (f.instLevels σ) (a.instLevels σ)
@@ -58,9 +58,11 @@ def Expr.instLevels (σ : Lean.Name → Level) : Expr → Expr
   | .proj name idx e => .proj name idx (e.instLevels σ)
   | e => e
 
-instance : InstLevel (Lean.Name → Level) Expr Expr := ⟨Expr.instLevels⟩
+instance : InstLevel (Lean.Name → ELevel) EExpr EExpr := ⟨EExpr.instLevels⟩
 
-abbrev Definitions := Std.HashMap Lean.Name (List Lean.Name × Export.Expr)
+namespace Export
+
+abbrev Definitions := Std.HashMap Lean.Name (List Lean.Name × EExpr)
 
 /--
 This is a preprocessor that does simple β-δ-reduction before inductive types are checked.
@@ -76,7 +78,7 @@ inductive Bar (α : Type) : Set α where
   | mk (a : α) : Bar α a
 ```
 -/
-partial def whnf (defs : Definitions) : Export.Expr → Export.Expr
+partial def whnf (defs : Definitions) : EExpr → EExpr
   | .const name ls =>
     match defs.get? name with
     | some (params, value) =>
@@ -92,4 +94,6 @@ partial def whnf (defs : Definitions) : Export.Expr → Export.Expr
   | .letE _ v b => whnf defs (b.inst v)
   | e => e
 
-end Metalean.Checker.Export
+end Export
+
+end Metalean.Checker

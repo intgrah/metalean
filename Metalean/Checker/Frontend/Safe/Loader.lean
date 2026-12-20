@@ -143,7 +143,7 @@ def intern (st : State) (lit : Literal) : Option State := do
       (← headAt st (.inductive .singleField) (← st.table.ind ``ByteArray)) bs
     pure (extend { st with literals, payloads } e h)
 
-def prepare (st : State) : Export.Expr → Option State
+def prepare (st : State) : EExpr → Option State
   | .natLit k => intern st (.nat k)
   | .stringLit s => intern st (.str s)
   | .byteArrayLit bs => intern st (.bytes bs)
@@ -152,12 +152,12 @@ def prepare (st : State) : Export.Expr → Option State
   | .proj _ _ e => prepare st e
   | .bvar _ | .sort _ | .const .. => pure st
 
-def translateClosed (st : State) (lps : List Name) (e : Export.Expr) :
+def translateClosed (st : State) (lps : List Name) (e : EExpr) :
     Option (Expr st.ζ lps.length 0) :=
   translate st.env ⟨st.table, st.literals⟩ st.definitions lps
     (Intrinsic.project (headStep st.env) st.table) .nil Scope.empty e
 
-def stepConst (st : State) (c : Export.ConstantDecl) {kind : ConstKind}
+def stepConst (st : State) (c : EConst) {kind : ConstKind}
     (check : (t : Expr st.ζ c.levelParams.length 0) → (u : Level c.levelParams.length) →
       st.env[.nil] ⊢ t : .sort u →
       Option {entry : Entry st.ζ (.const kind c.levelParams.length) // EntryWF st.env entry}) :
@@ -169,7 +169,7 @@ def stepConst (st : State) (c : Export.ConstantDecl) {kind : ConstKind}
   let table ← bindName st.table c.name (.const st.env.size)
   pure (extend { st with table } entry hwf)
 
-def stepOpaque (st : State) (c : Export.ConstantDecl) (value : Export.Expr)
+def stepOpaque (st : State) (c : EConst) (value : EExpr)
     (requireProp : Bool) : Option State :=
   stepConst st c fun t u ht => do
     let e ← translateClosed st c.levelParams value
@@ -189,23 +189,22 @@ def stepQuot (st : State) (name : Name) : Export.QuotKind → Option State
     let table ← bindName st.table name (.quot pos kind)
     pure { st with table }
 
-def stepInductive (st : State) (types : List Export.InductiveType)
-    (ctors : List Export.Constructor) : Option State := do
-  let st ← types.foldlM (fun s t => prepare s t.type) st
-  let st ← ctors.foldlM (fun s c => prepare s c.type) st
+def stepInductive (st : State) (I : EInductive) : Option State := do
+  let st ← I.types.foldlM (fun s t => prepare s t.type) st
+  let st ← I.ctors.foldlM (fun s c => prepare s c.type) st
   let result ← analyzeBlock st.env ⟨st.table, st.literals⟩
-    (Intrinsic.project (headStep st.env) st.table) types ctors st.definitions
+    (Intrinsic.project (headStep st.env) st.table) I st.definitions
   let .isTrue levels hwf := (letI := st.shortcuts; checkPreInductive st.wf result.pre) | none
   let table ← bindBlock st.table result.bindings
   let next := extend { st with table } (.inductive (result.pre.withLevels levels)) hwf
-  if types.any (·.name == ``Nat) then
+  if I.types.any (·.name == ``Nat) then
     let numbers := do
       let η ← headAt next (.inductive Nat.sig) (← table.ind ``Nat)
       pure (Numbers.empty next.env η)
     return { next with numbers }
   pure next
 
-def step (st : State) : Export.Decl → Option State
+def step (st : State) : EEntry → Option State
   | .axiom c false => do
     stepConst (← prepare st c.type) c fun t u ht => pure ⟨.axiom t, .axiom ⟨u, ht⟩⟩
   | .def c value .safe _ => do
@@ -221,7 +220,7 @@ def step (st : State) : Export.Decl → Option State
   | .theorem c value => do stepOpaque (← prepare (← prepare st c.type) value) c value true
   | .opaque c value false => do stepOpaque (← prepare (← prepare st c.type) value) c value false
   | .quot name => do stepQuot st name (← quotKind name)
-  | .inductive types ctors => stepInductive st types ctors
+  | .inductive I => stepInductive st I
   | .axiom .. | .def .. | .opaque .. => none
 
 end Metalean.Checker.Frontend.Safe

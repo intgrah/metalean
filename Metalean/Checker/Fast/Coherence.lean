@@ -108,10 +108,10 @@ theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
     {mins₁ mins₂ : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
     {qs₁ qs₂ : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nrecFields) →
       FieldElim ζ ℓ (n + (ι.ctors t c).nfields) (ι.fields t c j)}
-    {maj₁ maj₂ : Expr ζ ℓ n} {m k : Nat} {q : FChoices}
+    {maj₁ maj₂ : Expr ζ ℓ n} {m k : Nat} {q : FBlockElim}
     {xs₁ xs₂ : Fin m → Expr ζ ℓ n} {ys₁ ys₂ : Fin k → Expr ζ ℓ n}
-    (hq₁ : FChoices.Denotes l xs₁ ys₁ q ms₁ mins₁ qs₁)
-    (hq₂ : FChoices.Denotes l xs₂ ys₂ q ms₂ mins₂ qs₂) :
+    (hq₁ : FBlockElim.Denotes l xs₁ ys₁ q ms₁ mins₁ qs₁)
+    (hq₂ : FBlockElim.Denotes l xs₂ ys₂ q ms₂ mins₂ qs₂) :
     (∀ p, EqWhenTyped E Γ (ps₁ p) (ps₂ p)) →
     (∀ i, E[Γ ++ (E.get η).block.inputTele ls ps₁ i] ⊢ ok →
       EqWhenTyped E (Γ ++ (E.get η).block.inputTele ls ps₁ i) (as₁ i) (as₂ i)) →
@@ -139,7 +139,7 @@ theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
   have hΞ i := (hΔ i).snoc ⟨_, ha₁ i⟩
   have hP' i := hP i (hΞ i) (hP₁ i) (by simpa using (hP₂ i).substitution (hτ i))
   have hh' i := hh i (hΞ i) (hh₁ i) (by simpa using (hh₂ i).substitution (hτ i))
-  have hq := FChoices.Denotes.congr (F₁ := F₁) (F₂ := F₂)
+  have hq := FBlockElim.Denotes.congr (F₁ := F₁) (F₂ := F₂)
     hE hΓ rfl rfl hq₁ hq₂ hx hy hp₁ hp₂ hq₁' hq₂'
   have .intro hb₁ hms₁ hmins₁ _ := hq₁
   have .intro _ hms₂ hmins₂ _ := hq₂

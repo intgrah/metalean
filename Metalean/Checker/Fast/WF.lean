@@ -35,10 +35,10 @@ def EntryWF (fe : FEntry) : Prop :=
   FEnv.Denotes F E →
   ∃ entry : Entry ζ fe.sig, FEntry.Denotes E fe entry
 
-def InductiveWF (ι : IndSig) (fI : FBlock ι) : Prop :=
+def InductiveWF (ι : IndSig) (fI : FInductive ι) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
   FEnv.Denotes F E →
-  ∃ I : Inductive ζ ι, FBlock.Denotes E fI I
+  ∃ I : Inductive ζ ι, FInductive.Denotes E fI I
 
 def CtorWF (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (fctor : FCtor ι s c) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
@@ -76,17 +76,17 @@ theorem ScopesWF.choose {ℓ n k m : Nat} {arity : Fin m → Nat} {es : Array (N
       ∀ i, FExpr.Denotes E (k + arity i) es[i.cast h.size.symm].2 (xs i) :=
   Fin.exists_forall fun i => h.denotes i hE
 
-def FChoices.WF (m k : Nat) (ι : IndSig) (q : FChoices) : Prop :=
+def FBlockElim.WF (m k : Nat) (ι : IndSig) (q : FBlockElim) : Prop :=
   ∀ {ζ : Sigs} {ℓ n : Nat} (u : Level ℓ) (ms : Fin m → Expr ζ ℓ n) (cs : Fin k → Expr ζ ℓ n),
-  ∃ ms' cs' qs', FChoices.Denotes u ms cs q (ι := ι) ms' cs' qs'
+  ∃ ms' cs' qs', FBlockElim.Denotes u ms cs q (ι := ι) ms' cs' qs'
 
-def FChoice.WF (m k : Nat) {α : IndArity} (d : FieldSig α) (q : FChoice) : Prop :=
+def FFieldElim.WF (m k : Nat) {α : IndArity} (d : FieldSig α) (q : FFieldElim) : Prop :=
   ∀ {ζ : Sigs} {ℓ n : Nat} (u : Level ℓ) (ms : Fin m → Expr ζ ℓ n) (cs : Fin k → Expr ζ ℓ n),
-  ∃ q' : FieldElim ζ ℓ n d, FChoice.Denotes u ms cs q q'
+  ∃ q' : FieldElim ζ ℓ n d, FFieldElim.Denotes u ms cs q q'
 
 mutual
 
-partial def FChoices.wf (m k : Nat) (ι : IndSig) (q : FChoices) :
+partial def FBlockElim.wf (m k : Nat) (ι : IndSig) (q : FBlockElim) :
     Option (PLift (q.WF m k ι)) := do
   let ⟨hm⟩ ← guardProof (q.motiveStart + ι.nsorts ≤ m)
   let ⟨hc⟩ ← guardProof (q.minorStart + Fin.sum ι.nctors ≤ k)
@@ -96,9 +96,9 @@ partial def FChoices.wf (m k : Nat) (ι : IndSig) (q : FChoices) :
       let row := q.fields[(minorIndex ι s c).cast hqs.symm]
       let ⟨hr⟩ ← guardProof (row.size = (ι.ctors s c).nrecFields)
       let hq ← Fin.sequenceM fun j : Fin (ι.ctors s c).nrecFields =>
-        FChoice.wf m k (ι.fields s c j) row[j.cast hr.symm]
+        FFieldElim.wf m k (ι.fields s c j) row[j.cast hr.symm]
       return ⟨show ∃ h : row.size = (ι.ctors s c).nrecFields,
-        ∀ j, FChoice.WF m k (ι.fields s c j) row[j.cast h.symm] from ⟨hr, hq.down⟩⟩
+        ∀ j, FFieldElim.WF m k (ι.fields s c j) row[j.cast h.symm] from ⟨hr, hq.down⟩⟩
   pure ⟨by
     intro ζ ℓ n u ms cs
     have h : q.Bounds ι m k :=
@@ -110,8 +110,8 @@ partial def FChoices.wf (m k : Nat) (ι : IndSig) (q : FChoices) :
     exact ⟨_, _, _, .intro h (fun _ => rfl) (fun _ _ => rfl)
       (fun s c j => (hfields s c j).choose_spec)⟩⟩
 
-partial def FChoice.wf (m k : Nat) {α : IndArity} :
-    (d : FieldSig α) → (q : FChoice) → Option (PLift (q.WF m k d))
+partial def FFieldElim.wf (m k : Nat) {α : IndArity} :
+    (d : FieldSig α) → (q : FFieldElim) → Option (PLift (q.WF m k d))
   | _, .skip => pure ⟨fun _ _ _ => ⟨_, .skip⟩⟩
   | .pi b, .pi q => do
     let ⟨h⟩ ← q.wf m k b
@@ -121,7 +121,7 @@ partial def FChoice.wf (m k : Nat) {α : IndArity} :
   | .leaf s, .leaf => pure ⟨fun _ _ _ => ⟨_, .leaf⟩⟩
   | .input i, .input => pure ⟨fun _ _ _ => ⟨_, .input⟩⟩
   | .nested κ fields t args, .nested a b qs es => do
-    let ⟨h⟩ ← FChoices.wf m k ⟨κ, fields⟩ ⟨a, b, qs⟩
+    let ⟨h⟩ ← FBlockElim.wf m k ⟨κ, fields⟩ ⟨a, b, qs⟩
     let ⟨hs⟩ ← guardProof (es.size = κ.nnestables)
     let he ← Fin.sequenceM fun i : Fin κ.nnestables => es[i.cast hs.symm].wf m k (args i)
     pure ⟨by
@@ -222,8 +222,8 @@ theorem quotInd (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F 
 
 end
 
-variable {ι : IndSig} {I : FBlock ι} {s c : Nat} {ls : Array FLevel} {ps is fds recFds ms mins : FCtx}
-  {as preds secs : Array (Nat × FExpr)} {vs : Array FLevel} {qs : FChoices}
+variable {ι : IndSig} {I : FInductive ι} {s c : Nat} {ls : Array FLevel} {ps is fds recFds ms mins : FCtx}
+  {as preds secs : Array (Nat × FExpr)} {vs : Array FLevel} {qs : FBlockElim}
   (hpos : F[pos]? = some (.inductive ι I)) (hs : s < ι.nsorts)
 
 include hpos hs
@@ -303,7 +303,7 @@ theorem EntryWF.def {nlevels : Nat} {ft v : FExpr} :
     EntryWF F (.def nlevels ft v) :=
   fun ht hv {_ _} hE => ⟨.def _ _, .def (ht hE).choose_spec (hv hE).choose_spec⟩
 
-theorem EntryWF.inductive {ι : IndSig} {fI : FBlock ι} :
+theorem EntryWF.inductive {ι : IndSig} {fI : FInductive ι} :
     InductiveWF F ι fI →
     EntryWF F (.inductive ι fI) :=
   fun hI {_ _} hE => ⟨.inductive _, .inductive (hI hE).choose_spec⟩

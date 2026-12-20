@@ -16,46 +16,46 @@ open Lean (Name)
 
 variable {nsorts : Nat}
 
-def spineOf (e : Export.Expr) : Export.Expr × List Export.Expr :=
+def spineOf (e : EExpr) : EExpr × List EExpr :=
   go [] e
 where
-  go (args : List Export.Expr) : Export.Expr → Export.Expr × List Export.Expr
+  go (args : List EExpr) : EExpr → EExpr × List EExpr
     | .app fn arg => go (arg :: args) fn
     | head => (head, args)
 
-def peelForalls : Export.Expr → List Export.Expr × Export.Expr
+def peelForalls : EExpr → List EExpr × EExpr
   | .forallE type body =>
     let (binders, rest) := peelForalls body
     (type :: binders, rest)
   | e => ([], e)
 
-def takeForallsRevWhnf (defs : Export.Definitions) (e : Export.Expr) (k : Nat) :
-    Option (List Export.Expr × Export.Expr) :=
+def takeForallsRevWhnf (defs : Export.Definitions) (e : EExpr) (k : Nat) :
+    Option (List EExpr × EExpr) :=
   go [] e k
 where
-  go (rev : List Export.Expr) (e : Export.Expr) :
-      Nat → Option (List Export.Expr × Export.Expr)
+  go (rev : List EExpr) (e : EExpr) :
+      Nat → Option (List EExpr × EExpr)
     | 0 => pure (rev, Export.whnf defs e)
     | k + 1 => do
       let .forallE type body := Export.whnf defs e | none
       go (type :: rev) body k
 
-partial def peelFieldForalls (defs : Export.Definitions) (e : Export.Expr) :
-    List Export.Expr × Export.Expr :=
+partial def peelFieldForalls (defs : Export.Definitions) (e : EExpr) :
+    List EExpr × EExpr :=
   match Export.whnf defs e with
   | .forallE type body =>
     let (binders, rest) := peelFieldForalls defs body
     (type :: binders, rest)
   | e => ([], e)
 
-def paramArgsOk (nparams offset : Nat) (args : List Export.Expr) : Bool :=
-  (List.range nparams).map (fun p => Export.Expr.bvar (nparams + offset - 1 - p))
+def paramArgsOk (nparams offset : Nat) (args : List EExpr) : Bool :=
+  (List.range nparams).map (fun p => EExpr.bvar (nparams + offset - 1 - p))
     |>.isPrefixOf args
 
-def levelArgsOk (lps : List Name) (us : List Export.Level) : Bool :=
-  us == lps.map Export.Level.param
+def levelArgsOk (lps : List Name) (us : List ELevel) : Bool :=
+  us == lps.map ELevel.param
 
-def mentionsSort (sortIdx? : Name → Option (Fin nsorts)) : Export.Expr → Bool
+def mentionsSort (sortIdx? : Name → Option (Fin nsorts)) : EExpr → Bool
   | .bvar _ | .sort _ | .natLit _ | .stringLit _ | .byteArrayLit _ => false
   | .const name _ => (sortIdx? name).isSome
   | .app fn arg => mentionsSort sortIdx? fn || mentionsSort sortIdx? arg
@@ -65,7 +65,7 @@ def mentionsSort (sortIdx? : Name → Option (Fin nsorts)) : Export.Expr → Boo
     mentionsSort sortIdx? type || mentionsSort sortIdx? value || mentionsSort sortIdx? body
   | .proj _ _ struct => mentionsSort sortIdx? struct
 
-def occurs (i : Nat) : Export.Expr → Bool
+def occurs (i : Nat) : EExpr → Bool
   | .bvar j => i == j
   | .app f a => occurs i f || occurs i a
   | .lam t b | .forallE t b => occurs i t || occurs (i + 1) b
@@ -73,7 +73,7 @@ def occurs (i : Nat) : Export.Expr → Bool
   | .proj _ _ e => occurs i e
   | _ => false
 
-def applyBound (e : Export.Expr) (k : Nat) : Export.Expr :=
+def applyBound (e : EExpr) (k : Nat) : EExpr :=
   (List.range k).foldl (fun f j => .app f (.bvar (k - 1 - j))) (e.rename (· + k))
 
 def Block.inputArity? (B : Block) (p : Nat) : Option Nat := do
@@ -84,7 +84,7 @@ def Block.inputArity? (B : Block) (p : Nat) : Option Nat := do
   else none
 
 partial def positive (defs : Export.Definitions) (table : Table)
-    (sortIdx? : Name → Option (Fin nsorts)) (np arity i : Nat) (e : Export.Expr) : Bool := Id.run do
+    (sortIdx? : Name → Option (Fin nsorts)) (np arity i : Nat) (e : EExpr) : Bool := Id.run do
   if !occurs i e then return true
   let e := Export.whnf defs e
   if let .forallE t b := e then
@@ -103,16 +103,16 @@ partial def positive (defs : Export.Definitions) (table : Table)
 
 structure RawCtor where
   name : Name
-  fields : List Export.Expr
-  indices : List Export.Expr
+  fields : List EExpr
+  indices : List EExpr
 
 structure RawSort where
-  indices : List Export.Expr
-  level : Export.Level
+  indices : List EExpr
+  level : ELevel
   ctors : List RawCtor
 
 def readCtor (defs : Export.Definitions) (sortIdx? : Name → Option (Fin nsorts))
-    (lps : List Name) (np ni : Nat) (s : Fin nsorts) (ctor : Export.Constructor) :
+    (lps : List Name) (np ni : Nat) (s : Fin nsorts) (ctor : ECtor) :
     Option RawCtor := do
   let (_, rest) ← takeForallsRevWhnf defs ctor.type np
   let (fields, result) := peelForalls rest
@@ -124,18 +124,18 @@ def readCtor (defs : Export.Definitions) (sortIdx? : Name → Option (Fin nsorts
 
 structure Binder where
   leanPos : Nat
-  type : Export.Expr
+  type : EExpr
 
 structure Input where
   leanPos : Nat
-  bindersRev : List Export.Expr
-  level : Export.Level
+  bindersRev : List EExpr
+  level : ELevel
 
-def usesBinder (types : List Export.Expr) (p : Nat) : Bool :=
+def usesBinder (types : List EExpr) (p : Nat) : Bool :=
   types.zipIdx.any fun (type, j) => p < j && occurs (j - 1 - p) type
 
 def nestable? (defs : Export.Definitions) (table : Table) (sortIdx? : Name → Option (Fin nsorts))
-    (params : List Export.Expr) (sorts : Fin nsorts → RawSort) (p : Binder) : Option Input := do
+    (params : List EExpr) (sorts : Fin nsorts → RawSort) (p : Binder) : Option Input := do
   let (binders, .sort u) := peelFieldForalls defs p.type | none
   guard (!usesBinder params p.leanPos)
   let i := params.length - 1 - p.leanPos
@@ -183,13 +183,13 @@ structure SortData where
   name : Name
   hasProjections : Bool
   hasEta : Bool
-  indicesRev : List Export.Expr
-  level : Export.Level
+  indicesRev : List EExpr
+  level : ELevel
   shapes : Array CtorShape
 
 structure BlockShape (nsorts : Nat) where
   levelParams : List Name
-  params : List Export.Expr
+  params : List EExpr
   order : FieldOrder
   ordinary : Array Binder
   inputs : Array Input
@@ -214,12 +214,12 @@ def BlockShape.arity (B : BlockShape nsorts) : IndArity where
   hasLargeElim := B.hasLargeElim
 
 inductive FieldShape (α : IndArity) where
-  | const (type : Export.Expr)
-  | pi (dom : Export.Expr) (body : FieldShape α)
-  | leaf (s : Fin α.nsorts) (indices : List Export.Expr)
-  | input (i : Fin α.nnestables) (args : List Export.Expr)
-  | nested (pos : Nat) (κ : IndSig) (s : Fin κ.nsorts) (ls : List Export.Level)
-    (params : List Export.Expr) (args : Fin κ.nnestables → FieldShape α) (indices : List Export.Expr)
+  | const (type : EExpr)
+  | pi (dom : EExpr) (body : FieldShape α)
+  | leaf (s : Fin α.nsorts) (indices : List EExpr)
+  | input (i : Fin α.nnestables) (args : List EExpr)
+  | nested (pos : Nat) (κ : IndSig) (s : Fin κ.nsorts) (ls : List ELevel)
+    (params : List EExpr) (args : Fin κ.nnestables → FieldShape α) (indices : List EExpr)
 
 def FieldShape.sig {α : IndArity} : FieldShape α → FieldSig α
   | .const _ => .const
@@ -232,7 +232,7 @@ def BlockShape.sortIdx? (B : BlockShape nsorts) (name : Name) : Option (Fin nsor
   (List.finRange nsorts).find? fun s => (B.sorts s).name == name
 
 partial def describe (defs : Export.Definitions) (table : Table) (B : BlockShape nsorts)
-    (depth : Nat) (e : Export.Expr) : Option (FieldShape B.arity) := do
+    (depth : Nat) (e : EExpr) : Option (FieldShape B.arity) := do
   let affected := fun t => mentionsSort B.sortIdx? t ||
     B.inputs.any fun i => occurs (B.params.length + depth - 1 - i.leanPos) t
   if !affected e then return .const e
@@ -291,8 +291,10 @@ structure BlockResult (P : IndSig → Type) where
   pre : P ι
   bindings : List (Name × Binding)
 
-def shapeBlock (table : Table) (types : List Export.InductiveType) (ctors : List Export.Constructor)
-    (defs : Export.Definitions := ∅) : Option (Declaration types.length) := do
+def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := ∅) :
+    Option (Declaration I.types.length) := do
+  let types := I.types
+  let ctors := I.ctors
   let ⟨hpos⟩ ← guardProof (0 < types.length)
   let first := types[0]
   if types.any fun t => t.isUnsafe || t.isImpredicative != first.isImpredicative ||

@@ -176,15 +176,15 @@ structure ByteArrayPos where
   byteArray : Nat
 deriving DecidableEq, Hashable, Repr, Inhabited
 
-inductive FChoice where
+inductive FFieldElim where
   | skip
-  | pi (q : FChoice)
+  | pi (q : FFieldElim)
   | leaf
   | input
-  | nested (motiveStart minorStart : Nat) (qs : Array (Array FChoice)) (args : Array FChoice)
+  | nested (motiveStart minorStart : Nat) (qs : Array (Array FFieldElim)) (args : Array FFieldElim)
 deriving Hashable, Inhabited
 
-def FChoice.decEq (a b : FChoice) : Decidable (a = b) := by
+def FFieldElim.decEq (a b : FFieldElim) : Decidable (a = b) := by
   cases a with
   | skip | leaf | input => cases b <;> simp <;> infer_instance
   | pi q =>
@@ -200,12 +200,12 @@ decreasing_by
   · simp; grind [→ Array.sizeOf_lt_of_mem]
   · simp; grind [→ Array.sizeOf_lt_of_mem]
 
-instance : DecidableEq FChoice := FChoice.decEq
+instance : DecidableEq FFieldElim := FFieldElim.decEq
 
-structure FChoices where
+structure FBlockElim where
   motiveStart : Nat
   minorStart : Nat
-  fields : Array (Array FChoice)
+  fields : Array (Array FFieldElim)
 deriving DecidableEq, Hashable, Inhabited
 
 def Data.mkScope (k : Nat) (d : Data) : Data :=
@@ -238,7 +238,7 @@ inductive FExpr where
     (fds recFds : Array FExpr)
   | recr (pos s : Nat) (ls : Array FLevel) (ps : Array FExpr) (as : Array (Nat × FExpr))
     (vs : Array FLevel) (preds secs : Array (Nat × FExpr)) (l : FLevel) (ms mins : Array FExpr)
-    (qs : FChoices) (is : Array FExpr) (maj : FExpr)
+    (qs : FBlockElim) (is : Array FExpr) (maj : FExpr)
   | quot (pos : Nat) (l : FLevel) (α r : FExpr)
   | quotMk (pos : Nat) (l : FLevel) (α r a : FExpr)
   | quotLift (pos : Nat) (l₁ l₂ : FLevel) (α r β f h a : FExpr)
@@ -528,15 +528,15 @@ end FExpr
 abbrev minorIndex (ι : IndSig) (t : Fin ι.nsorts) (c : Fin (ι.nctors t)) : Fin (Fin.sum ι.nctors) :=
   Fin.encodeSigma ι.nctors ⟨t, c⟩
 
-structure FChoices.Bounds (q : FChoices) (ι : IndSig) (m k : Nat) : Prop where
+structure FBlockElim.Bounds (q : FBlockElim) (ι : IndSig) (m k : Nat) : Prop where
   motives : ∀ s : Fin ι.nsorts, q.motiveStart + s.val < m
   minors : ∀ s c, q.minorStart + (minorIndex ι s c).val < k
   rows : ∀ s c, (minorIndex ι s c).val < q.fields.size
   fields : ∀ s c, (q.fields[(minorIndex ι s c).val]'(rows s c)).size = (ι.ctors s c).nrecFields
 
-namespace FChoices.Bounds
+namespace FBlockElim.Bounds
 
-variable {q : FChoices} {ι : IndSig} {m k : Nat}
+variable {q : FBlockElim} {ι : IndSig} {m k : Nat}
 
 def motive (h : q.Bounds ι m k) (s : Fin ι.nsorts) : Fin m :=
   ⟨_, h.motives s⟩
@@ -545,15 +545,15 @@ def minor (h : q.Bounds ι m k) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Fi
   ⟨_, h.minors s c⟩
 
 def field (h : q.Bounds ι m k) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (j : Fin (ι.ctors s c).nrecFields) : FChoice :=
+    (j : Fin (ι.ctors s c).nrecFields) : FFieldElim :=
   (q.fields[(minorIndex ι s c).val]'(h.rows s c))[j.cast (h.fields s c).symm]
 
-end FChoices.Bounds
+end FBlockElim.Bounds
 
 mutual
 
-judgement FChoices.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
-    {n : Nat} → (Fin m → Expr ζ ℓ n) → (Fin k → Expr ζ ℓ n) → FChoices → {ι : IndSig} →
+judgement FBlockElim.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
+    {n : Nat} → (Fin m → Expr ζ ℓ n) → (Fin k → Expr ζ ℓ n) → FBlockElim → {ι : IndSig} →
     (Fin ι.nsorts → Expr ζ ℓ n) →
     ((s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n) →
     ((s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
@@ -561,65 +561,65 @@ judgement FChoices.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
 
   ∀ s, ms (h.motive s) = ms' s
   ∀ s c, cs (h.minor s c) = cs' s c
-  ∀ s c j, FChoice.Denotes u (fun i => (ms i).wkN (ι.ctors s c).nfields)
+  ∀ s c j, FFieldElim.Denotes u (fun i => (ms i).wkN (ι.ctors s c).nfields)
     (fun i => (cs i).wkN (ι.ctors s c).nfields) (h.field s c j) (qs' s c j)
   ──────────────────── intro {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n}
-    {q : FChoices} {ι : IndSig} {ms' : Fin ι.nsorts → Expr ζ ℓ n}
+    {q : FBlockElim} {ι : IndSig} {ms' : Fin ι.nsorts → Expr ζ ℓ n}
     {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
     {qs' : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
       FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)} (h : q.Bounds ι m k)
-  FChoices.Denotes u ms cs q ms' cs' qs'
+  FBlockElim.Denotes u ms cs q ms' cs' qs'
 
-judgement FChoice.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
-    {n : Nat} → (Fin m → Expr ζ ℓ n) → (Fin k → Expr ζ ℓ n) → FChoice →
+judgement FFieldElim.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
+    {n : Nat} → (Fin m → Expr ζ ℓ n) → (Fin k → Expr ζ ℓ n) → FFieldElim →
     {α : IndArity} → {d : FieldSig α} → FieldElim ζ ℓ n d → Prop where
 
   ──────────────────── skip {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n} {α} {d : FieldSig α}
-  FChoice.Denotes u ms cs .skip (.skip (d := d))
+  FFieldElim.Denotes u ms cs .skip (.skip (d := d))
 
-  FChoice.Denotes u (fun i => (ms i).wk) (fun i => (cs i).wk) q q'
+  FFieldElim.Denotes u (fun i => (ms i).wk) (fun i => (cs i).wk) q q'
   ──────────────────── pi {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n} {α}
     {d : FieldSig α} {q} {q' : FieldElim ζ ℓ (n + 1) d}
-  FChoice.Denotes u ms cs (.pi q) (.pi q')
+  FFieldElim.Denotes u ms cs (.pi q) (.pi q')
 
   ──────────────────── leaf {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n}
     {α : IndArity} {s : Fin α.nsorts}
-  FChoice.Denotes u ms cs .leaf (.leaf (s := s))
+  FFieldElim.Denotes u ms cs .leaf (.leaf (s := s))
 
   ──────────────────── input {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n}
     {α : IndArity} {i : Fin α.nnestables}
-  FChoice.Denotes u ms cs .input (.input (i := i))
+  FFieldElim.Denotes u ms cs .input (.input (i := i))
 
-  FChoices.Denotes u ms cs ⟨a, b, qs⟩ (ι := ⟨κ, fields⟩) ms' cs' qs'
-  ∀ i, FChoice.Denotes u (fun j => (ms j).wkN (κ.arity i)) (fun j => (cs j).wkN (κ.arity i))
+  FBlockElim.Denotes u ms cs ⟨a, b, qs⟩ (ι := ⟨κ, fields⟩) ms' cs' qs'
+  ∀ i, FFieldElim.Denotes u (fun j => (ms j).wkN (κ.arity i)) (fun j => (cs j).wkN (κ.arity i))
     es[i.cast hs.symm] (es' i)
   ──────────────────── nested {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n}
     {α κ : IndArity} {fields} {t : Fin κ.nsorts} {ds : Fin κ.nnestables → FieldSig α}
-    {a b qs} {es : Array FChoice}
+    {a b qs} {es : Array FFieldElim}
     {ms' : Fin κ.nsorts → Expr ζ ℓ n}
     {cs' : (s : Fin κ.nsorts) → Fin (κ.nctors s) → Expr ζ ℓ n}
     {qs' : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → (j : Fin (κ.ctors s c).nrecFields) →
       FieldElim ζ ℓ (n + (κ.ctors s c).nfields) (fields s c j)}
     {es' : (i : Fin κ.nnestables) → FieldElim ζ ℓ (n + κ.arity i) (ds i)}
     (hs : es.size = κ.nnestables)
-  FChoice.Denotes u ms cs (.nested a b qs es)
+  FFieldElim.Denotes u ms cs (.nested a b qs es)
     (.nested (t := t) ⟨u, ms', cs', qs'⟩ es')
 
 end
 
-theorem FChoices.Denotes.map {ζ₁ ζ₂ : Sigs} (pre : Sigs.Prefix ζ₁ ζ₂)
+theorem FBlockElim.Denotes.map {ζ₁ ζ₂ : Sigs} (pre : Sigs.Prefix ζ₁ ζ₂)
     {ℓ n m k : Nat} {u : Level ℓ} {ms : Fin m → Expr ζ₁ ℓ n} {cs : Fin k → Expr ζ₁ ℓ n}
-    {q : FChoices} {ι : IndSig}
+    {q : FBlockElim} {ι : IndSig}
     {ms' : Fin ι.nsorts → Expr ζ₁ ℓ n} {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ₁ ℓ n}
     {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
       FieldElim ζ₁ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
-    (h : FChoices.Denotes u ms cs q ms' cs' qs) :
-    FChoices.Denotes u (fun i => (ms i).map pre) (fun i => (cs i).map pre) q
+    (h : FBlockElim.Denotes u ms cs q ms' cs' qs) :
+    FBlockElim.Denotes u (fun i => (ms i).map pre) (fun i => (cs i).map pre) q
       (fun s => (ms' s).map pre) (fun s c => (cs' s c).map pre)
       (fun s c j => (qs s c j).map pre) := by
-  induction h using FChoices.Denotes.rec
+  induction h using FBlockElim.Denotes.rec
     (motive_2 := fun {_} ms cs q {_ _} q' _ =>
-      FChoice.Denotes u (fun i => (ms i).map pre) (fun i => (cs i).map pre) q (q'.map pre)) with
+      FFieldElim.Denotes u (fun i => (ms i).map pre) (fun i => (cs i).map pre) q (q'.map pre)) with
   | intro h hm hc _ ih =>
     exact .intro h (fun s => by rw [hm s]) (fun s c => by rw [hc s c])
       (fun s c j => by simpa using ih s c j)
@@ -766,7 +766,7 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
   ∀ i, Denotes E (k + ι.arity i + 1) (secs[i.val]'(hsecs.symm ▸ i.isLt)).2 (secs' i)
   ∀ i, Denotes E k ms[i] (ms' i)
   ∀ i, Denotes E k mins[i] (mins' i)
-  FChoices.Denotes ⟦l'⟧ ms' mins' qs ms₀ mins₀ qs'
+  FBlockElim.Denotes ⟦l'⟧ ms' mins' qs ms₀ mins₀ qs'
   ∀ i, Denotes E k (is[i.val]'(his.symm ▸ i.isLt)) (is' i)
   Denotes E k maj maj'
   ──────────────────── recr {n k pos s : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
@@ -777,7 +777,7 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
     {vs : Array FLevel} {vs' : Fin ι.nnestables → RawLevel ℓ}
     {preds secs : Array (Nat × FExpr)}
     {preds' secs' : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i + 1)}
-    {ms' : Fin ms.size → Expr ζ ℓ n} {mins' : Fin mins.size → Expr ζ ℓ n} {qs : FChoices}
+    {ms' : Fin ms.size → Expr ζ ℓ n} {mins' : Fin mins.size → Expr ζ ℓ n} {qs : FBlockElim}
     {ms₀ : Fin ι.nsorts → Expr ζ ℓ n}
     {mins₀ : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
     {qs' : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nrecFields) →
@@ -893,7 +893,7 @@ theorem Denotes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     Denotes E₂ k fe (e.map pre.sigs) := by
   intro h
   induction h <;> simp <;> constructor <;>
-    solve_by_elim only [*, Sigs.lookup_map pre.sigs, FChoices.Denotes.map pre.sigs]
+    solve_by_elim only [*, Sigs.lookup_map pre.sigs, FBlockElim.Denotes.map pre.sigs]
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n k num : Nat}
   {ηNat : Head ζ (.inductive Nat.sig)}

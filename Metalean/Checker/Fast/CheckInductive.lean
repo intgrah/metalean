@@ -70,16 +70,16 @@ theorem Inductive.paramVars_typed {E : Env ζ} {ι : IndSig} {I : Inductive ζ �
     simpa using hΓ.var p
   simpa [Subst.id] using! h.wkN (Δ := Δ)
 
-def OrdFieldsSpec (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+def OrdFieldsSpec (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fctor : FCtor ι s c) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃I : Inductive ζ ι⦄ ⦃ctor₀ : Ctor ζ ι s c⦄,
   Sem F fI.params.toArray E I.params →
-  FBlock.Denotes E fI I →
+  FInductive.Denotes E fI I →
   FCtor.Denotes E fctor ctor₀ →
   ∀ f : Fin (ι.ctors s c).nfields,
   Metalean.FieldWF E I (I.params ++ ctor₀.ordinaryTeleAux f.val) (ctor₀.ordinary f)
 
-def checkOrdFields (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+def checkOrdFields (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fctor : FCtor ι s c) :
     CheckM F ι.nlevels (PLift (OrdFieldsSpec F ι fI s c fctor)) := do
   let checks ← Fin.sequenceM fun f : Fin (ι.ctors s c).nfields => do
@@ -106,7 +106,7 @@ def checkOrdFields (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (
         rw [FLevel.leAt, FLevel.toRaw_eq_some_iff.mpr hl, FLevel.toRaw_eq_some_iff.mpr hu] at hle
         simpa [he, hu'] using hle⟩
 
-def FCtor.ordinaryContext (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+def FCtor.ordinaryContext (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fctor : FCtor ι s c) : FCtx :=
   fI.params.toArray ++ fctor.ordinaryTemplates (ι.ctors s c).nfields
 
@@ -115,19 +115,19 @@ structure HeaderWF {ζ : Sigs} (E : Env ζ) {ι : IndSig} (I : Inductive ζ ι) 
   inputs : ∀ i, Metalean.TeleWF E (fun _ => True) I.params (I.inputs i)
   indices : ∀ t, Metalean.TeleWF E (fun _ => True) I.params (I.indices t)
 
-def RecFieldSpec (ι : IndSig) (fI : FBlock ι) (G : FCtx) (ffd : FRecField) : Prop :=
+def RecFieldSpec (ι : IndSig) (fI : FInductive ι) (G : FCtx) (ffd : FRecField) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃I : Inductive ζ ι⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ι.nlevels 0 n⦄
     ⦃ps : Subst ζ ι.nlevels ι.nparams n⦄ ⦃d : FieldSig ι.toIndArity⦄
     ⦃fd₀ : RecField ζ ι.nlevels n d⦄,
   Sem F G E Γ →
-  FBlock.Denotes E fI I →
+  FInductive.Denotes E fI I →
   HeaderWF E I →
   ArgsDenote E (FExpr.fvars 0 ι.nparams) ps →
   (∀ p, E[Γ] ⊢ ps p : I.paramType Level.param ps p) →
   FRecField.Denotes E ffd fd₀ →
   Metalean.RecFieldWF E I Γ ps fd₀
 
-partial def checkRecField (ι : IndSig) (fI : FBlock ι) (G : FCtx) :
+partial def checkRecField (ι : IndSig) (fI : FInductive ι) (G : FCtx) :
     (fd : FRecField) → CheckM F ι.nlevels (PLift (RecFieldSpec F ι fI G fd))
   | .const t u => do
     let ⟨ht⟩ ← checkAgainst F ι.nlevels hints accel G t (.sort u)
@@ -228,16 +228,16 @@ partial def checkRecField (ι : IndSig) (fI : FBlock ι) (G : FCtx) :
           exact ⟨hwf, hu.symm.trans ((hlv hlu (hlv'.inst hls hld)).trans (by rw [Level.mk_inst, hv]))⟩
         exact .nested hyt (fun i => (hfields i).1) (fun i => (hfields i).2) hzt⟩
 
-def CtorDeclSpec (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+def CtorDeclSpec (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fctor : FCtor ι s c) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃I : Inductive ζ ι⦄ ⦃ctor₀ : Ctor ζ ι s c⦄,
   Sem F fI.params.toArray E I.params →
-  FBlock.Denotes E fI I →
+  FInductive.Denotes E fI I →
   HeaderWF E I →
   FCtor.Denotes E fctor ctor₀ →
   Metalean.CtorWF E I ctor₀
 
-def checkCtorDecl (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
+def checkCtorDecl (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     CheckM F ι.nlevels (PLift (CtorDeclSpec F ι fI s c (fI.ctor s c))) := do
   let fctor := fI.ctor s c
   let ⟨hord⟩ ← checkOrdFields F hints accel ι fI s c fctor
@@ -277,14 +277,14 @@ def checkCtorDecl (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (�
           he, hu'] using hle
     exact ⟨hfields, hrfWF, hlevels, hisT⟩⟩
 
-def InductiveWFSpec (ι : IndSig) (fI : FBlock ι) : Prop :=
+def InductiveWFSpec (ι : IndSig) (fI : FInductive ι) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃I₀ : Inductive ζ ι⦄,
   FEnv.Denotes F E →
   EnvWF E →
-  FBlock.Denotes E fI I₀ →
+  FInductive.Denotes E fI I₀ →
   Metalean.InductiveWF E I₀
 
-def checkInductive (ι : IndSig) (fI : FBlock ι) :
+def checkInductive (ι : IndSig) (fI : FInductive ι) :
     CheckM F ι.nlevels (PLift (InductiveWFSpec F ι fI)) := do
   let ⟨u, hu⟩ ← checkLevel ι.nlevels fI.level
   let ⟨hflags⟩ ← guardProof (ι.FlagsWF ⟦u⟧)

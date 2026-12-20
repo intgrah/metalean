@@ -22,8 +22,8 @@ def indArgs (ι : IndSig) (pos : Nat) (ls : Array FLevel)
     (ι.arity i, (as i).apps (Array.ofFn fun j : Fin (ι.arity i) => .bvar j.rev.val))
   ⟨pos, ls, Array.ofFn ps, inputs⟩
 
-def FIndArgs.eliminator {ι : IndSig} (a : FIndArgs) (I : FBlock ι) (n : Nat) (u : FLevel)
-    (ms mins : FCtx) (qs : FChoices) : FEliminator :=
+def FIndArgs.eliminator {ι : IndSig} (a : FIndArgs) (I : FInductive ι) (n : Nat) (u : FLevel)
+    (ms mins : FCtx) (qs : FBlockElim) : FEliminator :=
   let preds := a.inputs.map fun (k, t) => (k + 1, (t.openBVars n k).closeFVars n (k + 1))
   let secs := a.inputs.map fun (k, _) => (k + 1, FExpr.bvar 0)
   ⟨a, I.inputLevels.toArray.map (·{a.levels}), preds, secs, u, ms, mins, qs⟩
@@ -31,7 +31,7 @@ def FIndArgs.eliminator {ι : IndSig} (a : FIndArgs) (I : FBlock ι) (n : Nat) (
 variable (r : Elimination) (blocks : Array Specialization) in
 mutual
 
-partial def fieldElim : Traversal → Option FChoice
+partial def fieldElim : Traversal → Option FFieldElim
   | .skip => some .skip
   | .pi q => .pi <$> fieldElim q
   | .leaf => some .leaf
@@ -40,7 +40,7 @@ partial def fieldElim : Traversal → Option FChoice
     let qs ← fieldElims (← blocks[i]?)
     return .nested qs.motiveStart qs.minorStart qs.fields (← args.mapM fieldElim)
 
-partial def fieldElims (S : Specialization) : Option FChoices := do
+partial def fieldElims (S : Specialization) : Option FBlockElim := do
   let qs ← (Array.range S.block.minorCount).mapM fun j => do
     let m ← r.minors[S.minorStart + j]?
     m.choices.mapM fieldElim
@@ -65,8 +65,8 @@ partial def applyEliminator (n : Nat) (r : FEliminator) : Path → Option FExpr
     applyField (n + ctor.ordinary.size) I r args (← ctor.recursive[j]?) (← qs[j]?) p
   | .pi .. | .arg .. | .nested .. => none
 
-partial def applyField {ι : IndSig} (n : Nat) (I : FBlock ι) (r : FEliminator) (args : FCtx) :
-    FRecField → FChoice → Path → Option FExpr
+partial def applyField {ι : IndSig} (n : Nat) (I : FInductive ι) (r : FEliminator) (args : FCtx) :
+    FRecField → FFieldElim → Path → Option FExpr
   | .pi _ _ b, .pi q, .pi p =>
     applyField (n + 1) I r (args.push (.fvar n)) b q p
   | .nested pos _ _ _ as _, .nested _ _ _ es, .arg i p => do

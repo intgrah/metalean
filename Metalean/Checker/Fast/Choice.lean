@@ -30,19 +30,19 @@ private theorem wkN {j : Nat} {Θ₁ Θ₂ : Ctx ζ ℓ n (n + j)}
   have ⟨_, h₂⟩ := Defeq.infer_wkN hE hΓ₂ hΘ₂ hx₂
   exact ((h i h₁ h₂).wkN).retype hE hΘ₁ hx₁
 
-variable {q : FChoices}
+variable {q : FBlockElim}
 
-theorem FChoice.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Inductive ζ ι}
+theorem FFieldElim.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Inductive ζ ι}
     {F₁ F₂ F' : Eliminator ζ ℓ n ι} {Δ : Ctx ζ ι.nlevels 0 p}
     {fd : RecField ζ ι.nlevels p d} {ps : Subst ζ ι.nlevels ι.nparams p}
-    {fd₁ fd' : RecField ζ ℓ n d} {fq : FChoice} {q₁ q₂ q' : FieldElim ζ ℓ n d}
+    {fd₁ fd' : RecField ζ ℓ n d} {fq : FFieldElim} {q₁ q₂ q' : FieldElim ζ ℓ n d}
     {ls : Fin ι.nlevels → Level ℓ} {σ₁ σ₂ : Subst ζ ℓ p n}
     (hE : EnvWF E) (hd : RecFieldWF E B Δ ps fd)
     (hΓ₁ : E[Γ₁] ⊢ ok) (hΓ₂ : E[Γ₂] ⊢ ok)
     (hσ₁ : E[Γ₁] ⊢ σ₁ ⊣ Δ{ls}) (hσ₂ : E[Γ₂] ⊢ σ₂ ⊣ Δ{ls})
     (he : fd{ls}.subst σ₁ = fd₁) :
-    FChoice.Denotes u xs₁ ys₁ fq q₁ →
-    FChoice.Denotes u xs₂ ys₂ fq q₂ →
+    FFieldElim.Denotes u xs₁ ys₁ fq q₁ →
+    FFieldElim.Denotes u xs₂ ys₂ fq q₂ →
     (∀ i ⦃t₁ t₂⦄, E[Γ₁] ⊢ xs₁ i : t₁ → E[Γ₂] ⊢ xs₂ i : t₂ → E[Γ₁] ⊢ xs₁ i ≡ xs₂ i : t₁) →
     (∀ i ⦃t₁ t₂⦄, E[Γ₁] ⊢ ys₁ i : t₁ → E[Γ₂] ⊢ ys₂ i : t₂ → E[Γ₁] ⊢ ys₁ i ≡ ys₂ i : t₁) →
     ChoiceEq E Γ₁ F₁ F' fd₁ fd' q₁ q' →
@@ -138,11 +138,11 @@ theorem FChoice.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Induct
                   (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hx) (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hy) (hq₂ s c j))
   | _ => trivial
 
-theorem FChoices.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator ζ ℓ n ι}
+theorem FBlockElim.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator ζ ℓ n ι}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hη : F₁.args.head = F₂.args.head) (hl : F₁.args.levels = F₂.args.levels) :
-    FChoices.Denotes u xs₁ ys₁ q F₁.motive F₁.minor F₁.choices →
-    FChoices.Denotes u xs₂ ys₂ q F₂.motive F₂.minor F₂.choices →
+    FBlockElim.Denotes u xs₁ ys₁ q F₁.motive F₁.minor F₁.choices →
+    FBlockElim.Denotes u xs₂ ys₂ q F₂.motive F₂.minor F₂.choices →
     (∀ i ⦃t₁ t₂⦄, E[Γ] ⊢ xs₁ i : t₁ → E[Γ] ⊢ xs₂ i : t₂ → E[Γ] ⊢ xs₁ i ≡ xs₂ i : t₁) →
     (∀ i ⦃t₁ t₂⦄, E[Γ] ⊢ ys₁ i : t₁ → E[Γ] ⊢ ys₂ i : t₂ → E[Γ] ⊢ ys₁ i ≡ ys₂ i : t₁) →
     (∀ p, E[Γ] ⊢ F₁.args.params p :
@@ -175,7 +175,7 @@ theorem FChoices.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator ζ 
   have h := h₂ s c j
   unfold IndArgs.recField at h ⊢
   rw [← hη, ← hl] at h ⊢
-  exact FChoice.Denotes.congr hE (hC.recursive j) hΘ₁ hΘ₂ hs₁ hs₂ rfl (hf₁ s c j) (hf₂ s c j)
+  exact FFieldElim.Denotes.congr hE (hC.recursive j) hΘ₁ hΘ₂ hs₁ hs₂ rfl (hf₁ s c j) (hf₂ s c j)
     (wkN hE hΓ hΓ hΘ₁ hΘ₂ hx) (wkN hE hΓ hΓ hΘ₁ hΘ₂ hy) (h₁ s c j) h
 
 end Metalean.Checker.Fast

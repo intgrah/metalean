@@ -48,7 +48,7 @@ structure FCtor (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) where
   targetIndices : Vector FExpr (ι.nindices s)
 deriving DecidableEq
 
-structure FBlock (ι : IndSig) where
+structure FInductive (ι : IndSig) where
   params : Vector FExpr ι.nparams
   inputs (i : Fin ι.nnestables) : Vector FExpr (ι.arity i)
   inputLevels : Vector FLevel ι.nnestables
@@ -61,7 +61,7 @@ inductive FEntry where
   | axiom (nlevels : Nat) (ft : FExpr)
   | opaque (nlevels : Nat) (ft : FExpr)
   | def (nlevels : Nat) (ft fv : FExpr)
-  | inductive (ι : IndSig) (I : FBlock ι)
+  | inductive (ι : IndSig) (I : FInductive ι)
   | init_quot (eqPos : Nat)
 deriving DecidableEq
 
@@ -129,7 +129,7 @@ structure FCtor.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {s : Fin ι.nsort
   recursive : ∀ j, FRecField.Denotes E fctor.recursive[j] (ctor.recursive j)
   targetIndices : ArgsDenote E fctor.targetIndices.toArray ctor.targetIndices
 
-structure FBlock.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} (fI : FBlock ι)
+structure FInductive.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} (fI : FInductive ι)
     (I : Inductive ζ ι) :
     Prop where
   params : FCtx.Denotes E fI.params.toArray I.params
@@ -155,8 +155,8 @@ judgement FEntry.Denotes {ζ : Sigs} (E : Env ζ) :
   ──────────────────── «def» {nlevels ft fv t v}
   Denotes E (.def nlevels ft fv) (.def t v)
 
-  FBlock.Denotes E fI I
-  ──────────────────── «inductive» {ι : IndSig} {fI : FBlock ι} {I : Inductive ζ ι}
+  FInductive.Denotes E fI I
+  ──────────────────── «inductive» {ι : IndSig} {fI : FInductive ι} {I : Inductive ζ ι}
   Denotes E (.inductive ι fI) (.inductive I)
 
   ζ.lookup eqPos = some ⟨.inductive Eq.sig, η⟩
@@ -190,9 +190,9 @@ theorem FCtor.Denotes.map {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     recursive f := (h.recursive f).map pre
     targetIndices := h.targetIndices.map pre }
 
-theorem FBlock.Denotes.map {fI : FBlock ι} {I : Inductive ζ₁ ι} :
-    FBlock.Denotes E₁ fI I →
-    FBlock.Denotes E₂ fI (I.map pre.sigs) := fun h =>
+theorem FInductive.Denotes.map {fI : FInductive ι} {I : Inductive ζ₁ ι} :
+    FInductive.Denotes E₁ fI I →
+    FInductive.Denotes E₂ fI (I.map pre.sigs) := fun h =>
   { params := h.params.map pre
     inputs i := (h.inputs i).map pre
     inputLevels := h.inputLevels
@@ -205,7 +205,7 @@ theorem FEntry.Denotes.map {fentry : FEntry} {entry : Entry ζ₁ fentry.sig} :
     FEntry.Denotes E₂ fentry (entry.map pre.sigs) := by
   intro h
   induction h <;> constructor <;>
-    denote [Sigs.lookup_map pre.sigs, FExpr.Denotes.map pre, FBlock.Denotes.map pre]
+    denote [Sigs.lookup_map pre.sigs, FExpr.Denotes.map pre, FInductive.Denotes.map pre]
 
 end
 
@@ -259,11 +259,11 @@ theorem FEnv.Denotes.lookup {E : Env ζ} {F : FEnv} (hE : FEnv.Denotes F E) {pos
   subst hsig
   exact ⟨η, hη⟩
 
-theorem FEnv.Denotes.inductive {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig} {I : FBlock ι}
+theorem FEnv.Denotes.inductive {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig} {I : FInductive ι}
     (hfe : F[pos]? = some (.inductive ι I)) :
     FEnv.Denotes F E →
     ∃ η : Head ζ (.inductive ι), ζ.lookup pos = some ⟨.inductive ι, η⟩ ∧
-      FBlock.Denotes E I (E.get η).block := by
+      FInductive.Denotes E I (E.get η).block := by
   intro hE
   have ⟨η, hη, hden⟩ := hE.get hfe
   generalize hentry : E.get η = entry at hden
@@ -274,7 +274,7 @@ theorem FEnv.Denotes.inductive {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig}
 theorem FEnv.Denotes.block {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig}
     {η : Head ζ (.inductive ι)} (hF : FEnv.Denotes F E)
     (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) :
-    ∃ I : FBlock ι, F[pos]? = some (.inductive ι I) ∧ FBlock.Denotes E I (E.get η).block := by
+    ∃ I : FInductive ι, F[pos]? = some (.inductive ι I) ∧ FInductive.Denotes E I (E.get η).block := by
   have hp : pos < F.size := by
     rw [hF.size, ← Sigs.position_of_lookup hη]
     exact η.position_lt
@@ -327,10 +327,10 @@ section
 
 variable {E : Env ζ}
 
-theorem FEntry.Denotes.inductive_inv {ι : IndSig} {I : FBlock ι}
+theorem FEntry.Denotes.inductive_inv {ι : IndSig} {I : FInductive ι}
     {entry : Entry ζ (.inductive ι)} :
     FEntry.Denotes E (.inductive ι I) entry →
-    ∃ I', FBlock.Denotes E I I' ∧ entry = .inductive I'
+    ∃ I', FInductive.Denotes E I I' ∧ entry = .inductive I'
   | .inductive hI => ⟨_, hI, rfl⟩
 
 end
@@ -397,9 +397,9 @@ theorem FCtor.Denotes.unique {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fctor 
     $(funext fun r => (h₁.recursive r).unique (h₂.recursive r))
     $(h₁.targetIndices.unique h₂.targetIndices))
 
-theorem FBlock.Denotes.unique {fI : FBlock ι} {I₁ I₂ : Inductive ζ ι} :
-    FBlock.Denotes E fI I₁ →
-    FBlock.Denotes E fI I₂ →
+theorem FInductive.Denotes.unique {fI : FInductive ι} {I₁ I₂ : Inductive ζ ι} :
+    FInductive.Denotes E fI I₁ →
+    FInductive.Denotes E fI I₂ →
     I₁ = I₂ := by
   intro h₁ h₂
   have ⟨l₁, hl₁, he₁⟩ := h₁.level

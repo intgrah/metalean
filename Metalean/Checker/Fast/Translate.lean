@@ -16,7 +16,7 @@ open Lean (Name)
 open Frontend (Table Binding Scope applySaturated)
 
 def translateLevel (lps : List Name) :
-    Export.Level → Option {l : FLevel // LevelWF lps.length l}
+    ELevel → Option {l : FLevel // LevelWF lps.length l}
   | .zero => pure ⟨.zero, .zero, .zero⟩
   | .succ l => do
     let ⟨l, hl⟩ ← translateLevel lps l
@@ -34,7 +34,7 @@ def translateLevel (lps : List Name) :
     | some p => pure ⟨.param p, ⟨.param p, .param p.isLt⟩⟩
     | none => failure
 
-def translateLevels (lps : List Name) (us : List Export.Level) :
+def translateLevels (lps : List Name) (us : List ELevel) :
     Option {ls : Array FLevel // ∀ i : Fin ls.size, LevelWF lps.length ls[i]} := do
   let rs ← us.mapM (translateLevel lps)
   pure ⟨(rs.map Subtype.val).toArray, by
@@ -137,7 +137,7 @@ def project {ℓ n k : Nat} (name : Name) (idx : Nat)
     pure ⟨.proj pos s f.val e.val, WFSpec.proj e.property⟩
   | _ => none
 
-def translateConst {n k : Nat} (pos : Nat) (us : List Export.Level) :
+def translateConst {n k : Nat} (pos : Nat) (us : List ELevel) :
     Option (Witnessed F lps.length n k) := do
   let ⟨us, hus⟩ ← translateLevels lps us
   match hfe : F[pos]? with
@@ -146,7 +146,7 @@ def translateConst {n k : Nat} (pos : Nat) (us : List Export.Level) :
     pure ⟨.const pos us, WFSpec.const hfe rfl hls hus⟩
   | _ => failure
 
-def translateQuot {n k : Nat} (us : List Export.Level)
+def translateQuot {n k : Nat} (us : List ELevel)
     (args : List (Witnessed F lps.length n k)) (pos : Nat) (kind : Export.QuotKind) :
     Option (Witnessed F lps.length n k) :=
     match hfe : F[pos]? with
@@ -189,15 +189,15 @@ def saturate {n k : Nat} (arity : Nat) (args : List (Witnessed F lps.length (n +
   let ⟨h⟩ ← liftWF F lps (FExpr.wfM F lps.length (n + k) 0 e)
   return applyArgs F ⟨e, h⟩ (if arity ≤ args.length then args.drop arity else args)
 
-unsafe def exprAddrImpl (e : Export.Expr) : USize :=
+unsafe def exprAddrImpl (e : EExpr) : USize :=
   ptrAddrUnsafe e
 
 @[implemented_by exprAddrImpl]
-opaque exprAddr (e : Export.Expr) : USize
+opaque exprAddr (e : EExpr) : USize
 
 mutual
 
-partial def translateBinding {n k : Nat} (us : List Export.Level)
+partial def translateBinding {n k : Nat} (us : List ELevel)
     (args : List (Witnessed F lps.length (n + k) 0)) :
     Binding → TranslateM F lps n (Witnessed F lps.length (n + k) 0)
   | .const pos => do return applyArgs F (← translateConst F lps pos us) args
@@ -243,12 +243,12 @@ partial def translateBinding {n k : Nat} (us : List Export.Level)
     unless body.fvarRange ≤ Γ.size do failure
     saturate F lps Γ.size args (fun σ => body.instFVars (Array.ofFn σ)) fun _ => pure Γ
 
-partial def bindingTele (B : Frontend.Block) (us : List Export.Level) (ts : List Export.Expr) :
+partial def bindingTele (B : Frontend.Block) (us : List ELevel) (ts : List EExpr) :
     OptionT BaseIO FCtx :=
   let levels := B.levelParams.zip us
   buildClosed ((B.params ++ ts).reverse.map (·.instLevels fun p => (levels.lookup p).getD (.param p)))
 
-partial def buildClosed : List Export.Expr → OptionT BaseIO FCtx
+partial def buildClosed : List EExpr → OptionT BaseIO FCtx
   | [] => pure #[]
   | t :: rest => do
     let Γ ← buildClosed rest
@@ -256,7 +256,7 @@ partial def buildClosed : List Export.Expr → OptionT BaseIO FCtx
     pure (Γ.push x.val)
 
 partial def translateWith {n k : Nat} (ρ : Scope n)
-    (args : List (Witnessed F lps.length (n + k) 0)) (e : Export.Expr) :
+    (args : List (Witnessed F lps.length (n + k) 0)) (e : EExpr) :
     TranslateM F lps n (Witnessed F lps.length (n + k) 0) := do
   unless args.isEmpty do return ← translateCore ρ args e
   if let some w := (← get).closed.get? (exprAddr e) then
@@ -278,7 +278,7 @@ partial def translateWith {n k : Nat} (ρ : Scope n)
 
 partial def translateCore {n k : Nat} (ρ : Scope n)
     (args : List (Witnessed F lps.length (n + k) 0)) :
-    Export.Expr → TranslateM F lps n (Witnessed F lps.length (n + k) 0)
+    EExpr → TranslateM F lps n (Witnessed F lps.length (n + k) 0)
   | .bvar i => do
     if hi : i < k then
       return applyArgs F ⟨.fvar (n + k - 1 - i), WFSpec.fvar⟩ args
@@ -317,14 +317,14 @@ partial def translateCore {n k : Nat} (ρ : Scope n)
 
 end
 
-def translate {n : Nat} (ρ : Scope n) (e : Export.Expr) :
+def translate {n : Nat} (ρ : Scope n) (e : EExpr) :
     OptionT BaseIO (Witnessed F lps.length n 0) :=
   (translateWith F table defs lps (k := 0) ρ [] e).run' {}
 
-def translateClosed (e : Export.Expr) : OptionT BaseIO (Witnessed F lps.length 0 0) :=
+def translateClosed (e : EExpr) : OptionT BaseIO (Witnessed F lps.length 0 0) :=
   translate F table defs lps Scope.empty e
 
-def translateClosedPair (e₁ e₂ : Export.Expr) :
+def translateClosedPair (e₁ e₂ : EExpr) :
     OptionT BaseIO (Witnessed F lps.length 0 0 × Witnessed F lps.length 0 0) :=
   (do
     let w₁ ← translateWith F table defs lps (k := 0) Scope.empty [] e₁
@@ -332,7 +332,7 @@ def translateClosedPair (e₁ e₂ : Export.Expr) :
     pure (w₁, w₂)).run' {}
 
 def buildFrom {n : Nat} (ρ : Scope n) :
-    (rev : List Export.Expr) →
+    (rev : List EExpr) →
     OptionT BaseIO {ts : Array FExpr // ts.size = rev.length ∧
       ∀ j (hj : j < ts.size), WFSpec F lps.length (n + j) 0 ts[j]}
   | [] => pure ⟨#[], rfl, fun j hj => absurd hj (by simp)⟩
@@ -341,7 +341,7 @@ def buildFrom {n : Nat} (ρ : Scope n) :
     let ⟨t', ht'⟩ ← translate F table defs lps (ρ.pushN rest.length) t
     pure ⟨Δ.push t', by simp [hsize], teleWF_push F hΔ (hsize ▸ ht')⟩
 
-def translateTuple {n : Nat} (ρ : Scope n) (k : Nat) (xs : List Export.Expr) :
+def translateTuple {n : Nat} (ρ : Scope n) (k : Nat) (xs : List EExpr) :
     OptionT BaseIO (Fin k → Witnessed F lps.length n 0) := do
   let ⟨h⟩ ← guardProof (xs.length = k)
   Fin.mapM fun i : Fin k => translate F table defs lps ρ xs[i.cast h.symm]
@@ -375,7 +375,7 @@ def preRecField {α : IndArity} {n : Nat} (G : FCtx) (ρ : Scope n) :
   | .nested pos κ s us params args indices => do
     let ⟨.inductive κ' J', hJ'⟩ ← Option.attach F[pos]? | failure
     let ⟨hκ⟩ ← guardProof (κ' = κ)
-    let J : FBlock κ := hκ ▸ J'
+    let J : FInductive κ := hκ ▸ J'
     have hJ : F[pos]? = some (.inductive κ J) := by
       subst κ'
       exact hJ'
@@ -444,15 +444,14 @@ def preCtorOf {nsorts : Nat} (D : Frontend.Declaration nsorts) (params : FCtx)
       exact ⟨⟨ordinary, recursive, is⟩, fun f => by simpa [ctor] using! ho f,
         fun j => by simpa [ctor] using! hr j, .ofFn hi⟩⟩
 
-def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constructor)
-    (defs : Export.Definitions := ∅) :
+def analyzeBlock (eI : EInductive) (defs : Export.Definitions := ∅) :
     OptionT BaseIO (Frontend.BlockResult fun ι =>
-      CheckM F ι.nlevels {I : FBlock ι // InductiveWF F ι I}) := do
-  let D ← Frontend.shapeBlock table types ctors defs
-  let ⟨hpos⟩ ← guardProof (0 < types.length)
-  let levels ← Fin.mapM fun s : Fin types.length => translateLevel D.levelParams (D.sorts s).level
+      CheckM F ι.nlevels {I : FInductive ι // InductiveWF F ι I}) := do
+  let D ← Frontend.shapeBlock table eI defs
+  let ⟨hpos⟩ ← guardProof (0 < eI.types.length)
+  let levels ← Fin.mapM fun s : Fin eI.types.length => translateLevel D.levelParams (D.sorts s).level
   let level := levels ⟨0, hpos⟩
-  let rawLevels ← Fin.mapM fun s : Fin types.length => checkLevel D.sig.nlevels (levels s).val
+  let rawLevels ← Fin.mapM fun s : Fin eI.types.length => checkLevel D.sig.nlevels (levels s).val
   if ∃ s, ¬(rawLevels s).val ≈ (rawLevels ⟨0, hpos⟩).val then failure
   let ⟨params, hparamsSize, hparamsWF⟩ ← buildBinders F table defs D.levelParams
     D.ordinary (fun k j => Frontend.paramScope D.order j (0 + k)) D.ordinary.size
@@ -461,14 +460,14 @@ def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constr
       (Frontend.paramScope D.order D.inputs[i].leanPos D.sig.nparams) D.inputs[i].bindersRev
   let inputLevels ← Fin.mapM fun i : Fin D.inputs.size =>
     translateLevel D.levelParams D.inputs[i].level
-  let indices ← Fin.mapM fun s : Fin types.length =>
+  let indices ← Fin.mapM fun s : Fin eI.types.length =>
     buildFrom F table defs D.levelParams
       (Frontend.paramScope D.order D.params.length D.sig.nparams) (D.sorts s).indicesRev
-  let pre ← Fin.mapM fun s : Fin types.length =>
+  let pre ← Fin.mapM fun s : Fin eI.types.length =>
     Fin.mapM (preCtorOf F table defs hints accel D params s)
-  let finish : CheckM F D.sig.nlevels {I : FBlock D.sig // InductiveWF F D.sig I} := do
+  let finish : CheckM F D.sig.nlevels {I : FInductive D.sig // InductiveWF F D.sig I} := do
     let cs ← Fin.mapM fun s => Fin.mapM (pre s)
-    let I : FBlock D.sig := {
+    let I : FInductive D.sig := {
       params := ⟨params, hparamsSize⟩
       inputs := (Fin.tabulate fun i => ⟨(inputs i).val, (inputs i).property.1⟩).val
       inputLevels := Vector.ofFn fun i => (inputLevels i).val

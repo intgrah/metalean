@@ -160,7 +160,7 @@ theorem Sem.snoc {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
   ⟨hS.env, hS.wf, hS.ctx.snoc ht, hS.ctxWF.snoc ⟨l, hty⟩⟩
 
 theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
-    (hS : Sem F G E Γ) {pos s idx : Nat} {ι : IndSig} {I : FBlock ι}
+    (hS : Sem F G E Γ) {pos s idx : Nat} {ι : IndSig} {I : FInductive ι}
     {ls : Array FLevel} {ps is : FCtx} {as : Array (Nat × FExpr)}
     {fe ft : FExpr} {e T : Expr ζ ℓ n}
     (hfe : F[pos]? = some (.inductive ι I)) (hs : s < ι.nsorts)

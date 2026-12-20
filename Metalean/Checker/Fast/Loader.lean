@@ -48,7 +48,7 @@ theorem Justification.split {F : FEnv} {fe : FEntry} {pending : Std.Queue Pendin
 
 structure Addition (F : FEnv) where
   bindings : List (Name × Binding)
-  definition : Option (Name × List Name × Export.Expr)
+  definition : Option (Name × List Name × EExpr)
   entry : FEntry
   hint : Export.Hints
   hex : EntryWF F entry
@@ -124,7 +124,7 @@ def FState.checkFresh (st : FState) (names : List Name) : Option Unit := do
   if names.eraseDups.length != names.length then failure
   if names.any st.table.contains then failure
 
-def stepAxiom (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl) :
+def stepAxiom (st : FState) (ds : Declarations) (d : Declaration) (c : EConst) :
     OptionT BaseIO (Change st.F) := do
   checkLevelParams c.levelParams
   let ⟨ft, ht⟩ ← translateClosed st.F st.table st.definitions c.levelParams c.type
@@ -132,8 +132,8 @@ def stepAxiom (st : FState) (ds : Declarations) (d : Declaration) (c : Export.Co
   let wf ← later ds d (checkAxiom st.F st.hints st.accel c.levelParams.length ft).eval
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.axiom ht, wf⟩)
 
-def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl)
-    (value : Export.Expr) (hints : Export.Hints) : OptionT BaseIO (Change st.F) := do
+def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : EConst)
+    (value : EExpr) (hints : Export.Hints) : OptionT BaseIO (Change st.F) := do
   checkLevelParams c.levelParams
   let (⟨ft, ht⟩, ⟨v, hv⟩) ←
     translateClosedPair st.F st.table st.definitions c.levelParams c.type value
@@ -142,8 +142,8 @@ def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : Export.Cons
   pure (.add ⟨[(c.name, .const st.F.size)], some (c.name, c.levelParams, value), _, hints,
     EntryWF.def ht hv, wf⟩)
 
-def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : Export.ConstantDecl)
-    (value : Export.Expr) (requireProp : Bool) : OptionT BaseIO (Change st.F) := do
+def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : EConst)
+    (value : EExpr) (requireProp : Bool) : OptionT BaseIO (Change st.F) := do
   checkLevelParams c.levelParams
   let (⟨ft, ht⟩, v) ←
     translateClosedPair st.F st.table st.definitions c.levelParams c.type value
@@ -163,10 +163,9 @@ def stepQuot (st : FState) (name : Name) :
     st.checkFresh [name]
     pure (.bind name (.quot pos kind))
 
-def stepInductive (st : FState) (ds : Declarations) (d : Declaration)
-    (types : List Export.InductiveType) (ctors : List Export.Constructor) :
+def stepInductive (st : FState) (ds : Declarations) (d : Declaration) (eI : EInductive) :
     OptionT BaseIO (Change st.F) := do
-  let result ← analyzeBlock st.F st.table st.hints st.accel types ctors st.definitions
+  let result ← analyzeBlock st.F st.table st.hints st.accel eI st.definitions
   let bindings := result.bindings
   st.checkFresh (bindings.map (·.1))
   let ⟨I, hI⟩ ← result.pre.eval
@@ -180,7 +179,7 @@ def change (st : FState) (ds : Declarations) (d : Declaration) : OptionT BaseIO 
   | .theorem c value => stepOpaque st ds d c value true
   | .opaque c value false => stepOpaque st ds d c value false
   | .quot name => do stepQuot st name (← Frontend.quotKind name)
-  | .inductive types ctors => stepInductive st ds d types ctors
+  | .inductive I => stepInductive st ds d I
   | .axiom .. | .def .. | .opaque .. => failure
 
 def Pending.result (p : Pending) : DriverM (PLift p.P) := do

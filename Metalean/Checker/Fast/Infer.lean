@@ -18,25 +18,25 @@ import Std.Data.HashSet.Lemmas
 
 namespace Metalean.Checker.Fast
 
-def FBlock.inputCtx {ι : IndSig} (I : FBlock ι) (G : FCtx) (a : FIndArgs)
+def FInductive.inputCtx {ι : IndSig} (I : FInductive ι) (G : FCtx) (a : FIndArgs)
     (i : Fin ι.nnestables) : FCtx :=
   G ++ FCtx.instTele (I.inputs i).toArray a.levels a.params G.size
 
 variable {F : FEnv} {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {G : FCtx} {Γ : Ctx ζ ℓ 0 G.size}
-  {ι : IndSig} {I : FBlock ι}
+  {ι : IndSig} {I : FInductive ι}
 
 theorem FIndArgs.Denotes.inputCtx {fa : FIndArgs} {a : IndArgs ζ ℓ G.size ι}
     (i : Fin ι.nnestables) :
     FIndArgs.Denotes E fa a →
     Sem F G E Γ →
-    FBlock.Denotes E I (E.get a.head).block →
+    FInductive.Denotes E I (E.get a.head).block →
     FCtx.Denotes E (I.inputCtx G fa i) (Γ ++ (E.get a.head).block.inputTele a.levels a.params i) := by
   intro hd hS hI
   have ⟨_, hl, he⟩ := hd.levels
   rw [← he]
   exact hS.ctx.append ((hI.inputs i).instTele hd.levelsSize hl hd.params)
 
-structure KTarget (ι : IndSig) (I : FBlock ι) (s : Nat) : Prop where
+structure KTarget (ι : IndSig) (I : FInductive ι) (s : Nat) : Prop where
   level : I.level = .zero
   sort : s < ι.nsorts
   single : ι.nsorts = 1
@@ -44,7 +44,7 @@ structure KTarget (ι : IndSig) (I : FBlock ι) (s : Nat) : Prop where
   fields : (ι.ctors ⟨s, sort⟩ ⟨0, by omega⟩).nfields = 0
   recFields : (ι.ctors ⟨s, sort⟩ ⟨0, by omega⟩).nrecFields = 0
 
-def KTarget.check (ι : IndSig) (I : FBlock ι) (s : Nat) : Option (PLift (KTarget ι I s)) := do
+def KTarget.check (ι : IndSig) (I : FInductive ι) (s : Nat) : Option (PLift (KTarget ι I s)) := do
   guard ι.isK
   let ⟨hl⟩ ← guardProof (I.level = .zero)
   let ⟨hs⟩ ← guardProof (s < ι.nsorts)
@@ -108,17 +108,17 @@ where
       let ⟨G₂, h₂⟩ ← go G₁ ts
       pure ⟨G₂, by simp [h₂, h₁]⟩
 
-def FBlock.pushInputs {ι : IndSig} (I : FBlock ι) (G : FCtx) (a : FIndArgs)
+def FInductive.pushInputs {ι : IndSig} (I : FInductive ι) (G : FCtx) (a : FIndArgs)
     (i : Fin ι.nnestables) : CheckM F ℓ {G' : FCtx // G' = I.inputCtx G a i} :=
   appendCtx F ℓ G (FCtx.instTele (I.inputs i).toArray a.levels a.params G.size)
 
-def IdxSpec (G : FCtx) (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts)
+def IdxSpec (G : FCtx) (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts)
     (us : Array FLevel) (ps is : FCtx) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃I : Inductive ζ ι⦄
     ⦃ls' : Fin ι.nlevels → RawLevel ℓ⦄ ⦃σ : Subst ζ ℓ ι.nparams n⦄
     ⦃is₀ : Fin (ι.nindices s) → Expr ζ ℓ n⦄ (hus : us.size = ι.nlevels),
   Sem F G E Γ →
-  FBlock.Denotes E fI I →
+  FInductive.Denotes E fI I →
   Metalean.TeleWF E (fun _ => True) I.params (I.indices s) →
   (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (ls' i)) →
   ArgsDenote E ps σ →
@@ -771,11 +771,11 @@ partial def ensureForall (G : FCtx) (ft : FExpr) :
     have ⟨_, .forallE ht₁ hb, hr⟩ := hred hS htd htu
     ⟨_, _, ht₁, hb, .ofDefEq hr⟩⟩
 
-partial def checkParams (G : FCtx) (ι : IndSig) (fI : FBlock ι) (us : Array FLevel) (ps : FCtx) :
+partial def checkParams (G : FCtx) (ι : IndSig) (fI : FInductive ι) (us : Array FLevel) (ps : FCtx) :
     CheckM F ℓ (PLift (∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄
       ⦃I : Inductive ζ ι⦄ ⦃ls : Fin ι.nlevels → RawLevel ℓ⦄ ⦃σ : Subst ζ ℓ ι.nparams n⦄
       (hus : us.size = ι.nlevels),
-      Sem F G E Γ → FBlock.Denotes E fI I → Metalean.InductiveWF E I →
+      Sem F G E Γ → FInductive.Denotes E fI I → Metalean.InductiveWF E I →
       (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (ls i)) →
       ArgsDenote E ps σ →
       ∀ p, E[Γ] ⊢ σ p : I.paramType (⟦ls ·⟧) σ p)) := do
@@ -786,7 +786,7 @@ partial def checkParams (G : FCtx) (ι : IndSig) (fI : FBlock ι) (us : Array FL
     CheckSpec.fixArgs hS (I.paramType (⟦ls ·⟧) σ) hσ
       (hI.paramType hus hus' hσ) (fun p h => Inductive.paramType_isType hB p h) h.down⟩
 
-partial def checkIdx (G : FCtx) (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts)
+partial def checkIdx (G : FCtx) (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts)
     (us : Array FLevel) (ps is : FCtx) (his : is.size = ι.nindices s) :
     CheckM F ℓ (PLift (IdxSpec F ℓ G ι fI s us ps is)) := do
   let h ← Fin.sequenceM fun i : Fin (ι.nindices s) =>
@@ -797,10 +797,10 @@ partial def checkIdx (G : FCtx) (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsort
       (hI.indexType hus hus' hps s his₀)
       (fun i he => Inductive.indexType_isType hidx i hS.ctxWF hσ he) h.down⟩
 
-partial def checkIndArgs (G : FCtx) {ι : IndSig} (I : FBlock ι) (fa : FIndArgs) :
+partial def checkIndArgs (G : FCtx) {ι : IndSig} (I : FInductive ι) (fa : FIndArgs) :
     CheckM F ℓ (PLift (∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃a : IndArgs ζ ℓ G.size ι⦄,
       Sem F G E Γ →
-      FBlock.Denotes E I (E.get a.head).block →
+      FInductive.Denotes E I (E.get a.head).block →
       FIndArgs.Denotes E fa a →
       (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) ∧
       ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
@@ -827,11 +827,11 @@ partial def checkIndArgs (G : FCtx) {ι : IndSig} (I : FBlock ι) (fa : FIndArgs
     rw [Level.mk_inst, he, hu'] at ht
     exact ht⟩
 
-partial def checkPredicates (G : FCtx) {ι : IndSig} (I : FBlock ι) (fr : FEliminator) :
+partial def checkPredicates (G : FCtx) {ι : IndSig} (I : FInductive ι) (fr : FEliminator) :
     CheckM F ℓ (PLift (∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃r : Eliminator ζ ℓ G.size ι⦄
       ⦃ms : Fin fr.motives.size → Expr ζ ℓ G.size⦄ ⦃cs : Fin fr.minors.size → Expr ζ ℓ G.size⦄,
       Sem F G E Γ →
-      FBlock.Denotes E I (E.get r.args.head).block →
+      FInductive.Denotes E I (E.get r.args.head).block →
       FEliminator.Denotes E fr r ms cs →
       (∀ p, E[Γ] ⊢ r.args.params p : (E.get r.args.head).block.paramType r.args.levels r.args.params p) →
       (∀ i, E[Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i] ⊢
@@ -870,7 +870,7 @@ partial def checkPredicates (G : FCtx) {ι : IndSig} (I : FBlock ι) (fr : FElim
     have ht := hP hΞ hd (.sort (hvs i)) ⟨_, .sortDF⟩
     exact ⟨he ▸ ht, hh hΞ (hr.sections i).openBVars hd ⟨_, ht⟩⟩⟩
 
-partial def checkEliminator (G : FCtx) {ι : IndSig} (I : FBlock ι) (r : FEliminator) :
+partial def checkEliminator (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FEliminator) :
     CheckM F ℓ (PLift (FEliminator.Checked F ℓ G I r)) := do
   let ⟨hr⟩ ← I.checkRecAllowed F ℓ r.level
   let ⟨hs⟩ ← guardProof (r.choices.fields.size = Fin.sum ι.nctors)
@@ -900,8 +900,8 @@ partial def checkEliminator (G : FCtx) {ι : IndSig} (I : FBlock ι) (r : FElimi
       CheckSpec F ℓ G b t from ⟨b, t, hb, ht, hc.down⟩⟩
   pure ⟨.intro hs hf hr hm.down hq.down hc.down⟩
 
-partial def checkChoice (G : FCtx) {ι : IndSig} (I : FBlock ι) (r : FEliminator) (args : FCtx) :
-    (fd : FRecField) → (q : FChoice) → CheckM F ℓ (PLift (FChoice.Checked F ℓ G I r args fd q))
+partial def checkChoice (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FEliminator) (args : FCtx) :
+    (fd : FRecField) → (q : FFieldElim) → CheckM F ℓ (PLift (FFieldElim.Checked F ℓ G I r args fd q))
   | _, .skip => pure ⟨.skip⟩
   | .leaf .., .leaf => pure ⟨.leaf⟩
   | .input .., .input => pure ⟨.input⟩
@@ -1454,10 +1454,10 @@ partial def isDefEqFields (G : FCtx) (xs ys : FCtx) (h : ys.size = xs.size) :
     let ⟨hxy⟩ ← isDefEq G x y
     pure ⟨fun {_ _ _ _ _ _ _} hS hd₁ hd₂ he₁ he₂ => hxy hS hd₁ hd₂ he₁ he₂⟩
 
-partial def isDefEqIndArgs (G : FCtx) {ι : IndSig} (I : FBlock ι) (fa₁ fa₂ : FIndArgs) :
+partial def isDefEqIndArgs (G : FCtx) {ι : IndSig} (I : FInductive ι) (fa₁ fa₂ : FIndArgs) :
     CheckM F ℓ (PLift (∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃a₁ a₂ : IndArgs ζ ℓ G.size ι⦄,
       Sem F G E Γ →
-      FBlock.Denotes E I (E.get a₁.head).block →
+      FInductive.Denotes E I (E.get a₁.head).block →
       FIndArgs.Denotes E fa₁ a₁ →
       FIndArgs.Denotes E fa₂ a₂ →
       a₁.levels = a₂.levels ∧
@@ -1486,7 +1486,7 @@ partial def isDefEqIndArgs (G : FCtx) {ι : IndSig} (I : FBlock ι) (fa₁ fa₂
     · exact fun i hw _ _ ht₁ ht₂ => ha.down i ⟨hS.env, hS.wf, hd₁.inputCtx i hS hI, hw⟩
         (hd₁.inputs i).openBVars (hd₂.inputs i).openBVars ht₁ ht₂⟩
 
-partial def isDefEqOverInputs (G : FCtx) {ι : IndSig} (I : FBlock ι) (a : FIndArgs)
+partial def isDefEqOverInputs (G : FCtx) {ι : IndSig} (I : FInductive ι) (a : FIndArgs)
     (xs₁ xs₂ : Array (Nat × FExpr)) :
     CheckM F ℓ (PLift (∀ i : Fin ι.nnestables,
       ∃ (ht : i.val < a.inputs.size) (h₁ : i.val < xs₁.size) (h₂ : i.val < xs₂.size),

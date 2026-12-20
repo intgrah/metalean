@@ -21,7 +21,7 @@ def fctor : FCtor Eq.sig 0 0 where
   recursive := #v[]
   targetIndices := #v[.fvar 1]
 
-def raw : FBlock Eq.sig where
+def raw : FInductive Eq.sig where
   params := #v[.sort (.param 0), .fvar 0]
   inputs := nofun
   inputLevels := #v[]
@@ -34,7 +34,7 @@ theorem denotes_ctor : FCtor.Denotes E fctor Eq.ctorDecl where
   recursive f := f.elim0
   targetIndices := ⟨rfl, fun ⟨0, _⟩ => .fvar (by decide)⟩
 
-theorem denotes : FBlock.Denotes E raw Eq.block where
+theorem denotes : FInductive.Denotes E raw Eq.block where
   params :=
     (FCtx.Denotes.nil.snoc (.sort (.param (by decide)))).snoc (.fvar (by decide))
   inputs := nofun
@@ -93,7 +93,7 @@ def checkQuot (eqPos : Nat) :
     cases Sigs.lookup_head_eq hη' hη
     exact .quot (hI.unique FEq.denotes)⟩⟩
 
-def checkInductiveEntry (ι : IndSig) (I : FBlock ι) :
+def checkInductiveEntry (ι : IndSig) (I : FInductive ι) :
     CheckM F ι.nlevels (PLift (EntryWFSpec F (.inductive ι I))) := do
   let ⟨h⟩ ← checkInductive F hints accel ι I
   pure ⟨fun {_ E _} hF hE hd => by

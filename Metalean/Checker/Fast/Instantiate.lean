@@ -20,25 +20,25 @@ variable {ℓ ℓ' : Nat} {δ : Type*}
 section
 
 variable {ζ : Sigs} {m n a b : Nat} {u : Level ℓ} {ms : Fin a → Expr ζ ℓ m}
-  {cs : Fin b → Expr ζ ℓ m} {q : FChoices} {ι : IndSig} {ms' : Fin ι.nsorts → Expr ζ ℓ m}
+  {cs : Fin b → Expr ζ ℓ m} {q : FBlockElim} {ι : IndSig} {ms' : Fin ι.nsorts → Expr ζ ℓ m}
   {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ m}
   {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
     FieldElim ζ ℓ (m + (ι.ctors s c).nfields) (ι.fields s c j)}
 
-theorem FChoices.Denotes.cast {a' b' : Nat} (ha : a = a') (hb : b = b') :
-    FChoices.Denotes u ms cs q ms' cs' qs →
-    FChoices.Denotes u (fun i => ms (i.cast ha.symm)) (fun i => cs (i.cast hb.symm)) q ms' cs' qs := by
+theorem FBlockElim.Denotes.cast {a' b' : Nat} (ha : a = a') (hb : b = b') :
+    FBlockElim.Denotes u ms cs q ms' cs' qs →
+    FBlockElim.Denotes u (fun i => ms (i.cast ha.symm)) (fun i => cs (i.cast hb.symm)) q ms' cs' qs := by
   subst a' b'
   exact id
 
-theorem FChoices.Denotes.instL (ls : Param ℓ → Level ℓ')
-    (h : FChoices.Denotes u ms cs q ms' cs' qs) :
-    FChoices.Denotes u{ls} (fun i => (ms i){ls}) (fun i => (cs i){ls}) q
+theorem FBlockElim.Denotes.instL (ls : Param ℓ → Level ℓ')
+    (h : FBlockElim.Denotes u ms cs q ms' cs' qs) :
+    FBlockElim.Denotes u{ls} (fun i => (ms i){ls}) (fun i => (cs i){ls}) q
       (fun s => (ms' s){ls}) (fun s c => (cs' s c){ls})
       (fun s c j => (qs s c j).instL ls) := by
-  induction h using FChoices.Denotes.rec
+  induction h using FBlockElim.Denotes.rec
     (motive_2 := fun {_} ms cs q {_ _} q' _ =>
-      FChoice.Denotes u{ls} (fun i => (ms i){ls}) (fun i => (cs i){ls}) q (q'.instL ls)) with
+      FFieldElim.Denotes u{ls} (fun i => (ms i){ls}) (fun i => (cs i){ls}) q (q'.instL ls)) with
   | intro h hm hc _ ih =>
     exact .intro h (fun s => by rw [hm s]) (fun s c => by rw [hc s c])
       (fun s c j => by simpa using ih s c j)
@@ -49,15 +49,15 @@ theorem FChoices.Denotes.instL (ls : Param ℓ → Level ℓ')
   | nested hs _ _ ihq ihe =>
     exact .nested hs ihq (fun i => by simpa using ihe i)
 
-theorem FChoices.Denotes.subst (σ : Subst ζ ℓ m n)
-    (h : FChoices.Denotes u ms cs q ms' cs' qs) :
-    FChoices.Denotes u (fun i => (ms i).subst σ) (fun i => (cs i).subst σ) q
+theorem FBlockElim.Denotes.subst (σ : Subst ζ ℓ m n)
+    (h : FBlockElim.Denotes u ms cs q ms' cs' qs) :
+    FBlockElim.Denotes u (fun i => (ms i).subst σ) (fun i => (cs i).subst σ) q
       (fun s => (ms' s).subst σ) (fun s c => (cs' s c).subst σ)
       (fun s c j => (qs s c j).subst (σ.liftN (ι.ctors s c).nfields)) := by
-  induction h using FChoices.Denotes.rec
+  induction h using FBlockElim.Denotes.rec
     (motive_2 := fun {m} ms cs q {_ _} q' _ =>
       ∀ {n} (σ : Subst ζ ℓ m n),
-      FChoice.Denotes u (fun i => (ms i).subst σ) (fun i => (cs i).subst σ) q (q'.subst σ))
+      FFieldElim.Denotes u (fun i => (ms i).subst σ) (fun i => (cs i).subst σ) q (q'.subst σ))
       generalizing n with
   | @intro _ _ _ _ ι _ _ _ h hm hc _ ih =>
     exact .intro h (fun s => by rw [hm s]) (fun s c => by rw [hc s c])
@@ -69,17 +69,17 @@ theorem FChoices.Denotes.subst (σ : Subst ζ ℓ m n)
   | @nested _ _ _ _ κ _ _ _ _ _ _ _ _ _ _ _ hs _ _ ihq ihe _ σ =>
     exact .nested hs (ihq σ) (fun i => by simpa using ihe i (σ.liftN (κ.arity i)))
 
-theorem FChoices.Denotes.unique {ms₂ : Fin ι.nsorts → Expr ζ ℓ m}
+theorem FBlockElim.Denotes.unique {ms₂ : Fin ι.nsorts → Expr ζ ℓ m}
     {cs₂ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ m}
     {qs₂ : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
       FieldElim ζ ℓ (m + (ι.ctors s c).nfields) (ι.fields s c j)}
-    (h₁ : FChoices.Denotes u ms cs q ms' cs' qs)
-    (h₂ : FChoices.Denotes u ms cs q ms₂ cs₂ qs₂) :
+    (h₁ : FBlockElim.Denotes u ms cs q ms' cs' qs)
+    (h₂ : FBlockElim.Denotes u ms cs q ms₂ cs₂ qs₂) :
     ms' = ms₂ ∧ cs' = cs₂ ∧ qs = qs₂ := by
   revert ms₂ cs₂ qs₂
-  induction h₁ using FChoices.Denotes.rec
+  induction h₁ using FBlockElim.Denotes.rec
     (motive_2 := fun {_} ms cs q {_ _} q₁ _ =>
-      ∀ {q₂}, FChoice.Denotes u ms cs q q₂ → q₁ = q₂) with
+      ∀ {q₂}, FFieldElim.Denotes u ms cs q q₂ → q₁ = q₂) with
   | intro _ hm₁ hc₁ _ ih =>
     intro _ _ _ (.intro _ hm₂ hc₂ hq₂)
     exact ⟨funext fun s => (hm₁ s).symm.trans (hm₂ s),

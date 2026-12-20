@@ -162,25 +162,25 @@ termination_by i + 1 - a.size
 
 structure Tables where
   names : Array (Option Name) := #[]
-  levels : Array (Option Level) := #[]
-  exprs : Array (Option Expr) := #[]
+  levels : Array (Option ELevel) := #[]
+  exprs : Array (Option EExpr) := #[]
 
 namespace Tables
 
 def getName? (t : Tables) (i : Nat) : Option Name :=
   if i = 0 then some .anonymous else t.names[i]?.join
 
-def getLevel? (t : Tables) (i : Nat) : Option Level :=
+def getLevel? (t : Tables) (i : Nat) : Option ELevel :=
   if i = 0 then some .zero else t.levels[i]?.join
 
-def getExpr? (t : Tables) (i : Nat) : Option Expr :=
+def getExpr? (t : Tables) (i : Nat) : Option EExpr :=
   t.exprs[i]?.join
 
 def name? (t : Tables) (j : Json) : Except String Name := do
   let some n := t.getName? (← j.getNat?) | throw "name"
   pure n
 
-def expr? (t : Tables) (j : Json) : Except String Expr := do
+def expr? (t : Tables) (j : Json) : Except String EExpr := do
   let some e := t.getExpr? (← j.getNat?) | throw "expr"
   pure e
 
@@ -190,10 +190,10 @@ def nameAt (t : Tables) (o : Json) (key : String) : Except String Name := do
 def namesAt (t : Tables) (o : Json) (key : String) : Except String (List Name) := do
   (← (← o.getObjVal? key).getArr?).toList.mapM t.name?
 
-def exprAt (t : Tables) (o : Json) (key : String) : Except String Expr := do
+def exprAt (t : Tables) (o : Json) (key : String) : Except String EExpr := do
   t.expr? (← o.getObjVal? key)
 
-def parseConstant (t : Tables) (o : Json) : Except String ConstantDecl := do
+def parseConstant (t : Tables) (o : Json) : Except String EConst := do
   pure {
     name := ← t.nameAt o "name"
     levelParams := ← t.namesAt o "levelParams"
@@ -214,7 +214,7 @@ def parseHints (o : Json) : Except String Hints := do
   | .obj _ => pure (.regular (← natAt h "regular"))
   | _ => throw "hints"
 
-def parseInductiveTypes (t : Tables) : List Json → Except String (List InductiveType)
+def parseInductiveTypes (t : Tables) : List Json → Except String (List EInductiveType)
   | [] => pure []
   | types@(first :: _) => do
     let levelParams ← t.namesAt first "levelParams"
@@ -233,10 +233,10 @@ def parseInductiveTypes (t : Tables) : List Json → Except String (List Inducti
         hasEta := ← boolAt o "hasEta"
         hasLargeElim := ← boolAt o "hasLargeElim" }
 
-def parseConstructor (t : Tables) (o : Json) : Except String Constructor := do
+def parseConstructor (t : Tables) (o : Json) : Except String ECtor := do
   pure ⟨← t.nameAt o "name", ← t.exprAt o "type"⟩
 
-def parseDecl (t : Tables) (o : Json) : String → Except String Decl
+def parseDecl (t : Tables) (o : Json) : String → Except String EEntry
   | "axiom" => do pure (.axiom (← parseConstant t o) (← boolAt o "isUnsafe"))
   | "def" => do
     pure (.def (← parseConstant t o) (← t.exprAt o "value") (← parseSafety o) (← parseHints o))
@@ -247,10 +247,10 @@ def parseDecl (t : Tables) (o : Json) : String → Except String Decl
   | "inductive" => do
     let types ← parseInductiveTypes t (← arrayAt o "types")
     let ctors ← (← arrayAt o "ctors").mapM (parseConstructor t)
-    pure (.inductive types ctors)
+    pure (.inductive ⟨types, ctors⟩)
   | _ => throw "declaration"
 
-def level? (t : Tables) (j : Json) : Except String Level := do
+def level? (t : Tables) (j : Json) : Except String ELevel := do
   let some l := t.getLevel? (← j.getNat?) | throw "level"
   pure l
 
@@ -259,18 +259,18 @@ def parseName (t : Tables) (o : Json) : String → Except String Name
   | "num" => do pure (.num (← t.nameAt o "pre") (← natAt o "i"))
   | _ => throw "name"
 
-def parseLevel (t : Tables) (o : Json) : String → Except String Level
+def parseLevel (t : Tables) (o : Json) : String → Except String ELevel
   | "succ" => .succ <$> t.level? o
   | "param" => .param <$> t.name? o
   | "max" => pair .max
   | "imax" => pair .imax
   | _ => throw "level"
 where
-  pair (mk : Level → Level → Level) : Except String Level := do
+  pair (mk : ELevel → ELevel → ELevel) : Except String ELevel := do
     let #[a, b] ← o.getArr? | throw "level pair"
     pure (mk (← t.level? a) (← t.level? b))
 
-def parseExpr (t : Tables) (o : Json) : String → Except String Expr
+def parseExpr (t : Tables) (o : Json) : String → Except String EExpr
   | "bvar" => .bvar <$> o.getNat?
   | "sort" => .sort <$> t.level? o
   | "const" => do pure (.const (← t.nameAt o "name") (← (← arrayAt o "us").mapM t.level?))
@@ -288,7 +288,7 @@ def parseExpr (t : Tables) (o : Json) : String → Except String Expr
   | "mdata" => t.exprAt o "expr"
   | _ => throw "expr"
 
-def resolve (t : Tables) : Record → Except String (Tables × Option Decl)
+def resolve (t : Tables) : Record → Except String (Tables × Option EEntry)
   | .meta => pure (t, none)
   | .name i k o => do
     let n ← t.parseName o k
