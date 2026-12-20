@@ -446,23 +446,23 @@ theorem InferOnlySpec.appPending {G : FCtx} {f a t b : FExpr} {rev : List FExpr}
   rw [← hinst]
   exact hf.app (ForallSpec.refl _ _)
 
-theorem InferOnlySpec.letE {G : FCtx} {t v b r : FExpr} :
-    InferOnlySpec F ℓ G (FExpr.instAt v 0 b) r →
-    InferOnlySpec F ℓ G (.letE t v b) r :=
-  fun hr {_ _ _ _ _} hS (.letE _ hvd hbd) he =>
-    have ⟨_, ⟨_, hts⟩, hvty, hbody, _⟩ := he.letE_inv
-    have ⟨_, hr', hbty⟩ := hr hS (hbd.inst hvd) hbody
-    have ⟨_, hrs⟩ := hbty.regular
-    ⟨_, hr', (Defeq.zeta hts hvty hrs hbty).left⟩
-
-theorem InferOnlySpec.letPending {G : FCtx} {t v b r : FExpr} {rev : List FExpr} :
-    InferOnlySpec F ℓ G (FExpr.instManyRev (FExpr.instManyRev rev v :: rev) b) r →
-    InferOnlySpec F ℓ G (FExpr.instManyRev rev (.letE t v b)) r := by
-  intro hr
+theorem TeleSpec.letPending {only : Bool} {G : FCtx} {t v b r : FExpr} {rev : List FExpr} :
+    (only = false → TypedSpec F ℓ G (FExpr.instManyRev rev v) (FExpr.instManyRev rev t)) →
+    TeleSpec F ℓ only G (FExpr.instManyRev (FExpr.instManyRev rev v :: rev) b) r →
+    TeleSpec F ℓ only G (FExpr.instManyRev rev (.letE t v b)) r := by
   have ⟨heq, hinst⟩ := FExpr.instManyRev_letE rev t v b
-  rw [heq]
-  rw [← hinst] at hr
-  exact InferOnlySpec.letE hr
+  rw [heq, ← hinst, TeleSpec.iff, TeleSpec.iff]
+  intro hv hr ζ E Γ e hS hd he
+  have .letE (t' := t') (v' := v') htd hvd hbd := hd
+  have hinv h := (he h).choose_spec.letE_inv
+  have hvty : E[Γ] ⊢ v' : t' := by
+    cases only with
+    | false => exact hv rfl hS hvd htd
+    | true => exact (hinv rfl).choose_spec.2.1
+  have ⟨_, hts⟩ := hvty.regular
+  have ⟨_, hr', hbty⟩ := hr hS (hbd.inst hvd) fun h => ⟨_, (hinv h).choose_spec.2.2.1⟩
+  have ⟨_, hrs⟩ := hbty.regular
+  exact ⟨_, hr', (Defeq.zeta hts hvty hrs hbty).left⟩
 
 theorem InferSpec.toOnly {G : FCtx} {fe ft : FExpr} :
     InferSpec F ℓ G fe ft →

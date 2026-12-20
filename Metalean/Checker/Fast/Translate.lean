@@ -236,7 +236,7 @@ partial def translateBinding {n k : Nat} (us : List Export.Level)
     let Γ ← buildClosed r.binders.reverse
     let mins ← r.minors.mapIdxM fun i minor => do
       let extra := r.minors.size - 1 - i + r.major.length
-      let b ← (translateWith (k := 0) ∅ (Scope.id Γ.size) []
+      let b ← (translateWith (k := 0) (Scope.id Γ.size) []
         (minor.adapter.rename (· + extra))).run' {}
       pure b.val
     let body ← eliminate F r blocks index s ls.val (← translateLevel lps u).val mins
@@ -252,19 +252,19 @@ partial def buildClosed : List Export.Expr → OptionT BaseIO FCtx
   | [] => pure #[]
   | t :: rest => do
     let Γ ← buildClosed rest
-    let x ← (translateWith (k := 0) ∅ (Scope.id Γ.size) [] t).run' {}
+    let x ← (translateWith (k := 0) (Scope.id Γ.size) [] t).run' {}
     pure (Γ.push x.val)
 
-partial def translateWith {n k : Nat} (G : Std.HashMap Nat FExpr) (ρ : Scope n)
+partial def translateWith {n k : Nat} (ρ : Scope n)
     (args : List (Witnessed F lps.length (n + k) 0)) (e : Export.Expr) :
     TranslateM F lps n (Witnessed F lps.length (n + k) 0) := do
-  unless args.isEmpty do return ← translateCore G ρ args e
+  unless args.isEmpty do return ← translateCore ρ args e
   if let some w := (← get).closed.get? (exprAddr e) then
     return ⟨w.val, fun {_ _} hE => ⟨_, (w.property hE).choose_spec.wkN k⟩⟩
   let key := (exprAddr e, k)
   if let some ⟨k', w⟩ := (← get).cache.get? key then
     if h : k' = k then return h ▸ w
-  let w ← translateCore G ρ [] e
+  let w ← translateCore ρ [] e
   if e.looseMask == 0 then
     if hc : w.val.data.looseBVarRange.toNat = 0 then
       if hr : w.val.fvarRange = 0 then
@@ -276,14 +276,11 @@ partial def translateWith {n k : Nat} (G : Std.HashMap Nat FExpr) (ρ : Scope n)
   modify fun st => { st with cache := st.cache.insert key ⟨k, w⟩ }
   return w
 
-partial def translateCore {n k : Nat} (G : Std.HashMap Nat FExpr) (ρ : Scope n)
+partial def translateCore {n k : Nat} (ρ : Scope n)
     (args : List (Witnessed F lps.length (n + k) 0)) :
     Export.Expr → TranslateM F lps n (Witnessed F lps.length (n + k) 0)
   | .bvar i => do
     if hi : i < k then
-      if let some v := G.get? (k - 1 - i) then
-        let ⟨h⟩ ← liftWF F lps (FExpr.wfM F lps.length (n + k) 0 v)
-        return applyArgs F ⟨v, h⟩ args
       return applyArgs F ⟨.fvar (n + k - 1 - i), WFSpec.fvar⟩ args
     else match ρ (i - k) with
       | some v => pure (applyArgs F ⟨.fvar v.val, WFSpec.fvar⟩ args)
@@ -296,26 +293,23 @@ partial def translateCore {n k : Nat} (G : Std.HashMap Nat FExpr) (ρ : Scope n)
     | none => failure
     | some binding => translateBinding us args binding
   | .app fn arg => do
-    let arg ← translateWith G ρ [] arg
-    translateWith G ρ (arg :: args) fn
+    let arg ← translateWith ρ [] arg
+    translateWith ρ (arg :: args) fn
   | .lam type body => do
-    let ⟨t, ht⟩ ← translateWith G ρ [] type
-    let ⟨b, hb⟩ ← translateWith (k := k + 1) G ρ [] body
+    let ⟨t, ht⟩ ← translateWith ρ [] type
+    let ⟨b, hb⟩ ← translateWith (k := k + 1) ρ [] body
     pure (applyArgs F ⟨.lam t (b.abstractAt (n + k) 0), WFSpec.lam ht hb.abstractAt⟩ args)
   | .forallE type body => do
-    let ⟨t, ht⟩ ← translateWith G ρ [] type
-    let ⟨b, hb⟩ ← translateWith (k := k + 1) G ρ [] body
+    let ⟨t, ht⟩ ← translateWith ρ [] type
+    let ⟨b, hb⟩ ← translateWith (k := k + 1) ρ [] body
     pure (applyArgs F ⟨.forallE t (b.abstractAt (n + k) 0), WFSpec.forallE ht hb.abstractAt⟩ args)
   | .letE type value body => do
-    let ⟨t, ht⟩ ← translateWith G ρ [] type
-    let ⟨v, hv⟩ ← translateWith G ρ [] value
-    let cache ← modifyGet fun st => (st.cache, { st with cache := ∅ })
-    let ⟨b, hb⟩ ← translateWith (k := k + 1) (G.insert k v) ρ [] body
-    modify fun st => { st with cache }
-    pure (applyArgs F ⟨.app (.lam t (b.abstractAt (n + k) 0)) v,
-      WFSpec.app (WFSpec.lam ht hb.abstractAt) hv⟩ args)
+    let ⟨t, ht⟩ ← translateWith ρ [] type
+    let ⟨v, hv⟩ ← translateWith ρ [] value
+    let ⟨b, hb⟩ ← translateWith (k := k + 1) ρ [] body
+    pure (applyArgs F ⟨.letE t v (b.abstractAt (n + k) 0), WFSpec.letE ht hv hb.abstractAt⟩ args)
   | .proj name idx e => do
-    let e ← translateWith G ρ [] e
+    let e ← translateWith ρ [] e
     return applyArgs F (← project F table name idx e) args
   | .natLit num => return applyArgs F (← witness F (.natLit (← table.ind ``Nat) num)) args
   | .stringLit str => return applyArgs F (← witness F (.strLit (← strPos table) str)) args
@@ -325,7 +319,7 @@ end
 
 def translate {n : Nat} (ρ : Scope n) (e : Export.Expr) :
     OptionT BaseIO (Witnessed F lps.length n 0) :=
-  (translateWith F table defs lps (k := 0) ∅ ρ [] e).run' {}
+  (translateWith F table defs lps (k := 0) ρ [] e).run' {}
 
 def translateClosed (e : Export.Expr) : OptionT BaseIO (Witnessed F lps.length 0 0) :=
   translate F table defs lps Scope.empty e
@@ -333,8 +327,8 @@ def translateClosed (e : Export.Expr) : OptionT BaseIO (Witnessed F lps.length 0
 def translateClosedPair (e₁ e₂ : Export.Expr) :
     OptionT BaseIO (Witnessed F lps.length 0 0 × Witnessed F lps.length 0 0) :=
   (do
-    let w₁ ← translateWith F table defs lps (k := 0) ∅ Scope.empty [] e₁
-    let w₂ ← translateWith F table defs lps (k := 0) ∅ Scope.empty [] e₂
+    let w₁ ← translateWith F table defs lps (k := 0) Scope.empty [] e₁
+    let w₂ ← translateWith F table defs lps (k := 0) Scope.empty [] e₂
     pure (w₁, w₂)).run' {}
 
 def buildFrom {n : Nat} (ρ : Scope n) :

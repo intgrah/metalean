@@ -390,7 +390,7 @@ partial def inferCore (G : FCtx) :
   | .forallE t b => do
     let ⟨l, h⟩ ← inferPiTele false G 0 (Nat.zero_le _) (.forallE t b)
     pure ⟨.sort l, h⟩
-  | .letE _ _ _ => failure
+  | .letE t v b => inferLetTele false G [] (.letE t v b)
   | .ind pos s ls ps as is =>
     match hfe : F[pos]? with
     | some (.inductive ι I) => do
@@ -603,7 +603,7 @@ partial def inferOnlyCore (G : FCtx) :
   | .forallE t b => do
     let ⟨l, h⟩ ← inferPiTele true G 0 (Nat.zero_le _) (.forallE t b)
     pure ⟨.sort l, h⟩
-  | .letE t v b => inferOnlyLetTele G [] (.letE t v b)
+  | .letE t v b => inferLetTele true G [] (.letE t v b)
   | .ind pos s ls ps as is =>
     match hfe : F[pos]? with
     | some (.inductive _ I) =>
@@ -697,13 +697,17 @@ partial def inferPiTele (only : Bool) (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
     let ⟨l, h⟩ ← inferSortedLevel G (fe.openBVars (G.size - k) k) only
     pure ⟨l, TeleSpec.base hk h⟩
 
-partial def inferOnlyLetTele (G : FCtx) (rev : List FExpr) :
+partial def inferLetTele (only : Bool) (G : FCtx) (rev : List FExpr) :
     (fe : FExpr) →
-    CheckM F ℓ {ty : FExpr // InferOnlySpec F ℓ G (FExpr.instManyRev rev fe) ty}
-  | .letE _ v b => do
-    let ⟨r, hr⟩ ← inferOnlyLetTele G (FExpr.instManyRev rev v :: rev) b
-    pure ⟨r, InferOnlySpec.letPending hr⟩
-  | fe => inferOnly G (FExpr.instManyRev rev fe)
+    CheckM F ℓ {ty : FExpr // TeleSpec F ℓ only G (FExpr.instManyRev rev fe) ty}
+  | .letE t v b => do
+    let v' := FExpr.instManyRev rev v
+    let ⟨hv⟩ ← (if h : only then pure ⟨by simp [h]⟩ else do
+      let ⟨hv⟩ ← checkTyped G v' (FExpr.instManyRev rev t)
+      pure ⟨fun _ => hv⟩ : CheckM F ℓ (PLift (only = false → TypedSpec F ℓ G v' (FExpr.instManyRev rev t))))
+    let ⟨r, hr⟩ ← inferLetTele only G (v' :: rev) b
+    pure ⟨r, TeleSpec.letPending hv hr⟩
+  | fe => inferWith G (FExpr.instManyRev rev fe) only
 
 partial def isTypeEqOpen (G : FCtx) (k : Nat) (hk : k ≤ G.size) (ft₁ ft₂ : FExpr) :
     CheckM F ℓ (PLift (TypeEqSpec F ℓ G ft₁ ft₂ k)) := do
