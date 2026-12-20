@@ -295,7 +295,7 @@ theorem FInductive.Denotes.paramType (p : Fin ι.nparams) :
     FExpr.Denotes E 0 (fI.paramType us ps (p.cast hI.paramsSize.symm))
       (I.paramType (⟦ls' ·⟧) ps' p) :=
   have h := hI.params.entry (p := p.val) (Nat.zero_le _) (by have := hI.params.size; omega)
-  (h.instL hus hus').instFVars (hps.extract p.val (by omega))
+  (h.instL hus hus').instFVars (hps.extract p.val)
 
 include hus' hps in
 theorem FInductive.Denotes.indexType (s : Fin ι.nsorts) {is : Array FExpr}
@@ -305,7 +305,7 @@ theorem FInductive.Denotes.indexType (s : Fin ι.nsorts) {is : Array FExpr}
       (fI.indexType us ps (s.cast hI.indicesSize.symm) is (i.cast (hI.indicesRow s).symm))
       (I.indexType (⟦ls' ·⟧) s ps' is' i) := by
   have h := (hI.indices s).proj i
-  exact (h.instL hus hus').instFVars (hps.append (his.extract i.val (by omega)))
+  exact (h.instL hus hus').instFVars (hps.append (his.extract i.val))
 
 section Ctor
 
@@ -317,7 +317,7 @@ include hus' hps hfds in
 theorem FCtor.Denotes.ordinaryFieldExpr (f : Fin (ι.ctors s c).nfields) :
     FExpr.Denotes E 0 (fctor.ordinaryFieldExpr us ps fds (f.cast hc.ordinarySize.symm))
       (ctor.ordinaryFieldExpr (⟦ls' ·⟧) ps' fds' f) :=
-  ((hc.ordinary f).type.instL hus hus').instFVars (hps.append (hfds.extract f.val (by omega)))
+  ((hc.ordinary f).type.instL hus hus').instFVars (hps.append (hfds.extract f.val))
 
 include hc hus' hps hfds in
 theorem FCtor.Denotes.instTargetIndices :

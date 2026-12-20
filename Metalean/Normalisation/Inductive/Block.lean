@@ -33,7 +33,7 @@ judgement ValidBlock (E : Env ζ) (ℓ : Nat) : {ι : IndSig} → Inductive ζ �
   ∀ {s c} (ls : Fin ι.nlevels → Level ℓ) (f : Fin (ι.ctors s c).nfields),
     let C := I.ctors s c
     let F := C.ordinary f
-    E[(I.params ++ C.ordinaryTeleAux f.val f.isLt.le){ls}] ⊨ F.type{ls} : .sort F.level{ls}
+    E[(I.params ++ C.ordinaryTeleAux f.val){ls}] ⊨ F.type{ls} : .sort F.level{ls}
   ──────────────────── intro {ι} {I : Inductive ζ ι}
   ValidBlock E ℓ I
 
@@ -147,7 +147,7 @@ theorem ValidBlock.ofMap {I : Inductive ζ₀ ι}
         ValidField.ofMap j hE (hw s c) ls ((h.ctors s c).recursive f))
     (fun {s c} ls f => by
       have hc := h.ctors s c
-      have hΓ := ((hc.ordinaryTeleAux f.val f.isLt.le).appendCtxWF hp).instLevel ls
+      have hΓ := ((hc.ordinaryTeleAux f.val).appendCtxWF hp).instLevel ls
       simpa [Inductive.map, Ctor.map, Field.map] using j.valid hΓ ((hc.ordinary f).typeExact.instLevel ls))
 
 end Metalean.Normalisation

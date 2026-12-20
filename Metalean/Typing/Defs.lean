@@ -512,7 +512,7 @@ judgement RecFieldWF :
 
 structure CtorWF {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (ctor : Ctor ζ ι s c) : Prop where
   ordinary : ∀ f,
-    FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val (by omega)) (ctor.ordinary f)
+    FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val) (ctor.ordinary f)
   recursive : ∀ f,
     RecFieldWF E I (I.params ++ ctor.ordinaryTele) (Subst.wkN _) (ctor.recursive f)
   levelOK : ∀ f, I.LevelOK ((ctor.recursive f).level E I Level.param)

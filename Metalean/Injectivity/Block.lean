@@ -42,7 +42,7 @@ judgement Block (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) : {ι : IndSig} → Inductive
   ∀ {s c} (ls : Fin ι.nlevels → Level ℓ) (f : Fin (ι.ctors s c).nfields),
     let C := I.ctors s c
     let F := C.ordinary f
-    let Θ := (I.params ++ C.ordinaryTeleAux f.val f.isLt.le){ls}
+    let Θ := (I.params ++ C.ordinaryTeleAux f.val){ls}
     Context E Δ Θ ∧ Judgment E Δ Θ F.type{ls} F.type{ls} (.sort F.level{ls})
   ──────────────────── intro {ι} {I : Inductive ζ ι}
   Block E Δ I
@@ -144,7 +144,7 @@ theorem Block.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
         FieldJudgment.ofMap j blocks ls ((h.ctors s c).recursive f))
     (fun {s c} ls f => by
       have hc := h.ctors s c
-      have hw := ((hc.ordinaryTeleAux f.val f.isLt.le).appendCtxWF hp).instLevel ls
+      have hw := ((hc.ordinaryTeleAux f.val).appendCtxWF hp).instLevel ls
       simpa [Inductive.map, Ctor.map, Field.map] using
         And.intro (j.context hw) (j ((hc.ordinary f).typeExact.instLevel ls)))
 

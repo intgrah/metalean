@@ -713,18 +713,18 @@ partial def inferOnlyLamTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
       have hn := hS.size
       subst hn
       have .lam htd hbd := hden
-      have hd := htd.openBVars (base := G.size - k) (by omega)
+      have hd := htd.openBVars (base := G.size - k)
       have ⟨_, ⟨_, hts⟩, hb', _⟩ := he.lam_inv
       have ⟨_, htb', hbty⟩ := hr (hS.snoc hd hts) hbd hb'
       have ⟨_, htb''⟩ := hbty.regular
       simp only [Array.size_push] at htb'
-      exact ⟨_, .forallE hd (htb'.abstractAt (by omega)), .lamDF hts htb'' htb'' hbty hbty⟩⟩
+      exact ⟨_, .forallE hd htb'.abstractAt, .lamDF hts htb'' htb'' hbty hbty⟩⟩
   | fe => do
     let ⟨ty, h⟩ ← inferOnly G (fe.openBVars (G.size - k) k)
     pure ⟨([], ty), fun {_ _ _ _ _ _} hS hden he => by
       have hn := hS.size
       subst hn
-      exact h hS (hden.openBVars (by omega)) he⟩
+      exact h hS hden.openBVars he⟩
 
 partial def inferOnlyLetTele (G : FCtx) (rev : List FExpr) :
     (fe : FExpr) →
@@ -746,7 +746,7 @@ partial def inferOnlyPiTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
       have hn := hS.size
       subst hn
       have .forallE htd hbd := hden
-      have hd := htd.openBVars (base := G.size - k) (by omega)
+      have hd := htd.openBVars (base := G.size - k)
       have ⟨⟨_, ht₀⟩, ⟨_, hb₀⟩⟩ := he.forallE_inv
       have ⟨_, .sort hl₁', hts⟩ := htt hS hd ht₀
       have ⟨_, .sort hl₂', hbs⟩ := hr (hS.snoc hd hts) hbd hb₀
@@ -756,7 +756,7 @@ partial def inferOnlyPiTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
     pure ⟨l, fun {_ _ _ _ _ _} hS hden he => by
       have hn := hS.size
       subst hn
-      exact h hS (hden.openBVars (by omega)) he⟩
+      exact h hS hden.openBVars he⟩
 
 partial def isTypeEqOpen (G : FCtx) (k : Nat) (hk : k ≤ G.size) (ft₁ ft₂ : FExpr) :
     CheckM F ℓ (PLift (TypeEqSpec F ℓ G ft₁ ft₂ k)) := do
@@ -769,7 +769,7 @@ partial def isTypeEqOpen (G : FCtx) (k : Nat) (hk : k ≤ G.size) (ft₁ ft₂ :
   pure ⟨fun {_ _ _ _ _ _} hS hd₁ hd₂ ht₁ ht₂ => by
     have hn := hS.size
     subst hn
-    exact h hS (hd₁.openBVars (by omega)) (hd₂.openBVars (by omega)) ht₁ ht₂⟩
+    exact h hS hd₁.openBVars hd₂.openBVars ht₁ ht₂⟩
 
 partial def isDefEqPiTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
     (fe₁ fe₂ : FExpr) → CheckM F ℓ (PLift (TypeEqSpec F ℓ G fe₁ fe₂ k))
@@ -797,14 +797,14 @@ partial def isDefEqLamTele (G : FCtx) (k : Nat) (hk : k ≤ G.size) :
       have hd := hdom hS hdt₁ hdt₂ ht₁ ht₂
       have ⟨_, ht₁'⟩ := ht₁
       have hb₂'' := Defeq.snocConvTy hd.symm hb₂'
-      have hb := hbody (hS.snoc (hdt₁.openBVars (by omega)) ht₁') hb₁ hb₂ hb₁' hb₂''
+      have hb := hbody (hS.snoc hdt₁.openBVars ht₁') hb₁ hb₂ hb₁' hb₂''
       exact hchain₁.symm.conv (hd.lam_congr hb)⟩
   | fe₁, fe₂ => do
     let ⟨h⟩ ← isDefEq G (fe₁.openBVars (G.size - k) k) (fe₂.openBVars (G.size - k) k)
     pure ⟨fun {_ _ _ _ _ _ _ _} hS hd₁ hd₂ he₁ he₂ => by
       have hn := hS.size
       subst hn
-      exact h hS (hd₁.openBVars (by omega)) (hd₂.openBVars (by omega)) he₁ he₂⟩
+      exact h hS hd₁.openBVars hd₂.openBVars he₁ he₂⟩
 
 partial def ensureSort (G : FCtx) (ft : FExpr) :
     CheckM F ℓ {l : FLevel // SortSpec F ℓ G ft l} := do
@@ -872,7 +872,7 @@ partial def checkIndArgs (G : FCtx) {ι : IndSig} (I : FBlock ι) (fa : FIndArgs
     have hw := (hB.inputTele i hps).appendCtxWF hS.ctxWF
     have ⟨_, hu, hu'⟩ := hI.inputLevels i
     have ht := ha.down i ⟨hS.env, hS.wf, hd.inputCtx i hS hI, hw⟩
-      ((hd.inputs i).openBVars rfl) (.sort (hu.inst hd.levelsSize hl)) ⟨_, .sortDF⟩
+      (hd.inputs i).openBVars (.sort (hu.inst hd.levelsSize hl)) ⟨_, .sortDF⟩
     rw [Level.mk_inst, he, hu'] at ht
     exact ht⟩
 
@@ -917,7 +917,7 @@ partial def checkPredicates (G : FCtx) {ι : IndSig} (I : FBlock ι) (fr : FElim
     have hΞ := (Sem.mk hS.env hS.wf hΔ hw).snoc ((hr.args.inputs i).openBVars rfl) (ha i)
     have hd := (hr.predicates i).openBVars rfl
     have ht := hP hΞ hd (.sort (hvs i)) ⟨_, .sortDF⟩
-    exact ⟨he ▸ ht, hh hΞ ((hr.sections i).openBVars rfl) hd ⟨_, ht⟩⟩⟩
+    exact ⟨he ▸ ht, hh hΞ (hr.sections i).openBVars hd ⟨_, ht⟩⟩⟩
 
 partial def checkEliminator (G : FCtx) {ι : IndSig} (I : FBlock ι) (r : FEliminator) :
     CheckM F ℓ (PLift (FEliminator.Checked F ℓ G I r)) := do
@@ -1546,7 +1546,7 @@ partial def isDefEqIndArgs (G : FCtx) {ι : IndSig} (I : FBlock ι) (fa₁ fa₂
     · exact fun p _ _ ht₁ ht₂ => ep (p.cast hd₁.params.size.symm) hS
         (hd₁.params.denotes p) (hd₂.params.denotes p) ht₁ ht₂
     · exact fun i hw _ _ ht₁ ht₂ => ha.down i ⟨hS.env, hS.wf, hd₁.inputCtx i hS hI, hw⟩
-        ((hd₁.inputs i).openBVars rfl) ((hd₂.inputs i).openBVars rfl) ht₁ ht₂⟩
+        (hd₁.inputs i).openBVars (hd₂.inputs i).openBVars ht₁ ht₂⟩
 
 partial def isDefEqOverInputs (G : FCtx) {ι : IndSig} (I : FBlock ι) (a : FIndArgs)
     (xs₁ xs₂ : Array (Nat × FExpr)) :
@@ -1694,11 +1694,11 @@ partial def isDefEqCore (G : FCtx) :
       · intro i hw _ _ hx hy
         have ⟨_, _, _, h⟩ := eP i
         exact h ⟨hS.env, hS.wf, hΞ i, hw⟩
-          ((hr₁.predicates i).openBVars rfl) ((hr₂.predicates i).openBVars rfl) hx hy
+          (hr₁.predicates i).openBVars (hr₂.predicates i).openBVars hx hy
       · intro i hw _ _ hx hy
         have ⟨_, _, _, h⟩ := eh i
         exact h ⟨hS.env, hS.wf, hΞ i, hw⟩
-          ((hr₁.sections i).openBVars rfl) ((hr₂.sections i).openBVars rfl) hx hy
+          (hr₁.sections i).openBVars (hr₂.sections i).openBVars hx hy
       · exact fun i _ _ hx hy => em i hS (hr₁.motives i) (hr₂.motives (i.cast hm.symm)) hx hy
       · exact fun i _ _ hx hy => ec i hS (hr₁.minors i) (hr₂.minors (i.cast hc.symm)) hx hy
       · exact fun i _ _ hx hy => ei (i.cast hi₁.size.symm) hS (hi₁.denotes i) (hi₂.denotes i) hx hy

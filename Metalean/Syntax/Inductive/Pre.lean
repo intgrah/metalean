@@ -68,7 +68,7 @@ structure PreInductive (ζ : Sigs) (ι : IndSig) where
     PreCtorDecl ζ ι s c
 
 abbrev PreCtorDecl.ordinaryTeleAux (pre : PreCtorDecl ζ ι s c) (count : Nat)
-    (hcount : count ≤ (ι.ctors s c).nfields) :
+    (hcount : count ≤ (ι.ctors s c).nfields := by omega) :
     Ctx ζ ι.nlevels ι.nparams (ι.nparams + count) :=
   Ctx.ofEntries fun f => pre.ordinary (f.castLE hcount)
 

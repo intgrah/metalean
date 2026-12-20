@@ -164,7 +164,7 @@ theorem piTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} {fbody : FEx
     have hb := hΔ.size
     simp! [FExpr.piTele]
     rw [FExpr.teleAux_push _ a ts ft ts.size le_rfl]
-    exact ih (.forallE ht (hbody.abstractAt (by omega)))
+    exact ih (.forallE ht hbody.abstractAt)
 
 theorem lamTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} {fbody : FExpr}
     {body : Expr ζ ℓ b} :
@@ -178,7 +178,7 @@ theorem lamTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} {fbody : FE
     have hb := hΔ.size
     simp! [FExpr.lamTele]
     rw [FExpr.teleAux_push _ a ts ft ts.size le_rfl]
-    exact ih (.lam ht (hbody.abstractAt (by omega)))
+    exact ih (.lam ht hbody.abstractAt)
 
 theorem ofTypes {n k k' : Nat} (hk : k' = k) {tys : Fin k' → FExpr}
     {types : Fin k → Expr ζ ℓ n} :

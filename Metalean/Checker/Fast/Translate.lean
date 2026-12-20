@@ -284,9 +284,9 @@ partial def translateCore {n k : Nat} (G : Std.HashMap Nat FExpr) (ρ : Scope n)
       if let some v := G.get? (k - 1 - i) then
         let ⟨h⟩ ← liftWF F lps (FExpr.wfM F lps.length (n + k) 0 v)
         return applyArgs F ⟨v, h⟩ args
-      return applyArgs F ⟨.fvar (n + k - 1 - i), WFSpec.fvar (by omega)⟩ args
+      return applyArgs F ⟨.fvar (n + k - 1 - i), WFSpec.fvar⟩ args
     else match ρ (i - k) with
-      | some v => pure (applyArgs F ⟨.fvar v.val, WFSpec.fvar (by have := v.isLt; omega)⟩ args)
+      | some v => pure (applyArgs F ⟨.fvar v.val, WFSpec.fvar⟩ args)
       | none => failure
   | .sort l => do
     let ⟨l, hl⟩ ← translateLevel lps l
@@ -406,13 +406,13 @@ def preRecField {α : IndArity} {n : Nat} (G : FCtx) (ρ : Scope n) :
 
 def buildBinders {n : Nat} (binders : Array Frontend.Binder)
     (scope : (j : Nat) → Nat → Scope (n + j)) :
-    (count : Nat) → count ≤ binders.size →
+    (count : Nat) → (h : count ≤ binders.size := by omega) →
     OptionT BaseIO {ts : FCtx // ts.size = count ∧
       ∀ j (hj : j < ts.size), WFSpec F lps.length (n + j) 0 ts[j]}
   | 0 => fun _ => pure ⟨#[], rfl, fun j hj => absurd hj (by simp)⟩
   | count + 1 => fun h => do
-    let ⟨Δ, hsize, hΔ⟩ ← buildBinders binders scope count (by omega)
-    let b := binders[count]'(by omega)
+    let ⟨Δ, hsize, hΔ⟩ ← buildBinders binders scope count
+    let b := binders[count]
     let ⟨t, ht⟩ ← translate F table defs lps (scope count b.leanPos) b.type
     pure ⟨Δ.push t, by simp [hsize], teleWF_push F hΔ (hsize ▸ ht)⟩
 
@@ -423,8 +423,7 @@ def preCtorOf {nsorts : Nat} (D : Frontend.Declaration nsorts) (params : FCtx)
   let shape := (D.sorts s).shapes[c.val]'c.isLt
   let scope := Frontend.fieldScope D.order shape.decl.order D.sig.nparams
   let ⟨fields, hsize, hfields⟩ ← buildBinders F table defs D.levelParams
-    shape.ords (fun k j => scope j (D.sig.nparams + k))
-    shape.ords.size le_rfl
+    shape.ords (fun k j => scope j (D.sig.nparams + k)) shape.ords.size
   let G := params ++ fields
   let recs ← Fin.mapM fun j : Fin (D.sig.ctors s c).nrecFields =>
     let b := shape.recs[j.val]'j.isLt
@@ -462,7 +461,7 @@ def analyzeBlock (types : List Export.InductiveType) (ctors : List Export.Constr
   let rawLevels ← Fin.mapM fun s : Fin types.length => checkLevel D.sig.nlevels (levels s).val
   if ∃ s, ¬(rawLevels s).val ≈ (rawLevels ⟨0, hpos⟩).val then failure
   let ⟨params, hparamsSize, hparamsWF⟩ ← buildBinders F table defs D.levelParams
-    D.ordinary (fun k j => Frontend.paramScope D.order j (0 + k)) D.ordinary.size le_rfl
+    D.ordinary (fun k j => Frontend.paramScope D.order j (0 + k)) D.ordinary.size
   let inputs ← Fin.mapM fun i : Fin D.inputs.size =>
     buildFrom F table defs D.levelParams
       (Frontend.paramScope D.order D.inputs[i].leanPos D.sig.nparams) D.inputs[i].bindersRev

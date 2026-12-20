@@ -158,13 +158,13 @@ def map (pre : Sigs.Prefix ζ₁ ζ₂) (ctor : Ctor ζ₁ ι s c) : Ctor ζ₂ 
   simp [map]
 
 abbrev ordinaryTeleAux (ctor : Ctor ζ ι s c) (count : Nat)
-    (hcount : count ≤ (ι.ctors s c).nfields) :
+    (hcount : count ≤ (ι.ctors s c).nfields := by omega) :
     Ctx ζ ι.nlevels ι.nparams (ι.nparams + count) :=
   Ctx.ofEntries fun f => (ctor.ordinary (f.castLE hcount)).type
 
 abbrev ordinaryTele (ctor : Ctor ζ ι s c) :
     Ctx ζ ι.nlevels ι.nparams (ι.nparams + (ι.ctors s c).nfields) :=
-  ctor.ordinaryTeleAux (ι.ctors s c).nfields le_rfl
+  ctor.ordinaryTeleAux (ι.ctors s c).nfields
 
 @[simp] theorem ordinaryTeleAux_map (pre : Sigs.Prefix ζ₁ ζ₂)
     (ctor : Ctor ζ₁ ι s c) (count : Nat)

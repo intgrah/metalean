@@ -156,7 +156,7 @@ theorem TeleWF.of {ℓ a : Nat} {ts : FCtx} :
 theorem WFSpec.bvar {ℓ n k j : Nat} (hj : j < k) (hn : j < n) : WFSpec F ℓ n k (.bvar j) :=
   fun {_ _} _ => ⟨_, .bvar (i := n - j - 1) (by omega) hj⟩
 
-theorem WFSpec.fvar {ℓ n k i : Nat} (hi : i + k < n) : WFSpec F ℓ n k (.fvar i) :=
+theorem WFSpec.fvar {ℓ n k i : Nat} (hi : i + k < n := by omega) : WFSpec F ℓ n k (.fvar i) :=
   fun {_ _} _ => ⟨_, .fvar hi⟩
 
 namespace WFSpec
@@ -171,7 +171,7 @@ theorem app (hf : WFSpec F ℓ n k f) (ha : WFSpec F ℓ n k a) : WFSpec F ℓ n
 
 theorem abstractAt (hb : WFSpec F ℓ (n + 1) 0 b) :
     WFSpec F ℓ (n + 1) 1 (b.abstractAt n 0) :=
-  fun {_ _} hE => ⟨_, (hb hE).choose_spec.abstractAt rfl⟩
+  fun {_ _} hE => ⟨_, (hb hE).choose_spec.abstractAt⟩
 
 theorem lam (ht : WFSpec F ℓ n k t) (hb : WFSpec F ℓ (n + 1) (k + 1) b) :
     WFSpec F ℓ n k (.lam t b) :=

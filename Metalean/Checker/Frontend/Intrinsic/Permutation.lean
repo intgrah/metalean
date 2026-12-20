@@ -85,16 +85,16 @@ def permuteMap? (a j : Nat) (π : Equiv.Perm (Fin k)) (o : Fin k) :
     let j' := π.symm (v.castLE o.isLt.le)
     if h : j'.val < j then some ((j'.castLT h).natAdd a) else none
 
-def permuteAux? (π : Equiv.Perm (Fin k))
-    (Δ : Ctx ζ ℓ a (a + k)) : (j : Nat) → j ≤ k → Option (Ctx ζ ℓ a (a + j))
+def permuteAux? (π : Equiv.Perm (Fin k)) (Δ : Ctx ζ ℓ a (a + k)) :
+    (j : Nat) → (hj : j ≤ k := by omega) → Option (Ctx ζ ℓ a (a + j))
   | 0 => fun _ => some .nil
   | j + 1 => fun hj => do
-    let Γ ← permuteAux? π Δ j (by omega)
-    let o := π ⟨j, by omega⟩
+    let Γ ← permuteAux? π Δ j
+    let o := π ⟨j, hj⟩
     let t' ← rename? (permuteMap? a j π o) (Δ.proj o)
     some (Γ.snoc t')
 
 def permute? (π : Equiv.Perm (Fin k)) (Δ : Ctx ζ ℓ a (a + k)) : Option (Ctx ζ ℓ a (a + k)) :=
-  permuteAux? π Δ k le_rfl
+  permuteAux? π Δ k
 
 end Metalean.Checker.Frontend.Intrinsic

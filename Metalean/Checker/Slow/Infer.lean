@@ -1098,7 +1098,7 @@ def checkRecField (hE : EnvWF E) (I : Inductive ζ ι) {n : Nat}
 
 def checkCtorDecl (hE : EnvWF E) (I : Inductive ζ ι)
     (hΓp : E[I.params] ⊢ ok) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (hord : ∀ f, FieldWF E I (I.params ++ (I.ctors s c).ordinaryTeleAux f.val (by omega))
+    (hord : ∀ f, FieldWF E I (I.params ++ (I.ctors s c).ordinaryTeleAux f.val)
       ((I.ctors s c).ordinary f)) :
     Decidable (CtorWF E I (I.ctors s c)) :=
   have hΓo : E[I.params ++ (I.ctors s c).ordinaryTele] ⊢ ok :=
@@ -1155,7 +1155,7 @@ def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
           have h₁ := (hord s c f).2
           have h₂ := ((hwf.block.ctors s c).ordinary f).typeExact
           have hΔ : TeleWF E levelOK pre.params
-              ((pre.ctors s c).ordinaryTeleAux f.val (by omega)) :=
+              ((pre.ctors s c).ordinaryTeleAux f.val) :=
             .ofEntries fun j => ⟨_, hord s c (j.castLE f.isLt.le)⟩
           exact DecidableExists.isTrue.inj
             ((checkIsType_eq hE (hΔ.appendCtxWF hΓp) h₁).symm.trans (checkIsType_eq hE _ h₂))

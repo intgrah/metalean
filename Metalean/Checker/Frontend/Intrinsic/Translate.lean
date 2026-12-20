@@ -231,11 +231,11 @@ def preRecField {α : IndArity} {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Sco
 
 def buildBinders {m : Nat} (Γ : Ctx ζ lps.length 0 m) (binders : Array Binder)
     (scope : (j : Nat) → Nat → Scope (m + j)) :
-    (count : Nat) → count ≤ binders.size → Option (Ctx ζ lps.length m (m + count))
+    (count : Nat) → (h : count ≤ binders.size := by omega) → Option (Ctx ζ lps.length m (m + count))
   | 0 => fun _ => pure .nil
   | count + 1 => fun h => do
-    let Δ ← buildBinders Γ binders scope count (by omega)
-    let b := binders[count]'(by omega)
+    let Δ ← buildBinders Γ binders scope count
+    let b := binders[count]
     let t ← translate E table defs lps project (Γ ++ Δ) (scope count b.leanPos) b.type
     pure (Δ.snoc t)
 
@@ -244,7 +244,7 @@ def preCtorOf (D : Declaration nsorts) (params : Ctx ζ D.levelParams.length 0 D
   let shape := (D.sorts s).shapes[c.val]'c.isLt
   let scope := fieldScope D.order shape.decl.order D.sig.nparams
   let fields ← buildBinders E table defs D.levelParams project params shape.ords
-    (fun k j => scope j (D.sig.nparams + k)) shape.ords.size le_rfl
+    (fun k j => scope j (D.sig.nparams + k)) shape.ords.size
   let ordinary := fun f => fields.proj f
   let Γ := params ++ fields
   let recursive ← Fin.mapM fun j : Fin (D.sig.ctors s c).nrecFields =>
@@ -264,7 +264,7 @@ def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (types
   let level := levels ⟨0, hpos⟩
   if ∃ s, levels s ≠ level then none
   let Δ ← buildBinders E table defs D.levelParams project .nil D.ordinary
-    (fun k j => paramScope D.order j (0 + k)) D.ordinary.size le_rfl
+    (fun k j => paramScope D.order j (0 + k)) D.ordinary.size
   let params : Ctx ζ D.levelParams.length 0 D.ordinary.size := Nat.zero_add D.ordinary.size ▸ Δ
   let inputs ← Fin.mapM fun i : Fin D.inputs.size =>
     buildFrom E table defs D.levelParams project params (paramScope D.order D.inputs[i].leanPos _)

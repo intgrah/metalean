@@ -35,14 +35,15 @@ theorem CtorWF.fieldType (hctor : CtorWF E I ctor) (f : Fin (ι.ctors s c).nfiel
 
 theorem Ctor.wfOrdinaryTeleAux (count : Nat) (hcount : count ≤ (ι.ctors s c).nfields)
     (h : ∀ f : Fin count,
-      FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val (by omega))
+      FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val)
         (ctor.ordinary (f.castLE hcount))) :
     TeleWF E I.LevelOK I.params (ctor.ordinaryTeleAux count hcount) := by
   apply TeleWF.ofEntries
   intro i
   exact ⟨_, (h i).levelOK, (h i).typeExact⟩
 
-theorem CtorWF.ordinaryTeleAux (h : CtorWF E I ctor) (count : Nat) (hcount : count ≤ (ι.ctors s c).nfields) :
+theorem CtorWF.ordinaryTeleAux (h : CtorWF E I ctor) (count : Nat)
+    (hcount : count ≤ (ι.ctors s c).nfields := by omega) :
     TeleWF E I.LevelOK I.params (ctor.ordinaryTeleAux count hcount) :=
   Ctor.wfOrdinaryTeleAux count hcount fun f => h.ordinary (f.castLE hcount)
 
@@ -114,7 +115,7 @@ theorem CtorWF.fieldType_congr (h : CtorWF E I ctor)
       ctor.fieldType ls ps₁ (g.castLE f.isLt.le) fun i => xs₁ (i.castLE g.isLt.le)) :
     E[Γ] ⊢ ctor.fieldType ls ps₁ f xs₁ ≡ ctor.fieldType ls ps₂ f xs₂ :
       .sort (ctor.ordinary f).level{ls} := by
-  have ht := (h.ordinaryTeleAux f.val f.isLt.le).appendCtxWF hBparams.ctxWF
+  have ht := (h.ordinaryTeleAux f.val).appendCtxWF hBparams.ctxWF
   exact ((h.ordinary f).typeExact.instLevel ls).substitution_congr (ht.instLevel ls)
     (Ctor.forall_ordinarySubst f.isLt.le hps hfields)
 

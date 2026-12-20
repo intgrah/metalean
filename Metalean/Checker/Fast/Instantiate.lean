@@ -426,7 +426,7 @@ theorem FExpr.Denotes.wkNOpen (k : Nat) :
 end
 
 theorem FExpr.Denotes.bindUnused {m d : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
-    (hr : fe.fvarRange ≤ m - (d + 1)) :
+    (hr : fe.fvarRange ≤ m - (d + 1) := by omega) :
     FExpr.Denotes E d fe e →
     FExpr.Denotes E (d + 1) fe e := by
   intro h
@@ -508,7 +508,7 @@ theorem FExpr.Denotes.inst {n : Nat} {fb fa : FExpr} {b : Expr ζ ℓ (n + 1)} {
       bound v hv := absurd v.isLt (by omega) }
 
 theorem FExpr.Denotes.instFVarAt {m p d : Nat} {fb : FExpr} {b : Expr ζ ℓ m}
-    (hm : p + d + 1 = m) :
+    (hm : p + d + 1 = m := by omega) :
     FExpr.Denotes E (d + 1) fb b →
     FExpr.Denotes E d (FExpr.instAt (.fvar p) d fb) b := by
   intro hb
@@ -523,16 +523,16 @@ theorem FExpr.Denotes.instFVarAt {m p d : Nat} {fb : FExpr} {b : Expr ζ ℓ m}
       bound v _ := ⟨v, rfl, rfl⟩ }
 
 theorem FExpr.Denotes.openBVars {m k base : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
-    (hm : base + k = m) :
+    (hm : base + k = m := by omega) :
     FExpr.Denotes E k fe e →
     FExpr.Denotes E 0 (FExpr.openBVars base fe k) e := by
   intro h
   induction k generalizing base fe with
   | zero => exact h
-  | succ k ih => exact ih (by omega) (h.instFVarAt (by omega))
+  | succ k ih => exact ih (by omega) h.instFVarAt
 
 private theorem FExpr.Denotes.closeAt {m d k base : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
-    (hm : base + k + d = m) :
+    (hm : base + k + d = m := by omega) :
     FExpr.Denotes E d fe e →
     FExpr.Denotes E (d + k) (FExpr.replace (FExpr.closeStep base k) d fe) e := by
   intro h
@@ -560,7 +560,7 @@ private theorem FExpr.Denotes.closeAt {m d k base : Nat} {fe : FExpr} {e : Expr 
     (by simpa [Nat.succ_iterate, ← Level.param.eq_def] using @hpre)
 
 @[denotation_rule] theorem FExpr.Denotes.abstractAt {m d x : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
-    (hx : x + d + 1 = m) :
+    (hx : x + d + 1 = m := by omega) :
     FExpr.Denotes E d fe e →
     FExpr.Denotes E (d + 1) (FExpr.abstractAt x d fe) e := by
   intro h
@@ -568,7 +568,7 @@ private theorem FExpr.Denotes.closeAt {m d k base : Nat} {fe : FExpr} {e : Expr 
     funext d fe
     simp [FExpr.abstractAtStep, FExpr.closeStep, le_antisymm_iff, and_comm]
   rw [FExpr.abstractAt, he]
-  exact h.closeAt (by omega)
+  exact h.closeAt
 
 theorem FExpr.Denotes.closeFVars {m k base : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
     (hm : base + k = m) :
@@ -657,7 +657,7 @@ theorem fvars (n k : Nat) :
   size := by simp
   denotes v := by simpa using .fvar (k := 0) (v.natAdd n).isLt
 
-theorem params {nparams n : Nat} (h : nparams ≤ n) :
+theorem params {nparams n : Nat} (h : nparams ≤ n := by omega) :
     ArgsDenote (ℓ := ℓ) E (FExpr.fvars 0 nparams)
       (fun p : Fin nparams => .var (p.castLE h)) where
   size := by simp
@@ -688,7 +688,7 @@ theorem lift :
     ArgsDenote E (args.push (.fvar n)) σ.lift :=
   fun h => h.wk.push (.fvar (by simp))
 
-theorem extract (h : ArgsDenote E args σ) (j : Nat) (hj : j ≤ m) :
+theorem extract (h : ArgsDenote E args σ) (j : Nat) (hj : j ≤ m := by omega) :
     ArgsDenote E (args.extract 0 j) fun v : Fin j => σ (v.castLE hj) where
   size := by simp [h.size]; omega
   denotes v := by simpa using h.denotes (v.castLE hj)
@@ -842,7 +842,7 @@ theorem FExpr.Denotes.strengthen {n : Nat} {fe : FExpr} {e : Expr ζ ℓ (n + 1)
     FExpr.Denotes E 0 fe e →
     ∃ e₀ : Expr ζ ℓ n, FExpr.Denotes E 0 fe e₀ := by
   intro h
-  have h₁ := (h.bindUnused (by omega)).inst
+  have h₁ := h.bindUnused.inst
     (.sort FLevel.Denotes.zero : FExpr.Denotes E 0 (.sort .zero) (.sort ⟦.zero⟧ : Expr ζ ℓ n))
   rw [FExpr.instAt_of_closed _ 0 ⟨by omega, by rw [hc]; decide⟩] at h₁
   exact ⟨_, h₁⟩
@@ -855,7 +855,7 @@ theorem FExpr.Denotes.unbind {m k : Nat} {fe : FExpr} {e : Expr ζ ℓ m}
   induction k with
   | zero => exact h
   | succ k ih =>
-    have h₁ := h.instFVarAt (p := m - k - 1) (by omega)
+    have h₁ := h.instFVarAt (p := m - k - 1)
     rw [FExpr.instAt_of_closed _ k ⟨by omega, by rw [hc]; decide⟩] at h₁
     exact ih (by omega) h₁
 

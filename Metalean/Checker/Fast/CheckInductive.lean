@@ -77,7 +77,7 @@ def OrdFieldsSpec (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (
   FInductive.Denotes E fI I →
   FCtor.Denotes E fctor ctor₀ →
   ∀ f : Fin (ι.ctors s c).nfields,
-  Metalean.FieldWF E I (I.params ++ ctor₀.ordinaryTeleAux f.val f.isLt.le) (ctor₀.ordinary f)
+  Metalean.FieldWF E I (I.params ++ ctor₀.ordinaryTeleAux f.val) (ctor₀.ordinary f)
 
 def checkOrdFields (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fctor : FCtor) (hord : fctor.ordinary.size = (ι.ctors s c).nfields) :
@@ -171,7 +171,7 @@ partial def checkRecField (ι : IndSig) (fI : FBlock ι) (G : FCtx) :
           (fun j => by
             have h := (hI.inputs k').proj j
             rw [Inductive.inputType, Expr.instL_param]
-            exact h.instFVars (hpd.append (hxd.extract j.val j.isLt.le)))
+            exact h.instFVars (hpd.append (hxd.extract j.val)))
           (fun j hys => by
             have h := (hH.inputs k').proj_isType j hσ
               (by simpa [Inductive.inputType] using hys)
@@ -261,10 +261,9 @@ def checkCtorDecl (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (�
       Ctor.wfOrdinaryTeleAux (ι.ctors s c).nfields le_rfl fun f => hfields (f.castLE le_rfl)
     have hS' := hS.append (hc.ordinaryTele (ι.ctors s c).nfields le_rfl) hwf
     have hrfWF := fun r => (hrec r).1 hS'
-      hI hH (ArgsDenote.params (Nat.le_add_right _ _)) (Inductive.paramVars_typed hH.params)
-      (hc.recursive r)
+      hI hH ArgsDenote.params (Inductive.paramVars_typed hH.params) (hc.recursive r)
     have hisT := htgt (ls' := fun i => RawLevel.param i) (by simp) hS' hI (hH.indices s)
-      (fun i => FLevel.denotes_params i) (ArgsDenote.params (Nat.le_add_right _ _))
+      (fun i => FLevel.denotes_params i) ArgsDenote.params
       (fun p => Inductive.paramVars_typed hH.params p) hc.targetIndices
     have hlevels r : I.LevelOK ((ctor.recursive r).level E I Level.param) := by
       have ⟨l, hl, hok⟩ := (hrec r).2

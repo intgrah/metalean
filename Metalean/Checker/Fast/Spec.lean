@@ -332,7 +332,7 @@ theorem InferSpec.base {G : FCtx} {k : Nat} {fe ty : FExpr} (hk : k ≤ G.size) 
   intro h ζ E n Γ e₀ hS hden
   have hn := hS.size
   subst hn
-  exact h hS (hden.openBVars (by omega))
+  exact h hS hden.openBVars
 
 theorem InferSpec.lam {G : FCtx} {k : Nat} {t b ty : FExpr} {l : FLevel}
     {ds : List FExpr} (hk : k ≤ G.size) :
@@ -345,12 +345,12 @@ theorem InferSpec.lam {G : FCtx} {k : Nat} {t b ty : FExpr} {l : FLevel}
   have hn := hS.size
   subst hn
   have .lam htd hbd := hden
-  have hd := htd.openBVars (base := G.size - k) (by omega)
+  have hd := htd.openBVars (base := G.size - k)
   have ⟨_, .sort _, hts⟩ := htt hS hd
   have ⟨_, htb', hbty⟩ := hr (hS.snoc hd hts) hbd
   have ⟨_, htb''⟩ := hbty.regular
   simp only [Array.size_push] at htb'
-  exact ⟨_, .forallE hd (htb'.abstractAt (by omega)), .lamDF hts htb'' htb'' hbty hbty⟩
+  exact ⟨_, .forallE hd htb'.abstractAt, .lamDF hts htb'' htb'' hbty hbty⟩
 
 theorem InferSpec.pi {G : FCtx} {k : Nat} {t b : FExpr} {l₁ l₂ : FLevel}
     (hk : k ≤ G.size) :
@@ -361,7 +361,7 @@ theorem InferSpec.pi {G : FCtx} {k : Nat} {t b : FExpr} {l₁ l₂ : FLevel}
   have hn := hS.size
   subst hn
   have .forallE htd hbd := hden
-  have hd := htd.openBVars (base := G.size - k) (by omega)
+  have hd := htd.openBVars (base := G.size - k)
   have ⟨_, .sort hl₁', hts⟩ := htt hS hd
   have ⟨_, .sort hl₂', hbs⟩ := hr (hS.snoc hd hts) hbd
   exact ⟨_, .sort (.imax hl₁' hl₂'), .forallEDF hts hbs hbs⟩
@@ -620,7 +620,7 @@ theorem TypeEqSpec.forallE {G : FCtx} {k : Nat} {ft₁ ft₂ b₁ b₂ : FExpr}
   have ⟨u, hcl⟩ := hinv₂.2
   have hcod₁ : IsType _ _ _ := ⟨u, hcl.snocConvTy hd.symm⟩
   exact hd.forallE_congr
-    (hcod (hS.snoc (hdt₁.openBVars (by omega)) ht₁) hb₁ hb₂ hinv₁.2 hcod₁)
+    (hcod (hS.snoc hdt₁.openBVars ht₁) hb₁ hb₂ hinv₁.2 hcod₁)
 
 theorem TypeEqSpec.toDefEq {G : FCtx} {ft₁ ft₂ b₁ b₂ : FExpr} :
     TypeEqSpec F ℓ G (.forallE ft₁ b₁) (.forallE ft₂ b₂) →

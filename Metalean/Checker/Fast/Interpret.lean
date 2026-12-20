@@ -359,8 +359,7 @@ theorem FLifting.Denotes.tele {k b : Nat} {fields : Fin k → Option FLifting}
   | succ k ih =>
     have ⟨tele, htele, hd⟩ := ih (fun i => hx i.castSucc)
     have ⟨fx, hf, hfx⟩ := hx (Fin.last k)
-    have hσ : ArgsDenote (ℓ := ℓ) E (FExpr.fvars 0 n) (Subst.wkN (2 * k)) :=
-      ArgsDenote.params (Nat.le_add_right _ _)
+    have hσ : ArgsDenote (ℓ := ℓ) E (FExpr.fvars 0 n) (Subst.wkN (2 * k)) := ArgsDenote.params
     have ht := hfx.type.wkN (2 * k)
     rw [Expr.wkN_eq_subst] at ht
     simp [FLifting.tele] at htele
@@ -379,7 +378,7 @@ theorem FLifting.Denotes.apps {k : Nat} {fields : Fin k → Option FLifting}
         ((as i).subst (Fin.append Subst.id fds)).value.inst (ys i))) := by
   intro hm hf hy ha
   have hσ : ArgsDenote E (FExpr.fvars 0 n ++ fs) (Fin.append Subst.id fds) :=
-    (ArgsDenote.params (le_rfl : n ≤ n)).append hf
+    ArgsDenote.append ArgsDenote.params hf
   induction k with
   | zero => exact ⟨fm.apps fs, by simp [FLifting.apps], by simpa using hm.apps hf.size hf.denotes⟩
   | succ k ih =>
