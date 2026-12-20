@@ -94,7 +94,7 @@ theorem ValidChoice.normal (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
       fun s c j => by
         have hΘ := hM.args.ordinaryCtx hΓ s c
         have h := ih s c j hΘ (w.liftN hE hΘ)
-        rw [Ctor.ordinaryFieldTele_subst, IndArgs.recField_subst, Eliminator.wkN_subst] at h
+        rw [Ctor.ordinaryFieldTeleAux_subst, IndArgs.recField_subst, Eliminator.wkN_subst] at h
         exact h⟩
   | skip => exact ⟨.skip, .skip, .skip⟩
   | pi ht _ ih =>

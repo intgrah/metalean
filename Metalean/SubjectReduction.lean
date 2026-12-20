@@ -27,7 +27,7 @@ theorem WHRed.beta_defeq {t e : Expr ζ ℓ n}
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .app (.lam t e') e : t₁ ⤳ e'.inst e := by
   intro hE hΓ hty
-  have ⟨_, _, hf, he, _⟩ := Defeq.app_inv hty
+  have ⟨_, _, hf, he, _⟩ := hty.app_inv
   have ⟨_, _, he', hπ⟩ := hf.lam_inv
   have het := (hπ.forallE_inj hE hΓ).1.conv he
   exact Defeq.retype hE hΓ (he'.beta_inst het) hty
@@ -109,7 +109,7 @@ private theorem Defeq.ctor_conv
   have hres := hc.ctor_result
   have ⟨hl, hp, ha, _⟩ := hres.symm.ind_inj hE hΓ
   have ⟨_, _, hf, hr⟩ := hc.ctor_typed hE hΓ
-  exact hres.symm.conv (Defeq.ctor_congr (a₁ := a₀) (a₂ := a) hE (.id hΓ) rfl hl hp ha hf hr)
+  exact hres.symm.conv (Defeq.ctor_congr (a₁ := a₀) (a₂ := a) hE (.id hΓ) ⟨rfl, hl, hp, ha⟩ hf hr)
 
 theorem WHRed.iota_defeq
     {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
@@ -126,7 +126,7 @@ theorem WHRed.iota_defeq
   have hctor := Defeq.ctor_conv (a := F.args) hE hΓ hmaj
   have ⟨_, _, _, hi⟩ := hctor.right.ctor_result.ind_inj hE hΓ
   have hres := Inductive.motiveResult_congr (F := F) (hm s) hi hctor
-  have hrec := Defeq.recr (F₁ := F) (F₂ := F) rfl rfl hp ha rfl hP hh rfl hr hm hc hq hi hctor
+  have hrec := Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hctor
   have ⟨_, _, hf, hx⟩ := hctor.right.ctor_typed hE hΓ
   have hrhs := F.iotaRhs_hasType hE hΓ hp ha hP hh hr hm hc hq hf hx
   have hlhs := Defeq.defeqDF hres hrec.right
@@ -162,7 +162,7 @@ theorem WHRed.proj_defeq
   subst η
   have he := Defeq.ctor_conv hE hΓ hm
   have ⟨_, _, hf, hx⟩ := he.right.ctor_typed hE hΓ
-  have hproj := h.projection_congr hE (.id hΓ) f rfl rfl hp ha he
+  have hproj := h.projection_congr hE (.id hΓ) f ⟨rfl, rfl, hp, ha⟩ he
   have hiota := h.projection_ctor hE (.id hΓ) f hp ha hf hx
   exact ht.symm.conv (hproj.trans (Defeq.retype hE hΓ hiota hproj.right))
 
@@ -175,7 +175,7 @@ theorem Defeq.proj_congr_defeq
     E[Γ] ⊢ .proj idx maj₁ ≡ .proj idx maj₂ : t₁ := by
   intro hE hΓ hty hmaj
   obtain ⟨_, _, _, _, h, f, rfl, hp, ha, hm, ht⟩ := hty.proj_typed hE hΓ
-  exact ht.symm.conv (h.projection_congr hE (.id hΓ) f rfl rfl hp ha (hmaj hm))
+  exact ht.symm.conv (h.projection_congr hE (.id hΓ) f ⟨rfl, rfl, hp, ha⟩ (hmaj hm))
 
 theorem Frame.plug_defeq (K : Frame ζ ℓ n) (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
     (∀ {t₁}, E[Γ] ⊢ e₁ : t₁ ⤳ e₂) →
@@ -186,15 +186,9 @@ theorem Frame.plug_defeq (K : Frame ζ ℓ n) (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok
     have ⟨_, _, hf, he, ht⟩ := hty.app_inv
     exact ht.symm.conv ((hred hf).app he)
   | proj => exact Defeq.proj_congr_defeq hE hΓ hty hred
-  | recr F s is =>
-    cases F with
-    | mk a vs preds sections u ms cs qs =>
-      cases a with
-      | mk η ls ps as =>
-        have .recr ht hη hl hp ha hv hP hh hu hr hm hc hq hi hj hres := hty.generation
-        have hj' := hj.trans (hred hj.right)
-        exact ht.symm.conv ((Defeq.recrDF hη hl hp ha hv hP hh hu hr hm hc hq hi hj hres).symm.trans
-          (.recr hη hl hp ha hv hP hh hu hr hm hc hq hi hj'))
+  | recr =>
+    have ⟨hp, ha, hP, hh, hr, hm, hc, hq, hi, hj⟩ := hty.recr_typed hE hΓ
+    exact hty.recr_result.symm.conv (.recr ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi (hred hj))
   | quotLift η l₁ l₂ α r β f h =>
     have .quotLift ht hα hr hβ hf hh ha := hty.generation
     exact ht.symm.conv
@@ -214,7 +208,7 @@ theorem WHRed.defeq :
     E[Γ] ⊢ e₁ : t ⤳ e₂ := by
   intro hE hred hΔ h
   induction hred generalizing Γ t with
-  | @frame _ _ K _ ih => exact K.plug_defeq hE hΔ (ih hΔ) h
+  | frame K _ ih => exact K.plug_defeq hE hΔ (ih hΔ) h
   | beta => exact WHRed.beta_defeq hE hΔ h
   | zeta => exact WHRed.zeta_defeq h
   | delta => exact WHRed.delta_defeq hE h

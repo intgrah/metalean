@@ -66,11 +66,11 @@ theorem Approximates.iotaRhs {us : Fin (ι.ctors s c).nrecFields → Level ℓ}
       exact hσ i
   have hh' j : E[Γ] ⊢ ih₁ j ≡ ih₂ j : ((F₁.field E s c j).subst σ).predicate.inst (xs j) := by
     have h := (hd j).1.value.substitution (fun i => (hsub j i).eq)
-    simpa [ih₁, ih₂, Eliminator.iotaIH, Lifting.subst, Expr.inst_subst_lift] using h
+    simpa [ih₁, ih₂, Eliminator.iotaIH] using h
   have ha' j : Approximates E Δ r Γ (ih₁ j) (ih₂ j) := by
     have hΓ' := (hΞ.appendCtxWF hΓ).snoc ⟨_, (hd j).1.type.left⟩
     have h := (hd j).2.subst hΓ' (hsub j)
-    simpa [ih₁, ih₂, Eliminator.iotaIH, Lifting.subst, Expr.inst_subst_lift] using h
+    simpa [ih₁, ih₂, Eliminator.iotaIH] using h
   have hs : E[Γ] ⊢ χ.caseSubst fs xs ih₁ ≡ χ.caseSubst fs xs ih₂ ⊣ Γ ++ (Ξ ++ Φ) := by
     intro i
     exact Eliminator.forall_caseSubst

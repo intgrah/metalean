@@ -63,10 +63,7 @@ theorem SemChoiceEq.subst {m : Nat} {Δ : Ctx ζ 0 0 m} {δ : Slots m} {σ : Sub
     ε[δ.snoc x]⟦L.value⟧ = fd.hyp ε ![] r hs δ (q₂.denote ε ![] δ) x ∧
     ε[δ.snoc x]⟦L.value⟧ ∈ ε[δ.snoc x]⟦L.predicate⟧ := by
   have he := h.hyp (X := X) (as := as) (r := r) (hs := hs) hδ
-  simp only [Eliminator.denote_subst, Eliminator.denoteSections_subst, hσ] at he
-  simp only [Eliminator.subst, IndArgs.denote_subst, IndArgs.denoteInputs_subst, hσ] at he
-  simp only [IndArgs.subst, Subst.comp, Expr.denote_subst, Expr.denote_substLift,
-    Expr.denote_substLiftN, Fin.append_left, Fin.append_right, hσ] at he
+  simp [Expr.denote_substLift, Expr.denote_substLiftN, hσ] at he
   exact he hp ha hd hx hb hr hh x hm
 
 theorem SemChoiceEq.skip {d : FieldSig ι.toIndArity} {fd : RecField ζ 0 n d} :
@@ -92,7 +89,7 @@ theorem SemChoiceEq.input {i} {xs : Subst ζ 0 (ι.arity i) n} :
   cases hf with
   | input hxs =>
     rw [RecField.denote_interpret]
-    simpa [RecField.hyp, FieldElim.denote, RecField.interpret, Lifting.subst, inputLifting,
+    simpa [RecField.hyp, FieldElim.denote, RecField.interpret, inputLifting,
       Expr.denote_substLift, Fin.append_comp, Subst.id, Expr.denote]
       using hh i (ε[γ]⟦xs ·⟧) hxs x hx
 

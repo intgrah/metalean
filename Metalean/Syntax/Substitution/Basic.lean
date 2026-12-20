@@ -39,9 +39,9 @@ theorem Expr.inst_subst (σ : Subst ζ ℓ n p) (t' : Expr ζ ℓ (n + 1)) (e : 
   congr 1
   funext v
   cases v using Fin.lastCases with
-  | last => simp [Subst.comp]
+  | last => simp
   | cast v =>
-    simpa [Subst.comp, Subst.id, Expr.inst] using
+    simpa [Subst.id, Expr.inst] using
       (Expr.inst_wk (σ v) (e.subst σ)).symm
 
 @[simp] theorem Expr.wkN_subst (σ : Subst ζ ℓ n p) (e : Expr ζ ℓ n) (k : Nat) :
@@ -58,7 +58,7 @@ theorem Expr.inst_subst (σ : Subst ζ ℓ n p) (t' : Expr ζ ℓ (n + 1)) (e : 
 @[simp] theorem Subst.wkN_comp_append (σ : Subst ζ ℓ m n) (xs : Subst ζ ℓ k n) :
     (Subst.wkN k).comp (Fin.append σ xs) = σ := by
   funext v
-  simp [Subst.comp, Subst.wkN]
+  simp [Subst.wkN]
 
 @[simp] theorem Expr.wkN_subst_append (e : Expr ζ ℓ m) (σ : Subst ζ ℓ m n)
     (xs : Fin k → Expr ζ ℓ n) :
@@ -118,12 +118,16 @@ theorem Expr.wkClosed_subst (e : Expr ζ ℓ 0) (σ : Subst ζ ℓ m n) :
   | zero => rfl
   | succ k ih => simp! [ih]
 
-theorem Expr.boundVars_subst (count suffix : Nat) :
-    (fun i => (Expr.boundVars m count suffix i).subst
-      ((σ.liftN count).liftN suffix)) =
-      (Expr.boundVars n count suffix : Fin count → Expr ζ ℓ (n + count + suffix)) := by
+@[simp] theorem Subst.liftN_boundVars (count : Nat) :
+    Subst.comp (Expr.boundVars m count 0) (σ.liftN count) = Expr.boundVars n count 0 :=
+  funext (Subst.liftN_var σ)
+
+@[simp] theorem Expr.boundVars_subst (count suffix : Nat) :
+    Subst.comp (Expr.boundVars m count suffix) ((σ.liftN count).liftN suffix) =
+      Expr.boundVars n count suffix := by
   funext i
-  simp! [Expr.boundVars]
+  change (σ.liftN count).liftN suffix ((i.natAdd m).castAdd suffix) = _
+  simp [boundVars]
 
 @[simp] theorem Subst.append_comp (ps : Subst ζ ℓ a m) (tail : Subst ζ ℓ b m) (σ : Subst ζ ℓ m n) :
     Subst.comp (Fin.append ps tail) σ = Fin.append (ps.comp σ) (tail.comp σ) :=
@@ -205,8 +209,8 @@ theorem Ctx.get_subst (Γ : Ctx ζ ℓ 0 n) (σ : Subst ζ ℓ n m) (v : Var n)
     σ₁.lift.comp (σ₂.extend e) = (σ₁.comp σ₂).extend e := by
   funext v
   cases v using Fin.lastCases with
-  | last => simp [Subst.comp]
-  | cast v => simp [Subst.comp, Expr.wk_subst_extend]
+  | last => simp
+  | cast v => simp [Expr.wk_subst_extend]
 
 theorem Ctx.get_eq_entry_rename (Γ : Ctx ζ ℓ 0 n) (v : Var n) (p : Nat) (hp : p < n)
     (hv : v.val = p) :
@@ -227,7 +231,7 @@ theorem Ctx.get_subst_append_right (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n (n +
   rw [Ctx.get_append_right, Expr.rename_subst]
   exact congrArg (fun τ => (Δ.proj i).subst τ) (funext (Fin.append_castLE_right σ xs i.isLt.le))
 
-theorem Expr.inst_subst_lift (σ : Subst ζ ℓ n p) (e' : Expr ζ ℓ (n + 1)) (e : Expr ζ ℓ p) :
+@[simp] theorem Expr.inst_subst_lift (σ : Subst ζ ℓ n p) (e' : Expr ζ ℓ (n + 1)) (e : Expr ζ ℓ p) :
     (e'.subst σ.lift).inst e = e'.subst (σ.extend e) := by
   simp [inst]
 
@@ -236,7 +240,7 @@ theorem Expr.inst_subst_lift (σ : Subst ζ ℓ n p) (e' : Expr ζ ℓ (n + 1)) 
     (σ₁.liftN k).comp (Fin.append σ₂ xs) =
       Fin.append (σ₁.comp σ₂) xs := by
   funext v
-  cases v using Fin.addCases <;> simp [Subst.comp]
+  cases v using Fin.addCases <;> simp
 
 @[simp] theorem Subst.wkN_comp_liftN (σ : Subst ζ ℓ n m) (k : Nat) :
     (Subst.wkN k).comp (σ.liftN k) = σ.comp (Subst.wkN k) := by

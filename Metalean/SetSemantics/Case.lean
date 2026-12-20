@@ -42,8 +42,8 @@ theorem Eliminator.motive_mem
   change ε[γ]⟦F.motive s⟧ ∈ ε[γ]⟦Δ.pi (.forallE A (.sort F.level))⟧ at hm
   have h := Ctx.apps_mem Δ (xs := is) hm (Ctx.proj_mem_substN hp hi)
   have hx' : x ∈ ε[Fin.append γ is]⟦A⟧ := by
-    simpa [A, a, IndArgs.ind, IndArgs.subst, IndArgs.denote, IndArgs.denoteInputs,
-      Subst.comp, Subst.wkN, Expr.boundVars, Expr.denote, Expr.denote_substLiftN] using! hx
+    simpa [A, a, IndArgs.ind, IndArgs.denote, IndArgs.denoteInputs,
+      Subst.wkN, Expr.boundVars, Expr.denote, Expr.denote_substLiftN] using! hx
   exact Aczel.app_mem h hx'
 
 theorem Eliminator.case_mem
@@ -70,7 +70,7 @@ theorem Eliminator.case_mem
       (Fin.natAdd (n + (ι.ctors s c).nfields) ⟨2 * j.val, by omega⟩) = rs j
     rw [Fin.append_right, Fin.interleave_left]
   simpa [Eliminator.caseType, Eliminator.iotaType, Eliminator.targetIndices, Ctor.targetIndex,
-    CtorSig.caseOrdinary, Expr.boundVars, IndArgs.ctor, Eliminator.subst,
-    IndArgs.subst, Subst.comp, Subst.wkN, Expr.denote, Fin.append_comp, IndSig.applyMotive, hrs] using! h'
+    CtorSig.caseOrdinary, Expr.boundVars, IndArgs.ctor,
+    Subst.wkN, Expr.denote, Fin.append_comp, IndSig.applyMotive, hrs] using! h'
 
 end Metalean

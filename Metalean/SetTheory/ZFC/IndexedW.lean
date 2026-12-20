@@ -43,11 +43,10 @@ theorem Tree.injective {α : Type v} (f : {i : K} → C.Tree i → α)
       (hi : i = j) (h : f t₁ = f t₂) : HEq t₁ t₂ := by
     induction t₁ generalizing j with
     | mk a₁ ts₁ ih =>
-      cases t₂ with
-      | mk a₂ ts₂ =>
-        obtain rfl := hlabel a₁ a₂ ts₁ ts₂ hi h
-        have ht : ts₁ = ts₂ := funext fun p => eq_of_heq (ih p _ rfl (hchild _ _ _ h p))
-        rw [ht]
+      have ⟨a₂, ts₂⟩ := t₂
+      obtain rfl := hlabel a₁ a₂ ts₁ ts₂ hi h
+      have ht : ts₁ = ts₂ := funext fun p => eq_of_heq (ih p _ rfl (hchild _ _ _ h p))
+      rw [ht]
   exact fun _ _ h => eq_of_heq (he _ _ rfl h)
 
 theorem Tree.card_lt {κ : Cardinal.{u}} (hκ : κ.IsInaccessible)
@@ -82,8 +81,7 @@ noncomputable def family
     refine ⟨fun i => verum.sep (fun x => ∃ t : C.Tree i, C.value 0 node t = x),
       fun _ => mem_powerset.mpr sep_subset, fun {_ _} => ⟨fun h => (mem_sep.mp h).2,
         fun h => mem_sep.mpr ⟨?_, h⟩⟩⟩
-    obtain ⟨t, rfl⟩ := h
-    cases t
+    obtain ⟨⟨_, _⟩, rfl⟩ := h
     exact proof_mem_verum
   | succ n =>
     have ⟨ha, hb⟩ := hsize n rfl
@@ -109,9 +107,8 @@ theorem cases {P : K → ZFSet.{u} → Prop} {x} (hx : x ∈ W.carrier i)
     (h : ∀ a xs, (∀ p, xs p ∈ W.carrier (C.index a p)) →
       P (C.target a) (propVal level (node a xs))) :
     P i x := by
-  obtain ⟨t, rfl⟩ := W.mem.mp hx
-  cases t with
-  | mk a ts => exact h a (fun p => C.value level node (ts p)) fun p => W.mem.mpr ⟨ts p, rfl⟩
+  obtain ⟨⟨a, ts⟩, rfl⟩ := W.mem.mp hx
+  exact h a (fun p => C.value level node (ts p)) fun p => W.mem.mpr ⟨ts p, rfl⟩
 
 variable {a : C.Label} {xs : C.Branch a → ZFSet.{u}}
   (hxs : ∀ p, xs p ∈ W.carrier (C.index a p))

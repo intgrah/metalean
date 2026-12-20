@@ -88,7 +88,6 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
       (F₁.map pre.sigs).targetIndices E₂ s c (fs₁.map pre.sigs) := by
   funext i
   simp [targetIndices, Env.get_map pre, Inductive.map]
-  rfl
 
 @[simp] theorem targetIndices_instL :
     (F.targetIndices E s c fs){ls} = F{ls}.targetIndices E s c fs{ls} := by
@@ -117,18 +116,15 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
     (F₁.iotaIH E₁ s c fs₁ xs₁ j).map pre.sigs =
       (F₁.map pre.sigs).iotaIH E₂ s c (fs₁.map pre.sigs) (xs₁.map pre.sigs) j := by
   simp [iotaIH, ← Lifting.value_map]
-  rfl
 
 @[simp] theorem iotaIH_instL (j : Fin (ι.ctors s c).nrecFields) :
     (F.iotaIH E s c fs xs j){ls} = F{ls}.iotaIH E s c fs{ls} xs{ls} j := by
-  simp [iotaIH, ← Lifting.value_instL, Subst.id]
-  rfl
+  simp [iotaIH, ← Lifting.value_instL]
 
 @[simp] theorem iotaRhs_map :
     (F₁.iotaRhs E₁ s c fs₁ xs₁).map pre.sigs =
       (F₁.map pre.sigs).iotaRhs E₂ s c (fs₁.map pre.sigs) (xs₁.map pre.sigs) := by
   simp [iotaRhs, Fin.interleave_comp]
-  rfl
 
 @[simp] theorem iotaRhs_instL :
     (F.iotaRhs E s c fs xs){ls} = F{ls}.iotaRhs E s c fs{ls} xs{ls} := by
@@ -137,7 +133,6 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
 @[simp] theorem caseTele_map :
     (F₁.caseTele E₁ s c).map pre.sigs = (F₁.map pre.sigs).caseTele E₂ s c := by
   simp [caseTele, Env.get_map pre, Inductive.map]
-  rfl
 
 @[simp] theorem caseTele_instL :
     (F.caseTele E s c){ls} = F{ls}.caseTele E s c := by
@@ -146,12 +141,10 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
 @[simp] theorem caseType_map :
     (F₁.caseType E₁ s c).map pre.sigs = (F₁.map pre.sigs).caseType E₂ s c := by
   simp [caseType]
-  rfl
 
 @[simp] theorem caseType_instL :
     (F.caseType E s c){ls} = F{ls}.caseType E s c := by
   simp [caseType]
-  rfl
 
 @[simp] theorem caseFnType_map :
     (F₁.caseFnType E₁ s c).map pre.sigs = (F₁.map pre.sigs).caseFnType E₂ s c := by

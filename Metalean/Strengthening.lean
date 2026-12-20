@@ -67,7 +67,7 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
       ((hI.ctors s c).recursiveFieldExpr (a := a) hE hΓ r hp' ha' hf')
       (by simpa [-Expr.subst_subst] using! hr r)
     exact ⟨_, Defeq.ctor_congr
-      hE (.id hΓ) rfl rfl hp' ha' hf' hr'⟩
+      hE (.id hΓ) ⟨rfl, rfl, hp', ha'⟩ hf' hr'⟩
   | proj idx x ix =>
     have ⟨ι, a, s, c, h, f, hidx, _, _, hm, _⟩ :=
       Defeq.proj_typed (maj := (x.subst τ).subst σ) hE w.target he
@@ -90,21 +90,20 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
       have hv := Defeq.defeqDF hr.defeq hm'
       rw [h.indices_eq is] at hv
       rw [← hidx]
-      exact ⟨_, h.projection_hasType (a := b) hE (.id hΓ) f
-        (fun p => (hp p).typed) (fun i => (ha i).typed) hv⟩
+      exact ⟨_, h.projection_congr (a₁ := b) hE (.id hΓ) f
+        ⟨rfl, rfl, fun p => (hp p).typed, fun i => (ha i).typed⟩ hv⟩
     | _ => cases hx
   | recr η s ls ps as vs preds secs b is x ip ia iP ih ib ii ix =>
-    cases b with
-    | mk u ms cs qs =>
-      let F := (Eliminator.mk ⟨η, ls, ps, as⟩ vs preds secs u ms cs qs).subst τ
-      exact (Strengthens.recr (F := F) hE hΓ
-        (fun p => ip p hΓ w hτ)
-        (fun i _ h => ia i h (w.liftN h) (liftTypableN h hτ))
-        (fun i _ h ha => iP i (h.snoc ha) ((w.liftN h).snoc ha)
-          (liftTypable (h.snoc ha) (liftTypableN h hτ)))
-        (fun i _ h ha => ih i (h.snoc ha) ((w.liftN h).snoc ha)
-          (liftTypable (h.snoc ha) (liftTypableN h hτ)))
-        (ib hΓ w hτ) (fun i => ii i hΓ w hτ) (ix hΓ w hτ)).infer he
+    have ⟨u, ms, cs, qs⟩ := b
+    let F := (Eliminator.mk ⟨η, ls, ps, as⟩ vs preds secs u ms cs qs).subst τ
+    exact (Strengthens.recr (F := F) hE hΓ
+      (fun p => ip p hΓ w hτ)
+      (fun i _ h => ia i h (w.liftN h) (liftTypableN h hτ))
+      (fun i _ h ha => iP i (h.snoc ha) ((w.liftN h).snoc ha)
+        (liftTypable (h.snoc ha) (liftTypableN h hτ)))
+      (fun i _ h ha => ih i (h.snoc ha) ((w.liftN h).snoc ha)
+        (liftTypable (h.snoc ha) (liftTypableN h hτ)))
+      (ib hΓ w hτ) (fun i => ii i hΓ w hτ) (ix hΓ w hτ)).infer he
   | quot η u α r iα ir =>
     have ⟨hα, hr⟩ := he.quot_formation_inv
     have ⟨hα', hr'⟩ := (iα hΓ w hτ).quotient hE hΓ (ir hΓ w hτ) hα hr
@@ -173,19 +172,17 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
     exact ⟨fun _ _ _ _ _ _ _ _ => .skip⟩
   | leaf =>
     constructor
-    intro fields F r Ξ ps fd ρ hd hΞ _ _ _ _ _ _ h
+    intro fields F r Ξ ps fd ρ hd hΞ _ _ _ _ _ _
     cases fd
     exact .leaf
   | input =>
     constructor
-    intro fields F r Ξ ps fd ρ hd hΞ _ _ _ _ _ _ h
+    intro fields F r Ξ ps fd ρ hd hΞ _ _ _ _ _ _
     cases fd
     exact .input
   | @pi _ _ _ q ih n m Γ Δ σ hΓ w τ hτ =>
     constructor
-    intro fields F r Ξ ps fd ρ hd hΞ _ hp₀ hP hm hρ
-    dsimp only
-    intro hq
+    intro fields F r Ξ ps fd ρ hd hΞ _ hp₀ hP hm hρ hq
     have @RecFieldWF.pi _ _ _ _ _ _ _ t _ _ _ ht hb := hd
     have .pi he := hq
     have ht' := ht.instLevel F.args.levels

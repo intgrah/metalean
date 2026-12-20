@@ -42,7 +42,7 @@ theorem ReflectsInputs.map (hσ : Embedding E Γ Δ σ) (h : ReflectsInputs E Γ
   intro i k Θ τ hτ xs hx
   rw [inputLifting_subst, Lifting.subst_subst, Subst.liftN_comp_append]
   exact h.input i (hσ.comp hτ) xs (fun j => by
-    simpa [Eliminator.subst, IndArgs.subst, Subst.comp_assoc] using hx j)
+    simpa [Subst.comp_assoc] using hx j)
 
 theorem ReflectsInputs.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hb : ValidBlock E ℓ (E.get F.args.head).block) (ha : ComputableArgs E Γ F.args)
@@ -65,7 +65,7 @@ theorem ReflectsInputs.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   rw [← Expr.subst_wk] at hy
   let Ξ := (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc (F.args.inputs i)
   have hh := hr.apply _ hy (.neutral .var)
-  simpa [inputLifting, Lifting.subst, Expr.inst_subst_lift] using hh
+  simpa [inputLifting] using hh
 
 theorem Reflects.const {u : Level ℓ} (ht : E[Γ] ⊩ A : .sort u) :
     Reflects E Γ (.const A u) := by

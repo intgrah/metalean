@@ -72,9 +72,8 @@ def kindIdx : RawLevel ℓ → Nat
   | param _ => 4
 
 theorem sizeOf_toOffset_le (l : RawLevel ℓ) : sizeOf (toOffset l).1 ≤ sizeOf l := by
-  induction l with
-  | succ l ih => simp only [toOffset, succ.sizeOf_spec]; omega
-  | zero | max | imax | param => simp!
+  fun_induction toOffset l <;> simp
+  omega
 
 mutual
 
@@ -168,9 +167,7 @@ theorem evalMax_perm {ls₁ ls₂ : List (RawLevel ℓ)} :
   induction k <;> simp! [Nat.add_assoc, *]
 
 theorem eval_toOffset (l : RawLevel ℓ) : eval ν l = eval ν (toOffset l).1 + (toOffset l).2 := by
-  induction l with
-  | succ l ih => simp! [ih, Nat.add_assoc]
-  | zero | max | imax | param => rfl
+  fun_induction toOffset l <;> simp [Nat.add_assoc, *]
 
 theorem eval_of_isExplicit {l : RawLevel ℓ} :
     isExplicit l = true →
@@ -262,25 +259,13 @@ theorem eval_mkIMax (l₁ l₂ : RawLevel ℓ) :
   rfl
 
 theorem eval_mkMaxList (ls : List (RawLevel ℓ)) : eval ν (mkMaxList ls) = evalMax ν ls := by
-  induction ls with
-  | nil => rfl
-  | cons l ls ih =>
-    cases ls with
-    | nil => simp!
-    | cons l' ls =>
-      change eval ν (mkMax l (mkMaxList (l' :: ls))) = _
-      rw [eval_mkMax, ih]
-      rfl
+  fun_induction mkMaxList ls <;> simp [eval_mkMax, *]
 
 theorem maxArgs_ne_nil (l : RawLevel ℓ) : maxArgs l ≠ [] := by
-  induction l with
-  | max _ _ ih₁ _ => simp! [ih₁]
-  | zero | succ | imax | param => simp!
+  fun_induction maxArgs l <;> simp [*]
 
 theorem evalMax_maxArgs (l : RawLevel ℓ) : evalMax ν (maxArgs l) = eval ν l := by
-  induction l with
-  | max l₁ l₂ ih₁ ih₂ => simp! [ih₁, ih₂]
-  | zero | succ | imax | param => simp!
+  fun_induction maxArgs l <;> simp [*]
 
 theorem evalMax_map_succN (k : Nat) {ls : List (RawLevel ℓ)} :
     ls ≠ [] →

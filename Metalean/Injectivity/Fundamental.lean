@@ -55,16 +55,16 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
     · simp [eval_eq E Δ (.const ..), evaluate]
     · simp [eval_eq E Δ (.const ..), evaluate, eval_closed, Expr.wkClosed_subst]
   | indDF hη hl _ _ _ ip ia ii =>
-    exact Block.ind hE (blocks _) rfl (congrArg (Head.map pre.sigs) hη) hl ip ia ii
+    exact Block.ind hE (blocks _) rfl ⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia⟩ ii
   | ctorDF hη hl _ _ _ _ _ _ _ ip ia jf jg jt ju ji =>
-    exact .ctor hE (blocks _) (congrArg (Head.map pre.sigs) hη) hl ip ia jf jg
+    exact .ctor hE (blocks _) ⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia⟩ jf jg
       (fun i => (jt i).eq) (fun i => (ju i).eq) ji.eq
   | @projDF _ _ _ _ a₂ _ _ _ _ _ _ h hη hl _ _ _ _ ip ia im it =>
-    exact .projDF (a₂ := a₂.map pre.sigs) hE (blocks _) h (congrArg (Head.map pre.sigs) hη) hl ip ia im it
+    exact .projDF (a₂ := a₂.map pre.sigs) hE (blocks _) h ⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia⟩ im it
   | @projCtor _ _ _ _ _ _ f _ _ _ h _ _ _ _ _ _ _ ip ia jf jg it ij ik =>
-    cases f <;> exact .projCtor hE (blocks _) h ip ia jf jg it.eq ij.eq ik
+    cases f <;> exact .projCtor hE (blocks _) h ⟨rfl, rfl, ip, ia⟩ jf jg it.eq ij.eq ik
   | recrDF hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ip ia iP ih im ic iq ii ix _ =>
-    exact .recr hE (blocks _) ⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia, hv,
+    exact .recr hE (blocks _) ⟨⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia⟩, hv,
       fun i => (iP i).eq, fun i => (ih i).eq, fun i => (ih i).approximates le_rfl,
       hu, pre.allowed hr, im, ic, iq⟩ ii ix
   | appDF _ _ _ _ _ ia ib iff ix hi => exact .application ia ib iff ix hi.eq
@@ -78,11 +78,11 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
     rw [eval_eq E Δ (.letE ..), evaluate, eval_inst]
   | eta _ _ _ _ _ ha hb hw hk ih => exact .eta ha.eq hb.eq hw.eq hk.eq ih
   | etaStruct h _ _ _ _ ip ia im ir =>
-    exact .etaStruct hE (blocks _) h ip ia im ir.eq
+    exact .etaStruct hE (blocks _) h ⟨rfl, rfl, ip, ia⟩ im ir.eq
   | proofIrrel _ _ _ ip ia ib => exact .proofIrrel ip ia ib
   | iota hal _ _ _ _ _ _ _ _ _ _ _ _ ip ia iP ih im ic iq jf jg it il ir =>
     have hal := pre.large hal
-    exact .iota hE (blocks _) ⟨rfl, rfl, ip, ia, rfl, fun i => (iP i).eq,
+    exact .iota hE (blocks _) ⟨⟨rfl, rfl, ip, ia⟩, rfl, fun i => (iP i).eq,
       fun i => (ih i).eq, fun i => (ih i).approximates le_rfl, rfl, .inl hal, im, ic, iq⟩
       jf jg hal it il ir
   | @quotDF _ _ η u _ _ _ _ _ _ iα ir =>

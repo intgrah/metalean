@@ -18,6 +18,21 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
   {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ m ι} {s : Fin ι.nsorts}
   {is₁ is₂ : Subst ζ ℓ (ι.nindices s) m}
 
+structure IndArgsJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
+    (a₁ a₂ : IndArgs ζ ℓ m ι) : Prop where
+  head : a₁.head = a₂.head
+  levels : a₁.levels = a₂.levels
+  params : ∀ p, Judgment E Δ Γ (a₁.params p) (a₂.params p)
+    ((E.get a₁.head).block.paramType a₁.levels a₁.params p)
+  inputs : ∀ i, Judgment E Δ (Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i)
+    (a₁.inputs i) (a₂.inputs i) (.sort ((E.get a₁.head).block.inputLevels i){a₁.levels})
+
+theorem IndArgsJudgment.left (h : IndArgsJudgment E Δ Γ a₁ a₂) : IndArgsJudgment E Δ Γ a₁ a₁ :=
+  ⟨rfl, rfl, fun p => (h.params p).left, fun i => (h.inputs i).left⟩
+
+theorem IndArgsJudgment.eq (h : IndArgsJudgment E Δ Γ a₁ a₂) : IndArgsEq E Γ a₁ a₂ :=
+  ⟨h.head, h.levels, fun p => (h.params p).eq, fun i => (h.inputs i).eq⟩
+
 theorem Approximates.ind_step {r : Evaluation ζ ℓ n}
     (hr : r ≤ fun _ => eval E Δ) (hE : EnvWF E)
     (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
@@ -33,7 +48,8 @@ theorem Approximates.ind_step {r : Evaluation ζ ℓ n}
       (xp : Val ζ ℓ n ι.nparams) (xf : (c : Fin (ι.nctors s)) → Val ζ ℓ n (ι.ctors s c).nrecFields) :
       inductiveCode E Δ (a₁.subst ξ₁) s (is₁.comp ξ₁) r xp xf =
         inductiveCode E Δ (a₂.subst ξ₂) s (is₂.comp ξ₂) r xp xf := by
-    have hb := indArgsName_subst_eq hE w.left.source w.left.target w.eq hη hl (fun p => (hp p).eq) ha
+    have hb := indArgsName_subst_eq (a₁ := a₁) (a₂ := a₂) hE w.left.source w.left.target w.eq
+      ⟨hη, hl, fun p => (hp p).eq, ha⟩
     have hη' : (a₁.subst ξ₁).head = (a₂.subst ξ₂).head := hη
     have hl' : (a₁.subst ξ₁).levels = (a₂.subst ξ₂).levels := hl
     have hj : indexNames E Δ (a₁.subst ξ₁) s (is₁.comp ξ₁) =
@@ -80,17 +96,14 @@ theorem Approximates.ind_step {r : Evaluation ζ ℓ n}
       (fun c j => ((hg c j).le ψ σ ρ w).2)⟩
 
 theorem Judgment.ind_of_fields (hE : EnvWF E)
-    (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
-    (hp : ∀ p, Judgment E Δ Γ (a₁.params p) (a₂.params p)
-      ((E.get a₁.head).block.paramType a₁.levels a₁.params p))
-    (ha : ∀ i, Judgment E Δ (Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i)
-      (a₁.inputs i) (a₂.inputs i) (.sort ((E.get a₁.head).block.inputLevels i){a₁.levels}))
+    (hargs : IndArgsJudgment E Δ Γ a₁ a₂)
     (hi : ∀ i, Judgment E Δ Γ (is₁ i) (is₂ i)
       ((E.get a₁.head).block.indexType a₁.levels s a₁.params is₁ i))
     (hg : ∀ {σ τ ρ}, Related E Δ Γ σ τ ρ → ∀ c j,
       eval E Δ (fieldFamily E a₁ s c j) σ ρ = eval E Δ (fieldFamily E a₂ s c j) τ ρ) :
     Judgment E Δ Γ (a₁.ind s is₁) (a₂.ind s is₂) (.sort (E.get a₁.head).block.level{a₁.levels}) := by
-  apply Judgment.ofSort (.indDF hη hl (fun p => (hp p).eq) (fun i => (ha i).eq) (fun i => (hi i).eq))
+  have ⟨hη, hl, hp, ha⟩ := hargs.eq
+  apply Judgment.ofSort (.indDF hη hl hp ha (fun i => (hi i).eq))
   · intro σ τ ρ w
     let b₁ := a₁.subst σ
     let b₂ := a₂.subst τ
@@ -98,16 +111,15 @@ theorem Judgment.ind_of_fields (hE : EnvWF E)
     let js₂ := is₂.comp τ
     have hη' : b₁.head = b₂.head := hη
     have hl' : b₁.levels = b₂.levels := hl
-    have hb := indArgsName_subst_eq (a₁ := a₁) (a₂ := a₂) hE w.left.source w.left.target
-      w.eq hη hl (fun p => (hp p).eq) (fun i => (ha i).eq)
+    have hb := indArgsName_subst_eq hE w.left.source w.left.target w.eq hargs.eq
     have hj : indexNames E Δ b₁ s js₁ = indexNames E Δ b₂ s js₂ := by
       apply indexNames_eq hE hη' hl'
       · intro p
-        simpa using! w.sub (hp p).eq
+        simpa using! w.sub (hp p)
       · intro i
         simpa using! w.sub (hi i).eq
     have hv : (fun p => eval E Δ (a₁.params p) σ ρ) = fun p => eval E Δ (a₂.params p) τ ρ :=
-      funext fun p => (hp p).agrees w
+      funext fun p => (hargs.params p).agrees w
     simp only [IndArgs.ind, eval_eq E Δ (.ind ..), evaluate, inductiveCode]
     congr 2
     · funext c i ts
@@ -119,6 +131,6 @@ theorem Judgment.ind_of_fields (hE : EnvWF E)
       exact congrArg (fun d => apps d ts ys) (hg w c j)
   · intro σ ρ _ hz
     rw [IndArgs.ind, eval_eq, evaluate, decodeProp_unfold, inductiveCode, unpack_pack, restrict]
-    simp [indArgsName, IndArgs.subst, hz]
+    simp [indArgsName, hz]
 
 end Metalean

@@ -19,19 +19,15 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {F₁ F₂ : Eliminator ζ ℓ n ι} {us : Fin (ι.ctors s c).nrecFields → Level ℓ}
 
 theorem Inductive.caseFnType_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hη : F₁.args.head = F₂.args.head) (hl : F₁.args.levels = F₂.args.levels) :
-    (∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
-      (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) →
-    (∀ i, E[Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i] ⊢
-      F₁.args.inputs i ≡ F₂.args.inputs i : .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}) →
+    (hargs : IndArgsEq E Γ F₁.args F₂.args) :
     E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E →
     (∀ j, PredicateEq E (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele
       F₁.args.levels F₁.args.params) (us j) (F₁.field E s c j) (F₂.field E s c j)) →
     E[Γ] ⊢ F₁.caseFnType E s c ≡ F₂.caseFnType E s c typ := by
-  intro hp ha hm hf
+  intro hm hf
   have hB := (hE.entryWF F₁.args.head).block
-  have ht := hB.caseTele_congr hη hl hp hf
-  have he := Eliminator.caseType_congr hE (ht.left.appendCtxWF hΓ) hη hl hp ha hm
+  have ht := hB.caseTele_congr hargs.head hargs.levels hargs.params hf
+  have he := Eliminator.caseType_congr hE (ht.left.appendCtxWF hΓ) hargs hm
   have ⟨_, h⟩ := ht.pi he
   exact .ofDefEq h
 
@@ -52,7 +48,7 @@ theorem Eliminator.caseFnType_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       (F₁.choices s c j) (F₂.choices s c j)) →
     E[Γ] ⊢ F₁.caseFnType E s c ≡ F₂.caseFnType E s c typ := by
   intro hη hl hp hP hu hm hq
-  exact Inductive.caseFnType_congr hE hΓ hη hl hp (fun i => (hP i).type) (hm s) fun j =>
+  exact Inductive.caseFnType_congr hE hΓ ⟨hη, hl, hp, fun i => (hP i).type⟩ (hm s) fun j =>
     (Eliminator.field_congr hE hΓ s c j hη hl hp hP hu hm (hq j)).1
 
 variable {Γ₁ Γ₂ : Ctx ζ ℓ 0 n}
@@ -193,12 +189,12 @@ private theorem ChoiceEq.induction {d : FieldSig ι.toIndArity}
         rw [← Ctx.instL_append] at hτ
         have ⟨e₁', e₂'⟩ := (hΞ.substN_congr h₀ hpar).append_id e₁ e₂
         exact ihq s c j (hC.recursive j) (hC.ordinaryCtx hB) (hw.appendCtxWF hΓ)
-          (by simp [Eliminator.subst, IndArgs.subst, Eliminator.ofLiftings, ls])
-          (by simp [Eliminator.subst, IndArgs.subst, Eliminator.ofLiftings, ls]) rfl rfl rfl
+          (by simp [Eliminator.ofLiftings, ls])
+          (by simp [Eliminator.ofLiftings, ls]) rfl rfl rfl
           (Defeq.params_wkN hqs') (PredicateEq.inputs_wkN hP')
           (Defeq.motives_wkN hm') hτ rfl rfl e₁' e₂'
       exact nested e₁ e₂ hen hr
-        (fun _ => motiveType_congr hB rfl rfl rfl hqs' fun i => (hP' i).type) hm'
+        (fun _ => motiveType_congr hB rfl ⟨rfl, rfl, hqs', fun i => (hP' i).type⟩) hm'
         (fun s c => Eliminator.caseFnType_congr hE hΓ s c rfl rfl hqs' hP' rfl hm' (hq' s c)) hc' hqn
   | _ => trivial
 
@@ -237,9 +233,9 @@ theorem Eliminator.choices_induction (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
   have ⟨e₁, e₂⟩ := hΘ.append_id (.id hΓ) (.id hΓ)
   refine (hq s c j).induction hE motive skip leaf input pi nested
     (hC.recursive j) (hC.ordinaryCtx hB) (hΘ.left.appendCtxWF hΓ)
-    (by simp [Eliminator.subst, IndArgs.subst]) (by simp [Eliminator.subst, IndArgs.subst]) hu
+    (by simp) (by simp) hu
     hη hl (Defeq.params_wkN hp) (PredicateEq.inputs_wkN hP) (Defeq.motives_wkN hm)
-    hσ rfl (by unfold IndArgs.recField; rw [← hη, ← hl]; rfl) ?_ ?_
+    hσ rfl (by simp [IndArgs.recField, ← hη, ← hl]) ?_ ?_
   · rw [← hη, ← hl]
     exact e₁
   · rw [← hη, ← hl]

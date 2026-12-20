@@ -51,13 +51,9 @@ theorem InductiveWF.motiveType (hB : InductiveWF E (E.get F.args.head).block)
 
 theorem Inductive.motiveType_congr (hB : InductiveWF E (E.get F₁.args.head).block)
     (hu : F₁.level = F₂.level)
-    (hη : F₁.args.head = F₂.args.head) (hls : F₁.args.levels = F₂.args.levels) :
-    (∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
-      (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) →
-    (∀ i, E[Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i] ⊢
-      F₁.args.inputs i ≡ F₂.args.inputs i : .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}) →
+    (hargs : IndArgsEq E Γ F₁.args F₂.args) :
     E[Γ] ⊢ F₁.motiveType s E ≡ F₂.motiveType s E typ := by
-  intro hp ha
+  have ⟨hη, hls, hp, ha⟩ := hargs
   have hdom := Defeq.indDF
     (a₂ := F₂.args.subst (Subst.wkN _)) hη hls
     (Defeq.params_wkN hp)
@@ -86,18 +82,13 @@ theorem Inductive.motiveResult_congr {m₁ m₂ maj₁ maj₂ : Expr ζ ℓ n}
   have hi : Subst.comp (Expr.boundVars n (ι.nindices s) 0)
       (Fin.append (n := ι.nindices s) Subst.id is₁) = is₁ := by
     funext i
-    simp [Expr.boundVars, Subst.comp]
+    simp [Expr.boundVars]
   simp [Expr.subst, hi] at hf
   simpa [motiveResult, Expr.inst] using hf.app hmaj
 
 @[typing_rule]
 theorem Defeq.recr {maj₁ maj₂ : Expr ζ ℓ n} {is₁ is₂ : Subst ζ ℓ (ι.nindices s) n} :
-    F₁.args.head = F₂.args.head →
-    F₁.args.levels = F₂.args.levels →
-    (∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
-      (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) →
-    (∀ i, E[Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i] ⊢
-      F₁.args.inputs i ≡ F₂.args.inputs i : .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}) →
+    IndArgsEq E Γ F₁.args F₂.args →
     F₁.predLevels = F₂.predLevels →
     (∀ i, E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
         (F₁.args.inputs i)] ⊢ F₁.predicates i ≡ F₂.predicates i : .sort (F₁.predLevels i)) →
@@ -117,7 +108,7 @@ theorem Defeq.recr {maj₁ maj₂ : Expr ζ ℓ n} {is₁ is₂ : Subst ζ ℓ (
     E[Γ] ⊢ maj₁ ≡ maj₂ : F₁.args.ind s is₁ →
     E[Γ] ⊢ F₁.apply s is₁ maj₁ ≡ F₂.apply s is₂ maj₂ :
       motiveResult (F₁.motive s) is₁ maj₁ := by
-  intro hη hl hp ha hv hP hh hu hr hm hc hq hi hmaj
+  intro ⟨hη, hl, hp, ha⟩ hv hP hh hu hr hm hc hq hi hmaj
   exact .recrDF hη hl hp ha hv hP hh hu hr hm hc hq hi hmaj
     (motiveResult_congr (hm s) hi hmaj)
 

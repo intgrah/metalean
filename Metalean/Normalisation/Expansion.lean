@@ -59,7 +59,7 @@ theorem Computable.lam {B e : Expr ζ ℓ (n + 1)}
   intro m Δ σ hσ a ha
   have hβ := (hb.typed.substitution (hσ.typed.lift ⟨_, hd.typed⟩)).beta_inst ha.typed
   rw [← Expr.inst_subst_lift]
-  exact Computable.expand .beta hβ (by simpa [Expr.inst_subst_lift] using (he hσ a ha).2)
+  exact Computable.expand .beta hβ (by simpa using (he hσ a ha).2)
 
 namespace Valid
 
@@ -87,7 +87,7 @@ theorem eta {f : Expr ζ ℓ n} {C : Expr ζ ℓ (n + 1)}
   have ⟨w', ha⟩ := w.of_snoc
   have ht := hc.subst w
   rw [← Expr.inst_subst_lift _ C] at ht
-  simpa [Expr.inst_subst_lift, Expr.wk_subst] using
+  simpa [Expr.wk_subst] using
     Computable.app hE w.target ((hd.forallE hE hc).subst w') ht (hf.subst w') ha
 
 omit hE

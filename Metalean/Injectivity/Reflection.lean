@@ -102,26 +102,24 @@ theorem Reflects.projections (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
   simp only [components_withFields_ctor] at eq
   have hv (f : Fin (ι.ctors s c).nfields) := projectionValue_of_components eq (.inl f)
   simp only [CtorSig.Field.index, Sum.elim_inl] at hv
-  let B := indArgsName E Γ b
-  have ep p : E[Γ] ⊢ b.params p ≡ B.params p : (E.get b.head).block.paramType b.levels b.params p :=
-    eq_name (hp p)
-  have ea := inputs_eq_indArgsName hE w.source hp ha
-  have ef f := h.projTerm_congr (a₁ := b) (a₂ := B) hE (.id w.source) f rfl rfl ep ea (eq_name ht.typed)
+  have e := eq_indArgsName (a₁ := b) hE w.source hp ha
+  have ef f := h.projTerm_congr hE f e (eq_name ht.typed)
   have hf f := sound (Δ := Γ) hE (ef f).left
   constructor
   · intro f
     refine ⟨(ef f).left, ?_⟩
-    have hd := j.fieldType w hp' hf (fun p => by simpa using ep p)
+    have hd := j.fieldType w hp' hf (fun p => by simpa using e.params p)
       (fun i => by simpa [Projectible.projType] using ef i) f
     simp only [eval_proj, hv] at hd
     rw [hn f, eval_proj, hv f, projectField]
     simp only [Projectible.projType, hd]
     rfl
   · intro i
-    refine ⟨h.projRecursive_hasType hE (.id w.source) i hp ha ht.typed, ?_⟩
-    have ⟨hΞ, _⟩ := j.fieldTele hE w.source hp' ha' s c
+    have hargs : IndArgsJudgment E Γ Γ b b := ⟨rfl, rfl, hp', ha'⟩
+    refine ⟨h.projRecursive_congr hE (.id w.source) i hargs.eq ht.typed, ?_⟩
+    have ⟨hΞ, _⟩ := j.fieldTele hE w.source hargs s c
     have hd := apps_fieldFamily w hΞ hf (fun f => by simpa [Projectible.projType] using ef f)
-      i (j.recField hE w.source rfl rfl hp' ha' c i)
+      i (j.recField hE w.source hargs c i)
     simp only [eval_proj, hv] at hd
     rw [hk i, eval_proj]
     simp only [Projectible.projRecursiveType, ← hd]
@@ -133,10 +131,10 @@ theorem noMatch (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X : Expr ζ ℓ n}
     ¬∃ v, Matches E Γ s (indArgsName E Γ b) (indexNames E Γ b s is) v := by
   intro ⟨⟨c, fs, rs⟩, d, hd, he⟩
   have ⟨_, hT⟩ := hd.regular
-  have ⟨hη, hl, hp, ha, hi⟩ := indName_inj hE hΓ he hT ht
+  have ⟨hargs, hi⟩ := indName_inj hE hΓ he hT ht
   have ⟨_, _, hf, hr⟩ := hd.ctor_typed hE hΓ
-  exact hn c fs rs (.defeqDF (.indDF hη hl hp ha hi)
-    (Defeq.ctor_congr hE (.id hΓ) hη hl hp ha hf hr).right)
+  exact hn c fs rs (.defeqDF (.indDF hargs.head hargs.levels hargs.params hargs.inputs hi)
+    (Defeq.ctor_congr hE (.id hΓ) hargs hf hr).right)
 
 theorem Reflects.recr {F : Eliminator ζ ℓ n ι}
     (ht : E[Γ] ⊢ F.apply s is a : T)

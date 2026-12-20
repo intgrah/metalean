@@ -44,16 +44,13 @@ theorem projection_names (hE : EnvWF E)
   have hn := h.name_major w hm
   have ⟨_, hT⟩ := hn.regular
   have ⟨hp, ha, _⟩ := hT.ind_typed hE w.target
-  have ep p : E[Δ] ⊢ B.params p ≡ a.params p : (E.get B.head).block.paramType B.levels B.params p :=
-    eq_name (hp p)
-  have ea := inputs_eq_indArgsName hE w.target hp ha
+  have e := eq_indArgsName (a₁ := B) hE w.target hp ha
   exact ⟨fun f => by
     rw [h.projType_subst, Expr.subst]
-    exact name_eq (h.projType_congr (a₁ := B) (a₂ := a) hE (.id w.target) f rfl rfl ep ea hn)
-      (h.projTerm_congr (a₁ := B) (a₂ := a) hE (.id w.target) f rfl rfl ep ea hn), fun i => by
+    exact name_eq (.ofDefEq (h.projection_spec hE f e hn)) (h.projTerm_congr hE f e hn), fun i => by
     rw [h.projRecursiveType_subst, Expr.subst]
-    exact name_eq (h.projRecursiveType_congr (a₁ := B) (a₂ := a) hE (.id w.target) i rfl rfl ep ea hn)
-      (h.projRecursive_congr (a₁ := B) (a₂ := a) hE (.id w.target) i rfl rfl ep ea hn)⟩
+    exact name_eq (.ofDefEq (h.recursive_projection_spec hE (.id w.target) i e hn))
+      (h.projRecursive_congr hE (.id w.target) i e hn)⟩
 
 theorem projectionValue_of_components {a : IndArgs ζ ℓ n ι} {ts us xs ys}
     (h : pack (.ctor a s c ts us xs ys) = (unpack x).components) (f : (ι.ctors s c).Field) :
@@ -65,10 +62,7 @@ theorem Block.projection_arguments {maj : Expr ζ ℓ m}
     (h : Projectible ι s c)
     (hl : (E.get b.head).block.level{b.levels}.rel)
     (w : Admissible E Δ Γ σ ρ)
-    (hp : ∀ p, Judgment E Δ Γ (b.params p) (b.params p)
-      ((E.get b.head).block.paramType b.levels b.params p))
-    (ha : ∀ i, Judgment E Δ (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
-      (b.inputs i) (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}))
+    (hargs : IndArgsJudgment E Δ Γ b b)
     (ht : E[Δ] ⊢ maj.subst σ ≡ t : (b.subst σ).ind s h.indices)
     (hx : project E Δ t (eval E Δ (b.ind s h.indices) σ ρ, x) = x) :
     let B := b.subst σ
@@ -90,17 +84,16 @@ theorem Block.projection_arguments {maj : Expr ζ ℓ m}
   let A := fun i => (b.recField E s c i).type (b.subst (Subst.wkN _))
   have ⟨_, hT⟩ := ht.regular
   have ⟨hp', ha', _⟩ := hT.ind_typed hE w.target
-  have ep p : E[Δ] ⊢ B.params p ≡ a.params p : (E.get B.head).block.paramType B.levels B.params p :=
-    eq_name (hp' p)
-  have ea := inputs_eq_indArgsName hE w.target hp' ha'
-  have ef f := h.projTerm_congr (a₁ := B) (a₂ := a) hE (.id w.target) f rfl rfl ep ea ht
-  have et f := h.projType_congr (a₁ := B) (a₂ := a) hE (.id w.target) f rfl rfl ep ea ht
+  have e := eq_indArgsName (a₁ := B) hE w.target hp' ha'
+  have ef f := h.projTerm_congr hE f e ht
+  have et f := TypeEq.ofDefEq (h.projection_spec hE f e ht)
   have eq f : E[Δ] ⊢ qs f ≡ fs f : C.ordinaryFieldExpr b.levels a.params qs f :=
     (et f).conv (ef f).symm
   have ⟨jp, _, _, _, _, _, jo⟩ := j
-  have wp := w.comp (jp b.levels).wf (((E.get b.head).block.forall_paramSubst _ (Judgment E Δ Γ)).mpr hp)
-  have v := ((jp b.levels).related wp (paramSubstEq ep)).symm
-  have ⟨hΞ, _⟩ := j.fieldTele hE w.source hp ha s c
+  have wp := w.comp (jp b.levels).wf
+    (((E.get b.head).block.forall_paramSubst _ (Judgment E Δ Γ)).mpr hargs.params)
+  have v := ((jp b.levels).related wp (paramSubstEq e.params)).symm
+  have ⟨hΞ, _⟩ := j.fieldTele hE w.source hargs s c
   rw [IndArgs.ind, eval_eq, evaluate] at hx
   have ⟨ex, q, r⟩ := record_components (B := B) h hl hx
   have ⟨vt, ho⟩ := j.ordinary_arguments (fs := qs)
@@ -125,7 +118,7 @@ theorem Block.projection_arguments {maj : Expr ζ ℓ m}
     exact (congrArg (fun v => project E Δ (ts f) (v, field y f)) d.symm).trans (q f)
   · intro i ih
     rw [eval_projRecursiveType h maj i ih,
-      ← (j.recField hE w.source rfl rfl hp ha c i).agrees vt']
+      ← (j.recField hE w.source hargs c i).agrees vt']
     exact hz i
 
 end Metalean

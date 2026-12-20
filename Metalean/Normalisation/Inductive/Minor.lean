@@ -16,27 +16,28 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 theorem caseFields (s : Fin ι.nsorts)
     (c : Fin (ι.nctors s)) :
-    let χ := ι.ctors s c
-    let C := (E.get F.args.head).block.ctors s c
-    let b := F.args.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nrecFields)))
+    letI χ := ι.ctors s c
+    letI C := (E.get F.args.head).block.ctors s c
+    letI b := F.args.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nrecFields)))
     (∀ f, E[Γ ++ F.caseTele E s c] ⊨ χ.caseOrdinary f :
       C.ordinaryFieldExpr b.levels b.params χ.caseOrdinary f) ∧
     (∀ j, E[Γ ++ F.caseTele E s c] ⊨ χ.caseRecursive j :
       C.recursiveFieldExpr b χ.caseOrdinary j) := by
-  intro χ C b
+  let χ := ι.ctors s c
+  let C := (E.get F.args.head).block.ctors s c
   let Ξ := C.ordinaryFieldTele F.args.levels F.args.params
   let Φ := Lifting.tele (F.field E s c)
   rw [Eliminator.caseTele, ← Tele.append_assoc]
   constructor
   · intro f
     have hv := Valid.var (E := E) (Γ := (Γ ++ Ξ) ++ Φ) ((f.natAdd n).castAdd (2 * χ.nrecFields))
-    rw [Ctx.get_append, Ctor.ordinaryFieldTele_get, Expr.wkN_eq_subst, Ctor.ordinaryFieldExpr_subst] at hv
-    simpa [b, IndArgs.subst, Subst.comp_assoc] using! hv
+    rw [Ctx.get_append, Ctor.ordinaryFieldTele_get, Expr.wkN_eq_subst, Ctor.fieldType_subst] at hv
+    simpa [Subst.comp_assoc] using! hv
   · intro j
     have hv := Valid.var (E := E) (Γ := (Γ ++ Ξ) ++ Φ)
-      ((⟨2 * j.val, by omega⟩ : Fin (2 * χ.nrecFields)).natAdd (n + χ.nfields))
+      ((⟨2 * j.val, by omega⟩ : Fin (2 * (ι.ctors s c).nrecFields)).natAdd (n + χ.nfields))
     rw [Lifting.get_field _ j] at hv
-    simpa [Lifting.subst, Eliminator.field_type] using! hv
+    simpa [Eliminator.field_type] using! hv
 
 theorem ValidMotives.caseFnType (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidMotives E Γ F)
     (hq : ∀ j, ValidChoice E
@@ -59,8 +60,9 @@ theorem ValidMotives.caseFnType (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidMo
   have hG : ValidMotives E (Γ ++ F.caseTele E s c) G := by
     rw [Eliminator.caseTele, ← Tele.append_assoc]
     exact hF.substitution .wkN
-  have ⟨hf, hr⟩ := caseFields (Γ := Γ) (E := E) (F := F) s c
-  simp only [← IndArgs.subst_subst] at hf hr
+  have hfields := caseFields (Γ := Γ) (E := E) (F := F) s c
+  rw [← IndArgs.subst_subst] at hfields
+  have ⟨hf, hr⟩ := hfields
   have hx := Valid.ctor hE hG.args.block hG.args.params hG.args.inputs hf hr
   have hi (i : Fin (ι.nindices s)) :
       E[Γ ++ F.caseTele E s c] ⊨ G.targetIndices E s c fs i :
@@ -73,10 +75,7 @@ theorem ValidMotives.caseFnType (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidMo
         have ht := (hG.args.params p).subst w
         rw [Inductive.paramType_subst] at ht
         exact ht)
-      (fun f => by
-        have ht := (hf f).subst w
-        rw [Ctor.ordinaryFieldExpr_subst] at ht
-        exact ht) i
+      (fun f => by simpa using! (hf f).subst w) i
   have hbody : E[Γ ++ F.caseTele E s c] ⊨ F.caseType E s c : .sort F.level := by
     rw [Eliminator.caseType]
     dsimp only

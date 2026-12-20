@@ -631,7 +631,7 @@ def inferProjection (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
           have ha := Defeq.ind_typed (a := ⟨η, ls, ps, as⟩) hE hΓ hw.regular.choose_spec
           rw [h.indices_eq is] at hw
           rw [← CtorSig.index_of_field? (Option.get_mem hf)]
-          exact .isTrue _ (h.projection_hasType hE (.id hΓ) (field.get hf) ha.1 ha.2.1 hw)
+          exact .isTrue _ (h.projection_congr hE (.id hΓ) (field.get hf) ⟨rfl, rfl, ha.1, ha.2.1⟩ hw)
         else .isFalse fun he => by
           have ⟨_, ⟨_, _, _, _⟩, _, d, h, f, hf, eq⟩ := hs he
           cases eq
@@ -715,7 +715,7 @@ def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst
     let a := (IndArgs.mk η ls ps as).subst τ.subst
     have hB := (hE.entryWF η).block
     .ofDecidable (Defeq.ctor_typed (a := a) hE τ.ok)
-      (fun ⟨hp, ha, hf, hr⟩ => ⟨_, .ctor_congr (a₁ := a) (a₂ := a) hE (.id τ.ok) rfl rfl hp ha hf hr⟩) <|
+      (fun ⟨hp, ha, hf, hr⟩ => ⟨_, .ctor_congr (a₁ := a) (a₂ := a) hE (.id τ.ok) ⟨rfl, rfl, hp, ha⟩ hf hr⟩) <|
     decideAnd (Fin.decideForallLt fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     decideAnd (@Nat.decidableForallFin _ _ fun i =>
@@ -739,7 +739,7 @@ def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst
       have ⟨hp, ha, hP, hh, hr, hm, hc, hq, hi, hx⟩ := Defeq.recr_typed (F := F) hE τ.ok h
       ⟨hp, ha, hP, hh, ⟨hr, hm, hq, hc⟩, hi, hx⟩)
       (fun ⟨hp, ha, hP, hh, ⟨hr, hm, hq, hc⟩, hi, hx⟩ =>
-        ⟨_, .recr (F₁ := F) (F₂ := F) rfl rfl hp ha rfl hP hh rfl hr hm hc hq hi hx⟩) <|
+        ⟨_, .recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hx⟩) <|
     decideAnd (Fin.decideForallLt fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     let ρ i := τ.liftN (hB.inputTele i hp)
@@ -926,7 +926,7 @@ def checkChoice (hE : EnvWF E) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
         checkChoice hE (τ.liftN ((hB.ctors t c).ordinaryFieldTele hP.params))
           (F.subst (Subst.wkN _)) (F.args.params.liftN _) ((hB.ctors t c).ordinaryCtx hB)
           ((hB.ctors t c).boundOrdinarySubstWF hP.params)
-          (by simp [Eliminator.subst, IndArgs.subst])
+          (by simp)
           hP.wkN (Defeq.motives_wkN hm)
           (C.recursive j) (qs t c j) ((hB.ctors t c).recursive j)) fun hq =>
     @Nat.decidableForallFin _ _ fun t => @Nat.decidableForallFin _ _ fun c =>

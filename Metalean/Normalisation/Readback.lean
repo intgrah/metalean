@@ -51,8 +51,7 @@ theorem Neutral.projection {ι : IndSig} {b : IndArgs ζ ℓ n ι}
     E[Γ] ⊢ .proj f.index a ⇓ₙₑ .proj f.index z : h.projectionType E b f a := by
   rw [h.indices_eq is] at ht
   have ⟨hp, hi, _⟩ := Defeq.ind_typed (a := b) hE hΓ ht.defeq.right
-  have hd := h.projection_hasType hE (.id hΓ) f hp hi (.defeqDF ht.defeq (ha.typed hE hΓ))
-  cases b
+  have hd := h.projection_congr hE (.id hΓ) f ⟨rfl, rfl, hp, hi⟩ (.defeqDF ht.defeq (ha.typed hE hΓ))
   exact .proj h rfl ha ht hd.regular
 
 structure Readback (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (P : Candidates ζ ℓ n) : Prop where

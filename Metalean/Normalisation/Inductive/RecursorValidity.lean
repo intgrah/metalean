@@ -59,7 +59,7 @@ theorem ValidEq.recr (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     .snoc (hA₁.inputCtx hΓ i) ⟨_, hA₁.inputs i⟩
   have ep p := (hp p).defeq
   have ea i := (ha i (hA₁.inputCtx hΓ i)).defeq
-  have hsec₂ := ValidEq.sections hE hΓ hA₁ hη hl ep ea hv
+  have hsec₂ := ValidEq.sections hE hΓ hA₁ ⟨hη, hl, ep, ea⟩ hv
     (fun i => hP i (hΞ i)) (fun i => hs i (hΞ i))
   have wp := ValidSubstEq.params hΓ hΓ (.id hΓ') hb ep hA₁.params
     (fun p => by simpa [← hη, ← hl] using hA₂.params p)

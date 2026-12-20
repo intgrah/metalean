@@ -41,25 +41,16 @@ theorem defValue {ℓ' : Nat} {η : Head ζ (.const .def ℓ')}
 theorem ctorType {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ n ι}
     (h : EntryWF E (E.get a₁.head)) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     {fds₁ fds₂ : Subst ζ ℓ (ι.ctors s c).nfields n} :
-    a₁.head = a₂.head →
-    a₁.levels = a₂.levels →
-    (∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p : (E.get a₁.head).block.paramType a₁.levels a₁.params p) →
-    (∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
-      a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) →
+    IndArgsEq E Γ a₁ a₂ →
     (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
       ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f) →
     E[Γ] ⊢ a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁) ≡
       a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fds₂) :
       .sort (E.get a₁.head).block.level{a₁.levels} := by
-  cases a₁ with
-  | mk η₁ ls₁ ps₁ as₁ =>
-    cases a₂ with
-    | mk η₂ ls₂ ps₂ as₂ =>
-      intro hη hl hp ha hf
-      change η₁ = η₂ at hη
-      change ls₁ = ls₂ at hl
-      subst η₂ ls₂
-      exact .indDF rfl rfl hp ha ((h.block.ctors s c).targetIndex_congr h.block.params · hp hf)
+  intro ⟨hη, hl, hp, ha⟩ hf
+  refine .indDF hη hl hp ha fun i => ?_
+  rw [← hη, ← hl]
+  exact (h.block.ctors s c).targetIndex_congr h.block.params i hp hf
 
 end EntryWF
 
@@ -133,17 +124,15 @@ theorem ind_typed {a : IndArgs ζ ℓ n ι} :
       a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}) ∧
     ∀ i, E[Γ] ⊢ is i : (E.get a.head).block.indexType a.levels s a.params is i := by
   intro hE hΓ h
-  cases a with
-  | mk η ls ps as =>
-    cases h.generation with
-    | ind _ hη hl hp ha hi =>
-      refine ⟨?_, Defeq.inputs_right hE hΓ hη hl hp ha, ?_⟩
-      · intro p
-        rw [← hη, ← hl]
-        exact Inductive.paramType_conv (hE.entryWF _).block p hp
-      · intro i
-        rw [← hη, ← hl]
-        exact Inductive.indexType_conv (hE.entryWF _).block i hp hi
+  obtain ⟨⟩ := a
+  have .ind _ hη hl hp ha hi := h.generation
+  refine ⟨?_, Defeq.inputs_right hE hΓ ⟨hη, hl, hp, ha⟩, ?_⟩
+  · intro p
+    rw [← hη, ← hl]
+    exact Inductive.paramType_conv (hE.entryWF _).block p hp
+  · intro i
+    rw [← hη, ← hl]
+    exact Inductive.indexType_conv (hE.entryWF _).block i hp hi
 
 theorem ctor_typed {a : IndArgs ζ ℓ n ι} :
     EnvWF E →
@@ -154,17 +143,15 @@ theorem ctor_typed {a : IndArgs ζ ℓ n ι} :
       a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}) ∧
     (∀ f, E[Γ] ⊢ fds f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fds f) ∧
     ∀ f, E[Γ] ⊢ recFds f : ((E.get a.head).block.ctors s c).recursiveFieldExpr a fds f := by
-  cases a with
-  | mk η ls ps as =>
-    intro hE hΓ h
-    cases h.generation with
-    | ctor _ hη hl hp ha hf hr htf htr _ =>
-      refine ⟨?_, Defeq.inputs_right hE hΓ hη hl hp ha,
-        fun f => .defeqDF (htf f) (hf f).right,
-        fun f => .defeqDF (htr f) (hr f).right⟩
-      intro p
-      rw [← hη, ← hl]
-      exact Inductive.paramType_conv (hE.entryWF _).block p hp
+  intro hE hΓ h
+  obtain ⟨⟩ := a
+  have .ctor _ hη hl hp ha hf hr htf htr _ := h.generation
+  refine ⟨?_, Defeq.inputs_right hE hΓ ⟨hη, hl, hp, ha⟩,
+    fun f => .defeqDF (htf f) (hf f).right,
+    fun f => .defeqDF (htr f) (hr f).right⟩
+  intro p
+  rw [← hη, ← hl]
+  exact Inductive.paramType_conv (hE.entryWF _).block p hp
 
 theorem proj_typed {idx : Nat} :
     EnvWF E →
@@ -180,10 +167,8 @@ theorem proj_typed {idx : Nat} :
   intro hE hΓ h
   cases h.generation with
   | @proj _ _ ι a₁ a₂ s c f _ _ _ _ _ hc hidx ht hη hl hp ha hm hres _ =>
-    refine ⟨ι, a₂, s, c, hc, f, hidx, ?_, Defeq.inputs_right hE hΓ hη hl hp ha,
+    refine ⟨ι, a₂, s, c, hc, f, hidx, ?_, Defeq.inputs_right hE hΓ ⟨hη, hl, hp, ha⟩,
       .defeqDF (.indDF hη hl hp ha hc.no_indices.elim) hm.right, ht.trans (.ofDefEq hres)⟩
-    cases a₁
-    cases a₂
     intro p
     rw [← hη, ← hl]
     exact Inductive.paramType_conv (hE.entryWF _).block p hp
@@ -209,34 +194,32 @@ theorem recr_typed {F : Eliminator ζ ℓ n ι} :
     (∀ i, E[Γ] ⊢ is i : (E.get F.args.head).block.indexType F.args.levels s F.args.params is i) ∧
     E[Γ] ⊢ maj : F.args.ind s is := by
   intro hE hΓ h
-  cases F with
-  | mk a vs preds secs u ms mins qs =>
-    cases a with
-    | mk η ls ps as =>
-      cases h.generation with
-      | @recr _ _ _ F₁ F₂ _ _ _ _ _ _ _ hη hl hp ha hv hP hh hu hr hm hc hq hi hj _ =>
-        have hB := (hE.entryWF F₁.args.head).block
-        have hσ i := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq hp)
-        have hτ i := ((hσ i).1.snoc_congr_id (hσ i).2 (ha i)).2
-        refine ⟨?_, Defeq.inputs_right hE hΓ hη hl hp ha, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-          .defeqDF (.indDF hη hl hp ha hi) hj.right⟩
-        · intro p
-          rw [← hη, ← hl]
-          exact Inductive.paramType_conv hB p hp
-        · intro i
-          simpa [← hη, ← hl, ← hv] using (hP i).right.substitution (hτ i)
-        · intro i
-          simpa [← hη, ← hl] using (Defeq.defeqDF (hP i) (hh i).right).substitution (hτ i)
-        · rw [← hη, ← hu]
-          exact hr
-        · exact fun s => (Inductive.motiveType_congr hB hu hη hl hp ha).conv (hm s).right
-        · intro s c
-          exact (Eliminator.caseFnType_congr hE hΓ s c hη hl hp
-            (fun i => ⟨ha i, congrFun hv i, hP i⟩) hu hm (hq s c)).conv (hc s c).right
-        · exact Eliminator.choices_right hE hΓ hη hl hp (fun i => ⟨ha i, congrFun hv i, hP i⟩) hu hm hq
-        · intro i
-          rw [← hη, ← hl]
-          exact Inductive.indexType_conv hB i hp hi
+  obtain ⟨⟨⟩⟩ := F
+  cases h.generation with
+  | @recr _ _ _ F₁ F₂ _ _ _ _ _ _ _ hη hl hp ha hv hP hh hu hr hm hc hq hi hj _ =>
+    have hB := (hE.entryWF F₁.args.head).block
+    have hσ i := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq hp)
+    have hτ i := ((hσ i).1.snoc_congr_id (hσ i).2 (ha i)).2
+    have hargs : IndArgsEq E Γ F₁.args F₂.args := ⟨hη, hl, hp, ha⟩
+    refine ⟨?_, Defeq.inputs_right hE hΓ hargs, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+      .defeqDF (.indDF hη hl hp ha hi) hj.right⟩
+    · intro p
+      rw [← hη, ← hl]
+      exact Inductive.paramType_conv hB p hp
+    · intro i
+      simpa [← hη, ← hl, ← hv] using (hP i).right.substitution (hτ i)
+    · intro i
+      simpa [← hη, ← hl] using (Defeq.defeqDF (hP i) (hh i).right).substitution (hτ i)
+    · rw [← hη, ← hu]
+      exact hr
+    · exact fun s => (Inductive.motiveType_congr hB hu hargs).conv (hm s).right
+    · intro s c
+      exact (Eliminator.caseFnType_congr hE hΓ s c hη hl hp
+        (fun i => ⟨ha i, congrFun hv i, hP i⟩) hu hm (hq s c)).conv (hc s c).right
+    · exact Eliminator.choices_right hE hΓ hη hl hp (fun i => ⟨ha i, congrFun hv i, hP i⟩) hu hm hq
+    · intro i
+      rw [← hη, ← hl]
+      exact Inductive.indexType_conv hB i hp hi
 
 end Defeq
 

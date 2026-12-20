@@ -372,6 +372,14 @@ section
 
 variable {E : Env ζ} {ℓ n m : Nat} {Γ Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m}
 
+structure IndArgsEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (a₁ a₂ : IndArgs ζ ℓ n ι) : Prop where
+  head : a₁.head = a₂.head
+  levels : a₁.levels = a₂.levels
+  params : ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
+    (E.get a₁.head).block.paramType a₁.levels a₁.params p
+  inputs : ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
+    a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
+
 theorem ChoiceEq.left {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
     ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂ →

@@ -31,6 +31,7 @@ deriving DecidableEq
 
 namespace Eliminator
 
+@[simps -fullyApplied]
 def map (pre : Sigs.Prefix ζ₁ ζ₂) (F : Eliminator ζ₁ ℓ n ι) : Eliminator ζ₂ ℓ n ι where
   args := F.args.map pre
   predLevels := F.predLevels
@@ -54,7 +55,8 @@ def instL (ls : Param ℓ → Level ℓ') (F : Eliminator ζ ℓ n ι) : Elimina
 instance : InstLevel (Param ℓ → Level ℓ') (Eliminator ζ ℓ n ι) (Eliminator ζ ℓ' n ι) :=
   ⟨instL⟩
 
-def subst (σ : Subst ζ ℓ n m) (F : Eliminator ζ ℓ n ι) : Eliminator ζ ℓ m ι where
+@[simps -fullyApplied]
+abbrev subst (σ : Subst ζ ℓ n m) (F : Eliminator ζ ℓ n ι) : Eliminator ζ ℓ m ι where
   args := F.args.subst σ
   predLevels := F.predLevels
   predicates i := (F.predicates i).subst (σ.liftN _).lift
@@ -118,6 +120,7 @@ def instL (ls : Param ℓ → Level ℓ') (a : Lifting ζ ℓ n) : Lifting ζ �
 
 instance : InstLevel (Param ℓ → Level ℓ') (Lifting ζ ℓ n) (Lifting ζ ℓ' n) := ⟨instL⟩
 
+@[simps]
 def subst (σ : Subst ζ ℓ n m) (a : Lifting ζ ℓ n) : Lifting ζ ℓ m where
   type := a.type.subst σ
   level := a.level
@@ -162,15 +165,15 @@ def ofEliminator (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
   have h : τ.comp σ.lift.lift = σ.lift.lift.comp τ := by
     funext v
     cases v using Fin.lastCases with
-    | last => simp [τ, Subst.comp, Expr.applyBound]
+    | last => simp [τ, Expr.applyBound]
     | cast v =>
       cases v using Fin.lastCases with
-      | last => simp [τ, Subst.comp]
+      | last => simp [τ]
       | cast v =>
         have hw (e : Expr ζ ℓ m) : e.wk.wk.subst τ = e.wk.wk := by
           dsimp only [τ]
           rw [Expr.wk_subst_extend, Expr.wk_subst_lift, Expr.subst_wk]
-        simpa [τ, Subst.comp, Subst.wk] using (hw (σ v)).symm
+        simpa [τ, Subst.wk] using (hw (σ v)).symm
   simpa [pi, subst, τ] using
     congrArg (fun ρ => Lifting.mk (.forallE (t.subst σ) (a.type.subst σ.lift))
       (.imax u a.level) (.forallE (t.subst σ).wk (a.predicate.subst ρ))
@@ -183,7 +186,7 @@ def ofEliminator (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
     Subst.lift_last, Eliminator.apply_subst, Eliminator.subst_subst, Subst.wk_comp_lift]
   have hi : Subst.comp (fun i => (is i).wk) σ.lift = fun i => (is.comp σ i).wk :=
     funext fun i => Expr.wk_subst_lift σ (is i)
-  simp [Eliminator.subst, hi, Subst.comp]
+  simp [hi]
 
 end Lifting
 
@@ -224,7 +227,7 @@ def interpret (E : Env ζ) {n : Nat} {d : FieldSig ι.toIndArity} (F : Eliminato
   | .leaf (t := t) is, .leaf => .ofEliminator F t is
   | .input (i := i) xs, .input => (inputLifting F i).subst (Fin.append Subst.id xs)
   | .nested (t := t) η ls ps args is, .nested b es =>
-    let as := fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)
+    letI as := fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)
     .ofEliminator (.ofLiftings η ls ps as b) t is
 
 @[simp] theorem interpret_skip (E : Env ζ) {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι)
@@ -234,46 +237,25 @@ def interpret (E : Env ζ) {n : Nat} {d : FieldSig ι.toIndArity} (F : Eliminato
 @[simp] theorem interpret_type (E : Env ζ) {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι)
     (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
     (fd.interpret E F q).type = fd.type F.args := by
-  induction fd with
-  | const | leaf | input => cases q <;> rfl
-  | pi t u b ih =>
-    cases q with
-    | skip => rfl
-    | pi q =>
-      simp only [interpret, Lifting.pi, type, ih]
-      rfl
-  | nested η ls ps args is ih =>
-    cases q with
-    | skip => rfl
-    | nested b es =>
-      have ⟨u, ms, mins, qs⟩ := b
-      simp [interpret, Lifting.ofEliminator, IndArgs.ind, type, Eliminator.ofLiftings, Eliminator.subst, ih]
+  fun_induction interpret E F fd q with
+  | case1 | case3 | case4 => rfl
+  | case2 =>
+    simp only [Lifting.pi, *]
+    rfl
+  | case5 n F κ fields t ds η ls ps args is b es ih =>
+    have ⟨u, ms, mins, qs⟩ := b
+    simp only [Eliminator.ofLiftings, ih]
+    rfl
 
 @[simp] theorem skip_subst (E : Env ζ) {d : FieldSig ι.toIndArity} (a : IndArgs ζ ℓ n ι)
     (σ : Subst ζ ℓ n m) (fd : RecField ζ ℓ n d) :
     (fd.skip E a).subst σ = (fd.subst σ).skip E (a.subst σ) := by
-  simp [skip, IndArgs.subst]
+  simp [skip]
 
 @[simp] theorem interpret_subst (E : Env ζ) {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι)
     (σ : Subst ζ ℓ n m) (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
     (fd.interpret E F q).subst σ = (fd.subst σ).interpret E (F.subst σ) (q.subst σ) := by
-  induction fd generalizing m with
-  | const | leaf => cases q <;> simp [subst, interpret, Eliminator.subst]
-  | pi t u b ih =>
-    cases q with
-    | skip => simp [subst, interpret, Eliminator.subst]
-    | pi q => simp [subst, interpret, ih]
-  | input xs =>
-    cases q with
-    | skip => simp [subst, interpret, Eliminator.subst]
-    | input =>
-      rw [interpret, subst, FieldElim.subst, interpret, inputLifting_subst,
-        Lifting.subst_subst, Lifting.subst_subst, Subst.append_comp_liftN]
-  | @nested n κ fields t ds η ls ps args is ih =>
-    cases q with
-    | skip => simp [subst, interpret, Eliminator.subst]
-    | nested b es =>
-      simp [subst, interpret, ih]
+  fun_induction interpret E F fd q generalizing m <;> simp_all! [interpret]
 
 end RecField
 

@@ -358,12 +358,10 @@ namespace FExpr
 private theorem foldl_iff {α β : Type} (f : α → β → α) (p : α → Prop) (q : β → Prop)
     (step : ∀ a e, p (f a e) ↔ p a ∧ q e) (init : α) (es : Array β) :
     p (es.foldl f init) ↔ p init ∧ ∀ e ∈ es, q e := by
-  cases es with
-  | mk es =>
-    simp only [← Array.foldl_toList, ← Array.mem_toList_iff]
-    induction es generalizing init with
-    | nil => simp
-    | cons e es ih => simp [ih, step, or_imp, forall_and, and_assoc]
+  simp only [← Array.foldl_toList, ← Array.mem_toList_iff]
+  induction es.toList generalizing init with
+  | nil => simp
+  | cons e es ih => simp [ih, step, or_imp, forall_and, and_assoc]
 
 theorem fold_looseBVarRange_lt (d : Data) (es : Array FExpr) (k : Nat) :
     (es.foldl (fun a e => Data.mkApp a e.data) d).looseBVarRange.toNat < k ↔

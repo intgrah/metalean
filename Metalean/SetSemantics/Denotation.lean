@@ -115,7 +115,7 @@ variable {ζ ζ₁ ζ₂ ζ₃ : Sigs} {ℓ ℓ' : Nat} {ε : SemEnv ζ ℓ} {ν
 def SemEnv.instL (ε : SemEnv ζ ℓ') (ls : Param ℓ → Level ℓ') : SemEnv ζ ℓ where
   get η us := ε.get η us{ls}
 
-def SemEnv.Agrees (pre : Sigs.Prefix ζ₁ ζ₂) (ε₁ : SemEnv ζ₁ ℓ) (ε₂ : SemEnv ζ₂ ℓ) : Prop :=
+abbrev SemEnv.Agrees (pre : Sigs.Prefix ζ₁ ζ₂) (ε₁ : SemEnv ζ₁ ℓ) (ε₂ : SemEnv ζ₂ ℓ) : Prop :=
   ∀ {sig} (η : Head ζ₁ sig) ls, ε₂.get (η.map pre) ls = ε₁.get η ls
 
 theorem SemEnv.Agrees.trans {pre₁ : Sigs.Prefix ζ₁ ζ₂} {pre₂ : Sigs.Prefix ζ₂ ζ₃}
@@ -184,6 +184,11 @@ noncomputable def BlockElim.denote {n : Nat} {ι : IndSig}
 
 end
 
+theorem Subst.denote_extend {n m : Nat} (γ : Slots n)
+    (σ : Subst ζ ℓ m n) (e : Expr ζ ℓ n) :
+    (ε[ν; γ]⟦σ.extend e ·⟧) = Fin.snoc (ε[ν; γ]⟦σ ·⟧) ε[ν; γ]⟦e⟧ :=
+  Fin.comp_snoc (Expr.denote ε ν γ) σ e
+
 namespace Expr
 
 @[app_unexpander denote]
@@ -197,7 +202,6 @@ notation:max ε:max "[" γ "]⟦" e "⟧" => denote ε ![] γ e
     (pre : Sigs.Prefix ζ₁ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
     {n : Nat} (γ : Fin n → ZFSet) (e : Expr ζ₁ ℓ n) :
     ε₂[ν; γ]⟦e.map pre⟧ = ε₁[ν; γ]⟦e⟧ := by
-  unfold SemEnv.Agrees at hmap
   induction e using Expr.rec
     (motive_3 := fun _ _ b => ∀ γ,
       (b.map pre).denote ε₂ ν γ = b.denote ε₁ ν γ)
@@ -293,10 +297,7 @@ theorem denote_substLiftN_append {m n k : Nat} (γ : Fin n → ZFSet) (σ : Subs
 @[simp] theorem denote_inst {n : Nat} (γ : Fin n → ZFSet) (e : Expr ζ ℓ n)
     (e' : Expr ζ ℓ (n + 1)) :
     ε[ν; γ]⟦e'.inst e⟧ = ε[ν; Fin.snoc γ ε[ν; γ]⟦e⟧]⟦e'⟧ := by
-  rw [inst, denote_subst]
-  congr 1
-  funext v
-  cases v using Fin.lastCases <;> simp! [Subst.id]
+  simp [inst, Subst.denote_extend, Subst.id, denote]
 
 @[simp] theorem denote_apps {k n : Nat} (γ : Fin n → ZFSet) (e : Expr ζ ℓ n)
     (args : Fin k → Expr ζ ℓ n) :
@@ -332,7 +333,6 @@ variable {α : IndArity} {d : FieldSig α}
     (pre : Sigs.Prefix ζ₁ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
     {n : Nat} (γ : Slots n) (q : FieldElim ζ₁ ℓ n d) :
     (q.map pre).denote ε₂ ν γ = q.denote ε₁ ν γ := by
-  unfold SemEnv.Agrees at hmap
   induction q using FieldElim.rec
     (motive_3 := fun _ _ b => ∀ γ,
       (b.map pre).denote ε₂ ν γ = b.denote ε₁ ν γ)

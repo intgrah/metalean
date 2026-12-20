@@ -81,8 +81,8 @@ theorem Positive.map {u : Level ℓ} {A : Expr ζ ℓ n} {σ : Subst ζ ℓ n m}
     rw [Expr.subst_subst, Subst.lift_comp_extend]
     exact hc (hσ.comp hτ) x (by simpa using hx)
   | ind hb hp ha hi =>
-    apply Positive.ind hb (fun p => by simpa [Subst.comp] using (hp p).map hσ) ?_
-      (fun i => by simpa [Subst.comp] using (hi i).map hσ)
+    apply Positive.ind hb (fun p => by simpa using (hp p).map hσ) ?_
+      (fun i => by simpa using (hi i).map hσ)
     intro i p Θ τ hτ xs hx
     rw [Expr.subst_subst, Subst.liftN_comp_append]
     exact ha i (hσ.comp hτ) xs (by simpa [Subst.comp_assoc] using hx)
@@ -128,13 +128,11 @@ theorem ValidField.positive {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ 
     have hw := (w.map hτ).snoc (by simpa using hx)
     rw [RecField.type_subst, RecField.subst_subst, Subst.lift_comp_extend,
       IndArgs.subst_subst, Subst.wk_comp_extend]
-    exact ih hb hw he hl (by
-      rw [Subst.comp_assoc, Subst.wk_comp_extend, ← Subst.comp_assoc, hps]
-      rfl)
-      (fun p => by simpa [IndArgs.subst] using (hp p).map hτ)
+    exact ih hb hw he hl (by simp [Subst.comp_assoc, ← hps])
+      (fun p => by simpa using (hp p).map hτ)
       (fun i _ _ ξ hξ xs hxs => by
-        simpa [IndArgs.subst] using ha i (hτ.comp hξ) xs
-          (by simpa [IndArgs.subst, Subst.comp_assoc] using hxs))
+        simpa using ha i (hτ.comp hξ) xs
+          (by simpa [Subst.comp_assoc] using hxs))
   | @leaf ι I ls m Δ ps s is hi =>
     have hb' : ValidBlock E ℓ (E.get a.head).block := he.symm ▸ hb
     have h := Positive.ind (is := is.comp σ)
@@ -151,15 +149,11 @@ theorem ValidField.positive {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ 
       have hw := (w.map hτ).extendFamily fun j => by
         rw [Inductive.inputTele_proj_subst, ← Subst.comp_assoc]
         exact hx j
-      have hparam : (ps.comp (Subst.wkN (κ.arity i))).comp (Fin.append (σ.comp τ) xs) =
-          (a.subst τ).params := by
-        rw [Subst.comp_assoc, Subst.wkN_comp_append, ← Subst.comp_assoc, hps]
-        rfl
-      have hpos := ih i hb hw he hl hparam
-        (fun p => by simpa [IndArgs.subst] using (hp p).map hτ)
+      have hpos := ih i (a := a.subst τ) hb hw he hl (by simp [Subst.comp_assoc, ← hps])
+        (fun p => by simpa using (hp p).map hτ)
         (fun j _ _ ξ hξ ys hy => by
-          simpa [IndArgs.subst] using ha j (hτ.comp hξ) ys
-            (by simpa [IndArgs.subst, Subst.comp_assoc] using hy))
+          simpa using ha j (hτ.comp hξ) ys
+            (by simpa [Subst.comp_assoc] using hy))
       rw [hu i] at hpos
       rw [RecField.type_subst, RecField.subst_subst, Subst.liftN_comp_append,
         IndArgs.subst_subst, Subst.wkN_comp_append]

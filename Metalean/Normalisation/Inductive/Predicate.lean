@@ -36,7 +36,7 @@ theorem ValidMotives.ofEliminator (hE : EnvWF E) (hF : ValidMotives E Γ F)
     simpa [T] using Valid.var (E := E) (Γ := Γ.snoc T) (Fin.last n)
   have hp := Valid.motiveResult hE ((hF.substitution hw).motives s) hi' hx
   rw [show is.comp Subst.wk = (fun i => (is i).wk) from funext fun i => (is i).subst_wk] at hp
-  simpa [Lifting.ofEliminator, Eliminator.subst, Expr.subst_wk, T] using hp
+  simpa [Lifting.ofEliminator, Expr.subst_wk, T] using hp
 
 theorem ValidChoice.predicate (hE : EnvWF E) (hF : ValidMotives E Γ F)
     (h : ValidChoice E Γ F fd q) :

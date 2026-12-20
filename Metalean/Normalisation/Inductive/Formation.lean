@@ -49,12 +49,12 @@ theorem ValidBlock.ind_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   have hm {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) p :
       E[Δ] ⊢ (a.subst σ).params p ⇓ (ps p).rename hσ.index :
         (E.get a.head).block.paramType a.levels (a.subst σ).params p := by
-    simpa [IndArgs.subst] using (hp p).map hσ
+    simpa using (hp p).map hσ
   have hk {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) i :
       E[Δ ++ (E.get a.head).block.inputTele a.levels (a.subst σ).params i] ⊢
         (a.subst σ).inputs i ⇓ (as i).rename (Ren.liftN hσ.index (ι.arity i)) :
           .sort ((E.get a.head).block.inputLevels i){a.levels} := by
-    simpa [IndArgs.subst] using (hs i).map_liftN hσ
+    simpa using (hs i).map_liftN hσ
   have he (Q : CandidateFamily ζ ℓ)
       (hq : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v}, E[Δ] ⊢ ok → D Δ T v →
         Q.atType E Δ T = P.atType E Δ T)
@@ -121,8 +121,7 @@ theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ �
         ha'.params hf
       have h := ih b.levels j w rfl rfl (by simp) ha'
         (fun hn => (hn hj).elim)
-      have hl : (b.subst τ).levels = b.levels := rfl
-      simpa [Ctor.recursiveFieldExpr, RecField.instantiatedType, hl] using h)).1
+      simpa [Ctor.recursiveFieldExpr, RecField.instantiatedType] using h)).1
   | const ht => exact ht.subst w
   | @pi ι I ls m Δ ps d t u b ht _ ih =>
     apply Computable.forallE hE w.target (ht.subst w)
@@ -130,9 +129,8 @@ theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ �
     have hw := (w.map hτ).snoc (by simpa using hx)
     rw [RecField.type_subst, RecField.subst_subst, Subst.lift_comp_extend,
       IndArgs.subst_subst, Subst.wk_comp_extend]
-    exact ih hw he hl (by
-      rw [Subst.comp_assoc, Subst.wk_comp_extend, ← Subst.comp_assoc, hps]
-      rfl) (ha.map hτ) (fun hn => hd fun | .pi h => hn h)
+    exact ih hw he hl (by simp [Subst.comp_assoc, ← hps]) (ha.map hτ)
+      (fun hn => hd fun | .pi h => hn h)
   | @leaf ι I ls m Δ ps s is hi =>
     simpa [RecField.level, RecField.subst, RecField.type, hl] using
       hd (is := is.comp σ) (fun h => nomatch h) he w.target ha (fun i => by
@@ -149,11 +147,8 @@ theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ �
         have hw := (w.map hτ).extendFamily fun j => by
           rw [Inductive.inputTele_proj_subst, ← Subst.comp_assoc]
           exact hx j
-        have hparam : (ps.comp (Subst.wkN (κ.arity i))).comp (Fin.append (σ.comp τ) xs) =
-            (a.subst τ).params := by
-          rw [Subst.comp_assoc, Subst.wkN_comp_append, ← Subst.comp_assoc, hps]
-          rfl
-        have hc := ih i hw he hl hparam (ha.map hτ) (fun hn => hd fun | .nested h => hn (h i))
+        have hc := ih i hw he hl (by simp [Subst.comp_assoc, ← hps]) (ha.map hτ)
+          (fun hn => hd fun | .nested h => hn (h i))
         rw [hu i] at hc
         simpa [b] using hc⟩
     exact ib rfl w.target hargs

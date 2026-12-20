@@ -34,24 +34,20 @@ theorem Approximates.fieldLam (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => 
     {c : Fin (ι.nctors s)} {b₁ b₂ : Expr ζ ℓ (m + (ι.ctors s c).nfields + (ι.ctors s c).nrecFields)}
     (hE : EnvWF E) (j : Block E Δ (E.get a₁.head).block)
     (hΓ : E[Γ] ⊢ ok)
-    (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
-    (hp : ∀ p, Judgment E Δ Γ (a₁.params p) (a₂.params p)
-      ((E.get a₁.head).block.paramType a₁.levels a₁.params p))
-    (ha : ∀ i, Judgment E Δ (Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i)
-      (a₁.inputs i) (a₂.inputs i) (.sort ((E.get a₁.head).block.inputLevels i){a₁.levels}))
+    (hargs : IndArgsJudgment E Δ Γ a₁ a₂)
     (hb : Approximates E Δ r (Γ ++ ((E.get a₁.head).block.ctors s c).fieldTele a₁) b₁ b₂) :
     Approximates E Δ r Γ ((((E.get a₁.head).block.ctors s c).fieldTele a₁).lam b₁)
       ((((E.get a₂.head).block.ctors s c).fieldTele a₂).lam b₂) := by
   let I := (E.get a₁.head).block
   rw [IndArgs.fieldTele_eq, ← Tele.append_assoc] at hb
   have hb₁ := Approximates.lam_ofTypes hr he
-    (fun f => ⟨_, j.recField hE hΓ hη hl hp ha c f⟩) hb
+    (fun f => ⟨_, j.recField hE hΓ hargs c f⟩) hb
   have ⟨_, _, _, _, jo, _, _⟩ := j
   have h := jo a₁.levels s c
   rw [Ctx.instL_append] at h
-  have hp₀ := (I.forall_paramSubst a₁.levels (Judgment E Δ Γ)).mpr hp
+  have hp₀ := (I.forall_paramSubst a₁.levels (Judgment E Δ Γ)).mpr hargs.params
   have heq := h.approximates_lam hr he hp₀ hb₁
-  rw [IndArgs.fieldTele_eq, IndArgs.fieldTele_eq, ← hη, ← hl]
+  rw [IndArgs.fieldTele_eq, IndArgs.fieldTele_eq, ← hargs.head, ← hargs.levels]
   simpa [Ctx.lam, Tele.foldr_append, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux] using heq
 
 theorem Judgment.boundFields {a : IndArgs ζ ℓ m ι}
@@ -75,7 +71,7 @@ theorem Judgment.boundFields {a : IndArgs ζ ℓ m ι}
   · intro f
     have hv := Judgment.id (Δ := Δ) hw ((f.natAdd m).castAdd χ.nrecFields)
     rw [Expr.subst_id, Ctx.get_append, Ctor.ordinaryFieldTele_get, Expr.wkN_eq_subst,
-      Ctor.ordinaryFieldExpr_subst] at hv
+      Ctor.fieldType_subst] at hv
     exact hv
   · intro j
     have hv := Judgment.id (Δ := Δ) hw (j.natAdd (m + χ.nfields))

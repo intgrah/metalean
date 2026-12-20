@@ -51,11 +51,7 @@ theorem Lifting.interleave_mem (as : Fin k → Lifting ζ ℓ n) {xs ys : Slots 
       ε[ν; Fin.append γ (fun j => Fin.interleave xs ys (j.castLE i.isLt.le))]⟦(Lifting.tele as).proj i⟧ := by
   intro i
   cases i using Fin.interleaveCases with
-  | left j =>
-    rw [Fin.interleave_left, Lifting.tele_proj_field]
-    simp only [Lifting.subst]
-    rw [Expr.denote_subst, Subst.denote_wkN]
-    exact hx j
+  | left j => simpa [tele_proj_field, Subst.denote_wkN] using hx j
   | right j =>
     rw [Fin.interleave_right, Lifting.tele_proj_hyp]
     let zs : Slots (2 * j.val + 1) := fun p => Fin.interleave xs ys (p.castLE (by omega))

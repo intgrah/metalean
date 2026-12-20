@@ -52,14 +52,14 @@ private theorem Read.choice {F : Eliminator ζ ℓ n ι}
   let Ψ := C.ordinaryFieldTele F.args.levels (F.args.params.comp σ)
   have hΨ : TeleWF E (fun _ => True) Δ Ψ := hΦ.substitution (hp' (.id hσ.target)).left
   let w := hσ.liftN (C.ordinaryFieldTele F.args.levels F.args.params) (by
-    rw [Ctor.ordinaryFieldTele_subst]
+    rw [Ctor.ordinaryFieldTeleAux_subst]
     exact hΨ.appendCtxWF hσ.target)
   have hΩ : TeleWF E (fun _ => True) Δ (Ω Δ) :=
     hΦ.substitution ((hp' (.id hσ.target)).symm h₀).left
   have hv {Θ : Ctx ζ ℓ 0 m} (hτ : E[Θ] ⊢ Subst.id ⊣ Δ) :=
     (hΦ.substN_congr h₀ (hp' hτ)).append_id hτ.id_of_id hτ.id_of_id
   let w' := w.conv (hΩ.appendCtxWF hσ.target) (by
-    rw [Ctor.ordinaryFieldTele_subst]
+    rw [Ctor.ordinaryFieldTeleAux_subst]
     exact (hv (.id hσ.target)).2)
   constructor
   · apply hq.normal
@@ -70,10 +70,10 @@ private theorem Read.choice {F : Eliminator ζ ℓ n ι}
     have he := hq.sound G
       hE w hΞ (hC.recursive j) rfl
       (by
-        rw [Ctx.instL_append, Subst.liftN_comp, Ctor.ordinaryFieldTele_subst]
+        rw [Ctx.instL_append, Subst.liftN_comp, Ctor.ordinaryFieldTeleAux_subst]
         exact (hp' (.id hσ.target)).left.liftN hΦ)
       (by rw [Ctx.instL_append, Subst.liftN_comp]; exact (hp' hτ).liftN hΦ)
-      (by rw [Ctor.ordinaryFieldTele_subst]; exact hτ.append_id hΨ)
+      (by rw [Ctor.ordinaryFieldTeleAux_subst]; exact hτ.append_id hΨ)
       (hv hτ).2 (hv hτ).1
     rw [Eliminator.wkN_subst, RecField.subst_subst, Subst.liftN_comp] at he
     exact he
@@ -130,8 +130,8 @@ theorem Read.recr {F : Eliminator ζ ℓ n ι}
           ((C.recursive j){F.args.levels}.subst (Subst.liftN qs₀ _))⟩
   rw [Inductive.motiveResult_subst]
   refine Defeq.recr (F₁ := F.subst σ) (F₂ := G)
-    rfl rfl (Read.params hσ hp hτ)
-    (fun i => (ha' i).1.2 hτ) rfl (fun i => ((ha' i).2 (hP i)).2 hτ)
+    ⟨rfl, rfl, Read.params hσ hp hτ, fun i => (ha' i).1.2 hτ⟩
+    rfl (fun i => ((ha' i).2 (hP i)).2 hτ)
     (fun i => ((ha' i).2 (hh i)).2 hτ) rfl (.inl hl) (fun t => ?_) (fun t c => ?_)
     (fun t c j => (hq' t c j).2 hτ _) (fun i => ?_) ((hx.atExt hσ).2.sound hτ)
   · simpa using! ((hm t).atExt hσ).2.sound hτ

@@ -28,10 +28,7 @@ theorem TeleJudgment.ofTypes {k : Nat} {ts : Subst ζ ℓ k m}
       simpa [Ctx.ofTypes] using h.wkN⟩
 
 theorem Block.fieldTele (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (j : Block E Δ (E.get a.head).block)
-    (hp : ∀ p, Judgment E Δ Γ (a.params p) (a.params p)
-      ((E.get a.head).block.paramType a.levels a.params p))
-    (ha : ∀ i, Judgment E Δ (Γ ++ (E.get a.head).block.inputTele a.levels a.params i)
-      (a.inputs i) (a.inputs i) (.sort ((E.get a.head).block.inputLevels i){a.levels}))
+    (hargs : IndArgsJudgment E Δ Γ a a)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     let χ := ι.ctors s c
     let C := (E.get a.head).block.ctors s c
@@ -42,13 +39,13 @@ theorem Block.fieldTele (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (j : Block E Δ (E.g
   have ⟨_, _, _, _, jo, _, _⟩ := j
   have h := jo a.levels s c
   rw [Ctx.instL_append] at h
-  have hp₀ := ((E.get a.head).block.forall_paramSubst a.levels (Judgment E Δ Γ)).mpr hp
+  have hp₀ := ((E.get a.head).block.forall_paramSubst a.levels (Judgment E Δ Γ)).mpr hargs.params
   have hΞ : TeleJudgment E Δ Γ Ξ := by
     simpa [Ξ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux] using h.substN hp₀
   have hΦ : TeleJudgment E Δ (Γ ++ Ξ) Φ := by
     apply TeleJudgment.ofTypes
     intro f
-    have ht := j.recField hE hΓ rfl rfl hp ha c f
+    have ht := j.recField hE hΓ hargs c f
     rw [IndArgs.recField_type] at ht
     exact ⟨_, ht⟩
   exact ⟨hΞ, hΦ⟩

@@ -93,8 +93,7 @@ theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : EnvWF E)
     ChoiceEq E Θ₁ (F.subst σ) G (fd₀.subst σ) (fd{ls}.subst τ)
       (q.subst σ) ((x.rename hσ.index).denote Θ₂ (fd{ls}.subst τ)) := by
   induction h generalizing m p with
-  | skip =>
-    cases fd <;> exact .skip
+  | skip => exact .skip
   | leaf =>
     cases hd with
     | leaf =>
@@ -177,7 +176,7 @@ theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : EnvWF E)
         have hC := hB.ctors s c
         have hΔ' := hC.ordinaryFieldTele hps₂
         let hσ' := hσ.liftN Θ (by
-          rw [Ctor.ordinaryFieldTele_subst]
+          rw [Ctor.ordinaryFieldTeleAux_subst]
           exact hΔ'.appendCtxWF hσ.target)
         have hΩ := hC.ordinaryTele lv₁
         have hρ' := (Inductive.paramSubstEq hps₂).liftN hΩ

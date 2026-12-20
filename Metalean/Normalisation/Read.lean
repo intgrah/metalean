@@ -244,7 +244,7 @@ theorem Read.params (hσ : Extension E Γ Δ σ)
     {Θ : Ctx ζ ℓ 0 m} (hτ : E[Θ] ⊢ Subst.id ⊣ Δ) (p : Fin ι.nparams) :
     E[Θ] ⊢ (b.subst σ).params p ≡ ((ps p).rename hσ.index).denote Θ :
       (E.get b.head).block.paramType b.levels (b.subst σ).params p := by
-  simpa [IndArgs.subst] using ((hp p).atExt hσ).2.sound hτ
+  simpa using ((hp p).atExt hσ).2.sound hτ
 
 theorem Read.input (hE : EnvWF E)
     (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
@@ -304,7 +304,7 @@ theorem Read.ind (hE : EnvWF E)
     ⟨fun hτ => Defeq.indDF (a₁ := b.subst _) (a₂ := ⟨b.head, b.levels, _, _⟩)
       rfl rfl (Read.params hσ hp hτ)
       (fun i => (Read.input hE hp ha hσ i).1.2 hτ) (fun i => ?_)⟩⟩⟩
-  simpa [IndArgs.subst] using ((hi i).atExt hσ).2.sound hτ
+  simpa using ((hi i).atExt hσ).2.sound hτ
 
 theorem Read.ctor (hE : EnvWF E)
     {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
@@ -326,11 +326,9 @@ theorem Read.ctor (hE : EnvWF E)
     (fun j => ((hr j).atExt hσ).1), ?_⟩⟩
   rw [IndArgs.ctor_subst, IndArgs.ind_subst, Ctor.targetIndex_tuple_subst]
   refine ⟨fun hτ => Defeq.ctor_congr (a₂ := ⟨b.head, b.levels, _, _⟩)
-    hE hτ.id_of_id rfl rfl (Read.params hσ hp hτ)
-    (fun i => (Read.input hE hp ha hσ i).1.2 hτ) (fun f => ?_) (fun j => ?_)⟩
-  · have he := ((hf f).atExt hσ).2.sound hτ
-    rw [Ctor.ordinaryFieldExpr_subst] at he
-    exact he
+    hE hτ.id_of_id ⟨rfl, rfl, Read.params hσ hp hτ,
+      fun i => (Read.input hE hp ha hσ i).1.2 hτ⟩ (fun f => ?_) (fun j => ?_)⟩
+  · simpa using! ((hf f).atExt hσ).2.sound hτ
   · have he := ((hr j).atExt hσ).2.sound hτ
     rw [Ctor.recursiveFieldExpr_subst] at he
     exact he
@@ -352,7 +350,7 @@ theorem Read.proj (h : Projectible ι s c) (hE : EnvWF E)
   have ha' i := (ha i).substitution
     (SubstEq.liftN ((hE.entryWF b.head).block.inputTele i hp) hτ)
   simpa using! h.projection_congr (a₁ := b.subst σ) (a₂ := b.subst σ)
-    hE hτ.id_of_id f rfl rfl (fun p => by simpa using hp' p) (fun i => by simpa using! ha' i) he
+    hE hτ.id_of_id f ⟨rfl, rfl, fun p => by simpa using hp' p, fun i => by simpa using! ha' i⟩ he
 
 theorem Read.etaStruct (h : IsStructure ι s c) (hE : EnvWF E)
     (hz : (E.get b.head).block.level{b.levels} ≠ .zero)

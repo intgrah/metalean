@@ -181,6 +181,7 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
   have hproj : fctor.projType F fa n idx fe = some ft := hS.size ▸ hidx
   have ⟨_, heT⟩ := he.regular
   have ⟨hpt, hat, _⟩ := Defeq.ind_typed (a := a) hS.wf hS.ctxWF heT
+  have hargs : IndArgsEq E Γ a a := ⟨rfl, rfl, hpt, hat⟩
   have hm : E[Γ] ⊢ e : a.ind t hstruct.indices := hstruct.indices_eq is' ▸ he
   have hc : FCtor.Denotes E fctor ((E.get η).block.ctors t c) := hI.ctors t c
   let fs := FExpr.projFields pos t.val fctor.ordinary.size fe
@@ -192,7 +193,7 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
   · let f : Fin (ι.ctors t c).nfields := ⟨idx, h⟩
     have hft : fctor.ordinaryFieldExpr ls ps fs ⟨idx, h⟩ = ft := by
       simpa [FCtor.projType, fa, fs, h] using hproj
-    refine ⟨_, ?_, hstruct.projTerm_hasType hS.wf (.id hS.ctxWF) f hpt hat hm⟩
+    refine ⟨_, ?_, hstruct.projTerm_congr hS.wf f hargs hm⟩
     rw [← hft]
     exact hc.ordinaryFieldExpr haD.levelsSize hl haD.params hf f
   · let j := idx - fctor.ordinary.size
@@ -206,7 +207,7 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     obtain rfl := Option.some.inj (hu.symm.trans hft)
     have hr : (ι.ctors t c).nfields + r.val = idx :=
       Nat.add_sub_of_le (Nat.le_of_not_gt h)
-    have he := hstruct.projRecursive_hasType hS.wf (.id hS.ctxWF) r hpt hat hm
+    have he := hstruct.projRecursive_congr hS.wf (.id hS.ctxWF) r hargs hm
     exact ⟨_, ht, hr ▸ he⟩
 
 @[elab_as_elim]

@@ -42,11 +42,7 @@ theorem ValidEq.indArgs (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
 
 theorem ValidEq.sections (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     (h₁ : ValidArgs E Γ F₁.args)
-    (hη : F₁.args.head = F₂.args.head) (hl : F₁.args.levels = F₂.args.levels)
-    (hp : ∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
-      (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p)
-    (ha : ∀ i, E[Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i] ⊢
-      F₁.args.inputs i ≡ F₂.args.inputs i : .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels})
+    (hargs : IndArgsEq E Γ F₁.args F₂.args)
     (hv : F₁.predLevels = F₂.predLevels)
     (hP : ∀ i, ValidEq E
       ((Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc (F₁.args.inputs i))
@@ -59,11 +55,11 @@ theorem ValidEq.sections (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
   let Δ₁ := Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i
   have hΔ₁ := h₁.inputCtx hΓ i
   have hB := (hE.entryWF F₁.args.head).block
-  have ⟨e₁, e₂⟩ := hB.inputTele_congr i (.id (hΓ.identity hE).target) (Inductive.paramSubstEq hp)
-  have hτ := (e₁.snoc_congr_id e₂ (ha i)).2
+  have ⟨e₁, e₂⟩ := hB.inputTele_congr i (.id (hΓ.identity hE).target) (Inductive.paramSubstEq hargs.params)
+  have hτ := (e₁.snoc_congr_id e₂ (hargs.inputs i)).2
   have hΞ : E[Δ₁.snoc (F₁.args.inputs i)] ⊨ ok := .snoc hΔ₁ ⟨_, h₁.inputs i⟩
   have hP₂ := (hP i).right.changeCtx hE hΞ hτ
   have hs₂ := ((hs i).conv hE (hP i)).changeCtx hE hΞ hτ
-  simpa [← hη, ← hl, ← hv] using And.intro hP₂ hs₂
+  simpa [← hargs.head, ← hargs.levels, ← hv] using And.intro hP₂ hs₂
 
 end Metalean.Normalisation

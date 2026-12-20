@@ -32,12 +32,6 @@ theorem quotientCompat_respects {equality : ZFSet → ZFSet → ZFSet → ZFSet}
   have heq := Aczel.app_mem (Aczel.app_mem (Aczel.app_mem hh hx) hy) hrel
   exact hseparates β _ _ _ heq
 
-theorem quotientMk_eq_of_rel {α r a₁ a₂ : ZFSet}
-    (hx : a₁ ∈ α) (hy : a₂ ∈ α)
-    (hr : [zf|r a₁ a₂] = verum) :
-    quotientMk α r a₁ = quotientMk α r a₂ :=
-  equivClosure_eq_of_rel hx hy hr
-
 theorem quotientMk_mem {α r a : ZFSet} (hx : a ∈ α) :
     quotientMk α r a ∈ quotientCarrier α r :=
   mem_quotient.mpr ⟨a, hx, rfl⟩

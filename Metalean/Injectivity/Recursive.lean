@@ -19,31 +19,46 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ct
   {ι : IndSig} {s : Fin ι.nsorts} {F₁ F₂ : Eliminator ζ ℓ m ι}
   {is₁ is₂ : Subst ζ ℓ (ι.nindices s) m} {maj₁ maj₂ : Expr ζ ℓ m} {r : Evaluation ζ ℓ n}
 
-variable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hη : F₁.args.head = F₂.args.head) (hl : F₁.args.levels = F₂.args.levels)
-    (hp : ∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
-      (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p)
-    (hh : ∀ i, LiftingEq E (Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i)
-      ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i) (inputLifting F₂ i))
-    (hu : F₁.level = F₂.level)
-    (hm : ∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E)
-    (hc : ∀ s c, E[Γ] ⊢ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c)
-    (hq : ∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j)
-      (F₁.choices s c j) (F₂.choices s c j))
+structure EliminatorEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 m) (F₁ F₂ : Eliminator ζ ℓ m ι) : Prop where
+  head : F₁.args.head = F₂.args.head
+  levels : F₁.args.levels = F₂.args.levels
+  params : ∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
+    (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p
+  liftings : ∀ i, LiftingEq E (Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i)
+    ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i) (inputLifting F₂ i)
+  level : F₁.level = F₂.level
+  motives : ∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E
+  minors : ∀ s c, E[Γ] ⊢ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c
+  choices : ∀ s c j, ChoiceEq E
+    (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
+    (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
+    (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+    (F₁.choices s c j) (F₂.choices s c j)
 
-include hE hΓ hη hl hp hh hu hm hc hq
+theorem EliminatorEq.recr (h : EliminatorEq E Γ F₁ F₂)
+    (hr : (E.get F₁.args.head).block.RecAllowed E F₁.level) :
+    (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
+      (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i) →
+    E[Γ] ⊢ maj₁ ≡ maj₂ : F₁.args.ind s is₁ →
+    E[Γ] ⊢ F₁.apply s is₁ maj₁ ≡ F₂.apply s is₂ maj₂ :
+      motiveResult (F₁.motive s) is₁ maj₁ :=
+  .recr ⟨h.head, h.levels, h.params, fun i => (h.liftings i).type⟩ (funext fun i => (h.liftings i).level)
+    (fun i => (h.liftings i).predicate) (fun i => (h.liftings i).value)
+    h.level hr h.motives h.minors h.choices
+
+variable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hF : EliminatorEq E Γ F₁ F₂)
+
+include hE hΓ hF
 
 theorem canonical_eq :
     canonical E Γ F₁ = canonical E Γ F₂ := by
+  have ⟨hη, hl, hp, hh, hu, hm, hc, hq⟩ := hF
   have hB := (hE.entryWF F₁.args.head).block
-  have ha := fun i => (hh i).type
+  have hargs : IndArgsEq E Γ F₁.args F₂.args := ⟨hη, hl, hp, fun i => (hh i).type⟩
   have hv : F₁.predLevels = F₂.predLevels := funext fun i => (hh i).level
-  have eargs := indArgsName_eq hE hΓ hη hl hp ha
+  have eargs := indArgsName_eq hE hΓ hargs
   have hσ i := hB.inputTele_congr i (.id hΓ) (paramSubstEq hp)
-  have hΘ i := (hσ i).1.snoc_congr_id (hσ i).2 (ha i)
+  have hΘ i := (hσ i).1.snoc_congr_id (hσ i).2 (hargs.inputs i)
   have eP (i : Fin ι.nnestables) : (canonical E Γ F₁).predicates i = (canonical E Γ F₂).predicates i := by
     have ⟨e₁, e₂⟩ := hΘ i
     have hp' := name_eq_of_id e₁ e₂ (.ofDefEq .sortDF) (hh i).predicate
@@ -53,7 +68,7 @@ theorem canonical_eq :
     have hh' := name_eq_of_id e₁ e₂ (.ofDefEq (hh i).predicate) (hh i).value
     simpa [canonical, inputLifting, ← hη, ← hl] using hh'
   have em (s : Fin ι.nsorts) : (canonical E Γ F₁).motive s = (canonical E Γ F₂).motive s :=
-    name_eq (Inductive.motiveType_congr hB hu hη hl hp ha) (hm s)
+    name_eq (Inductive.motiveType_congr hB hu hargs) (hm s)
   have ec (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
       (canonical E Γ F₁).minor s c = (canonical E Γ F₂).minor s c :=
     name_eq (Eliminator.caseFnType_congr hE hΓ s c hη hl hp
@@ -61,8 +76,7 @@ theorem canonical_eq :
   have eqs := Eliminator.choices_induction hE
     (fun {_} Γ₁ Γ₂ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ =>
       choiceName E Γ₁ F₁ fd₁ q₁ = choiceName E Γ₂ F₂ fd₂ q₂)
-    (fun {_ _ _ _ _ _ _ fd₁ fd₂} => by cases fd₁ <;> cases fd₂ <;> rfl)
-    rfl rfl (fun ih => by simp [choiceName, ih])
+    rfl rfl rfl (fun ih => by simp [choiceName, ih])
     (fun e₁ e₂ he _ htm hm htc hc hq => by
       simp only [choiceName]
       exact congr(FieldElim.nested
@@ -75,13 +89,13 @@ theorem canonical_eq :
 theorem canonical_subst_eq {σ τ : Subst ζ ℓ m n}
     (hΔ : E[Δ] ⊢ ok) (w : E[Δ] ⊢ σ ≡ τ ⊣ Γ) :
     canonical E Δ (F₁.subst σ) = canonical E Δ (F₂.subst τ) := by
+  have ⟨hη, hl, hp, hh, hu, hm, hc, hq⟩ := hF
   have hB := (hE.entryWF F₁.args.head).block
   have hΘ i := hB.inputTele i (fun p => (hp p).left)
   have hΓ' i := (hΘ i).appendCtxWF hΓ
   have w' i := w.liftN (hΘ i)
-  refine canonical_eq hE hΔ hη hl
-    (fun p => ?_) (fun i => ?_) hu
-    (fun s => ?_) (fun s c => ?_) (fun s c j => ?_)
+  refine canonical_eq hE hΔ ⟨hη, hl, fun p => ?_, fun i => ?_, hu,
+    fun s => ?_, fun s c => ?_, fun s c j => ?_⟩
   · have h := (hp p).substitution_congr hΓ w
     rw [Inductive.paramType_subst] at h
     exact h
@@ -102,7 +116,7 @@ theorem canonical_subst_eq {σ τ : Subst ζ ℓ m n}
     have h := ChoiceEq.substitution_congr
       (F₁ := F₁.subst (Subst.wkN _)) (fd₁ := F₁.args.recField E s c j) hE (hΞ.appendCtxWF hΓ)
       (hC.recursive j) hξ rfl (hq s c j) (w.liftN hΞ)
-    rw [Ctor.ordinaryFieldTele_subst, IndArgs.recField_subst E F₁.args s c j σ,
+    rw [Ctor.ordinaryFieldTeleAux_subst, IndArgs.recField_subst E F₁.args s c j σ,
       IndArgs.recField_subst E F₂.args s c j τ] at h
     simp only [Eliminator.wkN_subst] at h
     exact h
@@ -117,24 +131,22 @@ theorem Approximates.recr_step
     (hcase : ∀ c, Approximates E Δ r Γ (caseBody E F₁ s c) (caseBody E F₂ s c))
     (hmajor : Approximates E Δ r Γ maj₁ maj₂) :
     Approximates E Δ (evalStep E Δ r) Γ (F₁.apply s is₁ maj₁) (F₂.apply s is₂ maj₂) := by
-  have ha := fun i => (hh i).type
-  have hrec := Defeq.recr (F₁ := F₁) (F₂ := F₂) hη hl hp ha (funext fun i => (hh i).level)
-    (fun i => (hh i).predicate) (fun i => (hh i).value) hu hr hm hc hq hi hx
-  have hres := motiveResult_congr (F := F₁) (hm s) hi hx
-  have hind := Defeq.indDF (a₁ := F₁.args) (a₂ := F₂.args) hη hl hp ha hi
+  have hrec := hF.recr hr hi hx
+  have hres := motiveResult_congr (F := F₁) (hF.motives s) hi hx
+  have hind := Defeq.indDF (a₁ := F₁.args) (a₂ := F₂.args) hF.head hF.levels hF.params
+    (fun i => (hF.liftings i).type) hi
   have hrecursor {ξ₁ ξ₂ : Subst ζ ℓ m n} {ν : Val ζ ℓ n m} (w : Related E Δ Γ ξ₁ ξ₂ ν)
       (cs : Fin (ι.nctors s) → V ζ ℓ n) (d x : V ζ ℓ n) :
       recursor E Δ s cs (F₁.subst ξ₁) (is₁.comp ξ₁) (maj₁.subst ξ₁) d x =
         recursor E Δ s cs (F₂.subst ξ₂) (is₂.comp ξ₂) (maj₂.subst ξ₂) d x := by
-    have hcanon := canonical_subst_eq (F₁ := F₁) (F₂ := F₂) hE hΓ hη hl hp hh hu hm hc hq
-      w.left.target w.eq
+    have hcanon := canonical_subst_eq hE hΓ hF w.left.target w.eq
     have hnm := name_eq (w.type hres) (w.sub hrec)
     have hnx := name_eq (w.type hind) (w.sub hx)
     have hni : indexNames E Δ (F₁.subst ξ₁).args s (is₁.comp ξ₁) =
         indexNames E Δ (F₂.subst ξ₂).args s (is₂.comp ξ₂) := by
-      apply indexNames_eq (a₁ := (F₁.subst ξ₁).args) (a₂ := (F₂.subst ξ₂).args) hE hη hl
+      apply indexNames_eq (a₁ := (F₁.subst ξ₁).args) (a₂ := (F₂.subst ξ₂).args) hE hF.head hF.levels
       · intro p
-        simpa using! w.sub (hp p)
+        simpa using! w.sub (hF.params p)
       · intro i
         simpa using! w.sub (hi i)
     simp only [Eliminator.apply_subst, Inductive.motiveResult_subst] at hnm

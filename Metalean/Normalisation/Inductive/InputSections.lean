@@ -13,7 +13,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
   {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
-  {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) m}
+  {s : Fin ι.nsorts}
 
 theorem InputSections.of_valid (w : ComputableSubst E Γ Δ σ) (hF : ValidMotives E Γ F)
     (hs : ∀ i, E[(Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc
@@ -27,19 +27,12 @@ theorem InputSections.of_valid (w : ComputableSubst E Γ Δ σ) (hF : ValidMotiv
     (w.map hτ).extendFamily (Δ := Ξ) (xs := xs) fun j => by
       rw [show Ξ = (E.get F.args.head).block.inputTele F.args.levels F.args.params i from rfl,
         Inductive.inputTele_proj_subst]
-      simpa [Eliminator.subst, IndArgs.subst, Subst.comp_assoc] using hx j
+      simpa [Subst.comp_assoc] using hx j
   rw [inputLifting_subst, Lifting.subst_subst, Subst.liftN_comp_append]
   exact .computed fun x hx => by
     have h := hw.snoc (A := F.args.inputs i) hx
-    simpa [Lifting.subst, inputLifting, Expr.inst_subst_lift] using
+    simpa [inputLifting] using
       And.intro ((hF.predicates i).subst h) ((hs i).subst h)
-
-theorem ValidEliminator.sectionAt (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F)
-    (w : ComputableSubst E Γ Δ σ) (hs : InputSections E Δ (F.subst σ))
-    (hi : ∀ i, E[Δ] ⊩ is i : (E.get F.args.head).block.indexType
-      F.args.levels s (F.args.params.comp σ) is i) :
-    Section E Δ (.ofEliminator (F.subst σ) s is) :=
-  .eliminate hΓ h w hi hs.input
 
 theorem ValidEliminator.field (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F)
     (w : ComputableSubst E Γ Δ σ) (hs : InputSections E Δ (F.subst σ))
@@ -54,9 +47,9 @@ theorem ValidEliminator.field (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidElim
   have he : EliminatorSections E Δ (F.subst σ) := by
     constructor
     intro k Θ τ hτ t is hi
-    rw [Eliminator.subst_subst]
-    exact h.sectionAt hΓ (w.map hτ) (by simpa using hs.map hτ) (fun i => by
-      simpa [Eliminator.subst, IndArgs.subst, Subst.comp_assoc] using hi i)
+    have hs' := hs.map hτ
+    rw [Eliminator.subst_subst] at hs' ⊢
+    exact .eliminate hΓ h (w.map hτ) (fun i => by simpa [Subst.comp_assoc] using hi i) hs'.input
   rw [← Eliminator.field_subst, Lifting.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
   exact (hq s c j).sectionAt hE hΞ (hF.substitution .wkN) wf
     (by simpa using hs) (by simpa using he)

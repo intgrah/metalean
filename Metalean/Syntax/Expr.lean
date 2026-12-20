@@ -617,13 +617,12 @@ def liftN (σ : Subst ζ ℓ m n) : (k : Nat) → Subst ζ ℓ (m + k) (n + k)
     σ.liftN (k + 1) (Fin.last (m + k)) = .var (Fin.last (n + k)) := by
   rw [liftN, lift_last]
 
-def map (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ m n) :
+abbrev map (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ m n) :
     Subst ζ₂ ℓ m n := fun v => (σ v).map pre
 
 @[simp] theorem map_append {a b : Nat} (pre : Sigs.Prefix ζ₁ ζ₂)
     (σ₁ : Subst ζ₁ ℓ a n) (σ₂ : Subst ζ₁ ℓ b n) :
-    map pre (Fin.append σ₁ σ₂) =
-      Fin.append (fun i => (σ₁ i).map pre) fun i => (σ₂ i).map pre :=
+    map pre (Fin.append σ₁ σ₂) = Fin.append (σ₁.map pre) (σ₂.map pre) :=
   Fin.append_comp σ₁ σ₂ (Expr.map pre)
 
 @[simp] theorem map_apply {m n : Nat} (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ m n)
@@ -718,6 +717,9 @@ def precomp (σ : Subst ζ ℓ n k) (ρ : Ren m n) : Subst ζ ℓ m k :=
 @[simp] theorem precomp_liftN (σ : Subst ζ ℓ n k) (ρ : Ren m n) (count : Nat) :
     (σ.liftN count).precomp (ρ.liftN count) = (σ.precomp ρ).liftN count := by
   induction count <;> simp_all! [Ren.liftN, Subst.liftN]
+
+@[simp] theorem instL_id (ls : Param ℓ → Level ℓ') :
+    (id : Subst ζ ℓ n n){ls} = id := rfl
 
 @[simp] theorem instL_append {a b : Nat} (ls : Param ℓ → Level ℓ')
     (σ₁ : Subst ζ ℓ a n) (σ₂ : Subst ζ ℓ b n) :
@@ -898,11 +900,20 @@ def Expr.inst (e' : Expr ζ ℓ (n + 1)) (value : Expr ζ ℓ n) : Expr ζ ℓ n
 @[simp] theorem Expr.instL_inst (ls : Param ℓ → Level ℓ') (e' : Expr ζ ℓ (n + 1))
     (e : Expr ζ ℓ n) :
     (e'.inst e){ls} = e'{ls}.inst e{ls} := by
-  rw [Expr.inst, Expr.instL_subst, Expr.inst, Subst.instL_extend]
-  congr 1
+  simp [inst]
 
-@[reducible] def Subst.comp (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p) : Subst ζ ℓ m p :=
+@[simp, reducible] def Subst.comp (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p) : Subst ζ ℓ m p :=
   fun v => (σ₁ v).subst σ₂
+
+@[simp] theorem Subst.map_comp (pre : Sigs.Prefix ζ₁ ζ₂)
+    (σ₁ : Subst ζ₁ ℓ m n) (σ₂ : Subst ζ₁ ℓ n p) :
+    (σ₁.comp σ₂).map pre = (σ₁.map pre).comp (σ₂.map pre) :=
+  funext fun i => Expr.map_subst pre σ₂ (σ₁ i)
+
+@[simp] theorem Subst.instL_comp (ls : Param ℓ → Level ℓ')
+    (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p) :
+    (σ₁.comp σ₂){ls} = Subst.comp σ₁{ls} σ₂{ls} :=
+  funext fun i => Expr.instL_subst ls σ₂ (σ₁ i)
 
 @[simp] theorem Subst.id_comp (σ : Subst ζ ℓ m n) :
     Subst.id.comp σ = σ := rfl
@@ -922,10 +933,10 @@ def Expr.inst (e' : Expr ζ ℓ (n + 1)) (value : Expr ζ ℓ n) : Expr ζ ℓ n
     σ₁.lift.comp σ₂.lift = (σ₁.comp σ₂).lift := by
   funext v
   by_cases h : v.val < m
-  · simp [Subst.lift, Subst.comp, h]
+  · simp [Subst.lift, h]
   · have hv : v = Fin.last m := Fin.ext (by simp [Fin.last]; omega)
     subst v
-    simp [Subst.lift, Subst.comp]
+    simp [Subst.lift]
 
 @[simp] theorem Subst.liftN_comp (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p) (k : Nat) :
     (σ₁.liftN k).comp (σ₂.liftN k) = (σ₁.comp σ₂).liftN k := by

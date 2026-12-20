@@ -46,7 +46,7 @@ theorem iota {A : Expr ζ ℓ n}
     (ha : E[Γ] ⊢ a ≡ F.args.ctor s c fs rs : F.args.ind s is₁) :
     E[Γ] ⊢ F.apply s is₁ a ≡ F.iotaRhs E s c fs rs : A := by
   have ⟨hp, hi, hP, hh, hr, hm, hc, hq, hj, _⟩ := Defeq.recr_typed (F := F) hE hΓ ht
-  have he := Defeq.recr (F₁ := F) (F₂ := F) rfl rfl hp hi rfl hP hh rfl hr hm hc hq hj ha
+  have he := Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, hp, hi⟩ rfl hP hh rfl hr hm hc hq hj ha
   have he' := ht.recr_result.symm.conv he
   exact he'.trans (WHRed.iota_defeq (F := F) hE hΓ he'.right)
 

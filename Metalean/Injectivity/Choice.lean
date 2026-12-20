@@ -76,7 +76,7 @@ theorem FieldElim.Rel.substitution (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
         have hΞ := hC.ordinaryFieldTele hp
         have h := ihq s c i
           (hΞ.appendCtxWF hΓ) (hC.recursive i) hξ' rfl (Judgment.liftN hΞ j)
-        rw [Ctor.ordinaryFieldTele_subst ((E.get θ).block.ctors s c) us{ls} ps₁ ψ,
+        rw [Ctor.ordinaryFieldTeleAux_subst ((E.get θ).block.ctors s c) us{ls} ps₁ _ le_rfl ψ,
           IndArgs.recField_subst, IndArgs.recField_subst] at h
         simp only [Eliminator.wkN_subst] at h
         exact h
@@ -85,7 +85,7 @@ theorem FieldElim.Rel.substitution (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
         (fun s c => by simpa using! (hc s c).substitution hΓ j)
         (fun s c i => by
           have h := hchoices s c i
-          simp [ls, ps₁, Subst.comp_assoc, IndArgs.recField, IndArgs.subst] at h ⊢
+          simp [ls, ps₁, Subst.comp_assoc, IndArgs.recField] at h ⊢
           simpa [Eliminator.ofLiftings, Subst.comp_assoc] using! h)
 
 theorem FieldElim.Rel.choices_wkN {k : Nat} {Θ : Ctx ζ ℓ m (m + k)}
@@ -116,7 +116,7 @@ theorem FieldElim.Rel.choices_wkN {k : Nat} {Θ : Ctx ζ ℓ m (m + k)}
     (fd₁ := F₁.args.recField E s c j)
     hE (hΞ.appendCtxWF hΓ)
     (hC.recursive j) hξ rfl (hq s c j) (Judgment.liftN hΞ (Judgment.var_wkN hΓ Θ))
-  simp only [Ctor.ordinaryFieldTele_subst, IndArgs.recField_subst, Eliminator.wkN_subst] at h
+  simp only [Ctor.ordinaryFieldTeleAux_subst, IndArgs.recField_subst, Eliminator.wkN_subst] at h
   exact h
 
 end Metalean

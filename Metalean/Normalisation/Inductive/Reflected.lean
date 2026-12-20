@@ -32,7 +32,7 @@ theorem ofEliminator_inst (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
     (Lifting.ofEliminator F s is).value.inst x = F.apply s is x := by
   have hi : Subst.comp (fun i => (is i).wk) (Subst.id.extend x) = is := by
     funext i
-    simp [Subst.comp, Expr.wk_subst_extend]
+    simp [Expr.wk_subst_extend]
   simp [Lifting.ofEliminator, Expr.inst, Expr.wk_subst_extend, hi]
 
 theorem Reflects.ofEliminator (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : ComputableEliminator E Γ F)

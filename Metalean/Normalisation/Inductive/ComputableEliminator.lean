@@ -54,7 +54,7 @@ theorem ValidEliminator.computable (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : Vali
     exact .intro (he.not.mpr hu) ht, fun s c j => by
     have hΞ := hF.args.ordinaryCtx hΓ s c
     have hh := (hq s c j).normal hE hΞ (w.liftN hE hΞ)
-    rw [Ctor.ordinaryFieldTele_subst, IndArgs.recField_subst, Eliminator.wkN_subst] at hh
+    rw [Ctor.ordinaryFieldTeleAux_subst, IndArgs.recField_subst, Eliminator.wkN_subst] at hh
     exact hh⟩
 
 namespace ComputableEliminator
@@ -66,8 +66,7 @@ variable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : ComputableEliminator E Γ F)
 include hE hΓ h hi hx
 
 theorem typed : E[Γ] ⊢ F.apply s is x : motiveResult (F.motive s) is x :=
-  .recr (F₁ := F) (F₂ := F) rfl rfl (fun p => (h.args.params p).typed)
-    (fun i => (h.args.input hE hΓ h.block i).typed) rfl (fun i => (h.sections i).1.typed)
+  .recr (F₁ := F) (F₂ := F) (h.args.typed hE hΓ h.block) rfl (fun i => (h.sections i).1.typed)
     (fun i => (h.sections i).2.typed) rfl h.allowed (fun t => (h.motives t).typed)
     (fun t c => (h.minors t c).typed) (fun t c j => (h.choices t c j).1)
     (fun i => (hi i).typed) hx.typed

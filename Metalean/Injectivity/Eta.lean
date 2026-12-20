@@ -21,14 +21,11 @@ theorem Judgment.etaStruct
     (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
     (h : IsStructure ι s c)
     {maj : Expr ζ ℓ m} {is : Subst ζ ℓ (ι.nindices s) m}
-    (hp : ∀ p, Judgment E Δ Γ (b.params p) (b.params p)
-      ((E.get b.head).block.paramType b.levels b.params p))
-    (ha : ∀ i, Judgment E Δ (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
-      (b.inputs i) (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}))
+    (hargs : IndArgsJudgment E Δ Γ b b)
     (hm : Judgment E Δ Γ maj maj (b.ind s is))
     (hr : E[Γ] ⊢ h.rebuildTerm b maj : b.ind s is) :
     Judgment E Δ Γ (h.rebuildTerm b maj) maj (b.ind s is) := by
-  apply Judgment.ofRight (Defeq.etaStruct h (fun p => (hp p).eq) (fun i => (ha i).eq) hm.eq hr) hm
+  apply Judgment.ofRight (Defeq.etaStruct h hargs.eq.params hargs.eq.inputs hm.eq hr) hm
   intro σ ρ w
   rw [h.indices_eq is] at hm
   let B := b.subst σ
@@ -38,7 +35,7 @@ theorem Judgment.etaStruct
   have hx := hm.fixed w
   rw [Projectible.rebuildTerm, IndArgs.ctor, eval_eq E Δ (.ctor ..), evaluate]
   by_cases hl : (E.get b.head).block.level{b.levels}.rel
-  · have ⟨he, _, _⟩ := j.projection_arguments hE h.toProjectible hl w hp ha (h.name_major w hm.eq) hx
+  · have ⟨he, _, _⟩ := j.projection_arguments hE h.toProjectible hl w hargs (h.name_major w hm.eq) hx
     have ⟨hn, hk⟩ := projection_names hE h.toProjectible w hm.eq
     have ev (f : Fin (ι.ctors s c).nfields) : eval E Δ (.proj f.val maj) σ ρ = field y f := by
       rw [eval_proj]

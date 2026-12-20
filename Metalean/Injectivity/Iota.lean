@@ -57,7 +57,7 @@ theorem apps_caseBody
   let G := F.subst ((Subst.wkN χ.nfields).comp (Subst.wkN χ.nrecFields))
   let b := G.iotaRhs E s c χ.fieldOrdinary χ.fieldRecursive
   let ψ : Subst ζ ℓ (m + χ.nfields + χ.nrecFields) m := Fin.append (Fin.append Subst.id fs) gs
-  have ⟨hΞ, hΦ⟩ := j.fieldTele hE w.source hF.params hF.inputs s c
+  have ⟨hΞ, hΦ⟩ := j.fieldTele hE w.source hF.args s c
   have ⟨v, u⟩ := Related.fields w hf hg ef eg hΞ hΦ
   have hstep : (fun _ => eval E Δ) ≤ evalStep E Δ (fun _ => eval E Δ) :=
     le_of_eq (OmegaCompletePartialOrder.ContinuousHom.leastFix_eq (evalStep E Δ))
@@ -69,10 +69,10 @@ theorem apps_caseBody
   have hψ : b.subst ψ = F.iotaRhs E s c fs gs := by
     have hfs : Subst.comp (χ.fieldOrdinary (n := m)) ψ = fs := by
       funext i
-      simp [Subst.comp, ψ, CtorSig.fieldOrdinary, Expr.boundVars, χ]
+      simp [ψ, CtorSig.fieldOrdinary, Expr.boundVars, χ]
     have hgs : Subst.comp (χ.fieldRecursive (n := m)) ψ = gs := by
       funext i
-      simp [Subst.comp, ψ, CtorSig.fieldRecursive, Expr.boundVars, χ]
+      simp [ψ, CtorSig.fieldRecursive, Expr.boundVars, χ]
     simp only [b, Eliminator.iotaRhs_subst, hfs, hgs]
     simp [G, ψ, χ, Subst.comp_assoc]
   rw [← hψ, eval_subst]
@@ -84,7 +84,7 @@ theorem Judgment.iota
     (hl : Judgment E Δ Γ (F.iotaLhs E s c fs gs) (F.iotaLhs E s c fs gs) (F.iotaType E s c fs gs))
     (hr : Judgment E Δ Γ (F.iotaRhs E s c fs gs) (F.iotaRhs E s c fs gs) (F.iotaType E s c fs gs)) :
     Judgment E Δ Γ (F.iotaLhs E s c fs gs) (F.iotaRhs E s c fs gs) (F.iotaType E s c fs gs) := by
-  have ⟨_, _, hp, ha, _, hP, hh, _, _, _, hm, hc, hq⟩ := hF
+  have ⟨⟨_, _, hp, ha⟩, _, hP, hh, _, _, _, hm, hc, hq⟩ := hF
   have e := Defeq.iota (F := F) hal (fun p => (hp p).eq) (fun i => (ha i).eq)
     hP hh (fun s => (hm s).eq) (fun s c => (hc s c).eq)
     (fun s c j => (hq s c j).eq) (fun f => (hf f).eq) (fun f => (hg f).eq) ht.eq hl.eq hr.eq
@@ -99,8 +99,8 @@ theorem Judgment.iota
   let xs := fun i => eval E Δ (fs i) σ ρ
   let ys := fun i => eval E Δ (gs i) σ ρ
   have hy : E[Δ] ⊢ y : a.ind s is := by
-    have h := w.refl.sub (Defeq.ctor_congr (a₁ := F.args) (a₂ := F.args) hE (.id w.source)
-      rfl rfl (fun p => (hp p).eq) (fun i => (ha i).eq) (fun f => (hf f).eq) (fun j => (hg j).eq))
+    have h := w.refl.sub (Defeq.ctor_congr hE (.id w.source) hF.args.eq
+      (fun f => (hf f).eq) (fun j => (hg j).eq))
     rw [IndArgs.ind_subst, IndArgs.ctor_subst] at h
     exact h
   have hz (hz : (E.get F.args.head).block.level{F.args.levels} = .zero) :
@@ -108,8 +108,7 @@ theorem Judgment.iota
     have hs := hal.subsingleton (ls := F.args.levels) (ν := fun _ => 0) (by simp [hz])
     have ey : ys = ⊥ := by
       funext i
-      have h := j.recursiveFieldExpr hE w.source rfl rfl hp ha hf i
-      dsimp only at h
+      have h := j.recursiveFieldExpr hE w.source hF.args hf i
       rw [hs.recursive_zero hz i] at h
       exact (hg i).empty h w
     exact ⟨hs, erased_values j hs hz w hp hf, ey⟩

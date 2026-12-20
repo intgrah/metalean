@@ -365,7 +365,7 @@ theorem Ctx.pi_applyFamily {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {σ : Subst ζ 
     simp at hlast
     rw [Expr.subst] at hprefix
     rw [Expr.apps_last, Expr.apps_last]
-    simpa! [Expr.inst_subst_lift, Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using
+    simpa! [Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using
       hprefix.app hlast
 
 theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
@@ -399,7 +399,7 @@ theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     have hbeta := (he.substitution (hσ.lift ⟨u₁, ht₁⟩)).beta_inst hlast
     rw [Expr.subst, Expr.subst] at hfun
     rw [Expr.apps_last]
-    simpa! [xs₀, Ctx.lam, Expr.inst_subst_lift, Subst.extend, ← Fin.append_snoc,
+    simpa! [xs₀, Ctx.lam, Subst.extend, ← Fin.append_snoc,
       ← Fin.init_def] using (hfun.app hlast).trans hbeta
 
 theorem TeleWF.ofEntries {k : Nat} {ts : (i : Fin k) → Expr ζ ℓ (n + i.val)}

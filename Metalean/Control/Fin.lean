@@ -59,12 +59,11 @@ def sequenceM {m : Type → Type v} [Monad m] {k : Nat} {P : Fin k → Prop}
     (sequenceM (fun i => pure (f i)) : m _) = pure ⟨fun i => (f i).down⟩ := by
   have go (j : Nat) (hj : j ≤ k) (h : ∀ i : Fin k, i.val < j → P i) :
       (sequenceLtM.go (fun i _ => pure (f i)) j hj h : m _) = pure ⟨fun i => (f i).down⟩ := by
-    induction j, hj, h using sequenceLtM.go.induct with
+    fun_induction sequenceLtM.go with
     | case1 j hj h hlt ih =>
-      rw [sequenceLtM.go, dite_eq_left hlt, pure_bind]
+      rw [pure_bind]
       exact ih (f ⟨j, hlt⟩).down
-    | case2 j hj h hlt =>
-      rw [sequenceLtM.go, dite_eq_right hlt]
+    | case2 => rfl
   exact go _ _ _
 
 end Fin

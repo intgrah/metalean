@@ -42,8 +42,8 @@ theorem ofHeads (hx : E[Γ] ⊩ x : F.args.ind s is) (hh : E[Γ] ⊢ x ↠ y)
   have ht := Computable.motiveResult (F := F) hE hΓ (h.motives s) hi hx
   apply Computable.expandHeads hE hΓ (F.apply s is) hh hx.typed
   · intro a b hs hab hby
-    have he := Defeq.recr (F₁ := F) (F₂ := F) rfl rfl (fun p => (h.args.params p).typed)
-      (fun i => (h.args.input hE hΓ h.block i).typed) rfl (fun i => (h.sections i).1.typed)
+    have he := Defeq.recr (F₁ := F) (F₂ := F) (h.args.typed hE hΓ h.block) rfl
+      (fun i => (h.sections i).1.typed)
       (fun i => (h.sections i).2.typed) rfl h.allowed (fun t => (h.motives t).typed)
       (fun t c => (h.minors t c).typed) (fun t c j => (h.choices t c j).1)
       (fun i => (hi i).typed) hab
@@ -66,7 +66,7 @@ theorem ctor (hu : F.level ≠ .zero)
   dsimp
   have he := Defeq.ctor_congr (a₁ := F.args) (a₂ := ⟨F.args.head, F.args.levels, qs, bs⟩)
     (s := s) (c := c) (fds₁ := fs) (fds₂ := fs) (recFds₁ := rs) (recFds₂ := rs)
-    hE (.id hΓ) rfl rfl hp ha (fun f => (hf f).typed) (fun j => (hr j).typed)
+    hE (.id hΓ) ⟨rfl, rfl, hp, ha⟩ (fun f => (hf f).typed) (fun j => (hr j).typed)
   have hd := iota (F := F) (s := s) (c := c) (fs := fs) (rs := rs)
     hE hΓ (h.typed hE hΓ hi hx) (he.symm.retype hE hΓ hx.typed)
   have hb := Computable.iotaRhs (F := F) (s := s) (c := c) (fs := fs) (rs := rs)

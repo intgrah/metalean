@@ -26,10 +26,7 @@ theorem eval_proj {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {idx : Nat}
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields)
     (τ : Subst ζ ℓ m k) :
     (fieldFamily E b s c j).subst τ = fieldFamily E (b.subst τ) s c j := by
-  rw [fieldFamily, fieldFamily, Ctx.lam_subst, Ctor.ordinaryFieldTele_subst,
-    RecField.type_subst, IndArgs.recField_subst, IndArgs.subst_subst,
-    Subst.wkN_comp_liftN, ← IndArgs.subst_subst]
-  rfl
+  simp [fieldFamily]
 
 @[simp] theorem caseBody_subst {ι : IndSig} (F : Eliminator ζ ℓ m ι)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (τ : Subst ζ ℓ m k) :
@@ -84,6 +81,7 @@ private theorem eval_subst_of_lift
         (fun t => .ofFun fun x => r _ b ((τ.comp σ).extend t) (Fin.snoc ρ' x) : Body ζ ℓ n) ≤
           (fun t => .ofFun fun x => eval E Γ (b.subst τ.lift) (σ.extend t) (Fin.snoc ρ x)) :=
       ⟨fun t x => (hlift b t x).1, fun t x => (hlift b t x).2⟩
+    change r ≤ (fun _ => eval E Γ) at hr
     have he := And.intro hr hr
     simp only [evalStep, ContinuousHom.ofFun_apply]
     cases e with
@@ -101,25 +99,24 @@ private theorem eval_subst_of_lift
       have hd := ap (ap (mono he
         (inductiveCode E Γ (b.subst (τ.comp σ)) s (Subst.comp is (τ.comp σ)))) (htuple ps)) hf
       simp only [Expr.subst, eval_eq E Γ (.ind ..), evaluate]
-      simpa [b, IndArgs.subst, funext (Subst.comp.eq_def _ σ)] using! hd
+      simpa [← IndArgs.subst_subst, ← Subst.comp_assoc] using hd
     | @ctor m ι η s c ls ps as fs gs =>
       let b : IndArgs ζ ℓ m ι := ⟨η, ls, ps, as⟩
       have hd := ap (mono (htuple fs) (constructorValue E Γ (b.subst (τ.comp σ)) s c
         (Subst.comp fs (τ.comp σ)) (Subst.comp gs (τ.comp σ)))) (htuple gs)
       simp only [Expr.subst, eval_eq E Γ (.ctor ..), evaluate]
-      simpa [b, IndArgs.subst, funext (Subst.comp.eq_def _ σ)] using! hd
+      simpa [← IndArgs.subst_subst, ← Subst.comp_assoc] using hd
     | proj idx a =>
       simp only [Expr.subst, eval_eq E Γ (.proj ..), evaluate]
       exact mono (hh a) (projectionValue idx)
     | @recr m ι η s ls ps as vs preds sections b is a =>
       have ⟨u, ms, cs, qs⟩ := b
       let G : Eliminator ζ ℓ m ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
-      let t := Inductive.motiveResult (ms s) is a
       have hd := ap (ap (mono (htuple (caseBody E G s)) fun cs =>
         recursor E Γ s cs (G.subst (τ.comp σ)) (Subst.comp is (τ.comp σ)) (a.subst (τ.comp σ)))
-        (hh t)) (hh a)
+        (hh (Inductive.motiveResult (ms s) is a))) (hh a)
       simp only [Expr.subst, BlockElim.subst, eval_eq E Γ (.recr ..), evaluate]
-      simpa [G, t, Eliminator.subst, IndArgs.subst, funext (Subst.comp.eq_def _ σ)] using! hd
+      simpa [← Eliminator.subst_subst, ← Subst.comp_assoc] using hd
     | quot η u α p =>
       simp [Expr.subst, eval_eq E Γ (.quot _ _ _ _), evaluate]
     | quotMk η u α p a =>

@@ -69,12 +69,12 @@ theorem Computable.piValue (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊩ t
       rw [Subst.comp_assoc, Subst.lift_comp_extend, hρ]
       funext i
       cases i using Fin.lastCases with
-      | last => simp [ψ, Subst.comp, Expr.applyBound, Expr.subst]
+      | last => simp [ψ, Expr.applyBound, Expr.subst]
       | cast i =>
         have e := congrFun (Subst.lift_comp_extend Subst.wk (σ.extend (f.subst σ)) x) i
         rw [Subst.wk_comp_extend] at e
-        simpa [ψ, Subst.comp] using e
-    simpa [P, V, he, Lifting.subst, Expr.inst_subst_lift] using h hσ x hx)
+        simpa [ψ] using e
+    simpa [P, V, he] using h hσ x hx)
   simpa [Lifting.pi, Expr.inst, Expr.subst, Expr.wk_subst_extend, P, V, ψ] using hp
 
 end Metalean.Normalisation

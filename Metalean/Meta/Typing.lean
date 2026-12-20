@@ -172,7 +172,7 @@ def premises (r : Name) (lhs rhs : Expr) (g : MVarId) : MetaM (List MVarId) := d
 partial def check (ctx : Context) (g : MVarId) : MetaM Unit := g.withContext do
   let target := (← instantiateMVars (← g.getType)).consumeMData
   if ← g.assumptionCore then return
-  if target.isAppOf ``Metalean.ChoiceEq then
+  if target.isAppOf ``Metalean.ChoiceEq || target.isAppOf ``Metalean.IndArgsEq then
     return ← (← g.constructor).forM (check ctx)
   if target.isAppOf ``Eq then return ← g.refl
   if target.isForall then

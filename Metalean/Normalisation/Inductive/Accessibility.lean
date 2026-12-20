@@ -297,12 +297,12 @@ theorem map (hσ : Embedding E Γ Δ σ) (ha : Accessible E P Γ η s ls ps as a
     exact .ctor (b := b.subst σ) (fs := fs.comp σ) (rs := rs.comp σ)
       (fs' := fun f => (fs' f).rename hσ.index) (rs' := fun r => (rs' r).rename hσ.index)
       (h.map hσ)
-      (fun p => by simpa [IndArgs.subst, Subst.comp] using (hp p).map hσ)
-      (fun i => by simpa [IndArgs.subst, Subst.comp] using (hi i).map_liftN hσ)
-      (fun f => by simpa [IndArgs.subst, Subst.comp] using (hf f).map hσ)
-      (fun r => by simpa [IndArgs.subst, Subst.comp] using (hr r).map hσ)
-      (fun hτ f => by simpa [IndArgs.subst, Subst.comp, Subst.comp_assoc] using ho (hσ.comp hτ) f)
-      (fun hτ r => by simpa [IndArgs.subst, Subst.comp, Subst.comp_assoc] using hc (hσ.comp hτ) r)
+      (fun p => by simpa using (hp p).map hσ)
+      (fun i => by simpa using (hi i).map_liftN hσ)
+      (fun f => by simpa using (hf f).map hσ)
+      (fun r => by simpa using (hr r).map hσ)
+      (fun hτ f => by simpa [Subst.comp_assoc] using ho (hσ.comp hτ) f)
+      (fun hτ r => by simpa [Subst.comp_assoc] using hc (hσ.comp hτ) r)
 
 theorem expand (hs : E[Γ] ⊢ a ↝ b) (he : E[Γ] ⊢ a ≡ b : A)
     (ha : Accessible E P Γ η s ls ps as b) : Accessible E P Γ η s ls ps as a := by
@@ -446,7 +446,7 @@ theorem ElimType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ ℓ}
     have hq₂ g := Q.conv (hfield g).2.2 ▸ hq g
     have hC := (hE.entryWF b.head).block.ctors s c
     have heq := hC.recursiveFieldExpr_congr (a₁ := b) (a₂ := ⟨b.head, b.levels, qs, bs⟩)
-      hE (.id hΔ) j rfl rfl hp hb hf
+      hE (.id hΔ) j ⟨rfl, rfl, hp, hb⟩ hf
     exact ⟨ElimType.closed.recursive hΔ h₁ hr hz hs fs hf hf₁ j, _,
       ElimType.closed.recursive (b := ⟨b.head, b.levels, qs, bs⟩) hΔ h₂ hr₂ hz hs fs hf₂ hq₂ j, .ofDefEq heq⟩
 

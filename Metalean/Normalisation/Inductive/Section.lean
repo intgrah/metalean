@@ -59,7 +59,7 @@ theorem InputSections.map (hσ : Embedding E Γ Δ σ) (h : InputSections E Γ F
   intro i k Θ τ hτ xs hx
   rw [inputLifting_subst, Lifting.subst_subst, Subst.liftN_comp_append]
   exact h.input i (hσ.comp hτ) xs (fun j => by
-    simpa [Eliminator.subst, IndArgs.subst, Subst.comp_assoc] using hx j)
+    simpa [Subst.comp_assoc] using hx j)
 
 structure EliminatorSections (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
   eliminate : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ →
@@ -73,7 +73,7 @@ theorem EliminatorSections.map (hσ : Embedding E Γ Δ σ) (h : EliminatorSecti
   intro k Θ τ hτ s is hi
   rw [Eliminator.subst_subst]
   exact h.eliminate (hσ.comp hτ) s is (fun i => by
-    simpa [Eliminator.subst, IndArgs.subst, Subst.comp_assoc] using hi i)
+    simpa [Subst.comp_assoc] using hi i)
 
 theorem ValidChoice.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     (hF : ValidMotives E Γ F) (h : ValidChoice E Γ F fd q)
@@ -104,12 +104,12 @@ theorem ValidChoice.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
   | @leaf n Γ ι F s is hi =>
     rw [RecField.interpret, Lifting.ofEliminator_subst]
     have h := he.eliminate (.id w.target) s (is.comp σ) (fun j => by
-      simpa [Eliminator.subst, IndArgs.subst] using (hi j).subst w)
+      simpa using (hi j).subst w)
     simpa using h
   | @input n Γ ι F i xs hx =>
     rw [RecField.interpret_subst]
     exact hs.input i (.id w.target) (xs.comp σ) (fun j => by
-      simpa [Eliminator.subst, IndArgs.subst] using (hx j).subst w)
+      simpa using (hx j).subst w)
   | @nested n Γ ι F κ fields t η ds args ls ps is u ms cs qs es hargs hG hi ih _ =>
     let G := Eliminator.ofLiftings η ls ps
       (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩

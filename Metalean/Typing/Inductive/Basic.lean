@@ -171,7 +171,7 @@ theorem Defeq.params_wkN {k : Nat} {Θ : Ctx ζ ℓ n (n + k)} :
     ∀ p, E[Γ ++ Θ] ⊢ (ps₁.comp (Subst.wkN k)) p ≡ (ps₂.comp (Subst.wkN k)) p :
       I.paramType ls (ps₁.comp (Subst.wkN k)) p := by
   intro hp p
-  simpa [Subst.comp] using Defeq.subst_renames (Subst.renames_wkN Θ) (hp p)
+  simpa using Defeq.subst_renames (Subst.renames_wkN Θ) (hp p)
 
 theorem Subst.Renames.liftN {k : Nat} {Γ₁ : Ctx ζ ℓ 0 m} (Θ : Ctx ζ ℓ m (m + k))
     {σ : Subst ζ ℓ m n} :
@@ -192,19 +192,19 @@ theorem Defeq.inputs_wkN {k : Nat} {Θ : Ctx ζ ℓ n (n + k)} :
         .sort ((E.get a₁.head).block.inputLevels i){a₁.levels} := by
   intro ha i
   have hw := (Subst.renames_wkN (Γ := Γ) Θ).liftN ((E.get a₁.head).block.inputTele a₁.levels a₁.params i)
-  simpa [IndArgs.subst] using Defeq.subst_renames hw (ha i)
+  simpa using Defeq.subst_renames hw (ha i)
+
+theorem IndArgsEq.wkN {k : Nat} (h : IndArgsEq E Γ a₁ a₂) (Θ : Ctx ζ ℓ n (n + k)) :
+    IndArgsEq E (Γ ++ Θ) (a₁.subst (Subst.wkN k)) (a₂.subst (Subst.wkN k)) :=
+  ⟨h.head, h.levels, Defeq.params_wkN h.params, Defeq.inputs_wkN h.inputs⟩
 
 theorem Defeq.inputs_right (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels) :
-    (∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
-      (E.get a₁.head).block.paramType a₁.levels a₁.params p) →
-    (∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
-      a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) →
+    (h : IndArgsEq E Γ a₁ a₂) :
     ∀ i, E[Γ ++ (E.get a₂.head).block.inputTele a₂.levels a₂.params i] ⊢
       a₂.inputs i : .sort ((E.get a₂.head).block.inputLevels i){a₂.levels} := by
-  intro hp ha i
+  intro i
   have hB := (hE.entryWF a₁.head).block
-  have h := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq hp)
-  simpa [← hη, ← hl] using (ha i).right.substitution h.2
+  have hσ := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq h.params)
+  simpa [← h.head, ← h.levels] using (h.inputs i).right.substitution hσ.2
 
 end Metalean

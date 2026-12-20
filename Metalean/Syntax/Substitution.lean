@@ -55,7 +55,8 @@ variable {ζ : Sigs} {ℓ n m k : Nat}
       I.indexTele ls s fun i => (ps i).subst σ :=
   Ctx.substN_substN (m := ι.nparams) ps σ _
 
-@[simp] theorem Inductive.indexTele_proj_subst (s : Fin ι.nsorts)
+@[simp↓]
+theorem Inductive.indexTele_proj_subst (s : Fin ι.nsorts)
     (ps : Fin ι.nparams → Expr ζ ℓ m) (σ : Subst ζ ℓ m n)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n) (i : Fin (ι.nindices s)) :
     ((I.indexTele ls s ps).proj i).subst
@@ -153,22 +154,13 @@ variable {cut : Nat}
     (tele as).substN σ (2 * k) = tele fun j => (as j).subst σ := by
   induction k with
   | zero => rfl
-  | succ k ih =>
-    simp only [tele]
-    change (((tele fun j : Fin k => as j.castSucc).substN σ (2 * k)).snoc
-      (((as (Fin.last k)).subst (Subst.wkN (2 * k))).type.subst (σ.liftN _))).snoc
-      (((as (Fin.last k)).subst (Subst.wkN (2 * k))).predicate.subst (σ.liftN _).lift) = _
-    have ha := congrArg (as (Fin.last k)).subst (Subst.wkN_comp_liftN σ (2 * k))
-    rw [← subst_subst, ← subst_subst] at ha
-    rw [ih]
-    exact congrArg (fun a : Lifting ζ ℓ (n + 2 * k) =>
-      ((tele fun j : Fin k => (as j.castSucc).subst σ).snoc a.type).snoc a.predicate) ha
+  | succ k ih => simp [tele, Nat.mul_succ, Ctx.substN, Subst.liftN, ih]
 
 @[simp] theorem IndArgs.recField_subst (E : Env ζ) (a : IndArgs ζ ℓ m ι)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields)
     (σ : Subst ζ ℓ m n) :
     (a.recField E s c j).subst (σ.liftN _) = (a.subst σ).recField E s c j := by
-  simp [recField, subst]
+  simp [recField]
 
 namespace Eliminator
 
@@ -178,9 +170,7 @@ variable (E : Env ζ) (F : Eliminator ζ ℓ m ι) (s : Fin ι.nsorts) (c : Fin 
 
 @[simp] theorem field_subst (j : Fin (ι.ctors s c).nrecFields) :
     (F.field E s c j).subst (σ.liftN _) = (F.subst σ).field E s c j := by
-  simp only [field, RecField.interpret_subst, IndArgs.recField_subst, subst_subst,
-    Subst.wkN_comp_liftN]
-  rfl
+  simp [field]
 
 @[simp] theorem targetIndices_subst :
     (F.targetIndices E s c fs).comp σ = (F.subst σ).targetIndices E s c (fs.comp σ) := by
@@ -197,8 +187,7 @@ variable (E : Env ζ) (F : Eliminator ζ ℓ m ι) (s : Fin ι.nsorts) (c : Fin 
 @[simp] theorem iotaLhs_subst :
     (F.iotaLhs E s c fs xs).subst σ =
       (F.subst σ).iotaLhs E s c (fs.comp σ) (xs.comp σ) := by
-  rw [iotaLhs, apply_subst, targetIndices_subst, IndArgs.ctor_subst]
-  rfl
+  simp [iotaLhs]
 
 @[simp] theorem iotaIH_subst (j : Fin (ι.ctors s c).nrecFields) :
     (F.iotaIH E s c fs xs j).subst σ =
@@ -212,14 +201,12 @@ variable (E : Env ζ) (F : Eliminator ζ ℓ m ι) (s : Fin ι.nsorts) (c : Fin 
 @[simp] theorem iotaRhs_subst :
     (F.iotaRhs E s c fs xs).subst σ =
       (F.subst σ).iotaRhs E s c (fs.comp σ) (xs.comp σ) := by
-  rw [iotaRhs, Expr.subst_apps, Expr.subst_apps, Fin.interleave_comp]
-  simp only [iotaIH_subst]
-  rfl
+  simp [iotaRhs, Fin.interleave_comp]
 
 theorem caseTele_subst :
     Ctx.Lifts σ (F.caseTele E s c) ((F.subst σ).caseTele E s c)
       ((ι.ctors s c).liftCaseSubst σ) := by
-  refine Ctx.Lifts.append (.substN (Ctor.ordinaryFieldTele_subst _ _ _ σ)) (.substN ?_)
+  refine Ctx.Lifts.append (.substN (Ctor.ordinaryFieldTeleAux_subst _ _ _ _ le_rfl σ)) (.substN ?_)
   simp
 
 @[simp] theorem caseType_subst :
@@ -235,8 +222,7 @@ theorem caseTele_subst :
 
 @[simp] theorem caseFnType_subst :
     (F.caseFnType E s c).subst σ = (F.subst σ).caseFnType E s c := by
-  rw [caseFnType, (F.caseTele_subst E s c σ).pi, caseType_subst]
-  rfl
+  simp [caseFnType, (F.caseTele_subst E s c σ).pi]
 
 @[simp] theorem caseType_subst_case (ihs : Subst ζ ℓ (ι.ctors s c).nrecFields m) :
     (F.caseType E s c).subst ((ι.ctors s c).caseSubst fs xs ihs) =
@@ -246,23 +232,18 @@ theorem caseTele_subst :
       (Subst.wkN (2 * (ι.ctors s c).nrecFields))).comp ((ι.ctors s c).caseSubst fs xs ihs) =
       Subst.id := by
     funext i
-    simp [Subst.wkN, Subst.comp, CtorSig.caseSubst]
+    simp [Subst.wkN, CtorSig.caseSubst]
   rw [hw, subst_id]
   congr 1
   · funext i
-    simp [CtorSig.caseOrdinary, CtorSig.caseSubst, Subst.comp, Expr.boundVars]
+    simp [CtorSig.caseOrdinary, CtorSig.caseSubst, Expr.boundVars]
   · funext j
     simp only [CtorSig.caseRecursive, CtorSig.caseSubst, Subst.comp, Expr.subst]
     rw [Fin.append_right, Fin.interleave_left]
 
 @[simp] theorem motiveType_subst :
     (F.motiveType s E).subst σ = (F.subst σ).motiveType s E := by
-  simp only [motiveType, Tele.foldr_snoc, Expr.subst, Ctx.pi_subst, Inductive.indexTele_subst,
-    IndArgs.ind_subst, IndArgs.subst_subst, Subst.wkN_comp_liftN]
-  have h := Expr.boundVars_subst σ (ι.nindices s) 0
-  rw [show Subst.comp (Expr.boundVars m (ι.nindices s) 0) (σ.liftN _) =
-    Expr.boundVars n (ι.nindices s) 0 from h, ← IndArgs.subst_subst]
-  rfl
+  simp [motiveType]
 
 @[simp] theorem motiveType_wkN (k : Nat) :
     (F.motiveType s E).wkN k = (F.subst (Subst.wkN k)).motiveType s E := by

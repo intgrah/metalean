@@ -8,7 +8,6 @@ module
 public import Metalean.Injectivity.Abstraction
 public import Metalean.Injectivity.Interpret
 public import Metalean.Injectivity.Minor
-public import Metalean.Injectivity.Recursive
 
 @[expose] public noncomputable section
 
@@ -57,7 +56,7 @@ theorem PreservesElimination.caseBody
     (hF : EliminatorJudgment E Δ r Γ F₁ F₂)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     Approximates E Δ r Γ (caseBody E F₁ s c) (caseBody E F₂ s c) :=
-  Approximates.fieldLam hstep he hE j hΓ hF.head hF.levels hF.params hF.inputs
+  Approximates.fieldLam hstep he hE j hΓ hF.args
     (h.caseRhs hstep he hE hΓ j hF s c)
 
 theorem preservesElimination (hE : EnvWF E) (Δ : Ctx ζ ℓ 0 n) :
@@ -65,12 +64,9 @@ theorem preservesElimination (hE : EnvWF E) (Δ : Ctx ζ ℓ 0 n) :
   apply ContinuousHom.leastFix_induction_le (evalStep E Δ) (P := PreservesElimination E Δ)
   · exact fun _ _ _ _ _ => ⟨fun _ _ _ _ _ => ⟨bot_le, bot_le⟩⟩
   · intro r hstep he hrec m Γ ι s F₁ F₂ is₁ is₂ maj₁ maj₂ hΓ hB hF hi hx
-    have ⟨hη, hl, hp, ha, _, _, _, _, hu, hr, hm, hc, hq⟩ := hF
     have hd := Approximates.motiveResult (F₁ := F₁) (F₂ := F₂) hstep he hE hΓ
-      (fun i => (hp i).eq.left) (fun i => (ha i).eq.left) (hm s) hi hx
-    exact Approximates.recr_step hE hΓ hη hl (fun i => (hp i).eq) hF.liftings
-      hu (fun s => (hm s).eq) (fun s c => (hc s c).eq) (fun s c i => (hq s c i).eq)
-      hr (fun i => (hi i).eq) hx.eq hd
+      (fun i => (hF.params i).eq.left) (fun i => (hF.inputs i).eq.left) (hF.motives s) hi hx
+    exact Approximates.recr_step hE hΓ hF.eq hF.allowed (fun i => (hi i).eq) hx.eq hd
       (PreservesElimination.caseBody hrec hstep he hE hΓ hB (hF.mono hstep) s) (hx.approximates he)
   · intro c ih m Γ ι s F₁ F₂ is₁ is₂ maj₁ maj₂ hΓ hB hF hi hx
     constructor
@@ -85,11 +81,8 @@ theorem Judgment.recr (hE : EnvWF E) (j : Block E Δ (E.get F₁.args.head).bloc
       ((E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i))
     (hx : Judgment E Δ Γ maj₁ maj₂ (F₁.args.ind s is₁)) :
     Judgment E Δ Γ (F₁.apply s is₁ maj₁) (F₂.apply s is₂ maj₂)
-      (motiveResult (F₁.motive s) is₁ maj₁) := by
-  have ⟨hη, hl, hp, ha, hv, hP, hh, _, hu, hr, hm, hc, hq⟩ := hF
-  exact ⟨.recr hη hl (fun i => (hp i).eq) (fun i => (ha i).eq) hv hP hh hu hr
-      (fun s => (hm s).eq) (fun s c => (hc s c).eq) (fun s c i => (hq s c i).eq)
-      (fun i => (hi i).eq) hx.eq,
+      (motiveResult (F₁.motive s) is₁ maj₁) :=
+  ⟨hF.eq.recr hF.allowed (fun i => (hi i).eq) hx.eq,
     fun w => (preservesElimination hE Δ w.left.source j hF hi hx).agrees w,
     fun {σ ρ} _ => by
       rw [eval_eq E Δ (F₁.apply s is₁ maj₁) σ ρ]

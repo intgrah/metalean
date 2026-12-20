@@ -126,7 +126,7 @@ theorem ChoiceEq.substitution_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
           (Θ ++ (((E.get θ).block.ctors s c).ordinaryFieldTele us{ls} ps₁).substN ψ₁ l) _ _
           ((G₁.args.recField E s c i).subst (ψ₁.liftN l))
           ((G₂.args.recField E s c i).subst (ψ₂.liftN l)) _ _ at h
-        rw [Ctor.ordinaryFieldTele_subst ((E.get θ).block.ctors s c) us{ls} ps₁ ψ₁,
+        rw [Ctor.ordinaryFieldTeleAux_subst ((E.get θ).block.ctors s c) us{ls} ps₁ _ le_rfl ψ₁,
           IndArgs.recField_subst E G₁.args s c i ψ₁,
           IndArgs.recField_subst E G₂.args s c i ψ₂] at h
         simp only [Eliminator.wkN_subst] at h
@@ -136,8 +136,7 @@ theorem ChoiceEq.substitution_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
         (fun s c => by simpa using! (hc s c).substitution_congr hΓ hψ)
         (fun s c i => by
           have h := hchoices s c i
-          simp [ls, ps₁, G₁, G₂, Subst.comp_assoc, IndArgs.recField,
-            IndArgs.subst] at h ⊢
+          simp [ls, ps₁, G₁, G₂, Subst.comp_assoc, IndArgs.recField] at h ⊢
           simpa [Eliminator.ofLiftings, Subst.comp_assoc] using! h)
   | _ => trivial
 

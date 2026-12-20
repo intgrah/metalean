@@ -86,9 +86,7 @@ theorem Defeq.instLevel (ls : Param ℓ → Level ℓ') :
   | nested _ hr _ _ _ ihe ihm ihc ihq =>
     exact .nested (by simpa [Inductive.inputTele, InstLevel.inst_tuple] using ihe)
       (hr.instL ls) ihm ihc fun s c j => by
-      have h := ihq s c j
-      rw [Ctor.ordinaryFieldTele_instL] at h
-      exact h
+      simpa using! ihq s c j
 
 theorem CtxWF.instLevel (ls : Param ℓ → Level ℓ') :
     E[Γ] ⊢ ok →

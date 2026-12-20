@@ -96,7 +96,7 @@ def snoc (E : Env ζ) (entry : Entry ζ sig) : Env (ζ.snoc sig) :=
 theorem snoc_inj {E₁ E₂ : Env ζ} {e₁ e₂ : Entry ζ sig} (h : E₁.snoc e₁ = E₂.snoc e₂) :
     E₁ = E₂ ∧ e₁ = e₂ := by
   have ⟨he, hE⟩ := Array.push_eq_push.mp (congrArg entries h)
-  exact ⟨by cases E₁; cases E₂; congr, by injection he⟩
+  exact ⟨(Env.mk.injEq ..).mpr hE, by injection he⟩
 
 def size (E : Env ζ) : Nat := E.entries.size
 
@@ -110,22 +110,22 @@ theorem size_eq (E : Env ζ) : E.size = ζ.length := by
 
 theorem slot (E : Env ζ) (p : Nat) (hp : p < E.size) :
     Sigs.At E.entries[p].sig ζ p ∧ E.entries[p].scope.IsPrefix ζ := by
-  cases E with
-  | mk xs h =>
-    change p < xs.size at hp
-    change Sigs.At xs[p].sig ζ p ∧ xs[p].scope.IsPrefix ζ
-    induction h with
-    | nil => simp at hp
-    | @snoc ζ sig xs entry h ih =>
-      by_cases hlt : p < xs.size
-      · rw [Array.getElem_push_lt hlt]
-        exact ⟨.there (ih hlt).1, .step (ih hlt).2⟩
-      · have he : p = xs.size := by simp at hp; omega
-        subst p
-        rw [Array.getElem_push_eq]
-        have hlen : xs.size = ζ.length := size_eq ⟨xs, h⟩
-        rw [hlen]
-        exact ⟨.here, .step .refl⟩
+  have ⟨xs, h⟩ := E
+  change p < xs.size at hp
+  change Sigs.At xs[p].sig ζ p ∧ xs[p].scope.IsPrefix ζ
+  clear E
+  induction h with
+  | nil => simp at hp
+  | @snoc ζ sig xs entry h ih =>
+    by_cases hlt : p < xs.size
+    · rw [Array.getElem_push_lt hlt]
+      exact ⟨.there (ih hlt).1, .step (ih hlt).2⟩
+    · have he : p = xs.size := by simp at hp; omega
+      subst p
+      rw [Array.getElem_push_eq]
+      have hlen : xs.size = ζ.length := size_eq ⟨xs, h⟩
+      rw [hlen]
+      exact ⟨.here, .step .refl⟩
 
 def lookup (E : Env ζ) (p : Nat) : Option (Σ sig, Head ζ sig) :=
   if h : p < E.size then some ⟨E.entries[p].sig, p, (E.slot p h).1⟩ else none

@@ -50,8 +50,7 @@ theorem Computable.ctor (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       a.ind s (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs) := by
   have hi := hb.target (s := s) (c := c) (fs := fs) hΓ ha.params hf
   have ht := Defeq.ctor_congr (a₁ := a) (a₂ := a) (s := s) (c := c)
-    (fds₁ := fs) (fds₂ := fs) (recFds₁ := rs) (recFds₂ := rs) hE (.id hΓ) rfl rfl
-    (fun p => (ha.params p).typed) (fun i => (ha.input hE hΓ hb i).typed)
+    (fds₁ := fs) (fds₂ := fs) (recFds₁ := rs) (recFds₂ := rs) hE (.id hΓ) (ha.typed hE hΓ hb)
     (fun f => (hf f).typed) (fun r => (hr r).typed)
   by_cases hz : (E.get a.head).block.level{a.levels} = .zero
   · have hd := Computable.ind hE hΓ hb ha hi
@@ -82,8 +81,8 @@ theorem Valid.ctor (hE : EnvWF E) (hb : ValidBlock E ℓ (E.get a.head).block)
   intro m Δ σ w
   rw [IndArgs.ctor_subst, IndArgs.ind_subst, Ctor.targetIndex_tuple_subst]
   exact .ctor hE w.target hb (.of_valid w hp ha)
-    (fun f => by simpa [IndArgs.subst, Subst.comp] using (hf f).subst w)
-    (fun r => by simpa [Subst.comp] using! (hr r).subst w)
+    (fun f => by simpa using (hf f).subst w)
+    (fun r => by simpa using! (hr r).subst w)
 
 theorem Computable.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
@@ -92,10 +91,9 @@ theorem Computable.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
     (hm : E[Γ] ⊩ maj : a.ind s h.indices)
     (ht : E[Γ] ⊩ h.projectionType E a f maj : .sort u) :
     E[Γ] ⊩ .proj f.index maj : h.projectionType E a f maj := by
-  have hp p := (ha.params p).typed
-  have hi i := (ha.input hE hΓ hb i).typed
+  have hargs := ha.typed hE hΓ hb
   have hproj {x y} (he : E[Γ] ⊢ x ≡ y : a.ind s h.indices) :=
-    h.projection_congr (a₂ := a) hE (.id hΓ) f rfl rfl hp hi he
+    h.projection_congr hE (.id hΓ) f hargs he
   by_cases hz : (E.get a.head).block.level{a.levels} = .zero
   · have hB := (hE.entryWF a.head).block
     have hl {v : Level ι.nlevels} (hv : v ≤ (E.get a.head).block.level) :
@@ -106,12 +104,12 @@ theorem Computable.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
     apply Computable.of_proof hE hΓ _ (hproj hm.typed).left
     cases f with
     | inl f =>
-      have he := h.projection_spec hE (.id hΓ) rfl rfl hp hi f hm.typed
+      have he := h.projection_spec hE f hargs hm.typed
       rw [(Defeq.uniqTy hE hΓ ht.typed he.left).sort_inj hE hΓ,
         hl (hB.projection_field_level h f)] at ht
       exact ht
     | inr j =>
-      have he := h.recursive_projection_spec hE (.id hΓ) rfl rfl hp hi j hm.typed
+      have he := h.recursive_projection_spec hE (.id hΓ) j hargs hm.typed
       rw [(Defeq.uniqTy hE hΓ ht.typed he.left).sort_inj hE hΓ,
         hl (hB.projection_recursive_level h j)] at ht
       exact ht

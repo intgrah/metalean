@@ -221,7 +221,6 @@ def inputTele (i : Fin ι.nnestables) : Ctx ζ₁ ℓ n (n + ι.arity i) :=
     (I.inputType ls ps i xs j).map pre =
       (I.map pre).inputType ls (ps.map pre) i (xs.map pre) j := by
   simp [inputType, map]
-  rfl
 
 @[simp] theorem inputType_instL (i : Fin ι.nnestables) (xs : Subst ζ₁ ℓ (ι.arity i) n)
     (j : Fin (ι.arity i)) (ls' : Param ℓ → Level ℓ') :
@@ -249,7 +248,8 @@ def inputTele (i : Fin ι.nnestables) : Ctx ζ₁ ℓ n (n + ι.arity i) :=
     (I.inputTele ls ps i).substN σ (ι.arity i) = I.inputTele ls (ps.comp σ) i := by
   simp [inputTele]
 
-@[simp] theorem inputTele_proj_subst (i : Fin ι.nnestables) (σ : Subst ζ₁ ℓ n m)
+@[simp↓]
+theorem inputTele_proj_subst (i : Fin ι.nnestables) (σ : Subst ζ₁ ℓ n m)
     (xs : Subst ζ₁ ℓ (ι.arity i) m) (j : Fin (ι.arity i)) :
     ((I.inputTele ls ps i).proj j).subst
         (Fin.append σ fun previous => xs (previous.castLE j.isLt.le)) =

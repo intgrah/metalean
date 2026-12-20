@@ -25,10 +25,8 @@ theorem ValidField.type {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ m d}
   constructor
   intro k Θ τ hτ
   rw [RecField.type_subst, RecField.subst_subst]
-  have hps : ps.comp (σ.comp τ) = (a.subst τ).params := by
-    rw [← Subst.comp_assoc, hp]
-    rfl
-  exact h.computable hE (w.comp hτ) he hl hps (.of_valid hτ ha.params ha.inputs)
+  exact h.computable hE (w.comp hτ) he hl (by simp [Subst.comp_assoc, ← hp])
+    (.of_valid hτ ha.params ha.inputs)
     fun _ {_ _ b _ _} hb hΓ hB hi => by
       rw [← hb] at hi ⊢
       exact Computable.ind hE hΓ (hb.symm ▸ he ▸ ha.block) hB hi

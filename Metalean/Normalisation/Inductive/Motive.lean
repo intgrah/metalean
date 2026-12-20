@@ -119,7 +119,7 @@ theorem Computable.motiveResult (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     simp [A]
     congr 1
     funext i
-    simp [Expr.boundVars, Subst.comp, Expr.subst]
+    simp [Expr.boundVars, Expr.subst]
   simp [Expr.subst, hA] at hπ hf
   exact (hπ.app hE hΓ hx).2 hf
 

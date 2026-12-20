@@ -94,7 +94,7 @@ structure StrengthensChoice (w : Embedding E Γ Δ σ) {α : IndArity} {d : Fiel
     PredicatesWF E Γ F →
     (∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E) →
     E[Γ] ⊢ ρ ⊣ Ξ{F.args.levels} →
-    let b := fd{F.args.levels}.subst ρ
+    letI b := fd{F.args.levels}.subst ρ
     ChoiceEq E Δ (F.subst σ) (F.subst σ) (b.subst σ) (b.subst σ) (q.subst σ) (q.subst σ) →
     ChoiceEq E Γ F F b b q q
 
@@ -117,7 +117,7 @@ theorem StrengthensBlock.check (ib : StrengthensBlock w F.blockElim)
     (hm : ∀ s, E[Δ] ⊢ (F.subst σ).motive s : (F.subst σ).motiveType s E)
     (hc : ∀ s c, E[Δ] ⊢ (F.subst σ).minor s c : (F.subst σ).caseFnType E s c)
     (hq : ∀ s c j,
-      let G := F.subst σ
+      letI G := F.subst σ
       ChoiceEq E (Δ ++ ((E.get G.args.head).block.ctors s c).ordinaryFieldTele G.args.levels G.args.params)
         (G.subst (Subst.wkN _)) (G.subst (Subst.wkN _))
         (G.args.recField E s c j) (G.args.recField E s c j) (G.choices s c j) (G.choices s c j)) :
@@ -141,7 +141,7 @@ theorem StrengthensBlock.check (ib : StrengthensBlock w F.blockElim)
     have hρ := (paramSubstEq hP.params).liftN hΞ
     rw [← Ctx.instL_append] at hρ
     apply (iq s c j h).check (hC.recursive j) (hC.ordinaryCtx hI)
-      h (by simp [Eliminator.subst, IndArgs.subst]) hP.wkN (Defeq.motives_wkN hmot) hρ
+      h (by simp) hP.wkN (Defeq.motives_wkN hmot) hρ
     change ChoiceEq E _ _ _ ((F.args.recField E s c j).subst _) ((F.args.recField E s c j).subst _) _ _
     simpa using! hq s c j
   have hmin s c := (ic s c).check hE hΓ

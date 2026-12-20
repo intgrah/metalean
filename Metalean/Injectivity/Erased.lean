@@ -32,22 +32,22 @@ theorem erased_fields {a b : IndArgs ζ ℓ m ι}
     ∀ i, E[Γ] ⊢ gs i ≡ us i : C.recursiveFieldExpr a fs i := by
   have ⟨hp₁, ha₁, hf₁, hg₁⟩ := ha.ctor_typed hE hΓ
   have ⟨hp₂, ha₂, hf₂, hg₂⟩ := hb.ctor_typed hE hΓ
-  have h₁ := (hE.entryWF a.head).ctorType (a₁ := a) (a₂ := a) s c rfl rfl hp₁ ha₁ hf₁
-  have h₂ := (hE.entryWF b.head).ctorType (a₁ := b) (a₂ := b) s c rfl rfl hp₂ ha₂ hf₂
-  have ⟨hη, hl, hp, ha, _⟩ := indName_inj hE hΓ eq h₁ h₂
-  rw [← hη, ← hl] at hf₂
-  rw [← hη] at hg₂
+  have h₁ := (hE.entryWF a.head).ctorType (a₁ := a) (a₂ := a) s c ⟨rfl, rfl, hp₁, ha₁⟩ hf₁
+  have h₂ := (hE.entryWF b.head).ctorType (a₁ := b) (a₂ := b) s c ⟨rfl, rfl, hp₂, ha₂⟩ hf₂
+  have ⟨hargs, _⟩ := indName_inj hE hΓ eq h₁ h₂
+  rw [← hargs.head, ← hargs.levels] at hf₂
+  rw [← hargs.head] at hg₂
   let C := (E.get a.head).block.ctors s c
   have hI := (hE.entryWF a.head).block
   have hC := hI.ctors s c
   have hf (i : Fin (ι.ctors s c).nfields) : E[Γ] ⊢ fs i ≡ ts i : C.ordinaryFieldExpr a.levels a.params fs i := by
     induction i using Fin.strong_induction_on with
     | ind i ih =>
-      have he := hC.ordinaryFieldExpr_congr hI.params i hp ih
+      have he := hC.ordinaryFieldExpr_congr hI.params i hargs.params ih
       rw [h.field_zero hz i] at he
       exact .proofIrrel he.left (hf₁ i) (.defeqDF he.symm (hf₂ i))
   refine ⟨hf, fun i => ?_⟩
-  have he := hC.recursiveFieldExpr_congr (a₁ := a) (a₂ := b) hE (.id hΓ) i hη hl hp ha hf
+  have he := hC.recursiveFieldExpr_congr hE (.id hΓ) i hargs hf
   rw [h.recursive_zero hz i] at he
   exact .proofIrrel he.left (hg₁ i) (.defeqDF he.symm (hg₂ i))
 
@@ -98,12 +98,11 @@ theorem eliminate_case {a : IndArgs ζ ℓ m ι}
     rw [eliminate, ite_eq_right hF, dite_eq_left he]
     have hm := he.choose_spec
     generalize hv : he.choose = v at hm ⊢
-    cases v with
-    | mk c' ts us =>
-      obtain rfl := h.unique s c c'
-      have ⟨b, hb, eq⟩ := hm
-      have ⟨hf, hg⟩ := erased_fields hE hΓ h hz ha hb (q.trans eq.symm)
-      simpa [hx, hy] using k ts us hf hg
+    have ⟨c', ts, us⟩ := v
+    obtain rfl := h.unique s c c'
+    have ⟨b, hb, eq⟩ := hm
+    have ⟨hf, hg⟩ := erased_fields hE hΓ h hz ha hb (q.trans eq.symm)
+    simpa [hx, hy] using k ts us hf hg
   · have hF : (E.get F.args.head).block.level{F.args.levels}.rel := by simp [hη, hl, hz]
     have hA : (E.get a.head).block.level{a.levels}.rel := by simp [hz]
     have ⟨_, _, hf, hg⟩ := ha.ctor_typed hE hΓ

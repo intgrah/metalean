@@ -100,7 +100,7 @@ theorem Approximates.motiveResult (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _
   have hi₁ : Subst.comp (Expr.boundVars m (ι.nindices s) 0)
       (Fin.append (m := m) Subst.id is₁) = is₁ := by
     funext i
-    simp [Expr.boundVars, Subst.comp]
+    simp [Expr.boundVars]
   have hx₁ : E[Γ] ⊢ maj₁ ≡ maj₂ : A.subst (Fin.append Subst.id is₁) := by
     simpa [A, hi₁] using hx.eq
   have hsub := SubstEq.extend hx₁ hs

@@ -134,7 +134,7 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FBlock ι} {fr : FEliminato
       have hargs : ArgsDenote E (fr.args.params ++ FExpr.fvars G.size k) (r.args.params.liftN k) := by
         simpa [hS.size] using hr.args.params.liftN k
       exact ih s c j hS' hI (hr.wkN k) hP.wkN (Defeq.motives_wkN hm')
-        hargs (hC.ordinaryCtx hB) (hC.boundOrdinarySubstWF hP.params) (by simp [Eliminator.subst, IndArgs.subst])
+        hargs (hC.ordinaryCtx hB) (hC.boundOrdinarySubstWF hP.params) (by simp)
         (hC.recursive j) ((hI.ctors s c).recursive j)
         (by simpa [FChoices.Bounds.field, Fin.cast, Function.comp_def] using! hfield s c j)
     exact ⟨heu ▸ hrec hS.env hI hu, hm', (fun s c => by

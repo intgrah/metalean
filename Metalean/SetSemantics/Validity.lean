@@ -95,12 +95,12 @@ theorem SemField.subst {m : Nat} {ξ : Slots.{u} m} (σ : Subst ζ 0 n m)
     rw [Expr.denote_substLift, he]
   | leaf => exact .leaf
   | input hx =>
-    exact .input (by simpa [he, Subst.comp] using hx)
+    exact .input (by simpa [he] using hx)
   | @nested n γ κ fields t η ds args us ps is hp ha hl ih =>
     apply SemField.nested
-    · simpa [he, Subst.comp] using hp
+    · simpa [he] using hp
     · intro i xs hxs
-      apply ih i xs (by simpa [he, Subst.comp] using hxs)
+      apply ih i xs (by simpa [he] using hxs)
       rw [Expr.denote_substLiftN, ← he]
       simp
     · intro i
@@ -117,7 +117,7 @@ theorem RecFieldWF.semField {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nleve
     apply SemField.pi (M.sound (ht.instLevel ls) γ hγ).mem
     intro z hz
     apply ih (hγ.snoc hz)
-    simpa [Subst.comp, Subst.denote_wk] using hp
+    simpa [Subst.denote_wk] using hp
   | leaf => exact .leaf
   | input hxs =>
     apply SemField.input
@@ -133,7 +133,7 @@ theorem RecFieldWF.semField {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nleve
         rw [Ctx.instL_append, Inductive.inputTele_instL]
         exact SemCtx.substN qs{ls} rfl hθ hγ hxs
       apply ih i hγ'
-      simpa [Subst.comp, Subst.denote_wkN] using hp
+      simpa [Subst.denote_wkN] using hp
     · intro i
       have hlevel := RecField.level_instL ls E I Level.param (args i)
       rw [Level.inst_param_tuple, hlevels i, Level.inst_inst] at hlevel

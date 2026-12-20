@@ -8,6 +8,7 @@ module
 public import Metalean.Injectivity.Choice
 public import Metalean.Injectivity.Field
 public import Metalean.Injectivity.Lifting
+public import Metalean.Injectivity.Recursive
 
 @[expose] public noncomputable section
 
@@ -20,13 +21,8 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ct
   {is₁ is₂ : Subst ζ ℓ (ι.nindices s) m} {maj₁ maj₂ : Expr ζ ℓ m} {r : Evaluation ζ ℓ n}
 
 structure EliminatorJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (r : Evaluation ζ ℓ n)
-    (Γ : Ctx ζ ℓ 0 m) (F₁ F₂ : Eliminator ζ ℓ m ι) : Prop where
-  head : F₁.args.head = F₂.args.head
-  levels : F₁.args.levels = F₂.args.levels
-  params : ∀ p, Judgment E Δ Γ (F₁.args.params p) (F₂.args.params p)
-    ((E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p)
-  inputs : ∀ i, Judgment E Δ (Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i)
-    (F₁.args.inputs i) (F₂.args.inputs i) (.sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels})
+    (Γ : Ctx ζ ℓ 0 m) (F₁ F₂ : Eliminator ζ ℓ m ι) : Prop
+    extends args : IndArgsJudgment E Δ Γ F₁.args F₂.args where
   predLevels : F₁.predLevels = F₂.predLevels
   predicates : ∀ i, E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
     (F₁.args.inputs i)] ⊢ F₁.predicates i ≡ F₂.predicates i : .sort (F₁.predLevels i)
@@ -55,12 +51,16 @@ theorem EliminatorJudgment.liftings (h : EliminatorJudgment E Δ r Γ F₁ F₂)
       ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i) (inputLifting F₂ i) :=
   ⟨⟨(h.inputs i).eq, congrFun h.predLevels i, h.predicates i⟩, h.sections i⟩
 
+theorem EliminatorJudgment.eq (h : EliminatorJudgment E Δ r Γ F₁ F₂) : EliminatorEq E Γ F₁ F₂ :=
+  ⟨h.head, h.levels, fun p => (h.params p).eq, h.liftings, h.level,
+    fun s => (h.motives s).eq, fun s c => (h.minors s c).eq, fun s c j => (h.choices s c j).eq⟩
+
 theorem EliminatorJudgment.wkN {k : Nat} (h : EliminatorJudgment E Δ r Γ F₁ F₂)
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (Ξ : Ctx ζ ℓ m (m + k)) :
     EliminatorJudgment E Δ r (Γ ++ Ξ) (F₁.subst (Subst.wkN k)) (F₂.subst (Subst.wkN k)) :=
   have hp p := (h.params p).eq.left
   have hP := PredicateEq.inputs_wkN (Θ := Ξ) fun i => (h.liftings i).toPredicateEq
-  ⟨h.head, h.levels, Judgment.params_wkN h.params, Judgment.inputs_wkN hE hΓ hp h.inputs,
+  ⟨h.args.wkN hE hΓ Ξ,
     h.predLevels, fun i => (hP i).predicate, Defeq.sections_wkN h.sections,
     Approximates.sections_wkN hE hΓ hp (fun i => (h.inputs i).eq.left) h.approx,
     h.level, h.allowed,
@@ -95,10 +95,8 @@ theorem PreservesElimination.ofEliminator (h : PreservesElimination E Δ r)
         (.ofEliminator F₁ s is₁) (.ofEliminator F₂ s is₂) ∧
       Approximates E Δ r (Γ.snoc (F₁.args.ind s is₁))
         (Lifting.ofEliminator F₁ s is₁).value (Lifting.ofEliminator F₂ s is₂).value := by
-  have ⟨hη, hl, hp, ha, _, _, _, _, hu, hr, hm, hc, hq⟩ := hF
-  have he := (LiftingEq.ofEliminator F₁ F₂ hu
-    hη hl (fun p => (hp p).eq) (fun i => (ha i).eq) (hm s).eq (fun i => (hi i).eq)).2
-    hF.liftings hr (fun s => (hm s).eq) (fun s c => (hc s c).eq) (fun s c j => (hq s c j).eq)
+  have he := (LiftingEq.ofEliminator F₁ F₂ hF.level hF.args.eq (hF.motives s).eq
+    (fun i => (hi i).eq)).2 hF.liftings hF.allowed hF.eq.motives hF.eq.minors hF.eq.choices
   let t := F₁.args.ind s is₁
   let Θ : Ctx ζ ℓ m (m + 1) := .snoc .nil t
   let G₁ := F₁.subst Subst.wk
@@ -113,7 +111,7 @@ theorem PreservesElimination.ofEliminator (h : PreservesElimination E Δ r)
       (G₁.args.ind s (fun i => (is₁ i).wk)) := by
     have hj := Judgment.id (Δ := Δ) hΓ' (Fin.last m)
     rw [Expr.subst_id, Ctx.get_last, ← Expr.subst_wk, IndArgs.ind_subst] at hj
-    simpa [t, G₁, Eliminator.subst, Subst.comp, ← Expr.subst_wk] using! hj
+    simpa [t, G₁, ← Expr.subst_wk] using! hj
   exact ⟨he, h hΓ' j (hF.wkN hE hΓ Θ) hi' hx⟩
 
 end Metalean

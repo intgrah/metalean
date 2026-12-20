@@ -1116,7 +1116,7 @@ partial def toCtorWhenK (G : FCtx) (pos s : Nat) (maj : FExpr) :
             have hi := hcd.instTargetIndices hargs.levelsSize hls hargs.params hfargs
             have hctorT := Defeq.ctor_congr (a₁ := a) (a₂ := a) (c := c)
               (fds₁ := fs) (fds₂ := fs) (recFds₁ := xs) (recFds₂ := xs)
-              hS.wf (.id hS.ctxWF) rfl rfl hp ha hfE.elim hxE.elim
+              hS.wf (.id hS.ctxWF) ⟨rfl, rfl, hp, ha⟩ hfE.elim hxE.elim
             have ⟨_, hctorTy⟩ := hctorT.regular
             have hcc := hc hS hdI (hargs.ind t hi) hind hctorTy
             have hctor := (TypeEq.ofDefEq hcc).symm.conv hctorT

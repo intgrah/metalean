@@ -65,11 +65,8 @@ theorem get_subst_field (Γ : Ctx ζ ℓ 0 m) (as : Fin k → Lifting ζ ℓ m)
     (Ctx.get (Fin.natAdd m (⟨2 * j.val, by omega⟩ : Fin (2 * k))) (Γ ++ tele as)).subst
       (Fin.append σ (Fin.interleave xs ihs)) =
       ((as j).subst σ).type := by
-  rw [Ctx.get_subst_append_right, tele_proj_field]
-  simp only [subst, Expr.subst_subst]
-  congr 1
-  funext v
-  simp [Subst.comp, Subst.wkN]
+  rw [Ctx.get_subst_append_right]
+  simp [tele_proj_field]
 
 theorem get_subst_hyp (Γ : Ctx ζ ℓ 0 m) (as : Fin k → Lifting ζ ℓ m)
     (σ : Subst ζ ℓ m n) (xs ihs : Subst ζ ℓ k n) (j : Fin k) :
@@ -77,7 +74,7 @@ theorem get_subst_hyp (Γ : Ctx ζ ℓ 0 m) (as : Fin k → Lifting ζ ℓ m)
       (Fin.append σ (Fin.interleave xs ihs)) =
       ((as j).subst σ).predicate.inst (xs j) := by
   rw [Ctx.get_subst_append_right, tele_proj_hyp]
-  simp only [subst, Expr.subst_subst, Expr.inst_subst_lift]
+  simp only [subst_predicate, Expr.subst_subst, Expr.inst_subst_lift]
   congr 1
   funext v
   cases v using Fin.lastCases with
@@ -87,7 +84,7 @@ theorem get_subst_hyp (Γ : Ctx ζ ℓ 0 m) (as : Fin k → Lifting ζ ℓ m)
     rw [Fin.append_right]
     exact Fin.interleave_left xs ihs j
   | cast v =>
-    simp [Subst.comp, Subst.wkN, Fin.castSucc_castAdd]
+    simp [Subst.wkN, Fin.castSucc_castAdd]
 
 end Lifting
 
@@ -101,10 +98,7 @@ local notation "χ" => ι.ctors s c
 theorem field_subst_type (fs : Subst ζ ℓ (χ).nfields n) (j : Fin (χ).nrecFields) :
     ((F.field E s c j).subst (Fin.append Subst.id fs)).type =
       ((E.get F.args.head).block.ctors s c).recursiveFieldExpr F.args fs j := by
-  unfold field Lifting.subst
-  rw [RecField.interpret_type, RecField.type_subst]
-  unfold IndArgs.recField Ctor.recursiveFieldExpr RecField.instantiatedType
-  simp [Eliminator.subst]
+  simp [field, IndArgs.recField, Ctor.recursiveFieldExpr, RecField.instantiatedType]
 
 theorem forall_caseSubst
     {fs : Subst ζ ℓ (χ).nfields n} {xs ihs : Subst ζ ℓ (χ).nrecFields n}

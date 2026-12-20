@@ -21,11 +21,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
 theorem Judgment.ctor {us : Fin (ι.ctors s c).nfields → Level ℓ}
     {vs : Fin (ι.ctors s c).nrecFields → Level ℓ}
     (hE : EnvWF E) (j : Block E Δ (E.get a₁.head).block)
-    (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
-    (hp : ∀ p, Judgment E Δ Γ (a₁.params p) (a₂.params p)
-      ((E.get a₁.head).block.paramType a₁.levels a₁.params p))
-    (ha : ∀ i, Judgment E Δ (Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i)
-      (a₁.inputs i) (a₂.inputs i) (.sort ((E.get a₁.head).block.inputLevels i){a₁.levels}))
+    (hargs : IndArgsJudgment E Δ Γ a₁ a₂)
     (hf : ∀ f, Judgment E Δ Γ (fs₁ f) (fs₂ f)
       (((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fs₁ f))
     (hg : ∀ f, Judgment E Δ Γ (gs₁ f) (gs₂ f)
@@ -39,7 +35,8 @@ theorem Judgment.ctor {us : Fin (ι.ctors s c).nfields → Level ℓ}
       .sort (E.get a₁.head).block.level{a₁.levels}) :
     Judgment E Δ Γ (a₁.ctor s c fs₁ gs₁) (a₂.ctor s c fs₂ gs₂)
       (a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fs₁)) := by
-  have h := Defeq.ctorDF (a₁ := a₁) (a₂ := a₂) hη hl (fun p => (hp p).eq) (fun i => (ha i).eq)
+  have ⟨hη, hl, hp, ha⟩ := hargs.eq
+  have h := Defeq.ctorDF (a₁ := a₁) (a₂ := a₂) hη hl hp ha
     (fun f => (hf f).eq) (fun f => (hg f).eq) ht hu hi
   refine ⟨h, ?_, ?_⟩
   · intro σ τ ρ w
@@ -49,13 +46,10 @@ theorem Judgment.ctor {us : Fin (ι.ctors s c).nfields → Level ℓ}
     let C₂ := (E.get b₂.head).block.ctors s c
     have hη' : b₁.head = b₂.head := hη
     have hl' : b₁.levels = b₂.levels := hl
-    have hb := indArgsName_subst_eq (a₁ := a₁) (a₂ := a₂) hE w.left.source w.left.target
-      w.eq hη hl (fun p => (hp p).eq) (fun i => (ha i).eq)
+    have hb := indArgsName_subst_eq hE w.left.source w.left.target w.eq hargs.eq
     have ef f : name E Δ (C₁.ordinaryFieldExpr b₁.levels b₁.params (fs₁.comp σ) f) (fs₁.comp σ f) =
         name E Δ (C₂.ordinaryFieldExpr b₂.levels b₂.params (fs₂.comp τ) f) (fs₂.comp τ f) := by
-      have h := name_eq (w.type (ht f)) (w.sub (hf f).eq)
-      rw [Ctor.ordinaryFieldExpr_subst, Ctor.ordinaryFieldExpr_subst] at h
-      exact h
+      simpa using! name_eq (w.type (ht f)) (w.sub (hf f).eq)
     have eg f : name E Δ (C₁.recursiveFieldExpr b₁ (fs₁.comp σ) f) (gs₁.comp σ f) =
         name E Δ (C₂.recursiveFieldExpr b₂ (fs₂.comp τ) f) (gs₂.comp τ f) := by
       have h := name_eq (w.type (hu f)) (w.sub (hg f).eq)
@@ -73,7 +67,7 @@ theorem Judgment.ctor {us : Fin (ι.ctors s c).nfields → Level ℓ}
     let b := a₁.subst σ
     let d := indArgsName E Δ b
     by_cases hs : (E.get a₁.head).block.level{a₁.levels}.rel ∧ Projectible ι s c
-    · exact record_fixed hE j hs.2 hs.1 w (fun p => (hp p).left) (fun i => (ha i).left)
+    · exact record_fixed hE j hs.2 hs.1 w hargs.left
         (fun f => (hf f).left) (fun f => (hg f).left) h.left
     rw [IndArgs.ind, IndArgs.ctor, eval_eq E Δ (.ind ..), evaluate,
       eval_eq E Δ (.ctor ..), evaluate, project_unfold, next, inductiveCode, unpack_pack, reflect]
@@ -114,10 +108,7 @@ private theorem erasedProjection {A maj : Expr ζ ℓ m} {idx : Nat}
 private theorem Block.erasedProjections {a : IndArgs ζ ℓ m ι} {maj : Expr ζ ℓ m}
     (hE : EnvWF E) (j : Block E Δ (E.get a.head).block) (hΓ : E[Γ] ⊢ ok)
     (h : Projectible ι s c) (hz : (E.get a.head).block.level{a.levels} = .zero)
-    (hp : ∀ p, Judgment E Δ Γ (a.params p) (a.params p)
-      ((E.get a.head).block.paramType a.levels a.params p))
-    (ha : ∀ i, Judgment E Δ (Γ ++ (E.get a.head).block.inputTele a.levels a.params i)
-      (a.inputs i) (a.inputs i) (.sort ((E.get a.head).block.inputLevels i){a.levels}))
+    (hargs : IndArgsJudgment E Δ Γ a a)
     (hm : Judgment E Δ Γ maj maj (a.ind s h.indices))
     (f : (ι.ctors s c).Field) :
     Judgment E Δ Γ (.proj f.index maj) (.proj f.index maj) (h.projectionType E a f maj) := by
@@ -128,7 +119,7 @@ private theorem Block.erasedProjections {a : IndArgs ζ ℓ m ι} {maj : Expr ζ
       inductiveCode, unpack_pack, reflect] at hd
     have hl : ¬ (E.get (indArgsName E Δ (a.subst σ)).head).block.level{
         (indArgsName E Δ (a.subst σ)).levels}.rel := by
-      simp [indArgsName, IndArgs.subst, hz]
+      simp [indArgsName, hz]
     rwa [ite_eq_right hl, eq_comm] at hd
   have hI := (hE.entryWF a.head).block
   have ⟨_, _, _, _, _, _, ho⟩ := j
@@ -137,37 +128,31 @@ private theorem Block.erasedProjections {a : IndArgs ζ ℓ m ι} {maj : Expr ζ
     induction i using Fin.strong_induction_on with
     | ind i ih =>
       have ⟨hΘ, q⟩ := ho a.levels i
-      have ht := q.substitution hΘ.wf (Ctor.forall_ordinarySubst i.isLt.le hp
+      have ht := q.substitution hΘ.wf (Ctor.forall_ordinarySubst i.isLt.le hargs.params
         (fun k => ih (k.castLE i.isLt.le) k.isLt))
       rw [inst_eq_zero_of_le (hI.projection_field_level h i) a.levels hz] at ht
-      exact erasedProjection ht (h.projTerm_hasType hE (.id hΓ) i
-        (fun p => (hp p).eq) (fun j => (ha j).eq) hm.eq) hm₀
+      exact erasedProjection ht (h.projTerm_congr hE i hargs.eq hm.eq) hm₀
   cases f with
   | inl i => exact hf i
   | inr i =>
-    have ht := j.recursiveFieldExpr hE hΓ rfl rfl hp ha hf i
-    dsimp only at ht
+    have ht := j.recursiveFieldExpr hE hΓ hargs hf i
     rw [inst_eq_zero_of_le (hI.projection_recursive_level h i) a.levels hz] at ht
-    exact erasedProjection ht (h.projRecursive_hasType hE (.id hΓ) i
-      (fun p => (hp p).eq) (fun j => (ha j).eq) hm.eq) hm₀
+    exact erasedProjection ht (h.projRecursive_congr hE (.id hΓ) i hargs.eq hm.eq) hm₀
 
 theorem Judgment.projDF {maj₁ maj₂ : Expr ζ ℓ m} {f : (ι.ctors s c).Field} {u : Level ℓ}
     (hE : EnvWF E) (j : Block E Δ (E.get a₁.head).block)
-    (h : Projectible ι s c) (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
-    (hp : ∀ p, Judgment E Δ Γ (a₁.params p) (a₂.params p)
-      ((E.get a₁.head).block.paramType a₁.levels a₁.params p))
-    (ha : ∀ i, Judgment E Δ (Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i)
-      (a₁.inputs i) (a₂.inputs i) (.sort ((E.get a₁.head).block.inputLevels i){a₁.levels}))
+    (h : Projectible ι s c)
+    (hargs : IndArgsJudgment E Δ Γ a₁ a₂)
     (hm : Judgment E Δ Γ maj₁ maj₂ (a₁.ind s h.indices))
     (ht : Judgment E Δ Γ (h.projectionType E a₁ f maj₁) (h.projectionType E a₂ f maj₂) (.sort u)) :
     Judgment E Δ Γ (.proj f.index maj₁) (.proj f.index maj₂) (h.projectionType E a₁ f maj₁) := by
-  have he := Defeq.projDF h hη hl (fun p => (hp p).eq) (fun i => (ha i).eq) hm.eq ht.eq
+  have he := Defeq.projDF h hargs.head hargs.levels hargs.eq.params hargs.eq.inputs hm.eq ht.eq
   refine ⟨he, fun w => ?_, ?_⟩
   · rw [eval_proj, eval_proj, hm.agrees w]
   · intro σ ρ w
     by_cases hrel : (E.get a₁.head).block.level{a₁.levels}.rel
-    · have ⟨hc, hf, hr⟩ := j.projection_arguments hE h hrel w (fun p => (hp p).left)
-        (fun i => (ha i).left) (h.name_major w hm.eq.left) (hm.fixed w)
+    · have ⟨hc, hf, hr⟩ := j.projection_arguments hE h hrel w hargs.left
+        (h.name_major w hm.eq.left) (hm.fixed w)
       have ⟨hn, hk⟩ := projection_names hE h w hm.eq.left
       have hfield (i : Fin (ι.ctors s c).nfields) :
           eval E Δ (.proj i.val maj₁) σ ρ = field (unpack (eval E Δ maj₁ σ ρ)).components i := by
@@ -183,17 +168,13 @@ theorem Judgment.projDF {maj₁ maj₂ : Expr ζ ℓ m} {f : (ι.ctors s c).Fiel
         simp only [Projectible.projectionType, CtorSig.Field.index, Sum.elim_inr, hk i]
         exact hr i hfield
     · have hz : (E.get a₁.head).block.level{a₁.levels} = .zero := by simpa using hrel
-      exact (j.erasedProjections hE w.source h hz (fun p => (hp p).left) (fun i => (ha i).left)
-        hm.left f).fixed w
+      exact (j.erasedProjections hE w.source h hz hargs.left hm.left f).fixed w
 
 theorem Judgment.projCtor {a : IndArgs ζ ℓ m ι}
     {fs : Subst ζ ℓ (ι.ctors s c).nfields m} {gs : Subst ζ ℓ (ι.ctors s c).nrecFields m}
     {f : (ι.ctors s c).Field} {u : Level ℓ}
     (hE : EnvWF E) (j : Block E Δ (E.get a.head).block) (h : Projectible ι s c)
-    (hp : ∀ p, Judgment E Δ Γ (a.params p) (a.params p)
-      ((E.get a.head).block.paramType a.levels a.params p))
-    (ha : ∀ i, Judgment E Δ (Γ ++ (E.get a.head).block.inputTele a.levels a.params i)
-      (a.inputs i) (a.inputs i) (.sort ((E.get a.head).block.inputLevels i){a.levels}))
+    (hargs : IndArgsJudgment E Δ Γ a a)
     (hf : ∀ i, Judgment E Δ Γ (fs i) (fs i)
       (((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs i))
     (hg : ∀ i, Judgment E Δ Γ (gs i) (gs i)
@@ -204,7 +185,7 @@ theorem Judgment.projCtor {a : IndArgs ζ ℓ m ι}
       (h.projectionType E a f (a.ctor s c fs gs))) :
     Judgment E Δ Γ (.proj f.index (a.ctor s c fs gs)) (Sum.elim fs gs f)
       (h.projectionType E a f (a.ctor s c fs gs)) := by
-  have he := Defeq.projCtor h (fun p => (hp p).eq) (fun i => (ha i).eq)
+  have he := Defeq.projCtor h hargs.eq.params hargs.eq.inputs
     (fun i => (hf i).eq) (fun i => (hg i).eq) ht hl hr.eq
   apply ofRight he hr
   intro σ ρ w
@@ -223,13 +204,12 @@ theorem Judgment.projCtor {a : IndArgs ζ ℓ m ι}
     | inl i =>
       have ⟨_, _, _, _, _, _, ho⟩ := j
       have ⟨hΘ, q⟩ := ho a.levels i
-      have ht := q.substitution hΘ.wf (Ctor.forall_ordinarySubst i.isLt.le hp
+      have ht := q.substitution hΘ.wf (Ctor.forall_ordinarySubst i.isLt.le hargs.params
         (fun k => hf (k.castLE i.isLt.le)))
       rw [inst_eq_zero_of_le (hI.projection_field_level h i) a.levels hz] at ht
       exact ((hf i).empty ht w).symm
     | inr i =>
-      have ht := j.recursiveFieldExpr hE w.source rfl rfl hp ha hf i
-      dsimp only at ht
+      have ht := j.recursiveFieldExpr hE w.source hargs hf i
       rw [inst_eq_zero_of_le (hI.projection_recursive_level h i) a.levels hz] at ht
       exact ((hg i).empty ht w).symm
   rw [eval_proj, hv]

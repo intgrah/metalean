@@ -399,8 +399,9 @@ private theorem IndArgsImage.ofQuoted {ι : IndSig} {η : Head ζ (.inductive ι
       E[Δ] ⊢ (as i).denote Δ : .sort ((E.get η).block.inputLevels i){ls}) :
     IndArgsImage E Γ (indArgsName E Γ (denoteIndArgs Γ η ls ps as)) ps as := by
   have hw i := ((hE.entryWF η).block.inputTele i hp).appendCtxWF hΓ
-  exact .intro (fun p => ip p hΓ (eq_name (hp p))) hw (fun i => ⟨_, ha i⟩)
-    (fun i => ia i (hw i) (inputs_eq_indArgsName (a₁ := denoteIndArgs Γ η ls ps as) hE hΓ hp ha i))
+  have he := eq_indArgsName (a₁ := denoteIndArgs Γ η ls ps as) hE hΓ hp ha
+  exact .intro (fun p => ip p hΓ (he.params p)) hw (fun i => ⟨_, ha i⟩)
+    (fun i => ia i (hw i) (he.inputs i))
 
 private abbrev QuotedChoice {α : IndArity} {d : FieldSig α} (Γ : Ctx ζ ℓ 0 n)
     (fd : RecField ζ ℓ n d) (x : Form.Choice E ℓ n d) :=
@@ -427,8 +428,8 @@ private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s
   have hΔ := (((hE.entryWF F.args.head).block.ctors s c).ordinaryFieldTele hp).appendCtxWF hΓ
   have jB : Block E Γ (E.get F.args.head).block :=
     (interpret_prefix (Δ := Γ) hE .refl).2 F.args.head
-  have ht := jB.recField hE hΓ rfl rfl
-    (fun p => sound hE (hp p)) (fun i => sound hE (ha i)) c j
+  have ht := jB.recField (a₂ := F.args) hE hΓ
+    ⟨rfl, rfl, fun p => sound hE (hp p), fun i => sound hE (ha i)⟩ c j
   exact ih G hΔ ⟨_, ht.eq⟩ hq
 
 private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
@@ -439,8 +440,7 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
   | @proof _ Γ p _ ht hw ih =>
     have hw : E[Γ] ⊢ witness E Γ (p.denote Γ) : p.denote Γ :=
       Classical.epsilon_spec (p := fun a => E[Γ] ⊢ a : p.denote Γ) hw
-    intro b A he
-    exact .proof (he.retype hE hΓ hw).right ht (ih hΓ (eq_name ht))
+    exact fun {b A} he => .proof (he.retype hE hΓ hw).right ht (ih hΓ (eq_name ht))
   | sort =>
     intro b A he
     apply Image.rigid
@@ -503,12 +503,9 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     intro b A he
     have ⟨_, hs, hv⟩ := ia hΓ ha
     exact imageOfNeutral hE hΓ hv hs hx hu ht (it hΓ ht) he
-  | var =>
-    intro A ha
-    exact ⟨_, .var, .var hE hΓ ha⟩
+  | var => exact fun ha => ⟨_, .var, .var hE hΓ ha⟩
   | @const _ _ _ _ _ _ h =>
-    intro A ha
-    exact ⟨_, .const, (Reflects.const h ha).conv hE hΓ ha.const_inv.symm⟩
+    exact fun ha => ⟨_, .const, (Reflects.const h ha).conv hE hΓ ha.const_inv.symm⟩
   | app _ _ iff ia =>
     intro A ha
     have ⟨_, _, hf, ht, he⟩ := ha.app_inv
@@ -574,9 +571,7 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     exact .quotLift (iα hΓ (eq_name hα)) (ir hΓ (eq_name hr)) (iβ hΓ (eq_name hβ))
       (iff hΓ (eq_name hf)) (ih hΓ (eq_name hh)) hs
 
-  | @skip _ _ _ _ fd =>
-    intro fields F hΓ ht hq
-    cases fd <;> exact .skip
+  | skip => exact fun _ _ _ _ => .skip
   | @pi _ Γ _ _ t _ fd q _ ih =>
     intro fields F hΓ ht hq
     have ⟨_, ht⟩ := ht
@@ -584,12 +579,8 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     cases hq with
     | pi hq =>
       exact .pi (ih (F.subst Subst.wk) (hΓ.snoc ⟨_, hdom⟩) ⟨_, hbody⟩ hq)
-  | leaf =>
-    intro fields F hΓ ht hq
-    exact .leaf
-  | input =>
-    intro fields F hΓ ht hq
-    exact .input
+  | leaf => exact fun _ _ _ _ => .leaf
+  | input => exact fun _ _ _ _ => .input
   | @nested n Γ α κ fields t η ds args ls ps is u ms cs qs es _ _ _ _ im ic iq ie =>
     intro fields' F hΓ ht hq
     let I := (E.get η).block
@@ -599,17 +590,14 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
       (Form.BlockElim.denote Γ I ls ps ⟨u, ms, cs, qs⟩)
     have ⟨l, ht⟩ := ht
     have ht' : E[Γ] ⊢ G.args.ind t is : .sort l := by
-      simpa [G, Form.BlockElim.denote, Eliminator.ofLiftings, Eliminator.subst, IndArgs.ind,
+      simpa [G, Form.BlockElim.denote, Eliminator.ofLiftings, IndArgs.ind,
         RecField.type] using ht
     have ⟨hp, ha, _⟩ := ht'.ind_typed hE hΓ
     have hw (i : Fin κ.nnestables) :=
       ((hE.entryWF η).block.inputTele i hp).appendCtxWF hΓ
     have ha' (i : Fin κ.nnestables) :
-        E[Γ ++ I.inputTele ls ps i] ⊢ (args i).type (F.args.subst (Subst.wkN _)) typ := by
-      have hi := ha i
-      simp only [G, Form.BlockElim.denote, Eliminator.ofLiftings, RecField.interpret_type,
-        Eliminator.subst] at hi
-      exact ⟨_, hi⟩
+        E[Γ ++ I.inputTele ls ps i] ⊢ (args i).type (F.args.subst (Subst.wkN _)) typ :=
+      ⟨_, by simpa [G, Form.BlockElim.denote, Eliminator.ofLiftings] using ha i⟩
     cases hq with
     | nested he _ hm hc hq =>
       exact .nested hΓ (fun s => im s hΓ (eq_name (hm s)))

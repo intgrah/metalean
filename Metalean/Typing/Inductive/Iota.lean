@@ -78,7 +78,7 @@ private theorem iotaArgs (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
   have hihs (j : Fin (ι.ctors s c).nrecFields) :
       E[Γ] ⊢ ihs j : ((F.field E s c j).subst σ).predicate.inst (xs j) := by
     have h := (hv j).substitution (SubstEq.extend (hxs j) hσ)
-    simpa [ihs, iotaIH, Lifting.subst, Expr.inst_subst_lift] using h
+    simpa [ihs, iotaIH] using h
   refine ⟨hfs, hσ, fun p => ?_⟩
   have hp := forall_caseSubst (motive := fun _ e t => E[Γ] ⊢ e : t)
     (fun v => hΓ.var v) hf hxs hihs (p.natAdd (n + (ι.ctors s c).nfields))

@@ -744,7 +744,7 @@ namespace FExpr.Denotes
       have hc : τ.comp (Fin.append Subst.id (fun i => σ i.succ)) = Fin.append Subst.id σ := by
         funext v
         cases v using Fin.addCases with
-        | left i => simp [τ, Subst.comp, Subst.wkN, Subst.id, Expr.subst]
+        | left i => simp [τ, Subst.wkN, Subst.id, Expr.subst]
         | right i =>
           cases i using Fin.cases with
           | zero =>
@@ -752,8 +752,8 @@ namespace FExpr.Denotes
                 (Subst.id : Subst ζ ℓ n n) := by
               funext j
               exact Fin.append_left _ _ j
-            simp [τ, Subst.comp, Expr.wkN_eq_rename, Ren.wkN, hpre]
-          | succ i => simp [τ, Subst.comp, Expr.subst]
+            simp [τ, Expr.wkN_eq_rename, Ren.wkN, hpre]
+          | succ i => simp [τ, Expr.subst]
       have hd : FExpr.Denotes E 0 a (σ 0) := by simpa using ha 0
       have hp := ih (fun i => by simpa using ha i.succ) (hd.instAt hb τ rfl hτ)
       rw [Expr.subst_subst, hc] at hp

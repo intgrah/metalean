@@ -13,6 +13,12 @@ namespace Metalean
 
 variable {ζ ζ₁ ζ₂ : Sigs} {ℓ ℓ' n m k : Nat} {ι : IndSig} {d : FieldSig ι.toIndArity}
 
+@[simp] theorem Subst.wk_map (pre : Sigs.Prefix ζ₁ ζ₂) :
+    (Subst.wk : Subst ζ₁ ℓ n (n + 1)).map pre = Subst.wk := rfl
+
+@[simp] theorem Subst.wk_instL (ls : Param ℓ → Level ℓ') :
+    (Subst.wk : Subst ζ ℓ n (n + 1)){ls} = Subst.wk := rfl
+
 @[simp] theorem Subst.wkN_map (pre : Sigs.Prefix ζ₁ ζ₂) (k : Nat) :
     (Subst.wkN (ℓ := ℓ) (n := n) k).map pre = Subst.wkN k := rfl
 
@@ -28,26 +34,19 @@ deriving DecidableEq
 
 namespace IndArgs
 
-def subst (σ : Subst ζ ℓ n m) (a : IndArgs ζ ℓ n ι) : IndArgs ζ ℓ m ι where
+@[simps -fullyApplied]
+abbrev subst (σ : Subst ζ ℓ n m) (a : IndArgs ζ ℓ n ι) : IndArgs ζ ℓ m ι where
   head := a.head
   levels := a.levels
   params := a.params.comp σ
   inputs i := (a.inputs i).subst (σ.liftN _)
 
+@[simps -fullyApplied]
 def map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι) : IndArgs ζ₂ ℓ n ι where
   head := a.head.map pre
   levels := a.levels
   params := a.params.map pre
   inputs i := (a.inputs i).map pre
-
-@[simp] theorem head_map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι) :
-    (a.map pre).head = a.head.map pre := rfl
-
-@[simp] theorem levels_map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι) :
-    (a.map pre).levels = a.levels := rfl
-
-@[simp] theorem params_map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι) :
-    (a.map pre).params = a.params.map pre := rfl
 
 def instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι) : IndArgs ζ ℓ' n ι where
   head := a.head
@@ -60,14 +59,12 @@ instance : InstLevel (Param ℓ → Level ℓ') (IndArgs ζ ℓ n ι) (IndArgs �
 
 @[simp] theorem map_subst (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ n m)
     (a : IndArgs ζ₁ ℓ n ι) : (a.subst σ).map pre = (a.map pre).subst (σ.map pre) := by
-  simp [subst, map, funext_iff]
-  exact fun _ => rfl
+  simp [subst, map]
 
 @[simp] theorem instL_subst (ls : Param ℓ → Level ℓ') (σ : Subst ζ ℓ n m)
     (a : IndArgs ζ ℓ n ι) : (a.subst σ){ls} = a{ls}.subst σ{ls} := by
   change (a.subst σ).instL ls = (a.instL ls).subst σ{ls}
-  simp [subst, instL, funext_iff]
-  exact fun _ => rfl
+  simp [subst, instL]
 
 @[simp] theorem instL_eq (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι) :
     a.instL ls = a{ls} := rfl
@@ -181,47 +178,30 @@ def instantiatedType (a : IndArgs ζ ℓ n ι) (σ : Subst ζ ℓ m n)
 
 @[simp] theorem map_subst (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ n m)
     (fd : RecField ζ₁ ℓ n d) : (fd.subst σ).map pre = (fd.map pre).subst (σ.map pre) := by
-  induction fd generalizing m <;> simp [subst, map, Subst.comp, Subst.map, funext_iff, *]
+  induction fd generalizing m <;> simp [subst, map, *]
 
 @[simp] theorem instL_subst (ls : Param ℓ → Level ℓ') (σ : Subst ζ ℓ n m)
     (fd : RecField ζ ℓ n d) : (fd.subst σ){ls} = fd{ls}.subst σ{ls} := by
   change (fd.subst σ).instL ls = (fd.instL ls).subst σ{ls}
-  induction fd generalizing m <;> simp [subst, instL, Subst.comp, funext_iff, *]
+  induction fd generalizing m <;> simp [subst, instL, *]
 
 @[simp] theorem type_map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
     (fd : RecField ζ₁ ℓ n d) : (fd.type a).map pre = (fd.map pre).type (a.map pre) := by
-  induction fd with
-  | const | leaf => simp [type, map]
-  | pi _ _ _ ih => simp [type, map, ih]; rfl
-  | nested η ls ps args is ih =>
-    simp [type, map, ih]
-    exact ⟨rfl, rfl⟩
-  | input xs =>
-    simp [type, map, IndArgs.map, Subst.id]
-    rfl
+  induction fd <;> simp [type, map, *]
 
 @[simp] theorem type_instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι)
     (fd : RecField ζ ℓ n d) : (fd.type a){ls} = fd{ls}.type a{ls} := by
   change (fd.type a){ls} = (fd.instL ls).type (a.instL ls)
-  induction fd with
-  | const | leaf | nested => simp [type, instL, *]
-  | pi _ _ _ ih => simp [type, instL, ih]; rfl
-  | input xs =>
-    simp [type, instL, Subst.id]
-    rfl
+  induction fd <;> simp [type, instL, *]
 
 @[simp] theorem type_subst (σ : Subst ζ ℓ n m) (a : IndArgs ζ ℓ n ι)
     (fd : RecField ζ ℓ n d) : (fd.type a).subst σ = (fd.subst σ).type (a.subst σ) := by
-  induction fd generalizing m with
-  | const | leaf | pi | nested => simp [type, subst, *]
-  | input xs =>
-    rw [type, Expr.subst_subst, subst, type, IndArgs.subst, Expr.subst_subst,
-      Subst.append_comp_liftN]
+  induction fd generalizing m <;> simp [type, subst, *]
 
 @[simp] theorem instantiatedType_map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
     (σ : Subst ζ₁ ℓ m n) (fd : RecField ζ₁ ι.nlevels m d) :
     (fd.instantiatedType a σ).map pre = (fd.map pre).instantiatedType (a.map pre) (σ.map pre) := by
-  simp [instantiatedType, IndArgs.map]
+  simp [instantiatedType]
 
 @[simp] theorem instantiatedType_instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι)
     (σ : Subst ζ ℓ m n) (fd : RecField ζ ι.nlevels m d) :
@@ -231,7 +211,7 @@ def instantiatedType (a : IndArgs ζ ℓ n ι) (σ : Subst ζ ℓ m n)
 @[simp] theorem instantiatedType_subst (a : IndArgs ζ ℓ n ι)
     (σ : Subst ζ ℓ m n) (τ : Subst ζ ℓ n k) (fd : RecField ζ ι.nlevels m d) :
     (fd.instantiatedType a σ).subst τ = fd.instantiatedType (a.subst τ) (σ.comp τ) := by
-  simp [instantiatedType, IndArgs.subst]
+  simp [instantiatedType]
 
 end RecField
 

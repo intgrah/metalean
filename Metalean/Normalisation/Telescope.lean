@@ -59,9 +59,9 @@ theorem DataType.apps {p : Nat} {Δ : Ctx ζ ℓ m (m + p)}
     rw [Expr.subst] at hπ
     have ⟨ht, ha⟩ := hπ.app hE hΓ hlast
     refine ⟨?_, fun h => ?_⟩
-    · simpa! [Expr.inst_subst_lift, Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using ht
+    · simpa! [Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using ht
     rw [Expr.apps_last]
-    simpa! [Expr.inst_subst_lift, Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using ha (hf h)
+    simpa! [Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using ha (hf h)
 
 theorem Computable.apps {xs : Fin k → Expr ζ ℓ m} {f : Expr ζ ℓ m} {C : Expr ζ ℓ (n + k)}
     (hΔ : E[Γ ++ Δ] ⊨ ok) (hc : E[Γ ++ Δ] ⊨ C : .sort u)
@@ -122,7 +122,7 @@ theorem ComputableSubst.snocFamily {l : Nat} {Ω : Ctx ζ ℓ 0 l} {τ : Subst �
   rw [Expr.subst_subst] at ha
   have wa := (w.map hτ).snoc (A := A) ha
   rw [Subst.append_comp] at wa
-  simpa [Fin.append_snoc, Subst.extend, Subst.comp] using wa
+  simpa [Fin.append_snoc, Subst.extend] using wa
 
 theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m (m + p)}
     {ρ : Subst ζ ℓ m n} {B : Expr ζ ℓ (m + p)}
@@ -158,7 +158,7 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
       rw [← Subst.comp_assoc]
       exact w.snocFamily hτ ha)
     simp only [Expr.subst_subst, Subst.lift_comp_extend, Subst.append_comp] at ht ⊢
-    simp [g, ys, Expr.apps_last, Fin.append_snoc, Expr.inst_subst_lift, Subst.extend, Subst.comp_assoc]
+    simp [g, ys, Expr.apps_last, Fin.append_snoc, Subst.extend, Subst.comp_assoc]
       at h ht happ ⊢
     exact h ht happ
 

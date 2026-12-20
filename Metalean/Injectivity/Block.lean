@@ -97,16 +97,10 @@ theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
     (ls : Fin ι.nlevels → Level ℓ) (h : RecFieldWF E₀ I Γ ps fd) :
     FieldJudgment E Δ (I.map pre.sigs) ls (Γ{ls}.map pre.sigs) (Subst.map pre.sigs ps{ls})
       (fd{ls}.map pre.sigs) := by
-  have hcomp {r s k : Nat} (ρ : Subst ζ₀ ι.nlevels r s) (σ : Subst ζ₀ ι.nlevels s k) :
-      Subst.map pre.sigs (ρ.comp σ){ls} =
-        (Subst.map pre.sigs ρ{ls}).comp (Subst.map pre.sigs σ{ls}) := by
-    funext i
-    simp [Subst.comp, Subst.map]
   induction h with
   | const ht => exact .const (j (ht.instLevel ls))
   | pi ht _ ih =>
-    rw [hcomp] at ih
-    exact .pi (j (ht.instLevel ls)) ih
+    exact .pi (j (ht.instLevel ls)) (by simpa [← RecField.inst_eq] using ih)
   | leaf hi =>
     exact .leaf fun i => by simpa [-Expr.map_instL] using! j ((hi i).instLevel ls)
   | input hx =>
@@ -116,8 +110,8 @@ theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
       simpa [Env.get_map, -Expr.map_instL] using! j ((hp p).instLevel ls))
       (fun i => by
         have h := ih i
-        rw [Ctx.instL_append, Inductive.inputTele_instL, hcomp] at h
-        simpa [Env.get_map, -RecField.map_instL] using! h)
+        rw [Ctx.instL_append, Inductive.inputTele_instL] at h
+        simpa [Env.get_map, ← RecField.inst_eq] using h)
       (fun i => by
         have h := congrArg (fun u : Level ι.nlevels => u{ls}) (hl i)
         simpa [Env.get_map pre, -RecField.map_instL] using! h)

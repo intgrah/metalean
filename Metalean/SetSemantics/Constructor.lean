@@ -119,6 +119,6 @@ theorem Inductive.Sound.iota {fds recFds} (h : Inductive.Sound E ε F.args.head 
   congr 2
   funext j
   refine (Eliminator.field_value (ε := ε) (γ := γ) E F (ε[γ]⟦fds ·⟧) j ε[γ]⟦recFds j⟧).symm.trans ?_
-  simp [Eliminator.iotaIH, Lifting.subst, Expr.denote_substLift, Fin.append_comp, Subst.id, Expr.denote]
+  simp [Eliminator.iotaIH, Subst.denote_extend, Fin.append_comp, Subst.id, Expr.denote]
 
 end Metalean

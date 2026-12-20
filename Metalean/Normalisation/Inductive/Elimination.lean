@@ -44,40 +44,39 @@ theorem FieldAccessible.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     exact hf.ofHeads hE w.target hi hz hx hh fun hy =>
       hF.reflected hE hΔ w (hs.reflects hE) s is hi _ hy (fun _ => hn.whne)
   | @ctor n Γ ι b s c ps as x fs rs _ _ hh hq hj _ hr ho hc ih m Δ σ F is hΔ hF w hs hη hl hu hz hp ha hi hx =>
-    cases b with
-    | mk η ls qs bs =>
-      change F.args.head = η at hη
-      change F.args.levels = ls at hl
-      subst η ls
-      let b : IndArgs ζ ℓ n ι := ⟨F.args.head, F.args.levels, qs, bs⟩
-      let G := F.subst σ
-      have hΓ := w.target
-      have hf := hF.computable hE hΔ w (hs.reflects hE)
-      have hI := (hE.entryWF F.args.head).block
-      have ep p := (hp p).defeq hE hΓ (hq p)
-      have ei := Normalises.inputs_defeq hE hI hΓ ep ha hj
-      have hP := Computes.computable (ℓ := ℓ) hE (rank (E.get F.args.head).block.level{F.args.levels})
-      have hfs f := (hP.ordinary
-        hI hf.block hΓ hz le_rfl hP hf.args.params ep
-        (fun f => by simpa using ho (.id hΓ) f) f).1
-      have et j := (hI.ctors s c).recursiveFieldExpr_congr (a₁ := G.args) (a₂ := b)
-        hE (.id hΓ) j rfl rfl ep ei (fun f => (hfs f).typed)
-      have hrs j : E[Γ] ⊩ rs j : ((E.get F.args.head).block.ctors s c).recursiveFieldExpr G.args fs j := by
-        have ht := hf.block.recursive hE hΓ hf.args hfs j
-        have hj := hc (.id hΓ) j
-        simp only [Expr.subst_id] at hj
-        exact ((ht.decode hE hΓ).fieldAccessible hE hP hΓ ((hI.ctors s c).recursiveBound hz j)).mpr
-          ⟨.defeqDF (et j).symm (hr j).typed, hj.conv (.ofDefEq (et j).symm)⟩
-      have wf := w.extendOrdinary hfs
-      apply hf.ofHeads hE hΓ hi hz hx hh
-      intro hy
-      apply hf.ctor hE hΓ hi hz hu hy ep ei hfs hrs
-      intro j
-      have hs' := hF.field hE hΔ w hs wf j
-      have ih' := ih (.id hΓ) j hΓ hs'
-      simp only [Expr.subst_id] at ih'
-      exact (ih' (by rw [Eliminator.field_subst_type]; exact .ofDefEq (et j).symm)
-        (by rw [Eliminator.field_subst_type]; exact hrs j)).2
+    have ⟨η, ls, qs, bs⟩ := b
+    change F.args.head = η at hη
+    change F.args.levels = ls at hl
+    subst η ls
+    let b : IndArgs ζ ℓ n ι := ⟨F.args.head, F.args.levels, qs, bs⟩
+    let G := F.subst σ
+    have hΓ := w.target
+    have hf := hF.computable hE hΔ w (hs.reflects hE)
+    have hI := (hE.entryWF F.args.head).block
+    have ep p := (hp p).defeq hE hΓ (hq p)
+    have ei := Normalises.inputs_defeq hE hI hΓ ep ha hj
+    have hP := Computes.computable (ℓ := ℓ) hE (rank (E.get F.args.head).block.level{F.args.levels})
+    have hfs f := (hP.ordinary
+      hI hf.block hΓ hz le_rfl hP hf.args.params ep
+      (fun f => by simpa using ho (.id hΓ) f) f).1
+    have et j := (hI.ctors s c).recursiveFieldExpr_congr (a₁ := G.args) (a₂ := b)
+      hE (.id hΓ) j ⟨rfl, rfl, ep, ei⟩ (fun f => (hfs f).typed)
+    have hrs j : E[Γ] ⊩ rs j : ((E.get F.args.head).block.ctors s c).recursiveFieldExpr G.args fs j := by
+      have ht := hf.block.recursive hE hΓ hf.args hfs j
+      have hj := hc (.id hΓ) j
+      simp only [Expr.subst_id] at hj
+      exact ((ht.decode hE hΓ).fieldAccessible hE hP hΓ ((hI.ctors s c).recursiveBound hz j)).mpr
+        ⟨.defeqDF (et j).symm (hr j).typed, hj.conv (.ofDefEq (et j).symm)⟩
+    have wf := w.extendOrdinary hfs
+    apply hf.ofHeads hE hΓ hi hz hx hh
+    intro hy
+    apply hf.ctor hE hΓ hi hz hu hy ep ei hfs hrs
+    intro j
+    have hs' := hF.field hE hΔ w hs wf j
+    have ih' := ih (.id hΓ) j hΓ hs'
+    simp only [Expr.subst_id] at ih'
+    exact (ih' (by rw [Eliminator.field_subst_type]; exact .ofDefEq (et j).symm)
+      (by rw [Eliminator.field_subst_type]; exact hrs j)).2
   | atom ht hn hy _ => exact ha.atomic hE hΓ hn hy (ht.symm.trans he) hx
   | @pi n Γ A D B d c u f ht hn hu _ _ ih =>
     have e := ht.symm.trans he
@@ -156,7 +155,7 @@ theorem Valid.recr (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ
   have hx' := hx.subst w
   rw [IndArgs.ind_subst] at hx'
   have ha := ((hA.decode hE w.target).fieldAccessible hE (Computes.computable hE _) w.target le_rfl).mp hx'
-  have hsec := h.sectionAt hΓ w hs' hi'
+  have hsec := Section.eliminate hΓ h w hi' hs'.input
   have hc := (ha.2.sectionAt hE w.target hsec (.ofDefEq hA.typed) hx').2
   have ⟨hp, hv⟩ := ofEliminator_inst (F.subst σ) s (is.comp σ) (x.subst σ)
   rw [hp, hv] at hc

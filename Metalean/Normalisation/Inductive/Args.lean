@@ -32,7 +32,7 @@ theorem map (hσ : Embedding E Γ Δ σ) (h : ComputableArgs E Γ a) :
     exact hp
   · intro i k Θ τ hτ xs hx
     have hh := h.inputs i (hσ.comp hτ) xs (fun j => by
-      simpa [IndArgs.subst, Subst.comp_assoc] using hx j)
+      simpa [Subst.comp_assoc] using hx j)
     rw [← Subst.liftN_comp_append, ← Expr.subst_subst] at hh
     exact hh
 
@@ -43,6 +43,10 @@ theorem input (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get 
   have ⟨hΔ, hx⟩ := hb.inputArgs hE hΓ h.params i
   have hh := h.inputs i (.wkN hΔ) _ hx
   simpa using hh
+
+theorem typed (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
+    (h : ComputableArgs E Γ a) : IndArgsEq E Γ a a :=
+  ⟨rfl, rfl, fun p => (h.params p).typed, fun i => (h.input hE hΓ hb i).typed⟩
 
 theorem reify (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
     (h : ComputableArgs E Γ a) :
@@ -70,10 +74,10 @@ theorem of_valid (w : ComputableSubst E Γ Δ σ)
     have v := (w.map hτ).extendFamily
       (Δ := (E.get a.head).block.inputTele a.levels a.params i) (xs := xs) fun j => by
       rw [Inductive.inputTele_proj_subst]
-      simpa [IndArgs.subst, Subst.comp_assoc] using hx j
+      simpa [Subst.comp_assoc] using hx j
     have hh := (ha i).subst v
     rw [← Subst.liftN_comp_append] at hh
-    simpa [IndArgs.subst] using hh
+    simpa using hh
 
 end ComputableArgs
 

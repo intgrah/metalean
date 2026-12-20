@@ -98,17 +98,11 @@ theorem ValidField.ofMap {I : Inductive ζ₀ ι}
     (ls : Fin ι.nlevels → Level ℓ) (h : RecFieldWF E₀ I Γ ps fd) :
     ValidField E ℓ (I.map pre.sigs) ls (Γ{ls}.map pre.sigs) (Subst.map pre.sigs ps{ls})
       (fd{ls}.map pre.sigs) := by
-  have hcomp {r s k : Nat} (ρ : Subst ζ₀ ι.nlevels r s) (σ : Subst ζ₀ ι.nlevels s k) :
-      Subst.map pre.sigs (ρ.comp σ){ls} =
-        (Subst.map pre.sigs ρ{ls}).comp (Subst.map pre.sigs σ{ls}) := by
-    funext i
-    simp [Subst.comp, Subst.map]
   induction h with
   | const ht => exact .const (j.valid (hΓ.instLevel ls) (ht.instLevel ls))
   | pi ht _ ih =>
-    have hb := ih (.snoc hΓ ⟨_, ht⟩)
-    rw [hcomp] at hb
-    exact .pi (j.valid (hΓ.instLevel ls) (ht.instLevel ls)) hb
+    exact .pi (j.valid (hΓ.instLevel ls) (ht.instLevel ls))
+      (by simpa [← RecField.inst_eq] using ih (.snoc hΓ ⟨_, ht⟩))
   | leaf hi =>
     exact .leaf fun i => by simpa [-Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hi i).instLevel ls)
   | input hx =>
@@ -119,8 +113,8 @@ theorem ValidField.ofMap {I : Inductive ζ₀ ι}
       (fun p => by simpa [Env.get_map, -Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hp p).instLevel ls))
       (fun i => by
         have h := ih i ((hB.inputTele i hp).appendCtxWF hΓ)
-        rw [Ctx.instL_append, Inductive.inputTele_instL, hcomp] at h
-        simpa [Env.get_map, -RecField.map_instL] using! h)
+        rw [Ctx.instL_append, Inductive.inputTele_instL] at h
+        simpa [Env.get_map, ← RecField.inst_eq] using h)
       (fun i => by
         have h := congrArg (fun u : Level ι.nlevels => u{ls}) (hl i)
         simpa [Env.get_map pre, -RecField.map_instL] using! h)

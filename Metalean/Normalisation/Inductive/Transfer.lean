@@ -55,17 +55,15 @@ private theorem Computable.elimType_ind {b : IndArgs ζ ℓ n ι} {is : Subst ζ
   have ⟨_, hred⟩ := ht.sort_inv hE hΓ
   have .intro hr hc hs := hred
   obtain rfl := hr.unique hh
-  cases b with
-  | mk η ls ps as =>
-    cases hc with
-    | ne _ _ _ hn => cases hn
-    | ind =>
-      generalize he : (E.get η).block.level{ls} = w at hs
-      cases hs with
-      | proof => exact (hz he).elim
-      | ind _ hb hd _ _ he =>
-        refine he.mono (fun hΔ h => ⟨(hb h).trans hu, .universe (hd hΔ h).reducible⟩) ?_
-        exact fun hΔ h => (hP.layer hE hΔ ((hb h).trans hu) (hd hΔ h)).symm
+  cases hc with
+  | ne _ _ _ hn => cases hn
+  | ind =>
+    generalize he : (E.get b.head).block.level{b.levels} = w at hs
+    cases hs with
+    | proof => exact (hz he).elim
+    | ind _ hb hd _ _ he =>
+      refine he.mono (fun hΔ h => ⟨(hb h).trans hu, .universe (hd hΔ h).reducible⟩) ?_
+      exact fun hΔ h => (hP.layer hE hΔ ((hb h).trans hu) (hd hΔ h)).symm
 
 private theorem Computable.elimType_app {D : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hP : Computes E P k)
@@ -166,18 +164,14 @@ theorem Positive.elimType (hE : EnvWF E) (_ : E[Γ] ⊢ ok) (hP : Computes E P k
         exact ⟨hd, .inr ht⟩
       | pi => cases hh.unique (.refl .pi hh.defeq.left)
       | @ind _ _ _ η ls ps _ _ as hb hp _ _ =>
-        cases b with
-        | mk η' ls' ps' as' =>
-          have he := hh.unique (.refl .ind hh.defeq.left)
-          cases he
-          let b : IndArgs ζ ℓ n ι := ⟨η', ls', ps', as'⟩
-          have hfs' g hg := hP.projectedOrdinary (b := b) hE hΓ h hv hb hp hf g hg
-          have ht := hb.fieldTypeAt (s := s) (c := c) hΓ hp f hfs'
-          have hv' : rank (((E.get η').block.ctors s c).ordinary f).level{ls'} ≤
-              rank (E.get η').block.level{ls'} := by
-            simp only [rank, Level.eval_inst]
-            exact (hE.entryWF η').block.projection_field_level h f _
-          exact ⟨⟨_, hv'.trans hv, ht⟩, .inl ⟨_, hv'.trans hv, .computed ht⟩⟩
+        cases hh.unique (.refl .ind hh.defeq.left)
+        have hfs' g hg := hP.projectedOrdinary (b := b) hE hΓ h hv hb hp hf g hg
+        have ht := hb.fieldTypeAt (s := s) (c := c) hΓ hp f hfs'
+        have hv' : rank (((E.get b.head).block.ctors s c).ordinary f).level{b.levels} ≤
+            rank (E.get b.head).block.level{b.levels} := by
+          simp only [rank, Level.eval_inst]
+          exact (hE.entryWF b.head).block.projection_field_level h f _
+        exact ⟨⟨_, hv'.trans hv, ht⟩, .inl ⟨_, hv'.trans hv, .computed ht⟩⟩
     · have ⟨hd, hb⟩ := hc.field hΓ ht hh hz h fs f hfs hf
       exact ⟨hd, .inr hb⟩
   · intro n Γ ι b s c T is u hΓ hT hh hz h _ fs hfs hf j
@@ -190,18 +184,14 @@ theorem Positive.elimType (hE : EnvWF E) (_ : E[Γ] ⊢ ok) (hP : Computes E P k
         exact .inr (hc.recursive hΓ he (.refl .ind hh.defeq.right) hz h fs hfs hf j)
       | pi => cases hh.unique (.refl .pi hh.defeq.left)
       | @ind _ _ _ η ls ps _ _ as hb hp ha _ =>
-        cases b with
-        | mk η' ls' ps' as' =>
-          have he := hh.unique (.refl .ind hh.defeq.left)
-          cases he
-          let b : IndArgs ζ ℓ n ι := ⟨η', ls', ps', as'⟩
-          have hfs' f := hP.projectedOrdinary (b := b) hE hΓ h hv hb hp (fun g _ => hf g) f f.isLt
-          have hw := ComputableSubst.ofOrdinary _ hΓ hp hfs'
-          have .intro _ _ _ _ _ hrec _ := hb
-          have ht := (hrec ls' j).positive (a := b) hb hw rfl rfl (by simp [b]) hp ha
-          have hv' := ((hE.entryWF η').block.ctors s c).recursiveBound hz j
-          simp at hv'
-          exact .inl ⟨_, hv'.trans hv, by simpa [Ctor.recursiveFieldExpr, RecField.instantiatedType] using ht⟩
+        cases hh.unique (.refl .ind hh.defeq.left)
+        have hfs' f := hP.projectedOrdinary (b := b) hE hΓ h hv hb hp (fun g _ => hf g) f f.isLt
+        have hw := ComputableSubst.ofOrdinary _ hΓ hp hfs'
+        have .intro _ _ _ _ _ hrec _ := hb
+        have ht := (hrec b.levels j).positive (a := b) hb hw rfl rfl (by simp) hp ha
+        have hv' := ((hE.entryWF b.head).block.ctors s c).recursiveBound hz j
+        simp at hv'
+        exact .inl ⟨_, hv'.trans hv, by simpa [Ctor.recursiveFieldExpr, RecField.instantiatedType] using ht⟩
     · exact .inr (hc.recursive hΓ ht hh hz h fs hfs hf j)
 
 theorem Accessible.transfer {qs : Subst ζ ℓ ι.nparams n}
@@ -252,18 +242,14 @@ theorem Accessible.transfer {qs : Subst ζ ℓ ι.nparams n}
       have ⟨_, ht, hc⟩ := hT.type_inv
       cases hc with
       | ind =>
-        cases b
-        have hx := ht.unique hr
-        cases hx
+        cases ht.unique hr
         exact (hpj ⟨d, hj⟩).elim
     · intro m Δ κ b t d T is' v _ hT hr _ hj
       have ⟨_, _, _, hT⟩ := hT
       have ⟨_, ht, hc⟩ := hT.type_inv
       cases hc with
       | ind =>
-        cases b
-        have hx := ht.unique hr
-        cases hx
+        cases ht.unique hr
         exact (hpj ⟨d, hj⟩).elim
   | @ctor n Γ ι b s c ps as a fs rs fs' rs' hh hq hj hf hr ho hc ih =>
     let I := (E.get b.head).block
@@ -283,15 +269,15 @@ theorem Accessible.transfer {qs : Subst ζ ℓ ι.nparams n}
     have hw := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs.comp σ)
       (ps := qs.comp σ) I hσ.target (fun p => by simpa using (hp p).map hσ)
       (fun f => (hfields hσ f).1)
-    have ht := (hrec b.levels r).positive (a := d.subst σ) hb hw rfl rfl (by simp [d, IndArgs.subst])
-      (fun p => by simpa [d, IndArgs.subst] using (hp p).map hσ)
+    have ht := (hrec b.levels r).positive (a := d.subst σ) hb hw rfl rfl (by simp [d])
+      (fun p => by simpa [d] using (hp p).map hσ)
       (fun i _ _ τ hτ xs hx => by
-        simpa [d, IndArgs.subst] using hi i (hσ.comp hτ) xs
-          (by simpa [d, IndArgs.subst, Subst.comp_assoc] using hx))
+        simpa [d] using hi i (hσ.comp hτ) xs
+          (by simpa [d, Subst.comp_assoc] using hx))
     have hu' := ((hI.ctors s c).recursiveBound hz r).trans hu
     simp at hu'
     have he := (hI.ctors s c).recursiveFieldExpr_congr (a₁ := d) (a₂ := b)
-      (fds₁ := fs) (fds₂ := fs) hE (.id hΓ) r rfl rfl ep ei
+      (fds₁ := fs) (fds₂ := fs) hE (.id hΓ) r ⟨rfl, rfl, ep, ei⟩
       (fun f => by simpa [d] using (hfields (.id hΓ) f).1.typed)
     have he' := he.symm.substitution hσ.typed
     rw [Ctor.recursiveFieldExpr_subst (a := d)] at he'

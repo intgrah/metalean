@@ -39,7 +39,7 @@ judgement WHRed (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
 
   E ⊢ e₁ ⤳ e₂
-  ──────────────────── frame {n} {e₁ e₂ : Expr ζ ℓ n} {K : Frame ζ ℓ n}
+  ──────────────────── frame {n} {e₁ e₂ : Expr ζ ℓ n} (K : Frame ζ ℓ n)
   E ⊢ K.plug e₁ ⤳ K.plug e₂
 
   ──────────────────── beta {n} {t a : Expr ζ ℓ n} {e' : Expr ζ ℓ (n + 1)}
@@ -83,6 +83,6 @@ notation:65 E " ⊢ " e₁ " ⤳* " e₂:lead => WHRedS E e₁ e₂
 theorem WHRedS.frame {E : Env ζ} {ℓ n : Nat} {e₁ e₂ : Expr ζ ℓ n} (K : Frame ζ ℓ n) :
     E ⊢ e₁ ⤳* e₂ →
     E ⊢ K.plug e₁ ⤳* K.plug e₂ :=
-  fun h => h.lift K.plug fun _ _ => .frame
+  fun h => h.lift K.plug fun _ _ => .frame K
 
 end Metalean

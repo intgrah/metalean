@@ -73,6 +73,6 @@ theorem Strengthens.recr {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
     hE hΓ ii (fun i => Inductive.indexType_isType (hI.indices s) i hΓ hp) (by simpa using! hi₀)
   have hx := ix.check hE hΓ ⟨_, Defeq.indDF (a₁ := F.args) (a₂ := F.args) rfl rfl hp ha hi⟩
     (by simpa using! hx₀)
-  exact ⟨_, Defeq.recr (F₁ := F) (F₂ := F) rfl rfl hp ha rfl hP hh rfl hr hm hc hq hi hx⟩
+  exact ⟨_, Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hx⟩
 
 end Metalean

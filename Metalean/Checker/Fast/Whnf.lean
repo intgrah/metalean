@@ -114,7 +114,7 @@ theorem FWHRed.denotes {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} :
   | frame K _ ih =>
     obtain ⟨K', e₁'', rfl, he₁, hK⟩ := FFrame.denotes he
     have ⟨e₂', he₂, hr⟩ := ih he₁
-    exact ⟨_, hK he₂, hr.lift K'.plug fun _ _ => .frame⟩
+    exact ⟨_, hK he₂, hr.lift K'.plug fun _ _ => .frame K'⟩
   | beta =>
     have .app hf ha := he
     have .lam _ hb := hf

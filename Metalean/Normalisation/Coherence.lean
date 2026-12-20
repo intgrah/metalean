@@ -95,7 +95,7 @@ private theorem Stuck.mismatch {c : Fin (ι.nctors s)}
     (as := fun i => (as i).subst (σ.liftN _)) (is := Subst.comp is σ)
     (hE.entryWF _).block hz hc.fields hc.unique (Read.params (b := ⟨η, ls, ps, as⟩) w hp (.id w.target))
     (fun i => (Read.input (b := ⟨η, ls, ps, as⟩) hE hp ha w i).1.2 (.id w.target)) (fun i => ?_) ?_
-  · simpa [Subst.comp] using ((hi' i).atExt w).2.sound (.id w.target)
+  · simpa using ((hi' i).atExt w).2.sound (.id w.target)
   intro he
   have ⟨_, _, _, eq⟩ := he.ind_inj hE w.target
   refine hne (funext fun i => Form.rename_injective w.inj ?_)
@@ -147,12 +147,12 @@ theorem Neutral.typed_subst {m : Nat} {Δ : Ctx ζ ℓ 0 m}
       simpa using he
     have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := b.subst σ) hE hΔ hd.right
     rw [← hidx]
-    simpa using hs.projection_hasType hE (.id hΔ) f hp ha (.defeqDF hd (ih σ hσ))
+    simpa using hs.projection_congr hE (.id hΔ) f ⟨rfl, rfl, hp, ha⟩ (.defeqDF hd (ih σ hσ))
   next =>
     intro n Γ ι η s ls u ps as vs preds sections ms cs qs is a _ _ _ _ _ _ _ _ _
       _ hl _ _ hp ha hP hh hm hc _ hi hj _ _ _ _ _ _ _ _ ihq _ _ σ hσ
     let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
-    exact (Defeq.recr (F₁ := F) (F₂ := F) rfl rfl (fun p => (hp p).typed) (fun i => (ha i).typed) rfl
+    exact (Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, fun p => (hp p).typed, fun i => (ha i).typed⟩ rfl
       (fun i => (hP i).typed) (fun i => (hh i).typed) rfl (.inl hl)
       (fun t => (hm t).typed) (fun t c => (hc t c).typed) ihq (fun i => (hi i).typed) hj.typed).substitution hσ
   next => exact .skip
@@ -173,6 +173,7 @@ theorem projectionType_prop {b : IndArgs ζ ℓ n ι} {c : Fin (ι.nctors s)}
     E[Γ] ⊢ h.projectionType E b f a : .prop := by
   have hz := (Defeq.ind_result (a₂ := b) ht).sort_inj hE hΓ
   have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := b) hE hΓ ht
+  have hargs : IndArgsEq E Γ b b := ⟨rfl, rfl, hp, ha⟩
   have hB := (hE.entryWF b.head).block
   have hl {v : Level ι.nlevels} (hv : v ≤ (E.get b.head).block.level) :
       v{b.levels} = .zero := Level.ext fun ν => by
@@ -181,10 +182,10 @@ theorem projectionType_prop {b : IndArgs ζ ℓ n ι} {c : Fin (ι.nctors s)}
     exact hv _
   cases f with
   | inl f =>
-    have he := h.projection_spec hE (.id hΓ) rfl rfl hp ha f hm
+    have he := h.projection_spec hE f hargs hm
     simpa [Projectible.projectionType, hl (hB.projection_field_level h f)] using he.left
   | inr j =>
-    have he := h.recursive_projection_spec hE (.id hΓ) rfl rfl hp ha j hm
+    have he := h.recursive_projection_spec hE (.id hΓ) j hargs hm
     simpa [Projectible.projectionType, hl (hB.projection_recursive_level h j)] using he.left
 
 theorem Normalises.read (hE : EnvWF E) (h : E[Γ] ⊢ a ⇓ x : A) : Read Γ a A x := by

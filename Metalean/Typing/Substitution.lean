@@ -86,7 +86,7 @@ private theorem Defeq.substOf
       ∀ {m} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, P Γ₁ Γ₂ σ →
       ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
         (q₁.subst σ) (q₂.subst σ)) generalizing m Γ₂ with
-    simp! -failIfUnchanged -proj [Expr.inst_subst, ↓Quot.compatType_subst,
+    simp! -failIfUnchanged -proj [Expr.inst_subst, -Expr.inst_subst_lift, ↓Quot.compatType_subst,
       -Eliminator.ofLiftings, -Eliminator.ofLiftings_subst, -Eliminator.subst_subst] at *
   | var _ ih =>
     cases image hσ _ with

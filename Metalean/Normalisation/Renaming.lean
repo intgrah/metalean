@@ -180,13 +180,12 @@ private theorem mapNeutral {h : E[Γ] ⊢ a ⇓ₙₑ z : A} (ih : (ren% Neutral
       (fun i => by
         simpa using ihsec i ((hσ.liftN ((E.get η).block.inputTele ls ps i)).lift)
           (lift_injective (liftN_injective hρ _)) (hvls _))
-      (fun t => by simpa [Eliminator.subst, IndArgs.subst, Subst.comp] using ihm t hσ hρ hv)
-      (fun t c => by
-        simpa [Eliminator.subst, IndArgs.subst, Subst.comp] using ihc t c hσ hρ hv)
+      (fun t => by simpa using ihm t hσ hρ hv)
+      (fun t c => by simpa using ihc t c hσ hρ hv)
       (fun t c j => by
         have h := ihq t c j (hσ.liftN (((E.get η).block.ctors t c).ordinaryFieldTele ls ps))
           (liftN_injective hρ _) (hvl _)
-        rw [Eliminator.wkN_subst, IndArgs.recField_subst, Ctor.ordinaryFieldTele_subst] at h
+        rw [Eliminator.wkN_subst, IndArgs.recField_subst, Ctor.ordinaryFieldTeleAux_subst] at h
         exact h)
       (fun i => by simpa using ihi i hσ hρ hv) (iha hσ hρ hv) ht
 
@@ -216,14 +215,14 @@ private theorem mapCanonical {h : E[Γ] ⊢ a ⇓ᵥ x : A} (ih : (ren% Canonica
       (fun i => by
         simpa using ihas i (hσ.liftN ((E.get η).block.inputTele ls ps i)) (liftN_injective hρ _) (hvl _))
       (fun f => by simpa using ihf f hσ hρ hv)
-      (fun r => by simpa [IndArgs.subst, Subst.comp] using ihr r hσ hρ hv)
+      (fun r => by simpa using ihr r hσ hρ hv)
   | @eta _ _ _ η _ _ ls ps _ _ _ _ _ _ _ hs hz he _ _ _ _ _ _ ihw _ ihp _ ihas _ ihf _ ihr =>
     exact .eta hs hz (he.subst_renames hσ) (ihw hσ hρ hv)
       (fun p => by simpa using ihp p hσ hρ hv)
       (fun i => by
         simpa using ihas i (hσ.liftN ((E.get η).block.inputTele ls ps i)) (liftN_injective hρ _) (hvl _))
-      (fun f => by simpa [IndArgs.subst, Subst.comp] using ihf f hσ hρ hv)
-      (fun j => by simpa [IndArgs.subst, Subst.comp] using ihr j hσ hρ hv)
+      (fun f => by simpa using ihf f hσ hρ hv)
+      (fun j => by simpa using ihr j hσ hρ hv)
   | @ne _ _ A _ _ _ _ hp hs _ _ ht _ _ ihw _ ihn _ iha _ ihl =>
     exact .ne (ihw hσ hρ hv)
       (fun D C e => by
@@ -255,7 +254,7 @@ private theorem mapChoice {ι : IndSig} {F : Eliminator ζ ℓ n ι}
       (fun s c => by simpa using! ihc s c hσ hρ hv)
       (fun s c j => by
         have h := ihq s c j (hσ.liftN _) (liftN_injective hρ _) (hvl _)
-        rw [Eliminator.wkN_subst, IndArgs.recField_subst, Ctor.ordinaryFieldTele_subst] at h
+        rw [Eliminator.wkN_subst, IndArgs.recField_subst, Ctor.ordinaryFieldTeleAux_subst] at h
         simpa using! h)
       (fun i => by
         have h := ihe i (hσ.liftN _) (liftN_injective hρ _) (hvl _)

@@ -34,7 +34,7 @@ theorem Judgment.inputs_wkN {Ξ : Ctx ζ ℓ m (m + k)} (hE : EnvWF E) (hΓ : E[
   intro b₁ b₂
   have hΘ := (hE.entryWF a₁.head).block.inputTele i hp
   have h := (ha i).substitution (hΘ.appendCtxWF hΓ) (Judgment.liftN hΘ (Judgment.var_wkN hΓ Ξ))
-  simpa [b₁, b₂, IndArgs.subst] using h
+  simpa [b₁, b₂] using h
 
 theorem Judgment.input_apply (hΓ : E[Γ] ⊢ ok) {i : Fin ι.nnestables}
     {xs₁ xs₂ : Subst ζ ℓ (ι.arity i) m}

@@ -59,9 +59,9 @@ theorem substitution {ξ₁ ξ₂ : Subst ζ ℓ m p} (h : Approximates E Δ r �
   have w₂ := (hv w.symm).symm
   rw [he w.symm] at w₂
   have h₁ := (h.le (ξ₁.comp ψ) σ ρ
-    (by simpa [Subst.comp_assoc, Subst.comp, eval_subst] using w₁)).1
+    (by simpa [Subst.comp_assoc, eval_subst] using w₁)).1
   have h₂ := (h.le (ξ₂.comp ψ) σ ρ
-    (by simpa [Subst.comp_assoc, Subst.comp, eval_subst] using w₂)).2
+    (by simpa [Subst.comp_assoc, eval_subst] using w₂)).2
   simp only [Subst.comp, eval_subst] at h₁ h₂
   rw [Expr.subst_subst, Expr.subst_subst, eval_subst, eval_subst, ← he w, he w.symm]
   exact ⟨h₁, h₂⟩

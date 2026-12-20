@@ -314,30 +314,26 @@ variable {ι : IndSig} {a₂ : IndArgs ζ ℓ n ι}
 theorem ind_result :
     E[Γ] ⊢ a₂.ind s is₂ : t →
     E[Γ] ⊢ t ≡ .sort (E.get a₂.head).block.level{a₂.levels} typ := by
-  cases a₂ with
-  | mk =>
-    intro h
-    cases h.generation with
-    | ind ht hη hl => simpa [← hη, ← hl] using ht
+  intro h
+  obtain ⟨⟩ := a₂
+  have .ind ht hη hl _ _ _ := h.generation
+  simpa [hη, hl] using ht
 
 theorem ctor_result :
     E[Γ] ⊢ a₂.ctor s c fds₂ recFds₂ : t →
     E[Γ] ⊢ t ≡ a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fds₂) typ := by
-  cases a₂ with
-  | mk =>
-    intro h
-    cases h.generation with
-    | ctor ht _ _ _ _ _ _ _ _ hres => exact ht.trans (.ofDefEq hres)
+  intro h
+  obtain ⟨⟩ := a₂
+  have .ctor ht _ _ _ _ _ _ _ _ hres := h.generation
+  exact ht.trans (.ofDefEq hres)
 
 theorem recr_result :
     E[Γ] ⊢ F₂.apply s is₂ maj₂ : t →
     E[Γ] ⊢ t ≡ Inductive.motiveResult (F₂.motive s) is₂ maj₂ typ := by
-  cases F₂ with
-  | mk a =>
-    cases a
-    intro h
-    cases h.generation with
-    | recr ht _ _ _ _ _ _ _ _ _ _ _ _ _ _ hres => exact ht.trans (.ofDefEq hres)
+  intro h
+  obtain ⟨⟨⟩⟩ := F₂
+  have .recr ht _ _ _ _ _ _ _ _ _ _ _ _ _ _ hres := h.generation
+  exact ht.trans (.ofDefEq hres)
 
 end Inductive
 

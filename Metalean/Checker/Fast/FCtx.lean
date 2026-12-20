@@ -186,9 +186,7 @@ theorem ofTypes {n k k' : Nat} (hk : k' = k) {tys : Fin k' → FExpr}
     FCtx.Denotes E (Array.ofFn tys) (Ctx.ofTypes types) := by
   intro h
   subst hk
-  exact FCtx.Denotes.ofFn rfl _ tys fun i => by
-    rw [Ctx.proj_ofTypes]
-    exact (h i).wkN i.val
+  exact FCtx.Denotes.ofFn rfl _ tys fun i => by simpa using (h i).wkN i.val
 
 theorem instTele {a m n k : Nat} {ts : Array FExpr} {Δ : Ctx ζ a m (m + k)} {us : Array FLevel}
     {ls' : Fin a → RawLevel ℓ} (hus : us.size = a) {args : Array FExpr} {σ : Subst ζ ℓ m n} :

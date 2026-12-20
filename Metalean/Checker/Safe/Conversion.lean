@@ -221,8 +221,8 @@ theorem Convertible.ctor (hE : EnvWF E) {a : IndArgs ζ ℓ n ι} {s : Fin ι.ns
   have ⟨hp₁, ha, hf₁, hr₁⟩ := Defeq.ctor_typed (a := a) hE hΓ h₁
   have ⟨hp₂, _, hf₂, hr₂⟩ := Defeq.ctor_typed (a := a₂) hE hΓ h₂
   have he := Defeq.ctor_congr (a₁ := a) (a₂ := a₂) (s := s) (c := c)
-    (fds₁ := fs₁) (fds₂ := fs₂) (recFds₁ := rs₁) (recFds₂ := rs₂) hE (.id hΓ) rfl rfl
-    (fun p => (hp p).eq hΓ (hp₁ p) (hp₂ p)) ha
+    (fds₁ := fs₁) (fds₂ := fs₂) (recFds₁ := rs₁) (recFds₂ := rs₂) hE (.id hΓ)
+    ⟨rfl, rfl, fun p => (hp p).eq hΓ (hp₁ p) (hp₂ p), ha⟩
     (fun i => (hf i).eq hΓ (hf₁ i) (hf₂ i)) (fun i => (hr i).eq hΓ (hr₁ i) (hr₂ i))
   exact (Defeq.uniqTy hE hΓ he.left h₁).conv he
 
@@ -262,8 +262,8 @@ theorem Convertible.recr (hE : EnvWF E) {F₁ F₂ : Eliminator ζ ℓ n ι}
   have ⟨hp₁, has, hP, hS, hr, hm₁, hc₁, hq₁, hi, hx⟩ := Defeq.recr_typed (F := F₁) hE hΓ h₁
   have ⟨hp₂, _, _, _, _, hm₂, hc₂, _, _, hy⟩ := Defeq.recr_typed (F := F₂) hE hΓ h₂
   have he := Defeq.recr (F₁ := F₁) (F₂ := F₂) (s := s) (is₁ := is) (is₂ := is)
-    hh hl (fun p => (hps p).eq hΓ (hp₁ p) (hp₂ p))
-    (by rw [← ha]; exact has) hv (by rw [← hp]; exact hP) (by rw [← hs]; exact hS)
+    ⟨hh, hl, fun p => (hps p).eq hΓ (hp₁ p) (hp₂ p), by rw [← ha]; exact has⟩
+    hv (by rw [← hp]; exact hP) (by rw [← hs]; exact hS)
     hu hr (fun t => (hm t).eq hΓ (hm₁ t) (hm₂ t))
     (fun t c => (hc t c).eq hΓ (hc₁ t c) (hc₂ t c)) (by
       rcases hq with rfl | hq

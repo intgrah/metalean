@@ -87,9 +87,9 @@ theorem projections (hs : IsStructure ι s c)
     induction f using WellFoundedLT.induction with
     | ind f ih =>
       exact Computable.projection hE hΓ h.block h.args hs.toProjectible (.inl f) hx'
-        (h.block.fieldTypeAt hΓ h.args.params f ih)
+        (h.block.fieldTypeAt (fs := fs) hΓ h.args.params f ih)
   refine ⟨hf, fun j => ?_⟩
-  have ht := h.block.recursive hE hΓ h.args hf j
+  have ht := h.block.recursive (fs := fs) hE hΓ h.args hf j
   refine ⟨Computable.projection hE hΓ h.block h.args hs.toProjectible (.inr j) hx' ht, ?_⟩
   by_cases hz : (E.get F.args.head).block.level{F.args.levels} = .zero
   · have hl := (hE.entryWF F.args.head).block.projection_recursive_level hs.toProjectible j
@@ -114,7 +114,7 @@ theorem record (hu : F.level ≠ .zero) (hs : IsStructure ι s c)
   let rs : Subst ζ ℓ (ι.ctors s c).nrecFields n := fun j => .proj ((ι.ctors s c).nfields + j.val) x
   have ht := Computable.motiveResult hE hΓ (h.motives s) hi hx
   have ht' := h.typed hE hΓ hi hx
-  have hb := Computable.iotaRhs
+  have hb := Computable.iotaRhs (fs := fs)
     hE hΓ (h.minorType hu s c) (h.minors s c) hf (fun j => (hj j).1) fun j =>
       ((hr j).apply (rs j) (by rw [Eliminator.field_subst_type]; exact (hj j).1)
         (by rw [Eliminator.field_subst_type]; exact (hj j).2)).2

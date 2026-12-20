@@ -26,9 +26,7 @@ theorem StrengthensChoice.nested {α κ : IndArity}
       StrengthensChoice (w.liftN h) (es i)) :
     StrengthensChoice w (.nested (t := t) b es) := by
   constructor
-  intro fs F r Ξ ps fd ρ hd hΞ hΓ hps hP hm hρ
-  dsimp only
-  intro hq
+  intro fs F r Ξ ps fd ρ hd hΞ hΓ hps hP hm hρ hq
   have ⟨u, ms, mins, qs⟩ := b
   have @RecFieldWF.nested _ _ _ _ _ _ _ _ _ _ η _ ds us ps' is hp' hargs hlevels hi := hd
   have .nested he hr hm' hc' hq' := hq
@@ -63,7 +61,9 @@ theorem StrengthensChoice.nested {α κ : IndArity}
   have ⟨hmot, hmin, hchoices⟩ := ib.check (F := G) hE hΓ ⟨hp₁, hP₁⟩
     (fun s => by simpa [G, a, ps₁, Subst.comp_assoc] using! hm' s)
     (fun s c => by simpa [G, a, ps₁, Subst.comp_assoc] using! hc' s c)
-    (fun s c j => by simpa [G, a, ps₁, Subst.comp_assoc] using! hq' s c j)
+    (fun s c j => by
+      rw [Eliminator.ofLiftings_subst]
+      simpa [a, ps₁, Subst.comp_assoc] using! hq' s c j)
   exact .nested he₁ hr hmot hmin hchoices
 
 end Metalean

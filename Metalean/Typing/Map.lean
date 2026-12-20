@@ -57,7 +57,6 @@ theorem Env.Prefix.target (pre : Env.Prefix E₁ E₂) {ι} (a : IndArgs ζ₁ �
         (a.params.map pre.sigs) (fs.map pre.sigs) := by
   funext i
   simp [pre.ctor]
-  rfl
 
 theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
     E₁[Γ] ⊢ e₁ ≡ e₂ : t →

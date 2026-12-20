@@ -89,6 +89,7 @@ theorem ctor {c : Fin (ι.nctors s)}
   have hσ i := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq hp')
   have ha' i := ha i ((hB.inputTele i hp₁).appendCtxWF hΓ) (ha₁ i)
     (by simpa using (ha₂ i).substitution (hσ i).1)
+  have hargs : IndArgsEq E Γ a₁ a₂ := ⟨rfl, rfl, hp', ha'⟩
   have hf' (f : Fin (ι.ctors s c).nfields) :
       E[Γ] ⊢ fs₁ f ≡ fs₂ f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fs₁ f := by
     induction f using Fin.strong_induction_on with
@@ -97,11 +98,9 @@ theorem ctor {c : Fin (ι.nctors s)}
       exact hf f (hf₁ f) (.defeqDF ht.symm (hf₂ f))
   have hr' (j : Fin (ι.ctors s c).nrecFields) :
       E[Γ] ⊢ rs₁ j ≡ rs₂ j : ((E.get η).block.ctors s c).recursiveFieldExpr a₁ fs₁ j := by
-    have ht := (hB.ctors s c).recursiveFieldExpr_congr (a₁ := a₁) (a₂ := a₂) hE (.id hΓ) j
-      rfl rfl hp' ha' hf'
+    have ht := (hB.ctors s c).recursiveFieldExpr_congr hE (.id hΓ) j hargs hf'
     exact hr j (hr₁ j) (.defeqDF ht.symm (hr₂ j))
-  exact Defeq.retype hE hΓ (Defeq.ctor_congr (a₁ := a₁) (a₂ := a₂)
-    hE (.id hΓ) rfl rfl hp' ha' hf' hr') h₁
+  exact Defeq.retype hE hΓ (Defeq.ctor_congr hE (.id hΓ) hargs hf' hr') h₁
 
 theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
     {preds₁ preds₂ secs₁ secs₂ : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i + 1)}
@@ -161,7 +160,7 @@ theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
     rw [hmins₁ t c, hmins₂ t c] at he
     exact he
   exact Defeq.retype hE hΓ (Defeq.recr (F₁ := F₁) (F₂ := F₂)
-    rfl rfl hp' ha' rfl hP' hh' rfl hr hm hc hq (fun i => hi i (hi₁ i) (hi₂ i)) (hmaj hj₁ hj₂)) h₁
+    ⟨rfl, rfl, hp', ha'⟩ rfl hP' hh' rfl hr hm hc hq (fun i => hi i (hi₁ i) (hi₂ i)) (hmaj hj₁ hj₂)) h₁
 
 end
 

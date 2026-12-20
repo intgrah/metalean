@@ -38,15 +38,11 @@ theorem TypeEq.ind_head {ι₁ ι₂ : IndSig} {a₁ : IndArgs ζ ℓ n ι₁} {
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (h : E[Γ] ⊢ a₁.ind s₁ is₁ ≡ a₂.ind s₂ is₂ typ) :
     ι₁ = ι₂ ∧ HEq a₁.head a₂.head ∧ HEq s₁ s₂ := by
-  cases a₁ with
-  | mk η₁ ls₁ ps₁ as₁ =>
-    cases a₂ with
-    | mk η₂ ls₂ ps₂ as₂ =>
-      have e := congrArg unpack (typeValue_eq hE hΓ h)
-      simp [IndArgs.ind, value, eval_eq E Γ (.ind ..), evaluate, inductiveCode] at e
-      have ⟨rfl, hb, hs, _⟩ := e
-      have hh := congrArg IndArgs.head (eq_of_heq hb)
-      exact ⟨rfl, heq_of_eq hh, hs⟩
+  have e := congrArg unpack (typeValue_eq hE hΓ h)
+  simp [IndArgs.ind, value, eval_eq E Γ (.ind ..), evaluate, inductiveCode] at e
+  have ⟨rfl, hb, hs, _⟩ := e
+  have hh := congrArg IndArgs.head (eq_of_heq hb)
+  exact ⟨rfl, heq_of_eq hh, hs⟩
 
 theorem TypeEq.ind_inj {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
     {ls₁ ls₂ : Fin ι.nlevels → Level ℓ}
@@ -71,7 +67,8 @@ theorem TypeEq.ind_inj {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.
     congr(IndArgs.ind $hb s $hi)
   have ⟨_, h₁⟩ := h.left
   have ⟨_, h₂⟩ := h.right
-  exact (indName_inj hE hΓ ht h₁ h₂).2
+  have ⟨hargs, hi⟩ := indName_inj hE hΓ ht h₁ h₂
+  exact ⟨hargs.levels, hargs.params, hargs.inputs, hi⟩
 
 theorem Defeq.ind_inj {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
     {ls₁ ls₂ : Fin ι.nlevels → Level ℓ}
@@ -127,15 +124,13 @@ theorem Defeq.uniqTy :
       obtain rfl := eq_of_heq hs
       obtain rfl := hc₁.ctor_unique c₂
       obtain rfl := CtorSig.Field.index_injective (hf₁.trans hf₂.symm)
-      cases a₂ with
-      | mk η₂ ls₂ ps₂ as₂ =>
-        have he : a₁.head = η₂ := eq_of_heq hη
-        subst η₂
-        have ⟨hl, hp, ha, _⟩ := hA.ind_inj hE hΓ
-        have hm := hm₁.trans (hA.symm.conv hm₂.symm)
-        have ht := hc₁.projectionType_congr (a₁ := a₁) (a₂ := ⟨a₁.head, ls₂, ps₂, as₂⟩)
-          hE (.id hΓ) f₁ rfl hl hp ha hm
-        exact ht₁.trans (ht.trans ht₂.symm)
+      have hm := hm₁.trans (hA.symm.conv hm₂.symm)
+      have he := eq_of_heq hη
+      simp only [IndArgs.ind, ← he] at hA
+      have ⟨hl, hp, ha, _⟩ := hA.ind_inj hE hΓ
+      have ht := hc₁.projectionType_congr (a₁ := a₁) (a₂ := a₂)
+        hE (.id hΓ) f₁ ⟨he, hl, hp, ha⟩ hm
+      exact ht₁.trans (ht.trans ht₂.symm)
   | recr ht _ _ _ _ _ _ _ _ _ _ _ _ _ _ hres =>
     exact (ht.trans (.ofDefEq hres)).trans h₂.recr_result.symm
   | quot ht => exact ht.trans h₂.quot_inv.symm

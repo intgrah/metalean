@@ -98,7 +98,7 @@ theorem Approximates.input {Ξ : Ctx ζ ℓ m (m + k)} {xs₁ xs₂ : Subst ζ �
   have hv := w.left.comp hw fun i => (j i).left
   have he := SubstEq.comp w.left.source (fun i => (j i).eq) w.eq
   apply h.related hv he
-  simpa [ψ₁, ψ₂, Subst.lift_append, Subst.comp, Subst.wk, eval_eq E Δ (.var _),
+  simpa [ψ₁, ψ₂, Subst.lift_append, Subst.wk, eval_eq E Δ (.var _),
     evaluate, Fin.init] using! w.wk_comp
 
 theorem Approximates.sections_wkN {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ m ι}
@@ -122,6 +122,6 @@ theorem Approximates.sections_wkN {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ m
     .snoc ((hE.entryWF F₁.args.head).block.inputTele i hp) ⟨_, trivial, ha i⟩
   have h := (hs i).subst (hΦ.appendCtxWF hΓ)
     (Judgment.liftN (k := ι.arity i + 1) hΦ (Judgment.var_wkN hΓ Ξ))
-  simpa [Φ, I, Ctx.substN, Subst.liftN, Eliminator.subst, IndArgs.subst] using h
+  simpa [Φ, I, Ctx.substN, Subst.liftN] using h
 
 end Metalean

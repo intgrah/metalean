@@ -44,6 +44,7 @@ theorem Accessible.projections (h : Projectible ι s c)
     (∀ f, E[Γ] ⊩ .proj f.val a : h.projType E b f a) ∧
     (∀ j, E[Γ] ⊩ .proj ((ι.ctors s c).nfields + j.val) a : h.projRecursiveType E b j a) := by
   let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
+  have hargs : IndArgsEq E Γ b b := ⟨rfl, rfl, fun p => (hp p).typed, fun i => (hm i).typed⟩
   have hproj :
       (∀ f, (∀ g < f, E[Γ] ⊩ .proj g.val a : h.projType E b g a) →
         (E[Γ] ⊩ h.projType E b f a : .sort (((E.get η).block.ctors s c).ordinary f).level{ls}) →
@@ -67,14 +68,12 @@ theorem Accessible.projections (h : Projectible ι s c)
             ComputableAt E Γ (typeName E Γ (h.projType E d f a)) (fs f) :=
           .intro ((eq_typeName (hf f).regular).symm.trans
             (Defeq.uniqTy hE hΓ (hf f) hx.typed)) hx
-        have hp' p := (hp p).typed
-        have ha' i := (hm i).typed
         exact ⟨fun f ih hu => (hu.decode hE hΓ).reflectAt hE hΓ
-          (h.projTerm_hasType hE (.id hΓ) f hp' ha' ha) (hn (.inl f))
+          (h.projTerm_congr hE f hargs ha) (hn (.inl f))
           (ElimType.closed.field (b := d) hΓ he hd hz h fs f (fun g _ => hf g)
             (fun g hg => atField g (ih g hg))).2,
           fun ih j hu => (hu.decode hE hΓ).reflectAt hE hΓ
-            (h.projRecursive_hasType hE (.id hΓ) j hp' ha' ha) (hn (.inr j))
+            (h.projRecursive_congr hE (.id hΓ) j hargs ha) (hn (.inr j))
             (ElimType.closed.recursive (b := d) hΓ he hd hz h fs hf (fun g => atField g (ih g)) j)⟩
     | @ctor _ _ _ d s c' _ _ _ fs rs _ _ hh hq _ _ hj ho hc =>
       obtain rfl := hh.unique (.refl hw)
@@ -89,11 +88,11 @@ theorem Accessible.projections (h : Projectible ι s c)
         (fun f => by simpa using ho (.id hΓ) f) f).1
       exact ⟨fun f _ ht => by
         have he := WHRed.proj_defeq (f := .inl f) hE hΓ
-          (h.projTerm_hasType (a := b) hE (.id hΓ) f (fun p => (hp p).typed) (fun i => (hm i).typed) ha)
+          (h.projTerm_congr hE f hargs ha)
         exact ((hfs f).conv hE hΓ ht he.right).expand (.projCtor (f := .inl f) rfl) he,
         fun _ j ht => by
           have he := WHRed.proj_defeq (f := .inr j) hE hΓ
-            (h.projRecursive_hasType (a := b) hE (.id hΓ) j (fun p => (hp p).typed) (fun i => (hm i).typed) ha)
+            (h.projRecursive_congr hE (.id hΓ) j hargs ha)
           have hf := hc (.id hΓ) j
           simp at hf
           have hd := (ht.decode hE hΓ).fieldAccessible (a := rs j)

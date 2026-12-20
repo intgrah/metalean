@@ -183,20 +183,27 @@ theorem Form.rename_injective {m : Nat} {ρ : Ren n m} (hρ : Function.Injective
   intro x y h
   induction x using Form.rec
     (motive_3 := fun _ _ b => ∀ {m} {ρ : Ren _ m}, Function.Injective ρ →
-      ∀ {y}, b.rename ρ = BlockElim.rename ρ y → b = y)
+      ∀ y, b.rename ρ = BlockElim.rename ρ y → b = y)
     (motive_2 := fun _ _ _ q => ∀ {m} {ρ : Ren _ m}, Function.Injective ρ →
-      ∀ {y}, q.rename ρ = Choice.rename ρ y → q = y) generalizing m
-  case' skip | pi | leaf | input | nested | mk => rename_i m ρ hρ y h
-  case skip | leaf | input => cases y <;> simp_all
-  all_goals
-    cases y <;> simp only [rename, Choice.rename, BlockElim.rename] at h <;> injection h
-  all_goals
+      ∀ y, q.rename ρ = Choice.rename ρ y → q = y) generalizing m with
+  | skip _ y h | leaf _ y h | input _ y h => cases y <;> simp_all
+  | pi _ ih hρ y h =>
+    cases y <;> simp at h
+    exact congrArg Choice.pi (ih (lift_injective hρ) _ h)
+  | nested _ _ ib ie hρ y h =>
+    cases y <;> simp [funext_iff] at h ⊢
+    exact ⟨ib hρ _ h.1, fun i => ie i (liftN_injective hρ _) _ (h.2 i)⟩
+  | mk _ _ _ _ im ic iq hρ y h =>
+    cases y
+    simp [funext_iff] at h ⊢
+    have ⟨hu, hm, hc, hq⟩ := h
+    exact ⟨hu, fun s => im s hρ (hm s), fun s c => ic s c hρ (hc s c),
+      fun s c j => iq s c j (liftN_injective hρ _) _ (hq s c j)⟩
+  | _ =>
+    cases y <;> simp only [rename] at h <;> injection h
     subst_vars
-    congr 1
-  all_goals
-    simp only [heq_eq_eq, funext_iff] at *
-    intros
-    solve_by_elim [lift_injective, liftN_injective]
+    congr 1 <;> simp only [heq_eq_eq, funext_iff] at * <;> intros <;>
+      solve_by_elim [lift_injective, liftN_injective]
 
 noncomputable def witness (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (p : Expr ζ ℓ n) : Expr ζ ℓ n :=
   Classical.epsilon fun e => E[Γ] ⊢ e : p
@@ -239,11 +246,7 @@ noncomputable def Form.denote {n : Nat} {k : Kind} (Γ : Ctx ζ ℓ 0 n) :
 
 noncomputable def Form.Choice.denote {n : Nat} {α : IndArity} {d : FieldSig α} (Γ : Ctx ζ ℓ 0 n) :
     Form.Choice E ℓ n d → RecField ζ ℓ n d → FieldElim ζ ℓ n d
-  | .skip, .const .. => .skip
-  | .skip, .pi .. => .skip
-  | .skip, .leaf .. => .skip
-  | .skip, .input .. => .skip
-  | .skip, .nested .. => .skip
+  | .skip, _ => .skip
   | .pi q, .pi t _ b => .pi (q.denote (Γ.snoc t) b)
   | .leaf, .leaf _ => .leaf
   | .input, .input _ => .input

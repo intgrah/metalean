@@ -43,9 +43,9 @@ theorem Eliminator.caseFields (hE : EnvWF E)
     (hΓ : E[Γ ++ F₁.caseTele E s c] ⊢ Subst.id ⊣ Γ ++ F₁.caseTele E s c)
     (hp : ∀ p, E[Γ] ⊢ F₁.args.params p :
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) :
-    let χ := ι.ctors s c
-    let C := (E.get F₁.args.head).block.ctors s c
-    let b := F₁.args.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nrecFields)))
+    letI χ := ι.ctors s c
+    letI C := (E.get F₁.args.head).block.ctors s c
+    letI b := F₁.args.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nrecFields)))
     (∀ f, E[Γ ++ F₁.caseTele E s c] ⊢ χ.caseOrdinary f :
       C.ordinaryFieldExpr b.levels b.params χ.caseOrdinary f) ∧
     (∀ j, E[Γ ++ F₁.caseTele E s c] ⊢ χ.caseRecursive j :
@@ -66,7 +66,7 @@ theorem Eliminator.caseFields (hE : EnvWF E)
   have hf f : E[(Γ ++ Δ) ++ Θ] ⊢ χ.caseOrdinary f :
       C.ordinaryFieldExpr G₁.args.levels G₁.args.params χ.caseOrdinary f := by
     have hd := (((hE.entryWF F₁.args.head).block.ctors s c).boundOrdinary f hp).wkN (Δ := Θ)
-    rw [Expr.wkN_eq_subst, Expr.wkN_eq_subst, Ctor.ordinaryFieldExpr_subst] at hd
+    rw [Expr.wkN_eq_subst, Expr.wkN_eq_subst, Ctor.fieldType_subst] at hd
     rw [hs]
     exact hd
   have hr j : E[(Γ ++ Δ) ++ Θ] ⊢ χ.caseRecursive j :
@@ -74,13 +74,11 @@ theorem Eliminator.caseFields (hE : EnvWF E)
     have hx := hw.var (Fin.natAdd (n + χ.nfields) (⟨2 * j.val, by omega⟩ : Fin (2 * χ.nrecFields)))
     change E[(Γ ++ Δ) ++ Θ] ⊢ χ.caseRecursive j :
       ((Γ ++ Δ) ++ Lifting.tele (F₁.field E s c)).get _ at hx
-    rw [Lifting.get_field] at hx
-    simp only [Lifting.subst, Eliminator.field_type, Ctor.recursiveFieldExpr_subst] at hx
+    rw [Lifting.get_field, Lifting.subst_type, Eliminator.field_type, Ctor.recursiveFieldExpr_subst] at hx
     change E[(Γ ++ Δ) ++ Θ] ⊢ χ.caseRecursive j :
       C.recursiveFieldExpr G₁.args χ.caseOrdinary j
     rw [hs]
     exact hx
-  dsimp only
   rw [caseTele, ← Tele.append_assoc, ← IndArgs.subst_subst]
   exact ⟨hf, hr⟩
 
@@ -99,14 +97,10 @@ theorem InductiveWF.caseTele_congr {us : Fin (ι.ctors s c).nrecFields → Level
   exact he.append (Lifting.tele_congr hf)
 
 theorem Eliminator.caseType_congr (hE : EnvWF E) (hΓ : E[Γ ++ F₁.caseTele E s c] ⊢ ok)
-    (hη : F₁.args.head = F₂.args.head) (hl : F₁.args.levels = F₂.args.levels) :
-    (∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
-      (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) →
-    (∀ i, E[Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i] ⊢
-      F₁.args.inputs i ≡ F₂.args.inputs i : .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}) →
+    (hargs : IndArgsEq E Γ F₁.args F₂.args) :
     E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E →
     E[Γ ++ F₁.caseTele E s c] ⊢ F₁.caseType E s c ≡ F₂.caseType E s c : .sort F₁.level := by
-  intro hp ha hm
+  intro hm
   let χ := ι.ctors s c
   let C := (E.get F₁.args.head).block.ctors s c
   let Δ := C.ordinaryFieldTele F₁.args.levels F₁.args.params
@@ -117,17 +111,12 @@ theorem Eliminator.caseType_congr (hE : EnvWF E) (hΓ : E[Γ ++ F₁.caseTele E 
   let G₂ := (F₂.subst σ₁).subst σ₂
   have hw : E[(Γ ++ Δ) ++ Θ] ⊢ ok := by
     simpa [Eliminator.caseTele, Δ, Θ, C, Tele.append_assoc] using hΓ
-  have hp' := Defeq.params_wkN (Θ := Δ) hp
-  have ha' := Defeq.inputs_wkN (Θ := Δ) ha
-  have hp' := Defeq.params_wkN (Θ := Θ) hp'
-  have ha' := Defeq.inputs_wkN (Θ := Θ) ha'
-  have hfields := Eliminator.caseFields hE (.id hΓ) fun p => (hp p).left
-  dsimp only at hfields
+  have hargs' := (hargs.wkN Δ).wkN Θ
+  have hfields := Eliminator.caseFields hE (.id hΓ) fun p => (hargs.params p).left
   rw [Eliminator.caseTele, ← Tele.append_assoc, ← IndArgs.subst_subst] at hfields
   have ⟨hf, hr⟩ := hfields
-  have hi := targetIndices_congr (a₂ := G₂.args) hE hη hl hp' hf
-  have hc := Defeq.ctor_congr
-    hE (.id hw) hη hl hp' ha' hf hr
+  have hi := targetIndices_congr (a₂ := G₂.args) hE hargs.head hargs.levels hargs'.params hf
+  have hc := Defeq.ctor_congr hE (.id hw) hargs' hf hr
   have hm' : E[(Γ ++ Δ) ++ Θ] ⊢ G₁.motive s ≡ G₂.motive s : G₁.motiveType s E := by
     have hd := (hm.wkN (Δ := Δ)).wkN (Δ := Θ)
     rw [Eliminator.motiveType_wkN, Eliminator.motiveType_wkN] at hd
