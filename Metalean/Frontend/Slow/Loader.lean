@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Slow
+public import Metalean.Checker.Slow.Infer
 public import Metalean.Frontend.Slow.Projection
 public import Metalean.Frontend.Slow.Translate
 

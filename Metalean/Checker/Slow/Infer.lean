@@ -553,108 +553,94 @@ where
     | (t₁, t₂) => fun ht₁ ht₂ =>
       if h : t₁ = t₂ then .isTrue (h ▸ ht₁.typeEq)
       else
-        let r₁ := normaliseType hE hΓ t₁ ht₁
-        let r₂ := normaliseType hE hΓ t₂ ht₂
-        decidable_of_iff (r₁.val.1.1 = r₂.val.1.1) (by
-          have h₁ := r₁.property.1
-          have h₂ := r₂.property.1
-          exact ⟨fun h => .ofDefEq (h₁.defeq hE hΓ (h.symm ▸ h₂)),
-            fun h => h₁.eq_of_defeq hE hΓ (h.sortEq hE hΓ h₁.typed) h₂⟩)
+        let ⟨((x₁, _), _), h₁, _⟩ := normaliseType hE hΓ t₁ ht₁
+        let ⟨((x₂, _), _), h₂, _⟩ := normaliseType hE hΓ t₂ ht₂
+        decidable_of_iff (x₁ = x₂)
+          ⟨fun h => .ofDefEq (h₁.defeq hE hΓ (h.symm ▸ h₂)),
+            fun h => h₁.eq_of_defeq hE hΓ (h.sortEq hE hΓ h₁.typed) h₂⟩
   termination_by ts => sizeOf ts.1
 
-theorem normalType_shape {x : Form E ℓ n .normal}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ t ≡ A typ) (ha : E[Γ] ⊢ A ⇓ x : .sort u) :
-    ∃ v, E[Γ] ⊢ (whnfType hE hΓ t he.left).val ⇓ᵥ x : .sort v := by
-  have ⟨_, hw⟩ := (whnfType hE hΓ t he.left).property
-  have hn := (normaliseType hE hΓ t he.left).property.1
-  have ⟨_, hr, hc⟩ := hn.type_inv
-  rw [hr.unique hw, hn.eq_of_defeq hE hΓ (he.sortEq hE hΓ hn.typed) ha] at hc
-  exact ⟨_, hc⟩
+@[inline] def withHead {α : Type} {P : α → Prop} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (r : DecidableExists fun t => E[Γ] ⊢ e : t) (inv : ∀ {a}, P a → ∃ t, E[Γ] ⊢ e : t)
+    (k : ∀ T, E[Γ] ⊢ e : T → E[Γ] ⊢ T whnf → DecidableExists P) : DecidableExists P :=
+  r.bind inv fun t ht =>
+    let ⟨T, hr⟩ := whnfType hE hΓ t ht.regular
+    k T (hr.elim fun _ h => (TypeEq.ofDefEq h.defeq).conv ht) (hr.elim fun _ h => h.reduct.2)
 
-theorem normalType_typed (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ e : t) :
-    E[Γ] ⊢ e : (whnfType hE hΓ t he.regular).val := by
-  have ⟨_, h⟩ := (whnfType hE hΓ t he.regular).property
-  exact (TypeEq.ofDefEq h.defeq).conv he
+theorem shape (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hw : E[Γ] ⊢ T whnf)
+    (he : E[Γ] ⊢ T ≡ A typ) (ha : E[Γ] ⊢ A ⇓ x : .sort u) :
+    E[Γ] ⊢ T ⇓ᵥ x : .sort u := by
+  have h := he.symm.sortEq hE hΓ ha.typed
+  have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ h.right
+  rw [ha.eq_of_defeq hE hΓ h hn]
+  exact hn.canonical_type hw
 
 def expectSort (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t => E[Γ] ⊢ e : t) :
     DecidableExists fun u => E[Γ] ⊢ e : .sort u :=
-  r.bind (fun h => ⟨_, h⟩) fun t ht => by
-    have hs (u : Level ℓ) (he : E[Γ] ⊢ e : .sort u) :
-        (whnfType hE hΓ t ht.regular).val = .sort u := by
-      have ⟨_, hc⟩ := normalType_shape hE hΓ (Defeq.uniqTy hE hΓ ht he) (normal_sort E Γ u)
-      generalize (whnfType hE hΓ t ht.regular).val = T at hc ⊢
+  withHead hE hΓ r (fun h => ⟨_, h⟩) fun T ht hw => by
+    have hs (u : Level ℓ) (he : E[Γ] ⊢ e : .sort u) : T = .sort u := by
+      have hc := shape hE hΓ hw (Defeq.uniqTy hE hΓ ht he) (normal_sort E Γ u)
       cases hc
       rfl
-    have hw := normalType_typed hE hΓ ht
-    generalize (whnfType hE hΓ t ht.regular).val = T at hw hs
     cases T with
-    | sort u => exact .isTrue u hw
+    | sort u => exact .isTrue u ht
     | _ => exact .isFalse fun ⟨u, hu⟩ => by cases hs u hu
 
 def expectForall (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t => E[Γ] ⊢ e : t) :
     DecidableExists fun AB : Expr ζ ℓ n × Expr ζ ℓ (n + 1) => E[Γ] ⊢ e : .forallE AB.1 AB.2 :=
-  r.bind (fun h => ⟨_, h⟩) fun t ht => by
+  withHead hE hΓ r (fun h => ⟨_, h⟩) fun T ht hw => by
     have hs (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1)) (he : E[Γ] ⊢ e : .forallE A B) :
-        ∃ d c, (whnfType hE hΓ t ht.regular).val = .forallE d c := by
-      have hn := (normaliseType hE hΓ (.forallE A B) he.regular).property.1
+        ∃ d c, T = .forallE d c := by
+      have ⟨_, ha⟩ := he.regular
+      have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ ha
       have ⟨_, _, _, _, _, _, h⟩ := forallE_inv hn
-      have ⟨_, hc⟩ := normalType_shape hE hΓ (Defeq.uniqTy hE hΓ ht he) hn
+      have hc := shape hE hΓ hw (Defeq.uniqTy hE hΓ ht he) hn
       rw [h] at hc
-      generalize (whnfType hE hΓ t ht.regular).val = T at hc ⊢
       cases hc
       exact ⟨_, _, rfl⟩
-    have hw := normalType_typed hE hΓ ht
-    generalize (whnfType hE hΓ t ht.regular).val = T at hw hs
     cases T with
-    | forallE A B => exact .isTrue (A, B) hw
+    | forallE A B => exact .isTrue (A, B) ht
     | _ => exact .isFalse fun ⟨_, h⟩ => by have ⟨_, _, he⟩ := hs _ _ h; cases he
 
 def inferProjection (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
     (r : DecidableExists fun t => E[Γ] ⊢ e : t) :
     DecidableExists fun t => E[Γ] ⊢ .proj idx e : t :=
-  r.bind (fun ht => by
+  withHead hE hΓ r (fun ht => by
     have ⟨_, _, _, _, _, _, _, _, _, hm, _⟩ := Defeq.proj_typed hE hΓ ht
-    exact ⟨_, hm⟩) fun t ht => by
+    exact ⟨_, hm⟩) fun T hw ht => by
     have hs (he : ∃ T, E[Γ] ⊢ .proj idx e : T) :
         ∃ ι, ∃ b : IndArgs ζ ℓ n ι, ∃ s c, ∃ h : Projectible ι s c, ∃ f : (ι.ctors s c).Field,
-        f.index = idx ∧ (whnfType hE hΓ t ht.regular).val = b.ind s h.indices := by
+        f.index = idx ∧ T = b.ind s h.indices := by
       have ⟨_, hp⟩ := he
       have ⟨ι, ⟨η, ls, _, _⟩, s, c, h, f, hf, _, _, hm, _⟩ := Defeq.proj_typed hE hΓ hp
-      have hn := (normaliseType hE hΓ _ hm.regular).property.1
+      have ⟨_, ha⟩ := hm.regular
+      have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ ha
       have ⟨_, _, _, _, hx⟩ := hn.ind_inv
-      have ⟨_, hc⟩ := normalType_shape hE hΓ (Defeq.uniqTy hE hΓ ht hm) hn
+      have hc := shape hE hΓ ht (Defeq.uniqTy hE hΓ hw hm) hn
       rw [hx] at hc
-      generalize (whnfType hE hΓ t ht.regular).val = T at hc ⊢
       cases hc with
       | @ind _ _ _ _ _ _ ps as is =>
         exact ⟨_, ⟨η, ls, ps, as⟩, _, _, h, f, hf, by rw [h.indices_eq is]; rfl⟩
-    have hw := normalType_typed hE hΓ ht
-    generalize (whnfType hE hΓ t ht.regular).val = T at hw hs
     cases T with
     | @ind _ ι η s ls ps as is =>
-      have valid (he : ∃ T, E[Γ] ⊢ .proj idx e : T) :
-          ∃ c, Projectible ι s c ∧ ∃ f, (ι.ctors s c).field? idx = some f := by
-        have ⟨_, ⟨_, _, _, _⟩, _, c, h, f, hf, eq⟩ := hs he
-        cases eq
-        exact ⟨c, h, f, hf ▸ CtorSig.field?_index f⟩
-      exact if hc : ∃ c, Projectible ι s c then by
-        have h := Fin.find_spec hc
-        match hf : (ι.ctors s (Fin.find _ hc)).field? idx with
-        | some f =>
-          let a := IndArgs.mk η ls ps as
-          have ht := Defeq.ind_typed (a := a) hE hΓ hw.regular.choose_spec
+      exact if hn : 0 < ι.nctors s then by
+        let c : Fin (ι.nctors s) := ⟨0, hn⟩
+        let field := (ι.ctors s c).field? idx
+        exact if hc : Projectible ι s c ∧ field.isSome then by
+          have ⟨h, hf⟩ := hc
+          have ha := Defeq.ind_typed (a := ⟨η, ls, ps, as⟩) hE hΓ hw.regular.choose_spec
           rw [h.indices_eq is] at hw
-          rw [← CtorSig.index_of_field? hf]
-          exact .isTrue _ (h.projection_hasType hE (.id hΓ) f ht.1 ht.2.1 hw)
-        | none =>
-          exact .isFalse fun he => by
-            have ⟨c, _, _, eq⟩ := valid he
-            obtain rfl := h.ctor_unique c
-            rw [hf] at eq
-            cases eq
+          rw [← CtorSig.index_of_field? (Option.get_mem hf)]
+          exact .isTrue _ (h.projection_hasType hE (.id hΓ) (field.get hf) ha.1 ha.2.1 hw)
+        else .isFalse fun he => by
+          have ⟨_, ⟨_, _, _, _⟩, _, d, h, f, hf, eq⟩ := hs he
+          cases eq
+          obtain rfl := h.ctor_unique c
+          exact hc ⟨h, by simp [field, ← hf]⟩
       else .isFalse fun he => by
-        have ⟨c, h, _⟩ := valid he
-        exact hc ⟨c, h⟩
+        have ⟨_, ⟨_, _, _, _⟩, _, c, _, _, _, eq⟩ := hs he
+        cases eq
+        exact hn (Nat.zero_le c.val |>.trans_lt c.isLt)
     | _ =>
       exact .isFalse fun he => by
         have ⟨_, _, _, _, _, _, _, eq⟩ := hs he
