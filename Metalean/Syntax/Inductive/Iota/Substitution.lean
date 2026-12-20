@@ -28,32 +28,31 @@ theorem tele_const (ts : Fin k → Expr ζ ℓ n) (us : Fin k → Level ℓ) :
     rw [ih (Fin.init ts) (Fin.init us), Fin.interleave_succ]
     simp [Ctx.ofTypes, Expr.wkN, hw]
 
-theorem tele_entry_field (as : Fin k → Lifting ζ ℓ m) (j : Fin k) :
-    (tele as).entry (by omega) (by omega) =
+theorem tele_proj_field (as : Fin k → Lifting ζ ℓ m) (j : Fin k) :
+    (tele as).proj ⟨2 * j.val, by omega⟩ =
       ((as j).subst (Subst.wkN (2 * j.val))).type := by
-  induction k with
-  | zero => exact j.elim0
-  | succ k ih =>
-    cases j using Fin.lastCases with
-    | last => simp [tele]
-    | cast j =>
-      have h : m + 2 * j.castSucc.val < m + 2 * k := by
-        have hj := j.isLt
-        change m + 2 * j.val < m + 2 * k
-        omega
-      rw [tele, Ctx.entry_snoc_of_lt _ _ _ _ (Nat.lt_succ_of_lt h), Ctx.entry_snoc_of_lt _ _ _ _ h]
-      exact ih _ j
+  induction j using Fin.lastInduction with
+  | last k =>
+    change Ctx.proj (Fin.last (2 * k)).castSucc (tele as) = _
+    simp [tele]
+  | @cast k j ih =>
+    let i : Fin (2 * k) := ⟨2 * j.val, by omega⟩
+    change Ctx.proj i.castSucc.castSucc (tele as) = _
+    simp only [tele, Ctx.proj_castSucc]
+    exact ih fun j => as j.castSucc
 
-theorem tele_entry_hyp (as : Fin k → Lifting ζ ℓ m) (j : Fin k) :
-    (tele as).entry (by omega) (by omega) =
+theorem tele_proj_hyp (as : Fin k → Lifting ζ ℓ m) (j : Fin k) :
+    (tele as).proj ⟨2 * j.val + 1, by omega⟩ =
       ((as j).subst (Subst.wkN (2 * j.val))).predicate := by
-  induction k with
-  | zero => exact j.elim0
-  | succ k ih =>
-    cases j using Fin.lastCases with
-    | last => simp [tele]
-    | cast j =>
-      simp [tele, Ctx.entry_snoc_of_lt, show m + 2 * j.val + 1 < m + 2 * k by omega, ih]
+  induction j using Fin.lastInduction with
+  | last k =>
+    change Ctx.proj (Fin.last (2 * k + 1)) (tele as) = _
+    simp [tele]
+  | @cast k j ih =>
+    let i : Fin (2 * k) := ⟨2 * j.val + 1, by omega⟩
+    change Ctx.proj i.castSucc.castSucc (tele as) = _
+    simp only [tele, Ctx.proj_castSucc]
+    exact ih fun j => as j.castSucc
 
 theorem get_subst_ambient (Γ : Ctx ζ ℓ 0 m) (as : Fin k → Lifting ζ ℓ m)
     (σ : Subst ζ ℓ m n) (xs ihs : Subst ζ ℓ k n) (v : Var m) :
@@ -66,7 +65,7 @@ theorem get_subst_field (Γ : Ctx ζ ℓ 0 m) (as : Fin k → Lifting ζ ℓ m)
     (Ctx.get (Fin.natAdd m (⟨2 * j.val, by omega⟩ : Fin (2 * k))) (Γ ++ tele as)).subst
       (Fin.append σ (Fin.interleave xs ihs)) =
       ((as j).subst σ).type := by
-  rw [Ctx.get_subst_append_right, tele_entry_field]
+  rw [Ctx.get_subst_append_right, tele_proj_field]
   simp only [subst, Expr.subst_subst]
   congr 1
   funext v
@@ -77,7 +76,7 @@ theorem get_subst_hyp (Γ : Ctx ζ ℓ 0 m) (as : Fin k → Lifting ζ ℓ m)
     (Ctx.get (Fin.natAdd m (⟨2 * j.val + 1, by omega⟩ : Fin (2 * k))) (Γ ++ tele as)).subst
       (Fin.append σ (Fin.interleave xs ihs)) =
       ((as j).subst σ).predicate.inst (xs j) := by
-  rw [Ctx.get_subst_append_right, tele_entry_hyp]
+  rw [Ctx.get_subst_append_right, tele_proj_hyp]
   simp only [subst, Expr.subst_subst, Expr.inst_subst_lift]
   congr 1
   funext v

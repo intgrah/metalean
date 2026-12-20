@@ -228,7 +228,7 @@ theorem extendFamily {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p
     {Ξ : Ctx ζ ℓ m (m + k)} {xs ys : Fin k → Expr ζ ℓ p}
     (j : ∀ i, Judgment E Δ Θ (ψ i) (ξ i) ((Γ.get i).subst ψ))
     (hx : ∀ i, Judgment E Δ Θ (xs i) (ys i)
-      ((Ξ.entry (by omega) (by omega)).subst
+      ((Ξ.proj i).subst
         (Fin.append ψ fun q : Fin i.val => xs (q.castLE i.isLt.le)))) (i : Var (m + k)) :
     Judgment E Δ Θ (Fin.append ψ xs i) (Fin.append ξ ys i)
       (((Γ ++ Ξ).get i).subst (Fin.append ψ xs)) := by

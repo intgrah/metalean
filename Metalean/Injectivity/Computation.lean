@@ -81,8 +81,7 @@ theorem Related.fields (w : Admissible E Δ Γ σ ρ)
   have v := w.ordinaryFields hΞ hf ef
   have hrec {p : Nat} (τ : Subst ζ ℓ m p) (as : Subst ζ ℓ χ.nfields p) (i : Fin χ.nrecFields)
       (bs : Subst ζ ℓ i.val p) :
-      (Φ.entry (by omega)
-        (Nat.add_lt_add_left i.isLt (m + χ.nfields))).subst
+      (Φ.proj i).subst
         (Fin.append (Fin.append τ as) bs) = C.recursiveFieldExpr (a.subst τ) as i := by
     simp [Φ, Ctor.recursiveFieldTeleAux]
     exact congrArg (fun xs => C.recursiveFieldExpr (a.subst τ) xs i) (funext (Fin.append_right τ as))
@@ -101,7 +100,7 @@ theorem Related.fields (w : Admissible E Δ Γ σ ρ)
 theorem TeleJudgment.admissible {k : Nat} {Ξ : Ctx ζ ℓ m (m + k)}
     {ts : Subst ζ ℓ k n} {xs : Val ζ ℓ n k}
     (h : TeleJudgment E Δ Γ Ξ) (v : Admissible E Δ Γ σ ρ)
-    (ht : ∀ i, let A := Ξ.entry (by omega) (by omega)
+    (ht : ∀ i, let A := Ξ.proj i
       let τ := Fin.append σ (fun j : Fin i.val => ts (j.castLE i.isLt.le))
       let y := Fin.append ρ (fun j : Fin i.val => xs (j.castLE i.isLt.le))
       E[Δ] ⊢ ts i : A.subst τ ∧

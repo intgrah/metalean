@@ -76,7 +76,7 @@ theorem Inductive.indexType_isType (hidx : TeleWF E (fun _ => True) I.params (I.
   intro hΓ hps his
   have hΔ : TeleWF E (fun _ => True) Γ (I.indexTele ls s ps) :=
     (hidx.instLevel ls fun _ => trivial).substitution (paramSubstEq hps).left
-  have h := TeleWF.entry_isType hΔ i
+  have h := TeleWF.proj_isType hΔ i
     (fun v => by rw [Expr.subst_id]; exact hΓ.var v)
     (by simpa using his)
   simpa using h

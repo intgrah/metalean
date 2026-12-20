@@ -304,11 +304,7 @@ theorem FInductive.Denotes.indexType (s : Fin ι.nsorts) {is : Array FExpr}
     FExpr.Denotes E 0
       (fI.indexType us ps (s.cast hI.indicesSize.symm) is (i.cast (hI.indicesRow s).symm))
       (I.indexType (⟦ls' ·⟧) s ps' is' i) := by
-  have h := (hI.indices s).entry (p := ι.nparams + i.val) (Nat.le_add_right _ _)
-    (by have := (hI.indices s).size; omega)
-  simp only [Nat.add_sub_cancel_left] at h
-  unfold Inductive.indexType
-  rw [Ctx.proj_eq_entry]
+  have h := (hI.indices s).proj i
   exact (h.instL hus hus').instFVars (hps.append (his.extract i.val (by omega)))
 
 section Ctor
@@ -343,9 +339,8 @@ theorem FCtor.Denotes.ordinaryTys :
     FCtx.Denotes E (fctor.ordinaryTys us ps n)
       ((I.ctors s c).ordinaryFieldTele (⟦ls' ·⟧) ps') :=
   FCtx.Denotes.ofFn hc.ordinarySize _ _ fun i => by
-    have := hc.ordinarySize
-    rw [Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux_entry _ _ _ _ _ ⟨i.val, by omega⟩]
-    exact ((hc.ordinary ⟨i.val, by omega⟩).type.instL hus hus').instFVars (hps.liftN i.val)
+    rw [Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux_proj]
+    exact ((hc.ordinary (i.cast hc.ordinarySize)).type.instL hus hus').instFVars (hps.liftN i.val)
 
 end CtorTele
 

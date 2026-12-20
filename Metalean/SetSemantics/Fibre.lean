@@ -60,7 +60,7 @@ theorem Inductive.Sound.target (h : Inductive.Sound E ε η ls)
     rw [Inductive.indexType_instL, Inductive.indexType, Expr.denote_subst, Fin.append_comp] at ht
     rw [Subst.wkN_instL, Subst.denote_wkN] at ht
     simp only [Ctx.domains, ite_eq_left hp']
-    rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, ← Ctx.proj_eq_entry i (I₀.indices s)]
+    rw [Ctx.proj_instL]
     exact ht
   simpa [Inductive.map, Ctor.map, ← Ctx.map_instL, Ctx.domains_map pre.sigs hm,
     ← Expr.map_instL, Expr.denote_map pre.sigs hm] using htarget

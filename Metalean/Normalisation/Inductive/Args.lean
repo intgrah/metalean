@@ -69,7 +69,7 @@ theorem of_valid (w : ComputableSubst E Γ Δ σ)
   · intro i k Θ τ hτ xs hx
     have v := (w.map hτ).extendFamily
       (Δ := (E.get a.head).block.inputTele a.levels a.params i) (xs := xs) fun j => by
-      rw [Inductive.inputTele_entry_subst]
+      rw [Inductive.inputTele_proj_subst]
       simpa [IndArgs.subst, Subst.comp_assoc] using hx j
     have hh := (ha i).subst v
     rw [← Subst.liftN_comp_append] at hh

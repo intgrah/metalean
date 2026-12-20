@@ -149,7 +149,7 @@ theorem ValidField.positive {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ 
   | @nested ι I ls m Δ ps κ fields t η ds args us qs is hJ hq _ hu hi _ ih =>
     exact .ind hJ (fun p => by simpa using (hq p).subst w) (fun i _ Θ τ hτ xs hx => by
       have hw := (w.map hτ).extendFamily fun j => by
-        rw [Inductive.inputTele_entry_subst, ← Subst.comp_assoc]
+        rw [Inductive.inputTele_proj_subst, ← Subst.comp_assoc]
         exact hx j
       have hparam : (ps.comp (Subst.wkN (κ.arity i))).comp (Fin.append (σ.comp τ) xs) =
           (a.subst τ).params := by

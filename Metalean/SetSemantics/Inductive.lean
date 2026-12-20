@@ -87,7 +87,7 @@ theorem Inductive.Sound.invert (h : Inductive.Sound E ε η ls) (hb : (E.get η)
     have h := hf f
     simp only [Ctx.domains] at h
     split at h
-    · rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctx.entry_ofEntries,
+    · rw [Ctx.proj_instL, Ctx.proj_ofEntries,
         ← Expr.denote_map pre.sigs hm, Expr.map_instL] at h
       exact h
     · simp at h

@@ -249,21 +249,18 @@ def inputTele (i : Fin ι.nnestables) : Ctx ζ₁ ℓ n (n + ι.arity i) :=
     (I.inputTele ls ps i).substN σ (ι.arity i) = I.inputTele ls (ps.comp σ) i := by
   simp [inputTele]
 
-@[simp] theorem inputTele_entry_subst (i : Fin ι.nnestables) (σ : Subst ζ₁ ℓ n m)
+@[simp] theorem inputTele_proj_subst (i : Fin ι.nnestables) (σ : Subst ζ₁ ℓ n m)
     (xs : Subst ζ₁ ℓ (ι.arity i) m) (j : Fin (ι.arity i)) :
-    ((I.inputTele ls ps i).entry (by omega) (by omega)).subst
+    ((I.inputTele ls ps i).proj j).subst
         (Fin.append σ fun previous => xs (previous.castLE j.isLt.le)) =
       I.inputType ls (ps.comp σ) i xs j := by
-  rw [inputTele, inputType, Ctx.entry_substN _ _ _ j.val (by omega) (by omega)
-    (by omega) (by omega), Expr.subst_subst, Subst.liftN_comp_append,
-    ← Ctx.entry_instL, Ctx.proj_eq_entry]
+  simp [inputTele, inputType]
 
 theorem inputType_eq_get_subst (i : Fin ι.nnestables) (xs : Subst ζ₁ ℓ (ι.arity i) n)
     (j : Fin (ι.arity i)) :
     ((I.params ++ I.inputs i).get (j.natAdd ι.nparams)){ls}.subst (Fin.append ps xs) =
       I.inputType ls ps i xs j := by
-  rw [Ctx.get_instL, Ctx.instL_append, Ctx.get_subst_append_right, ← Ctx.entry_instL,
-    inputType, Ctx.proj_eq_entry]
+  rw [Ctx.get_instL, Ctx.instL_append, Ctx.get_subst_append_right, Ctx.proj_instL, inputType]
 
 def indexType
     (is : Fin (ι.nindices s) → Expr ζ₁ ℓ n)

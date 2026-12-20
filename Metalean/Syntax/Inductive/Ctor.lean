@@ -148,21 +148,19 @@ def ordinaryFieldTeleAux
 def ordinaryFieldTele : Ctx ζ₁ ℓ n (n + (ι.ctors s c).nfields) :=
   ordinaryFieldTeleAux ctor ls ps (ι.ctors s c).nfields le_rfl
 
-@[simp] theorem ordinaryFieldTeleAux_entry
+@[simp] theorem ordinaryFieldTeleAux_proj
     (count : Nat) (hcount : count ≤ (ι.ctors s c).nfields) (f : Fin count) :
-    Ctx.entry (p := n + f.val)
-        (ctor.ordinaryFieldTeleAux ls ps count hcount)
-        (by omega) (by omega) =
+    (ctor.ordinaryFieldTeleAux ls ps count hcount).proj f =
       (ctor.ordinary (f.castLE hcount)).type{ls}.subst
         (Subst.liftN ps f.val) := by
-  simp [ordinaryFieldTeleAux, ordinaryTeleAux, Ctx.ofEntries_substN]
+  simp [ordinaryFieldTeleAux, ordinaryTeleAux]
 
-@[simp] theorem ordinaryFieldTele_entry_subst (σ : Subst ζ₁ ℓ n m)
+@[simp] theorem ordinaryFieldTele_proj_subst (σ : Subst ζ₁ ℓ n m)
     (fs : Subst ζ₁ ℓ (ι.ctors s c).nfields m) (f : Fin (ι.ctors s c).nfields) :
-    ((ctor.ordinaryFieldTele ls ps).entry (by omega) (by omega)).subst
+    ((ctor.ordinaryFieldTele ls ps).proj f).subst
         (Fin.append σ fun i => fs (i.castLE f.isLt.le)) =
       ctor.ordinaryFieldExpr ls (ps.comp σ) fs f := by
-  rw [ordinaryFieldTele, ordinaryFieldTeleAux_entry, Expr.subst_subst, Subst.liftN_comp_append]
+  rw [ordinaryFieldTele, ordinaryFieldTeleAux_proj, Expr.subst_subst, Subst.liftN_comp_append]
   rfl
 
 @[simp] theorem ordinaryFieldTele_get (Γ : Ctx ζ₁ ℓ 0 n) (f : Fin (ι.ctors s c).nfields) :

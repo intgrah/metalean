@@ -26,7 +26,7 @@ theorem InputSections.of_valid (w : ComputableSubst E Γ Δ σ) (hF : ValidMotiv
   have hw : ComputableSubst E (Γ ++ Ξ) Θ ρ :=
     (w.map hτ).extendFamily (Δ := Ξ) (xs := xs) fun j => by
       rw [show Ξ = (E.get F.args.head).block.inputTele F.args.levels F.args.params i from rfl,
-        Inductive.inputTele_entry_subst]
+        Inductive.inputTele_proj_subst]
       simpa [Eliminator.subst, IndArgs.subst, Subst.comp_assoc] using hx j
   rw [inputLifting_subst, Lifting.subst_subst, Subst.liftN_comp_append]
   exact .computed fun x hx => by

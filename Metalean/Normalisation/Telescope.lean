@@ -45,7 +45,7 @@ theorem DataType.apps {p : Nat} {Δ : Ctx ζ ℓ m (m + p)}
     {σ : Subst ζ ℓ m n} {xs : Fin p → Expr ζ ℓ n} {B : Expr ζ ℓ (m + p)}
     (hΓ : E[Γ] ⊢ ok) (hr : DataType E Γ ((Δ.pi B).subst σ))
     (hxs : ∀ i, E[Γ] ⊩ xs i :
-      (Δ.entry (by omega) (by omega)).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le))) :
+      (Δ.proj i).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le))) :
     DataType E Γ (B.subst (Fin.append σ xs)) ∧
     ∀ {f}, E[Γ] ⊩ f : (Δ.pi B).subst σ →
       E[Γ] ⊩ f.apps xs : B.subst (Fin.append σ xs) := by
@@ -94,7 +94,7 @@ theorem ComputableSubst.liftN (hE : EnvWF E) (w : ComputableSubst E Γ Θ σ)
 theorem ComputableSubst.extendFamily {xs : Fin k → Expr ζ ℓ m}
     (w : ComputableSubst E Γ Θ σ)
     (hx : ∀ i, E[Θ] ⊩ xs i :
-      (Δ.entry (by omega) (by omega)).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le))) :
+      (Δ.proj i).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le))) :
     ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs) := by
   refine ⟨w.target, fun i => ?_⟩
   cases i using Fin.addCases with
@@ -109,7 +109,7 @@ theorem ComputableSubst.of_append {xs : Fin k → Expr ζ ℓ m}
 theorem ComputableSubst.entry {xs : Fin k → Expr ζ ℓ m}
     (w : ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs)) (i : Fin k) :
     E[Θ] ⊩ xs i :
-      (Δ.entry (by omega) (by omega)).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le)) := by
+      (Δ.proj i).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le)) := by
   simpa [Ctx.get_subst_append_right] using w.var (i.natAdd n)
 
 theorem ComputableSubst.snocFamily {l : Nat} {Ω : Ctx ζ ℓ 0 l} {τ : Subst ζ ℓ m l}

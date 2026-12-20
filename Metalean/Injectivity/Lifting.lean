@@ -81,7 +81,7 @@ theorem Approximates.input {Ξ : Ctx ζ ℓ m (m + k)} {xs₁ xs₂ : Subst ζ �
     (hA : Judgment E Δ (Γ ++ Ξ) A A (.sort u))
     (hb : Approximates E Δ r ((Γ ++ Ξ).snoc A) b₁ b₂)
     (hx : ∀ i, Judgment E Δ Γ (xs₁ i) (xs₂ i)
-      ((Ξ.entry (by omega) (by omega)).subst
+      ((Ξ.proj i).subst
         (Fin.append Subst.id fun q : Fin i.val => xs₁ (q.castLE i.isLt.le)))) :
     Approximates E Δ r (Γ.snoc (A.subst (Fin.append Subst.id xs₁)))
       (b₁.subst (Subst.lift (Fin.append Subst.id xs₁)))

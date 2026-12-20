@@ -119,9 +119,15 @@ theorem entry {a b p : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} (hp : a ≤
     · simp!
       grind
 
+theorem proj {a k : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a (a + k)} (i : Fin k) :
+    (h : FCtx.Denotes E ts Δ) →
+    FExpr.Denotes E 0 (ts[i.val]'(by have := h.size; omega)) (Δ.proj i) := by
+  intro h
+  simpa [Ctx.proj_eq_entry] using h.entry (Nat.le_add_right a i.val) (Nat.add_lt_add_left i.isLt a)
+
 theorem ofFn {a k k' : Nat} (hk : k' = k) (Δ : Ctx ζ ℓ a (a + k)) (f : Fin k' → FExpr) :
     (∀ i : Fin k',
-      FExpr.Denotes E 0 (f i) (Δ.entry (Nat.le_add_right a i.val) (by omega))) →
+      FExpr.Denotes E 0 (f i) (Δ.proj (i.cast hk))) →
     FCtx.Denotes E (Array.ofFn f) Δ := by
   intro hent
   subst hk
@@ -133,7 +139,7 @@ theorem ofFn {a k k' : Nat} (hk : k' = k) (Δ : Ctx ζ ℓ a (a + k)) (f : Fin k
     rw [Array.ofFn_succ]
     refine .snoc (ih _ fun i => ?_) ?_
     · simpa using hent i.castSucc
-    · simpa [Fin.last] using hent (Fin.last k)
+    · simpa using! hent (Fin.last k)
 
 theorem append {a b d : Nat} {ts ts' : Array FExpr} {Δ : Ctx ζ ℓ a b} {Δ' : Ctx ζ ℓ b d} :
     FCtx.Denotes E ts Δ →
@@ -181,7 +187,7 @@ theorem ofTypes {n k k' : Nat} (hk : k' = k) {tys : Fin k' → FExpr}
   intro h
   subst hk
   exact FCtx.Denotes.ofFn rfl _ tys fun i => by
-    rw [Ctx.entry_ofTypes]
+    rw [Ctx.proj_ofTypes]
     exact (h i).wkN i.val
 
 theorem instTele {a m n k : Nat} {ts : Array FExpr} {Δ : Ctx ζ a m (m + k)} {us : Array FLevel}
@@ -191,13 +197,10 @@ theorem instTele {a m n k : Nat} {ts : Array FExpr} {Δ : Ctx ζ a m (m + k)} {u
     ArgsDenote E args σ →
     FCtx.Denotes E (FCtx.instTele ts us args n)
       (Δ{fun i => (⟦ls' i⟧ : Level ℓ)}.substN σ k) := fun h hus' hargs =>
-  FCtx.Denotes.ofFn (by have := h.size; lia) _ _ fun i => by
-    have := h.size
-    rw [Ctx.entry_substN (σ := σ) _ _ i.val (by omega) (by omega) (by omega) (by omega),
-      ← Ctx.entry_instL]
-    have := h.entry (p := m + i.val) (Nat.le_add_right m i.val) (by have := h.size; omega)
-    simp only [Nat.add_sub_cancel_left] at this
-    exact (this.instL hus hus').instFVars (hargs.liftN i.val)
+  have hk : ts.size = k := by have := h.size; omega
+  FCtx.Denotes.ofFn hk _ _ fun i => by
+    rw [Ctx.proj_substN, Ctx.proj_instL]
+    exact ((h.proj (i.cast hk)).instL hus hus').instFVars (hargs.liftN i.val)
 
 theorem get {n : Nat} {G : FCtx} {Γ : Ctx ζ ℓ 0 n} (i : Nat) (hi : i < n) :
     (h : FCtx.Denotes E G Γ) →
@@ -220,8 +223,7 @@ theorem unique {a b : Nat} {G : FCtx} {Δ₁ Δ₂ : Ctx ζ ℓ a b} :
     Δ₁ = Δ₂ := by
   intro h₁ h₂
   obtain rfl := h₁.size
-  exact Ctx.ext Δ₁ Δ₂ fun p hp hp' =>
-    (h₁.entry hp hp').unique (h₂.entry hp hp')
+  exact Ctx.ext Δ₁ Δ₂ fun i => (h₁.proj i).unique (h₂.proj i)
 
 @[elab_as_elim]
 theorem push_elim {a : Nat} {G : FCtx} {ft : FExpr} {motive : {b : Nat} → Ctx ζ ℓ a b → Prop}

@@ -178,25 +178,6 @@ theorem Subst.lift_append (σ : Subst ζ ℓ a n) (τ : Subst ζ ℓ b n) :
     (σ.comp Subst.wk).extend (.var (Fin.last m)) = σ.lift := by
   rw [← Subst.wk_comp_lift, ← Subst.lift_last σ, Subst.extend_wk_comp]
 
-theorem Ctx.entry_substN (k : Nat) (Γ : Ctx ζ ℓ m (m + k)) (j : Nat) (hb : n ≤ n + j)
-    (hp : n + j < n + k) (hb' : m ≤ m + j) (hp' : m + j < m + k) :
-    Ctx.entry (Ctx.substN σ k Γ) hb hp =
-      (Ctx.entry Γ hb' hp').subst (σ.liftN j) := by
-  induction k with
-  | zero => omega
-  | succ k ih =>
-    have .snoc Γ t := Γ
-    by_cases hjk : j = k
-    · subst j
-      simp [Ctx.substN]
-    · change (if _ : n + j = n + k then _
-            else Ctx.entry (Ctx.substN σ k Γ) hb (by omega)) =
-          (if _ : m + j = m + k then _
-            else Ctx.entry Γ hb' (by lia)).subst (σ.liftN j)
-      rw [dite_eq_right (show n + j ≠ n + k by omega),
-        dite_eq_right (show m + j ≠ m + k by omega)]
-      exact ih Γ (by omega) (by omega)
-
 theorem Ctx.get_subst (Γ : Ctx ζ ℓ 0 n) (σ : Subst ζ ℓ n m) (v : Var n)
     (p : Nat) (hp : p < n) (hv : v.val = p) :
     (Γ.get v).subst σ =
@@ -219,14 +200,6 @@ theorem Ctx.get_subst (Γ : Ctx ζ ℓ 0 n) (σ : Subst ζ ℓ n m) (v : Var n)
           (v := v.castLT (by omega)) (by omega) hv]
       rfl
 
-theorem Ctx.get_subst_append_right (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n (n + k))
-    (σ : Subst ζ ℓ n m) (xs : Fin k → Expr ζ ℓ m) (i : Fin k) :
-    (Ctx.get (i.natAdd n) (Γ ++ Δ)).subst (Fin.append σ xs) =
-      (Δ.entry (by omega) (by omega)).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le)) := by
-  rw [Ctx.get_subst _ _ _ (n + i.val) (by omega) rfl,
-    Ctx.entry_append_right Γ Δ (by omega) (by omega) (by omega)]
-  simp
-
 @[simp] theorem Subst.lift_comp_extend (σ₁ : Subst ζ ℓ n m)
     (σ₂ : Subst ζ ℓ m p) (e : Expr ζ ℓ p) :
     σ₁.lift.comp (σ₂.extend e) = (σ₁.comp σ₂).extend e := by
@@ -241,6 +214,18 @@ theorem Ctx.get_eq_entry_rename (Γ : Ctx ζ ℓ 0 n) (v : Var n) (p : Nat) (hp 
   have hsubst := Ctx.get_subst Γ Subst.id v p hp hv
   rw [Expr.subst_id] at hsubst
   exact hsubst.trans (Expr.subst_vars _ _)
+
+theorem Ctx.get_append_right (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n (n + k)) (i : Fin k) :
+    (Γ ++ Δ).get (i.natAdd n) = (Δ.proj i).rename (Fin.castLE (by omega)) := by
+  rw [Ctx.get_eq_entry_rename _ _ (n + i.val) (by omega) rfl, Ctx.proj_eq_entry,
+    Ctx.entry_append_right Γ Δ _ (by omega)]
+
+theorem Ctx.get_subst_append_right (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n (n + k))
+    (σ : Subst ζ ℓ n m) (xs : Fin k → Expr ζ ℓ m) (i : Fin k) :
+    (Ctx.get (i.natAdd n) (Γ ++ Δ)).subst (Fin.append σ xs) =
+      (Δ.proj i).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le)) := by
+  rw [Ctx.get_append_right, Expr.rename_subst]
+  exact congrArg (fun τ => (Δ.proj i).subst τ) (funext (Fin.append_castLE_right σ xs i.isLt.le))
 
 theorem Expr.inst_subst_lift (σ : Subst ζ ℓ n p) (e' : Expr ζ ℓ (n + 1)) (e : Expr ζ ℓ p) :
     (e'.subst σ.lift).inst e = e'.subst (σ.extend e) := by

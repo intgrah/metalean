@@ -63,7 +63,7 @@ theorem Approximates.input_apply {i : Fin ι.nnestables} {xs₁ xs₂ : Subst ζ
   have hΓ' := h.wf.appendCtxWF hΓ
   have hx' (j : Fin (ι.arity i)) :
       Judgment E Δ Γ (xs₁ j) (xs₂ j)
-        ((Ξ.entry (by omega) (by omega)).subst
+        ((Ξ.proj j).subst
           (Fin.append Subst.id fun q : Fin j.val => xs₁ (q.castLE j.isLt.le))) := by
     simpa [Ξ] using hx j
   have hj (v : Var (m + ι.arity i)) :

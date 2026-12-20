@@ -43,7 +43,7 @@ theorem eval_liftN (e : Expr ζ ℓ (p + k)) (ψ : Subst ζ ℓ p m)
 
 theorem apps_lam (Θ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k))
     (ts us : Fin k → Expr ζ ℓ n) (xs : Val ζ ℓ n k)
-    (h : ∀ i, let A := Θ.entry (p := m + i.val) (by omega) (by omega)
+    (h : ∀ i, let A := Θ.proj i
       let τ := Fin.append σ (fun j : Fin i.val => us (j.castLE i.isLt.le))
       let y := Fin.append ρ (fun j : Fin i.val => xs (j.castLE i.isLt.le))
       E[Δ] ⊢ ts i : A.subst τ ∧ name E Δ (A.subst τ) (ts i) = us i ∧

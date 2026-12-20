@@ -221,7 +221,7 @@ theorem SubstEq.extendFamily {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ₁ : Ctx
     {xs₁ xs₂ : Fin k → Expr ζ ℓ b} :
     E[Γ₁] ⊢ σ₁ ≡ σ₂ ⊣ Γ₀ →
     (∀ p, E[Γ₁] ⊢ xs₁ p ≡ xs₂ p :
-      (Δ.entry (by omega) (by omega)).subst
+      (Δ.proj p).subst
         (Fin.append σ₁ fun previous : Fin p.val =>
           xs₁ (previous.castLE p.isLt.le))) →
     E[Γ₁] ⊢ Fin.append σ₁ xs₁ ≡ Fin.append σ₂ xs₂ ⊣ Γ₀ ++ Δ := by
@@ -230,15 +230,15 @@ theorem SubstEq.extendFamily {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ₁ : Ctx
   | left p => simpa using hσ p
   | right p => simpa [Ctx.get_subst_append_right] using hxs p
 
-theorem TeleWF.entry_isType {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ : Ctx ζ ℓ 0 b}
+theorem TeleWF.proj_isType {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ : Ctx ζ ℓ 0 b}
     {Δ : Ctx ζ ℓ a (a + k)} (hΔ : TeleWF E P Γ₀ Δ) {σ : Subst ζ ℓ a b}
     {xs : Fin k → Expr ζ ℓ b} (p : Fin k) :
     E[Γ] ⊢ σ ⊣ Γ₀ →
     (∀ q : Fin k, q < p → E[Γ] ⊢ xs q :
-      (Δ.entry (by omega) (by omega)).subst
+      (Δ.proj q).subst
         (Fin.append σ fun previous : Fin q.val =>
           xs (previous.castLE q.isLt.le))) →
-    E[Γ] ⊢ (Δ.entry (p := a + p.val) (by omega) (by omega)).subst
+    E[Γ] ⊢ (Δ.proj p).subst
       (Fin.append σ fun previous : Fin p.val =>
         xs (previous.castLE p.isLt.le)) typ := by
   intro hσ hxs
@@ -246,22 +246,13 @@ theorem TeleWF.entry_isType {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ : Ctx ζ 
   | nil => exact p.elim0
   | snoc k Δ t ih =>
     have .snoc hΔ hA := hΔ
-    by_cases hp : p.val < k
-    · have hprefix (q : Fin k) (hq : q < (⟨p.val, hp⟩ : Fin k)) : E[Γ] ⊢ xs q.castSucc :
-          (Ctx.entry Δ (by omega) (by omega)).subst
-            (Fin.append σ fun previous : Fin q.val =>
-              xs (previous.castLE q.castSucc.isLt.le)) := by
-        simpa using hxs q.castSucc (by simpa [Fin.lt_def] using hq)
-      simpa! [hp.ne] using ih (xs := fun q => xs q.castSucc) hΔ ⟨p.val, hp⟩ hprefix
-    · obtain rfl : p = Fin.last k := Fin.ext (by have := p.isLt; simp only [Fin.val_last]; omega)
-      have hprefix (q : Fin k) : E[Γ] ⊢ xs q.castSucc :
-          (Ctx.entry Δ (by omega) (by omega)).subst
-            (Fin.append σ fun previous : Fin q.val =>
-              xs (previous.castLE q.castSucc.isLt.le)) := by
-        simpa using
-          hxs q.castSucc (by simp)
+    cases p using Fin.lastCases with
+    | cast p =>
+      simpa using ih (xs := fun q => xs q.castSucc) hΔ p
+        (fun q hq => by simpa using hxs q.castSucc (by simpa using hq))
+    | last =>
       have hfam := SubstEq.extendFamily (Δ := Δ) (xs₁ := fun q => xs q.castSucc)
-        (xs₂ := fun q => xs q.castSucc) hσ hprefix
+        (xs₂ := fun q => xs q.castSucc) hσ fun q => by simpa using hxs q.castSucc (by simp)
       have ⟨u, _, ht⟩ := hA
       refine ⟨u, ?_⟩
       have := ht.substitution hfam
@@ -361,7 +352,7 @@ theorem Ctx.pi_applyFamily {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {σ : Subst ζ 
     {xs₁ xs₂ : Fin k → Expr ζ ℓ n} :
     E[Γ] ⊢ e₁ ≡ e₂ : (Δ.pi t).subst σ →
     (∀ p, E[Γ] ⊢ xs₁ p ≡ xs₂ p :
-      (Δ.entry (by omega) (by omega)).subst
+      (Δ.proj p).subst
         (Fin.append σ fun previous => xs₁ (previous.castLE p.isLt.le))) →
     E[Γ] ⊢ e₁.apps xs₁ ≡ e₂.apps xs₂ : t.subst (Fin.append σ xs₁) := by
   intro he hxs
@@ -382,7 +373,7 @@ theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     E[Γ] ⊢ Subst.id ⊣ Γ →
     TeleWF E P Γ Δ →
     (∀ p, E[Γ] ⊢ xs p :
-      (Δ.entry (by omega) (by omega)).subst
+      (Δ.proj p).subst
         (Fin.append Subst.id fun previous =>
           xs (previous.castLE p.isLt.le))) →
     E[Γ ++ Δ] ⊢ e : t →
@@ -397,7 +388,7 @@ theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     have ⟨_, ht⟩ := he.regular
     let xs₀ : Fin k → Expr ζ ℓ n := fun p => xs p.castSucc
     have hprefix (p : Fin k) : E[Γ] ⊢ xs₀ p :
-        (Ctx.entry (p := n + p.val) Δ₀ (by omega) (by omega)).subst
+        (Ctx.proj p Δ₀).subst
           (Fin.append Subst.id fun previous =>
             xs₀ (previous.castLE p.isLt.le)) := by
       simpa [xs₀] using hxs p.castSucc

@@ -122,7 +122,7 @@ theorem ValidChoice.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
       exact h) ?_
     intro i k Θ τ hτ xs hx
     have hw := (w.map hτ).extendFamily (Δ := (E.get η).block.inputTele ls ps i) (xs := xs) fun j => by
-      rw [Inductive.inputTele_entry_subst]
+      rw [Inductive.inputTele_proj_subst]
       simpa [G, Eliminator.ofLiftings, Subst.comp_assoc] using hx j
     rw [inputLifting_subst, Lifting.subst_subst, Subst.liftN_comp_append]
     exact ih i (hM.args.inputCtx hΓ i) (hF.substitution ValidSubst.wkN) hw

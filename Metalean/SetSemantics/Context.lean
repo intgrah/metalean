@@ -31,7 +31,7 @@ theorem Ctx.domains_map (pre : Sigs.Prefix ζ₁ ζ₂) (hmap : SemEnv.Agrees pr
   funext i ys
   have h : (ε₂[ν] ⊨ γ : Γ.map pre) ↔ ε₁[ν] ⊨ γ : Γ := SemCtx.map pre hmap
   by_cases hγ : ε₁[ν] ⊨ γ : Γ
-  · simp [Ctx.domains, hγ, h.mpr hγ, Ctx.proj_eq_entry, ← Ctx.entry_map, Expr.denote_map pre hmap]
+  · simp [Ctx.domains, hγ, h.mpr hγ, ← Ctx.map_proj, Expr.denote_map pre hmap]
   · simp [Ctx.domains, hγ, mt h.mp hγ]
 
 theorem SemCtx.substN {Ξ : Ctx ζ ℓ 0 m} {δ : Slots.{u} m}
@@ -44,8 +44,7 @@ theorem SemCtx.substN {Ξ : Ctx ζ ℓ 0 m} {δ : Slots.{u} m}
   have h := hxs i
   simp only [Ctx.domains, ite_eq_left hγ] at h
   simp only [Ctx.domains, ite_eq_left hδ]
-  rw [Ctx.proj_eq_entry, Ctx.entry_substN σ k Δ i.val (by omega) (by omega) (by omega) (by omega),
-    Expr.denote_substLiftN_append, hσ, ← Ctx.proj_eq_entry i Δ]
+  rw [Ctx.proj_substN, Expr.denote_substLiftN_append, hσ]
   exact h
 
 variable {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
@@ -64,7 +63,7 @@ theorem SemCtx.input {i : Fin ι.nnestables} {xs : Subst ζ ℓ (ι.arity i) n}
     (Ctx.domains ε ν I.params{ls} (I.inputs i){ls} (ε[ν; γ]⟦ps ·⟧)).Fits (ε[ν; γ]⟦xs ·⟧) := by
   intro j
   simp only [Ctx.domains, ite_eq_left hp]
-  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, ← Ctx.proj_eq_entry j (I.inputs i)]
+  rw [Ctx.proj_instL]
   have h := hx j
   rw [Inductive.inputType, Expr.denote_subst, Fin.append_comp] at h
   exact h
@@ -76,7 +75,7 @@ theorem SemCtx.ordinary {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {C : Ctor ζ
     (Ctx.domains ε ν I.params{ls} C.ordinaryTele{ls} (ε[ν; γ]⟦ps ·⟧)).Fits (ε[ν; γ]⟦fs ·⟧) := by
   intro f
   simp only [Ctx.domains, ite_eq_left hp]
-  rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctx.entry_ofEntries]
+  rw [Ctx.proj_instL, Ctx.proj_ofEntries]
   have h := hf f
   rw [Ctor.ordinaryFieldExpr, Ctor.fieldType, Expr.denote_subst, Fin.append_comp] at h
   exact h

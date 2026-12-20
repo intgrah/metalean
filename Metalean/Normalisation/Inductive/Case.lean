@@ -33,7 +33,7 @@ theorem Computable.iotaRhs (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     rw [Eliminator.field_subst_type]
     exact hr j
   have hargs (p : Fin (2 * (ι.ctors s c).nrecFields)) : E[Γ] ⊩ ws p :
-      (Θ.entry (p := n + (ι.ctors s c).nfields + p.val) (by omega) (by omega)).subst
+      (Θ.proj p).subst
         (Fin.append σ fun q => ws (q.castLE p.isLt.le)) := by
     have hp := Eliminator.forall_caseSubst (F := F) (Γ := Γ)
       (motive := fun v e t => n ≤ v.val → E[Γ] ⊩ e : t)

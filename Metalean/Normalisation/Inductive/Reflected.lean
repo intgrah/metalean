@@ -126,7 +126,7 @@ theorem ValidEliminator.reflected (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : Valid
       intro i k Θ τ hτ xs hx
       have hw := (w.map hτ).extendFamily (Δ := (E.get η).block.inputTele ls ps i) (xs := xs)
         fun j => by
-          rw [Inductive.inputTele_entry_subst]
+          rw [Inductive.inputTele_proj_subst]
           have hj : E[Θ] ⊩ xs j : (E.get η).block.inputType ls ((ps.comp σ).comp τ) i xs j := hx j
           rw [Subst.comp_assoc] at hj
           exact hj

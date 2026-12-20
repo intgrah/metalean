@@ -56,10 +56,10 @@ private theorem iotaArgs (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
     let Θ := Lifting.tele (F.field E s c)
     let σ : Subst ζ ℓ (n + (ι.ctors s c).nfields) n := Fin.append Subst.id fs
     let ws := Fin.interleave xs (F.iotaIH E s c fs xs)
-    (∀ f, E[Γ] ⊢ fs f : (Δ.entry (by omega) (by omega)).subst
+    (∀ f, E[Γ] ⊢ fs f : (Δ.proj f).subst
       (Fin.append Subst.id fun g => fs (g.castLE f.isLt.le))) ∧
     E[Γ] ⊢ σ ⊣ Γ ++ Δ ∧
-    ∀ p, E[Γ] ⊢ ws p : (Θ.entry (by omega) (by omega)).subst
+    ∀ p, E[Γ] ⊢ ws p : (Θ.proj p).subst
       (Fin.append σ fun q => ws (q.castLE p.isLt.le)) := by
   intro hv hf hx
   let Δ := ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
@@ -67,7 +67,7 @@ private theorem iotaArgs (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
   let σ : Subst ζ ℓ (n + (ι.ctors s c).nfields) n := Fin.append Subst.id fs
   let ihs := F.iotaIH E s c fs xs
   have hfs (f : Fin (ι.ctors s c).nfields) : E[Γ] ⊢ fs f :
-      (Δ.entry (by omega) (by omega)).subst
+      (Δ.proj f).subst
         (Fin.append Subst.id fun g => fs (g.castLE f.isLt.le)) := by
     simpa [Δ] using hf f
   have hσ : E[Γ] ⊢ σ ⊣ Γ ++ Δ := SubstEq.extendFamily hΓ hfs
@@ -150,10 +150,9 @@ theorem iotaRhs_lam_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
   have hlam := hΘ.lam hxbody
   have hfam := Ctx.pi_applyFamily (Ctx.lam_applyFamily hΓ hΔ hfs hlam) hargs
   have hargs' (p : Fin (2 * (ι.ctors s c).nrecFields)) : E[Γ] ⊢ ws p :
-      ((Θ.substN σ _).entry (by omega) (by omega)).subst
+      ((Θ.substN σ _).proj p).subst
         (Fin.append Subst.id fun q => ws (q.castLE p.isLt.le)) := by
-    rw [Ctx.entry_substN _ _ _ p.val (by omega) (by omega) (by omega) (by omega),
-      Expr.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
+    rw [Ctx.proj_substN, Expr.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
     exact hargs p
   have hbeta := Ctx.lam_applyFamily hΓ (hΘ.left.substitution hσ) hargs' (hxbody.substitution (hσ.liftN hΘ.left))
   rw [← Ctx.lam_subst] at hbeta

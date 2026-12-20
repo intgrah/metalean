@@ -115,7 +115,7 @@ theorem Inductive.Sound.projection_mem (h : Inductive.Sound E ε a.head a.levels
   | inl f =>
     have hv := hf f
     simp only [Ctx.domains, ite_eq_left hp] at hv
-    rw [Ctx.proj_eq_entry, ← Ctx.entry_instL, Ctx.entry_ofEntries] at hv
+    rw [Ctx.proj_instL, Ctx.proj_ofEntries] at hv
     have hfs := congrArg (fun xs => fun i : Fin f.val => xs (i.castLE f.isLt.le)) (funext hfield)
     rw [Projectible.projectionType, Sum.elim_inl, Projectible.projType, Ctor.ordinaryFieldExpr,
       Ctor.fieldType, Expr.denote_subst, Fin.append_comp, hfs]

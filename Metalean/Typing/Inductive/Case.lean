@@ -21,8 +21,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {Γ : Ctx ζ ℓ 0 n}
 theorem Lifting.get_field (as : Fin k → Lifting ζ ℓ n) (j : Fin k) :
     (Γ ++ tele as).get (Fin.natAdd n (⟨2 * j.val, by omega⟩ : Fin (2 * k))) =
       ((as j).subst (Subst.wkN (2 * k))).type := by
-  rw [Ctx.get_eq_entry_rename _ _ (n + 2 * j.val) (by omega) rfl, Ctx.entry_append_right _ _ _ (by omega),
-    tele_entry_field]
+  rw [Ctx.get_append_right, tele_proj_field]
   simp [subst]
   rfl
 

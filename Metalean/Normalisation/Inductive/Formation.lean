@@ -147,7 +147,7 @@ theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ �
     have hargs : ComputableArgs E Γ b := ⟨fun p => by simpa [b] using (hq p).subst w,
       fun i _ Θ τ hτ xs hx => by
         have hw := (w.map hτ).extendFamily fun j => by
-          rw [Inductive.inputTele_entry_subst, ← Subst.comp_assoc]
+          rw [Inductive.inputTele_proj_subst, ← Subst.comp_assoc]
           exact hx j
         have hparam : (ps.comp (Subst.wkN (κ.arity i))).comp (Fin.append (σ.comp τ) xs) =
             (a.subst τ).params := by

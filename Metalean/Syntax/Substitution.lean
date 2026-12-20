@@ -55,20 +55,14 @@ variable {ζ : Sigs} {ℓ n m k : Nat}
       I.indexTele ls s fun i => (ps i).subst σ :=
   Ctx.substN_substN (m := ι.nparams) ps σ _
 
-@[simp] theorem Inductive.indexTele_entry_subst (s : Fin ι.nsorts)
+@[simp] theorem Inductive.indexTele_proj_subst (s : Fin ι.nsorts)
     (ps : Fin ι.nparams → Expr ζ ℓ m) (σ : Subst ζ ℓ m n)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n) (i : Fin (ι.nindices s)) :
-    ((I.indexTele ls s ps).entry (by omega) (by omega)).subst
+    ((I.indexTele ls s ps).proj i).subst
         (Fin.append σ fun previous =>
           is (previous.castLE i.isLt.le)) =
       I.indexType ls s (fun p => (ps p).subst σ) is i := by
-  unfold Inductive.indexTele Inductive.indexType
-  rw [Ctx.entry_substN _ _ _ i.val (by omega) (by omega) (by omega) (by omega),
-    Expr.subst_subst, Subst.liftN_comp_append]
-  congr 1
-  rw [← Ctx.entry_instL]
-  exact congrArg (·{ls})
-    (Eq.symm (Ctx.proj_eq_entry i (I.indices s)))
+  simp [Inductive.indexTele, Inductive.indexType]
 
 @[simp] theorem Inductive.indexTele_get (s : Fin ι.nsorts)
     (ps : Fin ι.nparams → Expr ζ ℓ n) (Γ : Ctx ζ ℓ 0 n) (i : Fin (ι.nindices s)) :
@@ -80,7 +74,7 @@ variable {ζ : Sigs} {ℓ n m k : Nat}
   have h := Ctx.get_subst_append_right Γ (I.indexTele ls s ps)
     (fun v => Subst.id (v.castAdd (ι.nindices s))) (fun j => Subst.id (j.natAdd n)) i
   rw [Fin.append_castAdd_natAdd, Expr.subst_id,
-    I.indexTele_entry_subst ls s ps _ (fun j => Subst.id (j.natAdd n)) i] at h
+    I.indexTele_proj_subst ls s ps _ (fun j => Subst.id (j.natAdd n)) i] at h
   simpa [Expr.wkN_eq_subst, Ren.wkN, Subst.id] using h
 
 @[simp] theorem Inductive.params_get (param : Fin ι.nparams) :
@@ -117,7 +111,7 @@ theorem Ctor.forall_ordinarySubst {I : Inductive ζ ι} {ctor : Ctor ζ ι s c}
   cases v using Fin.addCases with
   | left p => simpa using hps p
   | right f =>
-    rw [Ctx.get_subst_append_right, ← Ctx.entry_instL]
+    rw [Ctx.get_subst_append_right, Ctx.proj_instL]
     simpa [fieldType] using hfds f
 
 theorem Inductive.indexType_eq_get_subst (s : Fin ι.nsorts)
@@ -127,8 +121,7 @@ theorem Inductive.indexType_eq_get_subst (s : Fin ι.nsorts)
           (I.params ++ I.indices s)){ls}.subst
         (Fin.append ps is) =
       I.indexType ls s ps is f := by
-  rw [Ctx.get_instL, Ctx.instL_append, Ctx.get_subst_append_right, ← Ctx.entry_instL,
-    indexType, Ctx.proj_eq_entry]
+  rw [Ctx.get_instL, Ctx.instL_append, Ctx.get_subst_append_right, Ctx.proj_instL, indexType]
 
 theorem Inductive.forall_argSubst {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n}
     {is₁ is₂ : Fin (ι.nindices s) → Expr ζ ℓ n}

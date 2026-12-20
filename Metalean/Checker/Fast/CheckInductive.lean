@@ -173,15 +173,13 @@ partial def checkRecField (ι : IndSig) (fI : FBlock ι) (G : FCtx) :
           simpa using (Inductive.paramSubstEq hpt).left
         have ht := CheckSpec.fixArgs hS (I.inputType Level.param ps k' xs') hxd
           (fun j => by
-            have h := (hI.inputs k').entry (Nat.le_add_right _ _)
-              (Nat.add_lt_add_left j.isLt _)
-            simp only [Nat.add_sub_cancel_left] at h
-            rw [Inductive.inputType, Ctx.proj_eq_entry, Expr.instL_param]
+            have h := (hI.inputs k').proj j
+            rw [Inductive.inputType, Expr.instL_param]
             exact h.instFVars (hpd.append (hxd.extract j.val j.isLt.le)))
           (fun j hys => by
-            have h := (hH.inputs k').entry_isType j hσ
-              (by simpa [Inductive.inputType, Ctx.proj_eq_entry] using hys)
-            simpa [Inductive.inputType, Ctx.proj_eq_entry] using h)
+            have h := (hH.inputs k').proj_isType j hσ
+              (by simpa [Inductive.inputType] using hys)
+            simpa [Inductive.inputType] using h)
           hxs
         exact .input ht⟩
   | .nested pos s ls ps as is => do

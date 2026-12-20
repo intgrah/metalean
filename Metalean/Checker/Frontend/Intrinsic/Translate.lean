@@ -245,8 +245,7 @@ def preCtorOf (D : Declaration nsorts) (params : Ctx ζ D.levelParams.length 0 D
   let scope := fieldScope D.order shape.decl.order D.sig.nparams
   let fields ← buildBinders E table defs D.levelParams project params shape.ords
     (fun k j => scope j (D.sig.nparams + k)) shape.ords.size le_rfl
-  let ordinary := fun f : Fin shape.ords.size =>
-    fields.entry (p := D.sig.nparams + f.val) (by omega) (by omega)
+  let ordinary := fun f => fields.proj f
   let Γ := params ++ fields
   let recursive ← Fin.mapM fun j : Fin (D.sig.ctors s c).nrecFields =>
     let b := shape.recs[j.val]'j.isLt

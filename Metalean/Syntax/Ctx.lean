@@ -161,6 +161,18 @@ def proj : {k : Nat} → (f : Fin k) → Ctx ζ ℓ a (a + k) → Expr ζ ℓ (a
   | last k => cases Γ; simp
   | cast f ih => cases Γ; simp [ih]
 
+@[simp] theorem proj_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ a (a + k)) (f : Fin k) :
+    Γ{ls}.proj f = (Γ.proj f){ls} := by
+  induction f using Fin.lastInduction with
+  | last k => cases Γ; simp
+  | cast f ih => cases Γ; simp [ih]
+
+@[simp] theorem proj_substN (σ : Subst ζ ℓ m n) (Γ : Ctx ζ ℓ m (m + k)) (f : Fin k) :
+    (Γ.substN σ k).proj f = (Γ.proj f).subst (σ.liftN f.val) := by
+  induction f using Fin.lastInduction with
+  | last k => cases Γ; simp [substN]
+  | cast f ih => cases Γ; simp [substN, ih]
+
 abbrev pi : Expr ζ ℓ n → Ctx ζ ℓ a n → Expr ζ ℓ a := Tele.foldr Expr.forallE
 abbrev lam : Expr ζ ℓ n → Ctx ζ ℓ a n → Expr ζ ℓ a := Tele.foldr Expr.lam
 
@@ -191,25 +203,14 @@ def entry {m : Nat} : Ctx ζ ℓ b m → b ≤ p → p < m → Expr ζ ℓ p
     (Δ.snoc t).entry hb hp = Δ.entry hb hlt := by
   simp! [show p ≠ b by omega]
 
-theorem ext {a k : Nat} (Δ₁ Δ₂ : Ctx ζ ℓ a (a + k))
-    (h : ∀ (p : Nat) (hp : a ≤ p) (hp' : p < a + k), Δ₁.entry hp hp' = Δ₂.entry hp hp') :
+theorem ext (Δ₁ Δ₂ : Ctx ζ ℓ a (a + k)) (h : ∀ i, Δ₁.proj i = Δ₂.proj i) :
     Δ₁ = Δ₂ := by
-  induction k with
-  | zero =>
-    cases Δ₁ with
-    | nil =>
-      cases Δ₂ with
-      | nil => rfl
-      | snoc Γ _ => exact absurd Γ.le (Nat.not_succ_le_self _)
-    | snoc Γ _ => exact absurd Γ.le (Nat.not_succ_le_self _)
-  | succ k ih =>
-    have .snoc Γ₁ t₁ := Δ₁
-    have .snoc Γ₂ t₂ := Δ₂
-    have htop := h (a + k) (Nat.le_add_right a k) (by omega)
-    rw [entry_snoc_self, entry_snoc_self] at htop
-    refine congrArg₂ Tele.snoc (ih Γ₁ Γ₂ fun p hp hp' => ?_) htop
-    have hp₂ := h p hp (by omega)
-    rwa [entry_snoc_of_lt _ _ _ _ hp', entry_snoc_of_lt _ _ _ _ hp'] at hp₂
+  induction Δ₁ using Tele.addInduction with
+  | nil => exact eq_of_heq (Δ₂.heq_nil le_rfl).symm
+  | snoc k Δ₁ t₁ ih =>
+    have .snoc Δ₂ t₂ := Δ₂
+    exact congrArg₂ Tele.snoc (ih Δ₂ fun i => by simpa using h i.castSucc)
+      (by simpa using h (Fin.last k))
 
 @[simp] theorem get_last (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) :
     (Γ.snoc t).get (Fin.last n) = t.wk := by
@@ -339,11 +340,11 @@ theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var
   | zero => rfl
   | succ k ih => exact congrArg (Tele.snoc · _) (ih fun i => ts i.castSucc)
 
-@[simp] theorem entry_ofEntries (ts : (i : Fin k) → Expr ζ ℓ (n + i.val)) (f : Fin k) :
-    (ofEntries ts).entry (p := n + f.val) (by omega) (by omega) = ts f := by
+@[simp] theorem proj_ofEntries (ts : (i : Fin k) → Expr ζ ℓ (n + i.val)) (f : Fin k) :
+    (ofEntries ts).proj f = ts f := by
   induction f using Fin.lastInduction with
-  | last k => simp!
-  | cast f ih => simpa! [f.isLt.ne] using ih fun i => ts i.castSucc
+  | last k => simp [ofEntries]
+  | cast f ih => simp [ofEntries, ih]
 
 def ofTypes (types : Fin k → Expr ζ ℓ n) : Ctx ζ ℓ n (n + k) :=
   ofEntries fun i => (types i).wkN i.val
@@ -358,10 +359,9 @@ def ofTypes (types : Fin k → Expr ζ ℓ n) : Ctx ζ ℓ n (n + k) :=
     (ofTypes types){ls} = ofTypes types{ls} := by
   simp [ofTypes]
 
-@[simp] theorem entry_ofTypes (types : Fin k → Expr ζ ℓ n) (f : Fin k) :
-    (ofTypes types).entry (p := n + f.val) (by omega) (by omega) =
-      (types f).wkN f.val :=
-  entry_ofEntries _ f
+@[simp] theorem proj_ofTypes (types : Fin k → Expr ζ ℓ n) (f : Fin k) :
+    (ofTypes types).proj f = (types f).wkN f.val :=
+  proj_ofEntries _ f
 
 @[simp] theorem get_append_ofTypes {k : Nat} (Γ : Ctx ζ ℓ 0 n)
     (types : Fin k → Expr ζ ℓ n) (f : Fin k) :

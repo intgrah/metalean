@@ -127,7 +127,7 @@ theorem Block.ordinary_arguments (hE : EnvWF E) (j : Block E Δ (E.get b.head).b
   have hI := (hE.entryWF b.head).block
   have hp := ((E.get b.head).block.forall_paramSubst b.levels (Defeq E Δ)).mp v.eq
   have hstep (i : Fin (ι.ctors s c).nfields) :
-      let A := Ξ.entry (by omega) (by omega)
+      let A := Ξ.proj i
       let τ := Fin.append σ (fun j : Fin i.val => ts (j.castLE i.isLt.le))
       let y := Fin.append ρ (fun j : Fin i.val => xs (j.castLE i.isLt.le))
       E[Δ] ⊢ fs i ≡ ts i : A.subst τ ∧
@@ -137,9 +137,9 @@ theorem Block.ordinary_arguments (hE : EnvWF E) (j : Block E Δ (E.get b.head).b
     have he := (ho b.levels i).2.agrees vi
     have ht := TypeEq.ofDefEq ((hI.ctors s c).ordinaryFieldExpr_congr hI.params i hp
       (fun f _ => eq_name (hf f)))
-    have hA : Ξ.entry (by omega) (by omega) =
+    have hA : Ξ.proj i =
         (C.ordinary i).type{b.levels}.subst (b.params.liftN i.val) :=
-      C.ordinaryFieldTeleAux_entry b.levels b.params _ le_rfl i
+      C.ordinaryFieldTeleAux_proj b.levels b.params _ le_rfl i
     dsimp only
     rw [hA, Expr.subst_subst, Subst.liftN_comp_append, eval_liftN, ← he]
     exact ⟨ht.conv (eq_name (hf i)), (name_eq ht (hf i)).symm,

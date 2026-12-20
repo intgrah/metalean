@@ -78,7 +78,7 @@ theorem CtorWF.boundOrdinary (hctor : CtorWF E I ctor) (f : Fin (ι.ctors s c).n
         (Expr.boundVars n (ι.ctors s c).nfields 0) f := by
   intro hp
   have hv := hctor.boundOrdinarySubstWF hp (Fin.natAdd ι.nparams f)
-  rw [Ctx.instL_append, Subst.liftN_eq_append, Ctx.get_subst_append_right, ← Ctx.entry_instL] at hv
+  rw [Ctx.instL_append, Subst.liftN_eq_append, Ctx.get_subst_append_right, Ctx.proj_instL] at hv
   simpa [Ctor.ordinaryFieldExpr, Ctor.fieldType] using hv
 
 theorem CtorWF.targetIndex (h : CtorWF E I ctor) (i : Fin (ι.nindices s)) :

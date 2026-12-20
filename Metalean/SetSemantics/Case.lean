@@ -25,8 +25,7 @@ theorem Ctx.proj_mem_substN {m k : Nat} {Δ : Ctx ζ 0 m (m + k)} {Γ : Ctx ζ 0
     {ps : Subst ζ 0 m n} {xs : Slots k} (hp : ε[![]] ⊨ (ε[γ]⟦ps ·⟧) : Γ)
     (hx : (Ctx.domains ε ![] Γ Δ (ε[γ]⟦ps ·⟧)).Fits xs) (i : Fin k) :
     xs i ∈ ε[Fin.append γ (fun j => xs (j.castLE i.isLt.le))]⟦(Δ.substN ps k).proj i⟧ := by
-  rw [Ctx.proj_eq_entry, Ctx.entry_substN ps k Δ i.val (by omega) (by omega) (by omega) (by omega),
-    Expr.denote_substLiftN_append, ← Ctx.proj_eq_entry i Δ]
+  rw [Ctx.proj_substN, Expr.denote_substLiftN_append]
   simpa [Ctx.domains, hp] using hx i
 
 theorem Eliminator.motive_mem
