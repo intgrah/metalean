@@ -63,22 +63,6 @@ partial def specializations (table : Table) (defs : Export.Definitions)
     i := i + 1
   pure blocks
 
-def blockBindings (table : Table) (defs : Export.Definitions)
-    (pos : Nat) (B : Block) : Option (List (Lean.Name × Binding)) := do
-  let blocks ← specializations table defs pos B
-  let first ← B.sorts[0]?
-  let mut bindings := #[]
-  for (sort, s) in B.sorts.toList.zipIdx do
-    bindings := bindings.push (sort.name, Binding.ind pos s B)
-    bindings := bindings.push (sort.name.str "rec", .recr blocks 0 s)
-    for (ctor, c) in sort.ctors.toList.zipIdx do
-      bindings := bindings.push (ctor.name, .ctor pos s c B)
-  for (S, i) in blocks.toList.zipIdx.drop 1 do
-    for s in [:S.block.sorts.size] do
-      let idx := S.motiveStart + s + 1 - B.sorts.size
-      bindings := bindings.push (first.name.str s!"rec_{idx}", .recr blocks i s)
-  pure bindings.toList
-
 structure Occurrence where
   index : Nat
   sort : Nat
@@ -132,16 +116,54 @@ structure Elimination where
   minors : Array Minor
   major : List EExpr
 
+def Elimination.common (r : Elimination) : List EExpr :=
+  r.params ++ r.motives ++ r.minors.toList.map (·.type)
+
 def Elimination.binders (r : Elimination) : List EExpr :=
-  r.params ++ r.motives ++ r.minors.toList.map (·.type) ++ r.major
+  r.common ++ r.major
 
 def Specialization.major (S : Specialization) (sort : SortDecl) : List EExpr :=
   let indices := S.specialize sort.indices
   let params := S.params.map fun a => a.rename (· + indices.length)
   indices ++ [applyArgs (.const sort.name S.levels) (params ++ boundVars indices.length 0)]
 
-def mkForalls (ts : List EExpr) (t : EExpr) : EExpr :=
-  ts.foldr .forallE t
+def consumeTypeAnnotations : EExpr → EExpr
+  | e@(.app (.const c _) a) =>
+    if c == ``outParam || c == ``semiOutParam then consumeTypeAnnotations a else e
+  | e@(.app (.app (.const c _) a) _) =>
+    if c == ``optParam || c == ``autoParam then consumeTypeAnnotations a else e
+  | e => e
+
+def bindTelescope (binder : EExpr → EExpr → EExpr) (ts : List EExpr) (t : EExpr) : EExpr :=
+  ts.foldr (fun a => binder (consumeTypeAnnotations a)) t
+
+def shiftTelescope (extra : Nat) (ts : List EExpr) : List EExpr :=
+  ts.zipIdx.map fun (t, j) => t.rename fun v => if v < j then v else v + extra
+
+structure Hypothesis where
+  field : Nat
+  motive : Nat
+  domains : List EExpr
+  indices : List EExpr
+
+def hypotheses (defs : Export.Definitions) (blocks : Array Specialization)
+    (fields : List EExpr) : Option (Array Hypothesis) := do
+  let mut hs := #[]
+  for (t, j) in fields.zipIdx do
+    let (ds, cod) := peelFieldForalls defs t
+    if let some occ := occurrence? blocks (j + ds.length) cod then
+      let T ← blocks[occ.index]?
+      hs := hs.push ⟨j, T.motiveStart + occ.sort, ds, occ.indices⟩
+  return hs
+
+def Hypothesis.bind (h : Hypothesis) (binder : EExpr → EExpr → EExpr)
+    (extra offset : Nat) (f : EExpr) : EExpr :=
+  let move := fun k v => if v < k then v else
+    if v < k + h.field then v + (offset - h.field) else v + (offset - h.field) + extra
+  let ds := h.domains.zipIdx.map fun (a, k) => a.rename (move k)
+  let is := h.indices.map fun a => a.rename (move ds.length)
+  let x := applyBound (.bvar (offset - 1 - h.field)) ds.length
+  bindTelescope binder ds (applyArgs (f.rename (· + ds.length)) (is ++ [x]))
 
 def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
     (S : Specialization) (s : Fin S.block.sig.nsorts) (c : Fin (S.block.sig.nctors s))
@@ -150,30 +172,18 @@ def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
   let fields := S.specialize ctor.fields
   let nf := fields.length
   let χ := S.block.sig.ctors s c
-  let mut ihs := #[]
-  let mut ihPos := #[]
-  for (t, j) in fields.zipIdx do
-    let (doms, cod) := peelFieldForalls defs t
-    if let some occ := occurrence? blocks (j + doms.length) cod then
-      let T ← blocks[occ.index]?
-      let offset := nf + ihs.size
-      let ms := EExpr.bvar (nm + offset + doms.length - 1 - (T.motiveStart + occ.sort))
-      let x := applyBound (.bvar (offset - 1 - j)) doms.length
-      let move := fun k v => if v < k then v else
-        if v < k + j then v + (offset - j) else v + (offset - j) + nm
-      let is := occ.indices.map fun a => a.rename (move doms.length)
-      let ds := doms.zipIdx.map fun (a, k) => a.rename (move k)
-      ihPos := ihPos.push j
-      ihs := ihs.push (mkForalls ds (applyArgs ms (is ++ [x])))
-  let fds := fields.zipIdx.map fun (t, j) => t.rename fun v => if v < j then v else v + nm
-  let binds := fds ++ ihs.toList
+  let hs ← hypotheses defs blocks fields
+  let ihPos := hs.map (·.field)
+  let ihs := hs.mapIdx fun i h =>
+    h.bind .forallE nm (nf + i) (.bvar (nm + nf + i - 1 - h.motive))
+  let binds := shiftTelescope nm fields ++ ihs.toList
   let count := binds.length
   let motive := EExpr.bvar (nm + count - 1 - (S.motiveStart + s.val))
   let params := S.params.map fun a => a.rename (· + count + nm)
   let value := applyArgs (.const ctor.name S.levels) (params ++ boundVars nf ihs.size)
   let indices := ctor.indices.map fun i =>
     (S.inst nf i).rename fun v => if v < nf then v + ihs.size else v + ihs.size + nm
-  let type := (mkForalls binds (applyArgs motive (indices ++ [value]))).rename (· + nc)
+  let type := (bindTelescope .forallE binds (applyArgs motive (indices ++ [value]))).rename (· + nc)
   let mut sources := #[]
   let mut qs := #[]
   for i in [:χ.nfields] do
@@ -211,7 +221,7 @@ def elimination (defs : Export.Definitions) (blocks : Array Specialization)
   for T in blocks do
     for decl in T.block.sorts do
       let ds := (T.major decl).map (·.instLevels inst)
-      motives := motives.push ((mkForalls ds (.sort u)).rename (· + motives.size))
+      motives := motives.push ((bindTelescope .forallE ds (.sort u)).rename (· + motives.size))
   let nm := motives.size
   let mut minors := #[]
   for T in blocks do
@@ -219,13 +229,95 @@ def elimination (defs : Export.Definitions) (blocks : Array Specialization)
       for c in List.finRange (T.block.sig.nctors t) do
         let m ← mkMinor defs blocks T t c nm minors.size
         minors := minors.push { m with type := m.type.instLevels inst, adapter := m.adapter.instLevels inst }
-  let major := (S.major sort).zipIdx.map fun (t, j) =>
-    (t.instLevels inst).rename fun v => if v < j then v else v + nm + minors.size
+  let major := shiftTelescope (nm + minors.size) ((S.major sort).map (·.instLevels inst))
   pure ⟨root.block.params.map (·.instLevels inst), motives.toList, minors, major⟩
 
 def Specialization.minor (S : Specialization) (s : Fin S.block.sig.nsorts)
     (c : Fin (S.block.sig.nctors s)) : Nat :=
   S.minorStart + (Fin.encodeSigma S.block.sig.nctors ⟨s, c⟩).val
+
+structure Recursors where
+  names : Array Lean.Name
+  levelParams : List Lean.Name
+  common : List EExpr
+  numMinors : Nat
+
+def Recursors.rule (r : Recursors) (defs : Export.Definitions) (blocks : Array Specialization)
+    (S : Specialization) (s : Fin S.block.sig.nsorts) (c : Fin (S.block.sig.nctors s)) :
+    Option ERecursorRule := do
+  let ctor ← S.block.sorts[s.val]?.bind (·.ctors[c.val]?)
+  let fields := S.specialize ctor.fields
+  let nf := fields.length
+  let extra := r.names.size + r.numMinors
+  let hs ← hypotheses defs blocks fields
+  let ihs ← hs.toList.mapM fun h => do
+    let name ← r.names[h.motive]?
+    let f := applyArgs (.const name (r.levelParams.map .param)) (boundVars r.common.length nf)
+    return h.bind .lam extra nf f
+  let minor := EExpr.bvar (r.numMinors + nf - 1 - S.minor s c)
+  let body := applyArgs minor (boundVars nf 0 ++ ihs)
+  let rhs := bindTelescope .lam (r.common ++ shiftTelescope extra fields) body
+  return ⟨ctor.name, nf, rhs⟩
+
+def Recursors.derive (r : Recursors) (defs : Export.Definitions) (blocks : Array Specialization)
+    (B : Block) (S : Specialization) (s : Fin S.block.sig.nsorts) : Option ERecursor := do
+  let sort ← S.block.sorts[s.val]?
+  let i := S.motiveStart + s.val
+  let extra := r.names.size + r.numMinors
+  let major := shiftTelescope extra (S.major sort)
+  let motive := EExpr.bvar (extra + major.length - 1 - i)
+  let type := bindTelescope .forallE (r.common ++ major) (applyArgs motive (boundVars major.length 0))
+  let rules ← if B.sig.hasLargeElim then
+    (List.finRange (S.block.sig.nctors s)).mapM (r.rule defs blocks S s)
+  else pure []
+  return {
+    name := ← r.names[i]?
+    levelParams := r.levelParams
+    type
+    isUnsafe := false
+    k := B.sig.isK
+    numIndices := sort.indices.length
+    numMinors := r.numMinors
+    numMotives := r.names.size
+    numParams := B.params.length
+    rules
+    all := B.sorts.toList.map (·.name) }
+
+def blockBindings (table : Table) (defs : Export.Definitions) (pos : Nat) (B : Block)
+    (recs : List ERecursor) : Option (List (Lean.Name × Binding)) := do
+  let blocks ← specializations table defs pos B
+  let first ← B.sorts[0]?
+  let mut names := #[]
+  let mut bindings := #[]
+  for (S, i) in blocks.toList.zipIdx do
+    for (sort, s) in S.block.sorts.toList.zipIdx do
+      if i == 0 then
+        bindings := bindings.push (sort.name, Binding.ind pos s B)
+        names := names.push (sort.name.str "rec")
+        for (ctor, c) in sort.ctors.toList.zipIdx do
+          bindings := bindings.push (ctor.name, .ctor pos s c B)
+      else
+        let idx := S.motiveStart + s + 1 - B.sorts.size
+        names := names.push (first.name.str s!"rec_{idx}")
+  guard (names.size == recs.length)
+  let mut supplied := Std.HashMap.ofList (recs.map fun r => (r.name, r))
+  let (u, lps) ← if B.sig.hasLargeElim then do
+    let name ← (List.range (B.levelParams.length + 1)).findSome? fun i =>
+      let n := if i == 0 then `u else Lean.Name.str .anonymous s!"u_{i}"
+      if B.levelParams.contains n then none else some n
+    pure (ELevel.param name, name :: B.levelParams)
+  else pure (.zero, B.levelParams)
+  let e ← elimination defs blocks 0 0 u (B.levelParams.map .param)
+  let r : Recursors := ⟨names, lps, e.common, e.minors.size⟩
+  for (S, i) in blocks.toList.zipIdx do
+    for s in List.finRange S.block.sig.nsorts do
+      let expected ← r.derive defs blocks B S s
+      let actual ← supplied.get? expected.name
+      guard (actual == expected)
+      supplied := supplied.erase expected.name
+      bindings := bindings.push (expected.name, .recr blocks i s.val)
+  guard supplied.isEmpty
+  return bindings.toList
 
 inductive Path where
   | here

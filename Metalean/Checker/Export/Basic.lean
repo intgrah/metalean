@@ -89,9 +89,27 @@ structure ECtor where
   type : EExpr
 deriving DecidableEq, Repr
 
+structure ERecursorRule where
+  ctor : Lean.Name
+  nfields : Nat
+  rhs : EExpr
+deriving DecidableEq, Repr
+
+structure ERecursor extends EConst where
+  isUnsafe : Bool
+  k : Bool
+  numIndices : Nat
+  numMinors : Nat
+  numMotives : Nat
+  numParams : Nat
+  rules : List ERecursorRule
+  all : List Lean.Name
+deriving DecidableEq, Repr
+
 structure EInductive where
   types : List EInductiveType
   ctors : List ECtor
+  recs : List ERecursor
 deriving DecidableEq, Repr
 
 inductive EEntry where

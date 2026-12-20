@@ -493,6 +493,6 @@ def analyzeBlock (eI : EInductive) (defs : Export.Definitions := ∅) :
   pure {
     ι := D.sig
     pre := finish
-    bindings := ← Frontend.blockBindings table defs F.size D.block }
+    bindings := ← Frontend.blockBindings table defs F.size D.block eI.recs }
 
 end Metalean.Checker.Fast

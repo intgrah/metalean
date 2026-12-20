@@ -276,6 +276,6 @@ def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (I : E
   pure {
     ι := D.sig
     pre := { params, inputs, inputLevels, indices, level, ctors }
-    bindings := ← blockBindings table.names defs E.size D.block }
+    bindings := ← blockBindings table.names defs E.size D.block I.recs }
 
 end Metalean.Checker.Frontend.Intrinsic

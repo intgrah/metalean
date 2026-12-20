@@ -100,9 +100,12 @@ instance {m : Type → Type} [Monad m] [MonadLiftT IO m] : ForIn m Records Recor
       f (← f s v) b
     | .proj _ _ e | .mdata e => f s e
     | .bvar _ | .sort _ | .const .. | .natVal _ | .strVal _ | .byteArrayVal _ => pure s
-  | .decl (.ind types ctors _) => do
+  | .decl (.ind types ctors recs) => do
     let s ← types.foldlM (fun s t => f s t.cv.type) s
-    ctors.foldlM (fun s c => f s c.cv.type) s
+    let s ← ctors.foldlM (fun s c => f s c.cv.type) s
+    recs.foldlM (fun s r => do
+      let s ← f s r.cv.type
+      r.rules.foldlM (fun s rule => f s rule.rhs) s) s
   | .decl (.ax c _) => f s c.type
   | .decl (.defn c v ..) | .decl (.thm c v _) | .decl (.opaq c v ..) => do
     f (← f s c.type) v
@@ -213,13 +216,28 @@ def parseInductiveType (t : Tables) (r : IndTypeRec) : Except String EInductiveT
 def parseCtor (t : Tables) (r : IndCtorRec) : Except String ECtor := do
   return ⟨← t.name r.cv.name, ← t.expr r.cv.type⟩
 
+def parseRecursor (t : Tables) (r : IndRecRec) : Except String ERecursor := do
+  return {
+    toEConst := ← t.parseConst r.cv
+    isUnsafe := r.isUnsafe
+    k := r.k
+    numIndices := r.numIndices
+    numMinors := r.numMinors
+    numMotives := r.numMotives
+    numParams := r.numParams
+    rules := ← r.rules.mapM fun rule => do
+      return ⟨← t.name rule.ctor, rule.nfields, ← t.expr rule.rhs⟩
+    all := ← r.all.mapM t.name }
+
 def parseEntry (t : Tables) : DeclRec → Except String EEntry
   | .ax c u => return .axiom (← t.parseConst c) u
   | .defn c v h s _ => return .def (← t.parseConst c) (← t.expr v) (← parseSafety s) (parseHints h)
   | .thm c v _ => return .theorem (← t.parseConst c) (← t.expr v)
   | .opaq c v u _ => return .opaque (← t.parseConst c) (← t.expr v) u
   | .quot c _ => return .quot (← t.name c.name)
-  | .ind types ctors _ => return .inductive ⟨← types.mapM t.parseInductiveType, ← ctors.mapM t.parseCtor⟩
+  | .ind types ctors recs =>
+    return .inductive ⟨← types.mapM t.parseInductiveType, ← ctors.mapM t.parseCtor,
+      ← recs.mapM t.parseRecursor⟩
 
 def resolve (t : Tables) : LineRec → Except String (Tables × Option EEntry)
   | .header => return (t, none)
