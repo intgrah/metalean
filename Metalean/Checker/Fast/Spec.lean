@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Acceleration.LiteralTyping
+public import Metalean.Checker.Acceleration.Literal.Typing
 public import Metalean.Checker.Fast.Coherence
 public import Metalean.Checker.Fast.Quot
 public import Metalean.Checker.Fast.Whnf

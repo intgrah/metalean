@@ -5,22 +5,11 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Fast.Acceleration.Operations
+public import Metalean.Checker.Fast.Spec
 
 @[expose] public section
 
 namespace Metalean.Checker.Fast
-
-/-- 128 MiB -/
-def natMaxSize : Nat := 128 * 1024 * 1024
-
-def natScalarBound : Nat := 2 ^ 63
-
-def natSizeInBytes (num : Nat) : Nat :=
-  if num < natScalarBound then 8 else (num.log2 + 64) / 64 * 8
-
-def bounded (num : Nat) : Option Unit :=
-  if natSizeInBytes num > natMaxSize then failure else pure ()
 
 def Hints.compare : Export.Hints → Export.Hints → Ordering
   | .regular h₁, .regular h₂ => if h₁ = h₂ then .eq else if h₁ > h₂ then .lt else .gt
@@ -30,70 +19,7 @@ def Hints.compare : Export.Hints → Export.Hints → Ordering
   | .abbrev, _ => .lt
   | _, .abbrev => .gt
 
-variable (F : FEnv) (ℓ : Nat) (hints : PArray Export.Hints)
-
-def isBoolTrue : FExpr → Bool
-  | .ctor b 0 1 #[] #[] #[] #[] #[] =>
-    match F[b]? with
-    | some (.inductive ι _) => decide (ι = Bool.sig)
-    | _ => false
-  | _ => false
-
-def powBounded (base exponent : Nat) : Option Unit :=
-  if exponent ≥ 2 ^ 32 then failure
-  else if base > 1 && exponent ≠ 0 && natSizeInBytes base > natMaxSize / exponent then
-    failure
-  else pure ()
-
-def shiftLeftBounded (base shift : Nat) : Option Unit :=
-  if base ≠ 0 && shift > 8 * natMaxSize then failure
-  else bounded (base <<< shift)
-
-variable (G : FCtx) (normalize : (e : FExpr) → CheckM F ℓ { r : FExpr // RedSpec F ℓ G e r })
-
-def reduceArgs (f : FExpr) (inputs : List LiteralInput) :
-    (args : List FExpr) →
-    CheckM F ℓ (Option { xs : List FExpr // RedSpec F ℓ G (.appList f args) (.appList f xs) })
-  | [] => pure (some ⟨[], RedSpec.refl _⟩)
-  | a :: args => do
-    let accept :: rest := inputs | return none
-    let ⟨b, hb⟩ ← normalize a
-    let some ⟨x, hx⟩ := accept F ℓ G b | return none
-    let some ⟨xs, hxs⟩ ← reduceArgs (.app f x) rest args | return none
-    return some ⟨x :: xs, ((RedSpec.arg (hb.trans hx)).appList args).trans hxs⟩
-
-def Accel.reduce (accel : Accel F) (fe : FExpr) :
-    CheckM F ℓ (Option { r : FExpr // RedSpec F ℓ G fe r }) := do
-  match hhead : fe.appHead with
-  | .const pos #[] =>
-    let some ⟨op, hop⟩ := accel.entries[pos]?.attach | return none
-    let args := (FExpr.spineAux [] fe).2
-    unless op.inputs.length == args.length do return none
-    let some ⟨xs, hxs⟩ ← reduceArgs F ℓ G normalize (.const pos #[]) op.inputs args | return none
-    match hr : op.run xs with
-    | none => failure
-    | some none => return none
-    | some (some r) =>
-      have hfe : FExpr.appList (.const pos #[]) args = fe := by
-        rw [← hhead]
-        exact fe.appList_appHead []
-      return some ⟨r, hfe ▸ hxs.trans ((accel.sound pos op hop).reduce hr)⟩
-  | _ => return none
-
-def isNat (pos : Nat) : Bool :=
-  match F[pos]? with
-  | some (.inductive ι _) => decide (ι = Nat.sig)
-  | _ => false
-
-def succForm (G : FCtx) : (fe₁ : FExpr) → Option {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂}
-  | .natLit nat (num + 1) =>
-    let ⟨fe₂, h⟩ := litToCtor F G.size (.natLit nat (num + 1))
-    some ⟨fe₂, RedSpec.ofRed h⟩
-  | .ctor pos 0 1 ls ps as fds recFds =>
-    if isNat F pos ∧ recFds.size = 1 then
-      some ⟨.ctor pos 0 1 ls ps as fds recFds, RedSpec.refl _⟩
-    else none
-  | _ => none
+variable (F : FEnv) (hints : PArray Export.Hints)
 
 def isDelta : FExpr → Option (Nat × Export.Hints)
   | .const pos ls =>

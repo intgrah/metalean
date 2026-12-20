@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Acceleration.Literal
+public import Metalean.Checker.Acceleration.Literal.Basic
 public import Metalean.Checker.Fast.Level
 public import Metalean.Data.Array
 public import Metalean.Syntax.Structure.Naturality

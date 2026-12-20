@@ -9,6 +9,8 @@ import Cli
 import Metalean.Checker.Fast.Loader
 import Metalean.Checker.Frontend.Safe.Loader
 import Metalean.Checker.Frontend.Slow.Loader
+import Metalean.Checker.NbE.Conversion
+import Metalean.Checker.Safe.Infer
 
 /-!
 # Main
@@ -26,14 +28,18 @@ def options (p : Parsed) : Checker.Driver.Options where
 def runFast (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) (discard ∘ Checker.Fast.check)
 
-def runSafe (p : Parsed) : IO UInt32 :=
+def runVerified (method : Checker.Frontend.Safe.Method) (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) fun ds => do
     let mut st := Checker.Frontend.Safe.State.initial
     for d in ds do
       let start ← IO.monoNanosNow
       if d.isUnsafe then d.failed true true true
-      st ← (Checker.Frontend.Safe.step st d.decl).elim (d.failed true true true) pure
+      st ← (Checker.Frontend.Safe.step method st d.decl).elim (d.failed true true true) pure
       ds.log d start
+
+def runSafe := runVerified @Checker.Safe.syntaxEngine
+
+def runNbE := runVerified @Checker.NbE.engine
 
 def runSlow (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) fun ds => do
@@ -70,6 +76,18 @@ def safeCmd : Cmd := `[Cli|
     input : String; "The NDJSON export to check."
 ]
 
+def nbeCmd : Cmd := `[Cli|
+  nbe VIA runNbE;
+  "Check a lean4export NDJSON file using normalisation by evaluation."
+
+  FLAGS:
+    v, verbose; "Print scanning progress, then each declaration's number out of total, name and time
+      taken to check it."
+
+  ARGS:
+    input : String; "The NDJSON export to check."
+]
+
 def slowCmd : Cmd := `[Cli|
   slow VIA runSlow;
   "Check a lean4export NDJSON file with the slow checker."
@@ -88,6 +106,7 @@ def mainCmd : Cmd := `[Cli|
 
   SUBCOMMANDS:
     fastCmd;
+    nbeCmd;
     safeCmd;
     slowCmd
 ]

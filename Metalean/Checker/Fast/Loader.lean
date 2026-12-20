@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Driver
-public import Metalean.Checker.Fast.Acceleration.Verify
+public import Metalean.Checker.Acceleration.Literal.Fast.Verify
 public import Metalean.Checker.Fast.Check
 
 @[expose] public section

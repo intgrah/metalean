@@ -5,9 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Checker.Acceleration.Literal.Fast.Reduce
+public import Metalean.Checker.Acceleration.Literal.Fast.Typing
 public import Metalean.Checker.Fast.CheckEliminator
 public import Metalean.Checker.Fast.Reduce
-public import Metalean.Checker.Fast.StrLit
 public import Metalean.Typing.Structure
 
 import Metalean.Meta.IfRfl
@@ -183,37 +184,13 @@ partial def whnf (G : FCtx) (fe₁ : FExpr) :
 partial def whnfLoop (G : FCtx) (fe₁ : FExpr) :
     CheckM F ℓ {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂} := do
   let ⟨fe₂, h₁⟩ ← whnfCore G false fe₁
-  if let some ⟨fe₃, h₂⟩ ← reduceLiteral G fe₂ then
+  if let some ⟨fe₃, h₂⟩ ← reduceLiteral F ℓ G accel (whnf G) fe₂ then
     return ⟨fe₃, RedSpec.trans h₁ h₂⟩
   match ← unfoldHeadM G fe₂ with
   | some ⟨fe₃, h₂⟩ =>
     let ⟨fe₄, h₃⟩ ← whnfLoop G fe₃
     pure ⟨fe₄, RedSpec.trans h₁ (RedSpec.trans (RedSpec.ofRed h₂) h₃)⟩
   | none => pure ⟨fe₂, h₁⟩
-
-partial def reduceLiteral (G : FCtx) :
-    (fe₁ : FExpr) → CheckM F ℓ (Option {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂})
-  | .app f a => accel.reduce F ℓ G (whnf G) (.app f a)
-  | .const pos ls => accel.reduce F ℓ G (whnf G) (.const pos ls)
-  | .ctor pos s c ls ps as fds recFds => do
-    let some z := (recFds[0]? : Option FExpr) | return none
-    match hfe : F[pos]?,
-        hsucc : FExpr.ctor pos s c ls ps as fds recFds == FExpr.succ pos z with
-    | some (.inductive ι _), true =>
-      if hι : ι = Nat.sig then
-        let ⟨z₂, hz₂⟩ ← whnf G z
-        let some ⟨nat, num, ⟨hz₃⟩⟩ := natLitExt F ℓ G z₂ | return none
-        if hp : nat = pos then
-          bounded (num + 1)
-          return some ⟨.natLit pos (num + 1), by
-            subst hι hp
-            rw [eq_of_beq hsucc]
-            exact RedSpec.trans ((RedSpec.trans hz₂ hz₃).succArg hfe)
-              (RedSpec.succLit hfe num)⟩
-        else return none
-      else return none
-    | _, _ => return none
-  | _ => return none
 
 partial def whnfCore (G : FCtx) (cheapProj : Bool) (fe₁ : FExpr) :
     CheckM F ℓ {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂} := do
@@ -539,7 +516,7 @@ partial def inferCore (G : FCtx) :
       ⟨_, .app hβd had, .quotIndDF hαt hrt hβt hft hat
         (.appDF (t' := .prop) (.quotDF hαt hrt) .sortDF hβt hat .sortDF)⟩⟩
   | .natLit p num => do
-    bounded num
+    Acceleration.Nat.Limit.check natMaxSize num
     pure ⟨FExpr.nat p, fun {_ _ _ _} _ (.natLit hη) =>
       ⟨_, .nat hη, Expr.natLit_typed _ num⟩⟩
   | .strLit P str => do
@@ -974,16 +951,7 @@ partial def quickDefEqKind (G : FCtx) :
   | .sort l₁, .sort l₂ => some <$> isDefEqCore G (.sort l₁) (.sort l₂)
   | .ind pos₁ s₁ ls₁ ps₁ as₁ is₁, .ind pos₂ s₂ ls₂ ps₂ as₂ is₂ =>
     some <$> isDefEqCore G (.ind pos₁ s₁ ls₁ ps₁ as₁ is₁) (.ind pos₂ s₂ ls₂ ps₂ as₂ is₂)
-  | .natLit p₁ num₁, .natLit p₂ num₂ => do
-    if h : p₁ = p₂ ∧ num₁ = num₂ then return some ⟨h.1 ▸ h.2 ▸ DefEqSpec.refl _⟩
-    failure
-  | .strLit P₁ str₁, .strLit P₂ str₂ => do
-    if h : P₁ = P₂ ∧ str₁ = str₂ then return some ⟨h.1 ▸ h.2 ▸ DefEqSpec.refl _⟩
-    failure
-  | .byteArrayLit P₁ bs₁, .byteArrayLit P₂ bs₂ => do
-    if h : P₁ = P₂ ∧ bs₁ = bs₂ then return some ⟨h.1 ▸ h.2 ▸ DefEqSpec.refl _⟩
-    failure
-  | _, _ => pure none
+  | fe₁, fe₂ => compareLiterals F ℓ G fe₁ fe₂
 
 partial def isDefEqMain (G : FCtx) (fe₁ fe₂ : FExpr) :
     CheckM F ℓ (PLift (DefEqSpec F ℓ G fe₁ fe₂)) := do
@@ -992,10 +960,7 @@ partial def isDefEqMain (G : FCtx) (fe₁ fe₂ : FExpr) :
     let ⟨h⟩ ← isDefEq G₀ fe₁ fe₂
     return ⟨h.extend hr₁ hr₂ hc₁ hc₂ hi₁ hi₂ hx⟩
   if let some h ← tryProofIrrel G fe₁ fe₂ then return h
-  if fe₁.fvarRange == 0 && isBoolTrue F fe₂ then
-    let ⟨fe₃, hr⟩ ← whnf G fe₁
-    if heq : fe₃ = fe₂ then
-      return ⟨DefEqSpec.ofRedSpec hr (RedSpec.refl fe₂) (heq ▸ DefEqSpec.refl fe₃)⟩
+  if let some h ← isDefEqTrue F ℓ G (whnf G) fe₁ fe₂ then return h
   let ⟨fe₃, hr₁⟩ ← whnfCore G true fe₁
   let ⟨fe₄, hr₂⟩ ← whnfCore G true fe₂
   if !(FExpr.ptrEq fe₃ fe₁ && FExpr.ptrEq fe₄ fe₂) then
@@ -1026,12 +991,8 @@ partial def reduceProjCore (G : FCtx) (pos s idx : Nat) {e₁ : FExpr} :
     CheckM F ℓ (Option {fe : FExpr // RedSpec F ℓ G (.proj pos s idx e₁) fe})
   | ⟨.strLit P str, hr⟩ => do
     if s != 0 || idx != 0 then return none
-    if let some ⟨p, h⟩ := accel.string? then
-      if hp : pos = p.pos ∧ s = 0 ∧ idx = 0 ∧ P = p.str then
-        if let some ⟨hs⟩ ← (p.check str).run then
-          return some ⟨.byteArrayLit p.bytes str.toByteArray, by
-            obtain ⟨rfl, rfl, rfl, rfl⟩ := hp
-            exact (RedSpec.frame (.proj p.pos 0 0) hr).trans (h.reduce hs)⟩
+    if let some ⟨v, h⟩ ← (accel.reduce F ℓ G (whnf G) (.proj pos s idx (.strLit P str))).run then
+      return some ⟨v, (RedSpec.frame (.proj pos s idx) hr).trans h⟩
     let ⟨e₂, h⟩ ← whnf G (FExpr.strLitExpand P str)
     pure (reduceProjCtor G pos s idx ⟨e₂, hr.trans (RedSpec.trans RedSpec.strLit h)⟩)
   | ⟨.byteArrayLit P bs, hr⟩ =>
@@ -1326,20 +1287,6 @@ partial def tryProofIrrel (G : FCtx) (fe₁ fe₂ : FExpr) :
       have h := Defeq.proofIrrel hp he₁' (.defeqDF hpq.symm he₂')
       exact Defeq.retype hS.wf hS.ctxWF h he₁⟩)
 
-partial def isDefEqOffset (G : FCtx) (fe₁ fe₂ : FExpr) :
-    CheckM F ℓ (Option (PLift (DefEqSpec F ℓ G fe₁ fe₂))) := do
-  match natLitExt F ℓ G fe₁, natLitExt F ℓ G fe₂ with
-  | some ⟨nat₁, num₁, ⟨h₁⟩⟩, some ⟨nat₂, num₂, ⟨h₂⟩⟩ =>
-    if h : nat₁ = nat₂ ∧ num₁ = num₂ then
-      return some ⟨DefEqSpec.ofRedSpec h₁ h₂ (h.1 ▸ h.2 ▸ DefEqSpec.refl (.natLit nat₁ num₁))⟩
-    failure
-  | _, _ => pure ()
-  match succForm F ℓ G fe₁, succForm F ℓ G fe₂ with
-  | some ⟨fe₃, h₃⟩, some ⟨fe₄, h₄⟩ =>
-    let ⟨h⟩ ← isDefEqCore G fe₃ fe₄
-    return some ⟨h.ofRedSpec h₃ h₄⟩
-  | _, _ => return none
-
 partial def tryUnfoldProjApp (G : FCtx) (fe₁ : FExpr) :
     CheckM F ℓ (Option {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂}) := do
   unless fe₁.appHead matches .proj .. do return none
@@ -1350,12 +1297,12 @@ partial def tryUnfoldProjApp (G : FCtx) (fe₁ : FExpr) :
 partial def lazyDelta (G : FCtx) (offsets : Bool) (fe₁ fe₂ : FExpr) :
     CheckM F ℓ (Lazy F ℓ G fe₁ fe₂) := do
   if offsets then
-    if let some ⟨h⟩ ← isDefEqOffset G fe₁ fe₂ then return .eq h
+    if let some ⟨h⟩ ← isDefEqOffset F ℓ G (isDefEqCore G) fe₁ fe₂ then return .eq h
   if offsets && fe₁.fvarRange == 0 && fe₂.fvarRange == 0 then
-    if let some ⟨fe₃, hr⟩ ← reduceLiteral G fe₁ then
+    if let some ⟨fe₃, hr⟩ ← reduceLiteral F ℓ G accel (whnf G) fe₁ then
       let ⟨h⟩ ← isDefEq G fe₃ fe₂
       return .eq (h.ofRedSpec hr (RedSpec.refl _))
-    if let some ⟨fe₄, hr⟩ ← reduceLiteral G fe₂ then
+    if let some ⟨fe₄, hr⟩ ← reduceLiteral F ℓ G accel (whnf G) fe₂ then
       let ⟨h⟩ ← isDefEq G fe₁ fe₄
       return .eq (h.ofRedSpec (RedSpec.refl _) hr)
   match isDelta F hints fe₁, isDelta F hints fe₂ with

@@ -5,26 +5,85 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Acceleration.LiteralTyping
+public import Metalean.Checker.Acceleration.Rewrite
+public import Metalean.Injectivity.Inversion
+public import Metalean.SubjectReduction
+public import Metalean.Typing.InstLevel
+public import Metalean.Typing.Map
 public import Metalean.Typing.Telescope
 
 @[expose] public section
 
 namespace Metalean.Checker.Acceleration
 
-variable {ζ : Sigs} (E : Env ζ)
+variable {ζ : Sigs} (E : Env ζ) {ℓ k m : Nat}
+
+structure Step (x y : Expr ζ ℓ m) : Prop where
+  eq : ∀ {Γ : Ctx ζ ℓ 0 m} {t}, E[Γ] ⊢ ok → E[Γ] ⊢ x : t → E[Γ] ⊢ x ≡ y : t
 
 /-- An equation `lhs ≡ rhs : ty` over the well-formed telescope `Γ₀` -/
-structure Rule {k : Nat} (Γ₀ : Ctx ζ 0 0 k) (lhs rhs ty : Expr ζ 0 k) : Prop where
+structure Rule (Γ₀ : Ctx ζ ℓ 0 k) (lhs rhs ty : Expr ζ ℓ k) : Prop where
   ctx : E[Γ₀] ⊢ ok
   defeq : E[Γ₀] ⊢ lhs ≡ rhs : ty
 
-variable {E} {k m : Nat} {Γ₀ : Ctx ζ 0 0 k} {lhs rhs ty : Expr ζ 0 k}
+abbrev Rule.Check (m : Type → Type*) :=
+  ∀ {ℓ k : Nat} {Γ : Ctx ζ ℓ 0 k}, E[Γ] ⊢ ok →
+    (x y t : Expr ζ ℓ k) → m (PLift (Rule E Γ x y t))
 
-theorem Rule.inst (h : Rule E Γ₀ lhs rhs ty) {Γ : Ctx ζ 0 0 m} {σ₁ σ₂ : Subst ζ 0 k m} :
+abbrev Check (m : Type → Type*) :=
+  ∀ {ℓ k : Nat} {Γ : Ctx ζ ℓ 0 k}, E[Γ] ⊢ ok →
+    (x t : Expr ζ ℓ k) → m (PLift (E[Γ] ⊢ x : t))
+
+abbrev Infer (m : Type → Type*) :=
+  ∀ {ℓ k : Nat} {Γ : Ctx ζ ℓ 0 k}, E[Γ] ⊢ ok →
+    (x : Expr ζ ℓ k) → m {t // E[Γ] ⊢ x : t}
+
+variable {E} {Γ₀ : Ctx ζ ℓ 0 k} {lhs rhs ty : Expr ζ ℓ k}
+  {x y z f g : Expr ζ ℓ m}
+
+theorem Step.refl : Step E x x := ⟨fun _ h => h⟩
+
+theorem Step.frame (hE : EnvWF E) (K : Frame ζ ℓ m) (r : Step E x y) :
+    Step E (K.plug x) (K.plug y) :=
+  ⟨fun hΓ => K.plug_defeq hE hΓ (r.eq hΓ)⟩
+
+theorem Step.red (hE : EnvWF E) (r : E ⊢ x ⤳* y) : Step E x y :=
+  ⟨fun hΓ => r.defeq hE hΓ⟩
+
+theorem Step.trans (h : Step E x y) (g : Step E y z) : Step E x z :=
+  ⟨fun hΓ hx => have hxy := h.eq hΓ hx; hxy.trans (g.eq hΓ hxy.right)⟩
+
+theorem Step.app (hf : Step E f g) (hx : Step E x y) : Step E (.app f x) (.app g y) := by
+  constructor
+  intro Γ t hΓ h
+  have ⟨_, _, h₁, h₂, ht⟩ := h.app_inv
+  exact ht.symm.conv (.app (hf.eq hΓ h₁) (hx.eq hΓ h₂))
+
+theorem Rule.map {ζ' : Sigs} {E' : Env ζ'} (pre : Env.Prefix E E')
+    (h : Rule E Γ₀ lhs rhs ty) :
+    Rule E' (Γ₀.map pre.sigs) (lhs.map pre.sigs) (rhs.map pre.sigs) (ty.map pre.sigs) :=
+  ⟨h.ctx.map pre, h.defeq.map pre⟩
+
+theorem Rule.instLevel {ℓ' : Nat} (ls : Param ℓ → Level ℓ') (h : Rule E Γ₀ lhs rhs ty) :
+    Rule E Γ₀{ls} lhs{ls} rhs{ls} ty{ls} :=
+  ⟨h.ctx.instLevel ls, h.defeq.instLevel ls⟩
+
+theorem Rule.inst (h : Rule E Γ₀ lhs rhs ty) {Γ : Ctx ζ ℓ 0 m} {σ₁ σ₂ : Subst ζ ℓ k m} :
     E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Γ₀ →
     E[Γ] ⊢ lhs.subst σ₁ ≡ rhs.subst σ₂ : ty.subst σ₁ :=
   fun hσ => Defeq.substitution_congr h.ctx hσ h.defeq
+
+structure Match (E : Env ζ) (Γ₀ : Ctx ζ ℓ 0 k) (lhs : Expr ζ ℓ k)
+    (e : Expr ζ ℓ m) (σ : Subst ζ ℓ k m) : Prop where
+  lhs_eq : lhs.subst σ = e
+  typed : ∀ {Γ : Ctx ζ ℓ 0 m} {t}, E[Γ] ⊢ ok → E[Γ] ⊢ e : t → E[Γ] ⊢ σ ⊣ Γ₀
+
+def Rule.rewrite (hE : EnvWF E) (h : Rule E Γ₀ lhs rhs ty)
+    (σ : Subst ζ ℓ k m) (hσ : Match E Γ₀ lhs x σ) : {y // Step E x y} :=
+  ⟨rhs.subst σ, ⟨fun hΓ he => by
+    have d := h.inst (hσ.typed hΓ he)
+    rw [hσ.lhs_eq] at d
+    exact Defeq.retype hE hΓ d he⟩⟩
 
 syntax "rule_simp" (" [" Lean.Parser.Tactic.simpLemma,* "]")?
   (Lean.Parser.Tactic.location)? : tactic
