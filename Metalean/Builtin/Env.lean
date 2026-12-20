@@ -215,36 +215,27 @@ def classicalChoiceType : Expr ζ 1 0 :=
 
 /-! ## Environment construction -/
 
-abbrev sigs₁ : Sigs := Sigs.nil.snoc (.inductive Eq.sig)
-abbrev env₁ : Env sigs₁ := Env.nil.snoc (.inductive Eq.block)
+abbrev env₁ := Env.nil.snoc (.inductive Eq.block)
 theorem wf₁ : EnvWF env₁ := EnvWF.nil.snoc (.inductive (Eq.wf _))
 
-abbrev sigs₂ : Sigs := sigs₁.snoc .init_quot
-abbrev env₂ : Env sigs₂ := env₁.snoc (.quot (by repeat econstructor))
+abbrev env₂ := env₁.snoc (.quot (by repeat econstructor))
 theorem wf₂ : EnvWF env₂ := wf₁.snoc (.quot (Eq.block_map _))
 
-abbrev sigs₃ : Sigs := sigs₂.snoc (.inductive Iff.sig)
-abbrev env₃ : Env sigs₃ := env₂.snoc (.inductive Iff.block)
+abbrev env₃ := env₂.snoc (.inductive Iff.block)
 theorem wf₃ : EnvWF env₃ := wf₂.snoc (.inductive (Iff.wf _))
 
-abbrev sigs₄ : Sigs := sigs₃.snoc (.inductive Nonempty.sig)
-abbrev env₄ : Env sigs₄ := env₃.snoc (.inductive Nonempty.block)
+abbrev env₄ := env₃.snoc (.inductive Nonempty.block)
 theorem wf₄ : EnvWF env₄ := wf₃.snoc (.inductive (Nonempty.wf _))
 
-abbrev sigs₅ : Sigs := sigs₄.snoc (.const .axiom 1)
-abbrev env₅ : Env sigs₅ := env₄.snoc (.axiom (quotSoundType (by repeat econstructor) (by repeat econstructor)))
+abbrev env₅ := env₄.snoc (.axiom (quotSoundType (by repeat econstructor) (by repeat econstructor)))
 theorem wf₅ : EnvWF env₅ := wf₄.snoc (.axiom (by typing))
 
-abbrev sigs₆ : Sigs := sigs₅.snoc (.const .axiom 0)
-abbrev env₆ : Env sigs₆ :=
-  env₅.snoc (.axiom (propextType (by repeat econstructor) (by repeat econstructor)))
+abbrev env₆ := env₅.snoc (.axiom (propextType (by repeat econstructor) (by repeat econstructor)))
 theorem wf₆ : EnvWF env₆ := wf₅.snoc (.axiom (by typing))
 
-abbrev sigs₇ : Sigs := sigs₆.snoc (.const .axiom 1)
-abbrev env₇ : Env sigs₇ := env₆.snoc (.axiom (classicalChoiceType (by repeat econstructor)))
+abbrev env₇ := env₆.snoc (.axiom (classicalChoiceType (by repeat econstructor)))
 theorem wf₇ : EnvWF env₇ := wf₆.snoc (.axiom (by typing))
 
-protected abbrev ζ : Sigs := sigs₇
-protected abbrev E : Env ClassicalEnv.ζ := env₇
+protected abbrev E := env₇
 
 end Metalean.ClassicalEnv
