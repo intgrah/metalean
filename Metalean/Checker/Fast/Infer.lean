@@ -1336,14 +1336,10 @@ partial def isUnitLike (G : FCtx) (fe : FExpr) :
         have hm₂ := (Defeq.uniqTy hS.wf hS.ctxWF he₁ hm₁).conv he₂
         have ⟨_, hind⟩ := hm₁.regular
         have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := a) hS.wf hS.ctxWF hind
+        have hsize := congrArg₂ Nat.add hcd.ordinarySize hcd.recursiveSize
         have heq := hstruct.ext hS.wf (.id hS.ctxWF) hp ha hm₁ hm₂
-          (fun f => by
-            have hlt : f.val < ctor.ordinary.size := hcd.ordinarySize.symm ▸ f.isLt
-            exact hf.down ⟨f.val, by omega⟩ hS (.proj hd₁))
-          (fun j => by
-            have hlt : j.val < ctor.recursive.size := hcd.recursiveSize.symm ▸ j.isLt
-            exact hf.down ⟨(ι.ctors s' c).nfields + j.val, by have := hcd.ordinarySize; omega⟩ hS
-              (.proj hd₁))
+          (fun f => hf.down (Fin.cast hsize.symm (f.castAdd _)) hS (.proj hd₁))
+          (fun j => hf.down (Fin.cast hsize.symm (j.natAdd _)) hS (.proj hd₁))
         exact Defeq.retype hS.wf hS.ctxWF heq he₁⟩
     | _ => failure
   | _ => failure

@@ -259,17 +259,17 @@ theorem Subst.Shifts.lift {ζ : Sigs} {m n k d : Nat} {σ : Subst ζ ℓ m n}
     (h : Subst.Shifts k d σ) :
     Subst.Shifts (k + 1) (d + 1) σ.lift where
   free v hv := by
-    have ⟨w, hw, hwv⟩ := h.free ⟨v.val, by omega⟩ (by simp; omega)
-    refine ⟨w.castSucc, ?_, by simpa using hwv⟩
-    simp [Subst.lift, show v.val < m by omega, hw, Expr.wk, Expr.wkFrom]
+    cases v using Fin.lastCases with
+    | last => simp at hv
+    | cast v =>
+      have ⟨w, hw, hwv⟩ := h.free v (Nat.lt_of_succ_lt_succ hv)
+      exact ⟨w.castSucc, by simp [hw], hwv⟩
   bound v hk hd := by
-    by_cases hvm : v.val < m
-    · have ⟨w, hw, hwv⟩ := h.bound ⟨v.val, hvm⟩ (by simp; omega) (by simp; omega)
-      refine ⟨w.castSucc, ?_, by simp at hwv ⊢; omega⟩
-      simp [Subst.lift, hvm, hw, Expr.wk, Expr.wkFrom]
-    · refine ⟨Fin.last n, by simp [Subst.lift, hvm], ?_⟩
-      simp
-      omega
+    cases v using Fin.lastCases with
+    | last => exact ⟨Fin.last n, by simp, congrArg Nat.succ (Nat.add_comm n m)⟩
+    | cast v =>
+      have ⟨w, hw, hwv⟩ := h.bound v (Nat.le_of_succ_le_succ hk) (Nat.le_of_succ_le_succ hd)
+      exact ⟨w.castSucc, by simp [hw], congrArg Nat.succ hwv⟩
 
 theorem Subst.Shifts.liftN {m n k d : Nat} {σ : Subst ζ ℓ m n} (r : Nat) (h : Subst.Shifts k d σ) :
     Subst.Shifts (k + r) (d + r) (σ.liftN r) := by
@@ -655,13 +655,13 @@ theorem append {m₂ : Nat} {args₂ : Array FExpr} {σ₂ : Subst ζ ℓ m₂ n
 theorem fvars (n k : Nat) :
     ArgsDenote (ℓ := ℓ) E (FExpr.fvars n k) (Expr.boundVars n k 0) where
   size := by simp
-  denotes v := by simpa using .fvar (by omega)
+  denotes v := by simpa using .fvar (k := 0) (v.natAdd n).isLt
 
 theorem params {nparams n : Nat} (h : nparams ≤ n) :
     ArgsDenote (ℓ := ℓ) E (FExpr.fvars 0 nparams)
-      (fun p : Fin nparams => (.var ⟨p.val, by omega⟩ : Expr ζ ℓ n)) where
+      (fun p : Fin nparams => .var (p.castLE h)) where
   size := by simp
-  denotes v := by simpa using .fvar (by omega)
+  denotes v := by simpa using .fvar (v.castLE h).isLt
 
 theorem liftN (k : Nat) :
     ArgsDenote E args σ →

@@ -35,17 +35,14 @@ theorem TeleWFSpec.of {G : FCtx} {P : Level ℓ → Prop} {Q : FLevel → Bool}
   induction hΔ₀ with
   | nil => exact .nil
   | @snoc ts₀ b Δ₀ ft t hΔ₀ ht ih =>
-    have hpre : ∀ j, j ≤ ts₀.size → (ts₀.push ft).extract 0 j = ts₀.extract 0 j := by
-      intro j hj
-      rw [Array.extract_push_of_le hj]
     have h₀ : TeleEntriesSpec F ℓ G Q ts₀ := by
       intro j
-      have ⟨l, hl, hQl⟩ := h ⟨j.val, by simp; omega⟩
-      rw [hpre j.val j.isLt.le] at hl
-      exact ⟨l, by simpa [Array.getElem_push_lt j.isLt] using hl, hQl⟩
+      have ⟨l, hl, hQl⟩ := h (j.castLE (by simp))
+      exact ⟨l, by
+        simpa [Array.extract_push_of_le j.isLt.le, Array.getElem_push_lt j.isLt] using hl, hQl⟩
     have hwf := ih h₀
     have ⟨l, hl, hQl⟩ := h ⟨ts₀.size, by simp⟩
-    rw [hpre ts₀.size le_rfl, Array.extract_size, Fin.getElem_fin, Array.getElem_push_eq] at hl
+    rw [Array.extract_push_of_le le_rfl, Array.extract_size, Fin.getElem_fin, Array.getElem_push_eq] at hl
     have ⟨_, .sort hl', hty⟩ := hl (hS.append hΔ₀ hwf) ht
     exact .snoc hwf ⟨_, hQ hl' hQl, hty⟩
 
@@ -67,12 +64,11 @@ def checkTele (G : FCtx) (P : Level ℓ → Prop) (Q : FLevel → Bool)
 theorem Inductive.paramVars_typed {E : Env ζ} {ι : IndSig} {I : Inductive ζ ι} {k : Nat}
     {Δ : Ctx ζ ι.nlevels ι.nparams (ι.nparams + k)} (hΓ : E[I.params] ⊢ ok)
     (p : Fin ι.nparams) :
-    E[I.params ++ Δ] ⊢ (.var ⟨p.val, by omega⟩ : Expr ζ ι.nlevels (ι.nparams + k)) :
-      I.paramType Level.param (fun q => .var ⟨q.val, by omega⟩) p := by
-  have h : E[I.params] ⊢ Expr.var p : I.paramType Level.param Expr.var p := by
+    E[I.params ++ Δ] ⊢ .var (p.castAdd k) : I.paramType Level.param (Subst.wkN k) p := by
+  have h : E[I.params] ⊢ Expr.var p : I.paramType Level.param Subst.id p := by
     rw [← Inductive.paramType_eq_get_subst]
-    simpa [show (Expr.var : Subst ζ ι.nlevels ι.nparams ι.nparams) = Subst.id from rfl] using hΓ.var p
-  simpa [Fin.castAdd, Fin.castLE] using h.wkN (Δ := Δ)
+    simpa using hΓ.var p
+  simpa [Subst.id] using! h.wkN (Δ := Δ)
 
 def OrdFieldsSpec (ι : IndSig) (fI : FInductive) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fctor : FCtor) : Prop :=
@@ -265,9 +261,10 @@ def checkCtorDecl (ι : IndSig) (fI : FBlock ι) (s : Fin ι.nsorts) (c : Fin (�
       Ctor.wfOrdinaryTeleAux (ι.ctors s c).nfields le_rfl fun f => hfields (f.castLE le_rfl)
     have hS' := hS.append (hc.ordinaryTele (ι.ctors s c).nfields le_rfl) hwf
     have hrfWF := fun r => (hrec r).1 hS'
-      hI hH (ArgsDenote.params (by omega)) (Inductive.paramVars_typed hH.params) (hc.recursive r)
+      hI hH (ArgsDenote.params (Nat.le_add_right _ _)) (Inductive.paramVars_typed hH.params)
+      (hc.recursive r)
     have hisT := htgt (ls' := fun i => RawLevel.param i) (by simp) hS' hI (hH.indices s)
-      (fun i => FLevel.denotes_params i) (ArgsDenote.params (by omega))
+      (fun i => FLevel.denotes_params i) (ArgsDenote.params (Nat.le_add_right _ _))
       (fun p => Inductive.paramVars_typed hH.params p) hc.targetIndices
     have hlevels r : I.LevelOK ((ctor.recursive r).level E I Level.param) := by
       have ⟨l, hl, hok⟩ := (hrec r).2

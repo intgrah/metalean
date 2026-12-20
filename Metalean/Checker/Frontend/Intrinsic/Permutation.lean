@@ -15,7 +15,7 @@ namespace Metalean.Checker.Frontend.Intrinsic
 variable {ζ : Sigs} {ℓ m n a k : Nat}
 
 def liftMap? (ρ : Fin m → Option (Fin n)) : Fin (m + 1) → Option (Fin (n + 1)) :=
-  fun v => if h : v.val < m then (ρ ⟨v.val, h⟩).map Fin.castSucc else some (Fin.last n)
+  Fin.snoc (fun v => (ρ v).map Fin.castSucc) (some (Fin.last n))
 
 def liftMapN? (ρ : Fin m → Option (Fin n)) : (k : Nat) → Fin (m + k) → Option (Fin (n + k))
   | 0 => ρ
@@ -80,11 +80,10 @@ def renameBlockElim? {m n : Nat} (ρ : Fin m → Option (Fin n)) {ι : IndSig} :
 end
 
 def permuteMap? (a j : Nat) (π : Equiv.Perm (Fin k)) (o : Fin k) :
-    Fin (a + o.val) → Option (Fin (a + j)) := fun v =>
-  if h : v.val < a then some ⟨v.val, by omega⟩
-  else do
-    let j' := π.symm ⟨v.val - a, by omega⟩
-    if h' : j'.val < j then some ⟨a + j'.val, by omega⟩ else none
+    Fin (a + o.val) → Option (Fin (a + j)) :=
+  Fin.append (fun v => some (v.castAdd j)) fun v =>
+    let j' := π.symm (v.castLE o.isLt.le)
+    if h : j'.val < j then some ((j'.castLT h).natAdd a) else none
 
 def permuteAux? (π : Equiv.Perm (Fin k))
     (Δ : Ctx ζ ℓ a (a + k)) : (j : Nat) → j ≤ k → Option (Ctx ζ ℓ a (a + j))
