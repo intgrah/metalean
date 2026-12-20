@@ -66,6 +66,15 @@ theorem charList_typed (hL : (E.get ηList).block = List.block)
     E[Γ] ⊢ (charList ηNat ηList ηChar ηOfNat cs : Expr ζ ℓ n) : list ηList .zero (char ηChar) := by
   induction cs <;> typing
 
+@[typing_rule]
+theorem byteList_typed {ηUInt8 : Head ζ (.inductive .singleField)}
+    (hL : (E.get ηList).block = List.block)
+    (hu : (E.get ηUInt8).block.level = .succ .zero)
+    (hOfNat : E[Γ] ⊢ (.const ηOfNat ![] : Expr ζ ℓ n) : .forallE (nat ηNat) (uint8 ηUInt8))
+    (bs : List UInt8) :
+    E[Γ] ⊢ (byteList ηNat ηList ηUInt8 ηOfNat bs : Expr ζ ℓ n) : list ηList .zero (uint8 ηUInt8) := by
+  induction bs <;> typing
+
 end Expr
 
 end Metalean

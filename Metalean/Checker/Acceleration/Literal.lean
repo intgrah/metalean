@@ -117,6 +117,38 @@ protected abbrev Char.sig : IndSig where
   fields _
     | 0 => ![]
 
+abbrev IndSig.singleField : IndSig where
+  nlevels := 0
+  nparams := 0
+  nnestables := 0
+  arity := ![]
+  nsorts := 1
+  nindices _ := 0
+  nctors _ := 1
+  ctors _ _ := ⟨1, 0⟩
+  isImpredicative := false
+  isK := false
+  hasProjections := #v[true]
+  hasEta := #v[true]
+  hasLargeElim := true
+  fields _ _ := ![]
+
+protected abbrev Array.sig : IndSig where
+  nlevels := 1
+  nparams := 0
+  nnestables := 1
+  arity _ := 0
+  nsorts := 1
+  nindices _ := 0
+  nctors _ := 1
+  ctors _ _ := ⟨0, 1⟩
+  isImpredicative := false
+  isK := false
+  hasProjections := #v[true]
+  hasEta := #v[true]
+  hasLargeElim := true
+  fields _ _ _ := .nested List.sig.toIndArity List.sig.fields 0 ![.input 0]
+
 namespace Expr
 
 variable {ζ ζ₂ : Sigs} {ℓ n : Nat}
@@ -124,7 +156,10 @@ variable {ζ ζ₂ : Sigs} {ℓ n : Nat}
   (ηBool : Head ζ (.inductive Bool.sig))
   (ηList : Head ζ (.inductive List.sig))
   (ηChar : Head ζ (.inductive Char.sig))
+  (ηUInt8 : Head ζ (.inductive .singleField))
   (ηOfNat : Head ζ (.const .def 0))
+  (ηArray : Head ζ (.inductive Array.sig))
+  (ηByteArray : Head ζ (.inductive .singleField))
   (ηOfList : Head ζ (.const .def 0))
   {kind : ConstKind}
   (η : Head ζ (.const kind 0))
@@ -170,7 +205,24 @@ def charList : List Char → Expr ζ ℓ n
 abbrev strLit (str : String) : Expr ζ ℓ n :=
   stringOfList ηOfList (charList ηNat ηList ηChar ηOfNat str.toList)
 
-variable {ηNat ηBool ηList ηChar ηOfNat η}
+abbrev uint8 : Expr ζ ℓ n := ind ηUInt8 0 ![] ![] nofun ![]
+
+def byteList : List UInt8 → Expr ζ ℓ n
+  | [] => listNil ηList .zero (uint8 ηUInt8)
+  | b :: bs =>
+    listCons ηList .zero (uint8 ηUInt8)
+      (op₁ ηOfNat (natLit ηNat b.toNat)) (byteList bs)
+
+abbrev byteArray : Expr ζ ℓ n := ind ηByteArray 0 ![] ![] nofun ![]
+
+def byteArrayMk (bs : Expr ζ ℓ n) : Expr ζ ℓ n :=
+  .ctor ηByteArray 0 0 ![] ![] nofun
+    ![.ctor ηArray 0 0 ![.zero] ![] ![uint8 ηUInt8] ![] ![bs]] ![]
+
+abbrev byteArrayLit (bs : ByteArray) : Expr ζ ℓ n :=
+  byteArrayMk ηUInt8 ηArray ηByteArray (byteList ηNat ηList ηUInt8 ηOfNat bs.data.toList)
+
+variable {ηNat ηBool ηList ηChar ηUInt8 ηOfNat ηArray ηByteArray η}
 
 @[simp] theorem boolLit_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ') (b : Bool) :
     (boolLit ηBool b : Expr ζ ℓ n){σ} = boolLit ηBool b := by
@@ -250,6 +302,39 @@ theorem charList_cons (c : Char) (cs : List Char) :
     (charList ηNat ηList ηChar ηOfNat cs : Expr ζ ℓ n).rename ρ =
       charList ηNat ηList ηChar ηOfNat cs := by
   induction cs <;> simp_all! [funext_iff]
+
+@[simp↓] theorem uint8_subst {m : Nat} (σ : Subst ζ ℓ m n) :
+    (uint8 ηUInt8).subst σ = uint8 ηUInt8 := by
+  simp [funext_iff]
+
+@[simp] theorem byteList_subst {m : Nat} (σ : Subst ζ ℓ m n) (bs : List UInt8) :
+    (byteList ηNat ηList ηUInt8 ηOfNat bs).subst σ = byteList ηNat ηList ηUInt8 ηOfNat bs := by
+  induction bs <;> simp_all! [funext_iff]
+
+@[simp] theorem byteList_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ') (bs : List UInt8) :
+    (byteList ηNat ηList ηUInt8 ηOfNat bs : Expr ζ ℓ n){σ} =
+      byteList ηNat ηList ηUInt8 ηOfNat bs := by
+  induction bs <;> simp_all! [funext_iff]
+
+@[simp] theorem byteList_map (pre : Sigs.Prefix ζ ζ₂) (bs : List UInt8) :
+    (byteList ηNat ηList ηUInt8 ηOfNat bs : Expr ζ ℓ n).map pre =
+      byteList (ηNat.map pre) (ηList.map pre) (ηUInt8.map pre) (ηOfNat.map pre) bs := by
+  induction bs <;> simp_all! [funext_iff]
+
+@[simp] theorem byteArrayMk_subst {m : Nat} (σ : Subst ζ ℓ m n) (bs : Expr ζ ℓ m) :
+    (byteArrayMk ηUInt8 ηArray ηByteArray bs).subst σ =
+      byteArrayMk ηUInt8 ηArray ηByteArray (bs.subst σ) := by
+  simp [byteArrayMk, funext_iff]
+
+@[simp] theorem byteArrayMk_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ') (bs : Expr ζ ℓ n) :
+    (byteArrayMk ηUInt8 ηArray ηByteArray bs){σ} =
+      byteArrayMk ηUInt8 ηArray ηByteArray bs{σ} := by
+  simp [byteArrayMk, funext_iff]
+
+@[simp] theorem byteArrayMk_map (pre : Sigs.Prefix ζ ζ₂) (bs : Expr ζ ℓ n) :
+    (byteArrayMk ηUInt8 ηArray ηByteArray bs).map pre =
+      byteArrayMk (ηUInt8.map pre) (ηArray.map pre) (ηByteArray.map pre) (bs.map pre) := by
+  simp [byteArrayMk, funext_iff]
 
 @[simp] theorem nat_wkClosed : (ℕ : Expr ζ ℓ 0).wkClosed = (ℕ : Expr ζ ℓ n) :=
   wkClosed_of_rename (f := fun _ => ℕ) (fun _ => by simp [funext_iff]) n

@@ -71,6 +71,10 @@ def Op.push [Signature α] {f : α} (op : Op F f) (fe : FEntry) : Op (F.push fe)
 
 def Accel.push (accel : Accel F) (fe : FEntry) : Accel (F.push fe) where
   entries := accel.entries
+  string? := accel.string?.map fun ⟨p, h⟩ => ⟨p, by
+    intro s hs ζ E hF hE
+    have ⟨_, _, pre, h₀⟩ := hF.pushInv rfl
+    exact (h s hs h₀ (EnvWF.comap pre hE)).map pre⟩
   sound := by
     intro pos op ho args r hr ζ E hF hE
     have ⟨_, _, pre, h₀⟩ := hF.pushInv rfl

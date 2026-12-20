@@ -165,7 +165,7 @@ mutual
 partial def whnf (G : FCtx) (fe₁ : FExpr) :
     CheckM F ℓ {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂} := do
   if fe₁ matches .bvar _ | .fvar _ | .sort _ | .forallE .. | .lam .. | .ind .. | .quot .. |
-      .quotMk .. | .natLit .. | .strLit .. then
+      .quotMk .. | .natLit .. | .strLit .. | .byteArrayLit .. then
     return ⟨fe₁, RedSpec.refl fe₁⟩
   if let .ctor _ _ _ _ _ _ _ recFds := fe₁ then
     if recFds.isEmpty then return ⟨fe₁, RedSpec.refl fe₁⟩
@@ -562,6 +562,20 @@ partial def inferCore (G : FCtx) :
     pure ⟨cod, by
       obtain ⟨rfl, hraw, rfl, hl, rfl, rfl, hc, hr⟩ := h
       exact InferSpec.strLit hOfNat hOfList hList hraw hChar hl hc hr⟩
+  | .byteArrayLit P _ => do
+    let ⟨t, ho⟩ ← infer G (.const P.ofNat #[])
+    let ⟨.inductive ιList IList, hl⟩ ← F[P.list]?.attach | failure
+    let ⟨.inductive ιUInt8 IUInt8, hu⟩ ← F[P.uint8]?.attach | failure
+    let ⟨h⟩ ← guardProof (ιList = List.sig ∧ IList.toFInductive = FList.raw ∧
+      ιUInt8 = .singleField ∧ IUInt8.level = .succ .zero ∧
+      t = .forallE (FExpr.nat P.nat) (FExpr.uint8 P))
+    let ⟨G', hg⟩ ← pushCtx F ℓ G (FExpr.listUInt8 P)
+    let ⟨ty, hm⟩ ← infer G' (FExpr.byteArrayMk P (.fvar G.size))
+    let ⟨ht⟩ ← guardProof (ty = FExpr.byteArray P)
+    pure ⟨FExpr.byteArray P, by
+      obtain ⟨rfl, hraw, rfl, hlevel, rfl⟩ := h
+      subst G' ty
+      exact InferSpec.byteArrayLit ho hl hraw hu hlevel hm⟩
 
 partial def inferOnly (G : FCtx) (fe : FExpr) :
     CheckM F ℓ {ft : FExpr // InferOnlySpec F ℓ G fe ft} := do
@@ -1015,6 +1029,9 @@ partial def quickDefEqKind (G : FCtx) :
   | .strLit P₁ str₁, .strLit P₂ str₂ => do
     if h : P₁ = P₂ ∧ str₁ = str₂ then return some ⟨h.1 ▸ h.2 ▸ DefEqSpec.refl _⟩
     failure
+  | .byteArrayLit P₁ bs₁, .byteArrayLit P₂ bs₂ => do
+    if h : P₁ = P₂ ∧ bs₁ = bs₂ then return some ⟨h.1 ▸ h.2 ▸ DefEqSpec.refl _⟩
+    failure
   | _, _ => pure none
 
 partial def isDefEqMain (G : FCtx) (fe₁ fe₂ : FExpr) :
@@ -1057,8 +1074,19 @@ partial def reduceProjCore (G : FCtx) (pos s idx : Nat) {e₁ : FExpr} :
     {e₂ : FExpr // RedSpec F ℓ G e₁ e₂} →
     CheckM F ℓ (Option {fe : FExpr // RedSpec F ℓ G (.proj pos s idx e₁) fe})
   | ⟨.strLit P str, hr⟩ => do
+    if s != 0 || idx != 0 then return none
+    if let some ⟨p, h⟩ := accel.string? then
+      if hp : pos = p.pos ∧ s = 0 ∧ idx = 0 ∧ P = p.str then
+        if let some ⟨hs⟩ ← (p.check str).run then
+          return some ⟨.byteArrayLit p.bytes str.toByteArray, by
+            obtain ⟨rfl, rfl, rfl, rfl⟩ := hp
+            exact (RedSpec.frame (.proj p.pos 0 0) hr).trans (h.reduce hs)⟩
     let ⟨e₂, h⟩ ← whnf G (FExpr.strLitExpand P str)
     pure (reduceProjCtor G pos s idx ⟨e₂, hr.trans (RedSpec.trans RedSpec.strLit h)⟩)
+  | ⟨.byteArrayLit P bs, hr⟩ =>
+    if pos == P.byteArray && s == 0 && idx == 0 then
+      pure (reduceProjCtor G pos s idx ⟨FExpr.byteArrayLitExpand P bs, hr.trans RedSpec.byteArrayLit⟩)
+    else pure none
   | r => pure (reduceProjCtor G pos s idx r)
 
 partial def lazyDeltaProj (G : FCtx) (pos s idx : Nat) (e₁ e₂ : FExpr) :
@@ -1162,9 +1190,6 @@ partial def majorToCtor (G : FCtx) (pos s : Nat) :
   | .natLit p num => do
     let ⟨maj₂, h⟩ := litToCtor F G.size (.natLit p num)
     pure ⟨maj₂, RedSpec.ofRed h⟩
-  | .strLit P str => do
-    let ⟨maj₂, h⟩ ← whnf G (FExpr.strLitExpand P str)
-    pure ⟨maj₂, RedSpec.trans RedSpec.strLit h⟩
   | maj => etaMajor G pos s maj
 
 partial def etaMajor (G : FCtx) (pos s : Nat) (maj : FExpr) :
@@ -1742,14 +1767,8 @@ partial def isDefEqCore (G : FCtx) :
       exact EqWhenTyped.quotInd hS.wf hS.ctxWF (fun {_ _} => hα hS dα₁ dα₂)
         (fun {_ _} => hr hS dr₁ dr₂) (fun {_ _} => hβ hS dβ₁ dβ₂)
         (fun {_ _} => hf hS df₁ df₂) (fun {_ _} => ha hS da₁ da₂) he₁ he₂⟩
-  | .strLit P str, .app (.const pos ls) a => do
-    unless P.ofList = pos do failure
-    let ⟨h⟩ ← isDefEqCore G (FExpr.strLitExpand P str) (.app (.const pos ls) a)
-    pure ⟨fun {_ _ _ _ _ _ _ _} hS hd₁ hd₂ he₁ he₂ => h hS hd₁.ofStrLit hd₂ he₁ he₂⟩
-  | .app (.const pos ls) a, .strLit P str => do
-    let ⟨h⟩ ← isDefEqCore G (.strLit P str) (.app (.const pos ls) a)
-    pure ⟨h.symm⟩
   | .strLit .., _ | _, .strLit .. => failure
+  | .byteArrayLit .., _ | _, .byteArrayLit .. => failure
   | .natLit p num, fe₂ => do
     let ⟨fe₃, hr⟩ := litToCtor F G.size (.natLit p num)
     let ⟨h⟩ ← isDefEqCore G fe₃ fe₂

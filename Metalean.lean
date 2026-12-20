@@ -9,6 +9,7 @@ public import Metalean.Checker.Acceleration.Rule
 public import Metalean.Checker.Driver
 public import Metalean.Checker.Fast.Acceleration.Arithmetic
 public import Metalean.Checker.Fast.Acceleration.Base
+public import Metalean.Checker.Fast.Acceleration.ByteArray
 public import Metalean.Checker.Fast.Acceleration.Check
 public import Metalean.Checker.Fast.Acceleration.Decide.Basic
 public import Metalean.Checker.Fast.Acceleration.Decide.Inductive.Basic
@@ -27,6 +28,7 @@ public import Metalean.Checker.Fast.Acceleration.Operations
 public import Metalean.Checker.Fast.Acceleration.Reflect
 public import Metalean.Checker.Fast.Acceleration.Schema
 public import Metalean.Checker.Fast.Acceleration.Simulate
+public import Metalean.Checker.Fast.Acceleration.String
 public import Metalean.Checker.Fast.Acceleration.Verify
 public import Metalean.Checker.Fast.Check
 public import Metalean.Checker.Fast.CheckEliminator

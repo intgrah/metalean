@@ -48,7 +48,7 @@ def Declaration.isUnsafe (d : Declaration) : Bool :=
 def reject {α : Type} (line : Nat) : DriverM α :=
   throw ⟨line, .reject⟩
 
-def Declaration.unsupportedLiteral (d : Declaration) (nat str : Bool) : Bool :=
+def Declaration.unsupportedLiteral (d : Declaration) (nat str bytes : Bool) : Bool :=
   match d.decl with
   | .axiom c _ => go c.type
   | .def c v .. | .opaque c v _ | .theorem c v => go c.type || go v
@@ -58,13 +58,15 @@ where
   go : Export.Expr → Bool
     | .natLit _ => !nat
     | .stringLit _ => !str
+    | .byteArrayLit _ => !bytes
     | .app f a | .lam f a | .forallE f a => go f || go a
     | .letE t v b => go t || go v || go b
     | .proj _ _ e => go e
     | .bvar _ | .sort _ | .const .. => false
 
-def Declaration.failed {α : Type} (d : Declaration) (nat str : Bool) : DriverM α :=
-  if d.isUnsafe || (!(nat && str) && d.unsupportedLiteral nat str) then throw ⟨d.line, .decline⟩
+def Declaration.failed {α : Type} (d : Declaration) (nat str bytes : Bool) : DriverM α :=
+  if d.isUnsafe || (!(nat && str && bytes) && d.unsupportedLiteral nat str bytes) then
+    throw ⟨d.line, .decline⟩
   else reject d.line
 
 def produce (lines : Lines) (refs : RefCounts) (malformedLine : Option Nat)
@@ -75,7 +77,9 @@ def produce (lines : Lines) (refs : RefCounts) (malformedLine : Option Nat)
   for line in lines do
     if malformedLine == some line.number then throw ⟨line.number, .malformed⟩
     let .ok r := Record.parse line.bytes | throw ⟨line.number, .malformed⟩
-    let .ok (t, decl) := tables.resolve r | throw ⟨line.number, .malformed⟩
+    let .ok (t, decl) := tables.resolve r
+      | if r matches .expr _ "byteArrayVal" _ then reject line.number
+        else throw ⟨line.number, .malformed⟩
     let some (t, remaining) := t.evict refs r | throw ⟨line.number, .malformed⟩
     tables := t
     refs := remaining

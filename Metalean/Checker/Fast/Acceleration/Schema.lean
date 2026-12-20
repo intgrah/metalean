@@ -108,7 +108,7 @@ private theorem FExpr.Denotes.instFVars_eq {n k : Nat} {fe : FExpr} {e : Expr ζ
     intro hn
     rw [hcore rfl]
     simp [FExpr.rewriteCore, iht hn, ihv hn, ihb (congrArg (· + 1) hn)]
-  | sort | const | quot | quotMk | quotLift | quotInd | proj | app | natLit | strLit =>
+  | sort | const | quot | quotMk | quotLift | quotInd | proj | app | natLit | strLit | byteArrayLit =>
     intro hn
     rw [hcore rfl]
     simp_all [FExpr.rewriteCore]
@@ -159,15 +159,15 @@ def Schema.Spec (F : FEnv) (s : Schema) : Prop :=
     Sem F s.ctx E Γ ∧ FExpr.Denotes E 0 s.lhs a ∧ FExpr.Denotes E 0 s.rhs b ∧
     FExpr.Denotes E 0 s.ty t ∧ E[Γ] ⊢ a ≡ b : t
 
-def Schema.check (F : FEnv) (hints : PArray Export.Hints) (s : Schema) :
+def Schema.check (F : FEnv) (hints : PArray Export.Hints) (s : Schema) (accel : Accel F := {}) :
     OptionT BaseIO (PLift (s.Spec F)) := do
   let hctx ← Fin.sequenceM fun j : Fin s.ctx.size => FExpr.wf F 0 (0 + j.val) 0 s.ctx[j]
-  let ⟨htele⟩ ← (checkTele F 0 hints {} #[] (fun _ => True) (fun _ => true)
+  let ⟨htele⟩ ← (checkTele F 0 hints accel #[] (fun _ => True) (fun _ => true)
     (fun _ _ => trivial) s.ctx).eval
   let ⟨ht⟩ ← FExpr.wf F 0 s.ctx.size 0 s.ty
   let ⟨hl⟩ ← FExpr.wf F 0 s.ctx.size 0 s.lhs
   let ⟨hr⟩ ← FExpr.wf F 0 s.ctx.size 0 s.rhs
-  let ⟨hd⟩ ← (isDefEqAt F 0 hints {} s.ctx s.ty s.lhs s.rhs).eval
+  let ⟨hd⟩ ← (isDefEqAt F 0 hints accel s.ctx s.ty s.lhs s.rhs).eval
   pure ⟨fun {ζ E} hF hE => by
     have ⟨Γ, hΓ⟩ := TeleWF.of (ts := s.ctx) hctx.down hF (Nat.zero_add _)
     have hnil := Sem.nil (ℓ := 0) hF hE

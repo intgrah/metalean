@@ -53,7 +53,7 @@ and complete decision procedure for type inference, type checking and
 definitional equality in the formal theory
 [[Lennon-Bertrand 2025](#ref-fscd-2025)]. It uses the
 same [term representation](Metalean/Syntax/Expr.lean) as the metatheory.
-It does not support natural number and string literals, and thus is currently impractical
+It does not support natural number, string, or bytearray literals, and thus is currently impractical
 for actual use.
 
 The [fast checker](Metalean/Checker/Fast/Infer.lean) supports literals,

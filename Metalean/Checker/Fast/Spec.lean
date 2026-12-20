@@ -537,6 +537,10 @@ theorem RedSpec.strLit {G : FCtx} {P : StrPos} {str : String} :
     RedSpec F ℓ G (.strLit P str) (FExpr.strLitExpand P str) :=
   fun {_ _ _ _ _ _} _ hd he => ⟨_, hd.ofStrLit, he⟩
 
+theorem RedSpec.byteArrayLit {G : FCtx} {P : ByteArrayPos} {bs : ByteArray} :
+    RedSpec F ℓ G (.byteArrayLit P bs) (FExpr.byteArrayLitExpand P bs) :=
+  fun {_ _ _ _ _ _} _ hd he => ⟨_, hd.ofByteArrayLit, he⟩
+
 theorem RedSpec.projCtor {G : FCtx} {pos pos₂ s s₂ idx c : Nat} {ls₂ : Array FLevel}
     {ps₂ fds recFds : Array FExpr} {as₂ : Array (Nat × FExpr)}
     (hidx : idx < (fds ++ recFds).size) :

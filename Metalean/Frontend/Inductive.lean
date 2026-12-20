@@ -56,7 +56,7 @@ def levelArgsOk (lps : List Name) (us : List Export.Level) : Bool :=
   us == lps.map Export.Level.param
 
 def mentionsSort (sortIdx? : Name → Option (Fin nsorts)) : Export.Expr → Bool
-  | .bvar _ | .sort _ | .natLit _ | .stringLit _ => false
+  | .bvar _ | .sort _ | .natLit _ | .stringLit _ | .byteArrayLit _ => false
   | .const name _ => (sortIdx? name).isSome
   | .app fn arg => mentionsSort sortIdx? fn || mentionsSort sortIdx? arg
   | .lam type body | .forallE type body =>

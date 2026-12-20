@@ -6,7 +6,10 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Acceleration.Arithmetic
+public import Metalean.Checker.Fast.Acceleration.ByteArray
 public import Metalean.Checker.Fast.Acceleration.Decide.Select
+public import Metalean.Checker.Fast.Acceleration.String
+public import Metalean.Checker.Fast.Translate
 
 import all Init.Data.Nat.Bitwise.Basic
 
@@ -44,6 +47,21 @@ def Registry.push {F : FEnv} (r : Registry F) (fe : FEntry) : Registry (F.push f
   mod := r.mod.map (·.push fe)
 
 def verifyOp (r : Registry F) (pos : Nat) (name : Name) : OptionT BaseIO (Registry F) := do
+  if name == ``String.ofList || name == ``Char.ofNat || name == ``ByteArray ||
+      name == ``UInt8.ofNat || name == ``ByteArray.size || name == ``ByteArray.getAsNat! then
+    let some P := byteArrayPos table | return r
+    let mut a := r.toAccel
+    if a.string?.isNone then
+      if let some S := strPos table then
+        let p ← table.ind ``String
+        a := { a with string? := some (← StringLit.verify S P p F hints a) }
+    if let some p := table.const ``ByteArray.size then
+      if !a.entries.contains p then
+        a := (← ByteArrayLit.verifySize P F hints p) a
+    if let some p := table.const ``ByteArray.getAsNat! then
+      if !a.entries.contains p then
+        a := (← ByteArrayLit.verifyGet P F hints p (← r.mod)) a
+    return { r with toAccel := a }
   if name == ``Nat.add then
     let op ← verifyAdd F hints table pos
     return { r with add := some op, toAccel := r.register op fun a b => bounded (a + b) }

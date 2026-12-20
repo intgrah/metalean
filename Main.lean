@@ -31,7 +31,7 @@ def runSlow (p : Parsed) : IO UInt32 :=
     for d in ds do
       let start ← IO.monoNanosNow
       let some next := Frontend.Slow.step st d.decl
-        | d.failed false false
+        | d.failed false false false
       st := next
       ds.log d start
 

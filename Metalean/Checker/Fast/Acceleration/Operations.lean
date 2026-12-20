@@ -136,9 +136,23 @@ def Accelerator.Sound (pos : Nat) (op : Accelerator) : Prop :=
     ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → EnvWF E →
     ∃ t, FEq E (.appList (.const pos #[]) args) r t
 
+structure StringProjection where
+  pos : Nat
+  str : StrPos
+  bytes : ByteArrayPos
+  Valid : String → Prop
+  check (s : String) : OptionT BaseIO (PLift (Valid s))
+
+def StringProjection.Sound (p : StringProjection) : Prop :=
+  ∀ s, p.Valid s →
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → EnvWF E →
+  FEq E (.proj p.pos 0 0 (FExpr.strLitExpand p.str s))
+    (.byteArrayLit p.bytes s.toByteArray) (FExpr.byteArray p.bytes)
+
 structure Accel where
   entries : Std.HashMap Nat Accelerator := ∅
   sound : ∀ pos (op : Accelerator), entries[pos]? = some op → op.Sound F pos := by simp
+  string? : Option {p : StringProjection // p.Sound F} := none
 
 variable {F} {ℓ : Nat}
 
@@ -174,6 +188,7 @@ theorem Signature.run_sound {E : Env ζ} {s : Signature α} {ps : s.Layout} {e :
 
 def Accel.register [s : Signature α] {f : α} (accel : Accel F) (op : Op F f)
     (check : s.Guard := s.unrestricted) : Accel F where
+  string? := accel.string?
   entries := accel.entries.insert op.pos
     ⟨s.inputs op.layout, s.run op.layout check (fun _ => f)⟩
   sound := by
@@ -186,6 +201,14 @@ def Accel.register [s : Signature α] {f : α} (accel : Accel F) (op : Op F f)
       intro args r hr ζ E hF hE
       exact Signature.run_sound (f := fun _ => f) (check := check) (op.spec.eq hF hE) hr
     · exact accel.sound _ _ he
+
+theorem StringProjection.Sound.reduce {p : StringProjection} {G : FCtx} {s : String}
+    (h : p.Sound F) (hs : p.Valid s) :
+    RedSpec F ℓ G (.proj p.pos 0 0 (.strLit p.str s)) (.byteArrayLit p.bytes s.toByteArray) := by
+  intro ζ E n Γ e t hS (.proj hd) he
+  have ⟨_, _, _, ha, hb, _, d⟩ := (h s hs hS.env hS.wf).at Γ
+  obtain rfl := ha.unique (.proj hd.ofStrLit)
+  exact ⟨_, hb, Defeq.retype hS.wf hS.ctxWF d he⟩
 
 theorem Accelerator.Sound.reduce {pos : Nat} {op : Accelerator} {G : FCtx} {args : List FExpr}
     {r : FExpr} (h : op.Sound F pos) (hr : op.run args = some (some r)) :

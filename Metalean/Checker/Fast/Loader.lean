@@ -216,7 +216,7 @@ def check (ds : Declarations) :
   for d in ds do
     let some c ← (change st ds d).run | do
       discard (settle st.pending true)
-      d.failed (st.table.ind ``Nat).isSome (strPos st.table).isSome
+      d.failed (st.table.ind ``Nat).isSome (strPos st.table).isSome (byteArrayPos st.table).isSome
     let start ← IO.monoNanosNow
     let logNow := c matches .bind ..
     st := st.apply c

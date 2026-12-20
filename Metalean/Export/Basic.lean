@@ -32,10 +32,11 @@ inductive Expr where
   | proj (typeName : Name) (idx : Nat) (struct : Expr)
   | natLit (n : Nat)
   | stringLit (s : String)
+  | byteArrayLit (bs : ByteArray)
 with
   @[computed_field] looseMask : Expr → UInt64
     | .bvar i => if i ≥ 63 then (1 : UInt64) <<< 63 else (1 : UInt64) <<< i.toUInt64
-    | .sort _ | .const _ _ | .natLit _ | .stringLit _ => 0
+    | .sort _ | .const _ _ | .natLit _ | .stringLit _ | .byteArrayLit _ => 0
     | .app f a => f.looseMask ||| a.looseMask
     | .lam t b | .forallE t b => t.looseMask ||| maskUnder b.looseMask
     | .letE t v b => t.looseMask ||| v.looseMask ||| maskUnder b.looseMask

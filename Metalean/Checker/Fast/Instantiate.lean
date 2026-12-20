@@ -373,6 +373,7 @@ theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr ζ ℓ 
       (ihb hσ.lift ⟨by omega, fun hd => (hc (Nat.lt_of_succ_lt_succ hd)).2.2⟩)
   | natLit hη => simpa using! FExpr.Denotes.natLit hη
   | strLit hn hl hc ho hlist => simpa using! FExpr.Denotes.strLit hn hl hc ho hlist
+  | byteArrayLit hn hl hu ho ha hb => simpa using! FExpr.Denotes.byteArrayLit hn hl hu ho ha hb
   | _ =>
     simp [Expr.subst]
     constructor <;> intros <;> apply_rules only [*] <;> simp +contextual [hs]

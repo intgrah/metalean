@@ -162,7 +162,7 @@ partial def translateWith {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n)
       (← translateWith Γ ρ [] (body.inst value)).wk).appList args)
   | .proj name idx e => do
     pure ((← project Γ name idx (← translateWith Γ ρ [] e)).appList args)
-  | .natLit _ | .stringLit _ => none
+  | .natLit _ | .stringLit _ | .byteArrayLit _ => none
 
 end
 

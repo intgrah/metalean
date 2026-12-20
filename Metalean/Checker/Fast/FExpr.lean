@@ -167,6 +167,15 @@ structure StrPos where
   ofList : Nat
 deriving DecidableEq, Hashable, Repr, Inhabited
 
+structure ByteArrayPos where
+  nat : Nat
+  list : Nat
+  uint8 : Nat
+  ofNat : Nat
+  array : Nat
+  byteArray : Nat
+deriving DecidableEq, Hashable, Repr, Inhabited
+
 inductive FChoice where
   | skip
   | pi (q : FChoice)
@@ -241,6 +250,7 @@ inductive FExpr where
   | letE (t v b : FExpr)
   | natLit (nat num : Nat)
   | strLit (pos : StrPos) (str : String)
+  | byteArrayLit (pos : ByteArrayPos) (bs : ByteArray)
 with
   @[computed_field, simp low] data : FExpr → Data
     | .bvar i => .mk (mixHash 7 (hash i)) (i + 1) 0 false
@@ -295,6 +305,7 @@ with
     | .letE t v b => Data.mkLet t.data v.data b.data
     | .natLit _ num => .mk (mixHash 3 (hash num)) 0 0 false
     | .strLit _ str => .mk (mixHash 3 (hash str)) 0 0 false
+    | .byteArrayLit _ bs => .mk (mixHash 3 (hash bs)) 0 0 false
   @[computed_field, simp low] fvarRange : FExpr → Nat
     | .bvar _ => 0
     | .fvar i => i + 1
@@ -331,6 +342,7 @@ with
     | .letE t v b => max t.fvarRange (max v.fvarRange b.fvarRange)
     | .natLit _ _ => 0
     | .strLit _ _ => 0
+    | .byteArrayLit _ _ => 0
 deriving Inhabited
 
 namespace FExpr
@@ -425,7 +437,7 @@ local elab "eq_fexpr " a:ident b:ident : term <= expected => do
         children := children.push (← `(eqScopes $x $y))
       else
         tests := tests.push (← `($x == $y))
-    if [``natLit, ``strLit].contains name then tests := tests.reverse
+    if [``natLit, ``strLit, ``byteArrayLit].contains name then tests := tests.reverse
     let test ← tests.foldrM (fun t r => `($t && $r)) (← `(true))
     let mut rhs ← `(pure $test)
     if name == ``app then
@@ -662,6 +674,30 @@ def charList (P : StrPos) : List Char → FExpr
 def strLitExpand (P : StrPos) (str : String) : FExpr :=
   op₁ P.ofList (charList P str.toList)
 
+def uint8 (P : ByteArrayPos) : FExpr :=
+  .ind P.uint8 0 #[] #[] #[] #[]
+
+def listUInt8 (P : ByteArrayPos) : FExpr :=
+  .ind P.list 0 #[.zero] #[] #[(0, uint8 P)] #[]
+
+def byteNil (P : ByteArrayPos) : FExpr :=
+  .ctor P.list 0 0 #[.zero] #[] #[(0, uint8 P)] #[] #[]
+
+def byteCons (P : ByteArrayPos) (b bs : FExpr) : FExpr :=
+  .ctor P.list 0 1 #[.zero] #[] #[(0, uint8 P)] #[] #[op₁ P.ofNat b, bs]
+
+def byteListExpand (P : ByteArrayPos) (bs : List UInt8) : FExpr :=
+  bs.foldr (fun b t => byteCons P (.natLit P.nat b.toNat) t) (byteNil P)
+
+def byteArrayMk (P : ByteArrayPos) (bs : FExpr) : FExpr :=
+  .ctor P.byteArray 0 0 #[] #[] #[] #[.ctor P.array 0 0 #[.zero] #[] #[(0, uint8 P)] #[] #[bs]] #[]
+
+def byteArray (P : ByteArrayPos) : FExpr :=
+  .ind P.byteArray 0 #[] #[] #[] #[]
+
+def byteArrayLitExpand (P : ByteArrayPos) (bs : ByteArray) : FExpr :=
+  byteArrayMk P (byteListExpand P bs.data.toList)
+
 judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
     (k : Nat) → (fe : FExpr) → {n : Nat} → (e : Expr ζ ℓ n) → Prop where
 
@@ -839,6 +875,20 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
   Denotes E k (.strLit P str)
     (Expr.strLit ηNat ηList ηChar ηOfNat ηOfList str : Expr ζ ℓ n)
 
+  ζ.lookup P.nat = some ⟨.inductive Nat.sig, ηNat⟩
+  ζ.lookup P.list = some ⟨.inductive List.sig, ηList⟩
+  ζ.lookup P.uint8 = some ⟨.inductive .singleField, ηUInt8⟩
+  ζ.lookup P.ofNat = some ⟨.const .def 0, ηOfNat⟩
+  ζ.lookup P.array = some ⟨.inductive Array.sig, ηArray⟩
+  ζ.lookup P.byteArray = some ⟨.inductive .singleField, ηByteArray⟩
+  ──────────────────── byteArrayLit {n k : Nat} {bs : ByteArray} {P : ByteArrayPos}
+    {ηNat : Head ζ (.inductive Nat.sig)}
+    {ηList : Head ζ (.inductive List.sig)}
+    {ηUInt8 : Head ζ (.inductive .singleField)} {ηOfNat : Head ζ (.const .def 0)}
+    {ηArray : Head ζ (.inductive Array.sig)} {ηByteArray : Head ζ (.inductive .singleField)}
+  Denotes E k (.byteArrayLit P bs)
+    (Expr.byteArrayLit ηNat ηList ηUInt8 ηOfNat ηArray ηByteArray bs : Expr ζ ℓ n)
+
 theorem Denotes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     (pre : Env.Prefix E₁ E₂) {ℓ n k : Nat} {fe : FExpr} {e : Expr ζ₁ ℓ n} :
     Denotes E₁ k fe e →
@@ -916,6 +966,68 @@ theorem Denotes.charType {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Char.
     Denotes E k (FExpr.char p) (Expr.char ηChar : Expr ζ ℓ n) := by
   rw [Expr.char, Fin.emptyFun ![] (⟦![] ·⟧)]
   exact .ind rfl rfl rfl rfl hη rfl nofun nofun nofun nofun nofun
+
+variable {ηUInt8 : Head ζ (.inductive .singleField)}
+
+theorem Denotes.uint8 {P : ByteArrayPos}
+    (hu : ζ.lookup P.uint8 = some ⟨.inductive .singleField, ηUInt8⟩) :
+    Denotes E k (FExpr.uint8 P) (Expr.uint8 ηUInt8 : Expr ζ ℓ n) := by
+  rw [Expr.uint8, Fin.emptyFun ![] (⟦![] ·⟧)]
+  exact .ind rfl rfl rfl rfl hu rfl nofun nofun nofun nofun nofun
+
+theorem Denotes.listUInt8 {P : ByteArrayPos}
+    (hl : ζ.lookup P.list = some ⟨.inductive List.sig, ηList⟩)
+    (hu : ζ.lookup P.uint8 = some ⟨.inductive .singleField, ηUInt8⟩) :
+    Denotes E k (FExpr.listUInt8 P) (Expr.list ηList .zero (Expr.uint8 ηUInt8) : Expr ζ ℓ n) := by
+  rw [Expr.list, Expr.charListLevels]
+  exact .ind rfl rfl rfl rfl hl rfl (fun ⟨0, _⟩ => .zero) nofun
+    (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ => .uint8 hu) nofun
+
+theorem Denotes.byteListExpand {P : ByteArrayPos}
+    (hn : ζ.lookup P.nat = some ⟨.inductive Nat.sig, ηNat⟩)
+    (hl : ζ.lookup P.list = some ⟨.inductive List.sig, ηList⟩)
+    (hu : ζ.lookup P.uint8 = some ⟨.inductive .singleField, ηUInt8⟩)
+    (ho : ζ.lookup P.ofNat = some ⟨.const .def 0, ηOfNat⟩) (bs : List UInt8) :
+    Denotes E k (FExpr.byteListExpand P bs)
+      (Expr.byteList ηNat ηList ηUInt8 ηOfNat bs : Expr ζ ℓ n) := by
+  induction bs with
+  | nil =>
+    rw [Expr.byteList, Expr.listNil, Expr.charListLevels]
+    exact .ctor rfl rfl rfl rfl rfl hl rfl rfl (fun ⟨0, _⟩ => .zero) nofun
+      (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ => .uint8 hu) nofun nofun
+  | cons b bs ih =>
+    rw [Expr.byteList, Expr.listCons, Expr.charListLevels]
+    exact .ctor rfl rfl rfl rfl rfl hl rfl rfl (fun ⟨0, _⟩ => .zero) nofun
+      (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ => .uint8 hu) nofun
+      (fun
+        | ⟨0, _⟩ => Denotes.op₁ ho (.natLit hn)
+        | ⟨1, _⟩ => ih)
+
+variable {ηArray : Head ζ (.inductive Array.sig)} {ηByteArray : Head ζ (.inductive .singleField)}
+
+theorem Denotes.byteArray {P : ByteArrayPos}
+    (hb : ζ.lookup P.byteArray = some ⟨.inductive .singleField, ηByteArray⟩) :
+    Denotes E k (FExpr.byteArray P) (Expr.byteArray ηByteArray : Expr ζ ℓ n) := by
+  rw [Expr.byteArray, Fin.emptyFun ![] (⟦![] ·⟧)]
+  exact .ind rfl rfl rfl rfl hb rfl nofun nofun nofun nofun nofun
+
+theorem Denotes.byteArrayMk {P : ByteArrayPos} {bs : FExpr} {e : Expr ζ ℓ n}
+    (hu : ζ.lookup P.uint8 = some ⟨.inductive .singleField, ηUInt8⟩)
+    (ha : ζ.lookup P.array = some ⟨.inductive Array.sig, ηArray⟩)
+    (hb : ζ.lookup P.byteArray = some ⟨.inductive .singleField, ηByteArray⟩)
+    (hd : Denotes E k bs e) :
+    Denotes E k (FExpr.byteArrayMk P bs) (Expr.byteArrayMk ηUInt8 ηArray ηByteArray e) := by
+  rw [Expr.byteArrayMk, Expr.charListLevels, Fin.emptyFun ![] (⟦![] ·⟧)]
+  exact .ctor rfl rfl rfl rfl rfl hb rfl rfl nofun nofun nofun nofun
+    (fun ⟨0, _⟩ => .ctor rfl rfl rfl rfl rfl ha rfl rfl (fun ⟨0, _⟩ => .zero) nofun
+      (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ => .uint8 hu) nofun (fun ⟨0, _⟩ => hd)) nofun
+
+theorem Denotes.ofByteArrayLit {P : ByteArrayPos} {bs : ByteArray} {e : Expr ζ ℓ n} :
+    Denotes E k (.byteArrayLit P bs) e →
+    Denotes E k (FExpr.byteArrayLitExpand P bs) e := by
+  intro hd
+  have .byteArrayLit hn hl hu ho ha hb := hd
+  exact .byteArrayMk hu ha hb (.byteListExpand hn hl hu ho _)
 
 theorem Denotes.charList {P : StrPos}
     (hNat : ζ.lookup P.nat = some ⟨.inductive Nat.sig, ηNat⟩)

@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Lean.Data.Json.Parser
+public import LeanExport.Scan.Scanner
 public import Metalean.Export.Basic
 
 @[expose] public section
@@ -220,6 +221,9 @@ def parseExpr (t : Tables) (o : Json) : String → Except String Expr
     let some n := (← o.getStr?).toNat? | throw "natVal"
     pure (.natLit n)
   | "strVal" => .stringLit <$> o.getStr?
+  | "byteArrayVal" => do
+    let some bs := LeanExport.Scan.hexValue? (← o.getStr?) | throw "byteArrayVal"
+    pure (.byteArrayLit bs)
   | "mdata" => t.exprAt o "expr"
   | _ => throw "expr"
 

@@ -123,4 +123,35 @@ theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : S
   have ⟨_, _, _, hcodT, _⟩ := hsort.forallE_ty_inv
   exact ⟨_, hSd, by typing⟩
 
+theorem InferSpec.byteArrayLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : ByteArrayPos} {bs : ByteArray}
+    {IList : FBlock List.sig} {IUInt8 : FBlock .singleField}
+    (ho : InferSpec F ℓ G (.const P.ofNat #[]) (.forallE (FExpr.nat P.nat) (FExpr.uint8 P)))
+    (hl : F[P.list]? = some (.inductive List.sig IList)) (hraw : IList.toFInductive = FList.raw)
+    (hu : F[P.uint8]? = some (.inductive .singleField IUInt8))
+    (hlevel : IUInt8.level = .succ .zero)
+    (hm : InferSpec F ℓ (G.push (FExpr.listUInt8 P)) (FExpr.byteArrayMk P (.fvar G.size))
+      (FExpr.byteArray P)) :
+    InferSpec F ℓ G (.byteArrayLit P bs) (FExpr.byteArray P) := by
+  intro ζ E n Γ e hS hd
+  have .byteArrayLit hn hηl hηu hηo ha hb := hd
+  have ⟨_, ht, hty⟩ := ho hS (FExpr.Denotes.const₀ hηo)
+  obtain rfl := ht.unique (.forallE (.nat hn) (.uint8 hηu))
+  have ⟨_, h₁, hL⟩ := hS.env.inductive hl
+  cases hηl.symm.trans h₁
+  rw [hraw] at hL
+  have ⟨_, h₂, hU⟩ := hS.env.inductive hu
+  cases hηu.symm.trans h₂
+  have ⟨_, h, heq⟩ := hU.level
+  rw [hlevel] at h
+  have .succ .zero := h
+  have hbs := Expr.byteList_typed (hL.unique FList.denotes) heq.symm hty bs.data.toList
+  have ⟨_, hs⟩ := hbs.regular
+  have hn := hS.size
+  subst hn
+  have ⟨_, hdt, hmk⟩ := hm (hS.snoc (.listUInt8 hηl hηu) hs)
+    (.byteArrayMk hηu ha hb (.fvar (by omega)))
+  obtain rfl := hdt.unique (.byteArray hb)
+  refine ⟨_, .byteArray hb, ?_⟩
+  simpa [Expr.inst, Subst.extend, Fin.snoc] using hmk.inst_congr hbs
+
 end Metalean.Checker.Fast

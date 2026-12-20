@@ -345,7 +345,7 @@ abbrev WFM (ℓ : Nat) := StateT (WFCache F ℓ) Option
 mutual
 
 partial def FExpr.wfM (ℓ n k : Nat) (fe : FExpr) : WFM F ℓ (PLift (WFSpec F ℓ n k fe)) := do
-  if fe matches .bvar _ | .fvar _ | .sort _ | .const .. | .natLit .. | .strLit .. then
+  if fe matches .bvar _ | .fvar _ | .sort _ | .const .. | .natLit .. | .strLit .. | .byteArrayLit .. then
     return ← FExpr.wfCore ℓ n k fe
   match (← get).get? (n, k, fe) with
   | some h => return h
@@ -457,6 +457,28 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
         have ⟨η, hη, _⟩ := hE.get hNat
         ⟨_, .natLit (ηNat := η) hη⟩⟩
     | _ => failure
+  | .byteArrayLit P _ => do
+    let ⟨.inductive ιNat _, hn⟩ ← F[P.nat]?.attach | failure
+    let ⟨.inductive ιList _, hl⟩ ← F[P.list]?.attach | failure
+    let ⟨.inductive ιUInt8 _, hu⟩ ← F[P.uint8]?.attach | failure
+    let ⟨.def 0 _ _, ho⟩ ← F[P.ofNat]?.attach | failure
+    let ⟨.inductive ιArray _, ha⟩ ← F[P.array]?.attach | failure
+    let ⟨.inductive ιByteArray _, hb⟩ ← F[P.byteArray]?.attach | failure
+    let ⟨rfl⟩ ← guardProof (ιNat = Nat.sig)
+    let ⟨rfl⟩ ← guardProof (ιList = List.sig)
+    let ⟨rfl⟩ ← guardProof (ιUInt8 = .singleField)
+    let ⟨rfl⟩ ← guardProof (ιArray = Array.sig)
+    let ⟨rfl⟩ ← guardProof (ιByteArray = .singleField)
+    pure ⟨fun {_ _} hE =>
+      have ⟨ηNat, hηNat, _⟩ := hE.get hn
+      have ⟨ηList, hηList, _⟩ := hE.get hl
+      have ⟨ηUInt8, hηUInt8, _⟩ := hE.get hu
+      have ⟨ηOfNat, hηOfNat, _⟩ := hE.get ho
+      have ⟨ηArray, hηArray, _⟩ := hE.get ha
+      have ⟨ηByteArray, hηByteArray, _⟩ := hE.get hb
+      ⟨_, .byteArrayLit (ηNat := ηNat) (ηList := ηList) (ηUInt8 := ηUInt8) (ηOfNat := ηOfNat)
+        (ηArray := ηArray) (ηByteArray := ηByteArray)
+        hηNat hηList hηUInt8 hηOfNat hηArray hηByteArray⟩⟩
   | .strLit P _ =>
     do
       let ⟨.inductive ιNat _, hNat⟩ ← F[P.nat]?.attach | failure

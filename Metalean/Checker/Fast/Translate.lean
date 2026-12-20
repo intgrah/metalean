@@ -104,6 +104,10 @@ def strPos (t : Table) : Option StrPos := do
   pure ⟨← t.ind ``Nat, ← t.ind ``List, ← t.ind ``Char, ← t.const ``Char.ofNat,
     ← t.const ``String.ofList⟩
 
+def byteArrayPos (t : Table) : Option ByteArrayPos := do
+  pure ⟨← t.ind ``Nat, ← t.ind ``List, ← t.ind ``UInt8, ← t.const ``UInt8.ofNat,
+    ← t.ind ``Array, ← t.ind ``ByteArray⟩
+
 def witness {ℓ n k : Nat} (e : FExpr) : Option (Witnessed F ℓ n k) := do
   let ⟨h⟩ ← FExpr.wf F ℓ n k e
   pure ⟨e, h⟩
@@ -315,6 +319,7 @@ partial def translateCore {n k : Nat} (G : Std.HashMap Nat FExpr) (ρ : Scope n)
     return applyArgs F (← project F table name idx e) args
   | .natLit num => return applyArgs F (← witness F (.natLit (← table.ind ``Nat) num)) args
   | .stringLit str => return applyArgs F (← witness F (.strLit (← strPos table) str)) args
+  | .byteArrayLit bs => return applyArgs F (← witness F (.byteArrayLit (← byteArrayPos table) bs)) args
 
 end
 
