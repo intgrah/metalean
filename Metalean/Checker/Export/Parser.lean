@@ -53,11 +53,14 @@ instance {m : Type → Type} [Monad m] [MonadLiftT IO m] : ForIn m Records Recor
         match scanLineFwd buf start with
         | .err e =>
           if eof || newlineFrom buf start then
-            return (← f (.error (scanError number start e)) acc).value
+            acc := (← f (.error (scanError number start e)) acc).value
+            break
         | .ok r next =>
           if next != 0 then
             match ← f (.line number r) acc with
-            | .done a => return a
+            | .done a =>
+              acc := a
+              break
             | .yield a => acc := a
             start := next
             number := number + 1
