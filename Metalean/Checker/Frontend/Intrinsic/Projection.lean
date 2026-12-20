@@ -5,14 +5,14 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Frontend.Intrinsic.Whnf
-public import Metalean.Frontend.Table
+public import Metalean.Checker.Frontend.Intrinsic.Whnf
+public import Metalean.Checker.Frontend.Table
 public import Metalean.Syntax.Expr.Zeta
 public import Metalean.Syntax.Structure
 
 @[expose] public section
 
-namespace Metalean.Frontend.Intrinsic
+namespace Metalean.Checker.Frontend.Intrinsic
 
 open Lean (Name)
 
@@ -69,4 +69,4 @@ def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx :
   let (_, f) ← block.projection (ι := ι) s c idx
   pure f.val
 
-end Metalean.Frontend.Intrinsic
+end Metalean.Checker.Frontend.Intrinsic

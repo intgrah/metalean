@@ -8,12 +8,12 @@ module
 public import Metalean.Checker.Safe.Inductive
 public import Metalean.Checker.Safe.Numbers
 public import Metalean.Checker.Safe.Reduce
-public import Metalean.Frontend.Intrinsic.Projection
-public import Metalean.Frontend.Intrinsic.Translate
+public import Metalean.Checker.Frontend.Intrinsic.Projection
+public import Metalean.Checker.Frontend.Intrinsic.Translate
 
 @[expose] public section
 
-namespace Metalean.Frontend.Safe
+namespace Metalean.Checker.Frontend.Safe
 
 open Lean (Name)
 open Checker.Safe
@@ -224,4 +224,4 @@ def step (st : State) : Export.Decl → Option State
   | .inductive types ctors => stepInductive st types ctors
   | .axiom .. | .def .. | .opaque .. => none
 
-end Metalean.Frontend.Safe
+end Metalean.Checker.Frontend.Safe

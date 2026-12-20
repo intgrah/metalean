@@ -14,7 +14,7 @@ and nested inductive types [[Lamiaux et al. 2026](#ref-pldi-2026)].
 Definitional equality is transitive and includes η for functions and structures.
 
 [Universe level comparison](Metalean/Level/Raw/Decide.lean) uses a complete algorithm
-[[2026](#ref-csl-2026)]. The [frontend](Metalean/Frontend/Translate.lean)
+[[2026](#ref-csl-2026)]. The [frontend](Metalean/Checker/Frontend/Translate.lean)
 η-expands partially applied constructors and recursors and permutes
 constructor fields to place recursive arguments last.
 

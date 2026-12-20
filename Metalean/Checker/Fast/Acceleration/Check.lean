@@ -7,7 +7,7 @@ module
 
 public import Metalean.Checker.Fast.Acceleration.Extension
 public import Metalean.Checker.Fast.Infer
-public import Metalean.Frontend.Table
+public import Metalean.Checker.Frontend.Table
 
 @[expose] public section
 

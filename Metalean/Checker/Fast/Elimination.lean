@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Inductive
-public import Metalean.Frontend.Elimination
+public import Metalean.Checker.Frontend.Elimination
 
 @[expose] public section
 

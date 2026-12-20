@@ -6,11 +6,11 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Control.Fin
-public import Metalean.Frontend.Translate
+public import Metalean.Checker.Frontend.Translate
 
 @[expose] public section
 
-namespace Metalean.Frontend
+namespace Metalean.Checker.Frontend
 
 open Lean (Name)
 
@@ -333,4 +333,4 @@ def shapeBlock (table : Table) (types : List Export.InductiveType) (ctors : List
         describe defs table B f.leanPos f.type
   pure ⟨B, fields⟩
 
-end Metalean.Frontend
+end Metalean.Checker.Frontend

@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Export.Stream
+public import Metalean.Checker.Export.Stream
 public import Std.Sync.Channel
 
 @[expose] public section

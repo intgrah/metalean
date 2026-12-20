@@ -6,12 +6,12 @@ Authors: Jeremy Chen
 module
 
 public import Mathlib.Logic.Equiv.Fin.Basic
-public import Metalean.Export.Normalize
-public import Metalean.Frontend.Table
+public import Metalean.Checker.Export.Normalize
+public import Metalean.Checker.Frontend.Table
 
 @[expose] public section
 
-namespace Metalean.Frontend
+namespace Metalean.Checker.Frontend
 
 variable {n : Nat}
 
@@ -55,4 +55,4 @@ def recLevels (ι : IndSig)
     pure (u, rest)
   else pure (.zero, us)
 
-end Metalean.Frontend
+end Metalean.Checker.Frontend

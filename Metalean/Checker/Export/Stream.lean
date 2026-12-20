@@ -5,12 +5,12 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Export.Parser
+public import Metalean.Checker.Export.Parser
 public import Std.Data.HashMap.Basic
 
 @[expose] public section
 
-namespace Metalean.Export
+namespace Metalean.Checker.Export
 
 structure Line where
   number : Nat
@@ -119,4 +119,4 @@ def Lines.scan (lines : Lines) (progress : Nat → IO Unit) : IO Scan := do
     if r matches .decl .. then decls := decls + 1
   return ⟨decls, refs, none⟩
 
-end Metalean.Export
+end Metalean.Checker.Export

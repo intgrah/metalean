@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Instantiate
-public import Metalean.Export.Basic
+public import Metalean.Checker.Export.Basic
 
 @[expose] public section
 

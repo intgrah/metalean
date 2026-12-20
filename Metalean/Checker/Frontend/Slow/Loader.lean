@@ -6,13 +6,13 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Slow.Infer
-public import Metalean.Frontend.Intrinsic.Projection
-public import Metalean.Frontend.Intrinsic.Translate
-public import Metalean.Frontend.Slow.Whnf
+public import Metalean.Checker.Frontend.Intrinsic.Projection
+public import Metalean.Checker.Frontend.Intrinsic.Translate
+public import Metalean.Checker.Frontend.Slow.Whnf
 
 @[expose] public section
 
-namespace Metalean.Frontend.Slow
+namespace Metalean.Checker.Frontend.Slow
 
 open Lean (Name)
 open Checker.Slow
@@ -99,4 +99,4 @@ def step (st : State) : Export.Decl → Option State
   | .inductive types ctors => stepInductive st types ctors
   | .axiom .. | .def .. | .opaque .. => none
 
-end Metalean.Frontend.Slow
+end Metalean.Checker.Frontend.Slow

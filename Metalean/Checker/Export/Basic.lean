@@ -7,7 +7,7 @@ module
 
 @[expose] public section
 
-namespace Metalean.Export
+namespace Metalean.Checker.Export
 
 open Lean (Name)
 
@@ -104,4 +104,4 @@ def Decl.name : Decl → Name
   | .quot name => name
   | .inductive types _ => (types.head?.map (·.name)).getD .anonymous
 
-end Metalean.Export
+end Metalean.Checker.Export

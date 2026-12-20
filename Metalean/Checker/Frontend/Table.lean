@@ -5,13 +5,13 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Export.Basic
-public import Metalean.Frontend.FieldOrder
+public import Metalean.Checker.Export.Basic
+public import Metalean.Checker.Frontend.FieldOrder
 public import Metalean.Syntax.Structure
 
 @[expose] public section
 
-namespace Metalean.Frontend
+namespace Metalean.Checker.Frontend
 
 open Lean (Name)
 
@@ -78,4 +78,4 @@ def Block.projection (block : Block) {ι : IndSig}
   let ⟨hf⟩ ← guardProof (idx < (ι.ctors s c).nfields + (ι.ctors s c).nrecFields)
   pure (h, π ⟨idx, hf⟩)
 
-end Metalean.Frontend
+end Metalean.Checker.Frontend

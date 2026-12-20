@@ -5,14 +5,12 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Export.Basic
+public import Metalean.Checker.Export.Basic
 public import Metalean.Level.Inst
 
 @[expose] public section
 
-namespace Metalean
-
-namespace Export
+namespace Metalean.Checker.Export
 
 namespace Expr
 
@@ -94,6 +92,4 @@ partial def whnf (defs : Definitions) : Export.Expr → Export.Expr
   | .letE _ v b => whnf defs (b.inst v)
   | e => e
 
-end Export
-
-end Metalean
+end Metalean.Checker.Export

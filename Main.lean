@@ -7,8 +7,8 @@ module
 
 import Cli
 import Metalean.Checker.Fast.Loader
-import Metalean.Frontend.Safe.Loader
-import Metalean.Frontend.Slow.Loader
+import Metalean.Checker.Frontend.Safe.Loader
+import Metalean.Checker.Frontend.Slow.Loader
 
 /-!
 # Main
@@ -28,19 +28,19 @@ def runFast (p : Parsed) : IO UInt32 :=
 
 def runSafe (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) fun ds => do
-    let mut st := Frontend.Safe.State.initial
+    let mut st := Checker.Frontend.Safe.State.initial
     for d in ds do
       let start ← IO.monoNanosNow
       if d.isUnsafe then d.failed true true true
-      st ← (Frontend.Safe.step st d.decl).elim (d.failed true true true) pure
+      st ← (Checker.Frontend.Safe.step st d.decl).elim (d.failed true true true) pure
       ds.log d start
 
 def runSlow (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) fun ds => do
-    let mut st := Frontend.Slow.State.initial
+    let mut st := Checker.Frontend.Slow.State.initial
     for d in ds do
       let start ← IO.monoNanosNow
-      let some next := Frontend.Slow.step st d.decl
+      let some next := Checker.Frontend.Slow.step st d.decl
         | d.failed false false false
       st := next
       ds.log d start

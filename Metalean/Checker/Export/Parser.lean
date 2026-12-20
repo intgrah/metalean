@@ -7,12 +7,12 @@ module
 
 public import Lean.Data.Json.Parser
 public import LeanExport.Scan.Scanner
-public import Metalean.Export.Basic
+public import Metalean.Checker.Export.Basic
 public import Std.Internal.Parsec.ByteArray
 
 @[expose] public section
 
-namespace Metalean.Export
+namespace Metalean.Checker.Export
 
 open Lean (Name Json)
 
@@ -315,4 +315,4 @@ def resolve (t : Tables) : Record → Except String (Tables × Option Decl)
 
 end Tables
 
-end Metalean.Export
+end Metalean.Checker.Export

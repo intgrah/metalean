@@ -5,13 +5,13 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Frontend.Intrinsic.Elimination
+public import Metalean.Checker.Frontend.Intrinsic.Elimination
 public import Metalean.Syntax.Inductive.Pre
 public import Metalean.Syntax.Structure
 
 @[expose] public section
 
-namespace Metalean.Frontend.Intrinsic
+namespace Metalean.Checker.Frontend.Intrinsic
 
 open Lean (Name)
 
@@ -281,4 +281,4 @@ def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (types
     pre := { params, inputs, inputLevels, indices, level, ctors }
     bindings := ← blockBindings table.names defs E.size D.block }
 
-end Metalean.Frontend.Intrinsic
+end Metalean.Checker.Frontend.Intrinsic

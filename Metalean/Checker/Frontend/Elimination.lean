@@ -5,11 +5,11 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Frontend.Inductive
+public import Metalean.Checker.Frontend.Inductive
 
 @[expose] public section
 
-namespace Metalean.Frontend
+namespace Metalean.Checker.Frontend
 
 open Lean (Name)
 
@@ -261,4 +261,4 @@ partial def Elimination.fieldPath (r : Elimination) (blocks : Array Specializati
 
 end
 
-end Metalean.Frontend
+end Metalean.Checker.Frontend

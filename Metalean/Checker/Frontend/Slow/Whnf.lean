@@ -6,13 +6,13 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Control.Guard
-public import Metalean.Frontend.Intrinsic.Whnf
+public import Metalean.Checker.Frontend.Intrinsic.Whnf
 
 import Metalean.Meta.IfRfl
 
 @[expose] public section
 
-namespace Metalean.Frontend.Slow
+namespace Metalean.Checker.Frontend.Slow
 
 variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 
@@ -73,4 +73,4 @@ def headStep {n : Nat} :
 def projectionStep : Intrinsic.HeadStep E :=
   fun e => (headStep E e).map fun ⟨e', h⟩ => ⟨e', .single h⟩
 
-end Metalean.Frontend.Slow
+end Metalean.Checker.Frontend.Slow

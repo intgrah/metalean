@@ -10,7 +10,7 @@ public import Metalean.Syntax.Sig
 
 @[expose] public section
 
-namespace Metalean.Frontend
+namespace Metalean.Checker.Frontend
 
 structure FieldOrder where
   size : Nat
@@ -40,4 +40,4 @@ def FieldOrder.perm (order : FieldOrder) (n : Nat) : Option (Equiv.Perm (Fin n))
 abbrev FieldPerm (χ : CtorSig) :=
   Equiv.Perm (Fin (χ.nfields + χ.nrecFields))
 
-end Metalean.Frontend
+end Metalean.Checker.Frontend
