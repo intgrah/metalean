@@ -7,6 +7,7 @@ module
 
 public import Metalean.Checker.Export.Basic
 import LeanExport.Scan.Scanner
+import Metalean.Control.Guard
 import Std.Data.HashMap.Basic
 
 namespace Metalean.Checker.Export
@@ -36,57 +37,80 @@ inductive Record where
   | line (number : Nat) (value : LineRec)
   | error (e : ParseError)
 
+inductive ChunkResult (α : Type) where
+  | more (start : USize) (line : Nat) (acc : α)
+  | done (acc : α)
+
+@[specialize] def scanChunk {m : Type → Type} [Monad m] {α : Type}
+    (f : Record → α → m (ForInStep α)) (buf : ByteArray) (start : USize) (line : Nat)
+    (acc : α) : m (ChunkResult α) := do
+  if _h : start < buf.usize then
+    match scanLineFwd buf start with
+    | .ok r next =>
+      if _hn : start < next then
+        match ← f (.line line r) acc with
+        | .done a => return .done a
+        | .yield a => scanChunk f buf next (line + 1) a
+      else if next == 0 then
+        return .more start line acc
+      else
+        return .done (← f (.error (.malformed line ErrTag.noProgress.describe)) acc).value
+    | .err e =>
+      let p := skipWs buf start
+      if _hn : start < p + 1 ∧ byteAt buf p == 10 then
+        scanChunk f buf (p + 1) (line + 1) acc
+      else if newlineFrom buf start then
+        return .done (← f (.error (scanError line start e)) acc).value
+      else
+        return .more start line acc
+  else
+    return .more start line acc
+termination_by buf.size - start.toNat
+decreasing_by
+  · exact Nat.sub_lt_sub_left (usizeInBounds buf start _h) (USize.lt_iff_toNat_lt.mp _hn)
+  · exact Nat.sub_lt_sub_left (usizeInBounds buf start _h) (USize.lt_iff_toNat_lt.mp _hn.1)
+
 instance {m : Type → Type} [Monad m] [MonadLiftT IO m] : ForIn m Records Record where
   forIn records init f := do
-    let mut buf : ByteArray := ∅
-    let mut start : USize := 0
-    let mut number := 1
+    let mut tail : ByteArray := ∅
+    let mut line := 1
     let mut acc := init
-    let mut eof := false
     repeat
-      if start < buf.usize then
-        let p := skipWs buf start
-        if byteAt buf p == 10 then
-          start := p + 1
-          number := number + 1
-          continue
-        match scanLineFwd buf start with
-        | .err e =>
-          if eof || newlineFrom buf start then
-            acc := (← f (.error (scanError number start e)) acc).value
-            break
-        | .ok r next =>
-          if next != 0 then
-            match ← f (.line number r) acc with
-            | .done a =>
-              acc := a
-              break
-            | .yield a => acc := a
-            start := next
-            number := number + 1
-            continue
-      if eof then break
       let chunk ← records.handle.read 1048576
-      let tail := buf.extract start.toNat buf.size
-      start := 0
-      if chunk.isEmpty then
-        if tail.isEmpty then break
-        buf := tail.push 10
-        eof := true
-      else
-        buf := if tail.isEmpty then chunk else tail ++ chunk
+      if chunk.isEmpty && tail.isEmpty then break
+      let buf :=
+        if tail.isEmpty then chunk
+        else if chunk.isEmpty then tail.push 10
+        else tail ++ chunk
+      match ← scanChunk f buf 0 line acc with
+      | .done a =>
+        acc := a
+        break
+      | .more start number a =>
+        acc := a
+        if chunk.isEmpty then break
+        line := number
+        tail := buf.extract start.toNat buf.size
     return acc
 
-def exprIds : LineRec → List Nat
-  | .expr i (.app f a) => [i, f, a]
-  | .expr i (.lam _ _ t b) | .expr i (.forallE _ _ t b) => [i, t, b]
-  | .expr i (.letE _ t v b _) => [i, t, v, b]
-  | .expr i (.proj _ _ s) | .expr i (.mdata s) => [i, s]
-  | .expr i _ => [i]
-  | .decl (.ind types ctors _) => types.map (·.cv.type) ++ ctors.map (·.cv.type)
-  | .decl (.ax c _) => [c.type]
-  | .decl (.defn c v ..) | .decl (.thm c v _) | .decl (.opaq c v ..) => [c.type, v]
-  | .decl (.quot ..) | .header | .name .. | .level .. => []
+@[inline] def foldExprIdsM {m : Type → Type} [Monad m] {α : Type}
+    (f : α → Nat → m α) (s : α) : LineRec → m α
+  | .expr i e => do
+    let s ← f s i
+    match e with
+    | .app a b | .lam _ _ a b | .forallE _ _ a b => f (← f s a) b
+    | .letE _ t v b _ =>
+      let s ← f s t
+      f (← f s v) b
+    | .proj _ _ e | .mdata e => f s e
+    | .bvar _ | .sort _ | .const .. | .natVal _ | .strVal _ | .byteArrayVal _ => pure s
+  | .decl (.ind types ctors _) => do
+    let s ← types.foldlM (fun s t => f s t.cv.type) s
+    ctors.foldlM (fun s c => f s c.cv.type) s
+  | .decl (.ax c _) => f s c.type
+  | .decl (.defn c v ..) | .decl (.thm c v _) | .decl (.opaq c v ..) => do
+    f (← f s c.type) v
+  | .decl (.quot ..) | .header | .name .. | .level .. => pure s
 
 structure RefCounts where
   counts : ByteArray := ∅
@@ -95,19 +119,20 @@ structure RefCounts where
 def growTo (a : ByteArray) (n : Nat) : ByteArray :=
   if a.size < n then growTo (a.push 0) n else a
 
-def RefCounts.noteUses (refs : RefCounts) (r : LineRec) : RefCounts := Id.run do
-  let mut overflow := refs.overflow
-  let mut counts := match r with
-    | .expr i _ => growTo refs.counts (i + 1)
-    | _ => refs.counts
-  for i in exprIds r do
-    if h : i < counts.size then
-      let n := counts[i]
-      if n == 255 then
-        overflow := overflow.alter i fun m => some (m.getD 0 + 1)
-      else
-        counts := counts.set i (n + 1)
-  return ⟨counts, overflow⟩
+def RefCounts.note (refs : RefCounts) (i : Nat) : RefCounts :=
+  if h : i < refs.counts.size then
+    let n := refs.counts[i]
+    if n == 255 then
+      { refs with overflow := refs.overflow.alter i fun m => some (m.getD 0 + 1) }
+    else
+      { refs with counts := refs.counts.set i (n + 1) }
+  else refs
+
+def RefCounts.noteUses (refs : RefCounts) (r : LineRec) : RefCounts :=
+  let refs := match r with
+    | .expr i _ => { refs with counts := growTo refs.counts (i + 1) }
+    | _ => refs
+  foldExprIdsM (m := Id) note refs r
 
 def put {α : Type} (a : Array (Option α)) (i : Nat) (v : α) : Array (Option α) :=
   if i = a.size then a.push (some v)
@@ -115,6 +140,7 @@ def put {α : Type} (a : Array (Option α)) (i : Nat) (v : α) : Array (Option �
 termination_by i + 1 - a.size
 
 structure Tables where
+  refs : RefCounts
   names : Array (Option Name) := #[]
   levels : Array (Option ELevel) := #[]
   exprs : Array (Option EExpr) := #[]
@@ -212,23 +238,20 @@ def resolve (t : Tables) : LineRec → Except String (Tables × Option EEntry)
     return ({ t with exprs := put t.exprs i e }, none)
   | .decl d => return (t, some (← t.parseEntry d))
 
-def evict (t : Tables) (refs : RefCounts) (r : LineRec) : Option (Tables × RefCounts) := do
-  let mut exprs := t.exprs
-  let mut counts := refs.counts
-  let mut overflow := refs.overflow
-  for i in exprIds r do
-    if hi : i < exprs.size then
-      if h : i < counts.size then
-        let n := counts[i]
-        if n == 255 then
-          if let some m := overflow[i]? then
-            overflow := if m == 1 then overflow.erase i else overflow.insert i (m - 1)
-            continue
-        guard (n != 0)
-        counts := counts.set i (n - 1)
-        if n == 1 then exprs := exprs.set i none
-      else failure
-  return ({ t with exprs }, ⟨counts, overflow⟩)
+def release (t : Tables) (i : Nat) : Option Tables := do
+  have ⟨counts, overflow⟩ := t.refs
+  let ⟨h⟩ ← guardProof (i < counts.size)
+  let n := counts[i]
+  if n == 255 then
+    if let some m := overflow[i]? then
+      let overflow := if m == 1 then overflow.erase i else overflow.insert i (m - 1)
+      return { t with refs := ⟨counts, overflow⟩ }
+  guard (n != 0)
+  let refs := RefCounts.mk (counts.set i (n - 1)) overflow
+  if n == 1 then
+    let ⟨hi⟩ ← guardProof (i < t.exprs.size)
+    return { t with refs, exprs := t.exprs.set i none }
+  return { t with refs }
 
 end Tables
 
@@ -251,16 +274,15 @@ public def parse (input : System.FilePath) (emit : Position → EEntry → IO Bo
       if r matches .decl .. then total := total + 1
   if error?.isNone then onTotal total
   handle.rewind
-  let mut tables : Tables := {}
+  let mut tables : Tables := { refs }
   let mut index := 0
   for record in records do
     match record with
     | .error e => throw e
     | .line line r =>
       let (t, entry?) ← liftExcept ((tables.resolve r).mapError (ParseError.malformed line))
-      let some (t, remaining) := t.evict refs r | throw (.malformed line "invalid reference count")
+      let some t := foldExprIdsM Tables.release t r | throw (.malformed line "invalid reference count")
       tables := t
-      refs := remaining
       if let some entry := entry? then
         index := index + 1
         unless ← emit ⟨line, index, total⟩ entry do break
