@@ -10,7 +10,7 @@ public import Metalean.Syntax.Ctx
 
 @[expose] public section
 
-namespace Metalean.Frontend.Safe
+namespace Metalean.Frontend.Intrinsic
 
 variable {ζ : Sigs} {ℓ m n a k : Nat}
 
@@ -100,4 +100,4 @@ def permute? {b : Nat} (hb : b = a + k) (π : Equiv.Perm (Fin k))
     (Δ : Ctx ζ ℓ a b) : Option (Ctx ζ ℓ a (a + k)) :=
   permuteAux? hb π Δ k (Nat.le_refl k)
 
-end Metalean.Frontend.Safe
+end Metalean.Frontend.Intrinsic

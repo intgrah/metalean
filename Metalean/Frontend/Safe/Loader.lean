@@ -7,8 +7,9 @@ module
 
 public import Metalean.Checker.Safe.Inductive
 public import Metalean.Checker.Safe.Numbers
-public import Metalean.Frontend.Safe.Projection
-public import Metalean.Frontend.Safe.Translate
+public import Metalean.Checker.Safe.Reduce
+public import Metalean.Frontend.Intrinsic.Projection
+public import Metalean.Frontend.Intrinsic.Translate
 
 @[expose] public section
 
@@ -16,6 +17,7 @@ namespace Metalean.Frontend.Safe
 
 open Lean (Name)
 open Checker.Safe
+open Intrinsic
 
 structure State where
   {ζ : Sigs}
@@ -30,16 +32,6 @@ structure State where
 def State.initial : State where
   env := .nil
   wf := .nil
-
-def checkLevelParams (lps : List Name) : Option Unit := do
-  if lps.eraseDups.length != lps.length then
-    none
-
-def bind (st : State) (name : Name) (b : Binding) : Option Table := do
-  if st.table.contains name then
-    none
-  else
-    pure (st.table.insert name b)
 
 def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
     (hwf : EntryWF st.env entry)
@@ -163,7 +155,7 @@ def prepare (st : State) : Export.Expr → Option State
 def translateClosed (st : State) (lps : List Name) (e : Export.Expr) :
     Option (Expr st.ζ lps.length 0) :=
   translate st.env ⟨st.table, st.literals⟩ st.definitions lps
-    (project st.env st.table) .nil Scope.empty e
+    (Intrinsic.project (headStep st.env) st.table) .nil Scope.empty e
 
 def stepConst (st : State) (c : Export.ConstantDecl) {kind : ConstKind}
     (check : (t : Expr st.ζ c.levelParams.length 0) → (u : Level c.levelParams.length) →
@@ -174,7 +166,7 @@ def stepConst (st : State) (c : Export.ConstantDecl) {kind : ConstKind}
   let t ← translateClosed st c.levelParams c.type
   let .isTrue u ht := (letI := st.shortcuts; checkIsType st.wf .nil t) | none
   let ⟨entry, hwf⟩ ← check t u ht
-  let table ← bind st c.name (.const st.env.size)
+  let table ← bindName st.table c.name (.const st.env.size)
   pure (extend { st with table } entry hwf)
 
 def stepOpaque (st : State) (c : Export.ConstantDecl) (value : Export.Expr)
@@ -190,24 +182,21 @@ def stepQuot (st : State) (name : Name) : Export.QuotKind → Option State
     let some (.ind pos 0 _) := st.table.get? `Eq | none
     let eqHead ← headAt st (.inductive Eq.sig) pos
     let ⟨hblock⟩ ← guardProof ((st.env.get eqHead).block = Eq.block)
-    let table ← bind st name (.quot st.env.size .type)
+    let table ← bindName st.table name (.quot st.env.size .type)
     pure (extend { st with table } (.quot eqHead) (.quot hblock))
   | kind => do
     let some (.quot pos .type) := st.table.get? `Quot | none
-    let table ← bind st name (.quot pos kind)
+    let table ← bindName st.table name (.quot pos kind)
     pure { st with table }
 
 def stepInductive (st : State) (types : List Export.InductiveType)
     (ctors : List Export.Constructor) : Option State := do
   let st ← types.foldlM (fun s t => prepare s t.type) st
   let st ← ctors.foldlM (fun s c => prepare s c.type) st
-  let result ← analyzeBlock st.env ⟨st.table, st.literals⟩ (project st.env st.table)
-    types ctors st.definitions
+  let result ← analyzeBlock st.env ⟨st.table, st.literals⟩
+    (Intrinsic.project (headStep st.env) st.table) types ctors st.definitions
   let .isTrue levels hwf := (letI := st.shortcuts; checkPreInductive st.wf result.pre) | none
-  let mut table := st.table
-  for (name, binding) in result.bindings do
-    if table.contains name then none
-    table := table.insert name binding
+  let table ← bindBlock st.table result.bindings
   let next := extend { st with table } (.inductive (result.pre.withLevels levels)) hwf
   if types.any (·.name == ``Nat) then
     let numbers := do

@@ -5,18 +5,18 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Frontend.Safe.Whnf
+public import Metalean.Frontend.Intrinsic.Whnf
 public import Metalean.Frontend.Table
 public import Metalean.Syntax.Expr.Zeta
 public import Metalean.Syntax.Structure
 
 @[expose] public section
 
-namespace Metalean.Frontend.Safe
+namespace Metalean.Frontend.Intrinsic
 
 open Lean (Name)
 
-variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
+variable {ζ : Sigs} {E : Env ζ} (headStep : HeadStep E) {ℓ : Nat}
 
 def inferType {n : Nat} (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Option (Expr ζ ℓ n)
   | .var v => pure (Γ.get v)
@@ -27,7 +27,7 @@ def inferType {n : Nat} (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Option (Expr �
     pure (.ind η s ls ps as fun i => ((E.get η).block.ctors s c).targetIndex ls ps fds i)
   | .proj idx maj => do
     let t ← inferType Γ maj
-    let some ⟨.ind (ι := ι) η s ls ps as _, _⟩ := whnfCore E t | none
+    let some ⟨.ind (ι := ι) η s ls ps as _, _⟩ := whnfCore headStep t | none
     let ⟨hc⟩ ← guardProof (0 < ι.nctors s)
     let c : Fin (ι.nctors s) := ⟨0, hc⟩
     let ⟨h⟩ ← guardProof (Projectible ι s c)
@@ -40,14 +40,14 @@ def inferType {n : Nat} (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Option (Expr �
   | .quotInd _ _ _ _ β _ e => pure (.app β e)
   | .app f a => do
     let t ← inferType Γ f
-    let some ⟨.forallE _ b, _⟩ := whnfCore E t | none
+    let some ⟨.forallE _ b, _⟩ := whnfCore headStep t | none
     pure (b.inst a)
   | .lam t b => do pure (.forallE t (← inferType (Γ.snoc t) b))
   | .forallE t b => do
     let tt ← inferType Γ t
-    let some ⟨.sort u, _⟩ := whnfCore E tt | none
+    let some ⟨.sort u, _⟩ := whnfCore headStep tt | none
     let tb ← inferType (Γ.snoc t) b
-    let some ⟨.sort v, _⟩ := whnfCore E tb | none
+    let some ⟨.sort v, _⟩ := whnfCore headStep tb | none
     pure (.sort (.imax u v))
   | .letE _ v b => inferType Γ (b.inst v)
 termination_by e => e.zetaHeight (fun _ => 0)
@@ -60,8 +60,8 @@ decreasing_by
 
 def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx : Nat)
     (e : Expr ζ ℓ n) : Option Nat := do
-  let t ← inferType E Γ e
-  let some ⟨.ind (ι := ι) η s _ _ _ _, _⟩ := whnfCore E t | none
+  let t ← inferType headStep Γ e
+  let some ⟨.ind (ι := ι) η s _ _ _ _, _⟩ := whnfCore headStep t | none
   let some (.ind pos sort block) := table.get? name | none
   unless η.position = pos ∧ s.val = sort do none
   let ⟨hc⟩ ← guardProof (0 < ι.nctors s)
@@ -69,4 +69,4 @@ def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx :
   let (_, f) ← block.projection (ι := ι) s c idx
   pure f.val
 
-end Metalean.Frontend.Safe
+end Metalean.Frontend.Intrinsic

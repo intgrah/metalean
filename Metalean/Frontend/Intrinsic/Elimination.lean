@@ -6,12 +6,12 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Frontend.Elimination
-public import Metalean.Frontend.Slow.Permutation
+public import Metalean.Frontend.Intrinsic.Permutation
 public import Metalean.Syntax.Inductive.Iota
 
 @[expose] public section
 
-namespace Metalean.Frontend.Slow
+namespace Metalean.Frontend.Intrinsic
 
 variable {ζ : Sigs} {ℓ n : Nat} {ι : IndSig}
 
@@ -118,4 +118,4 @@ def eliminate (E : Env ζ) (r : Elimination) (blocks : Array Specialization)
     getVar (r.params.length + r.motives.length + r.minors.size + i)
   applyEliminator E s args F le_rfl path
 
-end Metalean.Frontend.Slow
+end Metalean.Frontend.Intrinsic
