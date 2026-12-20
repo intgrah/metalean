@@ -91,11 +91,11 @@ judgement NeutralTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Candidates ζ ℓ n 
 
   E[Γ] ⊢ a ↠ b
   E[Γ] ⊢ b ⇓ₙₑ z : A
-  ──────────────────── intro {a b A} {z : Form E ℓ n .neutral}
+  ──────────────────── intro {a b A} {z : Neu E ℓ n}
   NeutralTerms E Γ a
 
 judgement QuotTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .init_quot)
-    (u : Level ℓ) (α r : Form E ℓ n .normal) (P : Candidates ζ ℓ n) : Candidates ζ ℓ n where
+    (u : Level ℓ) (α r : Nf E ℓ n) (P : Candidates ζ ℓ n) : Candidates ζ ℓ n where
 
   NeutralTerms E Γ a
   ──────────────────── neutral {a}
@@ -106,7 +106,7 @@ judgement QuotTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .init_quot)
   E[Γ] ⊢ r₀ ⇓ r : Quot.relType α₀
   E[Γ] ⊢ b ⇓ b' : α₀
   P b
-  ──────────────────── mk {a α₀ r₀ b} {b' : Form E ℓ n .normal}
+  ──────────────────── mk {a α₀ r₀ b} {b' : Nf E ℓ n}
   QuotTerms E Γ η u α r P a
 
 end Metalean.Normalisation

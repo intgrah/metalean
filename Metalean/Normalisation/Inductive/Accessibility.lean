@@ -128,7 +128,7 @@ theorem expand (hE : EnvWF E) (ht : E[Γ] ⊢ A ↠ T : .sort u) (h : ElimType E
 
 end ElimType
 
-inductive Atomic {E : Env ζ} {ℓ n : Nat} : Level ℓ → Form E ℓ n .normal → Prop where
+inductive Atomic {E : Env ζ} {ℓ n : Nat} : Level ℓ → Nf E ℓ n → Prop where
   | proof {x} : Atomic .zero x
   | sort {u v} : Atomic u (.sort v)
   | neutral {u z} : Atomic u (.ne z)
@@ -139,8 +139,8 @@ mutual
 judgement Accessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Head ζ (.inductive ι) →
     Fin ι.nsorts → (Fin ι.nlevels → Level ℓ) →
-    (Fin ι.nparams → Form E ℓ n .normal) →
-    ((i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal) → Expr ζ ℓ n → Prop where
+    (Fin ι.nparams → Nf E ℓ n) →
+    ((i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)) → Expr ζ ℓ n → Prop where
 
   E[Γ] ⊢ a ↠ a₀
   E[Γ] ⊢ A ⇓ .ind η s ls ps as is : .sort (E.get η).block.level{ls}
@@ -164,8 +164,8 @@ judgement Accessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
     FieldAccessible E P Δ ((((E.get b.head).block.ctors s c).recursiveFieldExpr b fs r).subst σ)
       ((rs r).subst σ)
   ──────────────────── ctor {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι}
-    {s c ps as a fs rs} {fs' : Fin (ι.ctors s c).nfields → Form E ℓ n .normal}
-    {rs' : Fin (ι.ctors s c).nrecFields → Form E ℓ n .normal}
+    {s c ps as a fs rs} {fs' : Fin (ι.ctors s c).nfields → Nf E ℓ n}
+    {rs' : Fin (ι.ctors s c).nrecFields → Nf E ℓ n}
   Accessible E P Γ b.head s b.levels ps as a
 
 judgement FieldAccessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
@@ -199,8 +199,8 @@ judgement FieldAccessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
 end
 
 variable {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level ℓ}
-  {s : Fin ι.nsorts} {a b A B : Expr ζ ℓ n} {ps : Fin ι.nparams → Form E ℓ n .normal}
-  {as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal} {σ : Subst ζ ℓ n m}
+  {s : Fin ι.nsorts} {a b A B : Expr ζ ℓ n} {ps : Fin ι.nparams → Nf E ℓ n}
+  {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)} {σ : Subst ζ ℓ n m}
 
 theorem FieldAccessible.conv (he : E[Γ] ⊢ A ≡ B typ) (ha : FieldAccessible E P Γ A a) :
     FieldAccessible E P Γ B a := by
@@ -209,7 +209,7 @@ theorem FieldAccessible.conv (he : E[Γ] ⊢ A ≡ B typ) (ha : FieldAccessible 
   | pi ht hn hu hh h => exact .pi (he.symm.trans ht) hn hu hh h
   | ind ht hn hu h => exact .ind (he.symm.trans ht) hn hu h
 
-theorem FieldAccessible.atom_iff {u : Level ℓ} {x : Form E ℓ n .normal}
+theorem FieldAccessible.atom_iff {u : Level ℓ} {x : Nf E ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ A ⇓ x : .sort u) (hx : Atomic u x) :
     FieldAccessible E P Γ A a ↔ P.atType E Γ A a := by
   constructor
@@ -228,7 +228,7 @@ theorem FieldAccessible.atom_iff {u : Level ℓ} {x : Form E ℓ n .normal}
       exact (hu (he.level_eq hE hΓ ht.typed hn.typed).symm).elim
   · exact fun hp => .atom (.ofDefEq ht.typed) ht hx hp
 
-theorem FieldAccessible.ind_iff {is : Fin (ι.nindices s) → Form E ℓ n .normal}
+theorem FieldAccessible.ind_iff {is : Fin (ι.nindices s) → Nf E ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : (E.get η).block.level{ls} ≠ .zero)
     (ht : E[Γ] ⊢ A ⇓ .ind η s ls ps as is : .sort (E.get η).block.level{ls}) :
     FieldAccessible E P Γ A a ↔ Accessible E P Γ η s ls ps as a := by
@@ -250,7 +250,7 @@ theorem FieldAccessible.ind_iff {is : Fin (ι.nindices s) → Form E ℓ n .norm
   · exact fun ha => .ind (.ofDefEq ht.typed) ht hu ha
 
 theorem FieldAccessible.pi_iff {u : Level ℓ} {D : Expr ζ ℓ n} {T : Expr ζ ℓ (n + 1)}
-    {d : Form E ℓ n .normal} {c : Form E ℓ (n + 1) .normal}
+    {d : Nf E ℓ n} {c : Nf E ℓ (n + 1)}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
     (ht : E[Γ] ⊢ .forallE D T ⇓ .forallE d c : .sort u)
     (hp : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → ∀ x,
@@ -323,7 +323,7 @@ theorem heads (hb : E[Γ] ⊢ a ↠ b) (ha : Accessible E P Γ η s ls ps as a) 
 end Accessible
 
 private theorem related_type_heads {U V : Expr ζ ℓ n} {u v w : Level ℓ}
-    {x y : Form E ℓ n .normal}
+    {x y : Nf E ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (ht : E[Γ] ⊢ A ↠ V : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
     (hn₁ : E[Γ] ⊢ A ⇓ x : .sort v) (hn₂ : E[Γ] ⊢ U ⇓ y : .sort w) :
@@ -337,7 +337,7 @@ private theorem related_type_heads {U V : Expr ζ ℓ n} {u v w : Level ℓ}
   exact ⟨W, hr₂, hc₁, hc₂, (TypeEq.ofDefEq ht.defeq.symm).trans (he.trans (.ofDefEq hr₂.defeq))⟩
 
 private theorem related_pi_heads {U B₁ : Expr ζ ℓ n} {C₁ : Expr ζ ℓ (n + 1)}
-    {u v w : Level ℓ} {x y : Form E ℓ n .normal}
+    {u v w : Level ℓ} {x y : Nf E ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (ht : E[Γ] ⊢ A ↠ .forallE B₁ C₁ : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
     (hn₁ : E[Γ] ⊢ A ⇓ x : .sort v) (hn₂ : E[Γ] ⊢ U ⇓ y : .sort w) :
@@ -351,7 +351,7 @@ private theorem related_pi_heads {U B₁ : Expr ζ ℓ n} {C₁ : Expr ζ ℓ (n
     | pi => exact ⟨_, _, hr, hW⟩
 
 private theorem related_ind_heads {U : Expr ζ ℓ n} {b : IndArgs ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n}
-    {u v w : Level ℓ} {x y : Form E ℓ n .normal}
+    {u v w : Level ℓ} {x y : Nf E ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (ht : E[Γ] ⊢ A ↠ b.ind s is : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
     (hn₁ : E[Γ] ⊢ A ⇓ x : .sort v) (hn₂ : E[Γ] ⊢ U ⇓ y : .sort w) :

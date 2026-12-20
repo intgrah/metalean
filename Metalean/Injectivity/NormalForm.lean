@@ -19,7 +19,7 @@ variable {ζ : Sigs}
 mutual
 
 judgement Image (E : Env ζ) {ℓ : Nat} :
-    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Form E ℓ n .normal → Prop where
+    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Nf E ℓ n → Prop where
 
   E[Γ] ⊢ a : A
   E[Γ] ⊢ A : .prop
@@ -33,7 +33,7 @@ judgement Image (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ x.denote Γ typ
   Image E Γ (typeName E Γ A) x
   Image E (Γ.snoc (x.denote Γ)) (.app a.wk (.var (Fin.last n))) y
-  ──────────────────── lam {n} {Γ : Ctx ζ ℓ 0 n} {a A B u} {x : Form E ℓ n .normal} {y}
+  ──────────────────── lam {n} {Γ : Ctx ζ ℓ 0 n} {a A B u} {x : Nf E ℓ n} {y}
   Image E Γ a (.lam x y)
 
   ValueImage E Γ a (unpack (unpack (value E Γ a)).major) x
@@ -41,7 +41,7 @@ judgement Image (E : Env ζ) {ℓ : Nat} :
   Image E Γ a x
 
 judgement ValueImage (E : Env ζ) {ℓ : Nat} :
-    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Layer ζ ℓ n (V ζ ℓ n) → Form E ℓ n .normal → Prop where
+    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Layer ζ ℓ n (V ζ ℓ n) → Nf E ℓ n → Prop where
 
   ──────────────────── sort {n} {Γ : Ctx ζ ℓ 0 n} {a u}
   ValueImage E Γ a (.sort u) (.sort u)
@@ -49,7 +49,7 @@ judgement ValueImage (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ x.denote Γ typ
   Image E Γ A x
   Image E (Γ.snoc (x.denote Γ)) B y
-  ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {a A B d f} {x : Form E ℓ n .normal} {y}
+  ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {a A B d f} {x : Nf E ℓ n} {y}
   ValueImage E Γ a (.pi A B d f) (.forallE x y)
 
   IndArgsImage E Γ b ps as
@@ -89,7 +89,7 @@ judgement ValueImage (E : Env ζ) {ℓ : Nat} :
   ValueImage E Γ a (.propNe z) (.ne x)
 
 judgement SpineImage (E : Env ζ) {ℓ : Nat} :
-    {n : Nat} → Ctx ζ ℓ 0 n → Layer.Spine ζ ℓ n → Form E ℓ n .neutral → Prop where
+    {n : Nat} → Ctx ζ ℓ 0 n → Layer.Spine ζ ℓ n → Neu E ℓ n → Prop where
 
   ──────────────────── var {n} {Γ : Ctx ζ ℓ 0 n} {i}
   SpineImage E Γ (.var i) (.var i)
@@ -136,8 +136,8 @@ judgement SpineImage (E : Env ζ) {ℓ : Nat} :
 
 judgement IndArgsImage (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → IndArgs ζ ℓ n ι →
-    (Fin ι.nparams → Form E ℓ n .normal) →
-    ((i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal) → Prop where
+    (Fin ι.nparams → Nf E ℓ n) →
+    ((i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)) → Prop where
 
   ∀ p, Image E Γ (b.params p) (ps p)
   ∀ i, let Δ := Γ ++ (E.get b.head).block.inputTele b.levels (fun p => (ps p).denote Γ) i
@@ -186,7 +186,7 @@ judgement ChoiceImage (E : Env ζ) {ℓ : Nat} :
 end
 
 variable {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {u : Level ℓ} {a b A : Expr ζ ℓ n} {x y : Form E ℓ n .normal} {z : Form E ℓ n .neutral}
+  {u : Level ℓ} {a b A : Expr ζ ℓ n} {x y : Nf E ℓ n} {z : Neu E ℓ n}
 
 private theorem ValueImage.notProof (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (ha : E[Γ] ⊢ a : A) (hA : E[Γ] ⊢ A : .prop)
@@ -316,8 +316,8 @@ private theorem Image.ne_value (h : Image E Γ a (.ne z)) (hp : ¬E[Γ] ⊢ a : 
 
 private noncomputable def denoteIndArgs {ι : IndSig} (Γ : Ctx ζ ℓ 0 n)
     (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Form E ℓ n .normal)
-    (as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal) :
+    (ps : Fin ι.nparams → Nf E ℓ n)
+    (as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)) :
     IndArgs ζ ℓ n ι :=
   let qs := fun p => (ps p).denote Γ
   ⟨η, ls, qs, fun i => (as i).denote (Γ ++ (E.get η).block.inputTele ls qs i)⟩
@@ -380,16 +380,16 @@ private theorem lam_body {B e : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
   have h := ((hb.wkFrom Γ #t[A] A).beta_inst hv).symm.trans (hw.app hv)
   simpa! [Expr.wk, Expr.inst_wkFrom_last] using h
 
-private abbrev Quoted (Γ : Ctx ζ ℓ 0 n) (x : Form E ℓ n .normal) :=
+private abbrev Quoted (Γ : Ctx ζ ℓ 0 n) (x : Nf E ℓ n) :=
   ∀ {b A}, E[Γ] ⊢ x.denote Γ ≡ b : A → Image E Γ b x
 
-private abbrev Reflected (Γ : Ctx ζ ℓ 0 n) (z : Form E ℓ n .neutral) :=
+private abbrev Reflected (Γ : Ctx ζ ℓ 0 n) (z : Neu E ℓ n) :=
   ∀ {A}, E[Γ] ⊢ z.denote Γ : A →
     ∃ s, SpineImage E Γ s z ∧ Reflects E Γ (valuation E Γ) (z.denote Γ) s A
 
 private theorem IndArgsImage.ofQuoted {ι : IndSig} {η : Head ζ (.inductive ι)}
-    {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Form E ℓ n .normal}
-    {as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
+    {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Nf E ℓ n}
+    {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (ip : ∀ p, E[Γ] ⊢ ok → Quoted Γ (ps p))
     (ia : ∀ i, let Δ := Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i

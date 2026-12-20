@@ -21,7 +21,7 @@ theorem NeutralTerms.map (hσ : Embedding E Γ Δ σ) (h : NeutralTerms E Γ a) 
   exact .intro (ha.map hσ) (hz.map hσ)
 
 theorem QuotTerms.map {η : Head ζ .init_quot} {T : Candidates ζ ℓ m}
-    {α r : Form E ℓ n .normal}
+    {α r : Nf E ℓ n}
     (hσ : Embedding E Γ Δ σ) (ht : ∀ {a}, R a → T (a.subst σ))
     (h : QuotTerms E Γ η u α r R a) :
     QuotTerms E Δ η u (α.rename hσ.index) (r.rename hσ.index) T (a.subst σ) := by
@@ -98,7 +98,7 @@ theorem NeutralTerms.expand (hs : E[Γ] ⊢ a ↝ a') (he : E[Γ] ⊢ a ≡ a' :
   have .intro ha hz := h
   exact .intro (.step hs he ha) hz
 
-theorem QuotTerms.expand {η : Head ζ .init_quot} {α r : Form E ℓ n .normal}
+theorem QuotTerms.expand {η : Head ζ .init_quot} {α r : Nf E ℓ n}
     (hs : E[Γ] ⊢ a ↝ a') (he : E[Γ] ⊢ a ≡ a' : A)
     (h : QuotTerms E Γ η u α r R a') : QuotTerms E Γ η u α r R a := by
   cases h with

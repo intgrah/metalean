@@ -17,7 +17,7 @@ namespace Metalean.Checker.Safe
 open Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
-variable {e t A T : Expr ζ ℓ n} {u : Level ℓ} {x : Form E ℓ n .normal}
+variable {e t A T : Expr ζ ℓ n} {u : Level ℓ} {x : Nf E ℓ n}
 variable [Shortcuts E]
 
 def isDefEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)

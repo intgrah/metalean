@@ -16,11 +16,11 @@ namespace Metalean.Normalisation
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
   {ls : Fin ι.nlevels → Level ℓ} {u : Level ℓ}
-  {ps : Fin ι.nparams → Expr ζ ℓ n} {ps' : Fin ι.nparams → Form E ℓ n .normal}
+  {ps : Fin ι.nparams → Expr ζ ℓ n} {ps' : Fin ι.nparams → Nf E ℓ n}
   {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
-  {as' : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
-  {is : Fin (ι.nindices s) → Expr ζ ℓ n} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
-  {a A : Expr ζ ℓ n} {z : Form E ℓ n .neutral} {x : Form E ℓ n .normal}
+  {as' : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
+  {is : Fin (ι.nindices s) → Expr ζ ℓ n} {is' : Fin (ι.nindices s) → Nf E ℓ n}
+  {a A : Expr ζ ℓ n} {z : Neu E ℓ n} {x : Nf E ℓ n}
 
 theorem Scrutinee.of_not_typeEq {c : Fin (ι.nctors s)}
     {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
@@ -49,7 +49,7 @@ theorem Scrutinee.of_not_typeEq {c : Fin (ι.nctors s)}
     (fun i => (hI.ctors s _).targetIndex_congr hI.params i hp hf.elim)
   exact hne (((TypeEq.ofDefEq he).trans hj.ctor_result).trans (.ofDefEq ht.symm))
 
-theorem Read.eq_of_defeq {b B : Expr ζ ℓ n} {y : Form E ℓ n .normal}
+theorem Read.eq_of_defeq {b B : Expr ζ ℓ n} {y : Nf E ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A)
     (ha : Read Γ a A x) (hb : Read Γ b B y) : x = y := by
   have ⟨hx, ra⟩ := ha.here hΓ
@@ -59,9 +59,9 @@ theorem Read.eq_of_defeq {b B : Expr ζ ℓ n} {y : Form E ℓ n .normal}
 
 private structure Stuck (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (e : Expr ζ ℓ n) : Prop where
   proof : ∀ {ι : IndSig} {η : Head ζ (.inductive ι)} {s ls ps as vs preds sections b is a}
-    {ps' : Fin ι.nparams → Form E ℓ n .normal}
-    {as' : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
-    {is' : Fin (ι.nindices s) → Form E ℓ n .normal},
+    {ps' : Fin ι.nparams → Nf E ℓ n}
+    {as' : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
+    {is' : Fin (ι.nindices s) → Nf E ℓ n},
     e = .recr η s ls ps as vs preds sections b is a →
     (E.get η).block.level{ls} = .zero →
     (∀ p, Read Γ (ps p) ((E.get η).block.paramType ls ps p) (ps' p)) →
@@ -76,7 +76,7 @@ private structure Stuck (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (e : Expr ζ ℓ n) :
 
 private theorem Stuck.mismatch {c : Fin (ι.nctors s)}
     {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-    {js : Fin (ι.nindices s) → Expr ζ ℓ n} {js' : Fin (ι.nindices s) → Form E ℓ n .normal}
+    {js : Fin (ι.nindices s) → Expr ζ ℓ n} {js' : Fin (ι.nindices s) → Nf E ℓ n}
     {vs : Fin ι.nnestables → Level ℓ}
     {preds sections : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i + 1)}
     {b : BlockElim ζ ℓ n ι}
@@ -330,7 +330,7 @@ theorem Normalises.defeq {b B : Expr ζ ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ o
   have ht := Defeq.uniqTy hE hΓ (rb.sound (.id hΓ)).right (ra.sound (.id hΓ)).right
   exact ra.defeq hΓ (rb.conv ht)
 
-theorem Normalises.eq_of_defeq {b B : Expr ζ ℓ n} {y : Form E ℓ n .normal}
+theorem Normalises.eq_of_defeq {b B : Expr ζ ℓ n} {y : Nf E ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A)
     (ha : E[Γ] ⊢ a ⇓ x : A) (hb : E[Γ] ⊢ b ⇓ y : B) : x = y :=
   Read.eq_of_defeq hE hΓ he (ha.read hE) (hb.read hE)

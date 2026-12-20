@@ -17,9 +17,9 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat}
 
 judgement Scrutinee {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig}
     (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ)
-    (ps : Fin ι.nparams → Form E ℓ n .normal)
-    (as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal)
-    (is : Fin (ι.nindices s) → Form E ℓ n .normal) : Form E ℓ n .normal → Prop where
+    (ps : Fin ι.nparams → Nf E ℓ n)
+    (as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i))
+    (is : Fin (ι.nindices s) → Nf E ℓ n) : Nf E ℓ n → Prop where
 
   (E.get η).block.level{ls} ≠ .zero
   ∀ c, ¬IsStructure ι s c
@@ -33,7 +33,7 @@ judgement Scrutinee {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig}
   ──────────────────── proof
   Scrutinee Γ η s ls ps as is (.proof (.ind η s ls ps as is))
 
-inductive Rigid {n : Nat} : Form E ℓ n .normal → Prop where
+inductive Rigid {n : Nat} : Nf E ℓ n → Prop where
   | ne {z : _} : Rigid (.ne z)
   | quot {η u α r : _} : Rigid (.quot η u α r)
   | ind {ι} {η : Head ζ (.inductive ι)} {s ls ps as is} :

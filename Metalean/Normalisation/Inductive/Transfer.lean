@@ -15,8 +15,8 @@ namespace Metalean.Normalisation
 variable {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {Γ : Ctx ζ ℓ 0 n} {P Q : CandidateFamily ζ ℓ}
   {A B a : Expr ζ ℓ n} {u v : Level ℓ} {ι : IndSig} {η : Head ζ (.inductive ι)}
   {ls : Fin ι.nlevels → Level ℓ} {s : Fin ι.nsorts}
-  {ps : Fin ι.nparams → Form E ℓ n .normal}
-  {as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
+  {ps : Fin ι.nparams → Nf E ℓ n}
+  {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
 
 private theorem FieldAccessible.of_computable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hP : Computes E P k) (hQ : Computes E Q k) (ha : E[Γ] ⊢ a : A)
@@ -27,7 +27,7 @@ private theorem FieldAccessible.of_computable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok
   have hc := (hr.fieldAccessible hE hP hΓ hu).mpr ⟨he.conv ha, h.conv he⟩
   exact ((hr.fieldAccessible hE hQ hΓ hu).mp hc).2.conv he.symm
 
-private theorem Positive.atomic {x : Form E ℓ n .normal}
+private theorem Positive.atomic {x : Nf E ℓ n}
     (h : Positive E Γ u A) (hn : E[Γ] ⊢ A ⇓ x : .sort u) (hx : Atomic u x) :
     E[Γ] ⊩ A : .sort u := by
   by_cases hz : u = .zero

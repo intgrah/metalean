@@ -18,8 +18,8 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
   {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
-  {ps' : Fin ι.nparams → Form E ℓ n .normal}
-  {as' : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
+  {ps' : Fin ι.nparams → Nf E ℓ n}
+  {as' : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
   {a : Expr ζ ℓ n}
 
 variable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get η).block)

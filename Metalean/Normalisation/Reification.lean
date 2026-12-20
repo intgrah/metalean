@@ -15,7 +15,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {a b A B : Expr ζ ℓ n}
 
 structure Reification (E : Env ζ) (ℓ : Nat) where
-  reify {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : Form E ℓ n .normal
+  reify {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : Nf E ℓ n
   normal : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a A}, E[Γ] ⊢ ok →
     E[Γ] ⊢ a : A → E[Γ] ⊢ reify Γ a nf
   sound : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a A}, E[Γ] ⊢ ok →
@@ -64,13 +64,13 @@ theorem idempotent (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
 end Reification
 
 noncomputable def reify (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) :
-    Form E ℓ n .normal :=
-  letI : Nonempty (Form E ℓ n .normal) := ⟨.sort .zero⟩
+    Nf E ℓ n :=
+  letI : Nonempty (Nf E ℓ n) := ⟨.sort .zero⟩
   Classical.epsilon fun x => ∃ A, E[Γ] ⊢ a ⇓ x : A
 
-theorem Normalises.reify_eq {x : Form E ℓ n .normal} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem Normalises.reify_eq {x : Nf E ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (ha : E[Γ] ⊢ a ⇓ x : A) : reify E Γ a = x :=
-  have : Nonempty (Form E ℓ n .normal) := ⟨.sort .zero⟩
+  have : Nonempty (Nf E ℓ n) := ⟨.sort .zero⟩
   have he : ∃ B, E[Γ] ⊢ a ⇓ reify E Γ a : B :=
     Classical.epsilon_spec (p := fun y => ∃ B, E[Γ] ⊢ a ⇓ y : B) ⟨x, A, ha⟩
   Normalises.eq_of_defeq hE hΓ he.choose_spec.typed he.choose_spec ha

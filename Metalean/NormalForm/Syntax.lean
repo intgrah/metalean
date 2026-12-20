@@ -21,6 +21,7 @@ variable {ζ : Sigs}
 
 mutual
 
+/-- Normal forms and neutral forms -/
 inductive Form (E : Env ζ) (ℓ : Nat) : (n : Nat) → Kind → Type where
   | proof {n} : Form E ℓ n .normal → Form E ℓ n .normal
   | sort {n} : Level ℓ → Form E ℓ n .normal
@@ -94,6 +95,12 @@ inductive Form.BlockElim (E : Env ζ) (ℓ : Nat) : Nat → IndSig → Type wher
 deriving DecidableEq
 
 end
+
+/-- Normal form -/
+abbrev Nf (E : Env ζ) (ℓ n : Nat) := Form E ℓ n .normal
+
+/-- Neutral form -/
+abbrev Neu (E : Env ζ) (ℓ n : Nat) := Form E ℓ n .neutral
 
 variable {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {k : Kind}
 

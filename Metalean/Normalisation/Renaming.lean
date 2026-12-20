@@ -17,7 +17,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {a b A : Expr ζ ℓ n} {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
-  {x : Form E ℓ n .normal} {z : Form E ℓ n .neutral}
+  {x : Nf E ℓ n} {z : Neu E ℓ n}
   {ρ : Ren n m}
 
 local macro "ren% " r:term:max env:term:max : term => `($r
@@ -294,7 +294,7 @@ theorem Normalises.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a ⇓ x : A) 
   (renaming% Normalises.brecOn E h) hσ.renames hσ.inj hσ.var
 
 theorem Normalises.map_liftN {k : Nat} {Ξ : Ctx ζ ℓ n (n + k)}
-    {a A : Expr ζ ℓ (n + k)} {x : Form E ℓ (n + k) .normal}
+    {a A : Expr ζ ℓ (n + k)} {x : Nf E ℓ (n + k)}
     (hσ : Embedding E Γ Δ σ) (h : E[Γ ++ Ξ] ⊢ a ⇓ x : A) :
     E[Δ ++ Ξ.substN σ k] ⊢ a.subst (σ.liftN k) ⇓ x.rename (Ren.liftN hσ.index k) : A.subst (σ.liftN k) :=
   (renaming% Normalises.brecOn E h) (hσ.renames.liftN Ξ) (liftN_injective hσ.inj k)

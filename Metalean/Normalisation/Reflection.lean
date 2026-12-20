@@ -13,7 +13,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {a A T : Expr ζ ℓ n}
-  {z : Form E ℓ n .neutral} {x : Form E ℓ n .normal} {u v : Level ℓ}
+  {z : Neu E ℓ n} {x : Nf E ℓ n} {u v : Level ℓ}
 
 namespace Neutral
 
@@ -60,7 +60,7 @@ theorem NeutralTerms.readback (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .z
 variable {k : Nat} {P : Candidates ζ ℓ n}
 
 private theorem Readback.terms (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hr : ∀ {a}, Terms E Γ A P a → ∃ y : Form E ℓ n .normal, E[Γ] ⊢ a ⇓ y : A)
+    (hr : ∀ {a}, Terms E Γ A P a → ∃ y : Nf E ℓ n, E[Γ] ⊢ a ⇓ y : A)
     (hf : ∀ {a z}, E[Γ] ⊢ a ⇓ₙₑ z : A → P a) :
     Readback (E := E) Γ A (Terms E Γ A P) :=
   ⟨hr, fun ha => ⟨ha.typed hE hΓ, hf ha⟩⟩
@@ -124,7 +124,7 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
 
 theorem Layer.reify (hΓ : E[Γ] ⊢ ok)
     (h : Layer E k (Normalisation.below E k) Γ u A P) (ha : P a) :
-    ∃ x : Form E ℓ n .normal, E[Γ] ⊢ a ⇓ x : A :=
+    ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A :=
   (h.readback hE hΓ).reify ha
 
 theorem Layer.reflect (hΓ : E[Γ] ⊢ ok) (h : Layer E k (Normalisation.below E k) Γ u A P)

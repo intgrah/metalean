@@ -15,7 +15,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
   {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n} {u v : Level ℓ}
-  {x y : Form E ℓ n .normal}
+  {x y : Nf E ℓ n}
 
 theorem HeadReduces.induction
     {motive : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a b A}, (E[Γ] ⊢ a ↠ b : A) → Prop}
@@ -49,7 +49,7 @@ theorem Normalises.typed (h : E[Γ] ⊢ a ⇓ x : A) : E[Γ] ⊢ a : A := by
   | proof ha => exact ha
   | term _ ht _ ha => exact .defeqDF ht.defeq.symm ha.defeq.left
 
-theorem Neutral.whne {z : Form E ℓ n .neutral} (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
+theorem Neutral.whne {z : Neu E ℓ n} (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
     E[Γ] ⊢ a whne := by
   apply Neutral.rec
     (motive_1 := fun _ _ _ _ => True)
@@ -321,7 +321,7 @@ private theorem detNormal {h : E[Γ] ⊢ a ⇓ x : A} (ih : (det% Normalises.bel
       obtain rfl := iha ha
       exact ihn hc (.inr ⟨_, _, rfl, rfl⟩)
 
-private theorem detNeutral {a₁ a₂ : Form E ℓ n .neutral} {h : E[Γ] ⊢ a ⇓ₙₑ a₁ : A}
+private theorem detNeutral {a₁ a₂ : Neu E ℓ n} {h : E[Γ] ⊢ a ⇓ₙₑ a₁ : A}
     (ih : (det% Neutral.below E) h) (h₂ : E[Γ] ⊢ a ⇓ₙₑ a₂ : B) :
     a₁ = a₂ ∧ A = B := by
   cases ih with
@@ -503,11 +503,11 @@ theorem Normalises.level_unique (h₁ : E[Γ] ⊢ a ⇓ x : .sort u) (h₂ : E[�
     u = v :=
   Expr.sort.inj ((determinism% Normalises.brecOn E h₁) h₂ (.inr ⟨u, v, rfl, rfl⟩)).2
 
-theorem Neutral.unique {a₁ a₂ : Form E ℓ n .neutral}
+theorem Neutral.unique {a₁ a₂ : Neu E ℓ n}
     (h₁ : E[Γ] ⊢ a ⇓ₙₑ a₁ : A) (h₂ : E[Γ] ⊢ a ⇓ₙₑ a₂ : B) : a₁ = a₂ :=
   ((determinism% Neutral.brecOn E h₁) h₂).1
 
-theorem Neutral.type_unique {a₁ a₂ : Form E ℓ n .neutral}
+theorem Neutral.type_unique {a₁ a₂ : Neu E ℓ n}
     (h₁ : E[Γ] ⊢ a ⇓ₙₑ a₁ : A) (h₂ : E[Γ] ⊢ a ⇓ₙₑ a₂ : B) : A = B :=
   ((determinism% Neutral.brecOn E h₁) h₂).2
 
@@ -587,10 +587,10 @@ theorem normal_sort (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ) :
 
 theorem normal_ind {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
     {ls : Fin ι.nlevels → Level ℓ}
-    {ps : Fin ι.nparams → Expr ζ ℓ n} {ps' : Fin ι.nparams → Form E ℓ n .normal}
+    {ps : Fin ι.nparams → Expr ζ ℓ n} {ps' : Fin ι.nparams → Nf E ℓ n}
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
-    {as' : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
-    {is : Fin (ι.nindices s) → Expr ζ ℓ n} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
+    {as' : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
+    {is : Fin (ι.nindices s) → Expr ζ ℓ n} {is' : Fin (ι.nindices s) → Nf E ℓ n}
     (hp : ∀ p, E[Γ] ⊢ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p)
     (has : ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
       .sort ((E.get η).block.inputLevels i){ls})
@@ -624,7 +624,7 @@ theorem Normalises.ind_ne {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin 
   | eta h => exact (hs _ h).elim
 
 theorem normal_forallE {C : Expr ζ ℓ (n + 1)}
-    {A' : Form E ℓ n .normal} {C' : Form E ℓ (n + 1) .normal}
+    {A' : Nf E ℓ n} {C' : Nf E ℓ (n + 1)}
     (ha : E[Γ] ⊢ A ⇓ A' : .sort u) (hc : E[Γ.snoc A] ⊢ C ⇓ C' : .sort v) :
     E[Γ] ⊢ .forallE A C ⇓ .forallE A' C' : .sort (.imax u v) :=
   normal_type (.forallEDF ha.typed hc.typed hc.typed) .pi (.pi ha hc)

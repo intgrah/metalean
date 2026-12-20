@@ -33,7 +33,7 @@ judgement Layer (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
   Layer E k L Γ u A (Terms E Γ A P)
 
 judgement Shape (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
-    {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → Form E ℓ n .normal → Candidates ζ ℓ n → Prop where
+    {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → Nf E ℓ n → Candidates ζ ℓ n → Prop where
 
   ──────────────────── proof {n : Nat} {Γ : Ctx ζ ℓ 0 n} {A x}
   Shape E k L Γ .zero A x (fun _ => True)
@@ -90,7 +90,7 @@ theorem Layer.typed (h : Layer E k L Γ u A P) (ha : P a) : E[Γ] ⊢ a : A := b
   exact ha.typed
 
 theorem Layer.typeNorm (h : Layer E k L Γ u A P) :
-    ∃ x : Form E ℓ n .normal, E[Γ] ⊢ A ⇓ x : .sort u := by
+    ∃ x : Nf E ℓ n, E[Γ] ⊢ A ⇓ x : .sort u := by
   have .intro ht hc _ := h
   exact ⟨_, ht.normal_type hc⟩
 
@@ -173,12 +173,12 @@ theorem sort (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ) :
   rw [below_eq] at hs
   exact .intro (.refl .sort .sortDF) .sort hs
 
-theorem proof {x : Form E ℓ n .normal} (h : E[Γ] ⊢ A ⇓ x : .prop) :
+theorem proof {x : Nf E ℓ n} (h : E[Γ] ⊢ A ⇓ x : .prop) :
     Reducible E Γ .zero A (Terms E Γ A fun _ => True) := by
   have ⟨_, hr, hc⟩ := h.type_inv
   exact .intro hr hc .proof
 
-theorem neutral {z : Form E ℓ n .neutral} (h : E[Γ] ⊢ A ⇓ .ne z : .sort u) :
+theorem neutral {z : Neu E ℓ n} (h : E[Γ] ⊢ A ⇓ .ne z : .sort u) :
     ∃ P, Reducible E Γ u A P := by
   by_cases hu : u = .zero
   · subst u
@@ -187,7 +187,7 @@ theorem neutral {z : Form E ℓ n .neutral} (h : E[Γ] ⊢ A ⇓ .ne z : .sort u
   exact ⟨_, .intro hr hc (.neutral hu)⟩
 
 theorem pi {B : Expr ζ ℓ (n + 1)}
-    {d : Form E ℓ n .normal} {c : Form E ℓ (n + 1) .normal}
+    {d : Nf E ℓ n} {c : Nf E ℓ (n + 1)}
     {P : Domain E Γ} {Q : Codomain E Γ}
     (hv : v ≠ .zero)
     (ht : E[Γ] ⊢ .forallE A B ⇓ .forallE d c : .sort (.imax u v))

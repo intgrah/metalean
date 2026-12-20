@@ -46,8 +46,8 @@ theorem input (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get 
 
 theorem reify (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
     (h : ComputableArgs E Γ a) :
-    ∃ (ps : Fin ι.nparams → Form E ℓ n .normal)
-      (as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal),
+    ∃ (ps : Fin ι.nparams → Nf E ℓ n)
+      (as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)),
     (∀ p, E[Γ] ⊢ a.params p ⇓ ps p : (E.get a.head).block.paramType a.levels a.params p) ∧
     ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢ a.inputs i ⇓ as i :
       .sort ((E.get a.head).block.inputLevels i){a.levels} := by

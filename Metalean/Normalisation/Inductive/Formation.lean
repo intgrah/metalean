@@ -26,8 +26,8 @@ theorem ValidBlock.ind_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       E[Δ] ⊩ C.recursiveFieldExpr (a.subst σ) fs j :
         .sort ((C.recursive j).level E (E.get a.head).block Level.param){a.levels}) :
     E[Γ] ⊩ a.ind s is : .sort (E.get a.head).block.level{a.levels} ∧
-    ∀ {ps : Fin ι.nparams → Form E ℓ n .normal}
-      {as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal},
+    ∀ {ps : Fin ι.nparams → Nf E ℓ n}
+      {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)},
     (E.get a.head).block.level{a.levels} ≠ .zero →
     (∀ p, E[Γ] ⊢ a.params p ⇓ ps p : (E.get a.head).block.paramType a.levels a.params p) →
     (∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢ a.inputs i ⇓ as i :
@@ -178,8 +178,8 @@ theorem Computable.ind (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     E[Γ] ⊩ a.ind s is : .sort (E.get a.head).block.level{a.levels} :=
   (hb.ind_of_fields hE hΓ ha hi (fun hσ => hb.nonrecursive hE hσ.target (ha.map hσ))).1
 
-theorem Computable.ind_eq {ps : Fin ι.nparams → Form E ℓ n .normal}
-    {as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
+theorem Computable.ind_eq {ps : Fin ι.nparams → Nf E ℓ n}
+    {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
     (ha : ComputableArgs E Γ a)
     (hi : ∀ i, E[Γ] ⊩ is i : (E.get a.head).block.indexType a.levels s a.params is i)

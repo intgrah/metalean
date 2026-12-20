@@ -14,7 +14,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {A T f f₀ : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)} {u v : Level ℓ}
-  {d : Form E ℓ n .normal} {c f' : Form E ℓ (n + 1) .normal}
+  {d : Nf E ℓ n} {c f' : Nf E ℓ (n + 1)}
 
 theorem Heads.readback {a b : Expr ζ ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
     (et : E[Γ] ⊢ A ↠ T : .sort u) (ct : E[Γ] ⊢ T ⇓ᵥ d : .sort u)
@@ -45,7 +45,7 @@ theorem Normalises.eta {w : Level ℓ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu :
 
 theorem Neutral.projection {ι : IndSig} {b : IndArgs ζ ℓ n ι}
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {is : Subst ζ ℓ (ι.nindices s) n}
-    {a : Expr ζ ℓ n} {z : Form E ℓ n .neutral}
+    {a : Expr ζ ℓ n} {z : Neu E ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : Projectible ι s c) (f : (ι.ctors s c).Field)
     (ht : E[Γ] ⊢ A ↠ b.ind s is : .sort u) (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) :
     E[Γ] ⊢ .proj f.index a ⇓ₙₑ .proj f.index z : h.projectionType E b f a := by
@@ -56,7 +56,7 @@ theorem Neutral.projection {ι : IndSig} {b : IndArgs ζ ℓ n ι}
   exact .proj h rfl ha ht hd.regular
 
 structure Readback (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (P : Candidates ζ ℓ n) : Prop where
-  reify : ∀ {a}, P a → ∃ x : Form E ℓ n .normal, E[Γ] ⊢ a ⇓ x : A
+  reify : ∀ {a}, P a → ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A
   reflect : ∀ {a z}, E[Γ] ⊢ a ⇓ₙₑ z : A → P a
 
 end Metalean.Normalisation

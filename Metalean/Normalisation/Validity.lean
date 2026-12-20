@@ -44,7 +44,7 @@ theorem Layer.eq_computable {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 namespace Computable
 
 theorem reify (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊩ a : A) :
-    ∃ x : Form E ℓ n .normal, E[Γ] ⊢ a ⇓ x : A := by
+    ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A := by
   have .intro ht ha := h
   exact ht.reify hE hΓ ha
 

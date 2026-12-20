@@ -45,13 +45,13 @@ theorem Computes.layer {j : Nat} (hE : EnvWF E) (hw : Computes E P k) (hΓ : E[�
     P.atType E Γ A = R :=
   (hw.eq hΓ hu (.universe hr.reducible)).trans (hr.eq_computable hE hΓ)
 
-theorem Layer.reflectAt {j : Nat} {B : Expr ζ ℓ n} {z : Form E ℓ n .neutral}
+theorem Layer.reflectAt {j : Nat} {B : Expr ζ ℓ n} {z : Neu E ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hr : Layer E j (Normalisation.below E j) Γ u A R) (ht : E[Γ] ⊢ a : A)
     (hn : E[Γ] ⊢ a ⇓ₙₑ z : B)
     (hb : ElimTypeAt E (fun Γ => ComputableAt E Γ) Γ B) : R a := by
   have align {m : Nat} {Δ : Ctx ζ ℓ 0 m} {A B : Expr ζ ℓ m} {v : Level ℓ}
-      {x : Form E ℓ m .normal} (hΔ : E[Δ] ⊢ ok) (he : E[Δ] ⊢ A ≡ B typ)
+      {x : Nf E ℓ m} (hΔ : E[Δ] ⊢ ok) (he : E[Δ] ⊢ A ≡ B typ)
       (ha : E[Δ] ⊢ A ⇓ x : .sort v) (hb : ElimTypeAt E (fun Γ => ComputableAt E Γ) Δ B) :
       E[Δ] ⊢ B ⇓ x : .sort v := by
     have ⟨_, _, hn⟩ := ElimType.closed.normal hΔ hb
@@ -119,7 +119,7 @@ theorem Layer.fieldAccessible {j : Nat} (hE : EnvWF E) (hw : Computes E P k)
     (hΓ : E[Γ] ⊢ ok) (hu : rank u ≤ k) (hr : Layer E j (Normalisation.below E j) Γ u A R) :
     R a ↔ E[Γ] ⊢ a : A ∧ FieldAccessible E P Γ A a := by
   have atom {m : Nat} {Δ : Ctx ζ ℓ 0 m} {v : Level ℓ} {B T b : Expr ζ ℓ m}
-      {x : Form E ℓ m .normal} {S : Candidates ζ ℓ m}
+      {x : Nf E ℓ m} {S : Candidates ζ ℓ m}
       (hΔ : E[Δ] ⊢ ok) (hv : rank v ≤ k) (ht : E[Δ] ⊢ B ↠ T : .sort v)
       (hc : E[Δ] ⊢ T ⇓ᵥ x : .sort v) (hs : Shape E j (Normalisation.below E j) Δ v T x S)
       (hx : Atomic v x) :

@@ -19,9 +19,9 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndS
 inductive Query (E : Env ζ) (ℓ : Nat) : Type → Type 1 where
   | head {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : Query E ℓ (Expr ζ ℓ n)
   | type {n : Nat} (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) :
-    Query E ℓ ((Form E ℓ n .normal × Level ℓ) × Expr ζ ℓ n)
-  | term {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) : Query E ℓ (Form E ℓ n .normal)
-  | neutral {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : Query E ℓ (Form E ℓ n .neutral × Expr ζ ℓ n)
+    Query E ℓ ((Nf E ℓ n × Level ℓ) × Expr ζ ℓ n)
+  | term {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) : Query E ℓ (Nf E ℓ n)
+  | neutral {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : Query E ℓ (Neu E ℓ n × Expr ζ ℓ n)
   | choice {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (F : Eliminator ζ ℓ n ι)
     {d : FieldSig ι.toIndArity} (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
     Query E ℓ (Form.Choice E ℓ n d)
@@ -166,7 +166,7 @@ def readChoice {d : FieldSig ι.toIndArity} :
       (F.subst (Subst.wkN _)) (args i) (es i))
     pure (.nested b es')
 
-def readRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Form E ℓ n .neutral × Expr ζ ℓ n) := do
+def readRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Neu E ℓ n × Expr ζ ℓ n) := do
   let b := F.args
   let D := (E.get b.head).block
   let ps' ← params Γ b.head b.levels b.params
@@ -180,7 +180,7 @@ def readRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Form E ℓ n .neutral ×
   pure (.recr b.head s b.levels ps' as' F.predLevels preds secs elim is' a',
     Inductive.motiveResult (F.motive s) is a)
 
-def readNeutral : Expr ζ ℓ n → FreeM (Query E ℓ) (Form E ℓ n .neutral × Expr ζ ℓ n)
+def readNeutral : Expr ζ ℓ n → FreeM (Query E ℓ) (Neu E ℓ n × Expr ζ ℓ n)
   | .var i => pure (.var i, Γ.get i)
   | .const (kind := kind) η ls =>
     if h : kind ≠ .def then pure (.const η ls h, Expr.subst Fin.elim0 (E.get η).constType{ls})
@@ -207,7 +207,7 @@ def readNeutral : Expr ζ ℓ n → FreeM (Query E ℓ) (Form E ℓ n .neutral �
     readRecr Γ s ⟨⟨η, ls, ps, as⟩, vs, preds, secs, u, ms, cs, qs⟩ is a
   | _ => .invalid
 
-def readType : Expr ζ ℓ n → FreeM (Query E ℓ) (Form E ℓ n .normal × Level ℓ)
+def readType : Expr ζ ℓ n → FreeM (Query E ℓ) (Nf E ℓ n × Level ℓ)
   | .sort u => pure (.sort u, .succ u)
   | .forallE A B => do
     let ((d, u), _) ← of (.type Γ A)
@@ -226,7 +226,7 @@ def readType : Expr ζ ℓ n → FreeM (Query E ℓ) (Form E ℓ n .normal × Le
     let .sort u ← of (.head Γ T) | .invalid
     pure (.ne z, u)
 
-def readData : Expr ζ ℓ n → FreeM (Query E ℓ) (Form E ℓ n .normal)
+def readData : Expr ζ ℓ n → FreeM (Query E ℓ) (Nf E ℓ n)
   | .ctor η s c ls ps as fs rs => do
     let C := (E.get η).block.ctors s c
     let ps' ← params Γ η ls ps
@@ -240,7 +240,7 @@ def readData : Expr ζ ℓ n → FreeM (Query E ℓ) (Form E ℓ n .normal)
     pure (.quotMk η u d' r' (← of (.term Γ a d)))
   | a => do pure (.ne (← of (.neutral Γ a)).1)
 
-def canonical (a : Expr ζ ℓ n) : Expr ζ ℓ n → FreeM (Query E ℓ) (Form E ℓ n .normal)
+def canonical (a : Expr ζ ℓ n) : Expr ζ ℓ n → FreeM (Query E ℓ) (Nf E ℓ n)
   | .sort _ => do pure (← readType Γ a).1
   | .forallE A B => do
     let ((d, _), _) ← of (.type Γ A)
@@ -277,7 +277,7 @@ end Query
 
 open Query
 
-variable {a b A T : Expr ζ ℓ n} {x : Form E ℓ n .normal} {z : Form E ℓ n .neutral}
+variable {a b A T : Expr ζ ℓ n} {x : Nf E ℓ n} {z : Neu E ℓ n}
   {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {u : Level ℓ} {F : Eliminator ζ ℓ n ι}
   {is : Fin (ι.nindices s) → Expr ζ ℓ n}
@@ -509,7 +509,7 @@ def whnfType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ]
     exact ⟨b, hb, u, hr⟩)
 
 def normaliseType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
-    {r : (Form E ℓ n .normal × Level ℓ) × Expr ζ ℓ n //
+    {r : (Nf E ℓ n × Level ℓ) × Expr ζ ℓ n //
       (E[Γ] ⊢ t ⇓ r.1.1 : .sort r.1.2) ∧ (E[Γ] ⊢ t ↠ r.2 : .sort r.1.2)} :=
   run Query.body (of (.type Γ t)) (by
     have ⟨u, ht⟩ := ht

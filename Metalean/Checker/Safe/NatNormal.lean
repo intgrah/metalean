@@ -17,7 +17,7 @@ open Normalisation
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {η : Head ζ (.inductive Nat.sig)}
 
-def natForm (η : Head ζ (.inductive Nat.sig)) : Nat → Form E ℓ n .normal
+def natForm (η : Head ζ (.inductive Nat.sig)) : Nat → Nf E ℓ n
   | 0 => .ctor η 0 0 ![] ![] nofun ![] ![]
   | k + 1 => .ctor η 0 1 ![] ![] nofun ![] ![natForm η k]
 

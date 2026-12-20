@@ -30,7 +30,7 @@ theorem InputSections.reflects (hE : EnvWF E) (h : InputSections E Γ F) :
     ReflectsInputs E Γ F :=
   ⟨fun i {_ _ _} hσ xs hx => (h.input i hσ xs hx).reflects hE hσ.target⟩
 
-theorem Section.atomic {u : Level ℓ} {y : Form E ℓ n .normal}
+theorem Section.atomic {u : Level ℓ} {y : Nf E ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : Section E Γ a)
     (hn : E[Γ] ⊢ A ⇓ y : .sort u) (hy : Atomic u y)
     (he : E[Γ] ⊢ A ≡ a.type typ) (hx : E[Γ] ⊩ x : a.type) :

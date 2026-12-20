@@ -103,7 +103,7 @@ judgement Step (E : Env ζ) {ℓ : Nat} :
   ∀ i, E[Γ] ⊢ js i ⇓ is' i : (E.get η).block.indexType ls s ps js i
   js = ((E.get η).block.ctors s c).targetIndex ls ps fs
   ──────────────────── transport {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps as vs preds sections ms cs qs is a c fs rs js} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
+    {s ls u ps as vs preds sections ms cs qs is a c fs rs js} {is' : Fin (ι.nindices s) → Nf E ℓ n}
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ↝
     (⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩ : Eliminator ζ ℓ n ι).iotaRhs E s c fs rs
 
@@ -177,7 +177,7 @@ judgement WHNE (E : Env ζ) {ℓ : Nat} :
   js = ((E.get η).block.ctors s c).targetIndex ls ps fs
   is' ≠ js'
   ──────────────────── mismatch {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls u ps as vs preds sections ms cs qs is a c fs js} {is' js' : Fin (ι.nindices s) → Form E ℓ n .normal}
+    {s ls u ps as vs preds sections ms cs qs is a c fs js} {is' js' : Fin (ι.nindices s) → Nf E ℓ n}
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a whne
 
 judgement HeadReduces (E : Env ζ) {ℓ : Nat} :
@@ -195,7 +195,7 @@ judgement HeadReduces (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ a₁ ↠ a₃ : A
 
 judgement Normalises (E : Env ζ) {ℓ : Nat} :
-    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Form E ℓ n .normal → Expr ζ ℓ n → Prop where
+    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Nf E ℓ n → Expr ζ ℓ n → Prop where
 
   E[Γ] ⊢ a : A
   E[Γ] ⊢ A ↠ A₀ : .prop
@@ -212,7 +212,7 @@ judgement Normalises (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ a ⇓ a' : A
 
 judgement Neutral (E : Env ζ) {ℓ : Nat} :
-    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Form E ℓ n .neutral → Expr ζ ℓ n → Prop where
+    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Neu E ℓ n → Expr ζ ℓ n → Prop where
 
   E[Γ] ⊢ Γ.get i typ
   ──────────────────── var {n} {Γ : Ctx ζ ℓ 0 n} {i}
@@ -278,7 +278,7 @@ judgement Neutral (E : Env ζ) {ℓ : Nat} :
     Inductive.motiveResult (ms s) is a
 
 judgement Canonical (E : Env ζ) {ℓ : Nat} :
-    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Form E ℓ n .normal → Expr ζ ℓ n → Prop where
+    {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Nf E ℓ n → Expr ζ ℓ n → Prop where
 
   ──────────────────── sort {n} {Γ : Ctx ζ ℓ 0 n} {u}
   E[Γ] ⊢ .sort u ⇓ᵥ .sort u : .sort (.succ u)

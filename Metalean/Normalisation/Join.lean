@@ -31,7 +31,7 @@ theorem FunctionTerms.congr {P₁ P₂ : Domain E Γ} {Q₁ Q₂ : Codomain E Γ
   exact ⟨fun h => ⟨h.head, fun {_ _ _} hσ {_} ha => (hc hσ _ ha ha) ▸ h.app hσ ha⟩,
     fun h => ⟨h.head, fun {_ _ _} hσ {_} ha => (hc hσ _ ha ha).symm ▸ h.app hσ ha⟩⟩
 
-private theorem Shape.proof_eq {k : Nat} {L : Lower ζ ℓ k} {x : Form E ℓ n .normal}
+private theorem Shape.proof_eq {k : Nat} {L : Lower ζ ℓ k} {x : Nf E ℓ n}
     (h : Shape E k L Γ u A x R) (hu : u = .zero) : R = fun _ => True := by
   cases h with
   | proof => rfl

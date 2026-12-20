@@ -19,7 +19,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 theorem Normalises.inputs_defeq
     {as bs : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
-    {xs : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
+    {xs : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
     (hE : EnvWF E) (hI : InductiveWF E I) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊢ ps p ≡ qs p : I.paramType ls ps p)
     (ha : ∀ i, E[Γ ++ I.inputTele ls ps i] ⊢ as i ⇓ xs i : .sort (I.inputLevels i){ls})

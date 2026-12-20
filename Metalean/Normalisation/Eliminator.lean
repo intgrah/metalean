@@ -15,10 +15,10 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
   {σ : Subst ζ ℓ n m} {ι : IndSig} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
-  {c : Fin (ι.nctors s)} {ps : Fin ι.nparams → Form E ℓ n .normal}
-  {as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
-  {is : Subst ζ ℓ (ι.nindices s) n} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
-  {a : Expr ζ ℓ n} {x : Form E ℓ n .normal} {y : Form E ℓ n .neutral}
+  {c : Fin (ι.nctors s)} {ps : Fin ι.nparams → Nf E ℓ n}
+  {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
+  {is : Subst ζ ℓ (ι.nindices s) n} {is' : Fin (ι.nindices s) → Nf E ℓ n}
+  {a : Expr ζ ℓ n} {x : Nf E ℓ n} {y : Neu E ℓ n}
 
 private theorem Read.choice {F : Eliminator ζ ℓ n ι}
     {j : Fin (ι.ctors s c).nrecFields} {q : Form.Choice E ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
@@ -79,9 +79,9 @@ private theorem Read.choice {F : Eliminator ζ ℓ n ι}
     exact he
 
 theorem Read.recr {F : Eliminator ζ ℓ n ι}
-    {preds sections : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i + 1) .normal}
-    {ms : Fin ι.nsorts → Form E ℓ n .normal}
-    {cs : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Form E ℓ n .normal}
+    {preds sections : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i + 1)}
+    {ms : Fin ι.nsorts → Nf E ℓ n}
+    {cs : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Nf E ℓ n}
     {qs : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nrecFields) →
       Form.Choice E ℓ (n + (ι.ctors t c).nfields) (ι.fields t c j)}
     (hE : EnvWF E) (hu : F.level ≠ .zero) (hl : (E.get F.args.head).block.LargeElim E)

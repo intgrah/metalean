@@ -22,7 +22,7 @@ section
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n}
   {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
   {a b A B : Expr ζ ℓ n} {u v : Level ℓ}
-  {k : Kind} {x : Form E ℓ n k} {d : Form E ℓ n .normal} {c : Form E ℓ (n + 1) .normal}
+  {k : Kind} {x : Form E ℓ n k} {d : Nf E ℓ n} {c : Nf E ℓ (n + 1)}
 
 structure Read (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) (x : Form E ℓ n k) : Prop where
   atExt : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Extension E Γ Δ σ),
@@ -45,7 +45,7 @@ theorem conv (ht : E[Γ] ⊢ A ≡ B typ) (ha : Read Γ a A x) : Read Γ a B x :
 theorem expand (h : E[Γ] ⊢ a ≡ b : A) (hb : Read Γ b A x) : Read Γ a A x :=
   ⟨fun hσ => ⟨(hb.atExt hσ).1, (hb.atExt hσ).2.expand (h.substitution hσ.typed)⟩⟩
 
-theorem ne {y : Form E ℓ n .neutral}
+theorem ne {y : Neu E ℓ n}
     (hu : u ≠ .zero) (hd : Rigid d ∨ ∃ v, d = .sort v)
     (ht : Read Γ A (.sort u) d) (h : Read Γ a A y) : Read Γ a A (.ne y) := by
   refine ⟨fun hσ => ?_⟩
@@ -69,7 +69,7 @@ theorem var (i : Var n) :
   rw [Expr.subst, hσ.var]
   exact h
 
-theorem app {f : Expr ζ ℓ n} {C : Expr ζ ℓ (n + 1)} {y : Form E ℓ n .neutral}
+theorem app {f : Expr ζ ℓ n} {C : Expr ζ ℓ (n + 1)} {y : Neu E ℓ n}
     (hf : Read Γ f (.forallE A C) y) (ha : Read Γ a A d) :
     Read Γ (.app f a) (C.inst a) (.app y d) := by
   refine ⟨fun hσ => ?_⟩
@@ -90,7 +90,7 @@ theorem proof (hp : Read Γ A .prop d) (ha : E[Γ] ⊢ a : A) : Read Γ a A d.pr
   exact ⟨.proof np h.right ⟨_, .defeqDF h (ha.substitution hσ.typed)⟩,
     hp.proof (ha.substitution hσ.typed)⟩
 
-private theorem binder {e C : Expr ζ ℓ (n + 1)} {d : Form E ℓ m .normal}
+private theorem binder {e C : Expr ζ ℓ (n + 1)} {d : Nf E ℓ m}
     (hσ : Extension E Γ Δ σ)
     (hd : Represents Δ (A.subst σ) (.sort u) d) (hc : Read (Γ.snoc A) e C c) :
     E[Δ.snoc (d.denote Δ)] ⊢ c.rename (Ren.lift hσ.index) nf ∧
@@ -145,7 +145,7 @@ section
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {η : Head ζ .init_quot} {u v : Level ℓ} {α r β f p a : Expr ζ ℓ n}
-  {α' r' β' f' p' x : Form E ℓ n .normal} {y : Form E ℓ n .neutral}
+  {α' r' β' f' p' x : Nf E ℓ n} {y : Neu E ℓ n}
 
 theorem Read.quot (hα : Read Γ α (.sort u) α') (hr : Read Γ r (Quot.relType α) r') :
     Read Γ (.quot η u α r) (.sort (.max .one u)) (.quot η u α' r') := by
@@ -234,10 +234,10 @@ judgement ChoiceRead {ζ : Sigs} (E : Env ζ) {ℓ : Nat} :
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
   {σ : Subst ζ ℓ n m} {ι : IndSig} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
-  {c : Fin (ι.nctors s)} {ps : Fin ι.nparams → Form E ℓ n .normal}
-  {as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal}
-  {is : Subst ζ ℓ (ι.nindices s) n} {is' : Fin (ι.nindices s) → Form E ℓ n .normal}
-  {a : Expr ζ ℓ n} {x : Form E ℓ n .normal} {y : Form E ℓ n .neutral}
+  {c : Fin (ι.nctors s)} {ps : Fin ι.nparams → Nf E ℓ n}
+  {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
+  {is : Subst ζ ℓ (ι.nindices s) n} {is' : Fin (ι.nindices s) → Nf E ℓ n}
+  {a : Expr ζ ℓ n} {x : Nf E ℓ n} {y : Neu E ℓ n}
 
 theorem Read.params (hσ : Extension E Γ Δ σ)
     (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
@@ -258,7 +258,7 @@ theorem Read.input (hE : EnvWF E)
     (E[Δ ++ Ω Δ] ⊢ x nf ∧
       ∀ {Θ : Ctx ζ ℓ 0 m}, E[Θ] ⊢ Subst.id ⊣ Δ →
         E[Θ ++ Ξ] ⊢ (b.subst σ).inputs i ≡ x.denote (Θ ++ Ω Θ) : .sort (I.inputLevels i){b.levels}) ∧
-    ∀ {e t : Expr ζ ℓ (n + ι.arity i + 1)} {y : Form E ℓ (n + ι.arity i + 1) .normal},
+    ∀ {e t : Expr ζ ℓ (n + ι.arity i + 1)} {y : Nf E ℓ (n + ι.arity i + 1)},
     Read ((Γ ++ I.inputTele b.levels b.params i).snoc (b.inputs i)) e t y →
     let z := y.rename (Ren.lift (Ren.liftN hσ.index _))
     E[(Δ ++ Ω Δ).snoc (x.denote (Δ ++ Ω Δ))] ⊢ z nf ∧
@@ -308,8 +308,8 @@ theorem Read.ind (hE : EnvWF E)
 
 theorem Read.ctor (hE : EnvWF E)
     {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
-    {fs' : Fin (ι.ctors s c).nfields → Form E ℓ n .normal}
-    {rs' : Fin (ι.ctors s c).nrecFields → Form E ℓ n .normal}
+    {fs' : Fin (ι.ctors s c).nfields → Nf E ℓ n}
+    {rs' : Fin (ι.ctors s c).nrecFields → Nf E ℓ n}
     (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
     (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
     (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
@@ -360,8 +360,8 @@ theorem Read.etaStruct (h : IsStructure ι s c) (hE : EnvWF E)
     (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
       (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}) (as i))
     (hm : E[Γ] ⊢ a : b.ind s is)
-    {fs : Fin (ι.ctors s c).nfields → Form E ℓ n .normal}
-    {rs : Fin (ι.ctors s c).nrecFields → Form E ℓ n .normal}
+    {fs : Fin (ι.ctors s c).nfields → Nf E ℓ n}
+    {rs : Fin (ι.ctors s c).nrecFields → Nf E ℓ n}
     (hf : ∀ f, Read Γ (.proj f.val a) (h.projType E b f a) (fs f))
     (hr : ∀ j, Read Γ (.proj ((ι.ctors s c).nfields + j.val) a) (h.projRecursiveType E b j a) (rs j)) :
     Read Γ a (b.ind s is) (.ctor b.head s c b.levels ps as fs rs) := by
