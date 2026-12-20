@@ -12,7 +12,6 @@ import Std.Data.HashMap.Basic
 
 namespace Metalean.Checker.Export
 
-open Lean (Name)
 open LeanExport.Scan
 
 public structure Position where
@@ -141,13 +140,13 @@ termination_by i + 1 - a.size
 
 structure Tables where
   refs : RefCounts
-  names : Array (Option Name) := #[]
+  names : Array (Option Lean.Name) := #[]
   levels : Array (Option ELevel) := #[]
   exprs : Array (Option EExpr) := #[]
 
 namespace Tables
 
-def name (t : Tables) (i : Nat) : Except String Name := do
+def name (t : Tables) (i : Nat) : Except String Lean.Name := do
   if i == 0 then return .anonymous
   let some n := t.names[i]?.join | throw s!"unknown name index {i}"
   return n
@@ -161,7 +160,7 @@ def expr (t : Tables) (i : Nat) : Except String EExpr := do
   let some e := t.exprs[i]?.join | throw s!"unknown expression index {i}"
   return e
 
-def parseName (t : Tables) : NameRec → Except String Name
+def parseName (t : Tables) : NameRec → Except String Lean.Name
   | .str p s => return .str (← t.name p) s
   | .num p i => return .num (← t.name p) i
 

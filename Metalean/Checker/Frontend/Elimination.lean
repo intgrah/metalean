@@ -11,8 +11,6 @@ public import Metalean.Checker.Frontend.Inductive
 
 namespace Metalean.Checker.Frontend
 
-open Lean (Name)
-
 def boundVars (n k : Nat) : List EExpr :=
   (List.range n).map fun i => .bvar (n + k - 1 - i)
 
@@ -66,7 +64,7 @@ partial def specializations (table : Table) (defs : Export.Definitions)
   pure blocks
 
 def blockBindings (table : Table) (defs : Export.Definitions)
-    (pos : Nat) (B : Block) : Option (List (Name × Binding)) := do
+    (pos : Nat) (B : Block) : Option (List (Lean.Name × Binding)) := do
   let blocks ← specializations table defs pos B
   let first ← B.sorts[0]?
   let mut bindings := #[]

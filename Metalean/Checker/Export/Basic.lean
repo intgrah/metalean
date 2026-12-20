@@ -9,14 +9,12 @@ module
 
 namespace Metalean.Checker
 
-open Lean (Name)
-
 inductive ELevel where
   | zero
   | succ (l : ELevel)
   | max (l₁ l₂ : ELevel)
   | imax (l₁ l₂ : ELevel)
-  | param (name : Name)
+  | param (name : Lean.Name)
 deriving DecidableEq, Repr
 
 def maskUnder (m : UInt64) : UInt64 := (m >>> 1) ||| (m &&& ((1 : UInt64) <<< 63))
@@ -24,12 +22,12 @@ def maskUnder (m : UInt64) : UInt64 := (m >>> 1) ||| (m &&& ((1 : UInt64) <<< 63
 inductive EExpr where
   | bvar (i : Nat)
   | sort (l : ELevel)
-  | const (name : Name) (levels : List ELevel)
+  | const (name : Lean.Name) (levels : List ELevel)
   | app (fn arg : EExpr)
   | lam (type body : EExpr)
   | forallE (type body : EExpr)
   | letE (type value body : EExpr)
-  | proj (typeName : Name) (idx : Nat) (struct : EExpr)
+  | proj (typeName : Lean.Name) (idx : Nat) (struct : EExpr)
   | natLit (n : Nat)
   | stringLit (s : String)
   | byteArrayLit (bs : ByteArray)
@@ -67,17 +65,17 @@ deriving DecidableEq, Repr
 end Export
 
 structure EConst where
-  name : Name
-  levelParams : List Name
+  name : Lean.Name
+  levelParams : List Lean.Name
   type : EExpr
 deriving DecidableEq, Repr
 
 structure EInductiveType where
-  name : Name
-  levelParams : List Name
+  name : Lean.Name
+  levelParams : List Lean.Name
   type : EExpr
   numParams : Nat
-  ctors : List Name
+  ctors : List Lean.Name
   isUnsafe : Bool
   isImpredicative : Bool
   isK : Bool
@@ -87,7 +85,7 @@ structure EInductiveType where
 deriving DecidableEq, Repr
 
 structure ECtor where
-  name : Name
+  name : Lean.Name
   type : EExpr
 deriving DecidableEq, Repr
 
@@ -101,11 +99,11 @@ inductive EEntry where
   | def (c : EConst) (value : EExpr) (safety : Export.Safety) (hints : Export.Hints)
   | theorem (c : EConst) (value : EExpr)
   | opaque (c : EConst) (value : EExpr) (isUnsafe : Bool)
-  | quot (name : Name)
+  | quot (name : Lean.Name)
   | inductive (I : EInductive)
 deriving DecidableEq, Repr
 
-def EEntry.name : EEntry → Name
+def EEntry.name : EEntry → Lean.Name
   | .axiom c _
   | .def c _ _ _
   | .theorem c _

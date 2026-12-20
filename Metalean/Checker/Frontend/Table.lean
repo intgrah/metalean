@@ -13,23 +13,21 @@ public import Metalean.Syntax.Structure
 
 namespace Metalean.Checker.Frontend
 
-open Lean (Name)
-
 structure Constructor where
-  name : Name
+  name : Lean.Name
   fields : List EExpr
   order : FieldOrder
   indices : List EExpr
 
 structure SortDecl where
-  name : Name
+  name : Lean.Name
   indices : List EExpr
   level : ELevel
   ctors : Array Constructor
 
 structure Block where
   sig : IndSig
-  levelParams : List Name
+  levelParams : List Lean.Name
   params : List EExpr
   order : FieldOrder
   sorts : Array SortDecl
@@ -49,21 +47,21 @@ inductive Binding where
   | recr (blocks : Array Specialization) (index s : Nat)
   | quot (pos : Nat) (kind : Export.QuotKind)
 
-abbrev Table := Std.HashMap Name Binding
+abbrev Table := Std.HashMap Lean.Name Binding
 
-def quotKind : Name → Option Export.QuotKind
+def quotKind : Lean.Name → Option Export.QuotKind
   | ``Quot => pure .type
   | ``Quot.mk => pure .ctor
   | ``Quot.lift => pure .lift
   | ``Quot.ind => pure .ind
   | _ => none
 
-def Table.const (t : Table) (name : Name) : Option Nat :=
+def Table.const (t : Table) (name : Lean.Name) : Option Nat :=
   match t.get? name with
   | some (.const pos) => some pos
   | _ => none
 
-def Table.ind (t : Table) (name : Name) : Option Nat :=
+def Table.ind (t : Table) (name : Lean.Name) : Option Nat :=
   match t.get? name with
   | some (.ind pos 0 _) => some pos
   | _ => none

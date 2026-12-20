@@ -406,7 +406,7 @@ unsafe def eqSeen (a b : @& FExpr) : EqM ω Bool := do
   modifyGet (·.containsThenInsert (ptrAddrUnsafe a, ptrAddrUnsafe b))
 
 open Lean in
-meta def fields (ctor : Name) : CoreM (Array (Name × Lean.Expr × Bool)) := do
+meta def fields (ctor : Lean.Name) : CoreM (Array (Lean.Name × Lean.Expr × Bool)) := do
   let mut type := (← getConstInfoCtor ctor).type
   let mut result := #[]
   while let .forallE n ty body _ := type do

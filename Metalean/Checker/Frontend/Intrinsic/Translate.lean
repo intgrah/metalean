@@ -13,22 +13,20 @@ public import Metalean.Syntax.Structure
 
 namespace Metalean.Checker.Frontend.Intrinsic
 
-open Lean (Name)
-
 variable {ζ : Sigs} {ℓ n nsorts : Nat}
 
-def checkLevelParams (lps : List Name) : Option Unit := do
+def checkLevelParams (lps : List Lean.Name) : Option Unit := do
   if lps.eraseDups.length != lps.length then
     none
 
-def bindName (table : Table) (name : Name) (b : Binding) : Option Table := do
+def bindName (table : Table) (name : Lean.Name) (b : Binding) : Option Table := do
   if table.contains name then none
   pure (table.insert name b)
 
-def bindBlock (table : Table) (bindings : List (Name × Binding)) : Option Table :=
+def bindBlock (table : Table) (bindings : List (Lean.Name × Binding)) : Option Table :=
   bindings.foldlM (fun t (name, b) => bindName t name b) table
 
-def translateLevel (lps : List Name) : ELevel → Option (Level lps.length)
+def translateLevel (lps : List Lean.Name) : ELevel → Option (Level lps.length)
   | .zero => pure .zero
   | .succ l => .succ <$> translateLevel lps l
   | .max l₁ l₂ => do pure (.max (← translateLevel lps l₁) (← translateLevel lps l₂))
@@ -38,12 +36,12 @@ def translateLevel (lps : List Name) : ELevel → Option (Level lps.length)
 def tupleOf {α : Type*} (k : Nat) (xs : List α) : Option (Fin k → α) :=
   if h : xs.length = k then pure fun i => xs[i.val]'(by omega) else none
 
-def translateLevels (lps : List Name) (k : Nat) (us : List ELevel) :
+def translateLevels (lps : List Lean.Name) (k : Nat) (us : List ELevel) :
     Option (Fin k → Level lps.length) := do
   tupleOf k (← us.mapM (translateLevel lps))
 
 abbrev Projector (ζ : Sigs) :=
-  ∀ {ℓ n : Nat}, Ctx ζ ℓ 0 n → Name → Nat → Expr ζ ℓ n → Option Nat
+  ∀ {ℓ n : Nat}, Ctx ζ ℓ 0 n → Lean.Name → Nat → Expr ζ ℓ n → Option Nat
 
 def saturate (arity : Nat) (args : List (Expr ζ ℓ n))
     (node : ∀ {m}, (Fin arity → Expr ζ ℓ m) → Option (Expr ζ ℓ m))
@@ -91,7 +89,7 @@ structure Bindings where
   literals : Std.HashMap Literal Nat
 
 variable (E : Env ζ) (table : Bindings) (defs : Export.Definitions)
-  (lps : List Name) (project : Projector ζ)
+  (lps : List Lean.Name) (project : Projector ζ)
 
 mutual
 

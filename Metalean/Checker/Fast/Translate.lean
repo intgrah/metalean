@@ -12,10 +12,9 @@ public import Metalean.Checker.Fast.Infer
 
 namespace Metalean.Checker.Fast
 
-open Lean (Name)
 open Frontend (Table Binding Scope applySaturated)
 
-def translateLevel (lps : List Name) :
+def translateLevel (lps : List Lean.Name) :
     ELevel → Option {l : FLevel // LevelWF lps.length l}
   | .zero => pure ⟨.zero, .zero, .zero⟩
   | .succ l => do
@@ -34,7 +33,7 @@ def translateLevel (lps : List Name) :
     | some p => pure ⟨.param p, ⟨.param p, .param p.isLt⟩⟩
     | none => failure
 
-def translateLevels (lps : List Name) (us : List ELevel) :
+def translateLevels (lps : List Lean.Name) (us : List ELevel) :
     Option {ls : Array FLevel // ∀ i : Fin ls.size, LevelWF lps.length ls[i]} := do
   let rs ← us.mapM (translateLevel lps)
   pure ⟨(rs.map Subtype.val).toArray, by
@@ -44,7 +43,7 @@ def translateLevels (lps : List Name) (us : List ELevel) :
     have ⟨r, hr, hval⟩ := List.mem_map.mp hmem
     exact hval ▸ r.property⟩
 
-variable (F : FEnv) (table : Table) (defs : Export.Definitions) (lps : List Name)
+variable (F : FEnv) (table : Table) (defs : Export.Definitions) (lps : List Lean.Name)
   (hints : PArray Export.Hints)
   (accel : Accel F)
 
@@ -126,7 +125,7 @@ def liftWF {n : Nat} {α : Type} (x : WFM F lps.length α) : TranslateM F lps n 
   modify fun st => { st with wf }
   pure r
 
-def project {ℓ n k : Nat} (name : Name) (idx : Nat)
+def project {ℓ n k : Nat} (name : Lean.Name) (idx : Nat)
     (e : Witnessed F ℓ n k) : Option (Witnessed F ℓ n k) := do
   let some (.ind pos s block) := table.get? name | none
   match F[pos]? with

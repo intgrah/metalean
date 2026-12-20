@@ -16,7 +16,7 @@ open Lean Elab Term
 
 set_option hygiene false
 
-abbrev Checks := Array (Name × Term)
+abbrev Checks := Array (Lean.Name × Term)
 
 def checked (checks : Checks) (result : Term) : TermElabM Term := do
   checks.foldrM (init := result) fun (name, value) body => do
@@ -37,11 +37,11 @@ def rule (ctx : Array Term) (ty lhs : Term) (rhs : Option Term := none) : TermEl
 
 def free (i : Nat) : TermElabM Term := `(FExpr.fvar $(quote i))
 
-def equations (fn : Name) : TermElabM (Array Name) := do
+def equations (fn : Lean.Name) : TermElabM (Array Lean.Name) := do
   let some eqns ← Meta.getEqnsFor? fn | throwError "missing equations for {fn}"
   return eqns
 
-def literalNode (fn : Name) (p : Term) (vars : Array Term) (pattern : Bool)
+def literalNode (fn : Lean.Name) (p : Term) (vars : Array Term) (pattern : Bool)
     (visit : Lean.Expr → TermElabM Term) (e : Lean.Expr) : TermElabM Term := do
   if let .bvar i := e then
     let some x := vars.reverse[i]? | throwError "unexpected variable {i}"
@@ -56,15 +56,15 @@ def literalNode (fn : Name) (p : Term) (vars : Array Term) (pattern : Bool)
   let pos ← if op == fn then `(pos) else `(($(mkIdent (.mkSimple op.getString!))).pos)
   `(FExpr.appList (.const $pos #[]) [$args,*])
 
-partial def literal (fn : Name) (p : Term) (vars : Array Term) (pattern : Bool)
+partial def literal (fn : Lean.Name) (p : Term) (vars : Array Term) (pattern : Bool)
     (e : Lean.Expr) : TermElabM Term :=
   literalNode fn p vars pattern (literal fn p vars pattern) e
 
 structure Shape where
-  inputs : Array Name
-  result : Name
+  inputs : Array Lean.Name
+  result : Lean.Name
 
-def shape (fn : Name) : TermElabM Shape := do
+def shape (fn : Lean.Name) : TermElabM Shape := do
   let mut t := (← getConstInfo fn).type
   let mut inputs := #[]
   while t.isForall do
@@ -74,12 +74,12 @@ def shape (fn : Name) : TermElabM Shape := do
   let some result := t.constName? | throwError "expected a literal result in {t}"
   return ⟨inputs, result⟩
 
-def localId (key : String) (n : Name) : Ident :=
+def localId (key : String) (n : Lean.Name) : Ident :=
   mkIdent (.mkSimple (key ++ n.toString))
 
 def codec := localId "codec"
 
-def litType (n : Name) : TermElabM Term :=
+def litType (n : Lean.Name) : TermElabM Term :=
   `(Literal.type (α := $(mkIdent n)) $(codec n).pos)
 
 def Shape.layout (s : Shape) : TermElabM Term := do
@@ -89,15 +89,15 @@ def Shape.valid (s : Shape) : TermElabM Term := do
   s.inputs.foldrM (init := ← `(.result $(codec s.result).sig)) fun n h => `(.arg $(codec n).sig $h)
 
 structure Program where
-  types : Array Name := #[]
-  deps : Array Name := #[]
+  types : Array Lean.Name := #[]
+  deps : Array Lean.Name := #[]
   checks : Checks := #[]
   code : Code := #[]
   ihs : Array Ident := #[]
 
 abbrev Compile := StateT Program TermElabM
 
-def checkRule (id : Ident) (ctx : Array Name) (ty : Name) (lhs : Term)
+def checkRule (id : Ident) (ctx : Array Lean.Name) (ty : Lean.Name) (lhs : Term)
     (rhs : Option Term := none) : Compile Unit := do
   if (← get).checks.any (·.1 == id.getId) then return
   let r ← rule (← ctx.mapM fun n => liftM (litType n)) (← litType ty) lhs rhs
@@ -112,10 +112,10 @@ def instantiate (field : Ident) (args : Array Term) : Compile Term := do
 structure Node extends Value where
   raw : Term
 
-def variableNode (n : Name) (x : Term) (i : Nat) : TermElabM Node := do
+def variableNode (n : Lean.Name) (x : Term) (i : Nat) : TermElabM Node := do
   return { val := x, proof := ← `($(codec n).typed hF hE $x), raw := ← free i }
 
-partial def visit (fn : Name) (vars : Array Node) (ty : Name) (expr : Lean.Expr)
+partial def visit (fn : Lean.Name) (vars : Array Node) (ty : Lean.Name) (expr : Lean.Expr)
     (lhs : Bool := false) : Compile Node := do
   let expr := expr.consumeMData
   if let .letE _ _ v b _ := expr then return ← visit fn vars ty (b.instantiate1 v) lhs
@@ -170,7 +170,7 @@ partial def visit (fn : Name) (vars : Array Node) (ty : Name) (expr : Lean.Expr)
 partial def patternVars (e : Lean.Expr) : Array Nat :=
   if let .bvar i := e then #[i] else e.getAppArgs.flatMap patternVars
 
-def stuckParam? (fn eqn : Name) : MetaM (Option Nat) := do
+def stuckParam? (fn eqn : Lean.Name) : MetaM (Option Nat) := do
   let t := (← getConstInfo eqn).type
   let defeq ← Meta.forallTelescope t fun _ target => do
     let some (_, l, r) := target.eq? | throwError "expected an equation for {fn}"
@@ -183,7 +183,7 @@ def stuckParam? (fn eqn : Name) : MetaM (Option Nat) := do
   let some m ← Meta.getStuckMVar? (← Meta.whnf lhs) | return none
   return xs.findIdx? (· == mkMVar m)
 
-def derive (fn eqn ty : Name) (ctx : Array (Name × Ident)) (l r : Lean.Expr) :
+def derive (fn eqn ty : Lean.Name) (ctx : Array (Lean.Name × Ident)) (l r : Lean.Expr) :
     Compile (TSyntax `tactic) := do
   modify fun g => { g with code := #[], ihs := #[] }
   let vars ← ctx.zipIdx.mapM fun ((n, x), i) => liftM (variableNode n x i)
@@ -195,7 +195,7 @@ def derive (fn eqn ty : Name) (ctx : Array (Name × Ident)) (l r : Lean.Expr) :
   let last ← `(tactic| exact FEq.trans (FEq.symm $(left.proof)) (FEq.trans $step $(right.proof)))
   (← get).code.foldrM (fun t r => `(tactic| ($t:tactic; $r:tactic))) last
 
-def branch (fn eqn : Name) (ty : Name) (fixed : Array (Nat × Ident))
+def branch (fn eqn : Lean.Name) (ty : Lean.Name) (fixed : Array (Nat × Ident))
     (caseTy : Option Lean.Expr := none) : Compile Term := do
   let (l, r) ← equation eqn
   let mut t := (← getConstInfo eqn).type
@@ -242,7 +242,7 @@ def branch (fn eqn : Name) (ty : Name) (fixed : Array (Nat × Ident))
   let args := binders ++ (← get).ihs
   if args.isEmpty then `(by $body:tactic) else `(fun $args:ident* => by $body:tactic)
 
-def simulation (fn : Name) (s : Shape) : Compile Term := do
+def simulation (fn : Lean.Name) (s : Shape) : Compile Term := do
   let eqns ← equations fn
   let xs := (Array.range s.inputs.size).map fun i => mkIdent (.mkSimple s!"x{i}")
   let body ← if let #[eqn] := eqns then branch fn eqn s.result ((Array.range xs.size).zip xs)
@@ -375,12 +375,12 @@ def decideEq (x y : Term) : TermElabM Term :=
     (FExpr.instDecidableEqNat C $x $y))
 
 structure FixBody where
-  fn : Name
+  fn : Lean.Name
   rhs : Lean.Expr
   call : Lean.Expr
   param : Bool
 
-partial def recursiveCall (fn : Name) (e : Lean.Expr) : TermElabM Lean.Expr := do
+partial def recursiveCall (fn : Lean.Name) (e : Lean.Expr) : TermElabM Lean.Expr := do
   if let .letE _ _ v b _ := e then return ← recursiveCall fn (b.instantiate1 v)
   if e.isAppOf fn then return e
   if e.isAppOf ``ite then return ← recursiveCall fn e.appArg!
@@ -469,7 +469,7 @@ def boolFunction (body : Term) : TermElabM Term := do
   let mut table := #[]
   for x in #[false, true] do
     for y in #[false, true] do
-      table := table.push (Name.mkSimple s!"h{x}{y}", ← eval (quote x) (quote y))
+      table := table.push (Lean.Name.mkSimple s!"h{x}{y}", ← eval (quote x) (quote y))
   let eqn ← eval (← `(β)) (← `(γ))
   checked table (← `(do
     have hfEval : ∀ β γ, Schema.Spec F ($eqn)

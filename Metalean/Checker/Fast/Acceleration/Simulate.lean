@@ -16,13 +16,13 @@ open Lean Meta Elab Term
 
 set_option hygiene false
 
-def definingEquation (fn : Name) : MetaM Name := do
+def definingEquation (fn : Lean.Name) : MetaM Lean.Name := do
   let name := fn.appendAfter "_def"
   if (← getEnv).contains name then return name
   let some #[eqn] ← getEqnsFor? fn | throwError "expected a defining equation for {fn}"
   return eqn
 
-def equation (name : Name) : MetaM (Lean.Expr × Lean.Expr) := do
+def equation (name : Lean.Name) : MetaM (Lean.Expr × Lean.Expr) := do
   let t := (← getConstInfo name).type
   let some (_, lhs, rhs) := t.getForallBody.eq? | throwError "expected an equation: {t}"
   return (lhs, rhs)
@@ -73,7 +73,7 @@ def emitTest (visit : Lean.Expr → StateT Code TermElabM Value) (e : Lean.Expr)
   let d ← schema (← `(hfApp)) hs
   return ⟨← `(fl $vs*), ← `(FEq.trans $d (hfl $vs*))⟩
 
-partial def emitFix (fn : Name) (e : Lean.Expr) : StateT Code TermElabM Value := do
+partial def emitFix (fn : Lean.Name) (e : Lean.Expr) : StateT Code TermElabM Value := do
   if let .letE _ _ v b _ := e then return ← emitFix fn (b.instantiate1 v)
   let visit := emitFix fn
   if let .bvar i := e then
@@ -127,7 +127,7 @@ partial def emitFix (fn : Name) (e : Lean.Expr) : StateT Code TermElabM Value :=
   let c ← schema (mkIdent (h.getId.appendAfter "Congr")) (args.map (·.proof))
   return ⟨val, ← `(FEq.trans $c $proof)⟩
 
-def fixProof (fn eqn : Name) (lhs rhs : Lean.Expr) : TermElabM Term := do
+def fixProof (fn eqn : Lean.Name) (lhs rhs : Lean.Expr) : TermElabM Term := do
   let #[_, _, _, x, y] := rhs.getAppArgs | throwError "expected a conditional: {rhs}"
   let mut args := #[]
   let mut ts := #[]
@@ -171,12 +171,12 @@ def litProof (rhs : Lean.Expr) : TermElabM Term := do
   if (← project rhs).isAppOf ``Nat.add then return ← `(FEq.succLit hF hn _)
   `(FEq.natLit hF hn _)
 
-def fuelLemma (fn : Name) (suffix : String) : TermElabM (Ident × Lean.Expr) := do
+def fuelLemma (fn : Lean.Name) (suffix : String) : TermElabM (Ident × Lean.Expr) := do
   let n := fn.appendAfter suffix
   let (_, rhs) ← equation n
   return (mkIdent n, rhs)
 
-def fuelProof (fn : Name) : TermElabM Term := do
+def fuelProof (fn : Lean.Name) : TermElabM Term := do
   let (step, rhs) ← fuelLemma fn ("_eq_sub_" ++ fn.getString!)
   let (zero, rhs₀) ← fuelLemma fn "_zero"
   let (lt, rhs₁) ← fuelLemma fn "_eq_of_lt"
@@ -195,7 +195,7 @@ def fuelProof (fn : Name) : TermElabM Term := do
 elab "fuel_proof% " id:ident : term <= expected => do
   elabTerm (← fuelProof (← resolveGlobalConstNoOverload id)) expected
 
-def guardBranch (fn : Name) (e : Lean.Expr) (holds : Bool) : TermElabM (TSyntax `tactic) := do
+def guardBranch (fn : Lean.Name) (e : Lean.Expr) (holds : Bool) : TermElabM (TSyntax `tactic) := do
   let side := if holds then "onTrue" else "onFalse"
   let beta := mkIdent (.mkSimple ("h" ++ side ++ "Beta"))
   let decision ← if holds then `(tactic| simp only [hle, decide_true, Bool.cond_true] at hp guardEq)
@@ -215,7 +215,7 @@ def guardBranch (fn : Name) (e : Lean.Expr) (holds : Bool) : TermElabM (TSyntax 
     refine FEq.trans guardEq ?_
     $tail:tactic))
 
-def guardProof (fn : Name) (rhs₀ x y : Lean.Expr) : TermElabM Term := do
+def guardProof (fn : Lean.Name) (rhs₀ x y : Lean.Expr) : TermElabM Term := do
   let yes ← guardBranch fn x true
   let no ← guardBranch fn y false
   let congr := mkIdent (.mkSimple ("h" ++ fn.getString! ++ "Congr"))

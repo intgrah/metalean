@@ -15,7 +15,6 @@ public import Metalean.Checker.Frontend.Intrinsic.Translate
 
 namespace Metalean.Checker.Frontend.Safe
 
-open Lean (Name)
 open Checker.Safe
 open Intrinsic
 
@@ -97,7 +96,7 @@ def observe (st : State) (r : Numbers st.env) (p : Nat) (q : Option Nat) :
   | some r => r.shortcuts st.wf (fun k => do
     headAt st (.const .def 0) (← st.literals.get? (.nat k))) (observe st r)
 
-def register (st : State) (name : Name) : Option (Numbers st.env) := do
+def register (st : State) (name : Lean.Name) : Option (Numbers st.env) := do
   let r ← st.numbers
   let op ← headAt st (.const .def 0) (← st.table.const name)
   match name with
@@ -152,7 +151,7 @@ def prepare (st : State) : EExpr → Option State
   | .proj _ _ e => prepare st e
   | .bvar _ | .sort _ | .const .. => pure st
 
-def translateClosed (st : State) (lps : List Name) (e : EExpr) :
+def translateClosed (st : State) (lps : List Lean.Name) (e : EExpr) :
     Option (Expr st.ζ lps.length 0) :=
   translate st.env ⟨st.table, st.literals⟩ st.definitions lps
     (Intrinsic.project (headStep st.env) st.table) .nil Scope.empty e
@@ -177,7 +176,7 @@ def stepOpaque (st : State) (c : EConst) (value : EExpr)
     let .isTrue he := (letI := st.shortcuts; checkAgainst st.wf .nil e t ⟨u, ht⟩) | none
     pure ⟨.opaque t, .opaque he ⟨u, ht⟩⟩
 
-def stepQuot (st : State) (name : Name) : Export.QuotKind → Option State
+def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
   | .type => do
     let some (.ind pos 0 _) := st.table.get? `Eq | none
     let eqHead ← headAt st (.inductive Eq.sig) pos

@@ -13,7 +13,6 @@ public import Metalean.Checker.Fast.Check
 
 namespace Metalean.Checker.Fast
 
-open Lean (Name)
 open Frontend (Table Binding)
 open Driver (Declaration Declarations DriverM)
 
@@ -47,15 +46,15 @@ theorem Justification.split {F : FEnv} {fe : FEntry} {pending : Std.Queue Pendin
     exact ⟨⟨hs.1, ht⟩, h⟩
 
 structure Addition (F : FEnv) where
-  bindings : List (Name × Binding)
-  definition : Option (Name × List Name × EExpr)
+  bindings : List (Lean.Name × Binding)
+  definition : Option (Lean.Name × List Lean.Name × EExpr)
   entry : FEntry
   hint : Export.Hints
   hex : EntryWF F entry
   wf : Justification F entry
 
 inductive Change (F : FEnv) where
-  | bind (name : Name) (b : Binding)
+  | bind (name : Lean.Name) (b : Binding)
   | add (a : Addition F)
 
 structure FState where
@@ -116,11 +115,11 @@ def later {F : FEnv} {fe : FEntry} (ds : Declarations) (d : Declaration)
       | none => pure (.ok ⟨false, nofun⟩)
   pure (.later d.line task)
 
-def checkLevelParams (lps : List Name) : Option Unit := do
+def checkLevelParams (lps : List Lean.Name) : Option Unit := do
   if lps.eraseDups.length != lps.length then
     failure
 
-def FState.checkFresh (st : FState) (names : List Name) : Option Unit := do
+def FState.checkFresh (st : FState) (names : List Lean.Name) : Option Unit := do
   if names.eraseDups.length != names.length then failure
   if names.any st.table.contains then failure
 
@@ -151,7 +150,7 @@ def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : EConst)
   let wf ← later ds d (checkOpaque st.F st.hints st.accel c.levelParams.length ft v requireProp).eval
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.opaque ht, wf⟩)
 
-def stepQuot (st : FState) (name : Name) :
+def stepQuot (st : FState) (name : Lean.Name) :
     Export.QuotKind → OptionT BaseIO (Change st.F)
   | .type => do
     let some (.ind eqPos 0 _) := st.table.get? `Eq | failure

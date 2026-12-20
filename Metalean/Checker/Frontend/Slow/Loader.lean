@@ -14,7 +14,6 @@ public import Metalean.Checker.Frontend.Slow.Whnf
 
 namespace Metalean.Checker.Frontend.Slow
 
-open Lean (Name)
 open Checker.Slow
 open Intrinsic
 
@@ -37,7 +36,7 @@ def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
   table := st.table
   definitions := st.definitions
 
-def translateClosed (st : State) (lps : List Name) (e : EExpr) :
+def translateClosed (st : State) (lps : List Lean.Name) (e : EExpr) :
     Option (Expr st.ζ lps.length 0) :=
   translate st.env ⟨st.table, ∅⟩ st.definitions lps
     (Intrinsic.project (projectionStep st.env) st.table) .nil Scope.empty e
@@ -62,7 +61,7 @@ def stepOpaque (st : State) (c : EConst) (value : EExpr)
     let .isTrue he := checkAgainst st.wf .nil e t ⟨u, ht⟩ | none
     pure ⟨.opaque t, .opaque he ⟨u, ht⟩⟩
 
-def stepQuot (st : State) (name : Name) : Export.QuotKind → Option State
+def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
   | .type => do
     let some (.ind pos 0 _) := st.table.get? `Eq | none
     let some ⟨.inductive ι, η⟩ := st.env.lookup pos | none

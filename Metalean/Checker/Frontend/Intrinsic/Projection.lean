@@ -14,8 +14,6 @@ public import Metalean.Syntax.Structure
 
 namespace Metalean.Checker.Frontend.Intrinsic
 
-open Lean (Name)
-
 variable {ζ : Sigs} {E : Env ζ} (headStep : HeadStep E) {ℓ : Nat}
 
 def inferType {n : Nat} (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Option (Expr ζ ℓ n)
@@ -58,7 +56,7 @@ decreasing_by
     simp only [Expr.zetaHeight, Expr.zetaHeight_inst, h]
     omega
 
-def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Name) (idx : Nat)
+def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Lean.Name) (idx : Nat)
     (e : Expr ζ ℓ n) : Option Nat := do
   let t ← inferType headStep Γ e
   let some ⟨.ind (ι := ι) η s _ _ _ _, _⟩ := whnfCore headStep t | none

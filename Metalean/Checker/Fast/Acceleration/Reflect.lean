@@ -14,7 +14,7 @@ namespace Metalean.Checker.Fast.Reflection
 
 open Lean Meta Elab Term Command
 
-def keyIdent (n : Name) : Ident := mkIdent (.mkSimple (n.toString (escape := false)))
+def keyIdent (n : Lean.Name) : Ident := mkIdent (.mkSimple (n.toString (escape := false)))
 
 partial def level : Lean.Level → TermElabM Term
   | .zero => `(FLevel.zero)
@@ -23,7 +23,7 @@ partial def level : Lean.Level → TermElabM Term
   | .imax u v => do `(FLevel.imax $(← level u) $(← level v))
   | u => throwError "expected a closed universe: {u}"
 
-def constant (c : Term) (n : Name) (ls : List Lean.Level) (args : Array Term) :
+def constant (c : Term) (n : Lean.Name) (ls : List Lean.Level) (args : Array Term) :
     TermElabM Term := do
   let us ← ls.toArray.mapM level
   let info ← getConstInfo n

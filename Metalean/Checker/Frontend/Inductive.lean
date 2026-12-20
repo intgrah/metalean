@@ -12,8 +12,6 @@ public import Metalean.Checker.Frontend.Translate
 
 namespace Metalean.Checker.Frontend
 
-open Lean (Name)
-
 variable {nsorts : Nat}
 
 def spineOf (e : EExpr) : EExpr × List EExpr :=
@@ -52,10 +50,10 @@ def paramArgsOk (nparams offset : Nat) (args : List EExpr) : Bool :=
   (List.range nparams).map (fun p => EExpr.bvar (nparams + offset - 1 - p))
     |>.isPrefixOf args
 
-def levelArgsOk (lps : List Name) (us : List ELevel) : Bool :=
+def levelArgsOk (lps : List Lean.Name) (us : List ELevel) : Bool :=
   us == lps.map ELevel.param
 
-def mentionsSort (sortIdx? : Name → Option (Fin nsorts)) : EExpr → Bool
+def mentionsSort (sortIdx? : Lean.Name → Option (Fin nsorts)) : EExpr → Bool
   | .bvar _ | .sort _ | .natLit _ | .stringLit _ | .byteArrayLit _ => false
   | .const name _ => (sortIdx? name).isSome
   | .app fn arg => mentionsSort sortIdx? fn || mentionsSort sortIdx? arg
@@ -84,7 +82,7 @@ def Block.inputArity? (B : Block) (p : Nat) : Option Nat := do
   else none
 
 partial def positive (defs : Export.Definitions) (table : Table)
-    (sortIdx? : Name → Option (Fin nsorts)) (np arity i : Nat) (e : EExpr) : Bool := Id.run do
+    (sortIdx? : Lean.Name → Option (Fin nsorts)) (np arity i : Nat) (e : EExpr) : Bool := Id.run do
   if !occurs i e then return true
   let e := Export.whnf defs e
   if let .forallE t b := e then
@@ -102,7 +100,7 @@ partial def positive (defs : Export.Definitions) (table : Table)
   return !occurs i e
 
 structure RawCtor where
-  name : Name
+  name : Lean.Name
   fields : List EExpr
   indices : List EExpr
 
@@ -111,8 +109,8 @@ structure RawSort where
   level : ELevel
   ctors : List RawCtor
 
-def readCtor (defs : Export.Definitions) (sortIdx? : Name → Option (Fin nsorts))
-    (lps : List Name) (np ni : Nat) (s : Fin nsorts) (ctor : ECtor) :
+def readCtor (defs : Export.Definitions) (sortIdx? : Lean.Name → Option (Fin nsorts))
+    (lps : List Lean.Name) (np ni : Nat) (s : Fin nsorts) (ctor : ECtor) :
     Option RawCtor := do
   let (_, rest) ← takeForallsRevWhnf defs ctor.type np
   let (fields, result) := peelForalls rest
@@ -134,7 +132,7 @@ structure Input where
 def usesBinder (types : List EExpr) (p : Nat) : Bool :=
   types.zipIdx.any fun (type, j) => p < j && occurs (j - 1 - p) type
 
-def nestable? (defs : Export.Definitions) (table : Table) (sortIdx? : Name → Option (Fin nsorts))
+def nestable? (defs : Export.Definitions) (table : Table) (sortIdx? : Lean.Name → Option (Fin nsorts))
     (params : List EExpr) (sorts : Fin nsorts → RawSort) (p : Binder) : Option Input := do
   let (binders, .sort u) := peelFieldForalls defs p.type | none
   guard (!usesBinder params p.leanPos)
@@ -158,7 +156,7 @@ structure CtorShape where
 def CtorShape.toSig (shape : CtorShape) : CtorSig :=
   ⟨shape.ords.size, shape.recs.size⟩
 
-def shapeCtor (sortIdx? : Name → Option (Fin nsorts)) (np : Nat)
+def shapeCtor (sortIdx? : Lean.Name → Option (Fin nsorts)) (np : Nat)
     (inputs : Array Input) (ctor : RawCtor) : Option CtorShape := do
   let fields := ctor.fields.zipIdx.map fun (type, j) => Binder.mk j type
   let (recs, ords) := fields.partition fun f =>
@@ -180,7 +178,7 @@ def fieldScope (params fields : FieldOrder) (np leanPos target : Nat) : Scope ta
     if h : p.val < target then some ⟨_, h⟩ else none
 
 structure SortData where
-  name : Name
+  name : Lean.Name
   hasProjections : Bool
   hasEta : Bool
   indicesRev : List EExpr
@@ -188,7 +186,7 @@ structure SortData where
   shapes : Array CtorShape
 
 structure BlockShape (nsorts : Nat) where
-  levelParams : List Name
+  levelParams : List Lean.Name
   params : List EExpr
   order : FieldOrder
   ordinary : Array Binder
@@ -228,7 +226,7 @@ def FieldShape.sig {α : IndArity} : FieldShape α → FieldSig α
   | .input i _ => .input i
   | .nested _ κ s _ _ args _ => .nested κ.toIndArity κ.fields s fun i => (args i).sig
 
-def BlockShape.sortIdx? (B : BlockShape nsorts) (name : Name) : Option (Fin nsorts) :=
+def BlockShape.sortIdx? (B : BlockShape nsorts) (name : Lean.Name) : Option (Fin nsorts) :=
   (List.finRange nsorts).find? fun s => (B.sorts s).name == name
 
 partial def describe (defs : Export.Definitions) (table : Table) (B : BlockShape nsorts)
@@ -289,7 +287,7 @@ def Declaration.block (D : Declaration nsorts) : Block where
 structure BlockResult (P : IndSig → Type) where
   ι : IndSig
   pre : P ι
-  bindings : List (Name × Binding)
+  bindings : List (Lean.Name × Binding)
 
 def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := ∅) :
     Option (Declaration I.types.length) := do
@@ -304,7 +302,7 @@ def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := �
   if ctors.length != (types.map (·.ctors.length)).sum then none
   let byName := Std.HashMap.ofList (ctors.map fun c => (c.name, c))
   if byName.size != ctors.length then none
-  let sortIdx? : Name → Option (Fin types.length) := fun nm => types.findFinIdx? (·.name == nm)
+  let sortIdx? : Lean.Name → Option (Fin types.length) := fun nm => types.findFinIdx? (·.name == nm)
   let (rev, _) ← takeForallsRevWhnf defs first.type first.numParams
   let params := rev.reverse
   let raw ← Fin.mapM fun s : Fin types.length => do

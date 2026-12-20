@@ -19,8 +19,6 @@ namespace Metalean.Checker.Fast
 
 open Frontend (Table)
 
-open Lean (Name)
-
 variable (F : FEnv) (hints : PArray Export.Hints) (table : Table)
 
 structure Registry extends Accel F where
@@ -46,7 +44,7 @@ def Registry.push {F : FEnv} (r : Registry F) (fe : FEntry) : Registry (F.push f
   div := r.div.map (·.push fe)
   mod := r.mod.map (·.push fe)
 
-def verifyOp (r : Registry F) (pos : Nat) (name : Name) : OptionT BaseIO (Registry F) := do
+def verifyOp (r : Registry F) (pos : Nat) (name : Lean.Name) : OptionT BaseIO (Registry F) := do
   if name == ``String.ofList || name == ``Char.ofNat || name == ``ByteArray ||
       name == ``UInt8.ofNat || name == ``ByteArray.size || name == ``ByteArray.getAsNat! then
     let some P := byteArrayPos table | return r
