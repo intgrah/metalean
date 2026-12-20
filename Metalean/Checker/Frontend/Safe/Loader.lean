@@ -8,6 +8,7 @@ module
 public import Metalean.Checker.Acceleration.ByteArray.Observe
 public import Metalean.Checker.Acceleration.Nat.Register
 public import Metalean.Checker.Shared.Inductive
+public import Metalean.Checker.Shared.Infer
 public import Metalean.Checker.Shared.Reduce
 public import Metalean.Checker.Frontend.Intrinsic.Projection
 public import Metalean.Checker.Frontend.Intrinsic.Translate
@@ -171,7 +172,9 @@ def stepInductive (method : Method) (st : State) (I : EInductive) : Option State
   let st ← I.ctors.foldlM (fun s c => prepare method s c.type) st
   let result ← analyzeBlock st.env ⟨st.table, st.literals⟩
     (Intrinsic.project (headStep st.env) st.table) I st.definitions
-  let .isTrue levels hwf := (letI := st.engine method; checkPreInductive st.wf result.pre) | none
+  let _ : Engine st.env := st.engine method
+  let _ : TermChecker st.env := ⟨checkIsType, checkAgainst⟩
+  let .isTrue levels hwf := checkPreInductive st.wf result.pre | none
   let table ← bindBlock st.table result.bindings
   let next := extend { st with table } (.inductive (result.pre.withLevels levels)) hwf
   if I.types.any (·.name == ``Nat) then

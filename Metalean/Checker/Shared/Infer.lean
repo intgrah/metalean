@@ -523,14 +523,4 @@ def decideDefeq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e₁ e₂ t : Expr ζ ℓ n
       | .isFalse hn => .isFalse fun h => hn h.right
       | .isTrue h₂ => k.defeq hE hΓ t e₁ e₂ h₁ h₂
 
-omit [Shortcuts E] in
-theorem checkIsType_eq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ t : .sort u) :
-    checkIsType hE hΓ t = .isTrue u ht := by
-  cases checkIsType hE hΓ t with
-  | isFalse hn => exact absurd ⟨_, ht⟩ hn
-  | isTrue v hv =>
-    have h : v = u := (Defeq.uniqTy hE hΓ hv ht).sort_inj hE hΓ
-    cases h
-    rfl
-
 end Metalean.Checker.Shared

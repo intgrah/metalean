@@ -5,6 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Checker.Shared.Inductive
 public import Metalean.Checker.Slow.Infer
 public import Metalean.Checker.Frontend.Intrinsic.Projection
 public import Metalean.Checker.Frontend.Intrinsic.Translate
@@ -80,7 +81,8 @@ def stepInductive (st : State) (I : EInductive) : Option State := do
   let result ← analyzeBlock st.env ⟨st.table, ∅⟩
     (Intrinsic.project (projectionStep st.env) st.table) I st.definitions
   let table ← bindBlock st.table result.bindings
-  let .isTrue levels hwf := checkPreInductive st.wf result.pre | none
+  let _ : Shared.TermChecker st.env := ⟨checkIsType, checkAgainst⟩
+  let .isTrue levels hwf := Shared.checkPreInductive st.wf result.pre | none
   pure (extend { st with table } (.inductive (result.pre.withLevels levels)) hwf)
 
 def step (st : State) : EEntry → Option State

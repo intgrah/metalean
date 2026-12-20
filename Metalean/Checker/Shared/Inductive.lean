@@ -5,7 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Shared.Infer
+public import Metalean.Control.Fin
+public import Metalean.Injectivity.Inversion
 public import Metalean.Syntax.Inductive.Pre
 
 @[expose] public section
@@ -13,7 +14,26 @@ public import Metalean.Syntax.Inductive.Pre
 namespace Metalean.Checker.Shared
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
-variable [Engine E]
+
+class TermChecker (E : Env ζ) where
+  checkIsType {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
+    DecidableExists fun u => E[Γ] ⊢ t : .sort u
+  checkAgainst {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (e t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) : Decidable (E[Γ] ⊢ e : t)
+
+open TermChecker
+
+variable [TermChecker E]
+
+theorem checkIsType_eq {t : Expr ζ ℓ n} {u : Level ℓ}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ t : .sort u) :
+    checkIsType hE hΓ t = .isTrue u ht := by
+  cases checkIsType hE hΓ t with
+  | isFalse hn => exact absurd ⟨_, ht⟩ hn
+  | isTrue v hv =>
+    have h : v = u := (Defeq.uniqTy hE hΓ hv ht).sort_inj hE hΓ
+    cases h
+    rfl
 
 def checkField (P : Level ℓ → Prop) [DecidablePred P]
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
