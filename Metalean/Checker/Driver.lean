@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Export.Stream
+public import Metalean.Checker.Export.Parser
 public import Std.Sync.Channel
 
 @[expose] public section
@@ -26,14 +26,13 @@ deriving Repr
 structure Diagnostic where
   line : Nat
   status : Status
+  message : Option String := none
 
 abbrev DriverM := ExceptT Diagnostic IO
 
 def progressEvery : Nat := 4096
 
-structure Declaration where
-  index : Nat
-  line : Nat
+structure Declaration extends Export.Position where
   decl : EEntry
 
 def Declaration.isUnsafe (d : Declaration) : Bool :=
@@ -44,7 +43,7 @@ def Declaration.isUnsafe (d : Declaration) : Bool :=
   | .theorem .. | .quot .. => false
 
 def reject {α : Type} (line : Nat) : DriverM α :=
-  throw ⟨line, .reject⟩
+  throw { line, status := .reject }
 
 def Declaration.unsupportedLiteral (d : Declaration) (nat str bytes : Bool) : Bool :=
   match d.decl with
@@ -64,26 +63,12 @@ where
 
 def Declaration.failed {α : Type} (d : Declaration) (nat str bytes : Bool) : DriverM α :=
   if d.isUnsafe || (!(nat && str && bytes) && d.unsupportedLiteral nat str bytes) then
-    throw ⟨d.line, .decline⟩
+    throw { line := d.line, status := .decline }
   else reject d.line
 
-def produce (lines : Export.Lines) (refs : Export.RefCounts) (malformedLine : Option Nat)
-    (channel : Std.CloseableChannel.Sync Declaration) : DriverM Unit := do
-  let mut tables : Export.Tables := {}
-  let mut refs := refs
-  let mut index := 0
-  for line in lines do
-    if malformedLine == some line.number then throw ⟨line.number, .malformed⟩
-    let .ok r := Export.Record.parse line.bytes | throw ⟨line.number, .malformed⟩
-    let .ok (t, decl) := tables.resolve r
-      | throw ⟨line.number, if r matches .expr _ "byteArrayVal" _ then .reject else .malformed⟩
-    let some (t, remaining) := t.evict refs r | throw ⟨line.number, .malformed⟩
-    tables := t
-    refs := remaining
-    if let some decl := decl then
-      index := index + 1
-      let d : Declaration := ⟨index, line.number, decl⟩
-      if (← (channel.send d).toBaseIO) matches .error .closed then break
+def parseDiagnostic : Export.ParseError → Diagnostic
+  | .invalid line msg => ⟨line, .reject, some msg⟩
+  | .malformed line msg => ⟨line, .malformed, some msg⟩
 
 def close {α : Type} (channel : Std.CloseableChannel.Sync α) : IO Unit := do
   match ← channel.close.toBaseIO with
@@ -113,7 +98,6 @@ def Pool.submit {α : Type} [Nonempty α] (p : Pool) (act : BaseIO α) :
   pure promise.result?
 
 structure Declarations where
-  total : Nat
   verbose : Bool
   pool : Pool
   channel : Std.CloseableChannel.Sync Declaration
@@ -127,26 +111,28 @@ instance : ForIn DriverM Declarations Declaration where
 
 def Declarations.log (ds : Declarations) (d : Declaration) (start : Nat) : IO Unit := do
   if ds.verbose then
-    IO.eprint s!"{d.index}/{ds.total} {d.decl.name} {millis ((← IO.monoNanosNow) - start)}\n"
+    IO.eprint s!"{d.index}/{d.total} {d.decl.name} {millis ((← IO.monoNanosNow) - start)}\n"
 
 def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM Unit := do
-  let handle ← IO.FS.Handle.mk opts.input .read
-  let lines : Export.Lines := ⟨handle⟩
-  let ⟨total, refs, malformedLine⟩ ← lines.scan fun line => do
+  let channel : Std.CloseableChannel.Sync Declaration ← Std.CloseableChannel.Sync.new (some 1024)
+  let emit : Export.Position → EEntry → IO Bool := fun pos entry => do
+    match ← (channel.send ⟨pos, entry⟩).toBaseIO with
+    | .ok () => pure true
+    | .error .closed | .error .alreadyClosed => pure false
+  let onLine := fun line => do
     if opts.verbose && line % progressEvery == 0 then IO.eprint s!"\rscanned {line} lines"
-  if opts.verbose && malformedLine.isNone then IO.eprintln s!"\rscanned {total} declarations"
-  handle.rewind
-  let channel ← Std.CloseableChannel.Sync.new (some 1024)
+  let onTotal := fun total => do
+    if opts.verbose then IO.eprintln s!"\rscanned {total} declarations"
   let producer ← IO.asTask (prio := .dedicated) do
-    try (produce lines refs malformedLine channel).run finally close channel
+    try (Export.parse opts.input emit onLine onTotal).run finally close channel
   let pool ← Pool.start (max opts.jobs 1)
   let checked : Except Diagnostic Unit ←
-    try (check ⟨total, opts.verbose, pool, channel⟩ |>.run : IO _)
+    try (check ⟨opts.verbose, pool, channel⟩ |>.run : IO _)
     finally
       shutdown pool.queue
       shutdown channel
-  let parsed : Except Diagnostic Unit ← (IO.ofExcept (← IO.wait producer) : IO _)
-  match parsed, checked with
+  let parsed : Except Export.ParseError Unit ← (IO.ofExcept (← IO.wait producer) : IO _)
+  match parsed.mapError parseDiagnostic, checked with
   | .ok (), .ok () => pure ()
   | .error p, .error c => throw (if c.line < p.line then c else p)
   | .error e, .ok () | .ok (), .error e => throw e
@@ -160,8 +146,8 @@ def run (opts : Options) (check : Declarations → DriverM Unit) : IO UInt32 := 
   try
     match ← (pipeline opts check).run with
     | .ok () => pure 0
-    | .error ⟨line, f⟩ =>
-      IO.eprintln s!"line {line}: {repr f}"
+    | .error ⟨line, f, message⟩ =>
+      IO.eprintln s!"line {line}: {message.getD (reprStr f)}"
       IO.println (repr f)
       pure (exitCode f)
   catch e =>

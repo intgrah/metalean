@@ -10,7 +10,6 @@ public import Metalean.Checker.Driver
 public import Metalean.Checker.Export.Basic
 public import Metalean.Checker.Export.Normalize
 public import Metalean.Checker.Export.Parser
-public import Metalean.Checker.Export.Stream
 public import Metalean.Checker.Fast.Acceleration.Arithmetic
 public import Metalean.Checker.Fast.Acceleration.Base
 public import Metalean.Checker.Fast.Acceleration.ByteArray

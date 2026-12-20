@@ -5,155 +5,106 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Lean.Data.Json.Parser
-public import LeanExport.Scan.Scanner
 public import Metalean.Checker.Export.Basic
-public import Std.Internal.Parsec.ByteArray
-
-@[expose] public section
+import LeanExport.Scan.Scanner
+import Std.Data.HashMap.Basic
 
 namespace Metalean.Checker.Export
 
-open Lean (Name Json)
+open Lean (Name)
+open LeanExport.Scan
 
-def natAt (o : Json) (key : String) : Except String Nat := do
-  (← o.getObjVal? key).getNat?
+public structure Position where
+  line : Nat
+  index : Nat
+  total : Nat
 
-def boolAt (o : Json) (key : String) : Except String Bool := do
-  (← o.getObjVal? key).getBool?
+public inductive ParseError where
+  | invalid (line : Nat) (message : String)
+  | malformed (line : Nat) (message : String)
 
-def stringAt (o : Json) (key : String) : Except String String := do
-  (← o.getObjVal? key).getStr?
+def scanError (line : Nat) (start : USize) (e : ScanErr) : ParseError :=
+  let message := ScanErr.render { e with offset := e.offset - start.toNat }
+  match e.what with
+  | .badUtf8 | .badSurrogate | .badByteArrayVal | .badNatVal => .invalid line message
+  | _ => .malformed line message
 
-def arrayAt (o : Json) (key : String) : Except String (List Json) := do
-  pure (← (← o.getObjVal? key).getArr?).toList
+structure Records where
+  handle : IO.FS.Handle
 
 inductive Record where
-  | «meta»
-  | name (id : Nat) (key : String) (value : Json)
-  | level (id : Nat) (key : String) (value : Json)
-  | expr (id : Nat) (key : String) (value : Json)
-  | app (id fn arg : Nat)
-  | lam (id type body : Nat)
-  | forallE (id type body : Nat)
-  | decl (key : String) (value : Json)
+  | line (number : Nat) (value : LineRec)
+  | error (e : ParseError)
 
-namespace Record
+instance {m : Type → Type} [Monad m] [MonadLiftT IO m] : ForIn m Records Record where
+  forIn records init f := do
+    let mut buf : ByteArray := ∅
+    let mut start : USize := 0
+    let mut number := 1
+    let mut acc := init
+    let mut eof := false
+    repeat
+      if start < buf.usize then
+        let p := skipWs buf start
+        if byteAt buf p == 10 then
+          start := p + 1
+          number := number + 1
+          continue
+        match scanLineFwd buf start with
+        | .err e =>
+          if eof || newlineFrom buf start then
+            return (← f (.error (scanError number start e)) acc).value
+        | .ok r next =>
+          if next != 0 then
+            match ← f (.line number r) acc with
+            | .done a => return a
+            | .yield a => acc := a
+            start := next
+            number := number + 1
+            continue
+      if eof then break
+      let chunk ← records.handle.read 1048576
+      let tail := buf.extract start.toNat buf.size
+      start := 0
+      if chunk.isEmpty then
+        if tail.isEmpty then break
+        buf := tail.push 10
+        eof := true
+      else
+        buf := if tail.isEmpty then chunk else tail ++ chunk
+    return acc
 
-def ofJson (j : Json) : Except String Record := do
-  let fields ← j.getObj?
-  let indexed (tag : String) : Except String (Nat × String × Json) := do
-    let [(key, value)] := (fields.erase tag).toList | throw "payload"
-    pure (← natAt j tag, key, value)
-  if fields.contains "in" then
-    let (i, k, v) ← indexed "in"
-    return .name i k v
-  if fields.contains "il" then
-    let (i, k, v) ← indexed "il"
-    return .level i k v
-  if fields.contains "ie" then
-    let (i, k, v) ← indexed "ie"
-    if k == "app" then return .app i (← natAt v "fn") (← natAt v "arg")
-    return .expr i k v
-  let [(k, v)] := fields.toList | throw "declaration"
-  if k == "meta" then return .meta
-  return .decl k v
+def exprIds : LineRec → List Nat
+  | .expr i (.app f a) => [i, f, a]
+  | .expr i (.lam _ _ t b) | .expr i (.forallE _ _ t b) => [i, t, b]
+  | .expr i (.letE _ t v b _) => [i, t, v, b]
+  | .expr i (.proj _ _ s) | .expr i (.mdata s) => [i, s]
+  | .expr i _ => [i]
+  | .decl (.ind types ctors _) => types.map (·.cv.type) ++ ctors.map (·.cv.type)
+  | .decl (.ax c _) => [c.type]
+  | .decl (.defn c v ..) | .decl (.thm c v _) | .decl (.opaq c v ..) => [c.type, v]
+  | .decl (.quot ..) | .header | .name .. | .level .. => []
 
-section
+structure RefCounts where
+  counts : ByteArray := ∅
+  overflow : Std.HashMap Nat Nat := ∅
 
-open Std.Internal.Parsec ByteArray
+def growTo (a : ByteArray) (n : Nat) : ByteArray :=
+  if a.size < n then growTo (a.push 0) n else a
 
-@[inline] def literal (s : String) : Parser Unit := fun it =>
-  let stop := it.pos + s.utf8ByteSize
-  if it.array.extract it.pos stop == s.toUTF8 then .success ⟨it.array, stop⟩ ()
-  else .error it (.other "field")
-
-@[inline] def index : Parser Nat := do
-  if (← peek!) == '0'.toUInt8 then
-    skip
-    return 0
-  digits
-
-def compactApp : Parser Record := do
-  literal "{\"app\":{\"arg\":"
-  let arg ← index
-  literal ",\"fn\":"
-  let fn ← index
-  literal "},\"ie\":"
-  let id ← index
-  skipByteChar '}'
-  eof
-  pure (.app id fn arg)
-
-def binder : Parser (Nat × Nat) := do
-  literal "{\"binderInfo\":\""
-  literal "default" <|> literal "implicit" <|> literal "instImplicit" <|> literal "strictImplicit"
-  literal "\",\"body\":"
-  let body ← index
-  literal ",\"name\":"
-  discard index
-  literal ",\"type\":"
-  let type ← index
-  skipByteChar '}'
-  pure (type, body)
-
-def compactLam : Parser Record := do
-  literal "{\"ie\":"
-  let id ← index
-  literal ",\"lam\":"
-  let (type, body) ← binder
-  skipByteChar '}'
-  eof
-  pure (.lam id type body)
-
-def compactForall : Parser Record := do
-  literal "{\"forallE\":"
-  let (type, body) ← binder
-  literal ",\"ie\":"
-  let id ← index
-  skipByteChar '}'
-  eof
-  pure (.forallE id type body)
-
-def compact (line : ByteArray) : Option Record := do
-  let c ← line[2]?
-  let p ← match Char.ofNat c.toNat with
-    | 'a' => some compactApp
-    | 'f' => some compactForall
-    | 'i' => some compactLam
-    | _ => none
-  let .success _ r := p line.iter | none
-  pure r
-
-end
-
-def parse (line : ByteArray) : Except String Record := do
-  if let some r := compact line then return r
-  let some s := String.fromUTF8? line | throw "utf8"
-  ofJson (← Json.parse s)
-
-def refs (keys : List String) : Json → List Nat
-  | .obj fields => keys.filterMap fun key => (fields.get? key).bind (·.getNat?.toOption)
-  | _ => []
-
-def exprIds : Record → List Nat
-  | .app id fn arg => [id, fn, arg]
-  | .lam id type body | .forallE id type body => [id, type, body]
-  | .expr id "lam" o | .expr id "forallE" o => id :: refs ["type", "body"] o
-  | .expr id "letE" o => id :: refs ["type", "value", "body"] o
-  | .expr id "proj" o => id :: refs ["struct"] o
-  | .expr id "mdata" o => id :: refs ["expr"] o
-  | .expr id _ _ => [id]
-  | .decl "inductive" o =>
-    ["types", "ctors"].flatMap fun key =>
-      match o.getObjValD key with
-      | .arr entries => entries.toList.flatMap (refs ["type"])
-      | _ => []
-  | .decl "axiom" o => refs ["type"] o
-  | .decl "def" o | .decl "thm" o | .decl "opaque" o => refs ["type", "value"] o
-  | .decl .. | .meta | .name .. | .level .. => []
-
-end Record
+def RefCounts.noteUses (refs : RefCounts) (r : LineRec) : RefCounts := Id.run do
+  let mut overflow := refs.overflow
+  let mut counts := match r with
+    | .expr i _ => growTo refs.counts (i + 1)
+    | _ => refs.counts
+  for i in exprIds r do
+    if h : i < counts.size then
+      let n := counts[i]
+      if n == 255 then
+        overflow := overflow.alter i fun m => some (m.getD 0 + 1)
+      else
+        counts := counts.set i (n + 1)
+  return ⟨counts, overflow⟩
 
 def put {α : Type} (a : Array (Option α)) (i : Nat) (v : α) : Array (Option α) :=
   if i = a.size then a.push (some v)
@@ -167,152 +118,149 @@ structure Tables where
 
 namespace Tables
 
-def getName? (t : Tables) (i : Nat) : Option Name :=
-  if i = 0 then some .anonymous else t.names[i]?.join
+def name (t : Tables) (i : Nat) : Except String Name := do
+  if i == 0 then return .anonymous
+  let some n := t.names[i]?.join | throw s!"unknown name index {i}"
+  return n
 
-def getLevel? (t : Tables) (i : Nat) : Option ELevel :=
-  if i = 0 then some .zero else t.levels[i]?.join
+def level (t : Tables) (i : Nat) : Except String ELevel := do
+  if i == 0 then return .zero
+  let some l := t.levels[i]?.join | throw s!"unknown level index {i}"
+  return l
 
-def getExpr? (t : Tables) (i : Nat) : Option EExpr :=
-  t.exprs[i]?.join
+def expr (t : Tables) (i : Nat) : Except String EExpr := do
+  let some e := t.exprs[i]?.join | throw s!"unknown expression index {i}"
+  return e
 
-def name? (t : Tables) (j : Json) : Except String Name := do
-  let some n := t.getName? (← j.getNat?) | throw "name"
-  pure n
+def parseName (t : Tables) : NameRec → Except String Name
+  | .str p s => return .str (← t.name p) s
+  | .num p i => return .num (← t.name p) i
 
-def expr? (t : Tables) (j : Json) : Except String EExpr := do
-  let some e := t.getExpr? (← j.getNat?) | throw "expr"
-  pure e
+def parseLevel (t : Tables) : LevelRec → Except String ELevel
+  | .succ u => return .succ (← t.level u)
+  | .param n => return .param (← t.name n)
+  | .max u v => return .max (← t.level u) (← t.level v)
+  | .imax u v => return .imax (← t.level u) (← t.level v)
 
-def nameAt (t : Tables) (o : Json) (key : String) : Except String Name := do
-  t.name? (← o.getObjVal? key)
+def parseExpr (t : Tables) : ExprRec → Except String EExpr
+  | .bvar k => return .bvar k
+  | .sort u => return .sort (← t.level u)
+  | .const n us => return .const (← t.name n) (← us.mapM t.level)
+  | .app f a => return .app (← t.expr f) (← t.expr a)
+  | .lam _ _ a b => return .lam (← t.expr a) (← t.expr b)
+  | .forallE _ _ a b => return .forallE (← t.expr a) (← t.expr b)
+  | .letE _ a v b _ => return .letE (← t.expr a) (← t.expr v) (← t.expr b)
+  | .proj n i s => return .proj (← t.name n) i (← t.expr s)
+  | .natVal n => return .natLit n
+  | .strVal s => return .stringLit s
+  | .byteArrayVal bs => return .byteArrayLit bs
+  | .mdata e => t.expr e
 
-def namesAt (t : Tables) (o : Json) (key : String) : Except String (List Name) := do
-  (← (← o.getObjVal? key).getArr?).toList.mapM t.name?
+def parseConst (t : Tables) (c : CVRec) : Except String EConst := do
+  return ⟨← t.name c.name, ← c.levelParams.mapM t.name, ← t.expr c.type⟩
 
-def exprAt (t : Tables) (o : Json) (key : String) : Except String EExpr := do
-  t.expr? (← o.getObjVal? key)
+def parseSafety : String → Except String Safety
+  | "safe" => return .safe
+  | "unsafe" => return .unsafe
+  | "partial" => return .partial
+  | s => throw s!"unknown safety {s}"
 
-def parseConstant (t : Tables) (o : Json) : Except String EConst := do
-  pure {
-    name := ← t.nameAt o "name"
-    levelParams := ← t.namesAt o "levelParams"
-    type := ← t.exprAt o "type" }
+def parseHints : HintsRec → Hints
+  | .opaque => .opaque
+  | .abbrev => .abbrev
+  | .regular n => .regular n
 
-def parseSafety (o : Json) : Except String Safety := do
-  match ← stringAt o "safety" with
-  | "safe" => pure .safe
-  | "unsafe" => pure .unsafe
-  | "partial" => pure .partial
-  | _ => throw "safety"
+def parseInductiveType (t : Tables) (r : IndTypeRec) : Except String EInductiveType := do
+  let c ← t.parseConst r.cv
+  return {
+    name := c.name
+    levelParams := c.levelParams
+    type := c.type
+    numParams := r.numParams
+    ctors := ← r.ctors.mapM t.name
+    isUnsafe := r.isUnsafe
+    isImpredicative := r.isImpredicative
+    isK := r.isK
+    hasProjections := r.hasProjections
+    hasEta := r.hasEta
+    hasLargeElim := r.hasLargeElim }
 
-def parseHints (o : Json) : Except String Hints := do
-  let h ← o.getObjVal? "hints"
-  match h with
-  | .str "opaque" => pure .opaque
-  | .str "abbrev" => pure .abbrev
-  | .obj _ => pure (.regular (← natAt h "regular"))
-  | _ => throw "hints"
+def parseCtor (t : Tables) (r : IndCtorRec) : Except String ECtor := do
+  return ⟨← t.name r.cv.name, ← t.expr r.cv.type⟩
 
-def parseInductiveTypes (t : Tables) : List Json → Except String (List EInductiveType)
-  | [] => pure []
-  | types@(first :: _) => do
-    let levelParams ← t.namesAt first "levelParams"
-    let numParams ← natAt first "numParams"
-    types.mapM fun o => do
-      pure {
-        name := ← t.nameAt o "name"
-        levelParams
-        type := ← t.exprAt o "type"
-        numParams
-        ctors := ← t.namesAt o "ctors"
-        isUnsafe := ← boolAt o "isUnsafe"
-        isImpredicative := ← boolAt o "isImpredicative"
-        isK := ← boolAt o "isK"
-        hasProjections := ← boolAt o "hasProjections"
-        hasEta := ← boolAt o "hasEta"
-        hasLargeElim := ← boolAt o "hasLargeElim" }
+def parseEntry (t : Tables) : DeclRec → Except String EEntry
+  | .ax c u => return .axiom (← t.parseConst c) u
+  | .defn c v h s _ => return .def (← t.parseConst c) (← t.expr v) (← parseSafety s) (parseHints h)
+  | .thm c v _ => return .theorem (← t.parseConst c) (← t.expr v)
+  | .opaq c v u _ => return .opaque (← t.parseConst c) (← t.expr v) u
+  | .quot c _ => return .quot (← t.name c.name)
+  | .ind types ctors _ => return .inductive ⟨← types.mapM t.parseInductiveType, ← ctors.mapM t.parseCtor⟩
 
-def parseConstructor (t : Tables) (o : Json) : Except String ECtor := do
-  pure ⟨← t.nameAt o "name", ← t.exprAt o "type"⟩
+def resolve (t : Tables) : LineRec → Except String (Tables × Option EEntry)
+  | .header => return (t, none)
+  | .name i r => do
+    let n ← t.parseName r
+    return ({ t with names := put t.names i n }, none)
+  | .level i r => do
+    let l ← t.parseLevel r
+    return ({ t with levels := put t.levels i l }, none)
+  | .expr i r => do
+    let e ← t.parseExpr r
+    return ({ t with exprs := put t.exprs i e }, none)
+  | .decl d => return (t, some (← t.parseEntry d))
 
-def parseDecl (t : Tables) (o : Json) : String → Except String EEntry
-  | "axiom" => do pure (.axiom (← parseConstant t o) (← boolAt o "isUnsafe"))
-  | "def" => do
-    pure (.def (← parseConstant t o) (← t.exprAt o "value") (← parseSafety o) (← parseHints o))
-  | "thm" => do pure (.theorem (← parseConstant t o) (← t.exprAt o "value"))
-  | "opaque" => do
-    pure (.opaque (← parseConstant t o) (← t.exprAt o "value") (← boolAt o "isUnsafe"))
-  | "quot" => .quot <$> t.nameAt o "name"
-  | "inductive" => do
-    let types ← parseInductiveTypes t (← arrayAt o "types")
-    let ctors ← (← arrayAt o "ctors").mapM (parseConstructor t)
-    pure (.inductive ⟨types, ctors⟩)
-  | _ => throw "declaration"
-
-def level? (t : Tables) (j : Json) : Except String ELevel := do
-  let some l := t.getLevel? (← j.getNat?) | throw "level"
-  pure l
-
-def parseName (t : Tables) (o : Json) : String → Except String Name
-  | "str" => do pure (.str (← t.nameAt o "pre") (← stringAt o "str"))
-  | "num" => do pure (.num (← t.nameAt o "pre") (← natAt o "i"))
-  | _ => throw "name"
-
-def parseLevel (t : Tables) (o : Json) : String → Except String ELevel
-  | "succ" => .succ <$> t.level? o
-  | "param" => .param <$> t.name? o
-  | "max" => pair .max
-  | "imax" => pair .imax
-  | _ => throw "level"
-where
-  pair (mk : ELevel → ELevel → ELevel) : Except String ELevel := do
-    let #[a, b] ← o.getArr? | throw "level pair"
-    pure (mk (← t.level? a) (← t.level? b))
-
-def parseExpr (t : Tables) (o : Json) : String → Except String EExpr
-  | "bvar" => .bvar <$> o.getNat?
-  | "sort" => .sort <$> t.level? o
-  | "const" => do pure (.const (← t.nameAt o "name") (← (← arrayAt o "us").mapM t.level?))
-  | "lam" => do pure (.lam (← t.exprAt o "type") (← t.exprAt o "body"))
-  | "forallE" => do pure (.forallE (← t.exprAt o "type") (← t.exprAt o "body"))
-  | "letE" => do pure (.letE (← t.exprAt o "type") (← t.exprAt o "value") (← t.exprAt o "body"))
-  | "proj" => do pure (.proj (← t.nameAt o "typeName") (← natAt o "idx") (← t.exprAt o "struct"))
-  | "natVal" => do
-    let some n := (← o.getStr?).toNat? | throw "natVal"
-    pure (.natLit n)
-  | "strVal" => .stringLit <$> o.getStr?
-  | "byteArrayVal" => do
-    let some bs := LeanExport.Scan.hexValue? (← o.getStr?) | throw "byteArrayVal"
-    pure (.byteArrayLit bs)
-  | "mdata" => t.exprAt o "expr"
-  | _ => throw "expr"
-
-def resolve (t : Tables) : Record → Except String (Tables × Option EEntry)
-  | .meta => pure (t, none)
-  | .name i k o => do
-    let n ← t.parseName o k
-    pure ({ t with names := put t.names i n }, none)
-  | .level i k o => do
-    let l ← t.parseLevel o k
-    pure ({ t with levels := put t.levels i l }, none)
-  | .expr i k o => do
-    let e ← t.parseExpr o k
-    pure ({ t with exprs := put t.exprs i e }, none)
-  | .app i fn arg => do
-    let some f := t.getExpr? fn | throw "fn"
-    let some a := t.getExpr? arg | throw "arg"
-    pure ({ t with exprs := put t.exprs i (.app f a) }, none)
-  | .lam i type body => do
-    let some a := t.getExpr? type | throw "type"
-    let some b := t.getExpr? body | throw "body"
-    pure ({ t with exprs := put t.exprs i (.lam a b) }, none)
-  | .forallE i type body => do
-    let some a := t.getExpr? type | throw "type"
-    let some b := t.getExpr? body | throw "body"
-    pure ({ t with exprs := put t.exprs i (.forallE a b) }, none)
-  | .decl k o => do pure (t, some (← t.parseDecl o k))
+def evict (t : Tables) (refs : RefCounts) (r : LineRec) : Option (Tables × RefCounts) := do
+  let mut exprs := t.exprs
+  let mut counts := refs.counts
+  let mut overflow := refs.overflow
+  for i in exprIds r do
+    if hi : i < exprs.size then
+      if h : i < counts.size then
+        let n := counts[i]
+        if n == 255 then
+          if let some m := overflow[i]? then
+            overflow := if m == 1 then overflow.erase i else overflow.insert i (m - 1)
+            continue
+        guard (n != 0)
+        counts := counts.set i (n - 1)
+        if n == 1 then exprs := exprs.set i none
+      else failure
+  return ({ t with exprs }, ⟨counts, overflow⟩)
 
 end Tables
+
+public def parse (input : System.FilePath) (emit : Position → EEntry → IO Bool)
+    (onLine : Nat → IO Unit := fun _ => pure ())
+    (onTotal : Nat → IO Unit := fun _ => pure ()) : ExceptT ParseError IO Unit := do
+  let handle ← IO.FS.Handle.mk input .read
+  let records : Records := ⟨handle⟩
+  let mut total := 0
+  let mut refs : RefCounts := {}
+  let mut error? := none
+  for record in records do
+    match record with
+    | .error e =>
+      error? := some e
+      break
+    | .line line r =>
+      onLine line
+      refs := refs.noteUses r
+      if r matches .decl .. then total := total + 1
+  if error?.isNone then onTotal total
+  handle.rewind
+  let mut tables : Tables := {}
+  let mut index := 0
+  for record in records do
+    match record with
+    | .error e => throw e
+    | .line line r =>
+      let (t, entry?) ← liftExcept ((tables.resolve r).mapError (ParseError.malformed line))
+      let some (t, remaining) := t.evict refs r | throw (.malformed line "invalid reference count")
+      tables := t
+      refs := remaining
+      if let some entry := entry? then
+        index := index + 1
+        unless ← emit ⟨line, index, total⟩ entry do break
+  if let some e := error? then throw e
 
 end Metalean.Checker.Export
