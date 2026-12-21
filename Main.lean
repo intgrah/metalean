@@ -19,20 +19,20 @@ This is the entry point, as the name suggests
 open Metalean
 open Cli
 
-def options (p : Parsed) : Checker.Driver.Options where
+def Cli.Parsed.options (p : Parsed) : Checker.Driver.Options where
   input := p.positionalArg! "input" |>.as! String
   verbose := p.hasFlag "verbose"
   jobs := p.flag? "jobs" |>.map (·.as! Nat) |>.getD 8
 
 def runFast (p : Parsed) : IO UInt32 :=
-  Checker.Driver.run (options p) (discard ∘ Checker.Fast.check)
+  Checker.Driver.run p.options (discard ∘ Checker.Fast.check)
 
 def runSafeFast (p : Parsed) : IO UInt32 :=
-  Checker.Driver.run (options p) (discard ∘ Checker.Frontend.SafeFast.check)
+  Checker.Driver.run p.options (discard ∘ Checker.Frontend.SafeFast.check)
 
 def runVerified {σ : Type} (initial : σ) (step : σ → Checker.EEntry → Option σ)
     (nat str bytes : Bool) (p : Parsed) : IO UInt32 :=
-  Checker.Driver.run (options p) fun ds => do
+  Checker.Driver.run p.options fun ds => do
     let mut st := initial
     for d in ds do
       let start ← IO.monoNanosNow
@@ -73,7 +73,7 @@ def safeCmd : Cmd := `[Cli|
 
 def safeFastCmd : Cmd := `[Cli|
   safefast VIA runSafeFast;
-  "Check a lean4export NDJSON file with the parallel verified checker."
+  "Check a lean4export NDJSON file with the safe fast checker."
 
   FLAGS:
     v, verbose; "Print scanning progress and per-declaration timings."
