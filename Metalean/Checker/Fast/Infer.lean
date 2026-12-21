@@ -5,8 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Acceleration.Literal.Fast.Reduce
-public import Metalean.Checker.Acceleration.Literal.Fast.Typing
+public import Metalean.Checker.Fast.Acceleration.Literal.Reduce
+public import Metalean.Checker.Fast.Acceleration.Literal.Typing
 public import Metalean.Checker.Fast.CheckEliminator
 public import Metalean.Checker.Fast.Reduce
 public import Metalean.Typing.Structure

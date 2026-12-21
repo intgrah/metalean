@@ -5,6 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Fin
 public import Metalean.Syntax.Substitution.Basic
 
 @[expose] public section
@@ -44,10 +45,14 @@ def slots {α : Type} (f : Fin m → α) : {g : Fin m → α // g = f} :=
     let xs := Thunk.mk fun _ => Vector.ofFn fun i => (⟨fun _ => f i⟩ : Thunk α)
     ⟨fun i => xs.get[i].get, by funext i; simp [xs, Thunk.get]⟩
 
-def arguments {k : Nat} {f : Fin k → Expr ζ ℓ n}
-    (g : ∀ i, {e // e = f i}) : {h : Fin k → Expr ζ ℓ n // h = f} :=
-  let ⟨h, he⟩ := slots fun i => (g i).val
-  ⟨h, he.trans (funext fun i => (g i).property)⟩
+def arguments {k : Nat} {α : Fin k → Type} {f : ∀ i, α i}
+    (g : ∀ i, {e // e = f i}) : {h : ∀ i, α i // h = f} :=
+  if h : k = 0 then by subst k; exact ⟨nofun, Subsingleton.elim _ _⟩
+  else
+    let xs := Fin.tabulate fun i => (⟨fun _ => (g i).val⟩ : Thunk (α i))
+    ⟨fun i => (xs.val i).get, by
+      rw [xs.property]
+      exact funext fun i => (g i).property⟩
 
 inductive Lifted (ζ : Sigs) (ℓ : Nat) : Nat → Nat → Type where
   | mk {m n : Nat} (σ : Subst ζ ℓ m n) (k : Nat)
@@ -73,6 +78,16 @@ theorem Lifted.subst_lift (ρ : Lifted ζ ℓ m n) : ρ.lift.subst = ρ.subst.li
     rw [v.property]
     exact (values σ k).property
 
+def Lifted.liftN (ρ : Lifted ζ ℓ m n) : (k : Nat) → Lifted ζ ℓ (m + k) (n + k)
+  | 0 => ρ
+  | k + 1 => (ρ.liftN k).lift
+
+theorem Lifted.subst_liftN (ρ : Lifted ζ ℓ m n) (k : Nat) :
+    (ρ.liftN k).subst = ρ.subst.liftN k := by
+  induction k with
+  | zero => rfl
+  | succ k ih => rw [liftN, subst_lift, ih, Subst.liftN]
+
 def run (s : Source ζ ℓ ζ₀ ℓ₀) {m n : Nat} (ρ : Lifted ζ ℓ m n) :
     (e : Expr ζ₀ ℓ₀ m) → {t // t = (s.instantiate e).subst ρ.subst}
   | .var i => ⟨ρ.subst i, by cases s <;> rfl⟩
@@ -83,20 +98,20 @@ def run (s : Source ζ ℓ ζ₀ ℓ₀) {m n : Nat} (ρ : Lifted ζ ℓ m n) :
     let ⟨vs, hv⟩ := s.levelArgs us
     let ⟨ps', hp⟩ := arguments fun i => run s ρ (ps i)
     let ⟨is', hi⟩ := arguments fun i => run s ρ (is i)
-    let as' := fun i => (s.instantiate (as i)).subst (ρ.subst.liftN _)
+    let ⟨as', ha⟩ := arguments fun i => run s (ρ.liftN _) (as i)
     ⟨.ind (s.head η) t vs ps' as' is', by
-      unfold as'
-      rw [hv, hp, hi]
+      rw [hv, hp, ha, hi]
+      simp only [Lifted.subst_liftN]
       cases s <;> rfl⟩
   | .ctor η t c us ps as fs rs =>
     let ⟨vs, hv⟩ := s.levelArgs us
     let ⟨ps', hp⟩ := arguments fun i => run s ρ (ps i)
     let ⟨fs', hf⟩ := arguments fun i => run s ρ (fs i)
     let ⟨rs', hr⟩ := arguments fun i => run s ρ (rs i)
-    let as' := fun i => (s.instantiate (as i)).subst (ρ.subst.liftN _)
+    let ⟨as', ha⟩ := arguments fun i => run s (ρ.liftN _) (as i)
     ⟨.ctor (s.head η) t c vs ps' as' fs' rs', by
-      unfold as'
-      rw [hv, hp, hf, hr]
+      rw [hv, hp, ha, hf, hr]
+      simp only [Lifted.subst_liftN]
       cases s <;> rfl⟩
   | .app f a =>
     let ⟨g, hf⟩ := run s ρ f

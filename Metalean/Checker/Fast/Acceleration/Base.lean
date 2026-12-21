@@ -1,0 +1,101 @@
+/-
+Copyright (c) 2026 Jeremy Chen. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Jeremy Chen
+-/
+module
+
+public meta import Lean.Elab.PreDefinition.Main
+public import Metalean.Checker.Fast.Acceleration.Schema
+
+@[expose] public section
+
+namespace Metalean.Checker.Fast
+
+open Acceleration
+
+namespace FExpr
+
+/-- `Prop` -/
+@[fexpr_unfold]
+def prop : FExpr :=
+  .sort .zero
+
+end FExpr
+
+syntax "fexpr_simp" (" [" Lean.Parser.Tactic.simpLemma,* "]")?
+  (Lean.Parser.Tactic.location)? : tactic
+
+macro_rules
+  | `(tactic| fexpr_simp $[[$ls,*]]? $[$loc]?) => do
+    let ls := (ls.map (·.getElems)).getD #[]
+    `(tactic| simp [fexpr_unfold, FExpr.instFVars, FExpr.instFVarsStep, FExpr.rewrite,
+      FExpr.rewriteCore, FExpr.nat, FExpr.bool,
+      FExpr.succ, FExpr.zero, FExpr.boolLit, FExpr.op₂, FExpr.natArrow, FExpr.natArrow₂,
+      $ls,*] $[$loc]?)
+
+syntax "schema_args " ident " using " term,* : tactic
+
+macro_rules
+  | `(tactic| schema_args $s:ident using $hs,*) => do
+    let mut split ← `(tactic| (simp [$s:ident] at hi <;> omega))
+    for h in hs.getElems.reverse do
+      split ← `(tactic| (
+        cases i with
+        | zero => fexpr_simp [$s:ident]; exact $h
+        | succ i => $split:tactic))
+    `(tactic| (intro i hi; $split:tactic))
+
+syntax "apply_schema " ident " := " term:max " using " term,* (" unfolding " ident,*)? : tactic
+
+open Lean Meta Elab Tactic in
+elab_rules : tactic
+  | `(tactic| apply_schema $c := $h using $hs,* $[unfolding $us,*]?) => withMainContext do
+    let spec ← inferType (← elabTerm h none)
+    let some s := spec.getAppArgs.back? | throwError "expected a schema: {spec}"
+    let name ← if s.isFVar then pure (← s.fvarId!.getDecl).userName
+      else if let some n := s.getAppFn.constName? then pure n
+      else throwError "expected a schema binding: {s}"
+    let mut as := #[]
+    let mut bs := #[]
+    for arg in hs.getElems do
+      let ty ← instantiateMVars (← inferType (← elabTerm arg none))
+      let some t ← whnfUntil ty ``FEq | throwErrorAt arg "expected FEq: {ty}"
+      as := as.push (← Term.exprToSyntax t.getAppArgs[2]!)
+      bs := bs.push (← Term.exprToSyntax t.getAppArgs[3]!)
+    if as.isEmpty then
+      evalTactic (← `(tactic| have $c := Schema.Spec.closed $h (by assumption) (by assumption)))
+    else
+      let id := mkIdent name
+      let extra := (us.map (·.getElems)).getD #[]
+      evalTactic (← `(tactic| (
+        have $c := ($h).inst (by assumption) (by assumption) (as := #[$as,*]) (bs := #[$bs,*]) rfl rfl
+          (by schema_args $id using $hs,*)
+        fexpr_simp [$id:ident, $[$extra:ident],*] at $c:ident)))
+
+variable {F : FEnv} {ζ : Sigs} {E : Env ζ} {p : Nat}
+
+theorem FEq.left {a b t : FExpr} :
+    FEq E a b t →
+    FEq E a a t :=
+  fun h => h.trans h.symm
+
+theorem FEq.natLit (hF : FEnv.Denotes F E) (hn : NatSpec F p) (a : Nat) :
+    FEq E (.natLit p a) (.natLit p a) (FExpr.nat p) :=
+  have ⟨_, hnat⟩ := hn.sig
+  have ⟨η, hη, _⟩ := hF.inductive hnat
+  ⟨.natLit hη, .natLit hη, .nat hη, Expr.natLit_typed η a⟩
+
+theorem FEq.zeroLit (hF : FEnv.Denotes F E) (hn : NatSpec F p) :
+    FEq E (FExpr.zero p) (.natLit p 0) (FExpr.nat p) :=
+  have ⟨_, hnat⟩ := hn.sig
+  have ⟨η, hη, _⟩ := hF.inductive hnat
+  ⟨.zero hη, .natLit hη, .nat hη, Expr.natLit_typed η 0⟩
+
+theorem FEq.succLit (hF : FEnv.Denotes F E) (hn : NatSpec F p) (a : Nat) :
+    FEq E (FExpr.succ p (.natLit p a)) (.natLit p (a + 1)) (FExpr.nat p) :=
+  have ⟨_, hnat⟩ := hn.sig
+  have ⟨η, hη, _⟩ := hF.inductive hnat
+  ⟨.succLit hη, .natLit hη, .nat hη, Expr.natLit_typed η (a + 1)⟩
+
+end Metalean.Checker.Fast
