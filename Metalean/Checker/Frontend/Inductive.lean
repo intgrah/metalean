@@ -299,7 +299,7 @@ def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := {}
   if types.any fun t => t.isImpredicative != first.isImpredicative ||
       t.isK != first.isK || t.hasLargeElim != first.hasLargeElim then none
   let lps := first.levelParams
-  if lps.eraseDups.length != lps.length then none
+  checkDistinctNames lps
   if ctors.length != (types.map (·.ctors.length)).sum then none
   let byName := Std.HashMap.ofList (ctors.map fun c => (c.name, c))
   if byName.size != ctors.length then none

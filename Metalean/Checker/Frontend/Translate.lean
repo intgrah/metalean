@@ -33,6 +33,29 @@ def pushN (ρ : Scope n) : (k : Nat) → Scope (n + k)
 
 end Scope
 
+@[inline] def checkDistinctNames (names : List Lean.Name) : Option Unit := do
+  if names.eraseDups.length != names.length then none
+
+@[inline] def dispatch {m : Type → Type} [Alternative m] {α : Type}
+    (onAxiom : EConst → m α) (onDef : EConst → EExpr → Export.Hints → m α)
+    (onOpaque : EConst → EExpr → Bool → m α) (onQuot : Lean.Name → Export.QuotKind → m α)
+    (onInductive : EInductive → m α) : EEntry → m α
+  | .axiom c false => onAxiom c
+  | .def c value .safe hints => onDef c value hints
+  | .theorem c value => onOpaque c value true
+  | .opaque c value false => onOpaque c value false
+  | .quot name =>
+    match quotKind name with
+    | some kind => onQuot name kind
+    | none => failure
+  | .inductive I => onInductive I
+  | .axiom .. | .def .. | .opaque .. => failure
+
+@[inline] def Block.bindingTeleRev (B : Block) (us : List ELevel) (ts : List EExpr) :
+    List EExpr :=
+  let levels := B.levelParams.zip us
+  (B.params ++ ts).reverse.map (·.instLevels fun p => (levels.lookup p).getD (.param p))
+
 def applySaturated {α : Type} (applyArgs : α → List α → α)
     (arity : Nat) (args : List α) (node : (Fin arity → α) → Option α)
     (eta : Unit → Option α) : Option α := do
@@ -42,11 +65,16 @@ def applySaturated {α : Type} (applyArgs : α → List α → α)
   else
     return applyArgs (← eta ()) args
 
+@[inline] def splitPermuted {α : Type} {m n : Nat}
+    (π : Equiv.Perm (Fin (m + n))) (a : Fin (m + n) → α) :
+    (Fin m → α) × (Fin n → α) :=
+  (Fin.appendEquiv m n).symm (a ∘ π.symm)
+
 def ctorArgs {α : Type} (np : Nat) (χ : CtorSig)
     (π : FieldPerm χ) (a : Fin (np + (χ.nfields + χ.nrecFields)) → α) :
     (Fin np → α) × (Fin χ.nfields → α) × (Fin χ.nrecFields → α) :=
   let (ps, fields) := (Fin.appendEquiv np _).symm a
-  (ps, (Fin.appendEquiv _ _).symm (fields ∘ π.symm))
+  (ps, splitPermuted π fields)
 
 def recLevels (ι : IndSig)
     (us : List ELevel) : Option (ELevel × List ELevel) := do

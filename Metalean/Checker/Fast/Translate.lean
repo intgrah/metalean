@@ -233,10 +233,8 @@ partial def translateBinding {n k : Nat} (us : List ELevel)
     let ls ← translateLevels lps rest
     let r ← Frontend.elimination defs blocks index s u rest
     let Γ ← buildClosed r.binders.reverse
-    let mins ← r.minors.mapIdxM fun i minor => do
-      let extra := r.minors.size - 1 - i + r.major.length
-      let b ← (translateWith (k := 0) (Scope.id Γ.size) []
-        (minor.adapter.rename (· + extra))).run' {}
+    let mins ← r.mapAdaptersM fun adapter => do
+      let b ← (translateWith (k := 0) (Scope.id Γ.size) [] adapter).run' {}
       pure b.val
     let body ← eliminate F r blocks index s ls.val (← translateLevel lps u).val mins
     unless body.fvarRange ≤ Γ.size do failure
@@ -244,8 +242,7 @@ partial def translateBinding {n k : Nat} (us : List ELevel)
 
 partial def bindingTele (B : Frontend.Block) (us : List ELevel) (ts : List EExpr) :
     OptionT BaseIO FCtx :=
-  let levels := B.levelParams.zip us
-  buildClosed ((B.params ++ ts).reverse.map (·.instLevels fun p => (levels.lookup p).getD (.param p)))
+  buildClosed (B.bindingTeleRev us ts)
 
 partial def buildClosed : List EExpr → OptionT BaseIO FCtx
   | [] => pure #[]

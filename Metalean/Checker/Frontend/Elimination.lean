@@ -122,6 +122,12 @@ def Elimination.common (r : Elimination) : List EExpr :=
 def Elimination.binders (r : Elimination) : List EExpr :=
   r.common ++ r.major
 
+@[inline] def Elimination.mapAdaptersM {m : Type → Type} [Monad m] {α : Type}
+    (r : Elimination) (f : EExpr → m α) : m (Array α) :=
+  r.minors.mapIdxM fun i minor =>
+    let extra := r.minors.size - 1 - i + r.major.length
+    f (minor.adapter.rename (· + extra))
+
 def Specialization.major (S : Specialization) (sort : SortDecl) : List EExpr :=
   let indices := S.specialize sort.indices
   let params := S.params.map fun a => a.rename (· + indices.length)

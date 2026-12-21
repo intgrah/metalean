@@ -17,7 +17,7 @@ open Frontend (Elimination Specialization Traversal Path)
 def indArgs (ι : IndSig) (pos : Nat) (ls : Array FLevel)
     (π : Equiv.Perm (Fin (ι.nparams + ι.nnestables)))
     (a : Fin (ι.nparams + ι.nnestables) → FExpr) : FIndArgs :=
-  let (ps, as) := (Fin.appendEquiv ι.nparams ι.nnestables).symm (a ∘ π.symm)
+  let (ps, as) := Frontend.splitPermuted π a
   let inputs := Array.ofFn fun i : Fin ι.nnestables =>
     let k := ι.arity i
     (k, ((as i).wkN k).apps (Array.ofFn fun j : Fin k => .bvar j.rev.val))

@@ -47,7 +47,7 @@ def stepConst (st : State) (c : EConst) {kind : ConstKind}
       st.env[.nil] ⊢ t : .sort u →
       Option {entry : Entry st.ζ (.const kind c.levelParams.length) // EntryWF st.env entry}) :
     Option State := do
-  checkLevelParams c.levelParams
+  checkDistinctNames c.levelParams
   let t ← translateClosed st c.levelParams c.type
   let table ← bindName st.table c.name (.const st.env.size)
   let .isTrue u ht := checkIsType st.wf .nil t | none
@@ -85,18 +85,16 @@ def stepInductive (st : State) (I : EInductive) : Option State := do
   let .isTrue levels hwf := Shared.checkPreInductive st.wf result.pre | none
   pure (extend { st with table } (.inductive (result.pre.withLevels levels)) hwf)
 
-def step (st : State) : EEntry → Option State
-  | .axiom c false => stepConst st c fun t u ht => pure ⟨.axiom t, .axiom ⟨u, ht⟩⟩
-  | .def c value .safe _ => do
+def step (st : State) (entry : EEntry) : Option State :=
+  dispatch stepAxiom stepDef (stepOpaque st) (stepQuot st) (stepInductive st) entry
+where
+  stepAxiom (c : EConst) : Option State :=
+    stepConst st c fun t u ht => pure ⟨.axiom t, .axiom ⟨u, ht⟩⟩
+  stepDef (c : EConst) (value : EExpr) (_ : Export.Hints) : Option State := do
     let next ← stepConst st c fun t u ht => do
       let e ← translateClosed st c.levelParams value
       let .isTrue he := checkAgainst st.wf .nil e t ⟨u, ht⟩ | none
       pure ⟨.def t e, .def ⟨u, ht⟩ he⟩
     pure { next with definitions := st.definitions.insert c.name (c.levelParams, value) }
-  | .theorem c value => stepOpaque st c value true
-  | .opaque c value false => stepOpaque st c value false
-  | .quot name => do stepQuot st name (← quotKind name)
-  | .inductive I => stepInductive st I
-  | .axiom .. | .def .. | .opaque .. => none
 
 end Metalean.Checker.Frontend.Slow

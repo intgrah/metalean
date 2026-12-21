@@ -15,10 +15,6 @@ namespace Metalean.Checker.Frontend.Intrinsic
 
 variable {ζ : Sigs} {ℓ n nsorts : Nat}
 
-def checkLevelParams (lps : List Lean.Name) : Option Unit := do
-  if lps.eraseDups.length != lps.length then
-    none
-
 def bindName (table : Table) (name : Lean.Name) (b : Binding) : Option Table := do
   if table.contains name then none
   pure (table.insert name b)
@@ -139,17 +135,14 @@ partial def translateBinding {n : Nat}
     let ls ← translateLevels lps ι.nlevels rest
     let r ← elimination defs blocks index s u rest
     let Γ ← buildClosed r.binders.reverse
-    let mins ← r.minors.mapIdxM fun i minor => do
-      let extra := r.minors.size - 1 - i + r.major.length
-      translateWith Γ Subst.id (Scope.id _) [] (minor.adapter.rename (· + extra))
+    let mins ← r.mapAdaptersM (translateWith Γ Subst.id (Scope.id _) [])
     let body ← eliminate E r blocks index s η ls (← translateLevel lps u) mins
     applySaturated (fun e xs => e.appList xs) r.binders.reverse.length args
       (fun σ => pure (body.subst σ)) fun _ => pure (Γ.lam body).wkClosed
 
 partial def bindingTele (B : Block) (us : List ELevel) (ts : List EExpr) (k : Nat) :
     Option (Ctx ζ lps.length 0 k) := do
-  let levels := B.levelParams.zip us
-  let rev := (B.params ++ ts).reverse.map (·.instLevels fun p => (levels.lookup p).getD (.param p))
+  let rev := B.bindingTeleRev us ts
   let ⟨h⟩ ← guardProof (rev.length = k)
   let Γ ← buildClosed rev
   pure (h ▸ Γ)

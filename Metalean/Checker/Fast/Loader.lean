@@ -13,7 +13,7 @@ public import Metalean.Checker.Fast.Check
 
 namespace Metalean.Checker.Fast
 
-open Frontend (Table Binding)
+open Frontend (Table Binding checkDistinctNames)
 open Driver (Declaration Declarations DriverM)
 
 abbrev Outcome (P : Prop) := Option (Except IO.Error (Except Driver.Diagnostic (PLift P)))
@@ -117,17 +117,13 @@ def later {F : FEnv} {fe : FEntry} (ds : Declarations) (d : Declaration)
       pure r : IO _).toBaseIO
   pure (.later d.line task)
 
-def checkLevelParams (lps : List Lean.Name) : Option Unit := do
-  if lps.eraseDups.length != lps.length then
-    failure
-
 def FState.checkFresh (st : FState) (names : List Lean.Name) : Option Unit := do
-  if names.eraseDups.length != names.length then failure
+  checkDistinctNames names
   if names.any st.table.contains then failure
 
 def stepAxiom (st : FState) (ds : Declarations) (d : Declaration) (c : EConst) :
     OptionT BaseIO (Change st.F) := do
-  checkLevelParams c.levelParams
+  checkDistinctNames c.levelParams
   let ⟨ft, ht⟩ ← translateClosed st.F st.table st.definitions c.levelParams c.type
   st.checkFresh [c.name]
   let wf ← later ds d (checked d (checkAxiom st.F st.hints st.accel c.levelParams.length ft))
@@ -135,7 +131,7 @@ def stepAxiom (st : FState) (ds : Declarations) (d : Declaration) (c : EConst) :
 
 def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : EConst)
     (value : EExpr) (hints : Export.Hints) : OptionT BaseIO (Change st.F) := do
-  checkLevelParams c.levelParams
+  checkDistinctNames c.levelParams
   let (⟨ft, ht⟩, translateValue) ←
     translateClosedPair st.F st.table st.definitions c.levelParams c.type value
   let ⟨v, hv⟩ ← translateValue
@@ -149,7 +145,7 @@ def translationFailed {α : Type} (table : Table) (d : Declaration) : DriverM α
 
 def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : EConst)
     (value : EExpr) (requireProp : Bool) : OptionT BaseIO (Change st.F) := do
-  checkLevelParams c.levelParams
+  checkDistinctNames c.levelParams
   let (⟨ft, ht⟩, translateValue) ←
     translateClosedPair st.F st.table st.definitions c.levelParams c.type value
   st.checkFresh [c.name]
@@ -182,14 +178,8 @@ def stepInductive (st : FState) (ds : Declarations) (d : Declaration) (eI : EInd
   pure (.add ⟨bindings, none, _, .opaque, EntryWF.inductive (fI := I) hI, wf⟩)
 
 def change (st : FState) (ds : Declarations) (d : Declaration) : OptionT BaseIO (Change st.F) :=
-  match d.decl with
-  | .axiom c false => stepAxiom st ds d c
-  | .def c value .safe hints => stepDef st ds d c value hints
-  | .theorem c value => stepOpaque st ds d c value true
-  | .opaque c value false => stepOpaque st ds d c value false
-  | .quot name => do stepQuot st name (← Frontend.quotKind name)
-  | .inductive I => stepInductive st ds d I
-  | .axiom .. | .def .. | .opaque .. => failure
+  Frontend.dispatch (stepAxiom st ds d) (stepDef st ds d) (stepOpaque st ds d)
+    (stepQuot st) (stepInductive st ds d) d.decl
 
 def Pending.result (p : Pending) : DriverM (PLift p.P) := do
   match ← IO.wait p.task with

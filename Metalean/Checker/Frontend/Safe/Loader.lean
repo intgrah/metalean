@@ -140,7 +140,7 @@ def stepConst (method : Method) (st : State) (c : EConst) {kind : ConstKind}
       st.env[.nil] ⊢ t : .sort u →
       Option {entry : Entry st.ζ (.const kind c.levelParams.length) // EntryWF st.env entry}) :
     Option State := do
-  checkLevelParams c.levelParams
+  checkDistinctNames c.levelParams
   let t ← translateClosed st c.levelParams c.type
   let .isTrue u ht := (letI := st.engine method; checkIsType st.wf .nil t) | none
   let ⟨entry, hwf⟩ ← check t u ht
@@ -148,7 +148,8 @@ def stepConst (method : Method) (st : State) (c : EConst) {kind : ConstKind}
   pure (extend { st with table } entry hwf)
 
 def stepOpaque (method : Method) (st : State) (c : EConst) (value : EExpr)
-    (requireProp : Bool) : Option State :=
+    (requireProp : Bool) : Option State := do
+  let st ← prepare method (← prepare method st c.type) value
   stepConst method st c fun t u ht => do
     let e ← translateClosed st c.levelParams value
     if requireProp ∧ u ≠ .zero then none
@@ -184,10 +185,12 @@ def stepInductive (method : Method) (st : State) (I : EInductive) : Option State
     return { next with numbers }
   pure next
 
-def step (method : Method) (st : State) : EEntry → Option State
-  | .axiom c false => do
+def step (method : Method) (st : State) (entry : EEntry) : Option State :=
+  dispatch stepAxiom stepDef (stepOpaque method st) (stepQuot st) (stepInductive method st) entry
+where
+  stepAxiom (c : EConst) : Option State := do
     stepConst method (← prepare method st c.type) c fun t u ht => pure ⟨.axiom t, .axiom ⟨u, ht⟩⟩
-  | .def c value .safe _ => do
+  stepDef (c : EConst) (value : EExpr) (_ : Export.Hints) : Option State := do
     let st ← prepare method (← prepare method st c.type) value
     let next ← stepConst method st c fun t u ht => do
       let e ← translateClosed st c.levelParams value
@@ -199,10 +202,5 @@ def step (method : Method) (st : State) : EEntry → Option State
     pure { next with
       numbers := numbers <|> next.numbers
       definitions := next.definitions.insert c.name (c.levelParams, value) }
-  | .theorem c value => do stepOpaque method (← prepare method (← prepare method st c.type) value) c value true
-  | .opaque c value false => do stepOpaque method (← prepare method (← prepare method st c.type) value) c value false
-  | .quot name => do stepQuot st name (← quotKind name)
-  | .inductive I => stepInductive method st I
-  | .axiom .. | .def .. | .opaque .. => none
 
 end Metalean.Checker.Frontend.Safe

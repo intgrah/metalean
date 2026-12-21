@@ -58,7 +58,7 @@ for actual use.
 
 The [fast checker](Metalean/Checker/Fast/Infer.lean) supports literals,
 memoises comparisons and checks declarations in parallel. Its
-[acceptance guarantee](Metalean/Checker/Fast/Loader.lean#L215-L234)
+[acceptance guarantee](Metalean/Checker/Fast/Loader.lean#L210-L229)
 relates the resulting environment to a well-formed environment of the
 formal theory. The executable relies on unsafe optimisations.
 

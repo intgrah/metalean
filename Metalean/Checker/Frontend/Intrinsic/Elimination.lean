@@ -18,7 +18,7 @@ variable {ζ : Sigs} {ℓ n : Nat} {ι : IndSig}
 def indArgs (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ)
     (π : Equiv.Perm (Fin (ι.nparams + ι.nnestables)))
     (a : Subst ζ ℓ (ι.nparams + ι.nnestables) n) : IndArgs ζ ℓ n ι :=
-  let (ps, as) := (Fin.appendEquiv ι.nparams ι.nnestables).symm (a ∘ π.symm)
+  let (ps, as) := splitPermuted π a
   ⟨η, ls, ps, fun i => (as i).applyBound (ι.arity i)⟩
 
 def getVar (i : Nat) : Option (Expr ζ ℓ n) :=
