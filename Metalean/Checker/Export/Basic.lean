@@ -87,6 +87,7 @@ deriving DecidableEq, Repr
 structure ECtor where
   name : Lean.Name
   type : EExpr
+  isUnsafe : Bool
 deriving DecidableEq, Repr
 
 structure ERecursorRule where
@@ -111,6 +112,9 @@ structure EInductive where
   ctors : List ECtor
   recs : List ERecursor
 deriving DecidableEq, Repr
+
+def EInductive.isUnsafe (I : EInductive) : Bool :=
+  I.types.any (·.isUnsafe) || I.ctors.any (·.isUnsafe) || I.recs.any (·.isUnsafe)
 
 inductive EEntry where
   | axiom (c : EConst) (isUnsafe : Bool)

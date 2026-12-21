@@ -214,7 +214,7 @@ def parseInductiveType (t : Tables) (r : IndTypeRec) : Except String EInductiveT
     hasLargeElim := r.hasLargeElim }
 
 def parseCtor (t : Tables) (r : IndCtorRec) : Except String ECtor := do
-  return ⟨← t.name r.cv.name, ← t.expr r.cv.type⟩
+  return ⟨← t.name r.cv.name, ← t.expr r.cv.type, r.isUnsafe⟩
 
 def parseRecursor (t : Tables) (r : IndRecRec) : Except String ERecursor := do
   return {

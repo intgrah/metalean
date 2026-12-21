@@ -295,7 +295,8 @@ def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := �
   let ctors := I.ctors
   let ⟨hpos⟩ ← guardProof (0 < types.length)
   let first := types[0]
-  if types.any fun t => t.isUnsafe || t.isImpredicative != first.isImpredicative ||
+  if I.isUnsafe then none
+  if types.any fun t => t.isImpredicative != first.isImpredicative ||
       t.isK != first.isK || t.hasLargeElim != first.hasLargeElim then none
   let lps := first.levelParams
   if lps.eraseDups.length != lps.length then none

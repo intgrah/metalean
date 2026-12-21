@@ -66,7 +66,7 @@ formal theory. The executable relies on unsafe optimisations.
 
 Both checkers take an [NDJSON export](https://github.com/leanprover/lean4export/blob/master/format_ndjson.md)
 from [lean4export](https://github.com/leanprover/lean4export).
-Both decline unsafe and partial definitions.
+All checkers reject unsafe and partial declarations.
 
 ```sh
 lake build metalean

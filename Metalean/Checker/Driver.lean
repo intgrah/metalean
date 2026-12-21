@@ -38,7 +38,7 @@ def Declaration.isUnsafe (d : Declaration) : Bool :=
   match d.decl with
   | .axiom _ u | .opaque _ _ u => u
   | .def _ _ safety _ => safety != .safe
-  | .inductive I => I.types.any (·.isUnsafe)
+  | .inductive I => I.isUnsafe
   | .theorem .. | .quot .. => false
 
 def reject {α : Type} (line : Nat) : DriverM α :=
@@ -61,7 +61,7 @@ where
     | .bvar _ | .sort _ | .const .. => false
 
 def Declaration.failed {α : Type} (d : Declaration) (nat str bytes : Bool) : DriverM α :=
-  if d.isUnsafe || (!(nat && str && bytes) && d.unsupportedLiteral nat str bytes) then
+  if !d.isUnsafe && !(nat && str && bytes) && d.unsupportedLiteral nat str bytes then
     throw { line := d.line, status := .decline }
   else reject d.line
 

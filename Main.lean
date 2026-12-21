@@ -34,7 +34,6 @@ def runVerified {σ : Type} (initial : σ) (step : σ → Checker.EEntry → Opt
     let mut st := initial
     for d in ds do
       let start ← IO.monoNanosNow
-      if d.isUnsafe then d.failed nat str bytes
       let some next := step st d.decl | d.failed nat str bytes
       st := next
       ds.log d start
