@@ -11,100 +11,34 @@ import Metalean.Checker.Frontend.Safe.Loader
 import Metalean.Checker.Frontend.SafeFast.Loader
 import Metalean.Checker.Frontend.Slow.Loader
 
-/-!
-# Main
-This is the entry point, as the name suggests
--/
-
-open Metalean
 open Cli
+open Metalean.Checker
+open Driver (Declarations DriverM)
 
-def Cli.Parsed.options (p : Parsed) : Checker.Driver.Options where
+def Cli.Parsed.options (p : Parsed) : Driver.Options where
   input := p.positionalArg! "input" |>.as! String
   verbose := p.hasFlag "verbose"
   jobs := p.flag? "jobs" |>.map (·.as! Nat) |>.getD 8
 
-def runFast (p : Parsed) : IO UInt32 :=
-  Checker.Driver.run p.options (discard ∘ Checker.Fast.check)
+def checkerCmd {σ : Type} (name : String) (check : Declarations → DriverM σ)
+    (description : String := name) (parallel : Bool := false) : Cmd :=
+  let verbose := Cli.Flag.paramless (some "v") "verbose"
+    "Print scanning progress and per-declaration timings."
+  let jobs := Cli.Flag.mk (some "j") "jobs"
+    "The number of worker threads checking declarations (default 8)." Nat
+  Cmd.mk name none s!"Check a lean4export NDJSON file with the {description} checker."
+    (flags := if parallel then #[verbose, jobs] else #[verbose])
+    (positionalArgs := #[⟨"input", "The NDJSON export to check.", String⟩])
+    (run := fun p => Driver.run p.options check)
 
-def runSafeFast (p : Parsed) : IO UInt32 :=
-  Checker.Driver.run p.options (discard ∘ Checker.Frontend.SafeFast.check)
-
-def runVerified {σ : Type} (initial : σ) (step : σ → Checker.EEntry → Option σ)
-    (nat str bytes : Bool) (p : Parsed) : IO UInt32 :=
-  Checker.Driver.run p.options fun ds => do
-    let mut st := initial
-    for d in ds do
-      let start ← IO.monoNanosNow
-      let some next := step st d.decl | d.failed nat str bytes
-      st := next
-      ds.log d start
-
-open Checker.Frontend
-
-def runSafe := runVerified Intrinsic.State.initial Safe.step true true true
-
-def runSlow := runVerified Slow.State.initial Slow.step false false false
-
-def fastCmd : Cmd := `[Cli|
-  fast VIA runFast;
-  "Check a lean4export NDJSON file with the fast checker."
-
-  FLAGS:
-    v, verbose; "Print scanning progress, then each declaration's number out of total, name and time
-      taken to check it, as each check completes."
-    j, jobs : Nat; "The number of worker threads checking declarations (default 8)."
-
-  ARGS:
-    input : String; "The NDJSON export to check."
-]
-
-def safeCmd : Cmd := `[Cli|
-  safe VIA runSafe;
-  "Check a lean4export NDJSON file with the safe checker."
-
-  FLAGS:
-    v, verbose; "Print scanning progress, then each declaration's number out of total, name and time
-      taken to check it."
-
-  ARGS:
-    input : String; "The NDJSON export to check."
-]
-
-def safeFastCmd : Cmd := `[Cli|
-  safefast VIA runSafeFast;
-  "Check a lean4export NDJSON file with the safe fast checker."
-
-  FLAGS:
-    v, verbose; "Print scanning progress and per-declaration timings."
-    j, jobs : Nat; "The number of worker threads checking declarations (default 8)."
-
-  ARGS:
-    input : String; "The NDJSON export to check."
-]
-
-def slowCmd : Cmd := `[Cli|
-  slow VIA runSlow;
-  "Check a lean4export NDJSON file with the slow checker."
-
-  FLAGS:
-    v, verbose; "Print scanning progress, then each declaration's number out of total, name and time
-      taken to check it."
-
-  ARGS:
-    input : String; "The NDJSON export to check."
-]
-
-def mainCmd : Cmd := `[Cli|
-  metalean NOOP;
-  "Verified typechecker"
-
-  SUBCOMMANDS:
-    fastCmd;
-    safeCmd;
-    safeFastCmd;
-    slowCmd
-]
+def mainCmd : Cmd :=
+  Cmd.mk "metalean" none "Verified typechecker" (run := fun _ => pure 0)
+    (subCmds := #[
+      checkerCmd "slow" Frontend.Slow.check,
+      checkerCmd "safe" Frontend.Safe.check,
+      checkerCmd "safefast" Frontend.SafeFast.check "safe fast" (parallel := true),
+      checkerCmd "fast" Fast.check (parallel := true)
+    ])
 
 public def main : List String → IO UInt32 :=
   mainCmd.validate

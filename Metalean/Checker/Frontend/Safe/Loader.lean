@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-
+public import Metalean.Checker.Driver
 public import Metalean.Checker.Frontend.Intrinsic.Loader
 public import Metalean.Checker.Safe.Infer
 
@@ -71,5 +71,7 @@ where
   stepBody (c : EConst) (value : EExpr) (opaqueBody requireProp : Bool) : Option State := do
     let st ← prepareExpr (← prepareExpr st c.type) value
     return (← install st (← checkBody st c value opaqueBody requireProp) checkRule).val
+
+def check := Driver.checkSequential State.initial step (supportsLiterals := true)
 
 end Metalean.Checker.Frontend.Safe

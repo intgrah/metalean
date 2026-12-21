@@ -5,6 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Checker.Driver
 public import Metalean.Checker.Shared.Inductive
 public import Metalean.Checker.Slow.Infer
 public import Metalean.Checker.Frontend.Intrinsic.Projection
@@ -96,5 +97,7 @@ where
       let .isTrue he := checkAgainst st.wf .nil e t ⟨u, ht⟩ | none
       pure ⟨.def t e, .def ⟨u, ht⟩ he⟩
     pure { next with definitions := st.definitions.insert c.name (c.levelParams, value) }
+
+def check := Driver.checkSequential State.initial step (supportsLiterals := false)
 
 end Metalean.Checker.Frontend.Slow

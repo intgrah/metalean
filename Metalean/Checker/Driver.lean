@@ -60,7 +60,7 @@ where
     | .proj _ _ e => go e
     | .bvar _ | .sort _ | .const .. => false
 
-def Declaration.failed {α : Type} (d : Declaration) (nat str bytes : Bool) : DriverM α :=
+def Declaration.failed {α : Type} (d : Declaration) (nat str bytes : Bool := false) : DriverM α :=
   if !d.isUnsafe && !(nat && str && bytes) && d.unsupportedLiteral nat str bytes then
     throw { line := d.line, status := .decline }
   else reject d.line
@@ -108,6 +108,16 @@ def Declarations.log (ds : Declarations) (d : Declaration) (start : Nat) : IO Un
   if ds.verbose then
     IO.eprint s!"{d.index}/{d.total} {d.decl.name} {millis ((← IO.monoNanosNow) - start)}\n"
 
+def checkSequential {σ : Type} (initial : σ) (step : σ → EEntry → Option σ)
+    (supportsLiterals : Bool) (ds : Declarations) : DriverM σ := do
+  let mut st := initial
+  for d in ds do
+    let start ← IO.monoNanosNow
+    let some next := step st d.decl | if supportsLiterals then reject d.line else d.failed
+    st := next
+    ds.log d start
+  return st
+
 def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM Unit := do
   let channel : Std.CloseableChannel.Sync Declaration ← Std.CloseableChannel.Sync.new (some 1024)
   let emit : Export.Position → EEntry → IO Bool := fun pos entry => do
@@ -136,9 +146,9 @@ def exitCode : Status → UInt32
   | .reject => 1
   | .decline => 2
 
-def run (opts : Options) (check : Declarations → DriverM Unit) : IO UInt32 := do
+def run {σ : Type} (opts : Options) (check : Declarations → DriverM σ) : IO UInt32 := do
   try
-    match ← (pipeline opts check).run with
+    match ← (pipeline opts (discard ∘ check)).run with
     | .ok () => pure 0
     | .error ⟨line, f, message⟩ =>
       IO.eprintln s!"line {line}: {message.getD (reprStr f)}"
