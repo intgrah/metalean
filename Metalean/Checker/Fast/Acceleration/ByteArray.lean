@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Fast.Acceleration.Base
+public import Metalean.Checker.Acceleration.ByteArray.Operations
 
 @[expose] public section
 
@@ -23,8 +24,7 @@ variable (P : ByteArrayPos)
     | .byteArrayLit Q bs => if h : Q = P then some ⟨bs, by subst Q; rfl⟩ else none
     | _ => none
 
-def getAsNat (bs : ByteArray) (i : Nat) : Nat :=
-  if h : i < bs.size then bs[i].toNat else 0
+open Acceleration.ByteArray (getAsNat)
 
 attribute [local fexpr_unfold] uint8 listUInt8 byteNil byteCons byteArrayMk op₁
 

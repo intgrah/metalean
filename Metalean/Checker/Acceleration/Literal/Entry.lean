@@ -50,10 +50,10 @@ def payload {α : Type} (t : Expr ζ 0 0) (code : α → Nat) : List α → Expr
 variable (check : Check E Option) (infer : Infer E Option)
 
 def wrap {t : Expr ζ 0 0} (xs : Expr ζ 0 0) (h : E[.nil] ⊢ xs : t)
-    (body : Expr ζ 0 1) : Option (LiteralEntry E) := do
+    (body : Expr ζ 0 1) : Option {e : LiteralEntry E // e.val.defValue = body.inst xs} := do
   let ⟨B, hb⟩ ← infer (.snoc .nil h.regular) body
   have hv := hb.inst_congr h
-  pure ⟨.def (B.inst xs) (body.inst xs), .def hv.regular hv⟩
+  pure ⟨⟨.def (B.inst xs) (body.inst xs), .def hv.regular hv⟩, rfl⟩
 
 def stringEntry (ηChar : Head ζ (.inductive Char.sig))
     (ηOfList : Head ζ (.const .def 0)) (s : String) : Option (LiteralEntry E) := do
@@ -64,14 +64,16 @@ def stringEntry (ηChar : Head ζ (.inductive Char.sig))
       Expr.charList ηNat ηList ηChar ηOfNat cs := by
     intro cs
     induction cs <;> simp [payload, Expr.charList, numeral_eq, Expr.op₁, Expr.charOfNat, *]
-  wrap infer (t := .list ηList .zero (.char ηChar))
+  let ⟨e, _⟩ ← wrap infer (t := .list ηList .zero (.char ηChar))
     (payload ηNat ηList ηOfNat (.char ηChar) Char.toNat s.toList)
     (by rw [he]; exact Expr.charList_typed hl hc hn s.toList)
     (.stringOfList ηOfList (.var 0))
+  return e
 
 def byteArrayEntry (ηUInt8 : Head ζ (.inductive .singleField))
     (ηArray : Head ζ (.inductive Array.sig)) (ηByteArray : Head ζ (.inductive .singleField))
-    (bs : ByteArray) : Option (LiteralEntry E) := do
+    (bs : ByteArray) : Option {e : LiteralEntry E // e.val.defValue =
+      Expr.byteArrayLit ηNat ηList ηUInt8 ηOfNat ηArray ηByteArray bs} := do
   let ⟨hl⟩ ← guardProof ((E.get ηList).block = List.block)
   let ⟨hu⟩ ← guardProof ((E.get ηUInt8).block.level = .succ .zero)
   let ⟨hn⟩ ← check (ℓ := 0) .nil (.const ηOfNat ![]) (.forallE (.nat ηNat) (.uint8 ηUInt8))
@@ -79,9 +81,10 @@ def byteArrayEntry (ηUInt8 : Head ζ (.inductive .singleField))
       Expr.byteList ηNat ηList ηUInt8 ηOfNat xs := by
     intro xs
     induction xs <;> simp [payload, Expr.byteList, numeral_eq, *]
-  wrap infer (t := .list ηList .zero (.uint8 ηUInt8))
+  let ⟨e, hv⟩ ← wrap infer (t := .list ηList .zero (.uint8 ηUInt8))
     (payload ηNat ηList ηOfNat (.uint8 ηUInt8) UInt8.toNat bs.data.toList)
     (by rw [he]; exact Expr.byteList_typed hl hu hn bs.data.toList)
     (.byteArrayMk ηUInt8 ηArray ηByteArray (.var 0))
+  return ⟨e, by rw [hv, he]; simp [Expr.inst, Expr.byteArrayLit, Subst.extend, Fin.snoc]⟩
 
 end Metalean.Checker.Acceleration.Literal

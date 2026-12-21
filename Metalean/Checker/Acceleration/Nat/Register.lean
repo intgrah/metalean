@@ -6,7 +6,10 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.Nat.Catalogue
+public import Metalean.Checker.Acceleration.Nat.Fix
 public import Metalean.Checker.Acceleration.Nat.Numbers
+
+import all Init.Data.Nat.Bitwise.Basic
 
 @[expose] public section
 
@@ -121,42 +124,123 @@ def install (β : Option (Head ζ (.inductive Bool.sig))) {d : Native Kind}
         exact ⟨_, hv⟩
   }
 
-def iteration {R : Nat → Nat → Prop} (step : Rewrite R)
-    (h : Iteration (language E r.nat) f R) : Numbers E :=
-  let op : Primitive E (Expr.natLit r.nat) (Expr.natLit r.nat) := {
-    fn := f.head ()
-    eval
-      | [a, b] => (step.iterate a b).map Subtype.val
-      | _ => none
-    correct := by
-      intro args y he
-      match args with
-      | [a, b] =>
-        have ⟨⟨_, hs⟩, _, he⟩ := Option.map_eq_some_iff.mp he
-        subst y
-        exact ⟨_, h.correct () a b _ hs⟩
-      | [] | [_] | _ :: _ :: _ :: _ => contradiction
-  }
-  (r.addOp op).addOffset (h.rules ())
+def certifyDivision (check : Rule.Check E Option)
+    (resolve : (sig : Sig) → Lean.Name → Option (Head ζ sig))
+    (β : Option (Head ζ (.inductive Bool.sig))) (k : Key) :
+    Option (PLift (Realizes E r.nat β (f.head ()) k.decl)) := do
+  let b ← β
+  let C : Decide.Branch ζ := ⟨r.nat, b, ← resolve _ ``False, ← resolve _ ``Decidable,
+    ← resolve _ ``dite, ← resolve _ ``Bool.Reflects, ← resolve _ ``Decidable.reflects_decide⟩
+  let le ← resolve (.inductive Nat.le.sig) ``Nat.le
+  let dec ← resolve (.const .def 0) ``Nat.decLe
+  let ble ← resolve (.const .def 0) ``Nat.ble
+  let ⟨hb⟩ ← verifyBle (language E r.nat) (booleans E b) (intrinsicDef E ble)
+    (intrinsicCheck check)
+  let ⟨hd⟩ ← C.verifyLe le dec ble check (hb ())
+  let ⟨sub, hs⟩ ← r.require (ref (d := native Nat.sub) ``Nat.sub)
+  let bound ← resolve (.const .opaque 0) ``Nat.lt_succ_self
+  let decrease ← resolve (.const .opaque 0) ``Nat.div_rec_fuel_lemma
+  let division (loop entry : Head ζ (.const .def 0)) : Division ζ :=
+    ⟨C, le, dec, sub.head (), bound, decrease, loop, entry⟩
+  match hk : k with
+  | ⟨``Nat.div, _⟩ =>
+    let d := division (← resolve _ ``Nat.div.go) (f.head ())
+    let ⟨h⟩ ← d.verify (Division.quotient r.nat) check hd hs.choose_spec
+    pure ⟨by rw [hk]; exact h⟩
+  | ⟨``Nat.mod, _⟩ =>
+    let d := division (← resolve _ ``Nat.modCore.go) (← resolve _ ``Nat.modCore)
+    let ⟨h⟩ ← d.verifyMod check (f.head ()) hd hs.choose_spec
+    pure ⟨by rw [hk]; exact h⟩
+  | _ => none
 
-def verifyAt (check : (intrinsic E 0).Check Option) (k : Nat) (g : Nat → Nat) :
-    Rewrite (fun x y => Computes (language E r.nat) f () x k y) := fun x => do
-  let L := language E r.nat
-  let y := g x
-  let ⟨h⟩ ← check L.nil (fun _ => .nil) (L.call f (L.lit x) (L.lit k)) (L.lit y) L.nat
-  pure ⟨y, (h ()).defeq⟩
+def certifyFix (check : Rule.Check E Option)
+    (resolve : (sig : Sig) → Lean.Name → Option (Head ζ sig))
+    (β : Option (Head ζ (.inductive Bool.sig))) (k : Key) :
+    Option (PLift (Realizes E r.nat β (f.head ()) k.decl)) := do
+  let b ← β
+  let op := f.head ()
+  let loop ← Fix.extract E (← resolve _ ``WellFounded.Nat.fix.go)
+    (.op₂ op (.zero r.nat) (.zero r.nat)) 8
+  let C : Fix ζ := ⟨r.nat, b, ← resolve _ ``Eq, ← resolve _ ``PSigma, ← resolve _ ``Nat.le,
+    ← resolve _ ``ite, ← resolve _ ``instDecidableEqBool, ← resolve _ ``WellFounded.Nat.eager,
+    ← resolve _ ``Nat.lt_succ_self, ← resolve _ ``Nat.lt_of_lt_of_le,
+    ← resolve _ ``Nat.le_of_lt_succ, loop⟩
+  let beq ← resolve (.const .def 0) ``Nat.beq
+  let ⟨hb⟩ ← verifyBeq (language E r.nat) (booleans E b) (intrinsicDef E beq)
+    (intrinsicCheck check)
+  let ⟨rem, hm⟩ ← r.require (ref (d := native Nat.mod) ``Nat.mod)
+  if hk : k = ⟨``Nat.gcd, rfl⟩ then
+    let ⟨hl⟩ ← C.verifyGcd check (rem.head ()) (← resolve _ ``Nat.mod_lt)
+      (← resolve _ ``Nat.zero_lt_succ) hm.choose_spec
+    let ⟨h⟩ ← C.verify check op beq (hb ()) hl
+    return ⟨by rw [hk]; exact h⟩
+  let ⟨div, hd⟩ ← r.require (ref (d := native Nat.div) ``Nat.div)
+  let ⟨add, ha⟩ ← r.require (ref (d := native Nat.add) ``Nat.add)
+  let .app _ fn := (E.get op).defValue | none
+  let D : Fix.Bits ζ := ⟨fn, add.head (), rem.head (), div.head (), beq,
+    ← resolve _ ``Nat.succ_ne_zero, ← resolve _ ``Nat.bitwise_rec_lemma⟩
+  let bits (g : Bool → Bool → Bool) :
+      Option (PLift (Division.Correct E C.nat op (Nat.bitwise g))) := do
+    let ⟨hj⟩ ← C.verifyCombine D g check ha.choose_spec hm.choose_spec
+    let ⟨hl⟩ ← C.verifyBits D g check hd.choose_spec hj
+    C.verify check op beq (hb ()) hl
+  match hk : k with
+  | ⟨``Nat.land, _⟩ =>
+    let ⟨h⟩ ← bits Bool.and
+    pure ⟨by rw [hk]; exact h⟩
+  | ⟨``Nat.lor, _⟩ =>
+    let ⟨h⟩ ← bits Bool.or
+    pure ⟨by rw [hk]; exact h⟩
+  | ⟨``Nat.xor, _⟩ =>
+    let ⟨h⟩ ← bits bne
+    pure ⟨by rw [hk]; exact h⟩
+  | _ => none
+
+def arrayTable (resolve : (sig : Sig) → Lean.Name → Option (Head ζ sig)) :
+    Option (ByteArray.Table E r.nat) :=
+  r.arrays <|> do
+    let code ← ByteArray.Code.resolve r.nat resolve
+    let ⟨h⟩ ← guardProof (code.nat = r.nat)
+    pure { code, head := h }
+
+def registerArrays (check : Rule.Check E Option)
+    (resolve : (sig : Sig) → Lean.Name → Option (Head ζ sig)) : Option (Numbers E) := do
+  let a ← r.arrayTable resolve
+  let size := a.size <|> do
+    let op ← resolve (.const .def 0) ``ByteArray.size
+    let ⟨h⟩ ← a.code.verifySize check op
+    pure ⟨op, h⟩
+  let get := a.get <|> do
+    let op ← resolve (.const .def 0) ``ByteArray.getAsNat!
+    let ⟨rem, hm⟩ ← r.require (ref (d := native Nat.mod) ``Nat.mod)
+    let ⟨pow, hp⟩ ← r.require (ref (d := native Nat.pow) ``Nat.pow)
+    let ⟨h⟩ ← a.code.verifyGet check op (rem.head ()) (pow.head ())
+      (by rw [a.head]; exact hm.choose_spec) (by rw [a.head]; exact hp.choose_spec)
+    pure ⟨op, h⟩
+  return { r with arrays := some { a with size, get } }
 
 def register (check : Rule.Check E Option)
     (resolve : (sig : Sig) → Lean.Name → Option (Head ζ sig))
     (name : Lean.Name) : Option (Numbers E) := do
+  if name == ``ByteArray.size || name == ``ByteArray.getAsNat! || name == ``UInt8.ofNat then
+    return ← r.registerArrays check resolve
   let some install := catalogue (m := Option) (α := Numbers E) name | none
   let f : (intrinsic E 0).Definition := intrinsicDef E (← resolve (.const .def 0) name)
   let L := language E r.nat
-  let check : (intrinsic E 0).Check Option := intrinsicCheck check
+  let test : (intrinsic E 0).Check Option := intrinsicCheck check
+  let β := resolve (.inductive Bool.sig) ``Bool
   install (L := L) (f := f) {
-    check
+    check := test
     limit := .growth 1048576
-    bool := (resolve (.inductive Bool.sig) ``Bool).map (booleans E)
+    bool := β.map (booleans E)
+    certify k := do
+      let ⟨h⟩ ← match k.key.val with
+        | ``Nat.div | ``Nat.mod => r.certifyDivision f check resolve β k.key
+        | _ => r.certifyFix f check resolve β k.key
+      pure ⟨fun w => by
+        have hb : (β.map (booleans E)).map (·.head w) = β := by cases β <;> rfl
+        rw [← k.eq, hb]
+        exact h⟩
     install k guard h offsets :=
       match offsets with
       | none => r.install f _ k guard (h ())
@@ -164,10 +248,6 @@ def register (check : Rule.Check E Option)
     require k := do
       let ⟨d, hd⟩ ← r.require k
       pure ⟨d, fun _ => hd⟩
-    iteration {g} key k := do
-      let d := intrinsicDef E (ℓ := 0) (← resolve (.const .def 0) key.key.val)
-      let step := r.verifyAt d check k (g · k)
-      pure (r.iteration f step (← verifyIteration L f check d k fun _ _ _ h => h))
   }
 
 end Numbers

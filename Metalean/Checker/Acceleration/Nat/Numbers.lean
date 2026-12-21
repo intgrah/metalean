@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.Nat.Arithmetic
+public import Metalean.Checker.Acceleration.ByteArray.Table
 public import Metalean.Checker.Acceleration.Intrinsic.Conversion
 public import Metalean.Checker.Acceleration.Intrinsic.Rules
 public import Metalean.Checker.Acceleration.Literal.Entry
@@ -33,8 +34,7 @@ structure Predicate (s : Domain) where
   bool : Head s.ζ (.inductive Bool.sig)
   op : Primitive s.env (Expr.natLit s.head) (Expr.boolLit bool)
 
-@[local simp↓] theorem nat_map (pre : Sigs.Prefix ζ ζ') :
-    (Expr.nat η : Expr ζ ℓ n).map pre = Expr.nat (η.map pre) := by simp [funext_iff]
+attribute [local simp↓] nat_map
 
 @[macro_inline] def Arithmetic.map (o : Arithmetic E η) (s : Domain) (h : Scope.Extends ⟨E, η⟩ s) :
     Arithmetic s.env s.head :=
@@ -56,6 +56,7 @@ def IsNumeral (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) (p k : Nat) : Pro
 
 structure Numbers (E : Env ζ) where
   nat : Head ζ (.inductive Nat.sig)
+  arrays : Option (ByteArray.Table E nat) := none
   values : Registry (IsNumeral E nat) := {}
   proofs : Registry (Provides (lib := required) E nat) := {}
   ops : Scope.Table (fun s : Domain => Primitive s.env (Expr.natLit s.head) (Expr.natLit s.head))
@@ -68,6 +69,7 @@ def Numbers.empty (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) : Numbers E w
 
 @[inline] def Numbers.map (pre : Env.Prefix E E') (r : Numbers E) : Numbers E' where
   nat := r.nat.map pre.sigs
+  arrays := r.arrays.map (·.map pre)
   values := r.values.imp <| by
     intro p k h
     have ⟨f, hf, hv⟩ := h
@@ -186,7 +188,7 @@ abbrev Read (r : Numbers E) (ℓ n : Nat) :=
 
 def eval (next : Read r ℓ n) (f : Head ζ (.const .def 0)) (args : List (Expr ζ ℓ n)) :
     Option {k // Step E (Expr.appList (.const f ![]) args) (.natLit r.nat k)} := do
-  let o ← r.ops.lookup f.position
+  let some o := r.ops.lookup f.position | (← r.arrays).eval hE next f args
   let ⟨rfl⟩ ← guardProof (f = o.fn)
   o.run hE (a := Expr.natLit r.nat) (b := Expr.natLit r.nat) (by simp) (by simp) next args
 
@@ -230,7 +232,7 @@ def read : Nat → Read r ℓ n
       let ⟨b, hb⟩ ← read k y
       pure ⟨b, (Step.red hE hy).trans hb⟩
 
-def readArg : Read r ℓ n := read hE r 64
+def readArg : Read r ℓ n := read hE r (UInt8.size + 64)
 
 def rewrite (next : Read r ℓ n) : Rewrite (Step E (ℓ := ℓ) (m := n)) := fun x => do
   let p ← r.predicates.lookup (← key x)
@@ -283,6 +285,10 @@ def offset : (x : Expr ζ ℓ n) → Option {y // Step E x y}
   | _ => none
 
 def force (next : Read r ℓ n) : Rewrite (Step E (ℓ := ℓ) (m := n))
+  | .proj 0 (.const (kind := .def) (nlevels := 0) f ls) => do
+    let a ← r.arrays
+    let ⟨bs, h⟩ ← a.bytes hE (.proj 0 (.const f ls))
+    return ⟨ByteArray.Table.expand a.code bs, h⟩
   | .app f a =>
     rewrite hE r next (.app f a) <|> do
       let ⟨k, h⟩ ← direct hE r next (.app f a)
@@ -338,9 +344,22 @@ def distinguish (y : Expr ζ ℓ n) : (x : Expr ζ ℓ n) → Option (PLift (Dis
         (((ha.eq hΓ he.left).symm.trans he).trans (hb.eq hΓ he.right)))⟩
   | _ => none
 
-@[instance_reducible] def shortcuts : Shortcuts E where
-  reduce x := rewrite hE r (readArg hE r) x <|> offset hE r resolve x
+@[instance_reducible] def reductions : Shortcuts E where
+  reduce := force hE r (readArg hE r)
   compare x y := compare hE r x y <|> (compare hE r y x).map fun ⟨h⟩ => ⟨h.symm hE⟩
+
+@[instance_reducible] def literalReductions : Shortcuts E :=
+  let literals := { r with arrays := none }
+  { reduce := force hE literals (compute hE literals 512)
+    compare x y := do
+      let ⟨a, ha⟩ ← compute hE literals 512 x
+      let ⟨b, hb⟩ ← compute hE literals 512 y
+      let ⟨rfl⟩ ← guardProof (a = b)
+      pure ⟨.common hE ha hb⟩ }
+
+@[instance_reducible] def shortcuts : Shortcuts E where
+  reduce x := (r.reductions hE).reduce x <|> offset hE r resolve x
+  compare := (r.reductions hE).compare
   refute {ℓ n} x y := distinguish hE r observe check y x <|>
     (distinguish hE r observe check x y).map (fun ⟨h⟩ => ⟨fun hΓ he => h hΓ he.symm⟩) <|> do
     let ⟨a, ha⟩ ← read hE r 16 x

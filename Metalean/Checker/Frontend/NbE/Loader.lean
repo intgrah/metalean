@@ -19,7 +19,7 @@ section
 
 variable {ζ : Sigs} {E : Env ζ} (hE : EnvWF E)
 
-def checkRule : Acceleration.Rule.Check E Option := fun hΓ x y t => do
+def checkRule [Shortcuts E] : Acceleration.Rule.Check E Option := fun hΓ x y t => do
   let .isTrue h := decideDefeq hE hΓ x y t | none
   pure ⟨⟨hΓ, h⟩⟩
 
@@ -33,7 +33,7 @@ def inferTerm : Acceleration.Infer E Option := fun hΓ x => do
 
 end
 
-def prepareExpr := prepare fun st => intern st (checkTerm st.wf) (inferTerm st.wf)
+def prepareExpr := prepare fun st => intern st (checkTerm st.wf) (inferTerm st.wf) checkRule
 
 def checkAxiom (st : State) (c : EConst) : Option (Addition st.env) := do
   checkDistinctNames c.levelParams

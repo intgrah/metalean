@@ -24,11 +24,16 @@ structure Target (lib : Library) (L : Language P) (f : P.Definition) (m : Type �
     (offset : Option (∀ w, Arithmetic (P.env w) (L.head w))) : m α
   require {d : Native Kind} (k : Ref lib d) :
     m {g : P.Definition // ∀ w, Meaning (P.env w) (L.head w) (g.head w) d}
-  iteration {g : Nat → Nat → Nat} (key : Ref lib (native g)) (k : Nat) : m α
+  certify {d : Native Kind} (key : Ref lib d) :
+    m (PLift (∀ w, Realizes (P.env w) (L.head w) (bool.map (·.head w)) (f.head w) d))
 
 namespace Target
 
 variable {L : Language P} {f : P.Definition} (t : Target lib L f m α) [Monad m]
+
+def certified {d : Native Kind} (key : Ref lib d) : m α := do
+  let ⟨h⟩ ← t.certify key
+  t.install key d.signature.unrestricted h none
 
 def arithmetic {g : Nat → Nat → Nat} (key : Ref lib (native g))
     (h : Verified L f g) (guard : Nat → Nat → Option Unit := fun _ _ => some ()) : m α :=
@@ -56,17 +61,14 @@ abbrev Registration (lib : Library) (m : Type → Type) (α : Type) :=
 
 local macro "dependency% " op:ident : term => `(ref (d := native $op) ``$op)
 
-local syntax "operations " ident ident ident ident ("|" ident ident ident " => " term)+
-  "dependencies " ident,+ : command
+local syntax "operations " ident ident ident ident ("|" ident ident ident " => " term)+ : command
 
 local macro_rules
-  | `(operations $lib $cat $m $α $[| $op $t $key => $body]* dependencies $deps,*) => do
-    let ops := op ++ deps.getElems
-    let allNames ← ops.mapM fun f => `(``$f)
+  | `(operations $lib $cat $m $α $[| $op $t $key => $body]*) => do
     let names ← op.mapM fun f => `(``$f)
     let refs ← op.mapM fun f => `(ref (lib := $lib) (d := native $f:ident) ``$f)
     let library ← `(def $lib : Library
-      $[| $allNames => some (native $ops)]*
+      $[| $names => some (native $op)]*
       | _ => none)
     let dispatch ← `(def $cat : Lean.Name → Option (Registration $lib $m $α)
       $[| $names => some fun $t =>
@@ -75,7 +77,7 @@ local macro_rules
       | _ => none)
     `($library:command $dispatch:command)
 
-variable [Monad m] [OrElse (m α)] [MonadLiftT Option m]
+variable [Monad m] [MonadLiftT Option m]
 
 operations required catalogue m α
   | Nat.add t key => do
@@ -89,14 +91,18 @@ operations required catalogue m α
     t.derive key (dependency% Nat.add) (verifyMul _ _ t.check) (t.limit.result Nat.mul)
   | Nat.pow t key =>
     t.derive key (dependency% Nat.mul) (verifyPow _ _ t.check) t.limit.pow
+  | Nat.div t key => t.certified key
+  | Nat.mod t key => t.certified key
+  | Nat.gcd t key => t.certified key
+  | Nat.land t key => t.certified key
+  | Nat.lor t key => t.certified key
+  | Nat.xor t key => t.certified key
   | Nat.shiftLeft t key =>
     t.derive key (dependency% Nat.mul) (verifyShiftLeft _ _ t.check) t.limit.shiftLeft
   | Nat.shiftRight t key =>
-    t.derive key (dependency% Nat.div) (verifyShiftRight _ _ t.check) <|>
-      t.iteration (dependency% Nat.div) 2
+    t.derive key (dependency% Nat.div) (verifyShiftRight _ _ t.check)
   | Nat.ble t key => t.predicate key fun B => verifyBle _ B _ t.check
   | Nat.beq t key => t.predicate key fun B => verifyBeq _ B _ t.check
-dependencies Nat.div, Nat.mod
 
 abbrev Key := Native.Key required
 

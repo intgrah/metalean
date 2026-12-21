@@ -22,7 +22,7 @@ section
 
 variable {ζ : Sigs} {E : Env ζ} (hE : EnvWF E)
 
-def checkRule : Acceleration.Rule.Check E Option := fun hΓ x y t => do
+def checkRule [Shortcuts E] : Acceleration.Rule.Check E Option := fun hΓ x y t => do
   let .isTrue h := decideDefeq hE hΓ x y t | none
   pure ⟨⟨hΓ, h⟩⟩
 
@@ -36,7 +36,7 @@ def inferTerm : Acceleration.Infer E Option := fun hΓ x => do
 
 end
 
-def prepareExpr := prepare fun st => intern st (checkTerm st.wf) (inferTerm st.wf)
+def prepareExpr := prepare fun st => intern st (checkTerm st.wf) (inferTerm st.wf) checkRule
 
 def checkAxiom (st : State) (c : EConst) : Option (Addition st.env) := do
   checkDistinctNames c.levelParams
@@ -191,7 +191,7 @@ def flush (ds : Declarations) (st : State) (q : Queue) : DriverM State := do
   return batch.st
 
 def Dependencies.prepare (deps : Dependencies) (st : State) : Option State :=
-  deps.literals.foldlM (fun s => intern s (checkTerm s.wf) (inferTerm s.wf)) st
+  deps.literals.foldlM (fun s => intern s (checkTerm s.wf) (inferTerm s.wf) checkRule) st
 
 def check (ds : Declarations) : DriverM State := do
   let mut st := State.initial

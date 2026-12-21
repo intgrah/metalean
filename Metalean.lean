@@ -4,6 +4,8 @@ public import Metalean.Builtin.Env
 public import Metalean.Checker.Fast.Acceleration.Bool
 public import Metalean.Checker.Fast.Acceleration.ByteArray
 public import Metalean.Checker.Acceleration.ByteArray.Observe
+public import Metalean.Checker.Acceleration.ByteArray.Operations
+public import Metalean.Checker.Acceleration.ByteArray.Table
 public import Metalean.Checker.Fast.Acceleration.Decide.Basic
 public import Metalean.Checker.Fast.Acceleration.Decide.Inductive.Basic
 public import Metalean.Checker.Fast.Acceleration.Decide.Inductive.DecideEqNat
@@ -12,6 +14,7 @@ public import Metalean.Checker.Fast.Acceleration.Decide.Inductive.EqNat
 public import Metalean.Checker.Fast.Acceleration.Decide.Inductive.Le
 public import Metalean.Checker.Fast.Acceleration.Decide.Select
 public import Metalean.Checker.Fast.Acceleration.Decide.Structure
+public import Metalean.Checker.Acceleration.Decide.Branch
 public import Metalean.Checker.Acceleration.Decide.Nat
 public import Metalean.Checker.Acceleration.Decide.Prelude
 public import Metalean.Checker.Fast.Acceleration.Base
@@ -37,6 +40,8 @@ public import Metalean.Checker.Acceleration.Literal.Typing
 public import Metalean.Checker.Acceleration.Nat.Arithmetic
 public import Metalean.Checker.Acceleration.Nat.Catalogue
 public import Metalean.Checker.Acceleration.Nat.Dependencies
+public import Metalean.Checker.Acceleration.Nat.Division
+public import Metalean.Checker.Acceleration.Nat.Fix
 public import Metalean.Checker.Fast.Acceleration.Nat.Arithmetic
 public import Metalean.Checker.Fast.Acceleration.Nat.Fuel
 public import Metalean.Checker.Fast.Acceleration.Nat.NatFix

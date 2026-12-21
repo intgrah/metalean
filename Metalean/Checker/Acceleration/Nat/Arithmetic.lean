@@ -28,6 +28,9 @@ local notation "F" => Expr.op₂ op
 
 variable {m : Nat} (σ : Subst ζ ℓ m n)
 
+@[local simp↓] theorem nat_map {ζ' : Sigs} (pre : Sigs.Prefix ζ ζ') :
+    (Expr.nat η : Expr ζ ℓ n).map pre = Expr.nat (η.map pre) := by simp [funext_iff]
+
 @[local simp↓] theorem nat_subst : (Expr.nat η).subst σ = .nat η := by simp [funext_iff]
 @[local simp↓] theorem bool_subst : (𝔹).subst σ = 𝔹 := by simp [funext_iff]
 @[local simp↓] theorem boolLit_subst (b : Bool) :

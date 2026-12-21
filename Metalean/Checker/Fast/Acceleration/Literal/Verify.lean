@@ -90,6 +90,46 @@ def dependency {d : Acceleration.Native Kind} (key : Ref required d) :
 
 end Registry
 
+def verifyNative (r : Registry F) (pos : Nat) :
+    (k : Key) → OptionT BaseIO (@Op _ F (signature k.decl.signature) k.decl.eval)
+  | ⟨``Nat.div, _⟩ => do
+    let C ← Fuel.Consts.resolve table
+    let ⟨hd⟩ ← Decide.verifyDecLe F hints C table (← r.lookup ⟨``Nat.ble, rfl⟩)
+    Div.verify F ⟨C, ← table.const ``Nat.div.go⟩ hints hd pos (← r.lookup ⟨``Nat.sub, rfl⟩)
+  | ⟨``Nat.mod, _⟩ => do
+    let C ← Fuel.Consts.resolve table
+    let ⟨hd⟩ ← Decide.verifyDecLe F hints C table (← r.lookup ⟨``Nat.ble, rfl⟩)
+    Mod.verify F ⟨C, ← table.const ``Nat.modCore, ← table.const ``Nat.modCore.go⟩ hints hd pos
+      (← r.lookup ⟨``Nat.sub, rfl⟩)
+  | k => do
+    let C ← NatFix.Consts.resolve table
+    let beq ← r.lookup ⟨``Nat.beq, rfl⟩
+    let ⟨hd⟩ ← Decide.verifyDecEqNat F hints C table beq
+    let ⟨hb⟩ ← Decide.verifyDecEqBool F hints C table
+    let mod ← r.lookup ⟨``Nat.mod, rfl⟩
+    if hk : k = ⟨``Nat.gcd, rfl⟩ then
+      let G : Gcd.Consts := ⟨C, ← table.const ``Nat.gcd._unary, ← table.const ``Nat.mod_lt,
+        ← table.const ``Nat.zero_lt_of_ne_zero⟩
+      let op ← Gcd.verify F G hints hd hb pos beq mod
+      return by rw [hk]; exact op
+    let B : Bitwise.Consts := ⟨C, ← table.const ``Decidable.decide, ← table.const ``Nat.bitwise._unary,
+      ← table.const ``Nat.bitwise_rec_lemma⟩
+    let ⟨he⟩ ← Decide.verifyDecideEqNat F hints B table beq
+    let div ← r.lookup ⟨``Nat.div, rfl⟩
+    let add ← r.lookup ⟨``Nat.add, rfl⟩
+    match hk : k with
+    | ⟨``Nat.land, _⟩ =>
+      let op ← Bitwise.verifyLand F ⟨B, ← table.const ``Bool.and⟩ hints hd hb he pos beq mod div add
+      return by rw [hk]; exact op
+    | ⟨``Nat.lor, _⟩ =>
+      let op ← Bitwise.verifyLor F ⟨B, ← table.const ``Bool.or⟩ hints hd hb he pos beq mod div add
+      return by rw [hk]; exact op
+    | ⟨``Nat.xor, _⟩ =>
+      let X : Bitwise.XorConsts := ⟨B, ← table.const ``bne, ← table.const ``instBEqOfDecidableEq⟩
+      let op ← Bitwise.verifyXor F X hints hd hb he pos beq mod div add
+      return by rw [hk]; exact op
+    | _ => failure
+
 def verifyOp (r : Registry F) (pos : Nat) (name : Lean.Name) : OptionT BaseIO (Registry F) := do
   if name == ``String.ofList || name == ``Char.ofNat || name == ``ByteArray ||
       name == ``UInt8.ofNat || name == ``ByteArray.size || name == ``ByteArray.getAsNat! then
@@ -118,43 +158,21 @@ def verifyOp (r : Registry F) (pos : Nat) (name : Lean.Name) : OptionT BaseIO (R
       limit := .allocation natMaxSize
       bool := Arithmetic.boolean b
       install k guard h _ := r.install hn b hop k guard h
+      certify k := do
+        let op ← verifyNative F hints table r pos k.key
+        let _ := signature k.key.decl.signature
+        let t ← Arithmetic.compile hn b k.key.decl.signature
+        let ⟨hs⟩ ← op.at F t.positions
+        if he : op.pos = pos then
+          pure ⟨fun (w : Model F) => by
+            rw [← k.eq]
+            apply (t.spec w _ _ ((modelDef hop).code.property w) _).mp
+            have h := hs.eq w.denotes w.wf
+            rw [he] at h
+            exact h⟩
+        else failure
       require k := r.dependency hn b k
-      iteration _ _ := failure
     }
-  if name == ``Nat.div || name == ``Nat.mod then
-    let C ← Fuel.Consts.resolve table
-    let ⟨hd⟩ ← Decide.verifyDecLe F hints C table (← r.lookup ⟨``Nat.ble, rfl⟩)
-    let sub ← r.lookup ⟨``Nat.sub, rfl⟩
-    if name == ``Nat.div then
-      let op ← Div.verify F ⟨C, ← table.const ``Nat.div.go⟩ hints hd pos sub
-      return r.provide ⟨``Nat.div, rfl⟩ op
-    let op ← Mod.verify F ⟨C, ← table.const ``Nat.modCore, ← table.const ``Nat.modCore.go⟩ hints hd pos sub
-    return r.provide ⟨``Nat.mod, rfl⟩ op
-  if name == ``Nat.gcd || name == ``Nat.land || name == ``Nat.lor || name == ``Nat.xor then
-    let C ← NatFix.Consts.resolve table
-    let beq ← r.lookup ⟨``Nat.beq, rfl⟩
-    let ⟨hd⟩ ← Decide.verifyDecEqNat F hints C table beq
-    let ⟨hb⟩ ← Decide.verifyDecEqBool F hints C table
-    let mod ← r.lookup ⟨``Nat.mod, rfl⟩
-    if name == ``Nat.gcd then
-      let G : Gcd.Consts := ⟨C, ← table.const ``Nat.gcd._unary, ← table.const ``Nat.mod_lt,
-        ← table.const ``Nat.zero_lt_of_ne_zero⟩
-      let op ← Gcd.verify F G hints hd hb pos beq mod
-      return { r with toAccel := r.toAccel.register op }
-    let B : Bitwise.Consts := ⟨C, ← table.const ``Decidable.decide, ← table.const ``Nat.bitwise._unary,
-      ← table.const ``Nat.bitwise_rec_lemma⟩
-    let ⟨he⟩ ← Decide.verifyDecideEqNat F hints B table beq
-    let div ← r.lookup ⟨``Nat.div, rfl⟩
-    let add ← r.lookup ⟨``Nat.add, rfl⟩
-    if name == ``Nat.land then
-      let op ← Bitwise.verifyLand F ⟨B, ← table.const ``Bool.and⟩ hints hd hb he pos beq mod div add
-      return { r with toAccel := r.toAccel.register op }
-    if name == ``Nat.lor then
-      let op ← Bitwise.verifyLor F ⟨B, ← table.const ``Bool.or⟩ hints hd hb he pos beq mod div add
-      return { r with toAccel := r.toAccel.register op }
-    let X : Bitwise.XorConsts := ⟨B, ← table.const ``bne, ← table.const ``instBEqOfDecidableEq⟩
-    let op ← Bitwise.verifyXor F X hints hd hb he pos beq mod div add
-    return { r with toAccel := r.toAccel.register op }
   return r
 
 end Metalean.Checker.Fast

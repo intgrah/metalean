@@ -259,6 +259,8 @@ def compareProjection (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E 
 
 def compareDelta (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ)) :
     Compare E ℓ n (TryM ω E ℓ) := fun x y => do
+  if let some h := Shortcuts.compare (E := E) x y then return h
+  if (Shortcuts.refute (E := E) x y).isSome then failure
   let ⟨x', r₁⟩ ← OptionT.mk (step? hE x)
   let ⟨y', r₂⟩ ← OptionT.mk (step? hE y)
   let ⟨h⟩ ← cmp x' y'

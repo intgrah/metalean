@@ -68,7 +68,9 @@ def State.resolve (st : State) (sig : Sig) (name : Lean.Name) : Option (Head st.
       (Acceleration.ByteArray.observe r.nat st.resolve st.payloads.get?) check
 
 def intern (st : State) (check : Acceleration.Check st.env Option)
-    (infer : Acceleration.Infer st.env Option) (lit : Literal) : Option State := do
+    (infer : Acceleration.Infer st.env Option)
+    (rule : ∀ {ζ} {E : Env ζ}, EnvWF E → [Shortcuts E] → Acceleration.Rule.Check E Option)
+    (lit : Literal) : Option State := do
   if st.literals.contains lit then return st
   let r ← st.numbers
   let literals := st.literals.insert lit st.env.size
@@ -83,16 +85,22 @@ def intern (st : State) (check : Acceleration.Check st.env Option)
       check infer
       (← st.resolve (.inductive Char.sig) ``Char)
       (← st.resolve (.const .def 0) ``String.ofList) s
-    pure (extend { st with literals, payloads } e h)
+    let next := r.snoc e
+    let _ := next.literalReductions (st.wf.snoc h)
+    let arrays := next.arrays.map fun a => a.pushString (rule (st.wf.snoc h)) .here s
+    pure (extend { st with literals, payloads } e h (some { next with arrays }))
   | .bytes bs =>
     let payloads := st.payloads.insert st.env.size (.inr bs)
-    let ⟨e, h⟩ ← byteArrayEntry r.nat (← st.resolve (.inductive List.sig) ``List)
-      (← st.resolve (.const .def 0) ``UInt8.ofNat)
-      check infer
-      (← st.resolve (.inductive .singleField) ``UInt8)
-      (← st.resolve (.inductive Array.sig) ``Array)
-      (← st.resolve (.inductive .singleField) ``ByteArray) bs
-    pure (extend { st with literals, payloads } e h)
+    let a ← r.arrayTable st.resolve
+    let C := a.code
+    let ⟨⟨e, h⟩, hv⟩ ← byteArrayEntry C.nat C.list C.ofNat check infer C.byte C.array C.bytes bs
+    let next := r.snoc e
+    let bytes := a.map (E' := st.env.snoc e) (.step .refl)
+    let arrays := some (bytes.push .here bs (st.wf.snoc h) (by
+      change _ = (C.map (.step .refl)).lit bs
+      rw [Env.get_here, Entry.defValue_map, hv]
+      simp [Acceleration.ByteArray.Code.map, Acceleration.ByteArray.Code.lit, Expr.byteArrayLit]))
+    pure (extend { st with literals, payloads } e h (some { next with arrays }))
 
 def prepare (add : State → Literal → Option State) (st : State) : EExpr → Option State
   | .natLit k => add st (.nat k)
@@ -121,12 +129,14 @@ def Addition.map {ζ₁ ζ₂ : Sigs} {E₁ : Erased (Env ζ₁)} {E₂ : Env ζ
   ⟨a.entry.map p, pre.elim fun h => a.wf.map h, a.name, a.definition⟩
 
 def install (st : State) (a : Addition st.env)
-    (rule : ∀ {ζ} {E : Env ζ}, EnvWF E → Acceleration.Rule.Check E Option) :
+    (rule : ∀ {ζ} {E : Env ζ}, EnvWF E → [Shortcuts E] → Acceleration.Rule.Check E Option) :
     Option {next : State // Nonempty (Env.Prefix st.env next.env)} := do
   let table ← bindName st.table a.name (.const st.env.size)
   let next := extend { st with table } a.entry a.wf
   let some value := a.definition | return ⟨next, ⟨.step .refl⟩⟩
-  let numbers := next.numbers.bind fun r => r.register (rule next.wf) next.resolve a.name
+  let numbers := next.numbers.bind fun r =>
+    let _ := r.reductions next.wf
+    r.register (rule next.wf) next.resolve a.name
   return ⟨{ next with
     numbers := numbers <|> next.numbers
     definitions := next.definitions.insert a.name value }, ⟨.step .refl⟩⟩
