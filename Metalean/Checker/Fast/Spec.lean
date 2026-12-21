@@ -114,8 +114,19 @@ def DefEqAtSpec (G : FCtx) (ft fe₁ fe₂ : FExpr) : Prop :=
 def UnfoldsTo (F : FEnv) (pos : Nat) (ls : Array FLevel) (v : FExpr) : Prop :=
   ∀ nlevels t v₀, F[pos]? = some (.def nlevels t v₀) → v = v₀{ls}
 
+structure Checked (G : FCtx) (fe : FExpr) where
+  rev : List FExpr
+  type : FExpr
+  spec : InferSpec F ℓ G fe (FExpr.instManyRev rev type)
+
+def Checked.result {F : FEnv} {ℓ : Nat} {G : FCtx} {fe : FExpr} :
+    Checked F ℓ G fe → {ft : FExpr // InferSpec F ℓ G fe ft}
+  | ⟨[], t, h⟩ => ⟨t, h⟩
+  | ⟨[a], b, h⟩ => ⟨FExpr.instAt a 0 b, h⟩
+  | ⟨rev, b, h⟩ => ⟨FExpr.instManyRev rev b, h⟩
+
 inductive InferEntry (G : FCtx) (fe : FExpr) where
-  | checked (r : {ft : FExpr // InferSpec F ℓ G fe ft})
+  | checked (r : Checked F ℓ G fe)
   | inferred (r : {ft : FExpr // InferOnlySpec F ℓ G fe ft})
 
 structure Caches where
@@ -437,11 +448,19 @@ theorem InferOnlySpec.app {G : FCtx} {f a tf t b : FExpr} :
     have ⟨_, ht'⟩ := hinv.2
     ⟨_, hb.inst had, .appDF ht ht' hfAB haA (ht'.inst_congr haA)⟩
 
+theorem InferSpec.appPending {G : FCtx} {f a t b : FExpr} {rev : List FExpr} :
+    InferSpec F ℓ G f (FExpr.instManyRev rev (.forallE t b)) →
+    CheckSpec F ℓ G a (FExpr.instManyRev rev t) →
+    InferSpec F ℓ G (.app f a) (FExpr.instManyRev (a :: rev) b) := by
+  have ⟨heq, hinst⟩ := FExpr.instManyRev_cons_forallE rev a t b
+  rw [heq, ← hinst]
+  exact fun hf => hf.app (ForallSpec.refl _ _)
+
 theorem InferOnlySpec.appPending {G : FCtx} {f a t b : FExpr} {rev : List FExpr} :
     InferOnlySpec F ℓ G f (FExpr.instManyRev rev (.forallE t b)) →
     InferOnlySpec F ℓ G (.app f a) (FExpr.instManyRev (a :: rev) b) := by
   intro hf
-  have ⟨t', heq, hinst⟩ := FExpr.instManyRev_cons_forallE rev a t b
+  have ⟨heq, hinst⟩ := FExpr.instManyRev_cons_forallE rev a t b
   rw [heq] at hf
   rw [← hinst]
   exact hf.app (ForallSpec.refl _ _)

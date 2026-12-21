@@ -5,6 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Lean.Data.PersistentHashMap
 public import Metalean.Checker.Export.Basic
 public import Metalean.Checker.Frontend.FieldOrder
 public import Metalean.Syntax.Structure
@@ -47,7 +48,7 @@ inductive Binding where
   | recr (blocks : Array Specialization) (index s : Nat)
   | quot (pos : Nat) (kind : Export.QuotKind)
 
-abbrev Table := Std.HashMap Lean.Name Binding
+abbrev Table := Lean.PHashMap Lean.Name Binding
 
 def quotKind : Lean.Name → Option Export.QuotKind
   | ``Quot => pure .type
@@ -57,12 +58,12 @@ def quotKind : Lean.Name → Option Export.QuotKind
   | _ => none
 
 def Table.const (t : Table) (name : Lean.Name) : Option Nat :=
-  match t.get? name with
+  match t.find? name with
   | some (.const pos) => some pos
   | _ => none
 
 def Table.ind (t : Table) (name : Lean.Name) : Option Nat :=
-  match t.get? name with
+  match t.find? name with
   | some (.ind pos 0 _) => some pos
   | _ => none
 

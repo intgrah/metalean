@@ -50,7 +50,7 @@ partial def specializations (table : Table) (defs : Export.Definitions)
         for (type, j) in (S.specialize ctor.fields).zipIdx do
           let (doms, cod) := peelFieldForalls defs type
           let (.const name ls, args) := spineOf cod | continue
-          let some (.ind p _ D) := table.get? name | continue
+          let some (.ind p _ D) := table.find? name | continue
           let ps := args.take D.params.length
           if !ps.any (mentionsSort fun nm => B.sorts.findFinIdx? (·.name == nm)) then continue
           let depth := j + doms.length

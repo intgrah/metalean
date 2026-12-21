@@ -22,8 +22,8 @@ structure State where
   {ζ : Sigs}
   env : Env ζ
   wf : EnvWF env
-  table : Table := ∅
-  definitions : Export.Definitions := ∅
+  table : Table := {}
+  definitions : Export.Definitions := {}
 
 def State.initial : State where
   env := .nil
@@ -64,7 +64,7 @@ def stepOpaque (st : State) (c : EConst) (value : EExpr)
 
 def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
   | .type => do
-    let some (.ind pos 0 _) := st.table.get? `Eq | none
+    let some (.ind pos 0 _) := st.table.find? `Eq | none
     let some ⟨.inductive ι, η⟩ := st.env.lookup pos | none
     if hsig : ι = Eq.sig then
       let eqHead : Head st.ζ (.inductive Eq.sig) := hsig ▸ η
@@ -73,7 +73,7 @@ def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
       pure (extend { st with table } (.quot eqHead) (.quot hblock))
     else none
   | kind => do
-    let some (.quot pos .type) := st.table.get? `Quot | none
+    let some (.quot pos .type) := st.table.find? `Quot | none
     let table ← bindName st.table name (.quot pos kind)
     pure { st with table }
 

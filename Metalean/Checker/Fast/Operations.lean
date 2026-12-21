@@ -88,25 +88,14 @@ mutual
   return r
 
 @[specialize] unsafe def replaceArray (pre : Nat → FExpr → Option FExpr) (off : Nat) (xs : @& Array FExpr) :
-    ReplaceM ω (Array FExpr) := do
-  let mut ys := Array.mkEmpty xs.size
-  let mut changed := false
-  for x in xs do
-    let y ← replaceCached pre off x
-    changed := changed || !_root_.ptrEq x y
-    ys := ys.push y
-  return if changed then ys else xs
+    ReplaceM ω (Array FExpr) :=
+  xs.mapMonoM (replaceCached pre off)
 
 @[specialize] unsafe def replaceScopes (pre : Nat → FExpr → Option FExpr) (off : Nat)
-    (xs : @& Array (Nat × FExpr)) : ReplaceM ω (Array (Nat × FExpr)) := do
-  if xs.isEmpty then return xs
-  let mut ys := Array.mkEmpty xs.size
-  let mut changed := false
-  for (k, x) in xs do
-    let y ← replaceCached pre (off + k) x
-    changed := changed || ptrAddrUnsafe x != ptrAddrUnsafe y
-    ys := ys.push (k, y)
-  return if changed then ys else xs
+    (xs : @& Array (Nat × FExpr)) : ReplaceM ω (Array (Nat × FExpr)) :=
+  xs.mapMonoM fun p => do
+    let y ← replaceCached pre (off + p.1) p.2
+    return if ptrAddrUnsafe p.2 == ptrAddrUnsafe y then p else (p.1, y)
 
 @[specialize] unsafe def replaceCoreShared (pre : Nat → FExpr → Option FExpr) (off : Nat) (fe : @& FExpr) :
     ReplaceM ω FExpr :=
@@ -156,6 +145,14 @@ def replace (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) : FExp
 
 def closeFVars (base k : Nat) (fe : FExpr) : FExpr :=
   if k = 0 then fe else replace (closeStep base k) 0 fe
+
+def wkN (k : Nat) (fe : FExpr) : FExpr :=
+  if k = 0 || fe.data.looseBVarRange == 0 then fe else
+  replace (fun off e =>
+    if e.data.looseBVarRange.toNat ≤ off ∧ e.data.looseBVarRange.toNat < Data.maxRange then some e
+    else match e with
+      | .bvar i => some (if i < off then e else .bvar (i + k))
+      | _ => none) 0 fe
 
 def instAtStep (fa : FExpr) (d : Nat) (fe : FExpr) : Option FExpr :=
   if fe.data.looseBVarRange.toNat ≤ d ∧ fe.data.looseBVarRange.toNat < Data.maxRange then some fe
@@ -358,9 +355,10 @@ def instManyRev (rev : List FExpr) (b : FExpr) : FExpr :=
   instMany rev.reverse b
 
 theorem instManyRev_cons_forallE (rev : List FExpr) (a t b : FExpr) :
-    ∃ t', instManyRev rev (.forallE t b) = .forallE t' (instManyAt 1 b rev.reverse) ∧
+    instManyRev rev (.forallE t b) =
+        .forallE (instManyRev rev t) (instManyAt 1 b rev.reverse) ∧
       instAt a 0 (instManyAt 1 b rev.reverse) = instManyRev (a :: rev) b := by
-  refine ⟨_, instManyAt_forallE 0 rev.reverse t b, ?_⟩
+  refine ⟨instManyAt_forallE 0 rev.reverse t b, ?_⟩
   rw [instManyRev, List.reverse_cons]
   exact instAt_instManyAt 0 rev.reverse a b
 
@@ -407,6 +405,13 @@ def instFVarsShared (args : Array FExpr) (fe : FExpr) : FExpr :=
 @[reducible, implemented_by instFVarsShared]
 def instFVars (args : Array FExpr) (fe : FExpr) : FExpr :=
   rewrite id (instFVarsStep args) id () fe
+
+def instFVarsOpen (args : Array FExpr) (fe : FExpr) : FExpr :=
+  replace (fun off e =>
+    if e.fvarRange = 0 then some e
+    else match e with
+      | .fvar i => some ((args[i]?.map (wkN off)).getD e)
+      | _ => none) 0 fe
 
 def apps (f : FExpr) (args : Array FExpr) : FExpr :=
   Fin.foldl args.size (fun e i => .app e args[i]) f

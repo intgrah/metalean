@@ -166,7 +166,7 @@ partial def translateWith {m n : Nat} (Γ : Ctx ζ lps.length 0 m)
     (args : List (Expr ζ lps.length n)) : EExpr → Option (Expr ζ lps.length n)
   | .bvar i => do pure ((Expr.var (← ρ i)).appList args)
   | .sort l => do pure ((Expr.sort (← translateLevel lps l)).appList args)
-  | .const name us => do translateBinding us args (← table.names.get? name)
+  | .const name us => do translateBinding us args (← table.names.find? name)
   | .app fn arg => do
     let arg ← translateWith Γ σ ρ [] arg
     translateWith Γ σ ρ (arg :: args) fn
@@ -254,7 +254,7 @@ def preCtorOf (D : Declaration nsorts) (params : Ctx ζ D.levelParams.length 0 D
   pure { ordinary, recursive, targetIndices }
 
 def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (I : EInductive)
-    (defs : Export.Definitions := ∅) :
+    (defs : Export.Definitions := {}) :
     Option (BlockResult (PreInductive ζ)) := do
   let D ← shapeBlock table.names I defs
   let ⟨hpos⟩ ← guardProof (0 < I.types.length)

@@ -60,7 +60,7 @@ def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Lean.Name) (
     (e : Expr ζ ℓ n) : Option Nat := do
   let t ← inferType headStep Γ e
   let some ⟨.ind (ι := ι) η s _ _ _ _, _⟩ := whnfCore headStep t | none
-  let some (.ind pos sort block) := table.get? name | none
+  let some (.ind pos sort block) := table.find? name | none
   unless η.position = pos ∧ s.val = sort do none
   let ⟨hc⟩ ← guardProof (0 < ι.nctors s)
   let c : Fin (ι.nctors s) := ⟨0, hc⟩

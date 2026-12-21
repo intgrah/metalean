@@ -27,10 +27,10 @@ structure State where
   env : Env ζ
   wf : EnvWF env
   numbers : Option (Numbers env) := none
-  table : Table := ∅
+  table : Table := {}
   literals : Std.HashMap Literal Nat := ∅
   payloads : Std.HashMap Nat (String ⊕ ByteArray) := ∅
-  definitions : Export.Definitions := ∅
+  definitions : Export.Definitions := {}
 
 def State.initial : State where
   env := .nil
@@ -55,7 +55,7 @@ def headAt (st : State) (sig : Sig) (p : Nat) : Option (Head st.ζ sig) := do
   pure (hs ▸ η)
 
 def State.resolve (st : State) (sig : Sig) (name : Lean.Name) : Option (Head st.ζ sig) := do
-  let pos ← match st.table.get? name with
+  let pos ← match st.table.find? name with
     | some (.ind p 0 _) | some (.const p) => some p
     | _ => none
   headAt st sig pos
@@ -157,13 +157,13 @@ def stepOpaque (method : Method) (st : State) (c : EConst) (value : EExpr)
 
 def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
   | .type => do
-    let some (.ind pos 0 _) := st.table.get? `Eq | none
+    let some (.ind pos 0 _) := st.table.find? `Eq | none
     let eqHead ← headAt st (.inductive Eq.sig) pos
     let ⟨hblock⟩ ← guardProof ((st.env.get eqHead).block = Eq.block)
     let table ← bindName st.table name (.quot st.env.size .type)
     pure (extend { st with table } (.quot eqHead) (.quot hblock))
   | kind => do
-    let some (.quot pos .type) := st.table.get? `Quot | none
+    let some (.quot pos .type) := st.table.find? `Quot | none
     let table ← bindName st.table name (.quot pos kind)
     pure { st with table }
 

@@ -19,7 +19,8 @@ def indArgs (ι : IndSig) (pos : Nat) (ls : Array FLevel)
     (a : Fin (ι.nparams + ι.nnestables) → FExpr) : FIndArgs :=
   let (ps, as) := (Fin.appendEquiv ι.nparams ι.nnestables).symm (a ∘ π.symm)
   let inputs := Array.ofFn fun i : Fin ι.nnestables =>
-    (ι.arity i, (as i).apps (Array.ofFn fun j : Fin (ι.arity i) => .bvar j.rev.val))
+    let k := ι.arity i
+    (k, ((as i).wkN k).apps (Array.ofFn fun j : Fin k => .bvar j.rev.val))
   ⟨pos, ls, Array.ofFn ps, inputs⟩
 
 def FIndArgs.eliminator {ι : IndSig} (a : FIndArgs) (I : FInductive ι) (n : Nat) (u : FLevel)

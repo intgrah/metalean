@@ -128,24 +128,24 @@ def IdxSpec (G : FCtx) (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts)
   I.IdxWF E Γ s (⟦ls' ·⟧) σ is₀
 
 def prefixInfer (G : FCtx) (fe : FExpr) :
-    CheckM F ℓ (Option ((G₀ : FCtx) × (ft : FExpr) ×'
+    CheckM F ℓ (Option {G₀ : FCtx //
       FCtx.Extends G₀ G ∧ fe.fvarRange ≤ G₀.size ∧ fe.data.looseBVarRange.toNat = 0 ∧
-        InferSpec F ℓ G₀ fe ft)) := do
+        ∃ ft, InferSpec F ℓ G₀ fe ft}) := do
   if hc : fe.data.looseBVarRange.toNat = 0 then
     unless fe.fvarRange < G.size do return none
     let some a := (← get).ancestors.get? G | return none
     if hi : fe.fvarRange < a.arr.size then
       let G₀ := a.arr[fe.fvarRange]
       unless G₀.size < G.size do return none
-      if let some (.checked ⟨ft, h⟩) := (← get).infer.get? (G₀, fe) then
-        return some ⟨G₀, ft, (a.spec _ hi).2, (a.spec _ hi).1, hc, h⟩
+      if let some (.checked r) := (← get).infer.get? (G₀, fe) then
+        return some ⟨G₀, (a.spec _ hi).2, (a.spec _ hi).1, hc, _, r.spec⟩
   return none
 
 def prefixDefEq (G : FCtx) (fe₁ fe₂ : FExpr) :
-    CheckM F ℓ (Option ((G₀ : FCtx) × (ft₁ : FExpr) × (ft₂ : FExpr) ×'
+    CheckM F ℓ (Option {G₀ : FCtx //
       FCtx.Extends G₀ G ∧ fe₁.fvarRange ≤ G₀.size ∧ fe₂.fvarRange ≤ G₀.size ∧
         fe₁.data.looseBVarRange.toNat = 0 ∧ fe₂.data.looseBVarRange.toNat = 0 ∧
-        InferSpec F ℓ G₀ fe₁ ft₁ ∧ InferSpec F ℓ G₀ fe₂ ft₂)) := do
+        (∃ ft₁, InferSpec F ℓ G₀ fe₁ ft₁) ∧ (∃ ft₂, InferSpec F ℓ G₀ fe₂ ft₂)}) := do
   let k := max fe₁.fvarRange fe₂.fvarRange
   if hc₁ : fe₁.data.looseBVarRange.toNat = 0 then
     if hc₂ : fe₂.data.looseBVarRange.toNat = 0 then
@@ -154,11 +154,11 @@ def prefixDefEq (G : FCtx) (fe₁ fe₂ : FExpr) :
       if hi : k < a.arr.size then
         let G₀ := a.arr[k]
         unless G₀.size < G.size do return none
-        let some (.checked ⟨ft₁, h₁⟩) := (← get).infer.get? (G₀, fe₁) | return none
-        let some (.checked ⟨ft₂, h₂⟩) := (← get).infer.get? (G₀, fe₂) | return none
+        let some (.checked r₁) := (← get).infer.get? (G₀, fe₁) | return none
+        let some (.checked r₂) := (← get).infer.get? (G₀, fe₂) | return none
         have hk := (a.spec k hi).1
-        return some ⟨G₀, ft₁, ft₂, (a.spec k hi).2,
-          le_trans (le_max_left _ _) hk, le_trans (le_max_right _ _) hk, hc₁, hc₂, h₁, h₂⟩
+        return some ⟨G₀, (a.spec k hi).2, le_trans (le_max_left _ _) hk,
+          le_trans (le_max_right _ _) hk, hc₁, hc₂, ⟨_, r₁.spec⟩, ⟨_, r₂.spec⟩⟩
   return none
 
 set_option linter.longDeclaration.maxLines 1600 in
@@ -170,9 +170,9 @@ partial def whnf (G : FCtx) (fe₁ : FExpr) :
     return ⟨fe₁, RedSpec.refl fe₁⟩
   if let .ctor _ _ _ _ _ _ _ recFds := fe₁ then
     if recFds.isEmpty then return ⟨fe₁, RedSpec.refl fe₁⟩
-  if let some ⟨G₀, _, hx, hr, hc, hinf⟩ ← prefixInfer F ℓ G fe₁ then
+  if let some ⟨G₀, hx, hr, hc, hinf⟩ ← prefixInfer F ℓ G fe₁ then
     let ⟨fe₂, h⟩ ← whnf G₀ fe₁
-    return ⟨fe₂, h.extend hr hc hinf hx⟩
+    return ⟨fe₂, h.extend hr hc hinf.choose_spec hx⟩
   match (← get).whnf.get? (G, fe₁) with
   | some r => return r
   | none => pure ()
@@ -198,9 +198,9 @@ partial def whnfCore (G : FCtx) (cheapProj : Bool) (fe₁ : FExpr) :
     if fe₁.appHead matches .const .. | .fvar _ | .bvar _ then
       return ⟨fe₁, RedSpec.refl fe₁⟩
     if !cheapProj then
-      if let some ⟨G₀, _, hx, hr, hc, hinf⟩ ← prefixInfer F ℓ G fe₁ then
+      if let some ⟨G₀, hx, hr, hc, hinf⟩ ← prefixInfer F ℓ G fe₁ then
         let ⟨fe₂, h⟩ ← whnfCore G₀ cheapProj fe₁
-        return ⟨fe₂, h.extend hr hc hinf hx⟩
+        return ⟨fe₂, h.extend hr hc hinf.choose_spec hx⟩
     match (← get).whnfCore.get? (G, fe₁) with
     | some r => return r
     | none => pure ()
@@ -294,19 +294,41 @@ partial def unfoldDefinition (G : FCtx) (fe₁ : FExpr) :
 
 partial def infer (G : FCtx) (fe : FExpr) :
     CheckM F ℓ {ft : FExpr // InferSpec F ℓ G fe ft} := do
-  if fe matches .fvar _ then return ← inferCore G fe
+  return (← inferPending G fe false).result
+
+partial def inferPending (G : FCtx) (fe : FExpr) (asFn : Bool) :
+    CheckM F ℓ (Checked F ℓ G fe) := do
+  if fe matches .fvar _ then return ← inferPendingCore G asFn fe
   if hc : fe.data.looseBVarRange.toNat = 0 then
     if fe.fvarRange < G.size then
       if let some a := (← get).ancestors.get? G then
         if hi : fe.fvarRange < a.arr.size then
           if (a.arr[fe.fvarRange]'hi).size < G.size then
-            let ⟨ft, h⟩ ← infer (a.arr[fe.fvarRange]'hi) fe
-            return ⟨ft, h.extend (a.spec _ hi).1 hc (a.spec _ hi).2⟩
+            let ⟨rev, ft, h⟩ ← inferPending (a.arr[fe.fvarRange]'hi) fe asFn
+            return ⟨rev, ft, h.extend (a.spec _ hi).1 hc (a.spec _ hi).2⟩
   if let some (.checked r) := (← get).infer.get? (G, fe) then return r
-  let r ← inferCore G fe
+  let r ← inferPendingCore G asFn fe
   modify fun c =>
     { c with infer := c.infer.insert (G, fe) (.checked r) }
   pure r
+
+partial def inferPendingCore (G : FCtx) :
+    Bool → (fe : FExpr) → CheckM F ℓ (Checked F ℓ G fe)
+  | true, .app f a => inferApp G f a
+  | _, fe => do
+    let ⟨ft, h⟩ ← inferCore G fe
+    pure ⟨[], ft, h⟩
+
+partial def inferApp (G : FCtx) (f a : FExpr) :
+    CheckM F ℓ (Checked F ℓ G (.app f a)) := do
+  match ← inferPending G f true with
+  | ⟨rev, .forallE t b, hf⟩ =>
+    let ⟨ha⟩ ← checkAgainst G a (FExpr.instManyRev rev t)
+    pure ⟨a :: rev, b, hf.appPending ha⟩
+  | ⟨rev, tf, hf⟩ =>
+    let ⟨t, b, hpi⟩ ← ensureForall G (FExpr.instManyRev rev tf)
+    let ⟨ha⟩ ← checkAgainst G a t
+    pure ⟨[a], b, hf.app hpi ha⟩
 
 partial def inferProj (G : FCtx) (pos s idx : Nat) (e te : FExpr) :
     CheckM F ℓ {ft : FExpr // ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄
@@ -356,11 +378,7 @@ partial def inferCore (G : FCtx) :
       have .proj hed := hden
       have ⟨_, hted, hety⟩ := hte hS hed
       exact hp hS hed hted hety⟩
-  | .app f a => do
-    let ⟨tf, hf⟩ ← infer G f
-    let ⟨ft₁, b, hpi⟩ ← ensureForall G tf
-    let ⟨ha⟩ ← checkAgainst G a ft₁
-    pure ⟨FExpr.instAt a 0 b, hf.app hpi ha⟩
+  | .app f a => do return (← inferApp G f a).result
   | .lam t b => do
     let ⟨(ds, ty), h⟩ ← inferLamTele false G 0 (Nat.zero_le _) (.lam t b)
     pure ⟨FExpr.mkPi G.size ty ds, h⟩
@@ -548,7 +566,7 @@ partial def inferOnly (G : FCtx) (fe : FExpr) :
     CheckM F ℓ {ft : FExpr // InferOnlySpec F ℓ G fe ft} := do
   if fe matches .fvar _ then return ← inferOnlyCore G fe
   match (← get).infer.get? (G, fe) with
-  | some (.checked ⟨ft, h⟩) => return ⟨ft, h.toOnly⟩
+  | some (.checked r) => return ⟨r.result.val, r.result.property.toOnly⟩
   | some (.inferred r) => return r
   | none => pure ()
   let r ← inferOnlyCore G fe
@@ -956,9 +974,9 @@ partial def quickDefEqKind (G : FCtx) :
 partial def isDefEqMain (G : FCtx) (fe₁ fe₂ : FExpr) :
     CheckM F ℓ (PLift (DefEqSpec F ℓ G fe₁ fe₂)) := do
   if let some h ← quickDefEqKind G fe₁ fe₂ then return h
-  if let some ⟨G₀, _, _, hx, hr₁, hr₂, hc₁, hc₂, hi₁, hi₂⟩ ← prefixDefEq F ℓ G fe₁ fe₂ then
+  if let some ⟨G₀, hx, hr₁, hr₂, hc₁, hc₂, hi₁, hi₂⟩ ← prefixDefEq F ℓ G fe₁ fe₂ then
     let ⟨h⟩ ← isDefEq G₀ fe₁ fe₂
-    return ⟨h.extend hr₁ hr₂ hc₁ hc₂ hi₁ hi₂ hx⟩
+    return ⟨h.extend hr₁ hr₂ hc₁ hc₂ hi₁.choose_spec hi₂.choose_spec hx⟩
   if let some h ← tryProofIrrel G fe₁ fe₂ then return h
   if let some h ← isDefEqTrue F ℓ G (whnf G) fe₁ fe₂ then return h
   let ⟨fe₃, hr₁⟩ ← whnfCore G true fe₁

@@ -9,11 +9,6 @@ module
 
 universe u v
 
-structure HalfDecidable (p : Prop) where
-  intro ::
-  decide : Bool
-  sound : decide = true → p
-
 def decideAnd {p q : Prop} (d : Decidable p) (f : p → Decidable q) : Decidable (p ∧ q) :=
   if hp : p then
     letI := f hp

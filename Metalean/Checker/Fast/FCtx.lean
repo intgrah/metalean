@@ -21,6 +21,8 @@ def FCtx.instTele (ts : FCtx) (us : Array FLevel) (args : FCtx) (n : Nat) : FCtx
 instance (priority := high) : DecidableEq FCtx :=
   fun G₁ G₂ => withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) G₁ G₂ fun _ => inferInstance
 
+instance (priority := high) : BEq FCtx := instBEqOfDecidableEq
+
 unsafe def FCtx.addrImpl (G : FCtx) : USize :=
   ptrAddrUnsafe G
 

@@ -92,7 +92,7 @@ partial def positive (defs : Export.Definitions) (table : Table)
     return (i != j || args.length == arity) && !args.any (occurs i)
   if let .const name _ := head then
     if (sortIdx? name).isSome then return !(args.drop np).any (occurs i)
-    if let some (.ind _ _ B) := table.get? name then
+    if let some (.ind _ _ B) := table.find? name then
       return args.zipIdx.all fun (arg, p) =>
         match B.inputArity? p with
         | none => !occurs i arg
@@ -250,7 +250,7 @@ partial def describe (defs : Export.Definitions) (table : Table) (B : BlockShape
       let is := args.drop B.params.length
       if is.any affected then none
       return .leaf s is
-    if let some (.ind pos s D) := table.get? name then
+    if let some (.ind pos s D) := table.find? name then
       let κ := D.sig
       let ⟨hs⟩ ← guardProof (s < κ.nsorts)
       unless args.length == D.params.length + κ.nindices ⟨s, hs⟩ do none
@@ -289,7 +289,7 @@ structure BlockResult (P : IndSig → Type) where
   pre : P ι
   bindings : List (Lean.Name × Binding)
 
-def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := ∅) :
+def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := {}) :
     Option (Declaration I.types.length) := do
   let types := I.types
   let ctors := I.ctors

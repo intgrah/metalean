@@ -16,7 +16,7 @@ namespace Metalean.Checker.Fast
 open Frontend (Table Binding)
 open Driver (Declaration Declarations DriverM)
 
-abbrev Outcome (P : Prop) := Option (Except IO.Error (HalfDecidable P))
+abbrev Outcome (P : Prop) := Option (Except IO.Error (Except Driver.Diagnostic (PLift P)))
 
 structure Pending where
   line : Nat
@@ -71,8 +71,8 @@ def FState.initial : FState where
   F := ∅
   hints := ∅
   accel := {}
-  table := ∅
-  definitions := ∅
+  table := {}
+  definitions := {}
   pending := ∅
   denotes _ := ⟨.nil, .nil, .nil, .nil⟩
 
@@ -102,17 +102,19 @@ def FState.apply : (st : FState) → Change st.F → FState
         have ⟨hs, hwf⟩ := wf.split h
         FEnv.denotes_push hex hwf (denotes hs) }
 
+def checked {F : FEnv} {ℓ : Nat} {P : Prop} (d : Declaration) (check : CheckM F ℓ (PLift P)) :
+    DriverM (PLift P) := do
+  let some h ← check.eval.run | Driver.reject d.line
+  pure h
+
 def later {F : FEnv} {fe : FEntry} (ds : Declarations) (d : Declaration)
-    (check : OptionT BaseIO (PLift (EntryWFSpec F fe))) : BaseIO (Justification F fe) := do
+    (check : DriverM (PLift (EntryWFSpec F fe))) : BaseIO (Justification F fe) := do
   let task ← ds.pool.submit do
     let start ← IO.monoNanosNow
-    let r ← check.run
-    match ← (ds.log d start).toBaseIO with
-    | .error e => pure (.error e)
-    | .ok () =>
-      match r with
-      | some ⟨h⟩ => pure (.ok ⟨true, fun _ => h⟩)
-      | none => pure (.ok ⟨false, nofun⟩)
+    (do
+      let r ← check.run
+      ds.log d start
+      pure r : IO _).toBaseIO
   pure (.later d.line task)
 
 def checkLevelParams (lps : List Lean.Name) : Option Unit := do
@@ -128,37 +130,45 @@ def stepAxiom (st : FState) (ds : Declarations) (d : Declaration) (c : EConst) :
   checkLevelParams c.levelParams
   let ⟨ft, ht⟩ ← translateClosed st.F st.table st.definitions c.levelParams c.type
   st.checkFresh [c.name]
-  let wf ← later ds d (checkAxiom st.F st.hints st.accel c.levelParams.length ft).eval
+  let wf ← later ds d (checked d (checkAxiom st.F st.hints st.accel c.levelParams.length ft))
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.axiom ht, wf⟩)
 
 def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : EConst)
     (value : EExpr) (hints : Export.Hints) : OptionT BaseIO (Change st.F) := do
   checkLevelParams c.levelParams
-  let (⟨ft, ht⟩, ⟨v, hv⟩) ←
+  let (⟨ft, ht⟩, translateValue) ←
     translateClosedPair st.F st.table st.definitions c.levelParams c.type value
+  let ⟨v, hv⟩ ← translateValue
   st.checkFresh [c.name]
-  let wf ← later ds d (checkDef st.F st.hints st.accel c.levelParams.length ft v).eval
+  let wf ← later ds d (checked d (checkDef st.F st.hints st.accel c.levelParams.length ft v))
   pure (.add ⟨[(c.name, .const st.F.size)], some (c.name, c.levelParams, value), _, hints,
     EntryWF.def ht hv, wf⟩)
+
+def translationFailed {α : Type} (table : Table) (d : Declaration) : DriverM α :=
+  d.failed (table.ind ``Nat).isSome (strPos table).isSome (byteArrayPos table).isSome
 
 def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : EConst)
     (value : EExpr) (requireProp : Bool) : OptionT BaseIO (Change st.F) := do
   checkLevelParams c.levelParams
-  let (⟨ft, ht⟩, v) ←
+  let (⟨ft, ht⟩, translateValue) ←
     translateClosedPair st.F st.table st.definitions c.levelParams c.type value
   st.checkFresh [c.name]
-  let wf ← later ds d (checkOpaque st.F st.hints st.accel c.levelParams.length ft v requireProp).eval
+  let table := st.table
+  let check := checkOpaque st.F st.hints st.accel c.levelParams.length ft
+  let wf ← later ds d do
+    let some v ← translateValue.run | translationFailed table d
+    checked d (check v requireProp)
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.opaque ht, wf⟩)
 
 def stepQuot (st : FState) (name : Lean.Name) :
     Export.QuotKind → OptionT BaseIO (Change st.F)
   | .type => do
-    let some (.ind eqPos 0 _) := st.table.get? `Eq | failure
+    let some (.ind eqPos 0 _) := st.table.find? `Eq | failure
     st.checkFresh [name]
     let ⟨⟨hex⟩, ⟨hwf⟩⟩ ← checkQuot st.F eqPos
     pure (.add ⟨[(name, .quot st.F.size .type)], none, _, .opaque, hex, .now hwf⟩)
   | kind => do
-    let some (.quot pos .type) := st.table.get? `Quot | failure
+    let some (.quot pos .type) := st.table.find? `Quot | failure
     st.checkFresh [name]
     pure (.bind name (.quot pos kind))
 
@@ -168,7 +178,7 @@ def stepInductive (st : FState) (ds : Declarations) (d : Declaration) (eI : EInd
   let bindings := result.bindings
   st.checkFresh (bindings.map (·.1))
   let ⟨I, hI⟩ ← result.pre.eval
-  let wf ← later ds d (checkInductiveEntry st.F st.hints st.accel result.ι I).eval
+  let wf ← later ds d (checked d (checkInductiveEntry st.F st.hints st.accel result.ι I))
   pure (.add ⟨bindings, none, _, .opaque, EntryWF.inductive (fI := I) hI, wf⟩)
 
 def change (st : FState) (ds : Declarations) (d : Declaration) : OptionT BaseIO (Change st.F) :=
@@ -185,8 +195,7 @@ def Pending.result (p : Pending) : DriverM (PLift p.P) := do
   match ← IO.wait p.task with
   | none => throwThe IO.Error (.userError s!"line {p.line}: check abandoned")
   | some (.error e) => throwThe IO.Error e
-  | some (.ok r) =>
-    if h : r.decide then pure ⟨r.sound h⟩ else Driver.reject p.line
+  | some (.ok r) => liftExcept r
 
 def settle (pending : Std.Queue Pending) (wait : Bool) :
     DriverM {q : Std.Queue Pending //
@@ -214,7 +223,7 @@ def check (ds : Declarations) :
   for d in ds do
     let some c ← (change st ds d).run | do
       discard (settle st.pending true)
-      d.failed (st.table.ind ``Nat).isSome (strPos st.table).isSome (byteArrayPos st.table).isSome
+      translationFailed st.table d
     let start ← IO.monoNanosNow
     let logNow := c matches .bind ..
     st := st.apply c
