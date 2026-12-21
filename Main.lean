@@ -7,7 +7,6 @@ module
 
 import Cli
 import Metalean.Checker.Fast.Loader
-import Metalean.Checker.Frontend.NbE.Loader
 import Metalean.Checker.Frontend.Safe.Loader
 import Metalean.Checker.Frontend.SafeFast.Loader
 import Metalean.Checker.Frontend.Slow.Loader
@@ -44,8 +43,6 @@ def runVerified {σ : Type} (initial : σ) (step : σ → Checker.EEntry → Opt
 open Checker.Frontend
 
 def runSafe := runVerified Intrinsic.State.initial Safe.step true true true
-
-def runNbE := runVerified Intrinsic.State.initial NbE.step true true true
 
 def runSlow := runVerified Slow.State.initial Slow.step false false false
 
@@ -86,18 +83,6 @@ def safeFastCmd : Cmd := `[Cli|
     input : String; "The NDJSON export to check."
 ]
 
-def nbeCmd : Cmd := `[Cli|
-  nbe VIA runNbE;
-  "Check a lean4export NDJSON file using normalisation by evaluation."
-
-  FLAGS:
-    v, verbose; "Print scanning progress, then each declaration's number out of total, name and time
-      taken to check it."
-
-  ARGS:
-    input : String; "The NDJSON export to check."
-]
-
 def slowCmd : Cmd := `[Cli|
   slow VIA runSlow;
   "Check a lean4export NDJSON file with the slow checker."
@@ -116,7 +101,6 @@ def mainCmd : Cmd := `[Cli|
 
   SUBCOMMANDS:
     fastCmd;
-    nbeCmd;
     safeCmd;
     safeFastCmd;
     slowCmd
