@@ -30,7 +30,8 @@ def translateLevel (lps : List Lean.Name) : ELevel → Option (Level lps.length)
   | .param name => .param <$> lps.finIdxOf? name
 
 def tupleOf {α : Type*} (k : Nat) (xs : List α) : Option (Fin k → α) :=
-  if h : xs.length = k then pure fun i => xs[i.val]'(by omega) else none
+  let a := xs.toArray
+  if h : a.size = k then pure fun i => a[i.val]'(by omega) else none
 
 def translateLevels (lps : List Lean.Name) (k : Nat) (us : List ELevel) :
     Option (Fin k → Level lps.length) := do
@@ -44,7 +45,7 @@ def saturate (arity : Nat) (args : List (Expr ζ ℓ n))
     (tele : Unit → Option (Ctx ζ ℓ 0 arity)) : Option (Expr ζ ℓ n) :=
   applySaturated (fun e xs => e.appList xs) arity args node fun _ => do
     let Γ ← tele ()
-    pure (Γ.lam (← node Expr.var)).wkClosed
+    pure ((Γ.lam (← node Expr.var)).subst Fin.elim0)
 
 def translateQuot (η : Head ζ .init_quot) (eqHead : Head ζ (.inductive Eq.sig))
     (args : List (Expr ζ ℓ n)) (us : List (Level ℓ)) :
@@ -83,6 +84,21 @@ deriving BEq, Hashable
 structure Bindings where
   names : Table
   literals : Std.HashMap Literal Nat
+
+structure Translation (ζ : Sigs) (ℓ : Nat) where
+  terms : Std.DHashMap (Nat × EExpr) (fun k => Option Nat × Expr ζ ℓ k.1) := ∅
+  scope : Nat := 0
+  next : Nat := 1
+  projections : Nat := 0
+
+abbrev TranslateM (ζ : Sigs) (ℓ : Nat) := StateT (Translation ζ ℓ) Option
+
+def underBinder {α : Type} (f : TranslateM ζ ℓ α) : TranslateM ζ ℓ α := do
+  let scope := (← get).scope
+  modify fun s => { s with scope := s.next, next := s.next + 1 }
+  let b ← f
+  modify fun s => { s with scope }
+  return b
 
 variable (E : Env ζ) (table : Bindings) (defs : Export.Definitions)
   (lps : List Lean.Name) (project : Projector ζ)
@@ -135,10 +151,10 @@ partial def translateBinding {n : Nat}
     let ls ← translateLevels lps ι.nlevels rest
     let r ← elimination defs blocks index s u rest
     let Γ ← buildClosed r.binders.reverse
-    let mins ← r.mapAdaptersM (translateWith Γ Subst.id (Scope.id _) [])
+    let mins ← r.mapAdaptersM (translateWith (Thunk.pure Γ) (Thunk.pure Subst.id) (Scope.id _))
     let body ← eliminate E r blocks index s η ls (← translateLevel lps u) mins
     applySaturated (fun e xs => e.appList xs) r.binders.reverse.length args
-      (fun σ => pure (body.subst σ)) fun _ => pure (Γ.lam body).wkClosed
+      (fun σ => pure (body.subst σ)) fun _ => pure ((Γ.lam body).subst Fin.elim0)
 
 partial def bindingTele (B : Block) (us : List ELevel) (ts : List EExpr) (k : Nat) :
     Option (Ctx ζ lps.length 0 k) := do
@@ -151,43 +167,67 @@ partial def buildClosed : (rev : List EExpr) → Option (Ctx ζ lps.length 0 rev
   | [] => pure #t[]
   | t :: rest => do
     let Γ ← buildClosed rest
-    let t' ← translateWith Γ Subst.id (Scope.id rest.length) [] t
+    let t' ← translateWith (Thunk.pure Γ) (Thunk.pure Subst.id) (Scope.id rest.length) t
     pure (Γ.snoc t')
 
-partial def translateWith {m n : Nat} (Γ : Ctx ζ lps.length 0 m)
-    (σ : Subst ζ lps.length n m) (ρ : Scope n)
-    (args : List (Expr ζ lps.length n)) : EExpr → Option (Expr ζ lps.length n)
+partial def translateWith {m n : Nat} (Γ : Thunk (Ctx ζ lps.length 0 m))
+    (σ : Thunk (Subst ζ lps.length n m)) (ρ : Scope n) (e : EExpr) : Option (Expr ζ lps.length n) :=
+  (translateSpine Γ σ ρ [] e).run' {}
+
+partial def translateArg {m n : Nat} (Γ : Thunk (Ctx ζ lps.length 0 m))
+    (σ : Thunk (Subst ζ lps.length n m)) (ρ : Scope n) (e : EExpr) :
+    TranslateM ζ lps.length (Expr ζ lps.length n) := do
+  if let some (scope, t) := (← get).terms.get? (n, e) then
+    if scope.isNone then return t
+    if scope == some (← get).scope then
+      modify fun s => { s with projections := s.projections + 1 }
+      return t
+  let before := (← get).projections
+  let t ← translateSpine Γ σ ρ [] e
+  modify fun s =>
+    let scope := if s.projections == before then none else some s.scope
+    { s with terms := s.terms.insert (n, e) (scope, t) }
+  return t
+
+partial def translateSpine {m n : Nat} (Γ : Thunk (Ctx ζ lps.length 0 m))
+    (σ : Thunk (Subst ζ lps.length n m)) (ρ : Scope n)
+    (args : List (Expr ζ lps.length n)) :
+    EExpr → TranslateM ζ lps.length (Expr ζ lps.length n)
   | .bvar i => do pure ((Expr.var (← ρ i)).appList args)
   | .sort l => do pure ((Expr.sort (← translateLevel lps l)).appList args)
-  | .const name us => do translateBinding us args (← table.names.find? name)
+  | .const name us => do liftM (translateBinding us args (← table.names.find? name))
   | .app fn arg => do
-    let arg ← translateWith Γ σ ρ [] arg
-    translateWith Γ σ ρ (arg :: args) fn
+    let arg ← translateArg Γ σ ρ arg
+    translateSpine Γ σ ρ (arg :: args) fn
   | .lam type body => do
-    let A ← translateWith Γ σ ρ [] type
-    let b ← translateWith (Γ.snoc (A.subst σ)) σ.lift ρ.push [] body
+    let A ← translateArg Γ σ ρ type
+    let b ← underBinder <| translateArg ⟨fun _ => Γ.get.snoc (A.subst σ.get)⟩
+      (σ.map Subst.lift) ρ.push body
     pure ((Expr.lam A b).appList args)
   | .forallE type body => do
-    let A ← translateWith Γ σ ρ [] type
-    let b ← translateWith (Γ.snoc (A.subst σ)) σ.lift ρ.push [] body
+    let A ← translateArg Γ σ ρ type
+    let b ← underBinder <| translateArg ⟨fun _ => Γ.get.snoc (A.subst σ.get)⟩
+      (σ.map Subst.lift) ρ.push body
     pure ((Expr.forallE A b).appList args)
   | .letE type value body => do
-    let A ← translateWith Γ σ ρ [] type
-    let v ← translateWith Γ σ ρ [] value
-    let b ← translateWith Γ (σ.extend (v.subst σ)) ρ.push [] body
+    let A ← translateArg Γ σ ρ type
+    let v ← translateArg Γ σ ρ value
+    let value := σ.map fun τ => v.subst τ
+    let b ← underBinder <| translateArg Γ (σ.map fun τ => τ.extend value.get) ρ.push body
     pure ((Expr.letE A v b).appList args)
   | .proj name idx e => do
-    let x ← translateWith Γ σ ρ [] e
-    pure ((Expr.proj (← project Γ name idx (x.subst σ)) x).appList args)
-  | .natLit k => do translateBinding [] args (.const (← table.literals.get? (.nat k)))
-  | .stringLit s => do translateBinding [] args (.const (← table.literals.get? (.str s)))
-  | .byteArrayLit bs => do translateBinding [] args (.const (← table.literals.get? (.bytes bs)))
+    modify fun s => { s with projections := s.projections + 1 }
+    let x ← translateArg Γ σ ρ e
+    pure ((Expr.proj (← project Γ.get name idx (x.subst σ.get)) x).appList args)
+  | .natLit k => do liftM (translateBinding [] args (.const (← table.literals.get? (.nat k))))
+  | .stringLit s => do liftM (translateBinding [] args (.const (← table.literals.get? (.str s))))
+  | .byteArrayLit bs => do liftM (translateBinding [] args (.const (← table.literals.get? (.bytes bs))))
 
 end
 
 def translate {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n) (e : EExpr) :
     Option (Expr ζ lps.length n) :=
-  translateWith E table defs lps project Γ Subst.id ρ [] e
+  translateWith E table defs lps project (Thunk.pure Γ) (Thunk.pure Subst.id) ρ e
 
 def buildFrom {m : Nat} (base : Ctx ζ lps.length 0 m) (ρ : Scope m) :
     (rev : List EExpr) → Option (Ctx ζ lps.length m (m + rev.length))

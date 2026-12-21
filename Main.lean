@@ -7,10 +7,10 @@ module
 
 import Cli
 import Metalean.Checker.Fast.Loader
+import Metalean.Checker.Frontend.NbE.Loader
 import Metalean.Checker.Frontend.Safe.Loader
+import Metalean.Checker.Frontend.SafeFast.Loader
 import Metalean.Checker.Frontend.Slow.Loader
-import Metalean.Checker.NbE.Conversion
-import Metalean.Checker.Safe.Infer
 
 /-!
 # Main
@@ -28,6 +28,9 @@ def options (p : Parsed) : Checker.Driver.Options where
 def runFast (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) (discard ∘ Checker.Fast.check)
 
+def runSafeFast (p : Parsed) : IO UInt32 :=
+  Checker.Driver.run (options p) (discard ∘ Checker.Frontend.SafeFast.check)
+
 def runVerified {σ : Type} (initial : σ) (step : σ → Checker.EEntry → Option σ)
     (nat str bytes : Bool) (p : Parsed) : IO UInt32 :=
   Checker.Driver.run (options p) fun ds => do
@@ -40,9 +43,9 @@ def runVerified {σ : Type} (initial : σ) (step : σ → Checker.EEntry → Opt
 
 open Checker.Frontend
 
-def runSafe := runVerified Safe.State.initial (Safe.step @Checker.Safe.syntaxEngine) true true true
+def runSafe := runVerified Intrinsic.State.initial Safe.step true true true
 
-def runNbE := runVerified Safe.State.initial (Safe.step @Checker.NbE.engine) true true true
+def runNbE := runVerified Intrinsic.State.initial NbE.step true true true
 
 def runSlow := runVerified Slow.State.initial Slow.step false false false
 
@@ -66,6 +69,18 @@ def safeCmd : Cmd := `[Cli|
   FLAGS:
     v, verbose; "Print scanning progress, then each declaration's number out of total, name and time
       taken to check it."
+
+  ARGS:
+    input : String; "The NDJSON export to check."
+]
+
+def safeFastCmd : Cmd := `[Cli|
+  safefast VIA runSafeFast;
+  "Check a lean4export NDJSON file with the parallel verified checker."
+
+  FLAGS:
+    v, verbose; "Print scanning progress and per-declaration timings."
+    j, jobs : Nat; "The number of worker threads checking declarations (default 8)."
 
   ARGS:
     input : String; "The NDJSON export to check."
@@ -103,6 +118,7 @@ def mainCmd : Cmd := `[Cli|
     fastCmd;
     nbeCmd;
     safeCmd;
+    safeFastCmd;
     slowCmd
 ]
 

@@ -19,7 +19,7 @@ def indArgs (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ)
     (π : Equiv.Perm (Fin (ι.nparams + ι.nnestables)))
     (a : Subst ζ ℓ (ι.nparams + ι.nnestables) n) : IndArgs ζ ℓ n ι :=
   let (ps, as) := splitPermuted π a
-  ⟨η, ls, ps, fun i => (as i).applyBound (ι.arity i)⟩
+  ⟨η, ls, (Vector.ofFn ps).get, (Fin.tabulate fun i => (as i).applyBound (ι.arity i)).val⟩
 
 def getVar (i : Nat) : Option (Expr ζ ℓ n) :=
   if h : i < n then pure (.var ⟨i, h⟩) else none

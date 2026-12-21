@@ -146,10 +146,11 @@ theorem LiftingEq.ofEliminator (F₁ F₂ : Eliminator ζ ℓ n ι)
   exact ⟨h, fun hh hr hm hc hq => ⟨h, by
     have hP := PredicateEq.inputs_wkN (Θ := Θ) fun i => (hh i).toPredicateEq
     simpa [Lifting.ofEliminator, ← Expr.subst_wk] using!
-      Defeq.recr (F₂ := F₂.subst Subst.wk) (hargs.wkN Θ)
+      Defeq.recr (F₁ := F₁.subst Subst.wk) (F₂ := F₂.subst Subst.wk) (hargs.wkN Θ)
         (funext fun i => (hP i).level) (fun i => (hP i).predicate)
-        (Defeq.sections_wkN fun i => (hh i).value) hu hr
-        (Defeq.motives_wkN hm) (Defeq.minors_wkN hc) (ChoiceEq.choices_wkN (Θ := Θ) hq) hi' hx'⟩⟩
+        (Defeq.sections_wkN (Θ := Θ) fun i => (hh i).value) hu hr
+        (Defeq.motives_wkN (Θ := Θ) hm) (Defeq.minors_wkN (Θ := Θ) hc)
+        (ChoiceEq.choices_wkN (Θ := Θ) hq) hi' hx'⟩⟩
 
 theorem LiftingEq.input (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {i : Fin ι.nnestables}
     {xs₁ xs₂ : Subst ζ ℓ (ι.arity i) n} :

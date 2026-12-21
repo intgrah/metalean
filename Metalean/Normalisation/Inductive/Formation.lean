@@ -195,7 +195,7 @@ theorem Valid.ind (hE : EnvWF E) (hb : ValidBlock E ℓ (E.get a.head).block)
   constructor
   intro m Δ σ w
   rw [IndArgs.ind_subst]
-  exact .ind hE w.target hb (.of_valid w hp ha) (fun i => by
+  exact .ind (a := a.subst σ) hE w.target hb (.of_valid (a := a) w hp ha) (fun i => by
     have h := (hi i).subst w
     rw [Inductive.indexType_subst] at h
     exact h)

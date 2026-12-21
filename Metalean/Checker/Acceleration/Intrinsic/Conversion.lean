@@ -13,6 +13,7 @@ public import Metalean.Injectivity.Inversion
 
 import Metalean.Meta.IfRfl
 import Metalean.Typing.Structure
+import Metalean.Typing.Telescope
 
 @[expose] public section
 
@@ -65,9 +66,25 @@ def knownType (hE : EnvWF E) {n : Nat} : (x : Expr ζ ℓ n) → Option {A // Kn
       let a := IndArgs.mk η ls ps as
       have ⟨hp, ha, hi⟩ := Defeq.ind_typed (a := a) hE hΓ ht
       exact .indDF (a₁ := a) (a₂ := a) rfl rfl hp ha hi⟩
+  | .ctor η s c ls ps as fs rs =>
+    let a := IndArgs.mk η ls ps as
+    some ⟨a.ind s (((E.get η).block.ctors s c).targetIndex ls ps fs), by
+      constructor
+      intro Γ t hΓ ht
+      have ⟨hp, ha, hf, hr⟩ := Defeq.ctor_typed (a := a) hE hΓ ht
+      exact .ctor_congr (a₁ := a) (a₂ := a) hE (.id hΓ) ⟨rfl, rfl, hp, ha⟩ hf hr⟩
   | _ => none
 
 def isProp (hE : EnvWF E) {n : Nat} : (A : Expr ζ ℓ n) → Option (PLift (Known E A .prop))
+  | .app (.lam A B) a => do
+    let ⟨hp⟩ ← isProp hE B
+    pure ⟨⟨by
+      intro Γ t hΓ ht
+      have ⟨_, _, hf, ha, _⟩ := ht.app_inv
+      have ⟨_, hA, hB, he⟩ := hf.lam_inv
+      have h := hp.typed (hΓ.snoc hA) hB
+      exact (Defeq.lamDF hA.choose_spec .sortDF .sortDF h h).app
+        ((he.forallE_inj hE hΓ).1.conv ha)⟩⟩
   | .forallE A B => do
     let ⟨hp⟩ ← isProp hE B
     pure ⟨⟨by
@@ -119,9 +136,12 @@ theorem Convertible.app (hf : Convertible E f₁ f₂) (ha : Convertible E a₁ 
   have ⟨_, _, hf₂, ha₂, _⟩ := h₂.app_inv
   exact ht.symm.conv (.app (hf.eq hΓ hf₁ hf₂) (ha.eq hΓ ha₁ ha₂))
 
-theorem Convertible.proofApp {A : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
+structure EqualAt (E : Env ζ) (x y A : Expr ζ ℓ n) : Prop where
+  eq : ∀ {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → E[Γ] ⊢ x : A → E[Γ] ⊢ y : A → E[Γ] ⊢ x ≡ y : A
+
+theorem Convertible.appAt {A : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
     (hE : EnvWF E) (hf : Convertible E f₁ f₂) (hk : Known E f₁ (.forallE A B))
-    (hp : Known E A .prop) :
+    (ha : EqualAt E a₁ a₂ A) :
     Convertible E (.app f₁ a₁) (.app f₂ a₂) := by
   constructor
   intro Γ t₁ t₂ hΓ h₁ h₂
@@ -130,8 +150,22 @@ theorem Convertible.proofApp {A : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
   have he := hf.eq hΓ (hk.typed hΓ hf₁) hf₂
   have h₁' := ((Defeq.uniqTy hE hΓ hf₁ he.left).forallE_inj hE hΓ).1.conv ha₁
   have h₂' := ((Defeq.uniqTy hE hΓ hf₂ he.right).forallE_inj hE hΓ).1.conv ha₂
-  have h := he.app (.proofIrrel (hp.typed hΓ h₁'.regular.choose_spec) h₁' h₂')
+  have h := he.app (ha.eq hΓ h₁' h₂')
   exact (Defeq.uniqTy hE hΓ h.left h₁).conv h
+
+theorem Convertible.appArg {A : Expr ζ ℓ n}
+    (hE : EnvWF E) (hf : Convertible E f₁ f₂) (hk : Known E a₁ A)
+    (ha : EqualAt E a₁ a₂ A) :
+    Convertible E (.app f₁ a₁) (.app f₂ a₂) := by
+  constructor
+  intro Γ t₁ t₂ hΓ h₁ h₂
+  have ⟨_, _, hf₁, ha₁, ht⟩ := h₁.app_inv
+  have ⟨_, _, hf₂, ha₂, _⟩ := h₂.app_inv
+  have he := hf.eq hΓ hf₁ hf₂
+  have hd := ((Defeq.uniqTy hE hΓ hf₂ he.right).forallE_inj hE hΓ).1
+  have hx := hk.typed hΓ ha₁
+  have hA := Defeq.uniqTy hE hΓ ha₁ hx
+  exact ht.symm.conv (he.app (hA.symm.conv (ha.eq hΓ hx (hA.conv (hd.conv ha₂)))))
 
 theorem Convertible.proj (hE : EnvWF E) (idx : Nat) (h : Convertible E x y) :
     Convertible E (.proj idx x) (.proj idx y) := by
@@ -164,56 +198,88 @@ theorem Convertible.pi {b₁ b₂ : Expr ζ ℓ (n + 1)} (hE : EnvWF E)
   have h := Defeq.forallEDF hd he (hd.snocConv he)
   exact (Defeq.uniqTy hE hΓ h.left h₁).conv h
 
-structure EqualAt (E : Env ζ) (x y A B : Expr ζ ℓ n) : Prop where
-  eq : ∀ {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → E[Γ] ⊢ x : A → E[Γ] ⊢ y : B → E[Γ] ⊢ x ≡ y : A
+theorem Convertible.indArgs (hE : EnvWF E) {Γ : Ctx ζ ℓ 0 n} {a : IndArgs ζ ℓ n ι}
+    {ps : Subst ζ ℓ ι.nparams n}
+    {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
+    (hp : ∀ p, EqualAt E (a.params p) (ps p)
+      ((E.get a.head).block.paramType a.levels a.params p))
+    (ha : ∀ i, Convertible E (a.inputs i) (as i)) :
+    E[Γ] ⊢ ok →
+    IndArgsEq E Γ a a →
+    IndArgsEq E Γ { a with params := ps, inputs := as } { a with params := ps, inputs := as } →
+    IndArgsEq E Γ a { a with params := ps, inputs := as } := by
+  intro hΓ ⟨_, _, hp₁, ha₁⟩ ⟨_, _, hp₂, ha₂⟩
+  have hB := (hE.entryWF a.head).block
+  have hps p : E[Γ] ⊢ a.params p ≡ ps p : (E.get a.head).block.paramType a.levels a.params p := by
+    induction p using Fin.strong_induction_on with
+    | ind p ih =>
+      have ht := Inductive.paramType_congrLt hB p hp₁ ih
+      exact (hp p).eq hΓ (hp₁ p) (ht.symm.conv (hp₂ p))
+  refine ⟨rfl, rfl, hps, fun i => ?_⟩
+  have h := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq hps)
+  exact (ha i).eq ((hB.inputTele i hp₁).appendCtxWF hΓ) (ha₁ i)
+    (by simpa using (ha₂ i).substitution h.1)
 
 theorem Convertible.ind (hE : EnvWF E) {a : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
     {ps : Subst ζ ℓ ι.nparams n} {is₁ is₂ : Subst ζ ℓ (ι.nindices s) n}
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     (hp : ∀ p, EqualAt E (a.params p) (ps p)
-      ((E.get a.head).block.paramType a.levels a.params p)
-      ((E.get a.head).block.paramType a.levels ps p))
+      ((E.get a.head).block.paramType a.levels a.params p))
     (ha : ∀ i, Convertible E (a.inputs i) (as i))
     (hi : ∀ i, EqualAt E (is₁ i) (is₂ i)
-      ((E.get a.head).block.indexType a.levels s a.params is₁ i)
-      ((E.get a.head).block.indexType a.levels s ps is₂ i)) :
+      ((E.get a.head).block.indexType a.levels s a.params is₁ i)) :
     Convertible E (a.ind s is₁) (({ a with params := ps, inputs := as } : IndArgs ζ ℓ n ι).ind s is₂) := by
   constructor
   intro Γ t₁ t₂ hΓ h₁ h₂
   let a₂ := { a with params := ps, inputs := as }
   have ⟨hp₁, ha₁, hi₁⟩ := Defeq.ind_typed (a := a) hE hΓ h₁
   have ⟨hp₂, ha₂, hi₂⟩ := Defeq.ind_typed (a := a₂) hE hΓ h₂
-  have hps := fun p => (hp p).eq hΓ (hp₁ p) (hp₂ p)
   have hB := (hE.entryWF a.head).block
+  have hargs : IndArgsEq E Γ a a₂ :=
+    indArgs hE hp ha hΓ ⟨rfl, rfl, hp₁, ha₁⟩ ⟨rfl, rfl, hp₂, ha₂⟩
+  have his i : E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get a.head).block.indexType a.levels s a.params is₁ i := by
+    induction i using Fin.strong_induction_on with
+    | ind i ih =>
+      have ht := Inductive.indexType_congrLt hB i hargs.params hi₁ ih
+      exact (hi i).eq hΓ (hi₁ i) (ht.symm.conv (hi₂ i))
   have he := Defeq.indDF (a₁ := a) (a₂ := a₂)
     (s := s) (is₁ := is₁) (is₂ := is₂) rfl rfl
-    hps (fun i =>
-      have h := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq hps)
-      (ha i).eq ((hB.inputTele i hp₁).appendCtxWF hΓ) (ha₁ i)
-        (by simpa using (ha₂ i).substitution h.1)) (fun i => (hi i).eq hΓ (hi₁ i) (hi₂ i))
+    hargs.params hargs.inputs his
   exact (Defeq.uniqTy hE hΓ he.left h₁).conv he
 
 theorem Convertible.ctor (hE : EnvWF E) {a : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
     {ps : Subst ζ ℓ ι.nparams n}
+    {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {c : Fin (ι.nctors s)} {fs₁ fs₂ : Subst ζ ℓ (ι.ctors s c).nfields n}
     {rs₁ rs₂ : Subst ζ ℓ (ι.ctors s c).nrecFields n}
-    (hp : ∀ p, Convertible E (a.params p) (ps p))
+    (hp : ∀ p, EqualAt E (a.params p) (ps p)
+      ((E.get a.head).block.paramType a.levels a.params p))
+    (ha : ∀ i, Convertible E (a.inputs i) (as i))
     (hf : ∀ i, EqualAt E (fs₁ i) (fs₂ i)
-      (((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs₁ i)
-      (((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels ps fs₂ i))
+      (((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs₁ i))
     (hr : ∀ i, EqualAt E (rs₁ i) (rs₂ i)
-      (((E.get a.head).block.ctors s c).recursiveFieldExpr a fs₁ i)
-      (((E.get a.head).block.ctors s c).recursiveFieldExpr { a with params := ps } fs₂ i)) :
-    Convertible E (a.ctor s c fs₁ rs₁) (({ a with params := ps } : IndArgs ζ ℓ n ι).ctor s c fs₂ rs₂) := by
+      (((E.get a.head).block.ctors s c).recursiveFieldExpr a fs₁ i)) :
+    Convertible E (a.ctor s c fs₁ rs₁)
+      (({ a with params := ps, inputs := as } : IndArgs ζ ℓ n ι).ctor s c fs₂ rs₂) := by
   constructor
   intro Γ t₁ t₂ hΓ h₁ h₂
-  let a₂ := { a with params := ps }
-  have ⟨hp₁, ha, hf₁, hr₁⟩ := Defeq.ctor_typed (a := a) hE hΓ h₁
-  have ⟨hp₂, _, hf₂, hr₂⟩ := Defeq.ctor_typed (a := a₂) hE hΓ h₂
+  let a₂ := { a with params := ps, inputs := as }
+  have ⟨hp₁, ha₁, hf₁, hr₁⟩ := Defeq.ctor_typed (a := a) hE hΓ h₁
+  have ⟨hp₂, ha₂, hf₂, hr₂⟩ := Defeq.ctor_typed (a := a₂) hE hΓ h₂
+  have hB := (hE.entryWF a.head).block
+  have hargs : IndArgsEq E Γ a a₂ :=
+    indArgs hE hp ha hΓ ⟨rfl, rfl, hp₁, ha₁⟩ ⟨rfl, rfl, hp₂, ha₂⟩
+  have hC := hB.ctors s c
+  have hfs i : E[Γ] ⊢ fs₁ i ≡ fs₂ i :
+      ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs₁ i := by
+    induction i using Fin.strong_induction_on with
+    | ind i ih =>
+      have ht := hC.ordinaryFieldExpr_congr hB.params i hargs.params ih
+      exact (hf i).eq hΓ (hf₁ i) (.defeqDF ht.symm (hf₂ i))
   have he := Defeq.ctor_congr (a₁ := a) (a₂ := a₂) (s := s) (c := c)
-    (fds₁ := fs₁) (fds₂ := fs₂) (recFds₁ := rs₁) (recFds₂ := rs₂) hE (.id hΓ)
-    ⟨rfl, rfl, fun p => (hp p).eq hΓ (hp₁ p) (hp₂ p), ha⟩
-    (fun i => (hf i).eq hΓ (hf₁ i) (hf₂ i)) (fun i => (hr i).eq hΓ (hr₁ i) (hr₂ i))
+    (fds₁ := fs₁) (fds₂ := fs₂) (recFds₁ := rs₁) (recFds₂ := rs₂) hE (.id hΓ) hargs hfs fun i =>
+      have ht := hC.recursiveFieldExpr_congr hE (.id hΓ) i hargs hfs
+      (hr i).eq hΓ (hr₁ i) (.defeqDF ht.symm (hr₂ i))
   exact (Defeq.uniqTy hE hΓ he.left h₁).conv he
 
 abbrev SameChoice {d : FieldSig ι.toIndArity} (q₁ q₂ : FieldElim ζ ℓ n d) :=
@@ -245,25 +311,29 @@ theorem Convertible.recr (hE : EnvWF E) {F₁ F₂ : Eliminator ζ ℓ n ι}
     (hc : ∀ t c, Convertible E (F₁.minor t c) (F₂.minor t c))
     (hq : F₁ = F₂ ∨ ∀ t c j,
       SameChoice (E := E) (ι := ι) (F₁.choices t c j) (F₂.choices t c j))
-    (h : EqualAt E x y (F₁.args.ind s is) (F₂.args.ind s is)) :
+    (h : EqualAt E x y (F₁.args.ind s is)) :
     Convertible E (F₁.apply s is x) (F₂.apply s is y) := by
   constructor
   intro Γ t₁ t₂ hΓ h₁ h₂
   have ⟨hp₁, has, hP, hS, hr, hm₁, hc₁, hq₁, hi, hx⟩ := Defeq.recr_typed (F := F₁) hE hΓ h₁
   have ⟨hp₂, _, _, _, _, hm₂, hc₂, _, _, hy⟩ := Defeq.recr_typed (F := F₂) hE hΓ h₂
-  have he := Defeq.recr (F₁ := F₁) (F₂ := F₂) (s := s) (is₁ := is) (is₂ := is)
+  have hargs : IndArgsEq E Γ F₁.args F₂.args :=
     ⟨hh, hl, fun p => (hps p).eq hΓ (hp₁ p) (hp₂ p), by rw [← ha]; exact has⟩
+  have ht := Defeq.indDF (a₁ := F₁.args) (a₂ := F₂.args) (s := s) (is₁ := is) (is₂ := is)
+    hh hl hargs.params hargs.inputs hi
+  have he := Defeq.recr (F₁ := F₁) (F₂ := F₂) (s := s) (is₁ := is) (is₂ := is)
+    hargs
     hv (by rw [← hp]; exact hP) (by rw [← hs]; exact hS)
     hu hr (fun t => (hm t).eq hΓ (hm₁ t) (hm₂ t))
     (fun t c => (hc t c).eq hΓ (hc₁ t c) (hc₂ t c)) (by
       rcases hq with rfl | hq
       · exact hq₁
       · intro t c j
-        exact hq t c j) hi (h.eq hΓ hx hy)
+        exact hq t c j) hi (h.eq hΓ hx (.defeqDF ht.symm hy))
   exact (Defeq.uniqTy hE hΓ he.left h₁).conv he
 
-abbrev Compare (E : Env ζ) (ℓ n : Nat) :=
-  (x y : Expr ζ ℓ n) → Option (PLift (Convertible E x y))
+abbrev Compare (E : Env ζ) (ℓ n : Nat) (M : Type → Type := Option) :=
+  (x y : Expr ζ ℓ n) → M (PLift (Convertible E x y))
 
 def structureCtor (ι : IndSig) (s : Fin ι.nsorts) : Option {c // IsStructure ι s c} := do
   let ⟨hc⟩ ← guardProof (0 < ι.nctors s)
@@ -272,19 +342,39 @@ def structureCtor (ι : IndSig) (s : Fin ι.nsorts) : Option {c // IsStructure �
   pure ⟨c, hs⟩
 
 def compareProof (hE : EnvWF E) (x y A : Expr ζ ℓ n) :
-    Option (PLift (EqualAt E x y A A)) := do
+    Option (PLift (EqualAt E x y A)) := do
   let ⟨hp⟩ ← isProp hE A
   pure ⟨⟨fun hΓ hx hy => .proofIrrel (hp.typed hΓ hx.regular.choose_spec) hx hy⟩⟩
 
-def compareFields (hE : EnvWF E) (cmp : Compare E ℓ n) (x y : Expr ζ ℓ n) :
-    (A : Expr ζ ℓ n) → Option (PLift (EqualAt E x y A A))
-  | .ind (ι := ι) η s ls ps as is => do
-    let ⟨c, hs⟩ ← structureCtor ι s
+section
+
+variable {M : Type → Type} [Alternative M] [Bind M]
+
+def compareEta (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m M) {n : Nat}
+    (x y : Expr ζ ℓ n) : Nat → (A : Expr ζ ℓ n) → M (PLift (EqualAt E x y A))
+  | k + 1, .forallE A B => do
+    let a := x.applyBound 1
+    let b := y.applyBound 1
+    let ⟨h⟩ ← ((fun ⟨h⟩ => PLift.up (EqualAt.mk (A := B) h.eq)) <$> cmp a b) <|>
+      compareEta hE cmp a b k B
+    pure ⟨⟨by
+      intro Γ hΓ hx hy
+      have ⟨_, ht⟩ := hx.regular
+      have ⟨⟨_, hd⟩, ⟨_, hc⟩⟩ := ht.forallE_inv
+      have hΔ := hΓ.snoc ⟨_, hd⟩
+      have he := h.eq hΔ (Ctx.pi_applyBound (Δ := .snoc .nil A) hΔ hx)
+        (Ctx.pi_applyBound (Δ := .snoc .nil A) hΔ hy)
+      have h₁ := Defeq.eta hd hc (hd.wk A) (by simpa [Expr.wk] using hx.wk A) hx
+      have h₂ := Defeq.eta hd hc (hd.wk A) (by simpa [Expr.wk] using hy.wk A) hy
+      exact h₁.symm.trans ((Defeq.lamDF hd hc hc he he).trans h₂)⟩⟩
+  | k + 1, .ind (ι := ι) η s ls ps as is => do
+    let ⟨c, hs⟩ ← (structureCtor ι s).getM
     let a := IndArgs.mk η ls ps as
     let field (i : Nat) (T : Expr ζ ℓ n) :
-        Option (PLift (EqualAt E (.proj i x) (.proj i y) T T)) :=
-      compareProof hE (.proj i x) (.proj i y) T <|>
-        (cmp (.proj i x) (.proj i y)).map fun ⟨h⟩ => ⟨⟨h.eq⟩⟩
+        M (PLift (EqualAt E (.proj i x) (.proj i y) T)) :=
+      (compareProof hE (.proj i x) (.proj i y) T).getM <|>
+        ((fun ⟨h⟩ => ⟨⟨h.eq⟩⟩) <$> cmp (.proj i x) (.proj i y)) <|>
+        compareEta hE cmp (.proj i x) (.proj i y) k T
     let ⟨hf⟩ ← Fin.sequenceM fun f : Fin (ι.ctors s c).nfields =>
       field f.val (hs.projType E a f x)
     let ⟨hr⟩ ← Fin.sequenceM fun j : Fin (ι.ctors s c).nrecFields =>
@@ -293,26 +383,26 @@ def compareFields (hE : EnvWF E) (cmp : Compare E ℓ n) (x y : Expr ζ ℓ n) :
       intro Γ hΓ hx hy
       have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := a) hE hΓ hx.regular.choose_spec
       exact hs.ext hE (.id hΓ) hp ha hx hy (fun i => (hf i).eq hΓ) (fun j => (hr j).eq hΓ)⟩⟩
-  | _ => none
+  | k + 1, A => do
+    let ⟨B, r⟩ ← (headStep E A).getM
+    let ⟨h⟩ ← (compareProof hE x y B).getM <|> compareEta hE cmp x y k B
+    pure ⟨⟨by
+      intro Γ hΓ hx hy
+      have he := TypeEq.ofDefEq (r.defeq hE hΓ hx.regular.choose_spec)
+      exact he.symm.conv (h.eq hΓ (he.conv hx) (he.conv hy))⟩⟩
+  | 0, _ => failure
 
-def compareAt (hE : EnvWF E) (cmp : Compare E ℓ n) (x y : Expr ζ ℓ n)
-    (A B : Unit → Expr ζ ℓ n) : Option (PLift (EqualAt E x y (A ()) (B ()))) :=
-  if h : x = y then some ⟨⟨fun _ hx _ => h ▸ hx⟩⟩
+def compareAt (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m M) (x y : Expr ζ ℓ n)
+    (A : Unit → Expr ζ ℓ n) : M (PLift (EqualAt E x y (A ()))) :=
+  if h : x = y then pure ⟨⟨fun _ hx _ => h ▸ hx⟩⟩
   else
     let T := A ()
-    let typed (r : Option (PLift (EqualAt E x y T T))) :
-        Option (PLift (EqualAt E x y T (B ()))) := do
-      let ⟨he⟩ ← r
-      let ⟨h⟩ ← cmp T (B ())
-      pure ⟨⟨fun hΓ hx hy =>
-        have ht := TypeEq.ofDefEq (h.eq hΓ hx.regular.choose_spec hy.regular.choose_spec)
-        he.eq hΓ hx (ht.symm.conv hy)⟩⟩
-    typed (compareProof hE x y T) <|> ((cmp x y).map fun ⟨h⟩ => ⟨⟨h.eq⟩⟩) <|>
-      typed (compareFields hE cmp x y T)
+    (compareProof hE x y T).getM <|> ((fun ⟨h⟩ => ⟨⟨h.eq⟩⟩) <$> cmp x y) <|>
+      compareEta hE cmp x y 8 T
 
-def compareRec (hE : EnvWF E) (cmp : Compare E ℓ n) (F₁ F₂ : Eliminator ζ ℓ n ι)
+def compareRec (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m M) (F₁ F₂ : Eliminator ζ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ ℓ (ι.nindices s) n) (x y : Expr ζ ℓ n) :
-    Option (PLift (Convertible E (F₁.apply s is x) (F₂.apply s is y))) := do
+    M (PLift (Convertible E (F₁.apply s is x) (F₂.apply s is y))) := do
   let ⟨hh⟩ ← guardProof (F₁.args.head = F₂.args.head)
   let ⟨hl⟩ ← guardProof (F₁.args.levels = F₂.args.levels)
   let ⟨ha⟩ ← guardProof (F₁.args.inputs = F₂.args.inputs)
@@ -322,16 +412,45 @@ def compareRec (hE : EnvWF E) (cmp : Compare E ℓ n) (F₁ F₂ : Eliminator ζ
   let ⟨hu⟩ ← guardProof (F₁.level = F₂.level)
   let ⟨hq⟩ ← ((Fin.sequenceM fun t => Fin.sequenceM fun c => Fin.sequenceM fun j =>
     compareChoice (E := E) (ι := ι) (F₁.choices t c j) (F₂.choices t c j)).map
-      fun ⟨h⟩ => PLift.up (Or.inr h)) <|> do
+      fun ⟨h⟩ => PLift.up (Or.inr h)).getM <|> do
         let ⟨h⟩ ← guardProof (F₁ = F₂)
         pure ⟨Or.inl h⟩
-  let ⟨h⟩ ← compareAt hE cmp x y (fun _ => F₁.args.ind s is) (fun _ => F₂.args.ind s is)
+  let ⟨h⟩ ← compareAt hE cmp x y (fun _ => F₁.args.ind s is)
   let ⟨hps⟩ ← Fin.sequenceM fun p => cmp (F₁.args.params p) (F₂.args.params p)
   let ⟨hm⟩ ← Fin.sequenceM fun t => cmp (F₁.motive t) (F₂.motive t)
   let ⟨hc⟩ ← Fin.sequenceM fun t => Fin.sequenceM fun c => cmp (F₁.minor t c) (F₂.minor t c)
   pure ⟨.recr hE hh hl hps ha hv hp hs hu hm hc hq h⟩
 
-def congruent (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m) : Compare E ℓ n
+def propArgument (hE : EnvWF E) (A : Expr ζ ℓ n) :
+    (x : Expr ζ ℓ n) → Option (PLift (∀ {Γ : Ctx ζ ℓ 0 n} {t},
+      E[Γ] ⊢ ok → E[Γ] ⊢ x : t → E[Γ] ⊢ A : .prop))
+  | .app f a => do
+    if h : A = a then
+      let ⟨.forallE B _, hk⟩ ← knownType hE f | none
+      let ⟨hb⟩ ← guardProof (B = .prop)
+      return ⟨by
+        intro Γ t hΓ ht
+        have ⟨_, _, hf, ha, _⟩ := ht.app_inv
+        rw [h, ← hb]
+        exact ((Defeq.uniqTy hE hΓ hf (hk.typed hΓ hf)).forallE_inj hE hΓ).1.conv ha⟩
+    let ⟨hp⟩ ← propArgument hE A f
+    return ⟨by
+      intro Γ t hΓ ht
+      have ⟨_, _, hf, _, _⟩ := ht.app_inv
+      exact hp hΓ hf⟩
+  | _ => none
+
+def compareArgument (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m M)
+    (hf : Convertible E f₁ f₂) (a b : Expr ζ ℓ n) :
+    M (PLift (Convertible E (.app f₁ a) (.app f₂ b))) := do
+  let ⟨A, hk⟩ ← (knownType hE a).getM
+  let ⟨ha⟩ ← (compareProof hE a b A).getM <|> do
+    if a matches .ctor .. | .lam .. then return ← compareEta hE cmp a b 8 A
+    let ⟨hp⟩ ← (propArgument hE A a).getM
+    return ⟨⟨fun hΓ hx hy => .proofIrrel (hp hΓ hx) hx hy⟩⟩
+  pure ⟨hf.appArg hE hk ha⟩
+
+def congruent (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m M) : Compare E ℓ n M
   | .lam A b, .lam B c => do
     let ⟨ha⟩ ← cmp A B
     let ⟨hb⟩ ← cmp b c
@@ -341,18 +460,29 @@ def congruent (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m) : Compare E ℓ n
     let ⟨hb⟩ ← cmp b c
     pure ⟨ha.pi hE hb⟩
   | .app f a, .app g b => do
-    let ⟨hf⟩ ← if h : f = g then some ⟨h ▸ Convertible.refl⟩
+    let ⟨hf⟩ ← if h : f = g then pure ⟨h ▸ Convertible.refl⟩
       else if f matches .app .. then congruent hE cmp f g
       else cmp f g
     if h : a = b then return ⟨hf.app (h ▸ Convertible.refl)⟩
     if let some ⟨.forallE A _, hk⟩ := knownType hE f then
-      if let some ⟨hp⟩ := isProp hE A then return ⟨hf.proofApp hE hk hp⟩
-    let ⟨ha⟩ ← cmp a b
-    pure ⟨hf.app ha⟩
+      if let some ⟨h⟩ := compareProof hE a b A then return ⟨hf.appAt hE hk h⟩
+    ((fun ⟨ha⟩ => ⟨hf.app ha⟩) <$> cmp a b) <|>
+      compareArgument hE cmp hf a b <|>
+      ((fun ⟨h⟩ => ⟨h.symm hE⟩) <$> compareArgument hE cmp (hf.symm hE) b a)
   | .proj i a, .proj j b => do
     let ⟨rfl⟩ ← guardProof (i = j)
     let ⟨h⟩ ← cmp a b
     pure ⟨h.proj hE i⟩
+  | .quot η u A r, .quot θ v B s => do
+    let ⟨rfl⟩ ← guardProof (η = θ)
+    let ⟨rfl⟩ ← guardProof (u = v)
+    let ⟨hd⟩ ← cmp A B
+    let ⟨hr⟩ ← cmp r s
+    pure ⟨⟨fun hΓ hx hy =>
+      have ⟨hA, h₁⟩ := hx.quot_formation_inv
+      have ⟨hB, h₂⟩ := hy.quot_formation_inv
+      have h := Defeq.quotDF (η := η) (hd.eq hΓ hA hB) (hr.eq hΓ h₁ h₂)
+      (Defeq.uniqTy hE hΓ h.left hx).conv h⟩⟩
   | .quotMk η u A r a, .quotMk θ v B s b => do
     let ⟨rfl⟩ ← guardProof (η = θ)
     let ⟨rfl⟩ ← guardProof (u = v)
@@ -395,11 +525,9 @@ def congruent (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m) : Compare E ℓ n
     let ⟨rfl⟩ ← guardProof (ls = ls')
     let ⟨hp⟩ ← Fin.sequenceM fun i => compareAt hE cmp (ps i) (ps' i)
       (fun _ => (E.get η).block.paramType ls ps i)
-      (fun _ => (E.get η).block.paramType ls ps' i)
     let ⟨ha⟩ ← Fin.sequenceM fun i => cmp (as i) (as' i)
     let ⟨hi⟩ ← Fin.sequenceM fun i => compareAt hE cmp (is i) (is' i)
       (fun _ => (E.get η).block.indexType ls s ps is i)
-      (fun _ => (E.get η).block.indexType ls s ps' is' i)
     pure ⟨.ind (a := ⟨η, ls, ps, as⟩) hE hp ha hi⟩
   | .ctor (ι := ι) η s c ls ps as fs rs, .ctor (ι := κ) η' s' c' ls' ps' as' fs' rs' => do
     let ⟨rfl⟩ ← guardProof (ι = κ)
@@ -407,16 +535,17 @@ def congruent (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m) : Compare E ℓ n
     let ⟨rfl⟩ ← guardProof (s = s')
     let ⟨rfl⟩ ← guardProof (c = c')
     let ⟨rfl⟩ ← guardProof (ls = ls')
-    let ⟨rfl⟩ ← guardProof (as = as')
-    let ⟨hp⟩ ← Fin.sequenceM fun i => cmp (ps i) (ps' i)
+    let ⟨hp⟩ ← Fin.sequenceM fun i => compareAt hE cmp (ps i) (ps' i)
+      (fun _ => (E.get η).block.paramType ls ps i)
+    let ⟨ha⟩ ← Fin.sequenceM fun i => cmp (as i) (as' i)
     let ⟨hf⟩ ← Fin.sequenceM fun i => compareAt hE cmp (fs i) (fs' i)
       (fun _ => ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i)
-      (fun _ => ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps' fs' i)
     let ⟨hr⟩ ← Fin.sequenceM fun i => compareAt hE cmp (rs i) (rs' i)
       (fun _ => ((E.get η).block.ctors s c).recursiveFieldExpr ⟨η, ls, ps, as⟩ fs i)
-      (fun _ => ((E.get η).block.ctors s c).recursiveFieldExpr ⟨η, ls, ps', as⟩ fs' i)
-    pure ⟨.ctor (a := ⟨η, ls, ps, as⟩) hE hp hf hr⟩
-  | _, _ => none
+    pure ⟨.ctor (a := ⟨η, ls, ps, as⟩) hE hp ha hf hr⟩
+  | _, _ => failure
+
+end
 
 def reduce (hE : EnvWF E) (op : Rewrite (Step E (ℓ := ℓ) (m := n))) :
     Rewrite (Step E (ℓ := ℓ) (m := n))

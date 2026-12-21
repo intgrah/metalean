@@ -31,6 +31,7 @@ private theorem liftSpine_congr {η : Head ζ .init_quot} {u v : Level ℓ}
     name_eq (.ofDefEq (.forallEDF hα (hβ.wk α₁) (hβ.wk α₂))) hf,
     name_eq (.ofDefEq (Quot.compatType_congr (hE.eqBlock η) hα hr hβ hf)) hh]
 
+attribute [local irreducible] Env.find in
 theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Prefix E₀ E)
     (blocks : ∀ {ι} (η : Head ζ₀ (.inductive ι)), Block E Δ (E.get (η.map pre.sigs)).block) :
     Interprets Δ pre := by

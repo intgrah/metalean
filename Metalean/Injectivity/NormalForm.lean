@@ -432,6 +432,7 @@ private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s
     ⟨rfl, rfl, fun p => sound hE (hp p), fun i => sound hE (ha i)⟩ c j
   exact ih G hΔ ⟨_, ht.eq⟩ hq
 
+attribute [local irreducible] Env.find in
 private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (h : E[Γ] ⊢ x nf) :
     Kind.rec (motive := fun k => Form E ℓ n k → Prop) (Quoted Γ) (Reflected Γ) k x := by

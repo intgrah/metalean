@@ -227,7 +227,7 @@ theorem FEnv.Denotes.size {F : FEnv} {E : Env ζ} :
   intro h
   induction h with
   | nil => simp!
-  | snoc _ _ ih => simp! [ih]
+  | snoc _ _ ih => simp [Sigs.length, ih]
 
 theorem FEnv.Denotes.get {F : FEnv} {E : Env ζ} {pos : Nat} {fentry : FEntry}
     (hfe : F[pos]? = some fentry) :

@@ -5,7 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Shared.Engine
+public import Metalean.Checker.Acceleration.Intrinsic.Conversion
+public import Metalean.NormalForm.Evaluation
 
 @[expose] public section
 

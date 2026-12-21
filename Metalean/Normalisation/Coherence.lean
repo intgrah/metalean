@@ -188,6 +188,7 @@ theorem projectionType_prop {b : IndArgs ζ ℓ n ι} {c : Fin (ι.nctors s)}
     have he := h.recursive_projection_spec hE (.id hΓ) j hargs hm
     simpa [Projectible.projectionType, hl (hB.projection_recursive_level h j)] using he.left
 
+attribute [local irreducible] Env.find in
 theorem Normalises.read (hE : EnvWF E) (h : E[Γ] ⊢ a ⇓ x : A) : Read Γ a A x := by
   apply Normalises.rec
     (motive_1 := fun _ _ _ _ => True)

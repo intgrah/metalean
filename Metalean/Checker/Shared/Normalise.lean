@@ -10,7 +10,7 @@ public import Metalean.Checker.Shared.Redex
 
 @[expose] public section
 
-namespace Metalean.Checker.Safe
+namespace Metalean.Checker.Shared
 
 open Normalisation FreeM
 open Shared.Redex
@@ -470,4 +470,4 @@ def normaliseType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : 
     have ⟨b, hr, _, hb⟩ := (executes hx).2 u rfl
     exact ⟨((x, u), b), hb, hx, hr⟩)
 
-end Metalean.Checker.Safe
+end Metalean.Checker.Shared

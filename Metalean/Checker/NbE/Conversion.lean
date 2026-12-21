@@ -70,9 +70,9 @@ abbrev Recur (E : Env ζ) (ℓ d : Nat) :=
     Decidable (E[Γ] ⊢ x.denote ≡ y.denote typ)
 
 @[instance_reducible] def compareViews (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
-    (w₁ w₂ : View ζ (Value ζ) ℓ n) →
-    let t₁ := w₁.denote Value.denote
-    let t₂ := w₂.denote Value.denote
+    (w₁ w₂ : View ζ ℓ n) →
+    let t₁ := w₁.denote
+    let t₂ := w₂.denote
     E[Γ] ⊢ t₁ typ → E[Γ] ⊢ t₂ typ → E[Γ] ⊢ t₁ whnf → E[Γ] ⊢ t₂ whnf →
     Recur E ℓ (Depth E Γ t₁) → Decidable (E[Γ] ⊢ t₁ ≡ t₂ typ)
   | .atom x _, .atom y _ => fun hx hy _ _ _ => equalAtoms hE hΓ x y hx hy
@@ -110,32 +110,14 @@ def equal (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] ⊢ ok)
     let ⟨w₂, h₂, hw₂⟩ := force hE hΓ y hy
     letI := compareViews hE hΓ w₁ w₂ h₁.right h₂.right hw₁ hw₂ fun hΔ v₁ v₂ hv₁ hv₂ _h =>
       equal hE hΔ v₁ v₂ hv₁ hv₂
-    decidable_of_iff (E[Γ] ⊢ w₁.denote Value.denote ≡ w₂.denote Value.denote typ)
+    decidable_of_iff (E[Γ] ⊢ w₁.denote ≡ w₂.denote typ)
       ⟨fun h => h₁.trans (h.trans h₂.symm), fun h => h₁.symm.trans (h.trans h₂)⟩
 termination_by Depth E Γ x.denote
 decreasing_by
-  have he : reify E Γ x.denote = reify E Γ (w₁.denote Value.denote) :=
+  have he : reify E Γ x.denote = reify E Γ (w₁.denote) :=
     (normalisation hE ℓ).typeEq hΓ h₁
   unfold Depth
   rw [he]
   exact _h
-
-@[instance_reducible] def engine : Engine E where
-  V := Value ζ
-  meaning := .mk (@Value.denote ζ)
-  realize v := ⟨v.denote, by rw [Erased.out_mk]⟩
-  term := .term
-  closed := .susp Fin.elim0
-  pi := .pi
-  inst := Value.inst
-  term_eq _ := by rw [Erased.out_mk]; rfl
-  closed_eq _ := by rw [Erased.out_mk, Value.denote, Expr.subst_closed]
-  pi_eq _ _ := by rw [Erased.out_mk]; rfl
-  inst_eq _ _ _ := by rw [Erased.out_mk]; exact Value.denote_applyBody _ _
-  force := by rw [Erased.out_mk]; exact force
-  equal := by
-    rw [Erased.out_mk]
-    exact fun hE hΓ v t hv ht => equal hE hΓ v (.term t) hv ht
-  defeq := defeq
 
 end Metalean.Checker.NbE

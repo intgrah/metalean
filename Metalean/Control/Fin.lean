@@ -38,7 +38,7 @@ theorem mapM_eq_pure {m : Type u → Type v} [Applicative m] [LawfulApplicative 
     mapM (fun i => some (xs i)) = some xs :=
   mapM_eq_pure fun _ => rfl
 
-def sequenceLtM {m : Type → Type v} [Monad m] {k : Nat} {P : Fin k → Prop}
+def sequenceLtM {m : Type → Type v} [Pure m] [Bind m] {k : Nat} {P : Fin k → Prop}
     (f : (i : Fin k) → (∀ j < i, P j) → m (PLift (P i))) : m (PLift (∀ i, P i)) :=
   go 0 (Nat.zero_le k) fun _ h => absurd h (Nat.not_lt_zero _)
 where
@@ -50,7 +50,7 @@ where
         if hi : i.val = j then (Fin.ext hi : i = ⟨j, hlt⟩) ▸ h else acc i (by omega)
     else pure ⟨fun i => acc i (by omega)⟩
 
-def sequenceM {m : Type → Type v} [Monad m] {k : Nat} {P : Fin k → Prop}
+def sequenceM {m : Type → Type v} [Pure m] [Bind m] {k : Nat} {P : Fin k → Prop}
     (f : (i : Fin k) → m (PLift (P i))) : m (PLift (∀ i, P i)) :=
   sequenceLtM fun i _ => f i
 

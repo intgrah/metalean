@@ -1,0 +1,159 @@
+/-
+Copyright (c) 2026 Jeremy Chen. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Jeremy Chen
+-/
+module
+
+public import Init.Data.Erased
+public import Metalean.Checker.Acceleration.ByteArray.Observe
+public import Metalean.Checker.Acceleration.Nat.Register
+public import Metalean.Checker.Shared.Inductive
+public import Metalean.Checker.Shared.Reduce
+public import Metalean.Checker.Frontend.Intrinsic.Projection
+public import Metalean.Checker.Frontend.Intrinsic.Translate
+
+@[expose] public section
+
+namespace Metalean.Checker.Frontend.Intrinsic
+
+open Checker.Shared
+open Checker.Acceleration.Nat
+open Checker.Acceleration.Literal
+
+structure State where
+  {ζ : Sigs}
+  env : Env ζ
+  wf : EnvWF env
+  numbers : Option (Numbers env) := none
+  table : Table := {}
+  literals : Std.HashMap Literal Nat := ∅
+  payloads : Std.HashMap Nat (String ⊕ ByteArray) := ∅
+  definitions : Export.Definitions := {}
+
+def State.initial : State where
+  env := .nil
+  wf := .nil
+
+def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
+    (hwf : EntryWF st.env entry)
+    (numbers : Option (Numbers (st.env.snoc entry)) := st.numbers.map (Numbers.snoc entry)) :
+    State :=
+  { ζ := st.ζ.snoc sig
+    env := st.env.snoc entry
+    wf := st.wf.snoc hwf
+    numbers
+    table := st.table
+    literals := st.literals
+    payloads := st.payloads
+    definitions := st.definitions }
+
+def headAt (st : State) (sig : Sig) (p : Nat) : Option (Head st.ζ sig) := do
+  let ⟨s, η⟩ ← st.env.lookup p
+  let ⟨hs⟩ ← guardProof (s = sig)
+  pure (hs ▸ η)
+
+def State.resolve (st : State) (sig : Sig) (name : Lean.Name) : Option (Head st.ζ sig) := do
+  let pos ← match st.table.find? name with
+    | some (.ind p 0 _) | some (.const p) => some p
+    | _ => none
+  headAt st sig pos
+
+@[instance_reducible] def State.shortcuts (st : State) (check : Acceleration.Check st.env Option) :
+    Shortcuts st.env :=
+  match st.numbers with
+  | none => {}
+  | some r => r.shortcuts st.wf (fun k => do
+    headAt st (.const .def 0) (← st.literals.get? (.nat k)))
+      (Acceleration.ByteArray.observe r.nat st.resolve st.payloads.get?) check
+
+def intern (st : State) (check : Acceleration.Check st.env Option)
+    (infer : Acceleration.Infer st.env Option) (lit : Literal) : Option State := do
+  if st.literals.contains lit then return st
+  let r ← st.numbers
+  let literals := st.literals.insert lit st.env.size
+  match lit with
+  | .nat k =>
+    let entry := natEntry (E := st.env) r.nat k
+    pure (extend { st with literals } entry.val entry.property (some (r.push k)))
+  | .str s =>
+    let payloads := st.payloads.insert st.env.size (.inl s)
+    let ⟨e, h⟩ ← stringEntry r.nat (← st.resolve (.inductive List.sig) ``List)
+      (← st.resolve (.const .def 0) ``Char.ofNat)
+      check infer
+      (← st.resolve (.inductive Char.sig) ``Char)
+      (← st.resolve (.const .def 0) ``String.ofList) s
+    pure (extend { st with literals, payloads } e h)
+  | .bytes bs =>
+    let payloads := st.payloads.insert st.env.size (.inr bs)
+    let ⟨e, h⟩ ← byteArrayEntry r.nat (← st.resolve (.inductive List.sig) ``List)
+      (← st.resolve (.const .def 0) ``UInt8.ofNat)
+      check infer
+      (← st.resolve (.inductive .singleField) ``UInt8)
+      (← st.resolve (.inductive Array.sig) ``Array)
+      (← st.resolve (.inductive .singleField) ``ByteArray) bs
+    pure (extend { st with literals, payloads } e h)
+
+def prepare (add : State → Literal → Option State) (st : State) : EExpr → Option State
+  | .natLit k => add st (.nat k)
+  | .stringLit s => add st (.str s)
+  | .byteArrayLit bs => add st (.bytes bs)
+  | .app f a | .lam f a | .forallE f a => do prepare add (← prepare add st f) a
+  | .letE t v b => do prepare add (← prepare add (← prepare add st t) v) b
+  | .proj _ _ e => prepare add st e
+  | .bvar _ | .sort _ | .const .. => pure st
+
+def translateClosed (st : State) (lps : List Lean.Name) (e : EExpr) :
+    Option (Expr st.ζ lps.length 0) :=
+  translate st.env ⟨st.table, st.literals⟩ st.definitions lps
+    (Intrinsic.project (headStep st.env) st.table) .nil Scope.empty e
+
+structure Addition {ζ : Sigs} (E : Env ζ) where
+  {sig : Sig}
+  entry : Entry ζ sig
+  wf : EntryWF E entry
+  name : Lean.Name
+  definition : Option (List Lean.Name × EExpr) := none
+
+def Addition.map {ζ₁ ζ₂ : Sigs} {E₁ : Erased (Env ζ₁)} {E₂ : Env ζ₂}
+    (pre : Nonempty (Env.Prefix E₁.out E₂)) (a : Addition E₁.out) : Addition E₂ :=
+  let p : Sigs.Prefix ζ₁ ζ₂ := ⟨pre.elim fun h => h.sigs.valid⟩
+  ⟨a.entry.map p, pre.elim fun h => a.wf.map h, a.name, a.definition⟩
+
+def install (st : State) (a : Addition st.env)
+    (rule : ∀ {ζ} {E : Env ζ}, EnvWF E → Acceleration.Rule.Check E Option) :
+    Option {next : State // Nonempty (Env.Prefix st.env next.env)} := do
+  let table ← bindName st.table a.name (.const st.env.size)
+  let next := extend { st with table } a.entry a.wf
+  let some value := a.definition | return ⟨next, ⟨.step .refl⟩⟩
+  let numbers := next.numbers.bind fun r => r.register (rule next.wf) next.resolve a.name
+  return ⟨{ next with
+    numbers := numbers <|> next.numbers
+    definitions := next.definitions.insert a.name value }, ⟨.step .refl⟩⟩
+
+def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
+  | .type => do
+    let some (.ind pos 0 _) := st.table.find? `Eq | none
+    let eqHead ← headAt st (.inductive Eq.sig) pos
+    let ⟨hblock⟩ ← guardProof ((st.env.get eqHead).block = Eq.block)
+    let table ← bindName st.table name (.quot st.env.size .type)
+    pure (extend { st with table } (.quot eqHead) (.quot hblock))
+  | kind => do
+    let some (.quot pos .type) := st.table.find? `Quot | none
+    let table ← bindName st.table name (.quot pos kind)
+    pure { st with table }
+
+def stepInductive (st : State) (I : EInductive) [TermChecker st.env] : Option State := do
+  let result ← analyzeBlock st.env ⟨st.table, st.literals⟩
+    (Intrinsic.project (headStep st.env) st.table) I st.definitions
+  let .isTrue levels hwf := checkPreInductive st.wf result.pre | none
+  let table ← bindBlock st.table result.bindings
+  let next := extend { st with table } (.inductive (result.pre.withLevels levels)) hwf
+  if I.types.any (·.name == ``Nat) then
+    let numbers := do
+      let η ← headAt next (.inductive Nat.sig) (← table.ind ``Nat)
+      pure (Numbers.empty next.env η)
+    return { next with numbers }
+  pure next
+
+end Metalean.Checker.Frontend.Intrinsic

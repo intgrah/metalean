@@ -5,6 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Data.PArray
 public import Metalean.Syntax.Inductive.Basic
 public import Metalean.Syntax.Lookup
 
@@ -77,25 +78,25 @@ structure Stored where
   sig : Sig
   entry : Entry scope sig
 
-inductive Layout : Sigs → Array Stored → Prop
-  | nil : Layout .nil #[]
-  | snoc {ζ : Sigs} {sig : Sig} {xs : Array Stored} {entry : Entry ζ sig} :
-    Layout ζ xs → Layout (ζ.snoc sig) (xs.push ⟨ζ, sig, entry⟩)
+inductive Layout : Sigs → PArray Stored → Prop
+  | nil : Layout .nil ∅
+  | snoc {ζ : Sigs} {sig : Sig} {xs : PArray Stored} {entry : Entry ζ sig} :
+    Layout ζ xs → Layout (ζ.snoc sig) (xs.push ⟨ζ, sig, entry⟩ (share := false))
 
 structure Env (ζ : Sigs) where
-  entries : Array Stored
+  entries : PArray Stored
   layout : Layout ζ entries
 
 namespace Env
 
-def nil : Env .nil := ⟨#[], .nil⟩
+def nil : Env .nil := ⟨∅, .nil⟩
 
 def snoc (E : Env ζ) (entry : Entry ζ sig) : Env (ζ.snoc sig) :=
-  ⟨E.entries.push ⟨ζ, sig, entry⟩, .snoc E.layout⟩
+  ⟨E.entries.push ⟨ζ, sig, entry⟩ (share := false), .snoc E.layout⟩
 
 theorem snoc_inj {E₁ E₂ : Env ζ} {e₁ e₂ : Entry ζ sig} (h : E₁.snoc e₁ = E₂.snoc e₂) :
     E₁ = E₂ ∧ e₁ = e₂ := by
-  have ⟨he, hE⟩ := Array.push_eq_push.mp (congrArg entries h)
+  have ⟨hE, he⟩ := PArray.push_inj (congrArg entries h)
   exact ⟨(Env.mk.injEq ..).mpr hE, by injection he⟩
 
 def size (E : Env ζ) : Nat := E.entries.size
@@ -105,7 +106,7 @@ theorem size_eq (E : Env ζ) : E.size = ζ.length := by
   change xs.size = _
   clear E
   induction h with
-  | nil => rfl
+  | nil => simp [Sigs.length]
   | snoc _ ih => simp [Sigs.length, ih]
 
 theorem slot (E : Env ζ) (p : Nat) (hp : p < E.size) :
@@ -118,11 +119,11 @@ theorem slot (E : Env ζ) (p : Nat) (hp : p < E.size) :
   | nil => simp at hp
   | @snoc ζ sig xs entry h ih =>
     by_cases hlt : p < xs.size
-    · rw [Array.getElem_push_lt hlt]
+    · rw [PArray.getElem_push_lt hlt]
       exact ⟨.there (ih hlt).1, .step (ih hlt).2⟩
     · have he : p = xs.size := by simp at hp; omega
       subst p
-      rw [Array.getElem_push_eq]
+      rw [PArray.getElem_push_eq]
       have hlen : xs.size = ζ.length := size_eq ⟨xs, h⟩
       rw [hlen]
       exact ⟨.here, .step .refl⟩
@@ -234,7 +235,7 @@ theorem get_of_slot (η : Head ζ sig) (entry : Entry ζ₁ sig) (pre : Sigs.Pre
   have hr : r = ⟨r.scope, sig, e⟩ := aux r (hs.1.unique η.valid)
   rw [get_of_slot η e ⟨hs.2⟩ hr, Entry.map_map]
   apply get_of_slot
-  exact (Array.getElem_push_lt (E.bound η)).trans hr
+  exact (PArray.getElem_push_lt (E.bound η)).trans hr
 
 theorem get_map (pre : Prefix E₁ E₂) (η : Head ζ₁ sig) :
     E₂.get (η.map pre.sigs) = (E₁.get η).map pre.sigs := by

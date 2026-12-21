@@ -15,7 +15,7 @@ inductive ELevel where
   | max (l₁ l₂ : ELevel)
   | imax (l₁ l₂ : ELevel)
   | param (name : Lean.Name)
-deriving DecidableEq, Repr
+deriving DecidableEq, Repr, Hashable
 
 def maskUnder (m : UInt64) : UInt64 := (m >>> 1) ||| (m &&& ((1 : UInt64) <<< 63))
 
@@ -39,7 +39,28 @@ with
     | .lam t b | .forallE t b => t.looseMask ||| maskUnder b.looseMask
     | .letE t v b => t.looseMask ||| v.looseMask ||| maskUnder b.looseMask
     | .proj _ _ s => s.looseMask
+  @[computed_field] digest : EExpr → UInt64
+    | .bvar i => mixHash 1 (hash i)
+    | .sort u => mixHash 2 (hash u)
+    | .const n us => mixHash (hash n) (hash us)
+    | .app f a => mixHash f.digest a.digest
+    | .lam t b => mixHash 3 (mixHash t.digest b.digest)
+    | .forallE t b => mixHash 4 (mixHash t.digest b.digest)
+    | .letE t v b => mixHash t.digest (mixHash v.digest b.digest)
+    | .proj n i s => mixHash (hash (n, i)) s.digest
+    | .natLit k => mixHash 5 (hash k)
+    | .stringLit s => mixHash 6 (hash s)
+    | .byteArrayLit bs => mixHash 7 (hash bs)
 deriving DecidableEq, Repr
+
+instance : Hashable EExpr := ⟨EExpr.digest⟩
+
+instance : BEq EExpr where
+  beq x y := withPtrEq x y (fun _ => decide (x = y)) fun h => by simp [h]
+
+instance : LawfulBEq EExpr where
+  eq_of_beq := of_decide_eq_true
+  rfl := decide_eq_true rfl
 
 namespace Export
 

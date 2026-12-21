@@ -64,9 +64,17 @@ def evaluate (hE : EnvWF E) : (v : Value ζ ℓ n) → Evaluation E v.denote
 
 variable {Γ : Ctx ζ ℓ 0 n}
 
+inductive View (ζ : Sigs) (ℓ n : Nat) where
+  | pi (A : Expr ζ ℓ n) (B : Value ζ ℓ (n + 1))
+  | atom (t : Expr ζ ℓ n) (h : ∀ A B, t ≠ .forallE A B)
+
+def View.denote : View ζ ℓ n → Expr ζ ℓ n
+  | .pi A B => .forallE A B.denote
+  | .atom t _ => t
+
 abbrev Forced (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) :=
-  {w : View ζ (Value ζ) ℓ n //
-    (E[Γ] ⊢ t ≡ w.denote Value.denote typ) ∧ E[Γ] ⊢ w.denote Value.denote whnf}
+  {w : View ζ ℓ n //
+    (E[Γ] ⊢ t ≡ w.denote typ) ∧ E[Γ] ⊢ w.denote whnf}
 
 def view (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) (hw : E[Γ] ⊢ t whnf) : Forced E Γ t := by
   cases t

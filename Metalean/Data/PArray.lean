@@ -7,7 +7,7 @@ module
 
 /-! # Better array implementation -/
 
-public section
+@[expose] public section
 
 universe u
 
@@ -41,19 +41,19 @@ def get? (a : PArray α) (i : Nat) : Option α :=
   else if i / chunkSize = a.chunks.size then a.tail[i % chunkSize]?
   else none
 
-private def shareChunk (xs : Array α) : {ys : Array α // ys = xs} :=
-  ShareCommon.shareCommon ⟨xs, rfl⟩
+def finishChunk (share : Bool) (xs : Array α) : {ys : Array α // ys = xs} :=
+  if share then ShareCommon.shareCommon ⟨xs, rfl⟩ else ⟨xs, rfl⟩
 
-def push (x : α) : PArray α → PArray α
+def push (x : α) (share : Bool := true) : PArray α → PArray α
   | ⟨chunks, tail, hc, ht⟩ =>
     if h : tail.size + 1 = chunkSize then
-      { chunks := chunks.push (shareChunk (tail.push x)).val
+      { chunks := chunks.push (finishChunk share (tail.push x)).val
         tail := #[]
         chunks_size := by
           intro c hc'
           rcases Array.mem_push.mp hc' with hc' | rfl
           · exact hc c hc'
-          · simpa [(shareChunk (tail.push x)).property] using h
+          · simpa [(finishChunk share (tail.push x)).property] using h
         tail_size := by simp [chunkSize] }
     else
       { chunks
@@ -113,20 +113,22 @@ theorem lt_size_of_getElem? {a : PArray α} {i : Nat} {x : α} (h : a[i]? = some
 @[simp] theorem size_empty : (∅ : PArray α).size = 0 := by
   simp [EmptyCollection.emptyCollection, empty, size]
 
-@[simp] theorem size_push (a : PArray α) (x : α) : (a.push x).size = a.size + 1 := by
+variable {share : Bool}
+
+@[simp] theorem size_push (a : PArray α) (x : α) : (a.push x share).size = a.size + 1 := by
   simp only [push]
   split
   · next h => simp [size, chunkSize] at h ⊢; omega
   · simp [size]; omega
 
 theorem getElem?_push (a : PArray α) (x : α) (i : Nat) :
-    (a.push x)[i]? = if i = a.size then some x else a[i]? := by
-  show (a.push x).get? i = if i = a.size then some x else a.get? i
+    (a.push x share)[i]? = if i = a.size then some x else a[i]? := by
+  show (a.push x share).get? i = if i = a.size then some x else a.get? i
   have ⟨chunks, tail, _, ht⟩ := a
   have hC : chunkSize = 256 := rfl
   have hdm := Nat.div_add_mod i 256
   have hml := Nat.mod_lt i (show 256 > 0 by decide)
-  simp only [push, (shareChunk (tail.push x)).property, get?, size, hC] at ht ⊢
+  simp only [push, (finishChunk share (tail.push x)).property, get?, size, hC] at ht ⊢
   generalize i / 256 = q at *
   generalize i % 256 = r at *
   subst hdm
@@ -162,10 +164,22 @@ instance : LawfulGetElem (PArray α) Nat α fun a i => i < a.size where
     · next h => exact (Option.some_get (a.get?_isSome h)).symm
     · next h => exact getElem?_eq_none (Nat.not_lt.mp h)
 
-theorem push_inj {a b : PArray α} {x y : α} (h : a.push x = b.push y) : a = b ∧ x = y := by
+theorem getElem_push_lt {a : PArray α} {i : Nat} {x : α} (h : i < a.size) :
+    (a.push x share)[i]'(by simp; omega) = a[i] := by
+  apply Option.some.inj
+  rw [← getElem?_pos, ← getElem?_pos, getElem?_push, ite_eq_right (Nat.ne_of_lt h)]
+
+@[simp] theorem getElem_push_eq (a : PArray α) (x : α) :
+    (a.push x share)[a.size]'(by simp) = x := by
+  apply Option.some.inj
+  rw [← getElem?_pos, getElem?_push, ite_eq_left rfl]
+
+theorem push_inj {a b : PArray α} {x y : α} (h : a.push x share = b.push y share) :
+    a = b ∧ x = y := by
   have ⟨chunks, tail, _, _⟩ := a
   have ⟨chunks', tail', _, _⟩ := b
-  simp only [push, (shareChunk (tail.push x)).property, (shareChunk (tail'.push y)).property] at h
+  simp only [push, (finishChunk share (tail.push x)).property,
+    (finishChunk share (tail'.push y)).property] at h
   split at h <;> split at h
   · have ⟨h₁, h₂⟩ := PArray.mk.inj h
     have ⟨h₃, h₄⟩ := Array.push_eq_push.mp h₁
