@@ -62,7 +62,7 @@ theorem IndSig.Interp.erased (h : J.level = 0) {key : ι.Key} {x : ZFSet}
   exact mem_verum.mp (mem_powerset.mp hp hx)
 
 theorem RegularBlock.map {ζ₂ : Sigs} {ε₂ : SemEnv.{u} ζ₂ 0}
-    (pre : Sigs.Prefix ζ ζ₂) (hmap : SemEnv.Agrees pre ε ε₂)
+    (pre : ζ ≤ ζ₂) (hmap : SemEnv.Agrees pre ε ε₂)
     (h : RegularBlock ε I ls J) :
     RegularBlock ε₂ (I.map pre) ls J := by
   have hps {ps : Slots ι.nparams} (hp : ε₂[![]] ⊨ ps : (I.map pre).params{ls}) :

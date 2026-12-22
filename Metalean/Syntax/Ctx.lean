@@ -86,23 +86,23 @@ abbrev nil : Ctx ζ ℓ a a := #t[]
 abbrev snoc : Ctx ζ ℓ a b → Expr ζ ℓ b → Ctx ζ ℓ a (b + 1) :=
   Tele.snoc
 
-@[reducible] def map (pre : Sigs.Prefix ζ₁ ζ₂) (Γ : Ctx ζ₁ ℓ a b) : Ctx ζ₂ ℓ a b :=
+@[reducible] def map (pre : ζ₁ ≤ ζ₂) (Γ : Ctx ζ₁ ℓ a b) : Ctx ζ₂ ℓ a b :=
   Tele.map (fun _ e => e.map pre) Γ
 
-@[simp] theorem map_refl (Γ : Ctx ζ ℓ a b) : Γ.map .refl = Γ := by
+@[simp] theorem map_refl (Γ : Ctx ζ ℓ a b) : Γ.map le_rfl = Γ := by
   simp [map]
 
-@[simp] theorem map_map {ζ₃ : Sigs} (pre₁ : Sigs.Prefix ζ₁ ζ₂)
-    (pre₂ : Sigs.Prefix ζ₂ ζ₃) (Γ : Ctx ζ₁ ℓ a b) :
+@[simp] theorem map_map {ζ₃ : Sigs} (pre₁ : ζ₁ ≤ ζ₂)
+    (pre₂ : ζ₂ ≤ ζ₃) (Γ : Ctx ζ₁ ℓ a b) :
     (Γ.map pre₁).map pre₂ = Γ.map (pre₁.trans pre₂) := by
   simp [map, Tele.map_map]
 
-@[simp] theorem map_append (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem map_append (pre : ζ₁ ≤ ζ₂)
     (Γ : Ctx ζ₁ ℓ a b) (Δ : Ctx ζ₁ ℓ b n) :
     Ctx.map pre (Γ ++ Δ) = Γ.map pre ++ Δ.map pre :=
   Tele.map_append (Expr.map pre) Γ Δ
 
-@[simp] theorem get_map (pre : Sigs.Prefix ζ₁ ζ₂) (v : Var n)
+@[simp] theorem get_map (pre : ζ₁ ≤ ζ₂) (v : Var n)
     (Γ : Ctx ζ₁ ℓ 0 n) :
     (Γ.map pre).get v = (Γ.get v).map pre := by
   induction Γ with
@@ -125,14 +125,14 @@ instance : InstLevel (Param ℓ → Level ℓ') (Ctx ζ ℓ a b) (Ctx ζ ℓ' a 
     (Γ : Ctx ζ ℓ a b) (t : Expr ζ ℓ b) :
     (Γ.snoc t){ls} = Tele.snoc Γ{ls} t{ls} := rfl
 
-@[simp] theorem map_instL (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem map_instL (pre : ζ₁ ≤ ζ₂)
     (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ₁ ℓ a b) :
     Γ{ls}.map pre = (Γ.map pre){ls} := by
   induction Γ with
   | nil => rfl
   | snoc Γ t ih => exact congrArg₂ Tele.snoc ih (t.map_instL pre ls)
 
-@[simp] theorem map_substN (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem map_substN (pre : ζ₁ ≤ ζ₂)
     (σ : Subst ζ₁ ℓ m n) (k : Nat) (Δ : Ctx ζ₁ ℓ m (m + k)) :
     (Δ.substN σ k).map pre = (Δ.map pre).substN (σ.map pre) k := by
   induction Δ using Tele.addInduction with
@@ -154,7 +154,7 @@ def proj : {k : Nat} → (f : Fin k) → Ctx ζ ℓ a (a + k) → Expr ζ ℓ (a
     (Γ.snoc t).proj f.castSucc = Γ.proj f := by
   simp [proj, f.isLt.ne]
 
-@[simp] theorem map_proj (pre : Sigs.Prefix ζ₁ ζ₂) (f : Fin k)
+@[simp] theorem map_proj (pre : ζ₁ ≤ ζ₂) (f : Fin k)
     (Γ : Ctx ζ₁ ℓ a (a + k)) :
     (Γ.proj f).map pre = (Γ.map pre).proj f := by
   induction f using Fin.lastInduction with
@@ -176,13 +176,13 @@ def proj : {k : Nat} → (f : Fin k) → Ctx ζ ℓ a (a + k) → Expr ζ ℓ (a
 abbrev pi : Expr ζ ℓ n → Ctx ζ ℓ a n → Expr ζ ℓ a := Tele.foldr Expr.forallE
 abbrev lam : Expr ζ ℓ n → Ctx ζ ℓ a n → Expr ζ ℓ a := Tele.foldr Expr.lam
 
-@[simp] theorem map_pi (pre : Sigs.Prefix ζ₁ ζ₂) (e : Expr ζ₁ ℓ n)
+@[simp] theorem map_pi (pre : ζ₁ ≤ ζ₂) (e : Expr ζ₁ ℓ n)
     (Γ : Ctx ζ₁ ℓ a n) :
     (Γ.pi e).map pre = (Γ.map pre).pi (e.map pre) :=
   Tele.map_foldr (T' := Expr ζ₂ ℓ) (S' := Expr ζ₂ ℓ) (Expr.map pre) (Expr.map pre)
     Expr.forallE Expr.forallE (fun _ _ => rfl) e Γ
 
-@[simp] theorem map_lam (pre : Sigs.Prefix ζ₁ ζ₂) (e : Expr ζ₁ ℓ n)
+@[simp] theorem map_lam (pre : ζ₁ ≤ ζ₂) (e : Expr ζ₁ ℓ n)
     (Γ : Ctx ζ₁ ℓ a n) :
     (Γ.lam e).map pre = (Γ.map pre).lam (e.map pre) :=
   Tele.map_foldr (T' := Expr ζ₂ ℓ) (S' := Expr ζ₂ ℓ) (Expr.map pre) (Expr.map pre)
@@ -217,7 +217,7 @@ theorem ext (Δ₁ Δ₂ : Ctx ζ ℓ a (a + k)) (h : ∀ i, Δ₁.proj i = Δ�
   change dite _ _ _ = _
   simp
 
-@[simp] theorem entry_map (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem entry_map (pre : ζ₁ ≤ ζ₂)
     (Γ : Ctx ζ₁ ℓ a b) (ha : a ≤ p) (hp : p < b) :
     (Γ.entry ha hp).map pre = (Γ.map pre).entry ha hp := by
   induction Γ with
@@ -327,7 +327,7 @@ theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var
     (ofEntries fun i => ts i.castSucc).snoc (ts (Fin.last k))
 
 @[simp] theorem ofEntries_map (ts : (i : Fin k) → Expr ζ₁ ℓ (n + i.val))
-    (pre : Sigs.Prefix ζ₁ ζ₂) :
+    (pre : ζ₁ ≤ ζ₂) :
     (ofEntries ts).map pre = ofEntries fun i => (ts i).map pre := by
   induction k with
   | zero => rfl
@@ -350,7 +350,7 @@ abbrev ofTypes (types : Fin k → Expr ζ ℓ n) : Ctx ζ ℓ n (n + k) :=
   ofEntries fun i => (types i).wkN i.val
 
 @[simp] theorem ofTypes_map (types : Fin k → Expr ζ₁ ℓ n)
-    (pre : Sigs.Prefix ζ₁ ζ₂) :
+    (pre : ζ₁ ≤ ζ₂) :
     (ofTypes types).map pre = ofTypes fun i => (types i).map pre := by
   simp [ofTypes]
 

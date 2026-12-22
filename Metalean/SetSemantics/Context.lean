@@ -19,13 +19,13 @@ variable {ζ ζ₁ ζ₂ : Sigs} {ℓ n m k : Nat} {ν : Param ℓ → Nat}
   {ε : SemEnv.{u} ζ ℓ} {ε₁ : SemEnv.{u} ζ₁ ℓ} {ε₂ : SemEnv.{u} ζ₂ ℓ}
   {Γ : Ctx ζ ℓ 0 n} {γ : Slots.{u} n} {Δ : Ctx ζ ℓ n (n + k)} {xs : Slots.{u} k}
 
-theorem SemCtx.map (pre : Sigs.Prefix ζ₁ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
+theorem SemCtx.map (pre : ζ₁ ≤ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
     {Γ : Ctx ζ₁ ℓ 0 n} :
     ε₂[ν] ⊨ γ : Γ.map pre ↔ ε₁[ν] ⊨ γ : Γ := by
   unfold SemCtx Domains.Fits
   simp [← Ctx.entry_map, Expr.denote_map pre hmap]
 
-theorem Ctx.domains_map (pre : Sigs.Prefix ζ₁ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
+theorem Ctx.domains_map (pre : ζ₁ ≤ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
     (Γ : Ctx ζ₁ ℓ 0 n) (Δ : Ctx ζ₁ ℓ n (n + k)) :
     Ctx.domains ε₂ ν (Γ.map pre) (Δ.map pre) γ = Ctx.domains ε₁ ν Γ Δ γ := by
   funext i ys

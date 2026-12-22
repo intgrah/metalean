@@ -28,7 +28,7 @@ local notation "F" => Expr.op₂ op
 
 variable {m : Nat} (σ : Subst ζ ℓ m n)
 
-@[local simp↓] theorem nat_map {ζ' : Sigs} (pre : Sigs.Prefix ζ ζ') :
+@[local simp↓] theorem nat_map {ζ' : Sigs} (pre : ζ ≤ ζ') :
     (Expr.nat η : Expr ζ ℓ n).map pre = Expr.nat (η.map pre) := by simp [funext_iff]
 
 @[local simp↓] theorem nat_subst : (Expr.nat η).subst σ = .nat η := by simp [funext_iff]
@@ -50,7 +50,7 @@ theorem succ_congr {Γ : Ctx ζ ℓ 0 n} {x y : Expr ζ ℓ n}
 structure Arithmetic (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) where
   fn : Head ζ (.const .def 0)
   scope : Sigs
-  pre : Sigs.Prefix scope ζ
+  pre : scope ≤ ζ
   base : Expr scope 0 1
   next : Expr scope 0 2
   zero : Rule E #t[.nat η] (Expr.op₂ fn (.var 0) (.zero η)) (base.map pre) (.nat η)

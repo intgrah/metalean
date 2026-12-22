@@ -32,7 +32,7 @@ def constType {kind : ConstKind} {k : Nat} (E : Env ζ) (η : Head ζ (.const ki
 
 theorem constType_eq {kind : ConstKind} {k : Nat} (η : Head ζ (.const kind k)) :
     constType E η = (E.get η).constType :=
-  (Entry.constType_map (E.find η).2.1 (E.find η).2.2).symm
+  (Entry.constType_map (E.find η).entry (E.find η).pre).symm
 
 structure Known (E : Env ζ) (x A : Expr ζ ℓ n) : Prop where
   typed : ∀ {Γ : Ctx ζ ℓ 0 n} {t}, E[Γ] ⊢ ok → E[Γ] ⊢ x : t → E[Γ] ⊢ x : A
@@ -58,8 +58,8 @@ def Known.reduce {A : Expr ζ ℓ n} (h : Known E x A) (hE : EnvWF E) :
 def knownType (hE : EnvWF E) {n : Nat} : (x : Expr ζ ℓ n) → Option {A // Known E x A}
   | .const η ls =>
     let d := E.find η
-    let source := Source.constant d.2.2 ls
-    some ⟨source.apply Fin.elim0 d.2.1.constType, by
+    let source := Source.constant d.pre ls
+    some ⟨source.apply Fin.elim0 d.entry.constType, by
       constructor
       intro Γ t hΓ ht
       change E[Γ] ⊢ .const η ls : Expr.subst Fin.elim0 (constType E η){ls}

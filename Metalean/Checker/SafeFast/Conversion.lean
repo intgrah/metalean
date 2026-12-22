@@ -159,7 +159,7 @@ def expand (E : Env ζ) {k : Nat} (η : Head ζ (.const .def k)) (ls : Fin k →
     Expansion E (.const η ls) where
   body := ⟨fun _ =>
     let d := E.find η
-    Source.apply (.constant d.2.2 ls) Subst.id d.2.1.defValue⟩
+    Source.apply (.constant d.pre ls) Subst.id d.entry.defValue⟩
   delta := by
     intro n
     simp only [Thunk.get, Expr.wkClosed_const, Source.apply, Source.instantiate, Expr.subst_id,
@@ -569,7 +569,7 @@ def hintOf (E : Env ζ) (hints : PArray Export.Hints) (arity : Nat) : Expr ζ �
   | .app f _ => hintOf E hints (arity + 1) f
   | .const (kind := .def) η _ =>
     let h := hints[η.position]?.getD (.regular 0)
-    if h == .abbrev then some (abbrevHint arity (E.find η).2.1.defValue) else some h
+    if h == .abbrev then some (abbrevHint arity (E.find η).entry.defValue) else some h
   | _ => none
 
 omit [Shortcuts E] in

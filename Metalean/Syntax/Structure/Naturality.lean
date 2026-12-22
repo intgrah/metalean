@@ -19,7 +19,7 @@ namespace Projectible
 
 variable (h : Projectible ι s c)
 
-@[simp] theorem indices_map (pre : Sigs.Prefix ζ₁ ζ₂) :
+@[simp] theorem indices_map (pre : ζ₁ ≤ ζ₂) :
     Subst.map pre (h.indices : Subst ζ₁ ℓ (ι.nindices s) n) = h.indices :=
   funext h.no_indices.elim
 
@@ -38,7 +38,7 @@ variable (h : Projectible ι s c)
     (h.projectionType E a f maj){ls} = h.projectionType E a{ls} f maj{ls} := by
   cases f <;> simp [projectionType, projType, projPositiveType, InstLevel.inst_tuple] <;> rfl
 
-@[simp] theorem rebuildTerm_map (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem rebuildTerm_map (pre : ζ₁ ≤ ζ₂)
     (a : IndArgs ζ₁ ℓ n ι) (maj : Expr ζ₁ ℓ n) :
     (h.rebuildTerm a maj).map pre = h.rebuildTerm (a.map pre) (maj.map pre) := rfl
 

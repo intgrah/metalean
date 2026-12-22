@@ -77,7 +77,7 @@ namespace Iff
     targetIndices := nofun
   }
 
-@[simp] theorem block_map (pre : Sigs.Prefix ζ₁ ζ₂) :
+@[simp] theorem block_map (pre : ζ₁ ≤ ζ₂) :
     (@block ζ₁).map pre = @block ζ₂ := by
   simp [Inductive.map, block, funext_iff, Ctor.map, Field.map]
 
@@ -133,7 +133,7 @@ namespace Nonempty
     targetIndices := nofun
   }
 
-@[simp] theorem block_map (pre : Sigs.Prefix ζ₁ ζ₂) :
+@[simp] theorem block_map (pre : ζ₁ ≤ ζ₂) :
     (@block ζ₁).map pre = @block ζ₂ := by
   simp [Inductive.map, block, funext_iff, Ctor.map, PosField.map]
 

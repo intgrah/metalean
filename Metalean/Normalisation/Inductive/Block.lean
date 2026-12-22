@@ -110,15 +110,15 @@ theorem ValidField.ofMap {I : Inductive ζ₀ ι}
   | @nested m Γ ps κ fields t η ds args us qs is hp _ hl hi ih =>
     have hB := (hE.entryWF η).block
     exact .nested (j.block η)
-      (fun p => by simpa [Env.get_map, -Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hp p).instLevel ls))
+      (fun p => by simpa [Env.get_map pre, -Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hp p).instLevel ls))
       (fun i => by
         have h := ih i ((hB.inputTele i hp).appendCtxWF hΓ)
         rw [Ctx.instL_append, Inductive.inputTele_instL] at h
-        simpa [Env.get_map, ← PosField.inst_eq] using h)
+        simpa [Env.get_map pre, ← PosField.inst_eq] using h)
       (fun i => by
         have h := congrArg (fun u : Level ι.nlevels => u{ls}) (hl i)
-        simpa [Env.get_map pre, -PosField.map_instL] using! h)
-      (fun i => by simpa [Env.get_map, -Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hi i).instLevel ls))
+        simpa [Env.get_map pre, PosField.level_map pre, -PosField.map_instL] using! h)
+      (fun i => by simpa [Env.get_map pre, -Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hi i).instLevel ls))
 
 theorem ValidBlock.ofMap {I : Inductive ζ₀ ι}
     (j : ValidPrefix ℓ pre) (hE : EnvWF E₀) (h : InductiveWF E₀ I) :

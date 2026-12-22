@@ -150,7 +150,7 @@ instance : Inhabited (Expr ζ ℓ n) := ⟨.prop⟩
 
 mutual
 
-@[simp] def Expr.map (pre : Sigs.Prefix ζ₁ ζ₂) {n : Nat} : Expr ζ₁ ℓ n → Expr ζ₂ ℓ n
+@[simp] def Expr.map (pre : ζ₁ ≤ ζ₂) {n : Nat} : Expr ζ₁ ℓ n → Expr ζ₂ ℓ n
   | .var v => .var v
   | .sort u => .sort u
   | .const η ls => .const (η.map pre) ls
@@ -177,7 +177,7 @@ mutual
   | .forallE dom cod => .forallE (dom.map pre) (cod.map pre)
   | .letE type value body => .letE (type.map pre) (value.map pre) (body.map pre)
 
-@[simp] def FieldElim.map (pre : Sigs.Prefix ζ₁ ζ₂) {n : Nat} {α : IndArity} {d : FieldSig α} :
+@[simp] def FieldElim.map (pre : ζ₁ ≤ ζ₂) {n : Nat} {α : IndArity} {d : FieldSig α} :
     FieldElim ζ₁ ℓ n d → FieldElim ζ₂ ℓ n d
   | .skip => .skip
   | .pi q => .pi (q.map pre)
@@ -185,7 +185,7 @@ mutual
   | .input => .input
   | .nested b es => .nested (b.map pre) fun i => (es i).map pre
 
-@[simp] def BlockElim.map (pre : Sigs.Prefix ζ₁ ζ₂) {n : Nat} {ι : IndSig} :
+@[simp] def BlockElim.map (pre : ζ₁ ≤ ζ₂) {n : Nat} {ι : IndSig} :
     BlockElim ζ₁ ℓ n ι → BlockElim ζ₂ ℓ n ι
   | ⟨u, ms, mins, qs⟩ =>
     .mk u (fun t => (ms t).map pre) (fun t c => (mins t c).map pre)
@@ -193,26 +193,26 @@ mutual
 
 end
 
-@[simp] theorem Expr.map_refl (e : Expr ζ ℓ n) : e.map .refl = e := by
+@[simp] theorem Expr.map_refl (e : Expr ζ ℓ n) : e.map le_rfl = e := by
   induction e using Expr.rec
-    (motive_3 := fun _ _ q => q.map .refl = q)
-    (motive_2 := fun _ _ _ q => q.map .refl = q) <;> simp [*]
+    (motive_3 := fun _ _ q => q.map le_rfl = q)
+    (motive_2 := fun _ _ _ q => q.map le_rfl = q) <;> simp [*]
 
 @[simp] theorem FieldElim.map_refl {α : IndArity} {d : FieldSig α} (q : FieldElim ζ ℓ n d) :
-    q.map .refl = q := by
+    q.map le_rfl = q := by
   induction q using FieldElim.rec
-    (motive_3 := fun _ _ e => e.map .refl = e)
-    (motive_1 := fun _ e => e.map .refl = e) <;> simp [*]
+    (motive_3 := fun _ _ e => e.map le_rfl = e)
+    (motive_1 := fun _ e => e.map le_rfl = e) <;> simp [*]
 
-@[simp] theorem Expr.map_map {ζ₃ : Sigs} (pre₁ : Sigs.Prefix ζ₁ ζ₂)
-    (pre₂ : Sigs.Prefix ζ₂ ζ₃) (e : Expr ζ₁ ℓ n) :
+@[simp] theorem Expr.map_map {ζ₃ : Sigs} (pre₁ : ζ₁ ≤ ζ₂)
+    (pre₂ : ζ₂ ≤ ζ₃) (e : Expr ζ₁ ℓ n) :
     (e.map pre₁).map pre₂ = e.map (pre₁.trans pre₂) := by
   induction e using Expr.rec
     (motive_3 := fun _ _ q => (q.map pre₁).map pre₂ = q.map (pre₁.trans pre₂))
     (motive_2 := fun _ _ _ q => (q.map pre₁).map pre₂ = q.map (pre₁.trans pre₂)) <;> simp [*]
 
-@[simp] theorem FieldElim.map_map {ζ₃ : Sigs} (pre₁ : Sigs.Prefix ζ₁ ζ₂)
-    (pre₂ : Sigs.Prefix ζ₂ ζ₃) {α : IndArity} {d : FieldSig α} (q : FieldElim ζ₁ ℓ n d) :
+@[simp] theorem FieldElim.map_map {ζ₃ : Sigs} (pre₁ : ζ₁ ≤ ζ₂)
+    (pre₂ : ζ₂ ≤ ζ₃) {α : IndArity} {d : FieldSig α} (q : FieldElim ζ₁ ℓ n d) :
     (q.map pre₁).map pre₂ = q.map (pre₁.trans pre₂) := by
   induction q using FieldElim.rec
     (motive_3 := fun _ _ e => (e.map pre₁).map pre₂ = e.map (pre₁.trans pre₂))
@@ -374,7 +374,7 @@ def wkClosed (e : Expr ζ ℓ 0) : {n : Nat} → Expr ζ ℓ n
     (f.app a).wkClosed (n := n) = f.wkClosed.app a.wkClosed := by
   induction n <;> simp_all! [wk, wkFrom]
 
-@[simp] theorem map_rename (pre : Sigs.Prefix ζ₁ ζ₂) (ρ : Ren m n)
+@[simp] theorem map_rename (pre : ζ₁ ≤ ζ₂) (ρ : Ren m n)
     (e : Expr ζ₁ ℓ m) :
     (e.rename ρ).map pre = (e.map pre).rename ρ := by
   induction e using Expr.rec
@@ -383,20 +383,20 @@ def wkClosed (e : Expr ζ ℓ 0) : {n : Nat} → Expr ζ ℓ n
     (motive_2 := fun m _ _ q => ∀ {n} (ρ : Ren m n),
       (q.rename ρ).map pre = (q.map pre).rename ρ) generalizing n <;> simp [*]
 
-@[simp] theorem map_wkFrom (pre : Sigs.Prefix ζ₁ ζ₂) (cut : Nat)
+@[simp] theorem map_wkFrom (pre : ζ₁ ≤ ζ₂) (cut : Nat)
     (e : Expr ζ₁ ℓ n) :
     (e.wkFrom cut).map pre = (e.map pre).wkFrom cut :=
   map_rename pre (Ren.wkFrom cut) e
 
-@[simp] theorem map_wk (pre : Sigs.Prefix ζ₁ ζ₂) (e : Expr ζ₁ ℓ n) :
+@[simp] theorem map_wk (pre : ζ₁ ≤ ζ₂) (e : Expr ζ₁ ℓ n) :
     e.wk.map pre = (e.map pre).wk :=
   map_wkFrom pre n e
 
-@[simp] theorem map_wkN (pre : Sigs.Prefix ζ₁ ζ₂) (e : Expr ζ₁ ℓ n)
+@[simp] theorem map_wkN (pre : ζ₁ ≤ ζ₂) (e : Expr ζ₁ ℓ n)
     (k : Nat) : (e.wkN k).map pre = (e.map pre).wkN k := by
   induction k <;> simp_all!
 
-@[simp] theorem map_wkClosed (pre : Sigs.Prefix ζ₁ ζ₂) (e : Expr ζ₁ ℓ 0) :
+@[simp] theorem map_wkClosed (pre : ζ₁ ≤ ζ₂) (e : Expr ζ₁ ℓ 0) :
     {n : Nat} → e.wkClosed (n := n).map pre =
       (e.map pre).wkClosed (n := n)
   | 0 => rfl
@@ -482,7 +482,7 @@ instance : InstLevel (Param ℓ → Level ℓ') (Expr ζ ℓ n) (Expr ζ ℓ' n)
     (e₁ e₂ : Expr ζ ℓ n) (e' : Expr ζ ℓ (n + 1)) :
     (e₁.letE e₂ e'){ls} = .letE e₁{ls} e₂{ls} e'{ls} := rfl
 
-@[simp] theorem map_instL (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem map_instL (pre : ζ₁ ≤ ζ₂)
     (ls : Param ℓ → Level ℓ') (e : Expr ζ₁ ℓ n) :
     e{ls}.map pre = (e.map pre){ls} := by
   change (e.instL ls).map pre = (e.map pre).instL ls
@@ -494,7 +494,7 @@ def boundVars (ambient count suffix : Nat) :
     Fin count → Expr ζ ℓ (ambient + count + suffix) :=
   fun i => .var ((Fin.natAdd ambient i).castAdd suffix)
 
-@[simp] theorem map_boundVars_apply (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem map_boundVars_apply (pre : ζ₁ ≤ ζ₂)
     (ambient count suffix : Nat) (i : Fin count) :
     (boundVars (ambient := ambient) (count := count) (suffix := suffix) i :
       Expr ζ₁ ℓ _).map pre =
@@ -504,7 +504,7 @@ def applyBound (η : Expr ζ ℓ n) : (k : Nat) → Expr ζ ℓ (n + k)
   | 0 => η
   | k + 1 => .app (η.applyBound k).wk (.var (Fin.last (n + k)))
 
-@[simp] theorem map_applyBound (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem map_applyBound (pre : ζ₁ ≤ ζ₂)
     (η : Expr ζ₁ ℓ n) (k : Nat) :
     (η.applyBound k).map pre = (η.map pre).applyBound k := by
   induction k with
@@ -617,15 +617,15 @@ def liftN (σ : Subst ζ ℓ m n) : (k : Nat) → Subst ζ ℓ (m + k) (n + k)
     σ.liftN (k + 1) (Fin.last (m + k)) = .var (Fin.last (n + k)) := by
   rw [liftN, lift_last]
 
-abbrev map (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ m n) :
+abbrev map (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ m n) :
     Subst ζ₂ ℓ m n := fun v => (σ v).map pre
 
-@[simp] theorem map_append {a b : Nat} (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem map_append {a b : Nat} (pre : ζ₁ ≤ ζ₂)
     (σ₁ : Subst ζ₁ ℓ a n) (σ₂ : Subst ζ₁ ℓ b n) :
     map pre (Fin.append σ₁ σ₂) = Fin.append (σ₁.map pre) (σ₂.map pre) :=
   Fin.append_comp σ₁ σ₂ (Expr.map pre)
 
-@[simp] theorem map_apply {m n : Nat} (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ m n)
+@[simp] theorem map_apply {m n : Nat} (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ m n)
     (v : Var m) : σ.map pre v = (σ v).map pre := rfl
 
 def rename (ρ : Ren n k) (σ : Subst ζ ℓ m n) : Subst ζ ℓ m k :=
@@ -671,7 +671,7 @@ def precomp (σ : Subst ζ ℓ n k) (ρ : Ren m n) : Subst ζ ℓ m k :=
   · obtain rfl : v = Fin.last m := Fin.ext (by simp [Fin.last]; omega)
     simp [precomp, lift, Ren.lift]
 
-@[simp] theorem map_lift (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ m n) :
+@[simp] theorem map_lift (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ m n) :
     σ.lift.map pre = (σ.map pre).lift := by
   funext v
   simp [map, lift]
@@ -679,16 +679,16 @@ def precomp (σ : Subst ζ ℓ n k) (ρ : Ren m n) : Subst ζ ℓ m k :=
   · rw [Expr.map_wk]
   · rfl
 
-@[simp] theorem map_liftN (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ m n)
+@[simp] theorem map_liftN (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ m n)
     (k : Nat) : (σ.liftN k).map pre = (σ.map pre).liftN k := by
   induction k <;> simp_all!
 
-@[simp] theorem map_id (pre : Sigs.Prefix ζ₁ ζ₂) :
+@[simp] theorem map_id (pre : ζ₁ ≤ ζ₂) :
     (id : Subst ζ₁ ℓ n n).map pre = id := by
   funext v
   rfl
 
-@[simp] theorem map_extend (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ m n)
+@[simp] theorem map_extend (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ m n)
     (e : Expr ζ₁ ℓ n) :
     (σ.extend e).map pre =
       (σ.map pre).extend (e.map pre) :=
@@ -844,7 +844,7 @@ end
       (q.rename ρ).subst σ = q.subst (σ.precomp ρ)) generalizing n k <;>
     simp [Subst.precomp, *]
 
-@[simp] theorem Expr.map_subst (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem Expr.map_subst (pre : ζ₁ ≤ ζ₂)
     (σ : Subst ζ₁ ℓ m n) (e : Expr ζ₁ ℓ m) :
     (e.subst σ).map pre =
       (e.map pre).subst (σ.map pre) := by
@@ -855,7 +855,7 @@ end
       (q.subst σ).map pre = (q.map pre).subst (σ.map pre)) generalizing n <;>
     simp [Subst.map, *]
 
-@[simp] theorem FieldElim.map_subst (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ m n)
+@[simp] theorem FieldElim.map_subst (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ m n)
     {α : IndArity} {d : FieldSig α} (q : FieldElim ζ₁ ℓ m d) :
     (q.subst σ).map pre = (q.map pre).subst (σ.map pre) := by
   induction q using FieldElim.rec
@@ -868,7 +868,7 @@ end
 def Expr.inst (e' : Expr ζ ℓ (n + 1)) (value : Expr ζ ℓ n) : Expr ζ ℓ n :=
   e'.subst (Subst.id.extend value)
 
-@[simp] theorem Expr.map_inst (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem Expr.map_inst (pre : ζ₁ ≤ ζ₂)
     (e' : Expr ζ₁ ℓ (n + 1)) (value : Expr ζ₁ ℓ n) :
     (e'.inst value).map pre =
       (e'.map pre).inst (value.map pre) := by
@@ -905,7 +905,7 @@ def Expr.inst (e' : Expr ζ ℓ (n + 1)) (value : Expr ζ ℓ n) : Expr ζ ℓ n
 @[simp, reducible] def Subst.comp (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p) : Subst ζ ℓ m p :=
   fun v => (σ₁ v).subst σ₂
 
-@[simp] theorem Subst.map_comp (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem Subst.map_comp (pre : ζ₁ ≤ ζ₂)
     (σ₁ : Subst ζ₁ ℓ m n) (σ₂ : Subst ζ₁ ℓ n p) :
     (σ₁.comp σ₂).map pre = (σ₁.map pre).comp (σ₂.map pre) :=
   funext fun i => Expr.map_subst pre σ₂ (σ₁ i)

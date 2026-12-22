@@ -102,7 +102,7 @@ theorem SemCtx.append {Δ : Ctx ζ ℓ a (a + k)} {γ : Slots a} {xs : Slots k}
 
 section
 
-variable {ζ₁ : Sigs} {ℓ₁ : Nat} {ε₁ : SemEnv ζ₁ ℓ} {pre : Sigs.Prefix ζ₁ ζ}
+variable {ζ₁ : Sigs} {ℓ₁ : Nat} {ε₁ : SemEnv ζ₁ ℓ} {pre : ζ₁ ≤ ζ}
   {Γ₁ : Ctx ζ₁ ℓ 0 a}
 
 theorem Ctx.denotes_fold_subst {n count : Nat}

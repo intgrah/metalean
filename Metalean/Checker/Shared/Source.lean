@@ -16,8 +16,8 @@ variable {ζ ζ₀ : Sigs} {ℓ ℓ₀ n m : Nat}
 
 inductive Source (ζ : Sigs) (ℓ : Nat) : Sigs → Nat → Type where
   | localType : Source ζ ℓ ζ ℓ
-  | rebase {ζ₀ : Sigs} (pre : Sigs.Prefix ζ₀ ζ) : Source ζ ℓ ζ₀ ℓ
-  | constant {ζ₀ : Sigs} {ℓ₀ : Nat} (pre : Sigs.Prefix ζ₀ ζ) (ls : Param ℓ₀ → Level ℓ) :
+  | rebase {ζ₀ : Sigs} (pre : ζ₀ ≤ ζ) : Source ζ ℓ ζ₀ ℓ
+  | constant {ζ₀ : Sigs} {ℓ₀ : Nat} (pre : ζ₀ ≤ ζ) (ls : Param ℓ₀ → Level ℓ) :
     Source ζ ℓ ζ₀ ℓ₀
 
 namespace Source

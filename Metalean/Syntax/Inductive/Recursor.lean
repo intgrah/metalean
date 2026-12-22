@@ -32,7 +32,7 @@ deriving DecidableEq
 namespace Eliminator
 
 @[simps -fullyApplied]
-def map (pre : Sigs.Prefix ζ₁ ζ₂) (F : Eliminator ζ₁ ℓ n ι) : Eliminator ζ₂ ℓ n ι where
+def map (pre : ζ₁ ≤ ζ₂) (F : Eliminator ζ₁ ℓ n ι) : Eliminator ζ₂ ℓ n ι where
   args := F.args.map pre
   predLevels := F.predLevels
   predicates i := (F.predicates i).map pre
@@ -106,7 +106,7 @@ deriving DecidableEq
 
 namespace Lifting
 
-def map (pre : Sigs.Prefix ζ₁ ζ₂) (a : Lifting ζ₁ ℓ n) : Lifting ζ₂ ℓ n where
+def map (pre : ζ₁ ≤ ζ₂) (a : Lifting ζ₁ ℓ n) : Lifting ζ₂ ℓ n where
   type := a.type.map pre
   level := a.level
   predicate := a.predicate.map pre

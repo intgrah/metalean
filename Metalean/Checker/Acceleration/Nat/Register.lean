@@ -97,8 +97,8 @@ def install (β : Option (Head ζ (.inductive Bool.sig))) {d : Native Kind}
     }
     return { s with
       predicates := r.predicates.add op.fn.position fun _ he =>
-        ⟨⟨b.position, b.valid.map he.sigs.valid⟩,
-          op.map he.sigs he.env (by simp [he.head]) (by intro b; rw [Expr.boolLit_map]; rfl)⟩ }
+        ⟨⟨b.position, b.valid.map he.sigs⟩,
+          op.map he.sigs he.env (by simp [he.head]) (Expr.boolLit_map he.sigs)⟩ }
   return s.addOp {
     fn := f.head ()
     eval xs := (run xs).bind fun v => v.val.getLeft?

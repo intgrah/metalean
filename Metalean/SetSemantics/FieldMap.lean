@@ -21,12 +21,12 @@ variable {ζ ζ₁ ζ₂ : Sigs} {ℓ n m : Nat} {ι : IndSig} {d : FieldSig ι.
   {as : ι.Inputs.{u}} {X : ι.Key.{u} → Set ZFSet.{u}}
   {hs : ι.Sections.{u}} {r : ι.Key.{u} → ZFSet.{u} → ZFSet.{u}}
 
-theorem PosField.values_map (pre : Sigs.Prefix ζ₁ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
+theorem PosField.values_map (pre : ζ₁ ≤ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
     (fd : PosField ζ₁ ℓ n d) :
     (fd.map pre).values ε₂ ν X as γ = fd.values ε₁ ν X as γ := by
   induction fd <;> simp [PosField.map, PosField.values, Expr.denote_map pre hmap, *]
 
-theorem PosField.hyp_map (pre : Sigs.Prefix ζ₁ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
+theorem PosField.hyp_map (pre : ζ₁ ≤ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
     (fd : PosField ζ₁ ℓ n d) (q : SemChoice d) :
     (fd.map pre).hyp ε₂ ν r hs γ q = fd.hyp ε₁ ν r hs γ q := by
   fun_induction PosField.hyp ε₁ ν r hs γ fd q <;>

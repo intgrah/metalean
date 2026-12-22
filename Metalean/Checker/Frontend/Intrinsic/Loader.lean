@@ -126,11 +126,11 @@ structure Addition {ζ : Sigs} (E : Env ζ) where
   name : Lean.Name
   definition : Option (List Lean.Name × EExpr) := none
 
-def Addition.mapExpr {ζ₁ ζ₂ : Sigs} {ℓ : Nat} (p : Sigs.Prefix ζ₁ ζ₂)
+def Addition.mapExpr {ζ₁ ζ₂ : Sigs} {ℓ : Nat} (p : ζ₁ ≤ ζ₂)
     (t : Expr ζ₁ ℓ 0) : {r // r = t.map p} :=
   ⟨Source.apply (.rebase p) Subst.id t, Expr.subst_id (t.map p)⟩
 
-def Addition.mapEntry {ζ₁ ζ₂ : Sigs} {sig : Sig} (p : Sigs.Prefix ζ₁ ζ₂) :
+def Addition.mapEntry {ζ₁ ζ₂ : Sigs} {sig : Sig} (p : ζ₁ ≤ ζ₂) :
     (e : Entry ζ₁ sig) → {r // r = e.map p}
   | .axiom t => ⟨.axiom (mapExpr p t).val, congrArg Entry.axiom (mapExpr p t).property⟩
   | .opaque t => ⟨.opaque (mapExpr p t).val, congrArg Entry.opaque (mapExpr p t).property⟩
@@ -140,7 +140,7 @@ def Addition.mapEntry {ζ₁ ζ₂ : Sigs} {sig : Sig} (p : Sigs.Prefix ζ₁ ζ
 
 def Addition.map {ζ₁ ζ₂ : Sigs} {E₁ : Erased (Env ζ₁)} {E₂ : Env ζ₂}
     (pre : Nonempty (Env.Prefix E₁.out E₂)) (a : Addition E₁.out) : Addition E₂ :=
-  let p : Sigs.Prefix ζ₁ ζ₂ := ⟨pre.elim fun h => h.sigs.valid⟩
+  have p : ζ₁ ≤ ζ₂ := pre.elim fun h => h.sigs
   let ⟨entry, he⟩ := mapEntry p a.entry
   ⟨entry, he.symm ▸ pre.elim fun h => a.wf.map h, a.name, a.definition⟩
 

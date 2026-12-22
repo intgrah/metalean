@@ -25,17 +25,17 @@ variable {sig sig₁ sig₂ : Sig} {ζ ζ₁ ζ₂ ζ₃ : Sigs}
 
 namespace Entry
 
-def map (pre : Sigs.Prefix ζ₁ ζ₂) : Entry ζ₁ sig → Entry ζ₂ sig
+def map (pre : ζ₁ ≤ ζ₂) : Entry ζ₁ sig → Entry ζ₂ sig
   | .axiom t => .axiom (t.map pre)
   | .opaque t => .opaque (t.map pre)
   | .def t e => .def (t.map pre) (e.map pre)
   | .inductive I => .inductive (I.map pre)
   | .quot η => .quot (η.map pre)
 
-@[simp] theorem map_refl (entry : Entry ζ sig) : entry.map .refl = entry := by
+@[simp] theorem map_refl (entry : Entry ζ sig) : entry.map le_rfl = entry := by
   cases entry <;> simp [map]
 
-@[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
+@[simp] theorem map_map (pre₁ : ζ₁ ≤ ζ₂) (pre₂ : ζ₂ ≤ ζ₃)
     (entry : Entry ζ₁ sig) :
     (entry.map pre₁).map pre₂ = entry.map (pre₁.trans pre₂) := by
   cases entry <;> simp [map]
@@ -52,21 +52,21 @@ def block : Entry ζ (.inductive ι) → Inductive ζ ι
 def eqHead : Entry ζ .init_quot → Head ζ (.inductive Eq.sig)
   | .quot η => η
 
-@[simp] theorem block_map (entry : Entry ζ₁ (.inductive ι)) (pre : Sigs.Prefix ζ₁ ζ₂) :
+@[simp] theorem block_map (entry : Entry ζ₁ (.inductive ι)) (pre : ζ₁ ≤ ζ₂) :
     (entry.map pre).block = entry.block.map pre := by
   cases entry
   rfl
 
-theorem constType_map (entry : Entry ζ₁ (.const kind nlevels)) (pre : Sigs.Prefix ζ₁ ζ₂) :
+theorem constType_map (entry : Entry ζ₁ (.const kind nlevels)) (pre : ζ₁ ≤ ζ₂) :
     (entry.map pre).constType = entry.constType.map pre := by
   cases entry <;> rfl
 
-theorem defValue_map (entry : Entry ζ₁ (.const .def nlevels)) (pre : Sigs.Prefix ζ₁ ζ₂) :
+theorem defValue_map (entry : Entry ζ₁ (.const .def nlevels)) (pre : ζ₁ ≤ ζ₂) :
     (entry.map pre).defValue = entry.defValue.map pre := by
   cases entry
   rfl
 
-theorem eqHead_map (entry : Entry ζ₁ .init_quot) (pre : Sigs.Prefix ζ₁ ζ₂) :
+theorem eqHead_map (entry : Entry ζ₁ .init_quot) (pre : ζ₁ ≤ ζ₂) :
     (entry.map pre).eqHead = entry.eqHead.map pre := by
   cases entry
   rfl
@@ -110,10 +110,10 @@ theorem size_eq (E : Env ζ) : E.size = ζ.length := by
   | snoc _ ih => simp [Sigs.length, ih]
 
 theorem slot (E : Env ζ) (p : Nat) (hp : p < E.size) :
-    Sigs.At E.entries[p].sig ζ p ∧ E.entries[p].scope.IsPrefix ζ := by
+    Sigs.At E.entries[p].sig ζ p ∧ E.entries[p].scope ≤ ζ := by
   have ⟨xs, h⟩ := E
   change p < xs.size at hp
-  change Sigs.At xs[p].sig ζ p ∧ xs[p].scope.IsPrefix ζ
+  change Sigs.At xs[p].sig ζ p ∧ xs[p].scope ≤ ζ
   clear E
   induction h with
   | nil => simp at hp
@@ -146,12 +146,11 @@ inductive Prefix.Forall (p : ∀ {ζ sig}, Entry ζ sig → Prop) :
     {entry : Entry ζ₂ sig} {pre : Prefix E₁ E₂} :
     Forall p pre → p entry → Forall p (pre.step : Prefix E₁ (E₂.snoc entry))
 
-def Prefix.sigs {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
-    (pre : Prefix E₁ E₂) : Sigs.Prefix ζ₁ ζ₂ :=
-  ⟨by
-    induction pre with
-    | refl => exact .refl
-    | step _ ih => exact .step ih⟩
+theorem Prefix.sigs {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
+    (pre : Prefix E₁ E₂) : ζ₁ ≤ ζ₂ := by
+  induction pre with
+  | refl => exact .refl
+  | step _ ih => exact .step ih
 
 def Prefix.trans {ζ₁ ζ₂ ζ₃ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     {E₃ : Env ζ₃} (pre : Prefix E₁ E₂) :
@@ -170,13 +169,8 @@ theorem Prefix.trans_assoc {ζ₄ : Sigs} {E₄ : Env ζ₄}
     (pre₁.trans pre₂).trans pre₃ = pre₁.trans (pre₂.trans pre₃) := by
   induction pre₃ <;> simp! [*]
 
-@[simp] theorem Prefix.sigs_trans (pre₁ : Prefix E₁ E₂) (pre₂ : Prefix E₂ E₃) :
-    (pre₁.trans pre₂).sigs = pre₁.sigs.trans pre₂.sigs := rfl
-
-theorem Prefix.length_le (pre : Prefix E₁ E₂) : ζ₁.length ≤ ζ₂.length := by
-  induction pre with
-  | refl => exact le_rfl
-  | step _ ih => exact Nat.le_succ_of_le ih
+theorem Prefix.length_le (pre : Prefix E₁ E₂) : ζ₁.length ≤ ζ₂.length :=
+  Sigs.length_mono pre.sigs
 
 theorem Prefix.unsnoc {E' : Env (ζ.snoc sig)} {entry : Entry ζ sig} (pre : Prefix E₁ E')
     (he : E' = E.snoc entry) (h : ζ₁.length ≤ ζ.length) :
@@ -199,25 +193,30 @@ theorem Prefix.factor (pre₁ : Prefix E₁ E) (pre₂ : Prefix E₂ E) (h : ζ�
 theorem bound (E : Env ζ) (η : Head ζ sig) : η.position < E.size :=
   E.size_eq.symm ▸ η.position_lt
 
-def find (E : Env ζ) (η : Head ζ sig) : Σ ζ', Entry ζ' sig × Sigs.Prefix ζ' ζ :=
+structure Found (ζ : Sigs) (sig : Sig) where
+  scope : Sigs
+  entry : Entry scope sig
+  pre : scope ≤ ζ
+
+def find (E : Env ζ) (η : Head ζ sig) : Found ζ sig :=
   let r := E.entries[η.position]'(E.bound η)
   have h := E.slot η.position (E.bound η)
-  ⟨r.scope, (h.1.unique η.valid) ▸ r.entry, ⟨h.2⟩⟩
+  ⟨r.scope, (h.1.unique η.valid) ▸ r.entry, h.2⟩
 
 def get (E : Env ζ) (η : Head ζ sig) : Entry ζ sig :=
   let r := E.find η
-  r.2.1.map r.2.2
+  r.entry.map r.pre
 
-theorem get_of_slot (η : Head ζ sig) (entry : Entry ζ₁ sig) (pre : Sigs.Prefix ζ₁ ζ)
+theorem get_of_slot (η : Head ζ sig) (entry : Entry ζ₁ sig) (pre : ζ₁ ≤ ζ)
     (h : E.entries[η.position]'(E.bound η) = ⟨ζ₁, sig, entry⟩) :
     E.get η = entry.map pre := by
-  have aux (r : Stored) (hs : r.sig = sig) (hp : r.scope.Prefix ζ)
+  have aux (r : Stored) (hs : r.sig = sig) (hp : r.scope ≤ ζ)
       (hr : r = ⟨ζ₁, sig, entry⟩) :
       (hs ▸ r.entry : Entry r.scope sig).map hp = entry.map pre := by
     subst r
-    exact congrArg (fun p => entry.map p) (by cases hp; cases pre; rfl)
+    rfl
   have hs := E.slot η.position (E.bound η)
-  exact aux _ (hs.1.unique η.valid) ⟨hs.2⟩ h
+  exact aux _ (hs.1.unique η.valid) hs.2 h
 
 @[simp] theorem get_here (E : Env ζ) (entry : Entry ζ sig) :
     (E.snoc entry).get .here = entry.map (.step .refl) := by
@@ -233,7 +232,7 @@ theorem get_of_slot (η : Head ζ sig) (entry : Entry ζ₁ sig) (pre : Sigs.Pre
   have aux (x : Stored) (he : x.sig = sig) :
       x = ⟨x.scope, sig, he ▸ x.entry⟩ := by subst sig; rfl
   have hr : r = ⟨r.scope, sig, e⟩ := aux r (hs.1.unique η.valid)
-  rw [get_of_slot η e ⟨hs.2⟩ hr, Entry.map_map]
+  rw [get_of_slot η e hs.2 hr, Entry.map_map]
   apply get_of_slot
   exact (PArray.getElem_push_lt (E.bound η)).trans hr
 

@@ -607,7 +607,7 @@ judgement FFieldElim.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
 
 end
 
-theorem FBlockElim.Denotes.map {ζ₁ ζ₂ : Sigs} (pre : Sigs.Prefix ζ₁ ζ₂)
+theorem FBlockElim.Denotes.map {ζ₁ ζ₂ : Sigs} (pre : ζ₁ ≤ ζ₂)
     {ℓ n m k : Nat} {u : Level ℓ} {ms : Fin m → Expr ζ₁ ℓ n} {cs : Fin k → Expr ζ₁ ℓ n}
     {q : FBlockElim} {ι : IndSig}
     {ms' : Fin ι.nsorts → Expr ζ₁ ℓ n} {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ₁ ℓ n}

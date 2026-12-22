@@ -107,15 +107,15 @@ theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
     exact .input fun i => by simpa [Subst.map, -Expr.map_instL] using j ((hx i).instLevel ls)
   | @nested m Γ ps κ fields t η ds args vs qs is hp _ hl hi ih =>
     exact .nested (blocks η) (fun p => by
-      simpa [Env.get_map, -Expr.map_instL] using! j ((hp p).instLevel ls))
+      simpa [Env.get_map pre, -Expr.map_instL] using! j ((hp p).instLevel ls))
       (fun i => by
         have h := ih i
         rw [Ctx.instL_append, Inductive.inputTele_instL] at h
-        simpa [Env.get_map, ← PosField.inst_eq] using h)
+        simpa [Env.get_map pre, ← PosField.inst_eq] using h)
       (fun i => by
         have h := congrArg (fun u : Level ι.nlevels => u{ls}) (hl i)
-        simpa [Env.get_map pre, -PosField.map_instL] using! h)
-      (fun i => by simpa [Env.get_map, -Expr.map_instL] using! j ((hi i).instLevel ls))
+        simpa [Env.get_map pre, PosField.level_map pre, -PosField.map_instL] using! h)
+      (fun i => by simpa [Env.get_map pre, -Expr.map_instL] using! j ((hi i).instLevel ls))
 
 theorem Block.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
     (j : Interprets Δ pre)
@@ -135,7 +135,7 @@ theorem Block.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
       simpa [Inductive.map, Ctor.map, Field.map] using j.context (hw.instLevel ls))
     (fun {s c} ls f => by
       simpa [Inductive.map, Ctor.map, Ctor.ordinaryTele, Field.map] using
-        FieldJudgment.ofMap j blocks ls ((h.ctors s c).positive f))
+        FieldJudgment.ofMap (pre := pre) j blocks ls ((h.ctors s c).positive f))
     (fun {s c} ls f => by
       have hc := h.ctors s c
       have hw := ((hc.ordinaryTeleAux f.val).appendCtxWF hp).instLevel ls

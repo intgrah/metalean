@@ -79,7 +79,7 @@ theorem SemField.map {ζ₂ : Sigs} {E₂ : Env ζ₂} {ε₂ : SemEnv.{u} ζ₂
         simpa [Env.get_map pre, Inductive.map, ← Ctx.map_instL, Ctx.domains_map pre.sigs hm,
           Expr.denote_map pre.sigs hm, Subst.map] using hxs)
     · intro i
-      rw [PosField.level_map, Env.get_map pre]
+      rw [PosField.level_map pre, Env.get_map pre]
       simpa [Inductive.map] using hl i
 
 theorem SemField.subst {m : Nat} {ξ : Slots.{u} m} (σ : Subst ζ 0 n m)

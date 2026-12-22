@@ -79,7 +79,7 @@ def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
     (m : Model.{u} pre) (fresh : (Fin sig.levels → Level 0) → sig.Value.{u})
     (h : Entry.Sound pre m.interp entry fresh) : Model.{u} (pre.snoc entry) := by
   let p : Env.Prefix pre (pre.snoc entry) := .step .refl
-  have ha : SemEnv.Agrees (.step .refl : Sigs.Prefix ζ (ζ.snoc sig)) m.interp (m.interp.snoc fresh) :=
+  have ha : SemEnv.Agrees p.sigs m.interp (m.interp.snoc fresh) :=
     fun η ls => congrFun (m.interp.snoc_there fresh η) ls
   refine ⟨m.interp.snoc fresh, ?_, ?_, ?_⟩
   · intro kind n η ls

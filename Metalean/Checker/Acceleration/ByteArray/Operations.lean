@@ -33,7 +33,7 @@ def resolve (nat : Head ζ (.inductive Nat.sig))
 
 variable (C : Code ζ)
 
-def map (p : Sigs.Prefix ζ ζ') : Code ζ' :=
+def map (p : ζ ≤ ζ') : Code ζ' :=
   ⟨C.nat.map p, C.list.map p, C.byte.map p, C.ofNat.map p, C.array.map p, C.bytes.map p⟩
 
 abbrev lit (bs : ByteArray) : Expr ζ 0 0 :=

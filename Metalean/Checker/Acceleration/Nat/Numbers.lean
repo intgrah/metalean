@@ -35,18 +35,16 @@ attribute [local simp↓] nat_map
 
 @[macro_inline] def Arithmetic.map (o : Arithmetic E η) (s : Domain) (h : Scope.Extends ⟨E, η⟩ s) :
     Arithmetic s.env s.head :=
-  ⟨⟨o.fn.position, o.fn.valid.map h.sigs.valid⟩, o.scope, ⟨o.pre.valid.trans h.sigs.valid⟩,
+  ⟨⟨o.fn.position, o.fn.valid.map h.sigs⟩, o.scope, o.pre.trans h.sigs,
     o.base, o.next,
     by
       have ⟨pre⟩ := h.env
-      change Rule _ _ (Expr.op₂ (o.fn.map h.sigs) _ _) (o.base.map (o.pre.trans h.sigs)) _
-      rw [← h.head, show h.sigs = pre.sigs from rfl]
-      convert o.zero.map pre using 1 <;> simp [Expr.op₂, Expr.appList, funext_iff],
+      rw [← h.head]
+      convert o.zero.map pre using 1 <;> simp [Expr.op₂, Expr.appList, funext_iff, Head.map],
     by
       have ⟨pre⟩ := h.env
-      change Rule _ _ (Expr.op₂ (o.fn.map h.sigs) _ _) (o.next.map (o.pre.trans h.sigs)) _
-      rw [← h.head, show h.sigs = pre.sigs from rfl]
-      convert o.succ.map pre using 1 <;> simp [Expr.op₂, Expr.appList, funext_iff]⟩
+      rw [← h.head]
+      convert o.succ.map pre using 1 <;> simp [Expr.op₂, Expr.appList, funext_iff, Head.map]⟩
 
 def IsNumeral (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) (p k : Nat) : Prop :=
   ∃ f : Head ζ (.const .def 0), f.position = p ∧ (E.get f).defValue = .natLit η k

@@ -6,6 +6,8 @@ Authors: Jeremy Chen
 module
 
 public import Mathlib.Data.Fintype.Basic
+public import Mathlib.Order.Defs.PartialOrder
+public import Mathlib.Order.Monotone.Defs
 public import Metalean.Data.Fin
 
 import Metalean.Meta.DeriveDecEq
@@ -143,27 +145,30 @@ def length : Sigs → Nat
   | .nil => 0
   | .snoc pre _ => pre.length + 1
 
-inductive IsPrefix (ζ : Sigs) : Sigs → Prop
-  | refl : IsPrefix ζ ζ
+inductive Prefix (ζ : Sigs) : Sigs → Prop
+  | refl : Prefix ζ ζ
   | step {ζ' : Sigs} {sig : Sig} :
-    IsPrefix ζ ζ' → IsPrefix ζ (.snoc ζ' sig)
+    Prefix ζ ζ' → Prefix ζ (.snoc ζ' sig)
 
-theorem IsPrefix.trans {ζ₁ ζ₂ ζ₃ : Sigs} (pre₁ : IsPrefix ζ₁ ζ₂) (pre₂ : IsPrefix ζ₂ ζ₃) :
-    IsPrefix ζ₁ ζ₃ := by
-  induction pre₂ with
-  | refl => exact pre₁
-  | step _ ih => exact .step ih
+private lemma Prefix.length_le {ζ₁ ζ₂ : Sigs} (pre : Prefix ζ₁ ζ₂) : ζ₁.length ≤ ζ₂.length := by
+  induction pre with
+  | refl => exact le_rfl
+  | step _ ih => exact Nat.le_succ_of_le ih
 
-structure Prefix (ζ₁ ζ₂ : Sigs) : Type where
-  valid : IsPrefix ζ₁ ζ₂
+instance : PartialOrder Sigs where
+  le := Prefix
+  le_refl _ := .refl
+  le_trans _ _ _ pre₁ pre₂ := by
+    induction pre₂ with
+    | refl => exact pre₁
+    | step _ ih => exact .step ih
+  le_antisymm _ _ h₁ h₂ := by
+    cases h₁ with
+    | refl => rfl
+    | step h => exact (Nat.not_succ_le_self _ (h₂.length_le.trans h.length_le)).elim
 
-def Prefix.refl {ζ : Sigs} : Prefix ζ ζ := ⟨.refl⟩
-
-def Prefix.step {ζ₁ ζ₂ : Sigs} {sig : Sig} (pre : Prefix ζ₁ ζ₂) :
-    Prefix ζ₁ (.snoc ζ₂ sig) := ⟨.step pre.valid⟩
-
-def Prefix.trans {ζ₁ ζ₂ ζ₃ : Sigs} (pre₁ : Prefix ζ₁ ζ₂) (pre₂ : Prefix ζ₂ ζ₃) :
-    Prefix ζ₁ ζ₃ := ⟨pre₁.valid.trans pre₂.valid⟩
+theorem length_mono : Monotone length :=
+  fun _ _ h => Prefix.length_le h
 
 inductive At (sig : Sig) : Sigs → Nat → Prop
   | here {ζ : Sigs} : At sig (.snoc ζ sig) ζ.length
@@ -171,7 +176,7 @@ inductive At (sig : Sig) : Sigs → Nat → Prop
     At sig ζ p → At sig (.snoc ζ sig₁) p
 
 theorem At.map {ζ₁ ζ₂ : Sigs} {sig : Sig} {p : Nat}
-    (pre : IsPrefix ζ₁ ζ₂) (h : At sig ζ₁ p) : At sig ζ₂ p := by
+    (pre : ζ₁ ≤ ζ₂) (h : At sig ζ₁ p) : At sig ζ₂ p := by
   induction pre with
   | refl => exact h
   | step _ ih => exact .there ih
@@ -198,15 +203,15 @@ def here {ζ : Sigs} {sig : Sig} : Head (.snoc ζ sig) sig :=
 def there {ζ : Sigs} {sig sig₁ : Sig} (η : Head ζ sig) : Head (.snoc ζ sig₁) sig :=
   ⟨η.position, .there η.valid⟩
 
-def map {sig : Sig} {ζ₁ ζ₂ : Sigs} (pre : Sigs.Prefix ζ₁ ζ₂)
+def map {sig : Sig} {ζ₁ ζ₂ : Sigs} (pre : ζ₁ ≤ ζ₂)
     (η : Head ζ₁ sig) : Head ζ₂ sig :=
-  ⟨η.position, η.valid.map pre.valid⟩
+  ⟨η.position, η.valid.map pre⟩
 
 @[simp] theorem map_refl {ζ : Sigs} {sig : Sig} (η : Head ζ sig) :
-    η.map .refl = η := rfl
+    η.map le_rfl = η := rfl
 
-@[simp] theorem map_map {ζ₁ ζ₂ ζ₃ : Sigs} {sig : Sig} (pre₁ : Sigs.Prefix ζ₁ ζ₂)
-    (pre₂ : Sigs.Prefix ζ₂ ζ₃) (η : Head ζ₁ sig) :
+@[simp] theorem map_map {ζ₁ ζ₂ ζ₃ : Sigs} {sig : Sig} (pre₁ : ζ₁ ≤ ζ₂)
+    (pre₂ : ζ₂ ≤ ζ₃) (η : Head ζ₁ sig) :
     (η.map pre₁).map pre₂ = η.map (pre₁.trans pre₂) := rfl
 
 end Head

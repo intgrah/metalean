@@ -33,7 +33,7 @@ theorem SmallInputs.erased (h : SmallInputs ε I ls ps as) :
   rw [he] at hx
   exact mem_verum.mp (mem_powerset.mp hA hx)
 
-theorem SmallInputs.of_map {ε₂ : SemEnv.{u} ζ₂ 0} (pre : Sigs.Prefix ζ ζ₂)
+theorem SmallInputs.of_map {ε₂ : SemEnv.{u} ζ₂ 0} (pre : ζ ≤ ζ₂)
     (hmap : SemEnv.Agrees pre ε ε₂) (h : SmallInputs ε₂ (I.map pre) ls ps as) :
     SmallInputs ε I ls ps as := by
   constructor

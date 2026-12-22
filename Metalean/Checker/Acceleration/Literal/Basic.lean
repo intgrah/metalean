@@ -228,7 +228,7 @@ variable {ηNat ηBool ηList ηChar ηUInt8 ηOfNat ηArray ηByteArray η}
     (boolLit ηBool b : Expr ζ ℓ n){σ} = boolLit ηBool b := by
   cases b <;> simp! [funext_iff]
 
-@[simp] theorem boolLit_map (pre : Sigs.Prefix ζ ζ₂) (b : Bool) :
+@[simp] theorem boolLit_map (pre : ζ ≤ ζ₂) (b : Bool) :
     (boolLit ηBool b : Expr ζ ℓ n).map pre = boolLit (ηBool.map pre) b := by
   cases b <;> simp! [funext_iff]
 
@@ -277,12 +277,12 @@ theorem charList_cons (c : Char) (cs : List Char) :
       charList ηNat ηList ηChar ηOfNat cs := by
   induction cs <;> simp_all! [funext_iff]
 
-@[simp] theorem natLit_map {ζ₂ : Sigs} (pre : Sigs.Prefix ζ ζ₂) (η : Head ζ (.inductive Nat.sig))
+@[simp] theorem natLit_map {ζ₂ : Sigs} (pre : ζ ≤ ζ₂) (η : Head ζ (.inductive Nat.sig))
     (num : Nat) :
     (natLit η num : Expr ζ ℓ n).map pre = natLit (η.map pre) num := by
   induction num <;> simp_all [funext_iff]
 
-@[simp] theorem charList_map {ζ₂ : Sigs} (pre : Sigs.Prefix ζ ζ₂)
+@[simp] theorem charList_map {ζ₂ : Sigs} (pre : ζ ≤ ζ₂)
     (ηNat : Head ζ (.inductive Nat.sig)) (ηList : Head ζ (.inductive List.sig))
     (ηChar : Head ζ (.inductive Char.sig)) (ηOfNat : Head ζ (.const .def 0))
     (cs : List Char) :
@@ -316,7 +316,7 @@ theorem charList_cons (c : Char) (cs : List Char) :
       byteList ηNat ηList ηUInt8 ηOfNat bs := by
   induction bs <;> simp_all! [funext_iff]
 
-@[simp] theorem byteList_map (pre : Sigs.Prefix ζ ζ₂) (bs : List UInt8) :
+@[simp] theorem byteList_map (pre : ζ ≤ ζ₂) (bs : List UInt8) :
     (byteList ηNat ηList ηUInt8 ηOfNat bs : Expr ζ ℓ n).map pre =
       byteList (ηNat.map pre) (ηList.map pre) (ηUInt8.map pre) (ηOfNat.map pre) bs := by
   induction bs <;> simp_all! [funext_iff]
@@ -331,7 +331,7 @@ theorem charList_cons (c : Char) (cs : List Char) :
       byteArrayMk ηUInt8 ηArray ηByteArray bs{σ} := by
   simp [byteArrayMk, funext_iff]
 
-@[simp] theorem byteArrayMk_map (pre : Sigs.Prefix ζ ζ₂) (bs : Expr ζ ℓ n) :
+@[simp] theorem byteArrayMk_map (pre : ζ ≤ ζ₂) (bs : Expr ζ ℓ n) :
     (byteArrayMk ηUInt8 ηArray ηByteArray bs).map pre =
       byteArrayMk (ηUInt8.map pre) (ηArray.map pre) (ηByteArray.map pre) (bs.map pre) := by
   simp [byteArrayMk, funext_iff]

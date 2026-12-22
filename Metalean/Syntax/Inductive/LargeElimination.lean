@@ -149,7 +149,7 @@ theorem RecAllowed.instL (h : I.RecAllowed E u)
 
 @[simp] theorem largeElim_map (I : Inductive ζ₁ ι) (pre : E₁.Prefix E₂) :
     (I.map pre.sigs).LargeElim E₂ ↔ I.LargeElim E₁ := by
-  simp only [LargeElim, subsingleton_map]
+  simp only [LargeElim, subsingleton_map I pre]
   exact Iff.rfl
 
 @[simp] theorem recAllowed_map (I : Inductive ζ₁ ι)

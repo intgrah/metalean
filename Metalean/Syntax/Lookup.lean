@@ -30,7 +30,7 @@ theorem Head.casesSnoc {sig₁ : Sig}
   | here => exact here
   | there h => exact there ⟨p, h⟩
 
-@[simp] theorem Head.position_map (pre : Sigs.Prefix ζ ζ₂) (η : Head ζ sig) :
+@[simp] theorem Head.position_map (pre : ζ ≤ ζ₂) (η : Head ζ sig) :
     (η.map pre).position = η.position := rfl
 
 namespace Sigs
@@ -73,7 +73,7 @@ theorem lookup_head_eq {p : Nat} {η₁ η₂ : Head ζ sig} (h₁ : ζ.lookup p
   injection h₂ with hmk
   injection hmk
 
-theorem lookup_map (pre : Sigs.Prefix ζ₁ ζ₂) {p : Nat} {η : Head ζ₁ sig}
+theorem lookup_map (pre : ζ₁ ≤ ζ₂) {p : Nat} {η : Head ζ₁ sig}
     (h : ζ₁.lookup p = some ⟨sig, η⟩) :
     ζ₂.lookup p = some ⟨sig, η.map pre⟩ := by
   rw [← position_of_lookup h, ← Head.position_map pre η]

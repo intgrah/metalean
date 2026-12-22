@@ -25,8 +25,9 @@ variable {sig : Sig} {s s₁ s₂ s₃ : Scope sig}
 def Extends (s₁ s₂ : Scope sig) : Prop :=
   ∃ pre : Env.Prefix s₁.env s₂.env, s₂.head = s₁.head.map pre.sigs
 
-def Extends.sigs (h : s₁.Extends s₂) : Sigs.Prefix s₁.ζ s₂.ζ :=
-  ⟨by have ⟨pre, _⟩ := h; exact pre.sigs.valid⟩
+theorem Extends.sigs (h : s₁.Extends s₂) : s₁.ζ ≤ s₂.ζ := by
+  have ⟨pre, _⟩ := h
+  exact pre.sigs
 
 theorem Extends.head (h : s₁.Extends s₂) : s₁.head.map h.sigs = s₂.head := by
   have ⟨_, he⟩ := h

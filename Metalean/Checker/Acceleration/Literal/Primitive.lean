@@ -48,19 +48,18 @@ theorem appList_hom {ℓ' n' : Nat} (g : Expr ζ ℓ n → Expr ζ' ℓ' n')
   | nil => rfl
   | cons x xs ih => simp [ih, hg, h]
 
-@[macro_inline] def map (p : Sigs.Prefix ζ ζ') (hp : Nonempty (Env.Prefix E E'))
+@[macro_inline] def map (p : ζ ≤ ζ') (hp : Nonempty (Env.Prefix E E'))
     {input' : I → Expr ζ' 0 0} {output' : O → Expr ζ' 0 0}
     (hi : ∀ x, (input x).map p = input' x) (ho : ∀ y, (output y).map p = output' y)
     (o : Primitive E input output) : Primitive E' input' output' where
-  fn := ⟨o.fn.position, o.fn.valid.map p.valid⟩
+  fn := ⟨o.fn.position, o.fn.valid.map p⟩
   eval := o.eval
   correct := by
     intro args y he
     have ⟨t, ht⟩ := o.correct args y he
     have ⟨pre⟩ := hp
     refine ⟨t.map p, ?_⟩
-    rw [show p = pre.sigs from rfl] at *
-    simpa [appList_hom (Expr.map pre.sigs) (fun _ _ => rfl) _ hi, ho] using! ht.map pre
+    simpa [appList_hom (Expr.map p) (fun _ _ => rfl) _ hi, ho] using! ht.map pre
 
 variable {M : Type → Type} [Alternative M] [Bind M]
 

@@ -400,7 +400,7 @@ def inferSubst (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (
   | .sort l => pure ⟨Thunk.pure (.sort l), rfl, .isTrue (.term (.sort (.succ l))) .sortDF⟩
   | .const η ls => Cache.infer _ fun _ =>
     let d := E.find η
-    let ⟨r, hr⟩ := Result.instantiate (.constant d.2.2 ls) Fin.elim0 d.2.1.constType (n := n)
+    let ⟨r, hr⟩ := Result.instantiate (.constant d.pre ls) Fin.elim0 d.entry.constType (n := n)
     pure <| .isTrue r <| by
       rw [hr]
       change E[Γ] ⊢ .const η ls : Expr.subst Fin.elim0 (constType E η){ls}

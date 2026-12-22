@@ -14,7 +14,7 @@ namespace Metalean
 variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n m : Nat}
   {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   (ctor : Ctor ζ₁ ι s c)
-  (pre : Sigs.Prefix ζ₁ ζ₂)
+  (pre : ζ₁ ≤ ζ₂)
   (ls : Fin ι.nlevels → Level ℓ)
   (ps : Subst ζ₁ ℓ ι.nparams n)
   (ls' : Param ℓ → Level ℓ')

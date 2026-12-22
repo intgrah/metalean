@@ -33,7 +33,7 @@ namespace Eliminator
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
     F{ls}.choices s c j = (F.choices s c j).instL ls := rfl
 
-@[simp] theorem map_subst (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ n m)
+@[simp] theorem map_subst (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ n m)
     (F : Eliminator ζ₁ ℓ n ι) : (F.subst σ).map pre = (F.map pre).subst (σ.map pre) := by
   simp [map, subst]
 
@@ -42,7 +42,7 @@ namespace Eliminator
   change (F.subst σ).instL ls = (F.instL ls).subst σ{ls}
   simp [instL, subst]
 
-@[simp] theorem apply_map (pre : Sigs.Prefix ζ₁ ζ₂) (F : Eliminator ζ₁ ℓ n ι)
+@[simp] theorem apply_map (pre : ζ₁ ≤ ζ₂) (F : Eliminator ζ₁ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ₁ ℓ (ι.nindices s) n) (x : Expr ζ₁ ℓ n) :
     (F.apply s is x).map pre = (F.map pre).apply s (is.map pre) (x.map pre) := rfl
 
@@ -64,7 +64,7 @@ end Eliminator
 
 namespace Lifting
 
-@[simp] theorem map_subst (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ n m) (a : Lifting ζ₁ ℓ n) :
+@[simp] theorem map_subst (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ n m) (a : Lifting ζ₁ ℓ n) :
     (a.subst σ).map pre = (a.map pre).subst (σ.map pre) := by
   simp [map, subst]
 
@@ -73,7 +73,7 @@ namespace Lifting
   change (a.subst σ).instL ls = (a.instL ls).subst σ{ls}
   simp [instL, subst]
 
-@[simp] theorem const_map (pre : Sigs.Prefix ζ₁ ζ₂) (t : Expr ζ₁ ℓ n) (u : Level ℓ) :
+@[simp] theorem const_map (pre : ζ₁ ≤ ζ₂) (t : Expr ζ₁ ℓ n) (u : Level ℓ) :
     (const t u).map pre = const (t.map pre) u := by
   simp [const, map]
 
@@ -82,7 +82,7 @@ namespace Lifting
   change (const t u).instL ls = _
   simp [const, instL]
 
-@[simp] theorem pi_map (pre : Sigs.Prefix ζ₁ ζ₂) (t : Expr ζ₁ ℓ n) (u : Level ℓ)
+@[simp] theorem pi_map (pre : ζ₁ ≤ ζ₂) (t : Expr ζ₁ ℓ n) (u : Level ℓ)
     (a : Lifting ζ₁ ℓ (n + 1)) : (pi t u a).map pre = pi (t.map pre) u (a.map pre) := by
   simp [pi, map]
 
@@ -91,7 +91,7 @@ namespace Lifting
   change (pi t u a).instL ls = pi t{ls} u{ls} (a.instL ls)
   simp [pi, instL]
 
-@[simp] theorem ofEliminator_map (pre : Sigs.Prefix ζ₁ ζ₂) (F : Eliminator ζ₁ ℓ n ι)
+@[simp] theorem ofEliminator_map (pre : ζ₁ ≤ ζ₂) (F : Eliminator ζ₁ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ₁ ℓ (ι.nindices s) n) :
     (ofEliminator F s is).map pre = ofEliminator (F.map pre) s (is.map pre) := by
   have h : (Subst.map pre (fun i => (is i).wk)) = (fun i => ((is.map pre) i).wk) := by
@@ -111,7 +111,7 @@ namespace Lifting
 
 end Lifting
 
-@[simp] theorem inputLifting_map (pre : Sigs.Prefix ζ₁ ζ₂) (F : Eliminator ζ₁ ℓ n ι)
+@[simp] theorem inputLifting_map (pre : ζ₁ ≤ ζ₂) (F : Eliminator ζ₁ ℓ n ι)
     (i : Fin ι.nnestables) :
     (inputLifting F i).map pre = inputLifting (F.map pre) i := rfl
 
@@ -119,7 +119,7 @@ end Lifting
     (i : Fin ι.nnestables) :
     (inputLifting F i){ls} = inputLifting F{ls} i := rfl
 
-@[simp] theorem Eliminator.ofLiftings_map (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem Eliminator.ofLiftings_map (pre : ζ₁ ≤ ζ₂)
     (η : Head ζ₁ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ) (ps : Subst ζ₁ ℓ ι.nparams n)
     (as : (i : Fin ι.nnestables) → Lifting ζ₁ ℓ (n + ι.arity i)) (b : BlockElim ζ₁ ℓ n ι) :
     (ofLiftings η ls ps as b).map pre =
@@ -139,7 +139,7 @@ namespace PosField
 
 @[simp] theorem skip_map (pre : E₁.Prefix E₂) (a : IndArgs ζ₁ ℓ n ι) (fd : PosField ζ₁ ℓ n d) :
     (fd.skip E₁ a).map pre.sigs = (fd.map pre.sigs).skip E₂ (a.map pre.sigs) := by
-  simp [skip, Env.get_map pre]
+  simp [skip, Env.get_map pre, level_map pre]
 
 @[simp] theorem skip_instL (ls : Param ℓ → Level ℓ') (E : Env ζ) (a : IndArgs ζ ℓ n ι)
     (fd : PosField ζ ℓ n d) : (fd.skip E a){ls} = fd{ls}.skip E a{ls} := by
@@ -149,7 +149,7 @@ namespace PosField
     (fd : PosField ζ₁ ℓ n d) (q : FieldElim ζ₁ ℓ n d) :
     (fd.interpret E₁ F q).map pre.sigs =
       (fd.map pre.sigs).interpret E₂ (F.map pre.sigs) (q.map pre.sigs) := by
-  fun_induction interpret E₁ F fd q <;> simp [map, interpret, *]
+  fun_induction interpret E₁ F fd q <;> simp [map, interpret, skip_map pre, *]
 
 @[simp] theorem interpret_instL (ls : Param ℓ → Level ℓ') (E : Env ζ) (F : Eliminator ζ ℓ n ι)
     (fd : PosField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :

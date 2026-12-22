@@ -21,7 +21,7 @@ theorem posField_map {ι : IndSig} (pre : E₁.Prefix E₂) (a : IndArgs ζ₁ �
     (a.posField E₁ s c j).map pre.sigs = (a.map pre.sigs).posField E₂ s c j := by
   simp [IndArgs.posField, Env.get_map pre, Inductive.map, Ctor.map]
 
-theorem eqInputs_map (pre : Sigs.Prefix ζ₁ ζ₂)
+theorem eqInputs_map (pre : ζ₁ ≤ ζ₂)
     (as : (i : Fin Eq.sig.nnestables) → Expr ζ₁ ℓ (n + Eq.sig.arity i)) :
     (fun i => (as i).map pre) = nofun :=
   funext nofun
@@ -70,7 +70,11 @@ theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
         (fd₁.map pre.sigs) (fd₂.map pre.sigs) (q₁.map pre.sigs) (q₂.map pre.sigs)) with
     simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
       ← Entry.constType_map, ← Entry.defValue_map, ← Entry.eqHead_map,
-      ← Entry.block_map, ← Env.get_map pre, posField_map, wk, -Eliminator.ofLiftings_subst,
+      ← Entry.block_map, ← Env.get_map pre, posField_map pre, wk, -Eliminator.ofLiftings_subst,
+      Projectible.projectionType_map (pre := pre), PosField.interpret_map pre,
+      Eliminator.motiveType_map pre, Eliminator.caseFnType_map (pre := pre),
+      Eliminator.iotaType_map (pre := pre), Eliminator.iotaLhs_map (pre := pre),
+      Eliminator.iotaRhs_map (pre := pre),
       PosField.map, Inductive.motiveResult, pre.level, pre.ctor, pre.target, eqInputs_map, pre.inputLevel] at *
   | var _ ih => exact .var ih
   | symm _ ih => exact .symm ih
@@ -148,7 +152,7 @@ theorem FieldWF.map (pre : Env.Prefix E₁ E₂) {nfields : Nat}
   have ⟨htype, hlevel⟩ := h
   exact ⟨by simpa [Field.map] using htype.map pre, hlevel⟩
 
-private theorem subst_map_comp (pre : Sigs.Prefix ζ₁ ζ₂) {m k : Nat}
+private theorem subst_map_comp (pre : ζ₁ ≤ ζ₂) {m k : Nat}
     (σ : Subst ζ₁ ℓ n m) (τ : Subst ζ₁ ℓ m k) :
     (σ.comp τ).map pre = (σ.map pre).comp (τ.map pre) :=
   funext fun i => Expr.map_subst pre τ (σ i)

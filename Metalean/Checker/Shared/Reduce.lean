@@ -137,7 +137,7 @@ def iotaStep {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.ns
     let ⟨rfl⟩ ← sameHead F.args.head η
     let ⟨rfl⟩ ← guardProof (F.args.head = η)
     let ⟨rfl⟩ ← guardProof (s = t)
-    guard ((E.find F.args.head).2.1.block.level{F.args.levels} ≠ .zero ∨ F.args = ⟨F.args.head, ls, ps, as⟩)
+    guard ((E.find F.args.head).entry.block.level{F.args.levels} ≠ .zero ∨ F.args = ⟨F.args.head, ls, ps, as⟩)
     let ⟨y, h⟩ := iotaRhs E F s c fs xs args
     pure ⟨y, (spineRed E args (.single .iota)).trans h⟩
   | _ => none
@@ -155,7 +155,7 @@ def spineStep {n : Nat} (args : List (Expr ζ ℓ n)) :
   | .lam t b => betaStep E t b args
   | .const (kind := .def) η ls =>
     let d := E.find η
-    let ⟨y, h⟩ := consume E (.constant d.2.2 ls) Fin.elim0 d.2.1.defValue args
+    let ⟨y, h⟩ := consume E (.constant d.pre ls) Fin.elim0 d.entry.defValue args
     some ⟨y, by
       simp only [Source.apply, Source.instantiate, Expr.subst_closed, ← Entry.defValue_map] at h
       exact (spineRed E args (.single .delta)).trans h⟩
@@ -166,7 +166,7 @@ def spineStep {n : Nat} (args : List (Expr ζ ℓ n)) :
     let F : Eliminator ζ ℓ n _ := ⟨⟨η, ls, ps, as⟩, vs, preds, secs, u, ms, mins, qs⟩
     if u = .zero then none
     else iotaStep E F s is args maj <|>
-      if (E.find η).2.1.block.level{ls} = .zero then none
+      if (E.find η).entry.block.level{ls} = .zero then none
       else (spineStep [] maj).map fun ⟨_, h⟩ =>
         ⟨_, spineRed E args (WHRedS.frame (.recr F s is) h)⟩
   | .letE _ v b =>

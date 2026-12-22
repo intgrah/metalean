@@ -37,9 +37,8 @@ theorem Inductive.Sound.map {ζ₂ : Sigs} {E : Env ζ} {E₂ : Env ζ₂}
     Inductive.Sound E₂ ε₂ (η.map pre.sigs) ls := by
   have .intro p model hε hb hdecl := h
   refine .intro (p.trans pre) model ?_ ?_ ((ha η ls).trans hdecl)
-  · rw [Env.Prefix.sigs_trans]
-    exact hε.trans ha
-  · rw [Env.get_map, Entry.block_map, hb, Inductive.map_map, Env.Prefix.sigs_trans]
+  · exact hε.trans ha
+  · rw [Env.get_map pre, Entry.block_map, hb, Inductive.map_map]
 
 variable {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {I : Inductive ζ ι}
   {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
@@ -192,7 +191,7 @@ theorem Inductive.Sound.run_eq (h : Inductive.Sound E ε η ls)
   have hs' := M.run_eq (hs := hs) mins qs hp₀ ha₀.erased hx₀
   rw [M.step_eq ps hs mins qs _ s c _ fs rs
     (M.fields_erased hp₀ ha₀.erased hf le_rfl hr)] at hs'
-  simp only [StrongInductiveModel.result, Inductive.subsingleton_map]
+  simp only [StrongInductiveModel.result, Inductive.subsingleton_map I₀ pre]
   simp only [Inductive.map, Ctor.map, ← Expr.map_instL, Expr.denote_map pre.sigs hm,
     ← PosField.map_instL, PosField.hyp_map pre.sigs hm]
   exact hs'

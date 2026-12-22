@@ -44,7 +44,11 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
         (fd₁.map pre.sigs) (fd₂.map pre.sigs) (q₁.map pre.sigs) (q₂.map pre.sigs)) with
     simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
       ← Entry.constType_map, ← Entry.defValue_map, ← Entry.eqHead_map,
-      ← Entry.block_map, ← Env.get_map pre, posField_map, wk,
+      ← Entry.block_map, ← Env.get_map pre, posField_map pre, wk,
+      Projectible.projectionType_map (pre := pre), PosField.interpret_map pre,
+      Eliminator.motiveType_map pre, Eliminator.caseFnType_map (pre := pre),
+      Eliminator.iotaType_map (pre := pre), Eliminator.iotaLhs_map (pre := pre),
+      Eliminator.iotaRhs_map (pre := pre),
       -Eliminator.ofLiftings_subst,
       PosField.map, Inductive.motiveResult, pre.level, pre.ctor, pre.target, eqInputs_map, pre.inputLevel] at *
   | var _ ih => exact .var ih.eq
@@ -172,12 +176,11 @@ theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre :
     have ⟨ζ₂, E₂, pre₂, I, hl, hi, e⟩ := (hE.comap pre).block_spec pre η
     rw [e]
     have ⟨j, bs⟩ := interpret_prefix hE (pre₂.trans pre)
-    exact .ofMap j bs hi
+    exact .ofMap (pre := pre₂.trans pre) j bs hi
   exact ⟨interpret hE pre blocks, blocks⟩
 termination_by ζ₀.length
 
 theorem sound (hE : EnvWF E) (h : E[Γ] ⊢ a ≡ b : A) : Judgment E Δ Γ a b A := by
-  simpa [show (Env.Prefix.refl : E.Prefix E).sigs = .refl from rfl] using
-    (interpret_prefix (Δ := Δ) hE .refl).1 h
+  simpa using (interpret_prefix (Δ := Δ) hE .refl).1 h
 
 end Metalean

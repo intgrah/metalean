@@ -26,14 +26,14 @@ namespace Field
 
 variable {nfields : Nat}
 
-def map (pre : Sigs.Prefix ζ₁ ζ₂) (fd : Field ζ₁ ι nfields) : Field ζ₂ ι nfields where
+def map (pre : ζ₁ ≤ ζ₂) (fd : Field ζ₁ ι nfields) : Field ζ₂ ι nfields where
   type := fd.type.map pre
   level := fd.level
 
-@[simp] theorem map_refl (fd : Field ζ ι nfields) : fd.map .refl = fd := by
+@[simp] theorem map_refl (fd : Field ζ ι nfields) : fd.map le_rfl = fd := by
   simp [map]
 
-@[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
+@[simp] theorem map_map (pre₁ : ζ₁ ≤ ζ₂) (pre₂ : ζ₂ ≤ ζ₃)
     (fd : Field ζ₁ ι nfields) :
     (fd.map pre₁).map pre₂ = fd.map (pre₁.trans pre₂) := by
   simp [map]
@@ -62,7 +62,7 @@ namespace PosField
 
 variable {α : IndArity} {d : FieldSig α}
 
-def map (pre : Sigs.Prefix ζ₁ ζ₂) {n : Nat} {d : FieldSig α} :
+def map (pre : ζ₁ ≤ ζ₂) {n : Nat} {d : FieldSig α} :
     PosField ζ₁ ℓ n d → PosField ζ₂ ℓ n d
   | .const t u => .const (t.map pre) u
   | .pi t u b => .pi (t.map pre) u (b.map pre)
@@ -72,10 +72,10 @@ def map (pre : Sigs.Prefix ζ₁ ζ₂) {n : Nat} {d : FieldSig α} :
     .nested (η.map pre) ls (ps.map pre) (fun i => (args i).map pre) (is.map pre)
 
 @[simp] theorem map_refl (fd : PosField ζ ℓ n d) :
-    fd.map .refl = fd := by
+    fd.map le_rfl = fd := by
   induction fd <;> simp [map, funext_iff, *]
 
-@[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
+@[simp] theorem map_map (pre₁ : ζ₁ ≤ ζ₂) (pre₂ : ζ₂ ≤ ζ₃)
     (fd : PosField ζ₁ ℓ n d) :
     (fd.map pre₁).map pre₂ = fd.map (pre₁.trans pre₂) := by
   induction fd <;> simp [map, funext_iff, *]
@@ -144,15 +144,15 @@ deriving DecidableEq
 
 namespace Ctor
 
-def map (pre : Sigs.Prefix ζ₁ ζ₂) (ctor : Ctor ζ₁ ι s c) : Ctor ζ₂ ι s c where
+def map (pre : ζ₁ ≤ ζ₂) (ctor : Ctor ζ₁ ι s c) : Ctor ζ₂ ι s c where
   ordinary f := (ctor.ordinary f).map pre
   positive f := (ctor.positive f).map pre
   targetIndices i := (ctor.targetIndices i).map pre
 
-@[simp] theorem map_refl (ctor : Ctor ζ ι s c) : ctor.map .refl = ctor := by
+@[simp] theorem map_refl (ctor : Ctor ζ ι s c) : ctor.map le_rfl = ctor := by
   simp [map]
 
-@[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
+@[simp] theorem map_map (pre₁ : ζ₁ ≤ ζ₂) (pre₂ : ζ₂ ≤ ζ₃)
     (ctor : Ctor ζ₁ ι s c) :
     (ctor.map pre₁).map pre₂ = ctor.map (pre₁.trans pre₂) := by
   simp [map]
@@ -166,7 +166,7 @@ abbrev ordinaryTele (ctor : Ctor ζ ι s c) :
     Ctx ζ ι.nlevels ι.nparams (ι.nparams + (ι.ctors s c).nfields) :=
   ctor.ordinaryTeleAux (ι.ctors s c).nfields
 
-@[simp] theorem ordinaryTeleAux_map (pre : Sigs.Prefix ζ₁ ζ₂)
+@[simp] theorem ordinaryTeleAux_map (pre : ζ₁ ≤ ζ₂)
     (ctor : Ctor ζ₁ ι s c) (count : Nat)
     (hcount : count ≤ (ι.ctors s c).nfields) :
     (ctor.ordinaryTeleAux count hcount).map pre =
@@ -177,7 +177,7 @@ end Ctor
 
 namespace Inductive
 
-def map (pre : Sigs.Prefix ζ₁ ζ₂) (I : Inductive ζ₁ ι) : Inductive ζ₂ ι where
+def map (pre : ζ₁ ≤ ζ₂) (I : Inductive ζ₁ ι) : Inductive ζ₂ ι where
   params := I.params.map pre
   inputs i := (I.inputs i).map pre
   inputLevels := I.inputLevels
@@ -185,10 +185,10 @@ def map (pre : Sigs.Prefix ζ₁ ζ₂) (I : Inductive ζ₁ ι) : Inductive ζ�
   level := I.level
   ctors s c := (I.ctors s c).map pre
 
-@[simp] theorem map_refl (I : Inductive ζ ι) : I.map .refl = I := by
+@[simp] theorem map_refl (I : Inductive ζ ι) : I.map le_rfl = I := by
   simp [map]
 
-@[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
+@[simp] theorem map_map (pre₁ : ζ₁ ≤ ζ₂) (pre₂ : ζ₂ ≤ ζ₃)
     (I : Inductive ζ₁ ι) :
     (I.map pre₁).map pre₂ = I.map (pre₁.trans pre₂) := by
   simp [map]
@@ -199,7 +199,7 @@ def argTele (I : Inductive ζ ι) (s : Fin ι.nsorts) :
 
 variable
   (I : Inductive ζ₁ ι)
-  (pre : Sigs.Prefix ζ₁ ζ₂)
+  (pre : ζ₁ ≤ ζ₂)
   (ls : Fin ι.nlevels → Level ℓ)
   (s : Fin ι.nsorts)
   (ps : Subst ζ₁ ℓ ι.nparams n)
@@ -308,7 +308,7 @@ def indexTele (I : Inductive ζ₁ ι)
   (I.indices s){ls}.substN ps (ι.nindices s)
 
 @[simp] theorem indexTele_map (I : Inductive ζ₁ ι)
-    (pre : Sigs.Prefix ζ₁ ζ₂) (ls : Fin ι.nlevels → Level ℓ)
+    (pre : ζ₁ ≤ ζ₂) (ls : Fin ι.nlevels → Level ℓ)
     (s : Fin ι.nsorts) (ps : Fin ι.nparams → Expr ζ₁ ℓ n) :
     (I.indexTele ls s ps).map pre =
       (I.map pre).indexTele ls s

@@ -13,13 +13,13 @@ namespace Metalean
 
 variable {ζ ζ₁ ζ₂ : Sigs} {ℓ ℓ' n m k : Nat} {ι : IndSig} {d : FieldSig ι.toIndArity}
 
-@[simp] theorem Subst.wk_map (pre : Sigs.Prefix ζ₁ ζ₂) :
+@[simp] theorem Subst.wk_map (pre : ζ₁ ≤ ζ₂) :
     (Subst.wk : Subst ζ₁ ℓ n (n + 1)).map pre = Subst.wk := rfl
 
 @[simp] theorem Subst.wk_instL (ls : Param ℓ → Level ℓ') :
     (Subst.wk : Subst ζ ℓ n (n + 1)){ls} = Subst.wk := rfl
 
-@[simp] theorem Subst.wkN_map (pre : Sigs.Prefix ζ₁ ζ₂) (k : Nat) :
+@[simp] theorem Subst.wkN_map (pre : ζ₁ ≤ ζ₂) (k : Nat) :
     (Subst.wkN (ℓ := ℓ) (n := n) k).map pre = Subst.wkN k := rfl
 
 @[simp] theorem Subst.wkN_instL (ls : Param ℓ → Level ℓ') (k : Nat) :
@@ -42,7 +42,7 @@ abbrev subst (σ : Subst ζ ℓ n m) (a : IndArgs ζ ℓ n ι) : IndArgs ζ ℓ 
   inputs i := (a.inputs i).subst (σ.liftN _)
 
 @[simps -fullyApplied]
-def map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι) : IndArgs ζ₂ ℓ n ι where
+def map (pre : ζ₁ ≤ ζ₂) (a : IndArgs ζ₁ ℓ n ι) : IndArgs ζ₂ ℓ n ι where
   head := a.head.map pre
   levels := a.levels
   params := a.params.map pre
@@ -57,7 +57,7 @@ def instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι) : IndArgs ζ
 instance : InstLevel (Param ℓ → Level ℓ') (IndArgs ζ ℓ n ι) (IndArgs ζ ℓ' n ι) :=
   ⟨instL⟩
 
-@[simp] theorem map_subst (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ n m)
+@[simp] theorem map_subst (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ n m)
     (a : IndArgs ζ₁ ℓ n ι) : (a.subst σ).map pre = (a.map pre).subst (σ.map pre) := by
   simp [subst, map]
 
@@ -101,7 +101,7 @@ def ctor (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (s : Fin ι.nsorts) (is : Subst ζ ℓ (ι.nindices s) n) :
     (a.ind s is).subst σ = (a.subst σ).ind s (is.comp σ) := rfl
 
-@[simp] theorem ind_map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
+@[simp] theorem ind_map (pre : ζ₁ ≤ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ₁ ℓ (ι.nindices s) n) :
     (a.ind s is).map pre = (a.map pre).ind s (is.map pre) := rfl
 
@@ -114,7 +114,7 @@ def ctor (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fs : Subst ζ ℓ (ι.ctors s c).nfields n) (xs : Subst ζ ℓ (ι.ctors s c).nposFields n) :
     (a.ctor s c fs xs).subst σ = (a.subst σ).ctor s c (fs.comp σ) (xs.comp σ) := rfl
 
-@[simp] theorem ctor_map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
+@[simp] theorem ctor_map (pre : ζ₁ ≤ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fs : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs : Subst ζ₁ ℓ (ι.ctors s c).nposFields n) :
     (a.ctor s c fs xs).map pre = (a.map pre).ctor s c (fs.map pre) (xs.map pre) := rfl
@@ -166,7 +166,7 @@ def instantiatedType (a : IndArgs ζ ℓ n ι) (σ : Subst ζ ℓ m n)
     (fd : PosField ζ ι.nlevels m d) : Expr ζ ℓ n :=
   (fd{a.levels}.subst σ).type a
 
-@[simp] theorem map_instL (pre : Sigs.Prefix ζ₁ ζ₂) (ls : Param ℓ → Level ℓ')
+@[simp] theorem map_instL (pre : ζ₁ ≤ ζ₂) (ls : Param ℓ → Level ℓ')
     (fd : PosField ζ₁ ℓ n d) : fd{ls}.map pre = (fd.map pre){ls} := by
   change (fd.instL ls).map pre = (fd.map pre).instL ls
   induction fd <;> simp [instL, map, Subst.map, funext_iff, *]
@@ -176,7 +176,7 @@ def instantiatedType (a : IndArgs ζ ℓ n ι) (σ : Subst ζ ℓ m n)
   change (fd.instL ls₁).instL ls₂ = fd.instL ls₁{ls₂}
   induction fd <;> simp [instL, InstLevel.inst_tuple, *]
 
-@[simp] theorem map_subst (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ n m)
+@[simp] theorem map_subst (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ n m)
     (fd : PosField ζ₁ ℓ n d) : (fd.subst σ).map pre = (fd.map pre).subst (σ.map pre) := by
   induction fd generalizing m <;> simp [subst, map, *]
 
@@ -185,7 +185,7 @@ def instantiatedType (a : IndArgs ζ ℓ n ι) (σ : Subst ζ ℓ m n)
   change (fd.subst σ).instL ls = (fd.instL ls).subst σ{ls}
   induction fd generalizing m <;> simp [subst, instL, *]
 
-@[simp] theorem type_map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
+@[simp] theorem type_map (pre : ζ₁ ≤ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
     (fd : PosField ζ₁ ℓ n d) : (fd.type a).map pre = (fd.map pre).type (a.map pre) := by
   induction fd <;> simp [type, map, *]
 
@@ -198,7 +198,7 @@ def instantiatedType (a : IndArgs ζ ℓ n ι) (σ : Subst ζ ℓ m n)
     (fd : PosField ζ ℓ n d) : (fd.type a).subst σ = (fd.subst σ).type (a.subst σ) := by
   induction fd generalizing m <;> simp [type, subst, *]
 
-@[simp] theorem instantiatedType_map (pre : Sigs.Prefix ζ₁ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
+@[simp] theorem instantiatedType_map (pre : ζ₁ ≤ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
     (σ : Subst ζ₁ ℓ m n) (fd : PosField ζ₁ ι.nlevels m d) :
     (fd.instantiatedType a σ).map pre = (fd.map pre).instantiatedType (a.map pre) (σ.map pre) := by
   simp [instantiatedType]
