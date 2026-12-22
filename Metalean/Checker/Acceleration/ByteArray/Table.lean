@@ -118,29 +118,30 @@ def bytes : Rewrite (fun (x : Expr ζ ℓ n) bs => Step E x (expand r.code bs))
     pure ⟨bs, by rw [Matrix.empty_eq ls]; exact r.closed hE h⟩
   | _ => none
 
-def eval (next : Rewrite (fun (x : Expr ζ ℓ n) i => Step E x (.natLit η i)))
+def eval {M : Type → Type} [Alternative M] [Bind M]
+    (next : RewriteM M (fun (x : Expr ζ ℓ n) i => Step E x (.natLit η i)))
     (op : Head ζ (.const .def 0)) :
-    (args : List (Expr ζ ℓ n)) → Option {k // Step E (.appList (.const op ![]) args) (.natLit η k)}
+    (args : List (Expr ζ ℓ n)) → M {k // Step E (.appList (.const op ![]) args) (.natLit η k)}
   | [x] => do
-    let ⟨f, h⟩ ← r.size
+    let ⟨f, h⟩ ← r.size.getM
     let ⟨hf⟩ ← guardProof (op = f)
-    let ⟨bs, hb⟩ ← r.bytes hE x
+    let ⟨bs, hb⟩ ← (r.bytes hE x).getM
     return ⟨bs.size, (Step.refl.app hb).trans ⟨fun {Γ t} hΓ hx => by
       have he := ((h bs).instLevel (![] : Fin 0 → Level ℓ)).wkClosed (Γ := Γ)
       simp [Expr.op₁, r.head, ← hf] at he
       simp [expand, r.head] at hx ⊢
       exact Defeq.retype hE hΓ he hx⟩⟩
   | [x, y] => do
-    let ⟨f, h⟩ ← r.get
+    let ⟨f, h⟩ ← r.get.getM
     let ⟨hf⟩ ← guardProof (op = f)
-    let ⟨bs, hb⟩ ← r.bytes hE x
+    let ⟨bs, hb⟩ ← (r.bytes hE x).getM
     let ⟨i, hi⟩ ← next y
     return ⟨getAsNat bs i, ((Step.refl.app hb).app hi).trans ⟨fun {Γ t} hΓ hx => by
       have he := ((h bs i).instLevel (![] : Fin 0 → Level ℓ)).wkClosed (Γ := Γ)
       simp [Expr.op₂, Expr.appList, r.head, ← hf] at he
       simp [expand, r.head] at hx ⊢
       exact Defeq.retype hE hΓ he hx⟩⟩
-  | _ => none
+  | _ => failure
 
 end Table
 

@@ -11,14 +11,6 @@ public import Metalean.Checker.Fast.Spec
 
 namespace Metalean.Checker.Fast
 
-def Hints.compare : Export.Hints → Export.Hints → Ordering
-  | .regular h₁, .regular h₂ => if h₁ = h₂ then .eq else if h₁ > h₂ then .lt else .gt
-  | .opaque, .opaque | .abbrev, .abbrev => .eq
-  | .opaque, _ => .gt
-  | _, .opaque => .lt
-  | .abbrev, _ => .lt
-  | _, .abbrev => .gt
-
 variable (F : FEnv) (hints : PArray Export.Hints)
 
 def isDelta : FExpr → Option (Nat × Export.Hints)

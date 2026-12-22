@@ -76,6 +76,7 @@ def shutdown {α : Type} (channel : Std.CloseableChannel.Sync α) : IO Unit := d
     pure ()
 
 structure Pool where
+  workers : Nat
   queue : Std.CloseableChannel.Sync (BaseIO Unit)
 
 def Pool.start (workers : Nat) : BaseIO Pool := do
@@ -84,7 +85,7 @@ def Pool.start (workers : Nat) : BaseIO Pool := do
     discard <| IO.asTask (prio := .dedicated) do
       for job in queue do
         job
-  pure ⟨queue⟩
+  pure ⟨workers, queue⟩
 
 def Pool.submit {α : Type} [Nonempty α] (p : Pool) (act : BaseIO α) :
     BaseIO (Task (Option α)) := do

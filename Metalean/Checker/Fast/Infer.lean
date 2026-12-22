@@ -1336,7 +1336,7 @@ partial def lazyDelta (G : FCtx) (offsets : Bool) (fe₁ fe₂ : FExpr) :
     let some ⟨fe₄, hr⟩ ← unfoldDefinition G fe₂ | failure
     pure (Lazy.ofRed (RedSpec.refl _) hr (← lazyStep G offsets fe₁ fe₄))
   | some (pos₁, h₁), some (pos₂, h₂) => do
-    match Hints.compare h₁ h₂ with
+    match h₁.compare h₂ with
     | .lt => do
       let some ⟨fe₃, hr⟩ ← unfoldDefinition G fe₁ | failure
       pure (Lazy.ofRed hr (RedSpec.refl _) (← lazyStep G offsets fe₃ fe₂))

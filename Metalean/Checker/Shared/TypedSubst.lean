@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Fundamental
+public import Metalean.Checker.Shared.Source
 
 @[expose] public section
 
@@ -21,7 +22,7 @@ structure Slot (ζ : Sigs) (ℓ : Nat) where
   type : Expr ζ ℓ scope
 
 def Slot.read (h : m ≤ n) (e : Expr ζ ℓ m) : Expr ζ ℓ n :=
-  if he : m = n then he ▸ e else e.rename (Fin.castLE h)
+  if he : m = n then he ▸ e else (Source.rename (Fin.castLE h) e).val
 
 theorem Slot.read_eq (h : m ≤ n) (e : Expr ζ ℓ m) :
     read h e = e.rename (Fin.castLE h) := by
@@ -29,7 +30,12 @@ theorem Slot.read_eq (h : m ≤ n) (e : Expr ζ ℓ m) :
   split
   · subst n
     exact e.rename_id.symm
-  · rfl
+  · exact (Source.rename (Fin.castLE h) e).property
+
+theorem Slot.read_wkN (h : m ≤ n) (e : Expr ζ ℓ m) (k : Nat) :
+    read (h.trans (Nat.le_add_right n k)) e = (read h e).wkN k := by
+  rw [Expr.wkN_eq_rename, read_eq, read_eq, Expr.rename_rename]
+  rfl
 
 structure Slot.Holds (s : Slot ζ ℓ) (e A : Expr ζ ℓ n) : Prop where
   fits : s.scope ≤ n
@@ -43,10 +49,8 @@ theorem Slot.Holds.wkN {s : Slot ζ ℓ} (h : s.Holds e A) (k : Nat) :
     s.Holds (e.wkN k) (A.wkN k) := by
   have ⟨hs, hv, ht⟩ := h
   refine ⟨hs.trans (Nat.le_add_right n k), ?_, ?_⟩
-  · rw [← hv, Expr.wkN_eq_rename, read_eq, read_eq, Expr.rename_rename]
-    rfl
-  · rw [← ht, Expr.wkN_eq_rename, read_eq, read_eq, Expr.rename_rename]
-    rfl
+  · rw [read_wkN hs, hv]
+  · rw [read_wkN hs, ht]
 
 structure TypedSubst (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (m : Nat) where
   slots : Vector (Slot ζ ℓ) m

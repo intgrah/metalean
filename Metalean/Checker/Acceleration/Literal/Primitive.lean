@@ -62,10 +62,12 @@ theorem appList_hom {ℓ' n' : Nat} (g : Expr ζ ℓ n → Expr ζ' ℓ' n')
     rw [show p = pre.sigs from rfl] at *
     simpa [appList_hom (Expr.map pre.sigs) (fun _ _ => rfl) _ hi, ho] using! ht.map pre
 
-def readArgs {a : I → Expr ζ ℓ n} (read : Rewrite (fun e x => Step E e (a x))) :
-    (args : List (Expr ζ ℓ n)) → Option {xs : List I // ∀ {f g : Expr ζ ℓ n},
+variable {M : Type → Type} [Alternative M] [Bind M]
+
+def readArgs {a : I → Expr ζ ℓ n} (read : RewriteM M (fun e x => Step E e (a x))) :
+    (args : List (Expr ζ ℓ n)) → M {xs : List I // ∀ {f g : Expr ζ ℓ n},
       Step E f g → Step E (f.appList args) (g.appList (xs.map a))}
-  | [] => some ⟨[], fun h => h⟩
+  | [] => pure ⟨[], fun h => h⟩
   | x :: args => do
     let ⟨i, hi⟩ ← read x
     let ⟨xs, hs⟩ ← readArgs read args
@@ -75,10 +77,10 @@ def run (hE : EnvWF E) (o : Primitive E input output)
     {a : I → Expr ζ ℓ n} {b : O → Expr ζ ℓ n}
     (hi : ∀ x, (input x){(![] : Fin 0 → Level ℓ)}.wkClosed = a x)
     (ho : ∀ y, (output y){(![] : Fin 0 → Level ℓ)}.wkClosed = b y)
-    (read : Rewrite (fun e x => Step E e (a x))) (args : List (Expr ζ ℓ n)) :
-    Option {y // Step E (Expr.appList (.const o.fn ![]) args) (b y)} := do
+    (read : RewriteM M (fun e x => Step E e (a x))) (args : List (Expr ζ ℓ n)) :
+    M {y // Step E (Expr.appList (.const o.fn ![]) args) (b y)} := do
   let ⟨xs, hs⟩ ← readArgs (a := a) read args
-  let ⟨y, hy⟩ ← (o.eval xs).attach
+  let ⟨y, hy⟩ ← (o.eval xs).attach.getM
   pure ⟨y, (hs .refl).trans ⟨fun {Γ t} hΓ hx => by
     have ⟨_, h⟩ := o.correct xs y hy
     have he := (h.instLevel (![] : Fin 0 → Level ℓ)).wkClosed (Γ := Γ)
@@ -100,18 +102,19 @@ def call (args : List (Expr ζ ℓ n)) : (e : Expr ζ ℓ n) → Option (Call (e
     some ⟨f, args, by rw [Matrix.empty_eq ls]⟩
   | _ => none
 
-def Primitive.rewrite {input : I → Expr ζ 0 0} {output : O → Expr ζ 0 0}
+def Primitive.rewrite {M : Type → Type} [Alternative M] [Bind M]
+    {input : I → Expr ζ 0 0} {output : O → Expr ζ 0 0}
     (hE : EnvWF E) (o : Primitive E input output)
     {a : I → Expr ζ ℓ n} (b : O → Expr ζ ℓ n)
     (hi : ∀ x, (input x){(![] : Fin 0 → Level ℓ)}.wkClosed = a x)
     (ho : ∀ y, (output y){(![] : Fin 0 → Level ℓ)}.wkClosed = b y)
-    (read : Rewrite (fun e x => Step E e (a x))) : Rewrite (Step E (ℓ := ℓ) (m := n)) :=
+    (read : RewriteM M (fun e x => Step E e (a x))) : RewriteM M (Step E (ℓ := ℓ) (m := n)) :=
   fun x => do
-    let ⟨f, args, he⟩ ← call [] x
+    let ⟨f, args, he⟩ ← (call [] x).getM
     if h : f = o.fn then
       let ⟨y, hy⟩ ← o.run hE hi ho read args
       pure ⟨b y, by rw [show x = _ from he, h]; exact hy⟩
-    else none
+    else failure
 
 end Literal
 

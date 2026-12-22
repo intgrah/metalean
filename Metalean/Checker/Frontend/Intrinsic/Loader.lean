@@ -30,6 +30,7 @@ structure State where
   literals : Std.HashMap Literal Nat := ∅
   payloads : Std.HashMap Nat (String ⊕ ByteArray) := ∅
   definitions : Export.Definitions := {}
+  hints : PArray Export.Hints := ∅
 
 def State.initial : State where
   env := .nil
@@ -37,7 +38,8 @@ def State.initial : State where
 
 def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
     (hwf : EntryWF st.env entry)
-    (numbers : Option (Numbers (st.env.snoc entry)) := st.numbers.map (Numbers.snoc entry)) :
+    (numbers : Option (Numbers (st.env.snoc entry)) := st.numbers.map (Numbers.snoc entry))
+    (hint : Export.Hints := .opaque) :
     State :=
   { ζ := st.ζ.snoc sig
     env := st.env.snoc entry
@@ -46,7 +48,8 @@ def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
     table := st.table
     literals := st.literals
     payloads := st.payloads
-    definitions := st.definitions }
+    definitions := st.definitions
+    hints := st.hints.push hint false }
 
 def headAt (st : State) (sig : Sig) (p : Nat) : Option (Head st.ζ sig) := do
   let ⟨s, η⟩ ← st.env.lookup p
@@ -123,16 +126,30 @@ structure Addition {ζ : Sigs} (E : Env ζ) where
   name : Lean.Name
   definition : Option (List Lean.Name × EExpr) := none
 
+def Addition.mapExpr {ζ₁ ζ₂ : Sigs} {ℓ : Nat} (p : Sigs.Prefix ζ₁ ζ₂)
+    (t : Expr ζ₁ ℓ 0) : {r // r = t.map p} :=
+  ⟨Source.apply (.rebase p) Subst.id t, Expr.subst_id (t.map p)⟩
+
+def Addition.mapEntry {ζ₁ ζ₂ : Sigs} {sig : Sig} (p : Sigs.Prefix ζ₁ ζ₂) :
+    (e : Entry ζ₁ sig) → {r // r = e.map p}
+  | .axiom t => ⟨.axiom (mapExpr p t).val, congrArg Entry.axiom (mapExpr p t).property⟩
+  | .opaque t => ⟨.opaque (mapExpr p t).val, congrArg Entry.opaque (mapExpr p t).property⟩
+  | .def t v => ⟨.def (mapExpr p t).val (mapExpr p v).val,
+    congr(Entry.def $((mapExpr p t).property) $((mapExpr p v).property))⟩
+  | e => ⟨e.map p, rfl⟩
+
 def Addition.map {ζ₁ ζ₂ : Sigs} {E₁ : Erased (Env ζ₁)} {E₂ : Env ζ₂}
     (pre : Nonempty (Env.Prefix E₁.out E₂)) (a : Addition E₁.out) : Addition E₂ :=
   let p : Sigs.Prefix ζ₁ ζ₂ := ⟨pre.elim fun h => h.sigs.valid⟩
-  ⟨a.entry.map p, pre.elim fun h => a.wf.map h, a.name, a.definition⟩
+  let ⟨entry, he⟩ := mapEntry p a.entry
+  ⟨entry, he.symm ▸ pre.elim fun h => a.wf.map h, a.name, a.definition⟩
 
 def install (st : State) (a : Addition st.env)
-    (rule : ∀ {ζ} {E : Env ζ}, EnvWF E → [Shortcuts E] → Acceleration.Rule.Check E Option) :
+    (rule : ∀ {ζ} {E : Env ζ}, EnvWF E → [Shortcuts E] → Acceleration.Rule.Check E Option)
+    (hint : Export.Hints := .opaque) :
     Option {next : State // Nonempty (Env.Prefix st.env next.env)} := do
   let table ← bindName st.table a.name (.const st.env.size)
-  let next := extend { st with table } a.entry a.wf
+  let next := extend { st with table } a.entry a.wf (hint := hint)
   let some value := a.definition | return ⟨next, ⟨.step .refl⟩⟩
   let numbers := next.numbers.bind fun r =>
     let _ := r.reductions next.wf
@@ -153,7 +170,8 @@ def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
     let table ← bindName st.table name (.quot pos kind)
     pure { st with table }
 
-def stepInductive (st : State) (I : EInductive) [TermChecker st.env] : Option State := do
+def stepInductive (st : State) (I : EInductive) [TermChecker st.env] :
+    Option {next : State // Nonempty (Env.Prefix st.env next.env)} := do
   let result ← analyzeBlock st.env ⟨st.table, st.literals⟩
     (Intrinsic.project (headStep st.env) st.table) I st.definitions
   let .isTrue levels hwf := checkPreInductive st.wf result.pre | none
@@ -163,7 +181,7 @@ def stepInductive (st : State) (I : EInductive) [TermChecker st.env] : Option St
     let numbers := do
       let η ← headAt next (.inductive Nat.sig) (← table.ind ``Nat)
       pure (Numbers.empty next.env η)
-    return { next with numbers }
-  pure next
+    return ⟨{ next with numbers }, ⟨.step .refl⟩⟩
+  pure ⟨next, ⟨.step .refl⟩⟩
 
 end Metalean.Checker.Frontend.Intrinsic

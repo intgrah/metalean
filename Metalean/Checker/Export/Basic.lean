@@ -76,6 +76,14 @@ inductive Hints where
   | regular (height : Nat)
 deriving DecidableEq, Repr
 
+def Hints.compare : Hints → Hints → Ordering
+  | .regular h₁, .regular h₂ => if h₁ = h₂ then .eq else if h₁ > h₂ then .lt else .gt
+  | .opaque, .opaque | .abbrev, .abbrev => .eq
+  | .opaque, _ => .gt
+  | _, .opaque => .lt
+  | .abbrev, _ => .lt
+  | _, .abbrev => .gt
+
 inductive QuotKind where
   | type
   | ctor

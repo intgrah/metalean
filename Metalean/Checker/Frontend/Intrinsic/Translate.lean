@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Frontend.Intrinsic.Elimination
+public import Metalean.Checker.Shared.Source
 public import Metalean.Syntax.Inductive.Pre
 public import Metalean.Syntax.Structure
 
@@ -29,9 +30,12 @@ def translateLevel (lps : List Lean.Name) : ELevel → Option (Level lps.length)
   | .imax l₁ l₂ => do pure (.imax (← translateLevel lps l₁) (← translateLevel lps l₂))
   | .param name => .param <$> lps.finIdxOf? name
 
-def tupleOf {α : Type*} (k : Nat) (xs : List α) : Option (Fin k → α) :=
-  let a := xs.toArray
-  if h : a.size = k then pure fun i => a[i.val]'(by omega) else none
+def tupleOf {α : Type*} : (k : Nat) → List α → Option (Fin k → α)
+  | 0, [] => some nofun
+  | 1, [x] => some fun _ => x
+  | k, xs =>
+    let a := xs.toArray
+    if h : a.size = k then some fun i => a[i.val]'(by omega) else none
 
 def translateLevels (lps : List Lean.Name) (k : Nat) (us : List ELevel) :
     Option (Fin k → Level lps.length) := do
@@ -45,7 +49,7 @@ def saturate (arity : Nat) (args : List (Expr ζ ℓ n))
     (tele : Unit → Option (Ctx ζ ℓ 0 arity)) : Option (Expr ζ ℓ n) :=
   applySaturated (fun e xs => e.appList xs) arity args node fun _ => do
     let Γ ← tele ()
-    pure ((Γ.lam (← node Expr.var)).subst Fin.elim0)
+    pure (Shared.Source.localType.apply Fin.elim0 (Γ.lam (← node Expr.var)))
 
 def translateQuot (η : Head ζ .init_quot) (eqHead : Head ζ (.inductive Eq.sig))
     (args : List (Expr ζ ℓ n)) (us : List (Level ℓ)) :
@@ -154,7 +158,8 @@ partial def translateBinding {n : Nat}
     let mins ← r.mapAdaptersM (translateWith (Thunk.pure Γ) (Thunk.pure Subst.id) (Scope.id _))
     let body ← eliminate E r blocks index s η ls (← translateLevel lps u) mins
     applySaturated (fun e xs => e.appList xs) r.binders.reverse.length args
-      (fun σ => pure (body.subst σ)) fun _ => pure ((Γ.lam body).subst Fin.elim0)
+      (fun σ => pure (Shared.Source.localType.apply σ body))
+      fun _ => pure (Shared.Source.localType.apply Fin.elim0 (Γ.lam body))
 
 partial def bindingTele (B : Block) (us : List ELevel) (ts : List EExpr) (k : Nat) :
     Option (Ctx ζ lps.length 0 k) := do

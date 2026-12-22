@@ -21,44 +21,28 @@ variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 local instance (u : Level ℓ) : Decidable (u = .zero) :=
   decidable_of_iff _ (Level.eval_eq_zero_iff (ν := fun _ => 1) (fun _ => Nat.one_ne_zero) u)
 
+@[inline] def sameHead {ι κ : IndSig} (η : Head ζ (.inductive ι)) (θ : Head ζ (.inductive κ)) :
+    Option (PLift (ι = κ)) := do
+  let ⟨h⟩ ← guardProof (η.position = θ.position)
+  return ⟨Sig.inductive.inj (η.valid.unique (h.symm ▸ θ.valid))⟩
+
+def leafIndex {n : Nat} {α : IndArity} {t : Fin α.nsorts} (i : Fin (α.nindices t)) :
+    RecField ζ ℓ n (.leaf t) → Expr ζ ℓ n
+  | .leaf is => is i
+
 def recursiveCall {n : Nat} {ι : IndSig} {d : FieldSig ι.toIndArity}
     (F : Eliminator ζ ℓ n ι) (x : Expr ζ ℓ n) :
-    (fd : RecField ζ ℓ n d) → (q : FieldElim ζ ℓ n d) →
-      {y // (fd.interpret E F q).value.inst x = y}
-  | _, .skip => ⟨x, by simp [RecField.skip, Lifting.const, Expr.inst]⟩
-  | .leaf (t := t) is, .leaf => ⟨F.apply t is x, by
-      rw [RecField.interpret, Lifting.ofEliminator]
-      have h : Subst.comp (fun i => (is i).wk) (Subst.id.extend x) = is :=
-        funext fun i => Expr.inst_wk (is i) x
-      simp [Expr.inst, h]⟩
-  | _, _ => ⟨_, rfl⟩
-
-def iotaRhs {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
-    (c : Fin (ι.nctors s)) (fs : Subst ζ ℓ (ι.ctors s c).nfields n)
-    (xs : Subst ζ ℓ (ι.ctors s c).nrecFields n) :
-    {y // F.iotaRhs E s c fs xs = y} :=
-  let σ := Fin.append Subst.id fs
-  let ih := fun j => recursiveCall E F (xs j) ((F.args.recField E s c j).subst σ)
-    ((F.choices s c j).subst σ)
-  ⟨((F.minor s c).apps fs).apps (Fin.interleave xs fun j => (ih j).val), by
-    have h : F.iotaIH E s c fs xs = fun j => (ih j).val := by
-      funext j
-      rw [Eliminator.iotaIH, Eliminator.field, RecField.interpret_subst,
-        Eliminator.subst_subst, Subst.wkN_comp_append, Eliminator.subst_id]
-      exact (ih j).property
-    rw [Eliminator.iotaRhs, h]⟩
-
-def iotaStep {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
-    (is : Subst ζ ℓ (ι.nindices s) n) :
-    (maj : Expr ζ ℓ n) → Option {e : Expr ζ ℓ n // E ⊢ F.apply s is maj ⤳ e}
-  | .ctor (ι := κ) η t c ls ps as fs xs => do
-    let ⟨rfl⟩ ← guardProof (ι = κ)
-    let ⟨rfl⟩ ← guardProof (F.args.head = η)
-    let ⟨rfl⟩ ← guardProof (s = t)
-    guard ((E.get F.args.head).block.level{F.args.levels} ≠ .zero ∨ F.args = ⟨F.args.head, ls, ps, as⟩)
-    let ⟨y, h⟩ := iotaRhs E F s c fs xs
-    pure ⟨y, h ▸ WHRed.iota⟩
-  | _ => none
+    (q : FieldElim ζ ℓ n d) → ∀ fd : Thunk (RecField ζ ℓ n d),
+      {y // (fd.get.interpret E F q).value.inst x = y}
+  | .skip => fun _ => ⟨x, by simp [RecField.skip, Lifting.const, Expr.inst]⟩
+  | .leaf (s := t) => fun fd => ⟨F.apply t (fun i => leafIndex i fd.get) x, by
+      cases fd.get with
+      | leaf is =>
+        rw [RecField.interpret, Lifting.ofEliminator]
+        have h : Subst.comp (fun i => (is i).wk) (Subst.id.extend x) = is :=
+          funext fun i => Expr.inst_wk (is i) x
+        simp [Expr.inst, h, leafIndex]⟩
+  | _ => fun _ => ⟨_, rfl⟩
 
 def projStep {n : Nat} (idx : Nat) :
     (maj : Expr ζ ℓ n) → Option {e : Expr ζ ℓ n // E ⊢ .proj idx maj ⤳ e}
@@ -94,11 +78,69 @@ def consume {ζ₀ : Sigs} {ℓ₀ n m : Nat} (s : Source ζ ℓ ζ₀ ℓ₀) (
         rw [Source.apply, ← Expr.inst_subst_lift] at h
         cases s <;> exact (spineRed E args (.single .beta)).trans h⟩
   | .letE t v b => fun args =>
-    let ⟨y, h⟩ := consume s (σ.extend (s.apply σ v)) b args
+    let ⟨τ, ht⟩ := Source.extend σ ⟨fun _ => s.apply σ v⟩
+    let ⟨y, h⟩ := consume s τ b args
     ⟨y, by
-      rw [Source.apply, ← Expr.inst_subst_lift] at h
+      rw [ht, Source.apply, ← Expr.inst_subst_lift] at h
       cases s <;> exact (spineRed E args (.single .zeta)).trans h⟩
   | e => fun _ => ⟨_, .refl⟩
+
+theorem fieldsRed {n k : Nat} {x y : Expr ζ ℓ n} (fs : Subst ζ ℓ k n) (h : E ⊢ x ⤳ y) :
+    E ⊢ x.apps fs ⤳* y.apps fs := by
+  induction k with
+  | zero => exact .single h
+  | succ k ih =>
+    rw [Expr.apps_last, Expr.apps_last]
+    exact WHRedS.frame (.app _) (ih _)
+
+def consumeFields {m n : Nat} (args : List (Expr ζ ℓ n)) (σ : Subst ζ ℓ m n)
+    (e : Expr ζ ℓ m) :
+    ∀ {k}, (fs : Subst ζ ℓ k n) →
+      {y // E ⊢ ((Source.localType.apply σ e).apps fs).appList args ⤳* y}
+  | 0 => fun _ => consume E .localType σ e args
+  | k + 1 => fun fs =>
+    match e with
+    | .lam _ b =>
+      let ⟨τ, ht⟩ := Source.extend σ ⟨fun _ => fs 0⟩
+      let ⟨y, h⟩ := consumeFields args τ b (fun i : Fin k => fs i.succ)
+      ⟨y, by
+        rw [ht, Source.apply, ← Expr.inst_subst_lift] at h
+        rw [Expr.apps, Fin.foldl_succ]
+        exact (spineRed E args (fieldsRed E (fun i : Fin k => fs i.succ) .beta)).trans h⟩
+    | _ => ⟨_, .refl⟩
+
+def iotaRhs {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) (fs : Subst ζ ℓ (ι.ctors s c).nfields n)
+    (xs : Subst ζ ℓ (ι.ctors s c).nrecFields n) (args : List (Expr ζ ℓ n)) :
+    {y // E ⊢ (F.iotaRhs E s c fs xs).appList args ⤳* y} :=
+  let σ := Fin.append Subst.id fs
+  let ih := fun j => recursiveCall E F (xs j) ((F.choices s c j).subst σ)
+    ⟨fun _ => (F.args.recField E s c j).subst σ⟩
+  let fields := Fin.append fs (Fin.interleave xs fun j => (ih j).val)
+  let minor := F.minor s c
+  have he : F.iotaRhs E s c fs xs = minor.apps fields := by
+    have h : F.iotaIH E s c fs xs = fun j => (ih j).val := by
+      funext j
+      rw [Eliminator.iotaIH, Eliminator.field, RecField.interpret_subst,
+        Eliminator.subst_subst, Subst.wkN_comp_append, Eliminator.subst_id]
+      exact (ih j).property
+    rw [Eliminator.iotaRhs, h, Expr.apps_append]
+  if minor matches .lam .. then
+    let ⟨y, h⟩ := consumeFields E args Subst.id minor fields
+    ⟨y, by rw [he]; simpa [Source.apply, Source.instantiate] using h⟩
+  else ⟨(minor.apps fields).appList args, by rw [he]; exact .refl⟩
+
+def iotaStep {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
+    (is : Subst ζ ℓ (ι.nindices s) n) (args : List (Expr ζ ℓ n)) :
+    (maj : Expr ζ ℓ n) → Option {e // E ⊢ (F.apply s is maj).appList args ⤳* e}
+  | .ctor η t c ls ps as fs xs => do
+    let ⟨rfl⟩ ← sameHead F.args.head η
+    let ⟨rfl⟩ ← guardProof (F.args.head = η)
+    let ⟨rfl⟩ ← guardProof (s = t)
+    guard ((E.find F.args.head).2.1.block.level{F.args.levels} ≠ .zero ∨ F.args = ⟨F.args.head, ls, ps, as⟩)
+    let ⟨y, h⟩ := iotaRhs E F s c fs xs args
+    pure ⟨y, (spineRed E args (.single .iota)).trans h⟩
+  | _ => none
 
 def betaStep {n : Nat} (t : Expr ζ ℓ n) (b : Expr ζ ℓ (n + 1)) :
     (args : List (Expr ζ ℓ n)) → Option {y // E ⊢ (.lam t b : Expr ζ ℓ n).appList args ⤳* y}
@@ -123,7 +165,7 @@ def spineStep {n : Nat} (args : List (Expr ζ ℓ n)) :
   | .recr η s ls ps as vs preds secs ⟨u, ms, mins, qs⟩ is maj =>
     let F : Eliminator ζ ℓ n _ := ⟨⟨η, ls, ps, as⟩, vs, preds, secs, u, ms, mins, qs⟩
     if u = .zero then none
-    else ((iotaStep E F s is maj).map fun ⟨_, h⟩ => ⟨_, spineRed E args (.single h)⟩) <|>
+    else iotaStep E F s is args maj <|>
       if (E.find η).2.1.block.level{ls} = .zero then none
       else (spineStep [] maj).map fun ⟨_, h⟩ =>
         ⟨_, spineRed E args (WHRedS.frame (.recr F s is) h)⟩

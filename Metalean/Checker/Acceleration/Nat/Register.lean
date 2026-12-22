@@ -51,18 +51,6 @@ def provide {d : Native Kind} (k : Ref required d) (h : Meaning E r.nat (f.head 
     proofs := r.proofs.insert k.key (f.head ()).position
       ⟨f.head (), rfl, by rw [k.eq]; exact h⟩ }
 
-def require {d : Native Kind} (k : Ref required d) :
-    Option {f : (intrinsic E 0).Definition // Meaning E r.nat (f.head ()) d} := do
-  let ⟨p, hp⟩ ← r.proofs.lookup k.key
-  have valid : Sigs.At (.const .def 0) ζ p := by
-    have ⟨op, he, _⟩ := hp
-    exact he ▸ op.valid
-  pure ⟨intrinsicDef E ⟨p, valid⟩, by
-    have ⟨op, he, h⟩ := hp
-    subst p
-    rw [k.eq] at h
-    exact h⟩
-
 def returnsBool {α : Type} : Signature Kind α → Bool
   | .result .nat => false
   | .result .bool => true
@@ -219,10 +207,16 @@ def registerArrays (check : Rule.Check E Option)
     pure ⟨op, h⟩
   return { r with arrays := some { a with size, get } }
 
+def registersArrays (name : Lean.Name) : Bool :=
+  name == ``ByteArray.size || name == ``ByteArray.getAsNat! || name == ``UInt8.ofNat
+
+def registers (name : Lean.Name) : Bool :=
+  registersArrays name || (required name).isSome
+
 def register (check : Rule.Check E Option)
     (resolve : (sig : Sig) → Lean.Name → Option (Head ζ sig))
     (name : Lean.Name) : Option (Numbers E) := do
-  if name == ``ByteArray.size || name == ``ByteArray.getAsNat! || name == ``UInt8.ofNat then
+  if registersArrays name then
     return ← r.registerArrays check resolve
   let some install := catalogue (m := Option) (α := Numbers E) name | none
   let f : (intrinsic E 0).Definition := intrinsicDef E (← resolve (.const .def 0) name)

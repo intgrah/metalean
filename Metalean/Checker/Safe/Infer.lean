@@ -28,7 +28,7 @@ def isDefEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)
     (he₁ : E[Γ] ⊢ e₁ : t) (he₂ : E[Γ] ⊢ e₂ : t) :
     Decidable (E[Γ] ⊢ e₁ ≡ e₂ : t) :=
   if let some ⟨h⟩ := Shortcuts.refute (E := E) e₁ e₂ then .isFalse (h hΓ)
-  else if let some ⟨h⟩ := compareHeads hE 64 e₁ e₂ then .isTrue (h.eq hΓ he₁ he₂)
+  else if let some ⟨h⟩ := compareHeads hE true 64 e₁ e₂ then .isTrue (h.eq hΓ he₁ he₂)
   else
     let r₁ := normalise hE hΓ e₁ t he₁
     let r₂ := normalise hE hΓ e₂ t he₂
@@ -61,10 +61,7 @@ def checkTypeEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t₁ t₂ : Expr ζ ℓ n)
     let w₂ := typeHead hE hΓ 32 t₂ ht₂
     have h₁ := w₁.property.1
     have h₂ := w₂.property.1
-    letI : Decidable (E[Γ] ⊢ w₁.val ≡ w₂.val typ) :=
-      match refuteInd hE hΓ w₁.val w₂.val with
-      | some ⟨h⟩ => .isFalse h
-      | none => go hΓ (w₁.val, w₂.val) h₁.right h₂.right
+    letI := go hΓ (w₁.val, w₂.val) h₁.right h₂.right
     decidable_of_iff (E[Γ] ⊢ w₁.val ≡ w₂.val typ)
       ⟨fun h => h₁.trans (h.trans h₂.symm), fun h => h₁.symm.trans (h.trans h₂)⟩
 where
@@ -82,7 +79,10 @@ where
           have ⟨ha, hb, _⟩ := TypeEq.forallE_inj hE hΓ h
           ⟨ha, hb⟩⟩
     | (t₁, t₂) => fun ht₁ ht₂ =>
-      if let some ⟨h⟩ := compareHeads hE 128 t₁ t₂ then
+      if let some ⟨h⟩ := compareHeads hE false 128 t₁ t₂ then
+        .isTrue (ht₁.elim fun _ h₁ => ht₂.elim fun _ h₂ => .ofDefEq (h.eq hΓ h₁ h₂))
+      else if let some ⟨h⟩ := refuteInd hE hΓ t₁ t₂ then .isFalse h
+      else if let some ⟨h⟩ := compareHeads hE true 128 t₁ t₂ then
         .isTrue (ht₁.elim fun _ h₁ => ht₂.elim fun _ h₂ => .ofDefEq (h.eq hΓ h₁ h₂))
       else
         let ⟨((x₁, _), _), h₁, _⟩ := normaliseType hE hΓ t₁ ht₁

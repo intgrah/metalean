@@ -59,7 +59,7 @@ def checkBlockEntry (st : State) (I : EInductive) : Option State := do
   let st ← I.ctors.foldlM (fun s c => prepareExpr s c.type) st
   let _ := st.shortcuts (checkTerm st.wf)
   let _ : TermChecker st.env := ⟨checkIsType, checkAgainst⟩
-  stepInductive st I
+  return (← stepInductive st I).val
 
 def step (st : State) (entry : EEntry) : Option State :=
   dispatch stepAxiom (fun c value _ => stepBody c value false false)

@@ -211,6 +211,20 @@ def BlockShape.arity (B : BlockShape nsorts) : IndArity where
   hasEta := Vector.ofFn fun s => (B.sorts s).hasEta
   hasLargeElim := B.hasLargeElim
 
+def BlockShape.arityImpl (B : BlockShape nsorts) : IndArity :=
+  let a := B.arity
+  let ctors := Fin.tabulate fun s =>
+    let xs := Vector.ofFn (a.ctors s)
+    fun c => xs[c]
+  { a with
+    arity := let xs := Vector.ofFn a.arity; fun i => xs[i]
+    nindices := let xs := Vector.ofFn a.nindices; fun s => xs[s]
+    ctors := ctors.val }
+
+@[csimp] theorem BlockShape.arity_eq : @BlockShape.arity = @BlockShape.arityImpl := by
+  funext nsorts B
+  simp [arityImpl]
+
 inductive FieldShape (α : IndArity) where
   | const (type : EExpr)
   | pi (dom : EExpr) (body : FieldShape α)
