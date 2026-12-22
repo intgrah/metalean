@@ -8,6 +8,7 @@ module
 public import Metalean.Syntax.Inductive.PosField
 
 import Mathlib.Tactic.MkIffOfInductiveProp
+import Metalean.Meta.Judgement
 
 @[expose] public section
 
@@ -17,12 +18,21 @@ variable {ζ ζ₁ ζ₂ : Sigs} {E : Env ζ} {E₁ : Env ζ₁} {E₂ : Env ζ�
   {ι : IndSig} {I : Inductive ζ ι} {s : Fin ι.nsorts}
   {u : Level ℓ} {ν : Param ℓ → Nat}
 
-inductive FieldSig.Nonrecursive {α : IndArity} : FieldSig α → Prop where
-  | const : Nonrecursive .const
-  | pi {d : FieldSig α} : Nonrecursive d → Nonrecursive (.pi d)
-  | input {i : Fin α.nnestables} : Nonrecursive (.input i)
-  | nested {κ : IndArity} {fields} {s : Fin κ.nsorts} {args : Fin κ.nnestables → FieldSig α} :
-    (∀ i, Nonrecursive (args i)) → Nonrecursive (.nested κ fields s args)
+judgement FieldSig.Nonrecursive {α : IndArity} : FieldSig α → Prop where
+
+  ──────────────────── const
+  Nonrecursive .const
+
+  Nonrecursive d
+  ──────────────────── pi {d : FieldSig α}
+  Nonrecursive (.pi d)
+
+  ──────────────────── input {i : Fin α.nnestables}
+  Nonrecursive (.input i)
+
+  ∀ i, Nonrecursive (args i)
+  ──────────────────── nested {κ : IndArity} {fields} {s : Fin κ.nsorts} {args : Fin κ.nnestables → FieldSig α}
+  Nonrecursive (.nested κ fields s args)
 
 instance FieldSig.Nonrecursive.instDecidable {α : IndArity} :
     (d : FieldSig α) → Decidable d.Nonrecursive
