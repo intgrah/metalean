@@ -44,7 +44,7 @@ theorem Inductive.Sound.map {ζ₂ : Sigs} {E : Env ζ} {E₂ : Env ζ₂}
 variable {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {I : Inductive ζ ι}
   {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
   {ps : Slots.{u} ι.nparams} {as : ι.Inputs.{u}} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {fs : Slots.{u} (ι.ctors s c).nfields} {rs : Slots.{u} (ι.ctors s c).nrecFields}
+  {fs : Slots.{u} (ι.ctors s c).nfields} {rs : Slots.{u} (ι.ctors s c).nposFields}
 
 theorem Inductive.Sound.regular (h : Inductive.Sound E ε η ls) :
     RegularBlock ε (E.get η).block ls (ε.get η ls) := by
@@ -98,10 +98,10 @@ theorem Inductive.Sound.invert (h : Inductive.Sound E ε η ls) (hb : (E.get η)
 theorem Inductive.Sound.induction (h : Inductive.Sound E ε η ls)
     (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
     (ha : SmallInputs ε (E.get η).block ls ps as) (P : ι.Key → ZFSet → Prop)
-    (hc : ∀ s c (fs : Slots (ι.ctors s c).nfields) (rs : Slots (ι.ctors s c).nrecFields),
+    (hc : ∀ s c (fs : Slots (ι.ctors s c).nfields) (rs : Slots (ι.ctors s c).nposFields),
       (Ctx.domains ε ![] (E.get η).block.params{ls}
         ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs →
-      (∀ j, rs j ∈ (((E.get η).block.ctors s c).recursive j){ls}.values ε ![]
+      (∀ j, rs j ∈ (((E.get η).block.ctors s c).positive j){ls}.values ε ![]
         (fun key => {x ∈ (ε.get η ls).block ps as key | P key x}) as (Fin.append ps fs)) →
       P ⟨s, fun i => ε[Fin.append ps fs]⟦(((E.get η).block.ctors s c).targetIndices i){ls}⟧⟩
         (propVal ((E.get η).block.level{ls}.eval ![]) (entryValue s c fs rs)))
@@ -127,7 +127,7 @@ theorem Inductive.Sound.induction (h : Inductive.Sound E ε η ls)
       have hctor := hc s c fs rs
       simp only [Inductive.map, ← Ctor.ordinaryTeleAux_map, ← Ctx.map_instL,
         Ctx.domains_map pre.sigs hm] at hctor
-      simp only [Ctor.map, ← RecField.map_instL, RecField.values_map pre.sigs hm,
+      simp only [Ctor.map, ← PosField.map_instL, PosField.values_map pre.sigs hm,
         ← Expr.map_instL, Expr.denote_map pre.sigs hm, hpred] at hctor
       exact ⟨hx', hctor hf hr⟩
   have hx₀ : x ∈ (fun key => {x | x ∈ M.meaning.block ps as key}) key := hx
@@ -139,7 +139,7 @@ theorem Inductive.Sound.mem (h : Inductive.Sound E ε η ls)
     (ha : SmallInputs ε (E.get η).block ls ps as)
     (hf : (Ctx.domains ε ![] (E.get η).block.params{ls}
       ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs)
-    (hr : ∀ j, rs j ∈ (((E.get η).block.ctors s c).recursive j){ls}.values ε ![]
+    (hr : ∀ j, rs j ∈ (((E.get η).block.ctors s c).positive j){ls}.values ε ![]
       (fun key => {x | x ∈ (ε.get η ls).block ps as key}) as (Fin.append ps fs)) :
     propVal ((E.get η).block.level{ls}.eval ![]) (entryValue s c fs rs) ∈
       (ε.get η ls).block ps as
@@ -152,7 +152,7 @@ theorem Inductive.Sound.mem (h : Inductive.Sound E ε η ls)
   have hblock := M.block_eq hp₀ (ha.of_map pre.sigs hm)
   simp only [Inductive.map, ← Ctor.ordinaryTeleAux_map, ← Ctx.map_instL,
     Ctx.domains_map pre.sigs hm] at hf
-  simp only [Inductive.map, Ctor.map, ← RecField.map_instL, RecField.values_map pre.sigs hm,
+  simp only [Inductive.map, Ctor.map, ← PosField.map_instL, PosField.values_map pre.sigs hm,
     hblock] at hr
   change _ ∈ (fun key => {x | x ∈ M.meaning.block ps as key}) _
   rw [hblock]
@@ -164,7 +164,7 @@ theorem Inductive.Sound.run_eq (h : Inductive.Sound E ε η ls)
     (ha : SmallInputs ε (E.get η).block ls ps as)
     (hf : (Ctx.domains ε ![] (E.get η).block.params{ls}
       ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs)
-    (hr : ∀ j, rs j ∈ (((E.get η).block.ctors s c).recursive j){ls}.values ε ![]
+    (hr : ∀ j, rs j ∈ (((E.get η).block.ctors s c).positive j){ls}.values ε ![]
       (fun key => {x | x ∈ (ε.get η ls).block ps as key}) as (Fin.append ps fs))
     (hs : ι.Sections) (mins : (s : Fin ι.nsorts) → Slots (ι.nctors s)) (qs : ι.Choices) :
     let r := (ε.get η ls).run ps hs mins qs
@@ -172,7 +172,7 @@ theorem Inductive.Sound.run_eq (h : Inductive.Sound E ε η ls)
       (propVal ((E.get η).block.level{ls}.eval ![]) (entryValue s c fs rs)) =
       result (E := E) (I := (E.get η).block) (ls := ls)
         (Aczel.apps (Aczel.apps (mins s c) fs) (Fin.interleave rs fun j =>
-          (((E.get η).block.ctors s c).recursive j){ls}.hyp ε ![] r hs
+          (((E.get η).block.ctors s c).positive j){ls}.hyp ε ![] r hs
             (Fin.append ps fs) (qs s c j fs) (rs j))) := by
   have hx := h.mem hp ha hf hr
   have .intro (I := I₀) pre M hm hb hd := h
@@ -184,7 +184,7 @@ theorem Inductive.Sound.run_eq (h : Inductive.Sound E ε η ls)
   have hblock := M.block_eq hp₀ ha₀
   simp only [Inductive.map, ← Ctor.ordinaryTeleAux_map, ← Ctx.map_instL,
     Ctx.domains_map pre.sigs hm] at hf
-  simp only [Inductive.map, Ctor.map, ← RecField.map_instL, RecField.values_map pre.sigs hm,
+  simp only [Inductive.map, Ctor.map, ← PosField.map_instL, PosField.values_map pre.sigs hm,
     hblock] at hr
   have hx₀ : _ ∈ (fun key => {x | x ∈ M.meaning.block ps as key}) _ := hx
   rw [hblock] at hx₀
@@ -194,7 +194,7 @@ theorem Inductive.Sound.run_eq (h : Inductive.Sound E ε η ls)
     (M.fields_erased hp₀ ha₀.erased hf le_rfl hr)] at hs'
   simp only [StrongInductiveModel.result, Inductive.subsingleton_map]
   simp only [Inductive.map, Ctor.map, ← Expr.map_instL, Expr.denote_map pre.sigs hm,
-    ← RecField.map_instL, RecField.hyp_map pre.sigs hm]
+    ← PosField.map_instL, PosField.hyp_map pre.sigs hm]
   exact hs'
 
 end Metalean

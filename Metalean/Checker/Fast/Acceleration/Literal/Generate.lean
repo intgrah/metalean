@@ -141,8 +141,8 @@ partial def visit (fn : Lean.Name) (vars : Array Node) (ty : Lean.Name) (expr : 
   let build (as : Array Term) : Compile Term := do
     if let .ctorInfo info ← getConstInfo op then
       let fields := (s.inputs.zip as).filterMap fun (n, a) => if n == ty then none else some a
-      let recFields := (s.inputs.zip as).filterMap fun (n, a) => if n == ty then some a else none
-      return ← `(FExpr.ctor ($c).pos 0 $(quote info.cidx) #[] #[] #[] #[$fields,*] #[$recFields,*])
+      let posFields := (s.inputs.zip as).filterMap fun (n, a) => if n == ty then some a else none
+      return ← `(FExpr.ctor ($c).pos 0 $(quote info.cidx) #[] #[] #[] #[$fields,*] #[$posFields,*])
     let p ← if op == fn then `(pos) else `(($dep).pos)
     `(FExpr.appList (.const $p #[]) [$as,*])
   let raw ← build (args.map (·.raw))

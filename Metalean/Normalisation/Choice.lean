@@ -14,12 +14,12 @@ namespace Metalean.Normalisation
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat}
   {Γ : Ctx ζ ℓ 0 n} {Δ Θ₁ Θ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
   {ι : IndSig} {F : Eliminator ζ ℓ n ι} {I : Inductive ζ ι} {d : FieldSig ι.toIndArity}
-  {Ξ : Ctx ζ ι.nlevels 0 p} {ps : Subst ζ ι.nlevels ι.nparams p} {fd : RecField ζ ι.nlevels p d}
+  {Ξ : Ctx ζ ι.nlevels 0 p} {ps : Subst ζ ι.nlevels ι.nparams p} {fd : PosField ζ ι.nlevels p d}
   {ls : Fin ι.nlevels → Level ℓ} {ρ : Subst ζ ℓ p n} {τ : Subst ζ ℓ p m}
-  {fd₀ : RecField ζ ℓ n d} {q : FieldElim ζ ℓ n d} {x : Form.Choice E ℓ n d}
+  {fd₀ : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d} {x : Form.Choice E ℓ n d}
 
 theorem ChoiceRead.normal (hE : EnvWF E) (hσ : Extension E Γ Δ σ)
-    (hΞ : E[Ξ] ⊢ ok) (hd : RecFieldWF E I Ξ ps fd)
+    (hΞ : E[Ξ] ⊢ ok) (hd : E[Ξ] ⊢[I; ps] fd pos)
     (he : fd{ls}.subst ρ = fd₀)
     (hτ : E[Δ] ⊢ τ ≡ ρ.comp σ ⊣ Ξ{ls})
     (h : ChoiceRead E Γ F fd₀ q x) :
@@ -74,7 +74,7 @@ theorem ChoiceRead.normal (hE : EnvWF E) (hσ : Extension E Γ Δ σ)
         have hΘ := hC.ordinaryTele us{ls}
         have hτ' := hpar.liftN hΘ
         rw [← Ctx.instL_append, ← Subst.liftN_comp r₁ σ] at hτ'
-        exact ihq s c j (ext hΘ) (hC.ordinaryCtx hB) (hC.recursive j) rfl hτ'
+        exact ihq s c j (ext hΘ) (hC.ordinaryCtx hB) (hC.positive j) rfl hτ'
       · intro i
         have hΘ := hB.inputTele i hrs
         have hΘ' := (hB.inputs i).instLevel (Q := fun _ => True) us{ls} fun _ => trivial
@@ -83,7 +83,7 @@ theorem ChoiceRead.normal (hE : EnvWF E) (hσ : Extension E Γ Δ σ)
         exact ihe i (ext hΘ') (hΘ.appendCtxWF hΞ) (hargs i) rfl hτ'
 
 theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : EnvWF E)
-    (hσ : Extension E Γ Δ σ) (hΞ : E[Ξ] ⊢ ok) (hd : RecFieldWF E I Ξ ps fd)
+    (hσ : Extension E Γ Δ σ) (hΞ : E[Ξ] ⊢ ok) (hd : E[Ξ] ⊢[I; ps] fd pos)
     (he : fd{ls}.subst ρ = fd₀)
     (hρ : E[Δ] ⊢ ρ.comp σ ⊣ Ξ{ls})
     (hτ : E[Θ₁] ⊢ ρ.comp σ ≡ τ ⊣ Ξ{ls})
@@ -166,10 +166,10 @@ theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : EnvWF E)
           (by simpa [B, Θ, Inductive.inputTele] using h₁.append_id hΔ') h₁₂' h₂₁'
         rw [Eliminator.wkN_subst] at hq
         simpa [B, Θ, hσ', Extension.liftN] using! hq
-      have hcases (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (j : Fin (κ.ctors s c).nrecFields) :
+      have hcases (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (j : Fin (κ.ctors s c).nposFields) :
           ChoiceEq E (Θ₁ ++ (B.ctors s c).ordinaryFieldTele lv₁ ps₂)
             (r₁.subst (Subst.wkN _)) (r₂.subst (Subst.wkN _))
-            (r₁.args.recField E s c j) (r₂.args.recField E s c j)
+            (r₁.args.posField E s c j) (r₂.args.posField E s c j)
             ((qs s c j).subst (σ.liftN _)) (r₂.choices s c j) := by
         let k := (κ.ctors s c).nfields
         let Θ := (B.ctors s c).ordinaryFieldTele lv₁ ps₀
@@ -185,12 +185,12 @@ theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : EnvWF E)
         have he := hΩ.substN_congr (hB.paramClosedWF lv₁) (Inductive.paramSubstEq hps₃)
         have ⟨h₂₁', h₁₂'⟩ := he.append_id h₂₁ h₁₂
         have hq := ihq s c j (r₂.subst (Subst.wkN k)) hσ' (hC.ordinaryCtx hB)
-          (hC.recursive j) rfl
+          (hC.positive j) rfl
           (by simpa [B, Θ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux, ps₂, SubstWF, k] using! hρ')
           (by simpa [ps₂, k] using! hτ')
           (by simpa [B, Θ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux] using h₁.append_id hΔ')
           h₁₂' h₂₁'
-        rw [Eliminator.wkN_subst, IndArgs.recField_subst] at hq
+        rw [Eliminator.wkN_subst, IndArgs.posField_subst] at hq
         change ChoiceEq E _ (r₁.subst (Subst.wkN k)) _ _ _ _ _ at hq
         simp only [hσ', Extension.liftN] at hq
         exact hq

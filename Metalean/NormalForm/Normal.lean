@@ -136,7 +136,7 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
     let ctor := (E.get η).block.ctors t c
     let ps' := fun p => (ps p).denote Γ
     ChoiceNormal (E := E) (Γ ++ ctor.ordinaryFieldTele ls ps')
-      ((ctor.recursive j){ls}.subst (Subst.liftN ps' _)) (qs t c j)
+      ((ctor.positive j){ls}.subst (Subst.liftN ps' _)) (qs t c j)
   ∀ i, E[Γ] ⊢ is i nf
   E[Γ] ⊢ a nf
   Scrutinee Γ η s ls ps as is a
@@ -156,14 +156,14 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
 
 judgement ChoiceNormal {E : Env ζ} {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {α : IndArity} → {d : FieldSig α} →
-    RecField ζ ℓ n d → Form.Choice E ℓ n d → Prop where
+    PosField ζ ℓ n d → Form.Choice E ℓ n d → Prop where
 
-  ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α} {fd : RecField ζ ℓ n d}
+  ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α} {fd : PosField ζ ℓ n d}
   ChoiceNormal Γ fd .skip
 
   ChoiceNormal (Γ.snoc t) fd q
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α}
-    {t u} {fd : RecField ζ ℓ (n + 1) d} {q}
+    {t u} {fd : PosField ζ ℓ (n + 1) d} {q}
   ChoiceNormal Γ (.pi t u fd) (.pi q)
 
   ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {t} {is : Subst ζ ℓ (α.nindices t) n}
@@ -177,12 +177,12 @@ judgement ChoiceNormal {E : Env ζ} {ℓ : Nat} :
   ∀ s c j,
     let ctor := (E.get η).block.ctors s c
     ChoiceNormal (Γ ++ ctor.ordinaryFieldTele ls ps)
-      ((ctor.recursive j){ls}.subst (ps.liftN _)) (qs s c j)
+      ((ctor.positive j){ls}.subst (ps.liftN _)) (qs s c j)
   ∀ i, ChoiceNormal (Γ ++ (E.get η).block.inputTele ls ps i) (args i) (es i)
   ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {α κ : IndArity} {fields t}
     {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig α}
-    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es}
   ChoiceNormal Γ (.nested η ls ps args is) (.nested ⟨u, ms, cs, qs⟩ es)
 

@@ -15,12 +15,12 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ct
   {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {ls : Fin ι.nlevels → Level ℓ}
   {ps : Fin ι.nparams → Expr ζ ℓ m} {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ m}
-  {gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ m}
+  {gs : Fin (ι.ctors s c).nposFields → Expr ζ ℓ m}
 
 theorem erased_fields {a b : IndArgs ζ ℓ m ι}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : (E.get a.head).block.Subsingleton E)
     (hz : (E.get a.head).block.level{a.levels} = .zero)
-    {ts : Fin (ι.ctors s c).nfields → Expr ζ ℓ m} {us : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ m}
+    {ts : Fin (ι.ctors s c).nfields → Expr ζ ℓ m} {us : Fin (ι.ctors s c).nposFields → Expr ζ ℓ m}
     (ha : E[Γ] ⊢ a.ctor s c fs gs : a.ind s
       (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs))
     (hb : E[Γ] ⊢ b.ctor s c ts us : b.ind s
@@ -29,7 +29,7 @@ theorem erased_fields {a b : IndArgs ζ ℓ m ι}
       indName E Γ b s (((E.get b.head).block.ctors s c).targetIndex b.levels b.params ts)) :
     let C := (E.get a.head).block.ctors s c
     (∀ i, E[Γ] ⊢ fs i ≡ ts i : C.ordinaryFieldExpr a.levels a.params fs i) ∧
-    ∀ i, E[Γ] ⊢ gs i ≡ us i : C.recursiveFieldExpr a fs i := by
+    ∀ i, E[Γ] ⊢ gs i ≡ us i : C.positiveFieldExpr a fs i := by
   have ⟨hp₁, ha₁, hf₁, hg₁⟩ := ha.ctor_typed hE hΓ
   have ⟨hp₂, ha₂, hf₂, hg₂⟩ := hb.ctor_typed hE hΓ
   have h₁ := (hE.entryWF a.head).ctorType (a₁ := a) (a₂ := a) s c ⟨rfl, rfl, hp₁, ha₁⟩ hf₁
@@ -47,8 +47,8 @@ theorem erased_fields {a b : IndArgs ζ ℓ m ι}
       rw [h.field_zero hz i] at he
       exact .proofIrrel he.left (hf₁ i) (.defeqDF he.symm (hf₂ i))
   refine ⟨hf, fun i => ?_⟩
-  have he := hC.recursiveFieldExpr_congr hE (.id hΓ) i hargs hf
-  rw [h.recursive_zero hz i] at he
+  have he := hC.positiveFieldExpr_congr hE (.id hΓ) i hargs hf
+  rw [h.positive_zero hz i] at he
   exact .proofIrrel he.left (hg₁ i) (.defeqDF he.symm (hg₂ i))
 
 variable {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
@@ -76,7 +76,7 @@ theorem erased_values (j : Block E Δ (E.get η).block) (h : (E.get η).block.Su
 theorem eliminate_case {a : IndArgs ζ ℓ m ι}
     {F : Eliminator ζ ℓ m ι} {is : Subst ζ ℓ (ι.nindices s) m}
     {cases : Fin (ι.nctors s) → V ζ ℓ m} {t : Expr ζ ℓ m}
-    {xs : Val ζ ℓ m (ι.ctors s c).nfields} {ys : Val ζ ℓ m (ι.ctors s c).nrecFields} {d : V ζ ℓ m}
+    {xs : Val ζ ℓ m (ι.ctors s c).nfields} {ys : Val ζ ℓ m (ι.ctors s c).nposFields} {d : V ζ ℓ m}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hη : F.args.head = a.head) (hl : F.args.levels = a.levels)
     (ha : E[Γ] ⊢ a.ctor s c fs gs : a.ind s
@@ -88,7 +88,7 @@ theorem eliminate_case {a : IndArgs ζ ℓ m ι}
     (k : ∀ ts us,
       (∀ i, E[Γ] ⊢ fs i ≡ ts i :
         ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs i) →
-      (∀ i, E[Γ] ⊢ gs i ≡ us i : ((E.get a.head).block.ctors s c).recursiveFieldExpr a fs i) →
+      (∀ i, E[Γ] ⊢ gs i ≡ us i : ((E.get a.head).block.ctors s c).positiveFieldExpr a fs i) →
       apps (apps (cases c) ts xs) us ys = d) :
     eliminate E Γ s cases F is t (constructorValue E Γ a s c fs gs xs ys) = d := by
   by_cases hz : (E.get a.head).block.level{a.levels} = .zero

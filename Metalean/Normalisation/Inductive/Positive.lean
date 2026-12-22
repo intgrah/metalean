@@ -111,7 +111,7 @@ theorem Positive.normal {u : Level ℓ} {A : Expr ζ ℓ n} (hE : EnvWF E) (hΓ 
     exact ⟨.ind η s ls ps' as' is', normal_ind hp' ha' hi'⟩
 
 theorem ValidField.positive {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ m n}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ m d} {a : IndArgs ζ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ m d} {a : IndArgs ζ ℓ n ι}
     (h : ValidField E ℓ I ls Δ ps fd) (hb : ValidBlock E ℓ I)
     (w : ComputableSubst E Δ Γ σ) (he : (E.get a.head).block = I)
     (hl : a.levels = ls) (hps : ps.comp σ = a.params)
@@ -126,7 +126,7 @@ theorem ValidField.positive {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ 
     apply Positive.pi (ht.subst w)
     intro p Θ τ hτ x hx
     have hw := (w.map hτ).snoc (by simpa using hx)
-    rw [RecField.type_subst, RecField.subst_subst, Subst.lift_comp_extend,
+    rw [PosField.type_subst, PosField.subst_subst, Subst.lift_comp_extend,
       IndArgs.subst_subst, Subst.wk_comp_extend]
     exact ih hb hw he hl (by simp [Subst.comp_assoc, ← hps])
       (fun p => by simpa using (hp p).map hτ)
@@ -139,7 +139,7 @@ theorem ValidField.positive {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ 
       hb'
       (by simpa [he, hl] using hp) (by simpa [he, hl] using ha)
       (fun i => by simpa [← hps, he, hl] using (hi i).subst w)
-    simpa [RecField.level, RecField.subst, RecField.type, IndArgs.ind, he, hl] using h
+    simpa [PosField.level, PosField.subst, PosField.type, IndArgs.ind, he, hl] using h
   | @input ι I ls m Δ ps i xs hx =>
     have h := ha i (Embedding.id w.target) (xs.comp σ) fun j => by
       simpa [hps] using (hx j).subst w
@@ -155,7 +155,7 @@ theorem ValidField.positive {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ 
           simpa using ha j (hτ.comp hξ) ys
             (by simpa [Subst.comp_assoc] using hy))
       rw [hu i] at hpos
-      rw [RecField.type_subst, RecField.subst_subst, Subst.liftN_comp_append,
+      rw [PosField.type_subst, PosField.subst_subst, Subst.liftN_comp_append,
         IndArgs.subst_subst, Subst.wkN_comp_append]
       exact hpos) (fun i => by simpa using (hi i).subst w)
   | intro => trivial

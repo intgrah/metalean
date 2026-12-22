@@ -25,11 +25,11 @@ variable (χ : CtorSig)
 @[simp] theorem caseOrdinary_instL (ls : Param ℓ → Level ℓ') :
     (χ.caseOrdinary (ζ := ζ) (ℓ := ℓ) (n := n)){ls} = χ.caseOrdinary := rfl
 
-@[simp] theorem caseRecursive_map (pre : Sigs.Prefix ζ₁ ζ₂) :
-    (χ.caseRecursive (ℓ := ℓ) (n := n)).map pre = χ.caseRecursive := rfl
+@[simp] theorem casePositive_map (pre : Sigs.Prefix ζ₁ ζ₂) :
+    (χ.casePositive (ℓ := ℓ) (n := n)).map pre = χ.casePositive := rfl
 
-@[simp] theorem caseRecursive_instL (ls : Param ℓ → Level ℓ') :
-    (χ.caseRecursive (ζ := ζ) (ℓ := ℓ) (n := n)){ls} = χ.caseRecursive := rfl
+@[simp] theorem casePositive_instL (ls : Param ℓ → Level ℓ') :
+    (χ.casePositive (ζ := ζ) (ℓ := ℓ) (n := n)){ls} = χ.casePositive := rfl
 
 end CtorSig
 
@@ -72,16 +72,16 @@ namespace Eliminator
 variable (E : Env ζ) (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
 variable (F₁ : Eliminator ζ₁ ℓ n ι) (pre : E₁.Prefix E₂) (ls : Param ℓ → Level ℓ')
 
-@[simp] theorem field_map (j : Fin (ι.ctors s c).nrecFields) :
+@[simp] theorem field_map (j : Fin (ι.ctors s c).nposFields) :
     (F₁.field E₁ s c j).map pre.sigs = (F₁.map pre.sigs).field E₂ s c j := by
-  simp [field, IndArgs.recField, Env.get_map pre, Inductive.map, Ctor.map]
+  simp [field, IndArgs.posField, Env.get_map pre, Inductive.map, Ctor.map]
 
-@[simp] theorem field_instL (j : Fin (ι.ctors s c).nrecFields) :
+@[simp] theorem field_instL (j : Fin (ι.ctors s c).nposFields) :
     (F.field E s c j){ls} = F{ls}.field E s c j := by
-  simp [field, IndArgs.recField]
+  simp [field, IndArgs.posField]
 
-variable (fs : Subst ζ ℓ (ι.ctors s c).nfields n) (xs : Subst ζ ℓ (ι.ctors s c).nrecFields n)
-variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁ ℓ (ι.ctors s c).nrecFields n)
+variable (fs : Subst ζ ℓ (ι.ctors s c).nfields n) (xs : Subst ζ ℓ (ι.ctors s c).nposFields n)
+variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁ ℓ (ι.ctors s c).nposFields n)
 
 @[simp] theorem targetIndices_map :
     (F₁.targetIndices E₁ s c fs₁).map pre.sigs =
@@ -112,12 +112,12 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
     (F.iotaLhs E s c fs xs){ls} = F{ls}.iotaLhs E s c fs{ls} xs{ls} := by
   simp [iotaLhs]
 
-@[simp] theorem iotaIH_map (j : Fin (ι.ctors s c).nrecFields) :
+@[simp] theorem iotaIH_map (j : Fin (ι.ctors s c).nposFields) :
     (F₁.iotaIH E₁ s c fs₁ xs₁ j).map pre.sigs =
       (F₁.map pre.sigs).iotaIH E₂ s c (fs₁.map pre.sigs) (xs₁.map pre.sigs) j := by
   simp [iotaIH, ← Lifting.value_map]
 
-@[simp] theorem iotaIH_instL (j : Fin (ι.ctors s c).nrecFields) :
+@[simp] theorem iotaIH_instL (j : Fin (ι.ctors s c).nposFields) :
     (F.iotaIH E s c fs xs j){ls} = F{ls}.iotaIH E s c fs{ls} xs{ls} j := by
   simp [iotaIH, ← Lifting.value_instL]
 

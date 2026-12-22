@@ -40,7 +40,7 @@ inductive Form (E : Env ζ) (ℓ : Nat) : (n : Nat) → Kind → Type where
     (ps : Fin ι.nparams → Form E ℓ n .normal)
     (as : (i : Fin ι.nnestables) → Form E ℓ (n + ι.arity i) .normal)
     (fs : Fin (ι.ctors s c).nfields → Form E ℓ n .normal)
-    (rs : Fin (ι.ctors s c).nrecFields → Form E ℓ n .normal) :
+    (rs : Fin (ι.ctors s c).nposFields → Form E ℓ n .normal) :
     Form E ℓ n .normal
   | quot {n} (η : Head ζ .init_quot) (u : Level ℓ)
     (α r : Form E ℓ n .normal) :
@@ -89,7 +89,7 @@ inductive Form.BlockElim (E : Env ζ) (ℓ : Nat) : Nat → IndSig → Type wher
   | mk {n : Nat} {ι : IndSig} (u : Level ℓ)
     (ms : Fin ι.nsorts → Form E ℓ n .normal)
     (cs : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Form E ℓ n .normal)
-    (qs : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nrecFields) →
+    (qs : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nposFields) →
       Form.Choice E ℓ (n + (ι.ctors t c).nfields) (ι.fields t c j)) :
     Form.BlockElim E ℓ n ι
 deriving DecidableEq
@@ -245,7 +245,7 @@ noncomputable def Form.denote {n : Nat} {k : Kind} (Γ : Ctx ζ ℓ 0 n) :
     (β.denote Γ) (f.denote Γ) (h.denote Γ) (a.denote Γ)
 
 noncomputable def Form.Choice.denote {n : Nat} {α : IndArity} {d : FieldSig α} (Γ : Ctx ζ ℓ 0 n) :
-    Form.Choice E ℓ n d → RecField ζ ℓ n d → FieldElim ζ ℓ n d
+    Form.Choice E ℓ n d → PosField ζ ℓ n d → FieldElim ζ ℓ n d
   | .skip, _ => .skip
   | .pi q, .pi t _ b => .pi (q.denote (Γ.snoc t) b)
   | .leaf, .leaf _ => .leaf
@@ -260,7 +260,7 @@ noncomputable def Form.BlockElim.denote {n : Nat} {ι : IndSig} (Γ : Ctx ζ ℓ
   | ⟨u, ms, cs, qs⟩ =>
     ⟨u, fun t => (ms t).denote Γ, fun t c => (cs t c).denote Γ, fun t c j =>
       let ctor := I.ctors t c
-      (qs t c j).denote (Γ ++ ctor.ordinaryFieldTele ls ps) ((ctor.recursive j){ls}.subst (ps.liftN _))⟩
+      (qs t c j).denote (Γ ++ ctor.ordinaryFieldTele ls ps) ((ctor.positive j){ls}.subst (ps.liftN _))⟩
 
 end
 

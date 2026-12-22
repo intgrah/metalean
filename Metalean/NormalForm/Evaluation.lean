@@ -20,7 +20,7 @@ structure SingletonCase (E : Env ζ) {ι : IndSig} (η : Head ζ (.inductive ι)
     {s : Fin ι.nsorts} (c : Fin (ι.nctors s)) : Prop where
   unique : ∀ j, j = c
   fields : IsEmpty (Fin (ι.ctors s c).nfields)
-  recursive : IsEmpty (Fin (ι.ctors s c).nrecFields)
+  positive : IsEmpty (Fin (ι.ctors s c).nposFields)
   nonstruct : ¬IsStructure ι s c
 
 section
@@ -267,7 +267,7 @@ judgement Neutral (E : Env ζ) {ℓ : Nat} :
   ∀ t c j,
     let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
     ChoiceNormalises E (Γ ++ ((E.get η).block.ctors t c).ordinaryFieldTele ls ps)
-      (F.subst (Subst.wkN _)) (F.args.recField E t c j) (qs t c j) (qs' t c j)
+      (F.subst (Subst.wkN _)) (F.args.posField E t c j) (qs t c j) (qs' t c j)
   ∀ i, E[Γ] ⊢ is i ⇓ is' i : (E.get η).block.indexType ls s ps is i
   E[Γ] ⊢ a ⇓ a' : .ind η s ls ps as is
   E[Γ] ⊢ Inductive.motiveResult (ms s) is a typ
@@ -322,7 +322,7 @@ judgement Canonical (E : Env ζ) {ℓ : Nat} :
   ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
     .sort ((E.get η).block.inputLevels i){ls}
   ∀ f, E[Γ] ⊢ fs f ⇓ fs' f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs f
-  ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : ((E.get η).block.ctors s c).recursiveFieldExpr ⟨η, ls, ps, as⟩ fs r
+  ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : ((E.get η).block.ctors s c).positiveFieldExpr ⟨η, ls, ps, as⟩ fs r
   ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
     {s c ls ps as fs rs qs bs is ps' as' fs' rs'}
   E[Γ] ⊢ .ctor η s c ls ps as fs rs ⇓ᵥ .ctor η s c ls ps' as' fs' rs' : .ind η s ls qs bs is
@@ -334,8 +334,8 @@ judgement Canonical (E : Env ζ) {ℓ : Nat} :
   ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ as i ⇓ as' i :
     .sort ((E.get η).block.inputLevels i){ls}
   ∀ f : Fin (ι.ctors s c).nfields, E[Γ] ⊢ .proj f.val a ⇓ fs' f : h.projType E ⟨η, ls, ps, as⟩ f a
-  ∀ j : Fin (ι.ctors s c).nrecFields, E[Γ] ⊢ .proj ((ι.ctors s c).nfields + j.val) a ⇓ rs' j :
-    h.projRecursiveType E ⟨η, ls, ps, as⟩ j a
+  ∀ j : Fin (ι.ctors s c).nposFields, E[Γ] ⊢ .proj ((ι.ctors s c).nfields + j.val) a ⇓ rs' j :
+    h.projPositiveType E ⟨η, ls, ps, as⟩ j a
   ──────────────────── eta {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
     {s c ls ps as is a ps' as' fs' rs'} (h : IsStructure ι s c)
   E[Γ] ⊢ a ⇓ᵥ .ctor η s c ls ps' as' fs' rs' : .ind η s ls ps as is
@@ -353,15 +353,15 @@ judgement Canonical (E : Env ζ) {ℓ : Nat} :
 
 judgement ChoiceNormalises (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
-    {d : FieldSig ι.toIndArity} → RecField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
+    {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
 
   ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d}
   ChoiceNormalises E Γ F fd .skip .skip
 
   ChoiceNormalises E (Γ.snoc t) (F.subst Subst.wk) fd q q'
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {t u} {fd : RecField ζ ℓ (n + 1) d} {q q'}
+    {d : FieldSig ι.toIndArity} {t u} {fd : PosField ζ ℓ (n + 1) d} {q q'}
   ChoiceNormalises E Γ F (.pi t u fd) (.pi q) (.pi q')
 
   ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
@@ -385,13 +385,13 @@ judgement ChoiceNormalises (E : Env ζ) {ℓ : Nat} :
     let G := Eliminator.ofLiftings η ls ps
       (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
     ChoiceNormalises E (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps)
-      (G.subst (Subst.wkN _)) (G.args.recField E s c j) (qs s c j) (qs' s c j)
+      (G.subst (Subst.wkN _)) (G.args.posField E s c j) (qs s c j) (qs' s c j)
   ∀ i, ChoiceNormalises E (Γ ++ (E.get η).block.inputTele ls ps i) (F.subst (Subst.wkN _))
     (args i) (es i) (es' i)
   ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es ms' cs' qs' es'}
   ChoiceNormalises E Γ F (.nested η ls ps args is)
     (.nested ⟨u, ms, cs, qs⟩ es) (.nested ⟨u, ms', cs', qs'⟩ es')

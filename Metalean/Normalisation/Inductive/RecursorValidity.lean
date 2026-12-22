@@ -45,7 +45,7 @@ theorem ValidEq.recr (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     (hq : ∀ t c j, FieldElim.Rel E (fun {_} Γ a b A => E[Γ] ⊨ ok → ValidEq E Γ a b A)
       (Γ ++ ((E.get F₁.args.head).block.ctors t c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E t c j) (F₂.args.recField E t c j) (F₁.choices t c j) (F₂.choices t c j))
+      (F₁.args.posField E t c j) (F₂.args.posField E t c j) (F₁.choices t c j) (F₂.choices t c j))
     (hi : ∀ i, ValidEq E Γ (is₁ i) (is₂ i)
       ((E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i))
     (hx : ValidEq E Γ x₁ x₂ (F₁.args.ind s is₁)) :

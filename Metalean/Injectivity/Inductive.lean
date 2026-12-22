@@ -40,16 +40,16 @@ theorem apps_last (d : V ζ ℓ n) (ts : Fin (k + 1) → Expr ζ ℓ n) (xs : Va
     fun_prop
 
 def fieldFamily (b : IndArgs ζ ℓ m ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (j : Fin (ι.ctors s c).nrecFields) : Expr ζ ℓ m :=
+    (j : Fin (ι.ctors s c).nposFields) : Expr ζ ℓ m :=
   let C := (E.get b.head).block.ctors s c
   (C.ordinaryFieldTele b.levels b.params).lam
-    ((b.recField E s c j).type (b.subst (Subst.wkN _)))
+    ((b.posField E s c j).type (b.subst (Subst.wkN _)))
 
 variable (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
 
 def inductiveCode (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     (r : Evaluation ζ ℓ n) (xs : Val ζ ℓ n ι.nparams)
-    (gs : (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nrecFields → V ζ ℓ n) : V ζ ℓ n :=
+    (gs : (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nposFields → V ζ ℓ n) : V ζ ℓ n :=
   let a := indArgsName E Γ b
   pack (.ind a s (indexNames E Γ b s is)
     (fun c i ts => .ofFun fun ys => r _ (((E.get b.head).block.ctors s c).ordinary i).type{b.levels}
@@ -58,7 +58,7 @@ def inductiveCode (is : Fin (ι.nindices s) → Expr ζ ℓ n)
 
 @[fun_prop] theorem ωScottContinuous_inductiveCode (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     {r : X → Evaluation ζ ℓ n} {xs : X → Val ζ ℓ n ι.nparams}
-    {gs : X → (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nrecFields → V ζ ℓ n}
+    {gs : X → (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nposFields → V ζ ℓ n}
     (hr : ωScottContinuous r) (hx : ωScottContinuous xs) (hg : ωScottContinuous gs) :
     ωScottContinuous fun w => inductiveCode E Γ b s is (r w) (xs w) (gs w) := by
   simp only [inductiveCode]
@@ -72,21 +72,21 @@ def inductiveCode (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     fun_prop
 
 variable (c : Fin (ι.nctors s)) (fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n)
-  (gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n)
+  (gs : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n)
 
 def constructorValue (xs : Val ζ ℓ n (ι.ctors s c).nfields)
-    (ys : Val ζ ℓ n (ι.ctors s c).nrecFields) : V ζ ℓ n :=
+    (ys : Val ζ ℓ n (ι.ctors s c).nposFields) : V ζ ℓ n :=
   let I := (E.get b.head).block
   let C := I.ctors s c
   if I.level{b.levels}.rel then
     let v := pack (.ctor (indArgsName E Γ b) s c
       (fun i => name E Γ (C.ordinaryFieldExpr b.levels b.params fs i) (fs i))
-      (fun i => name E Γ (C.recursiveFieldExpr b fs i) (gs i)) xs ys)
+      (fun i => name E Γ (C.positiveFieldExpr b fs i) (gs i)) xs ys)
     withFields s c v v
   else ⊥
 
 @[fun_prop] theorem ωScottContinuous_constructorValue
-    {xs : X → Val ζ ℓ n (ι.ctors s c).nfields} {ys : X → Val ζ ℓ n (ι.ctors s c).nrecFields}
+    {xs : X → Val ζ ℓ n (ι.ctors s c).nfields} {ys : X → Val ζ ℓ n (ι.ctors s c).nposFields}
     (hx : ωScottContinuous xs) (hy : ωScottContinuous ys) :
     ωScottContinuous fun w => constructorValue E Γ b s c fs gs (xs w) (ys w) := by
   simp only [constructorValue]

@@ -39,7 +39,7 @@ theorem ValidEliminator.field (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidElim
     {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.ctors s c).nfields m}
     (wf : ComputableSubst E
       (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-      Δ (Fin.append σ fs)) (j : Fin (ι.ctors s c).nrecFields) :
+      Δ (Fin.append σ fs)) (j : Fin (ι.ctors s c).nposFields) :
     Section E Δ (((F.subst σ).field E s c j).subst (Fin.append Subst.id fs)) := by
   let Ξ := ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
   have .intro hF _ _ hq := h

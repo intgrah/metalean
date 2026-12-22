@@ -24,7 +24,7 @@ inductive Query (E : Env ζ) (ℓ : Nat) : Type → Type 1 where
   | term {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) : Query E ℓ (Nf E ℓ n)
   | neutral {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : Query E ℓ (Neu E ℓ n × Expr ζ ℓ n)
   | choice {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (F : Eliminator ζ ℓ n ι)
-    {d : FieldSig ι.toIndArity} (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
+    {d : FieldSig ι.toIndArity} (fd : PosField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
     Query E ℓ (Form.Choice E ℓ n d)
 
 namespace Query
@@ -58,7 +58,7 @@ def proofRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
       let js := (D.ctors s c).targetIndex F.args.levels F.args.params h.fields.elim
       let xs ← indices Γ F.args.head s F.args.levels F.args.params is
       let ys ← indices Γ F.args.head s F.args.levels F.args.params js
-      pure (if xs = ys then some (F.iotaRhs E s c h.fields.elim h.recursive.elim)
+      pure (if xs = ys then some (F.iotaRhs E s c h.fields.elim h.positive.elim)
         else none)) (pure none))
 
 def dataRecr : Expr ζ ℓ n → FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
@@ -101,11 +101,11 @@ def readBlock : FreeM (Query E ℓ) (Form.BlockElim E ℓ n ι) := do
     let D := (E.get F.args.head).block
     let Δ := (D.ctors t c).ordinaryFieldTele F.args.levels F.args.params
     of (.choice (Γ ++ Δ) (F.subst (Subst.wkN _))
-      (F.args.recField E t c j) (F.choices t c j))
+      (F.args.posField E t c j) (F.choices t c j))
   return ⟨F.level, ms, cs, qs⟩
 
 def readChoice {d : FieldSig ι.toIndArity} :
-    RecField ζ ℓ n d → FieldElim ζ ℓ n d → FreeM (Query E ℓ) (Form.Choice E ℓ n d)
+    PosField ζ ℓ n d → FieldElim ζ ℓ n d → FreeM (Query E ℓ) (Form.Choice E ℓ n d)
   | _, .skip => pure .skip
   | .leaf .., .leaf => pure .leaf
   | .input .., .input => pure .input
@@ -185,7 +185,7 @@ def readData : Expr ζ ℓ n → FreeM (Query E ℓ) (Nf E ℓ n)
     let ps' ← params Γ η ls ps
     let as' ← inputs Γ η ls ps as
     let fs' ← Fin.mapM fun f => of (.term Γ (fs f) (C.ordinaryFieldExpr ls ps fs f))
-    let rs' ← Fin.mapM fun r => of (.term Γ (rs r) (C.recursiveFieldExpr ⟨η, ls, ps, as⟩ fs r))
+    let rs' ← Fin.mapM fun r => of (.term Γ (rs r) (C.positiveFieldExpr ⟨η, ls, ps, as⟩ fs r))
     pure (.ctor η s c ls ps' as' fs' rs')
   | .quotMk η u d r a => do
     let ((d', _), _) ← of (.type Γ d)
@@ -205,7 +205,7 @@ def canonical (a : Expr ζ ℓ n) : Expr ζ ℓ n → FreeM (Query E ℓ) (Nf E 
     let as' ← inputs Γ η ls ps as
     let fs' ← Fin.mapM fun f => of (.term Γ (.proj f.val a) (h.projType E b f a))
     let rs' ← Fin.mapM fun j =>
-      of (.term Γ (.proj ((ι.ctors s c).nfields + j.val) a) (h.projRecursiveType E b j a))
+      of (.term Γ (.proj ((ι.ctors s c).nfields + j.val) a) (h.projPositiveType E b j a))
     pure (.ctor η s c ls ps' as' fs' rs')) (readData Γ a)
   | _ => readData Γ a
 
@@ -322,7 +322,7 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     | @transport _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ c fs rs js _ hz hc _ _ he _ ihi _ ihj =>
       subst js
       obtain rfl : fs = hc.fields.elim := funext hc.fields.elim
-      obtain rfl : rs = hc.recursive.elim := funext hc.recursive.elim
+      obtain rfl : rs = hc.positive.elim := funext hc.positive.elim
       refine .ite_true hz ?_
       rw [proofRecr, select_no (not_structure hc), select_yes hc (fun j _ => hc.unique j)]
       exact .bind (.mapM fun i => (ihi i).1) (.bind (.mapM fun i => (ihj i).1) (by

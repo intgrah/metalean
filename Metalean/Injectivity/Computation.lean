@@ -14,8 +14,8 @@ namespace Metalean
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ctx ζ ℓ 0 n}
   {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
   {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {a : IndArgs ζ ℓ m ι}
-  {fs : Subst ζ ℓ (ι.ctors s c).nfields m} {gs : Subst ζ ℓ (ι.ctors s c).nrecFields m}
-  {ts : Subst ζ ℓ (ι.ctors s c).nfields n} {us : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+  {fs : Subst ζ ℓ (ι.ctors s c).nfields m} {gs : Subst ζ ℓ (ι.ctors s c).nposFields m}
+  {ts : Subst ζ ℓ (ι.ctors s c).nfields n} {us : Subst ζ ℓ (ι.ctors s c).nposFields n}
 
 theorem TeleJudgment.ofTypes {k : Nat} {ts : Subst ζ ℓ k m}
     (ht : ∀ i, ∃ u, Judgment E Δ Γ (ts i) (ts i) (.sort u)) :
@@ -33,7 +33,7 @@ theorem Block.fieldTele (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (j : Block E Δ (E.g
     let χ := ι.ctors s c
     let C := (E.get a.head).block.ctors s c
     let Ξ := C.ordinaryFieldTele a.levels a.params
-    let Φ := C.recursiveFieldTele (a.subst (Subst.wkN χ.nfields)) (Expr.boundVars m χ.nfields 0)
+    let Φ := C.positiveFieldTele (a.subst (Subst.wkN χ.nfields)) (Expr.boundVars m χ.nfields 0)
     TeleJudgment E Δ Γ Ξ ∧ TeleJudgment E Δ (Γ ++ Ξ) Φ := by
   intro χ C Ξ Φ
   have ⟨_, _, _, _, jo, _, _⟩ := j
@@ -45,8 +45,8 @@ theorem Block.fieldTele (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (j : Block E Δ (E.g
   have hΦ : TeleJudgment E Δ (Γ ++ Ξ) Φ := by
     apply TeleJudgment.ofTypes
     intro f
-    have ht := j.recField hE hΓ hargs c f
-    rw [IndArgs.recField_type] at ht
+    have ht := j.posField hE hΓ hargs c f
+    rw [IndArgs.posField_type] at ht
     exact ⟨_, ht⟩
   exact ⟨hΞ, hΦ⟩
 
@@ -54,19 +54,19 @@ theorem Related.fields (w : Admissible E Δ Γ σ ρ)
     (hf : ∀ f, Judgment E Δ Γ (fs f) (fs f)
       (((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f))
     (hg : ∀ j, Judgment E Δ Γ (gs j) (gs j)
-      (((E.get a.head).block.ctors s c).recursiveFieldExpr a fs j))
+      (((E.get a.head).block.ctors s c).positiveFieldExpr a fs j))
     (ef : ∀ f, E[Δ] ⊢ (fs f).subst σ ≡ ts f :
       ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels (a.params.comp σ) (fs.comp σ) f)
     (eg : ∀ j, E[Δ] ⊢ (gs j).subst σ ≡ us j :
-      ((E.get a.head).block.ctors s c).recursiveFieldExpr (a.subst σ) (fs.comp σ) j)
+      ((E.get a.head).block.ctors s c).positiveFieldExpr (a.subst σ) (fs.comp σ) j)
     (hΞ : TeleJudgment E Δ Γ (((E.get a.head).block.ctors s c).ordinaryFieldTele a.levels a.params))
     (hΦ : TeleJudgment E Δ (Γ ++ ((E.get a.head).block.ctors s c).ordinaryFieldTele a.levels a.params)
-      (((E.get a.head).block.ctors s c).recursiveFieldTele (a.subst (Subst.wkN _))
+      (((E.get a.head).block.ctors s c).positiveFieldTele (a.subst (Subst.wkN _))
         (Expr.boundVars m (ι.ctors s c).nfields 0))) :
     let χ := ι.ctors s c
     let C := (E.get a.head).block.ctors s c
     let Ξ := C.ordinaryFieldTele a.levels a.params
-    let Φ := C.recursiveFieldTele (a.subst (Subst.wkN χ.nfields)) (Expr.boundVars m χ.nfields 0)
+    let Φ := C.positiveFieldTele (a.subst (Subst.wkN χ.nfields)) (Expr.boundVars m χ.nfields 0)
     let xs := fun i => eval E Δ (fs i) σ ρ
     let ys := fun i => eval E Δ (gs i) σ ρ
     Admissible E Δ (Γ ++ Ξ) (Fin.append σ ts) (Fin.append ρ xs) ∧
@@ -76,22 +76,22 @@ theorem Related.fields (w : Admissible E Δ Γ σ ρ)
       (Fin.append (Fin.append ρ xs) ys) := by
   intro χ C Ξ Φ xs ys
   have v := w.ordinaryFields hΞ hf ef
-  have hrec {p : Nat} (τ : Subst ζ ℓ m p) (as : Subst ζ ℓ χ.nfields p) (i : Fin χ.nrecFields)
+  have hposFds {p : Nat} (τ : Subst ζ ℓ m p) (as : Subst ζ ℓ χ.nfields p) (i : Fin χ.nposFields)
       (bs : Subst ζ ℓ i.val p) :
       (Φ.proj i).subst
-        (Fin.append (Fin.append τ as) bs) = C.recursiveFieldExpr (a.subst τ) as i := by
-    simp [Φ, Ctor.recursiveFieldTeleAux]
-    exact congrArg (fun xs => C.recursiveFieldExpr (a.subst τ) xs i) (funext (Fin.append_right τ as))
+        (Fin.append (Fin.append τ as) bs) = C.positiveFieldExpr (a.subst τ) as i := by
+    simp [Φ, Ctor.positiveFieldTeleAux]
+    exact congrArg (fun xs => C.positiveFieldExpr (a.subst τ) xs i) (funext (Fin.append_right τ as))
   refine ⟨v.right, hΦ.related ?_ ?_ (by simpa using v)⟩
   · have hv := w.comp (ψ := Fin.append (Fin.append Subst.id fs) gs)
       (hΦ.wf.appendCtxWF (hΞ.wf.appendCtxWF w.source))
       (Judgment.extendFamily (Judgment.extendFamily (Judgment.id w.source) fun i => by simpa using hf i)
         fun i => by
-          rw [hrec]
+          rw [hposFds]
           simpa using hg i)
     simpa [Fin.append_comp _ _ (fun e => eval E Δ e σ ρ)] using hv
   · exact SubstEq.extendFamily v.eq fun i => by
-      rw [hrec]
+      rw [hposFds]
       exact eg i
 
 theorem TeleJudgment.admissible {k : Nat} {Ξ : Ctx ζ ℓ m (m + k)}

@@ -421,7 +421,7 @@ def inferSubst (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (
     Fin.decideForallLtM fun i hlt =>
       expectType hE τ.ok _ (Inductive.indexType_isType (hB.indices s) i τ.ok hp hlt)
         (inferSubst hE τ (is i))
-  | .ctor η s c ls ps as fds recFds => Cache.infer _ fun _ => do
+  | .ctor η s c ls ps as fds posFds => Cache.infer _ fun _ => do
     let a := (← get).inst.indArgs ⟨η, ls, ps, as⟩
     have hB := (hE.entryWF η).block
     DecidableExists.ofDecidable (fun h => Defeq.ctor_typed (a := a) hE τ.ok h)
@@ -436,8 +436,8 @@ def inferSubst (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (
       expectType hE τ.ok _ ⟨_, ((hB.ctors s c).ordinaryFieldExpr_congr hB.params f hp hlt).left⟩
         (inferSubst hE τ (fds f))) fun hf =>
     Fin.decideForallM fun f =>
-      expectType hE τ.ok _ ((hB.ctors s c).recursiveFieldExpr (a := a) hE τ.ok f hp ha hf)
-        (inferSubst hE τ (recFds f))
+      expectType hE τ.ok _ ((hB.ctors s c).positiveFieldExpr (a := a) hE τ.ok f hp ha hf)
+        (inferSubst hE τ (posFds f))
   | .proj idx maj => Cache.infer _ fun _ => do
     let r ← inferSubst hE τ maj
     inferProjection (e := r.expr) hE τ.ok idx r
@@ -611,8 +611,8 @@ def checkChoice (hE : EnvWF E) {trial : Bool} {n p : Nat} {Γ : Ctx ζ ℓ 0 n} 
     (he : Subst.comp ps{F.args.levels} σ = F.args.params)
     (hP : PredicatesWF E Γ F)
     (hm : ∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E) {d : FieldSig α} :
-    (fd : RecField ζ α.nlevels m d) → (q : FieldElim ζ ℓ p d) →
-    RecFieldWF E (E.get F.args.head).block Δ ps fd →
+    (fd : PosField ζ α.nlevels m d) → (q : FieldElim ζ ℓ p d) →
+    E[Δ] ⊢[(E.get F.args.head).block; ps] fd pos →
     CheckM ω trial E Γ τ.subst (Decidable (ChoiceEq E Γ F F (fd{F.args.levels}.subst σ) (fd{F.args.levels}.subst σ)
       (q.subst τ.subst) (q.subst τ.subst)))
   | _, .skip => fun _ => pure (.isTrue .skip)
@@ -686,7 +686,7 @@ def checkChoice (hE : EnvWF E) {trial : Bool} {n p : Nat} {Γ : Ctx ζ ℓ 0 n} 
       (∀ t c j, ChoiceEq E
         (Γ ++ ((E.get F.args.head).block.ctors t c).ordinaryFieldTele F.args.levels F.args.params)
         (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-        (F.args.recField E t c j) (F.args.recField E t c j) (F.choices t c j) (F.choices t c j)) ∧
+        (F.args.posField E t c j) (F.args.posField E t c j) (F.choices t c j) (F.choices t c j)) ∧
       ∀ t c, E[Γ] ⊢ F.minor t c : F.caseFnType E t c))
   | ⟨u, ms, cs, qs⟩ => fun hP => do
     let inst := (← get).inst
@@ -705,7 +705,7 @@ def checkChoice (hE : EnvWF E) {trial : Bool} {n p : Nat} {Γ : Ctx ζ ℓ 0 n} 
             ((hB.ctors t c).boundOrdinarySubstWF hP.params)
             (by simp)
             hP.wkN (Defeq.motives_wkN hm)
-            (C.recursive j) (qs t c j) ((hB.ctors t c).recursive j)) fun hq =>
+            (C.positive j) (qs t c j) ((hB.ctors t c).positive j)) fun hq =>
     Fin.decideForallM fun t => Fin.decideForallM fun c =>
       expectType hE τ.ok (F.caseFnType E t c) (Eliminator.caseFnType_congr hE τ.ok t c
         rfl rfl hP.params hP.inputs rfl hm (hq t c)).left (inferSubst hE τ (cs t c))

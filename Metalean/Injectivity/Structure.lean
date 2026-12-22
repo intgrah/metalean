@@ -17,7 +17,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m}
   {Δ : Ctx ζ ℓ 0 n} {ι : IndSig} {η : Head ζ (.inductive ι)}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {ls : Fin ι.nlevels → Level ℓ}
   {ps : Fin ι.nparams → Expr ζ ℓ m} {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ m}
-  {gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ m}
+  {gs : Fin (ι.ctors s c).nposFields → Expr ζ ℓ m}
   {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
 
 theorem Block.fieldType (j : Block E Δ (E.get η).block) (w : Admissible E Δ Γ σ ρ)
@@ -52,12 +52,12 @@ theorem Block.fieldType (j : Block E Δ (E.get η).block) (w : Admissible E Δ �
 
 theorem projectedFields {b₁ b₂ : IndArgs ζ ℓ n ι}
     (hE : EnvWF E) (h : Projectible ι s c)
-    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {gs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {gs : Subst ζ ℓ (ι.ctors s c).nposFields n}
     {t : Expr ζ ℓ n} (hw : E[Δ] ⊢ ok) (hargs : IndArgsEq E Δ b₁ b₂)
     (ht : E[Δ] ⊢ b₁.ctor s c fs gs ≡ t : b₁.ind s h.indices) :
     let C := (E.get b₁.head).block.ctors s c
     (∀ i, E[Δ] ⊢ fs i ≡ .proj i.val t : C.ordinaryFieldExpr b₁.levels b₁.params fs i) ∧
-    ∀ j, E[Δ] ⊢ gs j ≡ .proj ((ι.ctors s c).nfields + j.val) t : C.recursiveFieldExpr b₁ fs j := by
+    ∀ j, E[Δ] ⊢ gs j ≡ .proj ((ι.ctors s c).nfields + j.val) t : C.positiveFieldExpr b₁ fs j := by
   have ⟨hp₁, ha₁, hf, hg⟩ := ht.left.ctor_typed hE hw
   have hB := (hE.entryWF b₁.head).block
   have hC := hB.ctors s c
@@ -67,24 +67,24 @@ theorem projectedFields {b₁ b₂ : IndArgs ζ ℓ n ι}
     have q := (e i).symm.trans (h.projTerm_congr hE i hargs ht)
     exact .defeqDF (hC.ordinaryFieldExpr_congr hB.params i hp₁ (fun k _ => e k)) q
   · intro j
-    have r := h.projRecursive_ctor hE (.id hw) j hp₁ ha₁ hf hg
-    have q := r.symm.trans (h.projRecursive_congr hE (.id hw) j hargs ht)
-    exact .defeqDF (hC.recursiveFieldExpr_congr hE (.id hw) j ⟨rfl, rfl, hp₁, ha₁⟩ e) q
+    have r := h.projPositive_ctor hE (.id hw) j hp₁ ha₁ hf hg
+    have q := r.symm.trans (h.projPositive_congr hE (.id hw) j hargs ht)
+    exact .defeqDF (hC.positiveFieldExpr_congr hE (.id hw) j ⟨rfl, rfl, hp₁, ha₁⟩ e) q
 
 theorem project_record {b : IndArgs ζ ℓ n ι}
     (h : Projectible ι s c)
     (hl : (E.get b.head).block.level{b.levels}.rel)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n) (xs : Val ζ ℓ n ι.nparams)
-    (gs : (d : Fin (ι.nctors s)) → Fin (ι.ctors s d).nrecFields → V ζ ℓ n)
+    (gs : (d : Fin (ι.nctors s)) → Fin (ι.ctors s d).nposFields → V ζ ℓ n)
     (t : Expr ζ ℓ n) (x : V ζ ℓ n) :
     let a := indArgsName E Δ b
     let fs := fun (i : Fin (ι.ctors s c).nfields) => Expr.proj i.val t
     let ts := fun i => name E Δ (h.projType E a i t) (fs i)
-    let us := fun j => name E Δ (h.projRecursiveType E a j t) (.proj ((ι.ctors s c).nfields + j.val) t)
+    let us := fun j => name E Δ (h.projPositiveType E a j t) (.proj ((ι.ctors s c).nfields + j.val) t)
     let ys := fun (i : Fin (ι.ctors s c).nfields) =>
       (unpack (unpack x).components).field i fun z => pack (.ne (.proj i.val z))
-    let zs := fun (j : Fin (ι.ctors s c).nrecFields) =>
-      (unpack (unpack x).components).recField j fun z => pack (.ne (.proj ((ι.ctors s c).nfields + j.val) z))
+    let zs := fun (j : Fin (ι.ctors s c).nposFields) =>
+      (unpack (unpack x).components).posField j fun z => pack (.ne (.proj ((ι.ctors s c).nfields + j.val) z))
     let vs := projectField (project E Δ) ts (fun i => .ofFun fun ws =>
       eval E Δ (((E.get b.head).block.ctors s c).ordinary i).type{b.levels}
         (Fin.append a.params fun j : Fin i.val => fs (j.castLE i.isLt.le)) (Fin.append xs ws)) ys
@@ -106,7 +106,7 @@ theorem record_fixed (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
     (hf : ∀ i, Judgment E Δ Γ (fs i) (fs i)
       (((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs i))
     (hg : ∀ i, Judgment E Δ Γ (gs i) (gs i)
-      (((E.get b.head).block.ctors s c).recursiveFieldExpr b fs i))
+      (((E.get b.head).block.ctors s c).positiveFieldExpr b fs i))
     {is : Fin (ι.nindices s) → Expr ζ ℓ m}
     (ht : E[Γ] ⊢ b.ctor s c fs gs : b.ind s is) :
     let A := b.ind s is
@@ -121,7 +121,7 @@ theorem record_fixed (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
   let is' := Subst.comp is σ
   let t := name E Δ (B.ind s h.indices) (B.ctor s c fs' gs')
   let ts := fun (i : Fin (ι.ctors s c).nfields) => Expr.proj i.val t
-  let us := fun (r : Fin (ι.ctors s c).nrecFields) => Expr.proj ((ι.ctors s c).nfields + r.val) t
+  let us := fun (r : Fin (ι.ctors s c).nposFields) => Expr.proj ((ι.ctors s c).nfields + r.val) t
   let ps := fun p => eval E Δ (b.params p) σ ρ
   let xs := fun i => eval E Δ (fs i) σ ρ
   let ys := fun r => eval E Δ (gs r) σ ρ
@@ -140,9 +140,9 @@ theorem record_fixed (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
   have en i : name E Δ (C.ordinaryFieldExpr B.levels B.params fs' i) (fs' i) =
       name E Δ (h.projType E a i t) (ts i) :=
     name_eq (.ofDefEq (hC.ordinaryFieldExpr_congr hI.params i e.params (fun k _ => ef k))) (ef i)
-  have em r : name E Δ (C.recursiveFieldExpr B fs' r) (gs' r) =
-      name E Δ (h.projRecursiveType E a r t) (us r) :=
-    name_eq (.ofDefEq (hC.recursiveFieldExpr_congr hE (.id w.target) r e ef)) (eg r)
+  have em r : name E Δ (C.positiveFieldExpr B fs' r) (gs' r) =
+      name E Δ (h.projPositiveType E a r t) (us r) :=
+    name_eq (.ofDefEq (hC.positiveFieldExpr_congr hE (.id w.target) r e ef)) (eg r)
   have hv : projectField (project E Δ) (fun i => name E Δ (h.projType E a i t) (ts i))
       (fun i => .ofFun fun ws => eval E Δ (C.ordinary i).type{B.levels}
         (Fin.append a.params fun k : Fin i.val => ts (k.castLE i.isLt.le)) (Fin.append ps ws)) xs = xs := by
@@ -157,12 +157,12 @@ theorem record_fixed (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
   rw [Ctx.instL_append] at ho
   have hΘ : TeleJudgment E Δ Γ (C.ordinaryFieldTele b.levels b.params) :=
     ho.substN (((E.get b.head).block.forall_paramSubst _ (Judgment E Δ Γ)).mpr hargs.params)
-  have hg' r : project E Δ (name E Δ (h.projRecursiveType E a r t) (us r)) (apps (ds c r) ts xs, ys r) =
+  have hg' r : project E Δ (name E Δ (h.projPositiveType E a r t) (us r)) (apps (ds c r) ts xs, ys r) =
       ys r := by
-    have hfield := j.recField hE w.source hargs c r
+    have hfield := j.posField hE w.source hargs c r
     have he := apps_fieldFamily w hΘ hf ef r hfield
     have q := (hg r).fixed w
-    rw [Ctor.recursiveFieldExpr_subst, ← he] at q
+    rw [Ctor.positiveFieldExpr_subst, ← he] at q
     rw [← em r]
     exact q
   have hl' : (E.get B.head).block.level{B.levels}.rel := hl
@@ -170,7 +170,7 @@ theorem record_fixed (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
   rw [hty, IndArgs.ctor_subst, IndArgs.ind.eq_def b, IndArgs.ctor.eq_def b,
     eval_eq E Δ (.ind ..), eval_eq E Δ (.ctor ..), evaluate, evaluate,
     project_record h hl', constructorValue, ite_eq_left hl']
-  simp only [components_withFields_ctor, major_withFields_ctor, unpack_pack, Layer.field_ctor, Layer.recField_ctor]
+  simp only [components_withFields_ctor, major_withFields_ctor, unpack_pack, Layer.field_ctor, Layer.posField_ctor]
   rw [hv]
   have en' := (funext en).symm
   have em' := (funext em).symm

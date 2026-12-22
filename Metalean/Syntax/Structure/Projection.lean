@@ -28,9 +28,9 @@ variable (h : Projectible ι s c) (a : IndArgs ζ ℓ n ι) (σ : Subst ζ ℓ n
     (h.projType E a f maj).subst σ = h.projType E (a.subst σ) f (maj.subst σ) := by
   simp [projType]
 
-@[simp] theorem projRecursiveType_subst (j : Fin (ι.ctors s c).nrecFields) (maj : Expr ζ ℓ n) :
-    (h.projRecursiveType E a j maj).subst σ = h.projRecursiveType E (a.subst σ) j (maj.subst σ) := by
-  rw [projRecursiveType, Ctor.recursiveFieldExpr_subst, projRecursiveType]
+@[simp] theorem projPositiveType_subst (j : Fin (ι.ctors s c).nposFields) (maj : Expr ζ ℓ n) :
+    (h.projPositiveType E a j maj).subst σ = h.projPositiveType E (a.subst σ) j (maj.subst σ) := by
+  rw [projPositiveType, Ctor.positiveFieldExpr_subst, projPositiveType]
   rfl
 
 @[simp] theorem projectionType_subst (f : (ι.ctors s c).Field) (maj : Expr ζ ℓ n) :

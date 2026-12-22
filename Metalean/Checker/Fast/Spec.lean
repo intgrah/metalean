@@ -208,17 +208,17 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     rw [← hft]
     exact hc.ordinaryFieldExpr haD.levelsSize hl haD.params hf f
   · let j := idx - fctor.ordinary.size
-    have hj : j < fctor.recursive.size := by
+    have hj : j < fctor.positive.size := by
       by_contra hj
       simp [FCtor.projType, guardProof, h, j, hj] at hproj
-    let r : Fin (ι.ctors t c).nrecFields := ⟨j, hj⟩
-    have ⟨u, hu, ht⟩ := hc.recursiveFieldExpr hS.env haD hf r
-    have hft : fctor.recursiveFieldExpr fs n F fa ⟨j, hj⟩ = some ft := by
+    let r : Fin (ι.ctors t c).nposFields := ⟨j, hj⟩
+    have ⟨u, hu, ht⟩ := hc.positiveFieldExpr hS.env haD hf r
+    have hft : fctor.positiveFieldExpr fs n F fa ⟨j, hj⟩ = some ft := by
       simpa [FCtor.projType, guardProof, fa, fs, j, h, hj] using hproj
     obtain rfl := Option.some.inj (hu.symm.trans hft)
     have hr : (ι.ctors t c).nfields + r.val = idx :=
       Nat.add_sub_of_le (Nat.le_of_not_gt h)
-    have he := hstruct.projRecursive_congr hS.wf (.id hS.ctxWF) r hargs hm
+    have he := hstruct.projPositive_congr hS.wf (.id hS.ctxWF) r hargs hm
     exact ⟨_, ht, hr ▸ he⟩
 
 @[elab_as_elim]
@@ -600,27 +600,27 @@ theorem RedSpec.byteArrayLit {G : FCtx} {P : ByteArrayPos} {bs : ByteArray} :
   fun {_ _ _ _ _ _} _ hd he => ⟨_, hd.ofByteArrayLit, he⟩
 
 theorem RedSpec.projCtor {G : FCtx} {pos pos₂ s s₂ idx c : Nat} {ls₂ : Array FLevel}
-    {ps₂ fds recFds : Array FExpr} {as₂ : Array (Nat × FExpr)}
-    (hidx : idx < (fds ++ recFds).size) :
-    RedSpec F ℓ G (.proj pos s idx (.ctor pos₂ s₂ c ls₂ ps₂ as₂ fds recFds))
-      (fds ++ recFds)[idx] := by
+    {ps₂ fds posFds : Array FExpr} {as₂ : Array (Nat × FExpr)}
+    (hidx : idx < (fds ++ posFds).size) :
+    RedSpec F ℓ G (.proj pos s idx (.ctor pos₂ s₂ c ls₂ ps₂ as₂ fds posFds))
+      (fds ++ posFds)[idx] := by
   intro _ _ _ _ _ _ hS hd he
   have .proj hctor := hd
-  have .ctor (ι := ι) (s' := t) (c' := c') _ _ _ hfs hxs _ _ _ _ _ _ _ hfd hrec := hctor
+  have .ctor (ι := ι) (s' := t) (c' := c') _ _ _ hfs hxs _ _ _ _ _ _ _ hfd hposFds := hctor
   by_cases hlt : idx < fds.size
   · let f : Fin (ι.ctors t c').nfields := ⟨idx, hfs ▸ hlt⟩
     rw [Array.getElem_append_left hlt]
     exact ⟨_, hfd f, WHRed.proj_defeq (f := .inl f) hS.wf hS.ctxWF he⟩
   · have hle := Nat.le_of_not_gt hlt
-    have hj : idx - fds.size < recFds.size := by
+    have hj : idx - fds.size < posFds.size := by
       rw [Array.size_append] at hidx
       omega
-    let j : Fin (ι.ctors t c').nrecFields := ⟨idx - fds.size, hxs ▸ hj⟩
+    let j : Fin (ι.ctors t c').nposFields := ⟨idx - fds.size, hxs ▸ hj⟩
     have hr : CtorSig.Field.index (σ := ι.ctors t c') (.inr j) = idx := by
       simpa [CtorSig.Field.index, j, ← hfs] using (Nat.add_sub_of_le hle)
     have heq := WHRed.proj_defeq (f := .inr j) hS.wf hS.ctxWF (hr.symm ▸ he)
     rw [Array.getElem_append_right hle]
-    exact ⟨_, hrec j, hr ▸ heq⟩
+    exact ⟨_, hposFds j, hr ▸ heq⟩
 
 theorem PropSpec.irrel {G : FCtx} {fe ft : FExpr} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     {e₁ e₂ t : Expr ζ ℓ n} (hp : PropSpec F ℓ G ft) (ht : InferOnlySpec F ℓ G fe ft)

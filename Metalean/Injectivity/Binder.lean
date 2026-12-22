@@ -85,7 +85,7 @@ theorem Judgment.pi (hA : Judgment E Δ Γ A₁ A₂ (.sort u))
     have hv := (Level.imax_eq_zero_iff _ _).mp h
     subst v
     rw [eval_pi, decodeProp_pi]
-    apply congrArg (Metalean.pi _ _ _)
+    apply congrArg (pi _ _ _)
     ext t d : 2
     unfold body family bind
     split

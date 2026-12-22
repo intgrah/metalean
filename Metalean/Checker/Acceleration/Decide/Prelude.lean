@@ -13,11 +13,11 @@ namespace Metalean
 
 @[reducible] protected def Nat.le.refl.sig : CtorSig where
   nfields := 0
-  nrecFields := 0
+  nposFields := 0
 
 @[reducible] protected def Nat.le.step.sig : CtorSig where
   nfields := 1
-  nrecFields := 1
+  nposFields := 1
 
 /-- `Nat.le (n : Nat) : Nat → Prop` -/
 @[reducible] protected def Nat.le.sig : IndSig where
@@ -58,11 +58,11 @@ namespace Metalean
 
 @[reducible] protected def Decidable.isFalse.sig : CtorSig where
   nfields := 1
-  nrecFields := 0
+  nposFields := 0
 
 @[reducible] protected def Decidable.isTrue.sig : CtorSig where
   nfields := 1
-  nrecFields := 0
+  nposFields := 0
 
 /-- `Decidable (p : Prop)` with `isFalse` and `isTrue` -/
 @[reducible] protected def Decidable.sig : IndSig where
@@ -87,7 +87,7 @@ namespace Metalean
 
 @[reducible] protected def PSigma.mk.sig : CtorSig where
   nfields := 1
-  nrecFields := 1
+  nposFields := 1
 
 /-- `PSigma.{u, v} (α : Sort u) (β : α → Sort v)` -/
 @[reducible] protected def PSigma.sig : IndSig where

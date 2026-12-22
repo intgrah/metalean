@@ -52,37 +52,37 @@ def field (v : V ζ ℓ n) (i : Fin k) : V ζ ℓ n := (unpack v).field i ⊥
     ωScottContinuous fun x => field (v x) i := by
   fun_prop [field]
 
-def Layer.recField (j : Fin k) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
+def Layer.posField (j : Fin k) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
   | .ne z => p z
   | .ctor _ _ _ _ _ _ ys => if h : j.val < _ then ys ⟨j.val, h⟩ else ⊥
   | _ => ⊥
 
-def recField (v : V ζ ℓ n) (j : Fin k) : V ζ ℓ n := (unpack v).recField j ⊥
+def posField (v : V ζ ℓ n) (j : Fin k) : V ζ ℓ n := (unpack v).posField j ⊥
 
-@[simp] theorem Layer.recField_ne (z : Layer.Spine ζ ℓ n) (j : Fin k)
+@[simp] theorem Layer.posField_ne (z : Layer.Spine ζ ℓ n) (j : Fin k)
     (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
-    Layer.recField j p (.ne z) = p z := rfl
+    Layer.posField j p (.ne z) = p z := rfl
 
-@[simp] theorem Layer.recField_ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
-    (c : Fin (ι.nctors s)) (fs gs xs) (ys : Fin (ι.ctors s c).nrecFields → V ζ ℓ n)
-    (j : Fin (ι.ctors s c).nrecFields) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
-    Layer.recField j p (.ctor b s c fs gs xs ys) = ys j := by
-  simp [Layer.recField, j.isLt]
+@[simp] theorem Layer.posField_ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) (fs gs xs) (ys : Fin (ι.ctors s c).nposFields → V ζ ℓ n)
+    (j : Fin (ι.ctors s c).nposFields) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
+    Layer.posField j p (.ctor b s c fs gs xs ys) = ys j := by
+  simp [Layer.posField, j.isLt]
 
-@[simp] theorem recField_ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
-    (c : Fin (ι.nctors s)) (fs gs xs) (ys : Fin (ι.ctors s c).nrecFields → V ζ ℓ n)
-    (j : Fin (ι.ctors s c).nrecFields) :
-    recField (pack (.ctor b s c fs gs xs ys)) j = ys j := by
-  simp [recField]
+@[simp] theorem posField_ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) (fs gs xs) (ys : Fin (ι.ctors s c).nposFields → V ζ ℓ n)
+    (j : Fin (ι.ctors s c).nposFields) :
+    posField (pack (.ctor b s c fs gs xs ys)) j = ys j := by
+  simp [posField]
 
-@[fun_prop] theorem Layer.ωScottContinuous_recField (j : Fin k) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
-    ωScottContinuous (Layer.recField j p) := by
+@[fun_prop] theorem Layer.ωScottContinuous_posField (j : Fin k) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
+    ωScottContinuous (Layer.posField j p) := by
   apply Layer.ωScottContinuous_of_cases _ rfl <;> intros <;>
-    simp only [Layer.recField] <;> (try split) <;> fun_prop
+    simp only [Layer.posField] <;> (try split) <;> fun_prop
 
-@[fun_prop] theorem ωScottContinuous_recField {v : X → V ζ ℓ n} (j : Fin k) (h : ωScottContinuous v) :
-    ωScottContinuous fun x => recField (v x) j := by
-  fun_prop [recField]
+@[fun_prop] theorem ωScottContinuous_posField {v : X → V ζ ℓ n} (j : Fin k) (h : ωScottContinuous v) :
+    ωScottContinuous fun x => posField (v x) j := by
+  fun_prop [posField]
 
 def projectField (r : Projection ζ ℓ n) (ts : Fin k → Expr ζ ℓ n)
     (c : (i : Fin k) → (Fin i.val → V ζ ℓ n) →𝒄 V ζ ℓ n)

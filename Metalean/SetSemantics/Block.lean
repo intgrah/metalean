@@ -37,9 +37,9 @@ abbrev ordinary (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :=
 inductive Layer (M : StrongInductiveModel.{u} E I ls) (ps : Slots ι.nparams)
     (as : ι.Inputs) (X : ι.Key → Set ZFSet) : ι.Key → ZFSet → Prop where
   | ctor (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fs : Slots (ι.ctors s c).nfields) (rs : Slots (ι.ctors s c).nrecFields) :
+    (fs : Slots (ι.ctors s c).nfields) (rs : Slots (ι.ctors s c).nposFields) :
     (M.ordinary s c ps).Fits fs →
-    (∀ j, rs j ∈ ((I.ctors s c).recursive j){ls}.values M.interp ![] X as (Fin.append ps fs)) →
+    (∀ j, rs j ∈ ((I.ctors s c).positive j){ls}.values M.interp ![] X as (Fin.append ps fs)) →
     Layer M ps as X ⟨s, M.targetValues s c (Fin.append ps fs)⟩
       (propVal (I.level{ls}.eval ![]) (entryValue s c fs rs))
 
@@ -51,21 +51,21 @@ def operator (ps : Slots ι.nparams) :
         intro X₁ X₂ hx key x h
         cases h with
         | ctor s c fs rs hf hr =>
-          exact .ctor s c fs rs hf fun j => RecField.values_mono _ hx le_rfl (hr j) }
+          exact .ctor s c fs rs hf fun j => PosField.values_mono _ hx le_rfl (hr j) }
   monotone' := by
     intro as₁ as₂ ha X key x h
     cases h with
     | ctor s c fs rs hf hr =>
-      exact .ctor s c fs rs hf fun j => RecField.values_mono _ le_rfl ha (hr j)
+      exact .ctor s c fs rs hf fun j => PosField.values_mono _ le_rfl ha (hr j)
 
 variable (ps : Slots.{u} ι.nparams) (hs : ι.Sections.{u})
   (mins : (s : Fin ι.nsorts) → Slots.{u} (ι.nctors s)) (qs : ι.Choices.{u})
   (r : ι.Key.{u} → ZFSet.{u} → ZFSet.{u})
 
 def hypotheses (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fs : Slots (ι.ctors s c).nfields) (rs : Slots (ι.ctors s c).nrecFields)
-    (j : Fin (ι.ctors s c).nrecFields) : ZFSet :=
-  ((I.ctors s c).recursive j){ls}.hyp M.interp ![] r hs (Fin.append ps fs) (qs s c j fs) (rs j)
+    (fs : Slots (ι.ctors s c).nfields) (rs : Slots (ι.ctors s c).nposFields)
+    (j : Fin (ι.ctors s c).nposFields) : ZFSet :=
+  ((I.ctors s c).positive j){ls}.hyp M.interp ![] r hs (Fin.append ps fs) (qs s c j fs) (rs j)
 
 open scoped Classical in
 def result (x : ZFSet.{u}) : ZFSet.{u} :=
@@ -85,7 +85,7 @@ def meaning : ι.Interp.{u} where
   run ps hs mins qs := FixedPoint.run (M.step ps hs mins qs)
 
 theorem step_eq (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (is : Slots (ι.nindices s))
-    (fs : Slots (ι.ctors s c).nfields) (rs : Slots (ι.ctors s c).nrecFields)
+    (fs : Slots (ι.ctors s c).nfields) (rs : Slots (ι.ctors s c).nposFields)
     (h : I.level{ls}.eval ![] = 0 → I.Subsingleton E → (∀ f, fs f = proof) ∧ (∀ j, rs j = proof)) :
     M.step ps hs mins qs r ⟨s, is⟩ (propVal (I.level{ls}.eval ![]) (entryValue s c fs rs)) =
       result (E := E) (I := I) (ls := ls)

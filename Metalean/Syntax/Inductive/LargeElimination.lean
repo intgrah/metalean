@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Inductive.RecField
+public import Metalean.Syntax.Inductive.PosField
 
 import Mathlib.Tactic.MkIffOfInductiveProp
 
@@ -42,7 +42,7 @@ instance FieldSig.Nonrecursive.instDecidable {α : IndArity} :
 structure IndSig.FlagsWF (ι : IndSig) (u : Level ι.nlevels) : Prop where
   impredicative : ι.isImpredicative → u = .zero
   k : ι.isK → ι.nsorts = 1 ∧ u = .zero ∧
-    ∀ s, ι.nctors s = 1 ∧ ∀ c, (ι.ctors s c).nfields = 0 ∧ (ι.ctors s c).nrecFields = 0
+    ∀ s, ι.nctors s = 1 ∧ ∀ c, (ι.ctors s c).nfields = 0 ∧ (ι.ctors s c).nposFields = 0
   projections : ∀ s : Fin ι.nsorts, ι.hasProjections[s] →
     ¬ι.isImpredicative ∧ ι.nctors s = 1 ∧ ι.nindices s = 0
   eta : ∀ s : Fin ι.nsorts, ι.hasEta[s] → ι.hasProjections[s] ∧
@@ -61,9 +61,9 @@ structure Subsingleton (I : Inductive ζ ι) (E : Env ζ) : Prop where
   unique : ∀ s, ∀ c₁ c₂ : Fin (ι.nctors s), c₁ = c₂
   no_recursive : ∀ s c j, (ι.fields s c j).Nonrecursive
   shape : ∀ s c, ι.hasEta.get s ∧ ι.nindices s = 0 ∨
-    I.level = .zero ∧ (ι.ctors s c).nfields = 0 ∧ (ι.ctors s c).nrecFields = 0
+    I.level = .zero ∧ (ι.ctors s c).nfields = 0 ∧ (ι.ctors s c).nposFields = 0
   ordinary : ∀ s c f, ((I.ctors s c).ordinary f).level ≤ I.level
-  recursive : ∀ s c j, ((I.ctors s c).recursive j).level E I Level.param ≤ I.level
+  positive : ∀ s c j, ((I.ctors s c).positive j).level E I Level.param ≤ I.level
 
 def LargeElim (I : Inductive ζ ι) (E : Env ζ) : Prop :=
   ι.hasLargeElim ∧ (I.Subsingleton E ∨ Level.one ≤ I.level)
@@ -85,17 +85,17 @@ theorem field_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
     ((I.ctors s c).ordinary f).level{ls} = .zero :=
   Level.ext fun ν => h.field_eval_zero (ls := ls) (ν := ν) (by simp [hz]) f
 
-theorem recursive_eval_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
-    (hz : I.level{ls}.eval ν = 0) {c : Fin (ι.nctors s)} (j : Fin (ι.ctors s c).nrecFields) :
-    (((I.ctors s c).recursive j).level E I Level.param){ls}.eval ν = 0 := by
+theorem positive_eval_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
+    (hz : I.level{ls}.eval ν = 0) {c : Fin (ι.nctors s)} (j : Fin (ι.ctors s c).nposFields) :
+    (((I.ctors s c).positive j).level E I Level.param){ls}.eval ν = 0 := by
   apply Nat.eq_zero_of_le_zero
   rw [← hz, Level.eval_inst, Level.eval_inst]
-  exact h.recursive s c j _
+  exact h.positive s c j _
 
-theorem recursive_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
-    (hz : I.level{ls} = .zero) {c : Fin (ι.nctors s)} (j : Fin (ι.ctors s c).nrecFields) :
-    (((I.ctors s c).recursive j).level E I Level.param){ls} = .zero :=
-  Level.ext fun ν => h.recursive_eval_zero (by simp [hz]) j
+theorem positive_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
+    (hz : I.level{ls} = .zero) {c : Fin (ι.nctors s)} (j : Fin (ι.ctors s c).nposFields) :
+    (((I.ctors s c).positive j).level E I Level.param){ls} = .zero :=
+  Level.ext fun ν => h.positive_eval_zero (by simp [hz]) j
 
 end Subsingleton
 
@@ -131,9 +131,9 @@ theorem RecAllowed.instL (h : I.RecAllowed E u)
 
 @[simp] theorem subsingleton_map (I : Inductive ζ₁ ι) (pre : E₁.Prefix E₂) :
     (I.map pre.sigs).Subsingleton E₂ ↔ I.Subsingleton E₁ := by
-  have h (s c j) : (((I.map pre.sigs).ctors s c).recursive j).level E₂
-      (I.map pre.sigs) Level.param = ((I.ctors s c).recursive j).level E₁ I Level.param :=
-    RecField.level_map pre I Level.param _
+  have h (s c j) : (((I.map pre.sigs).ctors s c).positive j).level E₂
+      (I.map pre.sigs) Level.param = ((I.ctors s c).positive j).level E₁ I Level.param :=
+    PosField.level_map pre I Level.param _
   simp only [subsingleton_iff, h]
   exact Iff.rfl
 

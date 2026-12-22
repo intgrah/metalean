@@ -21,15 +21,15 @@ private theorem compatType_instL (ls : Param ℓ → Level ℓ') (η : Head ζ (
   simp [Quot.compatType, Quot.eqApp]
   exact funext fun i => i.elim0
 
-private theorem recField_inst_eq {ι : IndSig} {d : FieldSig ι.toIndArity}
-    (ls : Param ℓ → Level ℓ') (fd : RecField ζ ℓ n d) : fd{ls} = fd.instL ls := rfl
+private theorem posField_inst_eq {ι : IndSig} {d : FieldSig ι.toIndArity}
+    (ls : Param ℓ → Level ℓ') (fd : PosField ζ ℓ n d) : fd{ls} = fd.instL ls := rfl
 
-private theorem recField_instL {ι : IndSig} (ls : Param ℓ → Level ℓ')
+private theorem posField_instL {ι : IndSig} (ls : Param ℓ → Level ℓ')
     (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (j : Fin (ι.ctors s c).nrecFields) :
-    (a.recField E s c j).instL ls = a{ls}.recField E s c j := by
-  change (a.recField E s c j){ls} = _
-  simp [IndArgs.recField]
+    (j : Fin (ι.ctors s c).nposFields) :
+    (a.posField E s c j).instL ls = a{ls}.posField E s c j := by
+  change (a.posField E s c j){ls} = _
+  simp [IndArgs.posField]
 
 theorem Defeq.instLevel (ls : Param ℓ → Level ℓ') :
     E[Γ] ⊢ e₁ ≡ e₂ : t →
@@ -38,7 +38,7 @@ theorem Defeq.instLevel (ls : Param ℓ → Level ℓ') :
   induction d using Defeq.rec
     (motive_2 := fun {_} Δ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
       ChoiceEq E Δ{ls} F₁{ls} F₂{ls} fd₁{ls} fd₂{ls} (q₁.instL ls) (q₂.instL ls)) with
-    simp -failIfUnchanged [Ctx.get_instL, Inductive.motiveResult, recField_inst_eq, recField_instL,
+    simp -failIfUnchanged [Ctx.get_instL, Inductive.motiveResult, posField_inst_eq, posField_instL,
       -Eliminator.ofLiftings_subst] at *
   | var _ ih => exact .var ih
   | symm _ ih => exact .symm ih

@@ -40,8 +40,8 @@ theorem Judgment.etaStruct
     have ev (f : Fin (ι.ctors s c).nfields) : eval E Δ (.proj f.val maj) σ ρ = field y f := by
       rw [eval_proj]
       exact projectionValue_of_components he (.inl f)
-    have er (j : Fin (ι.ctors s c).nrecFields) :
-        eval E Δ (.proj ((ι.ctors s c).nfields + j.val) maj) σ ρ = recField y j := by
+    have er (j : Fin (ι.ctors s c).nposFields) :
+        eval E Δ (.proj ((ι.ctors s c).nfields + j.val) maj) σ ρ = posField y j := by
       rw [eval_proj]
       exact projectionValue_of_components he (.inr j)
     have hl' : (E.get B.head).block.level{B.levels}.rel := hl
@@ -53,7 +53,7 @@ theorem Judgment.etaStruct
       rw [unpack_pack] at hy
       exact hy.symm.trans hx
     simp only [h.projType_subst, Expr.subst] at hn
-    simp only [h.projRecursiveType_subst, Expr.subst] at hk
+    simp only [h.projPositiveType_subst, Expr.subst] at hk
     rw [constructorValue, ite_eq_left hl', withFields, ite_eq_right hnη]
     exact (congr(pack (Layer.ctor a s c $(funext hn) $(funext hk) $(funext ev) $(funext er)))).trans
       (he.trans hy)

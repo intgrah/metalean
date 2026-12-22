@@ -32,8 +32,8 @@ variable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get η).b
     (∀ f, E[Γ] ⊩ fs f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs f) →
     ∀ j,
     let C := (E.get η).block.ctors s c
-    E[Γ] ⊩ C.recursiveFieldExpr ⟨η, ls, ps, as⟩ fs j :
-      .sort ((C.recursive j).level E (E.get η).block Level.param){ls})
+    E[Γ] ⊩ C.positiveFieldExpr ⟨η, ls, ps, as⟩ fs j :
+      .sort ((C.positive j).level E (E.get η).block Level.param){ls})
 
 include hE hΓ hb hz hp hn hm hr
 
@@ -42,7 +42,7 @@ theorem Accessible.projections (h : Projectible ι s c)
     (hx : Accessible E (fun Γ => ComputableAt E Γ) Γ η s ls ps' as' a) :
     let b := IndArgs.mk η ls ps as
     (∀ f, E[Γ] ⊩ .proj f.val a : h.projType E b f a) ∧
-    (∀ j, E[Γ] ⊩ .proj ((ι.ctors s c).nfields + j.val) a : h.projRecursiveType E b j a) := by
+    (∀ j, E[Γ] ⊩ .proj ((ι.ctors s c).nfields + j.val) a : h.projPositiveType E b j a) := by
   let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
   have hargs : IndArgsEq E Γ b b := ⟨rfl, rfl, fun p => (hp p).typed, fun i => (hm i).typed⟩
   have hproj :
@@ -50,9 +50,9 @@ theorem Accessible.projections (h : Projectible ι s c)
         (E[Γ] ⊩ h.projType E b f a : .sort (((E.get η).block.ctors s c).ordinary f).level{ls}) →
         E[Γ] ⊩ .proj f.val a : h.projType E b f a) ∧
       ((∀ f, E[Γ] ⊩ .proj f.val a : h.projType E b f a) →
-        ∀ j, (E[Γ] ⊩ h.projRecursiveType E b j a :
-        .sort ((((E.get η).block.ctors s c).recursive j).level E (E.get η).block Level.param){ls}) →
-        E[Γ] ⊩ .proj ((ι.ctors s c).nfields + j.val) a : h.projRecursiveType E b j a) := by
+        ∀ j, (E[Γ] ⊩ h.projPositiveType E b j a :
+        .sort ((((E.get η).block.ctors s c).positive j).level E (E.get η).block Level.param){ls}) →
+        E[Γ] ⊩ .proj ((ι.ctors s c).nfields + j.val) a : h.projPositiveType E b j a) := by
     cases hx with
     | neutral hh hA ht he =>
       rw [hh.unique (.refl hw)] at ht
@@ -73,8 +73,8 @@ theorem Accessible.projections (h : Projectible ι s c)
           (ElimType.closed.field (b := d) hΓ he hd hz h fs f (fun g _ => hf g)
             (fun g hg => atField g (ih g hg))).2,
           fun ih j hu => (hu.decode hE hΓ).reflectAt hE hΓ
-            (h.projRecursive_congr hE (.id hΓ) j hargs ha) (hn (.inr j))
-            (ElimType.closed.recursive (b := d) hΓ he hd hz h fs hf (fun g => atField g (ih g)) j)⟩
+            (h.projPositive_congr hE (.id hΓ) j hargs ha) (hn (.inr j))
+            (ElimType.closed.positive (b := d) hΓ he hd hz h fs hf (fun g => atField g (ih g)) j)⟩
     | @ctor _ _ _ d s c' _ _ _ fs rs _ _ hh hq _ _ hj ho hc =>
       obtain rfl := hh.unique (.refl hw)
       have he := h.ctor_unique c'
@@ -92,11 +92,11 @@ theorem Accessible.projections (h : Projectible ι s c)
         exact ((hfs f).conv hE hΓ ht he.right).expand (.projCtor (f := .inl f) rfl) he,
         fun _ j ht => by
           have he := WHRed.proj_defeq (f := .inr j) hE hΓ
-            (h.projRecursive_congr hE (.id hΓ) j hargs ha)
+            (h.projPositive_congr hE (.id hΓ) j hargs ha)
           have hf := hc (.id hΓ) j
           simp at hf
           have hd := (ht.decode hE hΓ).fieldAccessible (a := rs j)
-            hE hP hΓ ((hB.ctors s c).recursiveBound hz j)
+            hE hP hΓ ((hB.ctors s c).positiveBound hz j)
           have hx := hd.mpr ⟨he.right, hf.conv (Defeq.uniqTy hE hΓ (hj j).typed he.right)⟩
           exact hx.expand (.projCtor (f := .inr j) rfl) he⟩
   have hf (f : Fin (ι.ctors s c).nfields) : E[Γ] ⊩ .proj f.val a : h.projType E b f a := by
@@ -111,8 +111,8 @@ theorem Accessible.canonical {is : Subst ζ ℓ (ι.nindices s) n}
       (∀ f, E[Γ] ⊩ fs f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs f) →
       ∀ j, (ι.fields s c j).Nonrecursive →
       let C := (E.get η).block.ctors s c
-      E[Γ] ⊩ C.recursiveFieldExpr ⟨η, ls, ps, as⟩ fs j :
-        .sort ((C.recursive j).level E (E.get η).block Level.param){ls})
+      E[Γ] ⊩ C.positiveFieldExpr ⟨η, ls, ps, as⟩ fs j :
+        .sort ((C.positive j).level E (E.get η).block Level.param){ls})
     (ha : E[Γ] ⊢ a : .ind η s ls ps as is) (hw : E[Γ] ⊢ a whnf)
     (hx : Accessible E (fun Γ => ComputableAt E Γ) Γ η s ls ps' as' a) :
     ∃ y, E[Γ] ⊢ a ⇓ᵥ y : .ind η s ls ps as is := by

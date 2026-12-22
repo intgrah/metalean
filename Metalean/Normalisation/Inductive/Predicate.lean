@@ -14,7 +14,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) n}
-  {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
+  {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
 
 theorem ValidMotives.ofEliminator (hE : EnvWF E) (hF : ValidMotives E Γ F)
     (hi : ∀ i, E[Γ] ⊨ is i : (E.get F.args.head).block.indexType F.args.levels s F.args.params is i) :
@@ -46,7 +46,7 @@ theorem ValidChoice.predicate (hE : EnvWF E) (hF : ValidMotives E Γ F)
     (motive_1 := fun {_} Γ {_} F _ => ValidMotives E Γ F) with
   | intro hm _ _ _ _ => exact hm
   | skip ht =>
-    rw [RecField.interpret_skip]
+    rw [PosField.interpret_skip]
     exact ⟨ht, ht.wk _⟩
   | @pi n Γ ι F d t u b q ht _ ih =>
     have hw : ValidSubst E Γ (Γ.snoc t) Subst.wk :=

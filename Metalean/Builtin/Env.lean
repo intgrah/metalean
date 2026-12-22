@@ -35,7 +35,7 @@ theorem Eq.wf : InductiveWF E Eq.block where
   indices | ⟨0, _⟩ => Tele.Forall.nil.snoc ⟨_, trivial, .var .sortDF⟩
   ctors | ⟨0, _⟩, ⟨0, _⟩ => {
     ordinary := nofun
-    recursive := nofun
+    positive := nofun
     levelOK := nofun
     targetIndices | ⟨0, _⟩ => .var (.var .sortDF)
   }
@@ -44,7 +44,7 @@ namespace Iff
 
 @[reducible] def ctorSig : CtorSig where
   nfields := 2
-  nrecFields := 0
+  nposFields := 0
 
 @[reducible] def sig : IndSig where
   nlevels := 0
@@ -73,7 +73,7 @@ namespace Iff
     ordinary
       | ⟨0, _⟩ => ⟨.forallE (.var ⟨0, by simp⟩) (.var ⟨1, by simp⟩), .zero⟩
       | ⟨1, _⟩ => ⟨.forallE (.var ⟨1, by simp⟩) (.var ⟨0, by simp⟩), .zero⟩
-    recursive := nofun
+    positive := nofun
     targetIndices := nofun
   }
 
@@ -91,7 +91,7 @@ theorem wf : InductiveWF E block where
     ordinary
       | ⟨0, _⟩ => ⟨by typing, .inr le_rfl⟩
       | ⟨1, _⟩ => ⟨by typing, .inr le_rfl⟩
-    recursive := nofun
+    positive := nofun
     levelOK := nofun
     targetIndices := nofun
   }
@@ -102,7 +102,7 @@ namespace Nonempty
 
 @[reducible] def ctorSig : CtorSig where
   nfields := 0
-  nrecFields := 1
+  nposFields := 1
 
 @[reducible] def sig : IndSig where
   nlevels := 1
@@ -129,13 +129,13 @@ namespace Nonempty
   level := .zero
   ctors _ _ := {
     ordinary := nofun
-    recursive _ := .input ![]
+    positive _ := .input ![]
     targetIndices := nofun
   }
 
 @[simp] theorem block_map (pre : Sigs.Prefix ζ₁ ζ₂) :
     (@block ζ₁).map pre = @block ζ₂ := by
-  simp [Inductive.map, block, funext_iff, Ctor.map, RecField.map]
+  simp [Inductive.map, block, funext_iff, Ctor.map, PosField.map]
 
 variable (E) in
 theorem wf : InductiveWF E block where
@@ -145,7 +145,7 @@ theorem wf : InductiveWF E block where
   indices _ := .nil
   ctors _ _ := {
     ordinary := nofun
-    recursive _ := .input nofun
+    positive _ := .input nofun
     levelOK _ := .inl ⟨rfl, rfl⟩
     targetIndices := nofun
   }

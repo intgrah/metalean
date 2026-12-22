@@ -20,16 +20,16 @@ structure FField where
   level : FLevel
 deriving DecidableEq
 
-inductive FRecField where
+inductive FPosField where
   | const (type : FExpr) (level : FLevel)
-  | pi (dom : FExpr) (level : FLevel) (body : FRecField)
+  | pi (dom : FExpr) (level : FLevel) (body : FPosField)
   | leaf (target : Nat) (is : Array FExpr)
   | input (i : Nat) (xs : Array FExpr)
-  | nested (pos s : Nat) (ls : Array FLevel) (ps : Array FExpr) (args : Array FRecField)
+  | nested (pos s : Nat) (ls : Array FLevel) (ps : Array FExpr) (args : Array FPosField)
     (is : Array FExpr)
 deriving Inhabited
 
-def FRecField.decEq (a b : FRecField) : Decidable (a = b) := by
+def FPosField.decEq (a b : FPosField) : Decidable (a = b) := by
   cases a with
   | const | leaf | input => cases b <;> simp <;> infer_instance
   | pi _ _ d =>
@@ -40,11 +40,11 @@ def FRecField.decEq (a b : FRecField) : Decidable (a = b) := by
     cases b <;> simp <;> infer_instance
 termination_by sizeOf a
 
-instance : DecidableEq FRecField := FRecField.decEq
+instance : DecidableEq FPosField := FPosField.decEq
 
 structure FCtor (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) where
   ordinary : Vector FField (ι.ctors s c).nfields
-  recursive : Vector FRecField (ι.ctors s c).nrecFields
+  positive : Vector FPosField (ι.ctors s c).nposFields
   targetIndices : Vector FExpr (ι.nindices s)
 deriving DecidableEq
 
@@ -85,8 +85,8 @@ structure FField.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {nfields : Nat} 
   type : FExpr.Denotes E 0 ffd.type fd.type
   level : ∃ l, FLevel.Denotes ffd.level l ∧ ⟦l⟧ = fd.level
 
-judgement FRecField.Denotes {ζ : Sigs} (E : Env ζ) {ℓ : Nat} {α : IndArity} :
-    {n : Nat} → {d : FieldSig α} → FRecField → RecField ζ ℓ n d → Prop where
+judgement FPosField.Denotes {ζ : Sigs} (E : Env ζ) {ℓ : Nat} {α : IndArity} :
+    {n : Nat} → {d : FieldSig α} → FPosField → PosField ζ ℓ n d → Prop where
 
   FExpr.Denotes E 0 ft t
   FLevel.Denotes fl l
@@ -97,7 +97,7 @@ judgement FRecField.Denotes {ζ : Sigs} (E : Env ζ) {ℓ : Nat} {α : IndArity}
   FLevel.Denotes fl l
   Denotes E fb b
   ──────────────────── pi {n} {d : FieldSig α} {ft fl fb} {t : Expr ζ ℓ n} {l : RawLevel ℓ}
-    {b : RecField ζ ℓ (n + 1) d}
+    {b : PosField ζ ℓ (n + 1) d}
   Denotes E (.pi ft fl fb) (.pi t ⟦l⟧ b)
 
   ArgsDenote E fis is
@@ -117,8 +117,8 @@ judgement FRecField.Denotes {ζ : Sigs} (E : Env ζ) {ℓ : Nat} {α : IndArity}
     {ds : Fin κ.nnestables → FieldSig α} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {fls : Fin κ.nlevels → FLevel} {ls : Fin κ.nlevels → RawLevel ℓ}
     {fps} {ps : Subst ζ ℓ κ.nparams n}
-    {fas : Fin κ.nnestables → FRecField}
-    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {fas : Fin κ.nnestables → FPosField}
+    {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {fis} {is : Subst ζ ℓ (κ.nindices t) n}
   Denotes E (.nested pos t.val (Array.ofFn fls) fps (Array.ofFn fas) fis)
     (.nested η (⟦ls ·⟧) ps args is)
@@ -126,7 +126,7 @@ judgement FRecField.Denotes {ζ : Sigs} (E : Env ζ) {ℓ : Nat} {α : IndArity}
 structure FCtor.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} {s : Fin ι.nsorts}
     {c : Fin (ι.nctors s)} (fctor : FCtor ι s c) (ctor : Ctor ζ ι s c) : Prop where
   ordinary : ∀ f, FField.Denotes E fctor.ordinary[f] (ctor.ordinary f)
-  recursive : ∀ j, FRecField.Denotes E fctor.recursive[j] (ctor.recursive j)
+  positive : ∀ j, FPosField.Denotes E fctor.positive[j] (ctor.positive j)
   targetIndices : ArgsDenote E fctor.targetIndices.toArray ctor.targetIndices
 
 structure FInductive.Denotes {ζ : Sigs} (E : Env ζ) {ι : IndSig} (fI : FInductive ι)
@@ -174,10 +174,10 @@ theorem FField.Denotes.map {ffd : FField} {fd : Field ζ₁ ι nfields} :
   { type := h.type.map pre
     level := h.level }
 
-theorem FRecField.Denotes.map {α : IndArity} {d : FieldSig α} {n : Nat}
-    {ffd : FRecField} {fd : RecField ζ₁ ℓ n d} :
-    FRecField.Denotes E₁ ffd fd →
-    FRecField.Denotes E₂ ffd (fd.map pre.sigs) := by
+theorem FPosField.Denotes.map {α : IndArity} {d : FieldSig α} {n : Nat}
+    {ffd : FPosField} {fd : PosField ζ₁ ℓ n d} :
+    FPosField.Denotes E₁ ffd fd →
+    FPosField.Denotes E₂ ffd (fd.map pre.sigs) := by
   intro h
   induction h <;> constructor <;>
     denote [Sigs.lookup_map pre.sigs, FExpr.Denotes.map pre, ArgsDenote.map pre]
@@ -187,7 +187,7 @@ theorem FCtor.Denotes.map {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     FCtor.Denotes E₁ fctor ctor →
     FCtor.Denotes E₂ fctor (ctor.map pre.sigs) := fun h =>
   { ordinary f := (h.ordinary f).map pre
-    recursive f := (h.recursive f).map pre
+    positive f := (h.positive f).map pre
     targetIndices := h.targetIndices.map pre }
 
 theorem FInductive.Denotes.map {fI : FInductive ι} {I : Inductive ζ₁ ι} :
@@ -350,38 +350,38 @@ theorem FField.Denotes.unique {nfields : Nat} {ffd : FField} {fd₁ fd₂ : Fiel
     rw [← he₁, ← he₂, hl₁.unique hl₂]
   exact congr(Field.mk $(ht₁.unique ht₂) $hlevel)
 
-theorem FRecField.Denotes.unique {α : IndArity} {d : FieldSig α} {n : Nat} {ffd : FRecField}
-    {fd₁ fd₂ : RecField ζ ℓ n d} :
-    FRecField.Denotes E ffd fd₁ →
-    FRecField.Denotes E ffd fd₂ →
+theorem FPosField.Denotes.unique {α : IndArity} {d : FieldSig α} {n : Nat} {ffd : FPosField}
+    {fd₁ fd₂ : PosField ζ ℓ n d} :
+    FPosField.Denotes E ffd fd₁ →
+    FPosField.Denotes E ffd fd₂ →
     fd₁ = fd₂ := by
   intro h₁ h₂
   induction h₁ with
   | const ht₁ hl₁ =>
     cases h₂ with
     | const ht₂ hl₂ =>
-      exact congr(RecField.const $(ht₁.unique ht₂) ⟦$(hl₁.unique hl₂)⟧)
+      exact congr(PosField.const $(ht₁.unique ht₂) ⟦$(hl₁.unique hl₂)⟧)
   | pi ht₁ hl₁ _ ih =>
     cases h₂ with
     | pi ht₂ hl₂ hb₂ =>
-      exact congr(RecField.pi $(ht₁.unique ht₂) ⟦$(hl₁.unique hl₂)⟧ $(ih hb₂))
+      exact congr(PosField.pi $(ht₁.unique ht₂) ⟦$(hl₁.unique hl₂)⟧ $(ih hb₂))
   | leaf h₁ =>
     cases h₂ with
     | leaf h₂ =>
-      exact congr(RecField.leaf $(h₁.unique h₂))
+      exact congr(PosField.leaf $(h₁.unique h₂))
   | input h₁ =>
     cases h₂ with
     | input h₂ =>
-      exact congr(RecField.input $(h₁.unique h₂))
+      exact congr(PosField.input $(h₁.unique h₂))
   | @nested _ pos _ _ t _ η fls ls fps ps fas args fis is hη₁ hl₁ hp₁ _ hi₁ ih =>
-    generalize he : FRecField.nested pos t.val (Array.ofFn fls) fps (Array.ofFn fas) fis = f₂ at h₂
+    generalize he : FPosField.nested pos t.val (Array.ofFn fls) fps (Array.ofFn fas) fis = f₂ at h₂
     cases h₂ with
     | nested hη₂ hl₂ hp₂ ha₂ hi₂ =>
-      obtain ⟨rfl, _, hls, rfl, has, rfl⟩ := FRecField.nested.inj he
+      obtain ⟨rfl, _, hls, rfl, has, rfl⟩ := FPosField.nested.inj he
       obtain rfl := Array.ofFn_inj hls
       obtain rfl := Array.ofFn_inj has
       cases hη₁.symm.trans hη₂
-      exact congr(RecField.nested η
+      exact congr(PosField.nested η
         $(funext fun i => congr(⟦$((hl₁ i).unique (hl₂ i))⟧))
         $(hp₁.unique hp₂)
         $(funext fun i => ih i (ha₂ i))
@@ -394,7 +394,7 @@ theorem FCtor.Denotes.unique {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fctor 
     ctor₁ = ctor₂ := fun h₁ h₂ =>
   congr(Ctor.mk
     $(funext fun f => (h₁.ordinary f).unique (h₂.ordinary f))
-    $(funext fun r => (h₁.recursive r).unique (h₂.recursive r))
+    $(funext fun r => (h₁.positive r).unique (h₂.positive r))
     $(h₁.targetIndices.unique h₂.targetIndices))
 
 theorem FInductive.Denotes.unique {fI : FInductive ι} {I₁ I₂ : Inductive ζ ι} :

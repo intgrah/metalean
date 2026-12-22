@@ -32,7 +32,7 @@ structure EliminatorEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 m) (F₁ F₂ : Eliminato
   choices : ∀ s c j, ChoiceEq E
     (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
     (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-    (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+    (F₁.args.posField E s c j) (F₂.args.posField E s c j)
     (F₁.choices s c j) (F₂.choices s c j)
 
 theorem EliminatorEq.recr (h : EliminatorEq E Γ F₁ F₂)
@@ -114,10 +114,10 @@ theorem canonical_subst_eq {σ τ : Subst ζ ℓ m n}
     have hξ := (paramSubstEq fun p => (hp p).left).liftN hΩ
     rw [← Ctx.instL_append] at hξ
     have h := ChoiceEq.substitution_congr
-      (F₁ := F₁.subst (Subst.wkN _)) (fd₁ := F₁.args.recField E s c j) hE (hΞ.appendCtxWF hΓ)
-      (hC.recursive j) hξ rfl (hq s c j) (w.liftN hΞ)
-    rw [Ctor.ordinaryFieldTeleAux_subst, IndArgs.recField_subst E F₁.args s c j σ,
-      IndArgs.recField_subst E F₂.args s c j τ] at h
+      (F₁ := F₁.subst (Subst.wkN _)) (fd₁ := F₁.args.posField E s c j) hE (hΞ.appendCtxWF hΓ)
+      (hC.positive j) hξ rfl (hq s c j) (w.liftN hΞ)
+    rw [Ctor.ordinaryFieldTeleAux_subst, IndArgs.posField_subst E F₁.args s c j σ,
+      IndArgs.posField_subst E F₂.args s c j τ] at h
     simp only [Eliminator.wkN_subst] at h
     exact h
 

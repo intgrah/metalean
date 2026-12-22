@@ -31,7 +31,7 @@ theorem Approximates.lam_ofTypes {ts₁ ts₂ : Subst ζ ℓ k m} {b₁ b₂ : E
     exact ih (fun i => ht i.castSucc) (Approximates.lambda hr he hw hb)
 
 theorem Approximates.fieldLam (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
-    {c : Fin (ι.nctors s)} {b₁ b₂ : Expr ζ ℓ (m + (ι.ctors s c).nfields + (ι.ctors s c).nrecFields)}
+    {c : Fin (ι.nctors s)} {b₁ b₂ : Expr ζ ℓ (m + (ι.ctors s c).nfields + (ι.ctors s c).nposFields)}
     (hE : EnvWF E) (j : Block E Δ (E.get a₁.head).block)
     (hΓ : E[Γ] ⊢ ok)
     (hargs : IndArgsJudgment E Δ Γ a₁ a₂)
@@ -41,7 +41,7 @@ theorem Approximates.fieldLam (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => 
   let I := (E.get a₁.head).block
   rw [IndArgs.fieldTele_eq, ← Tele.append_assoc] at hb
   have hb₁ := Approximates.lam_ofTypes hr he
-    (fun f => ⟨_, j.recField hE hΓ hargs c f⟩) hb
+    (fun f => ⟨_, j.posField hE hΓ hargs c f⟩) hb
   have ⟨_, _, _, _, jo, _, _⟩ := j
   have h := jo a₁.levels s c
   rw [Ctx.instL_append] at h
@@ -58,25 +58,25 @@ theorem Judgment.boundFields {a : IndArgs ζ ℓ m ι}
       a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}) :
     let C := (E.get a.head).block.ctors s c
     let χ := ι.ctors s c
-    let b := (a.subst (Subst.wkN χ.nfields)).subst (Subst.wkN χ.nrecFields)
+    let b := (a.subst (Subst.wkN χ.nfields)).subst (Subst.wkN χ.nposFields)
     (∀ f, Judgment E Δ (Γ ++ C.fieldTele a) (χ.fieldOrdinary f) (χ.fieldOrdinary f)
       (C.ordinaryFieldExpr b.levels b.params χ.fieldOrdinary f)) ∧
-    (∀ j, Judgment E Δ (Γ ++ C.fieldTele a) (χ.fieldRecursive j) (χ.fieldRecursive j)
-      (C.recursiveFieldExpr b χ.fieldOrdinary j)) := by
+    (∀ j, Judgment E Δ (Γ ++ C.fieldTele a) (χ.fieldPositive j) (χ.fieldPositive j)
+      (C.positiveFieldExpr b χ.fieldOrdinary j)) := by
   intro C χ b
   have hc := (hE.entryWF a.head).block.ctors s c
   have hw := (hc.fieldTele hE hΓ hp ha).appendCtxWF hΓ
   rw [Ctor.fieldTele, ← Tele.append_assoc] at hw ⊢
   constructor
   · intro f
-    have hv := Judgment.id (Δ := Δ) hw ((f.natAdd m).castAdd χ.nrecFields)
+    have hv := Judgment.id (Δ := Δ) hw ((f.natAdd m).castAdd χ.nposFields)
     rw [Expr.subst_id, Ctx.get_append, Ctor.ordinaryFieldTele_get, Expr.wkN_eq_subst,
       Ctor.fieldType_subst] at hv
     exact hv
   · intro j
     have hv := Judgment.id (Δ := Δ) hw (j.natAdd (m + χ.nfields))
-    rw [Expr.subst_id, Ctor.recursiveFieldTeleAux, Ctx.get_append_ofTypes,
-      Expr.wkN_eq_subst, Ctor.recursiveFieldExpr_subst] at hv
+    rw [Expr.subst_id, Ctor.positiveFieldTeleAux, Ctx.get_append_ofTypes,
+      Expr.wkN_eq_subst, Ctor.positiveFieldExpr_subst] at hv
     exact hv
 
 end Metalean

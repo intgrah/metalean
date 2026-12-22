@@ -300,7 +300,7 @@ public import Metalean.Syntax.Inductive.Iota.Naturality
 public import Metalean.Syntax.Inductive.Iota.Substitution
 public import Metalean.Syntax.Inductive.LargeElimination
 public import Metalean.Syntax.Inductive.Pre
-public import Metalean.Syntax.Inductive.RecField
+public import Metalean.Syntax.Inductive.PosField
 public import Metalean.Syntax.Inductive.Recursor
 public import Metalean.Syntax.Inductive.Recursor.Naturality
 public import Metalean.Syntax.Lookup
@@ -328,7 +328,7 @@ public import Metalean.Typing.Inductive.Iota
 public import Metalean.Typing.Inductive.Lifting
 public import Metalean.Typing.Inductive.Motive
 public import Metalean.Typing.Inductive.Ordinary
-public import Metalean.Typing.Inductive.RecField
+public import Metalean.Typing.Inductive.PosField
 public import Metalean.Typing.InstLevel
 public import Metalean.Typing.Inversion
 public import Metalean.Typing.Map

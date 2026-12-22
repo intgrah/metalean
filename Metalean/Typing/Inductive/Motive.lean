@@ -101,7 +101,7 @@ theorem Defeq.recr {maj₁ maj₂ : Expr ζ ℓ n} {is₁ is₂ : Subst ζ ℓ (
     (∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
       (F₁.choices s c j) (F₂.choices s c j)) →
     (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
       (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i) →

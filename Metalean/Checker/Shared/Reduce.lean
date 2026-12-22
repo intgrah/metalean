@@ -27,18 +27,18 @@ local instance (u : Level ℓ) : Decidable (u = .zero) :=
   return ⟨Sig.inductive.inj (η.valid.unique (h.symm ▸ θ.valid))⟩
 
 def leafIndex {n : Nat} {α : IndArity} {t : Fin α.nsorts} (i : Fin (α.nindices t)) :
-    RecField ζ ℓ n (.leaf t) → Expr ζ ℓ n
+    PosField ζ ℓ n (.leaf t) → Expr ζ ℓ n
   | .leaf is => is i
 
 def recursiveCall {n : Nat} {ι : IndSig} {d : FieldSig ι.toIndArity}
     (F : Eliminator ζ ℓ n ι) (x : Expr ζ ℓ n) :
-    (q : FieldElim ζ ℓ n d) → ∀ fd : Thunk (RecField ζ ℓ n d),
+    (q : FieldElim ζ ℓ n d) → ∀ fd : Thunk (PosField ζ ℓ n d),
       {y // (fd.get.interpret E F q).value.inst x = y}
-  | .skip => fun _ => ⟨x, by simp [RecField.skip, Lifting.const, Expr.inst]⟩
+  | .skip => fun _ => ⟨x, by simp [PosField.skip, Lifting.const, Expr.inst]⟩
   | .leaf (s := t) => fun fd => ⟨F.apply t (fun i => leafIndex i fd.get) x, by
       cases fd.get with
       | leaf is =>
-        rw [RecField.interpret, Lifting.ofEliminator]
+        rw [PosField.interpret, Lifting.ofEliminator]
         have h : Subst.comp (fun i => (is i).wk) (Subst.id.extend x) = is :=
           funext fun i => Expr.inst_wk (is i) x
         simp [Expr.inst, h, leafIndex]⟩
@@ -111,17 +111,17 @@ def consumeFields {m n : Nat} (args : List (Expr ζ ℓ n)) (σ : Subst ζ ℓ m
 
 def iotaRhs {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
     (c : Fin (ι.nctors s)) (fs : Subst ζ ℓ (ι.ctors s c).nfields n)
-    (xs : Subst ζ ℓ (ι.ctors s c).nrecFields n) (args : List (Expr ζ ℓ n)) :
+    (xs : Subst ζ ℓ (ι.ctors s c).nposFields n) (args : List (Expr ζ ℓ n)) :
     {y // E ⊢ (F.iotaRhs E s c fs xs).appList args ⤳* y} :=
   let σ := Fin.append Subst.id fs
   let ih := fun j => recursiveCall E F (xs j) ((F.choices s c j).subst σ)
-    ⟨fun _ => (F.args.recField E s c j).subst σ⟩
+    ⟨fun _ => (F.args.posField E s c j).subst σ⟩
   let fields := Fin.append fs (Fin.interleave xs fun j => (ih j).val)
   let minor := F.minor s c
   have he : F.iotaRhs E s c fs xs = minor.apps fields := by
     have h : F.iotaIH E s c fs xs = fun j => (ih j).val := by
       funext j
-      rw [Eliminator.iotaIH, Eliminator.field, RecField.interpret_subst,
+      rw [Eliminator.iotaIH, Eliminator.field, PosField.interpret_subst,
         Eliminator.subst_subst, Subst.wkN_comp_append, Eliminator.subst_id]
       exact (ih j).property
     rw [Eliminator.iotaRhs, h, Expr.apps_append]

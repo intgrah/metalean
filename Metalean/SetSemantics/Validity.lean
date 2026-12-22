@@ -22,7 +22,7 @@ variable {ζ : Sigs} {ι : IndSig}
 
 judgement SemField (E : Env ζ) (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι)
     (ls : Fin ι.nlevels → Level 0) (δ : Slots.{u} ι.nparams) :
-    {n : Nat} → Slots.{u} n → {d : FieldSig ι.toIndArity} → RecField ζ 0 n d → Prop where
+    {n : Nat} → Slots.{u} n → {d : FieldSig ι.toIndArity} → PosField ζ 0 n d → Prop where
 
   ε[γ]⟦t⟧ ∈ S_ (u.eval ![])
   ──────────────────── const {n} {γ : Slots n} {t u}
@@ -31,7 +31,7 @@ judgement SemField (E : Env ζ) (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι)
   ε[γ]⟦t⟧ ∈ S_ (u.eval ![])
   ∀ z ∈ ε[γ]⟦t⟧, SemField E ε I ls δ (γ.snoc z) b
   ──────────────────── pi {n} {γ : Slots n} {t u}
-    {d : FieldSig ι.toIndArity} {b : RecField ζ 0 (n + 1) d}
+    {d : FieldSig ι.toIndArity} {b : PosField ζ 0 (n + 1) d}
   SemField E ε I ls δ γ (.pi t u b)
 
   ──────────────────── leaf {n} {γ : Slots n} {s} {is : Subst ζ 0 (ι.nindices s) n}
@@ -47,13 +47,13 @@ judgement SemField (E : Env ζ) (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι)
   ∀ i, (args i).level E I ls = ((E.get η).block.inputLevels i){us}
   ──────────────────── nested {n} {γ : Slots n} {κ : IndArity} {fields t}
     {η : Head ζ (.inductive ⟨κ, fields⟩)} {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-    {args : (i : Fin κ.nnestables) → RecField ζ 0 (n + κ.arity i) (ds i)}
+    {args : (i : Fin κ.nnestables) → PosField ζ 0 (n + κ.arity i) (ds i)}
     {us ps} {is : Subst ζ 0 (κ.nindices t) n}
   SemField E ε I ls δ γ (.nested η us ps args is)
 
 variable {E : Env ζ} {ε : SemEnv.{u} ζ 0} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level 0}
   {n : Nat} {γ : Slots.{u} n} {δ : Slots.{u} ι.nparams} {d : FieldSig ι.toIndArity}
-  {fd : RecField ζ 0 n d}
+  {fd : PosField ζ 0 n d}
 
 theorem SemField.map {ζ₂ : Sigs} {E₂ : Env ζ₂} {ε₂ : SemEnv.{u} ζ₂ 0}
     (pre : E.Prefix E₂) (hm : SemEnv.Agrees pre.sigs ε ε₂)
@@ -79,7 +79,7 @@ theorem SemField.map {ζ₂ : Sigs} {E₂ : Env ζ₂} {ε₂ : SemEnv.{u} ζ₂
         simpa [Env.get_map pre, Inductive.map, ← Ctx.map_instL, Ctx.domains_map pre.sigs hm,
           Expr.denote_map pre.sigs hm, Subst.map] using hxs)
     · intro i
-      rw [RecField.level_map, Env.get_map pre]
+      rw [PosField.level_map, Env.get_map pre]
       simpa [Inductive.map] using hl i
 
 theorem SemField.subst {m : Nat} {ξ : Slots.{u} m} (σ : Subst ζ 0 n m)
@@ -106,8 +106,8 @@ theorem SemField.subst {m : Nat} {ξ : Slots.{u} m} (σ : Subst ζ 0 n m)
     · intro i
       simpa using hl i
 
-theorem RecFieldWF.semField {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nlevels ι.nparams n}
-    {fd : RecField ζ ι.nlevels n d} (h : RecFieldWF E I Γ ps fd)
+theorem PosFieldWF.semField {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nlevels ι.nparams n}
+    {fd : PosField ζ ι.nlevels n d} (h : E[Γ] ⊢[I; ps] fd pos)
     (M : StrongInductiveModel.{u} E I ls) (hδ : M.interp[![]] ⊨ δ : I.params{ls})
     (hγ : M.interp[![]] ⊨ γ : Γ{ls}) (hp : (M.interp[γ]⟦ps{ls} ·⟧) = δ) :
     SemField E M.interp I ls δ γ fd{ls} := by
@@ -135,7 +135,7 @@ theorem RecFieldWF.semField {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nleve
       apply ih i hγ'
       simpa [Subst.denote_wkN] using hp
     · intro i
-      have hlevel := RecField.level_instL ls E I Level.param (args i)
+      have hlevel := PosField.level_instL ls E I Level.param (args i)
       rw [Level.inst_param_tuple, hlevels i, Level.inst_inst] at hlevel
       exact hlevel.symm
 
@@ -167,12 +167,12 @@ theorem erased (ha : ErasedInputs ε I ls δ as)
     x = proof := by
   induction h generalizing x with
   | const ht =>
-    simp only [RecField.level] at hz
+    simp only [PosField.level] at hz
     rw [hz] at ht
     exact mem_verum.mp (mem_powerset.mp ht hx)
   | pi _ _ ih =>
     obtain ⟨f, hf, rfl⟩ := hx
-    exact Aczel.lam_eq_empty fun z h => ih z h (by simpa [RecField.level] using hz) (hf z h)
+    exact Aczel.lam_eq_empty fun z h => ih z h (by simpa [PosField.level] using hz) (hf z h)
   | leaf => exact hX hz _ x hx
   | input hf => exact ha.proof _ hz _ hf x hx
   | nested => exact IndSig.Interp.erased ((hE _ _).level.trans hz) hx
@@ -189,7 +189,7 @@ theorem hyp_congr {hs₁ hs₂ : ι.Sections} {r₁ r₂ : ι.Key → ZFSet → 
   | pi _ _ ih =>
     case pi q =>
       rintro x ⟨f, hf, rfl⟩
-      simp only [RecField.hyp]
+      simp only [PosField.hyp]
       apply Aczel.lam_congr
       intro z hz
       rw [Aczel.app_lam hz]
@@ -218,9 +218,9 @@ theorem bounded {k : Nat} {as : ZFSet → ι.Inputs} {X : ZFSet → ι.Key → S
     · apply (eventually_closed empty_mem_type).mono
       intro W hW x hx
       have hx' := (SemField.pi ht hb).erased hE (ha.erased W) (fun h => he h W)
-        (by simpa [RecField.level] using hz) hx
+        (by simpa [PosField.level] using hz) hx
       exact hx'.symm ▸ hW.empty
-    rw [RecField.level, Level.eval_imax, Nat.imax_le_iff] at hl
+    rw [PosField.level, Level.eval_imax, Nat.imax_le_iff] at hl
     have ⟨hu, hb'⟩ := hl hz
     have hA := mem_type_of_mem_sort hu ht
     have hcard : Cardinal.mk (↥ε[γ]⟦t⟧) < Cardinal.lift.{u + 1} (Cardinal.inaccessible.{u} k) := by

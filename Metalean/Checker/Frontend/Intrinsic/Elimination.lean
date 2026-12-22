@@ -59,7 +59,7 @@ partial def blockElim {m : Nat} (σ : Subst ζ ℓ n m) (ι : IndSig) (S : Speci
     pure (b.subst σ)
   let qs ← Fin.mapM fun s => Fin.mapM fun c => do
     let minor ← r.minors[minorPos ι S s c]?
-    Fin.mapM fun j : Fin (ι.ctors s c).nrecFields => do
+    Fin.mapM fun j : Fin (ι.ctors s c).nposFields => do
       let q ← minor.choices[j.val]?
       fieldElim (σ.comp (Subst.wkN (ι.ctors s c).nfields)) (ι.fields s c j) q
   return ⟨u, ms, cs, qs⟩
@@ -83,15 +83,15 @@ partial def applyEliminator {m : Nat} {ι : IndSig} (F : Eliminator ζ ℓ m ι)
     let s : Fin ι.nsorts := ⟨s, hs⟩
     let ⟨hc⟩ ← guardProof (c < ι.nctors s)
     let c : Fin (ι.nctors s) := ⟨c, hc⟩
-    let ⟨hj⟩ ← guardProof (j < (ι.ctors s c).nrecFields)
-    let j : Fin (ι.ctors s c).nrecFields := ⟨j, hj⟩
+    let ⟨hj⟩ ← guardProof (j < (ι.ctors s c).nposFields)
+    let j : Fin (ι.ctors s c).nposFields := ⟨j, hj⟩
     applyField (F.subst (Subst.wkN (ι.ctors s c).nfields)) (by omega)
-      (F.args.recField E s c j) (F.choices s c j) path
+      (F.args.posField E s c j) (F.choices s c j) path
   | _ => none
 
 partial def applyField {m : Nat} {ι : IndSig} (F : Eliminator ζ ℓ m ι) (h : n ≤ m)
     {d : FieldSig ι.toIndArity} :
-    RecField ζ ℓ m d → FieldElim ζ ℓ m d → Path → Option (Expr ζ ℓ n)
+    PosField ζ ℓ m d → FieldElim ζ ℓ m d → Path → Option (Expr ζ ℓ n)
   | .pi _ _ b, .pi q, .pi p => applyField (F.subst Subst.wk) (by omega) b q p
   | .nested (κ := κ) _ _ _ ds _, .nested _ es, .arg i p => do
     let ⟨hi⟩ ← guardProof (i < κ.nnestables)

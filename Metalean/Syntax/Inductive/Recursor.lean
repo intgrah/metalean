@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Inductive.RecField
+public import Metalean.Syntax.Inductive.PosField
 
 @[expose] public section
 
@@ -25,7 +25,7 @@ structure Eliminator (ζ : Sigs) (ℓ n : Nat) (ι : IndSig) where
   level : Level ℓ
   motive (s : Fin ι.nsorts) : Expr ζ ℓ n
   minor (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Expr ζ ℓ n
-  choices (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
+  choices (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
     FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)
 deriving DecidableEq
 
@@ -214,14 +214,14 @@ def Eliminator.ofLiftings (η : Head ζ (.inductive ι))
   cases b
   rfl
 
-namespace RecField
+namespace PosField
 
 def skip (E : Env ζ) {d : FieldSig ι.toIndArity} (a : IndArgs ζ ℓ n ι)
-    (fd : RecField ζ ℓ n d) : Lifting ζ ℓ n :=
+    (fd : PosField ζ ℓ n d) : Lifting ζ ℓ n :=
   .const (fd.type a) (fd.level E (E.get a.head).block a.levels)
 
 def interpret (E : Env ζ) {n : Nat} {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι) :
-    RecField ζ ℓ n d → FieldElim ζ ℓ n d → Lifting ζ ℓ n
+    PosField ζ ℓ n d → FieldElim ζ ℓ n d → Lifting ζ ℓ n
   | fd, .skip => fd.skip E F.args
   | .pi t u b, .pi q => .pi t u (b.interpret E (F.subst Subst.wk) q)
   | .leaf (t := t) is, .leaf => .ofEliminator F t is
@@ -231,11 +231,11 @@ def interpret (E : Env ζ) {n : Nat} {d : FieldSig ι.toIndArity} (F : Eliminato
     .ofEliminator (.ofLiftings η ls ps as b) t is
 
 @[simp] theorem interpret_skip (E : Env ζ) {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι)
-    (fd : RecField ζ ℓ n d) : fd.interpret E F .skip = fd.skip E F.args := by
+    (fd : PosField ζ ℓ n d) : fd.interpret E F .skip = fd.skip E F.args := by
   rw [interpret]
 
 @[simp] theorem interpret_type (E : Env ζ) {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι)
-    (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
+    (fd : PosField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
     (fd.interpret E F q).type = fd.type F.args := by
   fun_induction interpret E F fd q with
   | case1 | case3 | case4 => rfl
@@ -248,15 +248,15 @@ def interpret (E : Env ζ) {n : Nat} {d : FieldSig ι.toIndArity} (F : Eliminato
     rfl
 
 @[simp] theorem skip_subst (E : Env ζ) {d : FieldSig ι.toIndArity} (a : IndArgs ζ ℓ n ι)
-    (σ : Subst ζ ℓ n m) (fd : RecField ζ ℓ n d) :
+    (σ : Subst ζ ℓ n m) (fd : PosField ζ ℓ n d) :
     (fd.skip E a).subst σ = (fd.subst σ).skip E (a.subst σ) := by
   simp [skip]
 
 @[simp] theorem interpret_subst (E : Env ζ) {d : FieldSig ι.toIndArity} (F : Eliminator ζ ℓ n ι)
-    (σ : Subst ζ ℓ n m) (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
+    (σ : Subst ζ ℓ n m) (fd : PosField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
     (fd.interpret E F q).subst σ = (fd.subst σ).interpret E (F.subst σ) (q.subst σ) := by
   fun_induction interpret E F fd q generalizing m <;> simp_all! [interpret]
 
-end RecField
+end PosField
 
 end Metalean

@@ -34,10 +34,10 @@ variable {q : FBlockElim}
 
 theorem FFieldElim.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Inductive ζ ι}
     {F₁ F₂ F' : Eliminator ζ ℓ n ι} {Δ : Ctx ζ ι.nlevels 0 p}
-    {fd : RecField ζ ι.nlevels p d} {ps : Subst ζ ι.nlevels ι.nparams p}
-    {fd₁ fd' : RecField ζ ℓ n d} {fq : FFieldElim} {q₁ q₂ q' : FieldElim ζ ℓ n d}
+    {fd : PosField ζ ι.nlevels p d} {ps : Subst ζ ι.nlevels ι.nparams p}
+    {fd₁ fd' : PosField ζ ℓ n d} {fq : FFieldElim} {q₁ q₂ q' : FieldElim ζ ℓ n d}
     {ls : Fin ι.nlevels → Level ℓ} {σ₁ σ₂ : Subst ζ ℓ p n}
-    (hE : EnvWF E) (hd : RecFieldWF E B Δ ps fd)
+    (hE : EnvWF E) (hd : E[Δ] ⊢[B; ps] fd pos)
     (hΓ₁ : E[Γ₁] ⊢ ok) (hΓ₂ : E[Γ₂] ⊢ ok)
     (hσ₁ : E[Γ₁] ⊢ σ₁ ⊣ Δ{ls}) (hσ₂ : E[Γ₂] ⊢ σ₂ ⊣ Δ{ls})
     (he : fd{ls}.subst σ₁ = fd₁) :
@@ -134,7 +134,7 @@ theorem FFieldElim.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Ind
                 rw [← Ctx.instL_append] at hs₁ hs₂
                 have hΘ₁ := (hC.ordinaryFieldTele (hp' hσ₁)).appendCtxWF hΓ₁
                 have hΘ₂ := (hC.ordinaryFieldTele (hp' hσ₂)).appendCtxWF hΓ₂
-                exact ihq s c j (hC.recursive j) hΘ₁ hΘ₂ hs₁ hs₂ rfl (hf₁ s c j) (hf₂ s c j)
+                exact ihq s c j (hC.positive j) hΘ₁ hΘ₂ hs₁ hs₂ rfl (hf₁ s c j) (hf₂ s c j)
                   (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hx) (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hy) (hq₂ s c j))
   | _ => trivial
 
@@ -152,15 +152,15 @@ theorem FBlockElim.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator �
     (∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₁.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₁.args.recField E s c j) (F₁.choices s c j) (F₁.choices s c j)) →
+      (F₁.args.posField E s c j) (F₁.args.posField E s c j) (F₁.choices s c j) (F₁.choices s c j)) →
     (∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels F₂.args.params)
       (F₂.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₂.args.recField E s c j) (F₂.args.recField E s c j) (F₂.choices s c j) (F₂.choices s c j)) →
+      (F₂.args.posField E s c j) (F₂.args.posField E s c j) (F₂.choices s c j) (F₂.choices s c j)) →
     ∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j) (F₁.choices s c j) (F₂.choices s c j) := by
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j) (F₁.choices s c j) (F₂.choices s c j) := by
   intro hq₁ hq₂ hx hy hp₁ hp₂ h₁ h₂ s c j
   have hC := (hE.entryWF F₁.args.head).block.ctors s c
   rw [← hη, ← hl] at hp₂
@@ -173,9 +173,9 @@ theorem FBlockElim.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator �
   have .intro _ _ _ hf₁ := hq₁
   have .intro _ _ _ hf₂ := hq₂
   have h := h₂ s c j
-  unfold IndArgs.recField at h ⊢
+  unfold IndArgs.posField at h ⊢
   rw [← hη, ← hl] at h ⊢
-  exact FFieldElim.Denotes.congr hE (hC.recursive j) hΘ₁ hΘ₂ hs₁ hs₂ rfl (hf₁ s c j) (hf₂ s c j)
+  exact FFieldElim.Denotes.congr hE (hC.positive j) hΘ₁ hΘ₂ hs₁ hs₂ rfl (hf₁ s c j) (hf₂ s c j)
     (wkN hE hΓ hΓ hΘ₁ hΘ₂ hx) (wkN hE hΓ hΓ hΘ₁ hΘ₂ hy) (h₁ s c j) h
 
 end Metalean.Checker.Fast

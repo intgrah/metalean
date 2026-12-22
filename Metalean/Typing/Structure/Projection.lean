@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Syntax.Structure.Projection
-public import Metalean.Typing.Inductive.RecField
+public import Metalean.Typing.Inductive.PosField
 
 @[expose] public section
 

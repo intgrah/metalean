@@ -59,13 +59,13 @@ theorem FieldAccessible.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     have hfs f := (hP.ordinary
       hI hf.block hΓ hz le_rfl hP hf.args.params ep
       (fun f => by simpa using ho (.id hΓ) f) f).1
-    have et j := (hI.ctors s c).recursiveFieldExpr_congr (a₁ := G.args) (a₂ := b)
+    have et j := (hI.ctors s c).positiveFieldExpr_congr (a₁ := G.args) (a₂ := b)
       hE (.id hΓ) j ⟨rfl, rfl, ep, ei⟩ (fun f => (hfs f).typed)
-    have hrs j : E[Γ] ⊩ rs j : ((E.get F.args.head).block.ctors s c).recursiveFieldExpr G.args fs j := by
-      have ht := hf.block.recursive hE hΓ hf.args hfs j
+    have hrs j : E[Γ] ⊩ rs j : ((E.get F.args.head).block.ctors s c).positiveFieldExpr G.args fs j := by
+      have ht := hf.block.positive hE hΓ hf.args hfs j
       have hj := hc (.id hΓ) j
       simp only [Expr.subst_id] at hj
-      exact ((ht.decode hE hΓ).fieldAccessible hE hP hΓ ((hI.ctors s c).recursiveBound hz j)).mpr
+      exact ((ht.decode hE hΓ).fieldAccessible hE hP hΓ ((hI.ctors s c).positiveBound hz j)).mpr
         ⟨.defeqDF (et j).symm (hr j).typed, hj.conv (.ofDefEq (et j).symm)⟩
     have wf := w.extendOrdinary hfs
     apply hf.ofHeads hE hΓ hi hz hx hh

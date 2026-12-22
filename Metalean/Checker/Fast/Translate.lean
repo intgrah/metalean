@@ -220,8 +220,8 @@ partial def translateBinding {n k : Nat} (us : List ELevel)
     let χ := ι.ctors ⟨s, hs⟩ ⟨c, hc⟩
     let ls ← translateLevels lps us
     let π ← B.order.perm (ι.nparams + ι.nnestables)
-    let τ ← ctor.order.perm (χ.nfields + χ.nrecFields)
-    saturate F lps (ι.nparams + ι.nnestables + (χ.nfields + χ.nrecFields)) args
+    let τ ← ctor.order.perm (χ.nfields + χ.nposFields)
+    saturate F lps (ι.nparams + ι.nnestables + (χ.nfields + χ.nposFields)) args
       (fun a =>
         let (ps, fs, xs) := Frontend.ctorArgs (ι.nparams + ι.nnestables) χ τ a
         let b := indArgs ι pos ls.val π ps
@@ -339,9 +339,9 @@ def translateTuple {n : Nat} (ρ : Scope n) (k : Nat) (xs : List EExpr) :
   let ⟨h⟩ ← guardProof (xs.length = k)
   Fin.mapM fun i : Fin k => translate F table defs lps ρ xs[i.cast h.symm]
 
-def preRecField {α : IndArity} {n : Nat} (G : FCtx) (ρ : Scope n) :
+def prePosField {α : IndArity} {n : Nat} (G : FCtx) (ρ : Scope n) :
     (f : Frontend.FieldShape α) →
-    OptionT BaseIO (CheckM F lps.length {fd : FRecField // RecFieldWF F lps.length n f.sig fd})
+    OptionT BaseIO (CheckM F lps.length {fd : FPosField // PosFieldWF F lps.length n f.sig fd})
   | .const t => do
     let ⟨t, ht⟩ ← translate F table defs lps ρ t
     pure do
@@ -350,7 +350,7 @@ def preRecField {α : IndArity} {n : Nat} (G : FCtx) (ρ : Scope n) :
       pure ⟨.const t u.val, fun {_ _} hE => ⟨_, .const (ht hE).choose_spec l.property⟩⟩
   | .pi t b => do
     let ⟨t, ht⟩ ← translate F table defs lps ρ t
-    let body ← preRecField (G.push t) ρ.push b
+    let body ← prePosField (G.push t) ρ.push b
     pure do
       let u ← inferSortedLevel F lps.length hints accel G t
       let l ← checkLevel lps.length u.val
@@ -380,7 +380,7 @@ def preRecField {α : IndArity} {n : Nat} (G : FCtx) (ρ : Scope n) :
     let params := Array.ofFn fun i => (ps i).val
     let as ← Fin.mapM fun i : Fin κ.nnestables => do
       let Δ := FCtx.instTele (J.inputs i).toArray levels params n
-      preRecField (G ++ Δ) (ρ.pushN (κ.arity i)) (args i)
+      prePosField (G ++ Δ) (ρ.pushN (κ.arity i)) (args i)
     pure do
       let xs ← Fin.mapM as
       pure ⟨.nested pos s.val levels params (Array.ofFn fun i => (xs i).val)
@@ -412,9 +412,9 @@ def preCtorOf {nsorts : Nat} (D : Frontend.Declaration nsorts) (params : FCtx)
   let ⟨fields, hsize, hfields⟩ ← buildBinders F table defs D.levelParams
     shape.ords (fun k j => scope j (D.sig.nparams + k)) shape.ords.size
   let G := params ++ fields
-  let recs ← Fin.mapM fun j : Fin (D.sig.ctors s c).nrecFields =>
-    let b := shape.recs[j.val]'j.isLt
-    preRecField F table defs D.levelParams hints accel G
+  let posFields ← Fin.mapM fun j : Fin (D.sig.ctors s c).nposFields =>
+    let b := shape.posFields[j.val]'j.isLt
+    prePosField F table defs D.levelParams hints accel G
       (scope b.leanPos (D.sig.nparams + shape.ords.size)) (D.fields s c j)
   let tis ← translateTuple F table defs D.levelParams
     (scope shape.decl.fields.length (D.sig.nparams + shape.ords.size))
@@ -427,14 +427,14 @@ def preCtorOf {nsorts : Nat} (D : Frontend.Declaration nsorts) (params : FCtx)
         let l ← checkLevel D.sig.nlevels level.val
         pure ⟨⟨fields[j], level.val⟩, fun {_ _} hE =>
           ⟨⟨_, ⟦l.val⟧⟩, (hfields j j.isLt hE).choose_spec, l.val, l.property, rfl⟩⟩
-    let rs ← Fin.mapM recs
+    let rs ← Fin.mapM posFields
     let ctor : FCtor D.sig s c := ⟨Vector.ofFn fun f => (ords f).val,
       Vector.ofFn fun r => (rs r).val, Vector.ofFn fun i => (tis i).val⟩
     pure ⟨ctor, fun {_ _} hE => by
       have ⟨ordinary, ho⟩ := Fin.exists_forall fun f => (ords f).property hE
-      have ⟨recursive, hr⟩ := Fin.exists_forall fun r => (rs r).property hE
+      have ⟨positive, hr⟩ := Fin.exists_forall fun r => (rs r).property hE
       have ⟨is, hi⟩ := Fin.exists_forall fun i => (tis i).property hE
-      exact ⟨⟨ordinary, recursive, is⟩, fun f => by simpa [ctor] using! ho f,
+      exact ⟨⟨ordinary, positive, is⟩, fun f => by simpa [ctor] using! ho f,
         fun j => by simpa [ctor] using! hr j, .ofFn hi⟩⟩
 
 def analyzeBlock (eI : EInductive) (defs : Export.Definitions := {}) :

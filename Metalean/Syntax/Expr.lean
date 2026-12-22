@@ -68,7 +68,7 @@ inductive Expr (ζ : Sigs) (ℓ : Nat) : (n : Nat) → Type
       (ps : Fin ι.nparams → Expr ζ ℓ n)
       (as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i))
       (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ n)
-      (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n) : Expr ζ ℓ n
+      (posFds : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n) : Expr ζ ℓ n
   | proj {n : Nat} (idx : Nat) (maj : Expr ζ ℓ n) : Expr ζ ℓ n
   /-- Inductive type eliminator -/
   | recr {n : Nat} {ι : IndSig}
@@ -123,7 +123,7 @@ inductive BlockElim (ζ : Sigs) (ℓ : Nat) : Nat → IndSig → Type where
   | mk {n : Nat} {ι : IndSig} (u : Level ℓ)
     (ms : Fin ι.nsorts → Expr ζ ℓ n)
     (mins : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n)
-    (qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+    (qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nposFields) →
       FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)) :
     BlockElim ζ ℓ n ι
 deriving DecidableEq
@@ -156,9 +156,9 @@ mutual
   | .const η ls => .const (η.map pre) ls
   | .ind η s ls ps as is =>
     .ind (η.map pre) s ls (fun i => (ps i).map pre) (fun i => (as i).map pre) fun i => (is i).map pre
-  | .ctor η s c ls ps as fds recFds =>
+  | .ctor η s c ls ps as fds posFds =>
     .ctor (η.map pre) s c ls (fun i => (ps i).map pre) (fun i => (as i).map pre)
-      (fun i => (fds i).map pre) fun i => (recFds i).map pre
+      (fun i => (fds i).map pre) fun i => (posFds i).map pre
   | .proj idx maj => .proj idx (maj.map pre)
   | .recr η s ls ps as vs preds sections b is maj =>
     .recr (η.map pre) s ls
@@ -227,10 +227,10 @@ mutual
   | .ind η s ls ps as is =>
     .ind η s ls (fun i => (ps i).rename ρ)
       (fun i => (as i).rename (ρ.liftN _)) fun i => (is i).rename ρ
-  | .ctor η s c ls ps as fds recFds =>
+  | .ctor η s c ls ps as fds posFds =>
     .ctor η s c ls (fun i => (ps i).rename ρ)
       (fun i => (as i).rename (ρ.liftN _))
-      (fun i => (fds i).rename ρ) fun i => (recFds i).rename ρ
+      (fun i => (fds i).rename ρ) fun i => (posFds i).rename ρ
   | .proj idx maj => .proj idx (maj.rename ρ)
   | .recr η s ls ps as vs preds sections b is maj =>
     .recr η s ls
@@ -275,10 +275,10 @@ mutual
   | .ind η s us ps as is =>
     .ind η s us{ls} (fun i => (ps i).instL ls)
       (fun i => (as i).instL ls) fun i => (is i).instL ls
-  | .ctor η s c us ps as fds recFds =>
+  | .ctor η s c us ps as fds posFds =>
     .ctor η s c us{ls} (fun i => (ps i).instL ls)
       (fun i => (as i).instL ls)
-      (fun i => (fds i).instL ls) fun i => (recFds i).instL ls
+      (fun i => (fds i).instL ls) fun i => (posFds i).instL ls
   | .proj idx maj => .proj idx (maj.instL ls)
   | .recr η s ls₁ ps as vs preds sections b is maj =>
     .recr η s ls₁{ls}
@@ -430,9 +430,9 @@ instance : InstLevel (Param ℓ → Level ℓ') (Expr ζ ℓ n) (Expr ζ ℓ' n)
     (ps : Fin ι.nparams → Expr ζ ℓ n)
     (as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i))
     (fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ n)
-    (recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n) :
-    (ctor η s c us ps as fds recFds){ls} =
-      .ctor η s c us{ls} ps{ls} (fun i => (as i){ls}) fds{ls} recFds{ls} := rfl
+    (posFds : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n) :
+    (ctor η s c us ps as fds posFds){ls} =
+      .ctor η s c us{ls} ps{ls} (fun i => (as i){ls}) fds{ls} posFds{ls} := rfl
 
 @[simp] theorem inst_recr (ls : Param ℓ → Level ℓ')
     (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts)
@@ -746,9 +746,9 @@ def precomp (σ : Subst ζ ℓ n k) (ρ : Ren m n) : Subst ζ ℓ m k :=
 end Subst
 
 def CtorSig.liftFieldSubst (χ : CtorSig) (σ : Subst ζ ℓ m n) :
-    Subst ζ ℓ (m + χ.nfields + χ.nrecFields)
-      (n + χ.nfields + χ.nrecFields) :=
-  (σ.liftN χ.nfields).liftN χ.nrecFields
+    Subst ζ ℓ (m + χ.nfields + χ.nposFields)
+      (n + χ.nfields + χ.nposFields) :=
+  (σ.liftN χ.nfields).liftN χ.nposFields
 
 mutual
 
@@ -759,10 +759,10 @@ mutual
   | .ind η s ls ps as is =>
     .ind η s ls (fun i => (ps i).subst σ) (fun i => (as i).subst (σ.liftN _))
       fun i => (is i).subst σ
-  | .ctor η s c ls ps as fds recFds =>
+  | .ctor η s c ls ps as fds posFds =>
     .ctor η s c ls (fun i => (ps i).subst σ)
       (fun i => (as i).subst (σ.liftN _))
-      (fun i => (fds i).subst σ) fun i => (recFds i).subst σ
+      (fun i => (fds i).subst σ) fun i => (posFds i).subst σ
   | .proj idx maj => .proj idx (maj.subst σ)
   | .recr η s ls ps as vs preds sections b is maj =>
     .recr η s ls

@@ -25,9 +25,9 @@ theorem IndSig.Interp.block_mono (J : ι.Interp) (ps : Slots ι.nparams)
   have ⟨hv, h⟩ := mem_sep.mp hx
   exact mem_sep.mpr ⟨hv, (J.carrier ps).mono ha i h⟩
 
-def RecField.values (ε : SemEnv.{u} ζ ℓ) (ν : Param ℓ → Nat)
+def PosField.values (ε : SemEnv.{u} ζ ℓ) (ν : Param ℓ → Nat)
     (X : ι.Key.{u} → Set ZFSet.{u}) (as : ι.Inputs.{u})
-    {n : Nat} (γ : Slots n) {d : FieldSig ι.toIndArity} : RecField ζ ℓ n d → Set ZFSet.{u}
+    {n : Nat} (γ : Slots n) {d : FieldSig ι.toIndArity} : PosField ζ ℓ n d → Set ZFSet.{u}
   | .const t _ => {x | x ∈ ε[ν; γ]⟦t⟧}
   | .pi t _ b =>
     {x | ∃ f, (∀ z ∈ ε[ν; γ]⟦t⟧, f z ∈ b.values ε ν X as (γ.snoc z)) ∧ x = Aczel.lam ε[ν; γ]⟦t⟧ f}
@@ -38,8 +38,8 @@ def RecField.values (ε : SemEnv.{u} ζ ℓ) (ν : Param ℓ → Nat)
       (fun i xs => (args i).values ε ν X as (Fin.append γ xs))
       ⟨t, (ε[ν; γ]⟦is ·⟧)⟩}
 
-theorem RecField.values_mono {X₁ X₂ : ι.Key.{u} → Set ZFSet.{u}} {as₁ as₂ : ι.Inputs}
-    (fd : RecField ζ ℓ n d) (hx : X₁ ≤ X₂) (ha : as₁ ≤ as₂) :
+theorem PosField.values_mono {X₁ X₂ : ι.Key.{u} → Set ZFSet.{u}} {as₁ as₂ : ι.Inputs}
+    (fd : PosField ζ ℓ n d) (hx : X₁ ≤ X₂) (ha : as₁ ≤ as₂) :
     fd.values ε ν X₁ as₁ γ ⊆ fd.values ε ν X₂ as₂ γ := by
   induction fd with
   | const => exact Set.Subset.rfl
@@ -51,10 +51,10 @@ theorem RecField.values_mono {X₁ X₂ : ι.Key.{u} → Set ZFSet.{u}} {as₁ a
   | nested η ls ps args is ih =>
     exact fun _ h => (ε.get η ls).block_mono _ (fun i xs => ih i) _ h
 
-def RecField.hyp (ε : SemEnv.{u} ζ ℓ) (ν : Param ℓ → Nat)
+def PosField.hyp (ε : SemEnv.{u} ζ ℓ) (ν : Param ℓ → Nat)
     (r : ι.Key.{u} → ZFSet.{u} → ZFSet.{u}) (hs : ι.Sections.{u})
     {n : Nat} (γ : Slots n) {d : FieldSig ι.toIndArity} :
-    RecField ζ ℓ n d → SemChoice.{u} d → ZFSet.{u} → ZFSet.{u}
+    PosField ζ ℓ n d → SemChoice.{u} d → ZFSet.{u} → ZFSet.{u}
   | _, .skip => id
   | .pi t _ b, .pi q => fun x =>
     Aczel.lam ε[ν; γ]⟦t⟧ fun z => b.hyp ε ν r hs (γ.snoc z) (q z) (Aczel.app x z)
@@ -65,7 +65,7 @@ def RecField.hyp (ε : SemEnv.{u} ζ ℓ) (ν : Param ℓ → Nat)
       (fun i xs => (args i).hyp ε ν r hs (Fin.append γ xs) (es i xs))
       mins qs ⟨t, (ε[ν; γ]⟦is ·⟧)⟩
 
-@[simp] theorem RecField.hyp_skip (fd : RecField ζ ℓ n d)
+@[simp] theorem PosField.hyp_skip (fd : PosField ζ ℓ n d)
     (r : ι.Key → ZFSet → ZFSet) (hs : ι.Sections) :
     fd.hyp ε ν r hs γ .skip = id := by
   rw [hyp]

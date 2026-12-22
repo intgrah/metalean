@@ -18,7 +18,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
   {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ m ι} {s : Fin ι.nsorts}
   {is₁ is₂ : Subst ζ ℓ (ι.nindices s) m}
   {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ} {Θ : Ctx ζ ℓ 0 k}
-  {ps : Subst ζ ℓ ι.nparams k} {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ k d}
+  {ps : Subst ζ ℓ ι.nparams k} {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ k d}
   {ψ₁ ψ₂ : Subst ζ ℓ k m}
 
 theorem Judgment.params_wkN {Ξ : Ctx ζ ℓ m (m + k)}
@@ -176,7 +176,7 @@ private theorem Block.approximates_fieldFamily {r : Evaluation ζ ℓ n}
       a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels})
     (ha' : ∀ i, Approximates E Δ r (Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i)
       (a₁.inputs i) (a₂.inputs i))
-    (c : Fin (ι.nctors s)) (f : Fin (ι.ctors s c).nrecFields) :
+    (c : Fin (ι.nctors s)) (f : Fin (ι.ctors s c).nposFields) :
     Approximates E Δ r Γ (fieldFamily E a₁ s c f) (fieldFamily E a₂ s c f) := by
   have ⟨_, _, _, _, jo, jr, _⟩ := j
   have hw := ((hE.entryWF a₁.head).block.ctors s c).ordinaryTele a₁.levels
@@ -190,7 +190,7 @@ private theorem Block.approximates_fieldFamily {r : Evaluation ζ ℓ n}
     (Approximates.inputs_wkN hE hΓ (fun p => (hp p).eq.left) ha')
   have h := jo a₁.levels s c
   rw [Ctx.instL_append] at h
-  simpa [fieldFamily, IndArgs.recField, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux, ← hη, ← hl] using
+  simpa [fieldFamily, IndArgs.posField, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux, ← hη, ← hl] using
     h.approximates_lam hr he hs hb
 
 private theorem preservesFormationApprox (hE : EnvWF E) :
@@ -277,12 +277,12 @@ variable (hE : EnvWF E) (j : Block E Δ (E.get a₁.head).block)
 
 include hE j hΓ ha
 
-theorem recField
-    (c : Fin (ι.nctors s)) (f : Fin (ι.ctors s c).nrecFields) :
+theorem posField
+    (c : Fin (ι.nctors s)) (f : Fin (ι.ctors s c).nposFields) :
     Judgment E Δ (Γ ++ ((E.get a₁.head).block.ctors s c).ordinaryFieldTele a₁.levels a₁.params)
-      ((a₁.recField E s c f).type (a₁.subst (Subst.wkN _)))
-      ((a₂.recField E s c f).type (a₂.subst (Subst.wkN _)))
-      (.sort ((((E.get a₁.head).block.ctors s c).recursive f).level E
+      ((a₁.posField E s c f).type (a₁.subst (Subst.wkN _)))
+      ((a₂.posField E s c f).type (a₂.subst (Subst.wkN _)))
+      (.sort ((((E.get a₁.head).block.ctors s c).positive f).level E
         (E.get a₁.head).block Level.param){a₁.levels}) := by
   have ⟨_, _, _, _, jo, jr, _⟩ := j
   have hw := ((hE.entryWF a₁.head).block.ctors s c).ordinaryTele a₁.levels
@@ -293,20 +293,20 @@ theorem recField
   have hb := (jr a₁.levels f).type
     hE j (jo _ _ _) (hΞ.appendCtxWF hΓ) ⟨rfl, rfl, by simp, by simp, hv⟩
     (ha.wkN hE hΓ _)
-  simpa [IndArgs.recField, ← ha.head, ← ha.levels] using hb
+  simpa [IndArgs.posField, ← ha.head, ← ha.levels] using hb
 
-theorem recursiveFieldExpr {c : Fin (ι.nctors s)} {fs₁ fs₂ : Subst ζ ℓ (ι.ctors s c).nfields m}
+theorem positiveFieldExpr {c : Fin (ι.nctors s)} {fs₁ fs₂ : Subst ζ ℓ (ι.ctors s c).nfields m}
     (hf : ∀ i, Judgment E Δ Γ (fs₁ i) (fs₂ i)
       (((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fs₁ i))
-    (f : Fin (ι.ctors s c).nrecFields) :
+    (f : Fin (ι.ctors s c).nposFields) :
     letI C := (E.get a₁.head).block.ctors s c
-    Judgment E Δ Γ (C.recursiveFieldExpr a₁ fs₁ f) (C.recursiveFieldExpr a₂ fs₂ f)
-      (.sort ((C.recursive f).level E (E.get a₁.head).block Level.param){a₁.levels}) := by
+    Judgment E Δ Γ (C.positiveFieldExpr a₁ fs₁ f) (C.positiveFieldExpr a₂ fs₂ f)
+      (.sort ((C.positive f).level E (E.get a₁.head).block Level.param){a₁.levels}) := by
   have ⟨_, _, _, _, jo, jr, _⟩ := j
   have hψ := Ctor.forall_ordinarySubst le_rfl ha.params hf
   have hb := (jr a₁.levels f).type
     hE j (jo _ _ _) hΓ ⟨rfl, rfl, by simp, by simp, hψ⟩ ha
-  simpa [Ctor.recursiveFieldExpr, RecField.instantiatedType, ← ha.levels] using hb
+  simpa [Ctor.positiveFieldExpr, PosField.instantiatedType, ← ha.levels] using hb
 
 end Block
 

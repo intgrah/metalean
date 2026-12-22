@@ -18,11 +18,11 @@ theorem caseFields (s : Fin ι.nsorts)
     (c : Fin (ι.nctors s)) :
     letI χ := ι.ctors s c
     letI C := (E.get F.args.head).block.ctors s c
-    letI b := F.args.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nrecFields)))
+    letI b := F.args.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nposFields)))
     (∀ f, E[Γ ++ F.caseTele E s c] ⊨ χ.caseOrdinary f :
       C.ordinaryFieldExpr b.levels b.params χ.caseOrdinary f) ∧
-    (∀ j, E[Γ ++ F.caseTele E s c] ⊨ χ.caseRecursive j :
-      C.recursiveFieldExpr b χ.caseOrdinary j) := by
+    (∀ j, E[Γ ++ F.caseTele E s c] ⊨ χ.casePositive j :
+      C.positiveFieldExpr b χ.caseOrdinary j) := by
   let χ := ι.ctors s c
   let C := (E.get F.args.head).block.ctors s c
   let Ξ := C.ordinaryFieldTele F.args.levels F.args.params
@@ -30,28 +30,28 @@ theorem caseFields (s : Fin ι.nsorts)
   rw [Eliminator.caseTele, ← Tele.append_assoc]
   constructor
   · intro f
-    have hv := Valid.var (E := E) (Γ := (Γ ++ Ξ) ++ Φ) ((f.natAdd n).castAdd (2 * χ.nrecFields))
+    have hv := Valid.var (E := E) (Γ := (Γ ++ Ξ) ++ Φ) ((f.natAdd n).castAdd (2 * χ.nposFields))
     rw [Ctx.get_append, Ctor.ordinaryFieldTele_get, Expr.wkN_eq_subst, Ctor.fieldType_subst] at hv
     simpa [Subst.comp_assoc] using! hv
   · intro j
     have hv := Valid.var (E := E) (Γ := (Γ ++ Ξ) ++ Φ)
-      ((⟨2 * j.val, by omega⟩ : Fin (2 * (ι.ctors s c).nrecFields)).natAdd (n + χ.nfields))
+      ((⟨2 * j.val, by omega⟩ : Fin (2 * (ι.ctors s c).nposFields)).natAdd (n + χ.nfields))
     rw [Lifting.get_field _ j] at hv
     simpa [Eliminator.field_type] using! hv
 
 theorem ValidMotives.caseFnType (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidMotives E Γ F)
     (hq : ∀ j, ValidChoice E
       (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-      (F.subst (Subst.wkN _)) (F.args.recField E s c j) (F.choices s c j)) :
+      (F.subst (Subst.wkN _)) (F.args.posField E s c j) (F.choices s c j)) :
     ∃ u, (u = Level.zero ↔ F.level = .zero) ∧ E[Γ] ⊨ F.caseFnType E s c : .sort u := by
   let I := (E.get F.args.head).block
   let χ := ι.ctors s c
   let Ξ := (I.ctors s c).ordinaryFieldTele F.args.levels F.args.params
   let Φ := Lifting.tele (F.field E s c)
   let σ₁ : Subst ζ ℓ n (n + χ.nfields) := Subst.wkN χ.nfields
-  let σ₂ : Subst ζ ℓ (n + χ.nfields) (n + χ.nfields + 2 * χ.nrecFields) := Subst.wkN (2 * χ.nrecFields)
+  let σ₂ : Subst ζ ℓ (n + χ.nfields) (n + χ.nfields + 2 * χ.nposFields) := Subst.wkN (2 * χ.nposFields)
   let G := (F.subst σ₁).subst σ₂
-  let fs : Subst ζ ℓ χ.nfields (n + χ.nfields + 2 * χ.nrecFields) := χ.caseOrdinary
+  let fs : Subst ζ ℓ χ.nfields (n + χ.nfields + 2 * χ.nposFields) := χ.caseOrdinary
   have hΞ : E[Γ ++ Ξ] ⊨ ok := h.args.ordinaryCtx hΓ s c
   have hF : ValidMotives E (Γ ++ Ξ) (F.subst σ₁) := h.substitution .wkN
   have hcase : E[Γ ++ F.caseTele E s c] ⊨ ok := by

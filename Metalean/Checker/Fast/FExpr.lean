@@ -235,7 +235,7 @@ inductive FExpr where
   | ind (pos s : Nat) (ls : Array FLevel) (ps : Array FExpr) (as : Array (Nat × FExpr))
     (is : Array FExpr)
   | ctor (pos s c : Nat) (ls : Array FLevel) (ps : Array FExpr) (as : Array (Nat × FExpr))
-    (fds recFds : Array FExpr)
+    (fds posFds : Array FExpr)
   | recr (pos s : Nat) (ls : Array FLevel) (ps : Array FExpr) (as : Array (Nat × FExpr))
     (vs : Array FLevel) (preds secs : Array (Nat × FExpr)) (l : FLevel) (ms mins : Array FExpr)
     (qs : FBlockElim) (is : Array FExpr) (maj : FExpr)
@@ -264,13 +264,13 @@ with
       let d := ps.foldl (fun d x => Data.mkApp d x.data) d
       let d := as.foldl (fun d a => Data.mkApp d (Data.mkScope a.fst a.snd.data)) d
       is.foldl (fun d x => Data.mkApp d x.data) d
-    | .ctor pos s c ls ps as fds recFds =>
+    | .ctor pos s c ls ps as fds posFds =>
       let d := Data.mk (mixHash 23 (Data.levelsHash (mixHash (hash pos) (mixHash (hash s) (hash c))) ls))
         0 0 (ls.any FLevel.hasParam)
       let d := ps.foldl (fun d x => Data.mkApp d x.data) d
       let d := as.foldl (fun d a => Data.mkApp d (Data.mkScope a.fst a.snd.data)) d
       let d := fds.foldl (fun d x => Data.mkApp d x.data) d
-      recFds.foldl (fun d x => Data.mkApp d x.data) d
+      posFds.foldl (fun d x => Data.mkApp d x.data) d
     | .recr pos s ls ps as vs preds secs l ms mins qs is maj =>
       let h := mixHash (hash pos) (mixHash (hash s) (mixHash (hash l) (hash qs)))
       let d := Data.mk (mixHash 29 (Data.levelsHash (Data.levelsHash h ls) vs))
@@ -315,11 +315,11 @@ with
       let m := ps.foldl (fun m x => max m x.fvarRange) 0
       let m := as.foldl (fun m a => max m a.snd.fvarRange) m
       is.foldl (fun m x => max m x.fvarRange) m
-    | .ctor _ _ _ _ ps as fds recFds =>
+    | .ctor _ _ _ _ ps as fds posFds =>
       let m := ps.foldl (fun m x => max m x.fvarRange) 0
       let m := as.foldl (fun m a => max m a.snd.fvarRange) m
       let m := fds.foldl (fun m x => max m x.fvarRange) m
-      recFds.foldl (fun m x => max m x.fvarRange) m
+      posFds.foldl (fun m x => max m x.fvarRange) m
     | .recr _ _ _ ps as _ preds secs _ ms mins _ is maj =>
       let m := ps.foldl (fun m x => max m x.fvarRange) 0
       let m := as.foldl (fun m a => max m a.snd.fvarRange) m
@@ -532,7 +532,7 @@ structure FBlockElim.Bounds (q : FBlockElim) (ι : IndSig) (m k : Nat) : Prop wh
   motives : ∀ s : Fin ι.nsorts, q.motiveStart + s.val < m
   minors : ∀ s c, q.minorStart + (minorIndex ι s c).val < k
   rows : ∀ s c, (minorIndex ι s c).val < q.fields.size
-  fields : ∀ s c, (q.fields[(minorIndex ι s c).val]'(rows s c)).size = (ι.ctors s c).nrecFields
+  fields : ∀ s c, (q.fields[(minorIndex ι s c).val]'(rows s c)).size = (ι.ctors s c).nposFields
 
 namespace FBlockElim.Bounds
 
@@ -545,7 +545,7 @@ def minor (h : q.Bounds ι m k) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Fi
   ⟨_, h.minors s c⟩
 
 def field (h : q.Bounds ι m k) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (j : Fin (ι.ctors s c).nrecFields) : FFieldElim :=
+    (j : Fin (ι.ctors s c).nposFields) : FFieldElim :=
   (q.fields[(minorIndex ι s c).val]'(h.rows s c))[j.cast (h.fields s c).symm]
 
 end FBlockElim.Bounds
@@ -556,7 +556,7 @@ judgement FBlockElim.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
     {n : Nat} → (Fin m → Expr ζ ℓ n) → (Fin k → Expr ζ ℓ n) → FBlockElim → {ι : IndSig} →
     (Fin ι.nsorts → Expr ζ ℓ n) →
     ((s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n) →
-    ((s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+    ((s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nposFields) →
       FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)) → Prop where
 
   ∀ s, ms (h.motive s) = ms' s
@@ -566,7 +566,7 @@ judgement FBlockElim.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
   ──────────────────── intro {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n}
     {q : FBlockElim} {ι : IndSig} {ms' : Fin ι.nsorts → Expr ζ ℓ n}
     {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-    {qs' : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+    {qs' : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nposFields) →
       FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)} (h : q.Bounds ι m k)
   FBlockElim.Denotes u ms cs q ms' cs' qs'
 
@@ -598,7 +598,7 @@ judgement FFieldElim.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
     {a b qs} {es : Array FFieldElim}
     {ms' : Fin κ.nsorts → Expr ζ ℓ n}
     {cs' : (s : Fin κ.nsorts) → Fin (κ.nctors s) → Expr ζ ℓ n}
-    {qs' : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → (j : Fin (κ.ctors s c).nrecFields) →
+    {qs' : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → (j : Fin (κ.ctors s c).nposFields) →
       FieldElim ζ ℓ (n + (κ.ctors s c).nfields) (fields s c j)}
     {es' : (i : Fin κ.nnestables) → FieldElim ζ ℓ (n + κ.arity i) (ds i)}
     (hs : es.size = κ.nnestables)
@@ -611,7 +611,7 @@ theorem FBlockElim.Denotes.map {ζ₁ ζ₂ : Sigs} (pre : Sigs.Prefix ζ₁ ζ�
     {ℓ n m k : Nat} {u : Level ℓ} {ms : Fin m → Expr ζ₁ ℓ n} {cs : Fin k → Expr ζ₁ ℓ n}
     {q : FBlockElim} {ι : IndSig}
     {ms' : Fin ι.nsorts → Expr ζ₁ ℓ n} {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ₁ ℓ n}
-    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nposFields) →
       FieldElim ζ₁ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
     (h : FBlockElim.Denotes u ms cs q ms' cs' qs) :
     FBlockElim.Denotes u (fun i => (ms i).map pre) (fun i => (cs i).map pre) q
@@ -740,17 +740,17 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
   ∀ i : Fin ι.nnestables, (as[i.val]'(has.symm ▸ i.isLt)).1 = ι.arity i
   ∀ i, Denotes E (k + ι.arity i) (as[i.val]'(has.symm ▸ i.isLt)).2 (as' i)
   ∀ i, Denotes E k (fds[i.val]'(hfds.symm ▸ i.isLt)) (fds' i)
-  ∀ i, Denotes E k (recFds[i.val]'(hrecFds.symm ▸ i.isLt)) (recFds' i)
+  ∀ i, Denotes E k (posFds[i.val]'(hposFds.symm ▸ i.isLt)) (posFds' i)
   ──────────────────── ctor {n k pos s c : Nat} {ι : IndSig} {η : Head ζ (.inductive ι)}
     {s' : Fin ι.nsorts} {c' : Fin (ι.nctors s')} {ls : Array FLevel}
-    {ls' : Fin ι.nlevels → RawLevel ℓ} {ps fds recFds : Array FExpr}
+    {ls' : Fin ι.nlevels → RawLevel ℓ} {ps fds posFds : Array FExpr}
     {as : Array (Nat × FExpr)} {as' : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {ps' : Fin ι.nparams → Expr ζ ℓ n} {fds' : Fin (ι.ctors s' c').nfields → Expr ζ ℓ n}
-    {recFds' : Fin (ι.ctors s' c').nrecFields → Expr ζ ℓ n} (hls : ls.size = ι.nlevels)
+    {posFds' : Fin (ι.ctors s' c').nposFields → Expr ζ ℓ n} (hls : ls.size = ι.nlevels)
     (hps : ps.size = ι.nparams) (has : as.size = ι.nnestables)
-    (hfds : fds.size = (ι.ctors s' c').nfields) (hrecFds : recFds.size = (ι.ctors s' c').nrecFields)
-  Denotes E k (.ctor pos s c ls ps as fds recFds)
-    (.ctor η s' c' (⟦ls' ·⟧) ps' as' fds' recFds')
+    (hfds : fds.size = (ι.ctors s' c').nfields) (hposFds : posFds.size = (ι.ctors s' c').nposFields)
+  Denotes E k (.ctor pos s c ls ps as fds posFds)
+    (.ctor η s' c' (⟦ls' ·⟧) ps' as' fds' posFds')
 
   ζ.lookup pos = some ⟨.inductive ι, η⟩
   s'.val = s
@@ -780,7 +780,7 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
     {ms' : Fin ms.size → Expr ζ ℓ n} {mins' : Fin mins.size → Expr ζ ℓ n} {qs : FBlockElim}
     {ms₀ : Fin ι.nsorts → Expr ζ ℓ n}
     {mins₀ : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
-    {qs' : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nrecFields) →
+    {qs' : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nposFields) →
       FieldElim ζ ℓ (n + (ι.ctors t c).nfields) (ι.fields t c j)}
     {is' : Fin (ι.nindices s') → Expr ζ ℓ n} {maj' : Expr ζ ℓ n} (hls : ls.size = ι.nlevels)
     (hps : ps.size = ι.nparams) (has : as.size = ι.nnestables) (hvs : vs.size = ι.nnestables)

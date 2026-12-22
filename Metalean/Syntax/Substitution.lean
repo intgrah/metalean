@@ -156,19 +156,19 @@ variable {cut : Nat}
   | zero => rfl
   | succ k ih => simp [tele, Nat.mul_succ, Ctx.substN, Subst.liftN, ih]
 
-@[simp] theorem IndArgs.recField_subst (E : Env ζ) (a : IndArgs ζ ℓ m ι)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields)
+@[simp] theorem IndArgs.posField_subst (E : Env ζ) (a : IndArgs ζ ℓ m ι)
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields)
     (σ : Subst ζ ℓ m n) :
-    (a.recField E s c j).subst (σ.liftN _) = (a.subst σ).recField E s c j := by
-  simp [recField]
+    (a.posField E s c j).subst (σ.liftN _) = (a.subst σ).posField E s c j := by
+  simp [posField]
 
 namespace Eliminator
 
 variable (E : Env ζ) (F : Eliminator ζ ℓ m ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-  (fs : Subst ζ ℓ (ι.ctors s c).nfields m) (xs : Subst ζ ℓ (ι.ctors s c).nrecFields m)
+  (fs : Subst ζ ℓ (ι.ctors s c).nfields m) (xs : Subst ζ ℓ (ι.ctors s c).nposFields m)
   (σ : Subst ζ ℓ m n)
 
-@[simp] theorem field_subst (j : Fin (ι.ctors s c).nrecFields) :
+@[simp] theorem field_subst (j : Fin (ι.ctors s c).nposFields) :
     (F.field E s c j).subst (σ.liftN _) = (F.subst σ).field E s c j := by
   simp [field]
 
@@ -189,7 +189,7 @@ variable (E : Env ζ) (F : Eliminator ζ ℓ m ι) (s : Fin ι.nsorts) (c : Fin 
       (F.subst σ).iotaLhs E s c (fs.comp σ) (xs.comp σ) := by
   simp [iotaLhs]
 
-@[simp] theorem iotaIH_subst (j : Fin (ι.ctors s c).nrecFields) :
+@[simp] theorem iotaIH_subst (j : Fin (ι.ctors s c).nposFields) :
     (F.iotaIH E s c fs xs j).subst σ =
       (F.subst σ).iotaIH E s c (fs.comp σ) (xs.comp σ) j := by
   rw [iotaIH, Expr.inst_subst, iotaIH, ← field_subst]
@@ -224,12 +224,12 @@ theorem caseTele_subst :
     (F.caseFnType E s c).subst σ = (F.subst σ).caseFnType E s c := by
   simp [caseFnType, (F.caseTele_subst E s c σ).pi]
 
-@[simp] theorem caseType_subst_case (ihs : Subst ζ ℓ (ι.ctors s c).nrecFields m) :
+@[simp] theorem caseType_subst_case (ihs : Subst ζ ℓ (ι.ctors s c).nposFields m) :
     (F.caseType E s c).subst ((ι.ctors s c).caseSubst fs xs ihs) =
       F.iotaType E s c fs xs := by
   rw [caseType, iotaType_subst, subst_subst]
   have hw : ((Subst.wkN (ι.ctors s c).nfields).comp
-      (Subst.wkN (2 * (ι.ctors s c).nrecFields))).comp ((ι.ctors s c).caseSubst fs xs ihs) =
+      (Subst.wkN (2 * (ι.ctors s c).nposFields))).comp ((ι.ctors s c).caseSubst fs xs ihs) =
       Subst.id := by
     funext i
     simp [Subst.wkN, CtorSig.caseSubst]
@@ -238,7 +238,7 @@ theorem caseTele_subst :
   · funext i
     simp [CtorSig.caseOrdinary, CtorSig.caseSubst, Expr.boundVars]
   · funext j
-    simp only [CtorSig.caseRecursive, CtorSig.caseSubst, Subst.comp, Expr.subst]
+    simp only [CtorSig.casePositive, CtorSig.caseSubst, Subst.comp, Expr.subst]
     rw [Fin.append_right, Fin.interleave_left]
 
 @[simp] theorem motiveType_subst :

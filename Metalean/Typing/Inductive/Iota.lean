@@ -16,7 +16,7 @@ namespace Metalean.Eliminator
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+  {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nposFields n}
 
 theorem iotaLhs_hasType (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
     (∀ p, E[Γ] ⊢ F.args.params p :
@@ -33,11 +33,11 @@ theorem iotaLhs_hasType (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
     (∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
       (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-      (F.args.recField E s c j) (F.args.recField E s c j)
+      (F.args.posField E s c j) (F.args.posField E s c j)
       (F.choices s c j) (F.choices s c j)) →
     (∀ f, E[Γ] ⊢ fs f :
       ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f) →
-    (∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).recursiveFieldExpr F.args fs j) →
+    (∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j) →
     E[Γ] ⊢ F.iotaLhs E s c fs xs : F.iotaType E s c fs xs := by
   intro hp ha hP hh hr hm hc hq hf hx
   have hC := (hE.entryWF F.args.head).block.ctors s c
@@ -51,7 +51,7 @@ private theorem iotaArgs (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
       (F.field E s c j).value : (F.field E s c j).predicate) →
     (∀ f, E[Γ] ⊢ fs f :
       ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f) →
-    (∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).recursiveFieldExpr F.args fs j) →
+    (∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j) →
     let Δ := ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
     let Θ := Lifting.tele (F.field E s c)
     let σ : Subst ζ ℓ (n + (ι.ctors s c).nfields) n := Fin.append Subst.id fs
@@ -71,11 +71,11 @@ private theorem iotaArgs (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
         (Fin.append Subst.id fun g => fs (g.castLE f.isLt.le)) := by
     simpa [Δ] using hf f
   have hσ : E[Γ] ⊢ σ ⊣ Γ ++ Δ := SubstEq.extendFamily hΓ hfs
-  have hxs (j : Fin (ι.ctors s c).nrecFields) :
+  have hxs (j : Fin (ι.ctors s c).nposFields) :
       E[Γ] ⊢ xs j : ((F.field E s c j).subst σ).type := by
     rw [field_subst_type]
     exact hx j
-  have hihs (j : Fin (ι.ctors s c).nrecFields) :
+  have hihs (j : Fin (ι.ctors s c).nposFields) :
       E[Γ] ⊢ ihs j : ((F.field E s c j).subst σ).predicate.inst (xs j) := by
     have h := (hv j).substitution (SubstEq.extend (hxs j) hσ)
     simpa [ihs, iotaIH] using h
@@ -100,11 +100,11 @@ theorem iotaRhs_hasType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
     (∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
       (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-      (F.args.recField E s c j) (F.args.recField E s c j)
+      (F.args.posField E s c j) (F.args.posField E s c j)
       (F.choices s c j) (F.choices s c j)) →
     (∀ f, E[Γ] ⊢ fs f :
       ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f) →
-    (∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).recursiveFieldExpr F.args fs j) →
+    (∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j) →
     E[Γ] ⊢ F.iotaRhs E s c fs xs : F.iotaType E s c fs xs := by
   intro hp ha hP hh hr hm hc hq hf hx
   let Δ := ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
@@ -123,18 +123,18 @@ theorem iotaRhs_hasType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
   simpa using hrhs
 
 theorem iotaRhs_lam_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
-    {x : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nrecFields)}
+    {x : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nposFields)}
     (hxbody : E[Γ ++ F.caseTele E s c] ⊢ x : F.caseType E s c)
     (hminor : F.minor s c = (F.caseTele E s c).lam x) :
     (∀ p, E[Γ] ⊢ F.args.params p :
       (E.get F.args.head).block.paramType F.args.levels F.args.params p) →
     (∀ j, LiftingEq E (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele
       F.args.levels F.args.params)
-      ((((E.get F.args.head).block.ctors s c).recursive j).level E (E.get F.args.head).block
+      ((((E.get F.args.head).block.ctors s c).positive j).level E (E.get F.args.head).block
         Level.param){F.args.levels} (F.field E s c j) (F.field E s c j)) →
     (∀ f, E[Γ] ⊢ fs f :
       ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f) →
-    (∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).recursiveFieldExpr F.args fs j) →
+    (∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j) →
     E[Γ] ⊢ F.iotaRhs E s c fs xs ≡
       x.subst ((ι.ctors s c).caseSubst fs xs (F.iotaIH E s c fs xs)) : F.iotaType E s c fs xs := by
   intro hp hl hf hx
@@ -149,7 +149,7 @@ theorem iotaRhs_lam_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     rwa [Tele.append_assoc]
   have hlam := hΘ.lam hxbody
   have hfam := Ctx.pi_applyFamily (Ctx.lam_applyFamily hΓ hΔ hfs hlam) hargs
-  have hargs' (p : Fin (2 * (ι.ctors s c).nrecFields)) : E[Γ] ⊢ ws p :
+  have hargs' (p : Fin (2 * (ι.ctors s c).nposFields)) : E[Γ] ⊢ ws p :
       ((Θ.substN σ _).proj p).subst
         (Fin.append Subst.id fun q => ws (q.castLE p.isLt.le)) := by
     rw [Ctx.proj_substN, Expr.subst_subst, Subst.liftN_comp_append, Subst.comp_id]

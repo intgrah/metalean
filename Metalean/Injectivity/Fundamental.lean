@@ -44,9 +44,9 @@ theorem interpret {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Pr
         (fd₁.map pre.sigs) (fd₂.map pre.sigs) (q₁.map pre.sigs) (q₂.map pre.sigs)) with
     simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
       ← Entry.constType_map, ← Entry.defValue_map, ← Entry.eqHead_map,
-      ← Entry.block_map, ← Env.get_map pre, recField_map, wk,
+      ← Entry.block_map, ← Env.get_map pre, posField_map, wk,
       -Eliminator.ofLiftings_subst,
-      RecField.map, Inductive.motiveResult, pre.level, pre.ctor, pre.target, eqInputs_map, pre.inputLevel] at *
+      PosField.map, Inductive.motiveResult, pre.level, pre.ctor, pre.target, eqInputs_map, pre.inputLevel] at *
   | var _ ih => exact .var ih.eq
   | symm _ ih => exact ih.symm
   | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂

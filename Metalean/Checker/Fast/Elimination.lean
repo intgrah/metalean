@@ -63,11 +63,11 @@ partial def applyEliminator (n : Nat) (r : FEliminator) : Path → Option FExpr
     let ctor := I.ctor ⟨s, hs⟩ ⟨c, hc⟩
     let qs ← r.choices.fields[(minorIndex ι ⟨s, hs⟩ ⟨c, hc⟩).val]?
     let args := r.args.params ++ FExpr.fvars n ctor.ordinary.size
-    applyField (n + ctor.ordinary.size) I r args (← ctor.recursive[j]?) (← qs[j]?) p
+    applyField (n + ctor.ordinary.size) I r args (← ctor.positive[j]?) (← qs[j]?) p
   | .pi .. | .arg .. | .nested .. => none
 
 partial def applyField {ι : IndSig} (n : Nat) (I : FInductive ι) (r : FEliminator) (args : FCtx) :
-    FRecField → FFieldElim → Path → Option FExpr
+    FPosField → FFieldElim → Path → Option FExpr
   | .pi _ _ b, .pi q, .pi p =>
     applyField (n + 1) I r (args.push (.fvar n)) b q p
   | .nested pos _ _ _ as _, .nested _ _ _ es, .arg i p => do

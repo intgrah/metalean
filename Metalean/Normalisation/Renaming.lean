@@ -185,7 +185,7 @@ private theorem mapNeutral {h : E[Γ] ⊢ a ⇓ₙₑ z : A} (ih : (ren% Neutral
       (fun t c j => by
         have h := ihq t c j (hσ.liftN (((E.get η).block.ctors t c).ordinaryFieldTele ls ps))
           (liftN_injective hρ _) (hvl _)
-        rw [Eliminator.wkN_subst, IndArgs.recField_subst, Ctor.ordinaryFieldTeleAux_subst] at h
+        rw [Eliminator.wkN_subst, IndArgs.posField_subst, Ctor.ordinaryFieldTeleAux_subst] at h
         exact h)
       (fun i => by simpa using ihi i hσ hρ hv) (iha hσ hρ hv) ht
 
@@ -236,7 +236,7 @@ private theorem mapCanonical {h : E[Γ] ⊢ a ⇓ᵥ x : A} (ih : (ren% Canonica
       (fun u e => ihl u (Expr.subst_injective hρ hv e) hσ hρ hv)
 
 private theorem mapChoice {ι : IndSig} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
     {q' : Form.Choice E ℓ n d} {h : ChoiceNormalises E Γ F fd q q'}
     (ih : (ren% ChoiceNormalises.below E) h)
     (hσ : Subst.Renames Γ Δ σ) (hρ : Function.Injective ρ) (hv : ∀ i, σ i = .var (ρ i)) :
@@ -254,7 +254,7 @@ private theorem mapChoice {ι : IndSig} {F : Eliminator ζ ℓ n ι}
       (fun s c => by simpa using! ihc s c hσ hρ hv)
       (fun s c j => by
         have h := ihq s c j (hσ.liftN _) (liftN_injective hρ _) (hvl _)
-        rw [Eliminator.wkN_subst, IndArgs.recField_subst, Ctor.ordinaryFieldTeleAux_subst] at h
+        rw [Eliminator.wkN_subst, IndArgs.posField_subst, Ctor.ordinaryFieldTeleAux_subst] at h
         simpa using! h)
       (fun i => by
         have h := ihe i (hσ.liftN _) (liftN_injective hρ _) (hvl _)
@@ -309,7 +309,7 @@ theorem Canonical.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a ⇓ᵥ x : A
   (renaming% Canonical.brecOn E h) hσ.renames hσ.inj hσ.var
 
 theorem ChoiceNormalises.map {ι : IndSig} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
     {q' : Form.Choice E ℓ n d} (hσ : Embedding E Γ Δ σ) (h : ChoiceNormalises E Γ F fd q q') :
     ChoiceNormalises E Δ (F.subst σ) (fd.subst σ) (q.subst σ) (q'.rename hσ.index) :=
   (renaming% ChoiceNormalises.brecOn E h) hσ.renames hσ.inj hσ.var

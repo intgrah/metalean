@@ -181,7 +181,7 @@ private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
       | @transport _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ k gs ss =>
         obtain rfl := hc.unique k
         obtain rfl : fs = gs := funext hc.fields.elim
-        obtain rfl : rs = ss := funext hc.recursive.elim
+        obtain rfl : rs = ss := funext hc.positive.elim
         rfl
   · intro hn
     cases ih with
@@ -455,7 +455,7 @@ private theorem detCanonical {h : E[Γ] ⊢ a ⇓ᵥ x : A} (ih : (det% Canonica
       · exact ihl u rfl (hl' v rfl)
 
 private theorem detChoice {ι : IndSig} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
     {q₁ q₂ : Form.Choice E ℓ n d} {h : ChoiceNormalises E Γ F fd q q₁}
     (ih : (det% ChoiceNormalises.below E) h) (h₂ : ChoiceNormalises E Γ F fd q q₂) :
     q₁ = q₂ := by
@@ -515,7 +515,7 @@ theorem Canonical.unique (h₁ : E[Γ] ⊢ a ⇓ᵥ x : A) (h₂ : E[Γ] ⊢ a �
   ((determinism% Canonical.brecOn E h₁) h₂ (.inl rfl)).1
 
 theorem ChoiceNormalises.unique {ι : IndSig} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
     {q₁ q₂ : Form.Choice E ℓ n d}
     (h₁ : ChoiceNormalises E Γ F fd q q₁) (h₂ : ChoiceNormalises E Γ F fd q q₂) : q₁ = q₂ :=
   (determinism% ChoiceNormalises.brecOn E h₁) h₂

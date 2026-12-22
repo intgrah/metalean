@@ -7,7 +7,7 @@ module
 
 public import Metalean.Typing.Inductive.Lifting
 public import Metalean.Typing.Inductive.Motive
-public import Metalean.Typing.Inductive.RecField
+public import Metalean.Typing.Inductive.PosField
 
 @[expose] public section
 
@@ -84,20 +84,20 @@ theorem ChoiceEq.choices_wkN :
     (∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
       (F₁.choices s c j) (F₂.choices s c j)) →
     let G₁ := F₁.subst (Subst.wkN k)
     let G₂ := F₂.subst (Subst.wkN k)
     ∀ s c j, ChoiceEq E
       ((Γ ++ Θ) ++ ((E.get G₁.args.head).block.ctors s c).ordinaryFieldTele G₁.args.levels G₁.args.params)
       (G₁.subst (Subst.wkN _)) (G₂.subst (Subst.wkN _))
-      (G₁.args.recField E s c j) (G₂.args.recField E s c j)
+      (G₁.args.posField E s c j) (G₂.args.posField E s c j)
       (G₁.choices s c j) (G₂.choices s c j) := by
   intro hq G₁ G₂ s c j
   have hσ := (Subst.renames_wkN (Γ := Γ) Θ).liftN
     (((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
   have h := ChoiceEq.subst_renames hσ (hq s c j)
-  simp only [Eliminator.wkN_subst, IndArgs.recField_subst, Ctor.ordinaryFieldTeleAux_subst] at h
+  simp only [Eliminator.wkN_subst, IndArgs.posField_subst, Ctor.ordinaryFieldTeleAux_subst] at h
   exact h
 
 theorem LiftingEq.ofEliminator (F₁ F₂ : Eliminator ζ ℓ n ι)
@@ -117,7 +117,7 @@ theorem LiftingEq.ofEliminator (F₁ F₂ : Eliminator ζ ℓ n ι)
     (∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
       (F₁.choices s c j) (F₂.choices s c j)) →
     LiftingEq E Γ (E.get F₁.args.head).block.level{F₁.args.levels}
       (.ofEliminator F₁ s is₁) (.ofEliminator F₂ s is₂)) := by
@@ -161,8 +161,8 @@ theorem LiftingEq.input (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {i : Fin ι.nnestabl
     (∀ j, E[Γ] ⊢ xs₁ j ≡ xs₂ j :
       (E.get F₁.args.head).block.inputType F₁.args.levels F₁.args.params i xs₁ j) →
     let u := ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}
-    let b₁ := (RecField.input xs₁).interpret E F₁ .input
-    let b₂ := (RecField.input xs₂).interpret E F₂ .input
+    let b₁ := (PosField.input xs₁).interpret E F₁ .input
+    let b₂ := (PosField.input xs₂).interpret E F₂ .input
     PredicateEq E Γ u b₁ b₂ ∧
     (E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
       (F₁.args.inputs i)] ⊢ F₁.sections i ≡ F₂.sections i : F₁.predicates i →
@@ -176,10 +176,10 @@ theorem LiftingEq.input (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {i : Fin ι.nnestabl
 
 variable {I : Inductive ζ ι} {Δ : Ctx ζ ι.nlevels 0 m}
   {ps : Subst ζ ι.nlevels ι.nparams m} {d : FieldSig ι.toIndArity}
-  {fd : RecField ζ ι.nlevels m d} {σ₁ σ₂ : Subst ζ ℓ m n}
+  {fd : PosField ζ ι.nlevels m d} {σ₁ σ₂ : Subst ζ ℓ m n}
 
-theorem RecFieldWF.skip {a₁ a₂ : IndArgs ζ ℓ n ι}
-    (h : RecFieldWF E I Δ ps fd) (hE : EnvWF E) (hhead : (E.get a₁.head).block = I)
+theorem PosFieldWF.skip {a₁ a₂ : IndArgs ζ ℓ n ι}
+    (h : E[Δ] ⊢[I; ps] fd pos) (hE : EnvWF E) (hhead : (E.get a₁.head).block = I)
     (hΔ : E[Δ] ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     (hp₁ : Subst.comp ps{a₁.levels} σ₁ = a₁.params)
     (hp₂ : Subst.comp ps{a₁.levels} σ₂ = a₂.params)
@@ -189,10 +189,10 @@ theorem RecFieldWF.skip {a₁ a₂ : IndArgs ζ ℓ n ι}
       ((fd{a₁.levels}.subst σ₁).skip E a₁) ((fd{a₁.levels}.subst σ₂).skip E a₂) := by
   subst I
   have ht := h.instantiatedType_congr hE rfl hΔ hΓ hp₁ hp₂ hargs hσ
-  simpa [RecField.skip, RecField.instantiatedType, ← hargs.head, ← hargs.levels] using! LiftingEq.const ht
+  simpa [PosField.skip, PosField.instantiatedType, ← hargs.head, ← hargs.levels] using! LiftingEq.const ht
 
-theorem RecFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
-    (h : RecFieldWF E I Δ ps fd)
+theorem PosFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
+    (h : E[Δ] ⊢[I; ps] fd pos)
     (hd : ChoiceEq E Γ F₁ F₂ (fd{F₁.args.levels}.subst σ₁) (fd{F₁.args.levels}.subst σ₂) q₁ q₂)
     (hE : EnvWF E) (hhead : (E.get F₁.args.head).block = I)
     (hΔ : E[Δ] ⊢ ok) (hΓ : E[Γ] ⊢ ok)
@@ -217,7 +217,7 @@ theorem RecFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
     (∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
       (F₁.choices s c j) (F₂.choices s c j)) →
     LiftingEq E Γ (fd.level E I Level.param){F₁.args.levels}
       ((fd{F₁.args.levels}.subst σ₁).interpret E F₁ q₁)
@@ -229,7 +229,7 @@ theorem RecFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
       cases hd
       case skip =>
         have hs := hfd.skip hE hhead hΔ (.id hΓ) hp₁ hp₂ ⟨hη, hl, hp, fun i => (hP i).type⟩ hσ
-        simp only [RecField.interpret_skip]
+        simp only [PosField.interpret_skip]
         exact ⟨hs.toPredicateEq, fun _ _ _ _ => hs⟩)
   | @pi m Δ ps t u d b ht hb ih =>
     case pi hd =>
@@ -240,7 +240,7 @@ theorem RecFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
         (params_lift hp₁) (params_lift hp₂)
         hη hl (Defeq.params_wkN (Θ := Θ) hp) (PredicateEq.inputs_wkN (Θ := Θ) hP) hu
         (Defeq.motives_wkN (Θ := Θ) hm) (hσ.lift ⟨_, ht'⟩) hb
-      rw [RecField.level, Level.inst_imax]
+      rw [PosField.level, Level.inst_imax]
       exact ⟨PredicateEq.pi hΓ ht₁ hb'.1, fun hh hr hc hq =>
         LiftingEq.pi hΓ ht₁ (hb'.2 (Defeq.sections_wkN (Θ := Θ) hh) hr
           (Defeq.minors_wkN (Θ := Θ) hc) (ChoiceEq.choices_wkN (Θ := Θ) hq))⟩
@@ -252,7 +252,7 @@ theorem RecFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
           (E.get F₁.args.head).block.indexType F₁.args.levels t F₁.args.params is₁ i := by
         rw [hhead, ← hp₁]
         simpa using! ((hi i).instLevel F₁.args.levels).substitution_congr (hΔ.instLevel _) hσ
-      rw [RecField.level, Level.inst_id, ← hhead]
+      rw [PosField.level, Level.inst_id, ← hhead]
       have ⟨h, k⟩ := LiftingEq.ofEliminator F₁ F₂ hu ⟨hη, hl, hp, fun i => (hP i).type⟩ (hm t) hi'
       exact ⟨h, fun hh hr hc hq => k (fun i => ⟨hP i, hh i⟩) hr hm hc hq⟩
   | @input _ _ i ps xs hx =>
@@ -263,13 +263,13 @@ theorem RecFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
           (E.get F₁.args.head).block.inputType F₁.args.levels F₁.args.params i xs₁ j := by
         rw [hhead, ← hp₁]
         simpa using! ((hx j).instLevel F₁.args.levels).substitution_congr (hΔ.instLevel _) hσ
-      rw [RecField.level, Level.inst_id, ← hhead]
+      rw [PosField.level, Level.inst_id, ← hhead]
       have ⟨h, k⟩ := LiftingEq.input hE hΓ (fun p => (hp p).left) (hP i) hx'
       exact ⟨h, fun hh _ _ _ => k (hh i)⟩
   | @nested m Δ ps κ fields t θ ds args us qs is hqs hargs hlevels hi ih =>
     case nested u ms₁ ms₂ mins₁ mins₂ qs₁ qs₂ es₁ es₂ hr' hm' hc' he hq' =>
       let ls := F₁.args.levels
-      rw [RecField.level, Level.inst_inst]
+      rw [PosField.level, Level.inst_inst]
       let G₁ := Eliminator.ofLiftings θ us{ls} (Subst.comp qs{ls} σ₁)
         (fun i => ((args i){ls}.subst (σ₁.liftN (κ.arity i))).interpret E
           (F₁.subst (Subst.wkN (κ.arity i))) (es₁ i)) ⟨u, ms₁, mins₁, qs₁⟩
@@ -301,7 +301,7 @@ theorem RecFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
           (Defeq.minors_wkN hc) (ChoiceEq.choices_wkN hq)).value⟩) hr' hm' hc' hq'⟩
 
 theorem Eliminator.field_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
     F₁.args.head = F₂.args.head →
     F₁.args.levels = F₂.args.levels →
     (∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
@@ -312,10 +312,10 @@ theorem Eliminator.field_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E) →
     ChoiceEq E (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j) (F₁.choices s c j) (F₂.choices s c j) →
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j) (F₁.choices s c j) (F₂.choices s c j) →
     let C := (E.get F₁.args.head).block.ctors s c
     let Δ := Γ ++ C.ordinaryFieldTele F₁.args.levels F₁.args.params
-    let u := ((C.recursive j).level E (E.get F₁.args.head).block Level.param){F₁.args.levels}
+    let u := ((C.positive j).level E (E.get F₁.args.head).block Level.param){F₁.args.levels}
     PredicateEq E Δ u (F₁.field E s c j) (F₂.field E s c j) ∧
     ((∀ i, E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
         (F₁.args.inputs i)] ⊢ F₁.sections i ≡ F₂.sections i : F₁.predicates i) →
@@ -324,7 +324,7 @@ theorem Eliminator.field_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
       (F₁.choices s c j) (F₂.choices s c j)) →
     LiftingEq E Δ u (F₁.field E s c j) (F₂.field E s c j)) := by
   intro hη hl hp hP hu hm hq' C Δ u
@@ -334,14 +334,14 @@ theorem Eliminator.field_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   have hσ := (paramSubstEq hp).liftN
     (hC.ordinaryTele F₁.args.levels)
   rw [← Ctx.instL_append] at hσ
-  unfold IndArgs.recField at hq'
+  unfold IndArgs.posField at hq'
   rw [← hη, ← hl] at hq'
-  have ⟨h, k⟩ := (hC.recursive j).interpret hq' hE rfl (hC.ordinaryCtx hB) (hΘ.appendCtxWF hΓ)
+  have ⟨h, k⟩ := (hC.positive j).interpret hq' hE rfl (hC.ordinaryCtx hB) (hΘ.appendCtxWF hΓ)
     (by simp) (by simp)
     hη hl (Defeq.params_wkN hp) (PredicateEq.inputs_wkN hP) hu (Defeq.motives_wkN hm) hσ
-  exact ⟨by simpa [field, IndArgs.recField, ← hη, ← hl, u, C] using! h,
+  exact ⟨by simpa [field, IndArgs.posField, ← hη, ← hl, u, C] using! h,
     fun hh hr hc hq => by
-      simpa [field, IndArgs.recField, ← hη, ← hl, u, C] using!
+      simpa [field, IndArgs.posField, ← hη, ← hl, u, C] using!
         k (Defeq.sections_wkN hh) hr (Defeq.minors_wkN hc) (ChoiceEq.choices_wkN hq)⟩
 
 end Metalean

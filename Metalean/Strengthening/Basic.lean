@@ -86,8 +86,8 @@ structure StrengthensChoice (w : Embedding E Γ Δ σ) {α : IndArity} {d : Fiel
     (q : FieldElim ζ ℓ n d) : Prop where
   check : ∀ {fields} {F : Eliminator ζ ℓ n ⟨α, fields⟩}
     {r : Nat} {Ξ : Ctx ζ α.nlevels 0 r} {ps : Subst ζ α.nlevels α.nparams r}
-    {fd : RecField ζ α.nlevels r d} {ρ : Subst ζ ℓ r n},
-    RecFieldWF E (E.get F.args.head).block Ξ ps fd →
+    {fd : PosField ζ α.nlevels r d} {ρ : Subst ζ ℓ r n},
+    E[Ξ] ⊢[(E.get F.args.head).block; ps] fd pos →
     E[Ξ] ⊢ ok →
     E[Γ] ⊢ ok →
     Subst.comp ps{F.args.levels} ρ = F.args.params →
@@ -108,7 +108,7 @@ judgement StrengthensBlock (w : Embedding E Γ Δ σ) : BlockElim ζ ℓ n ι �
     StrengthensChoice (w.liftN h) (qs s c j)
   ──────────────────── mk {u} {ms : Fin ι.nsorts → Expr ζ ℓ n}
     {cs : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nposFields) →
       FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
   StrengthensBlock w (.mk u ms cs qs)
 
@@ -120,13 +120,13 @@ theorem StrengthensBlock.check (ib : StrengthensBlock w F.blockElim)
       letI G := F.subst σ
       ChoiceEq E (Δ ++ ((E.get G.args.head).block.ctors s c).ordinaryFieldTele G.args.levels G.args.params)
         (G.subst (Subst.wkN _)) (G.subst (Subst.wkN _))
-        (G.args.recField E s c j) (G.args.recField E s c j) (G.choices s c j) (G.choices s c j)) :
+        (G.args.posField E s c j) (G.args.posField E s c j) (G.choices s c j) (G.choices s c j)) :
     (∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E) ∧
     (∀ s c, E[Γ] ⊢ F.minor s c : F.caseFnType E s c) ∧
     (∀ s c j,
       ChoiceEq E (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
         (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-        (F.args.recField E s c j) (F.args.recField E s c j) (F.choices s c j) (F.choices s c j)) := by
+        (F.args.posField E s c j) (F.args.posField E s c j) (F.choices s c j) (F.choices s c j)) := by
   have ⟨im, ic, iq⟩ := ib
   have hI := (hE.entryWF F.args.head).block
   have hmot s := (im s).check hE hΓ (hI.motiveType (F := F) (s := s) hΓ hP.params fun i => (hP.inputs i).type)
@@ -134,15 +134,15 @@ theorem StrengthensBlock.check (ib : StrengthensBlock w F.blockElim)
   have hchoices s c j :
       ChoiceEq E (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
         (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-        (F.args.recField E s c j) (F.args.recField E s c j) (F.choices s c j) (F.choices s c j) := by
+        (F.args.posField E s c j) (F.args.posField E s c j) (F.choices s c j) (F.choices s c j) := by
     have hC := hI.ctors s c
     have h := (hC.ordinaryFieldTele hP.params).appendCtxWF hΓ
     have hΞ := hC.ordinaryTele F.args.levels
     have hρ := (paramSubstEq hP.params).liftN hΞ
     rw [← Ctx.instL_append] at hρ
-    apply (iq s c j h).check (hC.recursive j) (hC.ordinaryCtx hI)
+    apply (iq s c j h).check (hC.positive j) (hC.ordinaryCtx hI)
       h (by simp) hP.wkN (Defeq.motives_wkN hmot) hρ
-    change ChoiceEq E _ _ _ ((F.args.recField E s c j).subst _) ((F.args.recField E s c j).subst _) _ _
+    change ChoiceEq E _ _ _ ((F.args.posField E s c j).subst _) ((F.args.posField E s c j).subst _) _ _
     simpa using! hq s c j
   have hmin s c := (ic s c).check hE hΓ
     (Eliminator.caseFnType_congr hE hΓ s c rfl rfl hP.params hP.inputs rfl hmot (hchoices s c)).left

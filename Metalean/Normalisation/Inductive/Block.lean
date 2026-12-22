@@ -27,9 +27,9 @@ judgement ValidBlock (E : Env ζ) (ℓ : Nat) : {ι : IndSig} → Inductive ζ �
     E[(I.params ++ C.ordinaryTele){ls}] ⊨ (C.targetIndices i){ls} :
       I.indexType ls s (Subst.wkN _) C.targetIndices{ls} i
   ∀ (ls : Fin ι.nlevels → Level ℓ) s c, E[(I.params ++ (I.ctors s c).ordinaryTele){ls}] ⊨ ok
-  ∀ {s c} (ls : Fin ι.nlevels → Level ℓ) (f : Fin (ι.ctors s c).nrecFields),
+  ∀ {s c} (ls : Fin ι.nlevels → Level ℓ) (f : Fin (ι.ctors s c).nposFields),
     ValidField E ℓ I ls (I.params ++ (I.ctors s c).ordinaryTele){ls}
-      (Subst.wkN _) ((I.ctors s c).recursive f){ls}
+      (Subst.wkN _) ((I.ctors s c).positive f){ls}
   ∀ {s c} (ls : Fin ι.nlevels → Level ℓ) (f : Fin (ι.ctors s c).nfields),
     let C := I.ctors s c
     let F := C.ordinary f
@@ -40,7 +40,7 @@ judgement ValidBlock (E : Env ζ) (ℓ : Nat) : {ι : IndSig} → Inductive ζ �
 judgement ValidField (E : Env ζ) (ℓ : Nat) :
     {ι : IndSig} → Inductive ζ ι → (Fin ι.nlevels → Level ℓ) →
     {m : Nat} → Ctx ζ ℓ 0 m → Subst ζ ℓ ι.nparams m →
-    {d : FieldSig ι.toIndArity} → RecField ζ ℓ m d → Prop where
+    {d : FieldSig ι.toIndArity} → PosField ζ ℓ m d → Prop where
 
   E[Γ] ⊨ t : .sort u
   ──────────────────── const {ι} {I : Inductive ζ ι} {ls m} {Γ : Ctx ζ ℓ 0 m} {ps t u}
@@ -49,7 +49,7 @@ judgement ValidField (E : Env ζ) (ℓ : Nat) :
   E[Γ] ⊨ t : .sort u
   ValidField E ℓ I ls (Γ.snoc t) (ps.comp Subst.wk) b
   ──────────────────── pi {ι} {I : Inductive ζ ι} {ls m} {Γ : Ctx ζ ℓ 0 m}
-    {ps : Subst ζ ℓ ι.nparams m} {d : FieldSig ι.toIndArity} {t u} {b : RecField ζ ℓ (m + 1) d}
+    {ps : Subst ζ ℓ ι.nparams m} {d : FieldSig ι.toIndArity} {t u} {b : PosField ζ ℓ (m + 1) d}
   ValidField E ℓ I ls Γ ps (.pi t u b)
 
   ∀ i, E[Γ] ⊨ is i : I.indexType ls s ps is i
@@ -71,7 +71,7 @@ judgement ValidField (E : Env ζ) (ℓ : Nat) :
   ──────────────────── nested {ι} {I : Inductive ζ ι} {ls m} {Γ : Ctx ζ ℓ 0 m}
     {ps : Subst ζ ℓ ι.nparams m} {κ : IndArity} {fields} {t : Fin κ.nsorts}
     {η : Head ζ (.inductive ⟨κ, fields⟩)} {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (m + κ.arity i) (ds i)}
+    {args : (i : Fin κ.nnestables) → PosField ζ ℓ (m + κ.arity i) (ds i)}
     {us qs} {is : Subst ζ ℓ (κ.nindices t) m}
   ValidField E ℓ I ls Γ ps (.nested η us qs args is)
 
@@ -93,16 +93,16 @@ theorem ValidPrefix.ctx (h : ValidPrefix ℓ pre) (hΓ : E₀[Γ] ⊢ ok) :
 
 theorem ValidField.ofMap {I : Inductive ζ₀ ι}
     {m : Nat} {Γ : Ctx ζ₀ ι.nlevels 0 m} {ps : Subst ζ₀ ι.nlevels ι.nparams m}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ₀ ι.nlevels m d}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ₀ ι.nlevels m d}
     (j : ValidPrefix ℓ pre) (hE : EnvWF E₀) (hΓ : E₀[Γ] ⊢ ok)
-    (ls : Fin ι.nlevels → Level ℓ) (h : RecFieldWF E₀ I Γ ps fd) :
+    (ls : Fin ι.nlevels → Level ℓ) (h : E₀[Γ] ⊢[I; ps] fd pos) :
     ValidField E ℓ (I.map pre.sigs) ls (Γ{ls}.map pre.sigs) (Subst.map pre.sigs ps{ls})
       (fd{ls}.map pre.sigs) := by
   induction h with
   | const ht => exact .const (j.valid (hΓ.instLevel ls) (ht.instLevel ls))
   | pi ht _ ih =>
     exact .pi (j.valid (hΓ.instLevel ls) (ht.instLevel ls))
-      (by simpa [← RecField.inst_eq] using ih (.snoc hΓ ⟨_, ht⟩))
+      (by simpa [← PosField.inst_eq] using ih (.snoc hΓ ⟨_, ht⟩))
   | leaf hi =>
     exact .leaf fun i => by simpa [-Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hi i).instLevel ls)
   | input hx =>
@@ -114,10 +114,10 @@ theorem ValidField.ofMap {I : Inductive ζ₀ ι}
       (fun i => by
         have h := ih i ((hB.inputTele i hp).appendCtxWF hΓ)
         rw [Ctx.instL_append, Inductive.inputTele_instL] at h
-        simpa [Env.get_map, ← RecField.inst_eq] using h)
+        simpa [Env.get_map, ← PosField.inst_eq] using h)
       (fun i => by
         have h := congrArg (fun u : Level ι.nlevels => u{ls}) (hl i)
-        simpa [Env.get_map pre, -RecField.map_instL] using! h)
+        simpa [Env.get_map pre, -PosField.map_instL] using! h)
       (fun i => by simpa [Env.get_map, -Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hi i).instLevel ls))
 
 theorem ValidBlock.ofMap {I : Inductive ζ₀ ι}
@@ -138,7 +138,7 @@ theorem ValidBlock.ofMap {I : Inductive ζ₀ ι}
       simpa [Inductive.map, Ctor.map, Field.map] using j.ctx ((hw s c).instLevel ls))
     (fun {s c} ls f => by
       simpa [Inductive.map, Ctor.map, Ctor.ordinaryTele, Field.map] using
-        ValidField.ofMap j hE (hw s c) ls ((h.ctors s c).recursive f))
+        ValidField.ofMap j hE (hw s c) ls ((h.ctors s c).positive f))
     (fun {s c} ls f => by
       have hc := h.ctors s c
       have hΓ := ((hc.ordinaryTeleAux f.val).appendCtxWF hp).instLevel ls

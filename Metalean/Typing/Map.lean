@@ -16,10 +16,10 @@ namespace Metalean
 variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
   {ℓ n : Nat} {Γ : Ctx ζ₁ ℓ 0 n} {e₁ e₂ t : Expr ζ₁ ℓ n}
 
-theorem recField_map {ι : IndSig} (pre : E₁.Prefix E₂) (a : IndArgs ζ₁ ℓ n ι)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
-    (a.recField E₁ s c j).map pre.sigs = (a.map pre.sigs).recField E₂ s c j := by
-  simp [IndArgs.recField, Env.get_map pre, Inductive.map, Ctor.map]
+theorem posField_map {ι : IndSig} (pre : E₁.Prefix E₂) (a : IndArgs ζ₁ ℓ n ι)
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
+    (a.posField E₁ s c j).map pre.sigs = (a.map pre.sigs).posField E₂ s c j := by
+  simp [IndArgs.posField, Env.get_map pre, Inductive.map, Ctor.map]
 
 theorem eqInputs_map (pre : Sigs.Prefix ζ₁ ζ₂)
     (as : (i : Fin Eq.sig.nnestables) → Expr ζ₁ ℓ (n + Eq.sig.arity i)) :
@@ -70,8 +70,8 @@ theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
         (fd₁.map pre.sigs) (fd₂.map pre.sigs) (q₁.map pre.sigs) (q₂.map pre.sigs)) with
     simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
       ← Entry.constType_map, ← Entry.defValue_map, ← Entry.eqHead_map,
-      ← Entry.block_map, ← Env.get_map pre, recField_map, wk, -Eliminator.ofLiftings_subst,
-      RecField.map, Inductive.motiveResult, pre.level, pre.ctor, pre.target, eqInputs_map, pre.inputLevel] at *
+      ← Entry.block_map, ← Env.get_map pre, posField_map, wk, -Eliminator.ofLiftings_subst,
+      PosField.map, Inductive.motiveResult, pre.level, pre.ctor, pre.target, eqInputs_map, pre.inputLevel] at *
   | var _ ih => exact .var ih
   | symm _ ih => exact .symm ih
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
@@ -153,10 +153,10 @@ private theorem subst_map_comp (pre : Sigs.Prefix ζ₁ ζ₂) {m k : Nat}
     (σ.comp τ).map pre = (σ.map pre).comp (τ.map pre) :=
   funext fun i => Expr.map_subst pre τ (σ i)
 
-theorem RecFieldWF.map (pre : Env.Prefix E₁ E₂) {Γ : Ctx ζ₁ ι.nlevels 0 n}
+theorem PosFieldWF.map (pre : Env.Prefix E₁ E₂) {Γ : Ctx ζ₁ ι.nlevels 0 n}
     {ps : Subst ζ₁ ι.nlevels ι.nparams n} {d : FieldSig ι.toIndArity}
-    {fd : RecField ζ₁ ι.nlevels n d} (h : RecFieldWF E₁ I Γ ps fd) :
-    RecFieldWF E₂ (I.map pre.sigs) (Γ.map pre.sigs) (ps.map pre.sigs) (fd.map pre.sigs) := by
+    {fd : PosField ζ₁ ι.nlevels n d} (h : E₁[Γ] ⊢[I; ps] fd pos) :
+    E₂[Γ.map pre.sigs] ⊢[I.map pre.sigs; ps.map pre.sigs] (fd.map pre.sigs) pos := by
   induction h with
   | const ht => exact .const (ht.map pre)
   | pi ht _ ih =>
@@ -174,7 +174,7 @@ theorem RecFieldWF.map (pre : Env.Prefix E₁ E₂) {Γ : Ctx ζ₁ ι.nlevels 0
     · intro i
       simpa [Env.get_map pre, subst_map_comp] using ih i
     · intro i
-      rw [RecField.level_map pre, Env.get_map pre, Entry.block_map]
+      rw [PosField.level_map pre, Env.get_map pre, Entry.block_map]
       exact hl i
     · simpa [Env.get_map pre] using hi.map pre
 
@@ -182,12 +182,12 @@ theorem CtorWF.map (pre : Env.Prefix E₁ E₂) {c : Fin (ι.nctors s)} {ctor : 
     (h : CtorWF E₁ I ctor) : CtorWF E₂ (I.map pre.sigs) (ctor.map pre.sigs) where
   ordinary f := by
     simpa [Inductive.map, Ctor.map, Field.map, Ctor.ordinaryTeleAux] using (h.ordinary f).map pre
-  recursive f := by
+  positive f := by
     simpa [Inductive.map, Ctor.map, Field.map, Ctor.ordinaryTele, Ctor.ordinaryTeleAux] using
-      (h.recursive f).map pre
+      (h.positive f).map pre
   levelOK f := by
-    change (I.map pre.sigs).LevelOK (((ctor.recursive f).map pre.sigs).level E₂ (I.map pre.sigs) Level.param)
-    rw [RecField.level_map pre]
+    change (I.map pre.sigs).LevelOK (((ctor.positive f).map pre.sigs).level E₂ (I.map pre.sigs) Level.param)
+    rw [PosField.level_map pre]
     exact h.levelOK f
   targetIndices := by
     simpa [Inductive.map, Ctor.map, Field.map, Ctor.ordinaryTele, Ctor.ordinaryTeleAux] using!

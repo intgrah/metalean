@@ -16,7 +16,7 @@ variable {ζ ζ₁ ζ₂ : Sigs}
 def ctorDecl :
     Ctor ζ sig 0 0 where
   ordinary := nofun
-  recursive := nofun
+  positive := nofun
   targetIndices _ := .var 1
 
 /-- `Eq.{u} (α : Sort u) (a : α) : α → Prop` -/

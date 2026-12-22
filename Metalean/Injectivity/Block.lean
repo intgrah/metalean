@@ -36,9 +36,9 @@ judgement Block (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) : {ι : IndSig} → Inductive
     Judgment E Δ (I.params ++ C.ordinaryTele){ls} (C.targetIndices i){ls} (C.targetIndices i){ls}
       (I.indexType ls s (Subst.wkN _) C.targetIndices{ls} i)
   ∀ (ls : Fin ι.nlevels → Level ℓ) s c, Context E Δ (I.params ++ (I.ctors s c).ordinaryTele){ls}
-  ∀ {s c} (ls : Fin ι.nlevels → Level ℓ) (f : Fin (ι.ctors s c).nrecFields),
+  ∀ {s c} (ls : Fin ι.nlevels → Level ℓ) (f : Fin (ι.ctors s c).nposFields),
     FieldJudgment E Δ I ls (I.params ++ (I.ctors s c).ordinaryTele){ls}
-      (Subst.wkN _) ((I.ctors s c).recursive f){ls}
+      (Subst.wkN _) ((I.ctors s c).positive f){ls}
   ∀ {s c} (ls : Fin ι.nlevels → Level ℓ) (f : Fin (ι.ctors s c).nfields),
     let C := I.ctors s c
     let F := C.ordinary f
@@ -50,7 +50,7 @@ judgement Block (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) : {ι : IndSig} → Inductive
 judgement FieldJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) :
     {ι : IndSig} → Inductive ζ ι → (Fin ι.nlevels → Level ℓ) →
     {m : Nat} → Ctx ζ ℓ 0 m → Subst ζ ℓ ι.nparams m →
-    {d : FieldSig ι.toIndArity} → RecField ζ ℓ m d → Prop where
+    {d : FieldSig ι.toIndArity} → PosField ζ ℓ m d → Prop where
 
   Judgment E Δ Γ t t (.sort u)
   ──────────────────── const {ι} {I : Inductive ζ ι} {ls m} {Γ : Ctx ζ ℓ 0 m} {ps t u}
@@ -59,7 +59,7 @@ judgement FieldJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) :
   Judgment E Δ Γ t t (.sort u)
   FieldJudgment E Δ I ls (Γ.snoc t) (ps.comp Subst.wk) b
   ──────────────────── pi {ι} {I : Inductive ζ ι} {ls m} {Γ : Ctx ζ ℓ 0 m}
-    {ps : Subst ζ ℓ ι.nparams m} {d : FieldSig ι.toIndArity} {t u} {b : RecField ζ ℓ (m + 1) d}
+    {ps : Subst ζ ℓ ι.nparams m} {d : FieldSig ι.toIndArity} {t u} {b : PosField ζ ℓ (m + 1) d}
   FieldJudgment E Δ I ls Γ ps (.pi t u b)
 
   ∀ i, Judgment E Δ Γ (is i) (is i) (I.indexType ls t ps is i)
@@ -81,7 +81,7 @@ judgement FieldJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) :
   ──────────────────── nested {ι} {I : Inductive ζ ι} {ls m} {Γ : Ctx ζ ℓ 0 m}
     {ps : Subst ζ ℓ ι.nparams m} {κ : IndArity} {fields} {t : Fin κ.nsorts}
     {η : Head ζ (.inductive ⟨κ, fields⟩)} {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (m + κ.arity i) (ds i)}
+    {args : (i : Fin κ.nnestables) → PosField ζ ℓ (m + κ.arity i) (ds i)}
     {us qs} {is : Subst ζ ℓ (κ.nindices t) m}
   FieldJudgment E Δ I ls Γ ps (.nested η us qs args is)
 
@@ -91,16 +91,16 @@ variable {ι : IndSig}
 
 theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
     {m : Nat} {Γ : Ctx ζ₀ ι.nlevels 0 m} {ps : Subst ζ₀ ι.nlevels ι.nparams m}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ₀ ι.nlevels m d}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ₀ ι.nlevels m d}
     (j : Interprets Δ pre)
     (blocks : ∀ {κ} (η : Head ζ₀ (.inductive κ)), Block E Δ (E.get (η.map pre.sigs)).block)
-    (ls : Fin ι.nlevels → Level ℓ) (h : RecFieldWF E₀ I Γ ps fd) :
+    (ls : Fin ι.nlevels → Level ℓ) (h : E₀[Γ] ⊢[I; ps] fd pos) :
     FieldJudgment E Δ (I.map pre.sigs) ls (Γ{ls}.map pre.sigs) (Subst.map pre.sigs ps{ls})
       (fd{ls}.map pre.sigs) := by
   induction h with
   | const ht => exact .const (j (ht.instLevel ls))
   | pi ht _ ih =>
-    exact .pi (j (ht.instLevel ls)) (by simpa [← RecField.inst_eq] using ih)
+    exact .pi (j (ht.instLevel ls)) (by simpa [← PosField.inst_eq] using ih)
   | leaf hi =>
     exact .leaf fun i => by simpa [-Expr.map_instL] using! j ((hi i).instLevel ls)
   | input hx =>
@@ -111,10 +111,10 @@ theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
       (fun i => by
         have h := ih i
         rw [Ctx.instL_append, Inductive.inputTele_instL] at h
-        simpa [Env.get_map, ← RecField.inst_eq] using h)
+        simpa [Env.get_map, ← PosField.inst_eq] using h)
       (fun i => by
         have h := congrArg (fun u : Level ι.nlevels => u{ls}) (hl i)
-        simpa [Env.get_map pre, -RecField.map_instL] using! h)
+        simpa [Env.get_map pre, -PosField.map_instL] using! h)
       (fun i => by simpa [Env.get_map, -Expr.map_instL] using! j ((hi i).instLevel ls))
 
 theorem Block.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
@@ -135,7 +135,7 @@ theorem Block.ofMap {I : Inductive ζ₀ ι} {pre : Env.Prefix E₀ E}
       simpa [Inductive.map, Ctor.map, Field.map] using j.context (hw.instLevel ls))
     (fun {s c} ls f => by
       simpa [Inductive.map, Ctor.map, Ctor.ordinaryTele, Field.map] using
-        FieldJudgment.ofMap j blocks ls ((h.ctors s c).recursive f))
+        FieldJudgment.ofMap j blocks ls ((h.ctors s c).positive f))
     (fun {s c} ls f => by
       have hc := h.ctors s c
       have hw := ((hc.ordinaryTeleAux f.val).appendCtxWF hp).instLevel ls

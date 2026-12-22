@@ -115,27 +115,27 @@ structure HeaderWF {ζ : Sigs} (E : Env ζ) {ι : IndSig} (I : Inductive ζ ι) 
   inputs : ∀ i, Metalean.TeleWF E (fun _ => True) I.params (I.inputs i)
   indices : ∀ t, Metalean.TeleWF E (fun _ => True) I.params (I.indices t)
 
-def RecFieldSpec (ι : IndSig) (fI : FInductive ι) (G : FCtx) (ffd : FRecField) : Prop :=
+def PosFieldSpec (ι : IndSig) (fI : FInductive ι) (G : FCtx) (ffd : FPosField) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃I : Inductive ζ ι⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ι.nlevels 0 n⦄
     ⦃ps : Subst ζ ι.nlevels ι.nparams n⦄ ⦃d : FieldSig ι.toIndArity⦄
-    ⦃fd₀ : RecField ζ ι.nlevels n d⦄,
+    ⦃fd₀ : PosField ζ ι.nlevels n d⦄,
   Sem F G E Γ →
   FInductive.Denotes E fI I →
   HeaderWF E I →
   ArgsDenote E (FExpr.fvars 0 ι.nparams) ps →
   (∀ p, E[Γ] ⊢ ps p : I.paramType Level.param ps p) →
-  FRecField.Denotes E ffd fd₀ →
-  Metalean.RecFieldWF E I Γ ps fd₀
+  FPosField.Denotes E ffd fd₀ →
+  E[Γ] ⊢[I; ps] fd₀ pos
 
-partial def checkRecField (ι : IndSig) (fI : FInductive ι) (G : FCtx) :
-    (fd : FRecField) → CheckM F ι.nlevels (PLift (RecFieldSpec F ι fI G fd))
+partial def checkPosField (ι : IndSig) (fI : FInductive ι) (G : FCtx) :
+    (fd : FPosField) → CheckM F ι.nlevels (PLift (PosFieldSpec F ι fI G fd))
   | .const t u => do
     let ⟨ht⟩ ← checkAgainst F ι.nlevels hints accel G t (.sort u)
     pure ⟨fun {_ _ _ _ _ _ _ _} hS _ _ _ _ (.const hd hl) =>
       .const (ht hS hd (.sort hl) ⟨_, .sortDF⟩)⟩
   | .pi t u b => do
     let ⟨ht⟩ ← checkAgainst F ι.nlevels hints accel G t (.sort u)
-    let ⟨hb⟩ ← checkRecField ι fI (G.push t) b
+    let ⟨hb⟩ ← checkPosField ι fI (G.push t) b
     pure ⟨by
       intro ζ E I n Γ ps d fd hS hI hH hpd hpt hfd
       have .pi (t := a) htd hu hbd := hfd
@@ -187,10 +187,10 @@ partial def checkRecField (ι : IndSig) (fI : FInductive ι) (G : FCtx) :
     let hargs ← Fin.sequenceM fun i : Fin κ.nnestables => do
       let fd := as[i.cast ha.symm]
       let Δ := FCtx.instTele (J.inputs i).toArray ls ps G.size
-      let h ← checkRecField ι fI (G ++ Δ) fd
+      let h ← checkPosField ι fI (G ++ Δ) fd
       let ⟨l, hl⟩ ← Option.attach (fd.level F fI (FLevel.params ι.nlevels))
       let he ← isDefEqLevel ι.nlevels l J.inputLevels[i]{ls}
-      pure ⟨show RecFieldSpec F ι fI (G ++ Δ) fd ∧
+      pure ⟨show PosFieldSpec F ι fI (G ++ Δ) fd ∧
         ∃ l, fd.level F fI (FLevel.params ι.nlevels) = some l ∧
           LevelEqSpec ι.nlevels l J.inputLevels[i]{ls} from
         ⟨h.down, l, hl, he.down⟩⟩
@@ -212,13 +212,12 @@ partial def checkRecField (ι : IndSig) (fI : FInductive ι) (G : FCtx) :
         have hzt := hidx hls hS hJd (hB.indices t) hld hd hyt hdi
         let us : Fin κ'.nlevels → Level ι.nlevels := (⟦ls' ·⟧)
         have hfields (i : Fin κ'.nnestables) :
-            Metalean.RecFieldWF E I (Γ ++ (E.get η).block.inputTele us ps' i)
-              (σ.comp (Subst.wkN (κ'.arity i))) (as' i) ∧
+            E[Γ ++ (E.get η).block.inputTele us ps' i] ⊢[I; σ.comp (Subst.wkN (κ'.arity i))] (as' i) pos ∧
             (as' i).level E I Level.param = ((E.get η).block.inputLevels i){us} := by
           have ⟨hf, l, he, hlv⟩ := hargs.down i
           have hΔ := (hJd.inputs i).instTele hls hld hd
           have hS' := hS.append hΔ (hB.inputTele i hyt)
-          have hd' : FRecField.Denotes E (Array.ofFn fas)[i.cast ha.symm] (as' i) := by
+          have hd' : FPosField.Denotes E (Array.ofFn fas)[i.cast ha.symm] (as' i) := by
             simpa using hda i
           have hwf := hf hS' hI hH (hpd.wkN _) (Defeq.params_wkN hpt) hd'
           have ⟨_, u, hfl, hlu, hu⟩ := (hda i).level hS.env hI
@@ -241,17 +240,17 @@ def checkCtorDecl (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fi
     CheckM F ι.nlevels (PLift (CtorDeclSpec F ι fI s c (fI.ctor s c))) := do
   let fctor := fI.ctor s c
   let ⟨hord⟩ ← checkOrdFields F hints accel ι fI s c fctor
-  let hrec ← Fin.sequenceM fun j : Fin (ι.ctors s c).nrecFields => do
-    let fd := fctor.recursive[j]
-    let h ← checkRecField F hints accel ι fI (fctor.ordinaryContext ι fI s c) fd
+  let hposFds ← Fin.sequenceM fun j : Fin (ι.ctors s c).nposFields => do
+    let fd := fctor.positive[j]
+    let h ← checkPosField F hints accel ι fI (fctor.ordinaryContext ι fI s c) fd
     let ⟨l, hl⟩ ← Option.attach (fd.level F fI (FLevel.params ι.nlevels))
     let hOK ← guardProof (fI.level.alwaysZero = true ∧ ι.isImpredicative ∨
       FLevel.leAt ι.nlevels l fI.level = true)
-    pure ⟨show RecFieldSpec F ι fI (fctor.ordinaryContext ι fI s c) fd ∧
+    pure ⟨show PosFieldSpec F ι fI (fctor.ordinaryContext ι fI s c) fd ∧
       ∃ l, fd.level F fI (FLevel.params ι.nlevels) = some l ∧
         (fI.level.alwaysZero = true ∧ ι.isImpredicative ∨ FLevel.leAt ι.nlevels l fI.level = true) from
       ⟨h.down, l, hl, hOK.down⟩⟩
-  have hrec := hrec.down
+  have hposFds := hposFds.down
   let ⟨htgt⟩ ← checkIdx F ι.nlevels hints accel (fctor.ordinaryContext ι fI s c) ι fI s
     (FLevel.params ι.nlevels) (FExpr.fvars 0 ι.nparams) fctor.targetIndices.toArray
     fctor.targetIndices.size_toArray
@@ -260,14 +259,14 @@ def checkCtorDecl (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fi
     have hwf : Metalean.TeleWF _ _ _ ctor.ordinaryTele :=
       Ctor.wfOrdinaryTeleAux (ι.ctors s c).nfields le_rfl fun f => hfields (f.castLE le_rfl)
     have hS' := hS.append (hc.ordinaryTele (ι.ctors s c).nfields le_rfl) hwf
-    have hrfWF := fun r => (hrec r).1 hS'
-      hI hH ArgsDenote.params (Inductive.paramVars_typed hH.params) (hc.recursive r)
+    have hrfWF := fun r => (hposFds r).1 hS'
+      hI hH ArgsDenote.params (Inductive.paramVars_typed hH.params) (hc.positive r)
     have hisT := htgt (ls' := fun i => RawLevel.param i) (by simp) hS' hI (hH.indices s)
       (fun i => FLevel.denotes_params i) ArgsDenote.params
       (fun p => Inductive.paramVars_typed hH.params p) hc.targetIndices
-    have hlevels r : I.LevelOK ((ctor.recursive r).level E I Level.param) := by
-      have ⟨l, hl, hok⟩ := (hrec r).2
-      have ⟨_, _, hfl, hld, he⟩ := (hc.recursive r).level hS.env hI
+    have hlevels r : I.LevelOK ((ctor.positive r).level E I Level.param) := by
+      have ⟨l, hl, hok⟩ := (hposFds r).2
+      have ⟨_, _, hfl, hld, he⟩ := (hc.positive r).level hS.env hI
       obtain rfl := Option.some.inj (hl.symm.trans hfl)
       have ⟨_, hu, hu'⟩ := hI.level
       rcases hok with ⟨hz, hi⟩ | hle

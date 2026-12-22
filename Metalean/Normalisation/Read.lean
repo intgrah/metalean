@@ -189,15 +189,15 @@ end
 
 judgement ChoiceRead {ζ : Sigs} (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
-    {d : FieldSig ι.toIndArity} → RecField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
+    {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
 
   ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d}
   ChoiceRead E Γ F fd .skip .skip
 
   ChoiceRead E (Γ.snoc t) (F.subst Subst.wk) fd q q'
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {t u} {fd : RecField ζ ℓ (n + 1) d} {q q'}
+    {d : FieldSig ι.toIndArity} {t u} {fd : PosField ζ ℓ (n + 1) d} {q q'}
   ChoiceRead E Γ F (.pi t u fd) (.pi q) (.pi q')
 
   ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
@@ -221,13 +221,13 @@ judgement ChoiceRead {ζ : Sigs} (E : Env ζ) {ℓ : Nat} :
     let G := Eliminator.ofLiftings η ls ps
       (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
     ChoiceRead E (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps)
-      (G.subst (Subst.wkN _)) (G.args.recField E s c j) (qs s c j) (qs' s c j)
+      (G.subst (Subst.wkN _)) (G.args.posField E s c j) (qs s c j) (qs' s c j)
   ∀ i, ChoiceRead E (Γ ++ (E.get η).block.inputTele ls ps i) (F.subst (Subst.wkN _))
     (args i) (es i) (es' i)
   ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es ms' cs' qs' es'}
   ChoiceRead E Γ F (.nested η ls ps args is) (.nested ⟨u, ms, cs, qs⟩ es)
     (.nested ⟨u, ms', cs', qs'⟩ es')
@@ -307,9 +307,9 @@ theorem Read.ind (hE : EnvWF E)
   simpa using ((hi i).atExt hσ).2.sound hτ
 
 theorem Read.ctor (hE : EnvWF E)
-    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nposFields n}
     {fs' : Fin (ι.ctors s c).nfields → Nf E ℓ n}
-    {rs' : Fin (ι.ctors s c).nrecFields → Nf E ℓ n}
+    {rs' : Fin (ι.ctors s c).nposFields → Nf E ℓ n}
     (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
     (hp : ∀ p, Read Γ (b.params p) ((E.get b.head).block.paramType b.levels b.params p) (ps p))
     (ha : ∀ i, Read (Γ ++ (E.get b.head).block.inputTele b.levels b.params i)
@@ -317,7 +317,7 @@ theorem Read.ctor (hE : EnvWF E)
     (hf : ∀ f, Read Γ (fs f)
       (((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs f) (fs' f))
     (hr : ∀ j, Read Γ (rs j)
-      (((E.get b.head).block.ctors s c).recursiveFieldExpr b fs j) (rs' j)) :
+      (((E.get b.head).block.ctors s c).positiveFieldExpr b fs j) (rs' j)) :
     Read Γ (b.ctor s c fs rs)
       (b.ind s (((E.get b.head).block.ctors s c).targetIndex b.levels b.params fs))
       (.ctor b.head s c b.levels ps as fs' rs') := by
@@ -330,7 +330,7 @@ theorem Read.ctor (hE : EnvWF E)
       fun i => (Read.input hE hp ha hσ i).1.2 hτ⟩ (fun f => ?_) (fun j => ?_)⟩
   · simpa using! ((hf f).atExt hσ).2.sound hτ
   · have he := ((hr j).atExt hσ).2.sound hτ
-    rw [Ctor.recursiveFieldExpr_subst] at he
+    rw [Ctor.positiveFieldExpr_subst] at he
     exact he
 
 theorem Read.proj (h : Projectible ι s c) (hE : EnvWF E)
@@ -359,9 +359,9 @@ theorem Read.etaStruct (h : IsStructure ι s c) (hE : EnvWF E)
       (b.inputs i) (.sort ((E.get b.head).block.inputLevels i){b.levels}) (as i))
     (hm : E[Γ] ⊢ a : b.ind s is)
     {fs : Fin (ι.ctors s c).nfields → Nf E ℓ n}
-    {rs : Fin (ι.ctors s c).nrecFields → Nf E ℓ n}
+    {rs : Fin (ι.ctors s c).nposFields → Nf E ℓ n}
     (hf : ∀ f, Read Γ (.proj f.val a) (h.projType E b f a) (fs f))
-    (hr : ∀ j, Read Γ (.proj ((ι.ctors s c).nfields + j.val) a) (h.projRecursiveType E b j a) (rs j)) :
+    (hr : ∀ j, Read Γ (.proj ((ι.ctors s c).nfields + j.val) a) (h.projPositiveType E b j a) (rs j)) :
     Read Γ a (b.ind s is) (.ctor b.head s c b.levels ps as fs rs) := by
   have hc := Read.ctor
     hE hz hp ha hf hr

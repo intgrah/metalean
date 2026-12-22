@@ -25,16 +25,16 @@ theorem PreservesElimination.caseRhs
     (hF : EliminatorJudgment E Δ r Γ F₁ F₂)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     let χ := ι.ctors s c
-    let G₁ := F₁.subst ((Subst.wkN χ.nfields).comp (Subst.wkN χ.nrecFields))
-    let G₂ := F₂.subst ((Subst.wkN χ.nfields).comp (Subst.wkN χ.nrecFields))
+    let G₁ := F₁.subst ((Subst.wkN χ.nfields).comp (Subst.wkN χ.nposFields))
+    let G₂ := F₂.subst ((Subst.wkN χ.nfields).comp (Subst.wkN χ.nposFields))
     Approximates E Δ r (Γ ++ ((E.get F₁.args.head).block.ctors s c).fieldTele F₁.args)
-      (G₁.iotaRhs E s c χ.fieldOrdinary χ.fieldRecursive)
-      (G₂.iotaRhs E s c χ.fieldOrdinary χ.fieldRecursive) := by
+      (G₁.iotaRhs E s c χ.fieldOrdinary χ.fieldPositive)
+      (G₂.iotaRhs E s c χ.fieldOrdinary χ.fieldPositive) := by
   intro χ G₁ G₂
   let C := (E.get F₁.args.head).block.ctors s c
   let Ξ := C.ordinaryFieldTele F₁.args.levels F₁.args.params
   let W₁ := F₁.subst (Subst.wkN χ.nfields)
-  let Φ := C.recursiveFieldTele W₁.args (Expr.boundVars m χ.nfields 0)
+  let Φ := C.positiveFieldTele W₁.args (Expr.boundVars m χ.nfields 0)
   have hp₀ p := (hF.params p).eq.left
   have ha₀ i := (hF.inputs i).eq.left
   have hC := (hE.entryWF F₁.args.head).block.ctors s c

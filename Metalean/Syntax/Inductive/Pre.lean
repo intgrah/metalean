@@ -13,21 +13,21 @@ namespace Metalean
 
 variable {ζ : Sigs} {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
 
-inductive PreRecField (ζ : Sigs) (ℓ : Nat) {α : IndArity} : Nat → FieldSig α → Type where
+inductive PrePosField (ζ : Sigs) (ℓ : Nat) {α : IndArity} : Nat → FieldSig α → Type where
   | const {n : Nat} (type : Expr ζ ℓ n) :
-    PreRecField ζ ℓ n (.const : FieldSig α)
-  | pi {n : Nat} {d : FieldSig α} (dom : Expr ζ ℓ n) (body : PreRecField ζ ℓ (n + 1) d) :
-    PreRecField ζ ℓ n (.pi d)
+    PrePosField ζ ℓ n (.const : FieldSig α)
+  | pi {n : Nat} {d : FieldSig α} (dom : Expr ζ ℓ n) (body : PrePosField ζ ℓ (n + 1) d) :
+    PrePosField ζ ℓ n (.pi d)
   | leaf {n : Nat} {s : Fin α.nsorts} (is : Subst ζ ℓ (α.nindices s) n) :
-    PreRecField ζ ℓ n (.leaf s)
+    PrePosField ζ ℓ n (.leaf s)
   | input {n : Nat} {i : Fin α.nnestables} (xs : Subst ζ ℓ (α.arity i) n) :
-    PreRecField ζ ℓ n (.input i)
+    PrePosField ζ ℓ n (.input i)
   | nested {n : Nat} {κ : IndArity} {fields} {s : Fin κ.nsorts}
     {ds : Fin κ.nnestables → FieldSig α} (η : Head ζ (.inductive ⟨κ, fields⟩))
     (ls : Fin κ.nlevels → Level ℓ) (ps : Subst ζ ℓ κ.nparams n)
-    (args : (i : Fin κ.nnestables) → PreRecField ζ ℓ (n + κ.arity i) (ds i))
+    (args : (i : Fin κ.nnestables) → PrePosField ζ ℓ (n + κ.arity i) (ds i))
     (is : Subst ζ ℓ (κ.nindices s) n) :
-    PreRecField ζ ℓ n (.nested κ fields s ds)
+    PrePosField ζ ℓ n (.nested κ fields s ds)
 
 def FieldSig.Levels {α : IndArity} (ℓ : Nat) : FieldSig α → Type
   | .const => Level ℓ
@@ -35,8 +35,8 @@ def FieldSig.Levels {α : IndArity} (ℓ : Nat) : FieldSig α → Type
   | .leaf _ | .input _ => Unit
   | .nested κ _ _ ds => (i : Fin κ.nnestables) → (ds i).Levels ℓ
 
-def PreRecField.withLevels {α : IndArity} {ℓ n : Nat} {d : FieldSig α} :
-    PreRecField ζ ℓ n d → d.Levels ℓ → RecField ζ ℓ n d
+def PrePosField.withLevels {α : IndArity} {ℓ n : Nat} {d : FieldSig α} :
+    PrePosField ζ ℓ n d → d.Levels ℓ → PosField ζ ℓ n d
   | .const t => fun u => .const t u
   | .pi t b => fun us => .pi t us.1 (b.withLevels us.2)
   | .leaf is => fun _ => .leaf is
@@ -46,14 +46,14 @@ def PreRecField.withLevels {α : IndArity} {ℓ n : Nat} {d : FieldSig α} :
 
 structure CtorLevels (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) where
   ordinary : Fin (ι.ctors s c).nfields → Level ι.nlevels
-  recursive (j : Fin (ι.ctors s c).nrecFields) : (ι.fields s c j).Levels ι.nlevels
+  positive (j : Fin (ι.ctors s c).nposFields) : (ι.fields s c j).Levels ι.nlevels
 
 structure PreCtorDecl (ζ : Sigs) (ι : IndSig) (s : Fin ι.nsorts)
     (c : Fin (ι.nctors s)) where
   ordinary (f : Fin (ι.ctors s c).nfields) :
     Expr ζ ι.nlevels (ι.nparams + f.val)
-  recursive (f : Fin (ι.ctors s c).nrecFields) :
-    PreRecField ζ ι.nlevels (ι.nparams + (ι.ctors s c).nfields) (ι.fields s c f)
+  positive (f : Fin (ι.ctors s c).nposFields) :
+    PrePosField ζ ι.nlevels (ι.nparams + (ι.ctors s c).nfields) (ι.fields s c f)
   targetIndices : Fin (ι.nindices s) →
     Expr ζ ι.nlevels (ι.nparams + (ι.ctors s c).nfields)
 
@@ -79,7 +79,7 @@ def PreCtorDecl.ordinaryTele (pre : PreCtorDecl ζ ι s c) :
 def PreCtorDecl.withLevels (pre : PreCtorDecl ζ ι s c)
     (levels : CtorLevels ι s c) : Ctor ζ ι s c where
   ordinary f := ⟨pre.ordinary f, levels.ordinary f⟩
-  recursive j := (pre.recursive j).withLevels (levels.recursive j)
+  positive j := (pre.positive j).withLevels (levels.positive j)
   targetIndices := pre.targetIndices
 
 def PreInductive.withLevels (pre : PreInductive ζ ι)

@@ -20,12 +20,12 @@ variable {ζ : Sigs}
 
 def nilDecl : Ctor ζ List.sig 0 0 where
   ordinary f := f.elim0
-  recursive f := f.elim0
+  positive f := f.elim0
   targetIndices f := f.elim0
 
 @[reducible] def consDecl : Ctor ζ List.sig 0 1 where
   ordinary f := f.elim0
-  recursive
+  positive
     | 0 => .input ![]
     | 1 => .leaf ![]
   targetIndices f := f.elim0
@@ -50,8 +50,8 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 @[typing_rule]
 theorem natLit_typed (η : Head ζ (.inductive Nat.sig)) (num : Nat) :
     E[Γ] ⊢ (natLit η num : Expr ζ ℓ n) : Expr.nat η := by
-  have h : ((E.get η).block.ctors 0 1).recursive 0 = .leaf ![] := by
-    cases ((E.get η).block.ctors 0 1).recursive 0 with
+  have h : ((E.get η).block.ctors 0 1).positive 0 = .leaf ![] := by
+    cases ((E.get η).block.ctors 0 1).positive 0 with
     | leaf is => rw [Matrix.empty_eq is]
   induction num <;> typing
 

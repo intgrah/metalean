@@ -21,7 +21,7 @@ variable {ζ : Sigs} {E : Env ζ} {ι : IndSig} {I : Inductive ζ ι}
   {ls : Fin ι.nlevels → Level 0} (M : StrongInductiveModel.{u} E I ls)
   {ps : Slots.{u} ι.nparams} {as : ι.Inputs.{u}}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {fs : Slots.{u} (ι.ctors s c).nfields} {rs : Slots.{u} (ι.ctors s c).nrecFields}
+  {fs : Slots.{u} (ι.ctors s c).nfields} {rs : Slots.{u} (ι.ctors s c).nposFields}
 
 theorem carrier_mono {as₁ as₂ : ι.Inputs}
     (hp : M.interp[![]] ⊨ ps : I.params{ls})
@@ -51,7 +51,7 @@ theorem carrier_bounded {k : Nat} {as : ZFSet.{u} → ι.Inputs}
   let X (W : ZFSet.{u}) (_ : ι.Key.{u}) : Set ZFSet := {x | x ∈ W}
   have hctor (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
       ∀ᶠ W in closedFilter k, ∀ fs : Subtype (M.ordinary s c ps).Fits,
-      (∀ f, fs.val f ∈ W) ∧ ∀ j, ∀ x ∈ ((I.ctors s c).recursive j){ls}.values M.interp ![]
+      (∀ f, fs.val f ∈ W) ∧ ∀ j, ∀ x ∈ ((I.ctors s c).positive j){ls}.values M.interp ![]
         (X W) (as W) (Fin.append ps fs.val), x ∈ W := by
     have hc := M.wf.ctors s c
     have hd : (M.ordinary s c ps).Bounded (U_ k) :=

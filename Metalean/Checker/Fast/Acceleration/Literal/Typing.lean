@@ -17,12 +17,12 @@ namespace FList
 
 def nil : FCtor List.sig 0 0 where
   ordinary := #v[]
-  recursive := #v[]
+  positive := #v[]
   targetIndices := #v[]
 
 def cons : FCtor List.sig 0 1 where
   ordinary := #v[]
-  recursive := #v[.input 0 #[], .leaf 0 #[]]
+  positive := #v[.input 0 #[], .leaf 0 #[]]
   targetIndices := #v[]
 
 def raw : FInductive List.sig where
@@ -39,12 +39,12 @@ variable {ζ : Sigs} {E : Env ζ}
 
 theorem denotes_nil : FCtor.Denotes E nil List.nilDecl where
   ordinary f := f.elim0
-  recursive f := f.elim0
+  positive f := f.elim0
   targetIndices := ⟨rfl, nofun⟩
 
 theorem denotes_cons : FCtor.Denotes E cons List.consDecl where
   ordinary f := f.elim0
-  recursive
+  positive
     | 0 => .input (i := 0) ⟨rfl, nofun⟩
     | 1 => .leaf (t := 0) ⟨rfl, nofun⟩
   targetIndices := ⟨rfl, nofun⟩

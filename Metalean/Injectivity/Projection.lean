@@ -36,9 +36,9 @@ theorem projection_names (hE : EnvWF E)
     let a := indArgsName E Δ (b.subst σ)
     (∀ f, name E Δ ((h.projType E b f maj).subst σ) ((Expr.proj f.val maj).subst σ) =
       name E Δ (h.projType E a f t) (.proj f.val t)) ∧
-    ∀ j, name E Δ ((h.projRecursiveType E b j maj).subst σ)
+    ∀ j, name E Δ ((h.projPositiveType E b j maj).subst σ)
       ((Expr.proj ((ι.ctors s c).nfields + j.val) maj).subst σ) =
-      name E Δ (h.projRecursiveType E a j t) (.proj ((ι.ctors s c).nfields + j.val) t) := by
+      name E Δ (h.projPositiveType E a j t) (.proj ((ι.ctors s c).nfields + j.val) t) := by
   intro t a
   let B := b.subst σ
   have hn := h.name_major w hm
@@ -48,15 +48,16 @@ theorem projection_names (hE : EnvWF E)
   exact ⟨fun f => by
     rw [h.projType_subst, Expr.subst]
     exact name_eq (.ofDefEq (h.projection_spec hE f e hn)) (h.projTerm_congr hE f e hn), fun i => by
-    rw [h.projRecursiveType_subst, Expr.subst]
-    exact name_eq (.ofDefEq (h.recursive_projection_spec hE (.id w.target) i e hn))
-      (h.projRecursive_congr hE (.id w.target) i e hn)⟩
+    rw [h.projPositiveType_subst, Expr.subst]
+    exact name_eq (.ofDefEq (h.positive_projection_spec hE (.id w.target) i e hn))
+      (h.projPositive_congr hE (.id w.target) i e hn)⟩
 
 theorem projectionValue_of_components {a : IndArgs ζ ℓ n ι} {ts us xs ys}
     (h : pack (.ctor a s c ts us xs ys) = (unpack x).components) (f : (ι.ctors s c).Field) :
     projectionValue f.index x = Sum.elim xs ys f := by
   rw [projectionValue, ← h, unpack_pack, Layer.projection_ctor]
 
+open Metalean renaming posField → positiveField in
 theorem Block.projection_arguments {maj : Expr ζ ℓ m}
     (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
     (h : Projectible ι s c)
@@ -68,20 +69,20 @@ theorem Block.projection_arguments {maj : Expr ζ ℓ m}
     let B := b.subst σ
     let a := indArgsName E Δ B
     let ts := fun f => name E Δ (h.projType E a f t) (.proj f.val t)
-    let us := fun j => name E Δ (h.projRecursiveType E a j t) (.proj ((ι.ctors s c).nfields + j.val) t)
+    let us := fun j => name E Δ (h.projPositiveType E a j t) (.proj ((ι.ctors s c).nfields + j.val) t)
     let y := (unpack x).components
-    pack (.ctor a s c ts us (field y) (Metalean.recField y)) = y ∧
+    pack (.ctor a s c ts us (field y) (positiveField y)) = y ∧
     (∀ f, (∀ i < f, eval E Δ (.proj i.val maj) σ ρ = field y i) →
       project E Δ (ts f) (eval E Δ (h.projType E b f maj) σ ρ, field y f) = field y f) ∧
     ∀ j, (∀ i : Fin (ι.ctors s c).nfields, eval E Δ (.proj i.val maj) σ ρ = field y i) →
-      project E Δ (us j) (eval E Δ (h.projRecursiveType E b j maj) σ ρ,
-        Metalean.recField y j) = Metalean.recField y j := by
+      project E Δ (us j) (eval E Δ (h.projPositiveType E b j maj) σ ρ,
+        positiveField y j) = positiveField y j := by
   intro B a ts us y
   let fs := fun (f : Fin (ι.ctors s c).nfields) => Expr.proj f.val (maj.subst σ)
   let C := (E.get b.head).block.ctors s c
   let Ξ := C.ordinaryFieldTele b.levels b.params
   let qs := fun (i : Fin (ι.ctors s c).nfields) => Expr.proj i.val t
-  let A := fun i => (b.recField E s c i).type (b.subst (Subst.wkN _))
+  let A := fun i => (b.posField E s c i).type (b.subst (Subst.wkN _))
   have ⟨_, hT⟩ := ht.regular
   have ⟨hp', ha', _⟩ := hT.ind_typed hE w.target
   have e := eq_indArgsName (a₁ := B) hE w.target hp' ha'
@@ -104,8 +105,8 @@ theorem Block.projection_arguments {maj : Expr ζ ℓ m}
     SubstEq.extendFamily w.typed fun i => by simpa [Ξ] using! ed i
   have vt' := hΞ.related vt (ew.symm (hΞ.wf.appendCtxWF w.source)) (by simpa using w.refl)
   have hz i : project E Δ (us i) (eval E Δ (A i) (Fin.append σ ts) (Fin.append ρ (field y)),
-      Metalean.recField y i) = Metalean.recField y i :=
-    (congrArg (fun v => project E Δ (us i) (v, Metalean.recField y i))
+      positiveField y i) = positiveField y i :=
+    (congrArg (fun v => project E Δ (us i) (v, positiveField y i))
       (ho (A i)).2.symm).trans (r i)
   constructor
   · exact ex
@@ -117,8 +118,8 @@ theorem Block.projection_arguments {maj : Expr ζ ℓ m}
       fun k : Fin f.val => ih (k.castLE f.isLt.le) k.isLt, Expr.subst]
     exact (congrArg (fun v => project E Δ (ts f) (v, field y f)) d.symm).trans (q f)
   · intro i ih
-    rw [eval_projRecursiveType h maj i ih,
-      ← (j.recField hE w.source hargs c i).agrees vt']
+    rw [eval_projPositiveType h maj i ih,
+      ← (j.posField hE w.source hargs c i).agrees vt']
     exact hz i
 
 end Metalean

@@ -83,9 +83,9 @@ theorem Reflects.projections (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
     (ht : Reflects E Γ ρ a z (b.ind s h.indices)) :
     (∀ f : Fin (ι.ctors s c).nfields, Reflects E Γ ρ (.proj f.val a) (.proj f.val z)
       (h.projType E b f a)) ∧
-    ∀ i : Fin (ι.ctors s c).nrecFields,
+    ∀ i : Fin (ι.ctors s c).nposFields,
     Reflects E Γ ρ (.proj ((ι.ctors s c).nfields + i.val) a) (.proj ((ι.ctors s c).nfields + i.val) z)
-      (h.projRecursiveType E b i a) := by
+      (h.projPositiveType E b i a) := by
   have j : Block E Γ (E.get b.head).block :=
     (interpret_prefix (Δ := Γ) hE .refl).2 b.head
   have hl : (E.get b.head).block.level{b.levels}.rel := by simp [hz]
@@ -97,7 +97,7 @@ theorem Reflects.projections (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
   simp only [Expr.subst_id, IndArgs.subst_id] at hn hk
   have he := ht.eq
   simp only [IndArgs.ind, eval_eq E Γ (.ind ..), evaluate, IndArgs.subst_id, Subst.comp_id,
-    project_record h hl, unpack_pack, Layer.components, Layer.field_ne, Layer.recField_ne] at he
+    project_record h hl, unpack_pack, Layer.components, Layer.field_ne, Layer.posField_ne] at he
   have eq := congrArg (fun x => (unpack x).components) he.symm
   simp only [components_withFields_ctor] at eq
   have hv (f : Fin (ι.ctors s c).nfields) := projectionValue_of_components eq (.inl f)
@@ -116,13 +116,13 @@ theorem Reflects.projections (hE : EnvWF E) (w : Admissible E Γ Γ Subst.id ρ)
     rfl
   · intro i
     have hargs : IndArgsJudgment E Γ Γ b b := ⟨rfl, rfl, hp', ha'⟩
-    refine ⟨h.projRecursive_congr hE (.id w.source) i hargs.eq ht.typed, ?_⟩
+    refine ⟨h.projPositive_congr hE (.id w.source) i hargs.eq ht.typed, ?_⟩
     have ⟨hΞ, _⟩ := j.fieldTele hE w.source hargs s c
     have hd := apps_fieldFamily w hΞ hf (fun f => by simpa [Projectible.projType] using ef f)
-      i (j.recField hE w.source hargs c i)
+      i (j.posField hE w.source hargs c i)
     simp only [eval_proj, hv] at hd
     rw [hk i, eval_proj]
-    simp only [Projectible.projRecursiveType, ← hd]
+    simp only [Projectible.projPositiveType, ← hd]
     exact projectionValue_of_components eq (.inr i)
 
 theorem noMatch (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X : Expr ζ ℓ n}

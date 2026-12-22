@@ -78,7 +78,7 @@ def checkIdx (hE : EnvWF E) (I : Inductive ζ ι) (hΓ : E[Γ] ⊢ ok) {s : Fin 
 
 def inferLevels (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     (hΓ : E[Γ] ⊢ ok) {α : IndArity} {d : FieldSig α} :
-    PreRecField ζ ℓ n d → Option (d.Levels ℓ)
+    PrePosField ζ ℓ n d → Option (d.Levels ℓ)
   | .const t => do
     let .isTrue u _ := checkIsType hE hΓ t | none
     return u
@@ -93,8 +93,8 @@ def inferLevels (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 theorem inferLevels_eq (hE : EnvWF E) {I : Inductive ζ ι}
     {Γ : Ctx ζ ι.nlevels 0 n} (hΓ : E[Γ] ⊢ ok) {ps : Subst ζ ι.nlevels ι.nparams n}
-    {d : FieldSig ι.toIndArity} (fd : PreRecField ζ ι.nlevels n d) (us : d.Levels ι.nlevels)
-    (h : RecFieldWF E I Γ ps (fd.withLevels us)) :
+    {d : FieldSig ι.toIndArity} (fd : PrePosField ζ ι.nlevels n d) (us : d.Levels ι.nlevels)
+    (h : E[Γ] ⊢[I; ps] (fd.withLevels us) pos) :
     inferLevels hE hΓ fd = some us := by
   induction fd with
   | const t =>
@@ -118,10 +118,10 @@ theorem inferLevels_eq (hE : EnvWF E) {I : Inductive ζ ι}
       | isTrue h => exact ih i (h.appendCtxWF hΓ) _ (ha i)
       | isFalse hn => exact absurd ht hn
 
-def checkRecField (hE : EnvWF E) (I : Inductive ζ ι) {n : Nat}
+def checkPosField (hE : EnvWF E) (I : Inductive ζ ι) {n : Nat}
     {Γ : Ctx ζ ι.nlevels 0 n} (hΓ : E[Γ] ⊢ ok) (ps : Subst ζ ι.nlevels ι.nparams n)
     {d : FieldSig ι.toIndArity} :
-    (fd : RecField ζ ι.nlevels n d) → Decidable (RecFieldWF E I Γ ps fd)
+    (fd : PosField ζ ι.nlevels n d) → Decidable (E[Γ] ⊢[I; ps] fd pos)
   | .const t u =>
     match checkAgainst hE hΓ t (.sort u) ⟨_, .sortDF⟩ with
     | .isTrue ht => .isTrue (.const ht)
@@ -130,7 +130,7 @@ def checkRecField (hE : EnvWF E) (I : Inductive ζ ι) {n : Nat}
     match checkAgainst hE hΓ t (.sort u) ⟨_, .sortDF⟩ with
     | .isFalse hn => .isFalse fun h => by cases h; contradiction
     | .isTrue ht =>
-      match checkRecField hE I (hΓ.snoc ⟨u, ht⟩) (ps.comp Subst.wk) b with
+      match checkPosField hE I (hΓ.snoc ⟨u, ht⟩) (ps.comp Subst.wk) b with
       | .isTrue hb => .isTrue (.pi ht hb)
       | .isFalse hn => .isFalse fun h => by cases h; contradiction
   | .leaf (t := s) is =>
@@ -152,7 +152,7 @@ def checkRecField (hE : EnvWF E) (I : Inductive ζ ι) {n : Nat}
         E[Γ] ⊢ qs p : (E.get η).block.paramType ls qs p) fun p h =>
       checkAgainst hE hΓ (qs p) _ (Inductive.paramType_isType hB p h)) fun hp =>
       decideAnd (@Nat.decidableForallFin κ.nnestables _ fun i =>
-        checkRecField hE I ((hB.inputTele i hp).appendCtxWF hΓ)
+        checkPosField hE I ((hB.inputTele i hp).appendCtxWF hΓ)
           (ps.comp (Subst.wkN _)) (args i)) fun _ =>
       decideAnd (inferInstanceAs (Decidable (∀ i,
         (args i).level E I Level.param = ((E.get η).block.inputLevels i){ls}))) fun _ =>
@@ -171,13 +171,13 @@ def checkCtorDecl (hE : EnvWF E) (I : Inductive ζ ι)
   have hΓo : E[I.params ++ (I.ctors s c).ordinaryTele] ⊢ ok :=
     (Ctor.wfOrdinaryTeleAux (ctor := I.ctors s c) _ le_rfl hord).appendCtxWF hΓp
   match @Nat.decidableForallFin _ _ (fun j =>
-      checkRecField hE I hΓo (Subst.wkN _) ((I.ctors s c).recursive j)) with
-  | .isFalse hn => .isFalse fun h => hn h.recursive
-  | .isTrue hrec =>
-    if hl : ∀ j, I.LevelOK (((I.ctors s c).recursive j).level E I Level.param) then
+      checkPosField hE I hΓo (Subst.wkN _) ((I.ctors s c).positive j)) with
+  | .isFalse hn => .isFalse fun h => hn h.positive
+  | .isTrue hposFds =>
+    if hl : ∀ j, I.LevelOK (((I.ctors s c).positive j).level E I Level.param) then
       match checkIdx hE I hΓo (s := s) Level.param (Subst.wkN _) (I.ctors s c).targetIndices with
       | .isFalse hn => .isFalse fun h => hn h.targetIndices
-      | .isTrue hidx => .isTrue ⟨hord, hrec, hl, hidx⟩
+      | .isTrue hidx => .isTrue ⟨hord, hposFds, hl, hidx⟩
     else .isFalse fun h => hl h.levelOK
 
 def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
@@ -194,15 +194,15 @@ def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
     ordinary.bind (fun {levels} h => ⟨fun s c => (levels s c).ordinary, fun s c f =>
       have hf := (h.block.ctors s c).ordinary f
       ⟨hf.levelOK, hf.typeExact⟩⟩) fun us hord =>
-    let recursive := Fin.mapM fun s : Fin ι.nsorts => Fin.mapM fun c : Fin (ι.nctors s) =>
+    let positive := Fin.mapM fun s : Fin ι.nsorts => Fin.mapM fun c : Fin (ι.nctors s) =>
       have hΔ : TeleWF E levelOK pre.params
           (pre.ctors s c).ordinaryTele := .ofEntries fun f => ⟨_, hord s c f⟩
-      Fin.mapM fun j => inferLevels hE (hΔ.appendCtxWF hΓp) ((pre.ctors s c).recursive j)
+      Fin.mapM fun j => inferLevels hE (hΔ.appendCtxWF hΓp) ((pre.ctors s c).positive j)
     have hr (levels) (hwf : EntryWF E (.inductive (pre.withLevels levels))) :
-        recursive = some (fun s c => (levels s c).recursive) :=
+        positive = some (fun s c => (levels s c).positive) :=
       Fin.mapM_eq_pure fun s => Fin.mapM_eq_pure fun c => Fin.mapM_eq_pure fun j =>
-        inferLevels_eq hE _ ((pre.ctors s c).recursive j) _ ((hwf.block.ctors s c).recursive j)
-    match he : recursive with
+        inferLevels_eq hE _ ((pre.ctors s c).positive j) _ ((hwf.block.ctors s c).positive j)
+    match he : positive with
     | none => .isFalse fun ⟨levels, hwf⟩ => by cases hr levels hwf
     | some vs =>
       let levels := fun s c => CtorLevels.mk (ι := ι) (s := s) (c := c) (us s c) (vs s c)

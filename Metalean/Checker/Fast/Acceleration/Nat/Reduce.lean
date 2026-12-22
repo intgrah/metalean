@@ -29,8 +29,8 @@ theorem RedSpec.zeroLit {G : FCtx} {p : Nat} {I : FInductive Nat.sig}
 def natLitExt (F : FEnv) (ℓ : Nat) (G : FCtx) : (fe₁ : FExpr) →
     Option ((nat num : Nat) × PLift (RedSpec F ℓ G fe₁ (.natLit nat num)))
   | .natLit nat num => some ⟨nat, num, ⟨RedSpec.refl _⟩⟩
-  | .ctor pos s c ls ps as fds recFds =>
-    if hzero : FExpr.ctor pos s c ls ps as fds recFds = FExpr.zero pos then
+  | .ctor pos s c ls ps as fds posFds =>
+    if hzero : FExpr.ctor pos s c ls ps as fds posFds = FExpr.zero pos then
       match hfe : F[pos]? with
       | some (.inductive ι _) =>
         if hι : ι = Nat.sig then
@@ -74,8 +74,8 @@ theorem RedSpec.succArg {G : FCtx} {p : Nat} {I : FInductive Nat.sig} {x y : FEx
     obtain rfl : s = 0 := Fin.ext hs
     obtain rfl : c = 1 := Fin.ext hc
     let a : IndArgs ζ ℓ n Nat.sig := ⟨ηNat, (⟦ls ·⟧), ps, as⟩
-    have ⟨_, _, _, hrec⟩ := Defeq.ctor_typed (a := a) (s := 0) (c := 1) hS.wf hS.ctxWF he
-    have ⟨b, hb, hh⟩ := h hS (hr 0) (hrec 0)
+    have ⟨_, _, _, hposFds⟩ := Defeq.ctor_typed (a := a) (s := 0) (c := 1) hS.wf hS.ctxWF he
+    have ⟨b, hb, hh⟩ := h hS (hr 0) (hposFds 0)
     have heq : E[Γ] ⊢ a.ctor 0 1 fs rs ≡ a.ctor 0 1 fs ![b] : a.ind 0 ![] := by typing
     have hd' : FExpr.Denotes E 0 (FExpr.succ p y) (a.ctor 0 1 fs ![b]) :=
       .ctor hls hps has hfs hrs hη hs hc hl hp ha hu hf (fun ⟨0, _⟩ => hb)
@@ -92,18 +92,18 @@ def succForm (G : FCtx) : (fe₁ : FExpr) → Option {fe₂ : FExpr // RedSpec F
   | .natLit nat (num + 1) =>
     let ⟨fe₂, h⟩ := litToCtor F G.size (.natLit nat (num + 1))
     some ⟨fe₂, RedSpec.ofRed h⟩
-  | .ctor pos 0 1 ls ps as fds recFds =>
-    if isNat F pos ∧ recFds.size = 1 then
-      some ⟨.ctor pos 0 1 ls ps as fds recFds, RedSpec.refl _⟩
+  | .ctor pos 0 1 ls ps as fds posFds =>
+    if isNat F pos ∧ posFds.size = 1 then
+      some ⟨.ctor pos 0 1 ls ps as fds posFds, RedSpec.refl _⟩
     else none
   | _ => none
 
 def reduceSucc (G : FCtx) (normalize : Acceleration.RewriteM (CheckM F ℓ) (RedSpec F ℓ G)) :
     (fe₁ : FExpr) → CheckM F ℓ (Option {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂})
-  | .ctor pos s c ls ps as fds recFds => do
-    let some z := (recFds[0]? : Option FExpr) | return none
+  | .ctor pos s c ls ps as fds posFds => do
+    let some z := (posFds[0]? : Option FExpr) | return none
     match hfe : F[pos]?,
-        hsucc : FExpr.ctor pos s c ls ps as fds recFds == FExpr.succ pos z with
+        hsucc : FExpr.ctor pos s c ls ps as fds posFds == FExpr.succ pos z with
     | some (.inductive ι _), true =>
       if hι : ι = Nat.sig then
         let ⟨z₂, hz₂⟩ ← normalize z

@@ -19,17 +19,17 @@ open ZFSet Inductive
 variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {n : Nat}
   {γ : Slots.{u} n} {a : IndArgs ζ 0 n ι} {maj : Expr ζ 0 n}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs : Slots.{u} (ι.ctors s c).nfields}
-  {rs : Slots.{u} (ι.ctors s c).nrecFields}
+  {rs : Slots.{u} (ι.ctors s c).nposFields}
 
 theorem Inductive.Sound.cases {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
     {ps : Slots ι.nparams} {as : ι.Inputs} {is : Slots (ι.nindices s)} {x : ZFSet}
     (h : Inductive.Sound E ε η ls) (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
     (ha : SmallInputs ε (E.get η).block ls ps as)
     (hx : x ∈ (ε.get η ls).block ps as ⟨s, is⟩) :
-    ∃ c, ∃ fs : Slots (ι.ctors s c).nfields, ∃ rs : Slots (ι.ctors s c).nrecFields,
+    ∃ c, ∃ fs : Slots (ι.ctors s c).nfields, ∃ rs : Slots (ι.ctors s c).nposFields,
       (Ctx.domains ε ![] (E.get η).block.params{ls}
         ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs ∧
-      (∀ j, rs j ∈ (((E.get η).block.ctors s c).recursive j){ls}.values ε ![]
+      (∀ j, rs j ∈ (((E.get η).block.ctors s c).positive j){ls}.values ε ![]
         (fun key => {x | x ∈ (ε.get η ls).block ps as key}) as (Fin.append ps fs)) ∧
       propVal ((E.get η).block.level{ls}.eval ![]) (entryValue s c fs rs) = x := by
   have .intro (I := I₀) pre M hm hb hd := h
@@ -40,7 +40,7 @@ theorem Inductive.Sound.cases {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevel
   have hblock := M.block_eq hp₀ (ha.of_map pre.sigs hm)
   have ⟨c, fs, rs, hf, hr, _, he⟩ := M.fibre_cases hx
   simp only [Inductive.map, ← Ctor.ordinaryTeleAux_map, ← Ctx.map_instL, Ctx.domains_map pre.sigs hm]
-  simp only [Ctor.map, ← RecField.map_instL, RecField.values_map pre.sigs hm, hblock]
+  simp only [Ctor.map, ← PosField.map_instL, PosField.values_map pre.sigs hm, hblock]
   exact ⟨c, fs, rs, hf, hr, he⟩
 
 private theorem Inductive.Sound.projection_fields_erased
@@ -49,7 +49,7 @@ private theorem Inductive.Sound.projection_fields_erased
     (ha : SmallInputs ε (E.get a.head).block a.levels (ε[γ]⟦a.params ·⟧) (a.denoteInputs ε ![] γ))
     (hf : (Ctx.domains ε ![] (E.get a.head).block.params{a.levels}
       ((E.get a.head).block.ctors s c).ordinaryTele{a.levels} (ε[γ]⟦a.params ·⟧)).Fits fs)
-    (hr : ∀ j, rs j ∈ (((E.get a.head).block.ctors s c).recursive j){a.levels}.values ε ![]
+    (hr : ∀ j, rs j ∈ (((E.get a.head).block.ctors s c).positive j){a.levels}.values ε ![]
       (a.denote ε ![] γ) (a.denoteInputs ε ![] γ) (Fin.append (ε[γ]⟦a.params ·⟧) fs))
     (hz : (E.get a.head).block.level{a.levels}.eval ![] = 0) :
     (∀ f, fs f = proof) ∧ (∀ j, rs j = proof) := by
@@ -66,7 +66,7 @@ private theorem Inductive.Sound.projection_fields_erased
     simp [IndArgs.denote, hd]
   simp only [Inductive.map, ← Ctor.ordinaryTeleAux_map, ← Ctx.map_instL,
     Ctx.domains_map pre.sigs hm] at hf
-  simp only [Inductive.map, Ctor.map, ← RecField.map_instL, RecField.values_map pre.sigs hm,
+  simp only [Inductive.map, Ctor.map, ← PosField.map_instL, PosField.values_map pre.sigs hm,
     hcarrier] at hr
   have hzero {l : Level ι.nlevels} (hl : l ≤ I₀.level) : l{a.levels}.eval ![] = 0 := by
     have he : I₀.level{a.levels}.eval ![] = 0 := hz
@@ -78,7 +78,7 @@ private theorem Inductive.Sound.projection_fields_erased
   exact ⟨fun f => M.ordinary_eq_proof hp₀ hf f (hzero (M.wf.projection_field_level hs f)),
     fun j => (M.semField hp₀ hf j).erased M.earlier ha₀.erased
       (fun hz' key x hx => M.carrier_erased hz' key x hx)
-      (by simpa using hzero (M.wf.projection_recursive_level hs j)) (hr j)⟩
+      (by simpa using hzero (M.wf.projection_positive_level hs j)) (hr j)⟩
 
 theorem Inductive.Sound.projection (h : Inductive.Sound E ε a.head a.levels)
     (hs : Projectible ι s c)
@@ -86,7 +86,7 @@ theorem Inductive.Sound.projection (h : Inductive.Sound E ε a.head a.levels)
     (ha : SmallInputs ε (E.get a.head).block a.levels (ε[γ]⟦a.params ·⟧) (a.denoteInputs ε ![] γ))
     (hf : (Ctx.domains ε ![] (E.get a.head).block.params{a.levels}
       ((E.get a.head).block.ctors s c).ordinaryTele{a.levels} (ε[γ]⟦a.params ·⟧)).Fits fs)
-    (hr : ∀ j, rs j ∈ (((E.get a.head).block.ctors s c).recursive j){a.levels}.values ε ![]
+    (hr : ∀ j, rs j ∈ (((E.get a.head).block.ctors s c).positive j){a.levels}.values ε ![]
       (a.denote ε ![] γ) (a.denoteInputs ε ![] γ) (Fin.append (ε[γ]⟦a.params ·⟧) fs))
     (he : propVal ((E.get a.head).block.level{a.levels}.eval ![]) (entryValue s c fs rs) = ε[γ]⟦maj⟧)
     (f : (ι.ctors s c).Field) :
@@ -121,25 +121,25 @@ theorem Inductive.Sound.projection_mem (h : Inductive.Sound E ε a.head a.levels
       Ctor.fieldType, Expr.denote_subst, Fin.append_comp, hfs]
     exact hv
   | inr j =>
-    have hv : rs j ∈ {x | x ∈ ε[γ]⟦hs.projRecursiveType E a j maj⟧} := by
-      rw [Projectible.projRecursiveType, Ctor.recursiveFieldExpr, RecField.instantiatedType,
-        RecField.denote_type, RecField.values_subst, Fin.append_comp, funext hfield]
+    have hv : rs j ∈ {x | x ∈ ε[γ]⟦hs.projPositiveType E a j maj⟧} := by
+      rw [Projectible.projPositiveType, Ctor.positiveFieldExpr, PosField.instantiatedType,
+        PosField.denote_type, PosField.values_subst, Fin.append_comp, funext hfield]
       exact hr j
     exact hv
 
-theorem Inductive.Sound.projection_iota {fds recFds} (h : Inductive.Sound E ε a.head a.levels)
+theorem Inductive.Sound.projection_iota {fds posFds} (h : Inductive.Sound E ε a.head a.levels)
     (hs : Projectible ι s c)
     (hp : ε[![]] ⊨ (ε[γ]⟦a.params ·⟧) : (E.get a.head).block.params{a.levels})
     (ha : SmallInputs ε (E.get a.head).block a.levels (ε[γ]⟦a.params ·⟧) (a.denoteInputs ε ![] γ))
     (hf : ∀ f, ε[γ]⟦fds f⟧ ∈ ε[γ]⟦((E.get a.head).block.ctors s c).ordinaryFieldExpr
       a.levels a.params fds f⟧)
-    (hr : ∀ j, ε[γ]⟦recFds j⟧ ∈ ε[γ]⟦((E.get a.head).block.ctors s c).recursiveFieldExpr a fds j⟧)
+    (hr : ∀ j, ε[γ]⟦posFds j⟧ ∈ ε[γ]⟦((E.get a.head).block.ctors s c).positiveFieldExpr a fds j⟧)
     (f : (ι.ctors s c).Field) :
-    ε[γ]⟦.proj f.index (a.ctor s c fds recFds)⟧ = ε[γ]⟦Sum.elim fds recFds f⟧ := by
+    ε[γ]⟦.proj f.index (a.ctor s c fds posFds)⟧ = ε[γ]⟦Sum.elim fds posFds f⟧ := by
   have he : propVal ((E.get a.head).block.level{a.levels}.eval ![])
-      (entryValue s c (ε[γ]⟦fds ·⟧) (ε[γ]⟦recFds ·⟧)) = ε[γ]⟦a.ctor s c fds recFds⟧ := by
+      (entryValue s c (ε[γ]⟦fds ·⟧) (ε[γ]⟦posFds ·⟧)) = ε[γ]⟦a.ctor s c fds posFds⟧ := by
     rw [IndArgs.ctor, Expr.denote, h.regular.level]
-  have hpj := h.projection hs hp ha (SemCtx.ordinary hp hf) (Ctor.recursive_mem hr) he f
+  have hpj := h.projection hs hp ha (SemCtx.ordinary hp hf) (Ctor.positive_mem hr) he f
   cases f <;> exact hpj
 
 theorem Inductive.Sound.etaStruct {is} (h : Inductive.Sound E ε a.head a.levels)
@@ -153,7 +153,7 @@ theorem Inductive.Sound.etaStruct {is} (h : Inductive.Sound E ε a.head a.levels
   have hproj := h.projection hs.toProjectible hp ha hf hr he
   have hfs : (fun (f : Fin (ι.ctors s d).nfields) => ε[γ]⟦.proj f.val maj⟧) = fs :=
     funext fun f => hproj (.inl f)
-  have hrs : (fun (j : Fin (ι.ctors s d).nrecFields) =>
+  have hrs : (fun (j : Fin (ι.ctors s d).nposFields) =>
       ε[γ]⟦.proj ((ι.ctors s d).nfields + j.val) maj⟧) = rs := funext fun j => hproj (.inr j)
   rw [Projectible.rebuildTerm, IndArgs.ctor, Expr.denote, h.regular.level, hfs, hrs]
   exact he

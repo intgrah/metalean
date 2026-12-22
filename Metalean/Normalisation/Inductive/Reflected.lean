@@ -86,14 +86,14 @@ theorem ValidEliminator.reflected (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : Valid
     rw [← Eliminator.field_subst, Lifting.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
     exact hj
   | skip ht _ _ w _ _ =>
-    rw [RecField.interpret_skip, RecField.skip, Lifting.const_subst]
+    rw [PosField.interpret_skip, PosField.skip, Lifting.const_subst]
     exact .const (ht.subst w)
   | @pi n Γ ι F d t u b q ht hb ih m Δ σ hΓ hF w hr hd =>
     have .pi hd := hd
     have hw : ValidSubst E Γ (Γ.snoc t) Subst.wk := ValidSubst.wkN (Θ := .snoc .nil t)
     have hF' := hF.substitution hw
     have hp := hb.predicate hE hF'
-    rw [RecField.interpret, Lifting.pi_subst]
+    rw [PosField.interpret, Lifting.pi_subst]
     apply Reflects.pi (v := b.level E (E.get F.args.head).block F.args.levels) hE w.target (ht.subst w)
     · intro k Θ τ hτ x hx
       have hx' := hx
@@ -110,7 +110,7 @@ theorem ValidEliminator.reflected (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : Valid
     exact hr.map hτ
   | leaf _ _ _ _ _ hd => cases hd
   | @input n Γ ι F i xs hx m Δ σ _ _ w hr _ =>
-    rw [RecField.interpret_subst, RecField.subst, FieldElim.subst, RecField.interpret]
+    rw [PosField.interpret_subst, PosField.subst, FieldElim.subst, PosField.interpret]
     exact hr.input i (.id w.target) (xs.comp σ) fun j => by
       have hj := (hx j).subst w
       rw [Inductive.inputType_subst] at hj
@@ -138,7 +138,7 @@ theorem ValidEliminator.reflected (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : Valid
       have hh := (hi i).subst w
       rw [Inductive.indexType_subst] at hh
       exact hh
-    rw [RecField.interpret, Lifting.ofEliminator_subst]
+    rw [PosField.interpret, Lifting.ofEliminator_subst]
     exact Reflects.ofEliminator (F := G.subst σ) (s := t) (is := is.comp σ)
       hE w.target (hG.computable hE hΓ w hr') hj (ihG hΓ w hr' t (is.comp σ) hj)
 

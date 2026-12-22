@@ -13,11 +13,11 @@ namespace Metalean
 
 protected abbrev Nat.zero.sig : CtorSig where
   nfields := 0
-  nrecFields := 0
+  nposFields := 0
 
 protected abbrev Nat.succ.sig : CtorSig where
   nfields := 0
-  nrecFields := 1
+  nposFields := 1
 
 protected abbrev Nat.sig : IndSig where
   nlevels := 0
@@ -41,11 +41,11 @@ protected abbrev Nat.sig : IndSig where
 
 protected abbrev List.nil.sig : CtorSig where
   nfields := 0
-  nrecFields := 0
+  nposFields := 0
 
 protected abbrev List.cons.sig : CtorSig where
   nfields := 0
-  nrecFields := 2
+  nposFields := 2
 
 protected abbrev List.sig : IndSig where
   nlevels := 1
@@ -69,11 +69,11 @@ protected abbrev List.sig : IndSig where
 
 protected abbrev Bool.false.sig : CtorSig where
   nfields := 0
-  nrecFields := 0
+  nposFields := 0
 
 protected abbrev Bool.true.sig : CtorSig where
   nfields := 0
-  nrecFields := 0
+  nposFields := 0
 
 protected abbrev Bool.sig : IndSig where
   nlevels := 0
@@ -97,7 +97,7 @@ protected abbrev Bool.sig : IndSig where
 
 protected abbrev Char.mk.sig : CtorSig where
   nfields := 2
-  nrecFields := 0
+  nposFields := 0
 
 protected abbrev Char.sig : IndSig where
   nlevels := 0

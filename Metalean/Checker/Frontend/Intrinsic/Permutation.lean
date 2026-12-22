@@ -31,11 +31,11 @@ def rename? {m n : Nat} (ρ : Fin m → Option (Fin n)) : Expr ζ ℓ m → Opti
     some (.ind η s ls (← Fin.mapM fun p => rename? ρ (ps p))
       (← Fin.mapM fun i => rename? (liftMapN? ρ (ι.arity i)) (as i))
       (← Fin.mapM fun i => rename? ρ (is i)))
-  | .ctor (ι := ι) η s c ls ps as fds recFds => do
+  | .ctor (ι := ι) η s c ls ps as fds posFds => do
     some (.ctor η s c ls (← Fin.mapM fun p => rename? ρ (ps p))
       (← Fin.mapM fun i => rename? (liftMapN? ρ (ι.arity i)) (as i))
       (← Fin.mapM fun f => rename? ρ (fds f))
-      (← Fin.mapM fun r => rename? ρ (recFds r)))
+      (← Fin.mapM fun r => rename? ρ (posFds r)))
   | .proj idx maj => .proj idx <$> rename? ρ maj
   | .recr (ι := ι) η s ls ps as vs preds sections b is maj => do
     some (.recr η s ls (← Fin.mapM fun p => rename? ρ (ps p))

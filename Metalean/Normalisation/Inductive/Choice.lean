@@ -15,7 +15,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
   {ι : IndSig} {F : Eliminator ζ ℓ n ι} {d : FieldSig ι.toIndArity}
-  {fd : RecField ζ ℓ n d} {q : FieldElim ζ ℓ n d} {σ : Subst ζ ℓ n m}
+  {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d} {σ : Subst ζ ℓ n m}
 
 mutual
 
@@ -27,23 +27,23 @@ judgement ValidEliminator (E : Env ζ) :
   ∀ s c, E[Γ] ⊨ F.minor s c : F.caseFnType E s c
   ∀ s c j, ValidChoice E
     (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-    (F.subst (Subst.wkN _)) (F.args.recField E s c j) (F.choices s c j)
+    (F.subst (Subst.wkN _)) (F.args.posField E s c j) (F.choices s c j)
   ──────────────────── intro {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
   ValidEliminator E Γ F
 
 judgement ValidChoice (E : Env ζ) :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
-    {d : FieldSig ι.toIndArity} → RecField ζ ℓ n d → FieldElim ζ ℓ n d → Prop where
+    {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d → Prop where
 
   E[Γ] ⊨ fd.type F.args : .sort (fd.level E (E.get F.args.head).block F.args.levels)
   ──────────────────── skip {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d}
   ValidChoice E Γ F fd .skip
 
   E[Γ] ⊨ t : .sort u
   ValidChoice E (Γ.snoc t) (F.subst Subst.wk) b q
   ──────────────────── pi {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {t u} {b : RecField ζ ℓ (n + 1) d} {q}
+    {d : FieldSig ι.toIndArity} {t u} {b : PosField ζ ℓ (n + 1) d} {q}
   ValidChoice E Γ F (.pi t u b) (.pi q)
 
   ∀ i, E[Γ] ⊨ is i : (E.get F.args.head).block.indexType F.args.levels s F.args.params is i
@@ -64,7 +64,7 @@ judgement ValidChoice (E : Env ζ) :
   ──────────────────── nested {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {κ : IndArity} {fields} {t : Fin κ.nsorts} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls : Fin κ.nlevels → Level ℓ} {ps : Subst ζ ℓ κ.nparams n}
     {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es}
   ValidChoice E Γ F (.nested η ls ps args is) (.nested ⟨u, ms, cs, qs⟩ es)
@@ -84,7 +84,7 @@ theorem ValidChoice.normal (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
       ∀ s c j,
         let Θ := ((E.get K.args.head).block.ctors s c).ordinaryFieldTele K.args.levels K.args.params
         let H := K.subst (Subst.wkN _)
-        let fd := K.args.recField E s c j
+        let fd := K.args.posField E s c j
         let q := K.choices s c j
         ChoiceEq E (Δ ++ Θ) H H fd fd q q ∧ ∃ y, ChoiceNormalises E (Δ ++ Θ) H fd q y)
     generalizing m with
@@ -94,7 +94,7 @@ theorem ValidChoice.normal (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
       fun s c j => by
         have hΘ := hM.args.ordinaryCtx hΓ s c
         have h := ih s c j hΘ (w.liftN hE hΘ)
-        rw [Ctor.ordinaryFieldTeleAux_subst, IndArgs.recField_subst, Eliminator.wkN_subst] at h
+        rw [Ctor.ordinaryFieldTeleAux_subst, IndArgs.posField_subst, Eliminator.wkN_subst] at h
         exact h⟩
   | skip => exact ⟨.skip, .skip, .skip⟩
   | pi ht _ ih =>
@@ -112,7 +112,7 @@ theorem ValidChoice.normal (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     have h := ihG hΓ w
     dsimp only at h
     rw [Eliminator.ofLiftings_subst] at h
-    simp only [RecField.interpret_subst, Eliminator.wkN_subst] at h
+    simp only [PosField.interpret_subst, Eliminator.wkN_subst] at h
     have ⟨hm, hc, hq⟩ := h
     have ⟨_, hm⟩ := Fin.exists_forall hm
     have ⟨_, hc⟩ := Fin.exists_forall fun s => Fin.exists_forall (hc s)

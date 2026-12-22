@@ -21,7 +21,7 @@ open ZFSet
 variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {n : Nat}
   {Γ : Ctx ζ 0 0 n} {γ : Slots.{u} n} {a : IndArgs ζ 0 n ι} {F : Eliminator ζ 0 n ι}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs : Slots.{u} (ι.ctors s c).nfields}
-  {rs : Slots.{u} (ι.ctors s c).nrecFields}
+  {rs : Slots.{u} (ι.ctors s c).nposFields}
 
 theorem SmallInputs.mono {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level 0}
     {ps : Slots ι.nparams} {as₁ as₂ : ι.Inputs} (h : SmallInputs ε I ls ps as₁)
@@ -57,12 +57,12 @@ theorem Inductive.Sound.run (h : Inductive.Sound E ε F.args.head F.args.levels)
     (hl : (E.get F.args.head).block.RecAllowed E F.level)
     (hm : ∀ s, ε[γ]⟦F.motive s⟧ ∈ ε[γ]⟦F.motiveType s E⟧)
     {mins : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ 0 n}
-    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nposFields) →
       FieldElim ζ 0 (n + (ι.ctors s c).nfields) (ι.fields s c j)}
     (hc : ∀ s c, ε[γ] ⊨ F.minor s c ≡ mins s c : F.caseFnType E s c)
     (hq : ∀ s c j, SemChoiceEq E ε
       (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-      (F.subst (Subst.wkN _)) (F.args.recField E s c j) (F.choices s c j) (qs s c j))
+      (F.subst (Subst.wkN _)) (F.args.posField E s c j) (F.choices s c j) (qs s c j))
     (key : ι.Key) (x : ZFSet)
     (hx : x ∈ (ε.get F.args.head F.args.levels).block (ε[γ]⟦F.args.params ·⟧) as key) :
     F.denote ε ![] γ key x =
@@ -80,15 +80,15 @@ theorem Inductive.Sound.run (h : Inductive.Sound E ε F.args.head F.args.levels)
   apply h.induction hp (ha.mono hb) P _ key x hx
   intro s c fs rs hf hr
   let X (key : ι.Key) : Set ZFSet := {x ∈ J.block ps as key | P key x}
-  let fd (j : Fin (ι.ctors s c).nrecFields) := ((I.ctors s c).recursive j){F.args.levels}
-  let ys (j : Fin (ι.ctors s c).nrecFields) := ε[Fin.snoc (Fin.append γ fs) (rs j)]⟦(F.field E s c j).value⟧
+  let fd (j : Fin (ι.ctors s c).nposFields) := ((I.ctors s c).positive j){F.args.levels}
+  let ys (j : Fin (ι.ctors s c).nposFields) := ε[Fin.snoc (Fin.append γ fs) (rs j)]⟦(F.field E s c j).value⟧
   let key' : ι.Key := ⟨s, fun i => ε[Fin.append ps fs]⟦((I.ctors s c).targetIndices i){F.args.levels}⟧⟩
   let x' := propVal (I.level{F.args.levels}.eval ![]) (entryValue s c fs rs)
   have hX : X ≤ (fun key => {x | x ∈ J.block ps as key}) := fun _ _ hx => hx.1
   have hD : X ≤ F.args.denote ε ![] γ := fun key x hx => J.block_mono ps hb key (hX key hx)
-  have hr' (j : Fin (ι.ctors s c).nrecFields) :=
+  have hr' (j : Fin (ι.ctors s c).nposFields) :=
     (fd j).values_mono hX le_rfl (hr j)
-  have htypes (j : Fin (ι.ctors s c).nrecFields) :
+  have htypes (j : Fin (ι.ctors s c).nposFields) :
       rs j ∈ ε[Fin.append γ fs]⟦(F.field E s c j).type⟧ := by
     change rs j ∈ {x | x ∈ ε[Fin.append γ fs]⟦(F.field E s c j).type⟧}
     rw [F.field_values E fs j]
@@ -99,20 +99,20 @@ theorem Inductive.Sound.run (h : Inductive.Sound E ε F.args.head F.args.levels)
   have hσ : (ε[Fin.append γ fs]⟦F.args.params.liftN (ι.ctors s c).nfields ·⟧) = Fin.append ps fs := by
     rw [Expr.denote_substLiftN]
     simp [ps]
-  have hys (j : Fin (ι.ctors s c).nrecFields) :
+  have hys (j : Fin (ι.ctors s c).nposFields) :
       ys j = (fd j).hyp ε ![] r₂ hs (Fin.append ps fs) (qs₂ s c j fs) (rs j) ∧
       ys j ∈ ε[Fin.snoc (Fin.append γ fs) (rs j)]⟦(F.field E s c j).predicate⟧ := by
-    have hfield : SemField E ε I F.args.levels ps (Fin.append γ fs) (F.args.recField E s c j) :=
+    have hfield : SemField E ε I F.args.levels ps (Fin.append γ fs) (F.args.posField E s c j) :=
       (h.semField hp hf j).subst _ hσ
-    have hval : rs j ∈ (F.args.recField E s c j).values ε ![] X as (Fin.append γ fs) := by
-      rw [IndArgs.recField, RecField.values_subst, hσ]
+    have hval : rs j ∈ (F.args.posField E s c j).values ε ![] X as (Fin.append γ fs) := by
+      rw [IndArgs.posField, PosField.values_subst, hσ]
       exact hr j
     have he := (hq s c j).subst (Subst.denote_wkN γ fs)
       hγ' hp ha hfield hD hb (fun _ _ hx => hx.2) hh _ hval
-    simpa [ys, fd, qs₂, Eliminator.field, IndArgs.recField, hσ] using he
-  let ys₁ (j : Fin (ι.ctors s c).nrecFields) := (fd j).hyp ε ![] (F.denote ε ![] γ)
+    simpa [ys, fd, qs₂, Eliminator.field, IndArgs.posField, hσ] using he
+  let ys₁ (j : Fin (ι.ctors s c).nposFields) := (fd j).hyp ε ![] (F.denote ε ![] γ)
     (F.denoteSections ε ![] γ) (Fin.append ps fs) (F.denoteChoices ε ![] γ s c j fs) (rs j)
-  let ys₂ (j : Fin (ι.ctors s c).nrecFields) := (fd j).hyp ε ![] r₂ hs
+  let ys₂ (j : Fin (ι.ctors s c).nposFields) := (fd j).hyp ε ![] r₂ hs
     (Fin.append ps fs) (qs₂ s c j fs) (rs j)
   have hy₁ : ys₁ = ys := funext fun j => (F.field_value E fs j (rs j)).symm
   have hy₂ : ys₂ = ys := funext fun j => (hys j).1.symm

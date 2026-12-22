@@ -53,12 +53,12 @@ theorem natNormal (hz : (E.get η).block.level{(![] : Fin 0 → Level ℓ)} ≠ 
     have h := Expr.natLit_typed (Γ := Γ) (E := E) η (k + 1)
     refine .term hz (.refl .ind ht) hc (.refl .ctor h) (.ctor hz hs h nofun nofun nofun ?_)
     intro i
-    have hr : ((E.get η).block.ctors 0 1).recursive 0 = .leaf ![] := by
-      cases ((E.get η).block.ctors 0 1).recursive 0 with
+    have hr : ((E.get η).block.ctors 0 1).positive 0 = .leaf ![] := by
+      cases ((E.get η).block.ctors 0 1).positive 0 with
       | leaf is => rw [Matrix.empty_eq is]
-    rw [Fin.fin_one_eq_zero i, Ctor.recursiveFieldExpr, hr]
-    convert ih using 1 <;> simp [RecField.instantiatedType, InstLevel.inst, RecField.instL,
-      RecField.subst, RecField.type, IndArgs.ind, Expr.nat, funext_iff]
+    rw [Fin.fin_one_eq_zero i, Ctor.positiveFieldExpr, hr]
+    convert ih using 1 <;> simp [PosField.instantiatedType, InstLevel.inst, PosField.instL,
+      PosField.subst, PosField.type, IndArgs.ind, Expr.nat, funext_iff]
 
 theorem natLit_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {a b : Nat}
     (hz : (E.get η).block.level{(![] : Fin 0 → Level ℓ)} ≠ .zero)

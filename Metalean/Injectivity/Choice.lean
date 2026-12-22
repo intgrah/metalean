@@ -15,7 +15,7 @@ namespace Metalean
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ctx ζ ℓ 0 n}
 
 variable {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ m ι}
-  {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ m d} {q₁ q₂ : FieldElim ζ ℓ m d}
+  {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ m d} {q₁ q₂ : FieldElim ζ ℓ m d}
 
 theorem FieldElim.Rel.eq (h : FieldElim.Rel E (fun {_} => Judgment E Δ) Γ F₁ F₂ fd₁ fd₂ q₁ q₂) :
     ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂ := by
@@ -29,9 +29,9 @@ theorem FieldElim.Rel.eq (h : FieldElim.Rel E (fun {_} => Judgment E Δ) Γ F₁
 
 theorem FieldElim.Rel.substitution (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     {k p : Nat} {Ξ : Ctx ζ ι.nlevels 0 k} {ps : Subst ζ ι.nlevels ι.nparams k}
-    {fd : RecField ζ ι.nlevels k d} {ξ : Subst ζ ℓ k m}
+    {fd : PosField ζ ι.nlevels k d} {ξ : Subst ζ ℓ k m}
     {Θ : Ctx ζ ℓ 0 p} {ψ : Subst ζ ℓ m p}
-    (hd : RecFieldWF E (E.get F₁.args.head).block Ξ ps fd)
+    (hd : E[Ξ] ⊢[(E.get F₁.args.head).block; ps] fd pos)
     (hξ : E[Γ] ⊢ ξ ⊣ Ξ{F₁.args.levels})
     (he : fd{F₁.args.levels}.subst ξ = fd₁)
     (h : FieldElim.Rel E (fun {_} => Judgment E Δ) Γ F₁ F₂ fd₁ fd₂ q₁ q₂)
@@ -68,16 +68,16 @@ theorem FieldElim.Rel.substitution (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
         rw [Inductive.inputTele_subst (E.get θ).block us{ls} ps₁ i ψ] at h
         simp only [Eliminator.wkN_subst] at h
         exact h
-      have hchoices (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (i : Fin (κ.ctors s c).nrecFields) := by
+      have hchoices (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (i : Fin (κ.ctors s c).nposFields) := by
         have hC := hB.ctors s c
         have hΩ := hC.ordinaryTele us{ls}
         have hξ' := (Inductive.paramSubstEq hp).liftN hΩ
         rw [← Ctx.instL_append] at hξ'
         have hΞ := hC.ordinaryFieldTele hp
         have h := ihq s c i
-          (hΞ.appendCtxWF hΓ) (hC.recursive i) hξ' rfl (Judgment.liftN hΞ j)
+          (hΞ.appendCtxWF hΓ) (hC.positive i) hξ' rfl (Judgment.liftN hΞ j)
         rw [Ctor.ordinaryFieldTeleAux_subst ((E.get θ).block.ctors s c) us{ls} ps₁ _ le_rfl ψ,
-          IndArgs.recField_subst, IndArgs.recField_subst] at h
+          IndArgs.posField_subst, IndArgs.posField_subst] at h
         simp only [Eliminator.wkN_subst] at h
         exact h
       exact .nested (fun i => by simpa using! hinputs i) hr
@@ -85,7 +85,7 @@ theorem FieldElim.Rel.substitution (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
         (fun s c => by simpa using! (hc s c).substitution hΓ j)
         (fun s c i => by
           have h := hchoices s c i
-          simp [ls, ps₁, Subst.comp_assoc, IndArgs.recField] at h ⊢
+          simp [ls, ps₁, Subst.comp_assoc, IndArgs.posField] at h ⊢
           simpa [Eliminator.ofLiftings, Subst.comp_assoc] using! h)
 
 theorem FieldElim.Rel.choices_wkN {k : Nat} {Θ : Ctx ζ ℓ m (m + k)}
@@ -95,15 +95,15 @@ theorem FieldElim.Rel.choices_wkN {k : Nat} {Θ : Ctx ζ ℓ m (m + k)}
     (hq : ∀ s c j, FieldElim.Rel E (fun {_} => Judgment E Δ)
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
       (F₁.choices s c j) (F₂.choices s c j))
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
     let G₁ := F₁.subst (Subst.wkN k)
     let G₂ := F₂.subst (Subst.wkN k)
     FieldElim.Rel E (fun {_} => Judgment E Δ) ((Γ ++ Θ) ++ ((E.get G₁.args.head).block.ctors s c).ordinaryFieldTele
       G₁.args.levels G₁.args.params)
       (G₁.subst (Subst.wkN _)) (G₂.subst (Subst.wkN _))
-      (G₁.args.recField E s c j) (G₂.args.recField E s c j)
+      (G₁.args.posField E s c j) (G₂.args.posField E s c j)
       (G₁.choices s c j) (G₂.choices s c j) := by
   intro G₁ G₂
   have hC := (hE.entryWF F₁.args.head).block.ctors s c
@@ -113,10 +113,10 @@ theorem FieldElim.Rel.choices_wkN {k : Nat} {Θ : Ctx ζ ℓ m (m + k)}
   rw [← Ctx.instL_append] at hξ
   have h := FieldElim.Rel.substitution
     (F₁ := F₁.subst (Subst.wkN (ι.ctors s c).nfields))
-    (fd₁ := F₁.args.recField E s c j)
+    (fd₁ := F₁.args.posField E s c j)
     hE (hΞ.appendCtxWF hΓ)
-    (hC.recursive j) hξ rfl (hq s c j) (Judgment.liftN hΞ (Judgment.var_wkN hΓ Θ))
-  simp only [Ctor.ordinaryFieldTeleAux_subst, IndArgs.recField_subst, Eliminator.wkN_subst] at h
+    (hC.positive j) hξ rfl (hq s c j) (Judgment.liftN hΞ (Judgment.var_wkN hΓ Θ))
+  simp only [Ctor.ordinaryFieldTeleAux_subst, IndArgs.posField_subst, Eliminator.wkN_subst] at h
   exact h
 
 end Metalean

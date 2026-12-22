@@ -42,9 +42,9 @@ scoped instance (η : Head ζ (.inductive ι)) {s : Fin ι.nsorts} (c : Fin (ι.
     Decidable (SingletonCase E η c) :=
   decidable_of_iff
     ((∀ j, j = c) ∧ (∀ _ : Fin (ι.ctors s c).nfields, False) ∧
-      (∀ _ : Fin (ι.ctors s c).nrecFields, False) ∧ ¬IsStructure ι s c)
+      (∀ _ : Fin (ι.ctors s c).nposFields, False) ∧ ¬IsStructure ι s c)
     ⟨fun ⟨hu, hf, hr, hn⟩ => ⟨hu, ⟨hf⟩, ⟨hr⟩, hn⟩,
-      fun h => ⟨h.unique, h.fields.elim, h.recursive.elim, h.nonstruct⟩⟩
+      fun h => ⟨h.unique, h.fields.elim, h.positive.elim, h.nonstruct⟩⟩
 
 variable (s : Fin ι.nsorts) (F : Eliminator ζ ℓ n ι)
 

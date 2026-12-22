@@ -16,20 +16,20 @@ namespace Metalean
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ m ι} {s : Fin ι.nsorts}
   {c : Fin (ι.nctors s)} {fs₁ fs₂ : Subst ζ ℓ (ι.ctors s c).nfields m}
-  {gs₁ gs₂ : Subst ζ ℓ (ι.ctors s c).nrecFields m}
+  {gs₁ gs₂ : Subst ζ ℓ (ι.ctors s c).nposFields m}
 
 theorem Judgment.ctor {us : Fin (ι.ctors s c).nfields → Level ℓ}
-    {vs : Fin (ι.ctors s c).nrecFields → Level ℓ}
+    {vs : Fin (ι.ctors s c).nposFields → Level ℓ}
     (hE : EnvWF E) (j : Block E Δ (E.get a₁.head).block)
     (hargs : IndArgsJudgment E Δ Γ a₁ a₂)
     (hf : ∀ f, Judgment E Δ Γ (fs₁ f) (fs₂ f)
       (((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fs₁ f))
     (hg : ∀ f, Judgment E Δ Γ (gs₁ f) (gs₂ f)
-      (((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fs₁ f))
+      (((E.get a₁.head).block.ctors s c).positiveFieldExpr a₁ fs₁ f))
     (ht : ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fs₁ f ≡
       ((E.get a₂.head).block.ctors s c).ordinaryFieldExpr a₂.levels a₂.params fs₂ f : .sort (us f))
-    (hu : ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fs₁ f ≡
-      ((E.get a₂.head).block.ctors s c).recursiveFieldExpr a₂ fs₂ f : .sort (vs f))
+    (hu : ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).positiveFieldExpr a₁ fs₁ f ≡
+      ((E.get a₂.head).block.ctors s c).positiveFieldExpr a₂ fs₂ f : .sort (vs f))
     (hi : E[Γ] ⊢ a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fs₁) ≡
       a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fs₂) :
       .sort (E.get a₁.head).block.level{a₁.levels}) :
@@ -50,10 +50,10 @@ theorem Judgment.ctor {us : Fin (ι.ctors s c).nfields → Level ℓ}
     have ef f : name E Δ (C₁.ordinaryFieldExpr b₁.levels b₁.params (fs₁.comp σ) f) (fs₁.comp σ f) =
         name E Δ (C₂.ordinaryFieldExpr b₂.levels b₂.params (fs₂.comp τ) f) (fs₂.comp τ f) := by
       simpa using! name_eq (w.type (ht f)) (w.sub (hf f).eq)
-    have eg f : name E Δ (C₁.recursiveFieldExpr b₁ (fs₁.comp σ) f) (gs₁.comp σ f) =
-        name E Δ (C₂.recursiveFieldExpr b₂ (fs₂.comp τ) f) (gs₂.comp τ f) := by
+    have eg f : name E Δ (C₁.positiveFieldExpr b₁ (fs₁.comp σ) f) (gs₁.comp σ f) =
+        name E Δ (C₂.positiveFieldExpr b₂ (fs₂.comp τ) f) (gs₂.comp τ f) := by
       have h := name_eq (w.type (hu f)) (w.sub (hg f).eq)
-      rw [Ctor.recursiveFieldExpr_subst, Ctor.recursiveFieldExpr_subst] at h
+      rw [Ctor.positiveFieldExpr_subst, Ctor.positiveFieldExpr_subst] at h
       exact h
     have hlev : (E.get b₁.head).block.level{b₁.levels} = (E.get b₂.head).block.level{b₂.levels} := by
       rw [hη', hl']
@@ -135,9 +135,9 @@ private theorem Block.erasedProjections {a : IndArgs ζ ℓ m ι} {maj : Expr ζ
   cases f with
   | inl i => exact hf i
   | inr i =>
-    have ht := j.recursiveFieldExpr hE hΓ hargs hf i
-    rw [inst_eq_zero_of_le (hI.projection_recursive_level h i) a.levels hz] at ht
-    exact erasedProjection ht (h.projRecursive_congr hE (.id hΓ) i hargs.eq hm.eq) hm₀
+    have ht := j.positiveFieldExpr hE hΓ hargs hf i
+    rw [inst_eq_zero_of_le (hI.projection_positive_level h i) a.levels hz] at ht
+    exact erasedProjection ht (h.projPositive_congr hE (.id hΓ) i hargs.eq hm.eq) hm₀
 
 theorem Judgment.projDF {maj₁ maj₂ : Expr ζ ℓ m} {f : (ι.ctors s c).Field} {u : Level ℓ}
     (hE : EnvWF E) (j : Block E Δ (E.get a₁.head).block)
@@ -171,14 +171,14 @@ theorem Judgment.projDF {maj₁ maj₂ : Expr ζ ℓ m} {f : (ι.ctors s c).Fiel
       exact (j.erasedProjections hE w.source h hz hargs.left hm.left f).fixed w
 
 theorem Judgment.projCtor {a : IndArgs ζ ℓ m ι}
-    {fs : Subst ζ ℓ (ι.ctors s c).nfields m} {gs : Subst ζ ℓ (ι.ctors s c).nrecFields m}
+    {fs : Subst ζ ℓ (ι.ctors s c).nfields m} {gs : Subst ζ ℓ (ι.ctors s c).nposFields m}
     {f : (ι.ctors s c).Field} {u : Level ℓ}
     (hE : EnvWF E) (j : Block E Δ (E.get a.head).block) (h : Projectible ι s c)
     (hargs : IndArgsJudgment E Δ Γ a a)
     (hf : ∀ i, Judgment E Δ Γ (fs i) (fs i)
       (((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs i))
     (hg : ∀ i, Judgment E Δ Γ (gs i) (gs i)
-      (((E.get a.head).block.ctors s c).recursiveFieldExpr a fs i))
+      (((E.get a.head).block.ctors s c).positiveFieldExpr a fs i))
     (ht : E[Γ] ⊢ h.projectionType E a f (a.ctor s c fs gs) : .sort u)
     (hl : E[Γ] ⊢ .proj f.index (a.ctor s c fs gs) : h.projectionType E a f (a.ctor s c fs gs))
     (hr : Judgment E Δ Γ (Sum.elim fs gs f) (Sum.elim fs gs f)
@@ -209,8 +209,8 @@ theorem Judgment.projCtor {a : IndArgs ζ ℓ m ι}
       rw [inst_eq_zero_of_le (hI.projection_field_level h i) a.levels hz] at ht
       exact ((hf i).empty ht w).symm
     | inr i =>
-      have ht := j.recursiveFieldExpr hE w.source hargs hf i
-      rw [inst_eq_zero_of_le (hI.projection_recursive_level h i) a.levels hz] at ht
+      have ht := j.positiveFieldExpr hE w.source hargs hf i
+      rw [inst_eq_zero_of_le (hI.projection_positive_level h i) a.levels hz] at ht
       exact ((hg i).empty ht w).symm
   rw [eval_proj, hv]
 

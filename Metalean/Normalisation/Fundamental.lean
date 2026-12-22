@@ -33,8 +33,8 @@ theorem Earlier.validEq (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre
     ((try clear_value hd)
      simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
        ← Entry.constType_map, ← Entry.defValue_map, ← Entry.eqHead_map,
-       ← Entry.block_map, ← Env.get_map pre, recField_map, wk,
-       -Eliminator.ofLiftings_subst, RecField.map,
+       ← Entry.block_map, ← Env.get_map pre, posField_map, wk,
+       -Eliminator.ofLiftings_subst, PosField.map,
        pre.level, pre.ctor, pre.target, eqInputs_map, pre.inputLevel] at *)
   | var => exact ⟨hd, .var _, .var _⟩
   | symm _ ih => exact ⟨hd, (ih hΓ).right, (ih hΓ).left⟩

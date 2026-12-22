@@ -37,7 +37,7 @@ theorem Represents.indices
 
 variable {F : Eliminator ζ ℓ n ι} {c : Fin (ι.nctors s)}
   {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-  {rs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
+  {rs : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n}
   {a : Expr ζ ℓ n}
 
 theorem iota {A : Expr ζ ℓ n}

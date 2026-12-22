@@ -28,8 +28,8 @@ noncomputable def quotientMk (α r a : ZFSet) : ZFSet :=
 abbrev IndSig.Key (ι : IndSig) := (s : Fin ι.nsorts) × Slots (ι.nindices s)
 
 noncomputable def entryValue {m l n k : Nat} (s : Fin m) (c : Fin l)
-    (fields : Slots n) (recFields : Slots k) : ZFSet :=
-  pair (pair (numeral s.val) (numeral c.val)) (pair (encode fields) (encode recFields))
+    (fields : Slots n) (posFields : Slots k) : ZFSet :=
+  pair (pair (numeral s.val) (numeral c.val)) (pair (encode fields) (encode posFields))
 
 noncomputable def decodeFields : ZFSet → Σ n, Slots n :=
   Function.invFun fun xs => encode xs.2
@@ -48,16 +48,16 @@ private theorem decodeFields_encode {k : Nat} (xs : Slots.{u} k) :
   simp [fieldValue, h]
 
 theorem fieldValue_entryValue {m l : Nat} {σ : CtorSig} {s : Fin m} {c : Fin l}
-    {fs : Slots.{u} σ.nfields} {rs : Slots.{u} σ.nrecFields} (f : σ.Field) :
+    {fs : Slots.{u} σ.nfields} {rs : Slots.{u} σ.nposFields} (f : σ.Field) :
     fieldValue (entryValue s c fs rs) f.index = Sum.elim fs rs f := by
   rw [fieldValue, entryValue, snd_pair, fst_pair, snd_pair, decodeFields_encode, decodeFields_encode]
   cases f with
   | inl i =>
-    have hi : i.val < σ.nfields + σ.nrecFields := by omega
+    have hi : i.val < σ.nfields + σ.nposFields := by omega
     rw [CtorSig.Field.index, dite_eq_left hi]
     exact Fin.append_left fs rs i
   | inr j =>
-    have hj : σ.nfields + j.val < σ.nfields + σ.nrecFields := by omega
+    have hj : σ.nfields + j.val < σ.nfields + σ.nposFields := by omega
     rw [CtorSig.Field.index, dite_eq_left hj]
     exact Fin.append_right fs rs j
 
@@ -68,10 +68,10 @@ inductive SemChoice : {α : IndArity} → FieldSig α → Type (u + 1) where
   | leaf {α : IndArity} {s : Fin α.nsorts} : SemChoice (.leaf s)
   | input {α : IndArity} {i : Fin α.nnestables} : SemChoice (.input i)
   | nested {α κ : IndArity}
-    {fields : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → Fin (κ.ctors s c).nrecFields → FieldSig κ}
+    {fields : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → Fin (κ.ctors s c).nposFields → FieldSig κ}
     {t : Fin κ.nsorts} {ds : Fin κ.nnestables → FieldSig α}
     (mins : (s : Fin κ.nsorts) → Slots.{u} (κ.nctors s))
-    (qs : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → (j : Fin (κ.ctors s c).nrecFields) →
+    (qs : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → (j : Fin (κ.ctors s c).nposFields) →
       Slots.{u} (κ.ctors s c).nfields → SemChoice (fields s c j))
     (es : (i : Fin κ.nnestables) → Slots.{u} (κ.arity i) → SemChoice (ds i)) :
     SemChoice (.nested κ fields t ds)
@@ -83,7 +83,7 @@ abbrev IndSig.Sections (ι : IndSig) :=
   (i : Fin ι.nnestables) → Slots.{u} (ι.arity i) → ZFSet.{u} → ZFSet.{u}
 
 abbrev IndSig.Choices (ι : IndSig) :=
-  (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+  (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nposFields) →
     Slots.{u} (ι.ctors s c).nfields → SemChoice.{u} (ι.fields s c j)
 
 structure IndSig.Interp (ι : IndSig) where
@@ -142,8 +142,8 @@ noncomputable def Expr.denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ →
   | .ind η s ls ps as is =>
     (ε.get η ls).block (ε[ν; γ]⟦ps ·⟧)
       (fun i xs => {x | x ∈ ε[ν; Fin.append γ xs]⟦as i⟧}) ⟨s, (ε[ν; γ]⟦is ·⟧)⟩
-  | .ctor η s c ls _ _ fds recFds =>
-    propVal (ε.get η ls).level (entryValue s c (ε[ν; γ]⟦fds ·⟧) (ε[ν; γ]⟦recFds ·⟧))
+  | .ctor η s c ls _ _ fds posFds =>
+    propVal (ε.get η ls).level (entryValue s c (ε[ν; γ]⟦fds ·⟧) (ε[ν; γ]⟦posFds ·⟧))
   | .proj idx maj => fieldValue ε[ν; γ]⟦maj⟧ idx
   | .recr η s ls ps _ _ _ hs b is maj =>
     let ⟨mins, qs⟩ := b.denote ε ν γ

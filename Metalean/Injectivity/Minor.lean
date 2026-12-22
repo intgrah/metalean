@@ -20,9 +20,9 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ct
   {ι : IndSig} {s : Fin ι.nsorts} {F₁ F₂ : Eliminator ζ ℓ m ι}
   {is₁ is₂ : Subst ζ ℓ (ι.nindices s) m} {maj₁ maj₂ : Expr ζ ℓ m} {r : Evaluation ζ ℓ n}
   {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.ctors s c).nfields m}
-  {xs : Subst ζ ℓ (ι.ctors s c).nrecFields m}
+  {xs : Subst ζ ℓ (ι.ctors s c).nposFields m}
 
-theorem Approximates.iotaRhs {us : Fin (ι.ctors s c).nrecFields → Level ℓ}
+theorem Approximates.iotaRhs {us : Fin (ι.ctors s c).nposFields → Level ℓ}
     (hstep : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊢ F₁.args.params p :
@@ -31,7 +31,7 @@ theorem Approximates.iotaRhs {us : Fin (ι.ctors s c).nrecFields → Level ℓ}
     (hf : ∀ f, Judgment E Δ Γ (fs f) (fs f)
       (((E.get F₁.args.head).block.ctors s c).ordinaryFieldExpr F₁.args.levels F₁.args.params fs f))
     (hx : ∀ j, Judgment E Δ Γ (xs j) (xs j)
-      (((E.get F₁.args.head).block.ctors s c).recursiveFieldExpr F₁.args fs j))
+      (((E.get F₁.args.head).block.ctors s c).positiveFieldExpr F₁.args fs j))
     (hd : ∀ j,
       let Ξ := Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params
       LiftingEq E Ξ (us j) (F₁.field E s c j) (F₂.field E s c j) ∧

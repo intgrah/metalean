@@ -71,8 +71,8 @@ def applySaturated {α : Type} (applyArgs : α → List α → α)
   (Fin.appendEquiv m n).symm (a ∘ π.symm)
 
 def ctorArgs {α : Type} (np : Nat) (χ : CtorSig)
-    (π : FieldPerm χ) (a : Fin (np + (χ.nfields + χ.nrecFields)) → α) :
-    (Fin np → α) × (Fin χ.nfields → α) × (Fin χ.nrecFields → α) :=
+    (π : FieldPerm χ) (a : Fin (np + (χ.nfields + χ.nposFields)) → α) :
+    (Fin np → α) × (Fin χ.nfields → α) × (Fin χ.nposFields → α) :=
   let (ps, fields) := (Fin.appendEquiv np _).symm a
   (ps, splitPermuted π fields)
 

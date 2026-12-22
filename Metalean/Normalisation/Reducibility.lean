@@ -224,9 +224,9 @@ theorem CtorWF.ordinaryBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero) :
   rw [Level.eval_inst, Level.eval_inst]
   exact hu _
 
-theorem CtorWF.recursiveBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero)
-    (r : Fin (ι.ctors s c).nrecFields) :
-    rank ((C.recursive r).level E D Level.param){ls} ≤ rank D.level{ls} := by
+theorem CtorWF.positiveBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero)
+    (r : Fin (ι.ctors s c).nposFields) :
+    rank ((C.positive r).level E D Level.param){ls} ≤ rank D.level{ls} := by
   rcases h.levelOK r with ⟨h₀, _⟩ | hr
   · simp [h₀] at hz
   unfold rank

@@ -53,7 +53,7 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
     let a := (IndArgs.mk η ls ps as).subst τ
     have hI := (hE.entryWF η).block
     have ⟨hp, ha, hf, hr⟩ := Defeq.ctor_typed (a := a.subst σ)
-      (fds := fun f => ((fs f).subst τ).subst σ) (recFds := fun r => ((rs r).subst τ).subst σ)
+      (fds := fun f => ((fs f).subst τ).subst σ) (posFds := fun r => ((rs r).subst τ).subst σ)
       hE w.target he
     have hp' := Strengthens.family hE hΓ (fun p => ip p hΓ w hτ)
       (Inductive.paramType_isType hI)
@@ -64,7 +64,7 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
       (fun f hlt => ⟨_, (hI.ctors s c).ordinaryFieldExpr_congr hI.params f hp' hlt⟩)
       (by simpa [-Expr.subst_subst] using! hf)
     have hr' r := (ir r hΓ w hτ).check hE hΓ
-      ((hI.ctors s c).recursiveFieldExpr (a := a) hE hΓ r hp' ha' hf')
+      ((hI.ctors s c).positiveFieldExpr (a := a) hE hΓ r hp' ha' hf')
       (by simpa [-Expr.subst_subst] using! hr r)
     exact ⟨_, Defeq.ctor_congr
       hE (.id hΓ) ⟨rfl, rfl, hp', ha'⟩ hf' hr'⟩
@@ -183,7 +183,7 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
   | @pi _ _ _ q ih n m Γ Δ σ hΓ w τ hτ =>
     constructor
     intro fields F r Ξ ps fd ρ hd hΞ _ hp₀ hP hm hρ hq
-    have @RecFieldWF.pi _ _ _ _ _ _ _ t _ _ _ ht hb := hd
+    have @PosFieldWF.pi _ _ _ _ _ _ _ t _ _ _ ht hb := hd
     have .pi he := hq
     have ht' := ht.instLevel F.args.levels
     have hA : E[Γ] ⊢ t{F.args.levels}.subst ρ typ := ⟨_, ht'.substitution hρ⟩

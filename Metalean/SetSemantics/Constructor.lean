@@ -19,7 +19,7 @@ open ZFSet
 variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {n : Nat}
   {Γ : Ctx ζ 0 0 n} {γ : Slots.{u} n} {a : IndArgs ζ 0 n ι} {F : Eliminator ζ 0 n ι}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs : Slots.{u} (ι.ctors s c).nfields}
-  {rs : Slots.{u} (ι.ctors s c).nrecFields}
+  {rs : Slots.{u} (ι.ctors s c).nposFields}
 
 theorem Inductive.Sound.ind {a₁ a₂ : IndArgs ζ 0 n ι} {is₁ is₂}
     (h : Inductive.Sound E ε a₁.head a₁.levels) (hγ : ε[![]] ⊨ γ : Γ)
@@ -49,65 +49,65 @@ theorem Inductive.Sound.ind {a₁ a₂ : IndArgs ζ 0 n ι} {is₁ is₂}
       fun hx => h.regular.mono hp₁ (fun i xs hx => (he i xs hx).ge) _ hx⟩
   · exact h.small hp₁ ha₁ _
 
-theorem Ctor.recursive_mem {C : Ctor ζ ι s c}
-    {fds : Subst ζ 0 (ι.ctors s c).nfields n} {recFds : Subst ζ 0 (ι.ctors s c).nrecFields n}
-    (hr : ∀ j, ε[γ]⟦recFds j⟧ ∈ ε[γ]⟦C.recursiveFieldExpr a fds j⟧)
-    (j : Fin (ι.ctors s c).nrecFields) :
-    ε[γ]⟦recFds j⟧ ∈ (C.recursive j){a.levels}.values ε ![] (a.denote ε ![] γ)
+theorem Ctor.positive_mem {C : Ctor ζ ι s c}
+    {fds : Subst ζ 0 (ι.ctors s c).nfields n} {posFds : Subst ζ 0 (ι.ctors s c).nposFields n}
+    (hr : ∀ j, ε[γ]⟦posFds j⟧ ∈ ε[γ]⟦C.positiveFieldExpr a fds j⟧)
+    (j : Fin (ι.ctors s c).nposFields) :
+    ε[γ]⟦posFds j⟧ ∈ (C.positive j){a.levels}.values ε ![] (a.denote ε ![] γ)
       (a.denoteInputs ε ![] γ) (Fin.append (ε[γ]⟦a.params ·⟧) (ε[γ]⟦fds ·⟧)) := by
-  have h : ε[γ]⟦recFds j⟧ ∈ {x | x ∈ ε[γ]⟦C.recursiveFieldExpr a fds j⟧} := hr j
-  rw [recursiveFieldExpr, RecField.instantiatedType, RecField.denote_type,
-    RecField.values_subst, Fin.append_comp] at h
+  have h : ε[γ]⟦posFds j⟧ ∈ {x | x ∈ ε[γ]⟦C.positiveFieldExpr a fds j⟧} := hr j
+  rw [positiveFieldExpr, PosField.instantiatedType, PosField.denote_type,
+    PosField.values_subst, Fin.append_comp] at h
   exact h
 
-theorem Inductive.Sound.ctor {a₁ a₂ : IndArgs ζ 0 n ι} {fds₁ fds₂ recFds₁ recFds₂}
+theorem Inductive.Sound.ctor {a₁ a₂ : IndArgs ζ 0 n ι} {fds₁ fds₂ posFds₁ posFds₂}
     (h : Inductive.Sound E ε a₁.head a₁.levels) (hh : a₁.head = a₂.head)
     (hl : a₁.levels = a₂.levels)
     (hp : ε[![]] ⊨ (ε[γ]⟦a₁.params ·⟧) : (E.get a₁.head).block.params{a₁.levels})
     (ha : SmallInputs ε (E.get a₁.head).block a₁.levels (ε[γ]⟦a₁.params ·⟧) (a₁.denoteInputs ε ![] γ))
     (hf : ∀ f, ε[γ] ⊨ fds₁ f ≡ fds₂ f :
       ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f)
-    (hr : ∀ j, ε[γ] ⊨ recFds₁ j ≡ recFds₂ j :
-      ((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fds₁ j) :
-    ε[γ] ⊨ a₁.ctor s c fds₁ recFds₁ ≡ a₂.ctor s c fds₂ recFds₂ :
+    (hr : ∀ j, ε[γ] ⊨ posFds₁ j ≡ posFds₂ j :
+      ((E.get a₁.head).block.ctors s c).positiveFieldExpr a₁ fds₁ j) :
+    ε[γ] ⊨ a₁.ctor s c fds₁ posFds₁ ≡ a₂.ctor s c fds₂ posFds₂ :
       a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁) := by
   constructor
   · simp only [IndArgs.ctor, Expr.denote, hh, hl, funext fun f => (hf f).eq, funext fun j => (hr j).eq]
   · simp only [IndArgs.ctor, IndArgs.ind, Expr.denote, h.regular.level,
       Ctor.targetIndex, Expr.denote_subst, Fin.append_comp]
-    exact h.mem hp ha (SemCtx.ordinary hp fun f => (hf f).mem) (Ctor.recursive_mem fun j => (hr j).mem)
+    exact h.mem hp ha (SemCtx.ordinary hp fun f => (hf f).mem) (Ctor.positive_mem fun j => (hr j).mem)
 
 theorem Eliminator.field_values (E : Env ζ) (F : Eliminator ζ 0 n ι)
-    (fs : Slots (ι.ctors s c).nfields) (j : Fin (ι.ctors s c).nrecFields) :
+    (fs : Slots (ι.ctors s c).nfields) (j : Fin (ι.ctors s c).nposFields) :
     {x | x ∈ ε[Fin.append γ fs]⟦(F.field E s c j).type⟧} =
-      (((E.get F.args.head).block.ctors s c).recursive j){F.args.levels}.values ε ![]
+      (((E.get F.args.head).block.ctors s c).positive j){F.args.levels}.values ε ![]
         (F.args.denote ε ![] γ) (F.args.denoteInputs ε ![] γ) (Fin.append (ε[γ]⟦F.args.params ·⟧) fs) := by
-  rw [field, RecField.interpret_type, RecField.denote_type]
-  change ((F.args.recField E s c j).values ε ![]
+  rw [field, PosField.interpret_type, PosField.denote_type]
+  change ((F.args.posField E s c j).values ε ![]
     ((F.args.subst (Subst.wkN _)).denote ε ![] (Fin.append γ fs))
     ((F.args.subst (Subst.wkN _)).denoteInputs ε ![] (Fin.append γ fs)) (Fin.append γ fs)) = _
-  simp [IndArgs.recField, Expr.denote_substLiftN, Subst.wkN, Expr.denote]
+  simp [IndArgs.posField, Expr.denote_substLiftN, Subst.wkN, Expr.denote]
 
 theorem Eliminator.field_value (E : Env ζ) (F : Eliminator ζ 0 n ι)
-    (fs : Slots (ι.ctors s c).nfields) (j : Fin (ι.ctors s c).nrecFields) (x : ZFSet) :
+    (fs : Slots (ι.ctors s c).nfields) (j : Fin (ι.ctors s c).nposFields) (x : ZFSet) :
     ε[Fin.snoc (Fin.append γ fs) x]⟦(F.field E s c j).value⟧ =
-      (((E.get F.args.head).block.ctors s c).recursive j){F.args.levels}.hyp ε ![]
+      (((E.get F.args.head).block.ctors s c).positive j){F.args.levels}.hyp ε ![]
         (F.denote ε ![] γ) (F.denoteSections ε ![] γ) (Fin.append (ε[γ]⟦F.args.params ·⟧) fs)
         (F.denoteChoices ε ![] γ s c j fs) x := by
-  simp [field, RecField.denote_interpret, IndArgs.recField, Expr.denote_substLiftN, Subst.wkN,
+  simp [field, PosField.denote_interpret, IndArgs.posField, Expr.denote_substLiftN, Subst.wkN,
     Expr.denote, denoteChoices]
 
-theorem Inductive.Sound.iota {fds recFds} (h : Inductive.Sound E ε F.args.head F.args.levels)
+theorem Inductive.Sound.iota {fds posFds} (h : Inductive.Sound E ε F.args.head F.args.levels)
     (hl : (E.get F.args.head).block.LargeElim E)
     (hp : ε[![]] ⊨ (ε[γ]⟦F.args.params ·⟧) : (E.get F.args.head).block.params{F.args.levels})
     (ha : SmallInputs ε (E.get F.args.head).block F.args.levels (ε[γ]⟦F.args.params ·⟧)
       (F.args.denoteInputs ε ![] γ))
     (hf : ∀ f, ε[γ]⟦fds f⟧ ∈ ε[γ]⟦((E.get F.args.head).block.ctors s c).ordinaryFieldExpr
       F.args.levels F.args.params fds f⟧)
-    (hr : ∀ j, ε[γ]⟦recFds j⟧ ∈ ε[γ]⟦((E.get F.args.head).block.ctors s c).recursiveFieldExpr
+    (hr : ∀ j, ε[γ]⟦posFds j⟧ ∈ ε[γ]⟦((E.get F.args.head).block.ctors s c).positiveFieldExpr
       F.args fds j⟧) :
-    ε[γ]⟦F.iotaLhs E s c fds recFds⟧ = ε[γ]⟦F.iotaRhs E s c fds recFds⟧ := by
-  have he := h.run_eq hp ha (SemCtx.ordinary hp hf) (Ctor.recursive_mem hr)
+    ε[γ]⟦F.iotaLhs E s c fds posFds⟧ = ε[γ]⟦F.iotaRhs E s c fds posFds⟧ := by
+  have he := h.run_eq hp ha (SemCtx.ordinary hp hf) (Ctor.positive_mem hr)
     (F.denoteSections ε ![] γ) (ε[γ]⟦F.minor · ·⟧) (F.denoteChoices ε ![] γ)
   have hd : ¬ ((E.get F.args.head).block.level{F.args.levels}.eval ![] = 0 ∧
       ¬ (E.get F.args.head).block.Subsingleton E) := fun h => h.2 (hl.subsingleton h.1)
@@ -118,7 +118,7 @@ theorem Inductive.Sound.iota {fds recFds} (h : Inductive.Sound E ε F.args.head 
   refine he.trans ?_
   congr 2
   funext j
-  refine (Eliminator.field_value (ε := ε) (γ := γ) E F (ε[γ]⟦fds ·⟧) j ε[γ]⟦recFds j⟧).symm.trans ?_
+  refine (Eliminator.field_value (ε := ε) (γ := γ) E F (ε[γ]⟦fds ·⟧) j ε[γ]⟦posFds j⟧).symm.trans ?_
   simp [Eliminator.iotaIH, Subst.denote_extend, Fin.append_comp, Subst.id, Expr.denote]
 
 end Metalean

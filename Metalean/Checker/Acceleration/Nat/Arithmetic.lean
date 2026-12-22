@@ -42,8 +42,8 @@ variable {m : Nat} (σ : Subst ζ ℓ m n)
 
 theorem succ_congr {Γ : Ctx ζ ℓ 0 n} {x y : Expr ζ ℓ n}
     (h : E[Γ] ⊢ x ≡ y : ℕ) : E[Γ] ⊢ S x ≡ S y : ℕ := by
-  have hr : ((E.get η).block.ctors 0 1).recursive 0 = .leaf ![] := by
-    cases ((E.get η).block.ctors 0 1).recursive 0 with
+  have hr : ((E.get η).block.ctors 0 1).positive 0 = .leaf ![] := by
+    cases ((E.get η).block.ctors 0 1).positive 0 with
     | leaf is => rw [Matrix.empty_eq is]
   typing
 

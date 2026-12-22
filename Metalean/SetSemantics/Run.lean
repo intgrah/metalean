@@ -19,7 +19,7 @@ variable {ζ : Sigs} {E : Env ζ} {ι : IndSig} {I : Inductive ζ ι}
   {ls : Fin ι.nlevels → Level 0} (M : StrongInductiveModel.{u} E I ls)
   {ps : Slots.{u} ι.nparams} {as : ι.Inputs.{u}}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {fs : Slots.{u} (ι.ctors s c).nfields} {rs : Slots.{u} (ι.ctors s c).nrecFields}
+  {fs : Slots.{u} (ι.ctors s c).nfields} {rs : Slots.{u} (ι.ctors s c).nposFields}
 
 variable {hs hs₁ hs₂ : ι.Sections.{u}} {r₁ r₂ : ι.Key.{u} → ZFSet.{u} → ZFSet.{u}}
   (mins : (s : Fin ι.nsorts) → Slots.{u} (ι.nctors s)) (qs : ι.Choices.{u})
@@ -35,12 +35,12 @@ theorem step_congr (hp : M.interp[![]] ⊨ ps : I.params{ls})
   intro x hx
   change M.Layer ps as X key x at hx
   cases hx with
-  | ctor s c fs rs hf hrec =>
-    have her := M.fields_erased hp ha hf hX hrec
+  | ctor s c fs rs hf hposFds =>
+    have her := M.fields_erased hp ha hf hX hposFds
     have he : M.hypotheses ps hs₁ qs r₁ s c fs rs = M.hypotheses ps hs₂ qs r₂ s c fs rs := by
       funext j
       exact (M.semField hp hf j).hyp_congr M.earlier ha
-        (fun hz key x hx => M.carrier_erased hz key x (hX key hx)) hh hr (qs s c j fs) (hrec j)
+        (fun hz key x hx => M.carrier_erased hz key x (hX key hx)) hh hr (qs s c j fs) (hposFds j)
     rw [M.step_eq ps hs₁ mins qs r₁ s c _ fs rs her, M.step_eq ps hs₂ mins qs r₂ s c _ fs rs her, he]
 
 theorem run_eq (hp : M.interp[![]] ⊨ ps : I.params{ls})

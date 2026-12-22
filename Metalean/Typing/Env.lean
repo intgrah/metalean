@@ -113,7 +113,7 @@ variable {t : Expr ζ ℓ n}
 variable {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {is : Fin (ι.nindices s) → Expr ζ ℓ n} {maj : Expr ζ ℓ n}
   {fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-  {recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
+  {posFds : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n}
 
 theorem ind_typed {a : IndArgs ζ ℓ n ι} :
     EnvWF E →
@@ -137,12 +137,12 @@ theorem ind_typed {a : IndArgs ζ ℓ n ι} :
 theorem ctor_typed {a : IndArgs ζ ℓ n ι} :
     EnvWF E →
     E[Γ] ⊢ ok →
-    E[Γ] ⊢ a.ctor s c fds recFds : t →
+    E[Γ] ⊢ a.ctor s c fds posFds : t →
     (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) ∧
     (∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
       a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}) ∧
     (∀ f, E[Γ] ⊢ fds f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fds f) ∧
-    ∀ f, E[Γ] ⊢ recFds f : ((E.get a.head).block.ctors s c).recursiveFieldExpr a fds f := by
+    ∀ f, E[Γ] ⊢ posFds f : ((E.get a.head).block.ctors s c).positiveFieldExpr a fds f := by
   intro hE hΓ h
   obtain ⟨⟩ := a
   have .ctor _ hη hl hp ha hf hr htf htr _ := h.generation
@@ -190,7 +190,7 @@ theorem recr_typed {F : Eliminator ζ ℓ n ι} :
     (∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
       (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-      (F.args.recField E s c j) (F.args.recField E s c j) (F.choices s c j) (F.choices s c j)) ∧
+      (F.args.posField E s c j) (F.args.posField E s c j) (F.choices s c j) (F.choices s c j)) ∧
     (∀ i, E[Γ] ⊢ is i : (E.get F.args.head).block.indexType F.args.levels s F.args.params is i) ∧
     E[Γ] ⊢ maj : F.args.ind s is := by
   intro hE hΓ h

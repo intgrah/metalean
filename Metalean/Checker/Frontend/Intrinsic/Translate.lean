@@ -142,8 +142,8 @@ partial def translateBinding {n : Nat}
     let χ := ι.ctors s c
     let ls ← translateLevels lps ι.nlevels us
     let π ← B.order.perm (ι.nparams + ι.nnestables)
-    let τ ← ctor.order.perm (χ.nfields + χ.nrecFields)
-    saturate (ι.nparams + ι.nnestables + (χ.nfields + χ.nrecFields)) args
+    let τ ← ctor.order.perm (χ.nfields + χ.nposFields)
+    saturate (ι.nparams + ι.nnestables + (χ.nfields + χ.nposFields)) args
       (fun a =>
         let (ps, fs, xs) := ctorArgs (ι.nparams + ι.nnestables) χ τ a
         pure ((indArgs η ls π ps).ctor s c fs xs))
@@ -242,12 +242,12 @@ def buildFrom {m : Nat} (base : Ctx ζ lps.length 0 m) (ρ : Scope m) :
     let t' ← translate E table defs lps project (base ++ Γ) (ρ.pushN rest.length) t
     pure (Γ.snoc t')
 
-def preRecField {α : IndArity} {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n) :
-    (f : FieldShape α) → Option (PreRecField ζ lps.length n f.sig)
+def prePosField {α : IndArity} {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n) :
+    (f : FieldShape α) → Option (PrePosField ζ lps.length n f.sig)
   | .const t => .const <$> translate E table defs lps project Γ ρ t
   | .pi t b => do
     let dom ← translate E table defs lps project Γ ρ t
-    return .pi dom (← preRecField (Γ.snoc dom) ρ.push b)
+    return .pi dom (← prePosField (Γ.snoc dom) ρ.push b)
   | .leaf s is => do
     let is ← is.mapM (translate E table defs lps project Γ ρ)
     return .leaf (← tupleOf (α.nindices s) is)
@@ -261,7 +261,7 @@ def preRecField {α : IndArity} {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Sco
     let ls ← translateLevels lps κ.nlevels us
     let ps ← tupleOf κ.nparams (← params.mapM (translate E table defs lps project Γ ρ))
     let as ← Fin.mapM fun i : Fin κ.nnestables =>
-      preRecField (Γ ++ (E.get η).block.inputTele ls ps i) (ρ.pushN (κ.arity i)) (args i)
+      prePosField (Γ ++ (E.get η).block.inputTele ls ps i) (ρ.pushN (κ.arity i)) (args i)
     let is ← tupleOf (κ.nindices s) (← indices.mapM (translate E table defs lps project Γ ρ))
     return .nested η ls ps as is
 
@@ -283,13 +283,13 @@ def preCtorOf (D : Declaration nsorts) (params : Ctx ζ D.levelParams.length 0 D
     (fun k j => scope j (D.sig.nparams + k)) shape.ords.size
   let ordinary := fun f => fields.proj f
   let Γ := params ++ fields
-  let recursive ← Fin.mapM fun j : Fin (D.sig.ctors s c).nrecFields =>
-    let b := shape.recs[j.val]'j.isLt
-    preRecField E table defs D.levelParams project Γ (scope b.leanPos _) (D.fields s c j)
+  let positive ← Fin.mapM fun j : Fin (D.sig.ctors s c).nposFields =>
+    let b := shape.posFields[j.val]'j.isLt
+    prePosField E table defs D.levelParams project Γ (scope b.leanPos _) (D.fields s c j)
   let indices ← shape.decl.indices.mapM (translate E table defs D.levelParams project Γ
     (scope shape.decl.fields.length _))
   let targetIndices ← tupleOf (D.sig.nindices s) indices
-  pure { ordinary, recursive, targetIndices }
+  pure { ordinary, positive, targetIndices }
 
 def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (I : EInductive)
     (defs : Export.Definitions := {}) :

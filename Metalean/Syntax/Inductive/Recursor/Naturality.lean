@@ -30,7 +30,7 @@ namespace Eliminator
     F{ls}.minor s c = (F.minor s c){ls} := rfl
 
 @[simp] theorem choices_instL (ls : Param ℓ → Level ℓ') (F : Eliminator ζ ℓ n ι)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
     F{ls}.choices s c j = (F.choices s c j).instL ls := rfl
 
 @[simp] theorem map_subst (pre : Sigs.Prefix ζ₁ ζ₂) (σ : Subst ζ₁ ℓ n m)
@@ -135,27 +135,27 @@ end Lifting
   cases b
   rfl
 
-namespace RecField
+namespace PosField
 
-@[simp] theorem skip_map (pre : E₁.Prefix E₂) (a : IndArgs ζ₁ ℓ n ι) (fd : RecField ζ₁ ℓ n d) :
+@[simp] theorem skip_map (pre : E₁.Prefix E₂) (a : IndArgs ζ₁ ℓ n ι) (fd : PosField ζ₁ ℓ n d) :
     (fd.skip E₁ a).map pre.sigs = (fd.map pre.sigs).skip E₂ (a.map pre.sigs) := by
   simp [skip, Env.get_map pre]
 
 @[simp] theorem skip_instL (ls : Param ℓ → Level ℓ') (E : Env ζ) (a : IndArgs ζ ℓ n ι)
-    (fd : RecField ζ ℓ n d) : (fd.skip E a){ls} = fd{ls}.skip E a{ls} := by
+    (fd : PosField ζ ℓ n d) : (fd.skip E a){ls} = fd{ls}.skip E a{ls} := by
   simp [skip]
 
 @[simp] theorem interpret_map (pre : E₁.Prefix E₂) (F : Eliminator ζ₁ ℓ n ι)
-    (fd : RecField ζ₁ ℓ n d) (q : FieldElim ζ₁ ℓ n d) :
+    (fd : PosField ζ₁ ℓ n d) (q : FieldElim ζ₁ ℓ n d) :
     (fd.interpret E₁ F q).map pre.sigs =
       (fd.map pre.sigs).interpret E₂ (F.map pre.sigs) (q.map pre.sigs) := by
   fun_induction interpret E₁ F fd q <;> simp [map, interpret, *]
 
 @[simp] theorem interpret_instL (ls : Param ℓ → Level ℓ') (E : Env ζ) (F : Eliminator ζ ℓ n ι)
-    (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
+    (fd : PosField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
     (fd.interpret E F q){ls} = fd{ls}.interpret E F{ls} (q.instL ls) := by
   fun_induction interpret E F fd q <;> simp [inst_eq, instL, interpret, *]
 
-end RecField
+end PosField
 
 end Metalean

@@ -7,7 +7,7 @@ module
 
 public import Metalean.Typing.Inductive.Lifting
 public import Metalean.Typing.Inductive.Motive
-public import Metalean.Typing.Inductive.RecField
+public import Metalean.Typing.Inductive.PosField
 
 import Metalean.Syntax.Inductive.Iota.Substitution
 
@@ -45,21 +45,21 @@ theorem Eliminator.caseFields (hE : EnvWF E)
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) :
     letI χ := ι.ctors s c
     letI C := (E.get F₁.args.head).block.ctors s c
-    letI b := F₁.args.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nrecFields)))
+    letI b := F₁.args.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nposFields)))
     (∀ f, E[Γ ++ F₁.caseTele E s c] ⊢ χ.caseOrdinary f :
       C.ordinaryFieldExpr b.levels b.params χ.caseOrdinary f) ∧
-    (∀ j, E[Γ ++ F₁.caseTele E s c] ⊢ χ.caseRecursive j :
-      C.recursiveFieldExpr b χ.caseOrdinary j) := by
+    (∀ j, E[Γ ++ F₁.caseTele E s c] ⊢ χ.casePositive j :
+      C.positiveFieldExpr b χ.caseOrdinary j) := by
   let χ := ι.ctors s c
   let C := (E.get F₁.args.head).block.ctors s c
   let Δ := C.ordinaryFieldTele F₁.args.levels F₁.args.params
   let Θ := Lifting.tele (F₁.field E s c)
   let σ₁ : Subst ζ ℓ n (n + χ.nfields) := Subst.wkN χ.nfields
-  let σ₂ : Subst ζ ℓ (n + χ.nfields) (n + χ.nfields + 2 * χ.nrecFields) := Subst.wkN (2 * χ.nrecFields)
+  let σ₂ : Subst ζ ℓ (n + χ.nfields) (n + χ.nfields + 2 * χ.nposFields) := Subst.wkN (2 * χ.nposFields)
   let G₁ := (F₁.subst σ₁).subst σ₂
   have hw : E[(Γ ++ Δ) ++ Θ] ⊢ Subst.id ⊣ (Γ ++ Δ) ++ Θ := by
     simpa [Eliminator.caseTele, Δ, Θ, C, Tele.append_assoc] using hΓ
-  have hs : (χ.caseOrdinary : Subst ζ ℓ χ.nfields (n + χ.nfields + 2 * χ.nrecFields)) =
+  have hs : (χ.caseOrdinary : Subst ζ ℓ χ.nfields (n + χ.nfields + 2 * χ.nposFields)) =
       Subst.comp (Expr.boundVars n χ.nfields 0) σ₂ := by
     funext f
     rfl
@@ -69,20 +69,20 @@ theorem Eliminator.caseFields (hE : EnvWF E)
     rw [Expr.wkN_eq_subst, Expr.wkN_eq_subst, Ctor.fieldType_subst] at hd
     rw [hs]
     exact hd
-  have hr j : E[(Γ ++ Δ) ++ Θ] ⊢ χ.caseRecursive j :
-      C.recursiveFieldExpr G₁.args χ.caseOrdinary j := by
-    have hx := hw.var (Fin.natAdd (n + χ.nfields) (⟨2 * j.val, by omega⟩ : Fin (2 * χ.nrecFields)))
-    change E[(Γ ++ Δ) ++ Θ] ⊢ χ.caseRecursive j :
+  have hr j : E[(Γ ++ Δ) ++ Θ] ⊢ χ.casePositive j :
+      C.positiveFieldExpr G₁.args χ.caseOrdinary j := by
+    have hx := hw.var (Fin.natAdd (n + χ.nfields) (⟨2 * j.val, by omega⟩ : Fin (2 * χ.nposFields)))
+    change E[(Γ ++ Δ) ++ Θ] ⊢ χ.casePositive j :
       ((Γ ++ Δ) ++ Lifting.tele (F₁.field E s c)).get _ at hx
-    rw [Lifting.get_field, Lifting.subst_type, Eliminator.field_type, Ctor.recursiveFieldExpr_subst] at hx
-    change E[(Γ ++ Δ) ++ Θ] ⊢ χ.caseRecursive j :
-      C.recursiveFieldExpr G₁.args χ.caseOrdinary j
+    rw [Lifting.get_field, Lifting.subst_type, Eliminator.field_type, Ctor.positiveFieldExpr_subst] at hx
+    change E[(Γ ++ Δ) ++ Θ] ⊢ χ.casePositive j :
+      C.positiveFieldExpr G₁.args χ.caseOrdinary j
     rw [hs]
     exact hx
   rw [caseTele, ← Tele.append_assoc, ← IndArgs.subst_subst]
   exact ⟨hf, hr⟩
 
-theorem InductiveWF.caseTele_congr {us : Fin (ι.ctors s c).nrecFields → Level ℓ}
+theorem InductiveWF.caseTele_congr {us : Fin (ι.ctors s c).nposFields → Level ℓ}
     (hB : InductiveWF E (E.get F₁.args.head).block)
     (hη : F₁.args.head = F₂.args.head) (hl : F₁.args.levels = F₂.args.levels) :
     (∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
@@ -106,7 +106,7 @@ theorem Eliminator.caseType_congr (hE : EnvWF E) (hΓ : E[Γ ++ F₁.caseTele E 
   let Δ := C.ordinaryFieldTele F₁.args.levels F₁.args.params
   let Θ := Lifting.tele (F₁.field E s c)
   let σ₁ : Subst ζ ℓ n (n + χ.nfields) := Subst.wkN χ.nfields
-  let σ₂ : Subst ζ ℓ (n + χ.nfields) (n + χ.nfields + 2 * χ.nrecFields) := Subst.wkN (2 * χ.nrecFields)
+  let σ₂ : Subst ζ ℓ (n + χ.nfields) (n + χ.nfields + 2 * χ.nposFields) := Subst.wkN (2 * χ.nposFields)
   let G₁ := (F₁.subst σ₁).subst σ₂
   let G₂ := (F₂.subst σ₁).subst σ₂
   have hw : E[(Γ ++ Δ) ++ Θ] ⊢ ok := by
@@ -124,8 +124,8 @@ theorem Eliminator.caseType_congr (hE : EnvWF E) (hΓ : E[Γ ++ F₁.caseTele E 
     exact hd
   have h := Inductive.motiveResult_congr hm' hi hc
   rw [Eliminator.caseTele, ← Tele.append_assoc]
-  change E[(Γ ++ Δ) ++ Θ] ⊢ (F₁.subst (σ₁.comp σ₂)).iotaType E s c χ.caseOrdinary χ.caseRecursive ≡
-    (F₂.subst (σ₁.comp σ₂)).iotaType E s c χ.caseOrdinary χ.caseRecursive : .sort G₁.level
+  change E[(Γ ++ Δ) ++ Θ] ⊢ (F₁.subst (σ₁.comp σ₂)).iotaType E s c χ.caseOrdinary χ.casePositive ≡
+    (F₂.subst (σ₁.comp σ₂)).iotaType E s c χ.caseOrdinary χ.casePositive : .sort G₁.level
   rw [← Eliminator.subst_subst, ← Eliminator.subst_subst]
   exact h
 

@@ -26,10 +26,10 @@ It tells you in what ways you can legally index into it
 -/
 structure CtorSig where
   nfields : Nat
-  nrecFields : Nat
+  nposFields : Nat
 deriving DecidableEq
 
-abbrev CtorSig.Field (σ : CtorSig) := Fin σ.nfields ⊕ Fin σ.nrecFields
+abbrev CtorSig.Field (σ : CtorSig) := Fin σ.nfields ⊕ Fin σ.nposFields
 
 def CtorSig.Field.index {σ : CtorSig} : σ.Field → Nat
   | .inl i => i.val
@@ -41,7 +41,7 @@ theorem CtorSig.Field.index_injective {σ : CtorSig} : Function.Injective (index
 
 def CtorSig.field? (σ : CtorSig) (idx : Nat) : Option σ.Field :=
   if h : idx < σ.nfields then some (.inl ⟨idx, h⟩)
-  else if h : idx - σ.nfields < σ.nrecFields then some (.inr ⟨idx - σ.nfields, h⟩)
+  else if h : idx - σ.nfields < σ.nposFields then some (.inr ⟨idx - σ.nfields, h⟩)
   else none
 
 @[simp] theorem CtorSig.field?_index {σ : CtorSig} (f : σ.Field) :
@@ -89,13 +89,13 @@ inductive FieldSig : IndArity → Type where
   | input {ι : IndArity} (i : Fin ι.nnestables) : FieldSig ι
   | nested {ι : IndArity} (κ : IndArity)
     (fields : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) →
-      Fin (κ.ctors s c).nrecFields → FieldSig κ)
+      Fin (κ.ctors s c).nposFields → FieldSig κ)
     (t : Fin κ.nsorts) (args : Fin κ.nnestables → FieldSig ι) :
     FieldSig ι
 deriving DecidableEq
 
 structure IndSig extends IndArity where
-  fields (s : Fin nsorts) (c : Fin (nctors s)) (j : Fin (ctors s c).nrecFields) :
+  fields (s : Fin nsorts) (c : Fin (nctors s)) (j : Fin (ctors s c).nposFields) :
     FieldSig toIndArity
 deriving DecidableEq
 
@@ -103,7 +103,7 @@ namespace Eq
 
 @[reducible] def ctorSig : CtorSig where
   nfields := 0
-  nrecFields := 0
+  nposFields := 0
 
 @[reducible] def sig : IndSig where
   nlevels := 1

@@ -45,10 +45,10 @@ def CtorWF (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (fctor : FC
   FEnv.Denotes F E →
   ∃ ctor : Ctor ζ ι s c, FCtor.Denotes E fctor ctor
 
-def RecFieldWF (ℓ n : Nat) {α : IndArity} (d : FieldSig α) (ffd : FRecField) : Prop :=
+def PosFieldWF (ℓ n : Nat) {α : IndArity} (d : FieldSig α) (ffd : FPosField) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
   FEnv.Denotes F E →
-  ∃ fd : RecField ζ ℓ n d, FRecField.Denotes E ffd fd
+  ∃ fd : PosField ζ ℓ n d, FPosField.Denotes E ffd fd
 
 def FieldWF (ι : IndSig) (nfields : Nat) (ffd : FField) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
@@ -94,10 +94,10 @@ partial def FBlockElim.wf (m k : Nat) (ι : IndSig) (q : FBlockElim) :
   let hf ← Fin.sequenceM fun s : Fin ι.nsorts =>
     Fin.sequenceM fun c : Fin (ι.nctors s) => do
       let row := q.fields[(minorIndex ι s c).cast hqs.symm]
-      let ⟨hr⟩ ← guardProof (row.size = (ι.ctors s c).nrecFields)
-      let hq ← Fin.sequenceM fun j : Fin (ι.ctors s c).nrecFields =>
+      let ⟨hr⟩ ← guardProof (row.size = (ι.ctors s c).nposFields)
+      let hq ← Fin.sequenceM fun j : Fin (ι.ctors s c).nposFields =>
         FFieldElim.wf m k (ι.fields s c j) row[j.cast hr.symm]
-      return ⟨show ∃ h : row.size = (ι.ctors s c).nrecFields,
+      return ⟨show ∃ h : row.size = (ι.ctors s c).nposFields,
         ∀ j, FFieldElim.WF m k (ι.fields s c j) row[j.cast h.symm] from ⟨hr, hq.down⟩⟩
   pure ⟨by
     intro ζ ℓ n u ms cs
@@ -222,7 +222,7 @@ theorem quotInd (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F 
 
 end
 
-variable {ι : IndSig} {I : FInductive ι} {s c : Nat} {ls : Array FLevel} {ps is fds recFds ms mins : FCtx}
+variable {ι : IndSig} {I : FInductive ι} {s c : Nat} {ls : Array FLevel} {ps is fds posFds ms mins : FCtx}
   {as preds secs : Array (Nat × FExpr)} {vs : Array FLevel} {qs : FBlockElim}
   (hpos : F[pos]? = some (.inductive ι I)) (hs : s < ι.nsorts)
 
@@ -239,15 +239,15 @@ theorem ind (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams)
 
 theorem ctor (hc : c < ι.nctors ⟨s, hs⟩) (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams)
     (hfds : fds.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nfields)
-    (hrec : recFds.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nrecFields)
+    (hposFds : posFds.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nposFields)
     (hus : ∀ i : Fin ls.size, LevelWF ℓ ls[i]) (hp : ArrWF F ℓ n k ps)
-    (ha : ScopesWF F ℓ n k ι.arity as) (hf : ArrWF F ℓ n k fds) (hr : ArrWF F ℓ n k recFds) :
-    WFSpec F ℓ n k (.ctor pos s c ls ps as fds recFds) :=
+    (ha : ScopesWF F ℓ n k ι.arity as) (hf : ArrWF F ℓ n k fds) (hr : ArrWF F ℓ n k posFds) :
+    WFSpec F ℓ n k (.ctor pos s c ls ps as fds posFds) :=
   fun {_ _} hE =>
     have ⟨_, hη, _⟩ := hE.inductive hpos
-    ⟨_, .ctor hls hps ha.size hfds hrec hη rfl rfl
+    ⟨_, .ctor hls hps ha.size hfds hposFds hη rfl rfl
       (LevelWF.choose hls hus).choose_spec (hp.choose hps hE).choose_spec ha.count
-      (ha.choose hE).choose_spec (hf.choose hfds hE).choose_spec (hr.choose hrec hE).choose_spec⟩
+      (ha.choose hE).choose_spec (hf.choose hfds hE).choose_spec (hr.choose hposFds hE).choose_spec⟩
 
 theorem recr {maj : FExpr} (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams)
     (hvs : vs.size = ι.nnestables) (his : is.size = ι.nindices ⟨s, hs⟩)
@@ -390,7 +390,7 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
       pure ⟨WFSpec.ind hpos hs hls hps his (← checkLevels ℓ ls).down
         (← wfArrM ℓ n k ps).down (← wfScopesM ℓ n k ι.arity as).down (← wfArrM ℓ n k is).down⟩
     | _ => failure
-  | .ctor pos s c ls ps as fds recFds =>
+  | .ctor pos s c ls ps as fds posFds =>
     match hpos : F[pos]? with
     | some (.inductive ι _) => do
       let ⟨hs⟩ ← guardProof (s < ι.nsorts)
@@ -399,10 +399,10 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
       let ⟨hls⟩ ← guardProof (ls.size = ι.nlevels)
       let ⟨hps⟩ ← guardProof (ps.size = ι.nparams)
       let ⟨hf⟩ ← guardProof (fds.size = χ.nfields)
-      let ⟨hr⟩ ← guardProof (recFds.size = χ.nrecFields)
+      let ⟨hr⟩ ← guardProof (posFds.size = χ.nposFields)
       pure ⟨WFSpec.ctor hpos hs hc hls hps hf hr (← checkLevels ℓ ls).down
         (← wfArrM ℓ n k ps).down (← wfScopesM ℓ n k ι.arity as).down
-        (← wfArrM ℓ n k fds).down (← wfArrM ℓ n k recFds).down⟩
+        (← wfArrM ℓ n k fds).down (← wfArrM ℓ n k posFds).down⟩
     | _ => failure
   | .recr pos s ls ps as vs preds secs l ms mins qs is maj =>
     match hpos : F[pos]? with

@@ -56,22 +56,22 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
     .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
   ∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
     ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f
-  ∀ f, E[Γ] ⊢ recFds₁ f ≡ recFds₂ f :
-    ((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fds₁ f
+  ∀ f, E[Γ] ⊢ posFds₁ f ≡ posFds₂ f :
+    ((E.get a₁.head).block.ctors s c).positiveFieldExpr a₁ fds₁ f
   ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f ≡
     ((E.get a₂.head).block.ctors s c).ordinaryFieldExpr a₂.levels a₂.params fds₂ f :
       .sort (fieldLevels f)
-  ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fds₁ f ≡
-    ((E.get a₂.head).block.ctors s c).recursiveFieldExpr a₂ fds₂ f : .sort (recFieldLevels f)
+  ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).positiveFieldExpr a₁ fds₁ f ≡
+    ((E.get a₂.head).block.ctors s c).positiveFieldExpr a₂ fds₂ f : .sort (posFieldLevels f)
   E[Γ] ⊢ a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁) ≡
     a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fds₂) :
       .sort (E.get a₁.head).block.level{a₁.levels}
   ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {a₁ a₂ : IndArgs ζ ℓ n ι} {s c fds₁ fds₂}
-    {recFds₁ : Subst ζ ℓ (ι.ctors s c).nrecFields n} {recFds₂ t}
+    {posFds₁ : Subst ζ ℓ (ι.ctors s c).nposFields n} {posFds₂ t}
     {fieldLevels : Fin (ι.ctors s c).nfields → Level ℓ}
-    {recFieldLevels : Fin (ι.ctors s c).nrecFields → Level ℓ}
-  E[Γ] ⊢ᵍ a₂.ctor s c fds₂ recFds₂ : t
+    {posFieldLevels : Fin (ι.ctors s c).nposFields → Level ℓ}
+  E[Γ] ⊢ᵍ a₂.ctor s c fds₂ posFds₂ : t
 
   CtorSig.Field.index f = idx
   E[Γ] ⊢ t ≡ h.projectionType E a₁ f maj₁ typ
@@ -106,7 +106,7 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
   ∀ s c j, ChoiceEq E
     (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
     (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-    (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+    (F₁.args.posField E s c j) (F₂.args.posField E s c j)
     (F₁.choices s c j) (F₂.choices s c j)
   ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
     (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i
@@ -308,7 +308,7 @@ variable {ι : IndSig} {a₂ : IndArgs ζ ℓ n ι}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {is₂ : Subst ζ ℓ (ι.nindices s) n}
   {fds₂ : Subst ζ ℓ (ι.ctors s c).nfields n}
-  {recFds₂ : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+  {posFds₂ : Subst ζ ℓ (ι.ctors s c).nposFields n}
   {maj₂ : Expr ζ ℓ n}
 
 theorem ind_result :
@@ -320,7 +320,7 @@ theorem ind_result :
   simpa [hη, hl] using ht
 
 theorem ctor_result :
-    E[Γ] ⊢ a₂.ctor s c fds₂ recFds₂ : t →
+    E[Γ] ⊢ a₂.ctor s c fds₂ posFds₂ : t →
     E[Γ] ⊢ t ≡ a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fds₂) typ := by
   intro h
   obtain ⟨⟩ := a₂

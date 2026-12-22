@@ -31,12 +31,12 @@ variable (h : Projectible ι s c)
     (a : IndArgs ζ₁ ℓ n ι) (f : (ι.ctors s c).Field) (maj : Expr ζ₁ ℓ n) :
     (h.projectionType E₁ a f maj).map pre.sigs =
       h.projectionType E₂ (a.map pre.sigs) f (maj.map pre.sigs) := by
-  cases f <;> simp [projectionType, projType, projRecursiveType, Env.get_map pre, Inductive.map]
+  cases f <;> simp [projectionType, projType, projPositiveType, Env.get_map pre, Inductive.map]
 
 @[simp] theorem projectionType_instL (ls : Param ℓ → Level ℓ')
     (a : IndArgs ζ ℓ n ι) (f : (ι.ctors s c).Field) (maj : Expr ζ ℓ n) :
     (h.projectionType E a f maj){ls} = h.projectionType E a{ls} f maj{ls} := by
-  cases f <;> simp [projectionType, projType, projRecursiveType, InstLevel.inst_tuple] <;> rfl
+  cases f <;> simp [projectionType, projType, projPositiveType, InstLevel.inst_tuple] <;> rfl
 
 @[simp] theorem rebuildTerm_map (pre : Sigs.Prefix ζ₁ ζ₂)
     (a : IndArgs ζ₁ ℓ n ι) (maj : Expr ζ₁ ℓ n) :

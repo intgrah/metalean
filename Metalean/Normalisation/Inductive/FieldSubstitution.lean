@@ -16,7 +16,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat}
   {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
   {ps : Subst ζ ℓ ι.nparams m} {ps₁ ps₂ : Subst ζ ℓ ι.nparams n}
 
-theorem ValidField.type {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ m d}
+theorem ValidField.type {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ m d}
     {a : IndArgs ζ ℓ n ι} (hE : EnvWF E)
     (h : ValidField E ℓ I ls Δ ps fd)
     (w : ValidSubst E Δ Γ σ) (he : (E.get a.head).block = I)
@@ -24,7 +24,7 @@ theorem ValidField.type {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ m d}
     E[Γ] ⊨ (fd.subst σ).type a : .sort (fd.level E I ls) := by
   constructor
   intro k Θ τ hτ
-  rw [RecField.type_subst, RecField.subst_subst]
+  rw [PosField.type_subst, PosField.subst_subst]
   exact h.computable hE (w.comp hτ) he hl (by simp [Subst.comp_assoc, ← hp])
     (.of_valid hτ ha.params ha.inputs)
     fun _ {_ _ b _ _} hb hΓ hB hi => by

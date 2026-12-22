@@ -32,7 +32,7 @@ structure ComputableEliminator (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminato
   choices : ∀ s c j,
     let Ξ := Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
     let G := F.subst (Subst.wkN (ι.ctors s c).nfields)
-    let fd := F.args.recField E s c j
+    let fd := F.args.posField E s c j
     let q := F.choices s c j
     ChoiceEq E Ξ G G fd fd q q ∧ ∃ y, ChoiceNormalises E Ξ G fd q y
 
@@ -54,7 +54,7 @@ theorem ValidEliminator.computable (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : Vali
     exact .intro (he.not.mpr hu) ht, fun s c j => by
     have hΞ := hF.args.ordinaryCtx hΓ s c
     have hh := (hq s c j).normal hE hΞ (w.liftN hE hΞ)
-    rw [Ctor.ordinaryFieldTeleAux_subst, IndArgs.recField_subst, Eliminator.wkN_subst] at hh
+    rw [Ctor.ordinaryFieldTeleAux_subst, IndArgs.posField_subst, Eliminator.wkN_subst] at hh
     exact hh⟩
 
 namespace ComputableEliminator

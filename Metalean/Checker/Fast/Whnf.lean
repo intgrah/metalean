@@ -60,11 +60,11 @@ judgement FWHRed : FExpr → FExpr → Prop where
   F[r.args.pos]? = some (.inductive ι I)
   pos = r.args.pos
   s₂ = s
-  I.iotaRhs F r n ⟨s, hs⟩ ⟨c, hc⟩ fds recFds = some rhs
+  I.iotaRhs F r n ⟨s, hs⟩ ⟨c, hc⟩ fds posFds = some rhs
   ──────────────────── iota {r : FEliminator} {pos s s₂ c : Nat} {ι : IndSig} {I : FInductive ι}
-    {ls : Array FLevel} {ps is fds recFds : FCtx} {as : Array (Nat × FExpr)} {rhs : FExpr}
+    {ls : Array FLevel} {ps is fds posFds : FCtx} {as : Array (Nat × FExpr)} {rhs : FExpr}
     (hs : s < ι.nsorts) (hc : c < ι.nctors ⟨s, hs⟩)
-  FWHRed (r.apply s is (.ctor pos s₂ c ls ps as fds recFds)) rhs
+  FWHRed (r.apply s is (.ctor pos s₂ c ls ps as fds posFds)) rhs
 
   ──────── natLitZero {p : Nat}
   FWHRed (.natLit p 0) (.ctor p 0 0 #[] #[] #[] #[] #[])
@@ -222,14 +222,14 @@ def litToCtor : (maj : FExpr) → {maj₂ : FExpr // FWHRedS F n maj maj₂}
 
 def iotaStep (r : FEliminator) (s : Nat) (is : FCtx) :
     (maj : FExpr) → Option {e : FExpr // FWHRed F n (r.apply s is maj) e}
-  | .ctor pos s₂ c _ _ _ fds recFds =>
+  | .ctor pos s₂ c _ _ _ fds posFds =>
     match hfe : F[r.args.pos]? with
     | some (.inductive ι I) => do
       let ⟨hp⟩ ← guardProof (pos = r.args.pos)
       let ⟨hs₂⟩ ← guardProof (s₂ = s)
       let ⟨hs⟩ ← guardProof (s < ι.nsorts)
       let ⟨hc⟩ ← guardProof (c < ι.nctors ⟨s, hs⟩)
-      match h : I.iotaRhs F r n ⟨s, hs⟩ ⟨c, hc⟩ fds recFds with
+      match h : I.iotaRhs F r n ⟨s, hs⟩ ⟨c, hc⟩ fds posFds with
       | none => none
       | some e => pure ⟨e, .iota hs hc hfe hp hs₂ h⟩
     | _ => none

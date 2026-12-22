@@ -25,7 +25,7 @@ inductive Query (E : Env ζ) (ℓ : Nat) : Type → Type 1 where
   | term {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) : Query E ℓ (Nf E ℓ n)
   | neutral {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : Query E ℓ (Neu E ℓ n × Expr ζ ℓ n)
   | choice {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (F : Eliminator ζ ℓ n ι)
-    {d : FieldSig ι.toIndArity} (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
+    {d : FieldSig ι.toIndArity} (fd : PosField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
     Query E ℓ (Form.Choice E ℓ n d)
 
 namespace Query
@@ -59,9 +59,9 @@ scoped instance (η : Head ζ (.inductive ι)) {s : Fin ι.nsorts} (c : Fin (ι.
     Decidable (SingletonCase E η c) :=
   decidable_of_iff
     ((∀ j, j = c) ∧ (∀ _ : Fin (ι.ctors s c).nfields, False) ∧
-      (∀ _ : Fin (ι.ctors s c).nrecFields, False) ∧ ¬IsStructure ι s c)
+      (∀ _ : Fin (ι.ctors s c).nposFields, False) ∧ ¬IsStructure ι s c)
     ⟨fun ⟨hu, hf, hr, hn⟩ => ⟨hu, ⟨hf⟩, ⟨hr⟩, hn⟩,
-      fun h => ⟨h.unique, h.fields.elim, h.recursive.elim, h.nonstruct⟩⟩
+      fun h => ⟨h.unique, h.fields.elim, h.positive.elim, h.nonstruct⟩⟩
 
 section
 
@@ -90,7 +90,7 @@ def proofRecr (a : Expr ζ ℓ n) : FreeM (Query E ℓ) (Option (Expr ζ ℓ n))
       let js := (D.ctors s c).targetIndex F.args.levels F.args.params h.fields.elim
       let xs ← indices Γ F.args.head s F.args.levels F.args.params is
       let ys ← indices Γ F.args.head s F.args.levels F.args.params js
-      pure (if xs = ys then some (F.iotaRhs E s c h.fields.elim h.recursive.elim)
+      pure (if xs = ys then some (F.iotaRhs E s c h.fields.elim h.positive.elim)
         else none)) (pure none))
 
 variable (E) in
@@ -150,11 +150,11 @@ def readBlock : FreeM (Query E ℓ) (Form.BlockElim E ℓ n ι) := do
     let D := (E.get F.args.head).block
     let Δ := (D.ctors t c).ordinaryFieldTele F.args.levels F.args.params
     of (.choice (Γ ++ Δ) (F.subst (Subst.wkN _))
-      (F.args.recField E t c j) (F.choices t c j))
+      (F.args.posField E t c j) (F.choices t c j))
   return ⟨F.level, ms, cs, qs⟩
 
 def readChoice {d : FieldSig ι.toIndArity} :
-    RecField ζ ℓ n d → FieldElim ζ ℓ n d → FreeM (Query E ℓ) (Form.Choice E ℓ n d)
+    PosField ζ ℓ n d → FieldElim ζ ℓ n d → FreeM (Query E ℓ) (Form.Choice E ℓ n d)
   | _, .skip => pure .skip
   | .leaf .., .leaf => pure .leaf
   | .input .., .input => pure .input
@@ -234,7 +234,7 @@ def readData : Expr ζ ℓ n → FreeM (Query E ℓ) (Nf E ℓ n)
     let ps' ← params Γ η ls ps
     let as' ← inputs Γ η ls ps as
     let fs' ← Fin.mapM fun f => of (.term Γ (fs f) (C.ordinaryFieldExpr ls ps fs f))
-    let rs' ← Fin.mapM fun r => of (.term Γ (rs r) (C.recursiveFieldExpr ⟨η, ls, ps, as⟩ fs r))
+    let rs' ← Fin.mapM fun r => of (.term Γ (rs r) (C.positiveFieldExpr ⟨η, ls, ps, as⟩ fs r))
     pure (.ctor η s c ls ps' as' fs' rs')
   | .quotMk η u d r a => do
     let ((d', _), _) ← of (.type Γ d)
@@ -254,7 +254,7 @@ def canonical (a : Expr ζ ℓ n) : Expr ζ ℓ n → FreeM (Query E ℓ) (Nf E 
     let as' ← inputs Γ η ls ps as
     let fs' ← Fin.mapM fun f => of (.term Γ (.proj f.val a) (h.projType E b f a))
     let rs' ← Fin.mapM fun j =>
-      of (.term Γ (.proj ((ι.ctors s c).nfields + j.val) a) (h.projRecursiveType E b j a))
+      of (.term Γ (.proj ((ι.ctors s c).nfields + j.val) a) (h.projPositiveType E b j a))
     pure (.ctor η s c ls ps' as' fs' rs')) (readData Γ a)
   | _ => readData Γ a
 
@@ -368,7 +368,7 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     | @transport _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ c fs rs js _ hz hc _ _ he _ ihi _ ihj =>
       subst js
       obtain rfl : fs = hc.fields.elim := funext hc.fields.elim
-      obtain rfl : rs = hc.recursive.elim := funext hc.recursive.elim
+      obtain rfl : rs = hc.positive.elim := funext hc.positive.elim
       refine .ite_true hz ?_
       rw [proofRecr, select_no (not_structure hc), select_yes hc (fun j _ => hc.unique j)]
       exact .bind (.mapM fun i => (ihi i).1) (.bind (.mapM fun i => (ihj i).1) (by
@@ -710,7 +710,7 @@ def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst
     Fin.decideForallLt fun i hlt =>
       expectType hE τ.ok _ (Inductive.indexType_isType (hB.indices s) i τ.ok hp hlt)
         (inferSubst hE τ (is i))
-  | .ctor η s c ls ps as fds recFds =>
+  | .ctor η s c ls ps as fds posFds =>
     let a := (IndArgs.mk η ls ps as).subst τ.subst
     have hB := (hE.entryWF η).block
     .ofDecidable (Defeq.ctor_typed (a := a) hE τ.ok)
@@ -724,8 +724,8 @@ def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst
       expectType hE τ.ok _ ⟨_, ((hB.ctors s c).ordinaryFieldExpr_congr hB.params f hp hlt).left⟩
         (inferSubst hE τ (fds f))) fun hf =>
     @Nat.decidableForallFin _ _ fun f =>
-      expectType hE τ.ok _ ((hB.ctors s c).recursiveFieldExpr (a := a) hE τ.ok f hp ha hf)
-        (inferSubst hE τ (recFds f))
+      expectType hE τ.ok _ ((hB.ctors s c).positiveFieldExpr (a := a) hE τ.ok f hp ha hf)
+        (inferSubst hE τ (posFds f))
   | .proj idx maj => inferProjection hE τ.ok idx (inferSubst hE τ maj)
   | .recr η s ls ps as vs preds secs ⟨u, ms, cs, qs⟩ is maj =>
     let a := (IndArgs.mk η ls ps as).subst τ.subst
@@ -837,8 +837,8 @@ def checkChoice (hE : EnvWF E) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     (he : Subst.comp ps{F.args.levels} σ = F.args.params)
     (hP : PredicatesWF E Γ F)
     (hm : ∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E) {d : FieldSig α} :
-    (fd : RecField ζ α.nlevels m d) → (q : FieldElim ζ ℓ p d) →
-    RecFieldWF E (E.get F.args.head).block Δ ps fd →
+    (fd : PosField ζ α.nlevels m d) → (q : FieldElim ζ ℓ p d) →
+    E[Δ] ⊢[(E.get F.args.head).block; ps] fd pos →
     Decidable (ChoiceEq E Γ F F (fd{F.args.levels}.subst σ) (fd{F.args.levels}.subst σ)
       (q.subst τ.subst) (q.subst τ.subst))
   | _, .skip => fun _ => .isTrue .skip
@@ -910,7 +910,7 @@ def checkChoice (hE : EnvWF E) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
       (∀ t c j, ChoiceEq E
         (Γ ++ ((E.get F.args.head).block.ctors t c).ordinaryFieldTele F.args.levels F.args.params)
         (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-        (F.args.recField E t c j) (F.args.recField E t c j) (F.choices t c j) (F.choices t c j)) ∧
+        (F.args.posField E t c j) (F.args.posField E t c j) (F.choices t c j) (F.choices t c j)) ∧
       ∀ t c, E[Γ] ⊢ F.minor t c : F.caseFnType E t c)
   | ⟨u, ms, cs, qs⟩ => fun hP =>
     let F := Eliminator.ofLiftings η ls ps xs ((BlockElim.mk u ms cs qs).subst τ.subst)
@@ -927,7 +927,7 @@ def checkChoice (hE : EnvWF E) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
           ((hB.ctors t c).boundOrdinarySubstWF hP.params)
           (by simp)
           hP.wkN (Defeq.motives_wkN hm)
-          (C.recursive j) (qs t c j) ((hB.ctors t c).recursive j)) fun hq =>
+          (C.positive j) (qs t c j) ((hB.ctors t c).positive j)) fun hq =>
     @Nat.decidableForallFin _ _ fun t => @Nat.decidableForallFin _ _ fun c =>
       expectType hE τ.ok _ (Eliminator.caseFnType_congr hE τ.ok t c
         rfl rfl hP.params hP.inputs rfl hm (hq t c)).left (inferSubst hE τ (cs t c))

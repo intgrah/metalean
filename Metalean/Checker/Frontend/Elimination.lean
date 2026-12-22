@@ -195,7 +195,7 @@ def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
   for i in [:χ.nfields] do
     let j ← ctor.order.toLean[i]?
     sources := sources.push j.val
-  for i in List.finRange χ.nrecFields do
+  for i in List.finRange χ.nposFields do
     let j ← ctor.order.toLean[χ.nfields + i.val]?
     let t ← fields[j.val]?
     qs := qs.push (← traversal defs blocks j.val t (S.block.sig.fields s c i))

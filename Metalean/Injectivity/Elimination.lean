@@ -38,7 +38,7 @@ structure EliminatorJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (r : Evaluation 
   choices : ∀ s c j, FieldElim.Rel E (fun {_} => Judgment E Δ)
     (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
     (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-    (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+    (F₁.args.posField E s c j) (F₂.args.posField E s c j)
     (F₁.choices s c j) (F₂.choices s c j)
 
 theorem EliminatorJudgment.mono {r' : Evaluation ζ ℓ n}

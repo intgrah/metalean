@@ -32,11 +32,11 @@ def reflect (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (x : V ζ ℓ n) :
         let p := h.choose_spec
         let fs := fun j : Fin (ι.ctors i h.choose).nfields => Expr.proj j.val s
         let ts := fun j => name E Γ (p.projType E b j s) (fs j)
-        let us := fun j => name E Γ (p.projRecursiveType E b j s)
+        let us := fun j => name E Γ (p.projPositiveType E b j s)
           (.proj ((ι.ctors i h.choose).nfields + j.val) s)
         let types := fun j => f h.choose j (fun k => fs (k.castLE j.isLt.le))
         let xs := fun j => (unpack (unpack x).components).field j fun z => pack (.ne (.proj j.val z))
-        let ys := fun j => (unpack (unpack x).components).recField j fun z =>
+        let ys := fun j => (unpack (unpack x).components).posField j fun z =>
           pack (.ne (.proj ((ι.ctors i h.choose).nfields + j.val) z))
         let vs := projectField r ts types xs
         withFields i h.choose (unpack x).major

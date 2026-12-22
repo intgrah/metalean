@@ -16,7 +16,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
   {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
-  {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
+  {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
 
 judgement Section (E : Env ζ) : {n : Nat} → Ctx ζ ℓ 0 n → Lifting ζ ℓ n → Prop where
 
@@ -84,7 +84,7 @@ theorem ValidChoice.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     (motive_1 := fun {_} _ {_} _ _ => True) generalizing m with
   | intro => trivial
   | skip ht =>
-    rw [RecField.interpret_skip, RecField.skip, Lifting.const_subst]
+    rw [PosField.interpret_skip, PosField.skip, Lifting.const_subst]
     exact .computed fun x hx => by
       simpa [Lifting.const, Expr.inst, Expr.wk_subst_extend] using And.intro (ht.subst w) hx
   | @pi n Γ ι F d t u b q ht hb ih =>
@@ -92,7 +92,7 @@ theorem ValidChoice.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     have hΓ' : E[Γ.snoc t] ⊨ ok := .snoc hΓ ⟨_, ht⟩
     have hF' := hF.substitution (ValidSubst.wkN (Θ := .snoc .nil t))
     have hB := (hb.predicate hE hF').type
-    rw [RecField.interpret, Lifting.pi_subst]
+    rw [PosField.interpret, Lifting.pi_subst]
     refine .pi (v := b.level E (E.get F.args.head).block F.args.levels)
       (ht.subst w) (fun {_ Θ τ} hτ x hx => ?_) (fun {_ Θ τ} hτ x hx => ?_)
     · change E[Θ] ⊩ (B.type.subst σ.lift).subst (τ.extend x) : .sort _
@@ -102,12 +102,12 @@ theorem ValidChoice.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
       exact ih hΓ' hF' ((w.map hτ).snoc (A := t) (by simpa using hx))
         (by simpa using hs.map hτ) (by simpa using he.map hτ)
   | @leaf n Γ ι F s is hi =>
-    rw [RecField.interpret, Lifting.ofEliminator_subst]
+    rw [PosField.interpret, Lifting.ofEliminator_subst]
     have h := he.eliminate (.id w.target) s (is.comp σ) (fun j => by
       simpa using (hi j).subst w)
     simpa using h
   | @input n Γ ι F i xs hx =>
-    rw [RecField.interpret_subst]
+    rw [PosField.interpret_subst]
     exact hs.input i (.id w.target) (xs.comp σ) (fun j => by
       simpa using (hx j).subst w)
   | @nested n Γ ι F κ fields t η ds args ls ps is u ms cs qs es hargs hG hi ih _ =>

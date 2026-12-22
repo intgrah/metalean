@@ -37,7 +37,7 @@ theorem proofCases (hE : EnvWF E) (hl : (E.get η).block.LargeElim E)
   have hf' : IsEmpty (Fin (ι.ctors s c).nfields) := by
     rw [hf]
     infer_instance
-  have hr' : IsEmpty (Fin (ι.ctors s c).nrecFields) := by
+  have hr' : IsEmpty (Fin (ι.ctors s c).nposFields) := by
     rw [hr]
     infer_instance
   exact .inr (.inr ⟨h₀, c, fun j => h.unique s j c, hf', hr', hs⟩)
@@ -55,19 +55,19 @@ theorem singleton (hl : (E.get F.args.head).block.LargeElim E) (hu : F.level ≠
     (hs : SingletonCase E F.args.head c) :
     E[Γ] ⊩ F.apply s is x : motiveResult (F.motive s) is x := by
   let fs : Subst ζ ℓ (ι.ctors s c).nfields n := hs.fields.elim
-  let rs : Subst ζ ℓ (ι.ctors s c).nrecFields n := hs.recursive.elim
+  let rs : Subst ζ ℓ (ι.ctors s c).nposFields n := hs.positive.elim
   have hj := h.block.target (fs := fs) hΓ h.args.params hs.fields.elim
   have ⟨xs, hi'⟩ := Fin.exists_forall fun i => (hi i).reify hE hΓ
   have ⟨ys, hj'⟩ := Fin.exists_forall fun i => (hj i).reify hE hΓ
   by_cases he : xs = ys
   · subst ys
     have hc := Computable.ctor (fs := fs) (rs := rs)
-      hE hΓ h.block h.args hs.fields.elim hs.recursive.elim
+      hE hΓ h.block h.args hs.fields.elim hs.positive.elim
     have hd := transport
       hE hΓ hz (h.typed hE hΓ hi hx) (fun i => (hi' i).represents hE hΓ)
       (fun i => (hj' i).represents hE hΓ) hc.typed
     have hb := Computable.iotaRhs (fs := fs) (rs := rs)
-      hE hΓ (h.minorType hu s c) (h.minors s c) hs.fields.elim hs.recursive.elim hs.recursive.elim
+      hE hΓ (h.minorType hu s c) (h.minors s c) hs.fields.elim hs.positive.elim hs.positive.elim
     have ht := Computable.motiveResult hE hΓ (h.motives s) hi hx
     exact (hb.conv hE hΓ ht hd.right).expand (.transport hz hs hi' hj' rfl) hd
   exact h.neutral hE hΓ hi hx hl hu (fun j => by rw [hs.unique j]; exact hs.nonstruct)
@@ -78,8 +78,8 @@ theorem projections (hs : IsStructure ι s c)
     (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero →
       E[Γ] ⊢ x whne) :
     (∀ f, E[Γ] ⊩ .proj f.val x : hs.projType E F.args f x) ∧
-    ∀ j, E[Γ] ⊩ .proj ((ι.ctors s c).nfields + j.val) x : hs.projRecursiveType E F.args j x ∧
-      Reflected E Γ (hs.projRecursiveType E F.args j x) (.proj ((ι.ctors s c).nfields + j.val) x) := by
+    ∀ j, E[Γ] ⊩ .proj ((ι.ctors s c).nfields + j.val) x : hs.projPositiveType E F.args j x ∧
+      Reflected E Γ (hs.projPositiveType E F.args j x) (.proj ((ι.ctors s c).nfields + j.val) x) := by
   let C := (E.get F.args.head).block.ctors s c
   let fs : Subst ζ ℓ (ι.ctors s c).nfields n := fun f => .proj f.val x
   have hx' : E[Γ] ⊩ x : F.args.ind s hs.indices := hs.indices_eq is ▸ hx
@@ -89,11 +89,11 @@ theorem projections (hs : IsStructure ι s c)
       exact Computable.projection hE hΓ h.block h.args hs.toProjectible (.inl f) hx'
         (h.block.fieldTypeAt (fs := fs) hΓ h.args.params f ih)
   refine ⟨hf, fun j => ?_⟩
-  have ht := h.block.recursive (fs := fs) hE hΓ h.args hf j
+  have ht := h.block.positive (fs := fs) hE hΓ h.args hf j
   refine ⟨Computable.projection hE hΓ h.block h.args hs.toProjectible (.inr j) hx' ht, ?_⟩
   by_cases hz : (E.get F.args.head).block.level{F.args.levels} = .zero
-  · have hl := (hE.entryWF F.args.head).block.projection_recursive_level hs.toProjectible j
-    have he : ((C.recursive j).level E (E.get F.args.head).block Level.param){F.args.levels} =
+  · have hl := (hE.entryWF F.args.head).block.projection_positive_level hs.toProjectible j
+    have he : ((C.positive j).level E (E.get F.args.head).block Level.param){F.args.levels} =
         .zero := Level.ext fun ν => by
       apply Nat.eq_zero_of_le_zero
       rw [← Level.eval_zero ν, ← hz, Level.eval_inst, Level.eval_inst]
@@ -111,7 +111,7 @@ theorem record (hu : F.level ≠ .zero) (hs : IsStructure ι s c)
     E[Γ] ⊩ F.apply s is x : motiveResult (F.motive s) is x := by
   have ⟨hf, hj⟩ := h.projections hE hΓ hx hs hn
   let fs : Subst ζ ℓ (ι.ctors s c).nfields n := fun f => .proj f.val x
-  let rs : Subst ζ ℓ (ι.ctors s c).nrecFields n := fun j => .proj ((ι.ctors s c).nfields + j.val) x
+  let rs : Subst ζ ℓ (ι.ctors s c).nposFields n := fun j => .proj ((ι.ctors s c).nfields + j.val) x
   have ht := Computable.motiveResult hE hΓ (h.motives s) hi hx
   have ht' := h.typed hE hΓ hi hx
   have hb := Computable.iotaRhs (fs := fs)

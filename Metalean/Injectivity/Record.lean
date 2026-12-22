@@ -26,24 +26,24 @@ theorem record_components {B : IndArgs ζ ℓ n ι}
     (h : Projectible ι s c)
     (hl : (E.get B.head).block.level{B.levels}.rel)
     {is : Subst ζ ℓ (ι.nindices s) n} {ps : Val ζ ℓ n ι.nparams}
-    {ds : (d : Fin (ι.nctors s)) → Fin (ι.ctors s d).nrecFields → V ζ ℓ n}
+    {ds : (d : Fin (ι.nctors s)) → Fin (ι.ctors s d).nposFields → V ζ ℓ n}
     (hx : project E Δ t (inductiveCode E Δ B s is (fun _ => eval E Δ) ps ds, x) = x) :
     let a := indArgsName E Δ B
     let C := (E.get B.head).block.ctors s c
     let fs := fun (f : Fin (ι.ctors s c).nfields) => Expr.proj f.val t
     let ts := fun f => name E Δ (h.projType E a f t) (fs f)
-    let us := fun j => name E Δ (h.projRecursiveType E a j t) (.proj ((ι.ctors s c).nfields + j.val) t)
+    let us := fun j => name E Δ (h.projPositiveType E a j t) (.proj ((ι.ctors s c).nfields + j.val) t)
     let y := (unpack x).components
-    pack (.ctor a s c ts us (field y) (recField y)) = y ∧
+    pack (.ctor a s c ts us (field y) (posField y)) = y ∧
     (∀ f, project E Δ (ts f) (eval E Δ (C.ordinary f).type{B.levels}
       (Fin.append a.params fun i : Fin f.val => fs (i.castLE f.isLt.le))
       (Fin.append ps fun i : Fin f.val => field y (i.castLE f.isLt.le)), field y f) = field y f) ∧
-    ∀ j, project E Δ (us j) (apps (ds c j) fs (field y), recField y j) = recField y j := by
+    ∀ j, project E Δ (us j) (apps (ds c j) fs (field y), posField y j) = posField y j := by
   intro a C fs ts us y
   let ys (i : Fin (ι.ctors s c).nfields) :=
     (unpack y).field i fun z => pack (.ne (.proj i.val z))
-  let zs (j : Fin (ι.ctors s c).nrecFields) :=
-    (unpack y).recField j fun z => pack (.ne (.proj ((ι.ctors s c).nfields + j.val) z))
+  let zs (j : Fin (ι.ctors s c).nposFields) :=
+    (unpack y).posField j fun z => pack (.ne (.proj ((ι.ctors s c).nfields + j.val) z))
   let d (i : Fin (ι.ctors s c).nfields) : (Fin i.val → V ζ ℓ n) →𝒄 V ζ ℓ n :=
     .ofFun fun ws => eval E Δ (C.ordinary i).type{B.levels}
       (Fin.append a.params fun j => fs (j.castLE i.isLt.le)) (Fin.append ps ws)
@@ -55,16 +55,16 @@ theorem record_components {B : IndArgs ζ ℓ n ι}
     simpa using congrArg (fun v => (unpack v).components) eq
   have hf : vs = field y := funext fun i => by
     simpa using congrArg (fun v => field v i) hc
-  have hg : ws = recField y := funext fun j => by
-    simpa using congrArg (fun v => recField v j) hc
-  have hctor : pack (.ctor a s c ts us (field y) (recField y)) = y := by
+  have hg : ws = posField y := funext fun j => by
+    simpa using congrArg (fun v => posField v j) hc
+  have hctor : pack (.ctor a s c ts us (field y) (posField y)) = y := by
     rw [← hf, ← hg]
     exact hc
   have hv : projectField (project E Δ) ts d vs = vs :=
     projectField_idempotent (project E Δ) (project_idempotent E Δ) ts d ys
   rw [hf] at hv
   exact ⟨hctor, (projectField_eq_self_iff (project E Δ) ts d (field y)).mp hv, fun j => by
-    have hj : project E Δ (us j) (apps (ds c j) fs (field y), zs j) = recField y j := by
+    have hj : project E Δ (us j) (apps (ds c j) fs (field y), zs j) = posField y j := by
       rw [← hf]
       exact congrFun hg j
     rw [← hj, project_idempotent]⟩
@@ -153,20 +153,20 @@ theorem Block.ordinary_arguments (hE : EnvWF E) (j : Block E Δ (E.get b.head).b
     have ⟨ht, hn, _, hx⟩ := hstep i
     exact ⟨ht.left, hn, hx⟩⟩⟩
 
-theorem eval_projRecursiveType (h : Projectible ι s c) (maj : Expr ζ ℓ m)
-    (j : Fin (ι.ctors s c).nrecFields)
+theorem eval_projPositiveType (h : Projectible ι s c) (maj : Expr ζ ℓ m)
+    (j : Fin (ι.ctors s c).nposFields)
     (ih : ∀ i : Fin (ι.ctors s c).nfields, eval E Δ (.proj i.val maj) σ ρ = field x i) :
-    eval E Δ (h.projRecursiveType E b j maj) σ ρ =
-      eval E Δ ((b.recField E s c j).type (b.subst (Subst.wkN _)))
+    eval E Δ (h.projPositiveType E b j maj) σ ρ =
+      eval E Δ ((b.posField E s c j).type (b.subst (Subst.wkN _)))
         (Fin.append σ fun (f : Fin (ι.ctors s c).nfields) => .proj f.val (maj.subst σ))
         (Fin.append ρ (field x)) := by
   let fs := fun (f : Fin (ι.ctors s c).nfields) => Expr.proj f.val maj
   let τ := Fin.append Subst.id fs
-  have he : ((b.recField E s c j).type (b.subst (Subst.wkN _))).subst τ =
-      h.projRecursiveType E b j maj := by
-    rw [RecField.type_subst, IndArgs.subst_subst, Subst.wkN_comp_append, IndArgs.subst_id]
-    simp [IndArgs.recField, Projectible.projRecursiveType, Ctor.recursiveFieldExpr,
-      RecField.instantiatedType, τ, fs]
+  have he : ((b.posField E s c j).type (b.subst (Subst.wkN _))).subst τ =
+      h.projPositiveType E b j maj := by
+    rw [PosField.type_subst, IndArgs.subst_subst, Subst.wkN_comp_append, IndArgs.subst_id]
+    simp [IndArgs.posField, Projectible.projPositiveType, Ctor.positiveFieldExpr,
+      PosField.instantiatedType, τ, fs]
   rw [← he, eval_subst, Subst.append_comp, Subst.id_comp,
     Fin.append_comp Subst.id fs (fun e => eval E Δ e σ ρ)]
   simp [fs, ih, Subst.id, eval_eq E Δ (.var _), evaluate]

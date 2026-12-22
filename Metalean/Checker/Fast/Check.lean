@@ -18,7 +18,7 @@ variable {ζ : Sigs} {E : Env ζ}
 
 def fctor : FCtor Eq.sig 0 0 where
   ordinary := #v[]
-  recursive := #v[]
+  positive := #v[]
   targetIndices := #v[.fvar 1]
 
 def raw : FInductive Eq.sig where
@@ -31,7 +31,7 @@ def raw : FInductive Eq.sig where
 
 theorem denotes_ctor : FCtor.Denotes E fctor Eq.ctorDecl where
   ordinary f := f.elim0
-  recursive f := f.elim0
+  positive f := f.elim0
   targetIndices := ⟨rfl, fun ⟨0, _⟩ => .fvar (by decide)⟩
 
 theorem denotes : FInductive.Denotes E raw Eq.block where

@@ -85,7 +85,7 @@ def compact : Expr ζ ℓ n → Bool
     ι.nparams == 0 && ι.nnestables == 0 && ι.nindices s == 0
   | .ctor (ι := ι) _ s c .. =>
     ι.nparams == 0 && ι.nnestables == 0 &&
-      (ι.ctors s c).nfields == 0 && (ι.ctors s c).nrecFields == 0
+      (ι.ctors s c).nfields == 0 && (ι.ctors s c).nposFields == 0
   | _ => false
 
 def probeArgs {k : Nat} (left : Nat) (f : Nat → Fin k → Nat) :=
@@ -223,15 +223,15 @@ def singletonStep (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ)) : Compu
     Redex.select (SingletonCase E η (s := s)) (fun c hs => do
       let ⟨hz⟩ ← guardProof ((E.get η).block.level{ls} = .zero)
       let fs : Subst ζ ℓ (ι.ctors s c).nfields n := hs.fields.elim
-      let rs : Subst ζ ℓ (ι.ctors s c).nrecFields n := hs.recursive.elim
+      let rs : Subst ζ ℓ (ι.ctors s c).nposFields n := hs.positive.elim
       let ⟨he⟩ ← cmp (F.args.ind s is) (F.args.ind s (F.targetIndices E s c fs))
       return ⟨F.iotaRhs E s c fs rs, by
         constructor
         intro Γ t hΓ ht
         have ⟨hp, ha, _, _, _, _, _, _, hi, hx⟩ := Defeq.recr_typed (F := F) hE hΓ ht
         have hc := Defeq.ctor_congr (a₁ := F.args) (a₂ := F.args) (s := s) (c := c)
-          (fds₁ := fs) (fds₂ := fs) (recFds₁ := rs) (recFds₂ := rs)
-          hE (.id hΓ) ⟨rfl, rfl, hp, ha⟩ hs.fields.elim hs.recursive.elim
+          (fds₁ := fs) (fds₂ := fs) (posFds₁ := rs) (posFds₂ := rs)
+          hE (.id hΓ) ⟨rfl, rfl, hp, ha⟩ hs.fields.elim hs.positive.elim
         have hd := Defeq.indDF (a₁ := F.args) (a₂ := F.args) (s := s) (is₁ := is) (is₂ := is)
           rfl rfl hp ha hi
         have h := he.eq hΓ hd hc.regular.choose_spec
@@ -823,10 +823,10 @@ def compareFields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (cmp : TypedCompare ω E �
       cmp (fs i) (gs i) (fun _ => ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i)
         (hf₁ i) (.defeqDF (hC.ordinaryFieldExpr_congr hB.params i ha.params hlt).symm (hf₂ i))
     let ⟨hr⟩ ← Fin.sequenceM fun i =>
-      cmp (rs i) (ss i) (fun _ => ((E.get η).block.ctors s c).recursiveFieldExpr a₁ fs i)
-        (hr₁ i) (.defeqDF (hC.recursiveFieldExpr_congr hE (.id hΓ) i ha hf).symm (hr₂ i))
+      cmp (rs i) (ss i) (fun _ => ((E.get η).block.ctors s c).positiveFieldExpr a₁ fs i)
+        (hr₁ i) (.defeqDF (hC.positiveFieldExpr_congr hE (.id hΓ) i ha hf).symm (hr₂ i))
     have he := Defeq.ctor_congr (s := s) (c := c) (fds₁ := fs) (fds₂ := gs)
-      (recFds₁ := rs) (recFds₂ := ss) hE (.id hΓ) ha hf hr
+      (posFds₁ := rs) (posFds₂ := ss) hE (.id hΓ) ha hf hr
     return ⟨(Defeq.uniqTy hE hΓ he.left hx).conv he⟩
   | _, _ => fun _ _ _ => failure
 

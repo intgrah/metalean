@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Syntax.Inductive.RecField
+public import Metalean.Syntax.Inductive.PosField
 
 @[expose] public section
 
@@ -22,12 +22,12 @@ variable {ζ₁ ζ₂ : Sigs} {ℓ ℓ' n m : Nat}
 namespace CtorSig
 
 def fieldOrdinary (χ : CtorSig) :
-    Fin χ.nfields → Expr ζ₁ ℓ (n + χ.nfields + χ.nrecFields) :=
-  Expr.boundVars n χ.nfields χ.nrecFields
+    Fin χ.nfields → Expr ζ₁ ℓ (n + χ.nfields + χ.nposFields) :=
+  Expr.boundVars n χ.nfields χ.nposFields
 
-def fieldRecursive (χ : CtorSig) :
-    Fin χ.nrecFields → Expr ζ₁ ℓ (n + χ.nfields + χ.nrecFields) :=
-  Expr.boundVars (n + χ.nfields) χ.nrecFields 0
+def fieldPositive (χ : CtorSig) :
+    Fin χ.nposFields → Expr ζ₁ ℓ (n + χ.nfields + χ.nposFields) :=
+  Expr.boundVars (n + χ.nfields) χ.nposFields 0
 
 end CtorSig
 
@@ -58,30 +58,30 @@ def fieldType (f : Fin (ι.ctors s c).nfields) (previous : Fin f.val → Expr ζ
     (f : Fin (ι.ctors s c).nfields) : Expr ζ₁ ℓ n :=
   ctor.fieldType ls ps f fun prior => fds (prior.castLE f.isLt.le)
 
-def recursiveFieldExpr
+def positiveFieldExpr
     (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
-    (field : Fin (ι.ctors s c).nrecFields) : Expr ζ₁ ℓ n :=
-  (ctor.recursive field).instantiatedType a (Fin.append a.params fds)
+    (field : Fin (ι.ctors s c).nposFields) : Expr ζ₁ ℓ n :=
+  (ctor.positive field).instantiatedType a (Fin.append a.params fds)
 
-@[simp] theorem recursiveFieldExpr_map
+@[simp] theorem positiveFieldExpr_map
     (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
-    (field : Fin (ι.ctors s c).nrecFields) :
-    (ctor.recursiveFieldExpr a fds field).map pre =
-      (ctor.map pre).recursiveFieldExpr (a.map pre) (fun i => (fds i).map pre) field := by
-  simp [recursiveFieldExpr, map]
+    (field : Fin (ι.ctors s c).nposFields) :
+    (ctor.positiveFieldExpr a fds field).map pre =
+      (ctor.map pre).positiveFieldExpr (a.map pre) (fun i => (fds i).map pre) field := by
+  simp [positiveFieldExpr, map]
 
-@[simp] theorem recursiveFieldExpr_instL
+@[simp] theorem positiveFieldExpr_instL
     (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
-    (field : Fin (ι.ctors s c).nrecFields) :
-    (ctor.recursiveFieldExpr a fds field){ls'} =
-      ctor.recursiveFieldExpr a{ls'} fds{ls'} field := by
-  simp [recursiveFieldExpr]
+    (field : Fin (ι.ctors s c).nposFields) :
+    (ctor.positiveFieldExpr a fds field){ls'} =
+      ctor.positiveFieldExpr a{ls'} fds{ls'} field := by
+  simp [positiveFieldExpr]
 
-@[simp] theorem recursiveFieldExpr_subst (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
-    (f : Fin (ι.ctors s c).nrecFields) (σ : Subst ζ₁ ℓ n m) :
-    (ctor.recursiveFieldExpr a fds f).subst σ =
-      ctor.recursiveFieldExpr (a.subst σ) (fds.comp σ) f := by
-  simp [recursiveFieldExpr]
+@[simp] theorem positiveFieldExpr_subst (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
+    (f : Fin (ι.ctors s c).nposFields) (σ : Subst ζ₁ ℓ n m) :
+    (ctor.positiveFieldExpr a fds f).subst σ =
+      ctor.positiveFieldExpr (a.subst σ) (fds.comp σ) f := by
+  simp [positiveFieldExpr]
 
 def targetIndex
     (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
@@ -148,20 +148,20 @@ theorem ordinaryFieldTele_proj_subst (σ : Subst ζ₁ ℓ n m)
   simpa using Ctx.get_subst_append_right Γ (ctor.ordinaryFieldTele ls ps)
     (Subst.wkN _) (Expr.boundVars n _ 0) f
 
-def recursiveFieldTeleAux (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
-    (count : Nat) (hcount : count ≤ (ι.ctors s c).nrecFields) : Ctx ζ₁ ℓ n (n + count) :=
+def positiveFieldTeleAux (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
+    (count : Nat) (hcount : count ≤ (ι.ctors s c).nposFields) : Ctx ζ₁ ℓ n (n + count) :=
   Ctx.ofTypes fun f : Fin count =>
-    ctor.recursiveFieldExpr a fds (f.castLE hcount)
+    ctor.positiveFieldExpr a fds (f.castLE hcount)
 
-abbrev recursiveFieldTele
+abbrev positiveFieldTele
     (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n) :
-    Ctx ζ₁ ℓ n (n + (ι.ctors s c).nrecFields) :=
-  ctor.recursiveFieldTeleAux a fds (ι.ctors s c).nrecFields le_rfl
+    Ctx ζ₁ ℓ n (n + (ι.ctors s c).nposFields) :=
+  ctor.positiveFieldTeleAux a fds (ι.ctors s c).nposFields le_rfl
 
 def fieldTele
-    (stop : Fin ((ι.ctors s c).nrecFields + 1) := ⟨(ι.ctors s c).nrecFields, Nat.lt_succ_self _⟩) :
+    (stop : Fin ((ι.ctors s c).nposFields + 1) := ⟨(ι.ctors s c).nposFields, Nat.lt_succ_self _⟩) :
     Ctx ζ₁ ℓ n (n + (ι.ctors s c).nfields + stop.val) :=
-  ctor.ordinaryFieldTele a.levels a.params ++ ctor.recursiveFieldTeleAux
+  ctor.ordinaryFieldTele a.levels a.params ++ ctor.positiveFieldTeleAux
     (a.subst (Subst.wkN _)) (Expr.boundVars n (ι.ctors s c).nfields 0)
     stop.val (Nat.le_of_lt_succ stop.isLt)
 
@@ -174,15 +174,15 @@ def fieldTele
     (congrArg (Ctx.substN _ _) ((Ctx.map_instL pre ls _).trans
       (congrArg (·{ls}) (ordinaryTeleAux_map pre ctor count hcount))))
 
-@[simp] theorem recursiveFieldTeleAux_map
+@[simp] theorem positiveFieldTeleAux_map
     (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (count : Nat)
-    (hcount : count ≤ (ι.ctors s c).nrecFields) :
-    (ctor.recursiveFieldTeleAux a fds count hcount).map pre =
-      (ctor.map pre).recursiveFieldTeleAux (a.map pre) (fds.map pre) count hcount := by
-  simp [recursiveFieldTeleAux]
+    (hcount : count ≤ (ι.ctors s c).nposFields) :
+    (ctor.positiveFieldTeleAux a fds count hcount).map pre =
+      (ctor.map pre).positiveFieldTeleAux (a.map pre) (fds.map pre) count hcount := by
+  simp [positiveFieldTeleAux]
 
 @[simp] theorem fieldTele_map
-    (stop : Fin ((ι.ctors s c).nrecFields + 1) := ⟨(ι.ctors s c).nrecFields, Nat.lt_succ_self _⟩) :
+    (stop : Fin ((ι.ctors s c).nposFields + 1) := ⟨(ι.ctors s c).nposFields, Nat.lt_succ_self _⟩) :
     (ctor.fieldTele a stop).map pre = (ctor.map pre).fieldTele (a.map pre) stop := by
   simp [fieldTele]
   rfl
@@ -193,15 +193,15 @@ def fieldTele
       ctor.ordinaryFieldTeleAux ls{ls'} ps{ls'} count hcount := by
   simp [ordinaryFieldTeleAux]
 
-@[simp] theorem recursiveFieldTeleAux_instL
+@[simp] theorem positiveFieldTeleAux_instL
     (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
-    (count : Nat) (hcount : count ≤ (ι.ctors s c).nrecFields) :
-    (ctor.recursiveFieldTeleAux a fds count hcount){ls'} =
-      ctor.recursiveFieldTeleAux a{ls'} fds{ls'} count hcount := by
-  simp [recursiveFieldTeleAux, InstLevel.inst_tuple]
+    (count : Nat) (hcount : count ≤ (ι.ctors s c).nposFields) :
+    (ctor.positiveFieldTeleAux a fds count hcount){ls'} =
+      ctor.positiveFieldTeleAux a{ls'} fds{ls'} count hcount := by
+  simp [positiveFieldTeleAux, InstLevel.inst_tuple]
 
 @[simp] theorem fieldTele_instL
-    (stop : Fin ((ι.ctors s c).nrecFields + 1) := ⟨(ι.ctors s c).nrecFields, Nat.lt_succ_self _⟩) :
+    (stop : Fin ((ι.ctors s c).nposFields + 1) := ⟨(ι.ctors s c).nposFields, Nat.lt_succ_self _⟩) :
     (ctor.fieldTele a stop){ls'} = ctor.fieldTele a{ls'} stop := by
   simp [fieldTele, InstLevel.inst_tuple]
   congr 1
@@ -212,14 +212,14 @@ def fieldTele
       ctor.ordinaryFieldTeleAux ls (ps.comp σ) count hcount := by
   simp [ordinaryFieldTeleAux]
 
-@[simp] theorem recursiveFieldTeleAux_subst (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
-    (count : Nat) (hcount : count ≤ (ι.ctors s c).nrecFields) (σ : Subst ζ₁ ℓ n m) :
-    (ctor.recursiveFieldTeleAux a fds count hcount).substN σ count =
-      ctor.recursiveFieldTeleAux (a.subst σ) (fds.comp σ) count hcount := by
-  simp [recursiveFieldTeleAux]
+@[simp] theorem positiveFieldTeleAux_subst (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
+    (count : Nat) (hcount : count ≤ (ι.ctors s c).nposFields) (σ : Subst ζ₁ ℓ n m) :
+    (ctor.positiveFieldTeleAux a fds count hcount).substN σ count =
+      ctor.positiveFieldTeleAux (a.subst σ) (fds.comp σ) count hcount := by
+  simp [positiveFieldTeleAux]
 
 theorem fieldTele_subst (σ : Subst ζ₁ ℓ n m)
-    (stop : Fin ((ι.ctors s c).nrecFields + 1) := ⟨(ι.ctors s c).nrecFields, Nat.lt_succ_self _⟩) :
+    (stop : Fin ((ι.ctors s c).nposFields + 1) := ⟨(ι.ctors s c).nposFields, Nat.lt_succ_self _⟩) :
     Ctx.Lifts σ (ctor.fieldTele a stop) (ctor.fieldTele (a.subst σ) stop)
       ((σ.liftN (ι.ctors s c).nfields).liftN stop.val) := by
   refine (Ctx.Lifts.substN (ctor.ordinaryFieldTeleAux_subst a.levels a.params _ le_rfl σ)).append

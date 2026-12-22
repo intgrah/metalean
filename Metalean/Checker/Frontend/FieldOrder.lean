@@ -38,6 +38,6 @@ def FieldOrder.perm (order : FieldOrder) (n : Nat) : Option (Equiv.Perm (Fin n))
     Equiv.Perm (Fin order.size)))
 
 abbrev FieldPerm (χ : CtorSig) :=
-  Equiv.Perm (Fin (χ.nfields + χ.nrecFields))
+  Equiv.Perm (Fin (χ.nfields + χ.nposFields))
 
 end Metalean.Checker.Frontend

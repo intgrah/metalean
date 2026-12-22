@@ -45,12 +45,12 @@ def projType (_ : Projectible ι s c) (E : Env ζ) (a : IndArgs ζ ℓ n ι)
     (f : Fin (ι.ctors s c).nfields) (maj : Expr ζ ℓ n) : Expr ζ ℓ n :=
   ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params (fun j => .proj j.val maj) f
 
-def projRecursiveType (_ : Projectible ι s c) (E : Env ζ) (a : IndArgs ζ ℓ n ι)
-    (j : Fin (ι.ctors s c).nrecFields) (maj : Expr ζ ℓ n) : Expr ζ ℓ n :=
-  ((E.get a.head).block.ctors s c).recursiveFieldExpr a (fun f => .proj f.val maj) j
+def projPositiveType (_ : Projectible ι s c) (E : Env ζ) (a : IndArgs ζ ℓ n ι)
+    (j : Fin (ι.ctors s c).nposFields) (maj : Expr ζ ℓ n) : Expr ζ ℓ n :=
+  ((E.get a.head).block.ctors s c).positiveFieldExpr a (fun f => .proj f.val maj) j
 
 def projectionType : (ι.ctors s c).Field → Expr ζ ℓ n → Expr ζ ℓ n :=
-  Sum.elim (h.projType E a) (h.projRecursiveType E a)
+  Sum.elim (h.projType E a) (h.projPositiveType E a)
 
 def rebuildTerm (_ : Projectible ι s c) (a : IndArgs ζ ℓ n ι) (maj : Expr ζ ℓ n) : Expr ζ ℓ n :=
   a.ctor s c (fun f => .proj f.val maj) (fun j => .proj ((ι.ctors s c).nfields + j.val) maj)

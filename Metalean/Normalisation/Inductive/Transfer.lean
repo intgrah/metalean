@@ -181,18 +181,18 @@ theorem Positive.elimType (hE : EnvWF E) (_ : E[Γ] ⊢ ok) (hP : Computes E P k
       cases ht with
       | computed ht =>
         have he := ht.elimType_ind hE hΓ hP hh hz hv
-        exact .inr (hc.recursive hΓ he (.refl .ind hh.defeq.right) hz h fs hfs hf j)
+        exact .inr (hc.positive hΓ he (.refl .ind hh.defeq.right) hz h fs hfs hf j)
       | pi => cases hh.unique (.refl .pi hh.defeq.left)
       | @ind _ _ _ η ls ps _ _ as hb hp ha _ =>
         cases hh.unique (.refl .ind hh.defeq.left)
         have hfs' f := hP.projectedOrdinary (b := b) hE hΓ h hv hb hp (fun g _ => hf g) f f.isLt
         have hw := ComputableSubst.ofOrdinary _ hΓ hp hfs'
-        have .intro _ _ _ _ _ hrec _ := hb
-        have ht := (hrec b.levels j).positive (a := b) hb hw rfl rfl (by simp) hp ha
-        have hv' := ((hE.entryWF b.head).block.ctors s c).recursiveBound hz j
+        have .intro _ _ _ _ _ hposFds _ := hb
+        have ht := (hposFds b.levels j).positive (a := b) hb hw rfl rfl (by simp) hp ha
+        have hv' := ((hE.entryWF b.head).block.ctors s c).positiveBound hz j
         simp at hv'
-        exact .inl ⟨_, hv'.trans hv, by simpa [Ctor.recursiveFieldExpr, RecField.instantiatedType] using ht⟩
-    · exact .inr (hc.recursive hΓ ht hh hz h fs hfs hf j)
+        exact .inl ⟨_, hv'.trans hv, by simpa [Ctor.positiveFieldExpr, PosField.instantiatedType] using ht⟩
+    · exact .inr (hc.positive hΓ ht hh hz h fs hfs hf j)
 
 theorem Accessible.transfer {qs : Subst ζ ℓ ι.nparams n}
     {bs : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
@@ -265,22 +265,22 @@ theorem Accessible.transfer {qs : Subst ζ ℓ ι.nparams n}
         (fun f => by simpa using ho hσ f)
     apply Accessible.ctor hh hq hj hf hr (fun hσ f => by simpa using (hfields hσ f).2)
     intro m Δ σ hσ r
-    have .intro _ _ _ _ _ hrec _ := hb
+    have .intro _ _ _ _ _ hposFds _ := hb
     have hw := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs.comp σ)
       (ps := qs.comp σ) I hσ.target (fun p => by simpa using (hp p).map hσ)
       (fun f => (hfields hσ f).1)
-    have ht := (hrec b.levels r).positive (a := d.subst σ) hb hw rfl rfl (by simp [d])
+    have ht := (hposFds b.levels r).positive (a := d.subst σ) hb hw rfl rfl (by simp [d])
       (fun p => by simpa [d] using (hp p).map hσ)
       (fun i _ _ τ hτ xs hx => by
         simpa [d] using hi i (hσ.comp hτ) xs
           (by simpa [d, Subst.comp_assoc] using hx))
-    have hu' := ((hI.ctors s c).recursiveBound hz r).trans hu
+    have hu' := ((hI.ctors s c).positiveBound hz r).trans hu
     simp at hu'
-    have he := (hI.ctors s c).recursiveFieldExpr_congr (a₁ := d) (a₂ := b)
+    have he := (hI.ctors s c).positiveFieldExpr_congr (a₁ := d) (a₂ := b)
       (fds₁ := fs) (fds₂ := fs) hE (.id hΓ) r ⟨rfl, rfl, ep, ei⟩
       (fun f => by simpa [d] using (hfields (.id hΓ) f).1.typed)
     have he' := he.symm.substitution hσ.typed
-    rw [Ctor.recursiveFieldExpr_subst (a := d)] at he'
+    rw [Ctor.positiveFieldExpr_subst (a := d)] at he'
     exact ih hσ r hσ.target ((hr r).typed.substitution hσ.typed) (.ofDefEq he') hu' ht
   | atom he hn hx hp hΓ ha ht hu hb =>
     have ⟨y, hy⟩ := hb.normal hE hΓ

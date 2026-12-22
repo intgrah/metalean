@@ -51,12 +51,12 @@ structure ClosedUnderElim (E : Env ζ) (P : CandidateFamily ζ ℓ)
     (∀ g < f, P.atType E Γ (C.ordinaryFieldExpr b.levels b.params fs g) (fs g)) →
     (∃ v, D Γ (C.ordinaryFieldExpr b.levels b.params fs f) v) ∧
     R Γ (C.ordinaryFieldExpr b.levels b.params fs f)
-  recursive : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι} {s c T is u}, E[Γ] ⊢ ok →
+  positive : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι} {s c T is u}, E[Γ] ⊢ ok →
     R Γ T → E[Γ] ⊢ T ↠ b.ind s is : .sort u → u ≠ .zero → Projectible ι s c →
     let C := (E.get b.head).block.ctors s c
     ∀ fs, (∀ f, E[Γ] ⊢ fs f : C.ordinaryFieldExpr b.levels b.params fs f) →
     (∀ f, P.atType E Γ (C.ordinaryFieldExpr b.levels b.params fs f) (fs f)) →
-    ∀ j, R Γ (C.recursiveFieldExpr b fs j)
+    ∀ j, R Γ (C.positiveFieldExpr b fs j)
 
 judgement ElimType (E : Env ζ) (P : CandidateFamily ζ ℓ) (D : TypeFamily ζ ℓ)
     (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) : Prop where
@@ -88,9 +88,9 @@ theorem closed : ClosedUnderElim E P D (fun Γ => ElimType E P D Γ) where
     have .intro r ha := h
     have ⟨hd, hb⟩ := r.field hΓ ha ht hu hs fs f hf hp
     exact ⟨hd, .intro r hb⟩
-  recursive hΓ h ht hu hs fs hf hp j := by
+  positive hΓ h ht hu hs fs hf hp j := by
     have .intro r ha := h
-    exact .intro r (r.recursive hΓ ha ht hu hs fs hf hp j)
+    exact .intro r (r.positive hΓ ha ht hu hs fs hf hp j)
 
 theorem expand (hE : EnvWF E) (ht : E[Γ] ⊢ A ↠ T : .sort u) (h : ElimType E P D Γ T) :
     ElimType E P D Γ A := by
@@ -124,7 +124,7 @@ theorem expand (hE : EnvWF E) (ht : E[Γ] ⊢ A ↠ T : .sort u) (h : ElimType E
     exact ⟨hd, .inl ht⟩
   · intro m Δ ι b s c B is v hΔ hb hc hv hs _ fs hf hp j
     have ⟨_, hx, hr⟩ := head hb hc
-    exact .inl (closed.recursive hΔ hx hr hv hs fs hf hp j)
+    exact .inl (closed.positive hΔ hx hr hv hs fs hf hp j)
 
 end ElimType
 
@@ -156,16 +156,16 @@ judgement Accessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
     .sort ((E.get b.head).block.inputLevels i){b.levels}
   ∀ f, E[Γ] ⊢ fs f ⇓ fs' f :
     ((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs f
-  ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : ((E.get b.head).block.ctors s c).recursiveFieldExpr b fs r
+  ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : ((E.get b.head).block.ctors s c).positiveFieldExpr b fs r
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → ∀ f,
     P.atType E Δ ((((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs f).subst σ)
       ((fs f).subst σ)
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → ∀ r,
-    FieldAccessible E P Δ ((((E.get b.head).block.ctors s c).recursiveFieldExpr b fs r).subst σ)
+    FieldAccessible E P Δ ((((E.get b.head).block.ctors s c).positiveFieldExpr b fs r).subst σ)
       ((rs r).subst σ)
   ──────────────────── ctor {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι}
     {s c ps as a fs rs} {fs' : Fin (ι.ctors s c).nfields → Nf E ℓ n}
-    {rs' : Fin (ι.ctors s c).nrecFields → Nf E ℓ n}
+    {rs' : Fin (ι.ctors s c).nposFields → Nf E ℓ n}
   Accessible E P Γ b.head s b.levels ps as a
 
 judgement FieldAccessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
@@ -445,10 +445,10 @@ theorem ElimType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ ℓ}
     have hf₂ g := (hfield g).2.2.conv (hf g)
     have hq₂ g := Q.conv (hfield g).2.2 ▸ hq g
     have hC := (hE.entryWF b.head).block.ctors s c
-    have heq := hC.recursiveFieldExpr_congr (a₁ := b) (a₂ := ⟨b.head, b.levels, qs, bs⟩)
+    have heq := hC.positiveFieldExpr_congr (a₁ := b) (a₂ := ⟨b.head, b.levels, qs, bs⟩)
       hE (.id hΔ) j ⟨rfl, rfl, hp, hb⟩ hf
-    exact ⟨ElimType.closed.recursive hΔ h₁ hr hz hs fs hf hf₁ j, _,
-      ElimType.closed.recursive (b := ⟨b.head, b.levels, qs, bs⟩) hΔ h₂ hr₂ hz hs fs hf₂ hq₂ j, .ofDefEq heq⟩
+    exact ⟨ElimType.closed.positive hΔ h₁ hr hz hs fs hf hf₁ j, _,
+      ElimType.closed.positive (b := ⟨b.head, b.levels, qs, bs⟩) hΔ h₂ hr₂ hz hs fs hf₂ hq₂ j, .ofDefEq heq⟩
 
 theorem ElimType.mono {Q : CandidateFamily ζ ℓ} {D D' : TypeFamily ζ ℓ}
     (h : ElimType E P D Γ A)
@@ -482,8 +482,8 @@ theorem ElimType.mono {Q : CandidateFamily ζ ℓ} {D D' : TypeFamily ζ ℓ}
         (fun g hg => field hΔ hT hr hz hs fs g (fun i hi => hf i (hi.trans hg))
           (fun i hi => hq i (hi.trans_lt hg)))
       exact ⟨⟨v, hm hΔ hv⟩, hc⟩
-    recursive := fun hΔ hT hr hz hs fs hf hq j =>
-      hR.recursive hΔ hT hr hz hs fs hf
+    positive := fun hΔ hT hr hz hs fs hf hq j =>
+      hR.positive hΔ hT hr hz hs fs hf
         (fun g => field hΔ hT hr hz hs fs g (fun i _ => hf i) (fun i _ => hq i)) j
   }
 

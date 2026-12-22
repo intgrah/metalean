@@ -38,15 +38,15 @@ theorem Subst.renames_wkN {k : Nat} {Γ : Ctx ζ ℓ 0 n}
   ⟨v.castAdd k, rfl, (Ctx.get_append Γ Δ v).trans (Expr.wkN_eq_subst _ k)⟩
 
 private theorem ChoiceEq.subst_field {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
-    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {j : Fin (ι.ctors s c).nrecFields}
+    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {j : Fin (ι.ctors s c).nposFields}
     {C : Ctor ζ ι s c} {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
     {q₁ q₂ : FieldElim ζ ℓ (m + (ι.ctors s c).nfields) (ι.fields s c j)} :
     ChoiceEq E (Γ₂ ++ (C.ordinaryFieldTele ls ps).substN σ _)
       ((F₁.subst (Subst.wkN _)).subst (σ.liftN _)) ((F₂.subst (Subst.wkN _)).subst (σ.liftN _))
-      ((F₁.args.recField E s c j).subst (σ.liftN _)) ((F₂.args.recField E s c j).subst (σ.liftN _)) q₁ q₂ →
+      ((F₁.args.posField E s c j).subst (σ.liftN _)) ((F₂.args.posField E s c j).subst (σ.liftN _)) q₁ q₂ →
     ChoiceEq E (Γ₂ ++ C.ordinaryFieldTele ls (ps.comp σ))
       ((F₁.subst σ).subst (Subst.wkN _)) ((F₂.subst σ).subst (Subst.wkN _))
-      ((F₁.subst σ).args.recField E s c j) ((F₂.subst σ).args.recField E s c j) q₁ q₂ := by
+      ((F₁.subst σ).args.posField E s c j) ((F₂.subst σ).args.posField E s c j) q₁ q₂ := by
   intro h
   simpa using! h
 
@@ -181,7 +181,7 @@ private theorem ChoiceEq.substOf
     (lift : ∀ {n m : Nat} {Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
       {t : Expr ζ ℓ n}, P Γ₁ Γ₂ σ → P (Γ₁.snoc t) (Γ₂.snoc (t.subst σ)) σ.lift)
     {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d}
+    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d}
     (hσ : P Γ₁ Γ₂ σ) :
     ChoiceEq E Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
     ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
@@ -225,7 +225,7 @@ theorem wk {e₁ e₂ t : Expr ζ ℓ m} (t₁ : Expr ζ ℓ m) :
 end Defeq
 
 theorem ChoiceEq.subst_renames {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
+    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
     Subst.Renames Γ₁ Γ₂ σ →
     ChoiceEq E Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
     ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
@@ -339,7 +339,7 @@ theorem snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
 end Defeq
 
 theorem ChoiceEq.substitution {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
+    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
     E[Γ₂] ⊢ σ ⊣ Γ₁ →
     ChoiceEq E Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
     ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
@@ -348,7 +348,7 @@ theorem ChoiceEq.substitution {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
 
 theorem ChoiceEq.snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
     {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ (m + 1) ι} {d : FieldSig ι.toIndArity}
-    {fd₁ fd₂ : RecField ζ ℓ (m + 1) d} {q₁ q₂ : FieldElim ζ ℓ (m + 1) d} :
+    {fd₁ fd₂ : PosField ζ ℓ (m + 1) d} {q₁ q₂ : FieldElim ζ ℓ (m + 1) d} :
     E[Γ] ⊢ t₁ ≡ t₂ : .sort l →
     ChoiceEq E (Γ.snoc t₁) F₁ F₂ fd₁ fd₂ q₁ q₂ →
     ChoiceEq E (Γ.snoc t₂) F₁ F₂ fd₁ fd₂ q₁ q₂ := by

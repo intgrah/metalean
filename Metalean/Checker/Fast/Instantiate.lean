@@ -22,7 +22,7 @@ section
 variable {ζ : Sigs} {m n a b : Nat} {u : Level ℓ} {ms : Fin a → Expr ζ ℓ m}
   {cs : Fin b → Expr ζ ℓ m} {q : FBlockElim} {ι : IndSig} {ms' : Fin ι.nsorts → Expr ζ ℓ m}
   {cs' : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ m}
-  {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+  {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nposFields) →
     FieldElim ζ ℓ (m + (ι.ctors s c).nfields) (ι.fields s c j)}
 
 theorem FBlockElim.Denotes.cast {a' b' : Nat} (ha : a = a') (hb : b = b') :
@@ -71,7 +71,7 @@ theorem FBlockElim.Denotes.subst (σ : Subst ζ ℓ m n)
 
 theorem FBlockElim.Denotes.unique {ms₂ : Fin ι.nsorts → Expr ζ ℓ m}
     {cs₂ : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ m}
-    {qs₂ : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nrecFields) →
+    {qs₂ : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nposFields) →
       FieldElim ζ ℓ (m + (ι.ctors s c).nfields) (ι.fields s c j)}
     (h₁ : FBlockElim.Denotes u ms cs q ms' cs' qs)
     (h₂ : FBlockElim.Denotes u ms cs q ms₂ cs₂ qs₂) :

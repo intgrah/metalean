@@ -14,14 +14,14 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+  {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nposFields n}
 
 theorem Computable.iotaRhs (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (ht : DataType E Γ (F.caseFnType E s c))
     (hc : E[Γ] ⊩ F.minor s c : F.caseFnType E s c)
     (hf : ∀ f, E[Γ] ⊩ fs f :
       ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f)
-    (hr : ∀ j, E[Γ] ⊩ rs j : ((E.get F.args.head).block.ctors s c).recursiveFieldExpr F.args fs j)
+    (hr : ∀ j, E[Γ] ⊩ rs j : ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j)
     (hi : ∀ j, E[Γ] ⊩ F.iotaIH E s c fs rs j :
       ((F.field E s c j).subst (Fin.append Subst.id fs)).predicate.inst (rs j)) :
     E[Γ] ⊩ F.iotaRhs E s c fs rs : F.iotaType E s c fs rs := by
@@ -29,10 +29,10 @@ theorem Computable.iotaRhs (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   let σ : Subst ζ ℓ (n + (ι.ctors s c).nfields) n := Fin.append Subst.id fs
   let ihs := F.iotaIH E s c fs rs
   let ws := Fin.interleave rs ihs
-  have hrs (j : Fin (ι.ctors s c).nrecFields) : E[Γ] ⊩ rs j : ((F.field E s c j).subst σ).type := by
+  have hrs (j : Fin (ι.ctors s c).nposFields) : E[Γ] ⊩ rs j : ((F.field E s c j).subst σ).type := by
     rw [Eliminator.field_subst_type]
     exact hr j
-  have hargs (p : Fin (2 * (ι.ctors s c).nrecFields)) : E[Γ] ⊩ ws p :
+  have hargs (p : Fin (2 * (ι.ctors s c).nposFields)) : E[Γ] ⊩ ws p :
       (Θ.proj p).subst
         (Fin.append σ fun q => ws (q.castLE p.isLt.le)) := by
     have hp := Eliminator.forall_caseSubst (F := F) (Γ := Γ)

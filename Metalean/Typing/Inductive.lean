@@ -16,7 +16,7 @@ open Inductive
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {F₁ F₂ : Eliminator ζ ℓ n ι} {us : Fin (ι.ctors s c).nrecFields → Level ℓ}
+  {F₁ F₂ : Eliminator ζ ℓ n ι} {us : Fin (ι.ctors s c).nposFields → Level ℓ}
 
 theorem Inductive.caseFnType_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hargs : IndArgsEq E Γ F₁.args F₂.args) :
@@ -44,7 +44,7 @@ theorem Eliminator.caseFnType_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (∀ j, ChoiceEq E
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
       (F₁.choices s c j) (F₂.choices s c j)) →
     E[Γ] ⊢ F₁.caseFnType E s c ≡ F₂.caseFnType E s c typ := by
   intro hη hl hp hP hu hm hq
@@ -56,9 +56,9 @@ variable {Γ₁ Γ₂ : Ctx ζ ℓ 0 n}
 variable (hE : EnvWF E)
     (motive : ∀ {n}, Ctx ζ ℓ 0 n → Ctx ζ ℓ 0 n → ∀ {ι : IndSig},
       Eliminator ζ ℓ n ι → Eliminator ζ ℓ n ι → ∀ {d : FieldSig ι.toIndArity},
-      RecField ζ ℓ n d → RecField ζ ℓ n d → FieldElim ζ ℓ n d → FieldElim ζ ℓ n d → Prop)
+      PosField ζ ℓ n d → PosField ζ ℓ n d → FieldElim ζ ℓ n d → FieldElim ζ ℓ n d → Prop)
     (skip : ∀ {n} {Γ₁ Γ₂ : Ctx ζ ℓ 0 n} {ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
-      {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ n d},
+      {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d},
       motive Γ₁ Γ₂ F₁ F₂ fd₁ fd₂ .skip .skip)
     (leaf : ∀ {n} {Γ₁ Γ₂ : Ctx ζ ℓ 0 n} {ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
       {s : Fin ι.nsorts} {is₁ is₂ : Subst ζ ℓ (ι.nindices s) n},
@@ -67,13 +67,13 @@ variable (hE : EnvWF E)
       {i : Fin ι.nnestables} {xs₁ xs₂ : Subst ζ ℓ (ι.arity i) n},
       motive Γ₁ Γ₂ F₁ F₂ (.input xs₁) (.input xs₂) .input .input)
     (pi : ∀ {n} {Γ₁ Γ₂ : Ctx ζ ℓ 0 n} {ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
-      {d : FieldSig ι.toIndArity} {t₁ t₂ u} {b₁ b₂ : RecField ζ ℓ (n + 1) d} {q₁ q₂},
+      {d : FieldSig ι.toIndArity} {t₁ t₂ u} {b₁ b₂ : PosField ζ ℓ (n + 1) d} {q₁ q₂},
       motive (Γ₁.snoc t₁) (Γ₂.snoc t₂) (F₁.subst Subst.wk) (F₂.subst Subst.wk) b₁ b₂ q₁ q₂ →
       motive Γ₁ Γ₂ F₁ F₂ (.pi t₁ u b₁) (.pi t₂ u b₂) (.pi q₁) (.pi q₂))
     (nested : ∀ {n} {Γ₁ Γ₂ : Ctx ζ ℓ 0 n} {ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
       {κ : IndArity} {fields} {t : Fin κ.nsorts} {η : Head ζ (.inductive ⟨κ, fields⟩)}
       {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-      {args₁ args₂ : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+      {args₁ args₂ : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
       {ls ps₁ ps₂} {is₁ is₂ : Subst ζ ℓ (κ.nindices t) n} {u ms₁ ms₂ mins₁ mins₂ qs₁ qs₂ es₁ es₂},
       let G₁ := Eliminator.ofLiftings η ls ps₁
         (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, mins₁, qs₁⟩
@@ -92,7 +92,7 @@ variable (hE : EnvWF E)
       (∀ s c j, motive (Γ₁ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps₁)
         (Γ₂ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps₂)
         (G₁.subst (Subst.wkN _)) (G₂.subst (Subst.wkN _))
-        (G₁.args.recField E s c j) (G₂.args.recField E s c j) (qs₁ s c j) (qs₂ s c j)) →
+        (G₁.args.posField E s c j) (G₂.args.posField E s c j) (qs₁ s c j) (qs₂ s c j)) →
       motive Γ₁ Γ₂ F₁ F₂
         (.nested η ls ps₁ args₁ is₁) (.nested η ls ps₂ args₂ is₂)
         (.nested ⟨u, ms₁, mins₁, qs₁⟩ es₁) (.nested ⟨u, ms₂, mins₂, qs₂⟩ es₂))
@@ -101,10 +101,10 @@ include hE
 
 include skip leaf input pi nested in
 private theorem ChoiceEq.induction {d : FieldSig ι.toIndArity}
-    {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d}
+    {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d}
     {m : Nat} {Δ : Ctx ζ ι.nlevels 0 m} {ps : Subst ζ ι.nlevels ι.nparams m}
-    {fd : RecField ζ ι.nlevels m d} {σ₁ σ₂ : Subst ζ ℓ m n}
-    (hd : RecFieldWF E (E.get F₁.args.head).block Δ ps fd)
+    {fd : PosField ζ ι.nlevels m d} {σ₁ σ₂ : Subst ζ ℓ m n}
+    (hd : E[Δ] ⊢[(E.get F₁.args.head).block; ps] fd pos)
     (hΔ : E[Δ] ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hp₁ : Subst.comp ps{F₁.args.levels} σ₁ = F₁.args.params)
     (hp₂ : Subst.comp ps{F₁.args.levels} σ₂ = F₂.args.params)
@@ -181,14 +181,14 @@ private theorem ChoiceEq.induction {d : FieldSig ι.toIndArity}
           (params_lift hp₁) (params_lift hp₂) hu hη hl
           (Defeq.params_wkN hp) (PredicateEq.inputs_wkN hP) (Defeq.motives_wkN hm)
           (hσ' i) rfl rfl e₁' e₂'
-      have hqn (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (j : Fin (κ.ctors s c).nrecFields) := by
+      have hqn (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (j : Fin (κ.ctors s c).nposFields) := by
         have hC := hB.ctors s c
         have hw := hC.ordinaryFieldTele fun p => (hqs' p).left
         have hΞ := hC.ordinaryTele us{ls}
         have hτ := hpar.liftN hΞ
         rw [← Ctx.instL_append] at hτ
         have ⟨e₁', e₂'⟩ := (hΞ.substN_congr h₀ hpar).append_id e₁ e₂
-        exact ihq s c j (hC.recursive j) (hC.ordinaryCtx hB) (hw.appendCtxWF hΓ)
+        exact ihq s c j (hC.positive j) (hC.ordinaryCtx hB) (hw.appendCtxWF hΓ)
           (by simp [Eliminator.ofLiftings, ls])
           (by simp [Eliminator.ofLiftings, ls]) rfl rfl rfl
           (Defeq.params_wkN hqs') (PredicateEq.inputs_wkN hP')
@@ -209,19 +209,19 @@ variable (hΓ : E[Γ] ⊢ ok) (hη : F₁.args.head = F₂.args.head)
     (hq : ∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
       (F₁.choices s c j) (F₂.choices s c j))
 
 include hΓ hη hl hp hP hu hm hq
 
 include skip leaf input pi nested in
 theorem Eliminator.choices_induction (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (j : Fin (ι.ctors s c).nrecFields) :
+    (j : Fin (ι.ctors s c).nposFields) :
     motive
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
       (Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels F₂.args.params)
       (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
       (F₁.choices s c j) (F₂.choices s c j) := by
   have hB := (hE.entryWF F₁.args.head).block
   have hC := hB.ctors s c
@@ -232,10 +232,10 @@ theorem Eliminator.choices_induction (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
   rw [← Ctx.instL_append] at hσ
   have ⟨e₁, e₂⟩ := hΘ.append_id (.id hΓ) (.id hΓ)
   refine (hq s c j).induction hE motive skip leaf input pi nested
-    (hC.recursive j) (hC.ordinaryCtx hB) (hΘ.left.appendCtxWF hΓ)
+    (hC.positive j) (hC.ordinaryCtx hB) (hΘ.left.appendCtxWF hΓ)
     (by simp) (by simp) hu
     hη hl (Defeq.params_wkN hp) (PredicateEq.inputs_wkN hP) (Defeq.motives_wkN hm)
-    hσ rfl (by simp [IndArgs.recField, ← hη, ← hl]) ?_ ?_
+    hσ rfl (by simp [IndArgs.posField, ← hη, ← hl]) ?_ ?_
   · rw [← hη, ← hl]
     exact e₁
   · rw [← hη, ← hl]
@@ -245,7 +245,7 @@ theorem Eliminator.choices_right :
     ∀ s c j, ChoiceEq E
       (Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels F₂.args.params)
       (F₂.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₂.args.recField E s c j) (F₂.args.recField E s c j)
+      (F₂.args.posField E s c j) (F₂.args.posField E s c j)
       (F₂.choices s c j) (F₂.choices s c j) :=
   choices_induction hE
     (fun {_} _ Γ {_} _ F {_} _ fd _ q => ChoiceEq E Γ F F fd fd q q)

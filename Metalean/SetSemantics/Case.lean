@@ -19,7 +19,7 @@ open ZFSet
 
 variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {n : Nat}
   {γ : Slots.{u} n} {F : Eliminator ζ 0 n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {fs : Slots.{u} (ι.ctors s c).nfields} {rs ys : Slots.{u} (ι.ctors s c).nrecFields}
+  {fs : Slots.{u} (ι.ctors s c).nfields} {rs ys : Slots.{u} (ι.ctors s c).nposFields}
 
 theorem Ctx.proj_mem_substN {m k : Nat} {Δ : Ctx ζ 0 m (m + k)} {Γ : Ctx ζ 0 0 m}
     {ps : Subst ζ 0 m n} {xs : Slots k} (hp : ε[![]] ⊨ (ε[γ]⟦ps ·⟧) : Γ)
@@ -64,8 +64,8 @@ theorem Eliminator.case_mem
   rw [Ctx.pi, Tele.foldr_append] at hm
   have h := Ctx.apps_mem Δ (xs := fs) hm (Ctx.proj_mem_substN hp hf)
   have h' := Lifting.apps_mem (F.field E s c) h hr hy
-  have hrs (j : Fin (ι.ctors s c).nrecFields) :
-      ε[Fin.append (Fin.append γ fs) (Fin.interleave rs ys)]⟦(ι.ctors s c).caseRecursive j⟧ = rs j := by
+  have hrs (j : Fin (ι.ctors s c).nposFields) :
+      ε[Fin.append (Fin.append γ fs) (Fin.interleave rs ys)]⟦(ι.ctors s c).casePositive j⟧ = rs j := by
     change Fin.append (Fin.append γ fs) (Fin.interleave rs ys)
       (Fin.natAdd (n + (ι.ctors s c).nfields) ⟨2 * j.val, by omega⟩) = rs j
     rw [Fin.append_right, Fin.interleave_left]

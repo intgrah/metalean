@@ -18,8 +18,8 @@ open Inductive
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ctx ζ ℓ 0 n}
   {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
   {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {a : IndArgs ζ ℓ m ι}
-  {fs : Subst ζ ℓ (ι.ctors s c).nfields m} {gs : Subst ζ ℓ (ι.ctors s c).nrecFields m}
-  {ts : Subst ζ ℓ (ι.ctors s c).nfields n} {us : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+  {fs : Subst ζ ℓ (ι.ctors s c).nfields m} {gs : Subst ζ ℓ (ι.ctors s c).nposFields m}
+  {ts : Subst ζ ℓ (ι.ctors s c).nfields n} {us : Subst ζ ℓ (ι.ctors s c).nposFields n}
   {F : Eliminator ζ ℓ m ι}
 
 theorem TeleJudgment.approximates_lam {k : Nat} {Ξ : Ctx ζ ℓ m (m + k)}
@@ -38,7 +38,7 @@ variable (hE : EnvWF E) (j : Block E Δ (E.get F.args.head).block)
     (hf : ∀ f, Judgment E Δ Γ (fs f) (fs f)
       (((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f))
     (hg : ∀ j, Judgment E Δ Γ (gs j) (gs j)
-      (((E.get F.args.head).block.ctors s c).recursiveFieldExpr F.args fs j))
+      (((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j))
 
 include hE j hF hf hg
 
@@ -47,16 +47,16 @@ theorem apps_caseBody
     (ef : ∀ f, E[Δ] ⊢ (fs f).subst σ ≡ ts f :
       ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels (F.args.params.comp σ) (fs.comp σ) f)
     (eg : ∀ j, E[Δ] ⊢ (gs j).subst σ ≡ us j :
-      ((E.get F.args.head).block.ctors s c).recursiveFieldExpr (F.args.subst σ) (fs.comp σ) j) :
+      ((E.get F.args.head).block.ctors s c).positiveFieldExpr (F.args.subst σ) (fs.comp σ) j) :
     apps (apps (eval E Δ (caseBody E F s c) σ ρ) ts (fun i => eval E Δ (fs i) σ ρ))
       us (fun i => eval E Δ (gs i) σ ρ) = eval E Δ (F.iotaRhs E s c fs gs) σ ρ := by
   let χ := ι.ctors s c
   let C := (E.get F.args.head).block.ctors s c
   let Ξ := C.ordinaryFieldTele F.args.levels F.args.params
-  let Φ := C.recursiveFieldTele (F.args.subst (Subst.wkN χ.nfields)) (Expr.boundVars m χ.nfields 0)
-  let G := F.subst ((Subst.wkN χ.nfields).comp (Subst.wkN χ.nrecFields))
-  let b := G.iotaRhs E s c χ.fieldOrdinary χ.fieldRecursive
-  let ψ : Subst ζ ℓ (m + χ.nfields + χ.nrecFields) m := Fin.append (Fin.append Subst.id fs) gs
+  let Φ := C.positiveFieldTele (F.args.subst (Subst.wkN χ.nfields)) (Expr.boundVars m χ.nfields 0)
+  let G := F.subst ((Subst.wkN χ.nfields).comp (Subst.wkN χ.nposFields))
+  let b := G.iotaRhs E s c χ.fieldOrdinary χ.fieldPositive
+  let ψ : Subst ζ ℓ (m + χ.nfields + χ.nposFields) m := Fin.append (Fin.append Subst.id fs) gs
   have ⟨hΞ, hΦ⟩ := j.fieldTele hE w.source hF.args s c
   have ⟨v, u⟩ := Related.fields w hf hg ef eg hΞ hΦ
   have hstep : (fun _ => eval E Δ) ≤ evalStep E Δ (fun _ => eval E Δ) :=
@@ -70,9 +70,9 @@ theorem apps_caseBody
     have hfs : Subst.comp (χ.fieldOrdinary (n := m)) ψ = fs := by
       funext i
       simp [ψ, CtorSig.fieldOrdinary, Expr.boundVars, χ]
-    have hgs : Subst.comp (χ.fieldRecursive (n := m)) ψ = gs := by
+    have hgs : Subst.comp (χ.fieldPositive (n := m)) ψ = gs := by
       funext i
-      simp [ψ, CtorSig.fieldRecursive, Expr.boundVars, χ]
+      simp [ψ, CtorSig.fieldPositive, Expr.boundVars, χ]
     simp only [b, Eliminator.iotaRhs_subst, hfs, hgs]
     simp [G, ψ, χ, Subst.comp_assoc]
   rw [← hψ, eval_subst]
@@ -108,8 +108,8 @@ theorem Judgment.iota
     have hs := hal.subsingleton (ls := F.args.levels) (ν := fun _ => 0) (by simp [hz])
     have ey : ys = ⊥ := by
       funext i
-      have h := j.recursiveFieldExpr hE w.source hF.args hf i
-      rw [hs.recursive_zero hz i] at h
+      have h := j.positiveFieldExpr hE w.source hF.args hf i
+      rw [hs.positive_zero hz i] at h
       exact (hg i).empty h w
     exact ⟨hs, erased_values j hs hz w hp hf, ey⟩
   have ei : is = ((E.get a.head).block.ctors s c).targetIndex a.levels a.params (fs.comp σ) :=

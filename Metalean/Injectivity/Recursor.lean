@@ -19,7 +19,7 @@ variable {ζ : Sigs} {ℓ n m : Nat} {ι : IndSig} {X : Type} [OmegaCompletePart
 
 def choiceName {n : Nat} (Γ : Ctx ζ ℓ 0 n) {α : IndArity} {fields}
     (F : Eliminator ζ ℓ n ⟨α, fields⟩) {d : FieldSig α} :
-    RecField ζ ℓ n d → FieldElim ζ ℓ n d → FieldElim ζ ℓ n d
+    PosField ζ ℓ n d → FieldElim ζ ℓ n d → FieldElim ζ ℓ n d
   | _, .skip => .skip
   | .pi t _ fd, .pi q => .pi (choiceName (Γ.snoc t) (F.subst Subst.wk) fd q)
   | .leaf .., .leaf => .leaf
@@ -31,7 +31,7 @@ def choiceName {n : Nat} (Γ : Ctx ζ ℓ 0 n) {α : IndArity} {fields}
     .nested ⟨u, fun s => name E Γ (G.motiveType s E) (ms s),
       fun s c => name E Γ (G.caseFnType E s c) (cs s c),
       fun s c j => choiceName (Γ ++ (I.ctors s c).ordinaryFieldTele ls ps)
-        (G.subst (Subst.wkN _)) (G.args.recField E s c j) (qs s c j)⟩
+        (G.subst (Subst.wkN _)) (G.args.posField E s c j) (qs s c j)⟩
       fun i => choiceName (Γ ++ I.inputTele ls ps i) (F.subst (Subst.wkN _)) (args i) (es i)
 
 def canonical (F : Eliminator ζ ℓ n ι) : Eliminator ζ ℓ n ι :=
@@ -45,14 +45,14 @@ def canonical (F : Eliminator ζ ℓ n ι) : Eliminator ζ ℓ n ι :=
     motive s := name E Γ (F.motiveType s E) (F.motive s)
     minor s c := name E Γ (F.caseFnType E s c) (F.minor s c)
     choices s c j := choiceName E (Γ ++ (I.ctors s c).ordinaryFieldTele a.levels a.params)
-      (F.subst (Subst.wkN _)) (a.recField E s c j) (F.choices s c j) }
+      (F.subst (Subst.wkN _)) (a.posField E s c j) (F.choices s c j) }
 
 def caseBody (F : Eliminator ζ ℓ m ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     Expr ζ ℓ m :=
   let χ := ι.ctors s c
-  let G := F.subst ((Subst.wkN χ.nfields).comp (Subst.wkN χ.nrecFields))
+  let G := F.subst ((Subst.wkN χ.nfields).comp (Subst.wkN χ.nposFields))
   (((E.get F.args.head).block.ctors s c).fieldTele F.args).lam
-    (G.iotaRhs E s c χ.fieldOrdinary χ.fieldRecursive)
+    (G.iotaRhs E s c χ.fieldOrdinary χ.fieldPositive)
 
 variable (s : Fin ι.nsorts) (cases : Fin (ι.nctors s) → V ζ ℓ n)
 
@@ -69,7 +69,7 @@ def dataCase (z : Layer.Spine ζ ℓ n) : Layer ζ ℓ n (V ζ ℓ n) → V ζ �
 structure ConstructorArgs (ζ : Sigs) (ℓ n : Nat) {ι : IndSig} (s : Fin ι.nsorts) where
   c : Fin (ι.nctors s)
   fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n
-  gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n
+  gs : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n
 
 def Matches (b : IndArgs ζ ℓ n ι) (is : Subst ζ ℓ (ι.nindices s) n)
     (a : ConstructorArgs ζ ℓ n s) : Prop :=

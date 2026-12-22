@@ -35,11 +35,11 @@ inductive Layer (ζ : Sigs) (ℓ n : Nat) (X : Type) [OmegaCompletePartialOrder 
     (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     (types : (c : Fin (ι.nctors s)) → (i : Fin (ι.ctors s c).nfields) →
       (Fin i.val → Expr ζ ℓ n) → (Fin i.val → X) →𝒄 X)
-    (recursive : (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nrecFields →
+    (positive : (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nposFields →
       (Fin (ι.ctors s c).nfields → Expr ζ ℓ n) → (Fin (ι.ctors s c).nfields → X) →𝒄 X)
   | ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n) (gs : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n)
-    (xs : Fin (ι.ctors s c).nfields → X) (ys : Fin (ι.ctors s c).nrecFields → X)
+    (fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n) (gs : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n)
+    (xs : Fin (ι.ctors s c).nfields → X) (ys : Fin (ι.ctors s c).nposFields → X)
   | record (major fields : X)
   | quot (η : Head ζ .init_quot) (u : Level ℓ) (α r : Expr ζ ℓ n)
   | quotMk (t : Expr ζ ℓ n) (x : X)
@@ -217,14 +217,14 @@ variable {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
 @[fun_prop] lemma ωScottContinuous_ind (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     {f : Z → (c : Fin (ι.nctors s)) → (i : Fin (ι.ctors s c).nfields) →
       (Fin i.val → Expr ζ ℓ n) → (Fin i.val → X) →𝒄 X}
-    {g : Z → (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nrecFields →
+    {g : Z → (c : Fin (ι.nctors s)) → Fin (ι.ctors s c).nposFields →
       (Fin (ι.ctors s c).nfields → Expr ζ ℓ n) → (Fin (ι.ctors s c).nfields → X) →𝒄 X}
     (hf : ωScottContinuous f) (hg : ωScottContinuous g) :
     ωScottContinuous fun z => ind b s is (f z) (g z) :=
   (ωScottContinuous_constructor (uncurry (ind b s is))).comp (Prod.ωScottContinuous.prodMk hf hg)
 
 @[fun_prop] lemma ωScottContinuous_ctor (c : Fin (ι.nctors s)) (fs gs)
-    {x : Z → Fin (ι.ctors s c).nfields → X} {y : Z → Fin (ι.ctors s c).nrecFields → X}
+    {x : Z → Fin (ι.ctors s c).nfields → X} {y : Z → Fin (ι.ctors s c).nposFields → X}
     (hx : ωScottContinuous x) (hy : ωScottContinuous y) :
     ωScottContinuous fun z => ctor b s c fs gs (x z) (y z) :=
   (ωScottContinuous_constructor (uncurry (ctor b s c fs gs))).comp

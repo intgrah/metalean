@@ -23,7 +23,7 @@ theorem eval_proj {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {idx : Nat}
   eval_eq ..
 
 @[simp] theorem fieldFamily_subst {ι : IndSig} (b : IndArgs ζ ℓ m ι)
-    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields)
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields)
     (τ : Subst ζ ℓ m k) :
     (fieldFamily E b s c j).subst τ = fieldFamily E (b.subst τ) s c j := by
   simp [fieldFamily]
@@ -36,8 +36,8 @@ theorem eval_proj {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {idx : Nat}
     Eliminator.iotaRhs_subst, Eliminator.subst_subst, Subst.comp_assoc, Subst.wkN_comp_liftN]
   congr 2
   · rw [← Subst.comp_assoc, Subst.wkN_comp_liftN, Subst.comp_assoc]
-  · exact Expr.boundVars_subst τ χ.nfields χ.nrecFields
-  · exact Expr.boundVars_subst (τ.liftN χ.nfields) χ.nrecFields 0
+  · exact Expr.boundVars_subst τ χ.nfields χ.nposFields
+  · exact Expr.boundVars_subst (τ.liftN χ.nfields) χ.nposFields 0
 
 private theorem eval_subst_of_lift
     (P : ∀ {m k}, Subst ζ ℓ m k → Prop)

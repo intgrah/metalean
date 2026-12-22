@@ -291,14 +291,14 @@ theorem Convertible.ctor (hE : EnvWF E) {a : IndArgs ζ ℓ n ι} {s : Fin ι.ns
     {ps : Subst ζ ℓ ι.nparams n}
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {c : Fin (ι.nctors s)} {fs₁ fs₂ : Subst ζ ℓ (ι.ctors s c).nfields n}
-    {rs₁ rs₂ : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+    {rs₁ rs₂ : Subst ζ ℓ (ι.ctors s c).nposFields n}
     (hp : ∀ p, EqualAt E (a.params p) (ps p)
       ((E.get a.head).block.paramType a.levels a.params p))
     (ha : ∀ i, Convertible E (a.inputs i) (as i))
     (hf : ∀ i, EqualAt E (fs₁ i) (fs₂ i)
       (((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs₁ i))
     (hr : ∀ i, EqualAt E (rs₁ i) (rs₂ i)
-      (((E.get a.head).block.ctors s c).recursiveFieldExpr a fs₁ i)) :
+      (((E.get a.head).block.ctors s c).positiveFieldExpr a fs₁ i)) :
     Convertible E (a.ctor s c fs₁ rs₁)
       (({ a with params := ps, inputs := as } : IndArgs ζ ℓ n ι).ctor s c fs₂ rs₂) := by
   constructor
@@ -317,13 +317,13 @@ theorem Convertible.ctor (hE : EnvWF E) {a : IndArgs ζ ℓ n ι} {s : Fin ι.ns
       have ht := hC.ordinaryFieldExpr_congr hB.params i hargs.params ih
       exact (hf i).eq hΓ (hf₁ i) (.defeqDF ht.symm (hf₂ i))
   have he := Defeq.ctor_congr (a₁ := a) (a₂ := a₂) (s := s) (c := c)
-    (fds₁ := fs₁) (fds₂ := fs₂) (recFds₁ := rs₁) (recFds₂ := rs₂) hE (.id hΓ) hargs hfs fun i =>
-      have ht := hC.recursiveFieldExpr_congr hE (.id hΓ) i hargs hfs
+    (fds₁ := fs₁) (fds₂ := fs₂) (posFds₁ := rs₁) (posFds₂ := rs₂) hE (.id hΓ) hargs hfs fun i =>
+      have ht := hC.positiveFieldExpr_congr hE (.id hΓ) i hargs hfs
       (hr i).eq hΓ (hr₁ i) (.defeqDF ht.symm (hr₂ i))
   exact (Defeq.uniqTy hE hΓ he.left h₁).conv he
 
 abbrev SameChoice {d : FieldSig ι.toIndArity} (q₁ q₂ : FieldElim ζ ℓ n d) :=
-  ∀ {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator ζ ℓ n ι} {fd₁ fd₂ : RecField ζ ℓ n d},
+  ∀ {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator ζ ℓ n ι} {fd₁ fd₂ : PosField ζ ℓ n d},
     ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂
 
 def compareChoice {d : FieldSig ι.toIndArity} :
@@ -419,8 +419,8 @@ def compareEta (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m M) {n : Nat}
         compareEta hE cmp (.proj i x) (.proj i y) k T
     let ⟨hf⟩ ← Fin.sequenceM fun f : Fin (ι.ctors s c).nfields =>
       field f.val (hs.projType E a f x)
-    let ⟨hr⟩ ← Fin.sequenceM fun j : Fin (ι.ctors s c).nrecFields =>
-      field ((ι.ctors s c).nfields + j.val) (hs.projRecursiveType E a j x)
+    let ⟨hr⟩ ← Fin.sequenceM fun j : Fin (ι.ctors s c).nposFields =>
+      field ((ι.ctors s c).nfields + j.val) (hs.projPositiveType E a j x)
     pure ⟨⟨by
       intro Γ hΓ hx hy
       have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := a) hE hΓ hx.regular.choose_spec
@@ -582,7 +582,7 @@ def congruent (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m M) : Compare E ℓ 
     let ⟨hf⟩ ← Fin.sequenceM fun i => compareAt hE cmp (fs i) (fs' i)
       (fun _ => ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i)
     let ⟨hr⟩ ← Fin.sequenceM fun i => compareAt hE cmp (rs i) (rs' i)
-      (fun _ => ((E.get η).block.ctors s c).recursiveFieldExpr ⟨η, ls, ps, as⟩ fs i)
+      (fun _ => ((E.get η).block.ctors s c).positiveFieldExpr ⟨η, ls, ps, as⟩ fs i)
     pure ⟨.ctor (a := ⟨η, ls, ps, as⟩) hE hp ha hf hr⟩
   | _, _ => failure
 

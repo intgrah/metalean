@@ -25,7 +25,7 @@ private theorem Judgment.const_lifting {A₁ A₂ : Expr ζ ℓ m} {u : Level �
 
 theorem FieldJudgment.interpret {k : Nat} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
     {Θ : Ctx ζ ℓ 0 k} {ps : Subst ζ ℓ ι.nparams k} {d : FieldSig ι.toIndArity}
-    {fd : RecField ζ ℓ k d} {ψ₁ ψ₂ : Subst ζ ℓ k m} {q₁ q₂ : FieldElim ζ ℓ m d}
+    {fd : PosField ζ ℓ k d} {ψ₁ ψ₂ : Subst ζ ℓ k m} {q₁ q₂ : FieldElim ζ ℓ m d}
     (h : FieldJudgment E Δ I ls Θ ps fd)
     (hrec : PreservesElimination E Δ r) (hstep : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
     (hE : EnvWF E) (j : Block E Δ I) (hΘ : Context E Δ Θ) (hΓ : E[Γ] ⊢ ok)
@@ -44,7 +44,7 @@ theorem FieldJudgment.interpret {k : Nat} {I : Inductive ζ ι} {ls : Fin ι.nle
       have ht := hfd.type hE j hΘ hΓ hσ hF.args
       cases hd
       case skip =>
-        simpa [RecField.skip, ← hF.head, ← hF.levels, hσ.block, hσ.levels] using!
+        simpa [PosField.skip, ← hF.head, ← hF.levels, hσ.block, hσ.levels] using!
           And.intro ht (ht.const_lifting hΓ he))
   | @pi ι I ls k Θ ps d t u b jt hb ih =>
     case pi hd =>
@@ -111,11 +111,11 @@ theorem PreservesElimination.field
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (j : Block E Δ (E.get F₁.args.head).block)
     (hF : EliminatorJudgment E Δ r Γ F₁ F₂)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (f : Fin (ι.ctors s c).nrecFields) :
+    (f : Fin (ι.ctors s c).nposFields) :
     let I := (E.get F₁.args.head).block
     let C := I.ctors s c
     let Ξ := Γ ++ C.ordinaryFieldTele F₁.args.levels F₁.args.params
-    LiftingEq E Ξ ((C.recursive f).level E I Level.param){F₁.args.levels}
+    LiftingEq E Ξ ((C.positive f).level E I Level.param){F₁.args.levels}
       (F₁.field E s c f) (F₂.field E s c f) ∧
     Approximates E Δ r (Ξ.snoc (F₁.field E s c f).type)
       (F₁.field E s c f).value (F₂.field E s c f).value := by
@@ -131,7 +131,7 @@ theorem PreservesElimination.field
   have hψ := Judgment.liftN hΩ ((I.forall_paramSubst _ (Judgment E Δ Γ)).mpr hF.params)
   rw [← Ctx.instL_append] at hψ
   have hq' := hF.choices s c f
-  simp only [Eliminator.field, IndArgs.recField, ← hF.head, ← hF.levels] at hq' ⊢
+  simp only [Eliminator.field, IndArgs.posField, ← hF.head, ← hF.levels] at hq' ⊢
   simpa using! ((jr F₁.args.levels f).interpret (F₁ := G₁) (F₂ := G₂)
     h hstep he hE j (jo _ s c) (hΞ.appendCtxWF hΓ)
     ⟨rfl, rfl, by simp [G₁], by simp [G₂], hψ⟩ (hF.wkN hE hΓ Ξ) hq').2

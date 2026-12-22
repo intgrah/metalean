@@ -72,7 +72,7 @@ theorem ind :
 
 theorem ctor {c : Fin (ι.nctors s)}
     {fs₁ fs₂ : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-    {rs₁ rs₂ : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n} :
+    {rs₁ rs₂ : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n} :
     (∀ p, EqWhenTyped E Γ (ps₁ p) (ps₂ p)) →
     (∀ i, E[Γ ++ (E.get η).block.inputTele ls ps₁ i] ⊢ ok →
       EqWhenTyped E (Γ ++ (E.get η).block.inputTele ls ps₁ i) (as₁ i) (as₂ i)) →
@@ -96,9 +96,9 @@ theorem ctor {c : Fin (ι.nctors s)}
     | ind f ih =>
       have ht := (hB.ctors s c).ordinaryFieldExpr_congr hB.params f hp' ih
       exact hf f (hf₁ f) (.defeqDF ht.symm (hf₂ f))
-  have hr' (j : Fin (ι.ctors s c).nrecFields) :
-      E[Γ] ⊢ rs₁ j ≡ rs₂ j : ((E.get η).block.ctors s c).recursiveFieldExpr a₁ fs₁ j := by
-    have ht := (hB.ctors s c).recursiveFieldExpr_congr hE (.id hΓ) j hargs hf'
+  have hr' (j : Fin (ι.ctors s c).nposFields) :
+      E[Γ] ⊢ rs₁ j ≡ rs₂ j : ((E.get η).block.ctors s c).positiveFieldExpr a₁ fs₁ j := by
+    have ht := (hB.ctors s c).positiveFieldExpr_congr hE (.id hΓ) j hargs hf'
     exact hr j (hr₁ j) (.defeqDF ht.symm (hr₂ j))
   exact Defeq.retype hE hΓ (Defeq.ctor_congr hE (.id hΓ) hargs hf' hr') h₁
 
@@ -106,7 +106,7 @@ theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
     {preds₁ preds₂ secs₁ secs₂ : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i + 1)}
     {ms₁ ms₂ : Fin ι.nsorts → Expr ζ ℓ n}
     {mins₁ mins₂ : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Expr ζ ℓ n}
-    {qs₁ qs₂ : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nrecFields) →
+    {qs₁ qs₂ : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nposFields) →
       FieldElim ζ ℓ (n + (ι.ctors t c).nfields) (ι.fields t c j)}
     {maj₁ maj₂ : Expr ζ ℓ n} {m k : Nat} {q : FBlockElim}
     {xs₁ xs₂ : Fin m → Expr ζ ℓ n} {ys₁ ys₂ : Fin k → Expr ζ ℓ n}

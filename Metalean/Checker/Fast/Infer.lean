@@ -43,7 +43,7 @@ structure KTarget (ι : IndSig) (I : FInductive ι) (s : Nat) : Prop where
   single : ι.nsorts = 1
   ctor : ι.nctors ⟨s, sort⟩ = 1
   fields : (ι.ctors ⟨s, sort⟩ ⟨0, by omega⟩).nfields = 0
-  recFields : (ι.ctors ⟨s, sort⟩ ⟨0, by omega⟩).nrecFields = 0
+  posFields : (ι.ctors ⟨s, sort⟩ ⟨0, by omega⟩).nposFields = 0
 
 def KTarget.check (ι : IndSig) (I : FInductive ι) (s : Nat) : Option (PLift (KTarget ι I s)) := do
   guard ι.isK
@@ -53,7 +53,7 @@ def KTarget.check (ι : IndSig) (I : FInductive ι) (s : Nat) : Option (PLift (K
   let ⟨hc⟩ ← guardProof (ι.nctors ⟨s, hs⟩ = 1)
   have h₀ : 0 < ι.nctors ⟨s, hs⟩ := by omega
   let ⟨hf⟩ ← guardProof ((ι.ctors ⟨s, hs⟩ ⟨0, h₀⟩).nfields = 0)
-  let ⟨hr⟩ ← guardProof ((ι.ctors ⟨s, hs⟩ ⟨0, h₀⟩).nrecFields = 0)
+  let ⟨hr⟩ ← guardProof ((ι.ctors ⟨s, hs⟩ ⟨0, h₀⟩).nposFields = 0)
   pure ⟨hl, hs, h₁, hc, hf, hr⟩
 
 def failedBefore (fe₁ fe₂ : FExpr) : CheckM F ℓ Bool := do
@@ -168,8 +168,8 @@ partial def whnf (G : FCtx) (fe₁ : FExpr) :
   if fe₁ matches .bvar _ | .fvar _ | .sort _ | .forallE .. | .lam .. | .ind .. | .quot .. |
       .quotMk .. | .natLit .. | .strLit .. | .byteArrayLit .. then
     return ⟨fe₁, RedSpec.refl fe₁⟩
-  if let .ctor _ _ _ _ _ _ _ recFds := fe₁ then
-    if recFds.isEmpty then return ⟨fe₁, RedSpec.refl fe₁⟩
+  if let .ctor _ _ _ _ _ _ _ posFds := fe₁ then
+    if posFds.isEmpty then return ⟨fe₁, RedSpec.refl fe₁⟩
   if let some ⟨G₀, hx, hr, hc, hinf⟩ ← prefixInfer F ℓ G fe₁ then
     let ⟨fe₂, h⟩ ← whnf G₀ fe₁
     return ⟨fe₂, h.extend hr hc hinf.choose_spec hx⟩
@@ -403,23 +403,23 @@ partial def inferCore (G : FCtx) :
         have heisT := hisT hd.levelsSize hS hI ((hS.wf.entryWF η).block.indices t) hls hd.params hepsT hi
         exact ⟨_, .sort hl, by rw [hleq]; typing⟩⟩
     | _ => failure
-  | .ctor pos s c ls ps as fds recFds =>
+  | .ctor pos s c ls ps as fds posFds =>
     match hfe : F[pos]? with
     | some (.inductive ι I) => do
       let ⟨hs⟩ ← guardProof (s < ι.nsorts)
       let ⟨hc⟩ ← guardProof (c < ι.nctors ⟨s, hs⟩)
       let ctor := I.ctor ⟨s, hs⟩ ⟨c, hc⟩
       let ⟨hfds⟩ ← guardProof (fds.size = ctor.ordinary.size)
-      let ⟨hrecFds⟩ ← guardProof (recFds.size = ctor.recursive.size)
+      let ⟨hposFds⟩ ← guardProof (posFds.size = ctor.positive.size)
       let a : FIndArgs := ⟨pos, ls, ps, as⟩
       let ⟨ha⟩ ← checkIndArgs G I a
       let hfdsT ← Fin.sequenceM fun f : Fin (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nfields =>
         checkAgainst G fds[f.cast hfds.symm] (ctor.ordinaryFieldExpr ls ps fds f)
-      let hrecFdsT ← Fin.sequenceM fun j : Fin (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nrecFields => do
-        let ty := ctor.recursiveFieldExpr fds G.size F a j
+      let hposFdsT ← Fin.sequenceM fun j : Fin (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nposFields => do
+        let ty := ctor.positiveFieldExpr fds G.size F a j
         let ⟨t, ht⟩ ← Option.attach ty
-        let h ← checkAgainst G recFds[j.cast hrecFds.symm] t
-        pure ⟨show ∃ t, ty = some t ∧ CheckSpec F ℓ G recFds[j.cast hrecFds.symm] t
+        let h ← checkAgainst G posFds[j.cast hposFds.symm] t
+        pure ⟨show ∃ t, ty = some t ∧ CheckSpec F ℓ G posFds[j.cast hposFds.symm] t
           from ⟨t, ht, h.down⟩⟩
       pure ⟨a.ind s (ctor.instTargetIndices ls ps fds), by
         intro ζ E Γ e hS hd
@@ -437,12 +437,12 @@ partial def inferCore (G : FCtx) :
           (fun f hxs => ⟨_, hW.fieldType (ls := vs) f (previous := fun g => efs (g.castLE f.isLt.le))
             hepsT (fun g => hxs (g.castLE f.isLt.le) g.isLt)⟩)
           hfdsT.down
-        have hersT (j : Fin (ι.ctors t d).nrecFields) :
-            E[Γ] ⊢ ers j : ((E.get η₀).block.ctors t d).recursiveFieldExpr b efs j := by
-          have ⟨t₁, ht₁, ht⟩ := hrecFdsT.down j
-          have ⟨t₂, ht₂, htd⟩ := hC.recursiveFieldExpr hS.env haD hfsD j
+        have hersT (j : Fin (ι.ctors t d).nposFields) :
+            E[Γ] ⊢ ers j : ((E.get η₀).block.ctors t d).positiveFieldExpr b efs j := by
+          have ⟨t₁, ht₁, ht⟩ := hposFdsT.down j
+          have ⟨t₂, ht₂, htd⟩ := hC.positiveFieldExpr hS.env haD hfsD j
           obtain rfl : t₂ = t₁ := Option.some.inj (ht₂.symm.trans ht₁)
-          exact ht hS (hrsD.denotes j) htd (hW.recursiveFieldExpr (a := b) hS.wf hS.ctxWF j hepsT heasT hefsT)
+          exact ht hS (hrsD.denotes j) htd (hW.positiveFieldExpr (a := b) hS.wf hS.ctxWF j hepsT heasT hefsT)
         have hi := hC.instTargetIndices haD.levelsSize hl haD.params hfsD
         have hiT i := hW.targetIndex i (Ctor.forall_ordinarySubst le_rfl hepsT hefsT)
         exact ⟨_, haD.ind t hi, by typing⟩⟩
@@ -611,7 +611,7 @@ partial def inferOnlyCore (G : FCtx) :
         rw [hleq]
         exact (Defeq.ind_result (a₂ := ⟨_, _, _, _⟩) he).conv he⟩
     | _ => failure
-  | .ctor pos s c ls ps as fds recFds =>
+  | .ctor pos s c ls ps as fds posFds =>
     match hfe : F[pos]? with
     | some (.inductive ι I) => do
       let ⟨hs⟩ ← guardProof (s < ι.nsorts)
@@ -871,7 +871,7 @@ partial def checkEliminator (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FE
   let ⟨hs⟩ ← guardProof (r.choices.fields.size = Fin.sum ι.nctors)
   let hf ← Fin.sequenceM fun s : Fin ι.nsorts => Fin.sequenceM fun c : Fin (ι.nctors s) =>
     guardProof (r.choices.fields[(minorIndex ι s c).cast hs.symm].size =
-      (ι.ctors s c).nrecFields)
+      (ι.ctors s c).nposFields)
   have hf := hf.down
   let hm ← Fin.sequenceM fun s : Fin ι.nsorts => do
     let ⟨m, h⟩ ← Option.attach r.motives[r.choices.motiveStart + s.val]?
@@ -880,10 +880,10 @@ partial def checkEliminator (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FE
     pure ⟨show ∃ x, r.motives[r.choices.motiveStart + s.val]? = some x ∧ CheckSpec F ℓ G x t from
       ⟨m, h, hm.down⟩⟩
   let hq ← Fin.sequenceM fun s : Fin ι.nsorts => Fin.sequenceM fun c : Fin (ι.nctors s) =>
-    Fin.sequenceM fun j : Fin (ι.ctors s c).nrecFields => do
+    Fin.sequenceM fun j : Fin (ι.ctors s c).nposFields => do
       let ⟨Δ, hΔ⟩ ← appendCtx F ℓ G ((I.ctor s c).ordinaryTys r.args.levels r.args.params G.size)
       let h ← checkChoice Δ I r (r.args.params ++ FExpr.fvars G.size (ι.ctors s c).nfields)
-        (I.ctor s c).recursive[j]
+        (I.ctor s c).positive[j]
         r.choices.fields[(minorIndex ι s c).cast hs.symm][j.cast (hf s c).symm]
       pure (hΔ ▸ h)
   let hc ← Fin.sequenceM fun s : Fin ι.nsorts => Fin.sequenceM fun c : Fin (ι.nctors s) => do
@@ -896,7 +896,7 @@ partial def checkEliminator (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FE
   pure ⟨.intro hs hf hr hm.down hq.down hc.down⟩
 
 partial def checkChoice (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FEliminator) (args : FCtx) :
-    (fd : FRecField) → (q : FFieldElim) → CheckM F ℓ (PLift (FFieldElim.Checked F ℓ G I r args fd q))
+    (fd : FPosField) → (q : FFieldElim) → CheckM F ℓ (PLift (FFieldElim.Checked F ℓ G I r args fd q))
   | _, .skip => pure ⟨.skip⟩
   | .leaf .., .leaf => pure ⟨.leaf⟩
   | .input .., .input => pure ⟨.input⟩
@@ -1086,19 +1086,19 @@ partial def toCtorWhenK (G : FCtx) (pos s : Nat) (maj : FExpr) :
             have hcd := hI.ctors t c
             have hfE : IsEmpty (Fin (ι.ctors t c).nfields) :=
               ⟨fun f => (hK.fields ▸ f : Fin 0).elim0⟩
-            have hxE : IsEmpty (Fin (ι.ctors t c).nrecFields) :=
-              ⟨fun j => (hK.recFields ▸ j : Fin 0).elim0⟩
+            have hxE : IsEmpty (Fin (ι.ctors t c).nposFields) :=
+              ⟨fun j => (hK.posFields ▸ j : Fin 0).elim0⟩
             let fs : Subst ζ ℓ (ι.ctors t c).nfields n := hfE.elim
-            let xs : Subst ζ ℓ (ι.ctors t c).nrecFields n := hxE.elim
+            let xs : Subst ζ ℓ (ι.ctors t c).nposFields n := hxE.elim
             have hm := (TypeEq.ofDefEq hTc).conv hty
             have ⟨_, hind⟩ := hm.regular
             have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := a) hS.wf hS.ctxWF hind
             have hfargs : ArgsDenote E #[] fs := ⟨by simp [hK.fields, c], hfE.elim⟩
-            have hxargs : ArgsDenote E #[] xs := ⟨by simp [hK.recFields, c], hxE.elim⟩
+            have hxargs : ArgsDenote E #[] xs := ⟨by simp [hK.posFields, c], hxE.elim⟩
             have hctorD := hargs.ctor t c hfargs hxargs
             have hi := hcd.instTargetIndices hargs.levelsSize hls hargs.params hfargs
             have hctorT := Defeq.ctor_congr (a₁ := a) (a₂ := a) (c := c)
-              (fds₁ := fs) (fds₂ := fs) (recFds₁ := xs) (recFds₂ := xs)
+              (fds₁ := fs) (fds₂ := fs) (posFds₁ := xs) (posFds₂ := xs)
               hS.wf (.id hS.ctxWF) ⟨rfl, rfl, hp, ha⟩ hfE.elim hxE.elim
             have ⟨_, hctorTy⟩ := hctorT.regular
             have hcc := hc hS hdI (hargs.ind t hi) hind hctorTy
@@ -1249,7 +1249,7 @@ partial def isUnitLike (G : FCtx) (fe : FExpr) :
       let ⟨hc⟩ ← guardProof (0 < ι.nctors ⟨s, hs⟩)
       let ⟨hstruct⟩ ← guardProof (IsStructure ι ⟨s, hs⟩ ⟨0, hc⟩)
       let ctor := I.ctor ⟨s, hs⟩ ⟨0, hc⟩
-      let hf ← Fin.sequenceM fun f : Fin (ctor.ordinary.size + ctor.recursive.size) =>
+      let hf ← Fin.sequenceM fun f : Fin (ctor.ordinary.size + ctor.positive.size) =>
         isUnitLike G (.proj pos s f.val fe)
       pure ⟨fun {ζ E n Γ e₁ e₂ _} hS hd₁ he₁ he₂ => by
         have ⟨_, hdt, hty⟩ := ht.apply hS hd₁ he₁
@@ -1529,15 +1529,15 @@ partial def isDefEqCore (G : FCtx) :
       obtain ⟨rfl, hp, ht⟩ := ha hS hD ha₁ ha₂
       exact EqWhenTyped.ind hS.wf hS.ctxWF hp ht (fun i _ _ hx hy =>
         ei (i.cast hi₁.size.symm) hS (hi₁.denotes i) (hi₂.denotes i) hx hy) he₁ he₂⟩
-  | .ctor pos₁ s₁ c₁ ls₁ ps₁ as₁ fds₁ recFds₁,
-      .ctor pos₂ s₂ c₂ ls₂ ps₂ as₂ fds₂ recFds₂ => do
+  | .ctor pos₁ s₁ c₁ ls₁ ps₁ as₁ fds₁ posFds₁,
+      .ctor pos₂ s₂ c₂ ls₂ ps₂ as₂ fds₂ posFds₂ => do
     let ⟨hpos⟩ ← guardProof (pos₁ = pos₂ ∧ s₁ = s₂ ∧ c₁ = c₂)
     let ⟨.inductive ι I, hI⟩ ← Option.attach F[pos₁]? | failure
     let ⟨hf⟩ ← guardProof (fds₂.size = fds₁.size)
-    let ⟨hr⟩ ← guardProof (recFds₂.size = recFds₁.size)
+    let ⟨hr⟩ ← guardProof (posFds₂.size = posFds₁.size)
     let ⟨ha⟩ ← isDefEqIndArgs G I ⟨pos₁, ls₁, ps₁, as₁⟩ ⟨pos₂, ls₂, ps₂, as₂⟩
     let ⟨ef⟩ ← isDefEqFields G fds₁ fds₂ hf
-    let ⟨er⟩ ← isDefEqFields G recFds₁ recFds₂ hr
+    let ⟨er⟩ ← isDefEqFields G posFds₁ posFds₂ hr
     pure ⟨by
       intro ζ E n Γ _ _ _ _ hS hd₁ hd₂ he₁ he₂
       obtain ⟨rfl, rfl, rfl⟩ := hpos

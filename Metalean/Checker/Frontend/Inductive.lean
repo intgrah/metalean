@@ -151,18 +151,18 @@ def nestable? (defs : Export.Definitions) (table : Table) (sortIdx? : Lean.Name 
 structure CtorShape where
   decl : Constructor
   ords : Array Binder
-  recs : Array Binder
+  posFields : Array Binder
 
 def CtorShape.toSig (shape : CtorShape) : CtorSig :=
-  ⟨shape.ords.size, shape.recs.size⟩
+  ⟨shape.ords.size, shape.posFields.size⟩
 
 def shapeCtor (sortIdx? : Lean.Name → Option (Fin nsorts)) (np : Nat)
     (inputs : Array Input) (ctor : RawCtor) : Option CtorShape := do
   let fields := ctor.fields.zipIdx.map fun (type, j) => Binder.mk j type
-  let (recs, ords) := fields.partition fun f =>
+  let (posFields, ords) := fields.partition fun f =>
     mentionsSort sortIdx? f.type || inputs.any fun i => occurs (np + f.leanPos - 1 - i.leanPos) f.type
-  let order ← FieldOrder.ofPositions ((ords ++ recs).map (·.leanPos)).toArray
-  pure ⟨⟨ctor.name, ctor.fields, order, ctor.indices⟩, ords.toArray, recs.toArray⟩
+  let order ← FieldOrder.ofPositions ((ords ++ posFields).map (·.leanPos)).toArray
+  pure ⟨⟨ctor.name, ctor.fields, order, ctor.indices⟩, ords.toArray, posFields.toArray⟩
 
 def paramScope (order : FieldOrder) (leanPos target : Nat) : Scope target := fun k => do
   guard (k < leanPos)
@@ -283,7 +283,7 @@ partial def describe (defs : Export.Definitions) (table : Table) (B : BlockShape
 
 structure Declaration (nsorts : Nat) extends BlockShape nsorts where
   fields (s : Fin nsorts) (c : Fin (toBlockShape.arity.nctors s))
-    (j : Fin (toBlockShape.arity.ctors s c).nrecFields) : FieldShape toBlockShape.arity
+    (j : Fin (toBlockShape.arity.ctors s c).nposFields) : FieldShape toBlockShape.arity
 
 def Declaration.sig (D : Declaration nsorts) : IndSig where
   toIndArity := D.arity
@@ -343,8 +343,8 @@ def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := {}
       first.isImpredicative, first.isK, first.hasLargeElim⟩
   let fields ← Fin.mapM fun s : Fin types.length =>
     Fin.mapM fun c : Fin (B.arity.nctors s) =>
-      Fin.mapM fun j : Fin (B.arity.ctors s c).nrecFields =>
-        let f := ((B.sorts s).shapes[c.val]'c.isLt).recs[j.val]'j.isLt
+      Fin.mapM fun j : Fin (B.arity.ctors s c).nposFields =>
+        let f := ((B.sorts s).shapes[c.val]'c.isLt).posFields[j.val]'j.isLt
         describe defs table B f.leanPos f.type
   pure ⟨B, fields⟩
 

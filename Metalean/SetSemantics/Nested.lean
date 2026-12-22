@@ -18,11 +18,11 @@ open ZFSet Inductive
 variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {n : Nat}
   {Γ : Ctx ζ 0 0 n} {γ : Slots.{u} n} {a : IndArgs ζ 0 n ι} {F : Eliminator ζ 0 n ι}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs : Slots.{u} (ι.ctors s c).nfields}
-  {rs : Slots.{u} (ι.ctors s c).nrecFields}
+  {rs : Slots.{u} (ι.ctors s c).nposFields}
 
 theorem SemChoiceEq.nested {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-    {args : (i : Fin κ.nnestables) → RecField ζ 0 (n + κ.arity i) (ds i)}
+    {args : (i : Fin κ.nnestables) → PosField ζ 0 (n + κ.arity i) (ds i)}
     {ls ps} {is : Subst ζ 0 (κ.nindices t) n} {l ms₁ mins₁ mins₂ qs₁ qs₂ es₁ es₂}
     {ms₂ : Fin κ.nsorts → Expr ζ 0 n}
     (hE : ∀ {κ} (η : Head ζ (.inductive κ)) us, Inductive.Sound E ε η us)
@@ -41,7 +41,7 @@ theorem SemChoiceEq.nested {κ : IndArity} {fields t} {η : Head ζ (.inductive 
       let G := Eliminator.ofLiftings η ls ps
         (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es₁ i)) ⟨l, ms₁, mins₁, qs₁⟩
       SemChoiceEq E ε (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps)
-        (G.subst (Subst.wkN _)) (G.args.recField E s c j) (qs₁ s c j) (qs₂ s c j)) :
+        (G.subst (Subst.wkN _)) (G.args.posField E s c j) (qs₁ s c j) (qs₂ s c j)) :
     SemChoiceEq E ε Γ F (.nested η ls ps args is)
       (.nested ⟨l, ms₁, mins₁, qs₁⟩ es₁) (.nested ⟨l, ms₂, mins₂, qs₂⟩ es₂) := by
   constructor
@@ -59,7 +59,7 @@ theorem SemChoiceEq.nested {κ : IndArity} {fields t} {η : Head ζ (.inductive 
           (args i).values ε ![] (F.args.denote ε ![] γ) (F.args.denoteInputs ε ![] γ) (Fin.append γ xs) := by
       change {x | x ∈ ε[Fin.append γ xs]⟦(L i).type⟧} = _
       rw [show (L i).type = (args i).type (F.args.subst (Subst.wkN _)) from
-        RecField.interpret_type E (F.subst (Subst.wkN _)) _ _, RecField.denote_type]
+        PosField.interpret_type E (F.subst (Subst.wkN _)) _ _, PosField.denote_type]
       simp [Subst.wkN, Expr.denote]
     have hA : SmallInputs ε (E.get η).block ls (ε[γ]⟦ps ·⟧) (G.args.denoteInputs ε ![] γ) := by
       constructor
@@ -95,7 +95,7 @@ theorem Inductive.Sound.recr {F₁ F₂ : Eliminator ζ 0 n ι} {is₁ is₂ maj
     (hc : ∀ s c, ε[γ] ⊨ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c)
     (hq : ∀ s c j, SemChoiceEq E ε
       (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₁.args.recField E s c j) (F₁.choices s c j) (F₂.choices s c j))
+      (F₁.subst (Subst.wkN _)) (F₁.args.posField E s c j) (F₁.choices s c j) (F₂.choices s c j))
     (hi : (ε[γ]⟦is₁ ·⟧) = (ε[γ]⟦is₂ ·⟧))
     (hx : ε[γ] ⊨ maj₁ ≡ maj₂ : F₁.args.ind s is₁) :
     ε[γ] ⊨ F₁.apply s is₁ maj₁ ≡ F₂.apply s is₂ maj₂ : motiveResult (F₁.motive s) is₁ maj₁ := by

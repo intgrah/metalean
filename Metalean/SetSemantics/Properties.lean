@@ -22,7 +22,7 @@ variable {ζ : Sigs} {E : Env ζ} {ι : IndSig} {I : Inductive ζ ι}
   {ls : Fin ι.nlevels → Level 0} (M : StrongInductiveModel.{u} E I ls)
   {ps : Slots.{u} ι.nparams} {as : ι.Inputs.{u}}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {fs : Slots.{u} (ι.ctors s c).nfields} {rs : Slots.{u} (ι.ctors s c).nrecFields}
+  {fs : Slots.{u} (ι.ctors s c).nfields} {rs : Slots.{u} (ι.ctors s c).nposFields}
 
 theorem carrier_iff {key : ι.Key} {x : ZFSet} :
     x ∈ M.meaning.carrier ps as key ↔ M.Layer ps as (M.meaning.carrier ps as) key x := by
@@ -36,9 +36,9 @@ theorem carrier_erased (hz : I.level{ls}.eval ![] = 0) (key : ι.Key)
   | ctor => simp [hz]
 
 theorem fibre_cases {key : ι.Key} {x : ZFSet} (hx : x ∈ M.meaning.block ps as key) :
-    ∃ c, ∃ fs : Slots (ι.ctors key.1 c).nfields, ∃ rs : Slots (ι.ctors key.1 c).nrecFields,
+    ∃ c, ∃ fs : Slots (ι.ctors key.1 c).nfields, ∃ rs : Slots (ι.ctors key.1 c).nposFields,
       (M.ordinary key.1 c ps).Fits fs ∧
-      (∀ j, rs j ∈ ((I.ctors key.1 c).recursive j){ls}.values M.interp ![]
+      (∀ j, rs j ∈ ((I.ctors key.1 c).positive j){ls}.values M.interp ![]
         (M.meaning.carrier ps as) as (Fin.append ps fs)) ∧
       M.targetValues key.1 c (Fin.append ps fs) = key.2 ∧
       propVal (I.level{ls}.eval ![]) (entryValue key.1 c fs rs) = x := by
@@ -52,9 +52,9 @@ theorem ordinary_ctx (hp : M.interp[![]] ⊨ ps : I.params{ls}) (hf : (M.ordinar
   exact hp.append hf
 
 theorem semField (hp : M.interp[![]] ⊨ ps : I.params{ls}) (hf : (M.ordinary s c ps).Fits fs)
-    (j : Fin (ι.ctors s c).nrecFields) :
-    SemField E M.interp I ls ps (Fin.append ps fs) ((I.ctors s c).recursive j){ls} :=
-  ((M.wf.ctors s c).recursive j).semField M hp (M.ordinary_ctx hp hf) (Subst.denote_wkN ps fs)
+    (j : Fin (ι.ctors s c).nposFields) :
+    SemField E M.interp I ls ps (Fin.append ps fs) ((I.ctors s c).positive j){ls} :=
+  ((M.wf.ctors s c).positive j).semField M hp (M.ordinary_ctx hp hf) (Subst.denote_wkN ps fs)
 
 theorem ordinary_eq_proof (hp : M.interp[![]] ⊨ ps : I.params{ls})
     (hf : (M.ordinary s c ps).Fits fs) (f : Fin (ι.ctors s c).nfields)
@@ -71,12 +71,12 @@ theorem ordinary_eq_proof (hp : M.interp[![]] ⊨ ps : I.params{ls})
 theorem fields_erased (hp : M.interp[![]] ⊨ ps : I.params{ls})
     (ha : ErasedInputs M.interp I ls ps as) (hf : (M.ordinary s c ps).Fits fs)
     {X : ι.Key → Set ZFSet} (hX : X ≤ M.meaning.carrier ps as)
-    (hr : ∀ j, rs j ∈ ((I.ctors s c).recursive j){ls}.values M.interp ![] X as (Fin.append ps fs))
+    (hr : ∀ j, rs j ∈ ((I.ctors s c).positive j){ls}.values M.interp ![] X as (Fin.append ps fs))
     (hz : I.level{ls}.eval ![] = 0) (hsub : I.Subsingleton E) :
     (∀ f, fs f = proof) ∧ (∀ j, rs j = proof) :=
   ⟨fun f => M.ordinary_eq_proof hp hf f (hsub.field_eval_zero hz f),
     fun j => (M.semField hp hf j).erased M.earlier ha
       (fun h key x hx => M.carrier_erased h key x (hX key hx))
-      (by simpa using hsub.recursive_eval_zero hz j) (hr j)⟩
+      (by simpa using hsub.positive_eval_zero hz j) (hr j)⟩
 
 end Metalean.StrongInductiveModel

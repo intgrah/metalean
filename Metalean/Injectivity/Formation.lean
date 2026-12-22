@@ -45,7 +45,7 @@ theorem Approximates.ind_step {r : Evaluation ζ ℓ n}
     (hg : ∀ c j, Approximates E Δ r Γ (fieldFamily E a₁ s c j) (fieldFamily E a₂ s c j)) :
     Approximates E Δ (evalStep E Δ r) Γ (a₁.ind s is₁) (a₂.ind s is₂) := by
   have hcode {ξ₁ ξ₂ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m} (w : Related E Δ Γ ξ₁ ξ₂ ρ)
-      (xp : Val ζ ℓ n ι.nparams) (xf : (c : Fin (ι.nctors s)) → Val ζ ℓ n (ι.ctors s c).nrecFields) :
+      (xp : Val ζ ℓ n ι.nparams) (xf : (c : Fin (ι.nctors s)) → Val ζ ℓ n (ι.ctors s c).nposFields) :
       inductiveCode E Δ (a₁.subst ξ₁) s (is₁.comp ξ₁) r xp xf =
         inductiveCode E Δ (a₂.subst ξ₂) s (is₂.comp ξ₂) r xp xf := by
     have hb := indArgsName_subst_eq (a₁ := a₁) (a₂ := a₂) hE w.left.source w.left.target w.eq
@@ -66,12 +66,12 @@ theorem Approximates.ind_step {r : Evaluation ζ ℓ n}
     simp only [ContinuousHom.ofFun_apply]
     rw [hb, hη', hl']
   have hmono (b : IndArgs ζ ℓ n ι) (is : Subst ζ ℓ (ι.nindices s) n)
-      {ps₁ ps₂ : Val ζ ℓ n ι.nparams} {fs₁ fs₂ : (c : Fin (ι.nctors s)) → Val ζ ℓ n (ι.ctors s c).nrecFields}
+      {ps₁ ps₂ : Val ζ ℓ n ι.nparams} {fs₁ fs₂ : (c : Fin (ι.nctors s)) → Val ζ ℓ n (ι.ctors s c).nposFields}
       (h₁ : ps₁ ≤ ps₂) (h₂ : fs₁ ≤ fs₂) :
       inductiveCode E Δ b s is r ps₁ fs₁ ≤ inductiveCode E Δ b s is (fun _ => eval E Δ) ps₂ fs₂ := by
     have hm : ωScottContinuous
         (fun x : Evaluation ζ ℓ n × Val ζ ℓ n ι.nparams ×
-          ((c : Fin (ι.nctors s)) → Val ζ ℓ n (ι.ctors s c).nrecFields) =>
+          ((c : Fin (ι.nctors s)) → Val ζ ℓ n (ι.ctors s c).nposFields) =>
           inductiveCode E Δ b s is x.1 x.2.1 x.2.2) := by fun_prop
     exact hm.monotone (⟨hr, h₁, h₂⟩ : (r, ps₁, fs₁) ≤ (fun _ => eval E Δ, ps₂, fs₂))
   constructor

@@ -37,21 +37,22 @@ def subject? (j : Expr) : Option Expr := do
   let_expr Defeq _ _ _ _ _ e _ _ := j | none
   return e
 
+open Metalean in
 def context : TacticM Context := do
-  let stx ← `(tactic| simp [Metalean.Level.imax_zero, Metalean.Expr.prop,
-    Metalean.Quot.relType, Metalean.Quot.motiveType, Metalean.Expr.wk,
-    Metalean.Expr.inst, -Metalean.Expr.rename_rename,
-    Metalean.Ctor.ordinaryFieldExpr, Metalean.Ctor.fieldType,
-    Metalean.Ctor.recursiveFieldExpr, Metalean.RecField.instantiatedType,
-    ↓Metalean.RecField.inst_eq, Metalean.RecField.instL, Metalean.RecField.subst,
-    Metalean.RecField.type, Metalean.IndArgs.ind,
+  let stx ← `(tactic| simp [Level.imax_zero, Expr.prop,
+    Quot.relType, Quot.motiveType, Expr.wk,
+    Expr.inst, -Expr.rename_rename,
+    Ctor.ordinaryFieldExpr, Ctor.fieldType,
+    Ctor.positiveFieldExpr, PosField.instantiatedType,
+    ↓PosField.inst_eq, PosField.instL, PosField.subst,
+    PosField.type, IndArgs.ind,
     Matrix.empty_eq, Fin.const_fin_one,
-    Metalean.Inductive.paramType, Metalean.Inductive.indexType, Metalean.Ctx.proj])
+    Inductive.paramType, Inductive.indexType, Ctx.proj])
   let s ← mkSimpContext stx false
-  let some wk ← getUnfoldEqnFor? ``Metalean.Expr.wk (nonRec := true)
+  let some wk ← getUnfoldEqnFor? ``Expr.wk (nonRec := true)
     | throwError "missing equation for Expr.wk"
   let subst ← mkSimpContext (← `(tactic| simp only [← $(mkIdent wk):ident,
-    Metalean.Expr.wk_subst_extend, Metalean.Expr.subst_id])) false
+    Expr.wk_subst_extend, Expr.subst_id])) false
   let mut thms := s.ctx.simpTheorems
   let mut hyps := #[]
   for d in ← getLCtx do

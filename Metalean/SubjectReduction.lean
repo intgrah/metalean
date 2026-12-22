@@ -98,14 +98,14 @@ private theorem Defeq.ctor_conv
     {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {is : Subst ζ ℓ (ι.nindices s) n}
-    {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {recFds : Subst ζ ℓ (ι.ctors s c).nrecFields n} :
+    {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {posFds : Subst ζ ℓ (ι.ctors s c).nposFields n} :
     EnvWF E →
     E[Γ] ⊢ ok →
-    E[Γ] ⊢ .ctor a.head s c ls ps as fds recFds : a.ind s is →
-    E[Γ] ⊢ .ctor a.head s c ls ps as fds recFds ≡ a.ctor s c fds recFds : a.ind s is := by
+    E[Γ] ⊢ .ctor a.head s c ls ps as fds posFds : a.ind s is →
+    E[Γ] ⊢ .ctor a.head s c ls ps as fds posFds ≡ a.ctor s c fds posFds : a.ind s is := by
   intro hE hΓ h
   let a₀ : IndArgs ζ ℓ n ι := ⟨a.head, ls, ps, as⟩
-  have hc : E[Γ] ⊢ a₀.ctor s c fds recFds : a.ind s is := h
+  have hc : E[Γ] ⊢ a₀.ctor s c fds posFds : a.ind s is := h
   have hres := hc.ctor_result
   have ⟨hl, hp, ha, _⟩ := hres.symm.ind_inj hE hΓ
   have ⟨_, _, hf, hr⟩ := hc.ctor_typed hE hΓ
@@ -116,11 +116,11 @@ theorem WHRed.iota_defeq
     {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {is : Subst ζ ℓ (ι.nindices s) n}
-    {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {recFds : Subst ζ ℓ (ι.ctors s c).nrecFields n} :
+    {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {posFds : Subst ζ ℓ (ι.ctors s c).nposFields n} :
     EnvWF E →
     E[Γ] ⊢ ok →
-    E[Γ] ⊢ F.apply s is (.ctor F.args.head s c ls ps as fds recFds) : t ⤳
-      F.iotaRhs E s c fds recFds := by
+    E[Γ] ⊢ F.apply s is (.ctor F.args.head s c ls ps as fds posFds) : t ⤳
+      F.iotaRhs E s c fds posFds := by
   intro hE hΓ hty
   have ⟨hp, ha, hP, hh, hr, hm, hc, hq, _, hmaj⟩ := Defeq.recr_typed (F := F) hE hΓ hty
   have hctor := Defeq.ctor_conv (a := F.args) hE hΓ hmaj
@@ -130,8 +130,8 @@ theorem WHRed.iota_defeq
   have ⟨_, _, hf, hx⟩ := hctor.right.ctor_typed hE hΓ
   have hrhs := F.iotaRhs_hasType hE hΓ hp ha hP hh hr hm hc hq hf hx
   have hlhs := Defeq.defeqDF hres hrec.right
-  have hstep : E[Γ] ⊢ F.iotaLhs E s c fds recFds ≡ F.iotaRhs E s c fds recFds :
-      F.iotaType E s c fds recFds := by
+  have hstep : E[Γ] ⊢ F.iotaLhs E s c fds posFds ≡ F.iotaRhs E s c fds posFds :
+      F.iotaType E s c fds posFds := by
     cases hr with
     | inl hlarge => exact .iota hlarge hp ha hP hh hm hc hq hf hx hres.right hlhs hrhs
     | inr hu =>
@@ -144,7 +144,7 @@ theorem WHRed.proj_defeq
     {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
-    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nposFields n}
     {f : (ι.ctors s c).Field} :
     EnvWF E →
     E[Γ] ⊢ ok →
@@ -232,13 +232,13 @@ theorem WHRedS.defeq :
 theorem WHRed.klike_defeq
     {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     {is : Subst ζ ℓ (ι.nindices s) n} {maj t : Expr ζ ℓ n}
-    {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {recFds : Subst ζ ℓ (ι.ctors s c).nrecFields n} :
+    {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {posFds : Subst ζ ℓ (ι.ctors s c).nposFields n} :
     EnvWF E →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ F.args.ind s is : .prop →
     E[Γ] ⊢ maj : F.args.ind s is →
-    E[Γ] ⊢ F.args.ctor s c fds recFds : F.args.ind s is →
-    E[Γ] ⊢ F.apply s is maj : t ⤳ F.iotaRhs E s c fds recFds := by
+    E[Γ] ⊢ F.args.ctor s c fds posFds : F.args.ind s is →
+    E[Γ] ⊢ F.apply s is maj : t ⤳ F.iotaRhs E s c fds posFds := by
   intro hE hΓ hprop hmaj hctor hrec
   have hm := Defeq.proofIrrel hprop hmaj hctor
   have hr := (Frame.recr F s is).plug_defeq hE hΓ (hm.retype hE hΓ) hrec

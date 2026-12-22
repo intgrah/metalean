@@ -49,7 +49,7 @@ variable {ζ ζ₁ ζ₂ : Sigs} {ℓ n m : Nat} {ι : IndSig} {d : FieldSig ι.
   rw [Eliminator.denoteSections_subst, Eliminator.denoteChoices_subst]
   simp
 
-theorem RecField.denote_type (fd : RecField ζ ℓ n d) (a : IndArgs ζ ℓ n ι) :
+theorem PosField.denote_type (fd : PosField ζ ℓ n d) (a : IndArgs ζ ℓ n ι) :
     {x | x ∈ ε[ν; γ]⟦fd.type a⟧} = fd.values ε ν (a.denote ε ν γ) (a.denoteInputs ε ν γ) γ := by
   induction fd with
   | const => rfl
@@ -86,8 +86,8 @@ theorem Lifting.denote_ofEliminator (F : Eliminator ζ ℓ n ι) (s : Fin ι.nso
     ⟨s, fun i => ε[ν; γ.snoc x]⟦(is i).wk⟧⟩ (γ.snoc x (Fin.last n)) = _
   simp [Subst.denote_wk]
 
-theorem RecField.denote_interpret (E : Env ζ) (F : Eliminator ζ ℓ n ι)
-    (fd : RecField ζ ℓ n d) (q : FieldElim ζ ℓ n d) (x : ZFSet) :
+theorem PosField.denote_interpret (E : Env ζ) (F : Eliminator ζ ℓ n ι)
+    (fd : PosField ζ ℓ n d) (q : FieldElim ζ ℓ n d) (x : ZFSet) :
     ε[ν; γ.snoc x]⟦(fd.interpret E F q).value⟧ =
       fd.hyp ε ν (F.denote ε ν γ) (F.denoteSections ε ν γ) γ (q.denote ε ν γ) x := by
   fun_induction interpret E F fd q generalizing x with

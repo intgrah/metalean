@@ -23,8 +23,8 @@ theorem ValidBlock.ind_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       let C := (E.get a.head).block.ctors s c
       (∀ f, E[Δ] ⊩ fs f : C.ordinaryFieldExpr a.levels (a.params.comp σ) fs f) →
       ∀ j, (ι.fields s c j).Nonrecursive →
-      E[Δ] ⊩ C.recursiveFieldExpr (a.subst σ) fs j :
-        .sort ((C.recursive j).level E (E.get a.head).block Level.param){a.levels}) :
+      E[Δ] ⊩ C.positiveFieldExpr (a.subst σ) fs j :
+        .sort ((C.positive j).level E (E.get a.head).block Level.param){a.levels}) :
     E[Γ] ⊩ a.ind s is : .sort (E.get a.head).block.level{a.levels} ∧
     ∀ {ps : Fin ι.nparams → Nf E ℓ n}
       {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)},
@@ -94,7 +94,7 @@ theorem ValidBlock.ind_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     exact hred.eq_computable hE hΓ⟩
 
 theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ m n}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ ℓ m d}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ m d}
     (hE : EnvWF E) (h : ValidField E ℓ I ls Δ ps fd)
     (w : ComputableSubst E Δ Γ σ) (he : (E.get a.head).block = I)
     (hl : a.levels = ls) (hps : ps.comp σ = a.params)
@@ -121,22 +121,22 @@ theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ �
         ha'.params hf
       have h := ih b.levels j w rfl rfl (by simp) ha'
         (fun hn => (hn hj).elim)
-      simpa [Ctor.recursiveFieldExpr, RecField.instantiatedType] using h)).1
+      simpa [Ctor.positiveFieldExpr, PosField.instantiatedType] using h)).1
   | const ht => exact ht.subst w
   | @pi ι I ls m Δ ps d t u b ht _ ih =>
     apply Computable.forallE hE w.target (ht.subst w)
     intro p Θ τ hτ x hx
     have hw := (w.map hτ).snoc (by simpa using hx)
-    rw [RecField.type_subst, RecField.subst_subst, Subst.lift_comp_extend,
+    rw [PosField.type_subst, PosField.subst_subst, Subst.lift_comp_extend,
       IndArgs.subst_subst, Subst.wk_comp_extend]
     exact ih hw he hl (by simp [Subst.comp_assoc, ← hps]) (ha.map hτ)
       (fun hn => hd fun | .pi h => hn h)
   | @leaf ι I ls m Δ ps s is hi =>
-    simpa [RecField.level, RecField.subst, RecField.type, hl] using
+    simpa [PosField.level, PosField.subst, PosField.type, hl] using
       hd (is := is.comp σ) (fun h => nomatch h) he w.target ha (fun i => by
         simpa [← hps, hl] using (hi i).subst w)
   | @input ι I ls m Δ ps i xs hx =>
-    simpa [RecField.level, RecField.subst, RecField.type, he, hl] using
+    simpa [PosField.level, PosField.subst, PosField.type, he, hl] using
       ha.inputs i (Embedding.id w.target) (xs.comp σ) (fun j => by
         simpa [hps, he, hl] using (hx j).subst w)
   | @nested ι I ls m Δ ps κ fields t η ds args us qs is _ hq _ hu hi ib ih =>
@@ -158,13 +158,13 @@ theorem ValidBlock.nonrecursive {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.c
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
     (ha : ComputableArgs E Γ a)
     (hf : ∀ f, E[Γ] ⊩ fs f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
-    (j : Fin (ι.ctors s c).nrecFields) (hj : (ι.fields s c j).Nonrecursive) :
+    (j : Fin (ι.ctors s c).nposFields) (hj : (ι.fields s c j).Nonrecursive) :
     let C := (E.get a.head).block.ctors s c
-    E[Γ] ⊩ C.recursiveFieldExpr a fs j :
-      .sort ((C.recursive j).level E (E.get a.head).block Level.param){a.levels} := by
+    E[Γ] ⊩ C.positiveFieldExpr a fs j :
+      .sort ((C.positive j).level E (E.get a.head).block Level.param){a.levels} := by
   have .intro _ _ _ _ _ hr _ := hb
   have w := ComputableSubst.ofOrdinary _ hΓ ha.params hf
-  simp only [RecField.level_instL, Level.inst_param_tuple]
+  simp only [PosField.level_instL, Level.inst_param_tuple]
   exact (hr a.levels j).computable hE w rfl rfl (by simp) ha (fun h => (h hj).elim)
 
 theorem Computable.ind (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)

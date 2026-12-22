@@ -21,24 +21,24 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ct
   {a : Expr ζ ℓ n} {x : Nf E ℓ n} {y : Neu E ℓ n}
 
 private theorem Read.choice {F : Eliminator ζ ℓ n ι}
-    {j : Fin (ι.ctors s c).nrecFields} {q : Form.Choice E ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
+    {j : Fin (ι.ctors s c).nposFields} {q : Form.Choice E ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
     (hE : EnvWF E) (hσ : Extension E Γ Δ σ)
     (hp : ∀ p, Read Γ (F.args.params p)
       ((E.get F.args.head).block.paramType F.args.levels F.args.params p) (ps p))
     (hq : ChoiceRead E
       (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-      (F.subst (Subst.wkN _)) (F.args.recField E s c j) (F.choices s c j) q) :
+      (F.subst (Subst.wkN _)) (F.args.posField E s c j) (F.choices s c j) q) :
     let C := (E.get F.args.head).block.ctors s c
     let qs := fun Θ p => ((ps p).rename hσ.index).denote Θ
     let y := q.rename (Ren.liftN hσ.index _)
     let Ω := fun Θ => C.ordinaryFieldTele F.args.levels (qs Θ)
-    let d := fun Θ => (C.recursive j){F.args.levels}.subst (Subst.liftN (qs Θ) _)
+    let d := fun Θ => (C.positive j){F.args.levels}.subst (Subst.liftN (qs Θ) _)
     ChoiceNormal (Δ ++ Ω Δ) (d Δ) y ∧
     ∀ {Θ : Ctx ζ ℓ 0 m}, E[Θ] ⊢ Subst.id ⊣ Δ →
     ∀ G : Eliminator ζ ℓ (m + (ι.ctors s c).nfields) ι,
     ChoiceEq E (Θ ++ C.ordinaryFieldTele F.args.levels (F.args.params.comp σ))
       ((F.subst σ).subst (Subst.wkN _)) G
-      ((F.args.subst σ).recField E s c j) (d Θ)
+      ((F.args.subst σ).posField E s c j) (d Θ)
       ((F.subst σ).choices s c j) (y.denote (Θ ++ Ω Θ) (d Θ)) := by
   intro C qs y Ω d
   have hB := (hE.entryWF F.args.head).block
@@ -63,26 +63,26 @@ private theorem Read.choice {F : Eliminator ζ ℓ n ι}
     exact (hv (.id hσ.target)).2)
   constructor
   · apply hq.normal
-      hE w' hΞ (hC.recursive j) rfl
+      hE w' hΞ (hC.positive j) rfl
     rw [Ctx.instL_append, Subst.liftN_comp]
     exact ((hp' (.id hσ.target)).symm h₀).liftN hΦ
   · intro Θ hτ G
     have he := hq.sound G
-      hE w hΞ (hC.recursive j) rfl
+      hE w hΞ (hC.positive j) rfl
       (by
         rw [Ctx.instL_append, Subst.liftN_comp, Ctor.ordinaryFieldTeleAux_subst]
         exact (hp' (.id hσ.target)).left.liftN hΦ)
       (by rw [Ctx.instL_append, Subst.liftN_comp]; exact (hp' hτ).liftN hΦ)
       (by rw [Ctor.ordinaryFieldTeleAux_subst]; exact hτ.append_id hΨ)
       (hv hτ).2 (hv hτ).1
-    rw [Eliminator.wkN_subst, RecField.subst_subst, Subst.liftN_comp] at he
+    rw [Eliminator.wkN_subst, PosField.subst_subst, Subst.liftN_comp] at he
     exact he
 
 theorem Read.recr {F : Eliminator ζ ℓ n ι}
     {preds sections : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i + 1)}
     {ms : Fin ι.nsorts → Nf E ℓ n}
     {cs : (t : Fin ι.nsorts) → Fin (ι.nctors t) → Nf E ℓ n}
-    {qs : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nrecFields) →
+    {qs : (t : Fin ι.nsorts) → (c : Fin (ι.nctors t)) → (j : Fin (ι.ctors t c).nposFields) →
       Form.Choice E ℓ (n + (ι.ctors t c).nfields) (ι.fields t c j)}
     (hE : EnvWF E) (hu : F.level ≠ .zero) (hl : (E.get F.args.head).block.LargeElim E)
     (hp : ∀ p, Read Γ (F.args.params p)
@@ -97,7 +97,7 @@ theorem Read.recr {F : Eliminator ζ ℓ n ι}
     (hc : ∀ t c, Read Γ (F.minor t c) (F.caseFnType E t c) (cs t c))
     (hq : ∀ t c j, ChoiceRead E
       (Γ ++ ((E.get F.args.head).block.ctors t c).ordinaryFieldTele F.args.levels F.args.params)
-      (F.subst (Subst.wkN _)) (F.args.recField E t c j) (F.choices t c j) (qs t c j))
+      (F.subst (Subst.wkN _)) (F.args.posField E t c j) (F.choices t c j) (qs t c j))
     (hi : ∀ i, Read Γ (is i)
       ((E.get F.args.head).block.indexType F.args.levels s F.args.params is i) (is' i))
     (hx : Read Γ a (F.args.ind s is) x)
@@ -127,7 +127,7 @@ theorem Read.recr {F : Eliminator ζ ℓ n ι}
       fun t c j =>
         let C := (E.get F.args.head).block.ctors t c
         ((qs t c j).rename (Ren.liftN hσ.index _)).denote (Θ ++ C.ordinaryFieldTele F.args.levels qs₀)
-          ((C.recursive j){F.args.levels}.subst (Subst.liftN qs₀ _))⟩
+          ((C.positive j){F.args.levels}.subst (Subst.liftN qs₀ _))⟩
   rw [Inductive.motiveResult_subst]
   refine Defeq.recr (F₁ := F.subst σ) (F₂ := G)
     ⟨rfl, rfl, Read.params hσ hp hτ, fun i => (ha' i).1.2 hτ⟩

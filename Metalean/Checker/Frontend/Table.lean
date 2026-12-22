@@ -70,11 +70,11 @@ def Table.ind (t : Table) (name : Lean.Name) : Option Nat :=
 def Block.projection (block : Block) {ι : IndSig}
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (idx : Nat) :
     Option (PLift (Projectible ι s c) ×
-      Fin ((ι.ctors s c).nfields + (ι.ctors s c).nrecFields)) := do
+      Fin ((ι.ctors s c).nfields + (ι.ctors s c).nposFields)) := do
   let h ← guardProof (Projectible ι s c)
   let ctor ← block.sorts[s.val]?.bind (·.ctors[c.val]?)
-  let π ← ctor.order.perm ((ι.ctors s c).nfields + (ι.ctors s c).nrecFields)
-  let ⟨hf⟩ ← guardProof (idx < (ι.ctors s c).nfields + (ι.ctors s c).nrecFields)
+  let π ← ctor.order.perm ((ι.ctors s c).nfields + (ι.ctors s c).nposFields)
+  let ⟨hf⟩ ← guardProof (idx < (ι.ctors s c).nfields + (ι.ctors s c).nposFields)
   pure (h, π ⟨idx, hf⟩)
 
 end Metalean.Checker.Frontend

@@ -18,8 +18,8 @@ open Inductive
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ₁ Γ₂ : Ctx ζ ℓ 0 n}
   {Δ : Ctx ζ ℓ 0 m} {σ₁ σ₂ : Subst ζ ℓ m n} {ι : IndSig}
   {F₁ F₂ : Eliminator ζ ℓ n ι} {d : FieldSig ι.toIndArity}
-  {fd : RecField ζ ℓ m d} {ps : Subst ζ ℓ ι.nparams m}
-  {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d}
+  {fd : PosField ζ ℓ m d} {ps : Subst ζ ℓ ι.nparams m}
+  {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d}
 
 theorem ValidEliminator.of_rel (hE : EnvWF E)
     (hη : F₁.args.head = F₂.args.head) (hl : F₁.args.levels = F₂.args.levels)
@@ -46,11 +46,11 @@ theorem ValidEliminator.of_rel (hE : EnvWF E)
       let G₂ := F₂.subst (Subst.wkN _)
       ValidMotives E Ξ₁ G₁ →
       ValidMotives E Ξ₂ G₂ →
-      ValidField E ℓ I ls (I.params ++ C.ordinaryTele){ls} (Subst.wkN _) (C.recursive j){ls} →
+      ValidField E ℓ I ls (I.params ++ C.ordinaryTele){ls} (Subst.wkN _) (C.positive j){ls} →
       ValidSubstEq E (I.params ++ C.ordinaryTele){ls} Ξ₁ Ξ₂ (F₁.args.params.liftN _) (F₂.args.params.liftN _) →
-      ((C.recursive j){ls}).subst (F₂.args.params.liftN _) = F₂.args.recField E s c j →
-      ValidChoice E Ξ₁ G₁ (F₁.args.recField E s c j) (F₁.choices s c j) ∧
-      ValidChoice E Ξ₂ G₂ (F₂.args.recField E s c j) (F₂.choices s c j)) :
+      ((C.positive j){ls}).subst (F₂.args.params.liftN _) = F₂.args.posField E s c j →
+      ValidChoice E Ξ₁ G₁ (F₁.args.posField E s c j) (F₁.choices s c j) ∧
+      ValidChoice E Ξ₂ G₂ (F₂.args.posField E s c j) (F₂.choices s c j)) :
     ValidEliminator E Γ₁ F₁ ∧ ValidEliminator E Γ₂ F₂ := by
   have hM₁ : ValidMotives E Γ₁ F₁ := ⟨hA₁, hP₁, fun s => (hm s).left⟩
   have hM₂ : ValidMotives E Γ₂ F₂ := ⟨hA₂, hP₂, fun s => by
@@ -59,7 +59,7 @@ theorem ValidEliminator.of_rel (hE : EnvWF E)
   have .intro _ _ _ _ _ hf _ := hA₁.block
   have h s c j := hq s c j (hM₁.substitution .wkN) (hM₂.substitution .wkN) (hf F₁.args.levels j)
     (by rw [← hη, ← hl]; exact w.ordinary hE hA₁.block s c)
-    (by simp [IndArgs.recField, ← hη, ← hl])
+    (by simp [IndArgs.posField, ← hη, ← hl])
   exact ⟨.intro hM₁ hr₁ (fun s c => (hc s c).left) (fun s c j => (h s c j).1),
     .intro hM₂ hr₂ (fun s c => by
       have ⟨_, _, ht⟩ := hM₂.caseFnType hE w.target₂ fun j => (h s c j).2
@@ -82,8 +82,8 @@ theorem ValidChoice.of_rel (hE : EnvWF E)
     cases he₂
     have h₁ := hd.type hE w.left rfl rfl hp₁ hF₁.args
     have h₂ := hd.type hE w.right (congrArg (fun η => (E.get η).block) hη.symm) hl.symm hp₂ hF₂.args
-    exact ⟨.skip (by rw [RecField.level_subst]; exact h₁),
-      .skip (by rw [RecField.level_subst, ← hη, ← hl]; exact h₂)⟩
+    exact ⟨.skip (by rw [PosField.level_subst]; exact h₁),
+      .skip (by rw [PosField.level_subst, ← hη, ← hl]; exact h₂)⟩
   | leaf =>
     cases hd with
     | leaf hi =>
@@ -148,14 +148,14 @@ theorem ValidChoice.of_rel (hE : EnvWF E)
         have h := (hv₁ i).type
         change E[_] ⊨ _ : Expr.sort (((args i).subst (σ₁.liftN _)).level E
           (E.get F₁.args.head).block F₁.args.levels) at h
-        rw [RecField.level_subst, hu i] at h
+        rw [PosField.level_subst, hu i] at h
         exact h⟩
       have hA₂ : ValidArgs E Γ₂ G₂.args := ⟨hb, fun p => by
         simpa [G₂, Eliminator.ofLiftings] using (hp p).substitution w.right, fun i => by
         have h := (hv₂ i).type
         change E[_] ⊨ _ : Expr.sort (((args i).subst (σ₂.liftN _)).level E
           (E.get F₂.args.head).block F₂.args.levels) at h
-        rw [RecField.level_subst, ← hη, ← hl, hu i] at h
+        rw [PosField.level_subst, ← hη, ← hl, hu i] at h
         exact h⟩
       have wp := ValidSubstEq.params w.target₁ w.target₂ w.conv hb hps hA₁.params hA₂.params
       have ⟨hg₁, hg₂⟩ := ValidEliminator.of_rel (F₁ := G₁) (F₂ := G₂) hE rfl rfl wp hA₁ hA₂

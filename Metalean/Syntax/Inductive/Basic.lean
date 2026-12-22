@@ -40,30 +40,30 @@ def map (pre : Sigs.Prefix ζ₁ ζ₂) (fd : Field ζ₁ ι nfields) : Field ζ
 
 end Field
 
-inductive RecField (ζ : Sigs) (ℓ : Nat) {α : IndArity} : Nat → FieldSig α → Type where
+inductive PosField (ζ : Sigs) (ℓ : Nat) {α : IndArity} : Nat → FieldSig α → Type where
   | const {n : Nat} (type : Expr ζ ℓ n) (level : Level ℓ) :
-    RecField ζ ℓ n (.const : FieldSig α)
+    PosField ζ ℓ n (.const : FieldSig α)
   | pi {n : Nat} {d : FieldSig α} (dom : Expr ζ ℓ n) (level : Level ℓ)
-    (body : RecField ζ ℓ (n + 1) d) :
-    RecField ζ ℓ n (.pi d)
+    (body : PosField ζ ℓ (n + 1) d) :
+    PosField ζ ℓ n (.pi d)
   | leaf {n : Nat} {t : Fin α.nsorts} (is : Subst ζ ℓ (α.nindices t) n) :
-    RecField ζ ℓ n (.leaf t)
+    PosField ζ ℓ n (.leaf t)
   | input {n : Nat} {i : Fin α.nnestables} (xs : Subst ζ ℓ (α.arity i) n) :
-    RecField ζ ℓ n (.input i)
+    PosField ζ ℓ n (.input i)
   | nested {n : Nat} {κ : IndArity} {fields} {t : Fin κ.nsorts}
     {ds : Fin κ.nnestables → FieldSig α} (η : Head ζ (.inductive ⟨κ, fields⟩))
     (ls : Fin κ.nlevels → Level ℓ) (ps : Subst ζ ℓ κ.nparams n)
-    (args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i))
+    (args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i))
     (is : Subst ζ ℓ (κ.nindices t) n) :
-    RecField ζ ℓ n (.nested κ fields t ds)
+    PosField ζ ℓ n (.nested κ fields t ds)
 deriving DecidableEq
 
-namespace RecField
+namespace PosField
 
 variable {α : IndArity} {d : FieldSig α}
 
 def map (pre : Sigs.Prefix ζ₁ ζ₂) {n : Nat} {d : FieldSig α} :
-    RecField ζ₁ ℓ n d → RecField ζ₂ ℓ n d
+    PosField ζ₁ ℓ n d → PosField ζ₂ ℓ n d
   | .const t u => .const (t.map pre) u
   | .pi t u b => .pi (t.map pre) u (b.map pre)
   | .leaf is => .leaf (is.map pre)
@@ -71,31 +71,31 @@ def map (pre : Sigs.Prefix ζ₁ ζ₂) {n : Nat} {d : FieldSig α} :
   | .nested η ls ps args is =>
     .nested (η.map pre) ls (ps.map pre) (fun i => (args i).map pre) (is.map pre)
 
-@[simp] theorem map_refl (fd : RecField ζ ℓ n d) :
+@[simp] theorem map_refl (fd : PosField ζ ℓ n d) :
     fd.map .refl = fd := by
   induction fd <;> simp [map, funext_iff, *]
 
 @[simp] theorem map_map (pre₁ : Sigs.Prefix ζ₁ ζ₂) (pre₂ : Sigs.Prefix ζ₂ ζ₃)
-    (fd : RecField ζ₁ ℓ n d) :
+    (fd : PosField ζ₁ ℓ n d) :
     (fd.map pre₁).map pre₂ = fd.map (pre₁.trans pre₂) := by
   induction fd <;> simp [map, funext_iff, *]
 
 def instL (ls : Param ℓ → Level ℓ') {n : Nat} {d : FieldSig α} :
-    RecField ζ ℓ n d → RecField ζ ℓ' n d
+    PosField ζ ℓ n d → PosField ζ ℓ' n d
   | .const t u => .const t{ls} u{ls}
   | .pi t u b => .pi t{ls} u{ls} (b.instL ls)
   | .leaf is => .leaf is{ls}
   | .input xs => .input xs{ls}
   | .nested η us ps args is => .nested η us{ls} ps{ls} (fun i => (args i).instL ls) is{ls}
 
-instance : InstLevel (Param ℓ → Level ℓ') (RecField ζ ℓ n d) (RecField ζ ℓ' n d) :=
+instance : InstLevel (Param ℓ → Level ℓ') (PosField ζ ℓ n d) (PosField ζ ℓ' n d) :=
   ⟨fun ls => instL ls⟩
 
-theorem inst_eq (ls : Param ℓ → Level ℓ') (fd : RecField ζ ℓ n d) :
+theorem inst_eq (ls : Param ℓ → Level ℓ') (fd : PosField ζ ℓ n d) :
     fd{ls} = fd.instL ls := rfl
 
 def subst {m n : Nat} {d : FieldSig α} (σ : Subst ζ ℓ m n) :
-    RecField ζ ℓ m d → RecField ζ ℓ n d
+    PosField ζ ℓ m d → PosField ζ ℓ n d
   | .const t u => .const (t.subst σ) u
   | .pi t u b => .pi (t.subst σ) u (b.subst σ.lift)
   | .leaf is => .leaf (is.comp σ)
@@ -103,27 +103,27 @@ def subst {m n : Nat} {d : FieldSig α} (σ : Subst ζ ℓ m n) :
   | .nested η ls ps args is =>
     .nested η ls (ps.comp σ) (fun i => (args i).subst (σ.liftN _)) (is.comp σ)
 
-@[simp] theorem subst_id (fd : RecField ζ ℓ n d) : fd.subst Subst.id = fd := by
+@[simp] theorem subst_id (fd : PosField ζ ℓ n d) : fd.subst Subst.id = fd := by
   induction fd <;> simp [subst, *]
 
 @[simp] theorem subst_subst {p : Nat} (σ : Subst ζ ℓ m n) (τ : Subst ζ ℓ n p)
-    (fd : RecField ζ ℓ m d) : (fd.subst σ).subst τ = fd.subst (σ.comp τ) := by
+    (fd : PosField ζ ℓ m d) : (fd.subst σ).subst τ = fd.subst (σ.comp τ) := by
   induction fd generalizing n p <;> simp [subst, Subst.comp_assoc, *]
 
-end RecField
+end PosField
 
 /--
-It's impossible for a recursive field to be depended on.
-So for all purposes we just assume that all recursive fields come last, which is fine
+It's impossible for a positive field to be depended on.
+So for all purposes we just assume that all positive fields come last, which is fine
 since this is just weakened from what the user wrote.
 That means we need some frontend translation.
 -/
 structure Ctor (ζ : Sigs) (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) where
-  /-- Non-recursive field -/
+  /-- Ordinary field -/
   ordinary (f : Fin (ι.ctors s c).nfields) : Field ζ ι f.val
-  /-- Recursive fields come last and get all the non-recursive fields in the context. -/
-  recursive (f : Fin (ι.ctors s c).nrecFields) :
-    RecField ζ ι.nlevels (ι.nparams + (ι.ctors s c).nfields) (ι.fields s c f)
+  /-- Positive fields come last and get all the ordinary fields in the context. -/
+  positive (f : Fin (ι.ctors s c).nposFields) :
+    PosField ζ ι.nlevels (ι.nparams + (ι.ctors s c).nfields) (ι.fields s c f)
   /--
   The return type of the constructor has to choose a particular sort (within the
   mutual inductive block), and the indices for that sort. The parameters are fixed
@@ -146,7 +146,7 @@ namespace Ctor
 
 def map (pre : Sigs.Prefix ζ₁ ζ₂) (ctor : Ctor ζ₁ ι s c) : Ctor ζ₂ ι s c where
   ordinary f := (ctor.ordinary f).map pre
-  recursive f := (ctor.recursive f).map pre
+  positive f := (ctor.positive f).map pre
   targetIndices i := (ctor.targetIndices i).map pre
 
 @[simp] theorem map_refl (ctor : Ctor ζ ι s c) : ctor.map .refl = ctor := by

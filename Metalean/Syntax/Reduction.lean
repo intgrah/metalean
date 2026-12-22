@@ -63,9 +63,9 @@ judgement WHRed (E : Env ζ) {ℓ : Nat} :
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     {is : Fin (ι.nindices s) → Expr ζ ℓ n}
     {fds : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-    {recFds : Fin (ι.ctors s c).nrecFields → Expr ζ ℓ n}
-  E ⊢ F.apply s is (.ctor F.args.head s c ls ps as fds recFds) ⤳
-    F.iotaRhs E s c fds recFds
+    {posFds : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n}
+  E ⊢ F.apply s is (.ctor F.args.head s c ls ps as fds posFds) ⤳
+    F.iotaRhs E s c fds posFds
 
   ──────────────────── quotIota {n : Nat} {η : Head ζ .init_quot}
     {l₁ l₁' l₂ : Level ℓ} {α α' r r' β f h a : Expr ζ ℓ n}

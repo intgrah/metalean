@@ -141,12 +141,12 @@ def Arithmetic.nextStep (hE : EnvWF E) (o : Arithmetic E η)
   have ⟨_, _, _, hs, _⟩ := h.app_inv
   have ⟨_, _, _, hr⟩ := Defeq.ctor_typed (a := ⟨η, ![], ![], nofun⟩) hE hΓ hs
   have hy : E[Γ] ⊢ y : .nat η := by
-    have he : ((E.get η).block.ctors 0 1).recursive 0 = .leaf ![] := by
-      cases ((E.get η).block.ctors 0 1).recursive 0 with
+    have he : ((E.get η).block.ctors 0 1).positive 0 = .leaf ![] := by
+      cases ((E.get η).block.ctors 0 1).positive 0 with
       | leaf is => rw [Matrix.empty_eq is]
     convert hr 0 using 1 <;>
-      simp [Ctor.recursiveFieldExpr, he, RecField.instantiatedType, InstLevel.inst, RecField.instL,
-        RecField.subst, RecField.type, IndArgs.ind, Expr.nat, funext_iff]
+      simp [Ctor.positiveFieldExpr, he, PosField.instantiatedType, InstLevel.inst, PosField.instL,
+        PosField.subst, PosField.type, IndArgs.ind, Expr.nat, funext_iff]
   exact SubstEq.extend (by rw [nat_subst]; exact hy)
     (SubstEq.extend (by rw [nat_subst]; exact hx) .nil)
 

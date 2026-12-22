@@ -117,7 +117,7 @@ judgement SpineImage (E : Env ζ) {ℓ : Nat} :
     let C := (E.get F.args.head).block.ctors t c
     let ps' := fun p => (ps p).denote Γ
     ChoiceImage E (Γ ++ C.ordinaryFieldTele F.args.levels ps')
-      ((C.recursive j){F.args.levels}.subst (Subst.liftN ps' _)) (F.choices t c j) (qs t c j)
+      ((C.positive j){F.args.levels}.subst (Subst.liftN ps' _)) (F.choices t c j) (qs t c j)
   ∀ i, Image E Γ (is i) (is' i)
   Image E Γ a x
   ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
@@ -151,14 +151,14 @@ judgement IndArgsImage (E : Env ζ) {ℓ : Nat} :
 
 judgement ChoiceImage (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {α : IndArity} → {d : FieldSig α} →
-    RecField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
+    PosField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
 
-  ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α} {fd : RecField ζ ℓ n d}
+  ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α} {fd : PosField ζ ℓ n d}
   ChoiceImage E Γ fd .skip .skip
 
   ChoiceImage E (Γ.snoc t) fd q x
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α}
-    {t u} {fd : RecField ζ ℓ (n + 1) d} {q x}
+    {t u} {fd : PosField ζ ℓ (n + 1) d} {q x}
   ChoiceImage E Γ (.pi t u fd) (.pi q) (.pi x)
 
   ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {t} {is : Subst ζ ℓ (α.nindices t) n}
@@ -173,12 +173,12 @@ judgement ChoiceImage (E : Env ζ) {ℓ : Nat} :
   ∀ s c j,
     let C := (E.get η).block.ctors s c
     ChoiceImage E (Γ ++ C.ordinaryFieldTele ls ps)
-      ((C.recursive j){ls}.subst (ps.liftN _)) (qs s c j) (qs' s c j)
+      ((C.positive j){ls}.subst (ps.liftN _)) (qs s c j) (qs' s c j)
   ∀ i, ChoiceImage E (Γ ++ (E.get η).block.inputTele ls ps i) (args i) (es i) (es' i)
   ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {α κ : IndArity} {fields t}
     {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig α}
-    {args : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es ms' cs' qs' es'}
   ChoiceImage E Γ (.nested η ls ps args is) (.nested ⟨u, ms, cs, qs⟩ es)
     (.nested ⟨u, ms', cs', qs'⟩ es')
@@ -404,7 +404,7 @@ private theorem IndArgsImage.ofQuoted {ι : IndSig} {η : Head ζ (.inductive ι
     (fun i => ia i (hw i) (he.inputs i))
 
 private abbrev QuotedChoice {α : IndArity} {d : FieldSig α} (Γ : Ctx ζ ℓ 0 n)
-    (fd : RecField ζ ℓ n d) (x : Form.Choice E ℓ n d) :=
+    (fd : PosField ζ ℓ n d) (x : Form.Choice E ℓ n d) :=
   ∀ {fields} (F : Eliminator ζ ℓ n ⟨α, fields⟩),
     E[Γ] ⊢ ok →
     E[Γ] ⊢ fd.type F.args typ →
@@ -412,7 +412,7 @@ private abbrev QuotedChoice {α : IndArity} {d : FieldSig α} (Γ : Ctx ζ ℓ 0
     ChoiceImage E Γ fd (choiceName E Γ F fd (x.denote Γ fd)) x
 
 private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
-    {c : Fin (ι.nctors s)} {j : Fin (ι.ctors s c).nrecFields}
+    {c : Fin (ι.nctors s)} {j : Fin (ι.ctors s c).nposFields}
     {x : Form.Choice E ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊢ F.args.params p : (E.get F.args.head).block.paramType F.args.levels F.args.params p)
@@ -420,7 +420,7 @@ private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s
       F.args.inputs i : .sort ((E.get F.args.head).block.inputLevels i){F.args.levels}) :
     let Δ := Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
     let G := F.subst (Subst.wkN (ι.ctors s c).nfields)
-    let fd := F.args.recField E s c j
+    let fd := F.args.posField E s c j
     QuotedChoice Δ fd x →
     ChoiceEq E Δ G G fd fd (x.denote Δ fd) (x.denote Δ fd) →
     ChoiceImage E Δ fd (choiceName E Δ G fd (x.denote Δ fd)) x := by
@@ -428,7 +428,7 @@ private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s
   have hΔ := (((hE.entryWF F.args.head).block.ctors s c).ordinaryFieldTele hp).appendCtxWF hΓ
   have jB : Block E Γ (E.get F.args.head).block :=
     (interpret_prefix (Δ := Γ) hE .refl).2 F.args.head
-  have ht := jB.recField (a₂ := F.args) hE hΓ
+  have ht := jB.posField (a₂ := F.args) hE hΓ
     ⟨rfl, rfl, fun p => sound hE (hp p), fun i => sound hE (ha i)⟩ c j
   exact ih G hΔ ⟨_, ht.eq⟩ hq
 
@@ -538,7 +538,7 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
       motive t := (ms t).denote Γ
       minor t c := (cs t c).denote Γ
       choices t c j := (qs t c j).denote
-        (Γ ++ ((E.get η).block.ctors t c).ordinaryFieldTele ls d.params) (d.recField E t c j) }
+        (Γ ++ ((E.get η).block.ctors t c).ordinaryFieldTele ls d.params) (d.posField E t c j) }
     change E[Γ] ⊢ F.apply s (fun i => (is i).denote Γ) (a.denote Γ) : A at ha
     have ⟨hp, hx, hP, hh, _, hm, hc, hq, hi, ht⟩ := ha.recr_typed hE hΓ
     have hw i : E[Δ i] ⊢ ok :=
@@ -592,7 +592,7 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     have ⟨l, ht⟩ := ht
     have ht' : E[Γ] ⊢ G.args.ind t is : .sort l := by
       simpa [G, Form.BlockElim.denote, Eliminator.ofLiftings, IndArgs.ind,
-        RecField.type] using ht
+        PosField.type] using ht
     have ⟨hp, ha, _⟩ := ht'.ind_typed hE hΓ
     have hw (i : Fin κ.nnestables) :=
       ((hE.entryWF η).block.inputTele i hp).appendCtxWF hΓ

@@ -19,15 +19,15 @@ variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0}
   {ι : IndSig} {I : Inductive ζ ι} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
   {ps : Slots.{u} ι.nparams} {as : ι.Inputs.{u}} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {fs : Slots.{u} (ι.ctors s c).nfields} {n : Nat} {γ : Slots.{u} n}
-  {d : FieldSig ι.toIndArity} {fd : RecField ζ 0 n d}
+  {d : FieldSig ι.toIndArity} {fd : PosField ζ 0 n d}
 
 theorem Inductive.Sound.semField (h : Inductive.Sound E ε η ls)
     (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
     (hf : (Ctx.domains ε ![] (E.get η).block.params{ls}
       ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs)
-    (j : Fin (ι.ctors s c).nrecFields) :
+    (j : Fin (ι.ctors s c).nposFields) :
     SemField E ε (E.get η).block ls ps (Fin.append ps fs)
-      (((E.get η).block.ctors s c).recursive j){ls} := by
+      (((E.get η).block.ctors s c).positive j){ls} := by
   have .intro (I := I₀) pre M hm hb hd := h
   rw [hb] at hp hf ⊢
   have hp' : M.interp[![]] ⊨ ps : I₀.params{ls} := by
@@ -36,7 +36,7 @@ theorem Inductive.Sound.semField (h : Inductive.Sound E ε η ls)
     simp only [Inductive.map, ← Ctor.ordinaryTeleAux_map, ← Ctx.map_instL,
       Ctx.domains_map pre.sigs hm] at hf
     exact hf
-  simpa [Inductive.map, Ctor.map, ← RecField.map_instL] using (M.semField hp' hf' j).map pre hm
+  simpa [Inductive.map, Ctor.map, ← PosField.map_instL] using (M.semField hp' hf' j).map pre hm
 
 theorem Inductive.Sound.target (h : Inductive.Sound E ε η ls)
     (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
@@ -78,12 +78,12 @@ theorem SemField.small (h : SemField E ε I ls ps γ fd)
     choose! B hB he using ih
     have hsmall : Aczel.pi ε[γ]⟦t⟧ B ∈ S_ (Nat.imax (u.eval ![]) ((b.level E I ls).eval ![])) :=
       pi_mem_sort_imax ht hB
-    have heq : (RecField.pi t u b).values ε ![] X as γ = {x | x ∈ Aczel.pi ε[γ]⟦t⟧ B} := by
+    have heq : (PosField.pi t u b).values ε ![] X as γ = {x | x ∈ Aczel.pi ε[γ]⟦t⟧ B} := by
       ext x
-      simp only [RecField.values, Set.mem_ofPred_eq, Aczel.mem_pi]
+      simp only [PosField.values, Set.mem_ofPred_eq, Aczel.mem_pi]
       exact exists_congr fun _ => and_congr_left' (forall_congr' fun z =>
         forall_congr' fun hz => by simp [he z hz])
-    exact ⟨_, by simpa [RecField.level] using hsmall, heq⟩
+    exact ⟨_, by simpa [PosField.level] using hsmall, heq⟩
   | @nested n γ κ fields t η ds args us qs is hp hargs hl ih =>
     have ha' : SmallInputs ε (E.get η).block us (ε[γ]⟦qs ·⟧)
         (fun i xs => (args i).values ε ![] X as (Fin.append γ xs)) :=

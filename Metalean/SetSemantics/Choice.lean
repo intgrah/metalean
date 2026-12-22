@@ -22,7 +22,7 @@ variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {n : Nat}
 
 structure SemChoiceEq (E : Env ζ) (ε : SemEnv.{u} ζ 0) (Γ : Ctx ζ 0 0 n)
     (F : Eliminator ζ 0 n ι) {d : FieldSig ι.toIndArity}
-    (fd : RecField ζ 0 n d) (q₁ q₂ : FieldElim ζ 0 n d) : Prop where
+    (fd : PosField ζ 0 n d) (q₁ q₂ : FieldElim ζ 0 n d) : Prop where
   hyp : ∀ {γ : Slots n} {X : ι.Key → Set ZFSet} {as : ι.Inputs}
     {r : ι.Key → ZFSet → ZFSet} {hs : ι.Sections},
     ε[![]] ⊨ γ : Γ →
@@ -43,7 +43,7 @@ structure SemChoiceEq (E : Env ζ) (ε : SemEnv.{u} ζ 0) (Γ : Ctx ζ 0 0 n)
       ε[γ.snoc x]⟦(fd.interpret E F q₁).value⟧ ∈ ε[γ.snoc x]⟦(fd.interpret E F q₁).predicate⟧
 
 theorem SemChoiceEq.subst {m : Nat} {Δ : Ctx ζ 0 0 m} {δ : Slots m} {σ : Subst ζ 0 n m}
-    {d : FieldSig ι.toIndArity} {fd : RecField ζ 0 m d} {q₁ q₂}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ 0 m d} {q₁ q₂}
     {X : ι.Key → Set ZFSet} {as : ι.Inputs} {r : ι.Key → ZFSet → ZFSet} {hs : ι.Sections}
     (h : SemChoiceEq E ε Δ (F.subst σ) fd q₁ q₂) (hσ : (ε[δ]⟦σ ·⟧) = γ)
     (hδ : ε[![]] ⊨ δ : Δ)
@@ -66,20 +66,20 @@ theorem SemChoiceEq.subst {m : Nat} {Δ : Ctx ζ 0 0 m} {δ : Slots m} {σ : Sub
   simp [Expr.denote_substLift, Expr.denote_substLiftN, hσ] at he
   exact he hp ha hd hx hb hr hh x hm
 
-theorem SemChoiceEq.skip {d : FieldSig ι.toIndArity} {fd : RecField ζ 0 n d} :
+theorem SemChoiceEq.skip {d : FieldSig ι.toIndArity} {fd : PosField ζ 0 n d} :
     SemChoiceEq E ε Γ F fd .skip .skip := by
   constructor
   intro γ X as r hs hγ hp ha hf hX has hr hh x hx
   have hx' := fd.values_mono hX has hx
-  rw [← RecField.denote_type fd F.args] at hx'
-  simpa [RecField.skip, Lifting.const, FieldElim.denote, Expr.denote] using hx'
+  rw [← PosField.denote_type fd F.args] at hx'
+  simpa [PosField.skip, Lifting.const, FieldElim.denote, Expr.denote] using hx'
 
 theorem SemChoiceEq.leaf {is : Subst ζ 0 (ι.nindices s) n} :
     SemChoiceEq E ε Γ F (.leaf is) .leaf .leaf := by
   constructor
   intro γ X as r hs hγ hp ha hf hX has hr hh x hx
-  rw [RecField.denote_interpret]
-  simpa [RecField.hyp, FieldElim.denote, RecField.interpret, Lifting.ofEliminator,
+  rw [PosField.denote_interpret]
+  simpa [PosField.hyp, FieldElim.denote, PosField.interpret, Lifting.ofEliminator,
     IndSig.applyMotive, Expr.denote] using hr ⟨s, (ε[γ]⟦is ·⟧)⟩ x hx
 
 theorem SemChoiceEq.input {i} {xs : Subst ζ 0 (ι.arity i) n} :
@@ -88,13 +88,13 @@ theorem SemChoiceEq.input {i} {xs : Subst ζ 0 (ι.arity i) n} :
   intro γ X as r hs hγ hp ha hf hX has hr hh x hx
   cases hf with
   | input hxs =>
-    rw [RecField.denote_interpret]
-    simpa [RecField.hyp, FieldElim.denote, RecField.interpret, inputLifting,
+    rw [PosField.denote_interpret]
+    simpa [PosField.hyp, FieldElim.denote, PosField.interpret, inputLifting,
       Expr.denote_substLift, Fin.append_comp, Subst.id, Expr.denote]
       using hh i (ε[γ]⟦xs ·⟧) hxs x hx
 
 theorem SemChoiceEq.pi {d : FieldSig ι.toIndArity} {t l}
-    {b : RecField ζ 0 (n + 1) d} {q₁ q₂}
+    {b : PosField ζ 0 (n + 1) d} {q₁ q₂}
     (h : SemChoiceEq E ε (Γ.snoc t) (F.subst Subst.wk) b q₁ q₂) :
     SemChoiceEq E ε Γ F (.pi t l b) (.pi q₁) (.pi q₂) := by
   constructor
@@ -111,8 +111,8 @@ theorem SemChoiceEq.pi {d : FieldSig ι.toIndArity} {t l}
       apply h.subst (Subst.denote_wk γ z) (hγ.snoc hz) hp ha (hb z hz) hX has hr hh
       rw [hfx, Aczel.app_lam hz]
       exact hfb z hz
-    rw [RecField.interpret, Lifting.denote_pi]
-    simp only [RecField.hyp, FieldElim.denote]
+    rw [PosField.interpret, Lifting.denote_pi]
+    simp only [PosField.hyp, FieldElim.denote]
     refine ⟨Aczel.lam_congr fun z hz => (hpoint z hz).1, ?_⟩
     simp only [Lifting.pi, Expr.denote, Expr.denote_wk, Expr.denote_subst, Lifting.denote_pi_subst]
     apply Aczel.lam_mem_pi

@@ -20,18 +20,18 @@ namespace CtorSig
 variable (χ : CtorSig)
 
 def liftCaseSubst (σ : Subst ζ ℓ m n) :
-    Subst ζ ℓ (m + χ.nfields + 2 * χ.nrecFields) (n + χ.nfields + 2 * χ.nrecFields) :=
-  (σ.liftN χ.nfields).liftN (2 * χ.nrecFields)
+    Subst ζ ℓ (m + χ.nfields + 2 * χ.nposFields) (n + χ.nfields + 2 * χ.nposFields) :=
+  (σ.liftN χ.nfields).liftN (2 * χ.nposFields)
 
-def caseSubst (fs : Subst ζ ℓ χ.nfields n) (xs ihs : Subst ζ ℓ χ.nrecFields n) :
-    Subst ζ ℓ (n + χ.nfields + 2 * χ.nrecFields) n :=
+def caseSubst (fs : Subst ζ ℓ χ.nfields n) (xs ihs : Subst ζ ℓ χ.nposFields n) :
+    Subst ζ ℓ (n + χ.nfields + 2 * χ.nposFields) n :=
   Fin.append (Fin.append Subst.id fs) (Fin.interleave xs ihs)
 
-def caseOrdinary : Subst ζ ℓ χ.nfields (n + χ.nfields + 2 * χ.nrecFields) :=
-  Expr.boundVars n χ.nfields (2 * χ.nrecFields)
+def caseOrdinary : Subst ζ ℓ χ.nfields (n + χ.nfields + 2 * χ.nposFields) :=
+  Expr.boundVars n χ.nfields (2 * χ.nposFields)
 
-def caseRecursive : Subst ζ ℓ χ.nrecFields (n + χ.nfields + 2 * χ.nrecFields) :=
-  fun j => .var (Fin.natAdd (n + χ.nfields) (⟨2 * j.val, by omega⟩ : Fin (2 * χ.nrecFields)))
+def casePositive : Subst ζ ℓ χ.nposFields (n + χ.nfields + 2 * χ.nposFields) :=
+  fun j => .var (Fin.natAdd (n + χ.nfields) (⟨2 * j.val, by omega⟩ : Fin (2 * χ.nposFields)))
 
 end CtorSig
 
@@ -45,49 +45,49 @@ def tele : {k : Nat} → (Fin k → Lifting ζ ℓ n) → Ctx ζ ℓ n (n + 2 * 
 
 end Lifting
 
-def IndArgs.recField (a : IndArgs ζ ℓ n ι) (E : Env ζ) (s : Fin ι.nsorts)
-    (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
-    RecField ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j) :=
-  let fd := ((E.get a.head).block.ctors s c).recursive j
+def IndArgs.posField (a : IndArgs ζ ℓ n ι) (E : Env ζ) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
+    PosField ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j) :=
+  let fd := ((E.get a.head).block.ctors s c).positive j
   fd{a.levels}.subst (a.params.liftN _)
 
-theorem IndArgs.recField_type (a : IndArgs ζ ℓ n ι) (E : Env ζ) (s : Fin ι.nsorts)
-    (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
-    (a.recField E s c j).type (a.subst (Subst.wkN _)) =
-      ((E.get a.head).block.ctors s c).recursiveFieldExpr
+theorem IndArgs.posField_type (a : IndArgs ζ ℓ n ι) (E : Env ζ) (s : Fin ι.nsorts)
+    (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
+    (a.posField E s c j).type (a.subst (Subst.wkN _)) =
+      ((E.get a.head).block.ctors s c).positiveFieldExpr
         (a.subst (Subst.wkN _)) (Expr.boundVars n (ι.ctors s c).nfields 0) j := by
-  rw [recField, Subst.liftN_eq_append]
+  rw [posField, Subst.liftN_eq_append]
   rfl
 
 theorem IndArgs.fieldTele_eq (a : IndArgs ζ ℓ n ι) (E : Env ζ) (s : Fin ι.nsorts)
     (c : Fin (ι.nctors s)) :
     ((E.get a.head).block.ctors s c).fieldTele a =
       ((E.get a.head).block.ctors s c).ordinaryFieldTele a.levels a.params ++
-        Ctx.ofTypes fun j => (a.recField E s c j).type (a.subst (Subst.wkN _)) := by
-  simp [Ctor.fieldTele, Ctor.recursiveFieldTeleAux, recField_type]
+        Ctx.ofTypes fun j => (a.posField E s c j).type (a.subst (Subst.wkN _)) := by
+  simp [Ctor.fieldTele, Ctor.positiveFieldTeleAux, posField_type]
 
 namespace Eliminator
 
 variable (E : Env ζ) (F : Eliminator ζ ℓ n ι)
   (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
 
-def field (j : Fin (ι.ctors s c).nrecFields) :
+def field (j : Fin (ι.ctors s c).nposFields) :
     Lifting ζ ℓ (n + (ι.ctors s c).nfields) :=
-  (F.args.recField E s c j).interpret E (F.subst (Subst.wkN _)) (F.choices s c j)
+  (F.args.posField E s c j).interpret E (F.subst (Subst.wkN _)) (F.choices s c j)
 
 theorem field_type {E : Env ζ} (F : Eliminator ζ ℓ n ι) {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-    (j : Fin (ι.ctors s c).nrecFields) :
+    (j : Fin (ι.ctors s c).nposFields) :
     (F.field E s c j).type =
-      ((E.get F.args.head).block.ctors s c).recursiveFieldExpr
+      ((E.get F.args.head).block.ctors s c).positiveFieldExpr
         (F.args.subst (Subst.wkN _)) (Expr.boundVars n (ι.ctors s c).nfields 0) j := by
-  rw [field, RecField.interpret_type]
-  exact F.args.recField_type E s c j
+  rw [field, PosField.interpret_type]
+  exact F.args.posField_type E s c j
 
 def targetIndices (fs : Subst ζ ℓ (ι.ctors s c).nfields n) : Subst ζ ℓ (ι.nindices s) n :=
   ((E.get F.args.head).block.ctors s c).targetIndex F.args.levels F.args.params fs
 
 variable (fs : Subst ζ ℓ (ι.ctors s c).nfields n)
-  (xs : Subst ζ ℓ (ι.ctors s c).nrecFields n)
+  (xs : Subst ζ ℓ (ι.ctors s c).nposFields n)
 
 def iotaType : Expr ζ ℓ n :=
   Inductive.motiveResult (F.motive s) (F.targetIndices E s c fs) (F.args.ctor s c fs xs)
@@ -95,21 +95,21 @@ def iotaType : Expr ζ ℓ n :=
 def iotaLhs : Expr ζ ℓ n :=
   F.apply s (F.targetIndices E s c fs) (F.args.ctor s c fs xs)
 
-def iotaIH (j : Fin (ι.ctors s c).nrecFields) : Expr ζ ℓ n :=
+def iotaIH (j : Fin (ι.ctors s c).nposFields) : Expr ζ ℓ n :=
   let a := (F.field E s c j).subst (Fin.append Subst.id fs)
   a.value.inst (xs j)
 
 def iotaRhs : Expr ζ ℓ n :=
   ((F.minor s c).apps fs).apps (Fin.interleave xs (F.iotaIH E s c fs xs))
 
-def caseTele : Ctx ζ ℓ n (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nrecFields) :=
+def caseTele : Ctx ζ ℓ n (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nposFields) :=
   let ctor := (E.get F.args.head).block.ctors s c
   ctor.ordinaryFieldTele F.args.levels F.args.params ++ Lifting.tele (F.field E s c)
 
-def caseType : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nrecFields) :=
+def caseType : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nposFields) :=
   let χ := ι.ctors s c
-  let G := F.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nrecFields)))
-  G.iotaType E s c χ.caseOrdinary χ.caseRecursive
+  let G := F.subst ((Subst.wkN χ.nfields).comp (Subst.wkN (2 * χ.nposFields)))
+  G.iotaType E s c χ.caseOrdinary χ.casePositive
 
 def caseFnType : Expr ζ ℓ n :=
   (F.caseTele E s c).pi (F.caseType E s c)

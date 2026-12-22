@@ -13,7 +13,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {a : IndArgs ζ ℓ n ι}
-  {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nrecFields n}
+  {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nposFields n}
   {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
 
 theorem ValidBlock.target (hb : ValidBlock E ℓ I) (hΓ : E[Γ] ⊢ ok)
@@ -27,16 +27,16 @@ theorem ValidBlock.target (hb : ValidBlock E ℓ I) (hΓ : E[Γ] ⊢ ok)
   have h := (ht ls s c i).subst w
   simpa [Ctor.targetIndex, Subst.wkN] using! h
 
-theorem ValidBlock.recursive (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem ValidBlock.positive (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
     (hf : ∀ f, E[Γ] ⊩ fs f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
-    (r : Fin (ι.ctors s c).nrecFields) :
+    (r : Fin (ι.ctors s c).nposFields) :
     let C := (E.get a.head).block.ctors s c
-    E[Γ] ⊩ C.recursiveFieldExpr a fs r :
-      .sort ((C.recursive r).level E (E.get a.head).block Level.param){a.levels} := by
+    E[Γ] ⊩ C.positiveFieldExpr a fs r :
+      .sort ((C.positive r).level E (E.get a.head).block Level.param){a.levels} := by
   have .intro _ _ _ _ _ hr _ := hb
   have w := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs) _ hΓ ha.params hf
-  simp only [RecField.level_instL, Level.inst_param_tuple]
+  simp only [PosField.level_instL, Level.inst_param_tuple]
   apply (hr a.levels r).computable hE w rfl rfl (by simp) ha
   intro _ n Γ b s is he hΓ h hi
   rw [← he] at hi ⊢
@@ -45,12 +45,12 @@ theorem ValidBlock.recursive (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 theorem Computable.ctor (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
     (hf : ∀ f, E[Γ] ⊩ fs f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
-    (hr : ∀ r, E[Γ] ⊩ rs r : ((E.get a.head).block.ctors s c).recursiveFieldExpr a fs r) :
+    (hr : ∀ r, E[Γ] ⊩ rs r : ((E.get a.head).block.ctors s c).positiveFieldExpr a fs r) :
     E[Γ] ⊩ a.ctor s c fs rs :
       a.ind s (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs) := by
   have hi := hb.target (s := s) (c := c) (fs := fs) hΓ ha.params hf
   have ht := Defeq.ctor_congr (a₁ := a) (a₂ := a) (s := s) (c := c)
-    (fds₁ := fs) (fds₂ := fs) (recFds₁ := rs) (recFds₂ := rs) hE (.id hΓ) (ha.typed hE hΓ hb)
+    (fds₁ := fs) (fds₂ := fs) (posFds₁ := rs) (posFds₂ := rs) hE (.id hΓ) (ha.typed hE hΓ hb)
     (fun f => (hf f).typed) (fun r => (hr r).typed)
   by_cases hz : (E.get a.head).block.level{a.levels} = .zero
   · have hd := Computable.ind hE hΓ hb ha hi
@@ -74,7 +74,7 @@ theorem Valid.ctor (hE : EnvWF E) (hb : ValidBlock E ℓ (E.get a.head).block)
     (ha : ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊨ a.inputs i :
       .sort ((E.get a.head).block.inputLevels i){a.levels})
     (hf : ∀ f, E[Γ] ⊨ fs f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
-    (hr : ∀ r, E[Γ] ⊨ rs r : ((E.get a.head).block.ctors s c).recursiveFieldExpr a fs r) :
+    (hr : ∀ r, E[Γ] ⊨ rs r : ((E.get a.head).block.ctors s c).positiveFieldExpr a fs r) :
     E[Γ] ⊨ a.ctor s c fs rs :
       a.ind s (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs) := by
   constructor
@@ -109,9 +109,9 @@ theorem Computable.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
         hl (hB.projection_field_level h f)] at ht
       exact ht
     | inr j =>
-      have he := h.recursive_projection_spec hE (.id hΓ) j hargs hm.typed
+      have he := h.positive_projection_spec hE (.id hΓ) j hargs hm.typed
       rw [(Defeq.uniqTy hE hΓ ht.typed he.left).sort_inj hE hΓ,
-        hl (hB.projection_recursive_level h j)] at ht
+        hl (hB.projection_positive_level h j)] at ht
       exact ht
   have ⟨_, _, hn, hs⟩ := ha.reify hE hΓ hb
   have hd := hm.typed
@@ -119,7 +119,7 @@ theorem Computable.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
   have ⟨b, hh⟩ := hm.rel.head
   have he := (hh.here hE hΓ hd).defeq
   have ⟨hf, hr⟩ := (hm.rel.heads hh).projections hE hΓ hb hz ha.params hn hs
-    (fun hf j => hb.recursive hE hΓ ha hf j) h he.right hh.reduct.2
+    (fun hf j => hb.positive hE hΓ ha hf j) h he.right hh.reduct.2
   apply Computable.expandHeads hE hΓ (Expr.proj f.index) hh hd
   · intro x y hs hxy hyb
     exact ⟨.proj hs, (hproj hxy).retype hE hΓ (hproj (he.trans (hxy.trans hyb).symm)).right⟩

@@ -17,7 +17,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n}
   {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} {w : Embedding E Γ Δ σ}
 
 theorem StrengthensChoice.nested {α κ : IndArity}
-    {fields : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → Fin (κ.ctors s c).nrecFields → FieldSig κ}
+    {fields : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → Fin (κ.ctors s c).nposFields → FieldSig κ}
     {t : Fin κ.nsorts}
     {args : Fin κ.nnestables → FieldSig α} {b : BlockElim ζ ℓ n ⟨κ, fields⟩}
     {es : (i : Fin κ.nnestables) → FieldElim ζ ℓ (n + κ.arity i) (args i)}
@@ -28,7 +28,7 @@ theorem StrengthensChoice.nested {α κ : IndArity}
   constructor
   intro fs F r Ξ ps fd ρ hd hΞ hΓ hps hP hm hρ hq
   have ⟨u, ms, mins, qs⟩ := b
-  have @RecFieldWF.nested _ _ _ _ _ _ _ _ _ _ η _ ds us ps' is hp' hargs hlevels hi := hd
+  have @PosFieldWF.nested _ _ _ _ _ _ _ _ _ _ η _ ds us ps' is hp' hargs hlevels hi := hd
   have .nested he hr hm' hc' hq' := hq
   let ls := F.args.levels
   let ls' := us{ls}

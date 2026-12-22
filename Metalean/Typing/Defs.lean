@@ -68,21 +68,21 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
     a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
   ∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
     ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f
-  ∀ f, E[Γ] ⊢ recFds₁ f ≡ recFds₂ f :
-    ((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fds₁ f
+  ∀ f, E[Γ] ⊢ posFds₁ f ≡ posFds₂ f :
+    ((E.get a₁.head).block.ctors s c).positiveFieldExpr a₁ fds₁ f
   ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f ≡
     ((E.get a₂.head).block.ctors s c).ordinaryFieldExpr a₂.levels a₂.params fds₂ f :
       .sort (fieldLevels f)
-  ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).recursiveFieldExpr a₁ fds₁ f ≡
-    ((E.get a₂.head).block.ctors s c).recursiveFieldExpr a₂ fds₂ f : .sort (recFieldLevels f)
+  ∀ f, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).positiveFieldExpr a₁ fds₁ f ≡
+    ((E.get a₂.head).block.ctors s c).positiveFieldExpr a₂ fds₂ f : .sort (posFieldLevels f)
   E[Γ] ⊢ a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁) ≡
     a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fds₂) :
       .sort (E.get a₁.head).block.level{a₁.levels}
   ──────────────────── ctorDF {n} {Γ : Ctx ζ ℓ 0 n} {ι}
-    {a₁ a₂ : IndArgs ζ ℓ n ι} {s c fds₁ fds₂ recFds₁ recFds₂}
+    {a₁ a₂ : IndArgs ζ ℓ n ι} {s c fds₁ fds₂ posFds₁ posFds₂}
     {fieldLevels : Fin (ι.ctors s c).nfields → Level ℓ}
-    {recFieldLevels : Fin (ι.ctors s c).nrecFields → Level ℓ}
-  E[Γ] ⊢ a₁.ctor s c fds₁ recFds₁ ≡ a₂.ctor s c fds₂ recFds₂ :
+    {posFieldLevels : Fin (ι.ctors s c).nposFields → Level ℓ}
+  E[Γ] ⊢ a₁.ctor s c fds₁ posFds₁ ≡ a₂.ctor s c fds₂ posFds₂ :
     a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁)
 
   a₁.head = a₂.head
@@ -102,7 +102,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
     a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}
   ∀ i, E[Γ] ⊢ fs i : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs i
-  ∀ j, E[Γ] ⊢ xs j : ((E.get a.head).block.ctors s c).recursiveFieldExpr a fs j
+  ∀ j, E[Γ] ⊢ xs j : ((E.get a.head).block.ctors s c).positiveFieldExpr a fs j
   E[Γ] ⊢ h.projectionType E a f (a.ctor s c fs xs) : .sort u
   E[Γ] ⊢ .proj (CtorSig.Field.index f) (a.ctor s c fs xs) : h.projectionType E a f (a.ctor s c fs xs)
   E[Γ] ⊢ Sum.elim fs xs f : h.projectionType E a f (a.ctor s c fs xs)
@@ -129,7 +129,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   ∀ s c j, ChoiceEq E
     (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
     (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-    (F₁.args.recField E s c j) (F₂.args.recField E s c j)
+    (F₁.args.posField E s c j) (F₂.args.posField E s c j)
     (F₁.choices s c j) (F₂.choices s c j)
   ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
     (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i
@@ -223,18 +223,18 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   ∀ s c j, ChoiceEq E
     (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
     (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-    (F.args.recField E s c j) (F.args.recField E s c j)
+    (F.args.posField E s c j) (F.args.posField E s c j)
     (F.choices s c j) (F.choices s c j)
   ∀ f, E[Γ] ⊢ fds f :
     ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fds f
-  ∀ f, E[Γ] ⊢ recFds f :
-    ((E.get F.args.head).block.ctors s c).recursiveFieldExpr F.args fds f
-  E[Γ] ⊢ F.iotaType E s c fds recFds : .sort F.level
-  E[Γ] ⊢ F.iotaLhs E s c fds recFds : F.iotaType E s c fds recFds
-  E[Γ] ⊢ F.iotaRhs E s c fds recFds : F.iotaType E s c fds recFds
+  ∀ f, E[Γ] ⊢ posFds f :
+    ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fds f
+  E[Γ] ⊢ F.iotaType E s c fds posFds : .sort F.level
+  E[Γ] ⊢ F.iotaLhs E s c fds posFds : F.iotaType E s c fds posFds
+  E[Γ] ⊢ F.iotaRhs E s c fds posFds : F.iotaType E s c fds posFds
   ──────────────────── iota {n} {Γ : Ctx ζ ℓ 0 n} {ι}
-    {F : Eliminator ζ ℓ n ι} {s c fds recFds}
-  E[Γ] ⊢ F.iotaLhs E s c fds recFds ≡ F.iotaRhs E s c fds recFds : F.iotaType E s c fds recFds
+    {F : Eliminator ζ ℓ n ι} {s c fds posFds}
+  E[Γ] ⊢ F.iotaLhs E s c fds posFds ≡ F.iotaRhs E s c fds posFds : F.iotaType E s c fds posFds
 
   E[Γ] ⊢ α₁ ≡ α₂ : .sort l
   E[Γ] ⊢ r₁ ≡ r₂ : Quot.relType α₁
@@ -292,18 +292,18 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
 judgement ChoiceEq (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} →
     Eliminator ζ ℓ n ι → Eliminator ζ ℓ n ι →
-    {d : FieldSig ι.toIndArity} → RecField ζ ℓ n d → RecField ζ ℓ n d →
+    {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → PosField ζ ℓ n d →
     FieldElim ζ ℓ n d → FieldElim ζ ℓ n d → Prop where
 
   ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {F₁ F₂ : Eliminator ζ ℓ n ι} {d : FieldSig ι.toIndArity}
-    {fd₁ fd₂ : RecField ζ ℓ n d}
+    {fd₁ fd₂ : PosField ζ ℓ n d}
   ChoiceEq E Γ F₁ F₂ fd₁ fd₂ .skip .skip
 
   ChoiceEq E (Γ.snoc t₁) (F₁.subst Subst.wk) (F₂.subst Subst.wk) b₁ b₂ q₁ q₂
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {F₁ F₂ : Eliminator ζ ℓ n ι} {d : FieldSig ι.toIndArity}
-    {t₁ t₂ u} {b₁ b₂ : RecField ζ ℓ (n + 1) d} {q₁ q₂}
+    {t₁ t₂ u} {b₁ b₂ : PosField ζ ℓ (n + 1) d} {q₁ q₂}
   ChoiceEq E Γ F₁ F₂ (.pi t₁ u b₁) (.pi t₂ u b₂) (.pi q₁) (.pi q₂)
 
   ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {ι}
@@ -331,11 +331,11 @@ judgement ChoiceEq (E : Env ζ) {ℓ : Nat} :
       (fun i => (args₂ i).interpret E (F₂.subst (Subst.wkN _)) (es₂ i)) ⟨u, ms₂, mins₂, qs₂⟩
     ChoiceEq E (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps₁)
       (G₁.subst (Subst.wkN _)) (G₂.subst (Subst.wkN _))
-      (G₁.args.recField E s c j) (G₂.args.recField E s c j) (qs₁ s c j) (qs₂ s c j)
+      (G₁.args.posField E s c j) (G₂.args.posField E s c j) (qs₁ s c j) (qs₂ s c j)
   ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {F₁ F₂ : Eliminator ζ ℓ n ι} {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-    {args₁ args₂ : (i : Fin κ.nnestables) → RecField ζ ℓ (n + κ.arity i) (ds i)}
+    {args₁ args₂ : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps₁ ps₂} {is₁ is₂ : Subst ζ ℓ (κ.nindices t) n} {u ms₁ ms₂ mins₁ mins₂ qs₁ qs₂ es₁ es₂}
   ChoiceEq E Γ F₁ F₂
     (.nested η ls ps₁ args₁ is₁) (.nested η ls ps₂ args₂ is₂)
@@ -381,7 +381,7 @@ structure IndArgsEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (a₁ a₂ 
     a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
 
 theorem ChoiceEq.left {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : RecField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
+    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
     ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂ →
     ChoiceEq E Γ F₁ F₁ fd₁ fd₁ q₁ q₁ := by
   intro h
@@ -484,46 +484,63 @@ structure FieldWF {nfields : Nat} (Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfield
   typeExact : E[Γ] ⊢ fd.type : .sort fd.level
   levelOK : I.LevelOK fd.level
 
-judgement RecFieldWF :
+syntax:65 term:66 "[" term "]" " ⊢[" term "; " term "] " term:arg &" pos" : term
+
+section
+
+set_option hygiene false in
+local macro_rules
+  | `($E[$Γ] ⊢[$I; $ps] $fd pos) => `(PosFieldWF $E $I $Γ $ps $fd)
+
+judgement PosFieldWF (E : Env ζ) {ι : IndSig} (I : Inductive ζ ι) :
     {n : Nat} → Ctx ζ ι.nlevels 0 n → Subst ζ ι.nlevels ι.nparams n →
-    {d : FieldSig ι.toIndArity} → RecField ζ ι.nlevels n d → Prop where
+    {d : FieldSig ι.toIndArity} → PosField ζ ι.nlevels n d → Prop where
 
   E[Γ] ⊢ t : .sort u
   ──────────────────── const {n} {Γ : Ctx ζ ι.nlevels 0 n} {ps t u}
-  RecFieldWF Γ ps (.const t u)
+  E[Γ] ⊢[I; ps] (.const t u) pos
 
   E[Γ] ⊢ t : .sort u
-  RecFieldWF (Γ.snoc t) (ps.comp Subst.wk) b
+  E[Γ.snoc t] ⊢[I; ps.comp Subst.wk] b pos
   ──────────────────── pi {n} {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nlevels ι.nparams n}
-    {t u} {d : FieldSig ι.toIndArity} {b : RecField ζ ι.nlevels (n + 1) d}
-  RecFieldWF Γ ps (.pi t u b)
+    {t u} {d : FieldSig ι.toIndArity} {b : PosField ζ ι.nlevels (n + 1) d}
+  E[Γ] ⊢[I; ps] (.pi t u b) pos
 
   I.IdxWF E Γ s Level.param ps is
   ──────────────────── leaf {n} {Γ : Ctx ζ ι.nlevels 0 n} {s ps is}
-  RecFieldWF Γ ps (.leaf is)
+  E[Γ] ⊢[I; ps] (.leaf is) pos
 
   ∀ j, E[Γ] ⊢ xs j : I.inputType Level.param ps i xs j
   ──────────────────── input {n} {Γ : Ctx ζ ι.nlevels 0 n} {i ps xs}
-  RecFieldWF Γ ps (.input xs)
+  E[Γ] ⊢[I; ps] (.input xs) pos
 
   ∀ p, E[Γ] ⊢ qs p : (E.get η).block.paramType ls qs p
-  ∀ i, RecFieldWF (Γ ++ (E.get η).block.inputTele ls qs i)
-    (ps.comp (Subst.wkN (κ.arity i))) (args i)
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls qs i] ⊢[I; ps.comp (Subst.wkN (κ.arity i))] (args i) pos
   ∀ i, (args i).level E I Level.param = ((E.get η).block.inputLevels i){ls}
   (E.get η).block.IdxWF E Γ t ls qs is
   ──────────────────── nested {n} {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nlevels ι.nparams n}
     {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-    {args : (i : Fin κ.nnestables) → RecField ζ ι.nlevels (n + κ.arity i) (ds i)}
+    {args : (i : Fin κ.nnestables) → PosField ζ ι.nlevels (n + κ.arity i) (ds i)}
     {ls qs is}
-  RecFieldWF Γ ps (.nested η ls qs args is)
+  E[Γ] ⊢[I; ps] (.nested η ls qs args is) pos
+
+end
+
+macro_rules
+  | `($E[$Γ] ⊢[$I; $ps] $fd pos) => `(PosFieldWF $E $I $Γ $ps $fd)
+
+@[app_unexpander PosFieldWF]
+meta def unexpandPosFieldWF : Lean.PrettyPrinter.Unexpander
+  | `($_ $E $I $Γ $ps $fd) => `($E[$Γ] ⊢[$I; $ps] $fd pos)
+  | _ => throw ()
 
 structure CtorWF {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (ctor : Ctor ζ ι s c) : Prop where
   ordinary : ∀ f,
     FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val) (ctor.ordinary f)
-  recursive : ∀ f,
-    RecFieldWF E I (I.params ++ ctor.ordinaryTele) (Subst.wkN _) (ctor.recursive f)
-  levelOK : ∀ f, I.LevelOK ((ctor.recursive f).level E I Level.param)
+  positive : ∀ f,
+    E[I.params ++ ctor.ordinaryTele] ⊢[I; Subst.wkN _] (ctor.positive f) pos
+  levelOK : ∀ f, I.LevelOK ((ctor.positive f).level E I Level.param)
   targetIndices :
     I.IdxWF E (I.params ++ ctor.ordinaryTele) s Level.param (Subst.wkN _) ctor.targetIndices
 

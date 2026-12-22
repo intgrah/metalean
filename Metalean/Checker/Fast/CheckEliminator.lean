@@ -22,20 +22,20 @@ judgement FEliminator.Checked (F : FEnv) (ℓ : Nat) :
   RecAllowedSpec F ℓ I r.level
   ∀ s : Fin ι.nsorts, ∃ m, r.motives[r.choices.motiveStart + s.val]? = some m ∧
     CheckSpec F ℓ G m (I.motiveType G.size r s)
-  ∀ s c (j : Fin (ι.ctors s c).nrecFields),
+  ∀ s c (j : Fin (ι.ctors s c).nposFields),
     FFieldElim.Checked F ℓ (G ++ (I.ctor s c).ordinaryTys r.args.levels r.args.params G.size)
       I r (r.args.params ++ FExpr.fvars G.size (ι.ctors s c).nfields)
-      (I.ctor s c).recursive[j]
+      (I.ctor s c).positive[j]
       r.choices.fields[(minorIndex ι s c).cast hs.symm][j.cast (hf s c).symm]
   ∀ s c, ∃ b t, r.minors[r.choices.minorStart + (minorIndex ι s c).val]? = some b ∧
     I.caseFnType F r G.size s c = some t ∧ CheckSpec F ℓ G b t
   ──────────────────── intro {G : FCtx} {ι} {I : FInductive ι} {r : FEliminator}
     (hs : r.choices.fields.size = Fin.sum ι.nctors)
-    (hf : ∀ s c, r.choices.fields[(minorIndex ι s c).cast hs.symm].size = (ι.ctors s c).nrecFields)
+    (hf : ∀ s c, r.choices.fields[(minorIndex ι s c).cast hs.symm].size = (ι.ctors s c).nposFields)
   FEliminator.Checked F ℓ G I r
 
 judgement FFieldElim.Checked (F : FEnv) (ℓ : Nat) :
-    FCtx → {ι : IndSig} → FInductive ι → FEliminator → FCtx → FRecField → FFieldElim → Prop where
+    FCtx → {ι : IndSig} → FInductive ι → FEliminator → FCtx → FPosField → FFieldElim → Prop where
 
   ──────────────────── skip {G ι} {I : FInductive ι} {r args fd}
   FFieldElim.Checked F ℓ G I r args fd .skip
@@ -62,7 +62,7 @@ judgement FFieldElim.Checked (F : FEnv) (ℓ : Nat) :
     (ps.map fun x => x{r.args.levels}.instFVars args) (Array.ofFn fun i => (κ.arity i, xs i))
     r.level r.motives r.minors ⟨m, c, qs⟩)
   ──────────────────── nested {G : FCtx} {ι} {I : FInductive ι} {r : FEliminator} {args : FCtx}
-    {p s} {ls : Array FLevel} {ps : FCtx} {as : Array FRecField} {is m c qs}
+    {p s} {ls : Array FLevel} {ps : FCtx} {as : Array FPosField} {is m c qs}
     {es : Array FFieldElim} {κ} {J : FInductive κ} {xs : Fin κ.nnestables → FLifting}
     (ha : as.size = κ.nnestables) (he : es.size = κ.nnestables)
   FFieldElim.Checked F ℓ G I r args (.nested p s ls ps as is) (.nested m c qs es)
@@ -85,13 +85,13 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
     ∀ s c j, ChoiceEq E
       (Γ ++ ((E.get r.args.head).block.ctors s c).ordinaryFieldTele r.args.levels r.args.params)
       (r.subst (Subst.wkN _)) (r.subst (Subst.wkN _))
-      (r.args.recField E s c j) (r.args.recField E s c j) (r.choices s c j) (r.choices s c j) := by
+      (r.args.posField E s c j) (r.args.posField E s c j) (r.choices s c j) (r.choices s c j) := by
   intro h hS hI hr hP
   induction h using FEliminator.Checked.rec
       (motive_2 := fun G ι I fr args ffd fq _ =>
         ∀ {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {r : Eliminator ζ ℓ n ι}
           {ms : Fin fr.motives.size → Expr ζ ℓ n} {cs : Fin fr.minors.size → Expr ζ ℓ n}
-          {d : FieldSig ι.toIndArity} {fd : RecField ζ ι.nlevels m d} {q : FieldElim ζ ℓ n d}
+          {d : FieldSig ι.toIndArity} {fd : PosField ζ ι.nlevels m d} {q : FieldElim ζ ℓ n d}
           {Δ : Ctx ζ ι.nlevels 0 m} {ps : Subst ζ ι.nlevels ι.nparams m} {σ : Subst ζ ℓ m n},
         Sem F G E Γ →
         FInductive.Denotes E I (E.get r.args.head).block →
@@ -102,8 +102,8 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
         E[Δ] ⊢ ok →
         E[Γ] ⊢ σ ⊣ Δ{r.args.levels} →
         Subst.comp ps{r.args.levels} σ = r.args.params →
-        Metalean.RecFieldWF E (E.get r.args.head).block Δ ps fd →
-        FRecField.Denotes E ffd fd →
+        E[Δ] ⊢[(E.get r.args.head).block; ps] fd pos →
+        FPosField.Denotes E ffd fd →
         FFieldElim.Denotes r.level ms cs fq q →
         ChoiceEq E Γ r r (fd{r.args.levels}.subst σ) (fd{r.args.levels}.subst σ) q q)
       generalizing n with
@@ -120,11 +120,11 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
       obtain rfl := Option.some.inj (he'.symm.trans he)
       exact hm' hS hmd hd
         (hB.motiveType hS.ctxWF hP.params fun i => (hP.inputs i).type)
-    have hq' (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields) :
+    have hq' (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
         ChoiceEq E
           (Γ ++ ((E.get r.args.head).block.ctors s c).ordinaryFieldTele r.args.levels r.args.params)
           (r.subst (Subst.wkN _)) (r.subst (Subst.wkN _))
-          (r.args.recField E s c j) (r.args.recField E s c j) (r.choices s c j) (r.choices s c j) := by
+          (r.args.posField E s c j) (r.args.posField E s c j) (r.choices s c j) (r.choices s c j) := by
       let k := (ι.ctors s c).nfields
       have hC := hB.ctors s c
       have ht := (hI.ctors s c).ordinaryTys hr.args.levelsSize hl hr.args.params
@@ -135,7 +135,7 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
         simpa [hS.size] using hr.args.params.liftN k
       exact ih s c j hS' hI (hr.wkN k) hP.wkN (Defeq.motives_wkN hm')
         hargs (hC.ordinaryCtx hB) (hC.boundOrdinarySubstWF hP.params) (by simp)
-        (hC.recursive j) ((hI.ctors s c).recursive j)
+        (hC.positive j) ((hI.ctors s c).positive j)
         (by simpa [FBlockElim.Bounds.field, Fin.cast, Function.comp_def] using! hfield s c j)
     exact ⟨heu ▸ hrec hS.env hI hu, hm', (fun s c => by
       have ⟨t, he, ht⟩ := hr.caseFnType s c hS.env hI

@@ -82,11 +82,11 @@ theorem Block.fieldFamily_agrees (d : Block E Δ (E.get a₁.head).block)
     (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
     (hp : ∀ p, Judgment E Δ Γ (a₁.params p) (a₂.params p)
       ((E.get a₁.head).block.paramType a₁.levels a₁.params p))
-    (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nrecFields)
+    (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields)
     {u : Level ℓ}
     (hb : Judgment E Δ (Γ ++ ((E.get a₁.head).block.ctors s c).ordinaryFieldTele a₁.levels a₁.params)
-      ((a₁.recField E s c j).type (a₁.subst (Subst.wkN _)))
-      ((a₂.recField E s c j).type (a₂.subst (Subst.wkN _))) (.sort u))
+      ((a₁.posField E s c j).type (a₁.subst (Subst.wkN _)))
+      ((a₂.posField E s c j).type (a₂.subst (Subst.wkN _))) (.sort u))
     {σ τ ρ} (w : Related E Δ Γ σ τ ρ) :
     eval E Δ (fieldFamily E a₁ s c j) σ ρ = eval E Δ (fieldFamily E a₂ s c j) τ ρ := by
   have ⟨_, _, _, _, ho, _, _⟩ := d
@@ -118,16 +118,16 @@ theorem Admissible.ordinaryFields :
   · exact SubstEq.extendFamily w.typed fun i => by simpa using ef i
   · simpa using w.refl
 
-theorem apps_fieldFamily {u : Level ℓ} (j : Fin (ι.ctors s c).nrecFields)
+theorem apps_fieldFamily {u : Level ℓ} (j : Fin (ι.ctors s c).nposFields)
     (hb : Judgment E Δ (Γ ++ ((E.get b.head).block.ctors s c).ordinaryFieldTele b.levels b.params)
-      ((b.recField E s c j).type (b.subst (Subst.wkN _)))
-      ((b.recField E s c j).type (b.subst (Subst.wkN _))) (.sort u)) :
+      ((b.posField E s c j).type (b.subst (Subst.wkN _)))
+      ((b.posField E s c j).type (b.subst (Subst.wkN _))) (.sort u)) :
     apps (eval E Δ (fieldFamily E b s c j) σ ρ) ts (fun i => eval E Δ (fs i) σ ρ) =
-      eval E Δ (((E.get b.head).block.ctors s c).recursiveFieldExpr b fs j) σ ρ := by
+      eval E Δ (((E.get b.head).block.ctors s c).positiveFieldExpr b fs j) σ ρ := by
   have hw := w.ordinaryFields h hf ef
-  have he : ((b.recField E s c j).type (b.subst (Subst.wkN _))).subst (Fin.append Subst.id fs) =
-      ((E.get b.head).block.ctors s c).recursiveFieldExpr b fs j := by
-    simp [IndArgs.recField, Ctor.recursiveFieldExpr, RecField.instantiatedType]
+  have he : ((b.posField E s c j).type (b.subst (Subst.wkN _))).subst (Fin.append Subst.id fs) =
+      ((E.get b.head).block.ctors s c).positiveFieldExpr b fs j := by
+    simp [IndArgs.posField, Ctor.positiveFieldExpr, PosField.instantiatedType]
   rw [fieldFamily, h.apps_lam hb.agrees hw.right, ← hb.agrees hw, ← he, eval_subst]
   simp [Fin.append_comp _ _ (fun e => eval E Δ e σ ρ)]
 
