@@ -11,20 +11,26 @@ public import Metalean.Checker.Acceleration.Literal.Basic
 
 namespace Metalean.Checker.Acceleration.ByteArray
 
-def byteAt {ζ : Sigs} (η : Head ζ (.inductive Nat.sig)) (list : Head ζ (.inductive List.sig))
-    (byte : Head ζ (.inductive .singleField)) (cases : Head ζ (.const .def 2))
+variable {ζ : Sigs} (η : Head ζ (.inductive Nat.sig)) (list : Head ζ (.inductive List.sig))
+  (byte : Head ζ (.inductive .singleField))
+
+def byteCases {n : Nat} (xs : Expr ζ 0 n) (body : Expr ζ 0 (n + 4)) : Expr ζ 0 n :=
+  let motive : Expr ζ 0 n := .lam (.list list .zero (.uint8 byte)) (.nat η)
+  let cons : Expr ζ 0 n :=
+    .lam (.uint8 byte) (.lam (.uint8 byte)
+      (.lam (.list list .zero (.uint8 byte)) (.lam (.list list .zero (.uint8 byte)) body)))
+  .recr list 0 ![.zero] ![] (fun _ => .uint8 byte) ![.succ .zero]
+    (fun _ => .uint8 byte) (fun _ => .var (Fin.last _))
+    ⟨.succ .zero, ![motive], fun _ => ![.zero η, cons], fun _ _ _ => .skip⟩ ![] xs
+
+def byteAt
     (lengthOnly : Bool) {n : Nat} (xs : Expr ζ 0 n) : Nat → Expr ζ 0 n
   | 0 =>
-    let value : Expr ζ 0 (n + 2) := if lengthOnly then .succ η (.zero η)
-      else .proj 0 (.proj 0 (.proj 0 (.var (Fin.last n).castSucc)))
-    .appList (.const cases ![.succ .zero, .zero])
-      [.uint8 byte, .lam (.list list .zero (.uint8 byte)) (.nat η), xs, .zero η,
-        .lam (.uint8 byte) (.lam (.list list .zero (.uint8 byte)) value)]
+    byteCases η list byte xs <| if lengthOnly then .succ η (.zero η)
+      else .proj 0 (.proj 0 (.proj 0 (.var (Fin.last n).castSucc.castSucc.castSucc)))
   | k + 1 =>
-    .appList (.const cases ![.succ .zero, .zero])
-      [.uint8 byte, .lam (.list list .zero (.uint8 byte)) (.nat η), xs, .zero η,
-        .lam (.uint8 byte) (.lam (.list list .zero (.uint8 byte))
-          (byteAt η list byte cases lengthOnly (.var (Fin.last (n + 1))) k))]
+    byteCases η list byte xs
+      (byteAt lengthOnly (.var (Fin.last (n + 2)).castSucc) k)
 
 def byteDifference (a b : ByteArray) : Option (Nat × Bool) := do
   let len := min a.size b.size
@@ -50,7 +56,6 @@ def observe {ζ : Sigs} (η : Head ζ (.inductive Nat.sig))
     | _, _ => none
   let list ← resolve (.inductive List.sig) ``List
   let byte ← resolve (.inductive .singleField) ``UInt8
-  let cases ← resolve (.const .def 2) ``List.casesOn
-  pure (byteAt η list byte cases lengthOnly xs i)
+  pure (byteAt η list byte lengthOnly xs i)
 
 end Metalean.Checker.Acceleration.ByteArray

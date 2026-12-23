@@ -166,7 +166,7 @@ def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
     let table ← bindName st.table name (.quot st.env.size .type)
     pure (extend { st with table } (.quot eqHead) (.quot hblock))
   | kind => do
-    let some (.quot pos .type) := st.table.find? `Quot | none
+    let pos ← st.table.quotPrerequisite kind
     let table ← bindName st.table name (.quot pos kind)
     pure { st with table }
 
@@ -182,7 +182,7 @@ def stepInductive (st : State) (I : EInductive) [TermChecker st.env] :
   let next := extend { st with table } (.inductive (result.pre.withLevels levels)) hwf
   if I.types.any (·.name == ``Nat) then
     let numbers := do
-      let η ← headAt next (.inductive Nat.sig) (← table.ind ``Nat)
+      let η ← headAt next (.inductive Nat.sig) (← table.nat)
       pure (Numbers.empty next.env η)
     return ⟨{ next with numbers }, ⟨.step .refl⟩⟩
   pure ⟨next, ⟨.step .refl⟩⟩

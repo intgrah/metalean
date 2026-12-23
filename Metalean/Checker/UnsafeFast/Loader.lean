@@ -140,19 +140,15 @@ def stepDef (st : FState) (ds : Declarations) (d : Declaration) (c : EConst)
   pure (.add ⟨[(c.name, .const st.F.size)], some (c.name, c.levelParams, value), _, hints,
     EntryWF.def ht hv, wf⟩)
 
-def translationFailed {α : Type} (table : Table) (d : Declaration) : DriverM α :=
-  d.failed (table.ind ``Nat).isSome (strPos table).isSome (byteArrayPos table).isSome
-
 def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : EConst)
     (value : EExpr) (requireProp : Bool) : OptionT BaseIO (Change st.F) := do
   checkDistinctNames c.levelParams
   let (⟨ft, ht⟩, translateValue) ←
     translateClosedPair st.F st.table st.definitions c.levelParams c.type value
   st.checkFresh [c.name]
-  let table := st.table
   let check := checkOpaque st.F st.hints st.accel c.levelParams.length ft
   let wf ← later ds d do
-    let some v ← translateValue.run | translationFailed table d
+    let some v ← translateValue.run | Driver.reject d.line
     checked d (check v requireProp)
   pure (.add ⟨[(c.name, .const st.F.size)], none, _, .opaque, EntryWF.opaque ht, wf⟩)
 
@@ -164,7 +160,7 @@ def stepQuot (st : FState) (name : Lean.Name) :
     let ⟨⟨hex⟩, ⟨hwf⟩⟩ ← checkQuot st.F eqPos
     pure (.add ⟨[(name, .quot st.F.size .type)], none, _, .opaque, hex, .now hwf⟩)
   | kind => do
-    let some (.quot pos .type) := st.table.find? `Quot | failure
+    let some pos := st.table.quotPrerequisite kind | failure
     st.checkFresh [name]
     pure (.bind name (.quot pos kind))
 
@@ -216,7 +212,7 @@ def check (ds : Declarations) :
   for d in ds do
     let some c ← (change st ds d).run | do
       discard (settle st.pending true)
-      translationFailed st.table d
+      Driver.reject d.line
     let start ← IO.monoNanosNow
     let logNow := c matches .bind ..
     st := st.apply c

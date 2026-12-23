@@ -67,6 +67,22 @@ def Table.ind (t : Table) (name : Lean.Name) : Option Nat :=
   | some (.ind pos 0 _) => some pos
   | _ => none
 
+def Table.nat (t : Table) : Option Nat := do
+  let pos ← t.ind ``Nat
+  let some (.ctor z 0 0 _) := t.find? ``Nat.zero | none
+  let some (.ctor s 0 1 _) := t.find? ``Nat.succ | none
+  guard (z == pos && s == pos)
+  pure pos
+
+def Table.quotPrerequisite (t : Table) : Export.QuotKind → Option Nat
+  | .type => none
+  | .ctor => do
+    let some (.quot pos .type) := t.find? ``Quot | none
+    pure pos
+  | .lift | .ind => do
+    let some (.quot pos .ctor) := t.find? ``Quot.mk | none
+    pure pos
+
 def Block.projection (block : Block) {ι : IndSig}
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (idx : Nat) :
     Option (PLift (Projectible ι s c) ×

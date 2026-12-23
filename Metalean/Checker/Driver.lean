@@ -44,7 +44,7 @@ def Declaration.isUnsafe (d : Declaration) : Bool :=
 def reject {α : Type} (line : Nat) : DriverM α :=
   throw { line, status := .reject }
 
-def Declaration.unsupportedLiteral (d : Declaration) (nat str bytes : Bool) : Bool :=
+def Declaration.hasLiteral (d : Declaration) : Bool :=
   match d.decl with
   | .axiom c _ => go c.type
   | .def c v .. | .opaque c v _ | .theorem c v => go c.type || go v
@@ -52,18 +52,11 @@ def Declaration.unsupportedLiteral (d : Declaration) (nat str bytes : Bool) : Bo
   | .quot _ => false
 where
   go : EExpr → Bool
-    | .natLit _ => !nat
-    | .stringLit _ => !str
-    | .byteArrayLit _ => !bytes
+    | .natLit _ | .stringLit _ | .byteArrayLit _ => true
     | .app f a | .lam f a | .forallE f a => go f || go a
     | .letE t v b => go t || go v || go b
     | .proj _ _ e => go e
     | .bvar _ | .sort _ | .const .. => false
-
-def Declaration.failed {α : Type} (d : Declaration) (nat str bytes : Bool := false) : DriverM α :=
-  if !d.isUnsafe && !(nat && str && bytes) && d.unsupportedLiteral nat str bytes then
-    throw { line := d.line, status := .decline }
-  else reject d.line
 
 def close {α : Type} (channel : Std.CloseableChannel.Sync α) : IO Unit := do
   match ← channel.close.toBaseIO with
@@ -114,7 +107,10 @@ def checkSequential {σ : Type} (initial : σ) (step : σ → EEntry → Option 
   let mut st := initial
   for d in ds do
     let start ← IO.monoNanosNow
-    let some next := step st d.decl | if supportsLiterals then reject d.line else d.failed
+    let some next := step st d.decl | do
+      if !supportsLiterals && !d.isUnsafe && d.hasLiteral then
+        throw { line := d.line, status := .decline }
+      reject d.line
     st := next
     ds.log d start
   return st

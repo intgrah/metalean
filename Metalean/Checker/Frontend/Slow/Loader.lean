@@ -74,7 +74,7 @@ def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
       pure (extend { st with table } (.quot eqHead) (.quot hblock))
     else none
   | kind => do
-    let some (.quot pos .type) := st.table.find? `Quot | none
+    let pos ← st.table.quotPrerequisite kind
     let table ← bindName st.table name (.quot pos kind)
     pure { st with table }
 
