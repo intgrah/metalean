@@ -1,0 +1,12 @@
+\import{macros}
+\title{Frames}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Defeq.proj_congr_defeq
+  Metalean.Frame.plug_defeq
+}
+
+\p{Suppose #{\J K[a]:A} and, at every type #{B} of #{a} in #{Ε[\Gamma]}, #{\J a\equiv b:B}. Then #{\J K[a]\equiv K[b]:A}.}
+\proof{
+  \p{Invert the typing of the frame. Apply the corresponding congruence rule, using substitution congruence for the dependent result type.}
+}

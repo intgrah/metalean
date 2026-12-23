@@ -1,0 +1,16 @@
+\import{macros}
+\title{Valid elimination data}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.ValidArgs.motiveType
+  Metalean.Normalisation.ValidPredicate.pi
+  Metalean.Normalisation.ValidChoice.predicate
+  Metalean.Normalisation.ValidMotives.caseFnType
+  Metalean.Normalisation.ValidChoice.of_rel
+  Metalean.Normalisation.InputSections.of_valid
+}
+
+\p{Valid arguments give valid motive types in #{Ε}. The predicates induced by valid choices are valid, and valid motives and choices give valid method types. A valid comparison of choices supplies validity on both sides. Under a computable substitution, valid input sections give computable sections.}
+\proof{
+  \p{Extend by the indices and scrutinee for motives. Induct on the choice for predicates. In a product instantiate at a fresh argument and lift the predicate pointwise. In the nested case substitute the input liftings into the inner motive. Extend the method context by each field and its predicate before forming the final motive application.}
+}

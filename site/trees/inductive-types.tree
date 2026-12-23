@@ -1,0 +1,23 @@
+\import{macros}
+\title{Inductive types}
+\taxon{Chapter}
+
+\p{An inductive family may have constructors whose results lie at different indices \cite{[[ref-dybjer-1994]]}. In a mutual definition, a recursive occurrence may also change the sort. Nesting adds a further possibility: an occurrence may lie inside an application of an earlier inductive type.}
+
+\p{For instance, the field of #{\text{Rose.node}} has type #{\text{List Rose}}. An induction hypothesis for a child is available only after inspecting the list. One can expose this recursion by introducing an auxiliary sort for lists of trees and defining it mutually with trees. Lamiaux et al. \cite{[[ref-pldi-2026]]} study a translation of nested definitions into mutual ones.}
+
+\p{Here the field retains its type #{\text{List Rose}}. We record where the recursive occurrences lie in the syntax of the field, and how to reach them in the [elimination data](ml-L3PZ). The [recursor for rose trees](ml-K95C) illustrates the resulting distinction between an induction hypothesis for a list and one for an element.}
+
+\transclude{ml-6XA2}
+
+\transclude{ml-3VNS}
+
+\transclude{ml-NLFI}
+
+\transclude{ml-S8BH}
+
+\transclude{ml-WRAO}
+
+\transclude{ml-SLMP}
+
+\transclude{ml-IZFJ}

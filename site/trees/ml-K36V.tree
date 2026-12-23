@@ -1,0 +1,17 @@
+\import{macros}
+\title{Inductive types}
+\taxon{Section}
+
+\p{The code of an inductive type contains functions interpreting the types of its fields. For instance, the code of #{\mathsf{Nat}} must supply the type of the argument of #{\mathsf{succ}}, which is again #{\mathsf{Nat}}. Induction on preceding declarations gives no hypothesis for this occurrence.}
+
+\p{Here we use the least fixed point defining evaluation. All stages take values in the same domain #{D}. Starting with the constantly bottom evaluator, each stage unfolds the evaluation equations once more. The field of #{\mathsf{succ}} at the next stage can thus use the interpretation of #{\mathsf{Nat}} at the preceding stage.}
+
+\transclude{ml-FFHQ}
+
+\transclude{ml-PJRL}
+
+\transclude{ml-SQGW}
+
+\transclude{ml-QENV}
+
+\transclude{ml-NQ2Y}

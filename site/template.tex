@@ -1,0 +1,47 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[inner=27mm,outer=27mm,top=25mm,bottom=28mm]{geometry}
+\usepackage{mathtools,amsthm,unicode-math}
+\setmainfont{NewCM10-Book.otf}[ItalicFont=NewCM10-BookItalic.otf,BoldFont=NewCM10-Bold.otf,BoldItalicFont=NewCM10-BoldItalic.otf]
+\setsansfont{NewCMSans10-Book.otf}[BoldFont=NewCMSans10-Bold.otf]
+\setmathfont{NewCMMath-Book.otf}
+\usepackage{microtype,adjustbox,needspace,xcolor,forest}
+\usepackage[backend=biber,sorting=ynt,style=authoryear]{biblatex}
+\addbibresource{metalean.bib}
+\usepackage[unicode,colorlinks,linkcolor=ink,citecolor=ink,urlcolor=ink]{hyperref}
+\usepackage{cleveref}
+\definecolor{ink}{HTML}{204C9B}
+\hypersetup{pdftitle={@@title@@},bookmarksnumbered}
+\setcounter{secnumdepth}{1}
+\setcounter{tocdepth}{2}
+\setlength{\emergencystretch}{2em}
+\setlength{\parindent}{1.15em}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\newtheoremstyle{metalean}{1.1em}{.5em}{\normalfont}{}{\bfseries}{.}{.45em}{\thmname{#1}\thmnumber{ #2}\thmnote{\normalfont\space(#3)}}
+\theoremstyle{metalean}
+\newtheorem{definition}{Definition}[section]
+\newtheorem{theorem}[definition]{Theorem}
+\newtheorem{lemma}[definition]{Lemma}
+\newtheorem{proposition}[definition]{Proposition}
+\newtheorem{corollary}[definition]{Corollary}
+\newtheorem{example}[definition]{Example}
+\renewcommand{\proofname}{Proof}
+\newcommand{\leanlink}[1]{\href{#1}{\raisebox{.04ex}{\begingroup\sffamily\bfseries\fontsize{.66em}{.72em}\selectfont\setlength{\fboxsep}{.11em}\setlength{\fboxrule}{.085em}\fbox{\makebox[.7em]{L}}\endgroup}}}
+\newenvironment{rules}{\par\medskip\begingroup\centering\small\setlength{\lineskip}{1.4em}\setlength{\lineskiplimit}{1em}\noindent\ignorespaces}{\par\endgroup\medskip}
+\newcommand{\inference}[4]{\begin{adjustbox}{max width=\linewidth}\normalbaselines\(\displaystyle\frac{\begin{gathered}#2\end{gathered}}{#3}\quad\text{\small\textsc{#1}\,#4}\)\end{adjustbox}}
+\DeclareFieldFormat{note}{#1}
+\DeclareBibliographyDriver{misc}{\printtext{\mkbibbrackets{\printfield{shorthand}}}\setunit{\addspace}\printfield{note}\finentry}
+\DeclareCiteCommand{\cite}[\mkbibbrackets]{}{\printtext[bibhyperref]{\printfield{shorthand}}}{\multicitedelim}{}
+\renewcommand*{\bibfont}{\small\raggedright}
+\newcommand{\llbracket}{\lBrack}
+\newcommand{\rrbracket}{\rBrack}
+\renewcommand{\leadsto}{\rightsquigarrow}
+@@macros@@
+\begin{document}
+\begin{center}
+{\huge\bfseries @@title@@}
+\end{center}
+{\hypersetup{linkcolor=black}\tableofcontents}
+@@body@@
+\end{document}

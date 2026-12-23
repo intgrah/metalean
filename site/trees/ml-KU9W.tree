@@ -1,0 +1,45 @@
+\import{macros}
+\title{Classical environment}
+\taxon{Definition}
+\meta{lean}{Metalean.ClassicalEnv.env₇}
+
+\p{#{Ε_0} consists of [#{\Eq}](ml-P1U9), #{\mathsf{init\_quot}(\Eq)} and the following declarations.}
+
+##{
+  \begin{aligned}
+    &\textbf{structure}\ \mathsf{Iff}\ (a\ b:\Prop) : \Prop\ \textbf{where}\\
+    &\quad\text{intro}\mathrel{::}\\
+    &\quad\text{mp} : a\to b\\
+    &\quad\text{mpr} : b\to a
+  \end{aligned}
+}
+
+##{
+  \begin{aligned}
+    &\textbf{class inductive}\ \mathsf{Nonempty}\univs{u}\\
+    &\quad(\alpha:\S u) : \Prop\ \textbf{where}\\
+    &\quad\mid \text{intro}\ (\text{val}:\alpha) : \mathsf{Nonempty}\ \alpha
+  \end{aligned}
+}
+
+##{
+  \begin{aligned}
+    &\textbf{axiom}\ \text{Quot.sound}\univs{u}\ (\alpha:\S u)\\
+    &\quad(r:\alpha\to\alpha\to\Prop)\ (a\ b:\alpha) :\\
+    &\quad r\,a\,b\to\mk\ r\ a=\mk\ r\ b
+  \end{aligned}
+}
+
+##{
+  \begin{aligned}
+    &\textbf{axiom}\ \text{propext}\ (a\ b:\Prop) :\\
+    &\quad(a\leftrightarrow b)\to a=b
+  \end{aligned}
+}
+
+##{
+  \begin{aligned}
+    &\textbf{axiom}\ \text{Classical.choice}\univs{u}\ (\alpha:\S u) :\\
+    &\quad\mathsf{Nonempty}\ \alpha\to\alpha
+  \end{aligned}
+}

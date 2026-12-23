@@ -1,0 +1,20 @@
+\import{macros}
+\title{Types and terms modulo definitional equality}
+\taxon{Section}
+
+\transclude{ml-0OLO}
+
+\transclude{ml-BWZA}
+
+\p{In particular, #{\Delta,x:\alpha} makes sense for #{\alpha\in\mathsf{Ty}(\Delta)}. We shall use the discrete sets}
+##{
+  \begin{aligned}
+    T&=\sum_{\alpha\in\mathsf{Ty}(\Delta)}
+      \mathsf{Tm}(\Delta,\alpha),\\
+    P&=\sum_{\alpha\in\mathsf{Ty}(\Delta)}
+      \mathsf{Ty}(\Delta,x:\alpha).
+  \end{aligned}
+}
+\p{An element of #{T} is a term class with its type. An element of #{P} is the data for forming a #{\Pi} type.}
+
+\transclude{ml-9VWU}

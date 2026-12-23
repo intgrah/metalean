@@ -1,0 +1,9 @@
+\import{macros}
+\title{Inductive candidates}
+\taxon{Chapter}
+
+\p{Normalising a constructor exposes its fields. To normalise a recursor at that constructor we also need computability of the recursive calls made by its method. For [rose trees](ml-K95C) those calls reach trees inside a list. Accessibility records the induction hypotheses available through the positive fields.}
+
+\transclude{ml-DBEK}
+
+\transclude{ml-J4IY}

@@ -1,0 +1,14 @@
+\import{macros}
+\title{Declarations}
+\taxon{Section}
+
+##{
+  \begin{aligned}
+    D\Coloneqq{}&\mathsf{axiom}\ c\univs{\vec u}:A\\
+    &\mid\mathsf{opaque}\ c\univs{\vec u}:A\\
+    &\mid\mathsf{def}\ c\univs{\vec u}:A\coloneqq a\\
+    &\mid I\mid\mathsf{init\_quot}(I)
+  \end{aligned}
+}
+
+\transclude{ml-TALT}

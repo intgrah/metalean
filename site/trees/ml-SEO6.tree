@@ -1,0 +1,19 @@
+\import{macros}
+\title{Denotation}
+\taxon{Section}
+
+\transclude{ml-S8D3}
+\note{
+  Metalean.Normalisation.witness
+  Metalean.Checker.Slow.isDefEq
+}{
+  Choosing a proof uses classical choice. This choice enters the denotation of normal forms. The [decision procedure for conversion](ml-T1SG) compares the forms directly.
+}
+
+\transclude{ml-8EOL}
+
+\p{Representation will give one direction of the conversion criterion. For the converse, suppose two normal forms denote equal terms. Applying the [domain interpretation](ml-53GM) gives equal values, but every proof has value #{\bot}. Even the body of a function may have value #{\bot} at every argument. To recover a form we must also use the type at which its denotation is compared.}
+
+\transclude{ml-FB4W}
+
+\transclude{ml-X333}

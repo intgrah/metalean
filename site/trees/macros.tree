@@ -1,0 +1,11 @@
+\title{Notation}
+
+\def\cite[refs]{\<cite>{\refs}}
+\def\form[judgement]{\<judgement>{\judgement}}
+\def\proof[body]{\<proof>{\body}}
+\def\note[sources][body]{\<note>[lean]{\sources}{\body}}
+\def\rule[name][sources][body]{\<rule>[title]{\name}[lean]{\sources}{\body}}
+\def\row[body]{\<row>{\body}}
+\def\conclusion[body]{\<conclusion>{\body}}
+\def\diagram[body]{\<diagram>{\body}}
+\def\branch[label][children]{\<branch>{\label\children}}

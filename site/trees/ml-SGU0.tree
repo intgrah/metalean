@@ -1,0 +1,41 @@
+\import{macros}
+\title{Positive interpretation}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.PosField.values
+  Metalean.SmallInputs
+  Metalean.RegularBlock
+}
+
+\p{A key #{k=(s,\vec z)} records a sort and the values of its indices. Let #{X(k)} be a class of sets at each key and #{A_i(\vec y)} the class supplied for the #{i}th input. For a fitting realisation #{\gamma}, write #{\mathcal V_R(X,\vec A)_\gamma} for the class of values of a positive field expression #{R}. In the following equations suppress #{X,\vec A} on the left.}
+##{
+  \begin{aligned}
+    \mathcal V_{B,\gamma}&=\sem B_\gamma,\\
+    \mathcal V_{I_s(\vec z),\gamma}&=X(s,\sem{\vec z}_\gamma),\\
+    \mathcal V_{X_i(\vec y),\gamma}&=A_i(\sem{\vec y}_\gamma).
+  \end{aligned}
+}
+\p{Here #{B} is constant in the recursive and input families but may depend on #{\gamma}. For a product put #{D=\sem B_\gamma}. Its values are precisely the traces}
+##{
+  \begin{gathered}
+    \Lambda_D f\in\mathcal V_{\Pi x:B.\,R,\gamma}\\
+    \Longleftrightarrow\quad
+    \forall x\in D,\ f(x)\in\mathcal V_{R,(\gamma,x)}.
+  \end{gathered}
+}
+\p{For a nested occurrence #{J_s(\vec p,\vec R,\vec z)}, let #{\mathcal B_J(\vec b,\vec A')(k)} denote the fibre of the earlier block #{J}. The inputs supplied to it and the resulting class are}
+##{
+  \begin{aligned}
+    A_i'(\vec y)&=\mathcal V_{R_i,(\gamma,\vec y)},\\
+    \mathcal V_{J_s(\vec p,\vec R,\vec z),\gamma}
+      &=\mathcal B_J(\sem{\vec p}_\gamma,\vec A')
+        (s,\sem{\vec z}_\gamma).
+  \end{aligned}
+}
+
+\p{An input is \em{small} if at every fitting #{\vec y} its fibre #{A_i(\vec y)} is represented by a set in its specified sort #{S_{v_i}}. It is \em{erased at zero} if #{v_i=0} implies #{A_i(\vec y)\subseteq 1}. A family of inputs #{A_i^W} is \em{bounded} at #{U_n} if each is erased at zero and}
+##{v_i\le n+1\Longrightarrow
+    \forall^{\mathrm{ev}}W,\quad A_i^W(\vec y)\subseteq W}
+\p{for every fitting #{\vec y}. The threshold matters: the arguments of an input can range over a higher universe; boundedness is eventual separately at each fitting argument.}
+
+\p{An interpretation of an earlier block is \em{regular} if it records the declared level, its fibres are monotone in the input classes, and bounded inputs yield an eventual bound by one #{W} simultaneously for all keys when the block level is at most #{n+1}. It must also preserve agreement of eliminator values when only the input sections change and these sections agree on the supplied input fibres, for inputs erased at zero.}

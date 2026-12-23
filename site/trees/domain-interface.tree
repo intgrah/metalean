@@ -1,0 +1,27 @@
+\import{macros}
+\title{Injectivity of Π types}
+\taxon{Interface}
+
+\p{We begin with injectivity of #{\Pi} types. Given a derivation of}
+##{\J \prodT{A_1}{B_1}\equiv\prodT{A_2}{B_2}\typ,}
+\p{we seek derivations of}
+##{
+  \begin{aligned}
+    &\J A_1\equiv A_2\typ,\\
+    &\ext{A_1} B_1\equiv B_2\typ.
+  \end{aligned}
+}
+\p{Induction on the derivation encounters a difficulty at transitivity. The two premises may compare the products with an intermediate type #{T} that is an application. Neither premise then compares two #{\Pi} types, so the induction hypotheses give us no information about their domains or codomains.}
+
+\p{A unique normal form for each type would give another argument: normalise the two products and compare their components. But consider proving [subject reduction](ml-UGOF) for #{(\lam A b)\,a}. Generation at the application gives a type #{\prodT{A'}{B'}} for the abstraction. Generation at the abstraction gives a body typed under #{x:A}. To substitute #{a:A'} for #{x} we need precisely the domain equality at issue. A normalisation proof that uses subject reduction must therefore justify this step independently.}
+
+\p{Following \cite{[[ref-carneiro-et-al-2026]]}, we interpret each type #{A} by a value #{\sem A} in a domain #{D}. The argument uses [soundness](ml-53GM) and the shape of the value of a product.}
+
+\p{\em{Soundness.} Definitionally equal types have equal values. In the transitivity case we can therefore conclude}
+##{\sem{\prodT{A_1}{B_1}}=\sem T=\sem{\prodT{A_2}{B_2}}.}
+
+\p{\em{Interpretation of #{\Pi}.} The value of #{\prodT A B} has a component consisting of the pair #{([A],[B])} of definitional equality classes. The second class is taken in the context extended by the first.}
+
+\p{Equality of codes first gives #{[A_1]=[A_2]}. This identifies the two extended contexts for comparing #{[B_1]} and #{[B_2]}; their equality gives the second judgement. The same construction retains the pieces needed for all the [type formers](ml-88SN).}
+
+\p{The domain equation arises because a product code retains the interpretation of its codomain as a function, in addition to the syntactic class of the codomain. The class is used for injectivity; the function computes the result type when projecting a function value.}

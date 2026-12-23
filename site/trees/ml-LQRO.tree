@@ -1,0 +1,20 @@
+\import{macros}
+\title{Substitution}
+\taxon{Theorem}
+\meta{lean}{
+  Metalean.IsType.substitution
+  Metalean.TypeEq.substitution
+  Metalean.Defeq.substitution
+  Metalean.TeleWF.substitution
+  Metalean.ChoiceEq.substitution
+}
+\meta{uses}{ml-CGK6 ml-7BPD}
+
+\p{Suppose #{\at\Delta\sigma\dashv\Gamma}. If #{\J a\equiv b:A}, then}
+##{\at\Delta a[\sigma]\equiv b[\sigma]:A[\sigma].}
+\p{The same holds for typing, formation and equality of types, and well-formedness of telescopes. Equality of [choices](ml-SLMP) is preserved by simultaneous substitution into the eliminators, fields and choices.}
+\proof{
+  \p{It is convenient to allow a mixture of renaming and substitution. Under a binder we weaken the old images, renaming the new variable to itself, so that we need not establish well-formedness of the new declaration each time we go under a binder.}
+
+  \p{Induct simultaneously on equality and choices. The variable case uses its given typing or the variable rule. Take all images typed. The assertions for types follow at a sort and along chains of equalities; for telescopes induct on the extensions.}
+}

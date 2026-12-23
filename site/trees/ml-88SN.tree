@@ -1,0 +1,72 @@
+\import{macros}
+\title{Injectivity of type formers}
+\taxon{Theorem}
+\meta{uses}{ml-53GM ml-9VWU}
+\meta{lean}{
+  Metalean.TypeEq.sort_inj
+  Metalean.TypeEq.forallE_inj
+  Metalean.TypeEq.ind_head
+  Metalean.TypeEq.ind_inj
+  Metalean.TypeEq.quot_inj
+}
+
+\p{In well-formed #{Ε[\Gamma]}, suppose #{\J T_1\equiv T_2\typ}. If both types are sorts, #{\Pi} types, inductive types or quotients, they have the same outer form.}
+
+\p{\em{Sorts.} For #{T_i=\S{u_i}},}
+##{u_1=u_2.}
+
+\p{\em{#{\Pi} types.} For #{T_i=\prodT{A_i}{B_i}},}
+##{
+  \begin{aligned}
+    &\J A_1\equiv A_2\typ,\\
+    &\ext{A_1} B_1\equiv B_2\typ,\\
+    &\ext{A_2} B_1\equiv B_2\typ.
+  \end{aligned}
+}
+
+\p{\em{Inductive types.} For #{T_i=(I_i)_{s_i}\univs{\vec u_i}(\vec p_i,\vec X_i,\vec z_i)},}
+##{I_1=I_2,\qquad s_1=s_2,\qquad\vec u_1=\vec u_2.}
+\p{At this common instantiation of #{I_s},}
+##{
+  \begin{aligned}
+    &\J\vec p_1\equiv\vec p_2\dashv\Psi,\\
+    &\at{\Gamma,\Theta_j(\vec p_1)}X_{1j}\equiv X_{2j}:\S{v_j},\\
+    &\J\vec z_1\equiv\vec z_2\dashv\Delta_s(\vec p_1).
+  \end{aligned}
+}
+
+\p{\em{Quotients.} For #{T_i=\Quot\univs{u_i}(\alpha_i,r_i)} over the same declaration,}
+##{
+  \begin{aligned}
+    &u_1=u_2,\\
+    &\J\alpha_1\equiv\alpha_2:\S{u_1},\\
+    &\J r_1\equiv r_2:\alpha_1\to\alpha_1\to\Prop.
+  \end{aligned}
+}
+\proof{
+  \p{By the [identity valuation lemma](ml-53GM), #{\sem{T_1}=\sem{T_2}}. Distinct outer forms lie in [disjoint summands](ml-EPEJ) of #{F(D)}. For sorts, #{\mathsf{sort}(u_1)=\mathsf{sort}(u_2)} gives #{u_1=u_2}.}
+
+  \p{For #{\Pi} types the evaluation equation is}
+  ##{\sem{T_i}=\widehat{\Pi}(([A_i],[B_i]),\sem{A_i},h_{B_i}).}
+  \p{Equality in the first factor #{P} gives #{[A_1]=[A_2]}. Transporting the codomain classes to this common fibre gives #{[B_1]=[B_2]}. By [conversion](ml-BWZA) this gives the codomain judgement under either domain. The equality of the semantic functions #{h_{B_i}} is not needed.}
+
+  \p{For inductive types the field interpretations #{h_i} occur in a sum indexed by the entire tuple #{b_i}:}
+  ##{
+    \begin{aligned}
+      \sem{T_i}&=\mathsf{ind}(b_i,h_i),\\
+      b_i&=(I_i,s_i,\vec u_i,[\vec p_i],[\vec X_i],[\vec z_i]).
+    \end{aligned}
+  }
+  \p{Projecting to the index gives #{b_1=b_2}. Compare the ordinary parameters in telescope order by [equality of dependent tuples](ml-9VWU). Substitution congruence now identifies the contexts #{\Theta_j(\vec p_1)} and #{\Theta_j(\vec p_2)} over #{\Gamma}. Thus the equality of the #{j}th input classes gives a judgement in the first context. The same argument with #{\Delta_s} gives equality of the indices.}
+
+  \p{For quotients with declaration #{\eta},}
+  ##{\sem{T_i}=\mathsf{quot}(\eta,u_i,[\alpha_i],[r_i]).}
+  \p{Equality of the carrier classes gives #{\J\alpha_1\equiv\alpha_2:\S{u_1}}. Applying #{\Pi} congruence twice gives}
+  ##{
+    \begin{aligned}
+      \J{}&(\alpha_1\to\alpha_1\to\Prop)\\
+      &\equiv(\alpha_2\to\alpha_2\to\Prop)\typ.
+    \end{aligned}
+  }
+  \p{Hence #{[r_1]=[r_2]} gives equality at the first relation type.}
+}

@@ -1,0 +1,19 @@
+\import{macros}
+\title{Validity in the normalisation model}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Normalisation.Computable
+  Metalean.Normalisation.ComputableSubst
+  Metalean.Normalisation.Valid
+  Metalean.Normalisation.ValidEq
+  Metalean.Normalisation.model
+}
+
+\p{A term is \em{computable} at #{A} if it belongs to some reducibility candidate for #{A}.}
+\p{\form{#{Ε[\Gamma]\Vdash a:A}} #{a} is computable at #{A}.}
+\p{\form{#{Ε[\Delta]\Vdash\sigma\dashv\Gamma}} #{\sigma} is a \em{computable substitution} if #{\at\Delta\ok} and}
+##{\forall x\in\Gamma,\quad Ε[\Delta]\Vdash\sigma(x):\Gamma(x)[\sigma].}
+\p{\form{#{Ε[\Gamma]\models_{\mathrm N} a:A}} In a valid context, #{a} is \em{valid} at #{A} if}
+##{\forall\Delta,\sigma,\quad Ε[\Delta]\Vdash\sigma\dashv\Gamma
+  \ \Longrightarrow\ Ε[\Delta]\Vdash a[\sigma]:A[\sigma].}
+\p{\form{#{Ε[\Gamma]\models_{\mathrm N} a\equiv b:A}} In a valid context, we require #{\J a\equiv b:A} and validity of both endpoints at #{A}.}

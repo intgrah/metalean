@@ -1,0 +1,21 @@
+\import{macros}
+\title{Valid contexts}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.ValidCtx.identity
+  Metalean.Normalisation.Valid.var
+  Metalean.Normalisation.Valid.piTele
+  Metalean.Normalisation.ValidCtx.substN
+}
+
+\p{If every declaration of #{\Gamma} is valid in its prefix over #{Ε}, the identity substitution is computable. Variables are valid. Computable substitutions extend over valid telescopes, and dependent products over such telescopes preserve validity of types.}
+\proof{
+  \p{The empty substitution is computable. Suppose #{Ε[\Gamma]\Vdash\mathrm{id}_\Gamma\dashv\Gamma}. Validity of #{A} at this substitution gives a computable type. Weaken along #{\pi:\Gamma,x:A\to\Gamma}. Weakening preserves computability of the old components, and reflection at the weakened type gives the last component:}
+  ##{
+    \begin{aligned}
+      Ε[\Gamma,x:A]&\Vdash\pi\dashv\Gamma,\\
+      Ε[\Gamma,x:A]&\Vdash x:A[\pi].
+    \end{aligned}
+  }
+  \p{Extend to obtain #{(\pi,x)=\mathrm{id}_{\Gamma,x:A}}. The same construction starting with an arbitrary computable #{\sigma} gives its lift #{(\sigma\pi,x)}. Iterate along the telescope. Variable validity is the component condition on #{\sigma}.}
+}

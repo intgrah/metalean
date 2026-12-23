@@ -1,0 +1,12 @@
+\import{macros}
+\title{Proof fields}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.SubstEq.of_proof_or_eq
+  Metalean.Ctx.pi_prop
+}
+
+\p{Two well-typed tuples into a well-formed telescope agree if, at each position, the components agree or the field is propositional. Abstracting a proposition over a well-formed telescope yields a proposition.}
+\proof{
+  \p{Use congruence on each prefix to convert the next component. Apply proof irrelevance in the propositional case. For abstraction use #{\imax(u,0)=0} at each binder.}
+}

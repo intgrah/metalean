@@ -1,0 +1,29 @@
+\import{macros}
+\title{Projection type}
+\taxon{Definition}
+\meta{lean}{Metalean.Projectible.projectionType}
+
+\p{The type #{T_i(\vec p,\vec X,t)} of field #{i} substitutes #{t\proj j} for each earlier ordinary field #{b_j}. Reconstruction applies the constructor to all projections #{\ctor{s}{c}(\vec p,\vec X,(t\proj i)_i)}.}
+
+\rule{Proj}{Metalean.Defeq.projDF}{
+  \row{#{\J(\vec p,\vec X)\dashv I}}
+  \row{#{\J t:I_s(\vec p,\vec X)}}
+  \row{#{\J T_i(\vec p,\vec X,t):\S w}}
+  \conclusion{#{\J t\proj i:T_i(\vec p,\vec X,t)}}
+}
+
+\rule{Struct/η}{Metalean.Defeq.etaStruct}{
+  \row{#{\J(\vec p,\vec X)\dashv I}}
+  \row{#{\J t:I_s(\vec p,\vec X)}}
+  \row{#{\J \ctor{s}{c}(\vec p,\vec X,(t\proj i)_i):I_s(\vec p,\vec X)}}
+  \conclusion{#{\J \ctor{s}{c}(\vec p,\vec X,(t\proj i)_i)\equiv t:I_s(\vec p,\vec X)}}
+}
+
+\rule{Proj/β}{Metalean.Defeq.projCtor}{
+  \row{#{d=\ctor{s}{c}(\vec p,\vec X,\vec b,\vec r)} #{T=T_i(\vec p,\vec X,d)}}
+  \row{#{\J(\vec p,\vec X)\dashv I}}
+  \row{#{\J\vec b\dashv\Phi_{sc}(\vec p)}}
+  \row{#{\J r_j:R_j} #{\J T:\S w}}
+  \row{#{\J d\proj i:T} #{\J(\vec b,\vec r)_i:T}}
+  \conclusion{#{\J d\proj i\equiv(\vec b,\vec r)_i:T}}
+}

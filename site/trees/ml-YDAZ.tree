@@ -1,0 +1,17 @@
+\import{macros}
+\title{Trace encoding}
+\taxon{Definition}
+\meta{lean}{
+  ZFSet.Aczel.lam
+  ZFSet.Aczel.app
+  ZFSet.Aczel.pi
+}
+
+\p{Represent a function by its trace \cite{[[ref-aczel]]}. The dependent product consists of the traces of all sections #{f(x)\in B(x)} for #{x\in A}.}
+
+##{
+  \begin{aligned}
+    \Lambda_A f&=\{(x,y)\mid x\in A,\ y\in f(x)\},\\
+    g\cdot x&=\{y\mid(x,y)\in g\}.
+  \end{aligned}
+}

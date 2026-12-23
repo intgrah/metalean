@@ -1,0 +1,24 @@
+\import{macros}
+\title{Recursion on a least fixed point}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.FixedPoint.Eval
+  Metalean.FixedPoint.Eval.unique
+  Metalean.FixedPoint.equation
+}
+
+\p{Suppose #{H(f)} and #{H(g)} agree on #{\Phi(X)} whenever #{X\subseteq\mu\Phi} and #{f,g} agree on #{X}. Then a function #{r} exists with #{r=H(r)} on #{\mu\Phi}.}
+\proof{
+  \p{Include the fibre index in each point #{x}. Define #{x\Downarrow y} inductively. Derive #{x\Downarrow H(f)(x)} whenever there is a family #{X} such that}
+  ##{
+    \begin{gathered}
+      \forall z\in X,\quad z\Downarrow f(z),\\
+      \forall g,\quad g|_X=f|_X\Rightarrow H(g)(x)=H(f)(x).
+    \end{gathered}
+  }
+  \p{\em{Uniqueness.} Suppose two derivations at #{x} use #{X,f} and #{Y,g}. By induction on the first derivation, #{f(z)=g(z)} for each #{z\in X\cap Y}. Put #{h(z)=f(z)} on #{X} and #{h(z)=g(z)} elsewhere. Then #{h|_X=f|_X} and #{h|_Y=g|_Y}, whence}
+  ##{H(f)(x)=H(h)(x)=H(g)(x).}
+  \p{\em{Existence.} Choose #{r(x)} to be the derived value wherever one exists and put}
+  ##{X=\{x\in\mu\Phi\mid x\Downarrow r(x)\}.}
+  \p{For #{x\in\Phi(X)}, the hypothesis on #{H} gives the second premise with #{f=r}. The first holds by definition of #{X}. Hence #{x\Downarrow H(r)(x)}, so #{r(x)=H(r)(x)} by uniqueness. Since #{\Phi(X)\subseteq\Phi(\mu\Phi)=\mu\Phi}, this proves #{\Phi(X)\subseteq X}. Leastness gives #{X=\mu\Phi}, and the equation holds throughout.}
+}

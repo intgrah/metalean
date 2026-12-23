@@ -1,0 +1,15 @@
+\import{macros}
+\title{Equality by normal forms}
+\taxon{Theorem}
+\meta{uses}{ml-6AAT ml-B8TA ml-B9UE}
+\meta{lean}{
+  Metalean.Normalisation.Reification.defeq_iff
+  Metalean.Normalisation.Reification.typeEq_iff
+}
+
+\p{In well-formed #{Ε[\Gamma]}, if #{\J a:A} and #{\J b:A}, then #{\J a\equiv b:A} exactly when #{\nf_{Ε,\Gamma}(a)=\nf_{Ε,\Gamma}(b)}. The same criterion applies to equality of types.}
+\proof{
+  \p{Equal terms have the same normal form by [coherence](ml-B8TA). Conversely, let #{n} be the common normal form. By [soundness of normalisation](ml-B9UE),}
+  ##{\J a\equiv\ulcorner n\urcorner_{Ε,\Gamma}\equiv b:A.}
+  \p{For types, compose the equalities to the common denotation as equalities of types.}
+}

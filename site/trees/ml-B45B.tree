@@ -1,0 +1,23 @@
+\import{macros}
+\title{Lifting and choices}
+\taxon{Lemma}
+\meta{uses}{ml-AKIZ ml-1CA6}
+\meta{lean}{
+  Metalean.LiftingEq.pi
+  Metalean.ChoiceEq.substitution_congr
+  Metalean.PosFieldWF.interpret
+  Metalean.Eliminator.choices_right
+}
+
+\p{Equal choices for equal elimination data in #{Ε[\Gamma]} induce equal predicates and sections. Substitution by equal tuples preserves the comparison. Each right choice is well formed.}
+\proof{
+  \p{Induct on the comparison of choices, keeping the well-formed positive field expression from the declaration and the substitution that instantiates it. This supplies the types of the binders crossed by the induction. At a #{\Pi} type extend both substitutions by the same variable and compare the applications at that variable.}
+
+  \p{\em{Nested occurrence.} Suppose the field is headed by an earlier inductive #{J}. There are two distinct extensions of the context.}
+
+  \p{For the #{i}th nestable argument of #{J}, extend by #{\Theta_i} and compare the choices inducing the predicates and sections of the inner eliminators. For the method of constructor #{c} of sort #{s}, extend by the ordinary fields #{\Phi_{sc}} and compare the choices for each positive field.}
+
+  \p{Well-formedness of the earlier declaration gives both telescopes. Lift the equal substitutions through each telescope and apply induction there. The first comparison supplies the inputs to the inner eliminators. With these inputs, [substitution congruence](ml-1CA6) compares their motives and methods. The second comparison supplies their remaining choice premises. Applying the resulting recursors to the field gives equal sections.}
+
+  \p{For [rose trees](ml-K95C) the first comparison concerns recursion on a tree in the list. The second concerns the head and tail of a list in the method for #{\text{cons}}.}
+}

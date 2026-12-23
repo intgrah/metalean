@@ -1,0 +1,29 @@
+\import{macros}
+\title{Semantic values}
+\taxon{Definition}
+\meta{lean}{Metalean.Layer Metalean.Layer.LE}
+
+\p{Let #{X} stand for the recursive occurrences of the domain. A body with #{k} arguments takes a tuple of term classes and acts continuously on the corresponding values:}
+##{B_k(X)=\prod_{\vec t\in T^k}[X^k\Rightarrow X].}
+
+\p{For a #{\Pi} type we retain its pair in #{P}, the value of the domain and the body interpreting the codomain. An abstraction requires only the domain class and a body. Let #{L} be the levels and #{Q} the tuples #{(\eta,u,[\alpha],[r])} specifying a quotient. Then}
+##{
+  \begin{aligned}
+    F(X)=\big(&N+N+L\\
+      &+P\times X\times B_1(X)\\
+      &+\mathsf{Ty}(\Delta)\times B_1(X)\\
+      &+I(X)+C(X)+X\times X\\
+      &+Q+T\times X\big)_\bot .
+  \end{aligned}
+}
+
+\p{The last line accounts for quotients and their elements. The preceding line accounts for inductive types, constructors and records. A record pairs the scrutinee with its reconstructed fields when projections are available without η.}
+
+\p{To specify #{I} and #{C}, let #{a} consist of a block, a sort, a universe instantiation and the two tuples of parameter classes. Let #{b} also include the indices. For a constructor #{c} let #{m_c} count the ordinary fields and #{r_c} the positive fields.}
+
+\p{An inductive type must supply the types at which its fields are projected. Ordinary field #{i}, numbered from zero, may depend on the first #{i} ordinary fields. Each positive field may depend on all the ordinary fields. Thus}
+##{I(X)=\sum_b\prod_c
+  \left(\left(\prod_{i<m_c} B_i(X)\right)
+  \times B_{m_c}(X)^{r_c}\right).}
+\p{A constructor supplies a term class and a value for each field:}
+##{C(X)=\sum_a\sum_c (T\times X)^{m_c}\times (T\times X)^{r_c}.}

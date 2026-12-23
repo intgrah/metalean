@@ -1,0 +1,15 @@
+\import{macros}
+\title{Environment extension}
+\taxon{Theorem}
+\meta{lean}{
+  Metalean.Defeq.map
+  Metalean.CtxWF.map
+  Metalean.TeleWF.map
+  Metalean.InductiveWF.map
+  Metalean.EnvWF.comap
+}
+
+\p{Suppose #{Ε} is a prefix of #{Ε'}. If #{\J a\equiv b:A}, then #{Ε'[\Gamma]\vdash a\equiv b:A}. Well-formed contexts, telescopes and mutual inductive blocks over #{Ε} remain well formed over #{Ε'}. If #{\vdash Ε'\env}, then #{\vdash Ε\env}.}
+\proof{
+  \p{Lookup of earlier declarations is unchanged. Induct on the derivations, transporting field levels and elimination permissions along the inclusion. For the last assertion remove the final entries in reverse order.}
+}

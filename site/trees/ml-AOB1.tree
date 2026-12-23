@@ -1,0 +1,23 @@
+\import{macros}
+\title{Consistency}
+\taxon{Theorem}
+\meta{uses}{ml-RP24 ml-WPZC ml-J9FS}
+\meta{lean}{Metalean.consistency Metalean.Env.Con}
+
+\p{Assume a [strictly increasing sequence of inaccessible cardinals](ml-FGLQ). Let #{Ε} be a well-formed extension of #{Ε_0} by declarations other than axioms. Then}
+##{\nexists t.\;\at\cdot t:(\Pi P:\Prop.\,P).}
+\p{In particular, #{Ε} is consistent, in the sense that}
+##{
+  \neg\left(
+    \begin{gathered}
+      \forall A,\;\at\cdot A\typ\\
+      \Longrightarrow\exists t.\;\at\cdot t:A
+    \end{gathered}
+  \right),
+}
+\p{where #{A} and #{t} are closed, with no universe parameters.}
+\proof{
+  \p{[Extend](ml-WPZC) the model of #{Ε_0} to #{Ε}. By [soundness](ml-J9FS) at the empty realisation, #{g=\sem t} would belong to the product with domain #{S_0=\mathcal P(1)} and fibre #{P} at #{P}. Thus}
+  ##{\forall P\in S_0,\quad g\cdot P\in P.}
+  \p{Taking #{P=\varnothing} gives #{g\cdot\varnothing\in\varnothing}. Since #{\at\cdot(\Pi P:\Prop.\,P):\Prop}, we have exhibited a closed type for which there is no such #{t}.}
+}

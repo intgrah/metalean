@@ -1,0 +1,13 @@
+\import{macros}
+\title{Introduction}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.SmallInputs.denote
+  Metalean.SetSemantics.ind
+  Metalean.SetSemantics.ctor
+}
+
+\p{Denotations of typed input families are small. Inductive types belong to their declared sorts, and constructors inhabit the fibres at their target indices.}
+\proof{
+  \p{Realise each input telescope and apply the typing hypothesis for its body. Use smallness for formation. For introduction the field substitution equations give a constructor presentation in #{\Phi(\mu\Phi)}.}
+}

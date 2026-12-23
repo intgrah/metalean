@@ -1,0 +1,23 @@
+\import{macros}
+\title{Interpretation of the typing rules}
+\taxon{Chapter}
+
+\p{We must show that evaluation in #{D} respects definitional equality. The η rule requires more: every function we encounter must agree with its projection at its #{\Pi} type. We prove both assertions together, for open terms and arbitrary substitutions.}
+
+\transclude{ml-0JX7}
+
+\transclude{ml-NLYH}
+
+\transclude{ml-FYUI}
+
+\transclude{ml-N1V9}
+
+\transclude{ml-HEYD}
+
+\transclude{ml-3LT1}
+
+\transclude{ml-AKF0}
+
+\transclude{ml-K36V}
+
+\transclude{ml-7YQ4}

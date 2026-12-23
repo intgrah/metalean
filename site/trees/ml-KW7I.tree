@@ -1,0 +1,17 @@
+\import{macros}
+\title{Telescopes}
+\taxon{Definition}
+\meta{lean}{Metalean.TeleWF}
+
+\p{Each declaration in #{\Delta} may depend on #{\Gamma} and on the preceding declarations in #{\Delta}.}
+\p{\form{#{\J\Delta\tele}} #{\Delta} is a well-formed telescope over #{\Gamma}.}
+
+\rule{Tel/Nil}{Metalean.TeleWF}{
+  \conclusion{#{\J\cdot\tele}}
+}
+
+\rule{Tel/Ext}{Metalean.TeleWF}{
+  \row{#{\J\Delta\tele}}
+  \row{#{\at{\Gamma,\Delta}A\typ}}
+  \conclusion{#{\J(\Delta,x:A)\tele}}
+}

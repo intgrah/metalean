@@ -1,0 +1,20 @@
+\import{macros}
+\title{Model extension}
+\taxon{Lemma}
+\meta{uses}{ml-J9FS ml-OG4W}
+\meta{lean}{
+  Metalean.Env.Model.snoc
+  Metalean.Env.Model.addInductive
+  Metalean.Env.Model.extend
+}
+
+\p{Let #{Ε'} be well formed and extend its prefix #{Ε} only by declarations other than axioms. Every model #{\varepsilon} of #{Ε} extends to a model of #{Ε'} that agrees with #{\varepsilon} on all earlier entries at every level instance.}
+\proof{
+  \p{It suffices to extend a model #{\varepsilon_0} by one declaration. Indeed, if we leave the interpretation of all earlier entries alone, [invariance under extension](ml-F73U) tells us that their types, and in the case of definitions their bodies, have the same denotations as before. The earlier inductive blocks were interpreted in their respective prefixes, so we can reuse the proofs of regularity.}
+
+  \p{For a definition #{c:A\coloneqq b}, interpret #{c} at each ground level instance by #{\sem b_{\varepsilon_0}} at that instance. By soundness for the prefix, this value belongs to #{\sem A_{\varepsilon_0}}. An opaque entry has a typing witness in the prefix; use the denotation of that witness for the same membership argument, without requiring an unfolding equation.}
+
+  \p{For an inductive block, soundness of #{\varepsilon_0} interprets the ordinary fields and the parameters checked in the prefix. Regularity of the earlier blocks interprets nested fields and the corresponding nested eliminations. At each ground level instance form the carrier and run over this prefix, taking the [least fixed point](ml-74S2) and [recursion on it](ml-JV9W). The extended interpretation agrees with the one used in these constructions, so it supplies a sound block interpretation in the extended environment.}
+
+  \p{Quotient initialisation designates the existing equality block and adds no new semantic constant. The equality block supplies [separation](ml-UOTZ) for the quotient lifting rule in the extended environment.}
+}

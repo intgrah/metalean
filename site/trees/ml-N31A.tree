@@ -1,0 +1,32 @@
+\import{macros}
+\title{Naturality of block operations}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Ctor.fieldTele_subst
+  Metalean.Projectible.projectionType_subst
+  Metalean.Eliminator.forall_caseSubst
+  Metalean.Eliminator.iotaRhs_subst
+  Metalean.Projectible.rebuildTerm_instL
+  Metalean.PosField.interpret_instL
+  Metalean.Eliminator.caseFnType_map
+}
+
+\p{Let #{\at\Delta\sigma\dashv\Gamma}. Substitution lifts over the field telescope, including every prefix of its positive fields. For a projection type,}
+##{
+  \begin{aligned}
+    &T_i(\vec p,\vec X,t)[\sigma]\\
+    &\qquad=T_i(\vec p[\sigma],\vec X[\sigma],t[\sigma]).
+  \end{aligned}
+}
+\p{Let #{q'_j} be the section induced by the substituted choice in #{F[\sigma]}. Substitution in the right side of ι gives}
+##{
+  \begin{aligned}
+    &\bigl(m_{sc}\,\vec b\,(r_j,q_j(r_j))_j\bigr)[\sigma]\\
+    &\quad=m_{sc}[\sigma]\,\vec b[\sigma]\,
+       (r_j[\sigma],q'_j(r_j[\sigma]))_j.
+  \end{aligned}
+}
+\p{Universe instantiation commutes with reconstruction and with the interpretation of a choice. Extending #{Ε} preserves method types.}
+\proof{
+  \p{Lift the substitution through the preceding fields. Each variable of the method context selects an ordinary field, a positive field or its induction hypothesis. In each case the corresponding image is substituted componentwise. For field choices induct on the positive field expression. For extension use lookup in the prefix.}
+}

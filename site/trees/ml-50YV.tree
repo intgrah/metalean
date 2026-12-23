@@ -1,0 +1,6 @@
+\import{macros}
+\title{Idempotence}
+\taxon{Corollary}
+\meta{lean}{Metalean.Normalisation.Reification.idempotent}
+
+\p{If #{\vdash Ε\env}, #{\J\ok} and #{\J a:A}, then #{\nf_{Ε,\Gamma}(\ulcorner\nf_{Ε,\Gamma}(a)\urcorner_{Ε,\Gamma})=\nf_{Ε,\Gamma}(a)}.}

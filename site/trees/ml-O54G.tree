@@ -1,0 +1,12 @@
+\import{macros}
+\title{Layer}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Normalisation.Layer
+  Metalean.Normalisation.Shape
+  Metalean.Normalisation.Terms
+}
+
+\p{\form{#{Ε[\Gamma]\Vdash_k A:\S u\mid C}} At stage #{k}, a \em{layer} for #{A} at #{u} determines the candidate #{C}. It consists of a head evaluation #{\J A\twoheadrightarrow T:\S u}, a canonical normal form of #{T}, and a [shape](ml-E1R5) specifying a predicate #{P} on terms. The candidate is}
+##{C=\{a\mid\J a:A\ \text{ and }\ P(a)\}.}
+\p{The distinction between #{A} and #{T} allows the definition to inspect a product, for example, even when the original type is an application. No uniqueness of #{C} is assumed.}

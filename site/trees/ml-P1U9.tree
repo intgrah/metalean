@@ -1,0 +1,13 @@
+\import{macros}
+\title{Equality}
+\taxon{Definition}
+\meta{lean}{Metalean.Eq.block}
+
+\p{We have equality as an inductive type.}
+
+##{
+  \begin{aligned}
+    &\textbf{inductive}\ \Eq\univs{u}\ (\alpha:\S u)\ (a:\alpha) : \alpha\to\Prop\ \textbf{where}\\
+    &\quad\mid \text{refl} : \Eq\ \alpha\ a\ a
+  \end{aligned}
+}

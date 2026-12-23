@@ -1,0 +1,20 @@
+\import{macros}
+\title{Application}
+\taxon{Definition}
+\meta{lean}{Metalean.app Metalean.lam}
+
+\p{Application #{\mathsf{app}:D\to B_1(D)} either evaluates a body or extends a spine:}
+##{
+  \begin{aligned}
+    \mathsf{app}(\mathsf{abs}(\alpha,h))(t)(d)&=h(t)(d),\\
+    \mathsf{app}(\mathsf{ne}(z))(t)(d)&=\mathsf{ne}(z\,t).
+  \end{aligned}
+}
+\p{All other cases give bottom. In the second clause the class #{t} alone determines the new spine. In particular we can recover #{t} even if #{d=\bot}.}
+
+\p{A function returning proofs must itself be erased when its type is a proposition. We therefore make abstraction strict in its body:}
+##{\mathsf{lam}(\alpha,h)=
+  \begin{cases}
+    \bot & h=\bot,\\
+    \mathsf{abs}(\alpha,h) & h\ne\bot.
+  \end{cases}}

@@ -1,0 +1,13 @@
+\import{macros}
+\title{Constructor contraction}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.WHRed.proj_defeq
+  Metalean.WHRed.iota_defeq
+  Metalean.WHRed.klike_defeq
+}
+
+\p{Projection and recursor contraction preserve equality at the type of the redex in #{Ε[\Gamma]}. For a propositional inductive type one may also contract against any constructor typed at the scrutinee type.}
+\proof{
+  \p{The arguments recorded at the constructor and eliminator may differ. Injectivity identifies them up to equality. Convert the constructor and apply the projection equation or ι. If elimination is only into propositions, both sides inhabit the same proposition and proof irrelevance suffices. For the final assertion first replace the scrutinee by the constructor by proof irrelevance.}
+}

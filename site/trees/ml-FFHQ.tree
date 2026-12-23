@@ -1,0 +1,14 @@
+\import{macros}
+\title{Approximation}
+\taxon{Definition}
+\meta{lean}{Metalean.Approximates Metalean.Judgment.approximates}
+
+\p{Let #{r} be a partial evaluator below full evaluation in the pointwise order. We compare an evaluation of #{a} by #{r} with a full evaluation of #{b}, and conversely. We allow a preliminary substitution #{\psi} since a recursive call may occur under field binders.}
+
+\p{Put #{\vec d=\sem\psi_{\sigma,\rho}} componentwise. The terms #{a,b} \em{approximate one another at #{r}} if, whenever #{(\psi\sigma,\vec d)} and #{(\tau,\vec d)} are related,}
+##{
+  \begin{aligned}
+    r(a[\psi],\sigma,\rho)&\sqsubseteq\sem b_{\tau,\vec d},\\
+    r(b[\psi],\sigma,\rho)&\sqsubseteq\sem a_{\tau,\vec d}.
+  \end{aligned}
+}

@@ -1,0 +1,31 @@
+\import{macros}
+\title{Computation of methods}
+\taxon{Lemma}
+\meta{uses}{ml-B45B ml-5B8Y}
+\meta{lean}{
+  Metalean.Eliminator.iotaLhs_hasType
+  Metalean.Eliminator.iotaArgs
+  Metalean.Eliminator.iotaRhs_hasType
+  Metalean.Eliminator.iotaRhs_lam_of_fields
+}
+
+\p{Let #{d=\ctor{s}{c}(\vec p,\vec X,\vec b,\vec r)} have indices #{\vec k}. For permitted elimination with well-typed data #{F}, both sides of ι have the same type.}
+##{
+  \begin{aligned}
+    \J\rec{s}(F,\vec k,d)&:\mu_s\,\vec k\,d\\
+    \J m_{sc}\,\vec b\,(r_j,q_j(r_j))_j&:\mu_s\,\vec k\,d
+  \end{aligned}
+}
+\p{If the method abstracts a body over its field and hypothesis telescope, the right side equals that body instantiated by the displayed arguments.}
+\proof{
+  \p{Constructor typing gives #{d:I_s(\vec p,\vec X,\vec k)}, so the recursor rule gives the left typing. For the right, extend the identity by the ordinary fields #{\vec b}, obtaining #{\sigma} into #{\Gamma,\Phi_{sc}(\vec p)}.}
+
+  \p{For each positive field the [lifting](ml-B45B) supplies a section in the context of the ordinary fields and one variable #{x:R_j}. The constructor supplies #{r_j:R_j[\sigma]}. Substitution gives}
+  ##{
+    \begin{aligned}
+      &Ε[\Gamma,\Phi_{sc}(\vec p),x:R_j]\vdash q_j(x):Q_j(x)\\
+      &\J q_j(x)[\sigma,r_j]:Q_j(x)[\sigma,r_j].
+    \end{aligned}
+  }
+  \p{Thus each pair fills two successive places of the method telescope. The remaining result type substitutes the constructor fields into the target indices and reconstructs #{d}; the hypotheses do not occur in it. This gives #{\mu_s\,\vec k\,d}. For an abstracted method apply [iterated β](ml-5B8Y).}
+}

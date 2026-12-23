@@ -1,0 +1,68 @@
+\title{Metalean}
+
+\transclude{introduction}
+
+\subtree{
+  \title{Type theory}
+  \taxon{Part}
+
+  \transclude{judgements}
+  \transclude{environments}
+  \transclude{inductive-types}
+  \transclude{quotients}
+}
+
+\subtree{
+  \title{Structural metatheory}
+  \taxon{Part}
+
+  \transclude{structural-properties}
+  \transclude{derived-typing-properties}
+}
+
+\subtree{
+  \title{Models}
+  \taxon{Part}
+
+  \transclude{models}
+}
+
+\subtree{
+  \title{Injectivity}
+  \taxon{Part}
+
+  \transclude{representatives-and-domains}
+  \transclude{interpretation}
+  \transclude{definitional-inversion}
+}
+
+\subtree{
+  \title{Normalisation}
+  \taxon{Part}
+
+  \transclude{reduction}
+  \transclude{normal-forms}
+  \transclude{reducibility}
+  \transclude{inductive-candidates}
+  \transclude{normalisation-theorem}
+}
+
+\subtree{
+  \title{Consistency}
+  \taxon{Part}
+
+  \transclude{set-theoretic-universes}
+  \transclude{set-interpretation}
+  \transclude{inductive-interpretation}
+  \transclude{soundness-and-consistency}
+}
+
+\subtree{
+  \title{Kernels}
+  \taxon{Part}
+
+  \transclude{ml-V9OM}
+  \transclude{ml-9683}
+}
+
+\transclude{related-work}

@@ -1,0 +1,10 @@
+\import{macros}
+\title{Sorts}
+\taxon{Definition}
+\meta{lean}{
+  Cardinal.exists_inaccessibles
+  ZFSet.type
+  ZFSet.sort
+}
+
+\p{Assume a strictly increasing sequence #{(\kappa_n)_{n\in\mathbb N}} of inaccessible cardinals. Put #{U_n=V_{\kappa_n}}, #{S_0=\mathcal P(1)} and #{S_{n+1}=U_n}. Interpret #{\S u} at #{\nu} by #{S_{\sem u_\nu}}.}

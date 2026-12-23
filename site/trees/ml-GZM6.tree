@@ -1,0 +1,11 @@
+\import{macros}
+\title{Local definitions}
+\taxon{Section}
+
+##{t\Coloneqq\cdots\mid\mathsf{let}\ x:A\coloneqq t;\,t'}
+
+\rule{ζ}{Metalean.Defeq.zeta}{
+  \row{#{\J A:\S u} #{\J a:A}}
+  \row{#{\J B:\S v} #{\J b[a/x]:B}}
+  \conclusion{#{\J (\mathsf{let}\ x:A\coloneqq a;\,b)\equiv b[a/x]:B}}
+}

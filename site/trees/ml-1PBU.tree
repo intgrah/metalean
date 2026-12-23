@@ -1,0 +1,37 @@
+\import{macros}
+\title{Dependent elimination}
+\taxon{Theorem}
+\meta{lean}{
+  Metalean.Eliminator.case_mem
+  Metalean.Lifting.interleave_mem
+  Metalean.Inductive.Sound.run
+  Metalean.SetSemantics.recr
+  Metalean.SetSemantics.iota
+}
+
+\p{Let #{F} be well-typed elimination data, which at a realisation #{\gamma} give a recursor #{r_1}, a motive #{\mu(k,x)} at each key #{k} and value #{x}, and input families #{\vec A^{\,\mathrm{full}}}. We allow the inputs to be restricted to arbitrary subfamilies #{\vec A\subseteq\vec A^{\,\mathrm{full}}}, pointwise.}
+
+\p{Suppose a second recursor #{r_2} has the same methods, its choices are validly compared with those of #{F}, and its sections agree with those of #{F} on #{\vec A}. Then, for the carrier #{C_{\vec A}} constructed with these restricted inputs,}
+##{
+  \begin{gathered}
+    \forall k,\ \forall x\in C_{\vec A}(k),\\
+    r_1(k,x)=r_2(k,x)\in\mu(k,x).
+  \end{gathered}
+}
+\p{In particular the recursor preserves validity of equality, by taking the full input families and using the two compared eliminators. Large elimination satisfies the ι equation.}
+\proof{
+  \p{The restricted inputs are small since the full inputs are small and the universes are closed under subsets. The induction on #{C_{\vec A}} takes}
+  ##{
+    \begin{gathered}
+      x\in X(k)\quad\Longleftrightarrow\quad x\in C_{\vec A}(k)\\
+      {}\land\ r_1(k,x)=r_2(k,x)\in\mu(k,x).
+    \end{gathered}
+  }
+  \p{For a constructor presentation in #{\Phi(X)} with ordinary tuple #{\vec b} and positive fields #{a_j}, monotonicity gives #{X\subseteq C_{\vec A^{\,\mathrm{full}}}}. By field substitution, each #{a_j\in\mathcal V_{R_j}(X,\vec A)} thus belongs to the full field type at #{(\gamma,\vec b)}. The induction hypothesis on #{X} and section agreement on #{\vec A} are exactly the hypotheses of [valid choice comparison](ml-YHRR). Consequently the two hypotheses supplied to the #{j}th method slot agree at a value #{y_j} satisfying}
+  ##{y_j\in\sem{Q_j}_{\gamma,\vec b,a_j}.}
+  \p{The ordinary components fit their telescope. Interleaving #{a_j} with #{y_j} fits the rest of the method telescope, yielding}
+  ##{v=m_{sc}\cdot\vec b\cdot(a_j,y_j)_j\in \mu(k,x).}
+  \p{The [constructor equations](ml-1Z4Z) compute both runs from this same value. They return #{v} except when the block has level zero and fails the subsingleton criterion. In that case elimination is propositional: #{\mu(k,x)\in S_0}, and #{v\in \mu(k,x)} implies #{\mu(k,x)=1}. Returning #{0} therefore preserves membership. This proves closure of #{X} under the constructor operator and hence the desired assertion.}
+
+  \p{For recursor congruence, equal parameters and input families identify the carrier of the two runs, and equal indices and scrutinees identify #{(k,x)}. For large elimination the exceptional return of #{0} cannot occur. The step equation then gives the method application directly, and the field substitution equations identify each computed hypothesis with the denotation of the corresponding term in the ι contractum.}
+}

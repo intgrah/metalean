@@ -1,0 +1,9 @@
+\import{macros}
+\title{Model}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Entry.Sound
+  Metalean.Env.Model
+}
+
+\p{A model #{\varepsilon} of #{Ε} supplies an inhabitant of each declared constant type at each level instance, interprets definitions by their bodies and supplies a sound interpretation of each inductive declaration.}

@@ -1,0 +1,15 @@
+\import{macros}
+\title{Substitution under binders}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Ren.liftN_comp
+  Metalean.Ctx.Lifts.pi
+  Metalean.Ctx.Lifts.lam
+  Metalean.Expr.apps_append
+  Metalean.Expr.apps_hom
+}
+
+\p{Lifting through a telescope preserves composition of renamings. Substitution into a product or abstraction over a telescope substitutes into the telescope and acts on the body by the lifted substitution. It acts pointwise on an iterated application.}
+\proof{
+  \p{For both lemmas induct mutually on terms and choices, then on the telescope or argument tuple. Under a binder both composites send the new variable to itself. Associativity follows by evaluating at each variable.}
+}

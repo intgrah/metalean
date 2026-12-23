@@ -1,0 +1,550 @@
+\title{Glossary}
+
+\subtree[term-environment]{
+  \title{Environment}
+  \taxon{Notation}
+  \meta{target}{ml-NRDF}
+
+  #{Ε}
+  \p{A sequence of global declarations.}
+}
+
+\subtree[term-context]{
+  \title{Context}
+  \taxon{Notation}
+  \meta{target}{ml-8LFH}
+
+  #{\Gamma}
+  \p{A telescope of local declarations.}
+}
+
+\subtree[term-typing]{
+  \title{Typing judgement}
+  \taxon{Notation}
+  \meta{target}{ml-6OE4}
+
+  \p{Typing is the diagonal of definitional equality.}
+}
+
+\subtree[term-equality]{
+  \title{Definitional equality}
+  \taxon{Notation}
+  \meta{target}{ml-6OE4}
+
+  \p{Equality at a common type.}
+}
+
+\subtree[term-type]{
+  \title{Type formation and equality}
+  \taxon{Notation}
+  \meta{target}{ml-LV6U}
+
+  #{\mathsf{type}}
+  \p{A type inhabits a sort. Equality of types allows the sort to vary along a chain of equalities.}
+}
+
+\subtree[term-wellformed]{
+  \title{Well-formed context}
+  \taxon{Notation}
+  \meta{target}{ml-8LFH}
+
+  \p{Each declaration has a type in the preceding context.}
+}
+
+\subtree[term-telescope]{
+  \title{Well-formed telescope}
+  \taxon{Notation}
+  \meta{target}{ml-KW7I}
+
+  #{\mathsf{tel}}
+  \p{Each type is checked in the ambient context extended by the preceding declarations.}
+}
+
+\subtree[term-substitution]{
+  \title{Substitution}
+  \taxon{Notation}
+  \meta{target}{ml-H9XH}
+
+  #{\sigma} #{\tau}
+  \p{An assignment of terms to the variables of a context.}
+}
+
+\subtree[term-wellformed-substitution]{
+  \title{Well-formed substitution}
+  \taxon{Notation}
+  \meta{target}{judgements-sub}
+
+  \p{Each variable of the target context receives a term at its substituted type.}
+}
+
+\subtree[term-substitution-equality]{
+  \title{Equality of substitutions}
+  \taxon{Notation}
+  \meta{target}{judgements-sub-ext}
+
+  \p{Corresponding terms are definitionally equal at the types obtained by the left substitution.}
+}
+
+\subtree[term-global]{
+  \title{Well-formed environment}
+  \taxon{Notation}
+  \meta{target}{ml-NRDF}
+
+  #{\mathsf{env}}
+  \p{Each entry is well formed over the preceding declarations.}
+}
+
+\subtree[term-entry]{
+  \title{Well-formed entry}
+  \taxon{Notation}
+  \meta{target}{ml-TALT}
+
+  \p{The declaration is well formed over the preceding environment.}
+}
+
+\subtree[term-pi]{
+  \title{Π type}
+  \taxon{Notation}
+  \meta{target}{judgements-π}
+
+  #{\Pi}
+  \p{The codomain may depend on the bound variable.}
+}
+
+\subtree[term-lambda]{
+  \title{Abstraction}
+  \taxon{Notation}
+  \meta{target}{judgements-λ}
+
+  #{\lambda}
+  \p{The body is typed in the context extended by the argument.}
+}
+
+\subtree[term-sort]{
+  \title{Sort}
+  \taxon{Notation}
+  \meta{target}{judgements-sort}
+
+  #{\mathsf{Sort}}
+  \p{The universe at a given level inhabits the next universe.}
+}
+
+\subtree[term-prop]{
+  \title{Propositions}
+  \taxon{Notation}
+  \meta{target}{judgements-irrel}
+
+  #{\Prop}
+  \p{The sort at level zero. Proofs of a common proposition are definitionally equal.}
+}
+
+\subtree[term-imax]{
+  \title{Impredicative maximum}
+  \taxon{Notation}
+  \meta{target}{ml-FRVV}
+
+  #{\imax}
+  \p{Zero when the second level is zero, and the maximum otherwise.}
+}
+
+\subtree[term-levels]{
+  \title{Level equality}
+  \taxon{Notation}
+  \meta{target}{ml-RPHQ}
+  \meta{chapters}{judgements}
+
+  #{\approx}
+  \p{The expressions agree under every assignment of natural numbers.}
+}
+
+\subtree[term-universes]{
+  \title{Universe instantiation}
+  \taxon{Notation}
+  \meta{target}{environments-const-axiom}
+  \meta{chapters}{environments inductive-types}
+
+  #{\vec u} #{\vec v}
+  \p{Levels supplied in the order of the universe parameters.}
+}
+
+\subtree[term-ordinary]{
+  \title{Ordinary parameters}
+  \taxon{Notation}
+  \meta{target}{ml-6XA2}
+
+  #{\vec p} #{\Psi}
+  \p{Shared parameters on which the nestable parameters and indices may depend.}
+}
+
+\subtree[term-nestable]{
+  \title{Nestable parameters}
+  \taxon{Notation}
+  \meta{target}{ml-6XA2}
+
+  #{\vec X} #{X_i} #{X_{1i}} #{X_{2i}}
+  \p{Parameters through which recursive occurrences are permitted.}
+}
+
+\subtree[term-indices]{
+  \title{Indices}
+  \taxon{Notation}
+  \meta{target}{ml-6XA2}
+
+  #{\vec z} #{\Delta_s} #{\Delta_t}
+  \p{Arguments specific to a sort of the mutual block.}
+}
+
+\subtree[term-ordinary-fields]{
+  \title{Ordinary fields}
+  \taxon{Notation}
+  \meta{target}{ml-6XA2}
+
+  #{\vec b} #{\Phi_{sc}}
+  \p{Constructor fields forming a telescope over the ordinary parameters.}
+}
+
+\subtree[term-positive-fields]{
+  \title{Positive fields}
+  \taxon{Notation}
+  \meta{target}{ml-6XA2}
+
+  #{\vec r}
+  \p{Fields whose types may contain recursive occurrences of the block.}
+}
+
+\subtree[term-positive-field-expressions]{
+  \title{Positive field expressions}
+  \taxon{Notation}
+  \meta{target}{ml-6XA2}
+
+  #{\vec R} #{R_j}
+  \p{The possible types of positive fields, including recursive occurrences of any sort in the block.}
+}
+
+\subtree[term-inductive-sort]{
+  \title{Inductive sort}
+  \taxon{Notation}
+  \meta{target}{ml-6XA2}
+
+  #{I_s} #{I_t}
+  \p{One sort of the mutual block, applied to shared parameters and its own indices.}
+}
+
+\subtree[term-constructor]{
+  \title{Constructor}
+  \taxon{Notation}
+  \meta{target}{inductive-types-ctor}
+
+  #{\text{ctor}_c}
+  \p{Takes the shared parameters, ordinary fields and positive fields.}
+}
+
+\subtree[term-recursor]{
+  \title{Recursor}
+  \taxon{Notation}
+  \meta{target}{inductive-types-rec}
+
+  #{\text{rec}}
+  \p{Eliminates a term of this sort using the corresponding motive and constructor methods.}
+}
+
+\subtree[term-projection]{
+  \title{Projection}
+  \taxon{Notation}
+  \meta{target}{ml-MFM6}
+
+  #{\proj i} #{\proj j}
+  \p{Selects a field of a structure. Its type may depend on earlier projections.}
+}
+
+\subtree[term-eliminator-typing]{
+  \title{Elimination}
+  \taxon{Notation}
+  \meta{target}{inductive-types-elim}
+
+  \p{The elimination is permitted and the eliminator has well-typed data.}
+}
+
+\subtree[term-eliminator-equality]{
+  \title{Equality of eliminators}
+  \taxon{Notation}
+  \meta{target}{inductive-types-elim}
+  \meta{chapters}{inductive-types}
+
+  \p{The elimination is permitted and the elimination data agree at their respective types.}
+}
+
+\subtree[term-large]{
+  \title{Large elimination}
+  \taxon{Notation}
+  \meta{target}{ml-B155}
+  \meta{chapters}{inductive-types}
+
+  #{\text{ admits large elimination}}
+  \p{Permission to eliminate into an arbitrary sort.}
+}
+
+\subtree[term-inductive]{
+  \title{Well-formed mutual inductive block}
+  \taxon{Notation}
+  \meta{target}{inductive-types-ind-wf}
+
+  \p{The telescopes, field types, indices, levels and elimination permissions satisfy the formation conditions.}
+}
+
+\subtree[term-constructor-formation]{
+  \title{Well-formed constructor}
+  \taxon{Notation}
+  \meta{target}{inductive-types-ctor-wf}
+
+  \p{The ordinary and positive fields satisfy the level bounds and the target indices fit the sort.}
+}
+
+\subtree[term-arguments]{
+  \title{Block arguments}
+  \taxon{Notation}
+  \meta{target}{inductive-types-args}
+
+  \p{The ordinary and nestable arguments instantiate the parameters at a common universe instance.}
+}
+
+\subtree[term-choice-typing]{
+  \title{Choice}
+  \taxon{Notation}
+  \meta{target}{inductive-types-ch-skip}
+
+  \p{A well-formed choice for a positive field expression.}
+}
+
+\subtree[term-choices]{
+  \title{Equality of choices}
+  \taxon{Notation}
+  \meta{target}{inductive-types-ch-skip}
+
+  \p{Comparison of choices for two positive field expressions of the same shape.}
+}
+
+\subtree[term-arity]{
+  \title{Parameter telescope}
+  \taxon{Notation}
+  \meta{target}{ml-6XA2}
+  \meta{chapters}{inductive-types}
+
+  #{\Theta_i}
+  \p{Arguments of a nestable parameter, typed over the ordinary parameters.}
+}
+
+\subtree[term-fields]{
+  \title{Positive field formation}
+  \taxon{Notation}
+  \meta{target}{inductive-types-field-const}
+  \meta{chapters}{inductive-types}
+
+  \p{The positive field expression is well formed for the block under declaration.}
+}
+
+\subtree[term-eliminator]{
+  \title{Elimination data}
+  \taxon{Notation}
+  \meta{target}{ml-L3PZ}
+  \meta{chapters}{inductive-types reduction}
+
+  #{F} #{F_1} #{F_2}
+  \p{Block arguments, target level, motives, methods and choices for positive fields.}
+}
+
+\subtree[term-motive]{
+  \title{Motive}
+  \taxon{Notation}
+  \meta{target}{ml-L3PZ}
+  \meta{chapters}{inductive-types}
+
+  #{\mu_s} #{\mu_t} #{\mu_{is}} #{\mu_{1s}} #{\mu_{2s}} #{\mu'_t} #{\mu'_{as}} #{\mu'_{1s}} #{\mu'_{2s}} #{\mu_1} #{\mu_2}
+  \p{The result type as a function of the indices and the term being eliminated.}
+}
+
+\subtree[term-method]{
+  \title{Constructor method}
+  \taxon{Notation}
+  \meta{target}{ml-L3PZ}
+  \meta{chapters}{inductive-types}
+
+  #{m_{sc}}
+  \p{Produces the motive at a constructor from its fields and induction hypotheses.}
+}
+
+\subtree[term-identity]{
+  \title{Equality}
+  \taxon{Notation}
+  \meta{target}{ml-P1U9}
+
+  #{\Eq}
+  \p{The inductive type with a single reflexivity constructor.}
+}
+
+\subtree[term-quotient-sort]{
+  \title{Quotient universe}
+  \taxon{Notation}
+  \meta{target}{https://github.com/leanprover/lean4/pull/15023}
+  \meta{chapters}{quotients}
+
+  #{\S{\max(1,u)}}
+  \p{The universe level of a quotient is at least 1, even when its carrier is a proposition.}
+}
+
+\subtree[term-quotient]{
+  \title{Quotient}
+  \taxon{Notation}
+  \meta{target}{ml-4GR2}
+
+  #{\Quot} #{\mk}
+  \p{A quotient of a type by a relation.}
+}
+
+\subtree[term-lift]{
+  \title{Quotient lift}
+  \taxon{Notation}
+  \meta{target}{quotients-quot-lift}
+
+  #{\lift}
+  \p{To define a function out of a quotient, it suffices to define it on representatives and prove it invariant under the relation.}
+}
+
+\subtree[term-induction]{
+  \title{Quotient induction}
+  \taxon{Notation}
+  \meta{target}{quotients-quot-ind}
+
+  #{\ind}
+  \p{To prove a predicate holds for a quotient, it suffices to prove it for representatives.}
+}
+
+\subtree[term-weak]{
+  \title{Weak-head reduction}
+  \taxon{Notation}
+  \meta{target}{ml-LV7X}
+
+  #{\wh}
+  \p{Contraction of a head redex in an evaluation frame.}
+}
+
+\subtree[term-step]{
+  \title{Evaluation step}
+  \taxon{Notation}
+  \meta{target}{ml-ACVB}
+
+  #{\leadsto}
+  \p{A single step of head evaluation.}
+}
+
+\subtree[term-head]{
+  \title{Head evaluation}
+  \taxon{Notation}
+  \meta{target}{ml-ACVB}
+
+  #{\twoheadrightarrow}
+  \p{A sequence of steps justified by equality, ending in a typed weak-head form.}
+}
+
+\subtree[term-normalises]{
+  \title{Normalisation}
+  \taxon{Notation}
+  \meta{target}{ml-V0UQ}
+
+  #{\Downarrow}
+  \p{Evaluation and readback of a term at its type.}
+}
+
+\subtree[term-normal]{
+  \title{Normal form}
+  \taxon{Notation}
+  \meta{target}{ml-6AAT}
+
+  #{\nf}
+  \p{The unique normal form in the given environment and context.}
+}
+
+\subtree[term-computable]{
+  \title{Computability}
+  \taxon{Notation}
+  \meta{target}{ml-LC00}
+
+  #{\Vdash}
+  \p{Membership in a reducibility candidate for the type.}
+}
+
+\subtree[term-valid]{
+  \title{Validity}
+  \taxon{Notation}
+  \meta{target}{ml-2LIX}
+
+  #{\models_M}
+  \p{The judgement holds in the indicated model.}
+}
+
+\subtree[term-domain-valid]{
+  \title{Validity in the domain model}
+  \taxon{Notation}
+  \meta{target}{ml-FYUI}
+
+  #{\models_{\mathrm D}}
+  \p{Evaluation agrees at related assignments and the value is fixed by projection.}
+}
+
+\subtree[term-normalisation-valid]{
+  \title{Validity in the normalisation model}
+  \taxon{Notation}
+  \meta{target}{ml-LC00}
+
+  #{\models_{\mathrm N}}
+  \p{Every computable substitution yields a computable instance.}
+}
+
+\subtree[term-set-valid]{
+  \title{Validity in the set model}
+  \taxon{Notation}
+  \meta{target}{ml-IC2M}
+
+  #{\models_{\mathrm S}}
+  \p{The denotations agree and belong to the interpretation of the type at every realisation.}
+}
+
+\subtree[term-valuation]{
+  \title{Semantic environment}
+  \taxon{Notation}
+  \meta{target}{ml-IC2M}
+  \meta{chapters}{set-interpretation inductive-interpretation soundness-and-consistency}
+
+  #{\varepsilon}
+  \p{Values for the global declarations at each level instantiation.}
+}
+
+\subtree[term-level-value]{
+  \title{Level evaluation}
+  \taxon{Notation}
+  \meta{target}{ml-FRVV}
+  \meta{chapters}{judgements structural-properties}
+
+  #{\llbracket} #{\rrbracket}
+  \p{The natural number determined by a level assignment.}
+}
+
+\subtree[term-evaluation]{
+  \title{Evaluation}
+  \taxon{Notation}
+  \meta{target}{ml-0JX7}
+  \meta{chapters}{interpretation}
+
+  #{\llbracket} #{\rrbracket}
+  \p{The value under a syntactic substitution and a valuation in the domain.}
+}
+
+\subtree[term-denotation]{
+  \title{Set interpretation}
+  \taxon{Notation}
+  \meta{target}{ml-IC2M}
+  \meta{chapters}{set-interpretation inductive-interpretation soundness-and-consistency}
+
+  #{\llbracket} #{\rrbracket}
+  \p{The denotation at a level assignment, semantic environment and realisation of the context.}
+}

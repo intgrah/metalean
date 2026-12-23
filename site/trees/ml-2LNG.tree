@@ -1,0 +1,21 @@
+\import{macros}
+\title{Small closure}
+\taxon{Lemma}
+\meta{lean}{
+  ZFSet.Closed
+  ZFSet.Closed.exists_mem_type
+}
+
+\p{A set #{W} is \em{closed over} #{S} if}
+##{
+  \begin{gathered}
+    S\subseteq W,\qquad\mathbb N\subseteq W,\\
+    x,y\in W\Longrightarrow\langle x,y\rangle\in W,\\
+    A\in S,\ f:A\to W\Longrightarrow\Lambda_A f\in W,
+  \end{gathered}
+}
+\p{where the numerals are von Neumann ordinals. For each #{S\in U_n} there is #{W\in U_n} closed over #{S}.}
+\proof{
+  \p{Use trees with a leaf for each element of #{S} and each numeral, a binary node for pairing, and a node with children indexed by #{A} for each #{A\in S}. Fold a tree by interpreting a leaf as its value, a binary node by pairing, and an #{A}-node by taking the trace of its family of child values. By induction each value lies in #{U_n}: the last case uses #{A\in U_n} and universe closure for a family indexed by #{A}. All labels and branch sets have cardinality below #{\kappa_n}, so by the [cardinal bound](ml-AJX6) the range #{W} of the fold belongs to #{U_n}.}
+  \p{To form #{\Lambda_A f} for #{f:A\to W}, choose a tree with value #{f(x)} for every #{x\in A} and attach them to an #{A}-node. Pairing works the same way with two children. The leaves supply #{S} and the numerals.}
+}

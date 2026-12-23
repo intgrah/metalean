@@ -1,0 +1,17 @@
+\import{macros}
+\title{Set interpretation}
+\taxon{Chapter}
+
+\transclude{ml-IC2M}
+
+\p{Variables select components, constants use #{\varepsilon}, and sorts denote the sets #{S_n}. Interpret products, functions and applications by the trace operations. For a local definition #{x\coloneqq a}, evaluate the body at #{\gamma} extended by #{\sem a_{\varepsilon,\nu,\gamma}}.}
+
+\transclude{ml-F73U}
+
+\transclude{ml-B5X1}
+
+\transclude{ml-33MX}
+
+\transclude{ml-IA42}
+
+\transclude{ml-E7EC}

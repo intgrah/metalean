@@ -1,0 +1,5 @@
+\import{macros}
+\title{ω-cpos}
+\taxon{Definition}
+
+\p{An \em{ω-complete partial order} is a partial order in which every increasing sequence #{x_0\sqsubseteq x_1\sqsubseteq\cdots} has a supremum #{\bigsqcup_n x_n}. A \em{domain} is an ω-cpo with a least element #{\bot}.}

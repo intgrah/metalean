@@ -1,0 +1,26 @@
+\import{macros}
+\title{Formation of inductive candidates}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.ComputableArgs.reify
+  Metalean.Normalisation.ValidBlock.ind_of_fields
+  Metalean.Normalisation.Computable.ind
+  Metalean.Normalisation.Valid.ind
+}
+
+\p{A valid block in #{Ε} applied to computable parameters, inputs and indices gives a computable type. Hence formation of inductive types preserves validity.}
+\proof{
+  \p{Let #{T=I_s(\vec p,\vec X,\vec z)} have level #{u}. Reify the parameters, inputs and indices in their respective telescopes, obtaining #{\vec p',\vec X',\vec z'}. Thus}
+  ##{\J T\Downarrow I_s(\vec p',\vec X',\vec z'):\S u.}
+  \p{At #{u=0} this supplies the proof shape. Otherwise we must construct the inductive [shape](ml-E1R5). Use}
+  ##{
+    \begin{aligned}
+      P_\Delta(x)&=\bigcup_{[B]=x}\{b\mid Ε[\Delta]\Vdash b:B\},\\
+      D_\Delta&=\{(B,v)\mid |v|\le |u|,\\
+      &\qquad\qquad Ε[\Delta]\Vdash B:\S v\}.
+    \end{aligned}
+  }
+  \p{The union defines #{P_\Delta} even when we have no layer for a particular representative. For #{(B,v)\in D_\Delta}, [decoding](ml-44F4) gives a layer at #{B} of rank #{|v|}. Each witness to #{b\in P_\Delta([B])} supplies another layer at an equal type. By [uniqueness](ml-S9X4) the two candidates agree. Thus the layer at #{B} has candidate exactly #{P_\Delta([B])}. Raise its stage to #{|u|} by [change of stage](ml-T9H8).}
+  \p{For the elimination condition, proceed along the ordinary field telescope. At a computable prefix the next field type is computable by substitution, and its rank is bounded by [the field bound](ml-UEL6). It therefore belongs to #{D_\Delta}. The [positive field argument](ml-NLOL) continues the closure under applications and projections.}
+  \p{[Transfer](ml-3RPZ) gives independence of the auxiliary family. For the last condition, invert accessibility of a typed head. At a constructor its fields already have normal forms. At a neutral use the neutral clause unless structure η applies, in which case reify the projections. These data give canonical normalisation in every embedding, completing the shape.}
+}

@@ -1,0 +1,12 @@
+\import{macros}
+\title{Quotient contraction}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.WHRed.quotIota_defeq
+  Metalean.WHRed.quotIndIota_defeq
+}
+
+\p{If a well-typed quotient lift or induction in #{Ε[\Gamma]} acts on #{\mk(a)}, it is equal to #{f\,a} at its result type.}
+\proof{
+  \p{Identify the two presentations of the quotient by injectivity. For lifting use the computation rule. For induction use application typing and proof irrelevance.}
+}

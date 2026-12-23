@@ -1,0 +1,19 @@
+\import{macros}
+\title{Set-theoretic universes}
+\taxon{Chapter}
+
+\transclude{set-interface}
+
+\p{We interpret closed level instances in a hierarchy of sets \cite{[[ref-carneiro-2019]]; [[ref-werner]]; [[ref-cumulative]]}. The metatheory in which we carry out the construction is Lean, with the additional axiom below. In particular, when we quantify over a family of sets we are quantifying over a function in the metatheory. We discuss the [relative consistency statement](ml-BAGS) at the end of the proof.}
+
+\p{Put #{0=\varnothing} and #{1=\{0\}}.}
+
+\transclude{ml-FGLQ}
+
+\transclude{ml-5QUA}
+
+\transclude{ml-N4AZ}
+
+\transclude{ml-Q5NJ}
+
+\transclude{ml-JPW4}

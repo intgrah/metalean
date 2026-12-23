@@ -1,0 +1,10 @@
+\import{macros}
+\title{Representation}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Normalisation.Form.denote
+  Metalean.Normalisation.witness
+  Metalean.Normalisation.Represents
+}
+
+\p{Write #{\ulcorner n\urcorner_{Ε,\Gamma}} for the expression denoted by #{n}. For a proof choose a witness of the denoted proposition. A form #{n} represents #{a:A} in #{Ε[\Gamma]} if #{\at\Delta a\equiv\ulcorner n\urcorner_{Ε,\Delta}:A} whenever #{\at\Delta\mathrm{id}\dashv\Gamma}.}

@@ -1,0 +1,9 @@
+\import{macros}
+\title{Conversion}
+\taxon{Lemma}
+\meta{lean}{Metalean.name_eq Metalean.name_eq_of_id Metalean.of_name_eq}
+
+\p{If #{\at\Delta A\equiv A'\typ}, then #{A} and #{A'} give the same quotient of terms. The contexts #{\Delta,x:A} and #{\Delta,x:A'} also give the same quotients of types and terms.}
+\proof{
+  \p{Conversion in both directions identifies the typing and equality judgements. In the extended contexts use the identity substitution in both directions.}
+}

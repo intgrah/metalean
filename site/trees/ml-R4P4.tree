@@ -1,0 +1,8 @@
+\import{macros}
+\title{Terms}
+\taxon{Definition}
+\meta{lean}{Metalean.Expr}
+
+\p{Types and terms share a grammar. Universes are Russell-style, with #{\Prop=\S 0}.}
+
+##{t,A,B\Coloneqq x\mid\S u}

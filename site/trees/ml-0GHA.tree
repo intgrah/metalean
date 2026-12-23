@@ -1,0 +1,15 @@
+\import{macros}
+\title{Fixed point}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.StrongInductiveModel.carrier_mono
+  Metalean.Inductive.Sound.cases
+  Metalean.Inductive.Sound.induction
+}
+
+\p{The carrier is monotone in the inputs at fitting arguments. Every member of #{C=\mu\Phi} has a constructor presentation using fields in #{C}. For a property #{P(k,x)}, put #{C_P(k)=\{x\in C(k)\mid P(k,x)\}}. If for every key #{k}}
+##{x\in\Phi(C_P)(k)\Longrightarrow P(k,x),}
+\p{then #{P} holds throughout #{C}.}
+\proof{
+  \p{Monotonicity in the inputs is inherited from the constructor operator. Inversion is #{C=\Phi(C)}. For induction, #{\Phi(C_P)\subseteq\Phi(C)=C}, and the premise gives #{\Phi(C_P)\subseteq C_P}. By leastness, #{C\subseteq C_P}.}
+}

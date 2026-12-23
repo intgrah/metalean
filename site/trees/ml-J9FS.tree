@@ -1,0 +1,22 @@
+\import{macros}
+\title{Soundness}
+\taxon{Theorem}
+\meta{uses}{ml-FX2Y ml-F73U ml-1PBU ml-UOTZ}
+\meta{lean}{
+  Metalean.SetSemantics.soundness
+  Metalean.Env.Model.soundness
+  Metalean.Env.Model.soundness_inst
+}
+
+\p{Suppose #{\vdash Ε\env} and #{\varepsilon} models #{Ε}. If #{\J a\equiv b:A}, then #{Ε[\Gamma]\models_{\mathrm S} a\equiv b:A} at every ground level instance #{\nu}.}
+\proof{
+  \p{Instantiate the level parameters. By [soundness](ml-FX2Y) it suffices to validate the rules at ground levels. Variables use the realisation, constants the model. The [substitution laws](ml-F73U) identify the ground denotation with the one at #{\nu}.}
+
+  \p{\em{Abstraction.} Let #{X=\sem A_\gamma}. For each #{x\in X}, the tuple #{(\gamma,x)} realises the extended context. Validity of the equality of the bodies gives}
+  ##{\sem{b_1}_{\gamma,x}=\sem{b_2}_{\gamma,x}\in\sem B_{\gamma,x}.}
+  \p{Thus both abstractions denote the trace of the same section. The [function equations](ml-QYIP) give β and η. Proof irrelevance follows from the [truth values](ml-N4AZ).}
+
+  \p{\em{Quotient lifting.} The compatibility proof inhabits the equality type of the two outputs on each related pair. [Separation of equality](ml-UOTZ) makes those outputs equal as sets. The [quotient equations](ml-B0QP) now apply.}
+
+  \p{\em{Inductive types.} The model supplies the [block operations](ml-MKD4). In the recursor case the induction hypotheses for choices supply the sections required by dependent elimination.}
+}

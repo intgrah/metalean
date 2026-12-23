@@ -1,0 +1,11 @@
+\import{macros}
+\title{Independence of the matching constructor}
+\taxon{Lemma}
+\meta{lean}{Metalean.erased_fields Metalean.erased_values Metalean.eliminate_case}
+
+\p{For large elimination on a proposition, all matching constructor applications give the same case result.}
+\proof{
+  \p{The subsingleton condition gives at most one constructor. The two applications have equal parameter and input classes by matching the same type. Suppose their ordinary fields agree through position #{i-1}. Then equality of the parameters and this prefix gives}
+  ##{\at\Delta B_i(\vec p_1,\vec b_{1,<i})\equiv B_i(\vec p_2,\vec b_{2,<i})\typ.}
+  \p{The [field level is zero](ml-TONK), so conversion and proof irrelevance give #{[b_{1i}]=[b_{2i}]}. Induction identifies the ordinary field tuples, after which the same argument applies to each positive field. Both applications therefore supply the same field classes. All their field values are bottom. Applying the same case function to these inputs gives the same value.}
+}

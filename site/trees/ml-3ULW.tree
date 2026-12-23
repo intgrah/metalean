@@ -1,0 +1,22 @@
+\import{macros}
+\title{Motives and methods}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.InductiveWF.motiveType
+  Metalean.Inductive.motiveResult_congr
+  Metalean.Eliminator.caseType_congr
+  Metalean.Eliminator.caseFnType_congr
+}
+
+\p{Suppose #{\J F_1\equiv F_2:I\to\S v}. Then}
+##{
+  \begin{aligned}
+    &\J\mathsf{Motive}_s(F_1)\equiv\mathsf{Motive}_s(F_2)\typ,\\
+    &\J\mathsf{Method}_{sc}(F_1)\equiv\mathsf{Method}_{sc}(F_2)\typ.
+  \end{aligned}
+}
+\p{The first equality only requires equality of the arguments of #{I}. For equal motives, equal indices and equal scrutinees at the first instance,}
+##{\J\mu_{1s}\,\vec z_1\,t_1\equiv\mu_{2s}\,\vec z_2\,t_2:\S v.}
+\proof{
+  \p{Extend by the indices and a fresh scrutinee for motives. For methods extend by the ordinary fields, then by each field and its hypothesis. Constructor congruence identifies the final scrutinees; abstract the telescope.}
+}

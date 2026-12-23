@@ -1,0 +1,48 @@
+\import{macros}
+\title{Generation}
+\taxon{Lemma}
+\meta{uses}{ml-BD6O}
+\meta{lean}{
+  Metalean.Defeq.generation_pair
+  Metalean.Defeq.app_inv
+  Metalean.Defeq.lam_inv
+  Metalean.Defeq.forallE_ty_inv
+  Metalean.Defeq.letE_inv
+}
+
+\p{Suppose #{\J t:T}. The outer constructor of #{t} determines typing premises and a result type equal to #{T} up to conversion. In the terminology of \cite{[[ref-lmcs-2008]]}, Lemma 3.4, this is \em{generation}.}
+\p{For #{t=f\,a} there are #{A,B} such that}
+##{
+  \begin{gathered}
+    \J f:\prodT A B,\quad\J a:A,\\
+    \J T\equiv B[a/x]\typ.
+  \end{gathered}
+}
+\p{For #{t=\lam A b} there is a #{B} such that}
+##{
+  \begin{gathered}
+    \J A\typ,\quad\ext A b:B,\\
+    \J T\equiv(\prodT A B)\typ.
+  \end{gathered}
+}
+\p{For #{t=\prodT A B} there are levels #{u,v} such that}
+##{
+  \begin{gathered}
+    \J A:\S u,\qquad\ext A B:\S v,\\
+    \J T\equiv\S{\imax(u,v)}\typ.
+  \end{gathered}
+}
+\p{For #{t=\mathsf{let}\ x:A\coloneqq a;\,b}, the body is checked after substitution:}
+##{
+  \begin{gathered}
+    \J A\typ,\quad\J a:A,\\
+    \J b[a/x]:T.
+  \end{gathered}
+}
+\p{Variables and constants give the declared type, weakened and instantiated as appropriate. For inductive and quotient operations one recovers the premises of the corresponding congruence rule with #{t} as its right endpoint. In particular the dependent argument types may use the left arguments.}
+\proof{
+  \p{Induct on #{\J a\equiv b:C}, recovering the premises for both endpoints at any #{T} with #{\J T\equiv C\typ}. Symmetry exchanges the conclusions. Transitivity keeps the two outer endpoints. At conversion compose the given equality of types with the inverse conversion.}
+  \p{In application congruence, #{C=B[a_1/x]}. The right endpoint #{f_2\,a_2} needs the second equality in}
+  ##{\J T\equiv B[a_1/x]\equiv B[a_2/x]\typ.}
+  \p{It is precisely the result-type premise of the rule. At β the redex supplies the application premises directly; the contractum has its own typing premise. At ζ this premise types the substituted body. Specialise to #{a=b=t} and #{C=T} by regularity.}
+}

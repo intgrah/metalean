@@ -1,0 +1,9 @@
+\import{macros}
+\title{Equality of elimination data}
+\taxon{Lemma}
+\meta{lean}{Metalean.FieldElim.Rel.choiceEq Metalean.FieldElim.Rel.substitution Metalean.EliminatorJudgment.eq Metalean.EliminatorJudgment.wkN}
+
+\p{Semantically equal elimination data have equal syntactic classes. Comparison of field eliminations is stable under substitution and comparison of recursors under weakening by a telescope.}
+\proof{
+  \p{Induct on the field eliminations. At a nested occurrence the semantic premises give equality of the motives and methods. Apply induction to the inner eliminations, lifting the substitution through the input and ordinary field telescopes.}
+}

@@ -1,0 +1,13 @@
+\import{macros}
+\title{Change of stage}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.Layer.reindex
+  Metalean.Normalisation.Layer.mono
+  Metalean.Normalisation.Layer.reducible
+}
+
+\p{A layer for #{A} at #{u} and stage #{k} gives the same candidate at every stage #{k'\ge\min(k,|u|)}.}
+\proof{
+  \p{By induction on the layer and its shape. The only clause which refers to a previous stage is that for #{\S v}, for which the stage is always #{|v|}. The rank bounds allow us to apply the induction hypotheses at products and inductive types of nonzero level. At level zero there is nothing to prove.}
+}

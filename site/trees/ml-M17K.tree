@@ -1,0 +1,9 @@
+\import{macros}
+\title{Application of a variable}
+\taxon{Corollary}
+\meta{lean}{Metalean.TypeEq.var_app_inj}
+
+\p{If #{F,G} are variables and #{\J F\,a\equiv G\,b\typ}, then #{F=G} and #{\J a\equiv b:A} for some #{A}.}
+\proof{
+  \p{The reflected spines are #{F\,[a]} and #{G\,[b]}. Comparing heads gives the same variable. Both typings of that variable are convertible to its declared type. Hence #{\Pi} injectivity identifies the argument types, and equality of the last components gives #{[a]=[b]} in that fibre.}
+}

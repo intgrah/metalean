@@ -1,0 +1,54 @@
+\import{macros}
+\title{Rose trees}
+\taxon{Example}
+
+##{
+  \begin{aligned}
+    &\textbf{inductive}\ \text{Rose : Type}\ \textbf{where}\\
+    &\quad\mid \text{node : List Rose} \to \text{Rose}
+  \end{aligned}
+}
+
+\p{The recursor computes a term of type #{\mu_1\,t} for a tree #{t} and a term of type #{\mu_2\,a} for a list of children #{a}.}
+
+##{
+  \begin{aligned}
+    &\text{Rose.rec}\univs{u}\\
+    &\quad(\mu_1:\text{Rose}\to\S u)\\
+    &\quad(\mu_2:\text{List Rose}\to\S u)\\
+    &\quad(m_{\text{node}}:(a:\text{List Rose})\to\mu_2\,a\to\mu_1\,(\text{node}\ a))\\
+    &\quad(m_{\text{nil}}:\mu_2\,\text{nil})\\
+    &\quad(m_{\text{cons}}:(h:\text{Rose})\to\mu_1\,h\\
+    &\qquad\to(t':\text{List Rose})\to\mu_2\,t'\\
+    &\qquad\to\mu_2\,(\text{cons}\ h\ t'))\\
+    &\quad(t:\text{Rose}):\mu_1\,t
+  \end{aligned}
+}
+
+\diagram{
+  #{\text{Rose.rec}\univs{u}}
+  \branch{#{(\mu_1,m_{\text{node}})}}{
+    \branch{#{\mathsf{nest}}}{
+      \branch{#{(\mu_2,m_{\text{nil}},m_{\text{cons}})}}{
+        \branch{#{\mathsf{in}}}{}
+        \branch{#{\mathsf{rec}}}{}
+      }
+      \branch{#{\mathsf{rec}}}{}
+    }
+  }
+  #{t : \mu_1\,t}
+}
+
+\p{At #{\text{node}\ a}, #{\mathsf{nest}} calls the list recursor on #{a}. Its left branch gives the list motive and methods. Its right branch specifies what to do with each element: recurse on the tree.}
+
+\p{At #{\text{cons}\ h\ t'}, #{\mathsf{in}} uses that instruction on the head #{h}, giving #{\mu_1\,h}. The other branch recurses on the tail #{t'}, giving #{\mu_2\,t'}.}
+
+\p{For the tree recursor #{f} and its list recursor #{g}, the computation rules are}
+
+##{
+  \begin{aligned}
+    f\,(\text{node}\ a)&\equiv m_{\text{node}}\,a\,(g\,a)\\
+    g\,\text{nil}&\equiv m_{\text{nil}}\\
+    g\,(\text{cons}\ h\ t)&\equiv m_{\text{cons}}\,h\,(f\,h)\,t\,(g\,t)
+  \end{aligned}
+}

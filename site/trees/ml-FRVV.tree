@@ -1,0 +1,20 @@
+\import{macros}
+\title{Evaluation}
+\taxon{Definition}
+\meta{lean}{Metalean.RawLevel.eval}
+
+\p{For an assignment #{\nu:U\to\mathbb N}, the value #{\sem u_\nu\in\mathbb N} is defined by}
+
+##{
+  \begin{aligned}
+    \sem 0_\nu &= 0,\\
+    \sem p_\nu &= \nu(p),\\
+    \sem{u+1}_\nu &= \sem u_\nu+1,\\
+    \sem{\max(u,v)}_\nu &= \max(\sem u_\nu,\sem v_\nu),\\
+    \sem{\imax(u,v)}_\nu &= \imax(\sem u_\nu,\sem v_\nu),
+  \end{aligned}
+}
+
+\p{where}
+
+##{\imax(m,n)=\begin{cases}0&n=0,\\ \max(m,n)&n>0.\end{cases}}

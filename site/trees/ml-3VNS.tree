@@ -1,0 +1,89 @@
+\import{macros}
+\title{Well-formedness}
+\taxon{Section}
+
+\p{The telescopes #{\Theta_i} and #{\Delta_s} depend only on #{\vec p}. The ordinary fields #{\vec b:\Phi_{sc}} may depend on #{\vec p} and earlier ordinary fields. The positive field expressions and target indices may depend on #{\vec p,\vec b}.}
+\note{
+  Metalean.IndSig.FlagsWF
+  Metalean.FieldSig.Nonrecursive
+}{
+  Ind/WF also checks the flags for impredicativity, K, projections, η and large elimination. See the [renovation issue](https://github.com/leanprover/lean4/issues/14977).
+}
+
+\p{\form{#{Ε\vdash I\inductive}} #{I} is a well-formed mutual inductive block in #{Ε}.}
+\p{\form{#{Ε\vdash\ctor{s}{c}\;\ok}} Constructor #{c} of sort #{s} is well formed.}
+
+\rule{Ind/WF}{Metalean.InductiveWF}{
+  \row{#{\at\cdot\Psi\tele}}
+  \row{#{\at{\Psi}\Theta_i\tele} #{\at{\Psi}\Delta_s\tele}}
+  \row{#{Ε\vdash\ctor{s}{c}\;\ok}}
+  \conclusion{#{Ε\vdash I\inductive}}
+}
+
+\rule{Ctor/WF}{
+  Metalean.CtorWF
+  Metalean.FieldWF
+}{
+  \row{#{\at{\Psi}\Phi_{sc}\tele}}
+  \row{#{\at{\Psi,\Phi_{sc}}_I R_j\pos}}
+  \row{#{\at{\Psi,\Phi_{sc}}\vec k_{sc}\dashv\Delta_s}}
+  \conclusion{#{Ε\vdash\ctor{s}{c}\;\ok}}
+}
+
+\p{In a predicative block, every ordinary and positive field must have level at most #{u}.}
+\note{
+  Metalean.Inductive.LevelOK
+  Metalean.FieldWF
+}{
+  Ordinary field types are checked at their recorded levels.
+}
+
+\p{\form{#{\J_I R\pos}} #{R} is a well-formed positive field expression for the block #{I} under declaration.}
+\p{The telescopes #{\Delta_t} and #{\Theta_i} belong to #{I}; the nested block #{J} is looked up in #{Ε} at the chosen universe levels.}
+\note{
+  Metalean.PosFieldWF
+  Metalean.PosField.level
+}{
+  The formalisation records the levels of constant fields and #{\Pi} domains.
+}
+
+\rule{Field/Const}{Metalean.PosFieldWF.const}{
+  \row{#{\J A:\S v}}
+  \conclusion{#{\J_I A\pos}}
+}
+
+\rule{Field/Π}{Metalean.PosFieldWF.pi}{
+  \row{#{\J A:\S v}}
+  \row{#{\ext A_I R\pos}}
+  \conclusion{#{\J_I (\prodT A R)\pos}}
+}
+
+\rule{Field/Rec}{Metalean.PosFieldWF.leaf}{
+  \row{#{\J\vec z\dashv\Delta_t}}
+  \conclusion{#{\J_I I_t(\vec p,\vec X,\vec z)\pos}}
+}
+
+\rule{Field/In}{Metalean.PosFieldWF.input}{
+  \row{#{\J\vec y\dashv\Theta_i}}
+  \conclusion{#{\J_I X_i(\vec y)\pos}}
+}
+
+\rule{Field/Nest}{Metalean.PosFieldWF.nested}{
+  \row{#{J\in Ε} #{\J\vec q\dashv\Psi^J}}
+  \row{#{\at{\Gamma,\Theta^J_i(\vec q)}_I R_i\pos}}
+  \row{#{\mathrm{level}(R_i)=v^J_i}}
+  \row{#{\J\vec z\dashv\Delta^J_t(\vec q)}}
+  \conclusion{#{\J_I J_t(\vec q,\vec R,\vec z)\pos}}
+}
+
+\p{For #{\J A:\S v}, the field levels are}
+
+##{
+  \begin{aligned}
+    \mathrm{level}(A)&=v,\\
+    \mathrm{level}(\prodT A R)&=\imax(v,\mathrm{level}(R)),\\
+    \mathrm{level}(I_t(\vec p,\vec X,\vec z))&=u,\\
+    \mathrm{level}(X_i(\vec y))&=v_i,\\
+    \mathrm{level}(J_t(\vec q,\vec R,\vec z))&=u_J.
+  \end{aligned}
+}

@@ -1,0 +1,18 @@
+\import{macros}
+\title{Constructor operator}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.entryValue
+  Metalean.StrongInductiveModel.Layer
+  Metalean.StrongInductiveModel.operator
+  Metalean.StrongInductiveModel.meaning
+}
+
+\p{Take a fitting parameter tuple #{\vec p} and inputs #{\vec A}. Let #{\Phi_{\vec A}(X)} consist at key #{k=(s,\vec z)} of the constructor values}
+
+##{e_u\bigl(\langle\langle s,c\rangle,\langle\mathrm{code}(\vec b),\mathrm{code}(\vec r)\rangle\rangle\bigr)}
+
+\p{whose ordinary tuple #{\vec b} fits the ordinary field telescope, whose target indices at #{(\vec p,\vec b)} are #{\vec z}, and whose positive fields satisfy}
+##{r_j\in\mathcal V_{R_j}(X,\vec A)_{(\vec p,\vec b)}.}
+
+\p{The [field lemma](ml-4IY8) gives monotonicity of #{\Phi_{\vec A}} in #{X}. Its least fixed point #{\mu\Phi_{\vec A}} is taken in the pointwise inclusion order on families of classes, before bounding the sizes of the fibres. The denoted fibre is #{\mathcal B_I(\vec p,\vec A)(k)=\{x\in\bigcup S_u\mid x\in\mu\Phi_{\vec A}(k)\}}. The [smallness argument](ml-OG4W) identifies this bounded separation with the full fixed point on small inputs.}

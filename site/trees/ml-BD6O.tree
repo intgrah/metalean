@@ -1,0 +1,13 @@
+\import{macros}
+\title{Regularity}
+\taxon{Theorem}
+\meta{lean}{
+  Metalean.Defeq.left
+  Metalean.Defeq.right
+  Metalean.Defeq.regular
+}
+
+\p{If #{\J a\equiv b:A}, then #{\J a:A}, #{\J b:A} and #{\J A\typ}.}
+\proof{
+  \p{Compose the equality with its symmetric in either order. For the type, induct on the derivation. In particular, the application rule already compares the two result types at a sort.}
+}

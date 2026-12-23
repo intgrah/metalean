@@ -1,0 +1,9 @@
+\import{macros}
+\title{Injectivity of neutral spines}
+\taxon{Lemma}
+\meta{lean}{Metalean.Reflects.app Metalean.Reflects.projections Metalean.Reflects.recr Metalean.TypeEq.spine_inj}
+
+\p{A term #{t:A} \em{reflects} a spine #{z} if #{\sem t=p([t],\sem A,\mathsf{ne}(z))}. If two definitionally equal types reflect spines, those spines coincide.}
+\proof{
+  \p{For a type #{t:\S u} the projection is at #{\mathsf{sort}(u)}. Its value is #{\mathsf{ne}(z)} or #{\mathsf{propNe}(z)} according to the level. Both injections retain #{z}. Equality of values forces equality of the injections and their arguments.}
+}

@@ -1,0 +1,24 @@
+\import{macros}
+\title{Equality of hypotheses}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.SemChoiceEq
+  Metalean.SemChoiceEq.subst
+  Metalean.SetSemantics.skip
+  Metalean.SetSemantics.leaf
+  Metalean.SetSemantics.input
+  Metalean.SetSemantics.fieldPi
+}
+
+\p{Validity of a choice comparison is relative to a realisation of its context. Let #{F} be the first eliminator. Restrict its recursive carrier to a subfamily #{X} and its denoted inputs to subfamilies #{A_i}. On #{X}, suppose a proposed function #{r(k,x)} agrees with the run of #{F} and belongs to the motive #{\mu(k,x)}. On the restricted inputs, suppose proposed sections #{h_i} agree with the sections of #{F} and belong to its input predicates.}
+
+\p{Let #{(Q_1,q_1)} be the predicate and section of the first lifting, and let #{q^{(2)}_{R,e}} be the second [semantic hypothesis](ml-ZPYM), computed with #{r,\vec h}. Validity requires}
+##{x\in\mathcal V_R(X,\vec A)
+   \Longrightarrow
+   \sem{q_1}_{\gamma,x}=q^{(2)}_{R,e}(x)
+      \in\sem{Q_1}_{\gamma,x}.}
+\proof{
+  \p{For a skipped field, both values are #{x}, which belongs to the denoted field type by monotonicity. A recursive or input leaf uses the respective agreement and membership assumption. For a product, extend the realisation by an arbitrary domain element #{y} and apply validity to #{x\cdot y}; equality and membership follow by trace abstraction. Substitution composes the realisations, without changing the restricted families.}
+
+  \p{In the nested case the induction hypotheses for the inner inputs give section agreement and membership on the interpreted input expressions at #{X,\vec A}. These may be smaller than the full input types of the inner eliminator. The inner [dependent elimination statement](ml-1PBU) must therefore apply to restricted input families: it gives the required hypothesis equality and membership at the particular nested field value. This is an application to a block interpreted earlier in the environment.}
+}

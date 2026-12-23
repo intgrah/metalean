@@ -1,0 +1,13 @@
+\import{macros}
+\title{Quotient equations}
+\taxon{Lemma}
+\meta{lean}{
+  ZFSet.equivClosure_eq_of_rel
+  ZFSet.quotientLift_equivClosure
+  Metalean.quotientCarrier_mem_sort
+}
+
+\p{Related elements have equal classes. If #{f} respects #{R}, its lift at #{[x]} is #{f(x)} for #{x\in A}. If #{A\in S_u}, the quotient belongs to #{S_{\max(1,u)}}.}
+\proof{
+  \p{Induct on the generated equivalence to obtain constancy of #{f} on each class. The union is over a nonempty constant family since #{x\in[x]}. The quotient is a subset of the power set of #{A}.}
+}

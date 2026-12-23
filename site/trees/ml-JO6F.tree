@@ -1,0 +1,13 @@
+\import{macros}
+\title{Decidability of level equality}
+\taxon{Theorem}
+\meta{lean}{
+  Metalean.RawLevel.normalForm_eq_iff
+  Metalean.RawLevel.decEquiv_iff
+  Metalean.RawLevel.decLe_iff
+}
+
+\p{Equality and order on universe levels are decidable.}
+\proof{
+  \p{We refer to \cite{[[ref-csl-2026]]} for the decision procedure.}
+}

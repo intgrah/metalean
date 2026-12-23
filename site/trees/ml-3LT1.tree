@@ -1,0 +1,9 @@
+\import{macros}
+\title{Dependent arguments}
+\taxon{Lemma}
+\meta{lean}{Metalean.TeleJudgment.admissible Metalean.Block.fields Metalean.IndArgsJudgment.inputs}
+
+\p{An admissible assignment extends along a semantically well-formed telescope by any typed tuple whose values are fixed at their successive types. Related parameters extend by related ordinary fields. Semantically equal input families give equal types at related tuples.}
+\proof{
+  \p{At each declaration the telescope supplies semantic typing of its type, so the extension lemma applies. For an input family substitute the resulting tuple into its body.}
+}

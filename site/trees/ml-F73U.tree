@@ -1,0 +1,22 @@
+\import{macros}
+\title{Substitution}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Expr.denote_map
+  Metalean.Expr.denote_instL
+  Metalean.Expr.denote_subst
+  Metalean.FieldElim.denote_subst
+}
+
+\p{If #{Ε[\Delta]\models_{\mathrm S}\sigma\dashv\Gamma} and #{Ε[\Gamma]\models_{\mathrm S}a:A}, then #{Ε[\Delta]\models_{\mathrm S}a[\sigma]:A[\sigma]}.}
+\p{Denotation is unchanged by extension of the semantic environment agreeing on #{Ε}. Universe instantiation composes level assignments. For a realisation #{\delta} of #{\Delta},}
+##{
+  \begin{aligned}
+    \sem\sigma_\delta(x)&=\sem{\sigma(x)}_\delta,\\
+    \sem{a[\sigma]}_\delta&=\sem a_{\sem\sigma_\delta},\\
+    \sem{\sigma^+}_{\delta,y}&=(\sem\sigma_\delta,y).
+  \end{aligned}
+}
+\proof{
+  \p{The equations follow by mutual induction on expressions, choices and elimination data. The point of the last equation is that we can apply the induction hypothesis under a binder, and by iteration, under the entire input telescope of a nested field. If #{\delta} realises #{\Delta}, then #{\sem\sigma_\delta} realises #{\Gamma}, so we may apply validity of #{a} at this latter realisation.}
+}

@@ -1,0 +1,14 @@
+\import{macros}
+\title{Rank bounds}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Level.eval_eq_zero_iff
+  Metalean.Normalisation.rank_imax
+  Metalean.CtorWF.ordinaryBound
+  Metalean.CtorWF.positiveBound
+}
+
+\p{#{|u|=0} exactly when #{u=0}. For #{v\ne0}, #{|\imax(u,v)|=\max(|u|,|v|)}. For a well-formed block instantiated at level #{u\ne0}, let #{P(w)} mean #{|w|\le|u|}. Then #{\at{\Psi}_P\Phi_{sc}\tele} and #{P(\mathrm{level}(R_j))} for every positive field.}
+\proof{
+  \p{With all parameters positive the vanishing test is structural, depending only on the right argument of an impredicative maximum. For fields, the impredicative exception forces level zero. Evaluate the remaining bound at one.}
+}

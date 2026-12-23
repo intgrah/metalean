@@ -1,0 +1,12 @@
+\import{macros}
+\title{Weakening}
+\taxon{Theorem}
+\meta{uses}{ml-5ZY9}
+\meta{lean}{
+  Metalean.Defeq.wkFrom
+  Metalean.Defeq.wk
+  Metalean.Defeq.wkN
+  Metalean.Defeq.wkClosed
+}
+
+\p{If #{\at{\Gamma,\Delta}J}, then #{\at{\Gamma,x:B,\Delta}J}, provided #{x} does not occur in the original context and #{B} is in scope in #{\Gamma}. Here #{J} is a typing or equality judgement. In particular, a judgement in #{\Gamma} holds under any further telescope, and a closed judgement holds in every context.}

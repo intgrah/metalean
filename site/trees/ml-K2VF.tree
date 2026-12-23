@@ -1,0 +1,10 @@
+\import{macros}
+\title{Rank}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Normalisation.rank
+  Metalean.Normalisation.below
+  Metalean.Normalisation.Reducible
+}
+
+\p{Let #{|u|} be the value of #{u} with every parameter set to one. At stage #{k} assume reducibility defined at ranks strictly below #{k}. Within the stage define layers and their shapes inductively. Reducibility at #{u} is the layer at stage #{|u|}.}

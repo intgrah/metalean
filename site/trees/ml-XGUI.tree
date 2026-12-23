@@ -1,0 +1,15 @@
+\import{macros}
+\title{Substitution in fields}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.Valid.changeCtx
+  Metalean.Normalisation.ValidEq.indArgs
+  Metalean.Normalisation.ComputableSubst.extendInput
+  Metalean.Normalisation.ComputableSubst.extendOrdinary
+  Metalean.Normalisation.ValidField.type
+}
+
+\p{Validity over a valid context is preserved by a change of context typing the identity substitution. For a valid block, valid equality of the parameters and inputs gives valid equality of the arguments. Substitutions lift over input and ordinary field telescopes, and instantiating a valid field at valid arguments gives a valid type.}
+\proof{
+  \p{Compose a computable substitution with the identity into the original context. Extend along each telescope, converting the last variable by the equality at the prefix. Induct on the field, applying the validity of the corresponding input or inductive sort at a leaf.}
+}

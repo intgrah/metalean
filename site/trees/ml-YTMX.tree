@@ -1,0 +1,12 @@
+\import{macros}
+\title{Type checking}
+\taxon{Corollary}
+\meta{lean}{
+  Metalean.Checker.Slow.checkAgainst
+  Metalean.Checker.Slow.decideDefeq
+}
+
+\p{In well-formed #{Ε[\Gamma]} the judgements #{\J a:A} and #{\J a\equiv b:A} are decidable.}
+\proof{
+  \p{Check that #{A} is a type. Infer the type of each term and compare it with #{A}. For equality compare the terms at #{A}. Regularity supplies the premises of each check.}
+}

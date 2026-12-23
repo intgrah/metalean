@@ -1,0 +1,33 @@
+\import{macros}
+\title{Substitutions}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.SubstEq
+  Metalean.SubstWF
+}
+
+\p{A substitution #{\sigma} assigns a term to each variable of #{\Gamma}. Tuples of arguments are substitutions into the corresponding telescopes. Substitution #{t[a/x]} is capture-avoiding.}
+
+\p{\form{#{\at\Delta\sigma\equiv\tau\dashv\Gamma}} #{\sigma} and #{\tau} are equal substitutions from #{\Delta} to #{\Gamma}.}
+\p{\form{#{\at\Delta\sigma\dashv\Gamma}} #{\sigma} is a substitution from #{\Delta} to #{\Gamma}.}
+\note{
+  Metalean.Var
+  Metalean.Expr
+}{
+  The formalisation uses de Bruijn indices and intrinsically scoped terms.
+}
+
+\rule{Sub/Nil}{Metalean.SubstEq}{
+  \conclusion{#{\at\Delta\cdot\equiv\cdot\dashv\cdot}}
+}
+
+\rule{Sub/Ext}{Metalean.SubstEq}{
+  \row{#{\at\Delta\sigma\equiv\tau\dashv\Gamma}}
+  \row{#{\at\Delta a\equiv b:A[\sigma]}}
+  \conclusion{#{\at\Delta(\sigma,a)\equiv(\tau,b)\dashv(\Gamma,x:A)}}
+}
+
+\rule{Sub}{Metalean.SubstWF}{
+  \row{#{\at\Delta\sigma\equiv\sigma\dashv\Gamma}}
+  \conclusion{#{\at\Delta\sigma\dashv\Gamma}}
+}

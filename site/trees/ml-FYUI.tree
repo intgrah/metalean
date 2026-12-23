@@ -1,0 +1,17 @@
+\import{macros}
+\title{Validity in the domain model}
+\taxon{Definition}
+\meta{lean}{Metalean.Domain.model Metalean.Admissible Metalean.Related Metalean.Judgment}
+
+\p{In well-formed #{Ε[\Gamma]} and #{Ε[\Delta]}, an assignment #{(\sigma,\rho)} is \em{admissible} if #{\at\Delta\sigma\dashv\Gamma} and for each #{x:A} in #{\Gamma},}
+##{p([\sigma(x)],e(A),\rho(x))=\rho(x).}
+\p{We take #{A} weakened to #{\Gamma}. Two admissible assignments are \em{related} if they have the same valuation #{\rho} and #{\at\Delta\sigma\equiv\tau\dashv\Gamma}.}
+
+\p{\form{#{Ε[\Gamma]\models_{\mathrm D} a\equiv b:A}} At target #{\Delta}, we require #{\J a\equiv b:A} and the following equations at all related assignments:}
+##{
+  \begin{aligned}
+    \sem a_{\sigma,\rho}&=\sem b_{\tau,\rho},\\
+    p(a^\sigma,e(A),e(a))&=e(a).
+  \end{aligned}
+}
+\p{The first equation compares the two terms. The second allows their common value to be assigned to a fresh variable of type #{A}. Semantic typing is the diagonal case.}

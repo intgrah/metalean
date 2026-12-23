@@ -1,0 +1,50 @@
+\import{macros}
+\title{Solution of the domain equation}
+\taxon{Theorem}
+\meta{lean}{
+  OmegaCompletePartialOrder.Tower.project_embed
+  OmegaCompletePartialOrder.Tower.sup_approximants
+  Metalean.unpack_pack
+  Metalean.pack_unpack
+}
+
+\p{There is a domain #{D} with mutually inverse continuous maps}
+##{
+  \begin{gathered}
+    \mathrm{fold}:F(D)\to D,\\
+    \mathrm{unfold}:D\to F(D).
+  \end{gathered}
+}
+\proof{
+  \p{Starting with #{D_0=1}, put #{D_{n+1}=F(D_n)}. Embed the unique point into #{D_1} as bottom. The unique map back is its projection. Iterating the preceding lemma gives pairs #{e_n,p_n} between successive stages. Take the limit along the projections:}
+  ##{D=\left\{x\in\prod_n D_n\mid p_n(x_{n+1})=x_n\right\}.}
+  \p{Continuity of each #{p_n} gives pointwise suprema in #{D}. The projection #{q_n:D\to D_n} selects coordinate #{n}. Its embedding #{j_n} fills earlier coordinates by projection and later ones by embedding. In particular,}
+  ##{
+    \begin{aligned}
+      q_nj_n&=\mathrm{id},\\
+      a_n=j_nq_n&=j_{n+1}e_np_nq_{n+1}\\
+        &\sqsubseteq j_{n+1}q_{n+1}=a_{n+1}.
+    \end{aligned}
+  }
+  \p{For a fixed coordinate #{m}, #{q_m a_n=q_m} for every #{n\ge m}. Therefore #{\bigsqcup_n a_n=\mathrm{id}}.}
+
+  \p{An element of #{F(D)} determines a coherent sequence by restricting its recursive components to successive stages. Conversely each coordinate after the first already lies in some #{F(D_n)}. Put}
+  ##{
+    \begin{aligned}
+      (\mathrm{fold}\,z)_0&=*,\\
+      (\mathrm{fold}\,z)_{n+1}&=F(q_n,j_n)(z),\\
+      \mathrm{unfold}\,x&=\bigsqcup_n F(j_n,q_n)(x_{n+1}).
+    \end{aligned}
+  }
+  \p{Coherence follows from #{p_n q_{n+1}=q_n} and #{j_{n+1}e_n=j_n}. The terms of the supremum increase by #{e_n p_n\sqsubseteq\mathrm{id}}. Thus}
+  ##{
+    \begin{aligned}
+      \mathrm{unfold}(\mathrm{fold}\,z)
+        &=\bigsqcup_n F(a_n,a_n)(z)\\
+        &=F(\mathrm{id},\mathrm{id})(z)=z.
+    \end{aligned}
+  }
+  \p{Conversely, fix coordinate #{m+1}. For #{n\ge m}, the projection from #{D_n} to #{D_m} is #{q_mj_n} and the corresponding embedding is #{q_nj_m}. The composite obtained by folding the #{n}th approximant and selecting coordinate #{m+1} is}
+  ##{F(q_mj_n,q_nj_m)(x_{n+1})=x_{m+1}.}
+  \p{The equality is coherence of #{x} along the tower. These coordinates are eventually constant and the zeroth coordinate is unique. Hence #{\mathrm{fold}(\mathrm{unfold}\,x)=x}.}
+}

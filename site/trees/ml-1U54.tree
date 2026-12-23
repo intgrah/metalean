@@ -1,0 +1,15 @@
+\import{macros}
+\title{Dependent tuples}
+\taxon{Lemma}
+\meta{lean}{
+  ZFSet.Aczel.apps_snoc
+  Metalean.Domains.card_lt
+  Metalean.Domains.apps_mem
+  Metalean.Domains.Fits.apps_lam
+  Metalean.Domains.lam_apps
+}
+
+\p{If each successive domain of a finite telescope belongs to #{U_n} at every fitting prefix, the set of fitting tuples has cardinality less than #{\kappa_n}. Iterated application to such a tuple preserves membership and inverts iterated abstraction.}
+\proof{
+  \p{Split off the last coordinate. For cardinality take the dependent sum over preceding tuples and use regularity. For the equations apply the corresponding one-variable law.}
+}

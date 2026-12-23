@@ -1,0 +1,19 @@
+\import{macros}
+\title{Semantic constructors}
+\taxon{Definition}
+\meta{lean}{Metalean.pack}
+
+\p{Composing each injection into #{F(D)} with #{\mathrm{fold}} gives the following operations, in the order of the summands:}
+##{
+  \begin{aligned}
+    \mathsf{ne},\mathsf{propNe}&:N\to D,\\
+    \mathsf{sort}&:L\to D,\\
+    \widehat{\Pi}&:P\times D\times B_1(D)\to D,\\
+    \mathsf{abs}&:\mathsf{Ty}(\Delta)\times B_1(D)\to D,\\
+    \mathsf{ind}&:I(D)\to D,\\
+    \mathsf{ctor}&:C(D)\to D,\\
+    \mathsf{record}&:D\times D\to D,\\
+    \mathsf{quot}&:Q\to D,\\
+    \mathsf{class}&:T\times D\to D.
+  \end{aligned}
+}

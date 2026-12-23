@@ -1,0 +1,10 @@
+\import{macros}
+\title{Extensions}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Normalisation.Extension
+  Metalean.Normalisation.Embedding
+  Metalean.Normalisation.Read
+}
+
+\p{An extension of #{Ε[\Gamma]} is a well-formed #{Ε[\Delta]} with an injective variable substitution #{\at\Delta\rho\dashv\Gamma}. An embedding also preserves declared types literally after renaming. A readback of #{a:A} is normal and represents the renamed term at its renamed type in every extension.}

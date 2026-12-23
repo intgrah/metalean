@@ -1,0 +1,9 @@
+\import{macros}
+\title{Conversion}
+\taxon{Lemma}
+\meta{lean}{Metalean.Normalisation.Computable.conv Metalean.Normalisation.Laws.conv}
+
+\p{If #{Ε[\Gamma]\models_{\mathrm N} A\equiv B:\S u} and #{Ε[\Gamma]\models_{\mathrm N} a\equiv b:A}, then #{Ε[\Gamma]\models_{\mathrm N} a\equiv b:B}.}
+\proof{
+  \p{For any computable substitution #{\sigma}, we have candidates for both #{A[\sigma]} and #{B[\sigma]}, since both are computable at #{\S u}. These types are still definitionally equal, so by [uniqueness](ml-S9X4) the candidate to which #{a[\sigma]} and #{b[\sigma]} belong is also the one for #{B[\sigma]}.}
+}

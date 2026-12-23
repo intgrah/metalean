@@ -1,0 +1,28 @@
+\import{macros}
+\title{Mutual block}
+\taxon{Definition}
+\meta{lean}{Metalean.Inductive}
+
+\p{The sorts #{I_s} of a block #{I} share universe parameters #{\vec u}, a level #{u}, ordinary parameters #{\vec p:\Psi} and nestable parameters #{X_i:(\vec y:\Theta_i)\to\S{v_i}}.}
+
+##{
+  \begin{aligned}
+    &\mathbf{mutual}\\
+    &\quad\mathbf{inductive}\ I_s\,(\vec p:\Psi)\,(X_i:\Theta_i\to\S{v_i})_i:\Delta_s\to\S u\ \mathbf{where}\\
+    &\qquad\mid \ctor{s}{c}:(\vec b:\Phi_{sc})\to\vec R_{sc}\to I_s(\vec p,\vec X,\vec k_{sc})\\
+    &\qquad\vdots\\
+    &\mathbf{end}
+  \end{aligned}
+}
+
+\p{where each component of #{\vec R_{sc}} is a \em{strictly positive field expression} \cite{[[ref-pldi-2026]]}:}
+
+##{
+  \begin{aligned}
+    R\Coloneqq{}& A \mid \prodT A R\\
+    &\mid I_t(\vec p,\vec X,\vec z) \mid X_i(\vec y)\\
+    &\mid J_t(\vec q,\vec R,\vec z).
+  \end{aligned}
+}
+
+\p{Here #{A} is a term over the preceding environment #{Ε} and #{J} is an earlier block. In #{J_t(\vec q,\vec R,\vec z)}, each #{R_i} binds the variables of #{\Theta^J_i(\vec q)}.}

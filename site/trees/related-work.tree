@@ -1,0 +1,11 @@
+\import{macros}
+\title{Related work}
+\taxon{Backmatter}
+
+\p{[Lean4Lean](https://github.com/digama0/lean4lean) implements the type checking algorithm of the Lean kernel in Lean, with the aim of verifying that algorithm directly \cite{[[ref-carneiro-2024]]}. Our [decision procedure](ml-VIQR) compares normal forms, independently of the unfolding heuristics used by the kernel.}
+
+\p{[con-leche](https://github.com/leanprover/con-leche) implements an independent checker for Lean exports in Lean. Both the implementation and the consistency proof were developed with the assistance of [Claude](https://github.com/leanprover/con-leche#readme). The main theorem \cite{[[ref-con-leche-2026]]} states that the declarations in every accepted export admit a set-theoretic model. Our [consistency theorem](ml-AOB1) assumes a well-formed extension of the classical environment by declarations adding no further axioms. For the integration of independent checkers into Lean, see \cite{[[ref-kernels]]}.}
+
+\p{[MetaRocq](https://github.com/MetaRocq/metarocq) implements a type checker for Rocq in Rocq. Sozeau et al. \cite{[[ref-popl-2020]]; [[ref-jacm-2025]]} prove soundness and completeness of the checker with respect to a declarative presentation of the Calculus of Inductive Constructions.}
+
+\p{[Rocq4All](https://github.com/MetaRocq/Rocq4All#technical-overview) implements a type checker for Lean and Rocq in Rocq, on a fork of MetaRocq. As here, the declarative theory against which the checker is verified is also the subject of a separate consistency proof.}

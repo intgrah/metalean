@@ -1,0 +1,42 @@
+\import{macros}
+\title{Typing}
+\taxon{Definition}
+\meta{lean}{Metalean.Defeq}
+
+\p{Let #{Ε} be an [environment](environments) and #{\Gamma} a context.}
+\p{\form{#{\J t\equiv t':A}} #{t} and #{t'} are definitionally equal at #{A}.}
+\p{\form{#{\J t:A}} #{t} has type #{A}. This is the diagonal #{\J t\equiv t:A}.}
+
+\p{In presentations of pure type systems one can take conversion to be an externally defined relation on expressions, or derive equality at a type. The equivalence of these presentations is itself a theorem for pure type systems \cite{[[ref-siles-herbelin-2012]]}. Here the type is essential even to state proof irrelevance: two terms of #{P} are equal as soon as #{P:\Prop}.}
+
+\rule{Var}{Metalean.Defeq.var}{
+  \row{#{(x:A)\in\Gamma} #{\J A:\S u}}
+  \conclusion{#{\J x:A}}
+}
+
+\rule{Sort}{Metalean.Defeq.sortDF}{
+  \conclusion{#{\J \S u:\S{u+1}}}
+}
+
+\rule{Symm}{Metalean.Defeq.symm}{
+  \row{#{\J a\equiv b:A}}
+  \conclusion{#{\J b\equiv a:A}}
+}
+
+\rule{Trans}{Metalean.Defeq.trans}{
+  \row{#{\J a\equiv b:A}}
+  \row{#{\J b\equiv c:A}}
+  \conclusion{#{\J a\equiv c:A}}
+}
+
+\rule{Conv}{Metalean.Defeq.defeqDF}{
+  \row{#{\J A\equiv B:\S u}}
+  \row{#{\J a\equiv b:A}}
+  \conclusion{#{\J a\equiv b:B}}
+}
+
+\rule{Irrel}{Metalean.Defeq.proofIrrel}{
+  \row{#{\J P:\Prop}}
+  \row{#{\J p:P} #{\J q:P}}
+  \conclusion{#{\J p\equiv q:P}}
+}

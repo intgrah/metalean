@@ -1,0 +1,15 @@
+\import{macros}
+\title{Syntactic quotients}
+\taxon{Definition}
+\meta{lean}{Metalean.typeName Metalean.name}
+
+\p{Throughout the construction we work in a well-formed #{Ε[\Delta]}. We take types modulo type equality and terms modulo equality at their type:}
+##{
+  \begin{aligned}
+    \mathsf{Ty}(\Delta)
+      &=\{A\mid\at\Delta A\typ\}/{\equiv},\\
+    \mathsf{Tm}(\Delta,[A])
+      &=\{a\mid\at\Delta a:A\}/{\equiv_A}.
+  \end{aligned}
+}
+\p{We use #{[A]} and #{[a]} for the corresponding classes, leaving the context and type implicit.}

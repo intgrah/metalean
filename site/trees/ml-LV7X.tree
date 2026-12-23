@@ -1,0 +1,20 @@
+\import{macros}
+\title{Weak-head reduction}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Frame
+  Metalean.WHRed
+  Metalean.WHRedS
+}
+
+\p{Weak-head reduction contracts a head β, ζ or δ redex, projects a constructor field, computes a recursor on a constructor, or computes quotient lifting or induction on a class. It is closed under the following frames.}
+\p{\form{#{Ε\vdash t\wh t'}} #{t} reduces to #{t'} in one weak-head step.}
+\p{\form{#{Ε\vdash t\wh^*t'}} #{t} reduces to #{t'} in zero or more weak-head steps.}
+
+##{
+  \begin{aligned}
+    K\Coloneqq{}&[\,]\,a\mid[\,]\proj i\mid\rec{s}(F,\vec z,[\,])\\
+    &\mid\lift(f,h,[\,])\\
+    &\mid\ind(P,f,[\,]).
+  \end{aligned}
+}

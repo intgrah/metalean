@@ -1,0 +1,48 @@
+\import{macros}
+\title{Equality of elimination data}
+\taxon{Section}
+
+\p{\form{#{\J F:I\to\S v}} #{F} eliminates #{I} into #{\S v}.}
+\p{\form{#{\J F_1\equiv F_2:I\to\S v}} The elimination data are equal.}
+\p{\form{#{Ε[\Gamma]\vdash_F e:R}} #{e} is a choice for the positive field expression #{R}.}
+\p{\form{#{Ε[\Gamma]\vdash_{F_1,F_2}e_1\equiv e_2:R_1,R_2}} The choices agree at fields of the same shape.}
+
+\p{The judgements for eliminators, choices and term equality are mutual. Equal eliminators share the block, its universe instantiation, the target level #{v} and the predicate levels #{w_i}. Let #{\Gamma_i=\Gamma,\Theta_i(\vec p),x:X_i(\vec y)}.}
+
+\rule{Elim}{Metalean.Defeq.recrDF}{
+  \row{#{\J(\vec p,\vec X)\dashv I}}
+  \row{#{\at{\Gamma_i}P_i:\S{w_i}} #{\at{\Gamma_i}h_i:P_i}}
+  \row{#{v=0\text{ or }I\text{ admits large elimination}}}
+  \row{#{\J \mu_s:\mathsf{Motive}_s(F)}}
+  \row{#{\J m_{sc}:\mathsf{Method}_{sc}(F)}}
+  \row{#{Ε[\Gamma,\Phi_{sc}(\vec p)]\vdash_F e_{scj}:R_j}}
+  \conclusion{#{\J F:I\to\S v}}
+}
+
+\rule{Ch/Skip}{Metalean.ChoiceEq.skip}{
+  \conclusion{#{Ε[\Gamma]\vdash_F\mathsf{skip}:R}}
+}
+
+\rule{Ch/Rec}{Metalean.ChoiceEq.leaf}{
+  \conclusion{#{Ε[\Gamma]\vdash_F\mathsf{rec}:I_t(\vec p,\vec X,\vec z)}}
+}
+
+\rule{Ch/In}{Metalean.ChoiceEq.input}{
+  \conclusion{#{Ε[\Gamma]\vdash_F\mathsf{in}:X_i(\vec y)}}
+}
+
+\rule{Ch/Π}{Metalean.ChoiceEq.pi}{
+  \row{#{Ε[\Gamma,x:A]\vdash_F e:B}}
+  \conclusion{#{Ε[\Gamma]\vdash_F(\Pi x.\,e):\prodT A B}}
+}
+
+\p{For a nested occurrence #{R=J_t(\vec q,\vec S,\vec z)}, let #{G} be the induced eliminator at level #{w}, with motives #{\mu'_s}, methods #{m'_{sc}} and choices #{e'_{scj}} for its positive field expressions #{R'_j}.}
+
+\rule{Ch/Nest}{Metalean.ChoiceEq.nested}{
+  \row{#{Ε[\Gamma,\Theta^J_i(\vec q)]\vdash_F e_i:S_i}}
+  \row{#{w=0\text{ or }J\text{ admits large elimination}}}
+  \row{#{\J \mu'_s:\mathsf{Motive}_s(G)}}
+  \row{#{\J m'_{sc}:\mathsf{Method}_{sc}(G)}}
+  \row{#{Ε[\Gamma,\Phi^J_{sc}(\vec q)]\vdash_G e'_{scj}:R'_j}}
+  \conclusion{#{Ε[\Gamma]\vdash_F\mathsf{nest}(G,\vec e):R}}
+}

@@ -1,0 +1,26 @@
+\import{macros}
+\title{Reification and reflection}
+\taxon{Theorem}
+\meta{lean}{
+  Metalean.Normalisation.Layer.readback
+  Metalean.Normalisation.Layer.reify
+  Metalean.Normalisation.Layer.reflect
+}
+
+\p{In well-formed #{Ε[\Gamma]}, every member of a layer for #{A} normalises at #{A}. Conversely, if #{\J a\Downarrow_{\mathrm{ne}} z:A}, then #{a} belongs to the candidate.}
+\proof{
+  \p{Induct on the rank bound and then on the layer. At a sort descend to the preceding relation. A proof needs only the normal form of its type.}
+
+  \p{\em{Product.} Let #{f} belong to the candidate at #{\prodT A B} of nonzero level. Take the weakening #{\pi:\Gamma,x:A\to\Gamma}. Reflection at #{A[\pi]} puts #{x} in the domain candidate. The function clause puts #{f[\pi]\,x} in the fibre candidate, so reification there gives #{m}. With #{n} the normal form of #{A},}
+  ##{
+    \begin{aligned}
+      \ext A f[\pi]\,x&\Downarrow m:B,\\
+      \J f&\Downarrow\lam n m:\prodT A B.
+    \end{aligned}
+  }
+  \p{Conversely suppose #{f} is neutral. In any extension #{\rho:\Delta\to\Gamma}, take a candidate argument #{a} at #{A[\rho]}. Reify #{a} to #{n}. If the weakened neutral has form #{z}, then}
+  ##{\at\Delta f[\rho]\,a\Downarrow_{\mathrm{ne}}z\,n:B[\rho,a].}
+  \p{Reflection at #{B[\rho,a]} gives precisely the membership required by the function clause.}
+
+  \p{\em{Inductive type.} Reify an accessible head by the canonical clause of the layer. For reflection use the neutral accessibility clause with its closure under eliminations.}
+}

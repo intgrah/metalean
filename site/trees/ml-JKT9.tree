@@ -1,0 +1,15 @@
+\import{macros}
+\title{Product formation}
+\taxon{Theorem}
+\meta{lean}{
+  ZFSet.Aczel.pi_mem_truth
+  ZFSet.Aczel.pi_mem_type
+  ZFSet.pi_mem_sort_imax
+}
+
+\p{If #{A\in S_u} and #{B(x)\in S_v} for every #{x\in A}, then the dependent product belongs to #{S_{\imax(u,v)}}.}
+\proof{
+  \p{If #{v=0}, every section has value #{0} everywhere, hence empty trace. The product is a subset of #{1} independently of #{A}. For #{v>0}, write #{n+1=\max(u,v)}. Both the domain and every fibre belong to #{U_n}. The graph of the relation}
+  ##{T=\{(x,y)\mid x\in A,\ y\in\bigcup B(x)\}}
+  \p{belongs to #{U_n} by closure under unions, pairing and small families. Each trace is a subset of #{T}, since #{f(x)\in B(x)} implies #{f(x)\subseteq\bigcup B(x)}. The dependent product is a subset of #{\mathcal P(T)}, so it belongs to #{U_n}.}
+}

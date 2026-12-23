@@ -1,0 +1,23 @@
+\import{macros}
+\title{Candidates}
+\taxon{Section}
+
+\transclude{ml-K2VF}
+
+\transclude{ml-O54G}
+
+\p{A difficulty specific to inductive types is that their fields may refer to the very candidate being defined. We first define accessibility relative to an arbitrary family of predicates. This separates induction on a constructor and its fields from induction on a layer.}
+
+\transclude{ml-MD5U}
+
+\transclude{ml-N5IK}
+
+\transclude{ml-E1R5}
+
+\p{\form{#{\J_P\Delta\tele}} #{\Delta} is a well-formed telescope over #{\Gamma} whose declaration types have sorts #{\S w} satisfying #{P(w)}.}
+
+\transclude{ml-UEL6}
+
+\transclude{ml-T9H8}
+
+\transclude{ml-LOMW}

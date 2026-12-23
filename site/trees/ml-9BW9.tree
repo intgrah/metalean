@@ -1,0 +1,15 @@
+\import{macros}
+\title{Definitions and quotients}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.Laws.zeta
+  Metalean.Normalisation.Laws.const
+  Metalean.Normalisation.Valid.quot
+  Metalean.Normalisation.Valid.quotMk
+  Metalean.Normalisation.Valid.quotLift
+}
+
+\p{Local definitions with valid substituted bodies and global definitions with valid instantiated bodies are valid in #{Ε}. Quotient formation, classes and lifts preserve validity.}
+\proof{
+  \p{Expand the body by ζ or δ. A class supplies its representative to the quotient candidate. For a lift evaluate the principal argument: reflect the extended neutral or apply the computable map to the representative and expand by quotient computation. Induction into a proposition uses the proof clause.}
+}

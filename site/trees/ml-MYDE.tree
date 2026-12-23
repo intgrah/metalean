@@ -1,0 +1,9 @@
+\import{macros}
+\title{Uniqueness of sorts}
+\taxon{Corollary}
+\meta{lean}{Metalean.TypeEq.sort_uniq Metalean.TypeEq.sortEq Metalean.TypeEq.level_eq Metalean.Defeq.retype}
+
+\p{If #{\J A\equiv B\typ}, there is a unique #{u} such that #{\J A\equiv B:\S u}. If #{\J a\equiv b:A} and #{\J a:B}, then #{\J a\equiv b:B}.}
+\proof{
+  \p{At each intermediate type in a chain of equalities, uniqueness of typing identifies the adjacent sorts. Sort injectivity identifies their levels. Compose the chain at that level. For the second assertion use uniqueness of typing on #{a} and convert.}
+}

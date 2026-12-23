@@ -1,0 +1,38 @@
+\import{macros}
+\title{Shapes}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Normalisation.NeutralTerms
+  Metalean.Normalisation.FunctionTerms
+  Metalean.Normalisation.QuotTerms
+  Metalean.Normalisation.Accessible
+}
+
+\p{At level zero the candidate contains every typed proof, irrespective of the head of the proposition. At nonzero level the following clauses apply.}
+
+\p{\em{Sort.} At #{\S v} require #{|v|<k}. A member is itself a reducible type:}
+##{A\in C\quad\Longleftrightarrow\quad
+  \exists C'.\;Ε[\Gamma]\Vdash_{|v|} A:\S v\mid C'.}
+
+\p{\em{Neutral.} The term must evaluate to a head admitting neutral normalisation.}
+
+\p{\em{Product.} At #{\prodT A B}, for every embedding #{\rho:\Delta\to\Gamma} we require a domain layer and, for each #{a\in C_\rho}, a fibre layer:}
+##{
+  \begin{aligned}
+    Ε[\Delta]&\Vdash_k A[\rho]:\S u\mid C_\rho,\\
+    Ε[\Delta]&\Vdash_k B[\rho,a]:\S v\mid C_{\rho,a}.
+  \end{aligned}
+}
+\p{A typed #{f} belongs to the product candidate if it has a head form and}
+##{\forall\rho,\ \forall a\in C_\rho,\quad f[\rho]\,a\in C_{\rho,a}.}
+
+\p{\em{Quotient.} At #{\Quot(\alpha,r)} take a layer for #{\alpha} at the same stage. Admit a normalising neutral, or a term evaluating to #{\mk(\alpha',r',a)} where #{\alpha',r'} normalise to the prescribed carrier and relation and #{a} normalises at #{\alpha'} and belongs to the carrier candidate.}
+
+\p{\em{Inductive type.} Let #{T} have normal form #{I_s(\vec p,\vec X,\vec z)} at level #{u}. The predicate on terms is [accessibility](ml-N5IK) relative to a family #{P}. Choose #{D} such that #{T} is an [elimination type](ml-MD5U) for #{P,D}. For each #{(B,v)\in D_\Delta} in a well-formed context require}
+##{
+  \begin{gathered}
+    |v|\le |u|,\qquad
+    Ε[\Delta]\Vdash_k B:\S v\mid P_\Delta([B]).
+  \end{gathered}
+}
+\p{In every embedding, typed accessible heads must admit canonical normalisation. Moreover, replacing #{P} by any family agreeing with it on #{D} must leave accessibility unchanged. This last condition allows two constructions of the candidate to use different families of required types.}

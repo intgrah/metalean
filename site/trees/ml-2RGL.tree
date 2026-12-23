@@ -1,0 +1,15 @@
+\import{macros}
+\title{Structure extensionality}
+\taxon{Theorem}
+\meta{lean}{
+  Metalean.Projectible.varMajor
+  Metalean.Projectible.projectionType_congr
+  Metalean.Projectible.projection_ctor
+  Metalean.IsStructure.rebuildTerm_eta
+  Metalean.IsStructure.ext
+}
+
+\p{For a structure in #{Ε}, the projections of a constructor equal its fields. Two inhabitants of the same structure type in #{Ε[\Gamma]} are equal if their corresponding projections are equal.}
+\proof{
+  \p{Induct on the field position. Earlier projection equations convert the next projection type to the declared field type. For extensionality reconstruct both terms, use constructor congruence and apply η twice.}
+}

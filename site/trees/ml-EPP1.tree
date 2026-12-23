@@ -1,0 +1,15 @@
+\import{macros}
+\title{Quotient operations}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Quot.relType_congr
+  Metalean.Quot.compatType_congr
+  Metalean.Quot.minorType_congr
+  Metalean.Defeq.quotLift_typed
+  Metalean.Defeq.quotInd_typed
+}
+
+\p{Equal quotient data in #{Ε[\Gamma]} give equal relation, compatibility and method types. Typing a lift or induction term entails the corresponding premises for its arguments.}
+\proof{
+  \p{Use product congruence beneath the binders. For compatibility use the equality block supplied by lookup. Recover the premises by generation.}
+}

@@ -1,0 +1,29 @@
+\import{macros}
+\title{Derived typing properties}
+\taxon{Chapter}
+
+\p{Assume #{\vdash Ε\env} and #{\J\ok}. Arguments of each inductive sort and constructor below are well typed at their indicated telescopes.}
+
+\p{The ι rule compares a recursor with a method application. A constructor supplies its fields, but the method expects an extra argument after each positive field. The [choices](ml-WRAO) specify these arguments. We must show that each has the predicate expected by the method, after the preceding fields have been substituted.}
+
+\transclude{ml-F1Z2}
+
+\transclude{ml-N31A}
+
+\transclude{ml-H57Y}
+
+\transclude{ml-UXBI}
+
+\transclude{ml-3ULW}
+
+\transclude{ml-B45B}
+
+\transclude{ml-2OW1}
+
+\transclude{ml-2RGL}
+
+\transclude{ml-TONK}
+
+\transclude{ml-VR8H}
+
+\transclude{ml-EPP1}

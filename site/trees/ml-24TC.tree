@@ -1,0 +1,9 @@
+\import{macros}
+\title{Least fixed points}
+\taxon{Lemma}
+\meta{lean}{OmegaCompletePartialOrder.ContinuousHom.leastFix_eq OmegaCompletePartialOrder.ContinuousHom.leastFix_induction_le}
+
+\p{A continuous endomap #{f} of a domain has least fixed point #{\bigsqcup_n f^n(\bot)}.}
+\proof{
+  \p{Continuity shifts the increasing sequence of iterates by one place without changing its supremum. If #{f(x)\sqsubseteq x}, induction gives #{f^n(\bot)\sqsubseteq x} for all #{n}.}
+}

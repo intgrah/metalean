@@ -1,0 +1,31 @@
+\import{macros}
+\title{Well-formed entry}
+\taxon{Definition}
+\meta{lean}{Metalean.EntryWF}
+
+\p{Each declaration is checked in its preceding environment with its own level parameters. A name introduced by a declaration is fresh.}
+
+\rule{Axiom}{Metalean.EntryWF.axiom}{
+  \row{#{\at\cdot A\typ}}
+  \conclusion{#{Ε\vdash(\mathsf{axiom}\ c\univs{\vec u}:A)\ent}}
+}
+
+\rule{Opaque}{Metalean.EntryWF.opaque}{
+  \row{#{\at\cdot A\typ} #{\at\cdot a:A}}
+  \conclusion{#{Ε\vdash(\mathsf{opaque}\ c\univs{\vec u}:A)\ent}}
+}
+
+\rule{Def}{Metalean.EntryWF.def}{
+  \row{#{\at\cdot A\typ} #{\at\cdot a:A}}
+  \conclusion{#{Ε\vdash(\mathsf{def}\ c\univs{\vec u}:A\coloneqq a)\ent}}
+}
+
+\rule{Env/Ind}{Metalean.EntryWF.inductive}{
+  \row{#{Ε\vdash I\inductive}}
+  \conclusion{#{Ε\vdash I\ent}}
+}
+
+\rule{Env/Quot}{Metalean.EntryWF.quot}{
+  \row{#{Ε(I)=\Eq}}
+  \conclusion{#{Ε\vdash\mathsf{init\_quot}(I)\ent}}
+}

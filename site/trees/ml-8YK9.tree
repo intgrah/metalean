@@ -1,0 +1,23 @@
+\import{macros}
+\title{Π formation and function rules}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.Valid.forallE
+  Metalean.Normalisation.Valid.app
+  Metalean.Normalisation.Valid.lam
+  Metalean.Normalisation.Laws.eta
+}
+
+\p{If #{Ε[\Gamma]\models_{\mathrm N} A:\S u} and #{Ε[\Gamma,x:A]\models_{\mathrm N} B:\S v}, then}
+##{Ε[\Gamma]\models_{\mathrm N}\prodT A B:\S{\imax(u,v)}.}
+\p{Abstraction, application and η preserve validity.}
+\proof{
+  \p{Take #{Ε[\Delta]\Vdash\sigma\dashv\Gamma}. Validity of #{A} gives the domain candidate. For every embedding #{\rho:\Theta\to\Delta} and #{Ε[\Theta]\Vdash a:A[\sigma\rho]}, weakening and extension give}
+  ##{Ε[\Theta]\Vdash(\sigma\rho,a)\dashv\Gamma,x:A.}
+  \p{Validity of #{B} at this substitution gives the fibre at #{a}. For abstraction, validity of the body gives}
+  ##{Ε[\Theta]\Vdash b[\sigma\rho,a]:B[\sigma\rho,a].}
+  \p{The substituted abstraction is already a head. Its application to #{a} is computable by expansion along}
+  ##{(\lam A b)[\sigma\rho]\,a\longrightarrow_\beta b[\sigma\rho,a].}
+  \p{For application take #{\rho} to be the identity in the function clause and use #{B[a/x][\sigma]=B[\sigma,a[\sigma]]}. At a propositional product every typed proof is computable.}
+  \p{For η the right endpoint #{f} is valid by hypothesis. To validate #{\lam A{f\,x}}, decompose any computable substitution into the extended context as #{(\sigma,a)}. The body becomes #{f[\sigma]\,a}, computable by application. Abstraction gives the left endpoint.}
+}

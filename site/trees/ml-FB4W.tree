@@ -1,0 +1,47 @@
+\import{macros}
+\title{Images in the domain model}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Normalisation.Image
+  Metalean.Normalisation.ValueImage
+  Metalean.Normalisation.SpineImage
+  Metalean.Normalisation.IndArgsImage
+  Metalean.Normalisation.ChoiceImage
+}
+
+\p{\form{#{s\triangleright_\Gamma n}} The normal form #{n} is an \em{image} of the term class #{s} in #{Ε[\Gamma]}. This is an inductive relation. It may be used before a normalisation derivation for a representative of #{s} is available.}
+
+\p{\em{Proof.} Suppose #{s=[a]} with #{\J a:P} and #{\J P:\Prop}. The only recursive premise concerns the proposition:}
+##{[P]\triangleright_\Gamma p
+  \quad\Longrightarrow\quad s\triangleright_\Gamma\star_p.}
+
+\p{\em{Function.} Suppose #{s} has type #{\prodT A B} of nonzero level. Take an image #{d} of #{[A]} whose denotation is a type, and extend by that denotation. For the weakening #{\pi} of this extension,}
+##{
+  \begin{gathered}
+    [A]\triangleright_\Gamma d,\quad
+    s[\pi]\,[x]\triangleright_{\Gamma,x:\ulcorner d\urcorner} m\\
+    \Longrightarrow\quad s\triangleright_\Gamma\lam d m.
+  \end{gathered}
+}
+
+\p{\em{Rigid form.} Inspect the value of #{s} at the identity valuation. For a record carrying both a scrutinee and reconstructed fields, inspect the scrutinee. A sort gives the same sort. A product code gives a product of images of its two classes, the second taken under the denotation of the first. For instance,}
+##{
+  \begin{gathered}
+    \sem a=\widehat{\Pi}((\alpha,\beta),d,h),\\
+    \alpha\triangleright_\Gamma n,\qquad
+    \beta\triangleright_{\Gamma,x:\ulcorner n\urcorner} m\\
+    \Longrightarrow\quad [a]\triangleright_\Gamma\prodT n m.
+  \end{gathered}
+}
+\p{Inductive and quotient codes retain their declarations and universe instances. Take images of the parameter and index classes, extending by each instantiated input telescope for the nestable parameters. For a constructor take images of the field classes as well. For a quotient class the type code supplies the carrier and relation and the value supplies the representative class.}
+
+\p{\em{Neutral spine.} A neutral value gives the image of its spine. Variables and constants retain their heads. At an application the spine records the class of the argument:}
+##{
+  \begin{gathered}
+    z\triangleright_\Gamma z',\quad t\triangleright_\Gamma n\\
+    \Longrightarrow\quad z\,t\triangleright_\Gamma z'\,n.
+  \end{gathered}
+}
+\p{Projections retain their field position. For a quotient lift take images of the data and recurse on the principal spine. For a recursor take images of the elimination data, indices and scrutinee class. In particular the scrutinee may have a proof image. Choices preserve their constructors and are compared recursively under the binders of each positive field.}
+
+\p{A neutral proposition uses the proposition tag of the domain. An ordinary neutral at a sort must have the ordinary neutral tag already before selecting a record component. Neither bottom nor a semantic abstraction has a rigid image.}

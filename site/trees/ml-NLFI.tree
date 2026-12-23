@@ -1,0 +1,40 @@
+\import{macros}
+\title{Formation and introduction}
+\taxon{Section}
+
+##{
+  \begin{aligned}
+    t\Coloneqq{}&\cdots\mid I_s\univs{\vec u}(\vec p,\vec X,\vec z)\\
+    &\mid\ctor{s}{c}\univs{\vec u}(\vec p,\vec X,\vec b,\vec r)
+  \end{aligned}
+}
+
+\p{Each sort #{I_s} has its own indices #{\vec z:\Delta_s}. Its #{c}th constructor takes ordinary fields #{\vec b} and positive fields #{\vec r}.}
+\p{Inductive and quotient operations are primitive term formers with all arguments supplied.}
+
+\p{\form{#{\J(\vec p,\vec X)\dashv I}} The arguments instantiate the parameters of #{I}.}
+\p{\form{#{\J(\vec p_1,\vec X_1)\equiv(\vec p_2,\vec X_2)\dashv I}} The two instantiations of #{I} are equal.}
+
+\p{The two instantiations share the universe levels of #{I}. In congruence premises, the parameter telescope #{\Theta_i} is instantiated by #{\vec p_1}.}
+
+\rule{Args}{Metalean.IndArgsEq}{
+  \row{#{\J\vec p\dashv\Psi}}
+  \row{#{\at{\Gamma,\Theta_i(\vec p)}X_i:\S{v_i}}}
+  \conclusion{#{\J(\vec p,\vec X)\dashv I}}
+}
+
+\rule{Ind}{Metalean.Defeq.indDF}{
+  \row{#{\J(\vec p,\vec X)\dashv I}}
+  \row{#{\J\vec z\dashv\Delta_s(\vec p)}}
+  \conclusion{#{\J I_s(\vec p,\vec X,\vec z):\S u}}
+}
+
+\p{Let #{d=\ctor{s}{c}(\vec p,\vec X,\vec b,\vec r)} and #{D=I_s(\vec p,\vec X,\vec k_{sc}(\vec p,\vec b))}. Let #{B_f} and #{R_j} be the instantiated field types. Constructor congruence compares the corresponding field types and targets at their indicated sorts.}
+
+\rule{Ctor}{Metalean.Defeq.ctorDF}{
+  \row{#{\J(\vec p,\vec X)\dashv I}}
+  \row{#{\J\vec b\dashv\Phi_{sc}(\vec p)} #{\J r_j:R_j}}
+  \row{#{\J B_f:\S{w_f}} #{\J R_j:\S{w'_j}}}
+  \row{#{\J D:\S u}}
+  \conclusion{#{\J d:D}}
+}

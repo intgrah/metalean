@@ -1,0 +1,18 @@
+\import{macros}
+\title{Constructors and projections}
+\taxon{Lemma}
+\meta{lean}{Metalean.constructorValue Metalean.Domain.ctor Metalean.Domain.proj Metalean.Domain.projCtor}
+
+\p{Construction and projection respect semantic equality. Projecting a constructed element returns the value of the specified field.}
+\proof{
+  \p{At a relevant sort each field contributes its class and its value. Write #{(t_i,d_i)} for the original pairs and #{(t'_i,d'_i)} for the reconstructed ones. The class of the projection of the constructor is #{t_i} by projection computation. Let #{H_i} be its ordinary field body. If the preceding pairs agree, then}
+  ##{
+    \begin{aligned}
+      H_i(\vec t'_{<i})(\vec d'_{<i})&=H_i(\vec t_{<i})(\vec d_{<i})=c_i,\\
+      d'_i&=p(t_i,c_i,d_i)=d_i.
+    \end{aligned}
+  }
+  \p{Here #{c_i} is the field's type code, by evaluation under substitution; the last equality is the validity premise for that field. Induction gives agreement of the ordinary fields. The positive field bodies all take the completed ordinary prefix, so the same equations apply to each of them. In the presence of η this tuple is the reconstructed constructor. With projections but without η the record also retains the original scrutinee.}
+
+  \p{At level zero the constructor is erased. If projections are enabled, the field level bounds force each projected field to be a proof. Its value is therefore bottom as required.}
+}

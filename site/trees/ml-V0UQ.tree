@@ -1,0 +1,25 @@
+\import{macros}
+\title{Normalisation}
+\taxon{Definition}
+\meta{lean}{Metalean.Normalisation.Normalises}
+
+\p{Normalisation checks a term against a type. Neutral normalisation synthesises the type.}
+\p{\form{#{\J a\Downarrow n:A}} #{a} normalises to #{n} at type #{A}.}
+\p{\form{#{\J a\Downarrow_{\mathrm{ne}}z:A}} #{a} normalises to the neutral #{z} with synthesised type #{A}.}
+
+\p{First evaluate the type and normalise its head. For a proof, this already determines the answer:}
+##{
+  \begin{gathered}
+    \J P\Downarrow n:\Prop,\quad\J a:P\\
+    \Longrightarrow\quad\J a\Downarrow\star_n:P.
+  \end{gathered}
+}
+\p{At a nonzero level evaluate the term as well. For a #{\Pi} type and a structure, respectively, the components to normalise are}
+##{
+  \begin{aligned}
+    \J A&\Downarrow n:\S u,\\
+    \ext A f\,x&\Downarrow m:B,\\
+    \J t\proj i&\Downarrow n_i:A_i(t).
+  \end{aligned}
+}
+\p{The results are #{\lam n m} and the structure constructor with fields #{\vec n}. Each #{A_i(t)} uses the preceding projections. For a neutral application the direction is reversed: the head supplies the type at which to normalise the argument.}

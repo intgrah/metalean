@@ -1,0 +1,41 @@
+\import{macros}
+\title{Models of Lean}
+\taxon{Chapter}
+
+\p{The proofs of injectivity, normalisation and consistency each give an interpretation of the same judgements. The interpretations differ in what they ask of a term. In the [domain model](ml-FYUI) its value must be fixed by a projection. In the [normalisation model](ml-LC00) every computable substitution must give a computable instance. In the [set model](ml-IC2M) its denotation must belong to the set interpreting its type.}
+
+\p{We use #{\models_{\mathrm D}}, #{\models_{\mathrm N}} and #{\models_{\mathrm S}} for validity in these models. We first give the common proof of soundness, writing #{M} for any of the three interpretations.}
+
+\transclude{ml-2LIX}
+
+\transclude{ml-D0OU}
+
+\p{Consider conversion. Given the derivable premises and}
+##{
+  \begin{aligned}
+    &Ε[\Gamma]\models_M A\equiv B:\S u,\\
+    &Ε[\Gamma]\models_M a\equiv b:A,
+  \end{aligned}
+}
+\p{we must show #{Ε[\Gamma]\models_M a\equiv b:B}. In the domain model the two codes agree, hence so do their projections. In the set model the two sets agree. In the normalisation model one must prove that the two types determine the same candidate. This is where we use [injectivity](ml-88SN).}
+
+\p{For #{\Pi} formation, assume the syntactic premises of [product congruence](ml-EK79) and}
+##{
+  \begin{aligned}
+    Ε[\Gamma]&\models_M A_1\equiv A_2:\S u,\\
+    Ε[\Gamma,x:A_1]&\models_M B_1\equiv B_2:\S v,\\
+    Ε[\Gamma,x:A_2]&\models_M B_1\equiv B_2:\S v.
+  \end{aligned}
+}
+\p{The obligation is}
+##{
+  \begin{aligned}
+    Ε[\Gamma]\models_M{}&(\prodT{A_1}{B_1})\\
+    &\equiv(\prodT{A_2}{B_2}):\S{\imax(u,v)}.
+  \end{aligned}
+}
+\p{On the diagonal this is formation. The same premises have different uses in the three proofs. In the [domain model](ml-77NP), one compares the bodies at a common projected argument. In the [normalisation model](ml-8YK9), a computable argument extends a substitution into the context of the body. In the [set model](ml-33MX), an element of the domain extends a realisation of #{\Gamma}.}
+
+\p{The distinction is especially visible at a [nested field](ml-K95C). For #{a:\text{List Rose}}, the method for a node takes a recursive result for #{a}. The domain proof must justify [the recursive call](ml-N8RC) at each approximation. The normalisation proof needs an [induction hypothesis for every tree in the list](ml-7QM9). The set proof must show that [the list recursor](ml-1PBU) respects the restriction of its input to trees for which the induction hypothesis holds.}
+
+\transclude{ml-FX2Y}

@@ -1,0 +1,23 @@
+\import{macros}
+\title{Computability calculus}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.Layer.eq_computable
+  Metalean.Normalisation.Computable.decode
+  Metalean.Normalisation.Computable.conv
+  Metalean.Normalisation.Computable.expand
+}
+
+\p{In well-formed #{Ε[\Gamma]}, any layer #{Ε[\Gamma]\Vdash_k A:\S u\mid C} satisfies}
+##{a\in C\quad\Longleftrightarrow\quad Ε[\Gamma]\Vdash a:A.}
+\p{In particular the sort clause gives}
+##{
+  \begin{gathered}
+    Ε[\Gamma]\Vdash A:\S u\\
+    \Longleftrightarrow\quad\exists C.\;Ε[\Gamma]\Vdash_{|u|}A:\S u\mid C.
+  \end{gathered}
+}
+\p{Computability admits conversion between computable types and expansion by a typed evaluation step.}
+\proof{
+  \p{A layer can be moved to stage #{|u|} without changing #{C}. Conversely a witness to computability supplies a layer with the same candidate by [uniqueness](ml-S9X4). Apply this equivalence to the layer for #{\S u} at stage #{|u|+1}; its members are exactly the reducible types of rank #{|u|}. For conversion compare the two given layers by uniqueness. For expansion use [stability](ml-LOMW).}
+}

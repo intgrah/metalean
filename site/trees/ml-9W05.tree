@@ -1,0 +1,10 @@
+\import{macros}
+\title{Indexed trees}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.IndexedContainer
+  Metalean.IndexedContainer.Tree
+  Metalean.IndexedContainer.Tree.fold
+}
+
+\p{A label #{a} has target #{t(a)} and branches #{b\in B(a)} with indices #{i(a,b)}. A tree at #{t(a)} consists of #{a} and one subtree at each #{i(a,b)}. Folding replaces every node by an operation on the label and the already folded subtrees.}

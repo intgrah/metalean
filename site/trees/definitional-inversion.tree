@@ -1,0 +1,13 @@
+\import{macros}
+\title{Soundness and definitional inversion}
+\taxon{Chapter}
+
+\p{We now prove that equal types have equal values in #{D}. We first interpret a derivation under arbitrary related assignments. We then take the substitution to be the identity, so that the classes recorded in a type code are those of the original constituents.}
+
+\transclude{ml-HHBM}
+
+\transclude{ml-53GM}
+
+\transclude{ml-E6BK}
+
+\transclude{ml-C05F}

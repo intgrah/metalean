@@ -1,0 +1,7 @@
+\import{macros}
+\title{Embedding and projection}
+\taxon{Definition}
+\meta{lean}{OmegaCompletePartialOrder.EmbeddingProjection}
+
+\p{An \em{embedding–projection pair} between domains consists of continuous maps #{e:X\to Y} and #{p:Y\to X} satisfying}
+##{p\circ e=\mathrm{id}_X,\qquad e\circ p\sqsubseteq\mathrm{id}_Y.}

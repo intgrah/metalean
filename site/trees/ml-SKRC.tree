@@ -1,0 +1,14 @@
+\import{macros}
+\title{Reflected sections}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.Reflects.pi
+  Metalean.Normalisation.Section.reflects
+  Metalean.Normalisation.ValidEliminator.reflected
+  Metalean.Normalisation.ComputableEliminator.neutral
+}
+
+\p{A section acts computably on a reflected input. In particular a valid eliminator with computable input sections acts computably on a stuck neutral of the corresponding inductive sort in #{Ε[\Gamma]}.}
+\proof{
+  \p{Induct on the section. In the function case reflect the application and abstract. In the eliminator case reify the elimination data and the choices in their respective telescopes. The neutral recursor has the computed motive as type; reflect it there.}
+}

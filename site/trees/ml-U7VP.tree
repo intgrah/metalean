@@ -1,0 +1,12 @@
+\import{macros}
+\title{Readback at a head}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.Heads.readback
+  Metalean.Normalisation.Normalises.eta
+}
+
+\p{Suppose #{\J a:A}, #{\J A\twoheadrightarrow T:\S u} with #{u\ne0}, and #{T} has a canonical readback. If #{a} evaluates to a head #{b} with a canonical readback at #{T}, then #{a} normalises at #{A}. For #{T=\prodT B C} and #{a} admitting a head, it suffices to normalise #{B} and #{a\,x} at #{C} in #{Ε[\Gamma,x:B]}.}
+\proof{
+  \p{Convert the head evaluation to #{T} and compose with readback. For a function, weaken its evaluation and apply to #{x}. Determinism identifies the result of normalising this application with the body required by η.}
+}

@@ -1,0 +1,14 @@
+\import{macros}
+\title{Constructors and projections}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.Computable.ctor
+  Metalean.Normalisation.Computable.projection
+  Metalean.Normalisation.Accessible.projections
+  Metalean.Normalisation.Accessible.canonical
+}
+
+\p{Constructors with computable fields are computable. Projections of a computable scrutinee are computable. Accessible structures admit canonical readback in #{Ε[\Gamma]}.}
+\proof{
+  \p{Reify the fields and use field-accessibility to introduce the constructor. Project a neutral by reflection and a constructor by expansion of the corresponding field. Earlier projections determine the type of each successive field. For η normalise the projections and reconstruct. Propositional projections use the field level bound.}
+}

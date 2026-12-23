@@ -1,0 +1,17 @@
+\import{macros}
+\title{Quotients}
+\taxon{Chapter}
+
+\transclude{ml-P1U9}
+
+##{
+  \begin{aligned}
+    t\Coloneqq{}& \cdots \mid \Quot\univs{u}(\alpha,r) \mid \mk\univs{u}(t)\\
+    &\mid \lift\univs{u,v}(f,h,t)\\
+    &\mid \ind\univs{u}(\mu,f,t)
+  \end{aligned}
+}
+
+\p{The class of #{t} is #{\mk(t)}. We suppress #{\alpha} and #{r} in the quotient operations when clear.}
+
+\transclude{ml-4GR2}

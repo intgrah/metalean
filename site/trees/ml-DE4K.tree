@@ -1,0 +1,11 @@
+\import{macros}
+\title{Removal of unused variables}
+\taxon{Section}
+
+\p{Weakening a derivation inserts unused variables throughout it. In the converse direction, even if the conclusion omits a variable, an intermediate type introduced by conversion may still mention it. Nor can we simply substitute for the variable: its type need not be inhabited in the smaller context.}
+
+\p{We first reflect equality of terms already known to be typable in the smaller context. The [strengthening theorem](ml-VBRQ) then recovers those typings by induction on the expressions.}
+
+\transclude{ml-9GO7}
+
+\transclude{ml-VBRQ}

@@ -1,0 +1,16 @@
+\import{macros}
+\title{Inversion of normalisation}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.Normalises.type_inv
+  Metalean.Normalisation.Normalises.canonical_type
+  Metalean.Normalisation.normal_sort
+  Metalean.Normalisation.forallE_inv
+  Metalean.Normalisation.Normalises.ind_inv
+  Metalean.Normalisation.Normalises.of_proof
+}
+
+\p{If #{\J A\Downarrow n:\S u}, then #{A} evaluates to a head with canonical form #{n}. Sorts normalise to themselves. A product normalises to a product of the normalised domain and codomain. An inductive type retains its block, sort index and level instantiation. If #{u=0} and #{\J a:A}, then #{a} normalises to the proof of #{n}.}
+\proof{
+  \p{The sort #{\S u} is already a head and has nonzero level #{u+1}. Invert normalisation and then the canonical judgement for each head. At #{u=0} use the resulting evaluation of #{A} in the proof clause.}
+}

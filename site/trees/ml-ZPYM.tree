@@ -1,0 +1,27 @@
+\import{macros}
+\title{Recursive step}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.PosField.hyp
+  Metalean.StrongInductiveModel.hypotheses
+  Metalean.StrongInductiveModel.step
+  Metalean.StrongInductiveModel.result
+}
+
+\p{Take semantic methods #{m_{sc}} and input sections #{h_i(\vec y,x)}. For a proposed recursive function #{r(k,x)} and a choice #{e} at a field #{R}, write #{q_{R,e}(x)} for the resulting hypothesis at a value #{x\in\mathcal V_R}. Dependence on #{r,\vec h} and the realisation is implicit.}
+##{
+  \begin{aligned}
+    q_{R,\mathsf{skip}}(x)&=x,\\
+    q_{I_s(\vec z),\mathsf{rec}}(x)&=r((s,\sem{\vec z}),x),\\
+    q_{X_i(\vec y),\mathsf{in}}(x)&=h_i(\sem{\vec y},x),\\
+    q_{\Pi y:B.\,R,\Pi y.\,e}(f)
+      &=\Lambda_{\sem B}
+        \bigl(y\mapsto q_{R,e}(f\cdot y)\bigr).
+  \end{aligned}
+}
+\p{In the product clause interpret the body under the extended realisation. For a nested occurrence of #{J}, the input sections of the inner recursor are #{h_i'(\vec y,x)=q_{R_i,e_i}(x)} under #{(\gamma,\vec y)}. Run the earlier recursor with these sections and the methods and choices given by the inner elimination data.}
+
+\p{For a constructor presentation at key #{k=(s,\vec z)}, let #{x} be its encoded value, #{\vec b} its ordinary fields, and #{a_j} its positive fields of expressions #{R_j}. The proposed step at #{(k,x)} uses the method value}
+##{m_{sc}\cdot\vec b\cdot
+  \bigl(a_j,q_{R_j,e_j}(a_j)\bigr)_j,}
+\p{where application to a tuple denotes iterated trace application and the last tuple interleaves each field with its hypothesis. Return this value except when #{u=0} and #{I} fails the subsingleton criterion, in which case return #{0}. The following argument establishes that the step is independent of presentation on the carrier.}

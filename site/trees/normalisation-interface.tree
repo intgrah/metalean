@@ -1,0 +1,15 @@
+\import{macros}
+\title{Existence and uniqueness of normal forms}
+\taxon{Interface}
+
+\p{Coquand \cite{[[ref-coquand-2023]]} proves normalisation for a theory with a proof-irrelevant type of propositions without defining normal and neutral forms explicitly. Here the [normal forms](ml-QFKO) are also the objects compared by the decision procedure.}
+
+\p{[Normalisation](ml-6AAT) asserts the existence of #{n} such that #{\J a\Downarrow n:A} whenever #{\J a:A} in a well-formed environment and context. For [conversion](ml-T1SG), uniqueness must hold across an entire definitional equality class at #{A}. Determinism alone gives uniqueness for each fixed #{a}.}
+
+\p{By [soundness](ml-B9UE), terms with a common normal form at #{A} are definitionally equal at #{A}. The converse follows from [coherence](ml-B8TA) once both terms normalise.}
+
+\p{The choice of normal form is significant for proofs. Abel and Coquand \cite{[[ref-abel-coquand-2020]]} exhibit a non-normalising proof in an impredicative theory with proof-irrelevant equality. Their counterexample concerns reduction of proofs. Our assertion about a proof #{p:P} is that its normal form is determined by the normal form of #{P}:}
+##{\J P\Downarrow n:\Prop\quad\Longrightarrow\quad\J p\Downarrow\star_n:P.}
+\p{This still leaves a computational question. A proof of #{\Eq\ \alpha\ a\ b} may be eliminated into a type of positive level. Whether transport computes depends on the comparison of #{a} and #{b}. Thus normalising data can require comparing indices even though the proof itself is erased. This is the reason for the mutual definition of [head evaluation](ml-ACVB) and [normalisation](ml-V0UQ) \cite{[[ref-popl-2027]]}, §4.1.}
+
+\p{In the abstraction case, computability of #{\lambda x:A.\,b} requires computability of the body instantiated at each computable argument, even after [context extension](ml-UD52). Quantifying over computable substitutions lets us apply the induction hypothesis for #{b} to the substitution extended by that argument. Specialising validity to the [identity substitution](ml-6JCR) gives computability of the original term, hence a normal form by [reification](ml-ESRB).}

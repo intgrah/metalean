@@ -1,0 +1,42 @@
+\import{macros}
+\title{Quotient data}
+\taxon{Definition}
+\meta{lean}{Metalean.Defeq.quotDF}
+
+\p{For #{\alpha:\S u}, let #{r:\alpha\to \alpha\to\Prop} be any relation. Write #{\Quot(\alpha,r)} for its quotient and #{\mk(a)} for the class of #{a}.}
+
+\rule{Quot}{Metalean.Defeq.quotDF}{
+  \row{#{\J \alpha:\S u} #{\J r:\alpha\to\alpha\to\Prop}}
+  \conclusion{#{\J \Quot(\alpha,r):\S{\max(1,u)}}}
+}
+
+\rule{Quot/Mk}{Metalean.Defeq.quotMkDF}{
+  \row{#{\J \alpha:\S u} #{\J r:\alpha\to\alpha\to\Prop}}
+  \row{#{\J a:\alpha}}
+  \conclusion{#{\J\mk_{\alpha,r}(a):\Quot(\alpha,r)}}
+}
+
+\rule{Quot/Lift}{Metalean.Defeq.quotLiftDF}{
+  \row{#{\J \alpha:\S u} #{\J r:\alpha\to\alpha\to\Prop}}
+  \row{#{\J \beta:\S v} #{\J f:\alpha\to\beta}}
+  \row{#{\J h:(x\,y:\alpha)\to r\,x\,y\to\Eq_{\beta}(f\,x,f\,y)}}
+  \row{#{\J q:\Quot(\alpha,r)}}
+  \conclusion{#{\J\lift_{\alpha,r}(f,h,q):\beta}}
+}
+
+\rule{Quot/Ind}{Metalean.Defeq.quotIndDF}{
+  \row{#{\J \alpha:\S u} #{\J r:\alpha\to\alpha\to\Prop}}
+  \row{#{\J \mu:\Quot(\alpha,r)\to\Prop}}
+  \row{#{\J f:(x:\alpha)\to \mu(\mk_{\alpha,r}(x))}}
+  \row{#{\J q:\Quot(\alpha,r)} #{\J \mu(q):\Prop}}
+  \conclusion{#{\J\ind_{\alpha,r}(\mu,f,q):\mu(q)}}
+}
+
+\rule{Quot/ι}{Metalean.Defeq.quotIota}{
+  \row{#{\J \alpha:\S u} #{\J r:\alpha\to \alpha\to\Prop}}
+  \row{#{\J \beta:\S v} #{\J a:\alpha}}
+  \row{#{\J f:\alpha\to\beta}}
+  \row{#{\J h:(x\,y:\alpha)\to r\,x\,y\to\Eq_{\beta}(f\,x,f\,y)}}
+  \row{#{\J\lift(f,h,\mk(a)):\beta} #{\J f\,a:\beta}}
+  \conclusion{#{\J\lift(f,h,\mk(a))\equiv f\,a:\beta}}
+}

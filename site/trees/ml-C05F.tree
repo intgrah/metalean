@@ -1,0 +1,9 @@
+\import{macros}
+\title{Consequences for typing}
+\taxon{Section}
+
+\p{We return to the syntactic judgements. The environment and context are still assumed well formed.}
+
+\transclude{ml-W9V3}
+
+\transclude{ml-MYDE}

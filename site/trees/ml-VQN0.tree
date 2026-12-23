@@ -1,0 +1,12 @@
+\import{macros}
+\title{Well-formedness}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Eq.wf
+  Metalean.ClassicalEnv.wf₂
+  Metalean.Iff.wf
+  Metalean.Nonempty.wf
+  Metalean.ClassicalEnv.wf₇
+}
+
+\p{The classical environment satisfies #{\vdash Ε_0\env}.}

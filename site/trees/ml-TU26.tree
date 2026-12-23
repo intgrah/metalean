@@ -1,0 +1,13 @@
+\import{macros}
+\title{Height under ζ}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Expr.zetaHeight
+  Metalean.Expr.zetaHeight_subst
+  Metalean.Expr.zetaHeight_inst
+}
+
+\p{Assign heights #{\rho} to the variables. Count a local definition as one plus the heights of its annotation, value and body, assigning the height of the value to the bound variable in the body. Then #{h_\rho(b[v/x])=h_{\rho,x\mapsto h_\rho(v)}(b)}. In particular a head ζ step strictly decreases this height.}
+\proof{
+  \p{Generalise to simultaneous substitution, assigning each variable the height of its image. Induct on the expression and its elimination choices. At a local definition apply the induction hypothesis first to the value and then to the body with the resulting height.}
+}

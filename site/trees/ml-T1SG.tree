@@ -1,0 +1,13 @@
+\import{macros}
+\title{Conversion}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Checker.Slow.isDefEq
+  Metalean.Checker.Slow.checkTypeEq
+  Metalean.Normalisation.shape
+}
+
+\p{In well-formed #{Ε[\Gamma]}, equality of types and equality of terms at a common type are decidable given the respective typings \cite{[[ref-fscd-2025]]}.}
+\proof{
+  \p{Compute and compare the normal forms. For types one may first compare the expressions and then their weak-head forms. A weak-head type equal to a sort or a product has the corresponding shape by coherence and inversion of its readback.}
+}

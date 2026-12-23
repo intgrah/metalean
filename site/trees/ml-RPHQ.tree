@@ -1,0 +1,10 @@
+\import{macros}
+\title{Levels}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.RawLevel.Equiv
+  Metalean.Level
+}
+
+\p{A universe level is an equivalence class of expressions under #{\approx}. We work in this quotient throughout. The order is pointwise.}
+\p{\form{#{u\approx v}} #{\sem u_\nu=\sem v_\nu} for every assignment #{\nu}.}

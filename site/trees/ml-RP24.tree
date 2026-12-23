@@ -1,0 +1,20 @@
+\import{macros}
+\title{Classical axioms}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.ClassicalEnv.quotSound_valid
+  Metalean.ClassicalEnv.propext_valid
+  Metalean.ClassicalEnv.classicalChoice_valid
+  Metalean.ClassicalEnv.model
+}
+
+\p{The initial environment #{Ε_0} has a model.}
+\proof{
+  \p{Extend the empty model by the declarations preceding the axioms.}
+
+  \p{\em{Quotient soundness.} If #{R(a,b)} is inhabited then #{[a]=[b]} in the generated equivalence. The equality fibre on these classes is #{1}, so its inhabitant is #{0}. This defines the required section, with no argument to supply when #{R(a,b)} is empty.}
+
+  \p{\em{Propositional extensionality.} Invert a witness of logical equivalence to obtain functions in both directions. If one truth value is inhabited, application gives an inhabitant of the other. Thus both are #{1} or both are #{0}. The equality fibre is again #{1}.}
+
+  \p{\em{Choice.} For each #{A\in S_u}, constructor inversion identifies membership in #{\mathsf{Nonempty}\,A} with existence of an element of #{A}. Use set-theoretic choice on the inhabited sets in #{S_u} to select #{a_A\in A}. The section over proofs of nonemptiness sends every such proof to #{a_A}; over an empty proof domain it is the empty section. Take the trace first over the proofs and then over #{S_u}.}
+}

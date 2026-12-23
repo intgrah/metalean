@@ -1,0 +1,49 @@
+\import{macros}
+\title{Congruence of substitution}
+\taxon{Theorem}
+\meta{uses}{ml-LQRO ml-AKIZ}
+\meta{lean}{
+  Metalean.SubstCongr
+  Metalean.SubstCongr.sound
+  Metalean.Defeq.substitution_congr
+  Metalean.TypeEq.substitution_congr
+}
+
+\p{Let #{\Xi} be a well-formed telescope over #{\Gamma}. Let #{\sigma,\tau} agree on #{\Gamma}, where their common restriction is a substitution from #{\Delta} to #{\Gamma} or the identity on #{\Gamma=\Delta}. For each #{x:B} in #{\Xi} suppose}
+##{\at\Delta \sigma(x)\equiv\tau(x):B[\sigma].}
+\p{Here #{B[\sigma]} uses the restriction of #{\sigma} to the prefix preceding #{x}. If #{\at{\Gamma,\Xi}a\equiv b:A}, then}
+##{\at\Delta a[\sigma]\equiv b[\tau]:A[\sigma].}
+\p{The same holds for equality of types.}
+\proof{
+  \p{Induct on #{\Xi}, proving also that both substitutions send each declaration of #{\Xi} to a term of its substituted type. For the empty telescope use [substitution](ml-LQRO) or the identity.}
+
+  \p{Suppose the last declaration is #{x:B}. Denote the two substitutions by #{(\sigma,s)} and #{(\tau,t)}. By hypothesis and induction on the prefix,}
+  ##{
+    \begin{aligned}
+      \at\Delta s&\equiv t:B[\sigma],\\
+      \at\Delta B[\sigma]&\equiv B[\tau]:\S u.
+    \end{aligned}
+  }
+  \p{Hence #{\at\Delta t:B[\tau]} by conversion.}
+
+  \p{By [regularity](ml-BD6O), #{A} has some sort #{\S v}. Abstract #{x} in #{A} and apply the induction hypothesis to the resulting abstraction. Application congruence and β give}
+  ##{
+    \begin{aligned}
+      A[\sigma,s]&\equiv(\lam B A)[\sigma]\,s\\
+      &\equiv(\lam B A)[\tau]\,t\\
+      &\equiv A[\tau,t] : \S v.
+    \end{aligned}
+  }
+  \p{The result type of this application is the constant #{\S v}, so its equality premise is reflexive. Using the left abstraction on both sides gives #{A[\sigma,s]\equiv A[\sigma,t]:\S v}.}
+
+  \p{Apply induction to the equality of #{\lam B a} and #{\lam B b}. The latter comparison of types supplies the result-type premise of [application congruence](ml-EK79), and the former converts the final β step:}
+  ##{
+    \begin{aligned}
+      a[\sigma,s]&\equiv(\lam B a)[\sigma]\,s\\
+      &\equiv(\lam B b)[\tau]\,t\\
+      &\equiv b[\tau,t]:A[\sigma,s].
+    \end{aligned}
+  }
+
+  \p{For #{A\equiv B} as types, substitute #{\sigma} throughout the chain, then apply the term result to #{B} at its sort to compare #{B[\sigma]} and #{B[\tau]}.}
+}

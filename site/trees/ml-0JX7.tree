@@ -1,0 +1,41 @@
+\import{macros}
+\title{Evaluation}
+\taxon{Definition}
+\meta{lean}{Metalean.evaluate Metalean.eval Metalean.eval_eq}
+
+\p{For each variable #{x} of #{\Gamma}, a substitution #{\sigma} supplies a term in #{\Delta} and a valuation #{\rho} supplies a value in #{D}. Put #{e(t)=\sem t_{\sigma,\rho}} and #{t^\sigma=[t[\sigma]]}. For variables, sorts and applications the equations are}
+##{
+  \begin{aligned}
+    e(x)&=\rho(x),\\
+    e(\S u)&=\mathsf{sort}(u),\\
+    e(f\,a)&=\mathsf{app}(e(f))(a^\sigma)(e(a)).
+  \end{aligned}
+}
+\p{In an application the two arguments to #{\mathsf{app}} come from the same term. The first records what was substituted; the second allows a function body to compute with it.}
+
+\p{Under #{x:A}, let #{h_t} be the body interpreting #{t}. Given #{[a]} of type #{A^\sigma} and #{d\in D}, put}
+##{
+  \begin{aligned}
+    d'&=p([a],e(A),d),\\
+    h_t([a])(d)&=\sem t_{(\sigma,a),(\rho,d')}.
+  \end{aligned}
+}
+\p{For the defining equation take a fixed choice of #{a} in each class. The body is bottom outside this fibre. In the codomain class below, #{\sigma^+} leaves the bound variable in place.}
+##{
+  \begin{aligned}
+    e(\lam A t)&=\mathsf{lam}(A^\sigma,h_t),\\
+    e(\prodT A B)&=\widehat{\Pi}((A^\sigma,B^{\sigma^+}),e(A),h_B).
+  \end{aligned}
+}
+
+\p{A local definition extends the assignments by its substituted term and its value. A definition in #{Ε} evaluates its body at the given levels in the empty context. An axiom or opaque constant supplies its neutral spine. In each constant case project the result at the declared type.}
+
+\p{Let #{\mathcal E(r)} be the evaluator given by these equations and the clauses for quotients, inductive types and recursors below, with recursive evaluations read as calls to #{r}. These operations are continuous in #{r}, so evaluation is}
+##{
+  \begin{aligned}
+    e_0&=\bot,\\
+    e_{n+1}&=\mathcal E(e_n),\\
+    e&=\bigsqcup_{n\ge0}e_n.
+  \end{aligned}
+}
+\p{The symbol #{e(t)} suppresses the assignment at which this [least fixed point](ml-24TC) is evaluated. Independence of the terms chosen in each class follows from soundness.}

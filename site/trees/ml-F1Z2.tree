@@ -1,0 +1,13 @@
+\import{macros}
+\title{Field levels}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.PosField.level_subst
+  Metalean.PosField.level_instL
+  Metalean.PosField.level_map
+}
+
+\p{Term substitution and extension of #{Ε} preserve the level of a positive field. Universe instantiation acts on that level by the same instantiation.}
+\proof{
+  \p{Induction on the field. At a product use preservation of #{\imax}. At a nested occurrence use lookup of the earlier block.}
+}

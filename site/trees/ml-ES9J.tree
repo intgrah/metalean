@@ -1,0 +1,15 @@
+\import{macros}
+\title{Universe instantiation}
+\taxon{Theorem}
+\meta{lean}{
+  Metalean.Defeq.instLevel
+  Metalean.CtxWF.instLevel
+  Metalean.TeleWF.instLevel
+}
+
+\p{If #{\J a\equiv b:A}, then for every level substitution #{\theta},}
+##{\at{\Gamma[\theta]}a[\theta]\equiv b[\theta]:A[\theta].}
+\p{If #{\Gamma} is well formed, so is #{\Gamma[\theta]}. If #{\J\Delta\tele}, then #{\at{\Gamma[\theta]}\Delta[\theta]\tele}.}
+\proof{
+  \p{Induction on the derivation. At a global declaration compose its instantiation with #{\theta}. At a small elimination use #{0[\theta]=0}.}
+}

@@ -1,0 +1,14 @@
+\import{macros}
+\title{Fields at level zero}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Inductive.Subsingleton.field_eval_zero
+  Metalean.Inductive.Subsingleton.positive_eval_zero
+  Metalean.Inductive.Subsingleton.field_zero
+  Metalean.Inductive.Subsingleton.positive_zero
+}
+
+\p{Suppose a block satisfies the [subsingleton criterion](ml-B155). At any instance where its level is zero, every ordinary and positive field has level zero. The same holds at a single assignment of the universe parameters.}
+\proof{
+  \p{Evaluate each field bound at the assignment. For equality of levels apply this argument at every assignment.}
+}

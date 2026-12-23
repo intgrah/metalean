@@ -1,0 +1,12 @@
+\import{macros}
+\title{Bounded supports}
+\taxon{Lemma}
+\meta{lean}{ZFSet.exists_closed_of_indexed_support}
+
+\p{Let #{\Phi} be monotone and preserve #{U_n}. Suppose each #{z\in\Phi(X)} belongs to #{\Phi(X_0)} for some #{X_0\subseteq X} of cardinality at most #{\lambda}, for fixed #{\lambda<\kappa_n}. Then some #{W\in U_n} satisfies #{\Phi(W)\subseteq W}.}
+\proof{
+  \p{Use trees with a nullary leaf and nodes with children indexed by #{\lambda}. Put #{F(\mathrm{leaf})=\varnothing}. At a node with children #{t_i}, define}
+  ##{Y=\bigcup_{i<\lambda}F(t_i),\qquad
+     F(\mathrm{node}(t_i))=Y\cup\Phi(Y).}
+  \p{Each #{F(t)} belongs to #{U_n} by induction, using #{\lambda<\kappa_n} for the union and preservation of #{U_n} for #{\Phi}. By the [cardinal bound](ml-AJX6), the union #{W=\bigcup_t F(t)} also belongs to #{U_n}. For #{z\in\Phi(W)} choose a support #{X_0} and, for every element of #{X_0}, a tree whose value contains it. There are at most #{\lambda} chosen trees. Place them at the branches of one node, filling unused branches by leaves. Its child union #{Y} contains #{X_0}, so #{z\in\Phi(Y)\subseteq F(\mathrm{node}(t_i))\subseteq W}.}
+}

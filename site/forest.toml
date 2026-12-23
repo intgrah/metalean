@@ -1,0 +1,7 @@
+[forest]
+lang = "en"
+trees = ["trees"]
+assets = []
+url = "https://intgrah.github.io/metalean/"
+home = "index"
+theme = "theme"

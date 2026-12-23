@@ -1,0 +1,9 @@
+\import{macros}
+\title{Conversion}
+\taxon{Lemma}
+\meta{lean}{Metalean.SetSemantics.conv}
+
+\p{If #{Ε[\Gamma]\models_{\mathrm S} A\equiv B:\S u} and #{Ε[\Gamma]\models_{\mathrm S} a\equiv b:A}, then #{Ε[\Gamma]\models_{\mathrm S} a\equiv b:B}.}
+\proof{
+  \p{At every realisation, the common denotation of #{a} and #{b} belongs to #{\sem A_\gamma=\sem B_\gamma}.}
+}

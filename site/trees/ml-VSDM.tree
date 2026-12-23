@@ -1,0 +1,15 @@
+\import{macros}
+\title{Stability under embeddings}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Normalisation.mapStep
+  Metalean.Normalisation.HeadReduces.map
+  Metalean.Normalisation.Normalises.map
+  Metalean.Normalisation.ChoiceNormalises.map
+  Metalean.Normalisation.Form.rename_injective
+}
+
+\p{An embedding preserves steps, head evaluation, normalisation and normalisation of choices. Renaming by its underlying injection reflects equality of forms.}
+\proof{
+  \p{Simultaneous induction. Literal preservation of declarations handles neutral variables. Extend the embedding under binders. At a failed index comparison use injectivity of renaming, proved by induction on forms and choices.}
+}

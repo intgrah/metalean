@@ -1,0 +1,23 @@
+\import{macros}
+\title{Environments}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Env
+  Metalean.Entry
+}
+
+\p{An environment #{Ε} is a sequence of declarations #{D}. A declaration introduces a constant, a [mutual inductive block](ml-6XA2) #{I}, or [quotients](quotients) using the block of #{\Eq}.}
+
+##{Ε\Coloneqq\cdot\mid Ε,D}
+
+\p{\form{#{\vdash Ε\env}} #{Ε} is a well-formed environment.}
+\p{\form{#{Ε\vdash D\ent}} #{D} is a well-formed declaration in #{Ε}.}
+
+\rule{Env/Nil}{Metalean.EnvWF}{
+  \conclusion{#{\vdash\cdot\env}}
+}
+
+\rule{Env/Ext}{Metalean.EnvWF}{
+  \row{#{\vdash Ε\env} #{Ε\vdash D\ent}}
+  \conclusion{#{\vdash Ε,D\env}}
+}

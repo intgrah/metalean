@@ -1,0 +1,22 @@
+\import{macros}
+\title{Contexts}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Ctx
+  Metalean.CtxWF
+}
+
+\p{A context #{\Gamma} is a telescope of local declarations. Bound variables are taken up to renaming.}
+
+##{\Gamma,\Delta\Coloneqq\cdot\mid\Gamma,x:A.}
+
+\p{\form{#{\J\ok}} #{\Gamma} is a well-formed context in #{Ε}.}
+
+\rule{Ctx/Nil}{Metalean.CtxWF}{
+  \conclusion{#{\at\cdot\ok}}
+}
+
+\rule{Ctx/Ext}{Metalean.CtxWF}{
+  \row{#{\J\ok} #{\J A\typ}}
+  \conclusion{#{\ext A\ok}}
+}

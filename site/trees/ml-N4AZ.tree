@@ -1,0 +1,10 @@
+\import{macros}
+\title{Truth values}
+\taxon{Lemma}
+\meta{lean}{
+  ZFSet.mem_truth
+  ZFSet.eq_of_mem_truth
+  Metalean.propVal
+}
+
+\p{A proposition is either #{0} or #{1}. Every proof denotes #{0}. Write #{e_u(x)} for #{0} when #{u=0} and #{x} otherwise.}

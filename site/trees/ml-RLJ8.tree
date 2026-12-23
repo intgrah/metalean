@@ -1,0 +1,10 @@
+\import{macros}
+\title{Regularity and generation}
+\taxon{Section}
+
+\transclude{ml-BD6O}
+
+\transclude{ml-P5JG}
+\note{Metalean.Generation Metalean.typed_iff_generation}{
+  The formalisation packages these conclusions in a judgement equivalent to typing. It retains recursive premises for the induction proving [uniqueness of typing](ml-W9V3).
+}

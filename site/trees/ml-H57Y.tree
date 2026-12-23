@@ -1,0 +1,14 @@
+\import{macros}
+\title{Dependent arguments}
+\taxon{Lemma}
+\meta{lean}{
+  Metalean.Inductive.paramSubstEq
+  Metalean.InductiveWF.inputTele_congr
+  Metalean.Defeq.inputs_right
+  Metalean.CtorWF.targetIndex_congr
+}
+
+\p{Equal parameters in #{Ε[\Gamma]} give equal input telescopes and equal index types at equal prefixes. Equal ordinary fields give equal constructor indices. In particular the right inputs of equal argument tuples are typed over the right telescope.}
+\proof{
+  \p{Substitute into each declaration in its preceding context. For inputs extend the substitutions by the bound variables and convert the context.}
+}

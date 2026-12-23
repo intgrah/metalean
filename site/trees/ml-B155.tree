@@ -1,0 +1,19 @@
+\import{macros}
+\title{Large elimination}
+\taxon{Definition}
+\meta{lean}{
+  Metalean.Inductive.Subsingleton
+  Metalean.Inductive.LargeElim
+  Metalean.Inductive.RecAllowed
+}
+
+\p{Let #{I} be a mutual inductive block in #{Ε} whose sorts take values in #{\S u}. The \em{subsingleton criterion} consists of the following conditions:}
+\ul{
+  \li{#{I} has exactly one sort and at most one constructor.}
+  \li{Every field is nonrecursive and has level at most #{u}.}
+  \li{If there is a constructor, either the sort admits η and has no indices, or #{u=0} and the constructor has no fields.}
+}
+
+\p{The block #{I} admits \em{large elimination} if its large elimination flag is set and either #{1\le u} or the subsingleton criterion holds.}
+
+\p{\em{Elimination into #{\S v}} is permitted if and only if #{v=0} or #{I} admits large elimination.}
