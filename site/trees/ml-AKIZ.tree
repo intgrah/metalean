@@ -8,7 +8,13 @@
   Metalean.TeleWF.of_append
 }
 
-\p{Suppose #{\at\Delta\sigma\equiv\tau\dashv\Gamma}. If #{\at\Delta a\equiv b:A[\sigma]}, then #{\at\Delta(\sigma,a)\equiv(\tau,b)\dashv(\Gamma,x:A)}. Over a well-formed telescope the two substitutions lift by the bound variables. Well-formedness of a concatenation splits at each prefix.}
+\p{Suppose #{\at\Delta\sigma\equiv\tau\dashv\Gamma}. If
+  #{\at\Delta a\equiv b:A[\sigma]}, then
+  #{\at\Delta(\sigma,a)\equiv(\tau,b)\dashv(\Gamma,x:A)}. Over a well-formed telescope
+  the two substitutions lift by the bound variables. Well-formedness of a concatenation
+  splits at each prefix.}
 \proof{
-  \p{Separate the final variable from the preceding variables. For lifting, use weakening on the prefix and the variable rule at the end. Iterate over the telescope.}
+  \p{Separate the final variable from the preceding variables. For lifting, use
+    weakening on the prefix and the variable rule at the end. Iterate over the
+    telescope.}
 }

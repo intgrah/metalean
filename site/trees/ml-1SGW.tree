@@ -8,7 +8,10 @@
   Metalean.fieldValue_proof
 }
 
-\p{At positive level the constructor value determines its sort, constructor and both field tuples. Decoding a field of an erased value gives #{0}.}
+\p{At positive level the constructor value determines its sort, constructor and both
+  field tuples. Decoding a field of an erased value gives #{0}.}
 \proof{
-  \p{Invert the ordered pairs. Numerals distinguish tags. Induction on tuple length recovers the length and components, since an ordered pair is nonempty. The empty set supplies no fields.}
+  \p{Invert the ordered pairs. Numerals distinguish tags. Induction on tuple length
+    recovers the length and components, since an ordered pair is nonempty. The empty set
+    supplies no fields.}
 }

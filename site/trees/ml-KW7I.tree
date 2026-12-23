@@ -3,7 +3,8 @@
 \taxon{Definition}
 \meta{lean}{Metalean.TeleWF}
 
-\p{Each declaration in #{\Delta} may depend on #{\Gamma} and on the preceding declarations in #{\Delta}.}
+\p{Each declaration in #{\Delta} may depend on #{\Gamma} and on the preceding
+  declarations in #{\Delta}.}
 \p{\form{#{\J\Delta\tele}} #{\Delta} is a well-formed telescope over #{\Gamma}.}
 
 \rule{Tel/Nil}{Metalean.TeleWF}{

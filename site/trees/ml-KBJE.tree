@@ -8,7 +8,11 @@
   Metalean.Checker.Slow.normaliseType
 }
 
-\p{If #{\J a\Downarrow n:A}, evaluation of #{a} at #{A} in #{Ε[\Gamma]} returns #{n}. At a sort one can also compute the weak-head form of #{a} and its universe level.}
+\p{If #{\J a\Downarrow n:A}, evaluation of #{a} at #{A} in #{Ε[\Gamma]} returns #{n}. At
+  a sort one can also compute the weak-head form of #{a} and its universe level.}
 \proof{
-  \p{Mutual induction on the normalisation derivation. Each head step supplies a recursive call. At a neutral application first recover the type of the function, then read the argument at its domain. At a sort retain the head obtained before readback.}
+  \p{Mutual induction on the normalisation derivation. Each head step supplies a
+    recursive call. At a neutral application first recover the type of the function,
+    then read the argument at its domain. At a sort retain the head obtained before
+    readback.}
 }

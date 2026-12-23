@@ -5,11 +5,21 @@
 
 \p{Recursor congruence and the computation rule ι preserve semantic judgements.}
 \proof{
-  \p{At full evaluation the [approximation lemma](ml-N8RC) gives equality. The recursor returns a value projected at the motive code; idempotence gives fixedness at that code.}
+  \p{At full evaluation the [approximation lemma](ml-N8RC) gives equality. The recursor
+    returns a value projected at the motive code; idempotence gives fixedness at that
+    code.}
 
-  \p{For ι take #{d=\ctor{s}{c}(\vec p,\vec X,\vec b,\vec r)} as the scrutinee. In the relevant case its value carries the classes and values of its fields. In the erased case the large-elimination condition gives the subsingleton criterion, and [independence of the witness](ml-XC5N) lets us use the fields of #{d} itself.}
+  \p{For ι take #{d=\ctor{s}{c}(\vec p,\vec X,\vec b,\vec r)} as the scrutinee. In the
+    relevant case its value carries the classes and values of its fields. In the erased
+    case the large-elimination condition gives the subsingleton criterion, and
+    [independence of the witness](ml-XC5N) lets us use the fields of #{d} itself.}
 
-  \p{Let #{L=\rec{s}(F,\vec k,d)}, let #{R} be the right side of ι and put #{M=\mu_s\,\vec k\,d}. Repeated semantic β at the fields evaluates the case function to #{\sem R}: each field input is fixed at the type computed from the preceding inputs, so the projections at the binders leave their values unchanged. By the typing premise #{\sem R} is fixed at #{\sem M}. The syntactic ι rule gives #{[L]=[R]} in the quotient of terms. Thus}
+  \p{Let #{L=\rec{s}(F,\vec k,d)}, let #{R} be the right side of ι and put
+    #{M=\mu_s\,\vec k\,d}. Repeated semantic β at the fields evaluates the case function
+    to #{\sem R}: each field input is fixed at the type computed from the preceding
+    inputs, so the projections at the binders leave their values unchanged. By the
+    typing premise #{\sem R} is fixed at #{\sem M}. The syntactic ι rule gives
+    #{[L]=[R]} in the quotient of terms. Thus}
   ##{
     \begin{aligned}
       \sem L&=p([L],\sem M,\sem R)\\

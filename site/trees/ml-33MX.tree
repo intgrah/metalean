@@ -9,11 +9,16 @@
   Metalean.SetSemantics.eta
 }
 
-\p{If #{Ε[\Gamma]\models_{\mathrm S} A:\S u} and #{Ε[\Gamma,x:A]\models_{\mathrm S} B:\S v}, then}
+\p{If #{Ε[\Gamma]\models_{\mathrm S} A:\S u} and
+  #{Ε[\Gamma,x:A]\models_{\mathrm S} B:\S v}, then}
 ##{Ε[\Gamma]\models_{\mathrm S}\prodT A B:\S{\imax(u,v)}.}
 \p{Abstraction, application, β and η preserve validity.}
 \proof{
-  \p{At a realisation #{\gamma}, put #{X=\sem A_\gamma} and #{Y(x)=\sem B_{\gamma,x}}. For every #{x\in X}, #{(\gamma,x)} realises the extension, so #{Y(x)} belongs to the required sort. Closure under dependent products gives formation. If #{b:B} in the extension, #{f(x)=\sem b_{\gamma,x}} belongs to #{Y(x)}. The [trace equations](ml-QYIP) and substitution give}
+  \p{At a realisation #{\gamma}, put #{X=\sem A_\gamma} and #{Y(x)=\sem B_{\gamma,x}}.
+    For every #{x\in X}, #{(\gamma,x)} realises the extension, so #{Y(x)} belongs to the
+    required sort. Closure under dependent products gives formation. If #{b:B} in the
+    extension, #{f(x)=\sem b_{\gamma,x}} belongs to #{Y(x)}. The
+    [trace equations](ml-QYIP) and substitution give}
   ##{
     \begin{aligned}
       \sem{(\lam A b)\,a}_\gamma
@@ -22,5 +27,6 @@
         &=\sem{b[a/x]}_\gamma.
     \end{aligned}
   }
-  \p{Conversely, for #{g} in the product, #{g\cdot x\in Y(x)} and #{\Lambda_X(x\mapsto g\cdot x)=g}, giving application and η.}
+  \p{Conversely, for #{g} in the product, #{g\cdot x\in Y(x)} and
+    #{\Lambda_X(x\mapsto g\cdot x)=g}, giving application and η.}
 }

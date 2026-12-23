@@ -1,4 +1,5 @@
 \title{Breitner 2026}
 \taxon{Reference}
 
-\p{Joachim Breitner. [Model existence for accepted JSON exports and exclusion of proofs of `False`](https://github.com/leanprover/con-leche/blob/master/ConLeche/MainTheorem.lean#L44-L59).}
+\p{Joachim Breitner.
+  [Model existence for accepted JSON exports and exclusion of proofs of `False`](https://github.com/leanprover/con-leche/blob/master/ConLeche/MainTheorem.lean#L44-L59).}

@@ -7,7 +7,9 @@
   Metalean.PosField.level_map
 }
 
-\p{Term substitution and extension of #{Ε} preserve the level of a positive field. Universe instantiation acts on that level by the same instantiation.}
+\p{Term substitution and extension of #{Ε} preserve the level of a positive field.
+  Universe instantiation acts on that level by the same instantiation.}
 \proof{
-  \p{Induction on the field. At a product use preservation of #{\imax}. At a nested occurrence use lookup of the earlier block.}
+  \p{Induction on the field. At a product use preservation of #{\imax}. At a nested
+    occurrence use lookup of the earlier block.}
 }

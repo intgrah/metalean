@@ -3,17 +3,29 @@
 \taxon{Definition}
 \meta{lean}{Metalean.reflect Metalean.project Metalean.bind}
 
-\p{Given a term class #{s}, a type code #{c} and a value #{d}, let #{p(s,c,d)} be the projection of #{d} at #{c}. We specify it by continuous recursion, taking the least fixed point.}
+\p{Given a term class #{s}, a type code #{c} and a value #{d}, let #{p(s,c,d)} be the
+  projection of #{d} at #{c}. We specify it by continuous recursion, taking the least
+  fixed point.}
 
-\p{\em{Functions.} Let #{c=\widehat{\Pi}((\alpha,\beta),a,h)}. Put #{p(s,c,d)=\mathsf{lam}(\alpha,g)}. For #{t} of type #{\alpha} and #{y\in D} put}
+\p{\em{Functions.} Let #{c=\widehat{\Pi}((\alpha,\beta),a,h)}. Put
+  #{p(s,c,d)=\mathsf{lam}(\alpha,g)}. For #{t} of type #{\alpha} and #{y\in D} put}
 ##{
   \begin{aligned}
     y'&=p(t,a,y),\\
     g(t)(y)&=p(s\,t,h(t)(y'),\mathsf{app}(d)(t)(y')).
   \end{aligned}
 }
-\p{Here #{s\,t} is application in the syntactic quotient. We use the same projected argument to compute the result type and to apply the function. Outside the indicated typing conditions the body gives bottom.}
+\p{Here #{s\,t} is application in the syntactic quotient. We use the same projected
+  argument to compute the result type and to apply the function. Outside the indicated
+  typing conditions the body gives bottom.}
 
-\p{\em{Sorts and neutrals.} At #{\mathsf{sort}(0)} the projection is #{\delta}. At other sorts, ordinary neutrals and quotients it is the identity. At a propositional neutral it is constantly bottom.}
+\p{\em{Sorts and neutrals.} At #{\mathsf{sort}(0)} the projection is #{\delta}. At other
+  sorts, ordinary neutrals and quotients it is the identity. At a propositional neutral
+  it is constantly bottom.}
 
-\p{\em{Inductive types.} At level zero erase the value. At a relevant sort without projections leave it unchanged. Otherwise reconstruct the constructor from the projections of #{s}, projecting each field at the type computed from its predecessors. With η return the reconstructed constructor. Without η pair it with the original scrutinee, so that a recursor can still inspect the scrutinee. All unspecified cases give bottom.}
+\p{\em{Inductive types.} At level zero erase the value. At a relevant sort without
+  projections leave it unchanged. Otherwise reconstruct the constructor from the
+  projections of #{s}, projecting each field at the type computed from its predecessors.
+  With η return the reconstructed constructor. Without η pair it with the original
+  scrutinee, so that a recursor can still inspect the scrutinee. All unspecified cases
+  give bottom.}

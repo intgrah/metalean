@@ -8,9 +8,16 @@
   Metalean.TeleWF.domsIn
 }
 
-\p{Let #{\Delta=(x_i:B_i)_i} be a telescope over #{\Gamma}. A realisation of #{\Gamma,\Delta} is a pair #{(\gamma,\vec b)} with #{\gamma\in\sem\Gamma} and}
+\p{Let #{\Delta=(x_i:B_i)_i} be a telescope over #{\Gamma}. A realisation of
+  #{\Gamma,\Delta} is a pair #{(\gamma,\vec b)} with #{\gamma\in\sem\Gamma} and}
 ##{\forall i,\qquad b_i\in\sem{B_i}_{\gamma,\vec b_{<i}}.}
-\p{Such a tuple is \em{fitting}. A substitution on the prefix changes the realisation of #{\Gamma} and preserves the same successive membership tests on #{\vec b}. If #{Ε} is sound and the declared levels of the #{B_i} evaluate to at most #{n+1}, every domain at a fitting prefix belongs to #{U_n}.}
+\p{Such a tuple is \em{fitting}. A substitution on the prefix changes the realisation of
+  #{\Gamma} and preserves the same successive membership tests on #{\vec b}. If #{Ε} is
+  sound and the declared levels of the #{B_i} evaluate to at most #{n+1}, every domain
+  at a fitting prefix belongs to #{U_n}.}
 \proof{
-  \p{Induct on the telescope. The next membership test is in the denotation at the previous tuple. Under substitution this is the same set by the lifted substitution law, and soundness puts it in the declared sort, hence in #{U_n} under the level bound.}
+  \p{Induct on the telescope. The next membership test is in the denotation at the
+    previous tuple. Under substitution this is the same set by the lifted substitution
+    law, and soundness puts it in the declared sort, hence in #{U_n} under the level
+    bound.}
 }

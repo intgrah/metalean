@@ -7,24 +7,52 @@
   Metalean.Normalisation.Normal.denote_inj
 }
 
-\p{In well-formed #{Ε[\Gamma]}, if #{n,m} are normal and #{\J\ulcorner n\urcorner_{Ε,\Gamma}\equiv\ulcorner m\urcorner_{Ε,\Gamma}:A}, then #{n=m}.}
+\p{In well-formed #{Ε[\Gamma]}, if #{n,m} are normal and
+  #{\J\ulcorner n\urcorner_{Ε,\Gamma}\equiv\ulcorner m\urcorner_{Ε,\Gamma}:A}, then
+  #{n=m}.}
 \proof{
   \p{We first show by induction on normality that}
   ##{[\ulcorner n\urcorner_{Ε,\Gamma}]\triangleright_\Gamma n.}
-  \p{For #{\star_p} the chosen witness has type #{\ulcorner p\urcorner}. For #{\lam d m} the recursive premise on the body gives the image of the class required by the function clause, since}
+  \p{For #{\star_p} the chosen witness has type #{\ulcorner p\urcorner}. For #{\lam d m}
+    the recursive premise on the body gives the image of the class required by the
+    function clause, since}
   ##{[(\lam{\ulcorner d\urcorner}{\ulcorner m\urcorner})[\pi]\,x]
     =[\ulcorner m\urcorner].}
-  \p{For a type former or constructor apply the corresponding evaluation equation. Each class stored in its code is the class of the denotation of a constituent, to which induction applies.}
+  \p{For a type former or constructor apply the corresponding evaluation equation. Each
+    class stored in its code is the class of the denotation of a constituent, to which
+    induction applies.}
 
-  \p{For a neutral form the simultaneous assertion recovers a spine whose reflection is the value of the denoted term. For instance application extends that spine by the argument class. At a rigid type projection preserves the spine, possibly as the original scrutinee of a record. At a proposition seen as a term of #{\Prop} it gives the proposition tag. In the recursor case a constructor matching the erased scrutinee would contradict the [restriction on neutral recursors](ml-QFKO), so the evaluator retains the recursor spine.}
+  \p{For a neutral form the simultaneous assertion recovers a spine whose reflection is
+    the value of the denoted term. For instance application extends that spine by the
+    argument class. At a rigid type projection preserves the spine, possibly as the
+    original scrutinee of a record. At a proposition seen as a term of #{\Prop} it gives
+    the proposition tag. In the recursor case a constructor matching the erased
+    scrutinee would contradict the [restriction on neutral recursors](ml-QFKO), so the
+    evaluator retains the recursor spine.}
 
-  \p{By the assumed equality the two denotations have a common class #{s}. It remains to show}
+  \p{By the assumed equality the two denotations have a common class #{s}. It remains to
+    show}
   ##{s\triangleright_\Gamma n,\quad s\triangleright_\Gamma m
     \quad\Longrightarrow\quad n=m.}
-  \p{Induct on the first image, simultaneously for values, spines, inductive arguments and elimination choices. The clauses are disjoint. A proof has value #{\bot}; a term of product type is fixed by projection at that product and so is either bottom or an abstraction. None admits a rigid image. Uniqueness of typing and injectivity of sorts distinguish the proof clause from the function clause at nonzero level. For two proof images, induction at the common proposition class identifies the annotations.}
-  \p{\em{Abstraction.} The two typings of #{s} give equal products. By injectivity their domains have the same class. Induction at that class identifies the domain annotations. The bodies are now images of the same application of the weakened #{s} to the last variable, in the same extended context. Apply induction again.}
+  \p{Induct on the first image, simultaneously for values, spines, inductive arguments
+    and elimination choices. The clauses are disjoint. A proof has value #{\bot}; a term
+    of product type is fixed by projection at that product and so is either bottom or an
+    abstraction. None admits a rigid image. Uniqueness of typing and injectivity of
+    sorts distinguish the proof clause from the function clause at nonzero level. For
+    two proof images, induction at the common proposition class identifies the
+    annotations.}
+  \p{\em{Abstraction.} The two typings of #{s} give equal products. By injectivity their
+    domains have the same class. Induction at that class identifies the domain
+    annotations. The bodies are now images of the same application of the weakened #{s}
+    to the last variable, in the same extended context. Apply induction again.}
   \p{\em{Neutral application.} Equality of spines gives}
   ##{z_1\,t_1=z_2\,t_2\quad\Longrightarrow\quad z_1=z_2,\quad t_1=t_2.}
-  \p{Here #{t_i} is an argument class. Even when both argument values are #{\bot}, induction on the image of the common class identifies the normal arguments. Induction on the shorter spine identifies the heads.}
-  \p{For each rigid constructor, injectivity of its semantic tag and tuple reduces the comparison to its components. At a recursor compare the ordinary parameters first. Their common denotations determine the input telescopes, so induction compares both nestable arguments in the same context. Proceed likewise with the predicates and sections, then the motives, methods, choices, indices and scrutinee.}
+  \p{Here #{t_i} is an argument class. Even when both argument values are #{\bot},
+    induction on the image of the common class identifies the normal arguments.
+    Induction on the shorter spine identifies the heads.}
+  \p{For each rigid constructor, injectivity of its semantic tag and tuple reduces the
+    comparison to its components. At a recursor compare the ordinary parameters first.
+    Their common denotations determine the input telescopes, so induction compares both
+    nestable arguments in the same context. Proceed likewise with the predicates and
+    sections, then the motives, methods, choices, indices and scrutinee.}
 }

@@ -7,27 +7,41 @@
 }
 
 \p{For a family #{P} as above we define two predicates by mutual induction.}
-\p{\form{#{\mathsf{Acc}_\Gamma(I_s,\vec p,\vec X;t)}} #{t} is \em{accessible} at sort #{s} with normalised ordinary and nestable parameters #{\vec p,\vec X}. The universe instantiation is fixed. The indices may vary during recursion.}
-\p{\form{#{\mathsf{Field}_\Gamma(A;r)}} #{r} is \em{field-accessible} at #{A}. Both predicates depend on #{P}.}
+\p{\form{#{\mathsf{Acc}_\Gamma(I_s,\vec p,\vec X;t)}} #{t} is \em{accessible} at sort
+  #{s} with normalised ordinary and nestable parameters #{\vec p,\vec X}. The universe
+  instantiation is fixed. The indices may vary during recursion.}
+\p{\form{#{\mathsf{Field}_\Gamma(A;r)}} #{r} is \em{field-accessible} at #{A}. Both
+  predicates depend on #{P}.}
 
-\p{\em{Neutral.} Suppose #{t} evaluates to a neutral #{t_0} with #{\J t_0\Downarrow_{\mathrm{ne}}z:A} and}
+\p{\em{Neutral.} Suppose #{t} evaluates to a neutral #{t_0} with
+  #{\J t_0\Downarrow_{\mathrm{ne}}z:A} and}
 ##{\J A\Downarrow I_s(\vec p,\vec X,\vec k):\S u.}
-\p{For a projectible constructor require also that #{A} have the same head as an elimination type for #{P} with unrestricted #{D}. Then #{t} is accessible. This extra condition allows a projection of #{t_0} to be reflected at its dependent field type.}
+\p{For a projectible constructor require also that #{A} have the same head as an
+  elimination type for #{P} with unrestricted #{D}. Then #{t} is accessible. This extra
+  condition allows a projection of #{t_0} to be reflected at its dependent field type.}
 
-\p{\em{Constructor.} Suppose #{t} evaluates to #{\ctor{s}{c}(\vec p',\vec X',\vec b,\vec r)}. The parameters must normalise to #{\vec p,\vec X}, and all fields must normalise at their declared types. For every embedding #{\rho:\Delta\to\Gamma} require}
+\p{\em{Constructor.} Suppose #{t} evaluates to
+  #{\ctor{s}{c}(\vec p',\vec X',\vec b,\vec r)}. The parameters must normalise to
+  #{\vec p,\vec X}, and all fields must normalise at their declared types. For every
+  embedding #{\rho:\Delta\to\Gamma} require}
 ##{
   \begin{aligned}
     b_i[\rho]&\in P_\Delta([B_i[\rho]]),\\
     &\mathsf{Field}_\Delta(R_j[\rho];r_j[\rho]).
   \end{aligned}
 }
-\p{Here #{B_i,R_j} already include substitution of the preceding ordinary fields. These premises give accessibility of #{t}.}
+\p{Here #{B_i,R_j} already include substitution of the preceding ordinary fields. These
+  premises give accessibility of #{t}.}
 
-\p{\em{Fields.} Up to conversion take a normalising type #{A}. Its level and normal form determine the clause for #{\mathsf{Field}_\Gamma(A;r)}.}
+\p{\em{Fields.} Up to conversion take a normalising type #{A}. Its level and normal form
+  determine the clause for #{\mathsf{Field}_\Gamma(A;r)}.}
 \ul{
-  \li{For a proposition, or a type with sort, neutral or quotient normal form, require #{r\in P_\Gamma([A])}.}
-  \li{For an inductive type of nonzero level with normal form #{I_s(\vec p,\vec X,\vec k)}, require #{\mathsf{Acc}_\Gamma(I_s,\vec p,\vec X;r)}.}
-  \li{For #{A=\prodT B C} of nonzero level, require that #{r} have a head form and, for every embedding #{\rho:\Delta\to\Gamma},}
+  \li{For a proposition, or a type with sort, neutral or quotient normal form, require
+    #{r\in P_\Gamma([A])}.}
+  \li{For an inductive type of nonzero level with normal form
+    #{I_s(\vec p,\vec X,\vec k)}, require #{\mathsf{Acc}_\Gamma(I_s,\vec p,\vec X;r)}.}
+  \li{For #{A=\prodT B C} of nonzero level, require that #{r} have a head form and, for
+    every embedding #{\rho:\Delta\to\Gamma},}
 }
 ##{
   \begin{gathered}
@@ -35,4 +49,7 @@
     \Longrightarrow\mathsf{Field}_\Delta(C[\rho,b];r[\rho]\,b).
   \end{gathered}
 }
-\p{In particular the field of #{\text{node}\,a} at [rose trees](ml-K95C) gives accessibility of #{a} at #{\text{List Rose}}. At #{a=\text{cons}\,h\,t}, the field clause for the head gives accessibility of #{h} at #{\text{Rose}}. Both descents are strict steps in the mutual derivation.}
+\p{In particular the field of #{\text{node}\,a} at [rose trees](ml-K95C) gives
+  accessibility of #{a} at #{\text{List Rose}}. At #{a=\text{cons}\,h\,t}, the field
+  clause for the head gives accessibility of #{h} at #{\text{Rose}}. Both descents are
+  strict steps in the mutual derivation.}

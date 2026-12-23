@@ -9,7 +9,12 @@
   Metalean.Ctx.lam_applyFamily
 }
 
-\p{Over well-formed #{Ε[\Gamma,\Delta]}, a product over #{\Delta} is a type exactly when its body is a type. Abstraction preserves equality of bodies. Application to an argument tuple substitutes that tuple into the codomain, and an applied abstraction equals the substituted body.}
+\p{Over well-formed #{Ε[\Gamma,\Delta]}, a product over #{\Delta} is a type exactly when
+  its body is a type. Abstraction preserves equality of bodies. Application to an
+  argument tuple substitutes that tuple into the codomain, and an applied abstraction
+  equals the substituted body.}
 \proof{
-  \p{By induction on #{\Delta}. The two directions of the first assertion are product formation and generation, respectively. The remaining assertions follow by iterating abstraction congruence, application and β.}
+  \p{By induction on #{\Delta}. The two directions of the first assertion are product
+    formation and generation, respectively. The remaining assertions follow by iterating
+    abstraction congruence, application and β.}
 }

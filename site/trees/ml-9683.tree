@@ -3,13 +3,34 @@
 \taxon{Chapter}
 \date{2026-12-23T17:24:38Z}
 
-\p{The [decision procedure](ml-T1SG) gives us considerable freedom in implementing conversion. Suppose that, given #{\J a:A} and #{\J b:A}, we first try a heuristic #{H} with a bounded running time. If we fall back on the decision procedure whenever #{H} is inconclusive, the entire correctness obligation for a heuristic which can only answer affirmatively is}
+\p{The [decision procedure](ml-T1SG) gives us considerable freedom in implementing
+  conversion. Suppose that, given #{\J a:A} and #{\J b:A}, we first try a heuristic #{H}
+  with a bounded running time. If we fall back on the decision procedure whenever #{H}
+  is inconclusive, the entire correctness obligation for a heuristic which can only
+  answer affirmatively is}
 ##{H(Ε,\Gamma,A,a,b)=\mathsf{yes}\quad\Longrightarrow\quad\J a\equiv b:A.}
-\p{In particular, we need never characterise the pairs of terms on which the heuristic succeeds. A negative answer, if we intend to act on it, requires a proof of inequivalence.}
+\p{In particular, we need never characterise the pairs of terms on which the heuristic
+  succeeds. A negative answer, if we intend to act on it, requires a proof of
+  inequivalence.}
 
-\p{The Lean kernel already [computes directly on natural number literals](https://github.com/leanprover/lean4/blob/684240cfa3e0bf89c6ccb9653219a27dec97f2f4/src/kernel/type_checker.cpp#L703-L725). The same idea applies to other inductive types. For instance, a kernel could compute the length of a list by counting constructors, without inspecting the elements. Even on reaching a variable #{xs} after #{k} constructors, it could return #{\mathsf{succ}^k(\mathsf{length}\,xs)}. The justification is induction on #{k}, using the computation rule for lists.}
+\p{The Lean kernel already
+  [computes directly on natural number literals](https://github.com/leanprover/lean4/blob/684240cfa3e0bf89c6ccb9653219a27dec97f2f4/src/kernel/type_checker.cpp#L703-L725).
+  The same idea applies to other inductive types. For instance, a kernel could compute
+  the length of a list by counting constructors, without inspecting the elements. Even
+  on reaching a variable #{xs} after #{k} constructors, it could return
+  #{\mathsf{succ}^k(\mathsf{length}\,xs)}. The justification is induction on #{k}, using
+  the computation rule for lists.}
 
-\p{For [equality](ml-P1U9), consider a sequence of transports in a family #{B:\alpha\to\S u}. Given #{p:a=b} and #{t:B\,a}, the [computation rule](ml-0QH1) gives}
+\p{For [equality](ml-P1U9), consider a sequence of transports in a family
+  #{B:\alpha\to\S u}. Given #{p:a=b} and #{t:B\,a}, the [computation rule](ml-0QH1)
+  gives}
 ##{\J a\equiv b:\alpha\quad\Longrightarrow\quad
   \J\mathsf{transport}_B(p,t)\equiv t:B\,b.}
-\p{If many transports refer to the same endpoints in the same context, a kernel could reuse a single successful comparison, even when the proofs differ. The distinction between the two equalities here is essential. For a variable #{n:\mathsf{Nat}}, we have a proof of #{0+n=n}, whereas [addition](https://github.com/leanprover/lean4/blob/684240cfa3e0bf89c6ccb9653219a27dec97f2f4/src/Init/Prelude.lean#L1919-L1921) recurses on its second argument, so #{0+n} and #{n} are definitionally distinct. Erasing the transport on the strength of this proof alone would in general leave us with a term of the wrong type.}
+\p{If many transports refer to the same endpoints in the same context, a kernel could
+  reuse a single successful comparison, even when the proofs differ. The distinction
+  between the two equalities here is essential. For a variable #{n:\mathsf{Nat}}, we
+  have a proof of #{0+n=n}, whereas
+  [addition](https://github.com/leanprover/lean4/blob/684240cfa3e0bf89c6ccb9653219a27dec97f2f4/src/Init/Prelude.lean#L1919-L1921)
+  recurses on its second argument, so #{0+n} and #{n} are definitionally distinct.
+  Erasing the transport on the strength of this proof alone would in general leave us
+  with a term of the wrong type.}

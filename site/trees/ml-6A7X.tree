@@ -7,7 +7,14 @@
   Metalean.Normalisation.Computes.ordinary
 }
 
-\p{In well-formed #{Ε[\Gamma]}, let #{P} give the computable terms through rank #{k}. At a layer of rank at most #{k}, membership is equivalent to typing and field-accessibility with respect to #{P}. In a relevant block of rank at most #{k}, ordinary fields satisfying #{P} therefore satisfy any other such family, also after conversion of the parameters.}
+\p{In well-formed #{Ε[\Gamma]}, let #{P} give the computable terms through rank #{k}. At
+  a layer of rank at most #{k}, membership is equivalent to typing and
+  field-accessibility with respect to #{P}. In a relevant block of rank at most #{k},
+  ordinary fields satisfying #{P} therefore satisfy any other such family, also after
+  conversion of the parameters.}
 \proof{
-  \p{Induct on the layer. At a neutral use reflection at the elimination type. At a product compare the clauses at each argument. At an inductive type transfer accessibility. For ordinary fields induct on their position, using computability of the prefix to convert the next type and the field bound to stay within rank #{k}.}
+  \p{Induct on the layer. At a neutral use reflection at the elimination type. At a
+    product compare the clauses at each argument. At an inductive type transfer
+    accessibility. For ordinary fields induct on their position, using computability of
+    the prefix to convert the next type and the field bound to stay within rank #{k}.}
 }

@@ -7,7 +7,11 @@
   Metalean.SetSemantics.etaStruct
 }
 
-\p{A projection inhabits its dependent field type. It returns the designated field on a constructor. Structure reconstruction is the identity.}
+\p{A projection inhabits its dependent field type. It returns the designated field on a
+  constructor. Structure reconstruction is the identity.}
 \proof{
-  \p{Invert carrier membership and use uniqueness of the constructor. At positive level decode the fields in order, substituting the preceding projections into each type. At zero all projectible fields are proofs. Re-encoding the recovered tuple gives the original value.}
+  \p{Invert carrier membership and use uniqueness of the constructor. At positive level
+    decode the fields in order, substituting the preceding projections into each type.
+    At zero all projectible fields are proofs. Re-encoding the recovered tuple gives the
+    original value.}
 }

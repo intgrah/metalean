@@ -1,4 +1,7 @@
 \title{Carneiro et al. 2027}
 \taxon{Reference}
 
-\p{Mario Carneiro, Thierry Coquand, Adrien Frabetti Mathieu, Meven Lennon-Bertrand, Paul-André Melliès and Stephanie Weirich. [Definitional Inversion, Without Normalisation](https://arxiv.org/abs/2607.13662v2). \em{POPL 2027}, to appear.}
+\p{Mario Carneiro, Thierry Coquand, Adrien Frabetti Mathieu, Meven Lennon-Bertrand,
+  Paul-André Melliès and Stephanie Weirich.
+  [Definitional Inversion, Without Normalisation](https://arxiv.org/abs/2607.13662v2).
+  \em{POPL 2027}, to appear.}

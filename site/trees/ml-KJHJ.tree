@@ -17,14 +17,17 @@
   \end{aligned}
 }
 \proof{
-  \p{Use fixed point induction for #{p}. The bottom approximation is idempotent. Suppose #{r} is idempotent and let #{p'} be one unfolding with recursive calls interpreted by #{r}. For #{c=\widehat{\Pi}((\alpha,\beta),a,h)} and a typed argument #{t}, put}
+  \p{Use fixed point induction for #{p}. The bottom approximation is idempotent. Suppose
+    #{r} is idempotent and let #{p'} be one unfolding with recursive calls interpreted
+    by #{r}. For #{c=\widehat{\Pi}((\alpha,\beta),a,h)} and a typed argument #{t}, put}
   ##{
     \begin{aligned}
       y'&=r(t,a,y),& b&=h(t)(y'),\\
       w&=\mathsf{app}(d)(t)(y').
     \end{aligned}
   }
-  \p{Since #{r(t,a,y')=y'}, the second projection uses the same fibre #{b}. By the application equation,}
+  \p{Since #{r(t,a,y')=y'}, the second projection uses the same fibre #{b}. By the
+    application equation,}
   ##{
     \begin{aligned}
       &\mathsf{app}(p'(s,c,p'(s,c,d)))(t)(y)\\
@@ -33,7 +36,12 @@
       &\quad=\mathsf{app}(p'(s,c,d))(t)(y).
     \end{aligned}
   }
-  \p{Both bodies give bottom outside the typing conditions, so the abstractions agree. For a record, induct along the fields. Equality of the previously projected fields gives the same type for the next field, where idempotence of #{r} applies again. Continuity preserves the equation at the supremum of the approximations.}
+  \p{Both bodies give bottom outside the typing conditions, so the abstractions agree.
+    For a record, induct along the fields. Equality of the previously projected fields
+    gives the same type for the next field, where idempotence of #{r} applies again.
+    Continuity preserves the equation at the supremum of the approximations.}
 
-  \p{For erasure the only recursive case of interest is a #{\Pi} code. Every result is projected at a code in the image of #{\delta}, so the body is constantly bottom. Strictness of abstraction gives bottom for the function itself.}
+  \p{For erasure the only recursive case of interest is a #{\Pi} code. Every result is
+    projected at a code in the image of #{\delta}, so the body is constantly bottom.
+    Strictness of abstraction gives bottom for the function itself.}
 }

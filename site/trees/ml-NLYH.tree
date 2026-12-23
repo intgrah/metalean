@@ -3,9 +3,14 @@
 \taxon{Lemma}
 \meta{lean}{Metalean.eval_wk Metalean.eval_subst Metalean.eval_inst Metalean.eval_closed}
 
-\p{Given a substitution #{\tau} into the context of #{t}, set #{(\tau\sigma)(x)=\tau(x)[\sigma]} and #{e(\tau)(x)=e(\tau(x))}. Then}
+\p{Given a substitution #{\tau} into the context of #{t}, set
+  #{(\tau\sigma)(x)=\tau(x)[\sigma]} and #{e(\tau)(x)=e(\tau(x))}. Then}
 ##{\sem{t[\tau]}_{\sigma,\rho}=\sem t_{\tau\sigma,e(\tau)}.}
-\p{Weakening ignores the additional entry. Closed terms are independent of both assignments.}
+\p{Weakening ignores the additional entry. Closed terms are independent of both
+  assignments.}
 \proof{
-  \p{Apply fixed point induction to the two inequalities. Under a binder, the lifted substitution sends the new variable to itself. Weakening removes the extra entry from every old component, so the assignments on the two sides agree. The same argument iterated over a telescope applies to field types and case bodies.}
+  \p{Apply fixed point induction to the two inequalities. Under a binder, the lifted
+    substitution sends the new variable to itself. Weakening removes the extra entry
+    from every old component, so the assignments on the two sides agree. The same
+    argument iterated over a telescope applies to field types and case bodies.}
 }

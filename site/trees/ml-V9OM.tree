@@ -3,15 +3,31 @@
 \taxon{Chapter}
 \date{2026-12-23T17:28:13Z}
 
-\p{We have implemented four type checkers in Lean. Each takes as input a sequence of declarations produced by [lean4export](https://github.com/leanprover/lean4export). The syntax of an export differs in several respects from that of the formal theory. For example, a constructor in an export may be partially applied, whereas the [constructor rule](ml-NLFI) requires every field.}
+\p{We have implemented four type checkers in Lean. Each takes as input a sequence of
+  declarations produced by [lean4export](https://github.com/leanprover/lean4export). The
+  syntax of an export differs in several respects from that of the formal theory. For
+  example, a constructor in an export may be partially applied, whereas the
+  [constructor rule](ml-NLFI) requires every field.}
 \note{Metalean.Checker.Frontend.applySaturated}{
   The frontend η-expands partial applications of inductive and quotient operations.
 }
 
-\p{\em{Slow} implements the [decision procedures](ml-VIQR) for type inference, type checking and conversion directly on the expressions of the formal theory. It declines exports containing natural number, string or byte array literals.}
+\p{\em{Slow} implements the [decision procedures](ml-VIQR) for type inference, type
+  checking and conversion directly on the expressions of the formal theory. It declines
+  exports containing natural number, string or byte array literals.}
 
-\p{\em{Safe} supports literals and tries a bounded comparison of heads before computing normal forms. \em{SafeFast} also checks independent declarations in parallel. Both retain the decision procedure for conversion: when the preliminary comparisons are inconclusive, they compute and compare the normal forms.}
+\p{\em{Safe} supports literals and tries a bounded comparison of heads before computing
+  normal forms. \em{SafeFast} also checks independent declarations in parallel. Both
+  retain the decision procedure for conversion: when the preliminary comparisons are
+  inconclusive, they compute and compare the normal forms.}
 
-\p{\em{UnsafeFast} uses a separate representation of expressions and environments. It can extend the environment while a worker is still checking a declaration. The invariant is conditional: if all pending checks succeed, the current environment #{F} represents a well-formed environment of the theory. Once the last check has returned, acceptance therefore gives}
+\p{\em{UnsafeFast} uses a separate representation of expressions and environments. It
+  can extend the environment while a worker is still checking a declaration. The
+  invariant is conditional: if all pending checks succeed, the current environment #{F}
+  represents a well-formed environment of the theory. Once the last check has returned,
+  acceptance therefore gives}
 ##{\exists Ε.\quad \vdash Ε\env\ \land\ F\text{ denotes }Ε.}
-\p{This relates the representation used by the checker to the declarative theory. The [consistency theorem](ml-AOB1) has an additional hypothesis on the axioms of #{Ε}. A well-formed declaration of an arbitrary axiom alone gives no reason to expect its type to be inhabited in the set interpretation.}
+\p{This relates the representation used by the checker to the declarative theory. The
+  [consistency theorem](ml-AOB1) has an additional hypothesis on the axioms of #{Ε}. A
+  well-formed declaration of an arbitrary axiom alone gives no reason to expect its type
+  to be inhabited in the set interpretation.}

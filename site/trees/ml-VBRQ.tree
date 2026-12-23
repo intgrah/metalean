@@ -9,7 +9,8 @@
   Metalean.Defeq.strengthen
 }
 
-\p{Suppose #{Ε[\Gamma,\Xi]} is well formed and let #{\pi:\Gamma,\Xi\to\Gamma} be weakening. For terms #{a,b,A} over #{\Gamma},}
+\p{Suppose #{Ε[\Gamma,\Xi]} is well formed and let #{\pi:\Gamma,\Xi\to\Gamma} be
+  weakening. For terms #{a,b,A} over #{\Gamma},}
 ##{
   \begin{aligned}
     &\at{\Gamma,\Xi}a[\pi]:T\\
@@ -20,7 +21,8 @@
 }
 \p{In the first assertion #{T} may depend on #{\Xi}.}
 \proof{
-  \p{\em{Induction hypothesis.} Let #{\rho:\Delta\to\Gamma} be any [embedding](ml-UD52) of well-formed contexts. For a term #{t} over #{\Gamma}, put}
+  \p{\em{Induction hypothesis.} Let #{\rho:\Delta\to\Gamma} be any [embedding](ml-UD52)
+    of well-formed contexts. For a term #{t} over #{\Gamma}, put}
   ##{
     \begin{aligned}
       S_\rho(t)\quad\Longleftrightarrow\quad
@@ -28,25 +30,32 @@
       &\quad\Longrightarrow\exists B.\;\J t:B.
     \end{aligned}
   }
-  \p{We prove #{S_\rho(e[\tau])} by induction on #{e}, simultaneously with the corresponding assertions for choices and elimination data. Here #{\tau} is any assignment of terms over #{\Gamma} to the free variables of #{e} such that}
+  \p{We prove #{S_\rho(e[\tau])} by induction on #{e}, simultaneously with the
+    corresponding assertions for choices and elimination data. Here #{\tau} is any
+    assignment of terms over #{\Gamma} to the free variables of #{e} such that}
   ##{\forall x,\quad\exists B_x.\;\J\tau(x):B_x.}
-  \p{The freedom to vary #{\rho} is needed under binders. The freedom to vary #{\tau} is needed for local definitions, whose typing premise concerns the substituted body.}
+  \p{The freedom to vary #{\rho} is needed under binders. The freedom to vary #{\tau} is
+    needed for local definitions, whose typing premise concerns the substituted body.}
 
-  \p{\em{Checking against a prescribed type.} Suppose #{S_\rho(t)} and #{\at\Delta t[\rho]:T}. Recover #{\J t:B}. Regularity in #{\Gamma} and uniqueness of typing in #{\Delta} give, for some #{u},}
+  \p{\em{Checking against a prescribed type.} Suppose #{S_\rho(t)} and
+    #{\at\Delta t[\rho]:T}. Recover #{\J t:B}. Regularity in #{\Gamma} and uniqueness of
+    typing in #{\Delta} give, for some #{u},}
   ##{
     \begin{aligned}
       &\J B:\S u,\\
       &\at\Delta B[\rho]\equiv T:\S u.
     \end{aligned}
   }
-  \p{If #{T=A[\rho]} and #{\J A\typ}, both #{A} and #{B} are typable in #{\Gamma}. [Reflection](ml-9GO7) applied to the types gives #{\J B\equiv A:\S u}. Hence}
+  \p{If #{T=A[\rho]} and #{\J A\typ}, both #{A} and #{B} are typable in #{\Gamma}.
+    [Reflection](ml-9GO7) applied to the types gives #{\J B\equiv A:\S u}. Hence}
   ##{
     \begin{gathered}
       S_\rho(t),\quad\J A\typ,\quad\at\Delta t[\rho]:A[\rho]\\
       \Longrightarrow\quad\J t:A.
     \end{gathered}
   }
-  \p{We use this implication whenever a premise prescribes a type. In the cases below, the displayed subterms already include #{\tau} unless it is shown explicitly.}
+  \p{We use this implication whenever a premise prescribes a type. In the cases below,
+    the displayed subterms already include #{\tau} unless it is shown explicitly.}
 
   \p{\em{Application.} For #{f\,a}, generation in #{\Delta} gives}
   ##{
@@ -55,45 +64,93 @@
       &\at\Delta a[\rho]:D'.
     \end{aligned}
   }
-  \p{Neither #{D'} nor #{C'} need come from #{\Gamma}. Induction on #{f} gives #{\J f:B} and}
+  \p{Neither #{D'} nor #{C'} need come from #{\Gamma}. Induction on #{f} gives #{\J f:B}
+    and}
   ##{\at\Delta B[\rho]\equiv(\prodT{D'}{C'})\typ.}
-  \p{Normalise #{B} in #{\Gamma}. By [stability](ml-VSDM) its normal form renames to a normal form of #{B[\rho]}. By [coherence](ml-B8TA) this is a product. Renaming preserves the outer constructor, so the normal form in #{\Gamma} was already a product. [Inversion of normalisation](ml-SJG4) therefore gives}
+  \p{Normalise #{B} in #{\Gamma}. By [stability](ml-VSDM) its normal form renames to a
+    normal form of #{B[\rho]}. By [coherence](ml-B8TA) this is a product. Renaming
+    preserves the outer constructor, so the normal form in #{\Gamma} was already a
+    product. [Inversion of normalisation](ml-SJG4) therefore gives}
   ##{\J B\twoheadrightarrow(\prodT D C):\S u.}
-  \p{Weaken the head equation and compose with the comparison in #{\Delta}. [Product injectivity](ml-88SN) yields #{\at\Delta D[\rho]\equiv D'\typ}. Convert the argument to #{D[\rho]}. Since #{\J D\typ}, the checking implication for #{a} yields #{\J a:D}. Thus}
+  \p{Weaken the head equation and compose with the comparison in #{\Delta}.
+    [Product injectivity](ml-88SN) yields #{\at\Delta D[\rho]\equiv D'\typ}. Convert the
+    argument to #{D[\rho]}. Since #{\J D\typ}, the checking implication for #{a} yields
+    #{\J a:D}. Thus}
   ##{\J f\,a:C[a/x].}
-  \p{Only the domain had to be compared. The codomain of the recovered product already supplies a result type in #{\Gamma}.}
+  \p{Only the domain had to be compared. The codomain of the recovered product already
+    supplies a result type in #{\Gamma}.}
 
-  \p{\em{Binders and local definitions.} For #{\lam A b} and #{\prodT A B}, check the domain against the sort obtained by generation. Extend the embedding and lift the assignment:}
+  \p{\em{Binders and local definitions.} For #{\lam A b} and #{\prodT A B}, check the
+    domain against the sort obtained by generation. Extend the embedding and lift the
+    assignment:}
   ##{
     \begin{aligned}
       \rho^+&:(\Delta,x:A[\rho])\to(\Gamma,x:A),\\
       \tau^+&=(\tau\pi,x).
     \end{aligned}
   }
-  \p{Here #{\pi} drops the last variable. Weakening types the old components and the variable rule types #{x}. For an abstraction infer a type for the body; for a product check the codomain against its sort.}
+  \p{Here #{\pi} drops the last variable. Weakening types the old components and the
+    variable rule types #{x}. For an abstraction infer a type for the body; for a
+    product check the codomain against its sort.}
 
-  \p{For #{\mathsf{let}\ x:A\coloneqq v;\,b}, check #{A[\tau]} against its sort and #{v[\tau]} against #{A[\tau]}. The assignment #{(\tau,v[\tau])} therefore has typable components. The premise obtained by generation concerns}
+  \p{For #{\mathsf{let}\ x:A\coloneqq v;\,b}, check #{A[\tau]} against its sort and
+    #{v[\tau]} against #{A[\tau]}. The assignment #{(\tau,v[\tau])} therefore has
+    typable components. The premise obtained by generation concerns}
   ##{b[\tau^+][v[\tau]/x]=b[\tau,v[\tau]]}
-  \p{after renaming by #{\rho}. Apply the induction hypothesis for #{b} at this extended assignment. Its conclusion types the substituted body in #{\Gamma}, as required by ζ. Induction directly on the size of the substituted term would not justify this step.}
+  \p{after renaming by #{\rho}. Apply the induction hypothesis for #{b} at this extended
+    assignment. Its conclusion types the substituted body in #{\Gamma}, as required by
+    ζ. Induction directly on the size of the substituted term would not justify this
+    step.}
 
-  \p{\em{Dependent arguments.} For an argument tuple #{\vec a} with declaration types #{B_i}, assume that the first #{i} components have been recovered. Well-formedness of the telescope gives}
+  \p{\em{Dependent arguments.} For an argument tuple #{\vec a} with declaration types
+    #{B_i}, assume that the first #{i} components have been recovered. Well-formedness
+    of the telescope gives}
   ##{\J B_i[\vec a_{<i}]\typ.}
-  \p{Substitution commutes with renaming, so the expected type of #{a_i[\rho]} in #{\Delta} is precisely #{B_i[\vec a_{<i}][\rho]}. Check #{a_i} at the unrenamed type. This induction recovers the ordinary parameters and indices of an inductive type, and the ordinary fields of a constructor. For a nestable parameter lift #{\rho} over its input telescope. The positive field types are then formed using the recovered parameters and ordinary fields.}
+  \p{Substitution commutes with renaming, so the expected type of #{a_i[\rho]} in
+    #{\Delta} is precisely #{B_i[\vec a_{<i}][\rho]}. Check #{a_i} at the unrenamed
+    type. This induction recovers the ordinary parameters and indices of an inductive
+    type, and the ordinary fields of a constructor. For a nestable parameter lift
+    #{\rho} over its input telescope. The positive field types are then formed using the
+    recovered parameters and ordinary fields.}
 
-  \p{\em{Projection.} Infer a type for the scrutinee in #{\Gamma}. As in the application case, normalise that type and compare its renaming with the type supplied by generation in #{\Delta}. The head must be inductive. Injectivity identifies the block and sort, so the same field position is projectible. Apply the projection rule at the recovered head, using its parameters to form the field type.}
+  \p{\em{Projection.} Infer a type for the scrutinee in #{\Gamma}. As in the application
+    case, normalise that type and compare its renaming with the type supplied by
+    generation in #{\Delta}. The head must be inductive. Injectivity identifies the
+    block and sort, so the same field position is projectible. Apply the projection rule
+    at the recovered head, using its parameters to form the field type.}
 
-  \p{\em{Recursor.} Recover #{\vec p,\vec X} as above. In the context #{\Gamma,\Theta_i(\vec p),x:X_i(\vec y)}, check the predicate against its sort and the section against that predicate. These typings suffice to form the motive types. Check the motives, then the choices under the ordinary field telescopes. The choices determine the hypothesis types in each method, so only now do we check the methods.}
+  \p{\em{Recursor.} Recover #{\vec p,\vec X} as above. In the context
+    #{\Gamma,\Theta_i(\vec p),x:X_i(\vec y)}, check the predicate against its sort and
+    the section against that predicate. These typings suffice to form the motive types.
+    Check the motives, then the choices under the ordinary field telescopes. The choices
+    determine the hypothesis types in each method, so only now do we check the methods.}
 
-  \p{For a nested choice #{\mathsf{nest}(G,\vec e)} at #{J_t(\vec q,\vec R,\vec z)}, the inner eliminator needs predicates for the inputs of #{J}. For each #{i}, lift the embedding to}
+  \p{For a nested choice #{\mathsf{nest}(G,\vec e)} at #{J_t(\vec q,\vec R,\vec z)}, the
+    inner eliminator needs predicates for the inputs of #{J}. For each #{i}, lift the
+    embedding to}
   ##{
     \begin{aligned}
       &\Delta,\Theta_i^J(\vec q[\rho])\\
       &\qquad\longrightarrow\Gamma,\Theta_i^J(\vec q).
     \end{aligned}
   }
-  \p{This is an embedding because #{\Theta_i^J(\vec q)[\rho]=\Theta_i^J(\vec q[\rho])}. The choice induction hypothesis recovers #{e_i} at #{R_i} in the smaller extended context. By [lifting](ml-B45B) it supplies the predicate on that input. The induction hypothesis for the inner elimination data now applies to #{G} with precisely these predicates. This completes the nested choice. Finally recover the indices, check the scrutinee at the resulting inductive type and apply the recursor rule.}
+  \p{This is an embedding because #{\Theta_i^J(\vec q)[\rho]=\Theta_i^J(\vec q[\rho])}.
+    The choice induction hypothesis recovers #{e_i} at #{R_i} in the smaller extended
+    context. By [lifting](ml-B45B) it supplies the predicate on that input. The
+    induction hypothesis for the inner elimination data now applies to #{G} with
+    precisely these predicates. This completes the nested choice. Finally recover the
+    indices, check the scrutinee at the resulting inductive type and apply the recursor
+    rule.}
 
-  \p{Variables use the hypothesis on #{\tau}, sorts use formation and constants use lookup. For quotients check the carrier at its sort, then the relation at the relation type of that carrier. The remaining arguments of each quotient operation have prescribed types formed from the preceding ones, so the checking implication applies successively.}
+  \p{Variables use the hypothesis on #{\tau}, sorts use formation and constants use
+    lookup. For quotients check the carrier at its sort, then the relation at the
+    relation type of that carrier. The remaining arguments of each quotient operation
+    have prescribed types formed from the preceding ones, so the checking implication
+    applies successively.}
 
-  \p{\em{Conclusion.} Take #{\tau=\mathrm{id}_\Gamma} and #{\rho=\pi} to obtain the first assertion. For the second, regularity in the extension gives #{\at{\Gamma,\Xi}A[\pi]:\S u}. Check #{A} against #{\S u} and then #{a} against #{A}. Infer any type for #{b} by the first assertion. These are exactly the premises needed to [reflect](ml-9GO7) the given equality at #{A}.}
+  \p{\em{Conclusion.} Take #{\tau=\mathrm{id}_\Gamma} and #{\rho=\pi} to obtain the
+    first assertion. For the second, regularity in the extension gives
+    #{\at{\Gamma,\Xi}A[\pi]:\S u}. Check #{A} against #{\S u} and then #{a} against
+    #{A}. Infer any type for #{b} by the first assertion. These are exactly the premises
+    needed to [reflect](ml-9GO7) the given equality at #{A}.}
 }

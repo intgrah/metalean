@@ -9,19 +9,44 @@
   Metalean.SemField.bounded
 }
 
-\p{For a well-formed positive field, #{\mathcal V_R(X,\vec A)} is monotone in #{X} and in the inputs at fitting arguments. If both families are small in their declared sorts, the field is small at its declared level. The field is erased when its level is zero, provided that level-zero recursive and input fibres are erased.}
+\p{For a well-formed positive field, #{\mathcal V_R(X,\vec A)} is monotone in #{X} and
+  in the inputs at fitting arguments. If both families are small in their declared
+  sorts, the field is small at its declared level. The field is erased when its level is
+  zero, provided that level-zero recursive and input fibres are erased.}
 
-\p{For the boundedness assertion, let the recursive families #{X_W} be erased at zero, and eventually bounded by #{W} at each key when the recursive sort level is at most #{n+1}. Let #{\vec A^W} be bounded at #{U_n}. At a fixed fitting realisation, if the level of #{R} is at most #{n+1}, then}
+\p{For the boundedness assertion, let the recursive families #{X_W} be erased at zero,
+  and eventually bounded by #{W} at each key when the recursive sort level is at most
+  #{n+1}. Let #{\vec A^W} be bounded at #{U_n}. At a fixed fitting realisation, if the
+  level of #{R} is at most #{n+1}, then}
 ##{\forall^{\mathrm{ev}}W,\quad\mathcal V_R(X_W,\vec A^W)\subseteq W.}
 \proof{
-  \p{Induct on the field expression. Constant fields use their interpreted types, and recursive occurrences and input occurrences use the corresponding hypotheses. At a product, monotonicity holds pointwise because its domain is fixed. For erasure, the codomain level is zero, so every child value is #{0} by induction and its trace is empty. The same argument for erasure at a nested field uses the earlier block's level-zero interpretation.}
+  \p{Induct on the field expression. Constant fields use their interpreted types, and
+    recursive occurrences and input occurrences use the corresponding hypotheses. At a
+    product, monotonicity holds pointwise because its domain is fixed. For erasure, the
+    codomain level is zero, so every child value is #{0} by induction and its trace is
+    empty. The same argument for erasure at a nested field uses the earlier block's
+    level-zero interpretation.}
 
-  \p{\em{Bounded product.} When the codomain level is positive, the rule for #{\imax} bounds both levels by #{n+1}. Thus the domain #{D=\sem B_\gamma} belongs to #{U_n} and #{|D|<\kappa_n}. The induction hypothesis gives an eventual bound at every #{x\in D}. By [uniform bounds](ml-APPK), for some support all these bounds hold together. Enlarge the support by #{\{D\}}, so closure also gives}
+  \p{\em{Bounded product.} When the codomain level is positive, the rule for #{\imax}
+    bounds both levels by #{n+1}. Thus the domain #{D=\sem B_\gamma} belongs to #{U_n}
+    and #{|D|<\kappa_n}. The induction hypothesis gives an eventual bound at every
+    #{x\in D}. By [uniform bounds](ml-APPK), for some support all these bounds hold
+    together. Enlarge the support by #{\{D\}}, so closure also gives}
   ##{\bigl(\forall x\in D,\ f(x)\in W\bigr)
      \Longrightarrow \Lambda_D f\in W.}
-  \p{At codomain level zero, use erasure and the fact that #{0} lies in every closed set.}
+  \p{At codomain level zero, use erasure and the fact that #{0} lies in every closed
+    set.}
 
-  \p{\em{Nested bound.} For each fitting argument #{\vec y} of an input of #{J}, the corresponding field #{R_i} has the declared input level of #{J}. Induction gives erasure and the eventual bound at that argument. The family #{A_i^{\prime W}(\vec y)=\mathcal V_{R_i,(\gamma,\vec y)}(X_W,\vec A^W)} is consequently bounded, and regularity of #{J} gives the required bound for the nested field. The monotonicity case likewise uses the earlier monotonicity law only on fitting arguments.}
+  \p{\em{Nested bound.} For each fitting argument #{\vec y} of an input of #{J}, the
+    corresponding field #{R_i} has the declared input level of #{J}. Induction gives
+    erasure and the eventual bound at that argument. The family
+    #{A_i^{\prime W}(\vec y)=\mathcal V_{R_i,(\gamma,\vec y)}(X_W,\vec A^W)} is
+    consequently bounded, and regularity of #{J} gives the required bound for the nested
+    field. The monotonicity case likewise uses the earlier monotonicity law only on
+    fitting arguments.}
 
-  \p{For smallness at zero, separate inside #{1}. At positive level #{n+1}, treat the fixed small families as constant families in the boundedness assertion and take a small #{W} satisfying the resulting eventual bound. Separation inside #{W} gives a set in #{U_n} representing the field.}
+  \p{For smallness at zero, separate inside #{1}. At positive level #{n+1}, treat the
+    fixed small families as constant families in the boundedness assertion and take a
+    small #{W} satisfying the resulting eventual bound. Separation inside #{W} gives a
+    set in #{U_n} representing the field.}
 }

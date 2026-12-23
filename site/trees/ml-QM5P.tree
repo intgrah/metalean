@@ -4,14 +4,18 @@
 
 ##{t\Coloneqq\cdots\mid c\univs{\vec v}}
 
-\p{Write #{A\usub{\vec v}{\vec u}} and #{a\usub{\vec v}{\vec u}} for simultaneous instantiation of the level parameters #{\vec u} by #{\vec v}. We generally omit universe instantiations after these rules. In the inductive rules, occurrences of the same block in a comparison share a common instantiation.}
+\p{Write #{A\usub{\vec v}{\vec u}} and #{a\usub{\vec v}{\vec u}} for simultaneous
+  instantiation of the level parameters #{\vec u} by #{\vec v}. We generally omit
+  universe instantiations after these rules. In the inductive rules, occurrences of the
+  same block in a comparison share a common instantiation.}
 \note{
   Metalean.Checker.Frontend.dispatch
   Metalean.Checker.Frontend.Slow.stepOpaque
   Metalean.Checker.UnsafeFast.checkOpaque
   Metalean.Entry
 }{
-  Lean distinguishes theorems from opaque definitions. In our theory, they are the same thing.
+  Lean distinguishes theorems from opaque definitions. In our theory, they are the same
+  thing.
 }
 
 \rule{Const/Axiom}{Metalean.Defeq.constDF}{

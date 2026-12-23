@@ -3,28 +3,41 @@
 \taxon{Definition}
 \meta{lean}{Metalean.Eliminator}
 
-\p{An eliminator #{F} for #{I} at #{\vec p,\vec X} has a target level #{v}, a motive #{\mu_s} for each sort and a method #{m_{sc}} for each constructor. To describe the arguments of a method we must say which induction hypothesis accompanies each positive field.}
+\p{An eliminator #{F} for #{I} at #{\vec p,\vec X} has a target level #{v}, a motive
+  #{\mu_s} for each sort and a method #{m_{sc}} for each constructor. To describe the
+  arguments of a method we must say which induction hypothesis accompanies each positive
+  field.}
 
-\p{For an occurrence of a nestable parameter #{X_i}, the eliminator supplies a predicate and a section. In #{\Gamma,\Theta_i(\vec p),x:X_i(\vec y)} these have types}
+\p{For an occurrence of a nestable parameter #{X_i}, the eliminator supplies a predicate
+  and a section. In #{\Gamma,\Theta_i(\vec p),x:X_i(\vec y)} these have types}
 ##{P_i(\vec y,x):\S{w_i},\qquad h_i(\vec y,x):P_i(\vec y,x).}
 
-\p{For each positive field #{R_j} the eliminator specifies a \em{choice} #{e_{scj}}. A choice #{e} at #{R} determines a predicate #{Q} on #{r:R} and a section #{q(r):Q(r)}. The pair #{(r,q(r))} is passed to the method.}
+\p{For each positive field #{R_j} the eliminator specifies a \em{choice} #{e_{scj}}. A
+  choice #{e} at #{R} determines a predicate #{Q} on #{r:R} and a section #{q(r):Q(r)}.
+  The pair #{(r,q(r))} is passed to the method.}
 \note{Metalean.FieldElim}{
   The shape of #{R} indexes the type of choices.
 }
 
 ##{e\Coloneqq\mathsf{skip}\mid\mathsf{rec}\mid\mathsf{in}\mid\Pi x.\,e\mid\mathsf{nest}(G,\vec e)}
 
-\p{The choice #{\mathsf{skip}} is available at any field and gives #{Q(r)=R}, #{q(r)=r}. At a recursive occurrence #{I_t(\vec p,\vec X,\vec z)}, the choice #{\mathsf{rec}} gives}
+\p{The choice #{\mathsf{skip}} is available at any field and gives #{Q(r)=R}, #{q(r)=r}.
+  At a recursive occurrence #{I_t(\vec p,\vec X,\vec z)}, the choice #{\mathsf{rec}}
+  gives}
 ##{Q(r)=\mu_t\,\vec z\,r,\qquad q(r)=\rec{t}(F,\vec z,r).}
-\p{At #{X_i(\vec y)}, the choice #{\mathsf{in}} gives #{P_i(\vec y,r)} and #{h_i(\vec y,r)}. At #{\prodT A R}, suppose #{e} determines #{Q_x,q_x} under #{x:A}. The choice #{\Pi x.\,e} acts pointwise:}
+\p{At #{X_i(\vec y)}, the choice #{\mathsf{in}} gives #{P_i(\vec y,r)} and
+  #{h_i(\vec y,r)}. At #{\prodT A R}, suppose #{e} determines #{Q_x,q_x} under #{x:A}.
+  The choice #{\Pi x.\,e} acts pointwise:}
 ##{
   \begin{aligned}
     Q(r)&=\prodT A{Q_x(r\,x)},\\
     q(r)&=\lam A{q_x(r\,x)}.
   \end{aligned}
 }
-\p{At #{J_t(\vec p',\vec R,\vec z)}, the choices #{\vec e} determine predicates and sections for the fields #{\vec R} under their input telescopes. Supply these to the inner eliminator #{G} as its input predicates and sections. The choice #{\mathsf{nest}(G,\vec e)} gives}
+\p{At #{J_t(\vec p',\vec R,\vec z)}, the choices #{\vec e} determine predicates and
+  sections for the fields #{\vec R} under their input telescopes. Supply these to the
+  inner eliminator #{G} as its input predicates and sections. The choice
+  #{\mathsf{nest}(G,\vec e)} gives}
 ##{Q(r)=\mu^G_t\,\vec z\,r,\qquad q(r)=\rec{t}(G,\vec z,r).}
 
 \p{The motive and method types are}
@@ -37,7 +50,8 @@
   \end{aligned}
 }
 
-\p{In particular, the methods for the inner block and the instructions for its inputs are separate branches of the elimination data.}
+\p{In particular, the methods for the inner block and the instructions for its inputs
+  are separate branches of the elimination data.}
 
 \diagram{
   \branch{#{F:\ I\quad (\mu_s)_s,\ (m_{sc})_{s,c}}}{

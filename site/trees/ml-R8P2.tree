@@ -9,11 +9,23 @@
   Metalean.Normalisation.validity
 }
 
-\p{Suppose #{\vdash Ε\env} and #{\J\ok}. If #{\J a\equiv b:A}, then #{Ε[\Gamma]\models_{\mathrm N}a\equiv b:A}. In particular, if #{\J a:A}, then #{Ε[\Gamma]\models_{\mathrm N}a:A}.}
+\p{Suppose #{\vdash Ε\env} and #{\J\ok}. If #{\J a\equiv b:A}, then
+  #{Ε[\Gamma]\models_{\mathrm N}a\equiv b:A}. In particular, if #{\J a:A}, then
+  #{Ε[\Gamma]\models_{\mathrm N}a:A}.}
 \proof{
-  \p{\em{Environment.} Induct on the length of a prefix of #{Ε}, allowing arbitrary universe instantiations into #{Ε}. At a constant use validity of its type and, for a definition, its body at the chosen instance. Both were checked in the preceding prefix. The same induction supplies validity of earlier blocks.}
+  \p{\em{Environment.} Induct on the length of a prefix of #{Ε}, allowing arbitrary
+    universe instantiations into #{Ε}. At a constant use validity of its type and, for a
+    definition, its body at the chosen instance. Both were checked in the preceding
+    prefix. The same induction supplies validity of earlier blocks.}
 
-  \p{\em{Terms.} Assume the context valid. By [soundness](ml-FX2Y) it suffices to validate each rule. For transitivity take validity of the left endpoint from the first premise and of the right endpoint from the second. Conversion transports membership between candidates. For a computation rule, use [expansion](ml-44F4) at a relevant type and computability of proofs at a proposition. The recursor case uses [computability of recursion](ml-7QM9).}
+  \p{\em{Terms.} Assume the context valid. By [soundness](ml-FX2Y) it suffices to
+    validate each rule. For transitivity take validity of the left endpoint from the
+    first premise and of the right endpoint from the second. Conversion transports
+    membership between candidates. For a computation rule, use [expansion](ml-44F4) at a
+    relevant type and computability of proofs at a proposition. The recursor case uses
+    [computability of recursion](ml-7QM9).}
 
-  \p{\em{Context.} Starting with the empty context, apply the preceding argument to each successive declared type. This gives validity of #{\Gamma} and discharges the assumption made for terms.}
+  \p{\em{Context.} Starting with the empty context, apply the preceding argument to each
+    successive declared type. This gives validity of #{\Gamma} and discharges the
+    assumption made for terms.}
 }

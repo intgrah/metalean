@@ -4,9 +4,13 @@
 
 ##{t\Coloneqq\cdots\mid\prodT A B\mid\lam A t\mid t\,t'}
 
-\p{#{\Pi} types #{\prodT A B} also admit arrow notation #{(x:A)\to B}, or #{A\to B} when #{x} does not occur in #{B}.}
+\p{#{\Pi} types #{\prodT A B} also admit arrow notation #{(x:A)\to B}, or #{A\to B} when
+  #{x} does not occur in #{B}.}
 
-\p{We display the typing rules on the diagonal. Each extends to a congruence rule by comparing corresponding arguments at the indicated types and instantiated result types at the indicated sorts. Dependent types use the arguments on the left. For #{\Pi} and #{\lambda}, the premises under the binder hold in both extended contexts.}
+\p{We display the typing rules on the diagonal. Each extends to a congruence rule by
+  comparing corresponding arguments at the indicated types and instantiated result types
+  at the indicated sorts. Dependent types use the arguments on the left. For #{\Pi} and
+  #{\lambda}, the premises under the binder hold in both extended contexts.}
 
 \rule{Π}{Metalean.Defeq.forallEDF}{
   \row{#{\J A:\S u} #{\ext A B:\S v}}

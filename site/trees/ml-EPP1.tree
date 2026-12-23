@@ -9,7 +9,10 @@
   Metalean.Defeq.quotInd_typed
 }
 
-\p{Equal quotient data in #{Ε[\Gamma]} give equal relation, compatibility and method types. Typing a lift or induction term entails the corresponding premises for its arguments.}
+\p{Equal quotient data in #{Ε[\Gamma]} give equal relation, compatibility and method
+  types. Typing a lift or induction term entails the corresponding premises for its
+  arguments.}
 \proof{
-  \p{Use product congruence beneath the binders. For compatibility use the equality block supplied by lookup. Recover the premises by generation.}
+  \p{Use product congruence beneath the binders. For compatibility use the equality
+    block supplied by lookup. Recover the premises by generation.}
 }

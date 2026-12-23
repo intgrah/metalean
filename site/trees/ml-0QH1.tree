@@ -9,8 +9,18 @@
   Metalean.Normalisation.WHNE.mismatch
 }
 
-\p{Let #{t:I_s(\vec p,\vec X,\vec z)} with #{I_s} at level #{u}. Consider #{\rec{s}(F,\vec z,t)} with a computationally relevant result. If #{u\ne 0}, evaluate #{t}. A constructor gives the [ι equation](ml-2OW1). For a neutral structure, use its projections as fields. For any other neutral head the recursor remains neutral.}
+\p{Let #{t:I_s(\vec p,\vec X,\vec z)} with #{I_s} at level #{u}. Consider
+  #{\rec{s}(F,\vec z,t)} with a computationally relevant result. If #{u\ne 0}, evaluate
+  #{t}. A constructor gives the [ι equation](ml-2OW1). For a neutral structure, use its
+  projections as fields. For any other neutral head the recursor remains neutral.}
 
-\p{If #{u=0}, [large elimination](ml-B155) restricts the possible declarations. A structure computes directly with projections. An empty sort leaves a neutral recursor. In the remaining case the unique constructor has no fields. If its target indices are #{\vec k}, compare the normal forms of #{\vec z} and #{\vec k} componentwise. On agreement the recursor computes to #{m_{sc}}; on disagreement it remains neutral.}
+\p{If #{u=0}, [large elimination](ml-B155) restricts the possible declarations. A
+  structure computes directly with projections. An empty sort leaves a neutral recursor.
+  In the remaining case the unique constructor has no fields. If its target indices are
+  #{\vec k}, compare the normal forms of #{\vec z} and #{\vec k} componentwise. On
+  agreement the recursor computes to #{m_{sc}}; on disagreement it remains neutral.}
 
-\p{For [equality](ml-P1U9), the parameter is #{a:\alpha} and the index is #{b:\alpha}. The target index of reflexivity is #{a}. Thus for #{p:\Eq\ \alpha\ a\ b}, the test is whether #{a} and #{b} normalise to the same form at #{\alpha}. No inspection of #{p} is needed.}
+\p{For [equality](ml-P1U9), the parameter is #{a:\alpha} and the index is #{b:\alpha}.
+  The target index of reflexivity is #{a}. Thus for #{p:\Eq\ \alpha\ a\ b}, the test is
+  whether #{a} and #{b} normalise to the same form at #{\alpha}. No inspection of #{p}
+  is needed.}

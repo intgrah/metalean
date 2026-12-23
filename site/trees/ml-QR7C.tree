@@ -9,7 +9,10 @@
   Metalean.SubstEq.comp
 }
 
-\p{Between well-formed contexts over #{Ε}, substitution equality is symmetric and transitive and respects composition.}
+\p{Between well-formed contexts over #{Ε}, substitution equality is symmetric and
+  transitive and respects composition.}
 \proof{
-  \p{Congruence on the type of each variable permits conversion between the two substituted types. Apply symmetry or transitivity pointwise. For composition apply congruence to each component.}
+  \p{Congruence on the type of each variable permits conversion between the two
+    substituted types. Apply symmetry or transitivity pointwise. For composition apply
+    congruence to each component.}
 }

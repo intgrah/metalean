@@ -8,7 +8,14 @@
   Metalean.Approximates.apps
 }
 
-\p{Semantic equality implies approximation at every stage. Approximation is preserved by substitution, abstraction and successive applications to related arguments. At full evaluation it gives equality of values at related assignments.}
+\p{Semantic equality implies approximation at every stage. Approximation is preserved by
+  substitution, abstraction and successive applications to related arguments. At full
+  evaluation it gives equality of values at related assignments.}
 \proof{
-  \p{For the first assertion bound #{r} by full evaluation, commute evaluation with #{\psi} and use semantic equality. Further substitutions compose with #{\psi}. For abstraction extend by a projected argument. For application use monotonicity and the projection equation for functions. At full evaluation take #{\psi} to be the identity, exchange the related assignments in the second inequality and use antisymmetry.}
+  \p{For the first assertion bound #{r} by full evaluation, commute evaluation with
+    #{\psi} and use semantic equality. Further substitutions compose with #{\psi}. For
+    abstraction extend by a projected argument. For application use monotonicity and the
+    projection equation for functions. At full evaluation take #{\psi} to be the
+    identity, exchange the related assignments in the second inequality and use
+    antisymmetry.}
 }

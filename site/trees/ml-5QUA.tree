@@ -8,7 +8,13 @@
   ZFSet.sort_mem_succ
 }
 
-\p{#{S_n\in S_{n+1}}. Each #{U_n} is transitive and closed under pairs, unions, power sets, subsets of members and ranges of families of members indexed by a set of cardinality less than #{\kappa_n}. Every member has cardinality less than #{\kappa_n}.}
+\p{#{S_n\in S_{n+1}}. Each #{U_n} is transitive and closed under pairs, unions, power
+  sets, subsets of members and ranges of families of members indexed by a set of
+  cardinality less than #{\kappa_n}. Every member has cardinality less than
+  #{\kappa_n}.}
 \proof{
-  \p{Successor ranks remain below the limit ordinal #{\kappa_n}. For a small family, regularity bounds the supremum of its ranks below #{\kappa_n}. For cardinalities induct on the rank, using the strong limit property at successors and regularity at limits. Strict increase gives #{U_n\in U_{n+1}}.}
+  \p{Successor ranks remain below the limit ordinal #{\kappa_n}. For a small family,
+    regularity bounds the supremum of its ranks below #{\kappa_n}. For cardinalities
+    induct on the rank, using the strong limit property at successors and regularity at
+    limits. Strict increase gives #{U_n\in U_{n+1}}.}
 }

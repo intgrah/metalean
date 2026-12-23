@@ -1,4 +1,6 @@
 \title{Abel et al. 2018}
 \taxon{Reference}
 
-\p{Andreas Abel, Joakim Öhman and Andrea Vezzosi. [Decidability of Conversion for Type Theory in Type Theory](https://doi.org/10.1145/3158111). \em{POPL 2018}.}
+\p{Andreas Abel, Joakim Öhman and Andrea Vezzosi.
+  [Decidability of Conversion for Type Theory in Type Theory](https://doi.org/10.1145/3158111).
+  \em{POPL 2018}.}

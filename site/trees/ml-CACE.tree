@@ -9,11 +9,25 @@
   Metalean.Checker.Slow.checkIsType
 }
 
-\p{Suppose #{\vdash Ε\env} and #{\J\ok}. Given #{a}, one can decide whether there exists #{A} with #{\J a:A}, returning such an #{A} when it exists. One can likewise decide whether #{\J a\typ} and recover its sort.}
+\p{Suppose #{\vdash Ε\env} and #{\J\ok}. Given #{a}, one can decide whether there exists
+  #{A} with #{\J a:A}, returning such an #{A} when it exists. One can likewise decide
+  whether #{\J a\typ} and recover its sort.}
 \proof{
-  \p{We infer a type for #{a[\sigma]}, given types for the images of #{\sigma}, by induction on #{a} and its elimination data. For example, having inferred a type for #{f} in #{f\,b}, we evaluate this type to weak-head form. If we obtain #{\prodT A B}, we check #{b} against #{A} by conversion, in which case the result type is #{B[b/x]}.}
+  \p{We infer a type for #{a[\sigma]}, given types for the images of #{\sigma}, by
+    induction on #{a} and its elimination data. For example, having inferred a type for
+    #{f} in #{f\,b}, we evaluate this type to weak-head form. If we obtain
+    #{\prodT A B}, we check #{b} against #{A} by conversion, in which case the result
+    type is #{B[b/x]}.}
 
-  \p{Suppose, however, that the head was not a product. Any typing of the application would, by generation, give a product type for #{f}, which by uniqueness of typing would be equal to the type we inferred. This contradicts the [shape of its weak-head form](ml-T1SG). Likewise, if the argument check fails, injectivity of products rules out the possibility that another typing of #{f} would have admitted #{b}.}
+  \p{Suppose, however, that the head was not a product. Any typing of the application
+    would, by generation, give a product type for #{f}, which by uniqueness of typing
+    would be equal to the type we inferred. This contradicts the
+    [shape of its weak-head form](ml-T1SG). Likewise, if the argument check fails,
+    injectivity of products rules out the possibility that another typing of #{f} would
+    have admitted #{b}.}
 
-  \p{For a recursor we lift #{\sigma} over each input telescope, checking the motives, choices and methods in the contexts prescribed by the declaration. Taking #{\sigma} to be the identity gives the first assertion. For the second, we evaluate the inferred type to expose its sort.}
+  \p{For a recursor we lift #{\sigma} over each input telescope, checking the motives,
+    choices and methods in the contexts prescribed by the declaration. Taking #{\sigma}
+    to be the identity gives the first assertion. For the second, we evaluate the
+    inferred type to expose its sort.}
 }

@@ -6,7 +6,10 @@
   Metalean.Level.inst_inst
 }
 
-\p{A substitution #{\theta:U\to\mathrm{Level}(V)} acts on levels. Evaluation of #{u[\theta]} at #{\nu} is evaluation of #{u} at #{p\mapsto\sem{\theta(p)}_{\nu}}. Substitutions compose.}
+\p{A substitution #{\theta:U\to\mathrm{Level}(V)} acts on levels. Evaluation of
+  #{u[\theta]} at #{\nu} is evaluation of #{u} at #{p\mapsto\sem{\theta(p)}_{\nu}}.
+  Substitutions compose.}
 \proof{
-  \p{Induction on a representative of #{u}. The evaluation equation makes the result independent of the representative.}
+  \p{Induction on a representative of #{u}. The evaluation equation makes the result
+    independent of the representative.}
 }

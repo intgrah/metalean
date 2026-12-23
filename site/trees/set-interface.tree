@@ -2,11 +2,16 @@
 \title{Interpretation of judgements}
 \taxon{Interface}
 
-\p{The consistency argument constructs a set interpretation of Lean and extends it along declarations. The type #{\Pi P:\Prop.\,P} has no section: the fibre at the empty proposition is empty. Soundness excludes a closed term of this type once the initial classical environment has a model.}
+\p{The consistency argument constructs a set interpretation of Lean and extends it along
+  declarations. The type #{\Pi P:\Prop.\,P} has no section: the fibre at the empty
+  proposition is empty. Soundness excludes a closed term of this type once the initial
+  classical environment has a model.}
 
-\p{Assume the [universe hierarchy](ml-FGLQ). For a model #{\varepsilon} of #{Ε} and a level assignment #{\nu}, suppress #{\varepsilon,\nu} in the denotation brackets.}
+\p{Assume the [universe hierarchy](ml-FGLQ). For a model #{\varepsilon} of #{Ε} and a
+  level assignment #{\nu}, suppress #{\varepsilon,\nu} in the denotation brackets.}
 
-\p{A [context](ml-IA42) denotes a set of realisations. If #{\J A:\S u}, then #{\sem A} is a family of sets over #{\sem\Gamma}:}
+\p{A [context](ml-IA42) denotes a set of realisations. If #{\J A:\S u}, then #{\sem A}
+  is a family of sets over #{\sem\Gamma}:}
 ##{
   \begin{aligned}
     \sem{\cdot}&=\{()\},\\
@@ -15,7 +20,9 @@
   \end{aligned}
 }
 
-\p{A term #{\J t:A} denotes a section #{\gamma\mapsto\sem t_\gamma\in\sem A_\gamma}. Definitionally equal terms denote [equal sections](ml-J9FS). A substitution #{\at\Delta\sigma\dashv\Gamma} denotes the function}
+\p{A term #{\J t:A} denotes a section #{\gamma\mapsto\sem t_\gamma\in\sem A_\gamma}.
+  Definitionally equal terms denote [equal sections](ml-J9FS). A substitution
+  #{\at\Delta\sigma\dashv\Gamma} denotes the function}
 ##{
   \begin{aligned}
     \sem\sigma&:\sem\Delta\to\sem\Gamma,\\
@@ -23,7 +30,8 @@
   \end{aligned}
 }
 
-\p{Extending a substitution by a term takes the pair of its realisation and the value in the corresponding fibre. The [substitution laws](ml-F73U) give}
+\p{Extending a substitution by a term takes the pair of its realisation and the value in
+  the corresponding fibre. The [substitution laws](ml-F73U) give}
 
 ##{
   \begin{aligned}
@@ -35,4 +43,8 @@
   \end{aligned}
 }
 
-\p{Instantiating levels composes the level assignment with the instantiation. Earlier denotations are unchanged by model extension because the interpretations agree on the prefix. The main obligation for extension is an inductive declaration: its constructors determine a least fixed point whose fibres must lie in the assigned universe, and its choices must support dependent elimination on that fixed point.}
+\p{Instantiating levels composes the level assignment with the instantiation. Earlier
+  denotations are unchanged by model extension because the interpretations agree on the
+  prefix. The main obligation for extension is an inductive declaration: its
+  constructors determine a least fixed point whose fibres must lie in the assigned
+  universe, and its choices must support dependent elimination on that fixed point.}

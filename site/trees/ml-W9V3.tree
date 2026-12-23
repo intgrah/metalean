@@ -6,14 +6,26 @@
 
 \p{If #{\J t:A} and #{\J t:B}, then #{\J A\equiv B\typ}.}
 \proof{
-  \p{One would like to proceed by induction on #{t}. There is a minor difficulty with local definitions, for which the term to which we wish to apply the induction hypothesis is the body after substitution. This need no longer be a subterm of #{t}. We therefore use [generation](ml-P5JG) on both typings and induct on the first generation derivation, leaving #{B} arbitrary.}
+  \p{One would like to proceed by induction on #{t}. There is a minor difficulty with
+    local definitions, for which the term to which we wish to apply the induction
+    hypothesis is the body after substitution. This need no longer be a subterm of #{t}.
+    We therefore use [generation](ml-P5JG) on both typings and induct on the first
+    generation derivation, leaving #{B} arbitrary.}
 
-  \p{For #{t=f\,a} we obtain two typings of #{f} at #{\prodT{A_1}{B_1}} and #{\prodT{A_2}{B_2}}. The induction hypothesis identifies these types. By [injectivity](ml-88SN),}
+  \p{For #{t=f\,a} we obtain two typings of #{f} at #{\prodT{A_1}{B_1}} and
+    #{\prodT{A_2}{B_2}}. The induction hypothesis identifies these types. By
+    [injectivity](ml-88SN),}
   ##{\ext{A_1} B_1\equiv B_2\typ.}
   \p{Substituting the argument #{\J a:A_1} gives the middle equality in}
   ##{A\equiv B_1[a/x]\equiv B_2[a/x]\equiv B.}
 
-  \p{Much the same argument works for a projection. By induction the two types of the scrutinee are equal, hence by injectivity they are instances of the same inductive sort, with equal arguments. We are projecting the same field in either case, and its type depends only on these arguments and the preceding projections.}
+  \p{Much the same argument works for a projection. By induction the two types of the
+    scrutinee are equal, hence by injectivity they are instances of the same inductive
+    sort, with equal arguments. We are projecting the same field in either case, and its
+    type depends only on these arguments and the preceding projections.}
 
-  \p{For a #{\Pi} type, apply induction to the domain and then to the codomain in the extended context. Sort injectivity identifies the two domain levels and the two codomain levels, so the resulting #{\imax} levels agree. For an abstraction use the induction hypothesis under the binder and congruence of #{\Pi}.}
+  \p{For a #{\Pi} type, apply induction to the domain and then to the codomain in the
+    extended context. Sort injectivity identifies the two domain levels and the two
+    codomain levels, so the resulting #{\imax} levels agree. For an abstraction use the
+    induction hypothesis under the binder and congruence of #{\Pi}.}
 }

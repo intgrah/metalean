@@ -1,4 +1,6 @@
 \title{Abel and Coquand 2020}
 \taxon{Reference}
 
-\p{Andreas Abel and Thierry Coquand. [Failure of Normalization in Impredicative Type Theory with Proof-Irrelevant Propositional Equality](https://lmcs.episciences.org/6606). \em{Logical Methods in Computer Science} 16(2:14), 2020.}
+\p{Andreas Abel and Thierry Coquand.
+  [Failure of Normalization in Impredicative Type Theory with Proof-Irrelevant Propositional Equality](https://lmcs.episciences.org/6606).
+  \em{Logical Methods in Computer Science} 16(2:14), 2020.}

@@ -8,5 +8,6 @@
 
 \p{If #{\J a:A} and #{Ε\vdash a\wh^* b}, then #{\J a\equiv b:A} and #{\J b:A}.}
 \proof{
-  \p{Induct on a step, using the contraction lemmas and closure under frames. Iterate by transitivity and regularity.}
+  \p{Induct on a step, using the contraction lemmas and closure under frames. Iterate by
+    transitivity and regularity.}
 }

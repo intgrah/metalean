@@ -6,15 +6,27 @@
   Metalean.Normalisation.ElimType
 }
 
-\p{Let #{P_\Gamma([A])} be a set of terms for each context and type class. Let #{D_\Gamma} consist of pairs #{(A,u)} at which we require a layer for #{P_\Gamma([A])}. For now #{P,D} are parameters. Put #{A\in D_\Gamma} when #{(A,u)\in D_\Gamma} for some #{u}.}
+\p{Let #{P_\Gamma([A])} be a set of terms for each context and type class. Let
+  #{D_\Gamma} consist of pairs #{(A,u)} at which we require a layer for
+  #{P_\Gamma([A])}. For now #{P,D} are parameters. Put #{A\in D_\Gamma} when
+  #{(A,u)\in D_\Gamma} for some #{u}.}
 
-\p{A type is an \em{elimination type} for #{P,D} if it belongs to some family #{R} satisfying the following conditions in well-formed contexts. Every #{T\in R_\Gamma} normalises as a type, and every embedding #{\rho:\Delta\to\Gamma} gives #{T[\rho]\in R_\Delta}. Two further conditions concern heads at nonzero level.}
+\p{A type is an \em{elimination type} for #{P,D} if it belongs to some family #{R}
+  satisfying the following conditions in well-formed contexts. Every #{T\in R_\Gamma}
+  normalises as a type, and every embedding #{\rho:\Delta\to\Gamma} gives
+  #{T[\rho]\in R_\Delta}. Two further conditions concern heads at nonzero level.}
 
-\p{\em{Application.} If #{T\in R_\Gamma} evaluates to #{\prodT A B}, then #{A\in D_\Gamma}. For each #{\J a:A} with #{a\in P_\Gamma([A])},}
+\p{\em{Application.} If #{T\in R_\Gamma} evaluates to #{\prodT A B}, then
+  #{A\in D_\Gamma}. For each #{\J a:A} with #{a\in P_\Gamma([A])},}
 ##{\exists n.\;\J a\Downarrow n:A,\qquad B[a/x]\in R_\Gamma.}
 
-\p{\em{Projection.} Suppose #{T\in R_\Gamma} evaluates to a projectible inductive type. Let #{B_i} be the type of ordinary field #{i} and #{R_j^+} the type of positive field #{j}. For each typed prefix #{\vec b_{<i}} satisfying}
+\p{\em{Projection.} Suppose #{T\in R_\Gamma} evaluates to a projectible inductive type.
+  Let #{B_i} be the type of ordinary field #{i} and #{R_j^+} the type of positive field
+  #{j}. For each typed prefix #{\vec b_{<i}} satisfying}
 ##{b_h\in P_\Gamma([B_h(\vec b_{<h})])\qquad(h<i),}
-\p{we require #{B_i(\vec b_{<i})\in D_\Gamma\cap R_\Gamma}. For a complete such tuple we require #{R_j^+(\vec b)\in R_\Gamma} for each #{j}.}
+\p{we require #{B_i(\vec b_{<i})\in D_\Gamma\cap R_\Gamma}. For a complete such tuple we
+  require #{R_j^+(\vec b)\in R_\Gamma} for each #{j}.}
 
-\p{Thus #{D} records where elimination consults #{P}. For example, projecting a function field and applying it consults #{P} at the domain of that function. The result type must again admit eliminations.}
+\p{Thus #{D} records where elimination consults #{P}. For example, projecting a function
+  field and applying it consults #{P} at the domain of that function. The result type
+  must again admit eliminations.}

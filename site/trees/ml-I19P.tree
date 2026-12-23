@@ -2,6 +2,7 @@
 \title{Continuity}
 \taxon{Definition}
 
-\p{A monotone map #{f:X\to Y} of ω-cpos is \em{continuous} if for every increasing sequence in #{X},}
+\p{A monotone map #{f:X\to Y} of ω-cpos is \em{continuous} if for every increasing
+  sequence in #{X},}
 ##{f\left(\bigsqcup_n x_n\right)=\bigsqcup_n f(x_n).}
 \p{A map of domains is \em{strict} if it preserves bottom.}

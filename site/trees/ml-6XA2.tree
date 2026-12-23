@@ -3,7 +3,9 @@
 \taxon{Definition}
 \meta{lean}{Metalean.Inductive}
 
-\p{The sorts #{I_s} of a block #{I} share universe parameters #{\vec u}, a level #{u}, ordinary parameters #{\vec p:\Psi} and nestable parameters #{X_i:(\vec y:\Theta_i)\to\S{v_i}}.}
+\p{The sorts #{I_s} of a block #{I} share universe parameters #{\vec u}, a level #{u},
+  ordinary parameters #{\vec p:\Psi} and nestable parameters
+  #{X_i:(\vec y:\Theta_i)\to\S{v_i}}.}
 
 ##{
   \begin{aligned}
@@ -15,7 +17,8 @@
   \end{aligned}
 }
 
-\p{where each component of #{\vec R_{sc}} is a \em{strictly positive field expression} \cite{[[ref-pldi-2026]]}:}
+\p{where each component of #{\vec R_{sc}} is a \em{strictly positive field expression}
+  \cite{[[ref-pldi-2026]]}:}
 
 ##{
   \begin{aligned}
@@ -25,4 +28,6 @@
   \end{aligned}
 }
 
-\p{Here #{A} is a term over the preceding environment #{Ε} and #{J} is an earlier block. In #{J_t(\vec q,\vec R,\vec z)}, each #{R_i} binds the variables of #{\Theta^J_i(\vec q)}.}
+\p{Here #{A} is a term over the preceding environment #{Ε} and #{J} is an earlier block.
+  In #{J_t(\vec q,\vec R,\vec z)}, each #{R_i} binds the variables of
+  #{\Theta^J_i(\vec q)}.}

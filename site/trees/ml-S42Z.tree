@@ -2,7 +2,10 @@
 \title{Renaming and substitution}
 \taxon{Section}
 
-\p{Substitution acts first on syntax. Its action on a judgement requires a further hypothesis on the images of the variables. Renaming only requires a matching declaration; substitution requires a typing derivation. The distinction matters when the target context is not known to be well formed.}
+\p{Substitution acts first on syntax. Its action on a judgement requires a further
+  hypothesis on the images of the variables. Renaming only requires a matching
+  declaration; substitution requires a typing derivation. The distinction matters when
+  the target context is not known to be well formed.}
 
 \transclude{ml-MF6N}
 

@@ -7,7 +7,12 @@
   Metalean.Normalisation.Read.recr
 }
 
-\p{Readbacks of the data and a stuck scrutinee in #{Ε[\Gamma]} give a readback of the neutral recursor when the scrutinee remains stuck in extensions.}
+\p{Readbacks of the data and a stuck scrutinee in #{Ε[\Gamma]} give a readback of the
+  neutral recursor when the scrutinee remains stuck in extensions.}
 \proof{
-  \p{By induction on the choices. In the nested case, the hypotheses for the input liftings give the readbacks of the predicates and sections with which we instantiate the inner eliminator. In any extension we can now compare the motives, methods and indices by substitution. After converting the scrutinee to the denoted inductive type, the desired equality follows by recursor congruence.}
+  \p{By induction on the choices. In the nested case, the hypotheses for the input
+    liftings give the readbacks of the predicates and sections with which we instantiate
+    the inner eliminator. In any extension we can now compare the motives, methods and
+    indices by substitution. After converting the scrutinee to the denoted inductive
+    type, the desired equality follows by recursor congruence.}
 }

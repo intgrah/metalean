@@ -2,8 +2,13 @@
 \title{Neutral spines}
 \taxon{Section}
 
-\p{Let #{F:A\to\S u} be a variable in #{\Delta}. The type #{F\,a} has no outer type former to record. To compare it with #{G\,b} we retain the variable #{F} and the class #{[a]}. For example, #{F\,a} and #{F\,((\lam A x)\,a)} then give the same spine.}
+\p{Let #{F:A\to\S u} be a variable in #{\Delta}. The type #{F\,a} has no outer type
+  former to record. To compare it with #{G\,b} we retain the variable #{F} and the class
+  #{[a]}. For example, #{F\,a} and #{F\,((\lam A x)\,a)} then give the same spine.}
 
 \transclude{ml-BCDT}
 
-\p{The domain will have two copies of #{N}. The value of a neutral proposition records its spine just as the value of a neutral type does. The distinction becomes visible when we interpret an inhabitant: every proof of the proposition must have the same value.}
+\p{The domain will have two copies of #{N}. The value of a neutral proposition records
+  its spine just as the value of a neutral type does. The distinction becomes visible
+  when we interpret an inhabitant: every proof of the proposition must have the same
+  value.}

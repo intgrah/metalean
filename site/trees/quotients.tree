@@ -12,6 +12,7 @@
   \end{aligned}
 }
 
-\p{The class of #{t} is #{\mk(t)}. We suppress #{\alpha} and #{r} in the quotient operations when clear.}
+\p{The class of #{t} is #{\mk(t)}. We suppress #{\alpha} and #{r} in the quotient
+  operations when clear.}
 
 \transclude{ml-4GR2}

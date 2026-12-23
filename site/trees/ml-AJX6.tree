@@ -7,9 +7,15 @@
   Metalean.IndexedContainer.Tree.card_lt
 }
 
-\p{If the labels and each branching set have cardinality below an inaccessible #{\kappa}, so does each fibre of trees.}
+\p{If the labels and each branching set have cardinality below an inaccessible
+  #{\kappa}, so does each fibre of trees.}
 \proof{
-  \p{Forget the indices. At fixed target this is injective, since the label determines the child indices. Let #{L} be the label set and #{D=\sum_{a\in L}B(a)} the set of tagged branches. Put #{\mu=\max(\aleph_0,|L|,|D|)}; regularity gives #{\mu<\kappa}. Each ordinary tree is determined by its label at every finite branch address, so encodes as a subset of #{D^{<\omega}\times L}. The cardinalities satisfy}
+  \p{Forget the indices. At fixed target this is injective, since the label determines
+    the child indices. Let #{L} be the label set and #{D=\sum_{a\in L}B(a)} the set of
+    tagged branches. Put #{\mu=\max(\aleph_0,|L|,|D|)}; regularity gives #{\mu<\kappa}.
+    Each ordinary tree is determined by its label at every finite branch address, so
+    encodes as a subset of #{D^{<\omega}\times L}. The cardinalities satisfy}
   ##{|D^{<\omega}\times L|\le\mu,\qquad 2^\mu<\kappa.}
-  \p{The first inequality uses that #{\mu} is infinite; the second is the strong limit property.}
+  \p{The first inequality uses that #{\mu} is infinite; the second is the strong limit
+    property.}
 }

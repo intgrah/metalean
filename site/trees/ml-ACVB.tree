@@ -8,8 +8,13 @@
   Metalean.Normalisation.HeadReduces
 }
 
-\p{Evaluation uses β, ζ, δ, constructor projection and quotient lifting, descending through application, projection and lifting. Recursors follow the cases below.}
+\p{Evaluation uses β, ζ, δ, constructor projection and quotient lifting, descending
+  through application, projection and lifting. Recursors follow the cases below.}
 \p{\form{#{\J a\leadsto b}} #{a} evaluates to #{b} in one step.}
-\p{\form{#{\J a\twoheadrightarrow b:A}} #{a} evaluates to a weak-head form #{b:A}, each step justified by equality at #{A}.}
+\p{\form{#{\J a\twoheadrightarrow b:A}} #{a} evaluates to a weak-head form #{b:A}, each
+  step justified by equality at #{A}.}
 
-\p{A weak-head form is a sort, product, abstraction, inductive type, constructor, quotient, class or neutral. Variables and non-unfolding constants are neutral. Application, projection and quotient lifting preserve neutrality of their principal argument.}
+\p{A weak-head form is a sort, product, abstraction, inductive type, constructor,
+  quotient, class or neutral. Variables and non-unfolding constants are neutral.
+  Application, projection and quotient lifting preserve neutrality of their principal
+  argument.}

@@ -9,7 +9,8 @@
 
 \p{If #{\J a:A} and #{Ε\vdash a\wh b} by β, ζ or δ, then #{\J a\equiv b:A}.}
 \proof{
-  \p{Consider #{(\lam D t)\,s}. [Generation](ml-P5JG) at the application and then at the abstraction gives}
+  \p{Consider #{(\lam D t)\,s}. [Generation](ml-P5JG) at the application and then at the
+    abstraction gives}
   ##{
     \begin{aligned}
       &\J s:D',\quad\J A\equiv B'[s/x]\typ,\\
@@ -17,7 +18,10 @@
       &\J(\prodT D B)\equiv(\prodT{D'}{B'})\typ.
     \end{aligned}
   }
-  \p{[Injectivity](ml-88SN) gives #{\J D\equiv D'\typ}, hence #{\J s:D}. The codomain equality holds under #{x:D}, so substitution gives}
+  \p{[Injectivity](ml-88SN) gives #{\J D\equiv D'\typ}, hence #{\J s:D}. The codomain
+    equality holds under #{x:D}, so substitution gives}
   ##{\J B[s/x]\equiv B'[s/x]\equiv A\typ.}
-  \p{Apply β at #{B[s/x]} and convert to #{A}. For ζ, generation supplies the substituted body directly. For δ, instantiate the declaration at the given levels and weaken it to #{\Gamma}.}
+  \p{Apply β at #{B[s/x]} and convert to #{A}. For ζ, generation supplies the
+    substituted body directly. For δ, instantiate the declaration at the given levels
+    and weaken it to #{\Gamma}.}
 }

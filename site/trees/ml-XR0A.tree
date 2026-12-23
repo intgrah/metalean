@@ -9,7 +9,10 @@
   Metalean.Env.get_map
 }
 
-\p{Inserting a fresh variable in #{\Gamma} preserves the declared type of every old variable, weakened to the extended context. Local lookup commutes with universe instantiation. Extending #{Ε} preserves lookup at every old declaration position.}
+\p{Inserting a fresh variable in #{\Gamma} preserves the declared type of every old
+  variable, weakened to the extended context. Local lookup commutes with universe
+  instantiation. Extending #{Ε} preserves lookup at every old declaration position.}
 \proof{
-  \p{For a local variable induct on the suffix after the insertion or declaration. For a global declaration its position in the prefix is unchanged by extension.}
+  \p{For a local variable induct on the suffix after the insertion or declaration. For a
+    global declaration its position in the prefix is unchanged by extension.}
 }

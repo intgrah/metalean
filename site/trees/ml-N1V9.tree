@@ -3,14 +3,21 @@
 \taxon{Lemma}
 \meta{lean}{Metalean.Related.sub Metalean.Related.extend Metalean.Judgment.substitution_congr Metalean.TeleJudgment.related}
 
-\p{Suppose #{\J A:\S u} holds semantically. Related assignments extend over #{x:A} by #{a,b} and a common value #{d} whenever}
+\p{Suppose #{\J A:\S u} holds semantically. Related assignments extend over #{x:A} by
+  #{a,b} and a common value #{d} whenever}
 ##{
   \begin{aligned}
     &\at\Delta a\equiv b:A[\sigma],\\
     &p([a],e(A),d)=d.
   \end{aligned}
 }
-\p{In valid contexts, if #{Ε[\Theta]\models_{\mathrm D}\psi\dashv\Gamma} and #{Ε[\Gamma]\models_{\mathrm D}a:A}, then #{Ε[\Theta]\models_{\mathrm D}a[\psi]:A[\psi]}. More generally, semantically equal substitutions preserve semantic equality.}
+\p{In valid contexts, if #{Ε[\Theta]\models_{\mathrm D}\psi\dashv\Gamma} and
+  #{Ε[\Gamma]\models_{\mathrm D}a:A}, then
+  #{Ε[\Theta]\models_{\mathrm D}a[\psi]:A[\psi]}. More generally, semantically equal
+  substitutions preserve semantic equality.}
 \proof{
-  \p{[Substitution congruence](ml-1CA6) identifies the two substituted types. Semantic typing of #{A} identifies their codes. Hence the equation for #{d} also holds on the right. For a substitution, repeat extension for its successive components and use [evaluation under substitution](ml-NLYH).}
+  \p{[Substitution congruence](ml-1CA6) identifies the two substituted types. Semantic
+    typing of #{A} identifies their codes. Hence the equation for #{d} also holds on the
+    right. For a substitution, repeat extension for its successive components and use
+    [evaluation under substitution](ml-NLYH).}
 }

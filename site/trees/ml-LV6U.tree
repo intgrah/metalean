@@ -6,7 +6,8 @@
   Metalean.TypeEq
 }
 
-\p{Equality of types is the transitive closure of equality at a sort. The sort may vary along the chain.}
+\p{Equality of types is the transitive closure of equality at a sort. The sort may vary
+  along the chain.}
 \p{\form{#{\J A\typ}} #{A} has some sort.}
 \p{\form{#{\J A\equiv B\typ}} #{A} and #{B} are definitionally equal types.}
 

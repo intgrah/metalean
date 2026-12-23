@@ -9,7 +9,10 @@
   Metalean.EnvWF.eqBlock
 }
 
-\p{If #{\vdash Ε\env}, each entry is well formed over its preceding prefix. In #{Ε}, instantiated constants have their declared types, definition bodies inhabit those types, and quotient initialisation refers to the equality block.}
+\p{If #{\vdash Ε\env}, each entry is well formed over its preceding prefix. In #{Ε},
+  instantiated constants have their declared types, definition bodies inhabit those
+  types, and quotient initialisation refers to the equality block.}
 \proof{
-  \p{Induction on the position of the entry, followed by environment extension, universe instantiation and weakening.}
+  \p{Induction on the position of the entry, followed by environment extension, universe
+    instantiation and weakening.}
 }

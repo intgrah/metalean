@@ -7,7 +7,12 @@
   Metalean.Normalisation.ValidField.computable
 }
 
-\p{A valid positive field expression at computable arguments gives the corresponding positive family. Its interpretation at valid recursive families is computable, and its elimination types respect the required domain and field bounds.}
+\p{A valid positive field expression at computable arguments gives the corresponding
+  positive family. Its interpretation at valid recursive families is computable, and its
+  elimination types respect the required domain and field bounds.}
 \proof{
-  \p{Induction on the expression. For a product extend by a computable argument. An input uses its supplied family. For nesting, interpret the children under the input telescopes of the earlier block and apply validity of that block. A recursive leaf uses the interpretation of its sort at its computed indices.}
+  \p{Induction on the expression. For a product extend by a computable argument. An
+    input uses its supplied family. For nesting, interpret the children under the input
+    telescopes of the earlier block and apply validity of that block. A recursive leaf
+    uses the interpretation of its sort at its computed indices.}
 }

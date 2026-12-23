@@ -3,7 +3,11 @@
 \taxon{Lemma}
 \meta{lean}{Metalean.Block.projection_arguments Metalean.project_record Metalean.Domain.etaStruct}
 
-\p{When #{I_s} admits η, reconstructing an element from its projections preserves its value.}
+\p{When #{I_s} admits η, reconstructing an element from its projections preserves its
+  value.}
 \proof{
-  \p{Projection at the code of #{I_s} already reconstructs the constructor using the classes of the projections and their projected values. With η there is no additional scrutinee component. The assertion is therefore the fixedness equation for the element.}
+  \p{Projection at the code of #{I_s} already reconstructs the constructor using the
+    classes of the projections and their projected values. With η there is no additional
+    scrutinee component. The assertion is therefore the fixedness equation for the
+    element.}
 }

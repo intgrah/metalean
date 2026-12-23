@@ -9,7 +9,8 @@
   \end{aligned}
 }
 
-\p{The recursor computes a term of type #{\mu_1\,t} for a tree #{t} and a term of type #{\mu_2\,a} for a list of children #{a}.}
+\p{The recursor computes a term of type #{\mu_1\,t} for a tree #{t} and a term of type
+  #{\mu_2\,a} for a list of children #{a}.}
 
 ##{
   \begin{aligned}
@@ -39,9 +40,12 @@
   #{t : \mu_1\,t}
 }
 
-\p{At #{\text{node}\ a}, #{\mathsf{nest}} calls the list recursor on #{a}. Its left branch gives the list motive and methods. Its right branch specifies what to do with each element: recurse on the tree.}
+\p{At #{\text{node}\ a}, #{\mathsf{nest}} calls the list recursor on #{a}. Its left
+  branch gives the list motive and methods. Its right branch specifies what to do with
+  each element: recurse on the tree.}
 
-\p{At #{\text{cons}\ h\ t'}, #{\mathsf{in}} uses that instruction on the head #{h}, giving #{\mu_1\,h}. The other branch recurses on the tail #{t'}, giving #{\mu_2\,t'}.}
+\p{At #{\text{cons}\ h\ t'}, #{\mathsf{in}} uses that instruction on the head #{h},
+  giving #{\mu_1\,h}. The other branch recurses on the tail #{t'}, giving #{\mu_2\,t'}.}
 
 \p{For the tree recursor #{f} and its list recursor #{g}, the computation rules are}
 

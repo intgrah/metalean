@@ -8,7 +8,9 @@
   Metalean.Normalisation.Scrutinee
 }
 
-\p{The grammars of \em{normal forms} #{n,m} and \em{neutral forms} #{z} are mutually inductive. All term arguments displayed below are normal, except where a neutral is required.}
+\p{The grammars of \em{normal forms} #{n,m} and \em{neutral forms} #{z} are mutually
+  inductive. All term arguments displayed below are normal, except where a neutral is
+  required.}
 ##{
   \begin{aligned}
     n,m\Coloneqq{}&\S u\mid\prodT n m\mid\lam n m\\
@@ -21,15 +23,24 @@
       &\mid\lift(\alpha,r,\beta,f,h,z).
   \end{aligned}
 }
-\p{Here #{c} is opaque or axiomatic. In #{F} the parameters, predicates, sections, motives and methods are normal in their respective contexts. The same condition applies recursively inside each [nested choice](ml-L3PZ).}
+\p{Here #{c} is opaque or axiomatic. In #{F} the parameters, predicates, sections,
+  motives and methods are normal in their respective contexts. The same condition
+  applies recursively inside each [nested choice](ml-L3PZ).}
 
-\p{The following restrictions apply at every occurrence. A proof is represented by its proposition: #{\star_P} requires #{\J P:\Prop} and #{\J a:P} for some #{a}. Abstractions and constructors have non-propositional type. A projection has a non-proof scrutinee and a neutral quotient lift has nonzero target level.}
+\p{The following restrictions apply at every occurrence. A proof is represented by its
+  proposition: #{\star_P} requires #{\J P:\Prop} and #{\J a:P} for some #{a}.
+  Abstractions and constructors have non-propositional type. A projection has a
+  non-proof scrutinee and a neutral quotient lift has nonzero target level.}
 
-\p{A neutral counts as a normal form only at a type #{D} of nonzero sort level with one of the heads}
+\p{A neutral counts as a normal form only at a type #{D} of nonzero sort level with one
+  of the heads}
 ##{D\Coloneqq\S u\mid z\mid\Quot(\alpha,r)\mid I_s(\vec p,\vec X,\vec k),}
-\p{where #{I_s} is not a structure. In particular, a variable #{f} of type #{\prodT A B} is neutral. Its normal form is an abstraction, even when #{f} has no reduct.}
+\p{where #{I_s} is not a structure. In particular, a variable #{f} of type #{\prodT A B}
+  is neutral. Its normal form is an abstraction, even when #{f} has no reduct.}
 
-\p{For a neutral recursor, #{F} must admit large elimination and have nonzero target level. Put #{D=I_s(\vec p,\vec X,\vec k)} and #{\J D:\S u}. Its scrutinee satisfies one of}
+\p{For a neutral recursor, #{F} must admit large elimination and have nonzero target
+  level. Put #{D=I_s(\vec p,\vec X,\vec k)} and #{\J D:\S u}. Its scrutinee satisfies
+  one of}
 ##{
   \begin{aligned}
     u\ne 0:\quad & n=z,\quad I_s\text{ is not a structure};\\
@@ -38,4 +49,5 @@
       &\quad\J\ctor{s}{c}(\vec p,\vec X,\vec b,\vec r):D.
   \end{aligned}
 }
-\p{The second clause allows an elimination to be stuck even though its scrutinee has been erased.}
+\p{The second clause allows an elimination to be stuck even though its scrutinee has
+  been erased.}

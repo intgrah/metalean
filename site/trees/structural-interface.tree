@@ -2,6 +2,12 @@
 \title{Preservation of judgements}
 \taxon{Interface}
 
-\p{The type with which a variable is declared is well formed in the context preceding the declaration. To use it in the current context we need [weakening](ml-CGK6). Much the same is true of a constant, except that the [environment](ml-JDG0) may also have grown since the constant was declared, and we have to [instantiate its universe parameters](ml-ES9J).}
+\p{The type with which a variable is declared is well formed in the context preceding
+  the declaration. To use it in the current context we need [weakening](ml-CGK6). Much
+  the same is true of a constant, except that the [environment](ml-JDG0) may also have
+  grown since the constant was declared, and we have to
+  [instantiate its universe parameters](ml-ES9J).}
 
-\p{In a derivation of #{\J f\,a:T}, the last rule may be conversion or transitivity. [Generation](ml-P5JG) recovers the function type and the argument typing regardless of that last rule.}
+\p{In a derivation of #{\J f\,a:T}, the last rule may be conversion or transitivity.
+  [Generation](ml-P5JG) recovers the function type and the argument typing regardless of
+  that last rule.}

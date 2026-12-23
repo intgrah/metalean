@@ -4,7 +4,10 @@
 
 \transclude{ml-IC2M}
 
-\p{Variables select components, constants use #{\varepsilon}, and sorts denote the sets #{S_n}. Interpret products, functions and applications by the trace operations. For a local definition #{x\coloneqq a}, evaluate the body at #{\gamma} extended by #{\sem a_{\varepsilon,\nu,\gamma}}.}
+\p{Variables select components, constants use #{\varepsilon}, and sorts denote the sets
+  #{S_n}. Interpret products, functions and applications by the trace operations. For a
+  local definition #{x\coloneqq a}, evaluate the body at #{\gamma} extended by
+  #{\sem a_{\varepsilon,\nu,\gamma}}.}
 
 \transclude{ml-F73U}
 

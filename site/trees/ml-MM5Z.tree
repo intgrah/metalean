@@ -11,9 +11,19 @@
   Metalean.Normalisation.ChoiceNormalises.unique
 }
 
-\p{Evaluation steps and final head forms in #{Ε[\Gamma]} are unique. A head form cannot step. Normalisation at a fixed type gives a unique form, including the choices in eliminators. Normalisation of a type determines its level. Neutral normalisation also determines the synthesised type.}
+\p{Evaluation steps and final head forms in #{Ε[\Gamma]} are unique. A head form cannot
+  step. Normalisation at a fixed type gives a unique form, including the choices in
+  eliminators. Normalisation of a type determines its level. Neutral normalisation also
+  determines the synthesised type.}
 \proof{
-  \p{By mutual induction on the derivations. The interesting overlap would be between a transport which computes and one which remains neutral. These two derivations would have to disagree on the comparison of the indices, for which we already have uniqueness by induction. The other cases of recursion are distinguished by the level of the scrutinee and, at nonzero level, by the fact that a constructor cannot be neutral.}
+  \p{By mutual induction on the derivations. The interesting overlap would be between a
+    transport which computes and one which remains neutral. These two derivations would
+    have to disagree on the comparison of the indices, for which we already have
+    uniqueness by induction. The other cases of recursion are distinguished by the level
+    of the scrutinee and, at nonzero level, by the fact that a constructor cannot be
+    neutral.}
 
-  \p{For η-expansion at a product, the domain is determined by the common head of the type. In an elimination, the type synthesised for the shorter spine is unique by induction.}
+  \p{For η-expansion at a product, the domain is determined by the common head of the
+    type. In an elimination, the type synthesised for the shorter spine is unique by
+    induction.}
 }

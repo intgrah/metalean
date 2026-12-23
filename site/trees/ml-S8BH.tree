@@ -4,6 +4,7 @@
 
 ##{t\Coloneqq\cdots\mid t\proj i}
 
-\p{The projection #{t\proj i} selects field #{i} of #{t}. The following rules apply to sorts with projections, and the η rule to sorts with η.}
+\p{The projection #{t\proj i} selects field #{i} of #{t}. The following rules apply to
+  sorts with projections, and the η rule to sorts with η.}
 
 \transclude{ml-MFM6}

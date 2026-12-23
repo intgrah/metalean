@@ -2,7 +2,9 @@
 \title{Inductive interpretation}
 \taxon{Chapter}
 
-\p{Consider a well-formed declaration #{I} over #{Ε}, a ground level instance and a model #{\varepsilon} of #{Ε} sound for its judgements. Assume regular interpretations of the earlier blocks. Write #{u} for the evaluated level of #{I}.}
+\p{Consider a well-formed declaration #{I} over #{Ε}, a ground level instance and a
+  model #{\varepsilon} of #{Ε} sound for its judgements. Assume regular interpretations
+  of the earlier blocks. Write #{u} for the evaluated level of #{I}.}
 
 \transclude{ml-5DBY}
 

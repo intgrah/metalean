@@ -2,7 +2,9 @@
 \title{Global declarations}
 \taxon{Section}
 
-\p{A declaration is checked once, over the prefix preceding it. To use it in #{Ε[\Gamma]}, extend that prefix to #{Ε}, instantiate the universe parameters, and weaken the resulting closed judgement into #{\Gamma}.}
+\p{A declaration is checked once, over the prefix preceding it. To use it in
+  #{Ε[\Gamma]}, extend that prefix to #{Ε}, instantiate the universe parameters, and
+  weaken the resulting closed judgement into #{\Gamma}.}
 
 \transclude{ml-JDG0}
 

@@ -4,7 +4,8 @@
 \meta{uses}{ml-KJHJ ml-HHBM}
 \meta{lean}{Metalean.valuation_eq Metalean.admissible Metalean.value_eq Metalean.typeValue_eq}
 
-\p{In well-formed #{Ε[\Gamma]} there is an admissible assignment #{(\mathrm{id},\rho)} satisfying, for each #{x:A},}
+\p{In well-formed #{Ε[\Gamma]} there is an admissible assignment #{(\mathrm{id},\rho)}
+  satisfying, for each #{x:A},}
 ##{\rho(x)=p([x],\sem A_{\mathrm{id},\rho},\mathsf{ne}(x)).}
 \p{At this assignment, denoting evaluation simply by #{\sem{-}},}
 ##{
@@ -14,5 +15,9 @@
   \end{aligned}
 }
 \proof{
-  \p{The right side of the equation for #{\rho} is continuous in the valuation. Take its least fixed point. Projecting each variable again has no effect by [idempotence](ml-KJHJ), which proves admissibility. Soundness gives the first implication. Apply it to each link in the chain defining type equality to obtain the second. The levels of successive links need not yet be known to agree.}
+  \p{The right side of the equation for #{\rho} is continuous in the valuation. Take its
+    least fixed point. Projecting each variable again has no effect by
+    [idempotence](ml-KJHJ), which proves admissibility. Soundness gives the first
+    implication. Apply it to each link in the chain defining type equality to obtain the
+    second. The levels of successive links need not yet be known to agree.}
 }

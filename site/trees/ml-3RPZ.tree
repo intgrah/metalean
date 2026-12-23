@@ -7,7 +7,13 @@
   Metalean.Normalisation.Accessible.transfer
 }
 
-\p{Computability supplies field-accessibility at the corresponding computable types. For a relevant inductive candidate, replacing the auxiliary family by one agreeing on the required types preserves accessibility.}
+\p{Computability supplies field-accessibility at the corresponding computable types. For
+  a relevant inductive candidate, replacing the auxiliary family by one agreeing on the
+  required types preserves accessibility.}
 \proof{
-  \p{For the first claim invert the computable layer and use the clause for its normal type. For transfer induct on accessibility and field-accessibility. At a product use agreement on the domain before applying the induction hypothesis at the fibre. For constructor fields proceed along the preceding ordinary fields, transporting the elimination type at each extension.}
+  \p{For the first claim invert the computable layer and use the clause for its normal
+    type. For transfer induct on accessibility and field-accessibility. At a product use
+    agreement on the domain before applying the induction hypothesis at the fibre. For
+    constructor fields proceed along the preceding ordinary fields, transporting the
+    elimination type at each extension.}
 }

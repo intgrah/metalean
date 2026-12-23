@@ -8,17 +8,39 @@
   Metalean.StrongInductiveModel.step_congr
 }
 
-\p{For fitting parameters and inputs erased at zero, the recursive step is well defined on the carrier. Let #{X\subseteq\mu\Phi}. If #{r_1,r_2} agree on #{X} and #{\vec h_1,\vec h_2} agree on the respective input classes at fitting arguments, then the two steps agree on #{\Phi(X)}, for the same methods and choices.}
+\p{For fitting parameters and inputs erased at zero, the recursive step is well defined
+  on the carrier. Let #{X\subseteq\mu\Phi}. If #{r_1,r_2} agree on #{X} and
+  #{\vec h_1,\vec h_2} agree on the respective input classes at fitting arguments, then
+  the two steps agree on #{\Phi(X)}, for the same methods and choices.}
 \proof{
-  \p{\em{Presentations.} At positive level the code determines the constructor and both field tuples. At zero every code is #{0}. If the subsingleton criterion fails, the step is constant #{0}. If it holds, a presentation determines the unique constructor, and each field level is zero by the field bounds in that criterion. Its ordinary fields are elements of propositions by soundness in the preceding environment; its positive fields are erased by the [field lemma](ml-4IY8). For the latter, the recursive fibres in #{X} are subsets of the erased carrier and the inputs are erased by hypothesis. Hence the two field tuples are all #{0} in every presentation. The step thus has the same value at any two presentations at the given key.}
+  \p{\em{Presentations.} At positive level the code determines the constructor and both
+    field tuples. At zero every code is #{0}. If the subsingleton criterion fails, the
+    step is constant #{0}. If it holds, a presentation determines the unique
+    constructor, and each field level is zero by the field bounds in that criterion. Its
+    ordinary fields are elements of propositions by soundness in the preceding
+    environment; its positive fields are erased by the [field lemma](ml-4IY8). For the
+    latter, the recursive fibres in #{X} are subsets of the erased carrier and the
+    inputs are erased by hypothesis. Hence the two field tuples are all #{0} in every
+    presentation. The step thus has the same value at any two presentations at the given
+    key.}
 
-  \p{\em{Dependence on recursive calls.} With a presentation fixed, it suffices to prove for every positive field and choice}
+  \p{\em{Dependence on recursive calls.} With a presentation fixed, it suffices to prove
+    for every positive field and choice}
   ##{x\in\mathcal V_R(X,\vec A)
        \Longrightarrow q_{R,e}^{(1)}(x)=q_{R,e}^{(2)}(x),}
-  \p{where the superscript selects the recursive function and input sections. Induct on the field and choice. A skipped value is unchanged. At a recursive leaf use agreement on #{X(k)}; at an input use agreement on #{A_i(\vec y)}. For a product, trace application gives a field value of the body at each argument, and induction gives equal sections there. Take their common trace.}
+  \p{where the superscript selects the recursive function and input sections. Induct on
+    the field and choice. A skipped value is unchanged. At a recursive leaf use
+    agreement on #{X(k)}; at an input use agreement on #{A_i(\vec y)}. For a product,
+    trace application gives a field value of the body at each argument, and induction
+    gives equal sections there. Take their common trace.}
 
-  \p{In the nested case the two inner runs have the same inner methods and choices. For each fitting argument #{\vec y}, the induction hypothesis gives}
+  \p{In the nested case the two inner runs have the same inner methods and choices. For
+    each fitting argument #{\vec y}, the induction hypothesis gives}
   ##{\forall x\in A_i'(\vec y),\quad
        h_{1i}'(\vec y,x)=h_{2i}'(\vec y,x),}
-  \p{where #{A_i'(\vec y)} is the interpretation of the corresponding inner input expression. If its level is zero, this class is erased by the [field lemma](ml-4IY8). Regularity of the earlier block gives equal inner run values at the original field value. Thus all interleaved method arguments agree, which proves the step equality.}
+  \p{where #{A_i'(\vec y)} is the interpretation of the corresponding inner input
+    expression. If its level is zero, this class is erased by the
+    [field lemma](ml-4IY8). Regularity of the earlier block gives equal inner run values
+    at the original field value. Thus all interleaved method arguments agree, which
+    proves the step equality.}
 }

@@ -10,7 +10,10 @@
   ZFSet.Aczel.lam_congr
 }
 
-\p{For #{x\in A}, #{(\Lambda_A f)\cdot x=f(x)}. If #{g} belongs to the dependent product, then #{g\cdot x\in B(x)} and #{\Lambda_A(x\mapsto g\cdot x)=g}. Pointwise equal sections have equal traces.}
+\p{For #{x\in A}, #{(\Lambda_A f)\cdot x=f(x)}. If #{g} belongs to the dependent
+  product, then #{g\cdot x\in B(x)} and #{\Lambda_A(x\mapsto g\cdot x)=g}. Pointwise
+  equal sections have equal traces.}
 \proof{
-  \p{Expand membership and use injectivity of ordered pairs. For η write #{g} as the trace of a section and apply the first equation.}
+  \p{Expand membership and use injectivity of ordered pairs. For η write #{g} as the
+    trace of a section and apply the first equation.}
 }

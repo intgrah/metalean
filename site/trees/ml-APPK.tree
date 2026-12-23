@@ -7,7 +7,15 @@
   ZFSet.exists_mem_type_of_eventually
 }
 
-\p{For a property #{P} of sets, write #{\forall^{\mathrm{ev}} W,\ P(W)} at universe #{U_n} if there is #{S\in U_n} such that #{P(W)} holds for every #{W} [closed over](ml-2LNG) #{S}. If #{|J|<\kappa_n} and #{P_j} holds eventually for each #{j\in J}, then #{\forall^{\mathrm{ev}} W,\ \forall j\in J,\ P_j(W)}. Every eventual property holds at some #{W\in U_n}.}
+\p{For a property #{P} of sets, write #{\forall^{\mathrm{ev}} W,\ P(W)} at universe
+  #{U_n} if there is #{S\in U_n} such that #{P(W)} holds for every #{W}
+  [closed over](ml-2LNG) #{S}. If #{|J|<\kappa_n} and #{P_j} holds eventually for each
+  #{j\in J}, then #{\forall^{\mathrm{ev}} W,\ \forall j\in J,\ P_j(W)}. Every eventual
+  property holds at some #{W\in U_n}.}
 \proof{
-  \p{Choose #{S_j\in U_n} witnessing eventuality of #{P_j}. By [universe closure](ml-5QUA), #{S=\bigcup_{j\in J}S_j\in U_n}. A set closed over #{S} is closed over every #{S_j}: it contains #{S_j} and admits trace abstraction over every domain in #{S_j}. Hence it satisfies every #{P_j}. Existence follows by [small closure](ml-2LNG).}
+  \p{Choose #{S_j\in U_n} witnessing eventuality of #{P_j}. By
+    [universe closure](ml-5QUA), #{S=\bigcup_{j\in J}S_j\in U_n}. A set closed over #{S}
+    is closed over every #{S_j}: it contains #{S_j} and admits trace abstraction over
+    every domain in #{S_j}. Hence it satisfies every #{P_j}. Existence follows by
+    [small closure](ml-2LNG).}
 }

@@ -3,8 +3,10 @@
 \taxon{Lemma}
 \meta{lean}{Metalean.Judgment.empty Metalean.Domain.proofIrrel}
 
-\p{If #{\J P:\Prop} holds semantically, then all semantic inhabitants of #{P} have value #{\bot}.}
+\p{If #{\J P:\Prop} holds semantically, then all semantic inhabitants of #{P} have value
+  #{\bot}.}
 \proof{
-  \p{Projection at #{\Prop} gives #{e(P)=\delta(e(P))}. For any inhabitant #{a}, [erasure](ml-KJHJ) gives}
+  \p{Projection at #{\Prop} gives #{e(P)=\delta(e(P))}. For any inhabitant #{a},
+    [erasure](ml-KJHJ) gives}
   ##{e(a)=p(a^\sigma,\delta(e(P)),e(a))=\bot.}
 }

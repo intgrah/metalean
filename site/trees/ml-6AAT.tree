@@ -4,7 +4,9 @@
 \meta{uses}{ml-R8P2 ml-6JCR ml-ESRB}
 \meta{lean}{Metalean.Normalisation.computes}
 
-\p{If #{\vdash Ε\env}, #{\J\ok} and #{\J a:A}, then #{\J a\Downarrow n:A} for some #{n}. Write #{\nf_{Ε,\Gamma}(a)} for this unique form.}
+\p{If #{\vdash Ε\env}, #{\J\ok} and #{\J a:A}, then #{\J a\Downarrow n:A} for some #{n}.
+  Write #{\nf_{Ε,\Gamma}(a)} for this unique form.}
 \proof{
-  \p{Instantiate validity at the [computable identity substitution](ml-6JCR) and [reify](ml-ESRB).}
+  \p{Instantiate validity at the [computable identity substitution](ml-6JCR) and
+    [reify](ml-ESRB).}
 }

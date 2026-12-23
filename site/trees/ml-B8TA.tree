@@ -6,9 +6,13 @@
   Metalean.Normalisation.Normalises.eq_of_defeq
 }
 
-\p{In well-formed #{Ε[\Gamma]}, if #{\J a\equiv b:A}, #{\J a\Downarrow n:A} and #{\J b\Downarrow m:B}, then #{n=m}. Conversely a common normal form at #{A} gives equality at #{A}.}
+\p{In well-formed #{Ε[\Gamma]}, if #{\J a\equiv b:A}, #{\J a\Downarrow n:A} and
+  #{\J b\Downarrow m:B}, then #{n=m}. Conversely a common normal form at #{A} gives
+  equality at #{A}.}
 \proof{
-  \p{Uniqueness of typing for #{b} gives #{\J A\equiv B\typ}. Convert the second representation to #{A}. Then}
+  \p{Uniqueness of typing for #{b} gives #{\J A\equiv B\typ}. Convert the second
+    representation to #{A}. Then}
   ##{\J\ulcorner n\urcorner_{Ε,\Gamma}\equiv a\equiv b\equiv\ulcorner m\urcorner_{Ε,\Gamma}:A.}
-  \p{Apply [separation](ml-X333). Conversely, if #{n=m} and #{A=B}, compose the two representation equations at their common middle term.}
+  \p{Apply [separation](ml-X333). Conversely, if #{n=m} and #{A=B}, compose the two
+    representation equations at their common middle term.}
 }

@@ -7,4 +7,5 @@
   Metalean.propVal
 }
 
-\p{A proposition is either #{0} or #{1}. Every proof denotes #{0}. Write #{e_u(x)} for #{0} when #{u=0} and #{x} otherwise.}
+\p{A proposition is either #{0} or #{1}. Every proof denotes #{0}. Write #{e_u(x)} for
+  #{0} when #{u=0} and #{x} otherwise.}

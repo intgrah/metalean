@@ -7,7 +7,12 @@
   Metalean.ChoiceEq.subst_renames
 }
 
-\p{Suppose #{\rho} carries each #{x:A} of #{\Gamma} to a declaration #{\rho x:A[\rho]} of #{\Delta}. If #{\J a\equiv b:A}, then #{\at\Delta a[\rho]\equiv b[\rho]:A[\rho]}. Renaming also preserves equality of elimination choices.}
+\p{Suppose #{\rho} carries each #{x:A} of #{\Gamma} to a declaration #{\rho x:A[\rho]}
+  of #{\Delta}. If #{\J a\equiv b:A}, then #{\at\Delta a[\rho]\equiv b[\rho]:A[\rho]}.
+  Renaming also preserves equality of elimination choices.}
 \proof{
-  \p{By mutual induction on the derivations, extending the renaming by the identity under binders. In the nested case there are two sorts of binders to consider, those of the input telescope and, for each method separately, those of the ordinary fields.}
+  \p{By mutual induction on the derivations, extending the renaming by the identity
+    under binders. In the nested case there are two sorts of binders to consider, those
+    of the input telescope and, for each method separately, those of the ordinary
+    fields.}
 }

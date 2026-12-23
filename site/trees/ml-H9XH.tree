@@ -6,10 +6,14 @@
   Metalean.SubstWF
 }
 
-\p{A substitution #{\sigma} assigns a term to each variable of #{\Gamma}. Tuples of arguments are substitutions into the corresponding telescopes. Substitution #{t[a/x]} is capture-avoiding.}
+\p{A substitution #{\sigma} assigns a term to each variable of #{\Gamma}. Tuples of
+  arguments are substitutions into the corresponding telescopes. Substitution #{t[a/x]}
+  is capture-avoiding.}
 
-\p{\form{#{\at\Delta\sigma\equiv\tau\dashv\Gamma}} #{\sigma} and #{\tau} are equal substitutions from #{\Delta} to #{\Gamma}.}
-\p{\form{#{\at\Delta\sigma\dashv\Gamma}} #{\sigma} is a substitution from #{\Delta} to #{\Gamma}.}
+\p{\form{#{\at\Delta\sigma\equiv\tau\dashv\Gamma}} #{\sigma} and #{\tau} are equal
+  substitutions from #{\Delta} to #{\Gamma}.}
+\p{\form{#{\at\Delta\sigma\dashv\Gamma}} #{\sigma} is a substitution from #{\Delta} to
+  #{\Gamma}.}
 \note{
   Metalean.Var
   Metalean.Expr

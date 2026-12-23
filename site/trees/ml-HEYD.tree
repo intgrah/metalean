@@ -3,7 +3,11 @@
 \taxon{Lemma}
 \meta{lean}{Metalean.Domain.conv}
 
-\p{If #{Ε[\Gamma]\models_{\mathrm D} A\equiv B:\S u} and #{Ε[\Gamma]\models_{\mathrm D} a\equiv b:A}, then #{Ε[\Gamma]\models_{\mathrm D} a\equiv b:B}.}
+\p{If #{Ε[\Gamma]\models_{\mathrm D} A\equiv B:\S u} and
+  #{Ε[\Gamma]\models_{\mathrm D} a\equiv b:A}, then
+  #{Ε[\Gamma]\models_{\mathrm D} a\equiv b:B}.}
 \proof{
-  \p{At each admissible assignment the codes of #{A} and #{B} agree. Conversion identifies the term classes at these types. Both arguments determining the projection are therefore unchanged.}
+  \p{At each admissible assignment the codes of #{A} and #{B} agree. Conversion
+    identifies the term classes at these types. Both arguments determining the
+    projection are therefore unchanged.}
 }

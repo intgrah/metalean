@@ -7,7 +7,12 @@
   Metalean.Normalisation.transport
 }
 
-\p{If all fields and induced sections at a constructor are computable, then so is the method applied to them. A typed ι step or a matching transport step gives computability of the recursor.}
+\p{If all fields and induced sections at a constructor are computable, then so is the
+  method applied to them. A typed ι step or a matching transport step gives
+  computability of the recursor.}
 \proof{
-  \p{Apply the computable method successively to the ordinary fields and the field–hypothesis pairs. For transport use representation of equal normal indices to type the nullary constructor at the given indices. Use the constructor equation and expansion.}
+  \p{Apply the computable method successively to the ordinary fields and the
+    field–hypothesis pairs. For transport use representation of equal normal indices to
+    type the nullary constructor at the given indices. Use the constructor equation and
+    expansion.}
 }

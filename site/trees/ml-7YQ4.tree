@@ -2,7 +2,10 @@
 \title{Recursors}
 \taxon{Section}
 
-\p{For a relevant scrutinee, a constructor value determines which method to apply. For a proof the value is always bottom. Nevertheless large elimination may require a computation in a relevant type. In particular, transport along reflexivity must compute even though reflexivity has been erased.}
+\p{For a relevant scrutinee, a constructor value determines which method to apply. For a
+  proof the value is always bottom. Nevertheless large elimination may require a
+  computation in a relevant type. In particular, transport along reflexivity must
+  compute even though reflexivity has been erased.}
 
 \transclude{ml-D78R}
 

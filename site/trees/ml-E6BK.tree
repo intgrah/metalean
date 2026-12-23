@@ -2,12 +2,17 @@
 \title{Inversion of type equality}
 \taxon{Section}
 
-\p{Assume #{\vdash Ε\env} and #{\J\ok}. All evaluations in this section use the identity valuation.}
+\p{Assume #{\vdash Ε\env} and #{\J\ok}. All evaluations in this section use the identity
+  valuation.}
 
 \transclude{ml-88SN}
 
 \transclude{ml-0CRK}
 
-\p{Variables reflect their own spines by the equation for #{\rho}. At a #{\Pi} type, applying the projected function to a typed argument #{a} projects the extended spine #{z\,[a]} at the codomain. Projections and quotient lifts extend the spine in the same way. A recursor reflects its stuck elimination when the relevant scrutinee has neutral major component, or when the erased scrutinee has no matching constructor.}
+\p{Variables reflect their own spines by the equation for #{\rho}. At a #{\Pi} type,
+  applying the projected function to a typed argument #{a} projects the extended spine
+  #{z\,[a]} at the codomain. Projections and quotient lifts extend the spine in the same
+  way. A recursor reflects its stuck elimination when the relevant scrutinee has neutral
+  major component, or when the erased scrutinee has no matching constructor.}
 
 \transclude{ml-M17K}

@@ -3,16 +3,23 @@
 \taxon{Definition}
 \meta{lean}{Metalean.Interpretation}
 
-\p{For an environment #{Ε} and a fixed list of level parameters, an \em{interpretation} assigns a proposition to each term equality and to each comparison of eliminations of positive fields.}
+\p{For an environment #{Ε} and a fixed list of level parameters, an \em{interpretation}
+  assigns a proposition to each term equality and to each comparison of eliminations of
+  positive fields.}
 
-\p{\form{#{Ε[\Gamma]\models_M a\equiv b:A}} The terms #{a} and #{b} are semantically equal at #{A}.}
+\p{\form{#{Ε[\Gamma]\models_M a\equiv b:A}} The terms #{a} and #{b} are semantically
+  equal at #{A}.}
 
-\p{\form{#{Ε[\Gamma]\models_M a:A}} The diagonal judgement #{Ε[\Gamma]\models_M a\equiv a:A} holds.}
+\p{\form{#{Ε[\Gamma]\models_M a:A}} The diagonal judgement
+  #{Ε[\Gamma]\models_M a\equiv a:A} holds.}
 
 \p{\form{#{Ε[\Gamma]\models_M A\typ}} The type #{A} is valid at some sort.}
 
-\p{\form{#{Ε[\Gamma]\models_M A\equiv B\typ}} A nonempty chain of valid equalities at sorts joins #{A} to #{B}. The sort may vary along the chain.}
+\p{\form{#{Ε[\Gamma]\models_M A\equiv B\typ}} A nonempty chain of valid equalities at
+  sorts joins #{A} to #{B}. The sort may vary along the chain.}
 
-\p{\form{#{Ε[\Gamma]\models_M\ok}} Each declaration of #{\Gamma} has a valid type in the preceding context.}
+\p{\form{#{Ε[\Gamma]\models_M\ok}} Each declaration of #{\Gamma} has a valid type in the
+  preceding context.}
 
-\p{\form{#{Ε[\Delta]\models_M\sigma\dashv\Gamma}} For each #{x:A} in #{\Gamma}, we have #{Ε[\Delta]\models_M\sigma(x):A[\sigma]}.}
+\p{\form{#{Ε[\Delta]\models_M\sigma\dashv\Gamma}} For each #{x:A} in #{\Gamma}, we have
+  #{Ε[\Delta]\models_M\sigma(x):A[\sigma]}.}

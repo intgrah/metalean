@@ -6,7 +6,9 @@
   Metalean.Entry
 }
 
-\p{An environment #{Ε} is a sequence of declarations #{D}. A declaration introduces a constant, a [mutual inductive block](ml-6XA2) #{I}, or [quotients](quotients) using the block of #{\Eq}.}
+\p{An environment #{Ε} is a sequence of declarations #{D}. A declaration introduces a
+  constant, a [mutual inductive block](ml-6XA2) #{I}, or [quotients](quotients) using
+  the block of #{\Eq}.}
 
 ##{Ε\Coloneqq\cdot\mid Ε,D}
 

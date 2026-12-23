@@ -2,7 +2,9 @@
 \title{Typed evaluation}
 \taxon{Section}
 
-\p{Weak-head evaluation for normalisation additionally inspects the type of a scrutinee. Index comparison can itself require normalisation. We define the relations together \cite{[[ref-popl-2027]]}, §4.1.}
+\p{Weak-head evaluation for normalisation additionally inspects the type of a scrutinee.
+  Index comparison can itself require normalisation. We define the relations together
+  \cite{[[ref-popl-2027]]}, §4.1.}
 
 \transclude{ml-ACVB}
 

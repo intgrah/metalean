@@ -9,7 +9,11 @@
   Metalean.SetSemantics.model
 }
 
-\p{A semantic environment #{\varepsilon} assigns values to the declarations of #{Ε} at each level instantiation. A tuple #{\gamma} realises #{\Gamma} if each component belongs to the denotation of its declared type at the preceding components. Write #{\sem t_{\varepsilon,\nu,\gamma}} for the denotation at level assignment #{\nu}.}
+\p{A semantic environment #{\varepsilon} assigns values to the declarations of #{Ε} at
+  each level instantiation. A tuple #{\gamma} realises #{\Gamma} if each component
+  belongs to the denotation of its declared type at the preceding components. Write
+  #{\sem t_{\varepsilon,\nu,\gamma}} for the denotation at level assignment #{\nu}.}
 
-\p{\form{#{Ε[\Gamma]\models_{\mathrm S} a\equiv b:A}} At the given #{\varepsilon,\nu}, every realisation #{\gamma} of #{\Gamma} satisfies}
+\p{\form{#{Ε[\Gamma]\models_{\mathrm S} a\equiv b:A}} At the given #{\varepsilon,\nu},
+  every realisation #{\gamma} of #{\Gamma} satisfies}
 ##{\sem a_{\varepsilon,\nu,\gamma}=\sem b_{\varepsilon,\nu,\gamma}\in\sem A_{\varepsilon,\nu,\gamma}.}

@@ -6,5 +6,6 @@
 \p{For every #{\alpha\in\mathsf{Ty}(\Delta)} and #{h\in B_1(D)},}
 ##{\mathsf{app}(\mathsf{lam}(\alpha,h))=h.}
 \proof{
-  \p{When #{h=\bot}, application of bottom is constantly bottom. Otherwise use the abstraction clause.}
+  \p{When #{h=\bot}, application of bottom is constantly bottom. Otherwise use the
+    abstraction clause.}
 }

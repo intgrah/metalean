@@ -7,4 +7,7 @@
   Metalean.Normalisation.ValidChoice
 }
 
-\p{For a lifting #{(R,Q,q)} a section records either direct computability of #{Q(r)} and #{q(r)} for computable #{r:R}, a pointwise section under a product, or elimination data with sections for the inputs. A valid choice specifies such a lifting under computable substitution.}
+\p{For a lifting #{(R,Q,q)} a section records either direct computability of #{Q(r)} and
+  #{q(r)} for computable #{r:R}, a pointwise section under a product, or elimination
+  data with sections for the inputs. A valid choice specifies such a lifting under
+  computable substitution.}

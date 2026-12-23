@@ -10,20 +10,46 @@
   Metalean.preservesElimination
 }
 
-\p{For semantically equal elimination data and related arguments, the corresponding case bodies and recursor applications approximate one another at every stage of evaluation.}
+\p{For semantically equal elimination data and related arguments, the corresponding case
+  bodies and recursor applications approximate one another at every stage of
+  evaluation.}
 \proof{
-  \p{Write #{e_0=\bot}, #{e_{n+1}=\mathcal E(e_n)} for the approximations of the evaluator. Prove simultaneously for every sort and eliminator that the two recursor expressions approximate one another at #{e_n}. At #{e_0} both comparisons hold because bottom is least. At #{e_{n+1}}, the recursor clause uses #{e_n} on the case functions, scrutinee and motive result.}
+  \p{Write #{e_0=\bot}, #{e_{n+1}=\mathcal E(e_n)} for the approximations of the
+    evaluator. Prove simultaneously for every sort and eliminator that the two recursor
+    expressions approximate one another at #{e_n}. At #{e_0} both comparisons hold
+    because bottom is least. At #{e_{n+1}}, the recursor clause uses #{e_n} on the case
+    functions, scrutinee and motive result.}
 
-  \p{In the extended context of the fields, prove approximation of each expression #{q_j(r_j)} by induction on its elimination choice. A skipped field uses #{q_j(r_j)=r_j}. Under #{\Pi x:A}, abstract the section obtained for the codomain at #{r_j\,x}. An input uses its supplied section. At a recursive occurrence the expression is a recursor on #{r_j}; use the stage hypothesis at #{e_n}. At a nested occurrence the induction on choices gives the sections for the inputs of the nested recursor. These, with its given motives and methods, give the premises for the stage hypothesis at #{e_n}. The two inductions concern different objects: the stage decreases on a recursor call, and the choice decreases when constructing the sections supplied to that call.}
+  \p{In the extended context of the fields, prove approximation of each expression
+    #{q_j(r_j)} by induction on its elimination choice. A skipped field uses
+    #{q_j(r_j)=r_j}. Under #{\Pi x:A}, abstract the section obtained for the codomain at
+    #{r_j\,x}. An input uses its supplied section. At a recursive occurrence the
+    expression is a recursor on #{r_j}; use the stage hypothesis at #{e_n}. At a nested
+    occurrence the induction on choices gives the sections for the inputs of the nested
+    recursor. These, with its given motives and methods, give the premises for the stage
+    hypothesis at #{e_n}. The two inductions concern different objects: the stage
+    decreases on a recursor call, and the choice decreases when constructing the
+    sections supplied to that call.}
 
-  \p{Apply approximation under successive applications to the methods, ordinary fields and interleaved positive fields and hypotheses. Then abstract over the fields to compare the case functions. For the recursor clause let #{K(\vec g,c,d)} denote the operation on case functions #{\vec g}, motive code #{c} and scrutinee value #{d}, with the discrete data fixed. Related assignments give the same discrete data: the elimination data, indices and scrutinee are compared in the quotient, and matching in the erased branch is a test on the resulting type class.}
+  \p{Apply approximation under successive applications to the methods, ordinary fields
+    and interleaved positive fields and hypotheses. Then abstract over the fields to
+    compare the case functions. For the recursor clause let #{K(\vec g,c,d)} denote the
+    operation on case functions #{\vec g}, motive code #{c} and scrutinee value #{d},
+    with the discrete data fixed. Related assignments give the same discrete data: the
+    elimination data, indices and scrutinee are compared in the quotient, and matching
+    in the erased branch is a test on the resulting type class.}
 
-  \p{Write #{\vec g_1^{(n)},c_1^{(n)},d_1^{(n)}} for the approximated inputs at the first assignment. Monotonicity in each input gives the first comparison at stage #{n+1}:}
+  \p{Write #{\vec g_1^{(n)},c_1^{(n)},d_1^{(n)}} for the approximated inputs at the
+    first assignment. Monotonicity in each input gives the first comparison at stage
+    #{n+1}:}
   ##{
     \begin{aligned}
       e_{n+1}(L_1)&=K(\vec g_1^{(n)},c_1^{(n)},d_1^{(n)})\\
         &\sqsubseteq K(\vec g_2,c_2,d_2)=\sem{L_2}.
     \end{aligned}
   }
-  \p{Here #{L_i} are the compared recursor applications, and unindexed inputs on the second line use full evaluation. The other bound interchanges the terms. The comparisons persist under suprema; at full evaluation symmetry of related assignments and antisymmetry give equality.}
+  \p{Here #{L_i} are the compared recursor applications, and unindexed inputs on the
+    second line use full evaluation. The other bound interchanges the terms. The
+    comparisons persist under suprema; at full evaluation symmetry of related
+    assignments and antisymmetry give equality.}
 }

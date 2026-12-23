@@ -8,7 +8,11 @@
   Metalean.PosField.denote_interpret
 }
 
-\p{Instantiating a field in #{Ε} commutes with its interpretation. Once the block is interpreted, the denoted field type has precisely the interpreted elements, and the denoted lifting section computes the corresponding hypothesis.}
+\p{Instantiating a field in #{Ε} commutes with its interpretation. Once the block is
+  interpreted, the denoted field type has precisely the interpreted elements, and the
+  denoted lifting section computes the corresponding hypothesis.}
 \proof{
-  \p{Induct on fields and choices. For products use substitution under the extended tuple and the trace equation. For a nested field use the substitution laws for each input and the inner elimination data.}
+  \p{Induct on fields and choices. For products use substitution under the extended
+    tuple and the trace equation. For a nested field use the substitution laws for each
+    input and the inner elimination data.}
 }

@@ -8,14 +8,36 @@
   Metalean.Inductive.Sound.small
 }
 
-\p{For fitting parameters and small inputs there is a single #{W\in S_u} containing every fibre of #{\mu\Phi}. In particular, separation inside #{\bigcup S_u} retains the full carrier and every fibre belongs to #{S_u}.}
+\p{For fitting parameters and small inputs there is a single #{W\in S_u} containing
+  every fibre of #{\mu\Phi}. In particular, separation inside #{\bigcup S_u} retains the
+  full carrier and every fibre belongs to #{S_u}.}
 \proof{
-  \p{At #{u=0} every constructor value is #{0}, so take #{W=1}. At positive level we prove the stronger eventual bound used when this block occurs inside a positive field. Assume #{u\le n+1} and allow the inputs #{A_i^W} to vary with #{W}, subject to the [boundedness condition](ml-SGU0). Write #{\Phi_W} for the resulting operator and #{X_W(k)=W} for every key #{k}. We show}
+  \p{At #{u=0} every constructor value is #{0}, so take #{W=1}. At positive level we
+    prove the stronger eventual bound used when this block occurs inside a positive
+    field. Assume #{u\le n+1} and allow the inputs #{A_i^W} to vary with #{W}, subject
+    to the [boundedness condition](ml-SGU0). Write #{\Phi_W} for the resulting operator
+    and #{X_W(k)=W} for every key #{k}. We show}
   ##{\forall^{\mathrm{ev}}W,\quad\Phi_W(X_W)\subseteq X_W.}
-  \p{Take a constructor and a fitting ordinary tuple #{\vec b}. The field-level bounds put each of its ordinary domains in #{U_n}. Each component #{b_i} therefore belongs to #{U_n} and lies in every #{W} closed over #{\{b_i\}}. For each positive field #{R_j}, the [field bound](ml-4IY8) gives}
+  \p{Take a constructor and a fitting ordinary tuple #{\vec b}. The field-level bounds
+    put each of its ordinary domains in #{U_n}. Each component #{b_i} therefore belongs
+    to #{U_n} and lies in every #{W} closed over #{\{b_i\}}. For each positive field
+    #{R_j}, the [field bound](ml-4IY8) gives}
   ##{\forall^{\mathrm{ev}}W,\quad
     \mathcal V_{R_j}(X_W,\vec A^W)\subseteq W,}
-  \p{evaluated at this tuple and the fixed parameters. The recursive-family hypothesis in the field bound is immediate from #{X_W(k)=W}.}
-  \p{The set of fitting ordinary tuples has cardinality below #{\kappa_n} by induction on its telescope: extend each prefix by a domain of cardinality below #{\kappa_n} and use regularity to sum over the prefixes. There are finitely many constructors and fields. Apply [uniform bounds](ml-APPK) to all these tuples and fields simultaneously, including the requirement that #{W} be closed over the empty set. For any constructor presentation at #{X_W}, all ordinary and positive fields now lie in #{W}. Since numerals and ordered pairing lie in the closure, so does the entire constructor code. This gives the displayed inclusion, without collecting the indices in a small set.}
-  \p{By leastness, #{\mu\Phi_W\subseteq X_W} eventually. For fixed small inputs at #{u=n+1}, the constant family #{A_i^W=A_i} is bounded: each fibre represented by #{B\in S_v} at #{v\le n+1} lies in any #{W} closed over #{B\in U_n}. Choose a small #{W} satisfying the eventual bound. Each fibre of #{\mu\Phi} is a subset of this #{W\in U_n}, so it is in #{U_n} and all its elements lie in #{\bigcup S_u}.}
+  \p{evaluated at this tuple and the fixed parameters. The recursive-family hypothesis
+    in the field bound is immediate from #{X_W(k)=W}.}
+  \p{The set of fitting ordinary tuples has cardinality below #{\kappa_n} by induction
+    on its telescope: extend each prefix by a domain of cardinality below #{\kappa_n}
+    and use regularity to sum over the prefixes. There are finitely many constructors
+    and fields. Apply [uniform bounds](ml-APPK) to all these tuples and fields
+    simultaneously, including the requirement that #{W} be closed over the empty set.
+    For any constructor presentation at #{X_W}, all ordinary and positive fields now lie
+    in #{W}. Since numerals and ordered pairing lie in the closure, so does the entire
+    constructor code. This gives the displayed inclusion, without collecting the indices
+    in a small set.}
+  \p{By leastness, #{\mu\Phi_W\subseteq X_W} eventually. For fixed small inputs at
+    #{u=n+1}, the constant family #{A_i^W=A_i} is bounded: each fibre represented by
+    #{B\in S_v} at #{v\le n+1} lies in any #{W} closed over #{B\in U_n}. Choose a small
+    #{W} satisfying the eventual bound. Each fibre of #{\mu\Phi} is a subset of this
+    #{W\in U_n}, so it is in #{U_n} and all its elements lie in #{\bigcup S_u}.}
 }

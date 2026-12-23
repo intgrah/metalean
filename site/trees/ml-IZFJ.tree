@@ -4,7 +4,8 @@
 
 ##{t\Coloneqq \cdots \mid \rec{s}\univs{v,\vec u}(F,\vec z,t)}
 
-\p{The recursor eliminates #{t:I_s(\vec p,\vec X,\vec z)} into #{\mu_s\,\vec z\,t} of sort #{\S v}.}
+\p{The recursor eliminates #{t:I_s(\vec p,\vec X,\vec z)} into #{\mu_s\,\vec z\,t} of
+  sort #{\S v}.}
 \note{
   Metalean.Checker.Frontend.recLevels
   Metalean.Inductive.RecAllowed
@@ -20,7 +21,9 @@
   \conclusion{#{\J\rec{s}(F,\vec z,t):\mu_s\,\vec z\,t}}
 }
 
-\p{Let #{d=\ctor{s}{c}(\vec p,\vec X,\vec b,\vec r)}, #{T=\mu_s\,\vec k\,d}, #{l=\rec{s}(F,\vec k,d)} and #{r=m_{sc}\,\vec b\,(r_j,q_j(r_j))_j}. Reflexive comparison of #{F} checks its data.}
+\p{Let #{d=\ctor{s}{c}(\vec p,\vec X,\vec b,\vec r)}, #{T=\mu_s\,\vec k\,d},
+  #{l=\rec{s}(F,\vec k,d)} and #{r=m_{sc}\,\vec b\,(r_j,q_j(r_j))_j}. Reflexive
+  comparison of #{F} checks its data.}
 
 \rule{Rec/ι}{
   Metalean.Defeq.iota

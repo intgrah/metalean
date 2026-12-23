@@ -3,7 +3,8 @@
 \taxon{Definition}
 \meta{lean}{Metalean.pack}
 
-\p{Composing each injection into #{F(D)} with #{\mathrm{fold}} gives the following operations, in the order of the summands:}
+\p{Composing each injection into #{F(D)} with #{\mathrm{fold}} gives the following
+  operations, in the order of the summands:}
 ##{
   \begin{aligned}
     \mathsf{ne},\mathsf{propNe}&:N\to D,\\

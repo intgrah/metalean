@@ -15,8 +15,11 @@
     &\J\mathsf{Method}_{sc}(F_1)\equiv\mathsf{Method}_{sc}(F_2)\typ.
   \end{aligned}
 }
-\p{The first equality only requires equality of the arguments of #{I}. For equal motives, equal indices and equal scrutinees at the first instance,}
+\p{The first equality only requires equality of the arguments of #{I}. For equal
+  motives, equal indices and equal scrutinees at the first instance,}
 ##{\J\mu_{1s}\,\vec z_1\,t_1\equiv\mu_{2s}\,\vec z_2\,t_2:\S v.}
 \proof{
-  \p{Extend by the indices and a fresh scrutinee for motives. For methods extend by the ordinary fields, then by each field and its hypothesis. Constructor congruence identifies the final scrutinees; abstract the telescope.}
+  \p{Extend by the indices and a fresh scrutinee for motives. For methods extend by the
+    ordinary fields, then by each field and its hypothesis. Constructor congruence
+    identifies the final scrutinees; abstract the telescope.}
 }

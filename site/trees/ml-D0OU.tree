@@ -3,4 +3,6 @@
 \taxon{Definition}
 \meta{lean}{Metalean.Interpretation.Laws}
 
-\p{An interpretation is a \em{model} if it validates each rule. Given its syntactic premises and the validity of its judgemental premises, we must establish the validity of its conclusion. The side conditions of the rule are unchanged.}
+\p{An interpretation is a \em{model} if it validates each rule. Given its syntactic
+  premises and the validity of its judgemental premises, we must establish the validity
+  of its conclusion. The side conditions of the rule are unchanged.}

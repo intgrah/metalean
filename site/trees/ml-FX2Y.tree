@@ -10,8 +10,16 @@
   Metalean.Interpretation.Laws.substitution
 }
 
-\p{Let #{M} be a model of #{Ε}. If #{\J a\equiv b:A}, then #{Ε[\Gamma]\models_M a\equiv b:A}. The same implication holds for typing, type formation, type equality, contexts and substitutions.}
+\p{Let #{M} be a model of #{Ε}. If #{\J a\equiv b:A}, then
+  #{Ε[\Gamma]\models_M a\equiv b:A}. The same implication holds for typing, type
+  formation, type equality, contexts and substitutions.}
 \proof{
-  \p{Induct mutually on term equality and comparison of field eliminations. At each rule the induction hypotheses give validity of its judgemental premises, so the corresponding model law gives the conclusion. The two inductions meet at a recursor: its field eliminations supply recursive hypotheses to its methods, and a nested elimination in turn contains motives and methods whose terms must be compared.}
-  \p{Take the diagonal for typing and quantify over the sort for type formation. For type equality apply the result to each link. For a context apply it to each declaration in its prefix, and for a substitution to each component.}
+  \p{Induct mutually on term equality and comparison of field eliminations. At each rule
+    the induction hypotheses give validity of its judgemental premises, so the
+    corresponding model law gives the conclusion. The two inductions meet at a recursor:
+    its field eliminations supply recursive hypotheses to its methods, and a nested
+    elimination in turn contains motives and methods whose terms must be compared.}
+  \p{Take the diagonal for typing and quantify over the sort for type formation. For
+    type equality apply the result to each link. For a context apply it to each
+    declaration in its prefix, and for a substitution to each component.}
 }

@@ -7,4 +7,6 @@
   ZFSet.quotientLift
 }
 
-\p{On #{A} generate the least equivalence relation containing the pairs for which #{R(x,y)=1}. Interpret the quotient by the range of #{x\mapsto[x]} on #{A}. Interpret a lift at #{c} by #{\bigcup_{x\in c} f(x)}.}
+\p{On #{A} generate the least equivalence relation containing the pairs for which
+  #{R(x,y)=1}. Interpret the quotient by the range of #{x\mapsto[x]} on #{A}. Interpret
+  a lift at #{c} by #{\bigcup_{x\in c} f(x)}.}

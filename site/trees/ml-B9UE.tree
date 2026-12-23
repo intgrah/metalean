@@ -7,13 +7,24 @@
   Metalean.Normalisation.Normalises.represents
 }
 
-\p{If #{\vdash Ε\env} and #{\J a\Downarrow n:A}, then #{n} is a readback of #{a:A}. In particular, for #{\J\ok}, #{\J a\equiv\ulcorner n\urcorner_{Ε,\Gamma}:A}.}
+\p{If #{\vdash Ε\env} and #{\J a\Downarrow n:A}, then #{n} is a readback of #{a:A}. In
+  particular, for #{\J\ok}, #{\J a\equiv\ulcorner n\urcorner_{Ε,\Gamma}:A}.}
 \proof{
-  \p{Mutual induction on normalisation, neutral and canonical forms, and choices. Compose the head equations with the readback of the final form. Use η for functions and structures and representation of proofs at level zero.}
+  \p{Mutual induction on normalisation, neutral and canonical forms, and choices.
+    Compose the head equations with the readback of the final form. Use η for functions
+    and structures and representation of proofs at level zero.}
 
-  \p{\em{Mismatch.} Suppose a singleton constructor has target indices #{\vec j}, and the scrutinee has indices #{\vec i}. Let their normal forms be #{\vec m} and #{\vec n}, with #{\vec m\ne\vec n}. To read back the neutral recursor we must exclude a match in every extension #{\rho:\Delta\to\Gamma}.}
-  \p{A match would make the instantiated inductive types equal. [Injectivity](ml-88SN) gives equality of the index tuples at the first telescope. By the readback hypotheses, component by component,}
+  \p{\em{Mismatch.} Suppose a singleton constructor has target indices #{\vec j}, and
+    the scrutinee has indices #{\vec i}. Let their normal forms be #{\vec m} and
+    #{\vec n}, with #{\vec m\ne\vec n}. To read back the neutral recursor we must
+    exclude a match in every extension #{\rho:\Delta\to\Gamma}.}
+  \p{A match would make the instantiated inductive types equal. [Injectivity](ml-88SN)
+    gives equality of the index tuples at the first telescope. By the readback
+    hypotheses, component by component,}
   ##{\at\Delta\ulcorner m_h[\rho]\urcorner
     \equiv\ulcorner n_h[\rho]\urcorner:A_h.}
-  \p{Here #{A_h} uses the preceding indices; conversion along the preceding equalities justifies using it on both sides. [Separation](ml-X333) yields #{\vec m[\rho]=\vec n[\rho]}. Renaming by an injective map is injective on forms, contradicting #{\vec m\ne\vec n}.}
+  \p{Here #{A_h} uses the preceding indices; conversion along the preceding equalities
+    justifies using it on both sides. [Separation](ml-X333) yields
+    #{\vec m[\rho]=\vec n[\rho]}. Renaming by an injective map is injective on forms,
+    contradicting #{\vec m\ne\vec n}.}
 }

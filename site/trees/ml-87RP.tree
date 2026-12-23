@@ -8,7 +8,12 @@
   Metalean.SetSemantics.quotIota
 }
 
-\p{Suppose #{\Eq} in #{Ε} separates distinct elements. A compatibility witness implies constancy on classes. Lifting and induction have values in their declared fibres, and lifting computes on classes.}
+\p{Suppose #{\Eq} in #{Ε} separates distinct elements. A compatibility witness implies
+  constancy on classes. Lifting and induction have values in their declared fibres, and
+  lifting computes on classes.}
 \proof{
-  \p{Apply the witness to related representatives and use separation. Choose a representative of the given class. For a lift use the preceding equation. For induction the method at that representative inhabits a proposition, so #{0} belongs to it.}
+  \p{Apply the witness to related representatives and use separation. Choose a
+    representative of the given class. For a lift use the preceding equation. For
+    induction the method at that representative inhabits a proposition, so #{0} belongs
+    to it.}
 }

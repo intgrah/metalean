@@ -6,7 +6,9 @@
   Metalean.ClassicalEnv.eq_refl
 }
 
-\p{In a model of well-formed #{Ε}, the designated equality type #{\Eq} is inhabited exactly on equal pairs.}
+\p{In a model of well-formed #{Ε}, the designated equality type #{\Eq} is inhabited
+  exactly on equal pairs.}
 \proof{
-  \p{Invert membership in the equality fibre. The sole constructor has target index the first endpoint, so the second endpoint equals it. Conversely use reflexivity.}
+  \p{Invert membership in the equality fibre. The sole constructor has target index the
+    first endpoint, so the second endpoint equals it. Conversely use reflexivity.}
 }

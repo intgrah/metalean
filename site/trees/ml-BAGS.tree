@@ -2,14 +2,26 @@
 \title{Relative consistency}
 \taxon{Section}
 
-\p{There are two occurrences of Lean in the [preceding theorem](ml-AOB1). The judgement #{\at\cdot t:A} is an inductively defined proposition in Lean, the rules for which we gave in the first part of the paper. The proof that there is no derivation of a certain judgement is itself a Lean proof. It is worth spelling out what one can conclude from this.}
+\p{There are two occurrences of Lean in the [preceding theorem](ml-AOB1). The judgement
+  #{\at\cdot t:A} is an inductively defined proposition in Lean, the rules for which we
+  gave in the first part of the paper. The proof that there is no derivation of a
+  certain judgement is itself a Lean proof. It is worth spelling out what one can
+  conclude from this.}
 
-\p{Let #{A} denote the ambient theory, with propositional extensionality, quotient soundness, choice, and the [axiom on inaccessible cardinals](ml-FGLQ). Let #{P} be the assertion that every well-formed extension of #{Ε_0} by declarations other than axioms is consistent, in the sense just defined. The formal result is}
+\p{Let #{A} denote the ambient theory, with propositional extensionality, quotient
+  soundness, choice, and the [axiom on inaccessible cardinals](ml-FGLQ). Let #{P} be the
+  assertion that every well-formed extension of #{Ε_0} by declarations other than axioms
+  is consistent, in the sense just defined. The formal result is}
 ##{A\vdash P.}
 
-\p{Suppose, for instance, that in #{A} we could exhibit a particular #{Ε}, proofs of the three hypotheses on #{Ε}, and a derivation of #{\at\cdot t:(\Pi X:\Prop.\,X)}. Applying soundness to these data, as above, would give a proof of falsity in #{A}. Thus, assuming #{\mathrm{Con}(A)}, there can be no such collection of proofs in #{A}.}
+\p{Suppose, for instance, that in #{A} we could exhibit a particular #{Ε}, proofs of the
+  three hypotheses on #{Ε}, and a derivation of #{\at\cdot t:(\Pi X:\Prop.\,X)}.
+  Applying soundness to these data, as above, would give a proof of falsity in #{A}.
+  Thus, assuming #{\mathrm{Con}(A)}, there can be no such collection of proofs in #{A}.}
 
-\p{To state this last argument arithmetically, let #{B} be a base theory in which we have coded proofs in #{A}, and let #{D(d)} express that #{d} codes a counterexample in the object theory. The obligation on the coding is}
+\p{To state this last argument arithmetically, let #{B} be a base theory in which we
+  have coded proofs in #{A}, and let #{D(d)} express that #{d} codes a counterexample in
+  the object theory. The obligation on the coding is}
 ##{
   \begin{gathered}
     B\vdash\forall d,\ D(d)\Longrightarrow
@@ -18,28 +30,61 @@
 }
 \p{Given this implication, we immediately have}
 ##{B+\mathrm{Con}(A)\vdash\neg\exists d.\,D(d).}
-\p{For this purpose one has to show in #{B} how to turn a coded counterexample into the proofs to which the preceding argument applies. The formalisation works directly with the judgements, and does not formalise this arithmetisation.}
+\p{For this purpose one has to show in #{B} how to turn a coded counterexample into the
+  proofs to which the preceding argument applies. The formalisation works directly with
+  the judgements, and does not formalise this arithmetisation.}
 
-\p{\em{Universe bounds.} There is a further distinction concerning the axiom on cardinals. Let #{I(n)} assert that there are at least #{n} inaccessible cardinals. In the notation of \cite{[[ref-carneiro-2019]]}, §2,}
+\p{\em{Universe bounds.} There is a further distinction concerning the axiom on
+  cardinals. Let #{I(n)} assert that there are at least #{n} inaccessible cardinals. In
+  the notation of \cite{[[ref-carneiro-2019]]}, §2,}
 ##{\mathrm{ZFC}_\omega
   =\bigcup_{n<\omega}\bigl(\mathrm{ZFC}+I(\bar n)\bigr),}
-\p{where #{\bar n} is the numeral for the external natural number #{n}. A proof in this union uses only finitely many of the additional axioms. In particular, the scheme does not give us the sentence #{\forall n\in\omega.\,I(n)} by universal generalisation.}
+\p{where #{\bar n} is the numeral for the external natural number #{n}. A proof in this
+  union uses only finitely many of the additional axioms. In particular, the scheme does
+  not give us the sentence #{\forall n\in\omega.\,I(n)} by universal generalisation.}
 
-\p{The proof of consistency relative to #{\mathrm{ZFC}_\omega} in \cite{[[ref-carneiro-2019]]}, Theorem 6.7 and Corollary 6.8, bounds the length of the initial segment of the cardinal sequence which must consist of inaccessibles for a given derivation. Compare the analysis of the number of universes in the Calculus of Inductive Constructions in \cite{[[ref-werner-1997]]}. Our construction assumes a single sequence #{\kappa} with #{\kappa_n} inaccessible for every #{n}. We have not derived a finite bound of this kind for the present rules.}
+\p{The proof of consistency relative to #{\mathrm{ZFC}_\omega} in
+  \cite{[[ref-carneiro-2019]]}, Theorem 6.7 and Corollary 6.8, bounds the length of the
+  initial segment of the cardinal sequence which must consist of inaccessibles for a
+  given derivation. Compare the analysis of the number of universes in the Calculus of
+  Inductive Constructions in \cite{[[ref-werner-1997]]}. Our construction assumes a
+  single sequence #{\kappa} with #{\kappa_n} inaccessible for every #{n}. We have not
+  derived a finite bound of this kind for the present rules.}
 
-\p{\em{Sets and classes.} Even in first-order ZFC one can quantify over all functions between two given sets, since their graphs are subsets of a set. For example, for #{X} a set the assertion that every #{Y\subseteq X} has a property quantifies over the elements of #{\mathcal P(X)}. In a model #{M} of ZFC these are the subsets available in #{M}. Full second-order quantification over predicates on the domain of #{M}, on the other hand, ranges over all subsets of that domain in the ambient metatheory.}
+\p{\em{Sets and classes.} Even in first-order ZFC one can quantify over all functions
+  between two given sets, since their graphs are subsets of a set. For example, for #{X}
+  a set the assertion that every #{Y\subseteq X} has a property quantifies over the
+  elements of #{\mathcal P(X)}. In a model #{M} of ZFC these are the subsets available
+  in #{M}. Full second-order quantification over predicates on the domain of #{M}, on
+  the other hand, ranges over all subsets of that domain in the ambient metatheory.}
 
-\p{This distinction matters for the [constructor operator](ml-74S2), which we first define on families of classes. A predicate on all sets of the interpretation is a legitimate parameter in the ambient type theory. To reproduce the argument in first-order set theory one would have to justify the use of such parameters, for example by restricting the construction to a set or by giving definitions uniform in set parameters. The existence of a small carrier at the end of the construction does not by itself justify the preceding quantification.}
+\p{This distinction matters for the [constructor operator](ml-74S2), which we first
+  define on families of classes. A predicate on all sets of the interpretation is a
+  legitimate parameter in the ambient type theory. To reproduce the argument in
+  first-order set theory one would have to justify the use of such parameters, for
+  example by restricting the construction to a set or by giving definitions uniform in
+  set parameters. The existence of a small carrier at the end of the construction does
+  not by itself justify the preceding quantification.}
 
-\p{\em{Intuitionistic set theory.} Already the assertion that #{\mathcal P(1)=\{0,1\}} uses classical logic. In IZF, given a proposition #{\varphi}, form}
+\p{\em{Intuitionistic set theory.} Already the assertion that #{\mathcal P(1)=\{0,1\}}
+  uses classical logic. In IZF, given a proposition #{\varphi}, form}
 ##{p=\{x\in 1\mid\varphi\}.}
-\p{If #{p=1} then #{\varphi}, and if #{p=0} then #{\neg\varphi}. Thus the assertion for arbitrary #{p\subseteq 1} implies excluded middle. The weaker fact that an inhabited subset of #{1} is #{1}, which suffices for proof irrelevance, holds intuitionistically.}
+\p{If #{p=1} then #{\varphi}, and if #{p=0} then #{\neg\varphi}. Thus the assertion for
+  arbitrary #{p\subseteq 1} implies excluded middle. The weaker fact that an inhabited
+  subset of #{1} is #{1}, which suffices for proof irrelevance, holds
+  intuitionistically.}
 
-\p{Moreover, in interpreting [choice](ml-RP24) we chose an element of each inhabited set in a given universe. The distinction between a proof of nonemptiness and a chosen element is essential here. In IZF even a choice function on the inhabited subsets of #{2=\{0,1\}} suffices for excluded middle, by the argument of Diaconescu \cite{[[ref-diaconescu-1975]]}. Indeed, take}
+\p{Moreover, in interpreting [choice](ml-RP24) we chose an element of each inhabited set
+  in a given universe. The distinction between a proof of nonemptiness and a chosen
+  element is essential here. In IZF even a choice function on the inhabited subsets of
+  #{2=\{0,1\}} suffices for excluded middle, by the argument of Diaconescu
+  \cite{[[ref-diaconescu-1975]]}. Indeed, take}
 ##{
   \begin{aligned}
     U&=\{x\in 2\mid x=0\lor\varphi\},\\
     V&=\{x\in 2\mid x=1\lor\varphi\}.
   \end{aligned}
 }
-\p{Both sets are inhabited. If the chosen elements agree, their common value belongs to #{U\cap V}, whence #{\varphi}. If they disagree, #{\varphi} would give #{U=V}, a contradiction. Equality in #{2} is decidable.}
+\p{Both sets are inhabited. If the chosen elements agree, their common value belongs to
+  #{U\cap V}, whence #{\varphi}. If they disagree, #{\varphi} would give #{U=V}, a
+  contradiction. Equality in #{2} is decidable.}

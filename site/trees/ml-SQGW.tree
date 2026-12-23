@@ -8,18 +8,39 @@
   Metalean.Domain.ind
 }
 
-\p{Suppose the declarations preceding a mutual inductive block have been interpreted. Semantically equal ordinary parameters, nestable inputs and indices for a sort of this block give semantically equal types.}
+\p{Suppose the declarations preceding a mutual inductive block have been interpreted.
+  Semantically equal ordinary parameters, nestable inputs and indices for a sort of this
+  block give semantically equal types.}
 \proof{
-  \p{The discrete components of the [inductive code](ml-5DUL) agree by substitution congruence. It remains to compare the families of ordinary and positive field bodies. Write #{B_{ci}(\vec b_{<i})} for an ordinary field type and #{R_{cj}(\vec b)} for a positive field type. Their bodies evaluate the telescopic abstractions}
+  \p{The discrete components of the [inductive code](ml-5DUL) agree by substitution
+    congruence. It remains to compare the families of ordinary and positive field
+    bodies. Write #{B_{ci}(\vec b_{<i})} for an ordinary field type and
+    #{R_{cj}(\vec b)} for a positive field type. Their bodies evaluate the telescopic
+    abstractions}
   ##{
     \begin{aligned}
       &\lambda\vec b_{<i}.\,B_{ci}(\vec b_{<i}),\\
       &\lambda\vec b.\,R_{cj}(\vec b).
     \end{aligned}
   }
-  \p{The two prefixes have different substituted types before conversion. Compare their assignments successively. Equality of the parameter classes gives the first field type; equality of the preceding field classes and values then gives related assignments for the next field. By semantic validity in the preceding environment, the ordinary field type bodies approximate one another.}
+  \p{The two prefixes have different substituted types before conversion. Compare their
+    assignments successively. Equality of the parameter classes gives the first field
+    type; equality of the preceding field classes and values then gives related
+    assignments for the next field. By semantic validity in the preceding environment,
+    the ordinary field type bodies approximate one another.}
 
-  \p{For positive fields, prove the stage comparison simultaneously for all sorts and instantiations of the current block. At bottom both bounds are trivial. At the next stage, induct on the field expression. A #{\Pi} domain is interpreted in the preceding environment; project an argument there and extend the related assignments for the codomain. A nestable input uses the supplied comparison in its input telescope. At a recursive occurrence, the indices are interpreted in the preceding environment and the comparison of the resulting inductive codes uses the preceding stage. At a nested occurrence the outer block has already been interpreted. Its input families are obtained by interpreting the constituent field expressions, so their comparisons are the induction hypotheses on those expressions.}
+  \p{For positive fields, prove the stage comparison simultaneously for all sorts and
+    instantiations of the current block. At bottom both bounds are trivial. At the next
+    stage, induct on the field expression. A #{\Pi} domain is interpreted in the
+    preceding environment; project an argument there and extend the related assignments
+    for the codomain. A nestable input uses the supplied comparison in its input
+    telescope. At a recursive occurrence, the indices are interpreted in the preceding
+    environment and the comparison of the resulting inductive codes uses the preceding
+    stage. At a nested occurrence the outer block has already been interpreted. Its
+    input families are obtained by interpreting the constituent field expressions, so
+    their comparisons are the induction hypotheses on those expressions.}
 
-  \p{Each inequality is preserved by suprema of increasing chains. At the least fixed point we therefore have equality of the field bodies. Projection at the declared sort preserves the code, including at level zero.}
+  \p{Each inequality is preserved by suprema of increasing chains. At the least fixed
+    point we therefore have equality of the field bodies. Projection at the declared
+    sort preserves the code, including at level zero.}
 }

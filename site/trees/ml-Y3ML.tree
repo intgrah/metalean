@@ -8,7 +8,14 @@
   Metalean.IndexedContainer.Family.run_eq
 }
 
-\p{For small labels and branches at a positive level, folding by a universe-preserving node operation gives a small set of values at each target. At level zero the erased values form a proposition. Recursive evaluation on represented trees satisfies its typing and computation laws under the corresponding node laws and injectivity of the representation.}
+\p{For small labels and branches at a positive level, folding by a universe-preserving
+  node operation gives a small set of values at each target. At level zero the erased
+  values form a proposition. Recursive evaluation on represented trees satisfies its
+  typing and computation laws under the corresponding node laws and injectivity of the
+  representation.}
 \proof{
-  \p{At positive level take the range of the fold and apply the cardinal bound. At zero separate inhabited targets inside #{1}. Invert membership to obtain a tree. Recurse on the tree and use injectivity to identify the chosen preimage at a represented node.}
+  \p{At positive level take the range of the fold and apply the cardinal bound. At zero
+    separate inhabited targets inside #{1}. Invert membership to obtain a tree. Recurse
+    on the tree and use injectivity to identify the chosen preimage at a represented
+    node.}
 }

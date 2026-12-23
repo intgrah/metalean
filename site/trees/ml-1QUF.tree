@@ -8,7 +8,10 @@
   Metalean.TypeEq.conv
 }
 
-\p{If #{\J A\equiv B\typ}, a judgement under #{Ε[\Gamma,x:A]} also holds under #{Ε[\Gamma,x:B]}. In #{Ε[\Gamma]} an equality at #{A} is an equality at #{B}.}
+\p{If #{\J A\equiv B\typ}, a judgement under #{Ε[\Gamma,x:A]} also holds under
+  #{Ε[\Gamma,x:B]}. In #{Ε[\Gamma]} an equality at #{A} is an equality at #{B}.}
 \proof{
-  \p{It suffices in both cases to consider a single equality at a sort. In the first, we substitute the last variable for itself, which is well typed by conversion, leaving the other variables alone. The second is just conversion.}
+  \p{It suffices in both cases to consider a single equality at a sort. In the first, we
+    substitute the last variable for itself, which is well typed by conversion, leaving
+    the other variables alone. The second is just conversion.}
 }

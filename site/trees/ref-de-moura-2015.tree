@@ -1,4 +1,6 @@
 \title{de Moura et al. 2015}
 \taxon{Reference}
 
-\p{Leonardo de Moura, Soonho Kong, Jeremy Avigad, Floris van Doorn and Jakob von Raumer. [The Lean Theorem Prover (System Description)](https://www.andrew.cmu.edu/user/avigad/Papers/lean_system.pdf). \em{CADE 2015}.}
+\p{Leonardo de Moura, Soonho Kong, Jeremy Avigad, Floris van Doorn and Jakob von Raumer.
+  [The Lean Theorem Prover (System Description)](https://www.andrew.cmu.edu/user/avigad/Papers/lean_system.pdf).
+  \em{CADE 2015}.}

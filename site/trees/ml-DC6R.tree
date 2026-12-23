@@ -3,9 +3,15 @@
 \taxon{Lemma}
 \meta{lean}{Metalean.Layer.map Metalean.Layer.lift Metalean.Layer.ωScottContinuous_map}
 
-\p{Continuous maps #{e:X\to Y} and #{p:Y\to X} induce a continuous map #{F(e,p):F(X)\to F(Y)}, continuous also in #{e,p}. An embedding–projection pair induces the pair #{F(e,p),F(p,e)}.}
+\p{Continuous maps #{e:X\to Y} and #{p:Y\to X} induce a continuous map
+  #{F(e,p):F(X)\to F(Y)}, continuous also in #{e,p}. An embedding–projection pair
+  induces the pair #{F(e,p),F(p,e)}.}
 \proof{
-  \p{Leave the discrete components unchanged, preserve bottom and apply #{e} to stored values. On a body #{h} put}
+  \p{Leave the discrete components unchanged, preserve bottom and apply #{e} to stored
+    values. On a body #{h} put}
   ##{F(e,p)(h)(\vec t)(\vec y)=e(h(\vec t)(p^k(\vec y))).}
-  \p{After its first non-bottom element a chain stays in one summand. Continuity follows pointwise. In the composite that starts in #{X}, every input and output is acted on by #{p\circ e}, hence is unchanged. In the other composite, monotonicity and #{e\circ p\sqsubseteq\mathrm{id}_Y} give the inequality.}
+  \p{After its first non-bottom element a chain stays in one summand. Continuity follows
+    pointwise. In the composite that starts in #{X}, every input and output is acted on
+    by #{p\circ e}, hence is unchanged. In the other composite, monotonicity and
+    #{e\circ p\sqsubseteq\mathrm{id}_Y} give the inequality.}
 }

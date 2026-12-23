@@ -16,19 +16,32 @@
   \end{gathered}
 }
 \proof{
-  \p{By [change of stage](ml-T9H8) take #{k=\max(k_1,k_2)}. The sorts agree by uniqueness of sorts, and [coherence](ml-B8TA) identifies the normal types. Induct on the first layer. Typing at #{A_1} and #{A_2} is equivalent by conversion, so it suffices to compare their shape predicates.}
+  \p{By [change of stage](ml-T9H8) take #{k=\max(k_1,k_2)}. The sorts agree by
+    uniqueness of sorts, and [coherence](ml-B8TA) identifies the normal types. Induct on
+    the first layer. Typing at #{A_1} and #{A_2} is equivalent by conversion, so it
+    suffices to compare their shape predicates.}
 
-  \p{For a proposition both predicates are unrestricted; for a neutral they impose the same neutral normalisation test. For a sort #{\S v} both consult the relation already defined at #{|v|}. At a quotient apply induction to the carriers, which are equal by injectivity.}
+  \p{For a proposition both predicates are unrestricted; for a neutral they impose the
+    same neutral normalisation test. For a sort #{\S v} both consult the relation
+    already defined at #{|v|}. At a quotient apply induction to the carriers, which are
+    equal by injectivity.}
 
-  \p{\em{Products.} Suppose the heads are #{\prodT{B_i}{T_i}}. For an embedding #{\rho:\Delta\to\Gamma}, injectivity and substitution give}
+  \p{\em{Products.} Suppose the heads are #{\prodT{B_i}{T_i}}. For an embedding
+    #{\rho:\Delta\to\Gamma}, injectivity and substitution give}
   ##{\at\Delta B_1[\rho]\equiv B_2[\rho]\typ.}
-  \p{Induction identifies the two domain candidates. For each #{a} in this common candidate, the typing #{\at\Delta a:B_1[\rho]} allows substitution into the codomain equality:}
+  \p{Induction identifies the two domain candidates. For each #{a} in this common
+    candidate, the typing #{\at\Delta a:B_1[\rho]} allows substitution into the codomain
+    equality:}
   ##{\at\Delta T_1[\rho,a]\equiv T_2[\rho,a]\typ.}
-  \p{Induction now identifies the fibre candidates. Thus the two function clauses quantify over the same arguments and impose the same condition on each application.}
+  \p{Induction now identifies the fibre candidates. Thus the two function clauses
+    quantify over the same arguments and impose the same condition on each application.}
 
-  \p{\em{Inductive types.} Let the two layers use #{P_1,D_1} and #{P_2,D_2}. In a well-formed #{Ε[\Delta]} put}
+  \p{\em{Inductive types.} Let the two layers use #{P_1,D_1} and #{P_2,D_2}. In a
+    well-formed #{Ε[\Delta]} put}
   ##{S_i=\{[B]\mid\exists v.\,(B,v)\in D_{i,\Delta}\}.}
-  \p{For #{x\in S_1\cap S_2} choose witnesses #{B_i,v_i}. Since #{[B_1]=x=[B_2]}, induction on the required layer at #{B_1} gives #{P_{1,\Delta}(x)=P_{2,\Delta}(x)}. Define}
+  \p{For #{x\in S_1\cap S_2} choose witnesses #{B_i,v_i}. Since #{[B_1]=x=[B_2]},
+    induction on the required layer at #{B_1} gives #{P_{1,\Delta}(x)=P_{2,\Delta}(x)}.
+    Define}
   ##{
     Q_\Delta(x)=
     \begin{cases}
@@ -36,6 +49,8 @@
       P_{2,\Delta}(x)&x\notin S_1.
     \end{cases}
   }
-  \p{Then #{Q} agrees with #{P_i} on #{D_i} for each #{i}. The normal parameters and inputs are common to both heads. With these arguments fixed, independence of the auxiliary family in each inductive shape gives}
+  \p{Then #{Q} agrees with #{P_i} on #{D_i} for each #{i}. The normal parameters and
+    inputs are common to both heads. With these arguments fixed, independence of the
+    auxiliary family in each inductive shape gives}
   ##{\mathsf{Acc}^{P_1}_\Gamma=\mathsf{Acc}^{Q}_\Gamma=\mathsf{Acc}^{P_2}_\Gamma.}
 }

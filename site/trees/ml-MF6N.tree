@@ -7,4 +7,5 @@
   Metalean.Subst.comp_assoc
 }
 
-\p{Put #{(\sigma\tau)(x)=\sigma(x)[\tau]}. For terms and elimination choices, #{a[\sigma][\tau]=a[\sigma\tau]}. Composition of substitutions is associative.}
+\p{Put #{(\sigma\tau)(x)=\sigma(x)[\tau]}. For terms and elimination choices,
+  #{a[\sigma][\tau]=a[\sigma\tau]}. Composition of substitutions is associative.}

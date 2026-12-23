@@ -4,5 +4,6 @@
 
 \p{Each operation above is injective and their images partition #{D\setminus\{\bot\}}.}
 \proof{
-  \p{Unfolding recovers the summand and all its components. The order isomorphism takes bottom to bottom.}
+  \p{Unfolding recovers the summand and all its components. The order isomorphism takes
+    bottom to bottom.}
 }

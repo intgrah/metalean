@@ -2,20 +2,27 @@
 \title{Domain equation}
 \taxon{Section}
 
-\p{Application supplies both a term class and a semantic value. A neutral function extends its spine with the class; an abstraction computes with the value. Thus a function body acts on #{D} and takes values in #{D}. To solve the resulting recursive equation we use domains \cite{[[ref-domains]]}.}
+\p{Application supplies both a term class and a semantic value. A neutral function
+  extends its spine with the class; an abstraction computes with the value. Thus a
+  function body acts on #{D} and takes values in #{D}. To solve the resulting recursive
+  equation we use domains \cite{[[ref-domains]]}.}
 
 \transclude{ml-8ROJ}
 
 \transclude{ml-I19P}
 
-\p{We order products and spaces #{[X\Rightarrow Y]} of continuous maps pointwise. The pointwise supremum of a chain of maps is continuous since, for any chain of arguments,}
+\p{We order products and spaces #{[X\Rightarrow Y]} of continuous maps pointwise. The
+  pointwise supremum of a chain of maps is continuous since, for any chain of
+  arguments,}
 ##{\bigsqcup_i\bigsqcup_j f_i(x_j)=\bigsqcup_n f_n(x_n)=\bigsqcup_j\bigsqcup_i f_i(x_j).}
 
-\p{In a sum, elements of distinct summands are incomparable. The lifting #{X_\bot} adjoins a fresh least element. All syntactic data carry the discrete order.}
+\p{In a sum, elements of distinct summands are incomparable. The lifting #{X_\bot}
+  adjoins a fresh least element. All syntactic data carry the discrete order.}
 
 \transclude{ml-5DUL}
 
-\p{We seek #{D\cong F(D)}. The argument of a body occurs contravariantly. To move a body between stages we therefore need maps in both directions.}
+\p{We seek #{D\cong F(D)}. The argument of a body occurs contravariantly. To move a body
+  between stages we therefore need maps in both directions.}
 
 \transclude{ml-9KN3}
 

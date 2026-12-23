@@ -3,7 +3,8 @@
 \taxon{Definition}
 \meta{lean}{Metalean.ClassicalEnv.env₇}
 
-\p{#{Ε_0} consists of [#{\Eq}](ml-P1U9), #{\mathsf{init\_quot}(\Eq)} and the following declarations.}
+\p{#{Ε_0} consists of [#{\Eq}](ml-P1U9), #{\mathsf{init\_quot}(\Eq)} and the following
+  declarations.}
 
 ##{
   \begin{aligned}

@@ -7,14 +7,20 @@
   Metalean.Strengthens.check
 }
 
-\p{Let #{\rho} embed #{Ε[\Gamma]} in #{Ε[\Delta]}, with #{Ε} and #{\Gamma} well formed. If #{a,b} are typable in #{Ε[\Gamma]}, #{\J a:A} and #{\at\Delta a[\rho]\equiv b[\rho]:A[\rho]}, then #{\J a\equiv b:A}.}
+\p{Let #{\rho} embed #{Ε[\Gamma]} in #{Ε[\Delta]}, with #{Ε} and #{\Gamma} well formed.
+  If #{a,b} are typable in #{Ε[\Gamma]}, #{\J a:A} and
+  #{\at\Delta a[\rho]\equiv b[\rho]:A[\rho]}, then #{\J a\equiv b:A}.}
 \proof{
-  \p{Choose #{B} with #{\J b:B}. We cannot yet assume #{\J A\equiv B\typ}. Normalise #{a} at #{A} and #{b} at #{B}, obtaining #{n,m}. By [stability](ml-VSDM),}
+  \p{Choose #{B} with #{\J b:B}. We cannot yet assume #{\J A\equiv B\typ}. Normalise
+    #{a} at #{A} and #{b} at #{B}, obtaining #{n,m}. By [stability](ml-VSDM),}
   ##{
     \begin{aligned}
       \at\Delta a[\rho]&\Downarrow n[\rho]:A[\rho],\\
       \at\Delta b[\rho]&\Downarrow m[\rho]:B[\rho].
     \end{aligned}
   }
-  \p{[Coherence](ml-B8TA) allows distinct types for these two derivations. Thus #{n[\rho]=m[\rho]}, whence #{n=m} by injectivity of renaming. The common denotation now has both types in #{\Gamma}. Uniqueness of typing gives #{\J A\equiv B\typ}; convert and compose the two representation equations.}
+  \p{[Coherence](ml-B8TA) allows distinct types for these two derivations. Thus
+    #{n[\rho]=m[\rho]}, whence #{n=m} by injectivity of renaming. The common denotation
+    now has both types in #{\Gamma}. Uniqueness of typing gives #{\J A\equiv B\typ};
+    convert and compose the two representation equations.}
 }

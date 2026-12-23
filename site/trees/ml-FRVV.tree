@@ -3,7 +3,8 @@
 \taxon{Definition}
 \meta{lean}{Metalean.RawLevel.eval}
 
-\p{For an assignment #{\nu:U\to\mathbb N}, the value #{\sem u_\nu\in\mathbb N} is defined by}
+\p{For an assignment #{\nu:U\to\mathbb N}, the value #{\sem u_\nu\in\mathbb N} is
+  defined by}
 
 ##{
   \begin{aligned}

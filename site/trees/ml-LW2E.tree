@@ -7,7 +7,9 @@
   Metalean.Normalisation.HeadReduces.tail
 }
 
-\p{If #{\J a\twoheadrightarrow b:A}, then #{\J a\equiv b:A}. The evaluation admits conversion of #{A} and removal of a given first step.}
+\p{If #{\J a\twoheadrightarrow b:A}, then #{\J a\equiv b:A}. The evaluation admits
+  conversion of #{A} and removal of a given first step.}
 \proof{
-  \p{Compose the recorded equations. Convert each equation for the second claim. For the last, use [determinism](ml-MM5Z) to identify the first reduct.}
+  \p{Compose the recorded equations. Convert each equation for the second claim. For the
+    last, use [determinism](ml-MM5Z) to identify the first reduct.}
 }

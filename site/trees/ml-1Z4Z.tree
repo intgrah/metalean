@@ -7,9 +7,17 @@
   Metalean.Inductive.Sound.regular
 }
 
-\p{For fitting parameters and inputs erased at zero, the run #{r_{\vec h}} satisfies #{r_{\vec h}=H_{\vec h}(r_{\vec h})} on #{\mu\Phi}, where #{H_{\vec h}} is the recursive step with the methods and choices fixed. Changing the sections away from the input fibres leaves the run unchanged there. With the carrier monotonicity and eventual bound, these laws make the new block regular.}
+\p{For fitting parameters and inputs erased at zero, the run #{r_{\vec h}} satisfies
+  #{r_{\vec h}=H_{\vec h}(r_{\vec h})} on #{\mu\Phi}, where #{H_{\vec h}} is the
+  recursive step with the methods and choices fixed. Changing the sections away from the
+  input fibres leaves the run unchanged there. With the carrier monotonicity and
+  eventual bound, these laws make the new block regular.}
 \proof{
-  \p{For fixed #{\vec h}, [step agreement](ml-20NS) verifies the hypothesis of [recursion on a least fixed point](ml-JV9W), giving the equation. Now take two section families agreeing on the inputs and write #{r_i=r_{\vec h_i}}. Let #{X(k)=\{x\in\mu\Phi(k)\mid r_1(k,x)=r_2(k,x)\}}. For #{x\in\Phi(X)(k)}, step agreement and the equations give}
+  \p{For fixed #{\vec h}, [step agreement](ml-20NS) verifies the hypothesis of
+    [recursion on a least fixed point](ml-JV9W), giving the equation. Now take two
+    section families agreeing on the inputs and write #{r_i=r_{\vec h_i}}. Let
+    #{X(k)=\{x\in\mu\Phi(k)\mid r_1(k,x)=r_2(k,x)\}}. For #{x\in\Phi(X)(k)}, step
+    agreement and the equations give}
   ##{
     \begin{aligned}
       r_1(k,x)&=H_{\vec h_1}(r_1)(k,x)\\
@@ -17,5 +25,7 @@
               &=r_2(k,x).
     \end{aligned}
   }
-  \p{Thus #{\Phi(X)\subseteq X}, so leastness gives #{X=\mu\Phi}. The same properties hold on the fibres separated inside #{\bigcup S_u}, whether or not the inputs are small.}
+  \p{Thus #{\Phi(X)\subseteq X}, so leastness gives #{X=\mu\Phi}. The same properties
+    hold on the fibres separated inside #{\bigcup S_u}, whether or not the inputs are
+    small.}
 }

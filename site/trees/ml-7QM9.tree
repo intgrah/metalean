@@ -11,17 +11,31 @@
   Metalean.Normalisation.Laws.recr
 }
 
-\p{Valid elimination data, sections, indices and scrutinee give a valid recursor in #{Ε[\Gamma]}. For a derivable congruence with valid premises, applying this to each endpoint gives a valid equality.}
+\p{Valid elimination data, sections, indices and scrutinee give a valid recursor in
+  #{Ε[\Gamma]}. For a derivable congruence with valid premises, applying this to each
+  endpoint gives a valid equality.}
 \proof{
   \p{After an arbitrary computable substitution the goal is}
   ##{Ε[\Delta]\Vdash\rec{s}(F,\vec z,t):\mu_s\,\vec z\,t.}
-  \p{A propositional result follows by the proof clause. For a relevant scrutinee induct simultaneously on accessibility of #{t} and accessibility of its positive fields. The field assertion gives computability of the induced section #{q_j(r_j)}.}
-  \p{\em{Constructor.} Let #{d=\ctor{s}{c}(\vec p,\vec X,\vec b,\vec r)} have indices #{\vec k}. Apply the computable method to the ordinary fields and then, for each #{j}, to #{r_j} and the section supplied by the field assertion. This gives}
+  \p{A propositional result follows by the proof clause. For a relevant scrutinee induct
+    simultaneously on accessibility of #{t} and accessibility of its positive fields.
+    The field assertion gives computability of the induced section #{q_j(r_j)}.}
+  \p{\em{Constructor.} Let #{d=\ctor{s}{c}(\vec p,\vec X,\vec b,\vec r)} have indices
+    #{\vec k}. Apply the computable method to the ordinary fields and then, for each
+    #{j}, to #{r_j} and the section supplied by the field assertion. This gives}
   ##{Ε[\Delta]\Vdash m_{sc}\,\vec b\,(r_j,q_j(r_j))_j:\mu_s\,\vec k\,d.}
-  \p{Expand along ι. At a neutral head use reflection; for a structure use its projections as fields.}
-  \p{\em{Nested field.} The field derivation supplies sections for the positive inputs of the inner recursor. For [rose trees](ml-K95C), the section needed at #{\text{node}\,a} is #{g\,a:\mu_2\,a}. At a list constructor the method receives}
+  \p{Expand along ι. At a neutral head use reflection; for a structure use its
+    projections as fields.}
+  \p{\em{Nested field.} The field derivation supplies sections for the positive inputs
+    of the inner recursor. For [rose trees](ml-K95C), the section needed at
+    #{\text{node}\,a} is #{g\,a:\mu_2\,a}. At a list constructor the method receives}
   ##{m_{\text{cons}}\,h\,(f\,h)\,t'\,(g\,t'):\mu_2\,(\text{cons}\,h\,t').}
-  \p{The input section gives #{f\,h}; list recursion gives #{g\,t'}. The induction hypothesis for #{h} comes from the accessibility derivation for the elements of #{a}.}
+  \p{The input section gives #{f\,h}; list recursion gives #{g\,t'}. The induction
+    hypothesis for #{h} comes from the accessibility derivation for the elements of
+    #{a}.}
 
-  \p{\em{Erased scrutinee.} Large elimination leaves an empty inductive sort, a structure, or a singleton constructor without fields. Reflect the empty elimination, compute on the projections, or compare normal indices and use transport on agreement and reflection on mismatch.}
+  \p{\em{Erased scrutinee.} Large elimination leaves an empty inductive sort, a
+    structure, or a singleton constructor without fields. Reflect the empty elimination,
+    compute on the projections, or compare normal indices and use transport on agreement
+    and reflection on mismatch.}
 }

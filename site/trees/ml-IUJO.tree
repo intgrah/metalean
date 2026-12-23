@@ -3,7 +3,11 @@
 \taxon{Lemma}
 \meta{lean}{Metalean.Normalisation.ValidSubst.of_valid Metalean.Normalisation.Valid.substitution}
 
-\p{If #{Ε[\Delta]\models_{\mathrm N}\sigma\dashv\Gamma} and #{Ε[\Gamma]\models_{\mathrm N}a:A}, then #{Ε[\Delta]\models_{\mathrm N}a[\sigma]:A[\sigma]}.}
+\p{If #{Ε[\Delta]\models_{\mathrm N}\sigma\dashv\Gamma} and
+  #{Ε[\Gamma]\models_{\mathrm N}a:A}, then
+  #{Ε[\Delta]\models_{\mathrm N}a[\sigma]:A[\sigma]}.}
 \proof{
-  \p{Compose #{\sigma} with any computable substitution into #{\Delta}. Each component of the composite is computable by validity of #{\sigma}. Apply validity of #{a} to this composite.}
+  \p{Compose #{\sigma} with any computable substitution into #{\Delta}. Each component
+    of the composite is computable by validity of #{\sigma}. Apply validity of #{a} to
+    this composite.}
 }

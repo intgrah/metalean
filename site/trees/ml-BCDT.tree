@@ -11,4 +11,6 @@
       &\mid \rec{s}([F],[\vec k],[a]).
   \end{aligned}
 }
-\p{Here #{c} is an axiom or opaque constant. A lift retains the carrier, relation and target as well. A stuck recursor records its elimination data, indices and scrutinee modulo definitional equality. In particular the scrutinee may be an erased proof.}
+\p{Here #{c} is an axiom or opaque constant. A lift retains the carrier, relation and
+  target as well. A stuck recursor records its elimination data, indices and scrutinee
+  modulo definitional equality. In particular the scrutinee may be an erased proof.}

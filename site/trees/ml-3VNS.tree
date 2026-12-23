@@ -2,12 +2,16 @@
 \title{Well-formedness}
 \taxon{Section}
 
-\p{The telescopes #{\Theta_i} and #{\Delta_s} depend only on #{\vec p}. The ordinary fields #{\vec b:\Phi_{sc}} may depend on #{\vec p} and earlier ordinary fields. The positive field expressions and target indices may depend on #{\vec p,\vec b}.}
+\p{The telescopes #{\Theta_i} and #{\Delta_s} depend only on #{\vec p}. The ordinary
+  fields #{\vec b:\Phi_{sc}} may depend on #{\vec p} and earlier ordinary fields. The
+  positive field expressions and target indices may depend on #{\vec p,\vec b}.}
 \note{
   Metalean.IndSig.FlagsWF
   Metalean.FieldSig.Nonrecursive
 }{
-  Ind/WF also checks the flags for impredicativity, K, projections, η and large elimination. See the [renovation issue](https://github.com/leanprover/lean4/issues/14977).
+  Ind/WF also checks the flags for impredicativity, K, projections, η and large
+  elimination. See the
+  [renovation issue](https://github.com/leanprover/lean4/issues/14977).
 }
 
 \p{\form{#{Ε\vdash I\inductive}} #{I} is a well-formed mutual inductive block in #{Ε}.}
@@ -30,7 +34,8 @@
   \conclusion{#{Ε\vdash\ctor{s}{c}\;\ok}}
 }
 
-\p{In a predicative block, every ordinary and positive field must have level at most #{u}.}
+\p{In a predicative block, every ordinary and positive field must have level at most
+  #{u}.}
 \note{
   Metalean.Inductive.LevelOK
   Metalean.FieldWF
@@ -38,8 +43,10 @@
   Ordinary field types are checked at their recorded levels.
 }
 
-\p{\form{#{\J_I R\pos}} #{R} is a well-formed positive field expression for the block #{I} under declaration.}
-\p{The telescopes #{\Delta_t} and #{\Theta_i} belong to #{I}; the nested block #{J} is looked up in #{Ε} at the chosen universe levels.}
+\p{\form{#{\J_I R\pos}} #{R} is a well-formed positive field expression for the block
+  #{I} under declaration.}
+\p{The telescopes #{\Delta_t} and #{\Theta_i} belong to #{I}; the nested block #{J} is
+  looked up in #{Ε} at the chosen universe levels.}
 \note{
   Metalean.PosFieldWF
   Metalean.PosField.level

@@ -3,13 +3,27 @@
 \taxon{Definition}
 \meta{lean}{Metalean.canonical Metalean.Matches Metalean.eliminate Metalean.recursor}
 
-\p{Consider #{\rec{s}(F,\vec k,a)} after substitution into #{Ε[\Delta]}. Put #{T=I_s(\vec p,\vec X,\vec k)} and #{M=\mu_s\,\vec k\,a}. A constructor application #{d} \em{matches} if #{\at\Delta d:T'} and #{[T']=[T]}. Matching compares the indices of the constructor result, not the value of #{a}.}
+\p{Consider #{\rec{s}(F,\vec k,a)} after substitution into #{Ε[\Delta]}. Put
+  #{T=I_s(\vec p,\vec X,\vec k)} and #{M=\mu_s\,\vec k\,a}. A constructor application
+  #{d} \em{matches} if #{\at\Delta d:T'} and #{[T']=[T]}. Matching compares the indices
+  of the constructor result, not the value of #{a}.}
 
-\p{Define the case body before applying it to the scrutinee. In the context of the ordinary fields #{\vec b} and the positive fields #{\vec r}, the expression to evaluate is}
+\p{Define the case body before applying it to the scrutinee. In the context of the
+  ordinary fields #{\vec b} and the positive fields #{\vec r}, the expression to
+  evaluate is}
 ##{m_{sc}\,\vec b\,r_1\,q_1(r_1)\,\cdots\,r_j\,q_j(r_j)\,\cdots .}
-\p{Abstract over #{\vec b,\vec r} to obtain the case function. The induction hypotheses are computed inside this function; they are not extra arguments supplied by the constructor.}
+\p{Abstract over #{\vec b,\vec r} to obtain the case function. The induction hypotheses
+  are computed inside this function; they are not extra arguments supplied by the
+  constructor.}
 
-\p{For a relevant scrutinee inspect its value, using the original scrutinee component of a record. On a constructor apply the case function to the field classes and field values. On a neutral, construct the [recursor spine](ml-BCDT) #{z=\rec{s}([F],[\vec k],[a])} and return #{\mathsf{ne}(z)}. Other values give bottom.}
+\p{For a relevant scrutinee inspect its value, using the original scrutinee component of
+  a record. On a constructor apply the case function to the field classes and field
+  values. On a neutral, construct the [recursor spine](ml-BCDT)
+  #{z=\rec{s}([F],[\vec k],[a])} and return #{\mathsf{ne}(z)}. Other values give
+  bottom.}
 
-\p{For an erased scrutinee take any matching constructor application and apply the case function to its field classes, with bottom for each field value. If none matches, return #{\mathsf{ne}(z)} as above. If #{w} is the result before projection, the recursor returns}
+\p{For an erased scrutinee take any matching constructor application and apply the case
+  function to its field classes, with bottom for each field value. If none matches,
+  return #{\mathsf{ne}(z)} as above. If #{w} is the result before projection, the
+  recursor returns}
 ##{p([\rec{s}(F,\vec k,a)],\sem M,w).}

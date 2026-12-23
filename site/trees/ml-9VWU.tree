@@ -3,7 +3,11 @@
 \taxon{Lemma}
 \meta{lean}{Metalean.piName_inj Metalean.indName_inj Metalean.quotName_inj}
 
-\p{Two tuples of classes for a #{\Pi} type, an inductive sort or a quotient agree precisely when the corresponding constituents are definitionally equal in order.}
+\p{Two tuples of classes for a #{\Pi} type, an inductive sort or a quotient agree
+  precisely when the corresponding constituents are definitionally equal in order.}
 \proof{
-  \p{For #{P}, compare the domains and then use [conversion](ml-BWZA) under the binder. For an inductive sort, equality of each prefix identifies the type of the next argument by [substitution congruence](ml-1CA6). For a quotient, equality of the carriers identifies the types of the relations.}
+  \p{For #{P}, compare the domains and then use [conversion](ml-BWZA) under the binder.
+    For an inductive sort, equality of each prefix identifies the type of the next
+    argument by [substitution congruence](ml-1CA6). For a quotient, equality of the
+    carriers identifies the types of the relations.}
 }

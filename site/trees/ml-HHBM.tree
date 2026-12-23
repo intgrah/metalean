@@ -4,13 +4,35 @@
 \meta{uses}{ml-FX2Y}
 \meta{lean}{Metalean.Domain.soundness Metalean.interpret_prefix Metalean.sound}
 
-\p{Suppose #{\vdash Ε\env}. If #{\J a\equiv b:A}, then #{Ε[\Gamma]\models_{\mathrm D} a\equiv b:A} for every target #{\Delta}.}
+\p{Suppose #{\vdash Ε\env}. If #{\J a\equiv b:A}, then
+  #{Ε[\Gamma]\models_{\mathrm D} a\equiv b:A} for every target #{\Delta}.}
 \proof{
-  \p{Keep the target environment #{Ε} fixed. For a prefix #{Ε_0}, the induction hypothesis supplies interpretations of its inductive declarations at every universe instance in #{Ε}, and semantic validity of derivations over #{Ε_0} after transport to #{Ε}.}
+  \p{Keep the target environment #{Ε} fixed. For a prefix #{Ε_0}, the induction
+    hypothesis supplies interpretations of its inductive declarations at every universe
+    instance in #{Ε}, and semantic validity of derivations over #{Ε_0} after transport
+    to #{Ε}.}
 
-  \p{Suppose every inductive block in #{Ε_0} has an interpretation. By [soundness](ml-FX2Y) it suffices to validate the rules. For variables use admissibility. For transitivity compare the first two terms at related assignments, then the second and third at the right assignment. Conversion preserves both the term class and the type code, hence also the projection equation.}
+  \p{Suppose every inductive block in #{Ε_0} has an interpretation. By
+    [soundness](ml-FX2Y) it suffices to validate the rules. For variables use
+    admissibility. For transitivity compare the first two terms at related assignments,
+    then the second and third at the right assignment. Conversion preserves both the
+    term class and the type code, hence also the projection equation.}
 
-  \p{For δ, [substitution](ml-NLYH) identifies the evaluation of the instantiated closed body with the one used for the constant. Validity of the body removes the projection. The rules for [functions](ml-77NP), [proofs](ml-R3LP) and [quotients](ml-Z8MN) follow from their semantic lemmas. For inductive types use the assumed block interpretations. The comparisons of field eliminations supply the recursive hypotheses required for [elimination](ml-QHEK).}
+  \p{For δ, [substitution](ml-NLYH) identifies the evaluation of the instantiated closed
+    body with the one used for the constant. Validity of the body removes the
+    projection. The rules for [functions](ml-77NP), [proofs](ml-R3LP) and
+    [quotients](ml-Z8MN) follow from their semantic lemmas. For inductive types use the
+    assumed block interpretations. The comparisons of field eliminations supply the
+    recursive hypotheses required for [elimination](ml-QHEK).}
 
-  \p{At the empty prefix there are no declaration premises. To extend the prefix by a block, use validity in the preceding prefix on the derivations checking the ordinary parameters, input and index telescopes, and the constructor field expressions. For a positive field these premises validate its nonrecursive constituents; the recursive occurrences are accounted for by the stage induction in [formation](ml-SQGW). This constructs the block interpretation before invoking rule soundness for the extended prefix. For a constant, its type and any definition body were checked in the preceding prefix. For the quotient declaration the rules use the quotient codes directly. Older interpretations still take values in the same target #{Ε}; no change of domain is needed.}
+  \p{At the empty prefix there are no declaration premises. To extend the prefix by a
+    block, use validity in the preceding prefix on the derivations checking the ordinary
+    parameters, input and index telescopes, and the constructor field expressions. For a
+    positive field these premises validate its nonrecursive constituents; the recursive
+    occurrences are accounted for by the stage induction in [formation](ml-SQGW). This
+    constructs the block interpretation before invoking rule soundness for the extended
+    prefix. For a constant, its type and any definition body were checked in the
+    preceding prefix. For the quotient declaration the rules use the quotient codes
+    directly. Older interpretations still take values in the same target #{Ε}; no change
+    of domain is needed.}
 }

@@ -6,7 +6,8 @@
   Metalean.CtxWF
 }
 
-\p{A context #{\Gamma} is a telescope of local declarations. Bound variables are taken up to renaming.}
+\p{A context #{\Gamma} is a telescope of local declarations. Bound variables are taken
+  up to renaming.}
 
 ##{\Gamma,\Delta\Coloneqq\cdot\mid\Gamma,x:A.}
 

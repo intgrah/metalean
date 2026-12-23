@@ -3,4 +3,7 @@
 \taxon{Definition}
 \meta{lean}{Metalean.restrict Metalean.decodeProp}
 
-\p{Let #{\delta:D\to D} restrict a type code to propositions. It sends both neutral injections of #{z} to #{\mathsf{propNe}(z)}. On a #{\Pi} code it acts recursively on the results of the codomain body. It preserves inductive codes of level zero and sends all remaining cases to bottom. We take the least fixed point of these clauses.}
+\p{Let #{\delta:D\to D} restrict a type code to propositions. It sends both neutral
+  injections of #{z} to #{\mathsf{propNe}(z)}. On a #{\Pi} code it acts recursively on
+  the results of the codomain body. It preserves inductive codes of level zero and sends
+  all remaining cases to bottom. We take the least fixed point of these clauses.}

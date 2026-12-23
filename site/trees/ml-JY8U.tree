@@ -7,7 +7,8 @@
   Metalean.SubstWF.id
 }
 
-\p{If #{\J\ok} and #{x:A} occurs in #{\Gamma}, then #{\J A\typ} and #{\J x:A}. Hence #{\J\mathrm{id}\dashv\Gamma}.}
+\p{If #{\J\ok} and #{x:A} occurs in #{\Gamma}, then #{\J A\typ} and #{\J x:A}. Hence
+  #{\J\mathrm{id}\dashv\Gamma}.}
 \proof{
   \p{Induction on the well-formedness of #{\Gamma}, using weakening.}
 }

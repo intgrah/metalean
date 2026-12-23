@@ -9,7 +9,13 @@
   Metalean.Domain.quotIota
 }
 
-\p{The quotient rules preserve semantic judgements. The code for #{\Quot\univs{u}(\alpha,r)} stores the declaration, level, #{\alpha^\sigma} and #{r^\sigma}. The value of #{\mk(a)} is #{\mathsf{class}(a^\sigma,e(a))}.}
+\p{The quotient rules preserve semantic judgements. The code for
+  #{\Quot\univs{u}(\alpha,r)} stores the declaration, level, #{\alpha^\sigma} and
+  #{r^\sigma}. The value of #{\mk(a)} is #{\mathsf{class}(a^\sigma,e(a))}.}
 \proof{
-  \p{On a constructed element, #{\lift} applies the function to the stored pair. Projection at the target leaves the result unchanged by semantic application. On a neutral it extends the spine by the data of the lift and projects at the target. Substitution congruence identifies these data at related assignments. The result of #{\ind} is a proof, so its value is bottom.}
+  \p{On a constructed element, #{\lift} applies the function to the stored pair.
+    Projection at the target leaves the result unchanged by semantic application. On a
+    neutral it extends the spine by the data of the lift and projects at the target.
+    Substitution congruence identifies these data at related assignments. The result of
+    #{\ind} is a proof, so its value is bottom.}
 }

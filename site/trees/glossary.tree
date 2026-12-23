@@ -40,7 +40,8 @@
   \meta{target}{ml-LV6U}
 
   #{\mathsf{type}}
-  \p{A type inhabits a sort. Equality of types allows the sort to vary along a chain of equalities.}
+  \p{A type inhabits a sort. Equality of types allows the sort to vary along a chain of
+    equalities.}
 }
 
 \subtree[term-wellformed]{
@@ -57,7 +58,8 @@
   \meta{target}{ml-KW7I}
 
   #{\mathsf{tel}}
-  \p{Each type is checked in the ambient context extended by the preceding declarations.}
+  \p{Each type is checked in the ambient context extended by the preceding
+    declarations.}
 }
 
 \subtree[term-substitution]{
@@ -82,7 +84,8 @@
   \taxon{Notation}
   \meta{target}{judgements-sub-ext}
 
-  \p{Corresponding terms are definitionally equal at the types obtained by the left substitution.}
+  \p{Corresponding terms are definitionally equal at the types obtained by the left
+    substitution.}
 }
 
 \subtree[term-global]{
@@ -218,7 +221,8 @@
   \meta{target}{ml-6XA2}
 
   #{\vec R} #{R_j}
-  \p{The possible types of positive fields, including recursive occurrences of any sort in the block.}
+  \p{The possible types of positive fields, including recursive occurrences of any sort
+    in the block.}
 }
 
 \subtree[term-inductive-sort]{
@@ -245,7 +249,8 @@
   \meta{target}{inductive-types-rec}
 
   #{\text{rec}}
-  \p{Eliminates a term of this sort using the corresponding motive and constructor methods.}
+  \p{Eliminates a term of this sort using the corresponding motive and constructor
+    methods.}
 }
 
 \subtree[term-projection]{
@@ -271,7 +276,8 @@
   \meta{target}{inductive-types-elim}
   \meta{chapters}{inductive-types}
 
-  \p{The elimination is permitted and the elimination data agree at their respective types.}
+  \p{The elimination is permitted and the elimination data agree at their respective
+    types.}
 }
 
 \subtree[term-large]{
@@ -289,7 +295,8 @@
   \taxon{Notation}
   \meta{target}{inductive-types-ind-wf}
 
-  \p{The telescopes, field types, indices, levels and elimination permissions satisfy the formation conditions.}
+  \p{The telescopes, field types, indices, levels and elimination permissions satisfy
+    the formation conditions.}
 }
 
 \subtree[term-constructor-formation]{
@@ -297,7 +304,8 @@
   \taxon{Notation}
   \meta{target}{inductive-types-ctor-wf}
 
-  \p{The ordinary and positive fields satisfy the level bounds and the target indices fit the sort.}
+  \p{The ordinary and positive fields satisfy the level bounds and the target indices
+    fit the sort.}
 }
 
 \subtree[term-arguments]{
@@ -305,7 +313,8 @@
   \taxon{Notation}
   \meta{target}{inductive-types-args}
 
-  \p{The ordinary and nestable arguments instantiate the parameters at a common universe instance.}
+  \p{The ordinary and nestable arguments instantiate the parameters at a common universe
+    instance.}
 }
 
 \subtree[term-choice-typing]{
@@ -389,7 +398,8 @@
   \meta{chapters}{quotients}
 
   #{\S{\max(1,u)}}
-  \p{The universe level of a quotient is at least 1, even when its carrier is a proposition.}
+  \p{The universe level of a quotient is at least 1, even when its carrier is a
+    proposition.}
 }
 
 \subtree[term-quotient]{
@@ -407,7 +417,8 @@
   \meta{target}{quotients-quot-lift}
 
   #{\lift}
-  \p{To define a function out of a quotient, it suffices to define it on representatives and prove it invariant under the relation.}
+  \p{To define a function out of a quotient, it suffices to define it on representatives
+    and prove it invariant under the relation.}
 }
 
 \subtree[term-induction]{
@@ -416,7 +427,8 @@
   \meta{target}{quotients-quot-ind}
 
   #{\ind}
-  \p{To prove a predicate holds for a quotient, it suffices to prove it for representatives.}
+  \p{To prove a predicate holds for a quotient, it suffices to prove it for
+    representatives.}
 }
 
 \subtree[term-weak]{
@@ -506,7 +518,8 @@
   \meta{target}{ml-IC2M}
 
   #{\models_{\mathrm S}}
-  \p{The denotations agree and belong to the interpretation of the type at every realisation.}
+  \p{The denotations agree and belong to the interpretation of the type at every
+    realisation.}
 }
 
 \subtree[term-valuation]{
@@ -546,5 +559,6 @@
   \meta{chapters}{set-interpretation inductive-interpretation soundness-and-consistency}
 
   #{\llbracket} #{\rrbracket}
-  \p{The denotation at a level assignment, semantic environment and realisation of the context.}
+  \p{The denotation at a level assignment, semantic environment and realisation of the
+    context.}
 }

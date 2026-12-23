@@ -2,7 +2,10 @@
 \title{Type-directed projection}
 \taxon{Section}
 
-\p{Suppose #{f:\prodT A B} is a variable. Assigning it #{\mathsf{ne}(f)} would distinguish it from #{\lam A{f\,x}}, whose value is an abstraction or bottom. To validate η we must interpret #{f} by a function. Applying this function to #{[a]} should still produce the spine #{f\,[a]} whenever the result is a neutral type.}
+\p{Suppose #{f:\prodT A B} is a variable. Assigning it #{\mathsf{ne}(f)} would
+  distinguish it from #{\lam A{f\,x}}, whose value is an abstraction or bottom. To
+  validate η we must interpret #{f} by a function. Applying this function to #{[a]}
+  should still produce the spine #{f\,[a]} whenever the result is a neutral type.}
 
 \transclude{ml-BCRX}
 

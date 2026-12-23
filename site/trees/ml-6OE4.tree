@@ -7,7 +7,11 @@
 \p{\form{#{\J t\equiv t':A}} #{t} and #{t'} are definitionally equal at #{A}.}
 \p{\form{#{\J t:A}} #{t} has type #{A}. This is the diagonal #{\J t\equiv t:A}.}
 
-\p{In presentations of pure type systems one can take conversion to be an externally defined relation on expressions, or derive equality at a type. The equivalence of these presentations is itself a theorem for pure type systems \cite{[[ref-siles-herbelin-2012]]}. Here the type is essential even to state proof irrelevance: two terms of #{P} are equal as soon as #{P:\Prop}.}
+\p{In presentations of pure type systems one can take conversion to be an externally
+  defined relation on expressions, or derive equality at a type. The equivalence of
+  these presentations is itself a theorem for pure type systems
+  \cite{[[ref-siles-herbelin-2012]]}. Here the type is essential even to state proof
+  irrelevance: two terms of #{P} are equal as soon as #{P:\Prop}.}
 
 \rule{Var}{Metalean.Defeq.var}{
   \row{#{(x:A)\in\Gamma} #{\J A:\S u}}

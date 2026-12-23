@@ -3,7 +3,8 @@
 \taxon{Definition}
 \meta{lean}{Metalean.Defeq.quotDF}
 
-\p{For #{\alpha:\S u}, let #{r:\alpha\to \alpha\to\Prop} be any relation. Write #{\Quot(\alpha,r)} for its quotient and #{\mk(a)} for the class of #{a}.}
+\p{For #{\alpha:\S u}, let #{r:\alpha\to \alpha\to\Prop} be any relation. Write
+  #{\Quot(\alpha,r)} for its quotient and #{\mk(a)} for the class of #{a}.}
 
 \rule{Quot}{Metalean.Defeq.quotDF}{
   \row{#{\J \alpha:\S u} #{\J r:\alpha\to\alpha\to\Prop}}

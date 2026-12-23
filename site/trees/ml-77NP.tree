@@ -9,22 +9,34 @@
   Metalean.Domain.eta
 }
 
-\p{If #{Ε[\Gamma]\models_{\mathrm D} A:\S u} and #{Ε[\Gamma,x:A]\models_{\mathrm D} B:\S v}, then}
+\p{If #{Ε[\Gamma]\models_{\mathrm D} A:\S u} and
+  #{Ε[\Gamma,x:A]\models_{\mathrm D} B:\S v}, then}
 ##{Ε[\Gamma]\models_{\mathrm D}\prodT A B:\S{\imax(u,v)}.}
-\p{Formation respects equality. The introduction and application rules, β and η also preserve validity.}
+\p{Formation respects equality. The introduction and application rules, β and η also
+  preserve validity.}
 \proof{
-  \p{For formation and abstraction compare the two bodies at the same #{[a]} and #{d}. Both project #{d} at the same domain code. By [idempotence](ml-KJHJ) the result is fixed, so the extended assignments are related. Apply the premise under the binder.}
+  \p{For formation and abstraction compare the two bodies at the same #{[a]} and #{d}.
+    Both project #{d} at the same domain code. By [idempotence](ml-KJHJ) the result is
+    fixed, so the extended assignments are related. Apply the premise under the binder.}
 
-  \p{For application, let #{s=f^\sigma}, #{t=a^\sigma}, #{c=e(A)} and let #{h_B} be the codomain body. The argument premise gives #{p(t,c,e(a))=e(a)}. Put #{w=\mathsf{app}(e(f))(t)(e(a))}. Apply the fixedness equation for #{e(f)} to #{t,e(a)} and unfold projection at the function type:}
+  \p{For application, let #{s=f^\sigma}, #{t=a^\sigma}, #{c=e(A)} and let #{h_B} be the
+    codomain body. The argument premise gives #{p(t,c,e(a))=e(a)}. Put
+    #{w=\mathsf{app}(e(f))(t)(e(a))}. Apply the fixedness equation for #{e(f)} to
+    #{t,e(a)} and unfold projection at the function type:}
   ##{w=p(s\,t,h_B(t)(e(a)),w).}
-  \p{Evaluation under substitution gives #{h_B(t)(e(a))=e(B[a/x])}, so this is fixedness for the application. Equal function and argument values with equal argument classes also give equal results at related assignments.}
+  \p{Evaluation under substitution gives #{h_B(t)(e(a))=e(B[a/x])}, so this is fixedness
+    for the application. Equal function and argument values with equal argument classes
+    also give equal results at related assignments.}
 
-  \p{For β the projection therefore leaves the argument unchanged. [Semantic β](ml-OALH) gives}
+  \p{For β the projection therefore leaves the argument unchanged. [Semantic β](ml-OALH)
+    gives}
   ##{
     \begin{aligned}
       e((\lam A t)\,a)&=h_t(a^\sigma)(e(a))\\
         &=e(t[a/x]).
     \end{aligned}
   }
-  \p{The last step is substitution. For η, evaluating #{\lam A{f\,x}} gives the projection of #{e(f)} at its #{\Pi} code, which equals #{e(f)} by the premise for #{f}.}
+  \p{The last step is substitution. For η, evaluating #{\lam A{f\,x}} gives the
+    projection of #{e(f)} at its #{\Pi} code, which equals #{e(f)} by the premise for
+    #{f}.}
 }

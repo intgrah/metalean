@@ -7,7 +7,10 @@
   Metalean.Normalisation.Reducible.expand
 }
 
-\p{Layers are stable under embeddings of #{Ε[\Gamma]}. If #{\J a\leadsto b}, #{\J a\equiv b:A} and #{b} belongs to the candidate for #{A}, so does #{a}.}
+\p{Layers are stable under embeddings of #{Ε[\Gamma]}. If #{\J a\leadsto b},
+  #{\J a\equiv b:A} and #{b} belongs to the candidate for #{A}, so does #{a}.}
 \proof{
-  \p{Induct on the shape. Compose embeddings in the function clause. Prefix a head evaluation with the given step. For functions the step also propagates through every application. Use the corresponding closure of accessibility in the inductive case.}
+  \p{Induct on the shape. Compose embeddings in the function clause. Prefix a head
+    evaluation with the given step. For functions the step also propagates through every
+    application. Use the corresponding closure of accessibility in the inductive case.}
 }

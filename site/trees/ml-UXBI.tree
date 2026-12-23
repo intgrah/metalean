@@ -8,7 +8,12 @@
   Metalean.Defeq.ctor_congr
 }
 
-\p{Instantiation at equal arguments and equal ordinary fields in #{Ε[\Gamma]} gives equal field types and equal constructor result types. Consequently componentwise equality suffices for constructor congruence.}
+\p{Instantiation at equal arguments and equal ordinary fields in #{Ε[\Gamma]} gives
+  equal field types and equal constructor result types. Consequently componentwise
+  equality suffices for constructor congruence.}
 \proof{
-  \p{Induct first on the ordinary field telescope, then on the positive field expression. At an input apply its equality to equal arguments. At a nested occurrence use the induction hypotheses in its input contexts and apply congruence for inductive types.}
+  \p{Induct first on the ordinary field telescope, then on the positive field
+    expression. At an input apply its equality to equal arguments. At a nested
+    occurrence use the induction hypotheses in its input contexts and apply congruence
+    for inductive types.}
 }

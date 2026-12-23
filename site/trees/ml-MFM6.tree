@@ -3,7 +3,9 @@
 \taxon{Definition}
 \meta{lean}{Metalean.Projectible.projectionType}
 
-\p{The type #{T_i(\vec p,\vec X,t)} of field #{i} substitutes #{t\proj j} for each earlier ordinary field #{b_j}. Reconstruction applies the constructor to all projections #{\ctor{s}{c}(\vec p,\vec X,(t\proj i)_i)}.}
+\p{The type #{T_i(\vec p,\vec X,t)} of field #{i} substitutes #{t\proj j} for each
+  earlier ordinary field #{b_j}. Reconstruction applies the constructor to all
+  projections #{\ctor{s}{c}(\vec p,\vec X,(t\proj i)_i)}.}
 
 \rule{Proj}{Metalean.Defeq.projDF}{
   \row{#{\J(\vec p,\vec X)\dashv I}}
