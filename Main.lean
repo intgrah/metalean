@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 import Cli
-import Metalean.Checker.Fast.Loader
+import Metalean.Checker.UnsafeFast.Loader
 import Metalean.Checker.Frontend.Safe.Loader
 import Metalean.Checker.Frontend.SafeFast.Loader
 import Metalean.Checker.Frontend.Slow.Loader
@@ -37,7 +37,7 @@ def mainCmd : Cmd :=
       checkerCmd "slow" Frontend.Slow.check,
       checkerCmd "safe" Frontend.Safe.check,
       checkerCmd "safefast" Frontend.SafeFast.check "safe fast" (parallel := true),
-      checkerCmd "fast" Fast.check (parallel := true)
+      checkerCmd "unsafefast" UnsafeFast.check "unsafe fast" (parallel := true)
     ])
 
 public def main : List String → IO UInt32 :=

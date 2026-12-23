@@ -56,9 +56,9 @@ same [term representation](Metalean/Syntax/Expr.lean) as the metatheory.
 It does not support natural number, string, or bytearray literals, and thus is currently impractical
 for actual use.
 
-The [fast checker](Metalean/Checker/Fast/Infer.lean) supports literals,
+[UnsafeFast](Metalean/Checker/UnsafeFast/Infer.lean) supports literals,
 memoises comparisons and checks declarations in parallel. Its
-[acceptance guarantee](Metalean/Checker/Fast/Loader.lean#L210-L229)
+[acceptance guarantee](Metalean/Checker/UnsafeFast/Loader.lean#L210-L229)
 relates the resulting environment to a well-formed environment of the
 formal theory. The executable relies on unsafe optimisations.
 
@@ -70,11 +70,11 @@ All checkers reject unsafe and partial declarations.
 
 ```sh
 lake build metalean
-.lake/build/bin/metalean fast example.ndjson
+.lake/build/bin/metalean unsafefast example.ndjson
 .lake/build/bin/metalean slow example.ndjson
 ```
 
-`--verbose` reports per-declaration timings. `fast --jobs N` sets the
+`--verbose` reports per-declaration timings. `unsafefast --jobs N` sets the
 number of workers (default: 8).
 
 [Exit codes](Metalean/Checker/Driver.lean): `0` accepted, `1` rejected,

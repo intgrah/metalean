@@ -9,14 +9,14 @@ build:
 build-filter:
     cargo build --release --manifest-path scripts/filter/Cargo.toml
 
-fast file:
-    .lake/build/bin/metalean fast {{ file }}
+unsafefast file:
+    .lake/build/bin/metalean unsafefast {{ file }}
 
 slow file:
     .lake/build/bin/metalean slow {{ file }}
 
 trace file:
-    .lake/build/bin/metalean fast --verbose {{ file }}
+    .lake/build/bin/metalean unsafefast --verbose {{ file }}
 
 filter input output:
     {{ filter_bin }} {{ input }} {{ output }}
