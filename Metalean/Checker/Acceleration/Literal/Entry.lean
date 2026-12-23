@@ -56,7 +56,8 @@ def wrap {t : Expr ζ 0 0} (xs : Expr ζ 0 0) (h : E[.nil] ⊢ xs : t)
   pure ⟨⟨.def (B.inst xs) (body.inst xs), .def hv.regular hv⟩, rfl⟩
 
 def stringEntry (ηChar : Head ζ (.inductive Char.sig))
-    (ηOfList : Head ζ (.const .def 0)) (s : String) : Option (LiteralEntry E) := do
+    (ηOfList : Head ζ (.const .def 0)) (string : Expr ζ 0 0) (s : String) :
+    Option (LiteralEntry E) := do
   let ⟨hl⟩ ← guardProof ((E.get ηList).block = List.block)
   let ⟨hc⟩ ← guardProof ((E.get ηChar).block.level = .succ .zero)
   let ⟨hn⟩ ← check (ℓ := 0) .nil (.const ηOfNat ![]) (.forallE (.nat ηNat) (.char ηChar))
@@ -64,11 +65,16 @@ def stringEntry (ηChar : Head ζ (.inductive Char.sig))
       Expr.charList ηNat ηList ηChar ηOfNat cs := by
     intro cs
     induction cs <;> simp [payload, Expr.charList, numeral_eq, Expr.op₁, Expr.charOfNat, *]
-  let ⟨e, _⟩ ← wrap infer (t := .list ηList .zero (.char ηChar))
-    (payload ηNat ηList ηOfNat (.char ηChar) Char.toNat s.toList)
-    (by rw [he]; exact Expr.charList_typed hl hc hn s.toList)
-    (.stringOfList ηOfList (.var 0))
-  return e
+  let ⟨t, ht⟩ ← infer (ℓ := 0) .nil (.const ηOfList ![])
+  let ⟨h⟩ ← guardProof (t = .forallE (.list ηList .zero (.char ηChar)) string.wk)
+  let xs := payload ηNat ηList ηOfNat (.char ηChar) Char.toNat s.toList
+  have hx : E[.nil] ⊢ xs : .list ηList .zero (.char ηChar) := by
+    rw [show xs = _ from he s.toList]
+    exact Expr.charList_typed hl hc hn s.toList
+  have hs : E[.nil] ⊢ .stringOfList ηOfList xs : string := by
+    subst t
+    simpa using ht.app hx
+  return ⟨.def string (.stringOfList ηOfList xs), .def hs.regular hs⟩
 
 def byteArrayEntry (ηUInt8 : Head ζ (.inductive .singleField))
     (ηArray : Head ζ (.inductive Array.sig)) (ηByteArray : Head ζ (.inductive .singleField))

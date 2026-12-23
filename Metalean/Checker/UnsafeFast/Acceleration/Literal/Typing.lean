@@ -80,14 +80,13 @@ theorem FExpr.Denotes.listChar {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {P : Str
   rfl
 
 theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : String}
-    {cod : FExpr} {IChar : FInductive Char.sig}
+    {IChar : FInductive Char.sig}
     (hOfNat : InferSpec F ℓ G (.const P.ofNat #[]) (.forallE (FExpr.nat P.nat) (FExpr.char P.char)))
-    (hOfList : InferSpec F ℓ G (.const P.ofList #[]) (.forallE (FExpr.listChar P) cod))
+    (hOfList : InferSpec F ℓ G (.const P.ofList #[]) (.forallE (FExpr.listChar P) (FExpr.string P)))
     (hList : F[P.list]? = some (.inductive List.sig FList.raw))
     (hChar : F[P.char]? = some (.inductive Char.sig IChar))
-    (hCharLevel : IChar.level = .succ .zero)
-    (hc : cod.data.looseBVarRange.toNat = 0) (hr : cod.fvarRange ≤ G.size) :
-    InferSpec F ℓ G (.strLit P str) cod := by
+    (hCharLevel : IChar.level = .succ .zero) :
+    InferSpec F ℓ G (.strLit P str) (FExpr.string P) := by
   intro ζ E Γ e₀ hS (.strLit (ηList := ηList) (ηChar := ηChar)
     hηNat hηList hηChar hηOfNat hηOfList)
   have ⟨_, ht₁, hty₁⟩ := hOfNat hS (FExpr.Denotes.const₀ hηOfNat)
@@ -104,6 +103,9 @@ theorem InferSpec.strLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : StrPos} {str : S
     rw [hCharLevel] at hl
     have .succ .zero := hl
     exact hleq.symm
+  have hc : (FExpr.string P).data.looseBVarRange.toNat = 0 := by
+    simp [FExpr.string, Data.toNat_looseBVarRange_mk]
+  have hr : (FExpr.string P).fvarRange ≤ G.size := by simp [FExpr.string]
   have h₀ := hC.unbind (Nat.le_add_left _ _) hc
   have ⟨S, hSd⟩ := h₀.strengthen hr hc
   obtain rfl := h₀.unique hSd.wk

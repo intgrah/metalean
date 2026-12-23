@@ -136,9 +136,8 @@ def verifyOp (r : Registry F) (pos : Nat) (name : Lean.Name) : OptionT BaseIO (R
     let some P := byteArrayPos table | return r
     let mut a := r.toAccel
     if let some S := strPos table then
-      let p ← table.ind ``String
-      if !a.rules.entries.contains p then
-        a ← StringLit.verify S P p F hints a
+      if !a.rules.entries.contains S.string then
+        a ← StringLit.verify S P S.string F hints a
     if let some p := table.const ``ByteArray.size then
       if !a.rules.entries.contains p then
         a := (← ByteArrayLit.verifySize P F hints p) a

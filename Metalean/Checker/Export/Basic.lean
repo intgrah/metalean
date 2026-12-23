@@ -91,6 +91,12 @@ inductive QuotKind where
   | ind
 deriving DecidableEq, Repr
 
+def QuotKind.name : QuotKind → Lean.Name
+  | .type => ``Quot
+  | .ctor => ``Quot.mk
+  | .lift => ``Quot.lift
+  | .ind => ``Quot.ind
+
 end Export
 
 structure EConst where
@@ -150,7 +156,7 @@ inductive EEntry where
   | def (c : EConst) (value : EExpr) (safety : Export.Safety) (hints : Export.Hints)
   | theorem (c : EConst) (value : EExpr)
   | opaque (c : EConst) (value : EExpr) (isUnsafe : Bool)
-  | quot (name : Lean.Name)
+  | quot (kind : Export.QuotKind)
   | inductive (I : EInductive)
 deriving DecidableEq, Repr
 
@@ -159,7 +165,7 @@ def EEntry.name : EEntry → Lean.Name
   | .def c _ _ _
   | .theorem c _
   | .opaque c _ _ => c.name
-  | .quot name => name
+  | .quot kind => kind.name
   | .inductive I => (I.types.head?.map (·.name)).getD .anonymous
 
 end Metalean.Checker

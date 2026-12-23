@@ -165,6 +165,7 @@ structure StrPos where
   char : Nat
   ofNat : Nat
   ofList : Nat
+  string : Nat
 deriving DecidableEq, Hashable, Repr, Inhabited
 
 structure ByteArrayPos where
@@ -662,6 +663,9 @@ def natArrow (n : Nat) : FExpr :=
 
 def natArrow₂ (n : Nat) : FExpr :=
   .forallE (nat n) (natArrow n)
+
+def string (P : StrPos) : FExpr :=
+  .ind P.string 0 #[] #[] #[] #[]
 
 def charList (P : StrPos) : List Char → FExpr
   | [] => .ctor P.list 0 0 #[.zero] #[] #[(0, FExpr.char P.char)] #[] #[]

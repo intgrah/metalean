@@ -65,7 +65,7 @@ def stepOpaque (st : State) (c : EConst) (value : EExpr)
 
 def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
   | .type => do
-    let some (.ind pos 0 _) := st.table.find? `Eq | none
+    let pos ← st.table.eqInd
     let some ⟨.inductive ι, η⟩ := st.env.lookup pos | none
     if hsig : ι = Eq.sig then
       let eqHead : Head st.ζ (.inductive Eq.sig) := hsig ▸ η

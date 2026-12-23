@@ -106,10 +106,10 @@ instance {m : Type → Type} [Monad m] [MonadLiftT IO m] : ForIn m Records Recor
     recs.foldlM (fun s r => do
       let s ← f s r.cv.type
       r.rules.foldlM (fun s rule => f s rule.rhs) s) s
-  | .decl (.ax c _) => f s c.type
+  | .decl (.ax c _) | .decl (.quot c _) => f s c.type
   | .decl (.defn c v ..) | .decl (.thm c v _) | .decl (.opaq c v ..) => do
     f (← f s c.type) v
-  | .decl (.quot ..) | .header | .name .. | .level .. => pure s
+  | .header | .name .. | .level .. => pure s
 
 structure RefCounts where
   counts : ByteArray := ∅
@@ -187,6 +187,40 @@ def parseExpr (t : Tables) : ExprRec → Except String EExpr
 def parseConst (t : Tables) (c : CVRec) : Except String EConst := do
   return ⟨← t.name c.name, ← c.levelParams.mapM t.name, ← t.expr c.type⟩
 
+private def quotBinders (u : Lean.Name) (body : EExpr) : EExpr :=
+  .forallE (.sort (.param u))
+    (.forallE (.forallE (.bvar 0) (.forallE (.bvar 1) (.sort .zero))) body)
+
+private def quotApp (u : Lean.Name) (n : Nat) : EExpr :=
+  .app (.app (.const ``Quot [.param u]) (.bvar (n + 1))) (.bvar n)
+
+private def quotType : QuotKind → List Lean.Name → Option EExpr
+  | .type, [u] => some (quotBinders u (.sort (.max (.succ .zero) (.param u))))
+  | .ctor, [u] => some (quotBinders u (.forallE (.bvar 1) (quotApp u 1)))
+  | .lift, [u, v] => do
+    guard (u != v)
+    let f : EExpr := .forallE (.bvar 2) (.bvar 1)
+    let rxy : EExpr := .app (.app (.bvar 4) (.bvar 1)) (.bvar 0)
+    let eq : EExpr := .app (.const ``Eq [.param v]) (.bvar 4)
+    let respect : EExpr := .forallE (.bvar 3) (.forallE (.bvar 4) (.forallE rxy
+      (.app (.app eq (.app (.bvar 3) (.bvar 2))) (.app (.bvar 3) (.bvar 1)))))
+    pure (quotBinders u (.forallE (.sort (.param v)) (.forallE f
+      (.forallE respect (.forallE (quotApp u 3) (.bvar 3))))))
+  | .ind, [u] =>
+    let motive : EExpr := .forallE (quotApp u 0) (.sort .zero)
+    let mk : EExpr := .app (.app (.app (.const ``Quot.mk [.param u]) (.bvar 3)) (.bvar 2)) (.bvar 0)
+    let minor : EExpr := .forallE (.bvar 2) (.app (.bvar 1) mk)
+    some (quotBinders u (.forallE motive (.forallE minor
+      (.forallE (quotApp u 2) (.app (.bvar 2) (.bvar 0))))))
+  | _, _ => none
+
+private def parseQuotKind : String → Except String QuotKind
+  | "type" => pure .type
+  | "ctor" => pure .ctor
+  | "lift" => pure .lift
+  | "ind" => pure .ind
+  | s => throw s!"unknown quotient kind {s}"
+
 def parseSafety : String → Except String Safety
   | "safe" => return .safe
   | "unsafe" => return .unsafe
@@ -234,7 +268,13 @@ def parseEntry (t : Tables) : DeclRec → Except String EEntry
   | .defn c v h s _ => return .def (← t.parseConst c) (← t.expr v) (← parseSafety s) (parseHints h)
   | .thm c v _ => return .theorem (← t.parseConst c) (← t.expr v)
   | .opaq c v u _ => return .opaque (← t.parseConst c) (← t.expr v) u
-  | .quot c _ => return .quot (← t.name c.name)
+  | .quot c k => do
+    let kind ← parseQuotKind k
+    let cv ← t.parseConst c
+    unless cv.name == kind.name do throw s!"expected {kind.name}, got {cv.name}"
+    unless quotType kind cv.levelParams == some cv.type do
+      throw s!"invalid type for {cv.name}"
+    return .quot kind
   | .ind types ctors recs =>
     return .inductive ⟨← types.mapM t.parseInductiveType, ← ctors.mapM t.parseCtor,
       ← recs.mapM t.parseRecursor⟩

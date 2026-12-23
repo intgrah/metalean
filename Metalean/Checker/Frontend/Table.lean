@@ -50,13 +50,6 @@ inductive Binding where
 
 abbrev Table := Lean.PHashMap Lean.Name Binding
 
-def quotKind : Lean.Name → Option Export.QuotKind
-  | ``Quot => pure .type
-  | ``Quot.mk => pure .ctor
-  | ``Quot.lift => pure .lift
-  | ``Quot.ind => pure .ind
-  | _ => none
-
 def Table.const (t : Table) (name : Lean.Name) : Option Nat :=
   match t.find? name with
   | some (.const pos) => some pos
@@ -66,6 +59,12 @@ def Table.ind (t : Table) (name : Lean.Name) : Option Nat :=
   match t.find? name with
   | some (.ind pos 0 _) => some pos
   | _ => none
+
+def Table.eqInd (t : Table) : Option Nat := do
+  let pos ← t.ind ``Eq
+  let some (.ctor p 0 0 _) := t.find? ``Eq.refl | none
+  guard (p == pos)
+  pure pos
 
 def Table.nat (t : Table) : Option Nat := do
   let pos ← t.ind ``Nat

@@ -44,10 +44,7 @@ end Scope
   | .def c value .safe hints => onDef c value hints
   | .theorem c value => onOpaque c value true
   | .opaque c value false => onOpaque c value false
-  | .quot name =>
-    match quotKind name with
-    | some kind => onQuot name kind
-    | none => failure
+  | .quot kind => onQuot kind.name kind
   | .inductive I => onInductive I
   | .axiom .. | .def .. | .opaque .. => failure
 

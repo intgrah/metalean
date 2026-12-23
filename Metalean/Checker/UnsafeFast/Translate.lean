@@ -101,7 +101,7 @@ theorem arrWF_witnessed {ℓ n k : Nat} (a : Array (Witnessed F ℓ n k)) :
 
 def strPos (t : Table) : Option StrPos := do
   pure ⟨← t.nat, ← t.ind ``List, ← t.ind ``Char, ← t.const ``Char.ofNat,
-    ← t.const ``String.ofList⟩
+    ← t.const ``String.ofList, ← t.ind ``String⟩
 
 def byteArrayPos (t : Table) : Option ByteArrayPos := do
   pure ⟨← t.nat, ← t.ind ``List, ← t.ind ``UInt8, ← t.const ``UInt8.ofNat,

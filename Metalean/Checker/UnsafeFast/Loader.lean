@@ -155,7 +155,7 @@ def stepOpaque (st : FState) (ds : Declarations) (d : Declaration) (c : EConst)
 def stepQuot (st : FState) (name : Lean.Name) :
     Export.QuotKind → OptionT BaseIO (Change st.F)
   | .type => do
-    let some (.ind eqPos 0 _) := st.table.find? `Eq | failure
+    let some eqPos := st.table.eqInd | failure
     st.checkFresh [name]
     let ⟨⟨hex⟩, ⟨hwf⟩⟩ ← checkQuot st.F eqPos
     pure (.add ⟨[(name, .quot st.F.size .type)], none, _, .opaque, hex, .now hwf⟩)

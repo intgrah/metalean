@@ -539,15 +539,15 @@ partial def inferCore (G : FCtx) :
       ⟨_, .nat hη, Expr.natLit_typed _ num⟩⟩
   | .strLit P str => do
     let ⟨tOfNat, hOfNat⟩ ← infer G (.const P.ofNat #[])
-    let ⟨.forallE dom cod, hOfList⟩ ← infer G (.const P.ofList #[]) | failure
+    let ⟨tOfList, hOfList⟩ ← infer G (.const P.ofList #[])
     let ⟨hList⟩ ← guardProof (F[P.list]? = some (.inductive List.sig FList.raw))
     let ⟨.inductive ιChar IChar, hChar⟩ ← F[P.char]?.attach | failure
     let ⟨h⟩ ← guardProof (ιChar = Char.sig ∧
       IChar.level = .succ .zero ∧ tOfNat = .forallE (FExpr.nat P.nat) (FExpr.char P.char) ∧
-      dom = FExpr.listChar P ∧ cod.data.looseBVarRange.toNat = 0 ∧ cod.fvarRange ≤ G.size)
-    pure ⟨cod, by
-      obtain ⟨rfl, hl, rfl, rfl, hc, hr⟩ := h
-      exact InferSpec.strLit hOfNat hOfList hList hChar hl hc hr⟩
+      tOfList = .forallE (FExpr.listChar P) (FExpr.string P))
+    pure ⟨FExpr.string P, by
+      obtain ⟨rfl, hl, rfl, rfl⟩ := h
+      exact InferSpec.strLit hOfNat hOfList hList hChar hl⟩
   | .byteArrayLit P _ => do
     let ⟨t, ho⟩ ← infer G (.const P.ofNat #[])
     let ⟨hl⟩ ← guardProof (F[P.list]? = some (.inductive List.sig FList.raw))

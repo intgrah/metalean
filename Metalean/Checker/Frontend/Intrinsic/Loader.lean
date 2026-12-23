@@ -70,6 +70,11 @@ def State.resolve (st : State) (sig : Sig) (name : Lean.Name) : Option (Head st.
     headAt st (.const .def 0) (← st.literals.get? (.nat k)))
       (Acceleration.ByteArray.observe r.nat st.resolve st.payloads.get?) check
 
+def translateClosed (st : State) (lps : List Lean.Name) (e : EExpr) :
+    Option (Expr st.ζ lps.length 0) :=
+  translate st.env ⟨st.table, st.literals⟩ st.definitions lps
+    (Intrinsic.project (headStep st.env) st.table) .nil Scope.empty e
+
 def intern (st : State) (check : Acceleration.Check st.env Option)
     (infer : Acceleration.Infer st.env Option)
     (rule : ∀ {ζ} {E : Env ζ}, EnvWF E → [Shortcuts E] → Acceleration.Rule.Check E Option)
@@ -87,7 +92,8 @@ def intern (st : State) (check : Acceleration.Check st.env Option)
       (← st.resolve (.const .def 0) ``Char.ofNat)
       check infer
       (← st.resolve (.inductive Char.sig) ``Char)
-      (← st.resolve (.const .def 0) ``String.ofList) s
+      (← st.resolve (.const .def 0) ``String.ofList)
+      (← translateClosed st [] (.const ``String [])) s
     let next := r.snoc e
     let _ := next.literalReductions (st.wf.snoc h)
     let arrays := next.arrays.map fun a => a.pushString (rule (st.wf.snoc h)) .here s
@@ -113,11 +119,6 @@ def prepare (add : State → Literal → Option State) (st : State) : EExpr → 
   | .letE t v b => do prepare add (← prepare add (← prepare add st t) v) b
   | .proj _ _ e => prepare add st e
   | .bvar _ | .sort _ | .const .. => pure st
-
-def translateClosed (st : State) (lps : List Lean.Name) (e : EExpr) :
-    Option (Expr st.ζ lps.length 0) :=
-  translate st.env ⟨st.table, st.literals⟩ st.definitions lps
-    (Intrinsic.project (headStep st.env) st.table) .nil Scope.empty e
 
 structure Addition {ζ : Sigs} (E : Env ζ) where
   {sig : Sig}
@@ -160,7 +161,7 @@ def install (st : State) (a : Addition st.env)
 
 def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
   | .type => do
-    let some (.ind pos 0 _) := st.table.find? `Eq | none
+    let pos ← st.table.eqInd
     let eqHead ← headAt st (.inductive Eq.sig) pos
     let ⟨hblock⟩ ← guardProof ((st.env.get eqHead).block = Eq.block)
     let table ← bindName st.table name (.quot st.env.size .type)
