@@ -1,4 +1,4 @@
 set -eu
 
-mkdir -p .lake/build
-METALEAN_SOURCE_INDEX="$PWD/.lake/build/sources.json" lake lean site/Sources.lean
+mkdir -p site/build
+METALEAN_SOURCE_INDEX="$PWD/site/build/sources.json" lake lean site/Sources.lean

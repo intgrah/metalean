@@ -28,4 +28,4 @@ jobs:
       - run: opam exec -- sh site/build.sh
       - uses: leanprover-community/docgen-action@v1
         with:
-          homepage: .lake/build/site
+          homepage: site/build/html

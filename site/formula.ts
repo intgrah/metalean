@@ -26,8 +26,12 @@ const validity = new Map([
 ]);
 
 function judgement(terms: Term[], chapter: string) {
-  const head = terms.findIndex((t) =>
-    "name" in t && ["\\J", "\\at", "\\ext", "\\vdash", "\\Vdash", "\\models"].includes(t.name),
+  const head = terms.findIndex(
+    (t) =>
+      "name" in t &&
+      ["\\J", "\\at", "\\ext", "\\vdash", "\\Vdash", "\\models"].includes(
+        t.name,
+      ),
   );
   if (head < 0) return;
   const turnstile = terms[head];
@@ -38,18 +42,31 @@ function judgement(terms: Term[], chapter: string) {
   if (chapter === "inductive-types") {
     const [first, second] = subject;
     if (first && "name" in first) {
-      if (first.name === "F") return equality ? "eliminator-equality" : "eliminator-typing";
+      if (first.name === "F")
+        return equality ? "eliminator-equality" : "eliminator-typing";
       if (first.name === "_" && second) {
         if ("children" in second) return "choices";
         if (second.name === "F" || second.name === "G") return "choice-typing";
       }
       const last = subject.at(-1);
-      if (first.name === "\\ctor" && last && "name" in last && last.name === "\\ok")
+      if (
+        first.name === "\\ctor" &&
+        last &&
+        "name" in last &&
+        last.name === "\\ok"
+      )
         return "constructor-formation";
     }
     const [relation, target] = subject.slice(-2);
-    if (relation && "name" in relation && relation.name === "\\dashv" &&
-        target && "name" in target && target.name === "I") return "arguments";
+    if (
+      relation &&
+      "name" in relation &&
+      relation.name === "\\dashv" &&
+      target &&
+      "name" in target &&
+      target.name === "I"
+    )
+      return "arguments";
   }
   for (const t of terms) {
     if ("name" in t && t.name === "\\dashv")
@@ -109,7 +126,10 @@ export function grammar(macros: Macros) {
   };
 }
 
-export function typeset(terms: Term[], command: Command = (name) => name): string {
+export function typeset(
+  terms: Term[],
+  command: Command = (name) => name,
+): string {
   return terms
     .map((t) => {
       if ("children" in t) return "{" + typeset(t.children, command) + "}";

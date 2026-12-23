@@ -5,7 +5,7 @@
     "moduleDetection": "legacy",
     "strict": true,
     "noEmitOnError": true,
-    "outDir": ".lake/build/render"
+    "outDir": "build/render"
   },
   "include": ["*.ts"]
 }

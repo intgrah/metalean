@@ -1,31 +1,48 @@
-import {load} from 'cheerio'
-import {readFileSync} from 'node:fs'
+import { load } from "cheerio";
+import { readFileSync } from "node:fs";
 
-function glossary(manifest: Map<string, {title: string, metas: Record<string, string>}>) {
-  const $ = load(readFileSync('site/output/metalean/glossary/index.html'))
-  return $('article > section [data-taxon=Notation]').toArray().map(tree => {
-    const id = $(tree).find('.slug').attr('href')!.split('/').at(-1)!
-    const key = id.slice('term-'.length)
-    const {title, metas} = manifest.get(id)!
-    const chapters = metas.chapters?.split(/\s+/)
-    const content = $(tree).children('.mainmatter')
-    const symbols = content.children('[data-tex]').toArray().map(n => $(n).attr('data-tex')!.trim())
-    const description = content.children('p').text()
-    const target = metas.target
-    if (!target) throw Error('Missing target for ' + key)
-    const scope = (chapter: string, tex: string) => {
-      if (key === 'substitution') return !tex.includes('\\dashv')
-      if (key === 'weak') return tex.includes('\\wh')
-      if (key === 'step') return tex.includes('\\leadsto')
-      return !chapters || chapters.includes(chapter)
-    }
-    return {key, title: title.split(' › ').at(-1)!, target, description, symbols, scope}
-  })
+function glossary(
+  manifest: Map<string, { title: string; metas: Record<string, string> }>,
+) {
+  const $ = load(readFileSync("site/output/metalean/glossary/index.html"));
+  return $("article > section [data-taxon=Notation]")
+    .toArray()
+    .map((tree) => {
+      const id = $(tree).find(".slug").attr("href")!.split("/").at(-1)!;
+      const key = id.slice("term-".length);
+      const { title, metas } = manifest.get(id)!;
+      const chapters = metas.chapters?.split(/\s+/);
+      const content = $(tree).children(".mainmatter");
+      const symbols = content
+        .children("[data-tex]")
+        .toArray()
+        .map((n) => $(n).attr("data-tex")!.trim());
+      const description = content.children("p").text();
+      const target = metas.target;
+      if (!target) throw Error("Missing target for " + key);
+      const scope = (chapter: string, tex: string) => {
+        if (key === "substitution") return !tex.includes("\\dashv");
+        if (key === "weak") return tex.includes("\\wh");
+        if (key === "step") return tex.includes("\\leadsto");
+        return !chapters || chapters.includes(chapter);
+      };
+      return {
+        key,
+        title: title.split(" › ").at(-1)!,
+        target,
+        description,
+        symbols,
+        scope,
+      };
+    });
 }
 
-type Entry = ReturnType<typeof glossary>[number]
-export function notation(render: (tex: string) => string, manifest: Parameters<typeof glossary>[0]) {
-  const entries = glossary(manifest)
+type Entry = ReturnType<typeof glossary>[number];
+export function notation(
+  render: (tex: string) => string,
+  manifest: Parameters<typeof glossary>[0],
+) {
+  const entries = glossary(manifest);
   const patterns = new Map<string, Entry[]>();
   const byKey = new Map<string, Entry>();
   for (const entry of entries) {
@@ -66,7 +83,7 @@ export function notation(render: (tex: string) => string, manifest: Parameters<t
     return html.replace(matcher, (fragment) => {
       const candidates = patterns.get(fragment);
       if (!candidates) throw Error("Unknown fragment " + fragment);
-      const matches = candidates.filter(({scope}) => scope(chapter, tex));
+      const matches = candidates.filter(({ scope }) => scope(chapter, tex));
       if (!matches.length) return fragment;
       if (matches.length > 1) throw Error("Ambiguous notation: " + tex);
       if (matches[0].key === judgement) return fragment;

@@ -1,4 +1,16 @@
 /node_modules
 /.lake
 /output
+/template.aux
+/template.bbl
+/template.bcf
+/template.blg
+/template.fdb_latexmk
+/template.fls
+/template.log
+/template.out
+/template.pdf
+/template.run.xml
+/template.synctex.gz
+/template.toc
 /build
