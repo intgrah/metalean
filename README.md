@@ -2,21 +2,24 @@
 
 Metalean is a verified typechecker for Lean.
 
+We formalise the type theory of Lean within Lean itself, and prove decidability
+of type checking and definitional equality, and consistency relative to a
+sequence of inaccessible cardinals. We also implement four checkers for
+Lean exports.
+
+[Documentation](https://intgrah.github.io/metalean/) · [Lean API](https://intgrah.github.io/metalean/docs/)
+
 ## Type theory
 
-This is the ["post-renovation"](https://github.com/leanprover/lean4/issues/14977)
-version of Lean (4.38). It will not work on earlier versions.
-
-Metalean formalises a [declarative type theory](Metalean/Typing/Defs.lean)
-in Lean 4. It includes universe polymorphism, dependent products,
+The [declarative theory](Metalean/Typing/Defs.lean) follows the
+[kernel changes in Lean 4.38](https://github.com/leanprover/lean4/issues/14977).
+It includes universe polymorphism, dependent products,
 an impredicative proof-irrelevant `Prop`, quotients, and indexed, mutual
 and nested inductive types [[Lamiaux et al. 2026](#ref-pldi-2026)].
 Definitional equality is transitive and includes η for functions and structures.
 
 [Universe level comparison](Metalean/Level/Raw/Decide.lean) uses a complete algorithm
-[[Géran 2026](#ref-csl-2026)]. The [frontend](Metalean/Checker/Frontend/Translate.lean)
-η-expands partially applied constructors and recursors and permutes
-constructor fields to place recursive arguments last.
+[[Géran 2026](#ref-csl-2026)].
 
 ## Metatheory
 
@@ -48,43 +51,50 @@ by declarations other than axioms is consistent.
 
 ## Checkers
 
-The [slow checker](Metalean/Checker/Slow.lean) is a terminating, sound
-and complete decision procedure for type inference, type checking and
-definitional equality in the formal theory
-[[Lennon-Bertrand 2025](#ref-fscd-2025)]. It uses the
-same [term representation](Metalean/Syntax/Expr.lean) as the metatheory.
-It does not support natural number, string, or bytearray literals, and thus is currently impractical
-for actual use.
+All four checkers take an [NDJSON export](https://github.com/leanprover/lean4export/blob/master/format_ndjson.md)
+from [lean4export](https://github.com/leanprover/lean4export).
+The [frontend](Metalean/Checker/Frontend/Translate.lean) η-expands partially
+applied constructors and recursors and permutes constructor fields to place
+recursive arguments last.
 
-[UnsafeFast](Metalean/Checker/UnsafeFast/Infer.lean) supports literals,
-memoises comparisons and checks declarations in parallel. Its
-[acceptance guarantee](Metalean/Checker/UnsafeFast/Loader.lean#L210-L229)
-relates the resulting environment to a well-formed environment of the
-formal theory. The executable relies on unsafe optimisations.
+- [Slow](Metalean/Checker/Slow/Infer.lean) implements the sound and complete
+  decision procedures for type inference, type checking and conversion on
+  [expressions of the formal theory](Metalean/Syntax/Expr.lean)
+  [[Lennon-Bertrand 2025](#ref-fscd-2025)]. It declines exports containing
+  natural number, string or byte array literals.
+- [Safe](Metalean/Checker/Safe/Infer.lean) supports literals and tries a
+  bounded comparison of heads before computing normal forms.
+- [SafeFast](Metalean/Checker/SafeFast/Conversion.lean) checks independent
+  declarations in parallel. Like Safe, it falls back on normalisation when
+  the preliminary comparisons are inconclusive.
+- [UnsafeFast](Metalean/Checker/UnsafeFast/Infer.lean) uses a separate term
+  representation and unsafe optimisations. Its
+  [acceptance theorem](Metalean/Checker/UnsafeFast/Loader.lean#L210-L229)
+  states that the resulting environment represents a well-formed
+  environment of the formal theory.
 
 ### Usage
 
-Both checkers take an [NDJSON export](https://github.com/leanprover/lean4export/blob/master/format_ndjson.md)
-from [lean4export](https://github.com/leanprover/lean4export).
-All checkers reject unsafe and partial declarations.
+Use the Lean version specified in [lean-toolchain](lean-toolchain).
+All four checkers reject unsafe and partial declarations.
 
 ```sh
 lake build metalean
-.lake/build/bin/metalean unsafefast example.ndjson
-.lake/build/bin/metalean slow example.ndjson
+.lake/build/bin/metalean safefast example.ndjson
 ```
 
-`--verbose` reports per-declaration timings. `unsafefast --jobs N` sets the
-number of workers (default: 8).
+The subcommands are `slow`, `safe`, `safefast` and `unsafefast`.
+`--verbose` reports per-declaration timings. For `safefast` and
+`unsafefast`, `--jobs N` sets the number of workers (default: 8).
 
 [Exit codes](Metalean/Checker/Driver.lean): `0` accepted, `1` rejected,
 `2` unsupported feature, `3` I/O or internal error.
 
 ## Related work
 
-[Lean4Lean](https://github.com/digama0/lean4lean) is a translation of
-the official Lean type checker written in Lean [[Carneiro 2026](#ref-carneiro-2024)].
-It has the goal and perspective of directly verifying the same algorithm as Lean.
+[Lean4Lean](https://github.com/digama0/lean4lean) implements the type checking
+algorithm of the Lean kernel in Lean, with the aim of verifying that
+algorithm directly [[Carneiro 2026](#ref-carneiro-2024)].
 
 [con-leche](https://github.com/leanprover/con-leche) proves that the
 declarations in an accepted export admit a set-theoretic model
@@ -94,6 +104,10 @@ declarations in an accepted export admit a set-theoretic model
 and erasure for Rocq [[Sozeau et al. 2025](#ref-jacm-2025)].
 [Rocq4All](https://github.com/MetaRocq/Rocq4All)
 extends this to Lean and Rocq.
+
+## AI use
+
+Yes
 
 ## References
 
