@@ -13,7 +13,7 @@ import Metalean.Meta.Typing
 
 @[expose] public section
 
-namespace Metalean.Defeq
+namespace Metalean
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat}
 
@@ -185,7 +185,7 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
 
 variable {n : Nat} {Γ : Ctx ζ ℓ 0 n} {e t : Expr ζ ℓ n}
 
-private theorem generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
+private theorem Defeq.generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
     E[Γ] ⊢ e₁ ≡ e₂ : t →
     E[Γ] ⊢ r ≡ t typ →
     E[Γ] ⊢ᵍ e₁ : r ∧ E[Γ] ⊢ᵍ e₂ : r := by
@@ -260,13 +260,73 @@ private theorem generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
   | delta _ _ _ ih => exact fun ht => ⟨.const ht, (ih ht).1⟩
   | _ => trivial
 
-theorem generation :
-    E[Γ] ⊢ e : t →
-    E[Γ] ⊢ᵍ e : t :=
-  fun h => (h.generation_pair (IsType.typeEq h.regular)).1
-
 variable {t₁ α r β f a f₂ a₂ : Expr ζ ℓ n}
   {e' t' : Expr ζ ℓ (n + 1)} {η : Head ζ .init_quot} {l l₁ l₂ u : Level ℓ}
+
+theorem Defeq.forallE_ty_inv :
+    E[Γ] ⊢ .forallE t₁ t' : t →
+    ∃ l₁ l₂ : Level ℓ,
+      E[Γ] ⊢ t₁ : .sort l₁ ∧
+      E[Γ.snoc t₁] ⊢ t' : .sort l₂ ∧
+      E[Γ] ⊢ t ≡ .sort (.imax l₁ l₂) typ := by
+  intro h
+  have .forallE ht hd hc _ _ := (h.generation_pair (IsType.typeEq h.regular)).1
+  exact ⟨_, _, hd, hc, ht⟩
+
+theorem Defeq.forallE_inv :
+    E[Γ] ⊢ .forallE t₁ t' : t →
+    E[Γ] ⊢ t₁ typ ∧ E[Γ.snoc t₁] ⊢ t' typ := by
+  intro h
+  have ⟨_, _, hd, hc, _⟩ := h.forallE_ty_inv
+  exact ⟨⟨_, hd⟩, ⟨_, hc⟩⟩
+
+@[typing_rule]
+theorem Defeq.app :
+    E[Γ] ⊢ f ≡ f₂ : .forallE t₁ t' →
+    E[Γ] ⊢ a ≡ a₂ : t₁ →
+    E[Γ] ⊢ .app f a ≡ .app f₂ a₂ : t'.inst a := by
+  intro hf ha
+  have ⟨_, hπ⟩ := hf.regular
+  have ⟨⟨_, hd⟩, ⟨_, hc⟩⟩ := hπ.forallE_inv
+  exact .appDF hd hc hf ha (hc.substitution_congr (.extend .id ha.regular (by simpa using ha)))
+
+theorem typed_iff_generation :
+    E[Γ] ⊢ e : t ↔ E[Γ] ⊢ᵍ e : t where
+  mp h := (h.generation_pair (IsType.typeEq h.regular)).1
+  mpr
+    | .var ht =>
+      have ⟨_, ha⟩ := ht.right
+      ht.symm.conv (.var ha)
+    | .sort ht => ht.symm.conv .sortDF
+    | .const ht =>
+      have ⟨_, ha⟩ := ht.right
+      ht.symm.conv (.constDF ha)
+    | .ind ht hη hl hp ha hi =>
+      ht.symm.conv (.right (.indDF hη hl hp ha hi))
+    | .ctor ht hη hl hp ha hf hr htf htr hres =>
+      ht.symm.conv (.right (.ctorDF hη hl hp ha hf hr htf htr hres))
+    | .proj h rfl ht hη hl hp ha hm hres _ =>
+      ht.symm.conv (.right (.projDF h hη hl hp ha hm hres))
+    | .recr ht hη hl hp ha hv hP hh hu hr hm hc hq hi hj hres =>
+      ht.symm.conv (.right (.recrDF hη hl hp ha hv hP hh hu hr hm hc hq hi hj hres))
+    | .quot ht hα hr => ht.symm.conv (.quotDF hα hr)
+    | .quotMk ht hα hr ha => ht.symm.conv (.right (.quotMkDF hα hr ha))
+    | .quotLift ht hα hr hβ hf hh ha =>
+      ht.symm.conv (.right (.quotLiftDF hα hr hβ hf hh ha))
+    | .quotInd ht hα hr hβ hf ha hres =>
+      ht.symm.conv (.right (.quotIndDF hα hr hβ hf ha hres))
+    | .app ht hf ha _ => ht.symm.conv (.app hf ha)
+    | .lam ht ⟨_, hd⟩ hb _ =>
+      have ⟨_, hc⟩ := hb.regular
+      ht.symm.conv (.lamDF hd hc hc hb hb)
+    | .forallE ht hd hc _ _ => ht.symm.conv (.forallEDF hd hc hc)
+    | .letE ht ⟨_, hd⟩ hv hb _ =>
+      have ⟨_, hr⟩ := ht.right
+      ht.symm.conv (.left (.zeta hd hv hr hb))
+
+alias ⟨Defeq.generation, Generation.typed⟩ := typed_iff_generation
+
+namespace Defeq
 
 theorem var_inv {v : Var n} :
     E[Γ] ⊢ .var v : t →
@@ -281,16 +341,6 @@ theorem sort_inv :
   intro h
   cases h.generation with
   | sort ht => exact ht
-
-theorem forallE_ty_inv :
-    E[Γ] ⊢ .forallE t₁ t' : t →
-    ∃ l₁ l₂ : Level ℓ,
-      E[Γ] ⊢ t₁ : .sort l₁ ∧
-      E[Γ.snoc t₁] ⊢ t' : .sort l₂ ∧
-      E[Γ] ⊢ t ≡ .sort (.imax l₁ l₂) typ := by
-  intro h
-  cases h.generation with
-  | forallE ht hd hc => exact ⟨_, _, hd, hc, ht⟩
 
 theorem const_inv {kind nlevels}
     {η : Head ζ (.const kind nlevels)}
@@ -364,23 +414,6 @@ theorem quotInd_inv :
   intro h
   cases h.generation with
   | quotInd ht _ _ _ _ _ hres => exact ht.trans (.ofDefEq hres)
-
-theorem forallE_inv :
-    E[Γ] ⊢ .forallE t₁ t' : t →
-    E[Γ] ⊢ t₁ typ ∧ E[Γ.snoc t₁] ⊢ t' typ := by
-  intro h
-  have ⟨_, _, hd, hc, _⟩ := h.forallE_ty_inv
-  exact ⟨⟨_, hd⟩, ⟨_, hc⟩⟩
-
-@[typing_rule]
-theorem app :
-    E[Γ] ⊢ f ≡ f₂ : .forallE t₁ t' →
-    E[Γ] ⊢ a ≡ a₂ : t₁ →
-    E[Γ] ⊢ .app f a ≡ .app f₂ a₂ : t'.inst a := by
-  intro hf ha
-  have ⟨_, hπ⟩ := hf.regular
-  have ⟨⟨_, hd⟩, ⟨_, hc⟩⟩ := hπ.forallE_inv
-  exact .appDF hd hc hf ha (hc.substitution_congr (.extend .id ha.regular (by simpa using ha)))
 
 theorem quot_formation_inv :
     E[Γ] ⊢ .quot η u α r : t →
@@ -468,4 +501,6 @@ theorem quotInd_typed :
 
 end QuotTyped
 
-end Metalean.Defeq
+end Defeq
+
+end Metalean
