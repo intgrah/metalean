@@ -24,9 +24,11 @@
   equality at issue. A normalisation proof that uses subject reduction must therefore
   justify this step independently.}
 
-\p{Following \cite{[[ref-carneiro-et-al-2026]]}, we interpret each type #{A} by a value
-  #{\sem A} in a domain #{D}. The argument uses [soundness](ml-53GM) and the shape of
-  the value of a product.}
+\p{The proof of product injectivity in Corollary 2.34 of
+  \cite{[[ref-carneiro-et-al-2026]]} uses a logical relation on domain approximants
+  and is independent of normalisation. We also interpret each type #{A} by a value
+  #{\sem A} in a domain #{D}. In our model injectivity follows from
+  [soundness](ml-53GM) and the information recorded in a product value.}
 
 \p{\em{Soundness.} Definitionally equal types have equal values. In the transitivity
   case we can therefore conclude}

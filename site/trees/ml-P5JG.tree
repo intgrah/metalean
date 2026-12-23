@@ -11,8 +11,7 @@
 }
 
 \p{Suppose #{\J t:T}. The outer constructor of #{t} determines typing premises and a
-  result type equal to #{T} up to conversion. In the terminology of
-  \cite{[[ref-lmcs-2008]]}, Lemma 3.4, this is \em{generation}.}
+  result type equal to #{T} up to conversion.}
 \p{For #{t=f\,a} there are #{A,B} such that}
 ##{
   \begin{gathered}

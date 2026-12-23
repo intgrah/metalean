@@ -7,7 +7,8 @@
   ZFSet.Aczel.pi
 }
 
-\p{Represent a function by its trace \cite{[[ref-aczel]]}. The dependent product
+\p{We use the trace encoding of \cite{[[ref-aczel]]} in the form given in
+  Definition 3.2 of \cite{[[ref-werner]]}. The dependent product
   consists of the traces of all sections #{f(x)\in B(x)} for #{x\in A}.}
 
 ##{

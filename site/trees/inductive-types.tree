@@ -2,16 +2,17 @@
 \title{Inductive types}
 \taxon{Chapter}
 
-\p{An inductive family may have constructors whose results lie at different indices
-  \cite{[[ref-dybjer-1994]]}. In a mutual definition, a recursive occurrence may also
-  change the sort. Nesting adds a further possibility: an occurrence may lie inside an
-  application of an earlier inductive type.}
+\p{An inductive family may have constructors whose results lie at different indices,
+  as in the lists of specified length in §§3.1–3.2 of \cite{[[ref-dybjer-1994]]}.
+  In a mutual definition, a recursive occurrence may also change the sort. Nesting
+  adds a further possibility: an occurrence may lie inside an application of an
+  earlier inductive type.}
 
 \p{For instance, the field of #{\text{Rose.node}} has type #{\text{List Rose}}. An
   induction hypothesis for a child is available only after inspecting the list. One can
   expose this recursion by introducing an auxiliary sort for lists of trees and defining
-  it mutually with trees. Lamiaux et al. \cite{[[ref-pldi-2026]]} study a translation of
-  nested definitions into mutual ones.}
+  it mutually with trees. For a proof that the translation of nested definitions
+  into mutual ones preserves strict positivity, see §3.3 of \cite{[[ref-pldi-2026]]}.}
 
 \p{Here the field retains its type #{\text{List Rose}}. We record where the recursive
   occurrences lie in the syntax of the field, and how to reach them in the

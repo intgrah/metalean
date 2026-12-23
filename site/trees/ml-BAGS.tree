@@ -36,7 +36,7 @@
 
 \p{\em{Universe bounds.} There is a further distinction concerning the axiom on
   cardinals. Let #{I(n)} assert that there are at least #{n} inaccessible cardinals. In
-  the notation of \cite{[[ref-carneiro-2019]]}, §2,}
+  the notation of §1.2 of \cite{[[ref-carneiro-2019]]},}
 ##{\mathrm{ZFC}_\omega
   =\bigcup_{n<\omega}\bigl(\mathrm{ZFC}+I(\bar n)\bigr),}
 \p{where #{\bar n} is the numeral for the external natural number #{n}. A proof in this
@@ -47,8 +47,8 @@
   \cite{[[ref-carneiro-2019]]}, Theorem 6.7 and Corollary 6.8, bounds the length of the
   initial segment of the cardinal sequence which must consist of inaccessibles for a
   given derivation. Compare the analysis of the number of universes in the Calculus of
-  Inductive Constructions in \cite{[[ref-werner-1997]]}. Our construction assumes a
-  single sequence #{\kappa} with #{\kappa_n} inaccessible for every #{n}. We have not
+  Inductive Constructions in §3 of \cite{[[ref-werner-1997]]}. Our construction assumes
+  a single sequence #{\kappa} with #{\kappa_n} inaccessible for every #{n}. We have not
   derived a finite bound of this kind for the present rules.}
 
 \p{\em{Sets and classes.} Even in first-order ZFC one can quantify over all functions
@@ -76,9 +76,9 @@
 
 \p{Moreover, in interpreting [choice](ml-RP24) we chose an element of each inhabited set
   in a given universe. The distinction between a proof of nonemptiness and a chosen
-  element is essential here. In IZF even a choice function on the inhabited subsets of
-  #{2=\{0,1\}} suffices for excluded middle, by the argument of Diaconescu
-  \cite{[[ref-diaconescu-1975]]}. Indeed, take}
+  element is essential here. In a topos, choice implies complementation
+  \cite{[[ref-diaconescu-1975]]}. In IZF even a choice function on the
+  inhabited subsets of #{2=\{0,1\}} suffices for excluded middle. Indeed, take}
 ##{
   \begin{aligned}
     U&=\{x\in 2\mid x=0\lor\varphi\},\\

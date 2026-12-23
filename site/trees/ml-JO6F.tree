@@ -9,5 +9,10 @@
 
 \p{Equality and order on universe levels are decidable.}
 \proof{
-  \p{We refer to \cite{[[ref-csl-2026]]} for the decision procedure.}
+  \p{Write each level as a finite maximum of guarded constants and variables with
+    offsets. A guard sets the value to zero if any parameter it lists is zero.
+    Two levels are equal exactly when their minimal representations coincide.
+    For #{u\le v}, check that each term in the maximum for #{u} is bounded by
+    some term in the maximum for #{v}. These criteria
+    are proved in Theorems 37 and 39 of \cite{[[ref-csl-2026]]}.}
 }

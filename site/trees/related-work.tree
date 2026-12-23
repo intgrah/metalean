@@ -10,16 +10,18 @@
 \p{[con-leche](https://github.com/leanprover/con-leche) implements an independent
   checker for Lean exports in Lean. Both the implementation and the consistency proof
   were developed with the assistance of
-  [Claude](https://github.com/leanprover/con-leche#readme). The main theorem
-  \cite{[[ref-con-leche-2026]]} states that the declarations in every accepted export
-  admit a set-theoretic model. Our [consistency theorem](ml-AOB1) assumes a well-formed
+  [Claude](https://github.com/leanprover/con-leche#readme). Given a model of the
+  set theory used by con-leche, the declarations in every accepted JSON export
+  admit an interpretation in that model \cite{[[ref-con-leche-2026]]}.
+  Our [consistency theorem](ml-AOB1) assumes a well-formed
   extension of the classical environment by declarations adding no further axioms. For
   the integration of independent checkers into Lean, see \cite{[[ref-kernels]]}.}
 
 \p{[MetaRocq](https://github.com/MetaRocq/metarocq) implements a type checker for Rocq
-  in Rocq. Sozeau et al. \cite{[[ref-popl-2020]]; [[ref-jacm-2025]]} prove soundness and
-  completeness of the checker with respect to a declarative presentation of the Calculus
-  of Inductive Constructions.}
+  in Rocq. The original verification established soundness of type checking
+  \cite{[[ref-popl-2020]]}. The proof in §6 of \cite{[[ref-jacm-2025]]} establishes
+  soundness and completeness with respect to the Polymorphic Cumulative Calculus
+  of Inductive Constructions, assuming strong normalisation.}
 
 \p{[Rocq4All](https://github.com/MetaRocq/Rocq4All#technical-overview) implements a type
   checker for Lean and Rocq in Rocq, on a fork of MetaRocq. As here, the declarative

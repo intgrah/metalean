@@ -2,12 +2,9 @@
 \title{Reducibility}
 \taxon{Chapter}
 
-\p{The logical relations used to prove decidability of conversion must account for
-  conversion of the types indexing the relation
-  \cite{[[ref-popl-2018]]; [[ref-cpp-2024]]}. Following Poiret et al.
-  \cite{[[ref-fscd-2026]]}, Felicissimo et al. \cite{[[ref-popl-2027]]}, §4.2, relate
-  pairs of definitionally equal terms by reducibility. Here [coherence](ml-B8TA) already
-  gives}
+\p{The normalisation proofs in §3 of \cite{[[ref-fscd-2026]]} and §4.2 of
+  \cite{[[ref-popl-2027]]} use a binary relation on terms to prove that convertible
+  terms have the same normal form. Here [coherence](ml-B8TA) already gives}
 ##{
   \begin{gathered}
     \J a\equiv b:A,\\
@@ -17,9 +14,12 @@
   \end{gathered}
 }
 \p{It remains to prove #{\exists n.\;\J a\Downarrow n:A} for each endpoint separately.
-  Thus a candidate at #{A} is a predicate on single terms. We still have to show that
-  replacing #{A} by an equal type leaves this predicate unchanged. The
-  [uniqueness argument](ml-S9X4) uses injectivity at exactly this point.}
+  Thus a candidate at #{A} is a predicate on single terms.}
+
+\p{In the logical relations of \cite{[[ref-popl-2018]]}, Lemma 3.7, and
+  \cite{[[ref-cpp-2024]]}, §4.1, reducibly equal types induce equivalent judgements
+  of reducibility and reducible equality on terms. Here we use injectivity to prove
+  that candidates for definitionally equal types [coincide](ml-S9X4).}
 
 \transclude{ml-BBW9}
 

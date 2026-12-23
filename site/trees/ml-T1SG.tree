@@ -8,9 +8,12 @@
 }
 
 \p{In well-formed #{Ε[\Gamma]}, equality of types and equality of terms at a common type
-  are decidable given the respective typings \cite{[[ref-fscd-2025]]}.}
+  are decidable given the respective typings.}
 \proof{
-  \p{Compute and compare the normal forms. For types one may first compare the
-    expressions and then their weak-head forms. A weak-head type equal to a sort or a
-    product has the corresponding shape by coherence and inversion of its readback.}
+  \p{[Normalisation](ml-6AAT) gives a normal form for each input. By
+    [execution](ml-KBJE) we can compute these forms, and by the
+    [equality criterion](ml-4NTG) it suffices to compare them. For types one may
+    first compare the expressions and then their weak-head forms. A weak-head type
+    equal to a sort or a product has the corresponding shape by coherence and
+    inversion of its readback.}
 }

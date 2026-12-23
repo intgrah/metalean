@@ -3,8 +3,7 @@
 \taxon{Section}
 
 \p{Weak-head evaluation for normalisation additionally inspects the type of a scrutinee.
-  Index comparison can itself require normalisation. We define the relations together
-  \cite{[[ref-popl-2027]]}, §4.1.}
+  Index comparison can itself require [normalisation](ml-V0UQ).}
 
 \transclude{ml-ACVB}
 

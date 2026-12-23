@@ -17,8 +17,7 @@
   \end{aligned}
 }
 
-\p{where each component of #{\vec R_{sc}} is a \em{strictly positive field expression}
-  \cite{[[ref-pldi-2026]]}:}
+\p{where each component of #{\vec R_{sc}} is a \em{strictly positive field expression}:}
 
 ##{
   \begin{aligned}
@@ -30,4 +29,7 @@
 
 \p{Here #{A} is a term over the preceding environment #{Ε} and #{J} is an earlier block.
   In #{J_t(\vec q,\vec R,\vec z)}, each #{R_i} binds the variables of
-  #{\Theta^J_i(\vec q)}.}
+  #{\Theta^J_i(\vec q)}. The analysis of constructor arguments in §3.2 of
+  \cite{[[ref-pldi-2026]]} distinguishes constants, recursive occurrences, strictly
+  positive parameters and nested applications. Here products form a separate clause
+  of the grammar.}

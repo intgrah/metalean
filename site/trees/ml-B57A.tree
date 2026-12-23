@@ -4,8 +4,7 @@
 
 \p{Application supplies both a term class and a semantic value. A neutral function
   extends its spine with the class; an abstraction computes with the value. Thus a
-  function body acts on #{D} and takes values in #{D}. To solve the resulting recursive
-  equation we use domains \cite{[[ref-domains]]}.}
+  function body acts on #{D} and takes values in #{D}.}
 
 \transclude{ml-8ROJ}
 
@@ -22,7 +21,9 @@
 \transclude{ml-5DUL}
 
 \p{We seek #{D\cong F(D)}. The argument of a body occurs contravariantly. To move a body
-  between stages we therefore need maps in both directions.}
+  between stages we therefore need maps in both directions. We solve the equation
+  by a sequence of embedding–projection pairs, following §§3–4 of
+  \cite{[[ref-domains]]}.}
 
 \transclude{ml-9KN3}
 
