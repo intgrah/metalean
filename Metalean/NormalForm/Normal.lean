@@ -33,12 +33,17 @@ judgement Scrutinee {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig}
   ──────────────────── proof
   Scrutinee Γ η s ls ps as is (.proof (.ind η s ls ps as is))
 
-inductive Rigid {n : Nat} : Nf E ℓ n → Prop where
-  | ne {z : _} : Rigid (.ne z)
-  | quot {η u α r : _} : Rigid (.quot η u α r)
-  | ind {ι} {η : Head ζ (.inductive ι)} {s ls ps as is} :
-    (∀ c, ¬IsStructure ι s c) →
-    Rigid (.ind η s ls ps as is)
+judgement Rigid {n : Nat} : Nf E ℓ n → Prop where
+
+  ──────────────────── ne {z : _}
+  Rigid (.ne z)
+
+  ──────────────────── quot {η u α r : _}
+  Rigid (.quot η u α r)
+
+  ∀ c, ¬IsStructure ι s c
+  ──────────────────── ind {ι} {η : Head ζ (.inductive ι)} {s ls ps as is}
+  Rigid (.ind η s ls ps as is)
 
 set_option hygiene false in
 scoped notation:65 env "[" Γ "]" " ⊢ " x:66 " nf" => Normal (E := env) Γ x

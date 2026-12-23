@@ -8,7 +8,7 @@ module
 public import Metalean.Checker.Fast.Instantiate
 public import Metalean.Injectivity.Inversion
 
-import Metalean.Strengthening
+import Metalean.Strengthening.Basic
 
 @[expose] public section
 

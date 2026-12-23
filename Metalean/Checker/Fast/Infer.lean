@@ -534,7 +534,7 @@ partial def inferCore (G : FCtx) :
       ⟨_, .app hβd had, .quotIndDF hαt hrt hβt hft hat
         (.appDF (t' := .prop) (.quotDF hαt hrt) .sortDF hβt hat .sortDF)⟩⟩
   | .natLit p num => do
-    Acceleration.Nat.Limit.check natMaxSize num
+    Acceleration.Nat.Limit.check num
     pure ⟨FExpr.nat p, fun {_ _ _ _} _ (.natLit hη) =>
       ⟨_, .nat hη, Expr.natLit_typed _ num⟩⟩
   | .strLit P str => do

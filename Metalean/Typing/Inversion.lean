@@ -380,7 +380,7 @@ theorem app :
   intro hf ha
   have ⟨_, hπ⟩ := hf.regular
   have ⟨⟨_, hd⟩, ⟨_, hc⟩⟩ := hπ.forallE_inv
-  exact .appDF hd hc hf ha (hc.inst_congr ha)
+  exact .appDF hd hc hf ha (hc.substitution_congr (.extend .id ha.regular (by simpa using ha)))
 
 theorem quot_formation_inv :
     E[Γ] ⊢ .quot η u α r : t →

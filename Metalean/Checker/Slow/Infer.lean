@@ -519,9 +519,7 @@ def isDefEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)
     Decidable (E[Γ] ⊢ e₁ ≡ e₂ : t) :=
   let r₁ := normalise hE hΓ e₁ t he₁
   let r₂ := normalise hE hΓ e₂ t he₂
-  decidable_of_iff (r₁.val = r₂.val)
-    ⟨fun h => r₁.property.defeq hE hΓ (h.symm ▸ r₂.property),
-      fun h => r₁.property.eq_of_defeq hE hΓ h r₂.property⟩
+  decidable_of_iff (r₁.val = r₂.val) (r₁.property.defeq_iff hE hΓ r₂.property).symm
 
 def checkTypeEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t₁ t₂ : Expr ζ ℓ n)
     (ht₁ : E[Γ] ⊢ t₁ typ) (ht₂ : E[Γ] ⊢ t₂ typ) :
@@ -554,9 +552,7 @@ where
       else
         let ⟨((x₁, _), _), h₁, _⟩ := normaliseType hE hΓ t₁ ht₁
         let ⟨((x₂, _), _), h₂, _⟩ := normaliseType hE hΓ t₂ ht₂
-        decidable_of_iff (x₁ = x₂)
-          ⟨fun h => .ofDefEq (h₁.defeq hE hΓ (h.symm ▸ h₂)),
-            fun h => h₁.eq_of_defeq hE hΓ (h.sortEq hE hΓ h₁.typed) h₂⟩
+        decidable_of_iff (x₁ = x₂) (h₁.typeEq_iff hE hΓ h₂).symm
   termination_by ts => sizeOf ts.1
 
 @[inline] def withHead {α : Type} {P : α → Prop} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
@@ -565,14 +561,6 @@ where
   r.bind inv fun t ht =>
     let ⟨T, hr⟩ := whnfType hE hΓ t ht.regular
     k T (hr.elim fun _ h => (TypeEq.ofDefEq h.defeq).conv ht) (hr.elim fun _ h => h.reduct.2)
-
-theorem shape (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hw : E[Γ] ⊢ T whnf)
-    (he : E[Γ] ⊢ T ≡ A typ) (ha : E[Γ] ⊢ A ⇓ x : .sort u) :
-    E[Γ] ⊢ T ⇓ᵥ x : .sort u := by
-  have h := he.symm.sortEq hE hΓ ha.typed
-  have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ h.right
-  rw [ha.eq_of_defeq hE hΓ h hn]
-  exact hn.canonical_type hw
 
 def expectSort (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t => E[Γ] ⊢ e : t) :
     DecidableExists fun u => E[Γ] ⊢ e : .sort u :=
@@ -795,9 +783,7 @@ def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst
     .ofDecidable (p := E[Γ] ⊢ a.subst τ.subst : A) (fun h =>
       have ⟨_, _, hf', ha, _⟩ := Defeq.app_inv h
       ((Defeq.uniqTy hE τ.ok hf' hf).forallE_inj hE τ.ok).1.conv ha)
-      (fun ha => ⟨B.inst (a.subst τ.subst),
-        have ⟨⟨_, hA⟩, ⟨_, hB⟩⟩ := hinv
-        .appDF hA hB hf ha (hB.inst_congr ha)⟩)
+      (fun ha => ⟨B.inst (a.subst τ.subst), hf.app ha⟩)
       (expectType hE τ.ok A hinv.1 (inferSubst hE τ a))
   | .lam A b =>
     (expectSort hE τ.ok (inferSubst hE τ A)).bind

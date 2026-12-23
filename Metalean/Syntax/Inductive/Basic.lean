@@ -324,18 +324,19 @@ def indexTele (I : Inductive ζ₁ ι)
   simp [indexTele]
   rfl
 
-end Inductive
-
-namespace Inductive
-
-variable {ι : IndSig} (I : Inductive ζ ι)
-
 def LevelOK (l : Level ι.nlevels) : Prop :=
   I.level = .zero ∧ ι.isImpredicative ∨ l ≤ I.level
 
 instance LevelOK.instDecidable (l : Level ι.nlevels) : Decidable (I.LevelOK l) := by
   unfold Inductive.LevelOK
   infer_instance
+
+theorem LevelOK.inst_le {I : Inductive ζ ι} {u : Level ι.nlevels}
+    {ls : Fin ι.nlevels → Level ℓ} (h : I.LevelOK u) (hz : I.level{ls} ≠ .zero) :
+    u{ls} ≤ I.level{ls} := by
+  rcases h with ⟨he, _⟩ | h
+  · simp [he] at hz
+  exact Level.inst_mono ls h
 
 end Inductive
 

@@ -85,27 +85,23 @@ namespace Subsingleton
 
 theorem field_eval_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
     (hz : I.level{ls}.eval ν = 0) {c : Fin (ι.nctors s)} (f : Fin (ι.ctors s c).nfields) :
-    ((I.ctors s c).ordinary f).level{ls}.eval ν = 0 := by
-  apply Nat.eq_zero_of_le_zero
-  rw [← hz, Level.eval_inst, Level.eval_inst]
-  exact h.ordinary s c f _
+    ((I.ctors s c).ordinary f).level{ls}.eval ν = 0 :=
+  Nat.eq_zero_of_le_zero ((Level.inst_mono ls (h.ordinary s c f) ν).trans_eq hz)
 
 theorem field_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
     (hz : I.level{ls} = .zero) {c : Fin (ι.nctors s)} (f : Fin (ι.ctors s c).nfields) :
     ((I.ctors s c).ordinary f).level{ls} = .zero :=
-  Level.ext fun ν => h.field_eval_zero (ls := ls) (ν := ν) (by simp [hz]) f
+  inst_eq_zero_of_le (h.ordinary s c f) ls hz
 
 theorem positive_eval_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
     (hz : I.level{ls}.eval ν = 0) {c : Fin (ι.nctors s)} (j : Fin (ι.ctors s c).nposFields) :
-    (((I.ctors s c).positive j).level E I Level.param){ls}.eval ν = 0 := by
-  apply Nat.eq_zero_of_le_zero
-  rw [← hz, Level.eval_inst, Level.eval_inst]
-  exact h.positive s c j _
+    (((I.ctors s c).positive j).level E I Level.param){ls}.eval ν = 0 :=
+  Nat.eq_zero_of_le_zero ((Level.inst_mono ls (h.positive s c j) ν).trans_eq hz)
 
 theorem positive_zero (h : I.Subsingleton E) {ls : Fin ι.nlevels → Level ℓ}
     (hz : I.level{ls} = .zero) {c : Fin (ι.nctors s)} (j : Fin (ι.ctors s c).nposFields) :
     (((I.ctors s c).positive j).level E I Level.param){ls} = .zero :=
-  Level.ext fun ν => h.positive_eval_zero (by simp [hz]) j
+  inst_eq_zero_of_le (h.positive s c j) ls hz
 
 end Subsingleton
 

@@ -41,13 +41,15 @@ judgement EntryWF (E : Env ζ) : {sig : Sig} → Entry ζ sig → Prop where
   ──────────────────── «inductive» {ι : IndSig} {I : Inductive ζ ι}
   EntryWF E (.inductive I)
 
-inductive EnvWF : {ζ : Sigs} → Env ζ → Prop
-  | nil :
-    EnvWF .nil
-  | snoc {ζ : Sigs} {sig : Sig} {E : Env ζ} {entry : Entry ζ sig} :
-    EnvWF E →
-    EntryWF E entry →
-    EnvWF (.snoc E entry)
+judgement EnvWF : {ζ : Sigs} → Env ζ → Prop
+
+  ──────────────────── nil
+  EnvWF .nil
+
+  EnvWF E
+  EntryWF E entry
+  ──────────────────── snoc {ζ : Sigs} {sig : Sig} {E : Env ζ} {entry : Entry ζ sig}
+  EnvWF (.snoc E entry)
 
 theorem EnvWF.snoc_inv {sig : Sig} {entry : Entry ζ sig} :
     EnvWF (E.snoc entry) → EnvWF E ∧ EntryWF E entry := by
@@ -58,8 +60,7 @@ theorem EnvWF.snoc_inv {sig : Sig} {entry : Entry ζ sig} :
     obtain ⟨rfl, rfl⟩ := Env.snoc_inj he
     exact ⟨hE, hentry⟩
 
-theorem EnvWF.comap {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
-    (pre : E₁.Prefix E₂) :
+theorem EnvWF.comap {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂} (pre : E₁.Prefix E₂) :
     EnvWF E₂ →
     EnvWF E₁ := by
   intro hE
@@ -106,10 +107,8 @@ theorem map {sig : Sig} {entry : Entry ζ₁ sig} (pre : Env.Prefix E₁ E₂) :
 
 theorem block {ι : IndSig} {entry : Entry ζ (.inductive ι)} :
     EntryWF E entry →
-    InductiveWF E entry.block := by
-  intro h
-  cases h with
-  | «inductive» hi => exact hi
+    InductiveWF E entry.block :=
+  fun (.inductive hi) => hi
 
 end EntryWF
 

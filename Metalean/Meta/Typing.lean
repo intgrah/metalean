@@ -15,7 +15,7 @@ public meta section
 namespace Lean.Elab.Tactic
 
 open Lean.Meta
-open Metalean (Defeq IsType)
+open Metalean (Defeq IsType SubstCongr)
 
 namespace Typing
 
@@ -231,7 +231,14 @@ partial def check (ctx : Context) (g : MVarId) : MetaM Unit := g.withContext do
     check ctx hx
     check ctx ha
     check (← ctx.snoc ha) hb
-    hi.assign (← mkAppM ``Defeq.inst_congr #[mkMVar hb, mkMVar hx])
+    let j ← instantiateMVars (← hx.getType)
+    let_expr Defeq _ env _ _ Γ _ _ a := j
+      | throwError "expected an argument typing judgement"
+    let id ← mkAppOptM ``SubstCongr.id #[none, none, none, some env, some Γ]
+    let ty ← mkAppM ``Metalean.Expr.subst_id #[a]
+    let arg ← mkEqMPR (← mkCongrArg j.appFn! ty) (mkMVar hx)
+    let σ ← mkAppM ``SubstCongr.extend #[id, ← mkAppM ``Defeq.regular #[mkMVar hx], arg]
+    hi.assign (← mkAppM ``Defeq.substitution_congr #[σ, mkMVar hb])
   | (``Defeq.ctorDF, [hη, hl, hp, has, hf, hr, hft, hrt, hi]) =>
     check ctx hη
     check ctx hl

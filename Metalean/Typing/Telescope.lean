@@ -86,61 +86,29 @@ theorem SubstWF.append_id (hΔ : TeleWF E P Γ₁ Δ) :
     have ⟨u, _, ht⟩ := ht
     exact ih.snoc_id ⟨u, ht⟩
 
-theorem TeleWF.substitution_congr_append {a : Nat}
-    {Γ₀ : Ctx ζ ℓ 0 a} {Δ : Ctx ζ ℓ a m} {σ₁ σ₂ : Subst ζ ℓ m n} {e₁ e₂ t : Expr ζ ℓ m}
+theorem SubstCongr.ofAppend {a : Nat}
+    {Γ₀ : Ctx ζ ℓ 0 a} {Δ : Ctx ζ ℓ a m} {σ₁ σ₂ : Subst ζ ℓ m n}
     (h : ∀ i : Var m, i.val < a → σ₁ i = σ₂ i) :
     TeleWF E P Γ₀ Δ →
     E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Γ₀ ++ Δ →
-    E[Γ₀ ++ Δ] ⊢ e₁ ≡ e₂ : t →
-    E[Γ] ⊢ σ₂ ⊣ Γ₀ ++ Δ ∧ E[Γ] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t.subst σ₁ := by
-  intro hΔ hσ he
+    E[Γ] ⊢ σ₂ ⊣ Γ₀ ++ Δ ∧ SubstCongr E Γ (Γ₀ ++ Δ) σ₁ σ₂ := by
+  intro hΔ hσ
   induction hΔ with
   | nil =>
     obtain rfl : σ₁ = σ₂ := funext fun i => h i i.isLt
-    exact ⟨hσ.left, he.substitution hσ.left⟩
-  | @snoc m Δ t₁ hΔ ht₁ ih =>
-    have ⟨u₁, _, ht₁⟩ := ht₁
-    have h' (i : Var m) (hi : i.val < a) : Subst.wk.comp σ₁ i = Subst.wk.comp σ₂ i :=
-      h i.castSucc hi
-    have ⟨u, ht⟩ := he.regular
-    have hσ' := hσ.wk_comp
-    have hlast : E[Γ] ⊢ σ₁ (Fin.last m) ≡ σ₂ (Fin.last m) : t₁.subst (Subst.wk.comp σ₁) := by
+    exact ⟨hσ.left, .same hσ.left⟩
+  | @snoc m Δ t _ ht ih =>
+    have ⟨u, _, ht⟩ := ht
+    have ⟨h₂, hp⟩ := ih (σ₁ := Subst.wk.comp σ₁) (σ₂ := Subst.wk.comp σ₂)
+      (fun i hi => h i.castSucc hi) hσ.wk_comp
+    have ha : E[Γ] ⊢ σ₁ (Fin.last m) ≡ σ₂ (Fin.last m) : t.subst (Subst.wk.comp σ₁) := by
       simpa [Expr.wk_subst] using hσ (Fin.last m)
-    have ⟨hprefix', ht₁'⟩ := ih h' hσ' ht₁
-    have hlast' : E[Γ] ⊢ σ₂ (Fin.last m) : t₁.subst (Subst.wk.comp σ₂) :=
-      .defeqDF ht₁' hlast.right
-    have hright : E[Γ] ⊢ σ₂ ⊣ Γ₀ ++ Δ.snoc t₁ := by
-      simpa [SubstWF] using SubstEq.extend hlast' hprefix'
-    have hprefixLift' := hprefix'.lift ⟨u₁, ht₁⟩
-    have hprefixLift := hσ'.left.lift ⟨u₁, ht₁⟩
-    have htapp := (ih h' hσ' (.lamDF ht₁ .sortDF .sortDF ht ht)).2
-    have heapp := (ih h' hσ' (.lamDF ht₁ ht ht he he)).2
-    rw [Expr.subst, Expr.subst, Expr.subst] at htapp heapp
-    have hteq := ((ht.substitution hprefixLift).beta_inst hlast.left).symm.trans
-      ((htapp.app hlast).trans ((ht.substitution hprefixLift').beta_inst hlast'))
-    have hbeta₁ := (he.left.substitution hprefixLift).beta_inst hlast.left
-    have hbeta₂ := (he.right.substitution hprefixLift').beta_inst hlast'
-    refine ⟨hright, ?_⟩
-    simpa [Expr.inst] using
-      hbeta₁.symm.trans ((heapp.app hlast).trans (.defeqDF hteq.symm hbeta₂))
-
-theorem TeleWF.substitution_congr {m : Nat}
-    {Δ : Ctx ζ ℓ 0 m} {σ₁ σ₂ : Subst ζ ℓ m n} {e₁ e₂ t : Expr ζ ℓ m} :
-    TeleWF E P .nil Δ →
-    E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Δ →
-    E[Δ] ⊢ e₁ ≡ e₂ : t →
-    E[Γ] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t.subst σ₁ := by
-  intro hΔ hσ he
-  have h := substitution_congr_append (Γ := Γ) (σ₁ := σ₁) (σ₂ := σ₂)
-    (e₁ := e₁) (e₂ := e₂) (t := t) (fun i hi => (Nat.not_lt_zero i.val hi).elim) hΔ
-  rw [Tele.nil_append] at h
-  exact (h hσ he).2
-
-theorem Defeq.substitution_congr (hΓ : E[Γ₁] ⊢ ok) {σ₁ σ₂ : Subst ζ ℓ n m}
-    (hσ : E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁) {e₁ e₂ t : Expr ζ ℓ n} :
-    E[Γ₁] ⊢ e₁ ≡ e₂ : t →
-    E[Γ₂] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t.subst σ₁ :=
-  TeleWF.substitution_congr hΓ.teleWF hσ
+    have ha₂ := Defeq.defeqDF (ht.substitution_congr hp) ha.right
+    have hr := SubstEq.extend ha₂ h₂
+    have hc := hp.extend ⟨u, ht⟩ ha
+    rw [Subst.extend_wk_comp] at hr
+    rw [Subst.extend_wk_comp, Subst.extend_wk_comp] at hc
+    exact ⟨hr, hc⟩
 
 theorem SubstWF.snoc_congr_id {Γ₂ : Ctx ζ ℓ 0 n} {A₁ A₂ : Expr ζ ℓ n} {u : Level ℓ}
     (h₁ : E[Γ₁] ⊢ Subst.id ⊣ Γ₂) (h₂ : E[Γ₂] ⊢ Subst.id ⊣ Γ₁)
@@ -162,7 +130,7 @@ theorem TeleWF.substN_congr {k : Nat} {Θ : Ctx ζ ℓ 0 m}
   | nil => exact .nil
   | snoc k Ξ t ih =>
     have .snoc hΞ ⟨_, _, ht⟩ := hΞ
-    exact .snoc (ih hΞ) ⟨_, ht.substitution_congr (TeleWF.appendCtxWF hΞ hΘ) (h.liftN hΞ)⟩
+    exact .snoc (ih hΞ) ⟨_, ht.substitution_congr (.ofEq (TeleWF.appendCtxWF hΞ hΘ) (h.liftN hΞ))⟩
 
 namespace TeleEq
 
@@ -453,7 +421,7 @@ theorem SubstEq.get {σ₁ σ₂ : Subst ζ ℓ n m} (v : Var n) :
     ∃ u, E[Γ₂] ⊢ (Γ₁.get v).subst σ₁ ≡ (Γ₁.get v).subst σ₂ : .sort u :=
   fun hΓ h =>
     have ⟨u, ht⟩ := hΓ.get v
-    ⟨u, Defeq.substitution_congr hΓ h ht⟩
+    ⟨u, ht.substitution_congr (.ofEq hΓ h)⟩
 
 namespace SubstEq
 
@@ -474,16 +442,6 @@ theorem trans :
 
 end SubstEq
 
-theorem TypeEq.substitution_congr {σ₁ σ₂ : Subst ζ ℓ n m}
-    {t₁ t₂ : Expr ζ ℓ n} :
-    E[Γ₁] ⊢ ok →
-    E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁ →
-    E[Γ₁] ⊢ t₁ ≡ t₂ typ →
-    E[Γ₂] ⊢ t₁.subst σ₁ ≡ t₂.subst σ₂ typ :=
-  fun hΓ hσ h =>
-    have ⟨_, ht₂⟩ := h.right
-    (h.substitution hσ.left).trans (.ofDefEq (Defeq.substitution_congr hΓ hσ ht₂))
-
 section
 
 variable {p : Nat} {Γ₃ : Ctx ζ ℓ 0 p}
@@ -501,7 +459,7 @@ theorem SubstEq.comp {σ₁ σ₁' : Subst ζ ℓ n m} {σ₂ σ₂' : Subst ζ 
     E[Γ₃] ⊢ σ₂ ≡ σ₂' ⊣ Γ₂ →
     E[Γ₃] ⊢ σ₁.comp σ₂ ≡ σ₁'.comp σ₂' ⊣ Γ₁ :=
   fun hΓ₂ hσ₁ hσ₂ v => by
-    simpa using Defeq.substitution_congr hΓ₂ hσ₂ (hσ₁ v)
+    simpa using (hσ₁ v).substitution_congr (.ofEq hΓ₂ hσ₂)
 
 end
 

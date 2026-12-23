@@ -208,11 +208,8 @@ theorem quotInd :
   have h := Defeq.quotIndDF (η := η) hα₁ hr₁ hβ₁ hf₁ ha₁ hres
   have hb := hβ.extend hβ₁ hβ₂
   have hx := ha.extend ha₁ ha₂
-  have ⟨_, hmotive⟩ := hb.regular
-  have ⟨⟨_, hquot⟩, ⟨_, hprop⟩⟩ := hmotive.forallE_inv
   exact Defeq.retype hE hΓ (h.symm.trans (.quotIndDF (hα.extend hα₁ hα₂)
-    (hr.extend hr₁ hr₂) hb (hf.extend hf₁ hf₂) hx
-    (.appDF hquot hprop hb hx (hprop.inst_congr hx)))) he₁
+    (hr.extend hr₁ hr₂) hb (hf.extend hf₁ hf₂) hx (hb.app hx))) he₁
 
 end EqWhenTyped
 

@@ -14,8 +14,6 @@ import Metalean.Meta.Typing
 
 namespace Metalean.Checker.Fast
 
-def natMaxSize : Nat := 128 * 1024 * 1024
-
 variable {F : FEnv} {ℓ : Nat}
 
 theorem RedSpec.zeroLit {G : FCtx} {p : Nat} {I : FInductive Nat.sig}
@@ -109,7 +107,7 @@ def reduceSucc (G : FCtx) (normalize : Acceleration.RewriteM (CheckM F ℓ) (Red
         let ⟨z₂, hz₂⟩ ← normalize z
         let some ⟨nat, num, ⟨hz₃⟩⟩ := natLitExt F ℓ G z₂ | return none
         if hp : nat = pos then
-          Acceleration.Nat.Limit.check natMaxSize (num + 1)
+          Acceleration.Nat.Limit.check (num + 1)
           return some ⟨.natLit pos (num + 1), by
             subst hι hp
             rw [eq_of_beq hsucc]

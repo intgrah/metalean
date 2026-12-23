@@ -9,7 +9,8 @@ public import Metalean.Level.Quot.Basic
 
 public section
 
-namespace Metalean.Level
+namespace Metalean
+namespace Level
 
 variable {ℓ : Nat} {l₁ l₂ : Level ℓ}
 
@@ -22,6 +23,11 @@ instance : SemilatticeSup (Level ℓ) where
   le_sup_left _ _ ν := by simp
   le_sup_right _ _ ν := by simp
   sup_le _ _ _ h h' ν := by simpa using Nat.max_le.mpr ⟨h ν, h' ν⟩
+
+theorem inst_mono {k : Nat} (σ : Param ℓ → Level k) (h : l₁ ≤ l₂) : l₁{σ} ≤ l₂{σ} := by
+  intro ν
+  rw [eval_inst, eval_inst]
+  exact h _
 
 theorem imax_le_right_of_eq_zero (h : l₂ = zero) : l₁.imax l₂ ≤ l₂ :=
   fun ν => by simp [h]
@@ -38,4 +44,10 @@ instance : DecidableLE (Level ℓ) := fun u v =>
   Quotient.recOnSubsingleton₂ u v fun a b =>
     decidable_of_iff (a ≤ b) Iff.rfl
 
-end Metalean.Level
+end Level
+
+theorem inst_eq_zero_of_le {k ℓ : Nat} {u v : Level k} (h : u ≤ v)
+    (ls : Param k → Level ℓ) (hz : v{ls} = .zero) : u{ls} = .zero :=
+  le_antisymm ((Level.inst_mono ls h).trans_eq hz) (fun _ => Nat.zero_le _)
+
+end Metalean

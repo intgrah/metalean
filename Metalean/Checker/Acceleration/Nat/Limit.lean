@@ -9,33 +9,26 @@ module
 
 namespace Metalean.Checker.Acceleration.Nat
 
-inductive Limit where
-  | growth (bits : Nat)
-  | allocation (bytes : Nat)
-
 namespace Limit
+
+def maxSize : Nat := 128 * 1024 * 1024
 
 def bytes (n : Nat) : Nat :=
   if n < 2 ^ 63 then 8 else (n.log2 + 64) / 64 * 8
 
-def check (limit n : Nat) : Option Unit :=
-  guard (bytes n ≤ limit)
+def check (n : Nat) : Option Unit :=
+  guard (bytes n ≤ maxSize)
 
-def result (g : Nat → Nat → Nat) : Limit → Nat → Nat → Option Unit
-  | .growth _ => fun _ _ => some ()
-  | .allocation n => fun x y => check n (g x y)
+def result (g : Nat → Nat → Nat) (x y : Nat) : Option Unit :=
+  check (g x y)
 
-def pow : Limit → Nat → Nat → Option Unit
-  | .growth n => fun a b => guard (b * (a.log2 + 1) ≤ n)
-  | .allocation n => fun a b => do
-    guard (b < 2 ^ 32)
-    if a > 1 && b ≠ 0 then check (n / b) a
+def pow (a b : Nat) : Option Unit := do
+  guard (b < 2 ^ 32)
+  if a > 1 && b ≠ 0 then guard (bytes a ≤ maxSize / b)
 
-def shiftLeft : Limit → Nat → Nat → Option Unit
-  | .growth n => fun a b => guard (a.log2 + b ≤ n)
-  | .allocation n => fun a b => do
-    guard (a = 0 || b ≤ 8 * n)
-    check n (a <<< b)
+def shiftLeft (a b : Nat) : Option Unit := do
+  guard (a = 0 || b ≤ 8 * maxSize)
+  check (a <<< b)
 
 end Limit
 

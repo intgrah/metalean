@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Strengthening.Basic
+public import Metalean.Strengthening.Strengthens
 
 public section
 

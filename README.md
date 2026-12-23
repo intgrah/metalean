@@ -43,7 +43,7 @@ The set-theoretic model assumes a strictly increasing sequence of
 [inaccessible cardinals](Metalean/SetTheory/Cardinal/Inaccessible.lean)
 [[Carneiro 2019](#ref-carneiro-2019), §§ 2 and 6].
 It validates `propext`, `Quot.sound` and `Classical.choice`. Every
-well-formed extension of the [initial environment](Metalean/Builtin/Env.lean)
+well-formed extension of the [initial environment](Metalean/SetSemantics/ClassicalEnv.lean)
 by declarations other than axioms is consistent.
 
 ## Checkers

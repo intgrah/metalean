@@ -32,9 +32,7 @@ def isDefEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)
   else
     let r₁ := normalise hE hΓ e₁ t he₁
     let r₂ := normalise hE hΓ e₂ t he₂
-    decidable_of_iff (r₁.val = r₂.val)
-      ⟨fun h => r₁.property.defeq hE hΓ (h.symm ▸ r₂.property),
-        fun h => r₁.property.eq_of_defeq hE hΓ h r₂.property⟩
+    decidable_of_iff (r₁.val = r₂.val) (r₁.property.defeq_iff hE hΓ r₂.property).symm
 
 def typeHead (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
     Nat → (t : Expr ζ ℓ n) → E[Γ] ⊢ t typ → {T // (E[Γ] ⊢ t ≡ T typ) ∧ E[Γ] ⊢ T whnf}
@@ -87,9 +85,7 @@ where
       else
         let ⟨((x₁, _), _), h₁, _⟩ := normaliseType hE hΓ t₁ ht₁
         let ⟨((x₂, _), _), h₂, _⟩ := normaliseType hE hΓ t₂ ht₂
-        decidable_of_iff (x₁ = x₂)
-          ⟨fun h => .ofDefEq (h₁.defeq hE hΓ (h.symm ▸ h₂)),
-            fun h => h₁.eq_of_defeq hE hΓ (h.sortEq hE hΓ h₁.typed) h₂⟩
+        decidable_of_iff (x₁ = x₂) (h₁.typeEq_iff hE hΓ h₂).symm
   termination_by ts => sizeOf ts.1
 
 abbrev Inferred (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (e : Expr ζ ℓ n) :=
@@ -335,9 +331,7 @@ def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst
     DecidableExists.ofDecidable (p := E[Γ] ⊢ a.subst τ.subst : A) (fun h =>
       have ⟨_, _, hf', ha, _⟩ := Defeq.app_inv h
       ((Defeq.uniqTy hE τ.ok hf' hf).forallE_inj hE τ.ok).1.conv ha)
-      (fun ha => ⟨instArg B τ.subst a, by
-        have ⟨⟨_, hA⟩, ⟨_, hB⟩⟩ := hinv
-        exact .appDF hA hB hf ha (hB.inst_congr ha)⟩) <$>
+      (fun ha => ⟨instArg B τ.subst a, hf.app ha⟩) <$>
       (expectType hE τ.ok A hinv.1 (inferSubst hE τ a))
   | .lam A b => Cache.infer _ fun _ =>
     DecidableExists.bindM (expectSort hE τ.ok (inferSubst hE τ A))

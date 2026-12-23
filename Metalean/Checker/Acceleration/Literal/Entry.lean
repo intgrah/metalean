@@ -52,7 +52,7 @@ variable (check : Check E Option) (infer : Infer E Option)
 def wrap {t : Expr ζ 0 0} (xs : Expr ζ 0 0) (h : E[.nil] ⊢ xs : t)
     (body : Expr ζ 0 1) : Option {e : LiteralEntry E // e.val.defValue = body.inst xs} := do
   let ⟨B, hb⟩ ← infer (.snoc .nil h.regular) body
-  have hv := hb.inst_congr h
+  have hv := hb.substitution_congr (.extend .id h.regular (by simpa using h))
   pure ⟨⟨.def (B.inst xs) (body.inst xs), .def hv.regular hv⟩, rfl⟩
 
 def stringEntry (ηChar : Head ζ (.inductive Char.sig))

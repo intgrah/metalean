@@ -48,20 +48,6 @@ theorem CtxWF.var (v : Var n) :
     E[Γ] ⊢ .var v : Γ.get v :=
   fun hΓ => have ⟨_, hv⟩ := hΓ.get v; .var hv
 
-theorem SubstWF.inst {t e : Expr ζ ℓ n} :
-    E[Γ] ⊢ ok →
-    E[Γ] ⊢ e : t →
-    E[Γ] ⊢ Subst.id.extend e ⊣ Γ.snoc t := by
-  intro hΓ he v
-  cases v using Fin.lastCases with
-  | last =>
-    simpa [Expr.wk_subst_extend] using he
-  | cast v =>
-    rw [Γ.get_snoc t v.castSucc (Nat.ne_of_lt v.isLt), Subst.extend_castSucc]
-    change E[Γ] ⊢ .var v : (Γ.get v).wk.inst e
-    rw [Expr.inst_wk]
-    exact hΓ.var v
-
 theorem CtxWF.varLast :
     E[Γ.snoc t] ⊢ ok →
     E[Γ.snoc t] ⊢ .var (Fin.last n) : t.wk :=

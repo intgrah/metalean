@@ -66,6 +66,137 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ m : Nat} {Γ : Ctx ζ ℓ 0 m}
   {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ m ι}
   {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ m d} {q₁ q₂ : FieldElim ζ ℓ m d}
 
+variable {R : ∀ {n}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop}
+
+theorem FieldElim.Rel.choiceEq
+    (forget : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a b A}, R Γ a b A → E[Γ] ⊢ a ≡ b : A)
+    (h : FieldElim.Rel E R Γ F₁ F₂ fd₁ fd₂ q₁ q₂) :
+    ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂ := by
+  induction h with
+  | skip => exact .skip
+  | pi _ ih => exact .pi ih
+  | leaf => exact .leaf
+  | input => exact .input
+  | nested _ hr hm hc _ ie iq =>
+    exact .nested ie hr (fun s => forget (hm s)) (fun s c => forget (hc s c)) iq
+
+theorem ChoiceEq.rel (h : ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂) :
+    FieldElim.Rel E (fun {_} => Defeq E) Γ F₁ F₂ fd₁ fd₂ q₁ q₂ := by
+  induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) with
+  | skip => exact .skip
+  | leaf => exact .leaf
+  | input => exact .input
+  | pi _ ih => exact .pi ih
+  | nested _ hr hm hc _ ie _ _ iq => exact .nested ie hr hm hc iq
+  | _ => trivial
+
+section
+
+variable
+    (S : ∀ {n m}, Ctx ζ ℓ 0 n → Ctx ζ ℓ 0 m → Subst ζ ℓ n m → Subst ζ ℓ n m → Prop)
+    (lift : ∀ {n m k} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ n (n + k)} {σ τ},
+      TeleWF E (fun _ => True) Γ Ξ → S Γ Δ σ τ →
+      S (Γ ++ Ξ) (Δ ++ Ξ.substN σ k) (σ.liftN k) (τ.liftN k))
+    (sub : ∀ {n m} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {σ τ a b A},
+      E[Γ] ⊢ ok → S Γ Δ σ τ → R Γ a b A → R Δ (a.subst σ) (b.subst τ) (A.subst σ))
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+
+include lift sub hE hΓ
+
+theorem FieldElim.Rel.substitution
+    {k p : Nat} {Ξ : Ctx ζ ι.nlevels 0 k} {ps : Subst ζ ι.nlevels ι.nparams k}
+    {fd : PosField ζ ι.nlevels k d} {ξ : Subst ζ ℓ k m}
+    {Θ : Ctx ζ ℓ 0 p} {ψ₁ ψ₂ : Subst ζ ℓ m p}
+    (hd : E[Ξ] ⊢[(E.get F₁.args.head).block; ps] fd pos)
+    (hξ : E[Γ] ⊢ ξ ⊣ Ξ{F₁.args.levels})
+    (he : fd{F₁.args.levels}.subst ξ = fd₁)
+    (h : FieldElim.Rel E R Γ F₁ F₂ fd₁ fd₂ q₁ q₂)
+    (hψ : S Γ Θ ψ₁ ψ₂) :
+    FieldElim.Rel E R Θ (F₁.subst ψ₁) (F₂.subst ψ₂)
+      (fd₁.subst ψ₁) (fd₂.subst ψ₂) (q₁.subst ψ₁) (q₂.subst ψ₂) := by
+  induction h generalizing k p with
+  | skip => exact .skip
+  | leaf => exact .leaf
+  | input => exact .input
+  | @pi m Γ ι F₁ F₂ d t₁ t₂ u b₁ b₂ q₁ q₂ _ ih =>
+    cases hd with
+    | @pi _ _ _ t _ _ _ ht hb =>
+      cases he
+      have ht' := ht.instLevel F₁.args.levels
+      have hdom := ht'.substitution hξ
+      let Ψ : Ctx ζ ℓ m (m + 1) := .snoc .nil (t{F₁.args.levels}.subst ξ)
+      have hΨ : TeleWF E (fun _ => True) Γ Ψ := .snoc .nil ⟨_, trivial, hdom⟩
+      have hh := ih (hΓ.snoc ⟨_, hdom⟩) hb (SubstEq.lift ⟨_, ht'⟩ hξ) rfl (lift hΨ hψ)
+      exact .pi (by simpa [Ψ, Ctx.substN, Subst.liftN] using! hh)
+  | @nested m Γ ι F₁ F₂ κ fields t θ ds args₁ args₂ ls ps₁ ps₂ is₁ is₂ u ms₁ ms₂ mins₁ mins₂
+      qs₁ qs₂ es₁ es₂ _ hr hm hc _ ihe ihq =>
+    cases hd with
+    | @nested _ _ _ _ _ _ _ _ args us qs is hqs hargs _ _ =>
+      cases he
+      let ls := F₁.args.levels
+      let ps₁ := Subst.comp qs{ls} ξ
+      have hB := (hE.entryWF θ).block
+      have hp (i : Fin κ.nparams) : E[Γ] ⊢ ps₁ i : (E.get θ).block.paramType us{ls} ps₁ i := by
+        simpa [ps₁] using! ((hqs i).instLevel ls).substitution hξ
+      have hinputs (i : Fin κ.nnestables) := by
+        have hΞ := hB.inputTele i hp
+        have h := ihe i (hΞ.appendCtxWF hΓ) (hargs i) (hB.liftInput i hqs hξ) rfl (lift hΞ hψ)
+        rw [Inductive.inputTele_subst (E.get θ).block us{ls} ps₁ i ψ₁] at h
+        simp only [Eliminator.wkN_subst] at h
+        exact h
+      have hchoices (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (i : Fin (κ.ctors s c).nposFields) := by
+        have hC := hB.ctors s c
+        have hΩ := hC.ordinaryTele us{ls}
+        have hξ' := (Inductive.paramSubstEq hp).liftN hΩ
+        rw [← Ctx.instL_append] at hξ'
+        have hΞ := hC.ordinaryFieldTele hp
+        have h := ihq s c i (hΞ.appendCtxWF hΓ) (hC.positive i) hξ' rfl (lift hΞ hψ)
+        rw [Ctor.ordinaryFieldTeleAux_subst ((E.get θ).block.ctors s c) us{ls} ps₁ _ le_rfl ψ₁,
+          IndArgs.posField_subst, IndArgs.posField_subst] at h
+        simp only [Eliminator.wkN_subst] at h
+        exact h
+      exact .nested (fun i => by simpa using! hinputs i) hr
+        (fun s => by simpa using! sub hΓ hψ (hm s))
+        (fun s c => by simpa using! sub hΓ hψ (hc s c))
+        (fun s c i => by
+          have h := hchoices s c i
+          simp [ls, ps₁, Subst.comp_assoc, IndArgs.posField] at h ⊢
+          simpa [Eliminator.ofLiftings, Subst.comp_assoc] using! h)
+
+theorem FieldElim.Rel.choices_substitution {p : Nat} {Θ : Ctx ζ ℓ 0 p} {σ τ : Subst ζ ℓ m p}
+    (hσ : S Γ Θ σ τ)
+    (hp : ∀ p, E[Γ] ⊢ F₁.args.params p :
+      (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p)
+    (hq : ∀ s c j, FieldElim.Rel E R
+      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
+      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
+      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
+      (F₁.choices s c j) (F₂.choices s c j))
+    (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
+    let G₁ := F₁.subst σ
+    let G₂ := F₂.subst τ
+    FieldElim.Rel E R (Θ ++ ((E.get G₁.args.head).block.ctors s c).ordinaryFieldTele
+      G₁.args.levels G₁.args.params)
+      (G₁.subst (Subst.wkN _)) (G₂.subst (Subst.wkN _))
+      (G₁.args.posField E s c j) (G₂.args.posField E s c j)
+      (G₁.choices s c j) (G₂.choices s c j) := by
+  intro G₁ G₂
+  have hC := (hE.entryWF F₁.args.head).block.ctors s c
+  have hΞ := hC.ordinaryFieldTele hp
+  have hΩ := hC.ordinaryTele F₁.args.levels
+  have hξ := (Inductive.paramSubstEq hp).liftN hΩ
+  rw [← Ctx.instL_append] at hξ
+  have h := FieldElim.Rel.substitution
+    (F₁ := F₁.subst (Subst.wkN (ι.ctors s c).nfields))
+    (fd₁ := F₁.args.posField E s c j)
+    S lift sub hE (hΞ.appendCtxWF hΓ) (hC.positive j) hξ rfl (hq s c j) (lift hΞ hσ)
+  rw [Ctor.ordinaryFieldTeleAux_subst, IndArgs.posField_subst E F₁.args s c j σ,
+    IndArgs.posField_subst E F₂.args s c j τ] at h
+  simp only [Eliminator.wkN_subst] at h
+  exact h
+
+end
+
 theorem ChoiceEq.substitution_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     {k p : Nat} {Ξ : Ctx ζ ι.nlevels 0 k} {ps : Subst ζ ι.nlevels ι.nparams k}
     {fd : PosField ζ ι.nlevels k d} {ξ : Subst ζ ℓ k m}
@@ -76,68 +207,8 @@ theorem ChoiceEq.substitution_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (h : ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂)
     (hψ : E[Θ] ⊢ ψ₁ ≡ ψ₂ ⊣ Γ) :
     ChoiceEq E Θ (F₁.subst ψ₁) (F₂.subst ψ₂)
-      (fd₁.subst ψ₁) (fd₂.subst ψ₂) (q₁.subst ψ₁) (q₂.subst ψ₂) := by
-  induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) generalizing k p with
-  | skip => exact .skip
-  | leaf => exact .leaf
-  | input => exact .input
-  | @pi m Γ ι F₁ F₂ d t₁ t₂ u b₁ b₂ q₁ q₂ _ ih =>
-    cases hd with
-    | @pi _ _ _ t _ _ _ ht hb =>
-      cases he
-      have ht' := ht.instLevel F₁.args.levels
-      have hdom := ht'.substitution hξ
-      have hh := ih (hΓ.snoc ⟨_, hdom⟩) hb (SubstEq.lift ⟨_, ht'⟩ hξ) rfl
-        (SubstEq.lift ⟨_, hdom⟩ hψ)
-      exact .pi (by simpa using! hh)
-  | @nested m Γ ι F₁ F₂ κ fields t θ ds args₁ args₂ ls ps₁ ps₂ is₁ is₂ u ms₁ ms₂ mins₁ mins₂
-      qs₁ qs₂ es₁ es₂ _ hr hm hc _ ihe _ _ ihq =>
-    cases hd with
-    | @nested _ _ _ _ _ _ _ _ args us qs is hqs hargs _ _ =>
-      cases he
-      let ls := F₁.args.levels
-      let ps₁ := Subst.comp qs{ls} ξ
-      let G₁ := Eliminator.ofLiftings θ us{ls} ps₁
-        (fun i => ((args i){ls}.subst (ξ.liftN _)).interpret E (F₁.subst (Subst.wkN _)) (es₁ i))
-        ⟨u, ms₁, mins₁, qs₁⟩
-      let G₂ := Eliminator.ofLiftings θ us{ls} ps₂
-        (fun i => (args₂ i).interpret E (F₂.subst (Subst.wkN _)) (es₂ i)) ⟨u, ms₂, mins₂, qs₂⟩
-      have hB := (hE.entryWF θ).block
-      have hp (i : Fin κ.nparams) : E[Γ] ⊢ ps₁ i : (E.get θ).block.paramType us{ls} ps₁ i := by
-        simpa [ps₁] using! ((hqs i).instLevel ls).substitution hξ
-      have hinputs (i : Fin κ.nnestables) := by
-        have hΞ := hB.inputTele i hp
-        have h := ihe i (hΞ.appendCtxWF hΓ) (hargs i) (hB.liftInput i hqs hξ) rfl (hψ.liftN hΞ)
-        change ChoiceEq E (Θ ++ ((E.get θ).block.inputTele us{ls} ps₁ i).substN ψ₁ (κ.arity i))
-          _ _ _ _ _ _ at h
-        rw [Inductive.inputTele_subst (E.get θ).block us{ls} ps₁ i ψ₁] at h
-        simp only [Eliminator.wkN_subst] at h
-        exact h
-      have hchoices (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (i : Fin (κ.ctors s c).nposFields) := by
-        have hC := hB.ctors s c
-        have hΩ := hC.ordinaryTele us{ls}
-        have hξ' := (Inductive.paramSubstEq hp).liftN hΩ
-        rw [← Ctx.instL_append] at hξ'
-        have hΞ := hC.ordinaryFieldTele hp
-        have h := ihq s c i
-          (hΞ.appendCtxWF hΓ) (hC.positive i) hξ' rfl (hψ.liftN hΞ)
-        let l := (κ.ctors s c).nfields
-        change ChoiceEq E
-          (Θ ++ (((E.get θ).block.ctors s c).ordinaryFieldTele us{ls} ps₁).substN ψ₁ l) _ _
-          ((G₁.args.posField E s c i).subst (ψ₁.liftN l))
-          ((G₂.args.posField E s c i).subst (ψ₂.liftN l)) _ _ at h
-        rw [Ctor.ordinaryFieldTeleAux_subst ((E.get θ).block.ctors s c) us{ls} ps₁ _ le_rfl ψ₁,
-          IndArgs.posField_subst E G₁.args s c i ψ₁,
-          IndArgs.posField_subst E G₂.args s c i ψ₂] at h
-        simp only [Eliminator.wkN_subst] at h
-        exact h
-      exact .nested (fun i => by simpa using! hinputs i) hr
-        (fun s => by simpa using! (hm s).substitution_congr hΓ hψ)
-        (fun s c => by simpa using! (hc s c).substitution_congr hΓ hψ)
-        (fun s c i => by
-          have h := hchoices s c i
-          simp [ls, ps₁, G₁, G₂, Subst.comp_assoc, IndArgs.posField] at h ⊢
-          simpa [Eliminator.ofLiftings, Subst.comp_assoc] using! h)
-  | _ => trivial
+      (fd₁.subst ψ₁) (fd₂.subst ψ₂) (q₁.subst ψ₁) (q₂.subst ψ₂) :=
+  (h.rel.substitution (fun Γ Δ σ τ => E[Δ] ⊢ σ ≡ τ ⊣ Γ) SubstEq.liftN
+    (fun hΓ hψ ht => ht.substitution_congr (.ofEq hΓ hψ)) hE hΓ hd hξ he hψ).choiceEq id
 
 end Metalean

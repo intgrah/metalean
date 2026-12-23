@@ -118,6 +118,25 @@ theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
   | input => exact .input
   | nested _ hr _ _ _ ihe ihm ihc ihq => exact .nested ihe (pre.allowed hr) ihm ihc ihq
 
+theorem ChoiceEq.map {ι : IndSig} {F₁ F₂ : Eliminator ζ₁ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ₁ ℓ n d} {q₁ q₂ : FieldElim ζ₁ ℓ n d}
+    (pre : Env.Prefix E₁ E₂) (h : ChoiceEq E₁ Γ F₁ F₂ fd₁ fd₂ q₁ q₂) :
+    ChoiceEq E₂ (Γ.map pre.sigs) (F₁.map pre.sigs) (F₂.map pre.sigs)
+      (fd₁.map pre.sigs) (fd₂.map pre.sigs) (q₁.map pre.sigs) (q₂.map pre.sigs) := by
+  induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) with
+  | skip => exact .skip
+  | leaf => exact .leaf
+  | input => exact .input
+  | pi _ ih => exact .pi (by simpa using! ih)
+  | nested _ hr hm hc _ ie _ _ iq =>
+    have im s := (hm s).map pre
+    have ic s c := (hc s c).map pre
+    simp [← Entry.block_map, ← Env.get_map pre, posField_map pre, -Eliminator.ofLiftings_subst,
+      PosField.interpret_map pre, Eliminator.motiveType_map pre, Eliminator.caseFnType_map (pre := pre),
+      PosField.map, pre.ctor] at ie im ic iq ⊢
+    exact .nested ie (pre.allowed hr) im ic iq
+  | _ => trivial
+
 theorem CtxWF.map (pre : Env.Prefix E₁ E₂) :
     E₁[Γ] ⊢ ok →
     E₂[Γ.map pre.sigs] ⊢ ok := by

@@ -105,7 +105,7 @@ theorem CtorWF.targetIndex_congr (h : CtorWF E I ctor)
   have hsource := (h.ordinaryTeleAux _ le_rfl).appendCtxWF hBparams.ctxWF
   have hσ := Ctor.forall_ordinarySubst le_rfl hps hfields
   simpa [Ctor.targetIndex, Subst.wkN] using
-    ((h.targetIndices i).instLevel ls).substitution_congr (hsource.instLevel ls) hσ
+    ((h.targetIndices i).instLevel ls).substitution_congr (.ofEq (hsource.instLevel ls) hσ)
 
 theorem CtorWF.fieldType_congr (h : CtorWF E I ctor)
     (hBparams : TeleWF E (fun _ => True) .nil I.params)
@@ -116,8 +116,8 @@ theorem CtorWF.fieldType_congr (h : CtorWF E I ctor)
     E[Γ] ⊢ ctor.fieldType ls ps₁ f xs₁ ≡ ctor.fieldType ls ps₂ f xs₂ :
       .sort (ctor.ordinary f).level{ls} := by
   have ht := (h.ordinaryTeleAux f.val).appendCtxWF hBparams.ctxWF
-  exact ((h.ordinary f).typeExact.instLevel ls).substitution_congr (ht.instLevel ls)
-    (Ctor.forall_ordinarySubst f.isLt.le hps hfields)
+  exact ((h.ordinary f).typeExact.instLevel ls).substitution_congr
+    (.ofEq (ht.instLevel ls) (Ctor.forall_ordinarySubst f.isLt.le hps hfields))
 
 theorem CtorWF.ordinaryFieldExpr_congr (h : CtorWF E I ctor)
     (hBparams : TeleWF E (fun _ => True) .nil I.params)

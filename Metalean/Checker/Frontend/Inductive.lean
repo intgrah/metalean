@@ -213,13 +213,11 @@ def BlockShape.arity (B : BlockShape nsorts) : IndArity where
 
 def BlockShape.arityImpl (B : BlockShape nsorts) : IndArity :=
   let a := B.arity
-  let ctors := Fin.tabulate fun s =>
-    let xs := Vector.ofFn (a.ctors s)
-    fun c => xs[c]
+  let ctors := Vector.ofFn fun s => (Vector.ofFn (a.ctors s)).toArray
   { a with
     arity := let xs := Vector.ofFn a.arity; fun i => xs[i]
     nindices := let xs := Vector.ofFn a.nindices; fun s => xs[s]
-    ctors := ctors.val }
+    ctors := fun s c => ctors[s][c.val]'(by simp [ctors]) }
 
 @[csimp] theorem BlockShape.arity_eq : @BlockShape.arity = @BlockShape.arityImpl := by
   funext nsorts B

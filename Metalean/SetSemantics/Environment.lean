@@ -5,8 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Model.Basic
 public import Metalean.SetSemantics.Inductive
-public import Metalean.SetSemantics.Quotient
 
 import Metalean.Typing.Env
 
@@ -118,5 +118,9 @@ noncomputable def Env.Model.addAxiom {pre : Env ζ} {nlevels : Nat}
     (hvalid : ∀ ls : Fin nlevels → Level 0, ∃ v, v ∈ m.interp[![]]⟦type{ls}⟧) :
     Model.{u} (pre.snoc (.axiom type)) :=
   m.snoc (fun ls => (hvalid ls).choose) (.axiom fun ls => (hvalid ls).choose_spec)
+
+def SetSemantics.model (ε : SemEnv.{u} ζ 0) (E : Env ζ) : Interpretation E 0 where
+  termEq Γ a b A := ∀ γ, ε[![]] ⊨ γ : Γ → ε[![]; γ] ⊨ a ≡ b : A
+  choiceEq {_} Γ {_} F₁ _ {_} fd₁ _ q₁ q₂ := SemChoiceEq E ε Γ F₁ fd₁ q₁ q₂
 
 end Metalean

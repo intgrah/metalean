@@ -5,14 +5,76 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Injectivity.Fundamental
 public import Metalean.Typing.Env
 
-import Metalean.Injectivity.Identity
 import Metalean.Typing.Structure
 
 @[expose] public section
 
 namespace Metalean
+
+section Prefix
+
+variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m}
+  {Δ : Ctx ζ ℓ 0 n} {a b A : Expr ζ ℓ m}
+
+def Interprets {ζ₀ : Sigs} {E₀ : Env ζ₀} (Δ : Ctx ζ ℓ 0 n) (pre : Env.Prefix E₀ E) : Prop :=
+  ∀ {m} {Γ : Ctx ζ₀ ℓ 0 m} {a b A : Expr ζ₀ ℓ m}, E₀[Γ] ⊢ a ≡ b : A →
+    Judgment E Δ (Γ.map pre.sigs) (a.map pre.sigs) (b.map pre.sigs) (A.map pre.sigs)
+
+theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Prefix E₀ E) :
+    Interprets Δ pre ∧ ∀ {ι} (η : Head ζ₀ (.inductive ι)), Block E Δ (E.get (η.map pre.sigs)).block := by
+  have hp : Interpretation.Prefix (ℓ := ℓ) (fun Γ a A => Judgment E Δ Γ a a A) pre := by
+    apply Interpretation.Prefix.of_earlier hE
+    intro ζ₁ E₁ p h₁ h
+    exact ⟨fun _ ht => (Domain.soundness hE p (h.block h₁)).term ht, h.block h₁⟩
+  exact ⟨fun h => (Domain.soundness hE pre hp.block).soundness h, hp.block⟩
+
+theorem sound (hE : EnvWF E) (h : E[Γ] ⊢ a ≡ b : A) : Judgment E Δ Γ a b A := by
+  simpa using (interpret_prefix (Δ := Δ) hE .refl).1 h
+
+end Prefix
+
+noncomputable section Identity
+
+open OmegaCompletePartialOrder
+
+variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {a b A B : Expr ζ ℓ n}
+
+def reflectVars (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Val ζ ℓ n n →𝒄 Val ζ ℓ n n :=
+  .ofFun fun ρ i => project E Γ (name E Γ (Γ.get i) (.var i))
+    (eval E Γ (Γ.get i) Subst.id ρ, pack (.ne (.var i)))
+
+def valuation (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Val ζ ℓ n n :=
+  ContinuousHom.leastFix (reflectVars E Γ)
+
+def value (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : V ζ ℓ n :=
+  eval E Γ a Subst.id (valuation E Γ)
+
+theorem valuation_eq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (i : Fin n) :
+    valuation E Γ i = project E Γ (name E Γ (Γ.get i) (.var i))
+      (value E Γ (Γ.get i), pack (.ne (.var i))) :=
+  congrFun (ContinuousHom.leastFix_eq (reflectVars E Γ)) i
+
+theorem admissible (hΓ : E[Γ] ⊢ ok) : Admissible E Γ Γ Subst.id (valuation E Γ) := by
+  refine ⟨hΓ, hΓ, .id hΓ, fun i => ?_⟩
+  rw [Expr.subst_id, valuation_eq]
+  exact project_idempotent ..
+
+theorem value_eq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A) :
+    value E Γ a = value E Γ b :=
+  (sound hE he).agrees (admissible hΓ).refl
+
+theorem typeValue_eq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ) :
+    value E Γ A = value E Γ B := by
+  induction he using Relation.TransGen.trans_induction_on with
+  | single he =>
+    have ⟨_, he⟩ := he
+    exact value_eq hE hΓ he
+  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+
+end Identity
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
@@ -140,7 +202,7 @@ theorem Defeq.uniqTy :
   | app ht hf ha _ ih =>
     have ⟨_, _, hf₂, _, ht₂⟩ := h₂.app_inv
     have hc := ((ih hΓ hf hf₂).forallE_inj hE hΓ).2.1
-    exact ht.trans ((hc.inst_congr₂ ha).trans ht₂.symm)
+    exact ht.trans ((hc.substitution (SubstEq.extend (by simpa using ha) (SubstWF.id hΓ))).trans ht₂.symm)
   | lam ht hd hb _ ih =>
     have ⟨_, _, hb₂, ht₂⟩ := h₂.lam_inv
     have ⟨_, hd⟩ := hd

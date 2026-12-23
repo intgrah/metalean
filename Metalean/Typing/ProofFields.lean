@@ -36,7 +36,7 @@ theorem SubstEq.of_proof_or_eq :
       · have ⟨u, ht⟩ := ht
         have htypes : E[Γ] ⊢ (Ctx.get (Fin.last m) (Δ.snoc t)).subst σ₂ ≡
             (Ctx.get (Fin.last m) (Δ.snoc t)).subst σ₁ : .sort u := by
-          simpa [Expr.wk_subst] using ((CtxWF.teleWF hΔ).substitution_congr hσ ht).symm
+          simpa [Expr.wk_subst] using (ht.substitution_congr (.ofEq hΔ hσ)).symm
         exact .proofIrrel hp (hσ₁ _) (.defeqDF htypes (hσ₂ _))
       · exact hlast
 

@@ -5,15 +5,16 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.SafeFast.Equality
+public import Metalean.Checker.Acceleration.Intrinsic.Conversion
 public import Metalean.Checker.Export.Basic
 public import Metalean.Checker.Shared.Cache
 public import Metalean.Checker.Shared.Shape
 public import Metalean.Checker.Shared.Normalise
+public import Metalean.Checker.Shared.TypedSubst
 public import Metalean.Control.Decidable
 
 import Metalean.Meta.IfRfl
-import Metalean.Strengthening
+import Metalean.Strengthening.Basic
 
 @[expose] public section
 
@@ -38,6 +39,9 @@ abbrev ExprTable (ζ : Sigs) (ℓ : Nat) (β : ∀ {n}, Expr ζ ℓ n → Type) 
 abbrev Comparison (E : Env ζ) (x y : Expr ζ ℓ n) :=
   Nat × Option (PLift (Convertible E x y))
 
+abbrev ComparisonEntry (E : Env ζ) (ℓ : Nat) :=
+  Σ p : Σ n, Expr ζ ℓ n × Expr ζ ℓ n, Comparison E p.2.1 p.2.2
+
 structure Expansion (E : Env ζ) (x : Expr ζ ℓ 0) where
   body : Thunk (Expr ζ ℓ 0)
   delta : ∀ {n}, E ⊢ x.wkClosed (n := n) ⤳ body.get.wkClosed
@@ -46,36 +50,56 @@ structure Memo (E : Env ζ) (ℓ : Nat) where
   hints : PArray Export.Hints := ∅
   dataTrial : Bool := false
   depth : Nat := 512
-  retries : Nat := 8
   definitions : Cache.Table (fun x : Expr ζ ℓ 0 => Expansion E x) := ∅
   steps : ExprTable ζ ℓ (Reduct E) := ∅
+  core : ExprTable ζ ℓ (fun x => Option (Reduct E x)) := ∅
+  cheapCore : ExprTable ζ ℓ (fun x => Option (Reduct E x)) := ∅
   heads : ExprTable ζ ℓ (Reduct E) := ∅
   constructors : ExprTable ζ ℓ (fun x => Option (Reduct E x)) := ∅
   types : ExprTable ζ ℓ (fun x => Option {A // Known E x A}) := ∅
-  proofs : ExprTable ζ ℓ (fun x => Option (PLift (ProofTerm E x))) := ∅
+  proofs : Cache.Table (fun x : Expr ζ ℓ 0 =>
+    Option (PLift (∀ {m}, ProofTerm E (x.wkClosed (n := m))))) := ∅
   units : ExprTable ζ ℓ (fun A => Option (PLift (UnitLike E A))) := ∅
-  equal : Cache.Table (fun p : Σ n, Expr ζ ℓ n × Expr ζ ℓ n =>
-    Comparison E p.2.1 p.2.2) := ∅
+  equal : Std.HashMap UInt64 (ComparisonEntry E ℓ) := ∅
 
 abbrev ConvM (ω : Type) (E : Env ζ) (ℓ : Nat) := StateRefT (Memo E ℓ) (ST ω)
 
 variable [Shortcuts E]
 
-def spineKey (seed : UInt64) : Expr ζ ℓ n → UInt64
-  | .app f a => mixHash (spineKey seed f) (hash a)
-  | .proj i x => mixHash (hash i) (spineKey seed x)
-  | x => mixHash seed (hash x)
+def dataKey {n : Nat} : Nat → Expr ζ ℓ n → UInt64
+  | k + 1, x@(.ctor (ι := ι) _ s c _ _ _ fs rs) =>
+    let ar := ι.ctors s c
+    let rest := k / (ar.nfields + ar.nposFields)
+    let h := Fin.foldl ar.nfields (fun h i => mixHash h (dataKey rest (fs i))) (hash x)
+    Fin.foldl ar.nposFields (fun h i => mixHash h (dataKey rest (rs i))) h
+  | k + 1, .app f a => mixHash (dataKey (k / 2) f) (dataKey (k / 2) a)
+  | k + 1, .proj i x => mixHash (hash i) (dataKey k x)
+  | k + 1, .lam _ b => mixHash 12 (dataKey k b)
+  | k + 1, x@(.recr _ _ _ _ _ _ _ _ _ _ a) => mixHash (hash x) (dataKey k a)
+  | _, x => hash x
 
-@[inline] def keyOf (x : Expr ζ ℓ n) := spineKey (hash n) x
+@[specialize] def spineKey (key : Expr ζ ℓ n → UInt64) (seed : UInt64) : Expr ζ ℓ n → UInt64
+  | .app f a => mixHash (spineKey key seed f) (key a)
+  | .proj i x => mixHash (hash i) (spineKey key seed x)
+  | e@(.recr _ _ _ _ _ _ _ _ _ _ x) => mixHash (mixHash seed (hash e)) (key x)
+  | x => mixHash seed (key x)
+
+@[inline] def keyOf (x : Expr ζ ℓ n) := spineKey hash (hash n) x
+
+def majorKey (x : Expr ζ ℓ n) := spineKey (dataKey 64) (hash n) x
+
+def termArgument : Expr ζ ℓ n → UInt64
+  | a@(.ctor ..) => dataKey 32 a
+  | a => hash a
 
 @[inline] def hashArgs {k : Nat} {scope : Fin k → Nat} (seed : UInt64)
     (xs : ∀ i, Expr ζ ℓ (scope i)) : UInt64 :=
-  Fin.foldl k (fun h i => mixHash h (spineKey 0 (xs i))) seed
+  Fin.foldl k (fun h i => mixHash h (spineKey termArgument 0 (xs i))) seed
 
 def termKey : Expr ζ ℓ n → UInt64
   | e@(.ind _ _ _ ps as is) => hashArgs (hashArgs (hashArgs (hash e) ps) as) is
   | e@(.ctor _ _ _ _ ps as fs rs) => hashArgs (hashArgs (hashArgs (hashArgs (hash e) ps) as) fs) rs
-  | e => spineKey 0 e
+  | e => spineKey termArgument 0 e
 
 def compact : Expr ζ ℓ n → Bool
   | .app f a => compact f && compact a
@@ -91,60 +115,82 @@ def compact : Expr ζ ℓ n → Bool
 def probeArgs {k : Nat} (left : Nat) (f : Nat → Fin k → Nat) :=
   Fin.foldl k (fun rest i => if rest == 0 then 0 else f rest i) left
 
-def probeFuel (speculative : Bool) {n : Nat} (fuel : Nat) : Expr ζ ℓ n → Nat
+inductive Probe where
+  | speculative
+  | term
+
+def probeFuel (mode : Probe) {n : Nat} (fuel : Nat) : Expr ζ ℓ n → Nat
   | .app f a =>
-    if fuel == 0 then 0 else probeFuel speculative (probeFuel speculative (fuel - 1) f) a
+    if fuel == 0 then 0 else probeFuel mode (probeFuel mode (fuel - 1) f) a
   | .lam A b | .forallE A b =>
-    if speculative || fuel == 0 then 0 else probeFuel false (probeFuel false (fuel - 1) A) b
+    if (mode matches .speculative) || fuel == 0 then 0
+    else probeFuel mode (probeFuel mode (fuel - 1) A) b
   | .letE A a b =>
-    if speculative || fuel == 0 then 0
-    else probeFuel false (probeFuel false (probeFuel false (fuel - 1) A) a) b
-  | .proj _ x => if fuel == 0 then 0 else probeFuel speculative (fuel - 1) x
+    if (mode matches .speculative) || fuel == 0 then 0
+    else probeFuel mode (probeFuel mode (probeFuel mode (fuel - 1) A) a) b
+  | .proj _ x => if fuel == 0 then 0 else probeFuel mode (fuel - 1) x
   | .ind _ _ _ ps as is =>
-    let left := probeArgs (fuel - 1) fun r i => probeFuel speculative r (ps i)
-    let left := probeArgs left fun r i => probeFuel speculative r (as i)
-    probeArgs left fun r i => probeFuel speculative r (is i)
+    let left := probeArgs (fuel - 1) fun r i => probeFuel mode r (ps i)
+    let left := probeArgs left fun r i => probeFuel mode r (as i)
+    probeArgs left fun r i => probeFuel mode r (is i)
   | .ctor _ _ _ _ ps as fs rs =>
-    if speculative then 0 else
-      let left := probeArgs (fuel - 1) fun r i => probeFuel false r (ps i)
-      let left := probeArgs left fun r i => probeFuel false r (as i)
-      let left := probeArgs left fun r i => probeFuel false r (fs i)
-      probeArgs left fun r i => probeFuel false r (rs i)
+    if mode matches .speculative then 0 else
+      let left := probeArgs (fuel - 1) fun r i => probeFuel mode r (ps i)
+      let left := probeArgs left fun r i => probeFuel mode r (as i)
+      let left := probeArgs left fun r i => probeFuel mode r (fs i)
+      probeArgs left fun r i => probeFuel mode r (rs i)
   | .var .. | .sort .. | .const .. => fuel - 1
   | _ => 0
+
+def cacheable (x : Expr ζ ℓ n) := compact x || probeFuel .term 513 x != 0
 
 @[inline] def lookupStep {β : (Σ n, Expr ζ ℓ n) → Type}
     (table : Cache.Table β) (key : UInt64) (x : Expr ζ ℓ n) : Option (β ⟨n, x⟩) := do
   let ⟨⟨m, a⟩, r⟩ ← table.get? key
   let ⟨rfl⟩ ← guardProof (n = m)
-  let ⟨rfl⟩ ← same x a
+  let ⟨rfl⟩ ← same x a 513
   return r
 
 omit [Shortcuts E] in
-theorem readConvertible {m : Nat} {a b : Expr ζ ℓ m} (hE : EnvWF E) (h : m ≤ n)
-    (hab : Convertible E a b) : Convertible E (Slot.read h a) (Slot.read h b) := by
+theorem readConvertible_iff {m : Nat} {a b : Expr ζ ℓ m} (hE : EnvWF E) (h : m ≤ n) :
+    Convertible E (Slot.read h a) (Slot.read h b) ↔ Convertible E a b := by
   induction h with
-  | refl => simpa [Slot.read] using hab
+  | refl => simp [Slot.read]
   | @step p hp ih =>
-    rw [Slot.read_wkN hp a 1, Slot.read_wkN hp b 1]
+    rw [Slot.read_wkN hp a 1, Slot.read_wkN hp b 1, ← ih]
     constructor
-    intro Γ t₁ t₂ hΓ ha hb
-    cases hΓ with
-    | @snoc _ _ A hΔ hA =>
-      have hΓ := hΔ.snoc hA
-      have ⟨_, ha'⟩ := Defeq.infer_wkN (Ξ := .snoc .nil A) hE hΔ hΓ ha
-      have ⟨_, hb'⟩ := Defeq.infer_wkN (Ξ := .snoc .nil A) hE hΔ hΓ hb
-      have he := (ih.eq hΔ ha' hb').wk A
-      exact (Defeq.uniqTy hE hΓ he.left ha).conv he
+    · intro he
+      constructor
+      intro Γ t₁ t₂ hΓ ha hb
+      have hΔ := hΓ.snoc (A := .prop) ⟨_, .sortDF⟩
+      exact Defeq.strengthen hE hΔ (he.eq hΔ (ha.wk _) (hb.wk _))
+    · intro he
+      constructor
+      intro Γ t₁ t₂ hΓ ha hb
+      cases hΓ with
+      | @snoc _ _ A hΔ hA =>
+        have hΓ := hΔ.snoc hA
+        have ⟨_, ha'⟩ := Defeq.infer_wkN (Ξ := .snoc .nil A) hE hΔ hΓ ha
+        have ⟨_, hb'⟩ := Defeq.infer_wkN (Ξ := .snoc .nil A) hE hΔ hΓ hb
+        have he := (he.eq hΔ ha' hb').wk A
+        exact (Defeq.uniqTy hE hΓ he.left ha).conv he
 
-def lookupPair (hE : EnvWF E) (entry : Option (Σ p : Σ n, Expr ζ ℓ n × Expr ζ ℓ n,
-    Comparison E p.2.1 p.2.2)) (x y : Expr ζ ℓ n) : Option (Comparison E x y) := do
+def comparisonBudget : UInt32 := 4097
+
+def lookupPair (hE : EnvWF E) (fuel : Nat) (entry : Option (ComparisonEntry E ℓ))
+    (x y : Expr ζ ℓ n) : Option (Comparison E x y) := do
   let ⟨⟨m, a, b⟩, depth, r⟩ ← entry
-  let ⟨h⟩ ← guardProof (m ≤ n)
-  if r.isNone then guard (m == n)
-  let ⟨ha⟩ ← Cache.sameRead h a x
-  let ⟨hb⟩ ← Cache.sameRead h b y
-  return (depth, r.map fun ⟨hr⟩ => ⟨ha ▸ hb ▸ readConvertible hE h hr⟩)
+  if r.isNone then guard (m == n && depth ≥ fuel)
+  if h : m ≤ n then
+    let budget := if r.isNone then Cache.unlimited else comparisonBudget
+    let ⟨ha⟩ ← Slot.sameRead h a x budget
+    let ⟨hb⟩ ← Slot.sameRead h b y budget
+    return (depth, r.map fun ⟨hr⟩ => ⟨ha ▸ hb ▸ (readConvertible_iff hE h).mpr hr⟩)
+  else
+    have hn := Nat.le_of_not_ge h
+    let ⟨hx⟩ ← Slot.sameRead hn x a comparisonBudget
+    let ⟨hy⟩ ← Slot.sameRead hn y b comparisonBudget
+    return (depth, r.map fun ⟨hr⟩ => ⟨(readConvertible_iff hE hn).mp (hx.symm ▸ hy.symm ▸ hr)⟩)
 
 def Comparison.symm {x y : Expr ζ ℓ n} (hE : EnvWF E) (r : Comparison E x y) :
     Comparison E y x :=
@@ -201,7 +247,7 @@ def reduceHead (hE : EnvWF E) (normalize : Compute ω E ℓ n) (x : Expr ζ ℓ 
 
 def step? (hE : EnvWF E) (normalize : Compute ω E ℓ n) (x : Expr ζ ℓ n) :
     ConvM ω E ℓ (Option (Reduct E x)) := do
-  if !compact x && ((definitionLevels x).isNone || probeFuel true 128 x == 0) then
+  if !compact x && ((definitionLevels x).isNone || probeFuel .speculative 128 x == 0) then
     return ← reduceHead hE normalize x
   let key := keyOf x
   if let some r := lookupStep (← get).steps key x then return some r
@@ -244,12 +290,92 @@ def projection : Expr ζ ℓ n → Bool
   | .proj .. => true
   | _ => false
 
+inductive Spine (ζ : Sigs) (ℓ n : Nat) where
+  | done
+  | app (a : Thunk (Expr ζ ℓ n)) (rest : Spine ζ ℓ n)
+  | proj (i : Nat) (rest : Spine ζ ℓ n)
+
+def Spine.plug (x : Expr ζ ℓ n) : Spine ζ ℓ n → Expr ζ ℓ n
+  | .done => x
+  | .app a rest => rest.plug (.app x a.get)
+  | .proj i rest => rest.plug (.proj i x)
+
+omit [Shortcuts E] in
+theorem Spine.red (sp : Spine ζ ℓ n) {x y : Expr ζ ℓ n} (h : E ⊢ x ⤳* y) :
+    E ⊢ sp.plug x ⤳* sp.plug y := by
+  induction sp generalizing x y with
+  | done => exact h
+  | app a _ ih => exact ih (WHRedS.frame (.app a.get) h)
+  | proj i _ ih => exact ih (WHRedS.frame (.proj i) h)
+
+def enterBody {ζ₀ : Sigs} {ℓ₀ m : Nat} (E : Env ζ)
+    (s : Source ζ ℓ ζ₀ ℓ₀) (σ : Subst ζ ℓ m n) :
+    Nat → (e : Expr ζ₀ ℓ₀ m) → (sp : Spine ζ ℓ n) → {y // E ⊢ sp.plug (s.apply σ e) ⤳* y}
+  | 0, _, _ => ⟨_, .refl⟩
+  | k + 1, .app f a, sp =>
+    let ⟨y, h⟩ := enterBody E s σ k f (.app ⟨fun _ => s.apply σ a⟩ sp)
+    ⟨y, by cases s <;> exact h⟩
+  | k + 1, .proj i x, sp =>
+    let ⟨y, h⟩ := enterBody E s σ k x (.proj i sp)
+    ⟨y, by cases s <;> exact h⟩
+  | k + 1, .lam _ b, .app a sp =>
+    let ⟨τ, ht⟩ := Source.extend σ a
+    let ⟨y, h⟩ := enterBody E s τ k b sp
+    ⟨y, by
+      rw [ht, Source.apply, ← Expr.inst_subst_lift] at h
+      cases s <;> exact (sp.red (.single .beta)).trans h⟩
+  | k + 1, .letE _ a b, sp =>
+    let ⟨τ, ht⟩ := Source.extend σ ⟨fun _ => s.apply σ a⟩
+    let ⟨y, h⟩ := enterBody E s τ k b sp
+    ⟨y, by
+      rw [ht, Source.apply, ← Expr.inst_subst_lift] at h
+      cases s <;> exact (sp.red (.single .zeta)).trans h⟩
+  | k + 1, .ctor (ι := ι) _ t c _ _ _ fs rs, .proj i sp =>
+    match h : (ι.ctors t c).field? i with
+    | some f =>
+      let ⟨y, hy⟩ := enterBody E s σ k (Sum.elim fs rs f) sp
+      ⟨y, by
+        obtain rfl := CtorSig.index_of_field? h
+        cases f <;> cases s <;> exact (sp.red (.single .proj)).trans hy⟩
+    | none => ⟨_, .refl⟩
+  | k + 1, .const (kind := .def) (nlevels := l) η us, sp =>
+    if l == 0 then ⟨_, .refl⟩ else
+      let d := E.find (s.head η)
+      let ⟨ls, hl⟩ := s.levelArgs us
+      let ⟨y, h⟩ := enterBody E (.constant d.pre ls) Fin.elim0 k d.entry.defValue sp
+      ⟨y, by
+        simp only [Source.apply, Source.instantiate, Expr.subst_closed, ← Entry.defValue_map, hl] at h
+        cases s <;> exact (sp.red (.single .delta)).trans h⟩
+  | _, _, _ => ⟨_, .refl⟩
+termination_by structural k _ _ => k
+
+def enterSpine (E : Env ζ) (sp : Spine ζ ℓ n) :
+    (x : Expr ζ ℓ n) → Option {y // E ⊢ sp.plug x ⤳* y}
+  | .app f a => enterSpine E (.app (Thunk.pure a) sp) f
+  | .proj i x => enterSpine E (.proj i sp) x
+  | .const (kind := .def) (nlevels := l) η ls => do
+    guard (l != 0)
+    let d := E.find η
+    let ⟨y, h⟩ := enterBody E (.constant d.pre ls) Fin.elim0 128 d.entry.defValue sp
+    return ⟨y, by
+      simp only [Source.apply, Source.instantiate, Expr.subst_closed, ← Entry.defValue_map] at h
+      exact (sp.red (.single .delta)).trans h⟩
+  | _ => none
+
+inductive Demand where
+  | cheap
+  | full
+  | operand
+
+def majorForm (x : Expr ζ ℓ n) : Bool :=
+  x matches .ctor .. | .quotMk .. | .lam ..
+
 def reduceCore (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ))
-    (force : Bool → Compute ω E ℓ n) (cheap : Bool) (args : List (Expr ζ ℓ n)) :
+    (force : Demand → Compute ω E ℓ n) (cheap : Bool) (args : List (Expr ζ ℓ n)) :
     (x : Expr ζ ℓ n) → TryM ω E ℓ (Reduct E (x.appList args))
   | .app f a => reduceCore hE cmp force cheap (a :: args) f
   | .proj i x => do
-    let ⟨y, h⟩ ← force cheap x
+    let ⟨y, h⟩ ← force (if cheap then .cheap else .full) x
     let ⟨z, r⟩ ← (projStep E i y).getM
     let hp := stepSpine hE args (h.frame hE (.proj i))
     let hz := hp.trans (.red hE (spineRed E args (.single r)))
@@ -259,7 +385,7 @@ def reduceCore (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ))
       return ⟨w, hz.trans (.red hE (he ▸ hw))⟩
     | _ => return ⟨_, hz⟩
   | .quotLift η u v A r B f g x => do
-    let ⟨y, h⟩ ← force false x
+    let ⟨y, h⟩ ← force .full x
     let ⟨_, hz⟩ ← (quotIotaStep E η u v A r B f g y).getM
     let hp := stepSpine hE args (h.frame hE (.quotLift η u v A r B f g))
     return ⟨_, hp.trans (.red hE (spineRed E args (.single hz)))⟩
@@ -268,7 +394,7 @@ def reduceCore (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ))
     let e := F.apply s is x
     if let some ⟨_, h⟩ ← OptionT.lift (singletonStep hE cmp e).run then
       return ⟨_, stepSpine hE args h⟩
-    if let some ⟨y, h⟩ ← OptionT.lift (force false x).run then
+    if let some ⟨y, h⟩ ← OptionT.lift (force .full x).run then
       let ⟨z, r⟩ ← (iotaStep E F s is args y).getM
       return ⟨z, (stepSpine hE args (h.frame hE (.recr F s is))).trans (.red hE r)⟩
     let ⟨_, h⟩ ← (Shared.reduce hE (fun _ => none) e).getM
@@ -278,46 +404,40 @@ def reduceCore (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ))
     let ⟨y, h⟩ ← (spineStep E args x).getM
     return ⟨y, .red hE h⟩
 
-def operandStep (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ))
-    (force : Bool → Compute ω E ℓ n) : Compute ω E ℓ n := fun x => do
-  if let some k := definitionLevels x then
-    if k > 0 then return ← OptionT.mk (unfoldSpine hE [] x)
-    let ⟨y, h⟩ ← (headStep E x).getM
-    return ⟨y, .red hE h⟩
-  reduceCore hE cmp force false [] x
-
-def cacheMajor : Expr ζ ℓ n → Bool
-  | .recr _ _ _ ps as _ ds es ⟨_, ms, cs, _⟩ is x =>
-    let left := probeFuel false 128 x
-    let left := probeArgs left fun r i => probeFuel false r (ps i)
-    let left := probeArgs left fun r i => probeFuel false r (as i)
-    let left := probeArgs left fun r i => probeFuel false r (ds i)
-    let left := probeArgs left fun r i => probeFuel false r (es i)
-    let left := probeArgs left fun r i => probeFuel false r (is i)
-    let left := probeArgs left fun r i => probeFuel false r (ms i)
-    probeArgs left (fun r i => probeArgs r fun t j => probeFuel false t (cs i j)) != 0
-  | x => compact x || probeFuel false 128 x != 0
-
 def forceMajor (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ)) :
-    Nat → Bool → Bool → Compute ω E ℓ n
+    Nat → Bool → Demand → Compute ω E ℓ n
   | 0 => fun _ _ _ => failure
-  | k + 1 => fun cache cheap x => do
-    if x matches .ctor .. | .quotMk .. then return ⟨x, .refl⟩
-    let cache := cache && !cheap && cacheMajor x
-    let key := keyOf x
-    if cache then
-      if let some r := lookupStep (← get).constructors key x then return ← r.getM
+  | k + 1 => fun cache demand x => do
+    if majorForm x then return ⟨x, .refl⟩
+    let cheap := demand matches .cheap
+    let delta := (definitionLevels x).isSome
+    guard (!cheap || !delta)
+    let key := if cache && cacheable x then some (majorKey x) else none
+    if let some k := key then
+      if let some r := lookupStep (← get).constructors k x then return ← r.getM
     let compute : TryM ω E ℓ (Reduct E x) := do
-      let ⟨y, h⟩ ← if (definitionLevels x).isSome then do
-          guard (!cheap)
-          OptionT.mk (step? hE (operandStep hE cmp (forceMajor hE cmp k true)) x)
-        else reduceCore hE cmp (forceMajor hE cmp k true) cheap [] x
-      let ⟨z, r⟩ ← forceMajor hE cmp k false cheap y
+      let ⟨y, h⟩ ←
+        match if cheap || (compact x && !projection x) then none else enterSpine E .done x with
+        | some ⟨y, h⟩ => pure (⟨y, .red hE h⟩ : Reduct E x)
+        | none =>
+          if delta then OptionT.mk (step? hE (forceMajor hE cmp k true .operand) x)
+          else reduceCore hE cmp (forceMajor hE cmp k true) cheap [] x
+      let levels := definitionLevels y
+      if (demand matches .operand) && levels == some 0 then return ⟨y, h⟩
+      let ⟨z, r⟩ ← forceMajor hE cmp k (levels.isSome && compact y) demand y
       return (⟨z, h.trans r⟩ : Reduct E x)
-    let r ← OptionT.lift compute.run
-    if cache then
-      modify fun s => { s with constructors := s.constructors.insert key ⟨⟨n, x⟩, r⟩ }
+    let r : Option (Reduct E x) ← OptionT.lift compute.run
+    if let some k := key then
+      let store : Bool := match demand with
+        | .full => true
+        | .cheap => r.isSome && compact x
+        | .operand => r.any fun (a : Reduct E x) => majorForm a.val
+      if store then
+        modify fun s => { s with constructors := s.constructors.insert k ⟨⟨n, x⟩, r⟩ }
     r.getM
+
+def operand (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ)) : Compute ω E ℓ n :=
+  forceMajor hE cmp 512 true .operand
 
 def coreRedex : Expr ζ ℓ n → Bool
   | .app f _ => coreRedex f
@@ -326,16 +446,27 @@ def coreRedex : Expr ζ ℓ n → Bool
 
 def coreStep (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ))
     (x : Expr ζ ℓ n) (cheap : Bool := true) : ConvM ω E ℓ (Option (Reduct E x)) :=
-  go 512 x
+  go 512 true x
 where
-  go : Nat → (x : Expr ζ ℓ n) → ConvM ω E ℓ (Option (Reduct E x))
-    | 0 => fun _ => pure none
-    | k + 1 => fun x => do
-      if !coreRedex x then return none
-      let some ⟨y, h⟩ ← (reduceCore hE cmp (forceMajor hE cmp 512 true) cheap [] x).run
-        | return none
-      let some ⟨z, r⟩ ← go k y | return some ⟨y, h⟩
-      return some ⟨z, h.trans r⟩
+  go : Nat → Bool → (x : Expr ζ ℓ n) → ConvM ω E ℓ (Option (Reduct E x))
+    | 0 => fun _ _ => pure none
+    | k + 1 => fun cache x => do
+      if !coreRedex x || (x matches .lam ..) then return none
+      let key := keyOf x
+      let memo ← get
+      if let some r := lookupStep (if cheap then memo.cheapCore else memo.core) key x then return r
+      let step ← (reduceCore hE cmp (forceMajor hE cmp 512 true) cheap [] x).run
+      let result : Option (Reduct E x) ← match step with
+        | none => pure none
+        | some ⟨y, h⟩ => do
+          match ← go k (x matches .proj ..) y with
+          | none => pure (some ⟨y, h⟩)
+          | some ⟨z, r⟩ => pure (some ⟨z, h.trans r⟩)
+      if cache && (if cheap then compact x else cacheable x) then
+        modify fun s =>
+          if cheap then { s with cheapCore := s.cheapCore.insert key ⟨⟨n, x⟩, result⟩ }
+          else { s with core := s.core.insert key ⟨⟨n, x⟩, result⟩ }
+      return result
 
 def localType (hE : EnvWF E) {n : Nat} (Γ : Ctx ζ ℓ 0 n) :
     (x : Expr ζ ℓ n) → Option {A // ∀ {t}, E[Γ] ⊢ ok → E[Γ] ⊢ x : t → E[Γ] ⊢ x : A}
@@ -359,23 +490,43 @@ def localType (hE : EnvWF E) {n : Nat} (Γ : Ctx ζ ℓ 0 n) :
     let ⟨A, h⟩ ← knownType hE x
     return ⟨A, h.typed⟩
 
-def proofType (hE : EnvWF E) : (x : Expr ζ ℓ n) → TryM ω E ℓ (PLift (ProofTerm E x))
+def proofType (hE : EnvWF E) {n : Nat} : (x : Expr ζ ℓ n) → TryM ω E ℓ (PLift (ProofTerm E x))
+  | .lam _ b => do
+    let ⟨h⟩ ← proofType hE b
+    return ⟨⟨by
+      intro Γ t hΓ ht
+      have ⟨_, ha, hb, he⟩ := ht.lam_inv
+      have hp := h.prop (hΓ.snoc ha) hb
+      exact (he.symm.sortEq hE hΓ (by
+        simpa [Expr.prop, Level.imax_zero] using Defeq.forallEDF ha.choose_spec hp hp)).right⟩⟩
   | .const η ls => do
-    let x : Expr ζ ℓ n := .const η ls
+    let x : Expr ζ ℓ 0 := .const η ls
     let key := hash η.position
-    if let some r := lookupStep (← get).proofs key x then return ← r.getM
-    let r : Option (PLift (ProofTerm E x)) := do
-      let ⟨T, h⟩ ← localType hE .nil (constType E η){ls}
+    if let some ⟨y, r⟩ := (← get).proofs.get? key then
+      if let some ⟨h⟩ := same y x then
+        let ⟨hp⟩ ← r.getM
+        return ⟨by simpa [h, x] using hp (m := n)⟩
+    let r : Option (PLift (∀ {m}, ProofTerm E (x.wkClosed (n := m)))) := do
+      let d := E.find η
+      let ⟨T, h⟩ ← localType hE .nil (Source.apply (.constant d.pre ls) Subst.id d.entry.constType)
       let ⟨rfl⟩ ← guardProof (T = .prop)
-      return ⟨⟨by
+      return ⟨by
+        intro m
+        rw [show x.wkClosed (n := m) = .const η ls by simp [x]]
+        constructor
         intro Γ t hΓ ht
-        rw [constType_eq] at h
+        have he : Source.apply (.constant d.pre ls) Subst.id d.entry.constType =
+            (E.get η).constType{ls} := by
+          rw [Source.apply, Expr.subst_id, ← constType_eq]
+          rfl
+        rw [he] at h
         have ⟨_, hc⟩ := (hE.entryWF η).type
         have hp : E[Γ] ⊢ (E.get η).constType{ls}.wkClosed : .prop := by
           simpa! [Expr.prop] using (h .nil (hc.instLevel ls)).wkClosed (Γ := Γ)
-        exact (ht.const_inv.symm.sortEq hE hΓ hp).right⟩⟩
-    modify fun s => { s with proofs := s.proofs.insert key ⟨⟨n, x⟩, r⟩ }
-    r.getM
+        exact (ht.const_inv.symm.sortEq hE hΓ hp).right⟩
+    modify fun s => { s with proofs := s.proofs.insert key ⟨x, r⟩ }
+    let ⟨hp⟩ ← r.getM
+    return ⟨by simpa [x] using hp (m := n)⟩
   | .ctor η s c ls ps as fs rs => do
     guard ((E.get η).block.level{ls} == .zero)
     let x := Expr.ctor η s c ls ps as fs rs
@@ -394,7 +545,8 @@ def proofType (hE : EnvWF E) : (x : Expr ζ ℓ n) → TryM ω E ℓ (PLift (Pro
       have ⟨u, v, _, hb, hs⟩ := (h.prop hΓ hf).forallE_ty_inv
       have hv := (Level.imax_eq_zero_iff u v).mp (hs.symm.sort_inj hE hΓ)
       subst v
-      exact (he.symm.sortEq hE hΓ (hb.inst_congr ha)).right⟩⟩
+      exact (he.symm.sortEq hE hΓ
+        (hb.substitution (SubstEq.extend (by simpa using ha) (SubstWF.id hΓ)))).right⟩⟩
   | _ => failure
 
 omit [Shortcuts E] in
@@ -449,12 +601,10 @@ def unitLike (hE : EnvWF E) (A : Expr ζ ℓ n) : Option (PLift (UnitLike E A)) 
     have hΔ := hΓ.snoc ha.regular
     have hΘ := hΔ.snoc (IsType.wk A ha.regular)
     have he := h.eq hΘ ((CtxWF.varLast hΔ).wk A.wk) (CtxWF.varLast hΘ)
-    have he' := he.inst_congr (hb.wk A)
-    rw [Expr.inst_wk, Expr.inst_wk] at he'
-    have hy : y.inst b.wk = b.wk := by simp [y, Expr.inst]
-    rw [hy] at he'
-    have hx : x.inst a = a := by simp [x, Expr.inst]
-    simpa [hx] using he'.inst_congr ha⟩⟩⟩
+    have hσ : E[Γ] ⊢ (Subst.id.extend a).extend b ⊣ (Γ.snoc A).snoc A.wk :=
+      SubstEq.extend (by simpa [Expr.wk_subst_extend] using hb)
+        (SubstEq.extend (by simpa using ha) (SubstWF.id hΓ))
+    simpa [x, y, Expr.wk_subst_extend] using he.substitution hσ⟩⟩⟩
 
 def checkUnit (hE : EnvWF E) (A : Expr ζ ℓ n) : TryM ω E ℓ (PLift (UnitLike E A)) := do
   let key := keyOf A
@@ -462,13 +612,6 @@ def checkUnit (hE : EnvWF E) (A : Expr ζ ℓ n) : TryM ω E ℓ (PLift (UnitLik
   let r := unitLike hE A
   modify fun s => { s with units := s.units.insert key ⟨⟨n, A⟩, r⟩ }
   r.getM
-
-def etaHead (memo : Memo E ℓ) (x : Expr ζ ℓ n) : Option (Reduct E x) := do
-  if x matches .ctor .. | .lam .. then return ⟨x, .refl⟩
-  let key := keyOf x
-  let r ← lookupStep memo.heads key x <|> (lookupStep memo.constructors key x).join
-  guard (r.val matches .ctor .. | .lam ..)
-  return r
 
 def compareEtaArg (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ))
     (f g a b : Expr ζ ℓ n) (r : Reduct E a) :
@@ -490,6 +633,8 @@ def lambdaArity {n : Nat} : Expr ζ ℓ n → Nat
 def compareDirect (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ))
     (f g a b : Expr ζ ℓ n) :
     TryM ω E ℓ (PLift (Convertible E f g → Convertible E (.app f a) (.app g b))) := do
+  if a matches .const .. | .sort .. | .var .. then
+    if let some ⟨h⟩ := same a b then return ⟨fun hf => hf.app (h ▸ Convertible.refl)⟩
   if let some ⟨h⟩ ← OptionT.lift (proofType hE a).run then
     return ⟨appCongr hE (h.irrel b)⟩
   if let some ⟨h⟩ ← OptionT.lift (proofType hE b).run then
@@ -504,8 +649,8 @@ def compareArg (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ))
   if let some ⟨.forallE A _, hk⟩ ← OptionT.lift (inferKnown hE f).run then
     if let some ⟨h⟩ ← OptionT.lift (checkUnit hE A).run then
       return ⟨fun hf => hf.appAt hE hk (h.eq a b)⟩
-  let memo ← get
-  match etaHead memo a, etaHead memo b with
+  let head := forceMajor hE (n := n) cmp 512 true .full
+  match ← OptionT.lift (head a).run, ← OptionT.lift (head b).run with
   | some r, some s =>
     let i := lambdaArity r.val
     let j := lambdaArity s.val
@@ -551,13 +696,11 @@ def compareProofSpine (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ)) :
 def compareMatching (hE : EnvWF E) : Nat → ∀ {m}, Compare E ℓ m (TryM ω E ℓ)
   | 0 => compareSame
   | k + 1 => fun x y => do
-    if let .app _ a := x then
-      if probeFuel false 1024 a != 0 then return ← compareSame x y
-      return ← compareProofSpine hE (compareMatching hE k) x y
-    if (x matches .ind .. | .ctor .. | .lam .. | .forallE .. | .proj ..) &&
-        probeFuel false 1024 x == 0 then
+    if let some ⟨h⟩ := same x y 1025 then return ⟨h ▸ Convertible.refl⟩
+    if x matches .app .. then return ← compareProofSpine hE (compareMatching hE k) x y
+    if x matches .ind .. | .ctor .. | .lam .. | .forallE .. | .proj .. then
       return ← congruent hE (compareMatching hE k) x y
-    compareSame x y
+    failure
 
 def abbrevHint {n : Nat} : Nat → Expr ζ ℓ n → Export.Hints
   | k + 1, .lam _ b => abbrevHint k b
@@ -583,15 +726,15 @@ inductive Delta (E : Env ζ) (x y : Expr ζ ℓ n) where
 
 def unfoldCore (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ))
     (x : Expr ζ ℓ n) : TryM ω E ℓ (Reduct E x) := do
-  let step := operandStep hE cmp (forceMajor hE cmp 512 true)
-  let ⟨y, h⟩ ← if x matches .const .. then step x else OptionT.mk (step? hE step x)
+  let ⟨y, h⟩ ← if x matches .const .. then OptionT.mk (unfoldSpine hE [] x)
+    else OptionT.mk (step? hE (operand hE cmp) x)
   let some ⟨z, r⟩ ← OptionT.lift (coreStep hE cmp y) | return ⟨y, h⟩
   return ⟨z, h.trans r⟩
 
 def compareReceiver (cmp : Compare E ℓ n (TryM ω E ℓ)) :
     Compare E ℓ n (TryM ω E ℓ) := fun x y => do
   if (x matches .ctor ..) && (y matches .ctor ..) then
-    let ⟨h⟩ ← (same x y).getM
+    let ⟨h⟩ ← (same x y 129).getM
     return ⟨h ▸ Convertible.refl⟩
   cmp x y
 
@@ -609,7 +752,7 @@ def lazyDelta (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ))
       if let some ⟨h⟩ ← OptionT.lift (compareMatching hE k u v).run then
         return .equal (ofSteps hE hu hv h)
     if let some result ← OptionT.lift
-        (Shortcuts.compare (E := E) (operandStep hE cmp (forceMajor hE cmp 512 true)) u v).run then
+        (Shortcuts.compare (E := E) (operand hE cmp) u v).run then
       match result with
       | .equal h => return .equal (ofSteps hE hu hv h)
       | .distinct _ => failure
@@ -632,8 +775,9 @@ def lazyDelta (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ))
             fun {_} => if projected then compareReceiver cmp else cmp
           if let some ⟨h⟩ ← OptionT.lift (compareSpine hE arg true u v).run then
             return .equal (ofSteps hE hu hv h)
-          if memo.dataTrial then failure
-        if definitionLevels u == some 0 && (Shortcuts.refute (E := E) u v).isSome then failure
+          if (← get).dataTrial then failure
+        if (u matches .const ..) || (v matches .const ..) then
+          if (Shortcuts.refute (E := E) u v).isSome then failure
         next (← unfoldCore hE cmp u) (← unfoldCore hE cmp v)
     | some _, none =>
       if projection v then
@@ -662,25 +806,12 @@ def compareProjPair (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E �
       return ⟨(ofSteps hE hu hv h).proj hE i⟩
   | _, _ => failure
 
-def rememberHead (x : Expr ζ ℓ n) (r : Reduct E x) : ConvM ω E ℓ Unit := do
-  if x matches .lam .. | .ctor .. then return
-  let some ⟨y, h⟩ := etaHead (← get) r.val | return
-  let result : Reduct E x := ⟨y, r.property.trans h⟩
-  if y matches .lam .. then
-    modify fun s => { s with heads := s.heads.insert (keyOf x) ⟨⟨n, x⟩, result⟩ }
-  else
-    modify fun s => { s with constructors := s.constructors.insert (keyOf x) ⟨⟨n, x⟩, some result⟩ }
-
 def compareReducts (hE : EnvWF E) (cmp : Compare E ℓ n (TryM ω E ℓ)) {x y : Expr ζ ℓ n}
     (a : Reduct E x) (b : Reduct E y) : TryM ω E ℓ (PLift (Convertible E x y)) := do
-  if let some ⟨h⟩ ← OptionT.lift (cmp a.val b.val).run then
-    return ⟨ofSteps hE a.property b.property h⟩
-  if (a.val matches .ctor ..) && (b.val matches .ctor ..) then failure
-  OptionT.lift (rememberHead x a)
-  OptionT.lift (rememberHead y b)
-  failure
+  let ⟨h⟩ ← cmp a.val b.val
+  return ⟨ofSteps hE a.property b.property h⟩
 
-def compareStuck (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ)) :
+@[nospecialize] def compareStuck (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ)) :
     Compare E ℓ n (TryM ω E ℓ) := fun x y => do
   if let some h ← OptionT.lift (compareProjPair hE cmp x y).run then return h
   let a ← if projection x then OptionT.lift (coreStep hE cmp x false) else pure none
@@ -693,9 +824,6 @@ def compareStuck (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ))
 
 def compareStep (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ)) :
     Compare E ℓ n (TryM ω E ℓ) := fun x y => do
-  if (x matches .forallE ..) && (y matches .forallE ..) ||
-      (x matches .lam ..) && (y matches .lam ..) then
-    return ← congruent hE cmp x y
   let a ← OptionT.lift (coreStep hE cmp x)
   let b ← OptionT.lift (coreStep hE cmp y)
   match ← lazyDelta hE cmp false x y 512 (a.isSome || b.isSome)
@@ -703,27 +831,33 @@ def compareStep (hE : EnvWF E) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ)) 
   | .equal h => return ⟨h⟩
   | .stuck u v => compareReducts hE (compareStuck hE cmp) u v
 
-def compareHeads (hE : EnvWF E) : Nat → ∀ {m}, Compare E ℓ m (TryM ω E ℓ)
+def comparisonKey (t : Expr ζ ℓ n) : UInt64 :=
+  if definitionLevels t == some 0 then spineKey (dataKey 1024) 0 t else termKey t
+
+@[nospecialize] def compareHeads (hE : EnvWF E) : Nat → ∀ {m}, Compare E ℓ m (TryM ω E ℓ)
   | 0 => fun _ _ => failure
   | k + 1 => fun x y => do
-    let k₁ := termKey x
-    let k₂ := termKey y
+    let k₁ := comparisonKey x
+    let k₂ := comparisonKey y
     if k₁ == k₂ then
       if let some h ← OptionT.lift (compareMatching hE k x y).run then return h
     let reverse := decide (k₂ < k₁)
     let key := if reverse then mixHash k₂ k₁ else mixHash k₁ k₂
     let entry := (← get).equal.get? key
-    let cached := if reverse then (lookupPair hE entry y x).map (Comparison.symm hE)
-      else lookupPair hE entry x y <|> (do
+    let cached := if reverse then (lookupPair hE k entry y x).map (Comparison.symm hE)
+      else lookupPair hE k entry x y <|> (do
         guard (k₁ == k₂)
-        return Comparison.symm hE (← lookupPair hE entry y x))
-    if let some (depth, r) := cached then
-      if r.isSome || depth ≥ k then return ← r.getM
-    let r ← OptionT.lift (compareStep hE (compareHeads hE k) x y).run
-    modify fun s => { s with
-      equal := s.equal.insert key (if reverse then
+        return Comparison.symm hE (← lookupPair hE k entry y x))
+    if let some (_, r) := cached then return ← r.getM
+    let step := if (x matches .forallE ..) && (y matches .forallE ..) ||
+        (x matches .lam ..) && (y matches .lam ..) then
+        congruent hE (compareHeads hE k) x y
+      else compareStep hE (compareHeads hE k) x y
+    let r ← OptionT.lift step.run
+    let result : ComparisonEntry E ℓ := if reverse then
         ⟨⟨_, y, x⟩, Comparison.symm hE (x := x) (y := y) (k, r)⟩
-        else ⟨⟨_, x, y⟩, k, r⟩) }
+      else ⟨⟨_, x, y⟩, k, r⟩
+    modify fun s => { s with equal := s.equal.insert key result }
     r.getM
 
 def compareTerms (hE : EnvWF E) (x y : Expr ζ ℓ n) :
@@ -750,7 +884,7 @@ where
     | 0 => fun _ => pure ⟨_, .refl⟩
     | j + 1 => fun x => do
       let cmp := compareHeads (ω := ω) (m := n) (ℓ := ℓ) hE 512
-      let some ⟨y, h⟩ ← step? hE (operandStep hE cmp (forceMajor hE cmp 512 true)) x
+      let some ⟨y, h⟩ ← step? hE (operand hE cmp) x
         | return ⟨x, .refl⟩
       if typeFormer y then return ⟨y, h⟩
       let ⟨z, r⟩ ← go j y
@@ -777,9 +911,7 @@ def isDefEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t x y : Expr ζ ℓ n)
   if let some ⟨h⟩ ← compareTerms hE x y then return .isTrue (h.eq hΓ hx hy)
   let r₁ := normalise hE hΓ x t hx
   let r₂ := normalise hE hΓ y t hy
-  return decidable_of_iff (r₁.val = r₂.val)
-    ⟨fun h => r₁.property.defeq hE hΓ (h.symm ▸ r₂.property),
-      fun h => r₁.property.eq_of_defeq hE hΓ h r₂.property⟩
+  return decidable_of_iff (r₁.val = r₂.val) (r₁.property.defeq_iff hE hΓ r₂.property).symm
 
 abbrev CheckConvM (ω : Type) (trial : Bool) (E : Env ζ) (ℓ : Nat) :=
   ExceptT (PLift (trial = true)) (ConvM ω E ℓ)
@@ -788,7 +920,7 @@ abbrev TypedCompare (ω : Type) (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) :=
   (x y : Expr ζ ℓ n) → (A : Unit → Expr ζ ℓ n) → E[Γ] ⊢ x : A () → E[Γ] ⊢ y : A () →
     TryM ω E ℓ (PLift (E[Γ] ⊢ x ≡ y : A ()))
 
-def compareIndArgs (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (cmp : TypedCompare ω E Γ)
+@[nospecialize] def compareIndArgs (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (cmp : TypedCompare ω E Γ)
     {ι : IndSig} (a : IndArgs ζ ℓ n ι) (ps : Subst ζ ℓ ι.nparams n)
     (as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i))
     (h₁ : IndArgsEq E Γ a a)
@@ -804,7 +936,7 @@ def compareIndArgs (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (cmp : TypedCompare ω E 
     exact (ha i).eq ((hB.inputTele i h₁.params).appendCtxWF hΓ) (h₁.inputs i)
       (by simpa using (h₂.inputs i).substitution h.1)⟩⟩
 
-def compareFields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (cmp : TypedCompare ω E Γ) :
+@[nospecialize] def compareFields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (cmp : TypedCompare ω E Γ) :
     TypedCompare ω E Γ
   | .ctor η s c ls ps as fs rs, .ctor θ t d us qs bs gs ss => fun _ hx hy => do
     let ⟨rfl⟩ ← (sameHead η θ).getM
@@ -844,7 +976,7 @@ def compareTyped (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (fuel : Nat) :
   let ⟨h⟩ ← (compareProof hE x y t).getM <|> compareEta hE (compareHeads hE 512) x y fuel t
   return ⟨h.eq hΓ hx hy⟩
 
-def compareRigid (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] ⊢ ok) :
+@[nospecialize] def compareRigid (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n} (hΓ : E[Γ] ⊢ ok) :
     Nat → (x y : Expr ζ ℓ n) → E[Γ] ⊢ x typ → E[Γ] ⊢ y typ →
     TryM ω E ℓ (PLift (E[Γ] ⊢ x ≡ y typ))
   | 0, _, _ => fun _ _ => failure
@@ -897,8 +1029,6 @@ def checkTypeEq {trial : Bool} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
       return .isTrue h
     let ⟨((x₁, _), _), h₁, _⟩ := normaliseType hE hΓ x hx
     let ⟨((x₂, _), _), h₂, _⟩ := normaliseType hE hΓ y hy
-    return decidable_of_iff (x₁ = x₂)
-      ⟨fun h => .ofDefEq (h₁.defeq hE hΓ (h.symm ▸ h₂)),
-        fun h => h₁.eq_of_defeq hE hΓ (h.sortEq hE hΓ h₁.typed) h₂⟩
+    return decidable_of_iff (x₁ = x₂) (h₁.typeEq_iff hE hΓ h₂).symm
 
 end Metalean.Checker.SafeFast

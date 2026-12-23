@@ -225,7 +225,6 @@ def register (check : Rule.Check E Option)
   let β := resolve (.inductive Bool.sig) ``Bool
   install (L := L) (f := f) {
     check := test
-    limit := .growth 1048576
     bool := β.map (booleans E)
     certify k := do
       let ⟨h⟩ ← match k.key.val with

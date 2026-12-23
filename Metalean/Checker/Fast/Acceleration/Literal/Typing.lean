@@ -136,6 +136,7 @@ theorem InferSpec.byteArrayLit {F : FEnv} {ℓ : Nat} {G : FCtx} {P : ByteArrayP
     (.byteArrayMk hηu ha hb (.fvar (by omega)))
   obtain rfl := hdt.unique (.byteArray hb)
   refine ⟨_, .byteArray hb, ?_⟩
-  simpa [Expr.inst, Subst.extend, Fin.snoc] using hmk.inst_congr hbs
+  simpa [Subst.extend, Fin.snoc] using
+    hmk.substitution_congr (.extend .id hbs.regular (by rw [Expr.subst_id]; exact hbs))
 
 end Metalean.Checker.Fast

@@ -21,11 +21,6 @@ variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 local instance (u : Level ℓ) : Decidable (u = .zero) :=
   decidable_of_iff _ (Level.eval_eq_zero_iff (ν := fun _ => 1) (fun _ => Nat.one_ne_zero) u)
 
-@[inline] def sameHead {ι κ : IndSig} (η : Head ζ (.inductive ι)) (θ : Head ζ (.inductive κ)) :
-    Option (PLift (ι = κ)) := do
-  let ⟨h⟩ ← guardProof (η.position = θ.position)
-  return ⟨Sig.inductive.inj (η.valid.unique (h.symm ▸ θ.valid))⟩
-
 def leafIndex {n : Nat} {α : IndArity} {t : Fin α.nsorts} (i : Fin (α.nindices t)) :
     PosField ζ ℓ n (.leaf t) → Expr ζ ℓ n
   | .leaf is => is i
@@ -68,6 +63,11 @@ theorem spineRed {n : Nat} {x y : Expr ζ ℓ n} (args : List (Expr ζ ℓ n)) (
   | nil => exact h
   | cons a _ ih => exact ih (WHRedS.frame (.app a) h)
 
+def reducibleSpine {n : Nat} : Expr ζ ℓ n → Bool
+  | .app f _ => reducibleSpine f
+  | .lam .. | .letE .. => true
+  | _ => false
+
 def consume {ζ₀ : Sigs} {ℓ₀ n m : Nat} (s : Source ζ ℓ ζ₀ ℓ₀) (σ : Subst ζ ℓ m n) :
     (e : Expr ζ₀ ℓ₀ m) → ∀ args, {y // E ⊢ (s.apply σ e).appList args ⤳* y}
   | .lam t b => fun
@@ -77,6 +77,17 @@ def consume {ζ₀ : Sigs} {ℓ₀ n m : Nat} (s : Source ζ ℓ ζ₀ ℓ₀) (
       ⟨y, by
         rw [Source.apply, ← Expr.inst_subst_lift] at h
         cases s <;> exact (spineRed E args (.single .beta)).trans h⟩
+  | .app (.lam _ b) a => fun args =>
+    let ⟨τ, ht⟩ := Source.extend σ ⟨fun _ => s.apply σ a⟩
+    let ⟨y, h⟩ := consume s τ b args
+    ⟨y, by
+      rw [ht, Source.apply, ← Expr.inst_subst_lift] at h
+      cases s <;> exact (spineRed E args (.single .beta)).trans h⟩
+  | .app f a => fun args =>
+    if reducibleSpine f then
+      let ⟨y, h⟩ := consume s σ f (s.apply σ a :: args)
+      ⟨y, by cases s <;> exact h⟩
+    else ⟨_, .refl⟩
   | .letE t v b => fun args =>
     let ⟨τ, ht⟩ := Source.extend σ ⟨fun _ => s.apply σ v⟩
     let ⟨y, h⟩ := consume s τ b args

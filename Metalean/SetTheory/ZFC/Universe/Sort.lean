@@ -36,4 +36,15 @@ theorem mem_type_of_mem_sort {n k : Nat} (h : n ≤ k + 1) {x : ZFSet.{u}}
   | zero => exact mem_type_of_mem (truth_mem_type k) hx
   | succ _ => exact type_mono (Nat.le_of_succ_le_succ h) hx
 
+theorem mem_sort_of_subset {x y : ZFSet.{u}} (hy : y ∈ S_ n) (hxy : x ⊆ y) : x ∈ S_ n := by
+  cases n with
+  | zero => exact mem_powerset.mpr fun _ hx => mem_powerset.mp hy (hxy hx)
+  | succ => exact mem_type_of_subset hy hxy
+
+theorem exists_mem_sort_of_subset {X : Set ZFSet.{u}} {A : ZFSet.{u}}
+    (hA : A ∈ S_ n) (h : X ⊆ {x | x ∈ A}) :
+    ∃ B ∈ S_ n, X = {x | x ∈ B} :=
+  ⟨A.sep (· ∈ X), mem_sort_of_subset hA (fun _ hx => (mem_sep.mp hx).1),
+    Set.ext fun _ => ⟨fun hx => mem_sep.mpr ⟨h hx, hx⟩, fun hx => (mem_sep.mp hx).2⟩⟩
+
 end ZFSet

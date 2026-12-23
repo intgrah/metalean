@@ -137,10 +137,10 @@ theorem indArgsName_subst_eq {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ τ : Subst ζ �
     indArgsName E Δ (a₁.subst σ) = indArgsName E Δ (a₂.subst τ) := by
   refine indArgsName_eq hE hΔ ⟨hargs.head, hargs.levels, ?_, ?_⟩
   · intro p
-    simpa using! (hargs.params p).substitution_congr hΓ w
+    simpa using! (hargs.params p).substitution_congr (.ofEq hΓ w)
   · intro i
     have h := (hE.entryWF a₁.head).block.inputTele i fun p => (hargs.params p).left
-    simpa using! (hargs.inputs i).substitution_congr (h.appendCtxWF hΓ) (w.liftN h)
+    simpa using! (hargs.inputs i).substitution_congr (.ofEq (h.appendCtxWF hΓ) (w.liftN h))
 
 theorem indexNames_eq (hE : EnvWF E)
     (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)

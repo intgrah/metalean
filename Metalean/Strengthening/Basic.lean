@@ -5,148 +5,228 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Normalisation.Reification
+public import Metalean.Typing.Env.Defs
 
-import Metalean.Meta.Judgement
-
-public section
+import Metalean.Strengthening.Choice
+import Metalean.Strengthening.Recursor
+import Metalean.Typing.Structure
 
 namespace Metalean
 
-open Normalisation
-open Inductive
+open Normalisation Inductive
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 n}
   {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n}
 
-theorem reflectDefeq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (w : Embedding E Γ Δ σ)
-    (ha : E[Γ] ⊢ a : A) (hb : E[Γ] ⊢ b : B)
-    (he : E[Δ] ⊢ a.subst σ ≡ b.subst σ : A.subst σ) :
-    E[Γ] ⊢ a ≡ b : A := by
-  have ha' := computes hE hΓ ha
-  have hb' := computes hE hΓ hb
-  have eq := Form.rename_injective w.inj ((ha'.map w).eq_of_defeq hE w.target he (hb'.map w))
-  exact ha'.defeq hE hΓ (eq.symm ▸ hb')
+theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
+    (hΓ : E[Γ] ⊢ ok) (w : Embedding E Γ Δ σ) {τ : Subst ζ ℓ k n}
+    (hτ : ∀ i, ∃ T, E[Γ] ⊢ τ i : T) :
+    Strengthens w (e.subst τ) := by
+  induction e using Expr.rec
+    (motive_2 := fun _ _ _ q => ∀ {n m} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {σ},
+      E[Γ] ⊢ ok → ∀ (w : Embedding E Γ Δ σ) {τ},
+      (∀ i, ∃ T, E[Γ] ⊢ τ i : T) → StrengthensChoice w (q.subst τ))
+    (motive_3 := fun _ _ b => ∀ {n m} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {σ},
+      E[Γ] ⊢ ok → ∀ (w : Embedding E Γ Δ σ) {τ},
+      (∀ i, ∃ T, E[Γ] ⊢ τ i : T) → StrengthensBlock w (b.subst τ))
+    generalizing n m with (try (apply Strengthens.mk; intro T he))
+  | var i => exact hτ i
+  | sort => exact ⟨_, .sortDF⟩
+  | const η ls =>
+    have ⟨_, ht⟩ := (hE.entryWF η).constType (Γ := Γ) ls
+    exact ⟨_, .constDF ht⟩
+  | ind η s ls ps as is ip ia ii =>
+    let a := (IndArgs.mk η ls ps as).subst τ
+    have hI := (hE.entryWF η).block
+    have ⟨hp, ha, hi⟩ := Defeq.ind_typed (a := a.subst σ) (is := fun i => ((is i).subst τ).subst σ)
+      hE w.target he
+    have hp' := Strengthens.family hE hΓ (fun p => ip p hΓ w hτ)
+      (Inductive.paramType_isType hI)
+      (by simpa [-Expr.subst_subst] using! hp)
+    have ha' := Strengthens.inputs hE hΓ
+      (fun i _ h => ia i h (w.liftN h) (liftTypableN h hτ)) hp' ha
+    have hi' := Strengthens.family hE hΓ (fun i => ii i hΓ w hτ)
+      (fun i => Inductive.indexType_isType (hI.indices s) i hΓ hp')
+      (by simpa [-Expr.subst_subst] using! hi)
+    exact ⟨_, Defeq.indDF rfl rfl hp' ha' hi'⟩
+  | ctor η s c ls ps as fs rs ip ia ifs ir =>
+    let a := (IndArgs.mk η ls ps as).subst τ
+    have hI := (hE.entryWF η).block
+    have ⟨hp, ha, hf, hr⟩ := Defeq.ctor_typed (a := a.subst σ)
+      (fds := fun f => ((fs f).subst τ).subst σ) (posFds := fun r => ((rs r).subst τ).subst σ)
+      hE w.target he
+    have hp' := Strengthens.family hE hΓ (fun p => ip p hΓ w hτ)
+      (Inductive.paramType_isType hI)
+      (by simpa [-Expr.subst_subst] using! hp)
+    have ha' := Strengthens.inputs hE hΓ
+      (fun i _ h => ia i h (w.liftN h) (liftTypableN h hτ)) hp' ha
+    have hf' := Strengthens.family hE hΓ (fun f => ifs f hΓ w hτ)
+      (fun f hlt => ⟨_, (hI.ctors s c).ordinaryFieldExpr_congr hI.params f hp' hlt⟩)
+      (by simpa [-Expr.subst_subst] using! hf)
+    have hr' r := (ir r hΓ w hτ).check hE hΓ
+      ((hI.ctors s c).positiveFieldExpr (a := a) hE hΓ r hp' ha' hf')
+      (by simpa [-Expr.subst_subst] using! hr r)
+    exact ⟨_, Defeq.ctor_congr
+      hE (.id hΓ) ⟨rfl, rfl, hp', ha'⟩ hf' hr'⟩
+  | proj idx x ix =>
+    have ⟨ι, a, s, c, h, f, hidx, _, _, hm, _⟩ :=
+      Defeq.proj_typed (maj := (x.subst τ).subst σ) hE w.target he
+    have ⟨_, _, hm', ht, eq⟩ := (ix hΓ w hτ).inferType hE hm
+    have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ ht
+    have ⟨_, hr, hc⟩ := hn.type_inv
+    have htarget := computes hE w.target eq.right
+    have ⟨_, _, _, _, hshape⟩ := htarget.ind_inv
+    have hx := ((hn.map w).eq_of_defeq hE w.target eq htarget).trans hshape
+    cases hc with
+    | @ind _ _ κ η t ls ps as is _ _ _ hp ha _ =>
+      let b := IndArgs.mk η ls ps as
+      have hd : E[Δ] ⊢ (b.ind t is).subst σ ≡ a.ind s h.indices typ :=
+        .ofDefEq ((hr.defeq.substitution w.typed).symm.trans eq)
+      rw [IndArgs.ind_subst] at hd
+      have ⟨hk, _, hs⟩ := hd.ind_head hE w.target
+      cases hk
+      have hs := eq_of_heq hs
+      subst t
+      have hv := Defeq.defeqDF hr.defeq hm'
+      rw [h.indices_eq is] at hv
+      rw [← hidx]
+      exact ⟨_, h.projection_congr (a₁ := b) hE (.id hΓ) f
+        ⟨rfl, rfl, fun p => (hp p).typed, fun i => (ha i).typed⟩ hv⟩
+    | _ => cases hx
+  | recr η s ls ps as vs preds secs b is x ip ia iP ih ib ii ix =>
+    have ⟨u, ms, cs, qs⟩ := b
+    let F := (Eliminator.mk ⟨η, ls, ps, as⟩ vs preds secs u ms cs qs).subst τ
+    exact (Strengthens.recr (F := F) hE hΓ
+      (fun p => ip p hΓ w hτ)
+      (fun i _ h => ia i h (w.liftN h) (liftTypableN h hτ))
+      (fun i _ h ha => iP i (h.snoc ha) ((w.liftN h).snoc ha)
+        (liftTypable (h.snoc ha) (liftTypableN h hτ)))
+      (fun i _ h ha => ih i (h.snoc ha) ((w.liftN h).snoc ha)
+        (liftTypable (h.snoc ha) (liftTypableN h hτ)))
+      (ib hΓ w hτ) (fun i => ii i hΓ w hτ) (ix hΓ w hτ)).infer he
+  | quot η u α r iα ir =>
+    have ⟨hα, hr⟩ := he.quot_formation_inv
+    have ⟨hα', hr'⟩ := (iα hΓ w hτ).quotient hE hΓ (ir hΓ w hτ) hα hr
+    exact ⟨_, .quotDF hα' hr'⟩
+  | quotMk η u α r a iα ir ia =>
+    have ⟨hα, hr, ha⟩ := he.quotMk_typed
+    have ⟨hα', hr'⟩ := (iα hΓ w hτ).quotient hE hΓ (ir hΓ w hτ) hα hr
+    exact ⟨_, .quotMkDF hα' hr' ((ia hΓ w hτ).check hE hΓ ⟨_, hα'⟩ ha)⟩
+  | quotLift η u v α r β f p a iα ir iβ ihf ihp ia =>
+    have hEq := hE.eqBlock η
+    have ⟨hα, hr, hβ, hf, hp, ha⟩ := he.quotLift_typed hEq
+    have ⟨hα', hr'⟩ := (iα hΓ w hτ).quotient hE hΓ (ir hΓ w hτ) hα hr
+    have hβ' := (iβ hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := v)⟩ hβ
+    have hf' := (ihf hΓ w hτ).check hE hΓ ⟨_, .forallEDF hα' (hβ'.wk _) (hβ'.wk _)⟩
+      (by simpa using hf)
+    refine ⟨_, .quotLiftDF hα' hr' hβ' hf' ?_ ((ia hΓ w hτ).check hE hΓ ⟨_, .quotDF hα' hr'⟩ ha)⟩
+    apply (ihp hΓ w hτ).check hE hΓ ⟨_, Quot.compatType_congr hEq hα' hr' hβ' hf'⟩
+    rw [Quot.compatType_subst]
+    exact hp
+  | quotInd η u α r β f a iα ir iβ ihf ia =>
+    have ⟨hα, hr, hβ, hf, ha⟩ := he.quotInd_typed
+    have ⟨hα', hr'⟩ := (iα hΓ w hτ).quotient hE hΓ (ir hΓ w hτ) hα hr
+    have hq := Defeq.quotDF (η := η) hα' hr'
+    have hβ' := (iβ hΓ w hτ).check hE hΓ
+      ⟨_, .forallEDF hq (.sortDF (l := .zero)) .sortDF⟩ hβ
+    have ha' := (ia hΓ w hτ).check hE hΓ ⟨_, hq⟩ ha
+    refine ⟨_, .quotIndDF hα' hr' hβ' ?_ ha' (.app hβ' ha')⟩
+    apply (ihf hΓ w hτ).check hE hΓ ⟨_, Quot.minorType_congr hα' hr' hβ'⟩
+    simpa [Quot.minorType, Quot.minorQuotMk] using hf
+  | app f a ihf ia =>
+    have ⟨_, _, hf, ha, _⟩ := he.app_inv
+    have ⟨_, _, hf', ht, eq⟩ := (ihf hΓ w hτ).inferType hE hf
+    have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ ht
+    have ⟨_, hr, hc⟩ := hn.type_inv
+    have hx := ((hn.map w).eq_of_defeq hE w.target eq (computes hE w.target eq.right)).trans
+      ((normalisation hE ℓ).forallE w.target ⟨_, eq.right⟩)
+    cases hc with
+    | pi hd =>
+      have hπ := TypeEq.ofDefEq (eq.symm.trans (hr.defeq.substitution w.typed))
+      have ha' := (hπ.forallE_inj hE w.target).1.conv ha
+      exact ⟨_, .app (.defeqDF hr.defeq hf') ((ia hΓ w hτ).check hE hΓ ⟨_, hd.typed⟩ ha')⟩
+    | _ => cases hx
+  | lam A b iA ib =>
+    have ⟨_, ⟨u, hA⟩, hb, _⟩ := he.lam_inv
+    have hA' := (iA hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := u)⟩ hA
+    have hΓ' := hΓ.snoc ⟨_, hA'⟩
+    have ⟨_, _, hb', ht, _⟩ := (ib hΓ' (w.snoc ⟨_, hA'⟩) (liftTypable hΓ' hτ)).inferType hE hb
+    exact ⟨_, .lamDF hA' ht ht hb' hb'⟩
+  | forallE A B iA iB =>
+    have ⟨u, v, hA, hB, _⟩ := he.forallE_ty_inv
+    have hA' := (iA hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := u)⟩ hA
+    have hΓ' := hΓ.snoc ⟨_, hA'⟩
+    have hB' := (iB hΓ' (w.snoc ⟨_, hA'⟩) (liftTypable hΓ' hτ)).check hE hΓ' ⟨_, .sortDF (l := v)⟩ hB
+    exact ⟨_, .forallEDF hA' hB' hB'⟩
+  | letE A v b iA iv ib =>
+    have ⟨_, ⟨u, hA⟩, hv, hb, _⟩ := he.letE_inv
+    have hA' := (iA hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := u)⟩ hA
+    have hv' := (iv hΓ w hτ).check hE hΓ ⟨_, hA'⟩ hv
+    have hτ' : ∀ i, ∃ T, E[Γ] ⊢ τ.extend (v.subst τ) i : T := by
+      simpa [Fin.forall_fin_succ'] using And.intro hτ (Exists.intro _ hv')
+    rw [← Expr.inst_subst, Expr.inst_subst_lift] at hb
+    have ⟨_, _, hb', ht, _⟩ := (ib hΓ w hτ').inferType hE hb
+    rw [← Expr.inst_subst_lift] at hb'
+    exact ⟨_, (Defeq.zeta hA' hv' ht hb').left⟩
+  | skip =>
+    exact ⟨fun _ _ _ _ _ _ _ _ => .skip⟩
+  | leaf =>
+    constructor
+    intro fields F r Ξ ps fd ρ hd hΞ _ _ _ _ _ _
+    cases fd
+    exact .leaf
+  | input =>
+    constructor
+    intro fields F r Ξ ps fd ρ hd hΞ _ _ _ _ _ _
+    cases fd
+    exact .input
+  | @pi _ _ _ q ih n m Γ Δ σ hΓ w τ hτ =>
+    constructor
+    intro fields F r Ξ ps fd ρ hd hΞ _ hp₀ hP hm hρ hq
+    have @PosFieldWF.pi _ _ _ _ _ _ _ t _ _ _ ht hb := hd
+    have .pi he := hq
+    have ht' := ht.instLevel F.args.levels
+    have hA : E[Γ] ⊢ t{F.args.levels}.subst ρ typ := ⟨_, ht'.substitution hρ⟩
+    let Θ : Ctx ζ ℓ n (n + 1) := .snoc .nil (t{F.args.levels}.subst ρ)
+    have hΓ' := hΓ.snoc hA
+    have ih' := ih hΓ' (w.snoc hA) (liftTypable hΓ' hτ)
+    apply ChoiceEq.pi
+    apply ih'.check hb (hΞ.snoc ⟨_, ht⟩) hΓ' (params_lift hp₀) (hP.wkN (Θ := Θ))
+      (Defeq.motives_wkN (Θ := Θ) hm) (hρ.lift ⟨_, ht'⟩)
+    have hw := Subst.wkN_comp_liftN σ 1
+    simp only [Subst.liftN] at hw
+    simpa [hw] using! he
+  | @nested _ _ _ _ _ _ _ _ ib ie n m Γ Δ σ hΓ w τ hτ =>
+    exact .nested hE (ib hΓ w hτ) (fun i _ h => ie i h (w.liftN h) (liftTypableN h hτ))
+  | @mk _ _ _ _ _ _ im ic iq n m Γ Δ σ hΓ w τ hτ =>
+    exact .mk (fun s => im s hΓ w hτ) (fun s c => ic s c hΓ w hτ)
+      (fun s c j _ h => iq s c j h (w.liftN h) (liftTypableN h hτ))
 
-structure Strengthens (w : Embedding E Γ Δ σ) (a : Expr ζ ℓ n) : Prop where
-  infer : ∀ {T}, E[Δ] ⊢ a.subst σ : T → ∃ A, E[Γ] ⊢ a : A
-
-namespace Strengthens
-
-variable {w : Embedding E Γ Δ σ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-
-include hE
-
-theorem inferType {T : Expr ζ ℓ m} (h : Strengthens w a) (ha : E[Δ] ⊢ a.subst σ : T) :
-    ∃ A u, E[Γ] ⊢ a : A ∧ E[Γ] ⊢ A : .sort u ∧ E[Δ] ⊢ A.subst σ ≡ T : .sort u := by
-  have ⟨_, hb⟩ := h.infer ha
-  have ⟨_, ht⟩ := hb.regular
-  have he := Defeq.uniqTy hE w.target (hb.substitution w.typed) ha
-  exact ⟨_, _, hb, ht, he.sortEq hE w.target (ht.substitution w.typed)⟩
-
-include hΓ
-
-theorem check (h : Strengthens w a) (hA : E[Γ] ⊢ A typ)
-    (ha : E[Δ] ⊢ a.subst σ : A.subst σ) :
-    E[Γ] ⊢ a : A := by
-  have ⟨_, _, hb, ht, he⟩ := h.inferType hE ha
-  have ⟨_, hA⟩ := hA
-  exact .defeqDF (reflectDefeq hE hΓ w ht hA he) hb
-
-theorem family {es As : Fin k → Expr ζ ℓ n} (ih : ∀ i, Strengthens w (es i))
-    (ht : ∀ i, (∀ j, j < i → E[Γ] ⊢ es j : As j) → E[Γ] ⊢ As i typ)
-    (he : ∀ i, E[Δ] ⊢ (es i).subst σ : (As i).subst σ) (i : Fin k) :
-    E[Γ] ⊢ es i : As i := by
-  induction i using WellFoundedLT.induction with
-  | ind i hlt => exact (ih i).check hE hΓ (ht i hlt) (he i)
-
-theorem quotient {α r : Expr ζ ℓ n} {u : Level ℓ}
-    (iα : Strengthens w α) (ir : Strengthens w r)
-    (hα : E[Δ] ⊢ α.subst σ : .sort u) (hr : E[Δ] ⊢ r.subst σ : Quot.relType (α.subst σ)) :
-    E[Γ] ⊢ α : .sort u ∧ E[Γ] ⊢ r : Quot.relType α := by
-  have hα' := iα.check hE hΓ ⟨_, .sortDF (l := u)⟩ hα
-  exact ⟨hα', ir.check hE hΓ ⟨_, Quot.relType_congr hα'⟩ (by simpa [Quot.relType] using hr)⟩
-
-end Strengthens
-
-theorem liftTypable {τ : Subst ζ ℓ k n}
-    (hΓ : E[Γ.snoc A] ⊢ ok) (hτ : ∀ i, ∃ T, E[Γ] ⊢ τ i : T) :
-    ∀ i, ∃ T, E[Γ.snoc A] ⊢ τ.lift i : T := by
-  simp only [Fin.forall_fin_succ', Subst.lift_castSucc, Subst.lift_last]
-  exact ⟨fun i => (hτ i).imp' Expr.wk (fun _ h => h.wk A), _, hΓ.varLast⟩
-
-theorem liftTypableN {j : Nat} {τ : Subst ζ ℓ k n} {Ξ : Ctx ζ ℓ n (n + j)}
-    (hΓ : E[Γ ++ Ξ] ⊢ ok) (hτ : ∀ i, ∃ T, E[Γ] ⊢ τ i : T) :
-    ∀ i, ∃ T, E[Γ ++ Ξ] ⊢ τ.liftN j i : T := by
-  induction Ξ using Tele.addInduction with
-  | nil => exact hτ
-  | snoc j Ξ A ih => exact liftTypable hΓ (ih hΓ.init)
-
-structure StrengthensChoice (w : Embedding E Γ Δ σ) {α : IndArity} {d : FieldSig α}
-    (q : FieldElim ζ ℓ n d) : Prop where
-  check : ∀ {fields} {F : Eliminator ζ ℓ n ⟨α, fields⟩}
-    {r : Nat} {Ξ : Ctx ζ α.nlevels 0 r} {ps : Subst ζ α.nlevels α.nparams r}
-    {fd : PosField ζ α.nlevels r d} {ρ : Subst ζ ℓ r n},
-    E[Ξ] ⊢[(E.get F.args.head).block; ps] fd pos →
-    E[Ξ] ⊢ ok →
+public theorem Defeq.infer_wkN {Ξ : Ctx ζ ℓ n (n + k)} {T : Expr ζ ℓ (n + k)} :
+    EnvWF E →
     E[Γ] ⊢ ok →
-    Subst.comp ps{F.args.levels} ρ = F.args.params →
-    PredicatesWF E Γ F →
-    (∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E) →
-    E[Γ] ⊢ ρ ⊣ Ξ{F.args.levels} →
-    letI b := fd{F.args.levels}.subst ρ
-    ChoiceEq E Δ (F.subst σ) (F.subst σ) (b.subst σ) (b.subst σ) (q.subst σ) (q.subst σ) →
-    ChoiceEq E Γ F F b b q q
+    E[Γ ++ Ξ] ⊢ ok →
+    E[Γ ++ Ξ] ⊢ a.wkN k : T →
+    ∃ A, E[Γ] ⊢ a : A := by
+  intro hE hΓ hΞ he
+  have hs : Strengthens (Embedding.wkN hΞ) a := by
+    simpa using strengthensSubst hE a hΓ (.wkN hΞ) (τ := Subst.id) (fun i => ⟨_, CtxWF.var i hΓ⟩)
+  rw [Expr.wkN_eq_subst] at he
+  exact hs.infer he
 
-variable {w : Embedding E Γ Δ σ} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
-
-judgement StrengthensBlock (w : Embedding E Γ Δ σ) : BlockElim ζ ℓ n ι → Prop where
-
-  ∀ s, Strengthens w (ms s)
-  ∀ s c, Strengthens w (cs s c)
-  ∀ s c j {Θ : Ctx ζ ℓ n (n + (ι.ctors s c).nfields)} (h : E[Γ ++ Θ] ⊢ ok),
-    StrengthensChoice (w.liftN h) (qs s c j)
-  ──────────────────── mk {u} {ms : Fin ι.nsorts → Expr ζ ℓ n}
-    {cs : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ ℓ n}
-    {qs : (s : Fin ι.nsorts) → (c : Fin (ι.nctors s)) → (j : Fin (ι.ctors s c).nposFields) →
-      FieldElim ζ ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
-  StrengthensBlock w (.mk u ms cs qs)
-
-theorem StrengthensBlock.check (ib : StrengthensBlock w F.blockElim)
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hP : PredicatesWF E Γ F)
-    (hm : ∀ s, E[Δ] ⊢ (F.subst σ).motive s : (F.subst σ).motiveType s E)
-    (hc : ∀ s c, E[Δ] ⊢ (F.subst σ).minor s c : (F.subst σ).caseFnType E s c)
-    (hq : ∀ s c j,
-      letI G := F.subst σ
-      ChoiceEq E (Δ ++ ((E.get G.args.head).block.ctors s c).ordinaryFieldTele G.args.levels G.args.params)
-        (G.subst (Subst.wkN _)) (G.subst (Subst.wkN _))
-        (G.args.posField E s c j) (G.args.posField E s c j) (G.choices s c j) (G.choices s c j)) :
-    (∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E) ∧
-    (∀ s c, E[Γ] ⊢ F.minor s c : F.caseFnType E s c) ∧
-    (∀ s c j,
-      ChoiceEq E (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-        (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-        (F.args.posField E s c j) (F.args.posField E s c j) (F.choices s c j) (F.choices s c j)) := by
-  have ⟨im, ic, iq⟩ := ib
-  have hI := (hE.entryWF F.args.head).block
-  have hmot s := (im s).check hE hΓ (hI.motiveType (F := F) (s := s) hΓ hP.params fun i => (hP.inputs i).type)
-    (by simpa using! hm s)
-  have hchoices s c j :
-      ChoiceEq E (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-        (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-        (F.args.posField E s c j) (F.args.posField E s c j) (F.choices s c j) (F.choices s c j) := by
-    have hC := hI.ctors s c
-    have h := (hC.ordinaryFieldTele hP.params).appendCtxWF hΓ
-    have hΞ := hC.ordinaryTele F.args.levels
-    have hρ := (paramSubstEq hP.params).liftN hΞ
-    rw [← Ctx.instL_append] at hρ
-    apply (iq s c j h).check (hC.positive j) (hC.ordinaryCtx hI)
-      h (by simp) hP.wkN (Defeq.motives_wkN hmot) hρ
-    change ChoiceEq E _ _ _ ((F.args.posField E s c j).subst _) ((F.args.posField E s c j).subst _) _ _
-    simpa using! hq s c j
-  have hmin s c := (ic s c).check hE hΓ
-    (Eliminator.caseFnType_congr hE hΓ s c rfl rfl hP.params hP.inputs rfl hmot (hchoices s c)).left
-    (by simpa using! hc s c)
-  exact ⟨hmot, hmin, hchoices⟩
+public theorem Defeq.strengthen {e₁ e₂ : Expr ζ ℓ n} :
+    EnvWF E →
+    E[Γ.snoc B] ⊢ ok →
+    E[Γ.snoc B] ⊢ e₁.wk ≡ e₂.wk : A.wk →
+    E[Γ] ⊢ e₁ ≡ e₂ : A := by
+  intro hE (.snoc hΓ hB) he
+  let w := Embedding.wk hΓ hB
+  have hs (e : Expr ζ ℓ n) : Strengthens w e := by
+    simpa using strengthensSubst hE e hΓ w (τ := Subst.id) (fun i => ⟨_, CtxWF.var i hΓ⟩)
+  simp only [← Expr.subst_wk] at he
+  have ⟨u, ht⟩ := he.regular
+  have hA : E[Γ] ⊢ A typ := ⟨u, (hs A).check hE hΓ ⟨_, .sortDF⟩ ht⟩
+  have ⟨_, h₂⟩ := (hs e₂).infer he.right
+  exact reflectDefeq hE hΓ w ((hs e₁).check hE hΓ hA he.left) h₂ he
 
 end Metalean

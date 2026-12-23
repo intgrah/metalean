@@ -38,6 +38,16 @@ theorem Eval.unique {y₁ y₂ : Y} (h₁ : Eval step i x y₁) (h₂ : Eval ste
         · simp [r, hx]
       exact (hf r e₁).trans (hg r e₂).symm
 
+theorem induction (Φ : (K → Set V) →o (K → Set V)) (P : K → V → Prop)
+    (h : ∀ j, ∀ y ∈ Φ.lfp j, y ∈ Φ (fun k => {z ∈ Φ.lfp k | P k z}) j → P j y)
+    (hx : x ∈ Φ.lfp i) : P i x := by
+  let X k := {z ∈ Φ.lfp k | P k z}
+  have hX : X ≤ Φ.lfp := fun _ _ hz => hz.1
+  have hs : Φ X ≤ X := fun j y hy =>
+    have hm := Φ.map_le_lfp hX j hy
+    ⟨hm, h j y hm hy⟩
+  exact (Φ.lfp_le hs i hx).2
+
 variable [Nonempty Y]
 
 noncomputable def run (step : (K → V → Y) → K → V → Y) (i : K) (x : V) : Y :=
@@ -53,13 +63,12 @@ theorem equation (Φ : (K → Set V) →o (K → Set V))
       ∀ j, Set.EqOn (step f j) (step g j) (Φ X j))
     (hx : x ∈ Φ.lfp i) :
     run step i x = step (run step) i x := by
-  let X (j : K) : Set V := {y ∈ Φ.lfp j | Eval step j y (run step j y)}
-  have hX : X ≤ Φ.lfp := fun _ _ hy => hy.1
-  have he (j : K) (y : V) (hy : y ∈ Φ X j) : Eval step j y (step (run step) j y) :=
-    .intro X (run step) (fun g hg => hs X hX _ g hg j hy) (fun _ _ hz => hz.2)
-  have hΦ : Φ X ≤ X := fun j y hy => by
-    have hh := he j y hy
-    exact ⟨Φ.map_le_lfp hX j hy, hh.run_eq.symm ▸ hh⟩
-  exact (he i x (Φ.lfp_le_map (Φ.lfp_le hΦ) i hx)).run_eq
+  let P j y := Eval step j y (step (run step) j y)
+  suffices P i x from this.run_eq
+  refine induction Φ P ?_ hx
+  intro j y _ hy
+  let X k := {z ∈ Φ.lfp k | P k z}
+  exact Eval.intro X (run step) (fun g hg => hs X (fun _ _ h => h.1) _ g hg j hy)
+    fun _ _ h => h.2.run_eq.symm ▸ h.2
 
 end Metalean.FixedPoint

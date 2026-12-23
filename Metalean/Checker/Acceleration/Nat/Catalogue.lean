@@ -17,7 +17,6 @@ variable {P : Presentation 0} {m : Type → Type} {α : Type} {lib : Library}
 
 structure Target (lib : Library) (L : Language P) (f : P.Definition) (m : Type → Type) (α : Type) where
   check : P.Check m
-  limit : Limit
   bool : Option (Booleans P)
   install {d : Native Kind} (k : Ref lib d) (guard : d.signature.Guard)
     (h : ∀ w, Realizes (P.env w) (L.head w) (bool.map (·.head w)) (f.head w) d)
@@ -81,16 +80,16 @@ variable [Monad m] [MonadLiftT Option m]
 
 operations required catalogue m α
   | Nat.add t key => do
-    t.arithmetic key (← verifyAdd _ _ t.check) (t.limit.result Nat.add)
+    t.arithmetic key (← verifyAdd _ _ t.check) (Limit.result Nat.add)
   | Nat.pred t key => do
     let ⟨h⟩ ← verifyPred _ _ t.check
     t.install key (fun _ => some ()) h none
   | Nat.sub t key =>
     t.derive key (dependency% Nat.pred) (verifySub _ _ t.check)
   | Nat.mul t key =>
-    t.derive key (dependency% Nat.add) (verifyMul _ _ t.check) (t.limit.result Nat.mul)
+    t.derive key (dependency% Nat.add) (verifyMul _ _ t.check) (Limit.result Nat.mul)
   | Nat.pow t key =>
-    t.derive key (dependency% Nat.mul) (verifyPow _ _ t.check) t.limit.pow
+    t.derive key (dependency% Nat.mul) (verifyPow _ _ t.check) Limit.pow
   | Nat.div t key => t.certified key
   | Nat.mod t key => t.certified key
   | Nat.gcd t key => t.certified key
@@ -98,7 +97,7 @@ operations required catalogue m α
   | Nat.lor t key => t.certified key
   | Nat.xor t key => t.certified key
   | Nat.shiftLeft t key =>
-    t.derive key (dependency% Nat.mul) (verifyShiftLeft _ _ t.check) t.limit.shiftLeft
+    t.derive key (dependency% Nat.mul) (verifyShiftLeft _ _ t.check) Limit.shiftLeft
   | Nat.shiftRight t key =>
     t.derive key (dependency% Nat.div) (verifyShiftRight _ _ t.check)
   | Nat.ble t key => t.predicate key fun B => verifyBle _ B _ t.check

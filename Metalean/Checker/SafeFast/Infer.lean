@@ -34,11 +34,11 @@ structure Arrow (ζ : Sigs) (ℓ n : Nat) where
 def Arrow.range (p : Arrow ζ ℓ n) := p.source.apply p.args.lift p.body
 
 def Arrow.rangeImpl (p : Arrow ζ ℓ n) :=
-  p.source.apply (Source.Lifted.values p.args 0).val p.body
+  p.source.apply (Source.Lifted.values p.args false 0).val p.body
 
 @[csimp] theorem Arrow.range_eq : @Arrow.range = @Arrow.rangeImpl := by
   funext ζ ℓ n p
-  rw [rangeImpl, (Source.Lifted.values p.args 0).property]
+  rw [rangeImpl, (Source.Lifted.values p.args false 0).property]
   rfl
 
 inductive Result (ζ : Sigs) (ℓ n : Nat) where
@@ -117,18 +117,8 @@ section
 
 variable {p q : Nat} {σ : Subst ζ ℓ p q}
 
-@[noinline, nospecialize] def liftAt {α : Nat → Type} {d : Nat}
-    (f : ∀ i, α i) (xs : (i : Fin d) → α i.val) (k : Nat) : α k :=
-  if h : k < d then xs ⟨k, h⟩ else f k
-
-@[noinline, nospecialize] def tabulateLifts {α : Nat → Type} (d : Nat) (f : ∀ i, α i) :
-    {g // g = f} :=
-  let xs := Source.table fun i : Fin d => f i.val
-  ⟨liftAt f xs.val, by rw [xs.property]; funext k; unfold liftAt; split <;> rfl⟩
-
 def Instantiation.start (args : {τ // τ = σ}) : Instantiation σ :=
-  let next := (tabulateLifts 16 (Source.Lifted.values args.val)).val
-  .deferred (.mk args.val 0 next ⟨args.val, rfl⟩) args.property
+  .deferred (.start args.val 16) args.property
 
 def Instantiation.liftN (k : Nat) : Instantiation σ → Instantiation (σ.liftN k)
   | .identity => by rw [Subst.liftN_id]; exact .identity
@@ -138,8 +128,8 @@ def Instantiation.value : Instantiation σ → ∀ e : Expr ζ ℓ p,
     {v : Thunk (Expr ζ ℓ q) // v.get = e.subst σ}
   | .identity => fun e => ⟨Thunk.pure e, (Expr.subst_id e).symm⟩
   | .deferred ρ h => fun e =>
-    ⟨⟨fun _ => (Source.run ⟨.localType, ρ⟩ e).val⟩,
-      (Source.run ⟨.localType, ρ⟩ e).property.trans (congrArg (fun τ => e.subst τ) h)⟩
+    ⟨⟨fun _ => (Source.run .localType ρ e).val⟩,
+      (Source.run .localType ρ e).property.trans (congrArg (fun τ => e.subst τ) h)⟩
 
 def Instantiation.args : Instantiation σ → {τ // τ = σ}
   | .identity => ⟨Subst.id, rfl⟩
@@ -166,8 +156,8 @@ def Instantiation.indArgsImpl {ι : IndSig} : Instantiation σ → IndArgs ζ �
   | .identity => id
   | .deferred ρ _ => fun a =>
     { a with
-      params := (Source.arguments fun i => Source.run ⟨.localType, ρ⟩ (a.params i)).val
-      inputs := (Source.arguments fun i => Source.run ⟨.localType, ρ.liftN (ι.arity i)⟩ (a.inputs i)).val }
+      params := (Source.arguments fun i => Source.run .localType ρ (a.params i)).val
+      inputs := (Source.arguments fun i => Source.run .localType (ρ.liftN (ι.arity i)) (a.inputs i)).val }
 
 @[csimp] theorem Instantiation.indArgs_eq : @indArgs = @indArgsImpl := by
   funext ζ ℓ p q σ ι s a
@@ -240,24 +230,21 @@ abbrev CheckM (ω : Type) (trial : Bool) (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (σ 
     | .ok a => return a
     | .error ⟨h⟩ => nomatch h
 
-def scopedRun (s : Scope E Γ σ) (f : CheckM ω trial E Γ σ α) (dataTrial nested : Bool) :
+def scopedRun (s : Scope E Γ σ) (f : CheckM ω trial E Γ σ α) (dataTrial : Bool) :
     ConvM ω E ℓ (Except (PLift (trial = true)) α) := do
   let memo ← get
   let initial : Memo E ℓ := {
     hints := memo.hints
     dataTrial
     depth := if dataTrial then 20 else memo.depth
-    retries := memo.retries
   }
-  let (result, rest) ← (fun _ => (f.run' s).run.run initial : ConvM ω E ℓ _)
-  if nested then modify fun s => { s with retries := rest.retries }
-  return result
+  fun _ => (f.run' s).run.run' initial
 
 def localCache (f : CheckM ω trial E Γ σ α) : CheckM ω trial E Γ σ α := do
   let s ← get
   fun _ => ExceptT.mk do
     let memo ← get
-    scopedRun s f memo.dataTrial trial
+    scopedRun s f memo.dataTrial
 
 def attempt {A : Expr ζ ℓ n} (u : Level ℓ)
     (f : CheckM ω true E (Γ.snoc A) σ.lift α) : CheckM ω trial E Γ σ (Option α) := do
@@ -266,7 +253,7 @@ def attempt {A : Expr ζ ℓ n} (u : Level ℓ)
   fun _ => do
     let result ← ExceptT.lift do
       if u == .zero && !(← get).dataTrial then return ← (f.run' s).run
-      scopedRun s f (u != .zero) trial
+      scopedRun s f (u != .zero)
     return result.toOption
 
 def withLet {v : Expr ζ ℓ n}
@@ -296,7 +283,7 @@ def Instantiation.synthesize (s : Instantiation σ) (e : Expr ζ ℓ m) (r : Inf
 
 def Cached.read (r : Cached ζ ℓ) (hr : r.Valid E Γ σ) (s : Instantiation σ) (e : Expr ζ ℓ m) :
     Option (Synthesis E Γ (e.subst σ)) := do
-  let ⟨he⟩ ← sameRead hr.he r.expr e
+  let ⟨he⟩ ← Slot.sameRead hr.he r.expr e
   let ⟨t, ht⟩ := r.result.read hr.ht
   let result : Inferred E Γ (e.subst σ) := .isTrue t (by rw [← he, ht]; exact hr.typed)
   if h : r.q = n then
@@ -394,7 +381,7 @@ def checkInferred (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 set_option linter.longDeclaration false in
 mutual
 
-def inferSubst (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ m) :
+@[nospecialize] def inferSubst (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ m) :
     (e : Expr ζ ℓ m) → CheckM ω trial E Γ τ.subst (Synthesis E Γ (e.subst τ.subst))
   | .var v => Cache.infer _ fun _ => pure (.isTrue (.term (τ.type v)) (τ.typed v))
   | .sort l => pure ⟨Thunk.pure (.sort l), rfl, .isTrue (.term (.sort (.succ l))) .sortDF⟩
@@ -524,7 +511,7 @@ def inferSubst (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (
         let ra ← inferSubst hE τ a
         let d ← StateRefT'.lift (checkInferred hE τ.ok A hinv.1 ra.result)
         pure (ra, d)
-      let (ra, d) ← if m != n && (a matches .lam ..) && probeFuel false 16384 a == 0 then
+      let (ra, d) ← if m != n && (a matches .lam ..) && probeFuel .term 16384 a == 0 then
         Cache.localCache check
       else check
       let result : Inferred E Γ ((f.app a).subst τ.subst) := DecidableExists.ofDecidable
@@ -533,8 +520,7 @@ def inferSubst (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (
           ((Defeq.uniqTy hE τ.ok hf' hf).forallE_inj hE τ.ok).1.conv ha)
         (fun ha => ⟨p.apply ra.value, by
           rw [Arrow.apply_type, ra.eq]
-          have ⟨⟨_, hA⟩, ⟨_, hB⟩⟩ := hinv
-          exact .appDF hA hB hf ha (hB.inst_congr ha)⟩)
+          exact hf.app ha⟩)
         d
       if m == n then return (← get).inst.synthesize (.app f a) result
       let value := Thunk.mk fun _ => rf.value.get.app ra.value.get
@@ -565,11 +551,10 @@ def inferSubst (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (
     DecidableExists.bindM (expectSort hE τ.ok r)
       (fun h => h.letE_inv.elim fun _ h => h.1) fun u hA => do
     let A' := r.expr
-    let size := 16384 - probeFuel false 16384 v
+    let size := 16384 - probeFuel .term 16384 v
     let large := size == 16384
-    let shared := size ≥ 1024 && ((v matches .lam ..) || (b matches .letE ..))
-    let abstractValue := (u == .zero || large || shared) &&
-      probeFuel false 16384 b == 0
+    let abstractValue := (u == .zero || large || (size > 512 && (b matches .letE ..))) &&
+      probeFuel .term 16384 b == 0
     let check := do
       let rv ← inferSubst hE τ v
       let d ← expectType hE τ.ok A' ⟨u, hA⟩ (pure rv)
@@ -586,12 +571,9 @@ def inferSubst (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (
           have ht : E[Γ] ⊢ (b.subst τ.subst.lift).inst (v.subst τ.subst) : T := by
             change E[Γ] ⊢ _ : B.type.subst σ
             rw [hs, rv.eq]
-            exact hb.inst_congr hv
+            exact hb.substitution_congr (.extend .id hv.regular (by simpa using hv))
           return .isTrue (.term T) (ht.regular.elim fun _ hT => (Defeq.zeta hA hv hT ht).left)
-        if h : trial then
-          if u == .zero then throw (PLift.up h)
-          let k + 1 := (← Cache.convert get).retries | throw (PLift.up h)
-          Cache.convert (modify fun s => { s with retries := k })
+        if h : trial then throw (PLift.up h)
       let τ' := τ.extend (A := A') (e := rv.value.get) (rv.eq.symm ▸ hv)
       let r ← Cache.withLet (inferSubst hE τ' b)
       have hb : Inferred E Γ ((b.subst τ.subst.lift).inst (v.subst τ.subst)) := by
@@ -604,7 +586,7 @@ def inferSubst (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (
         have ⟨_, hB⟩ := hb.regular
         (Defeq.zeta hA hv hB hb).left
 
-def checkChoice (hE : EnvWF E) {trial : Bool} {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ p)
+@[nospecialize] def checkChoice (hE : EnvWF E) {trial : Bool} {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ p)
     {α : IndArity} {fields} (F : Eliminator ζ ℓ n ⟨α, fields⟩) {m : Nat} (σ : Subst ζ ℓ m n)
     {Δ : Ctx ζ α.nlevels 0 m} {ps : Subst ζ α.nlevels α.nparams m} (hΔ : E[Δ] ⊢ ok)
     (hσ : E[Γ] ⊢ σ ⊣ Δ{F.args.levels})
@@ -673,7 +655,7 @@ def checkChoice (hE : EnvWF E) {trial : Bool} {n p : Nat} {Γ : Ctx ζ ℓ 0 n} 
         cases h with
         | nested he' hr hm hc hq => exact ⟨he', hr, hm, hq, hc⟩⟩
 
-@[instance_reducible] def checkBlock (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n}
+@[nospecialize] def checkBlock (hE : EnvWF E) {trial : Bool} {n m : Nat} {Γ : Ctx ζ ℓ 0 n}
     (τ : TypedSubst E Γ m)
     {ι : IndSig} (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ)
     (ps : Subst ζ ℓ ι.nparams n) (xs : (i : Fin ι.nnestables) → Lifting ζ ℓ (n + ι.arity i)) :

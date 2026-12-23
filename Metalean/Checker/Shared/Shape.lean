@@ -15,15 +15,7 @@ namespace Metalean.Checker.Shared
 open Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
-variable {e t A T : Expr ζ ℓ n} {u : Level ℓ} {x : Nf E ℓ n}
-
-theorem shape (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hw : E[Γ] ⊢ T whnf)
-    (he : E[Γ] ⊢ T ≡ A typ) (ha : E[Γ] ⊢ A ⇓ x : .sort u) :
-    E[Γ] ⊢ T ⇓ᵥ x : .sort u := by
-  have h := he.symm.sortEq hE hΓ ha.typed
-  have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ h.right
-  rw [ha.eq_of_defeq hE hΓ h hn]
-  exact hn.canonical_type hw
+variable {e t T : Expr ζ ℓ n}
 
 def projectionType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
     (T : Expr ζ ℓ n) (hw : E[Γ] ⊢ e : T) (ht : E[Γ] ⊢ T whnf) :

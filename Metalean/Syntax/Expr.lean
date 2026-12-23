@@ -140,9 +140,6 @@ end
 
 abbrev Expr.prop : Expr ζ ℓ n := .sort .zero
 
-/-- `∀ P : Prop, P` -/
-def Expr.falseTy : Expr ζ ℓ 0 := .forallE .prop (.var (Fin.last 0))
-
 -- TODO
 -- abbrev Expr.type (l : Level ℓ) : Expr ζ ℓ n := .type (.succ l)
 
@@ -492,7 +489,7 @@ instance : InstLevel (Param ℓ → Level ℓ') (Expr ζ ℓ n) (Expr ζ ℓ' n)
 
 def boundVars (ambient count suffix : Nat) :
     Fin count → Expr ζ ℓ (ambient + count + suffix) :=
-  fun i => .var ((Fin.natAdd ambient i).castAdd suffix)
+  fun i => .var (i.natAdd ambient |>.castAdd suffix)
 
 @[simp] theorem map_boundVars_apply (pre : ζ₁ ≤ ζ₂)
     (ambient count suffix : Nat) (i : Fin count) :

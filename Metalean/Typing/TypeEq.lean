@@ -85,17 +85,16 @@ theorem TypeEq.snocConvTy {t₁ t₂ : Expr ζ ℓ n}
     E[Γ.snoc t₂] ⊢ e₁ ≡ e₂ typ :=
   fun h => Relation.TransGen.mono (fun _ _ ⟨u, he⟩ => ⟨u, Defeq.snocConvTy h he⟩) _ _
 
-theorem TypeEq.inst_congr₂ {t e₁ e₂ : Expr ζ ℓ n}
-    {e₁' e₂' : Expr ζ ℓ (n + 1)} :
-    E[Γ.snoc t] ⊢ e₁' ≡ e₂' typ →
-    E[Γ] ⊢ e₁ ≡ e₂ : t →
-    E[Γ] ⊢ e₁'.inst e₁ ≡ e₂'.inst e₂ typ := by
-  intro h he₁
-  induction h using Relation.TransGen.trans_induction_on generalizing e₁ with
-  | single h =>
-    have ⟨_, h⟩ := h
-    exact .ofDefEq (h.inst_congr he₁)
-  | trans _ _ ih₁ ih₂ => exact (ih₁ he₁).trans (ih₂ he₁.right)
+theorem TypeEq.substitution_congr {Δ : Ctx ζ ℓ 0 m} {σ₁ σ₂ : Subst ζ ℓ n m} :
+    SubstCongr E Δ Γ σ₁ σ₂ →
+    E[Γ] ⊢ t₁ ≡ t₂ typ →
+    E[Δ] ⊢ t₁.subst σ₁ ≡ t₂.subst σ₂ typ := by
+  intro hσ h
+  have ⟨_, ht₂⟩ := h.right
+  have h₁ : E[Δ] ⊢ t₁.subst σ₁ ≡ t₂.subst σ₁ typ :=
+    Relation.TransGen.lift (Expr.subst σ₁)
+      (fun _ _ ⟨u, he⟩ => ⟨u, he.substitution_congr hσ.left⟩) _ _ h
+  exact h₁.trans (.ofDefEq (ht₂.substitution_congr hσ))
 
 theorem TypeEq.forallE_dom {t₁ t₂ : Expr ζ ℓ n} {t' : Expr ζ ℓ (n + 1)} {v : Level ℓ}
     (h : E[Γ] ⊢ t₁ ≡ t₂ typ) :

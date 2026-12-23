@@ -394,7 +394,7 @@ def distinguish (y : Expr ζ ℓ n) : (x : Expr ζ ℓ n) → Option (PLift (Dis
         apply SubstEq.extend _ .nil
         rw [Expr.subst_closed, constType_eq]
         exact (Defeq.uniqTy hE hΓ h.left (.constDF ht)).conv h
-      have he := (ho.instLevel ls).substitution_congr (hΔ.instLevel ls) hσ
+      have he := (ho.instLevel ls).substitution_congr (.ofEq (hΔ.instLevel ls) hσ)
       rw [nat_inst, nat_subst] at he
       rw [Matrix.empty_eq ls] at hz
       exact hne (natLit_inj hE hΓ hz

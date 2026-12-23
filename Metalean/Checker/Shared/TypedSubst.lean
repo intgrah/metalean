@@ -32,6 +32,11 @@ theorem Slot.read_eq (h : m ≤ n) (e : Expr ζ ℓ m) :
     exact e.rename_id.symm
   · exact (Source.rename (Fin.castLE h) e).property
 
+def Slot.sameRead (h : m ≤ n) (a : Expr ζ ℓ m) (b : Expr ζ ℓ n)
+    (fuel : UInt32 := Cache.unlimited) : Option (PLift (Slot.read h a = b)) := do
+  let ⟨_, hab⟩ ← unpack (Cache.sameRenamed ⟨m, le_rfl, h⟩ fuel a b)
+  return ⟨by rw [Cache.Cut.ren_initial] at hab; exact (Slot.read_eq _ _).trans hab⟩
+
 theorem Slot.read_wkN (h : m ≤ n) (e : Expr ζ ℓ m) (k : Nat) :
     read (h.trans (Nat.le_add_right n k)) e = (read h e).wkN k := by
   rw [Expr.wkN_eq_rename, read_eq, read_eq, Expr.rename_rename]

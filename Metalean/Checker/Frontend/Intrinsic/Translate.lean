@@ -130,7 +130,7 @@ partial def translateBinding {n : Nat}
     saturate (ι.nparams + ι.nnestables + ι.nindices s) args
       (fun a =>
         let (ps, is) := (Fin.appendEquiv _ (ι.nindices s)).symm a
-        pure ((indArgs η ls π ps).ind s is))
+        pure ((indArgs η ls π ps).ind s (Vector.ofFn is).get))
       fun _ => bindingTele B us sort.indices _
   | .ctor pos s c B => do
     let some ⟨.inductive ι, η⟩ := E.lookup pos | none
@@ -146,7 +146,7 @@ partial def translateBinding {n : Nat}
     saturate (ι.nparams + ι.nnestables + (χ.nfields + χ.nposFields)) args
       (fun a =>
         let (ps, fs, xs) := ctorArgs (ι.nparams + ι.nnestables) χ τ a
-        pure ((indArgs η ls π ps).ctor s c fs xs))
+        pure ((indArgs η ls π ps).ctor s c (Vector.ofFn fs).get (Vector.ofFn xs).get))
       fun _ => bindingTele B us ctor.fields _
   | .recr blocks index s => do
     let root ← blocks[0]?

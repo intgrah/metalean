@@ -71,7 +71,7 @@ theorem Rule.instLevel {ℓ' : Nat} (ls : Param ℓ → Level ℓ') (h : Rule E 
 theorem Rule.inst (h : Rule E Γ₀ lhs rhs ty) {Γ : Ctx ζ ℓ 0 m} {σ₁ σ₂ : Subst ζ ℓ k m} :
     E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Γ₀ →
     E[Γ] ⊢ lhs.subst σ₁ ≡ rhs.subst σ₂ : ty.subst σ₁ :=
-  fun hσ => Defeq.substitution_congr h.ctx hσ h.defeq
+  fun hσ => h.defeq.substitution_congr (.ofEq h.ctx hσ)
 
 structure Match (E : Env ζ) (Γ₀ : Ctx ζ ℓ 0 k) (lhs : Expr ζ ℓ k)
     (e : Expr ζ ℓ m) (σ : Subst ζ ℓ k m) : Prop where

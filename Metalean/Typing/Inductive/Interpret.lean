@@ -235,7 +235,7 @@ theorem PosFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
     case pi hd =>
       let Θ : Ctx ζ ℓ n (n + 1) := .snoc .nil (t{F₁.args.levels}.subst σ₁)
       have ht' := ht.instLevel F₁.args.levels
-      have ht₁ := ht'.substitution_congr (hΔ.instLevel _) hσ
+      have ht₁ := ht'.substitution_congr (.ofEq (hΔ.instLevel _) hσ)
       have hb' := ih hd hhead (.snoc hΔ ⟨_, ht⟩) (.snoc hΓ ⟨_, ht₁.left⟩)
         (params_lift hp₁) (params_lift hp₂)
         hη hl (Defeq.params_wkN (Θ := Θ) hp) (PredicateEq.inputs_wkN (Θ := Θ) hP) hu
@@ -251,7 +251,7 @@ theorem PosFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
       have hi' (i) : E[Γ] ⊢ is₁ i ≡ is₂ i :
           (E.get F₁.args.head).block.indexType F₁.args.levels t F₁.args.params is₁ i := by
         rw [hhead, ← hp₁]
-        simpa using! ((hi i).instLevel F₁.args.levels).substitution_congr (hΔ.instLevel _) hσ
+        simpa using! ((hi i).instLevel F₁.args.levels).substitution_congr (.ofEq (hΔ.instLevel _) hσ)
       rw [PosField.level, Level.inst_id, ← hhead]
       have ⟨h, k⟩ := LiftingEq.ofEliminator F₁ F₂ hu ⟨hη, hl, hp, fun i => (hP i).type⟩ (hm t) hi'
       exact ⟨h, fun hh hr hc hq => k (fun i => ⟨hP i, hh i⟩) hr hm hc hq⟩
@@ -262,7 +262,7 @@ theorem PosFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
       have hx' (j) : E[Γ] ⊢ xs₁ j ≡ xs₂ j :
           (E.get F₁.args.head).block.inputType F₁.args.levels F₁.args.params i xs₁ j := by
         rw [hhead, ← hp₁]
-        simpa using! ((hx j).instLevel F₁.args.levels).substitution_congr (hΔ.instLevel _) hσ
+        simpa using! ((hx j).instLevel F₁.args.levels).substitution_congr (.ofEq (hΔ.instLevel _) hσ)
       rw [PosField.level, Level.inst_id, ← hhead]
       have ⟨h, k⟩ := LiftingEq.input hE hΓ (fun p => (hp p).left) (hP i) hx'
       exact ⟨h, fun hh _ _ _ => k (hh i)⟩
@@ -280,7 +280,7 @@ theorem PosFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
       let is₂ := Subst.comp is{ls} σ₂
       have hp' (p) : E[Γ] ⊢ G₁.args.params p ≡ G₂.args.params p :
           (E.get θ).block.paramType us{ls} G₁.args.params p := by
-        simpa using! ((hqs p).instLevel ls).substitution_congr (hΔ.instLevel _) hσ
+        simpa using! ((hqs p).instLevel ls).substitution_congr (.ofEq (hΔ.instLevel _) hσ)
       have hB := (hE.entryWF θ).block
       have hargs' (i : Fin κ.nnestables) :=
         ih i (he i) hhead ((hB.inputTele i hqs).appendCtxWF hΔ)
@@ -294,7 +294,7 @@ theorem PosFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
         exact h
       have hi' (i) : E[Γ] ⊢ is₁ i ≡ is₂ i :
           (E.get θ).block.indexType us{ls} t G₁.args.params is₁ i := by
-        simpa using! ((hi i).instLevel ls).substitution_congr (hΔ.instLevel _) hσ
+        simpa using! ((hi i).instLevel ls).substitution_congr (.ofEq (hΔ.instLevel _) hσ)
       have ⟨h, k⟩ := LiftingEq.ofEliminator G₁ G₂ rfl ⟨rfl, rfl, hp', fun i => (hP' i).type⟩ (hm' t) hi'
       exact ⟨h, fun hh hr hc hq => k (fun i => ⟨hP' i,
         ((hargs' i).2 (Defeq.sections_wkN hh) hr

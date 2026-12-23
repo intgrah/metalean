@@ -155,7 +155,6 @@ def verifyOp (r : Registry F) (pos : Nat) (name : Lean.Name) : OptionT BaseIO (R
       pure ⟨q, (← inductiveSig F Bool.sig q).down⟩
     return ← run (L := hn.language) (f := modelDef hop) {
       check := modelCheck F hints
-      limit := .allocation natMaxSize
       bool := Arithmetic.boolean b
       install k guard h _ := r.install hn b hop k guard h
       certify k := do

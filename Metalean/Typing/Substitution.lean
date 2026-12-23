@@ -249,17 +249,19 @@ private theorem SubstRen.lift {t : Expr ζ ℓ n} (h : SubstRen E Γ₁ Γ₂ σ
       · simp
         exact congrArg Expr.wk htype
 
-private theorem SubstRen.inst
-    {t e : Expr ζ ℓ m} (he : E[Γ] ⊢ e : t) :
-    SubstRen E (Γ.snoc t) Γ (Subst.id.extend e) := fun v => by
+private theorem SubstRen.id : SubstRen E Γ Γ Subst.id :=
+  fun v => .renamed v rfl (Expr.subst_id _).symm
+
+private theorem SubstRen.extend {t : Expr ζ ℓ n} {e : Expr ζ ℓ m}
+    (hσ : SubstRen E Γ₁ Γ₂ σ) (he : E[Γ₂] ⊢ e : t.subst σ) :
+    SubstRen E (Γ₁.snoc t) Γ₂ (σ.extend e) := fun v => by
   cases v using Fin.lastCases with
   | last =>
     exact .typed (by simpa [Expr.wk_subst_extend] using he)
   | cast v =>
-    refine .renamed v (Subst.extend_castSucc _ _ _) ?_
-    simp
-    change _ = (Γ.get v).wk.inst e
-    simp
+    cases hσ v with
+    | typed h => exact .typed (by simpa [Expr.wk_subst_extend] using h)
+    | renamed w h ht => exact .renamed w (by simpa) (by simpa [Expr.wk_subst_extend] using ht)
 
 private theorem SubstRen.snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
     (ht : E[Γ] ⊢ t₁ ≡ t₂ : .sort l) :
@@ -300,7 +302,7 @@ theorem beta_inst {e t : Expr ζ ℓ m} {e' t' : Expr ζ ℓ (m + 1)} :
   intro he' he
   have ⟨_, ht⟩ := he.regular
   have ⟨_, ht'⟩ := he'.regular
-  have hσ := SubstRen.inst he
+  have hσ := SubstRen.id.extend (t := t) (e := e) (Γ₂ := Γ) (E := E) (by simpa using he)
   exact .beta ht ht' he' he (ht'.substRen hσ) (he'.substRen hσ)
 
 theorem beta_subst {t : Expr ζ ℓ n} {e' t' : Expr ζ ℓ (n + 1)} {e : Expr ζ ℓ m} :
@@ -313,20 +315,6 @@ theorem beta_subst {t : Expr ζ ℓ n} {e' t' : Expr ζ ℓ (n + 1)} {e : Expr �
   have h := he'.substRen (SubstRen.lift (σ := σ) (Γ₂ := Γ₂) fun v => .typed (hσ v))
   rw [← Expr.inst_subst_lift, ← Expr.inst_subst_lift]
   exact h.beta_inst he
-
-theorem inst_congr {e₁ e₂ t : Expr ζ ℓ m} {e₁' e₂' t' : Expr ζ ℓ (m + 1)} :
-    E[Γ.snoc t] ⊢ e₁' ≡ e₂' : t' →
-    E[Γ] ⊢ e₁ ≡ e₂ : t →
-    E[Γ] ⊢ e₁'.inst e₁ ≡ e₂'.inst e₂ : t'.inst e₁ := by
-  intro he' he
-  have ⟨_, ht⟩ := he.regular
-  have ⟨_, ht'⟩ := he'.regular
-  have hte' := (ht'.beta_inst he.left).symm.trans
-    ((Defeq.appDF ht .sortDF (.lamDF ht .sortDF .sortDF ht' ht') he .sortDF).trans
-      (ht'.beta_inst he.right))
-  exact (he'.left.beta_inst he.left).symm.trans
-    ((Defeq.appDF ht ht' (.lamDF ht ht' ht' he' he') he hte').trans
-      (.defeqDF hte'.symm (he'.right.beta_inst he.right)))
 
 theorem snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
     {e₁' e₂' t' : Expr ζ ℓ (m + 1)} :
@@ -418,5 +406,77 @@ theorem TeleWF.substitution {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ 
   | snoc k Δ t ih =>
     have .snoc hΔ ⟨u, hu, ht⟩ := hΔ
     exact .snoc (ih hΔ) ⟨u, hu, ht.substitution (SubstEq.liftN hΔ hσ)⟩
+
+inductive SubstCongr (E : Env ζ) (Γ₂ : Ctx ζ ℓ 0 m) :
+    {n : Nat} → Ctx ζ ℓ 0 n → Subst ζ ℓ n m → Subst ζ ℓ n m → Prop where
+  | id : SubstCongr E Γ₂ Γ₂ Subst.id Subst.id
+  | same {n : Nat} {Γ₁ : Ctx ζ ℓ 0 n} {σ : Subst ζ ℓ n m} :
+    E[Γ₂] ⊢ σ ⊣ Γ₁ →
+    SubstCongr E Γ₂ Γ₁ σ σ
+  | extend {n : Nat} {Γ₁ : Ctx ζ ℓ 0 n} {σ₁ σ₂ : Subst ζ ℓ n m}
+    {t : Expr ζ ℓ n} {a₁ a₂ : Expr ζ ℓ m} :
+    SubstCongr E Γ₂ Γ₁ σ₁ σ₂ →
+    E[Γ₁] ⊢ t typ →
+    E[Γ₂] ⊢ a₁ ≡ a₂ : t.subst σ₁ →
+    SubstCongr E Γ₂ (Γ₁.snoc t) (σ₁.extend a₁) (σ₂.extend a₂)
+
+theorem SubstCongr.left :
+    SubstCongr E Γ₂ Γ₁ σ₁ σ₂ →
+    SubstCongr E Γ₂ Γ₁ σ₁ σ₁ := by
+  intro h
+  induction h with
+  | id => exact .id
+  | same h => exact .same h
+  | extend _ ht ha ih => exact .extend ih ht ha.left
+
+theorem SubstCongr.ofEq :
+    E[Γ₁] ⊢ ok →
+    E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁ →
+    SubstCongr E Γ₂ Γ₁ σ₁ σ₂ := by
+  intro hΓ hσ
+  induction hΓ with
+  | nil =>
+    obtain rfl : σ₁ = σ₂ := funext nofun
+    exact .same hσ.left
+  | @snoc n Γ t _ ht ih =>
+    have ha : E[Γ₂] ⊢ σ₁ (Fin.last n) ≡ σ₂ (Fin.last n) : t.subst (Subst.wk.comp σ₁) := by
+      simpa [Expr.wk_subst] using hσ (Fin.last n)
+    simpa using (ih hσ.wk_comp).extend ht ha
+
+private theorem SubstCongr.sound {e₁ e₂ t : Expr ζ ℓ n} :
+    SubstCongr E Γ₂ Γ₁ σ₁ σ₂ →
+    E[Γ₁] ⊢ e₁ ≡ e₂ : t →
+    SubstRen E Γ₁ Γ₂ σ₁ ∧ SubstRen E Γ₁ Γ₂ σ₂ ∧
+      E[Γ₂] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t.subst σ₁ := by
+  intro hσ he
+  induction hσ with
+  | id => exact ⟨.id, .id, by simpa using he⟩
+  | same h => exact ⟨fun v => .typed (h v), fun v => .typed (h v), he.substitution h⟩
+  | extend _ hA ha ih =>
+    have ⟨_, hA⟩ := hA
+    have ⟨_, ht⟩ := he.regular
+    have ⟨h₁, h₂, hdom⟩ := ih hA
+    have ha₂ := Defeq.defeqDF hdom ha.right
+    refine ⟨h₁.extend ha.left, h₂.extend ha₂, ?_⟩
+    have ht₁ := ht.substRen h₁.lift
+    have ht₂ := ht.substRen h₂.lift
+    have hf := (ih (.lamDF hA .sortDF .sortDF ht ht)).2.2
+    have hg := (ih (.lamDF hA ht ht he he)).2.2
+    rw [Expr.subst, Expr.subst, Expr.subst] at hf hg
+    have hty := (ht₁.beta_inst ha.left).symm.trans
+      ((Defeq.appDF hdom.left .sortDF hf ha .sortDF).trans (ht₂.beta_inst ha₂))
+    have hcod := (ht₁.beta_inst ha.left).symm.trans
+      ((Defeq.appDF hdom.left .sortDF (.lamDF hdom.left .sortDF .sortDF ht₁ ht₁)
+        ha .sortDF).trans (ht₁.beta_inst ha.right))
+    have hβ₁ := (he.left.substRen h₁.lift).beta_inst ha.left
+    have hβ₂ := (he.right.substRen h₂.lift).beta_inst ha₂
+    simpa using hβ₁.symm.trans
+      ((Defeq.appDF hdom.left ht₁ hg ha hcod).trans (.defeqDF hty.symm hβ₂))
+
+theorem Defeq.substitution_congr {e₁ e₂ t : Expr ζ ℓ n} :
+    SubstCongr E Γ₂ Γ₁ σ₁ σ₂ →
+    E[Γ₁] ⊢ e₁ ≡ e₂ : t →
+    E[Γ₂] ⊢ e₁.subst σ₁ ≡ e₂.subst σ₂ : t.subst σ₁ :=
+  fun hσ he => (hσ.sound he).2.2
 
 end Metalean

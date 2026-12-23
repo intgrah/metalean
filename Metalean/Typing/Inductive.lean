@@ -132,7 +132,7 @@ private theorem ChoiceEq.induction {d : FieldSig ι.toIndArity}
       cases h₁
       cases h₂
       have ht' := ht.instLevel F₁.args.levels
-      have hdom := ht'.substitution_congr (hΔ.instLevel _) hσ
+      have hdom := ht'.substitution_congr (.ofEq (hΔ.instLevel _) hσ)
       let Θ : Ctx ζ ℓ n (n + 1) := .snoc .nil (t{F₁.args.levels}.subst σ₁)
       have ⟨e₁', e₂'⟩ := e₁.snoc_congr_id e₂ hdom
       exact pi (ih hb (hΔ.snoc ⟨_, ht⟩) (hΓ.snoc ⟨_, hdom.left⟩)
@@ -150,7 +150,7 @@ private theorem ChoiceEq.induction {d : FieldSig ι.toIndArity}
       let ls := F₁.args.levels
       have hqs' (p) : E[Γ] ⊢ Subst.comp qs{ls} σ₁ p ≡ Subst.comp qs{ls} σ₂ p :
           (E.get θ).block.paramType us{ls} (Subst.comp qs{ls} σ₁) p := by
-        simpa using! ((hqs p).instLevel ls).substitution_congr (hΔ.instLevel _) hσ
+        simpa using! ((hqs p).instLevel ls).substitution_congr (.ofEq (hΔ.instLevel _) hσ)
       have hB := (hE.entryWF θ).block
       have hpar := paramSubstEq hqs'
       have h₀ := hB.paramClosedWF us{ls}

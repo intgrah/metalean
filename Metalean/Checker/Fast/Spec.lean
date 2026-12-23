@@ -347,9 +347,7 @@ theorem InferSpec.app {G : FCtx} {f a tf t b : FExpr} :
     have ⟨_, hty⟩ := hfty'.regular
     have hinv := hty.forallE_inv
     have haty := ha hS had ht₁ hinv.1
-    have ⟨_, ht⟩ := hinv.1
-    have ⟨_, ht'⟩ := hinv.2
-    ⟨_, hb.inst had, .appDF ht ht' hfty' haty (ht'.inst_congr haty)⟩
+    ⟨_, hb.inst had, hfty'.app haty⟩
 
 def TeleSpec (F : FEnv) (ℓ : Nat) (only : Bool) (G : FCtx) (fe ft : FExpr) (k : Nat := 0) : Prop :=
   if only then InferOnlySpec F ℓ G fe ft k else InferSpec F ℓ G fe ft k
@@ -442,11 +440,7 @@ theorem InferOnlySpec.app {G : FCtx} {f a tf t b : FExpr} :
     have ⟨hdom, _⟩ := TypeEq.forallE_inj hS.wf hS.ctxWF
       (Defeq.uniqTy hS.wf hS.ctxWF hfty hfAB)
     have haA := hdom.conv haty
-    have ⟨_, hty⟩ := hfAB.regular
-    have hinv := hty.forallE_inv
-    have ⟨_, ht⟩ := hinv.1
-    have ⟨_, ht'⟩ := hinv.2
-    ⟨_, hb.inst had, .appDF ht ht' hfAB haA (ht'.inst_congr haA)⟩
+    ⟨_, hb.inst had, hfAB.app haA⟩
 
 theorem InferSpec.appPending {G : FCtx} {f a t b : FExpr} {rev : List FExpr} :
     InferSpec F ℓ G f (FExpr.instManyRev rev (.forallE t b)) →
@@ -585,11 +579,8 @@ theorem RedSpec.arg {G : FCtx} {ff a₁ a₂ : FExpr} :
   intro h _ _ _ _ _ _ hS hd he
   have .app (f' := f) hf ha := hd
   have ⟨_, _, hfty, hay, ht⟩ := he.app_inv
-  have ⟨_, hπ⟩ := hfty.regular
-  have ⟨⟨_, ht₁⟩, ⟨_, ht₂⟩⟩ := hπ.forallE_inv
   have ⟨a₂', hd₂, hc⟩ := h hS ha hay
-  exact ⟨.app f a₂', .app hf hd₂,
-    ht.symm.conv (.appDF ht₁ ht₂ hfty hc (ht₂.inst_congr hc))⟩
+  exact ⟨.app f a₂', .app hf hd₂, ht.symm.conv (hfty.app hc)⟩
 
 theorem RedSpec.strLit {G : FCtx} {P : StrPos} {str : String} :
     RedSpec F ℓ G (.strLit P str) (FExpr.strLitExpand P str) :=

@@ -40,8 +40,8 @@ theorem PredicateEq.substitution_congr (hΓ : E[Γ] ⊢ ok) :
     E[Δ] ⊢ σ₁ ≡ σ₂ ⊣ Γ →
     PredicateEq E Δ u (a₁.subst σ₁) (a₂.subst σ₂) := by
   intro h hσ
-  exact ⟨h.type.substitution_congr hΓ hσ, h.level,
-    h.predicate.substitution_congr (hΓ.snoc ⟨_, h.type.left⟩) (hσ.lift ⟨_, h.type.left⟩)⟩
+  exact ⟨h.type.substitution_congr (.ofEq hΓ hσ), h.level,
+    h.predicate.substitution_congr (.ofEq (hΓ.snoc ⟨_, h.type.left⟩) (hσ.lift ⟨_, h.type.left⟩))⟩
 
 theorem LiftingEq.substitution_congr (hΓ : E[Γ] ⊢ ok) :
     LiftingEq E Γ u a₁ a₂ →
@@ -49,7 +49,7 @@ theorem LiftingEq.substitution_congr (hΓ : E[Γ] ⊢ ok) :
     LiftingEq E Δ u (a₁.subst σ₁) (a₂.subst σ₂) := by
   intro h hσ
   exact ⟨h.toPredicateEq.substitution_congr hΓ hσ,
-    h.value.substitution_congr (hΓ.snoc ⟨_, h.type.left⟩) (hσ.lift ⟨_, h.type.left⟩)⟩
+    h.value.substitution_congr (.ofEq (hΓ.snoc ⟨_, h.type.left⟩) (hσ.lift ⟨_, h.type.left⟩))⟩
 
 private theorem Lifting.pi_substWF {t : Expr ζ ℓ n} {b : Expr ζ ℓ (n + 1)}
     {u v : Level ℓ} (hΓ : E[Γ] ⊢ ok) :
