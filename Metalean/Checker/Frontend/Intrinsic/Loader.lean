@@ -172,6 +172,9 @@ def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
 
 def stepInductive (st : State) (I : EInductive) [TermChecker st.env] :
     Option {next : State // Nonempty (Env.Prefix st.env next.env)} := do
+  for ty in I.types do
+    let t ← translateClosed st ty.levelParams ty.type
+    let .isTrue .. := TermChecker.checkIsType st.wf .nil t | none
   let result ← analyzeBlock st.env ⟨st.table, st.literals⟩
     (Intrinsic.project (headStep st.env) st.table) I st.definitions
   let .isTrue levels hwf := checkPreInductive st.wf result.pre | none

@@ -79,6 +79,9 @@ def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
     pure { st with table }
 
 def stepInductive (st : State) (I : EInductive) : Option State := do
+  for ty in I.types do
+    let t ← translateClosed st ty.levelParams ty.type
+    let .isTrue .. := checkIsType st.wf .nil t | none
   let result ← analyzeBlock st.env ⟨st.table, ∅⟩
     (Intrinsic.project (projectionStep st.env) st.table) I st.definitions
   let table ← bindBlock st.table result.bindings

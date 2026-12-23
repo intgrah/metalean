@@ -170,6 +170,9 @@ def stepQuot (st : FState) (name : Lean.Name) :
 
 def stepInductive (st : FState) (ds : Declarations) (d : Declaration) (eI : EInductive) :
     OptionT BaseIO (Change st.F) := do
+  for ty in eI.types do
+    let t ← translateClosed st.F st.table st.definitions ty.levelParams ty.type
+    discard (inferSortedLevel st.F ty.levelParams.length st.hints st.accel #[] t.val).eval
   let result ← analyzeBlock st.F st.table st.hints st.accel eI st.definitions
   let bindings := result.bindings
   st.checkFresh (bindings.map (·.1))
