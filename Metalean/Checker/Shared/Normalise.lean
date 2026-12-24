@@ -449,25 +449,25 @@ variable {e t A : Expr ζ ℓ n} {u : Level ℓ}
 
 def normalise (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (he : E[Γ] ⊢ e : t) :
     {x // E[Γ] ⊢ e ⇓ x : t} :=
-  run Query.body (of (.term Γ e t)) (by
+  run Query.body (of (.term Γ e t)) <|
     have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ e ⇓ x : t := Normalisation.normalisation hE hΓ he
-    exact ⟨x, (executes hx).1, hx⟩)
+    ⟨x, (executes hx).1, hx⟩
 
 def whnfType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     {T : Expr ζ ℓ n // ∃ u, E[Γ] ⊢ t ↠ T : .sort u} :=
-  run (Query.body (E := E)) (of (.head Γ t)) (by
+  run (Query.body (E := E)) (of (.head Γ t)) <|
     have ⟨u, ht⟩ := ht
-    have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ t ⇓ x : .sort u := Normalisation.normalisation hE hΓ ht
+    have ⟨_, hx⟩ : ∃ x, E[Γ] ⊢ t ⇓ x : .sort u := Normalisation.normalisation hE hΓ ht
     have ⟨b, hr, hb, _⟩ := (executes hx).2 u rfl
-    exact ⟨b, hb, u, hr⟩)
+    ⟨b, hb, u, hr⟩
 
 def normaliseType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     {r : (Nf E ℓ n × Level ℓ) × Expr ζ ℓ n //
       (E[Γ] ⊢ t ⇓ r.1.1 : .sort r.1.2) ∧ (E[Γ] ⊢ t ↠ r.2 : .sort r.1.2)} :=
-  run Query.body (of (.type Γ t)) (by
+  run Query.body (of (.type Γ t)) <|
     have ⟨u, ht⟩ := ht
     have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ t ⇓ x : .sort u := Normalisation.normalisation hE hΓ ht
     have ⟨b, hr, _, hb⟩ := (executes hx).2 u rfl
-    exact ⟨((x, u), b), hb, hx, hr⟩)
+    ⟨((x, u), b), hb, hx, hr⟩
 
 end Metalean.Checker.Shared
