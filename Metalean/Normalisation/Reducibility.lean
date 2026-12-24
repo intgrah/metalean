@@ -66,30 +66,28 @@ theorem unique (h₁ : E[Γ] ⊢ a ↠ A) (h₂ : E[Γ] ⊢ a ↠ B) : A = B :=
 
 end Heads
 
-abbrev Candidates (ζ : Sigs) (ℓ n : Nat) := Expr ζ ℓ n → Prop
-
 end
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 structure Terms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n)
-    (P : Candidates ζ ℓ n) (a : Expr ζ ℓ n) : Prop where
+    (P : Expr ζ ℓ n → Prop) (a : Expr ζ ℓ n) : Prop where
   typed : E[Γ] ⊢ a : A
   rel : P a
 
 abbrev Domain (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) :=
-  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → Candidates ζ ℓ m
+  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → Expr ζ ℓ m → Prop
 
 abbrev Codomain (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) :=
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m},
-    Embedding E Γ Δ σ → Expr ζ ℓ m → Candidates ζ ℓ m
+    Embedding E Γ Δ σ → Expr ζ ℓ m → Expr ζ ℓ m → Prop
 
 structure FunctionTerms (P : Domain E Γ) (Q : Codomain E Γ) (f : Expr ζ ℓ n) : Prop where
   head : ∃ f₀, E[Γ] ⊢ f ↠ f₀
   app : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
     {a}, P hσ a → Q hσ a (.app (f.subst σ) a)
 
-judgement NeutralTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Candidates ζ ℓ n where
+judgement NeutralTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Prop where
 
   E[Γ] ⊢ a ↠ b
   E[Γ] ⊢ b ⇓ₙₑ z : A
@@ -97,7 +95,7 @@ judgement NeutralTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Candidates ζ ℓ n 
   NeutralTerms E Γ a
 
 judgement QuotTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .init_quot)
-    (u : Level ℓ) (α r : Nf E ℓ n) (P : Candidates ζ ℓ n) : Candidates ζ ℓ n where
+    (u : Level ℓ) (α r : Nf E ℓ n) (P : Expr ζ ℓ n → Prop) : Expr ζ ℓ n → Prop where
 
   NeutralTerms E Γ a
   ──────────────────── neutral {a}
@@ -118,12 +116,12 @@ section Accessibility
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
 
 abbrev CandidateFamily (ζ : Sigs) (ℓ : Nat) :=
-  ∀ {n : Nat}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Candidates ζ ℓ n
+  ∀ {n : Nat}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Prop
 
 variable {P : CandidateFamily ζ ℓ}
 
 def CandidateFamily.atType (P : CandidateFamily ζ ℓ) (E : Env ζ) (Γ : Ctx ζ ℓ 0 n)
-    (A : Expr ζ ℓ n) : Candidates ζ ℓ n :=
+    (A : Expr ζ ℓ n) : Expr ζ ℓ n → Prop :=
   P Γ (typeName E Γ A)
 
 theorem CandidateFamily.conv (P : CandidateFamily ζ ℓ) {A B : Expr ζ ℓ n}
@@ -561,12 +559,12 @@ variable {ζ : Sigs} {ℓ n : Nat}
 def rank (u : Level ℓ) := u.eval fun _ => 1
 
 abbrev Lower (ζ : Sigs) (ℓ k : Nat) :=
-  ∀ {n}, Ctx ζ ℓ 0 n → (u : Level ℓ) → rank u < k → Candidates ζ ℓ n
+  ∀ {n}, Ctx ζ ℓ 0 n → (u : Level ℓ) → rank u < k → Expr ζ ℓ n → Prop
 
 mutual
 
 judgement Layer (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
-    {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → Candidates ζ ℓ n → Prop where
+    {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → (Expr ζ ℓ n → Prop) → Prop where
 
   E[Γ] ⊢ A ↠ A₀ : .sort u
   E[Γ] ⊢ A₀ ⇓ᵥ x : .sort u
@@ -575,7 +573,7 @@ judgement Layer (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
   Layer E k L Γ u A (Terms E Γ A P)
 
 judgement Shape (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
-    {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → Nf E ℓ n → Candidates ζ ℓ n → Prop where
+    {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → Nf E ℓ n → (Expr ζ ℓ n → Prop) → Prop where
 
   ──────────────────── proof {n : Nat} {Γ : Ctx ζ ℓ 0 n} {A x}
   Shape E k L Γ .zero A x (fun _ => True)
@@ -625,7 +623,7 @@ judgement Shape (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
 end
 
 variable {E : Env ζ} {Γ : Ctx ζ ℓ 0 n} {k : Nat} {L : Lower ζ ℓ k} {u v : Level ℓ}
-  {A a : Expr ζ ℓ n} {P : Candidates ζ ℓ n}
+  {A a : Expr ζ ℓ n} {P : Expr ζ ℓ n → Prop}
 
 theorem Layer.typed (h : Layer E k L Γ u A P) (ha : P a) : E[Γ] ⊢ a : A := by
   cases h
@@ -660,7 +658,7 @@ def below (E : Env ζ) (k : Nat) : Lower ζ ℓ k :=
     ∃ P, Layer E (rank u) (ih (rank u) hu) Δ u a P
 
 abbrev Reducible (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ)
-    (A : Expr ζ ℓ n) (P : Candidates ζ ℓ n) :=
+    (A : Expr ζ ℓ n) (P : Expr ζ ℓ n → Prop) :=
   Layer E (rank u) (below E (rank u)) Γ u A P
 
 theorem below_eq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ) (hu : rank u < k) :

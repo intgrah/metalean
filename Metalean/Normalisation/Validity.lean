@@ -17,7 +17,7 @@ section Validity
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat} {Γ : Ctx ζ ℓ 0 n}
   {Δ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p}
-  {a b A B C : Expr ζ ℓ n} {u v : Level ℓ} {P : Candidates ζ ℓ n}
+  {a b A B C : Expr ζ ℓ n} {u v : Level ℓ} {P : Expr ζ ℓ n → Prop}
   {σ : Subst ζ ℓ n m}
 
 section
@@ -31,7 +31,7 @@ judgement Computable (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A a : Expr ζ ℓ n) : 
 
   Reducible E Γ u A P
   P a
-  ──────────────────── intro {u : Level ℓ} {P : Candidates ζ ℓ n}
+  ──────────────────── intro {u : Level ℓ} {P : Expr ζ ℓ n → Prop}
   E[Γ] ⊩ a : A
 
 theorem Layer.eq_computable {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)

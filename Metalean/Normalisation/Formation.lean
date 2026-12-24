@@ -35,9 +35,9 @@ section Field
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {P : CandidateFamily ζ ℓ} {k : Nat} {u : Level ℓ} {A a : Expr ζ ℓ n}
-  {R : Candidates ζ ℓ n}
+  {R : Expr ζ ℓ n → Prop}
 
-judgement ComputableAt (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Candidates ζ ℓ n where
+judgement ComputableAt (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Expr ζ ℓ n → Prop where
 
   E[Γ] ⊢ A ≡ B typ
   E[Γ] ⊩ a : B
@@ -137,7 +137,7 @@ theorem Layer.fieldAccessible {j : Nat} (hE : EnvWF E) (hw : Computes E P k)
     (hΓ : E[Γ] ⊢ ok) (hu : rank u ≤ k) (hr : Layer E j (Normalisation.below E j) Γ u A R) :
     R a ↔ E[Γ] ⊢ a : A ∧ FieldAccessible E P Γ A a := by
   have atom {m : Nat} {Δ : Ctx ζ ℓ 0 m} {v : Level ℓ} {B T b : Expr ζ ℓ m}
-      {x : Nf E ℓ m} {S : Candidates ζ ℓ m}
+      {x : Nf E ℓ m} {S : Expr ζ ℓ m → Prop}
       (hΔ : E[Δ] ⊢ ok) (hv : rank v ≤ k) (ht : E[Δ] ⊢ B ↠ T : .sort v)
       (hc : E[Δ] ⊢ T ⇓ᵥ x : .sort v) (hs : Shape E j (Normalisation.below E j) Δ v T x S)
       (hx : Atomic v x) :

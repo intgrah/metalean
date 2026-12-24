@@ -21,14 +21,14 @@ section Stability
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
   {σ : Subst ζ ℓ n m} {a A : Expr ζ ℓ n} {u v : Level ℓ}
-  {k : Nat} {L : Lower ζ ℓ k} {R : Candidates ζ ℓ n}
+  {k : Nat} {L : Lower ζ ℓ k} {R : Expr ζ ℓ n → Prop}
 
 theorem NeutralTerms.map (hσ : Embedding E Γ Δ σ) (h : NeutralTerms E Γ a) :
     NeutralTerms E Δ (a.subst σ) := by
   have .intro ha hz := h
   exact .intro (ha.map hσ) (hz.map hσ)
 
-theorem QuotTerms.map {η : Head ζ .init_quot} {T : Candidates ζ ℓ m}
+theorem QuotTerms.map {η : Head ζ .init_quot} {T : Expr ζ ℓ m → Prop}
     {α r : Nf E ℓ n}
     (hσ : Embedding E Γ Δ σ) (ht : ∀ {a}, R a → T (a.subst σ))
     (h : QuotTerms E Γ η u α r R a) :
@@ -143,7 +143,7 @@ end Stability
 section Join
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {u v : Level ℓ} {A B : Expr ζ ℓ n} {R S : Candidates ζ ℓ n}
+  {u v : Level ℓ} {A B : Expr ζ ℓ n} {R S : Expr ζ ℓ n → Prop}
 
 theorem Terms.conv (ht : E[Γ] ⊢ A ≡ B typ) : Terms E Γ A R = Terms E Γ B R := by
   funext a
@@ -353,7 +353,7 @@ theorem Neutral.projection {ι : IndSig} {b : IndArgs ζ ℓ n ι}
   have hd := h.projection_congr hE (.id hΓ) f ⟨rfl, rfl, hp, hi⟩ (.defeqDF ht.defeq (ha.typed hE hΓ))
   exact .proj h rfl ha ht hd.regular
 
-structure Readback (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (P : Candidates ζ ℓ n) : Prop where
+structure Readback (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (P : Expr ζ ℓ n → Prop) : Prop where
   reify : ∀ {a}, P a → ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A
   reflect : ∀ {a z}, E[Γ] ⊢ a ⇓ₙₑ z : A → P a
 
@@ -407,7 +407,7 @@ theorem NeutralTerms.readback (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .z
   exact hh.readback hE hΓ hu et ct ha fun hb =>
     ⟨_, hx.canonical ct hz (Defeq.uniqTy hE hΓ (hz.typed hE hΓ) hb)⟩
 
-variable {k : Nat} {P : Candidates ζ ℓ n}
+variable {k : Nat} {P : Expr ζ ℓ n → Prop}
 
 private theorem Readback.terms (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hr : ∀ {a}, Terms E Γ A P a → ∃ y : Nf E ℓ n, E[Γ] ⊢ a ⇓ y : A)
