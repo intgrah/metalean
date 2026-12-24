@@ -796,65 +796,6 @@ structure Reflects (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : Lifting ζ ℓ n) : P
   apply : ∀ x, E[Γ] ⊩ x : a.type → Reflected E Γ a.type x →
     E[Γ] ⊩ a.predicate.inst x : .sort a.level ∧ E[Γ] ⊩ a.value.inst x : a.predicate.inst x
 
-/-- In every extension, the input liftings satisfy `P` at all computable input tuples. -/
-structure InputSections (E : Env ζ) (P : ∀ {m}, Ctx ζ ℓ 0 m → Lifting ζ ℓ m → Prop)
-    (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
-  input : ∀ i, ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ →
-    ∀ xs : Subst ζ ℓ (ι.arity i) m,
-    (∀ j, E[Δ] ⊩ xs j : (E.get F.args.head).block.inputType F.args.levels (F.args.params.comp σ) i xs j) →
-    P Δ ((inputLifting F i).subst (Fin.append σ xs))
-
-variable {P : ∀ {m}, Ctx ζ ℓ 0 m → Lifting ζ ℓ m → Prop}
-
-theorem InputSections.map (hσ : Embedding E Γ Δ σ) (h : InputSections E P Γ F) :
-    InputSections E P Δ (F.subst σ) := by
-  constructor
-  intro i k Θ τ hτ xs hx
-  rw [inputLifting_subst, Lifting.subst_subst, Subst.liftN_comp_append]
-  exact h.input i (hσ.comp hτ) xs (fun j => by
-    simpa [Subst.comp_assoc] using hx j)
-
-theorem InputSections.of_subst (w : ComputableSubst E Γ Δ σ)
-    (h : ∀ i, ∀ {k} {Θ : Ctx ζ ℓ 0 k} {τ : Subst ζ ℓ m k}, Embedding E Δ Θ τ →
-      ∀ xs : Subst ζ ℓ (ι.arity i) k,
-      ComputableSubst E (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i)
-        Θ (Fin.append (σ.comp τ) xs) →
-      P Θ ((inputLifting F i).subst (Fin.append (σ.comp τ) xs))) :
-    InputSections E P Δ (F.subst σ) := by
-  constructor
-  intro i k Θ τ hτ xs hx
-  rw [inputLifting_subst, Lifting.subst_subst, Subst.liftN_comp_append]
-  exact h i hτ xs (w.extendInput hτ hx)
-
-theorem InputSections.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hb : ValidBlock E ℓ (E.get F.args.head).block) (ha : ComputableArgs E Γ F.args)
-    (h : InputSections E (Reflects E) Γ F) (i : Fin ι.nnestables) :
-    let Ξ := (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc (F.args.inputs i)
-    E[Ξ] ⊩ F.predicates i : .sort (F.predLevels i) ∧ E[Ξ] ⊩ F.sections i : F.predicates i := by
-  let k := ι.arity i
-  let xs : Subst ζ ℓ k (n + k) := Expr.boundVars n k 0
-  have ⟨hΔ, hx⟩ := hb.inputArgs hE hΓ ha.params i
-  have ht := ha.input hE hΓ hb i
-  have hw := Embedding.wk hΔ ⟨_, ht.typed⟩
-  have hr := h.input i ((Embedding.wkN hΔ).comp hw) (xs.comp Subst.wk) fun j => by
-    have hj := (hx j).map hw
-    rw [Inductive.inputType_subst] at hj
-    simpa [Subst.comp_assoc] using hj
-  have he' : Fin.append ((Subst.wkN k).comp Subst.wk) (xs.comp Subst.wk) = Subst.wk := by
-    rw [← Subst.append_comp, Subst.append_wkN_boundVars, Subst.id_comp]
-  rw [he'] at hr
-  have hy := Computable.last hE hΔ ht
-  rw [← Expr.subst_wk] at hy
-  let Ξ := (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc (F.args.inputs i)
-  have hh := hr.apply _ hy (.neutral .var)
-  simpa [inputLifting] using hh
-
-theorem Reflects.const {u : Level ℓ} (ht : E[Γ] ⊩ A : .sort u) :
-    Reflects E Γ (.const A u) := by
-  constructor
-  intro x hx _
-  simpa [Lifting.const, Expr.inst, Expr.wk_subst_extend] using show _ ∧ _ from ⟨ht, hx⟩
-
 theorem Reflects.pi {t : Expr ζ ℓ n} {u v : Level ℓ} {b : Lifting ζ ℓ (n + 1)}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊩ t : .sort u)
     (hb : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ →
@@ -906,7 +847,6 @@ judgement Section (E : Env ζ) : {n : Nat} → Ctx ζ ℓ 0 n → Lifting ζ ℓ
     ∀ x, E[Δ] ⊩ x : t.subst σ → E[Δ] ⊩ b.type.subst (σ.extend x) : .sort v
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ →
     ∀ x, E[Δ] ⊩ x : t.subst σ → Section E Δ (b.subst (σ.extend x))
-  Reflects E Γ (.pi t u b)
   ──────────────────── pi {n : Nat} {Γ : Ctx ζ ℓ 0 n} {t : Expr ζ ℓ n} {u v}
     {b : Lifting ζ ℓ (n + 1)}
   Section E Γ (.pi t u b)
@@ -925,14 +865,12 @@ judgement Section (E : Env ζ) : {n : Nat} → Ctx ζ ℓ 0 n → Lifting ζ ℓ
     {σ : Subst ζ ℓ n m} {ι} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) m}
   Section E Δ (.ofEliminator (F.subst σ) s is)
 
-theorem Section.reflects {a : Lifting ζ ℓ n} (h : Section E Γ a) : Reflects E Γ a := by
-  cases h with
+theorem Section.reflects {a : Lifting ζ ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (h : Section E Γ a) : Reflects E Γ a := by
+  induction h with
   | computed hc => exact ⟨fun x hx _ => hc x hx⟩
-  | pi _ _ _ hr | eliminate _ _ _ _ _ hr => exact hr
-
-theorem InputSections.reflects (h : InputSections E (Section E) Γ F) :
-    InputSections E (Reflects E) Γ F :=
-  ⟨fun i {_ _ _} hσ xs hx => (h.input i hσ xs hx).reflects⟩
+  | pi ht hb _ ih => exact .pi hE hΓ ht hb fun hσ x hx => ih hσ x hx hσ.target
+  | eliminate _ _ _ _ _ hr _ => exact hr
 
 end Section
 
@@ -942,10 +880,58 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ct
   {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
   {s : Fin ι.nsorts}
 
+structure InputSections (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
+  input : ∀ i, ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ →
+    ∀ xs : Subst ζ ℓ (ι.arity i) m,
+    (∀ j, E[Δ] ⊩ xs j : (E.get F.args.head).block.inputType F.args.levels (F.args.params.comp σ) i xs j) →
+    Section E Δ ((inputLifting F i).subst (Fin.append σ xs))
+
+theorem InputSections.map (hσ : Embedding E Γ Δ σ) (h : InputSections E Γ F) :
+    InputSections E Δ (F.subst σ) := by
+  constructor
+  intro i k Θ τ hτ xs hx
+  rw [inputLifting_subst, Lifting.subst_subst, Subst.liftN_comp_append]
+  exact h.input i (hσ.comp hτ) xs (fun j => by
+    simpa [Subst.comp_assoc] using hx j)
+
+theorem InputSections.of_subst (w : ComputableSubst E Γ Δ σ)
+    (h : ∀ i, ∀ {k} {Θ : Ctx ζ ℓ 0 k} {τ : Subst ζ ℓ m k}, Embedding E Δ Θ τ →
+      ∀ xs : Subst ζ ℓ (ι.arity i) k,
+      ComputableSubst E (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i)
+        Θ (Fin.append (σ.comp τ) xs) →
+      Section E Θ ((inputLifting F i).subst (Fin.append (σ.comp τ) xs))) :
+    InputSections E Δ (F.subst σ) := by
+  constructor
+  intro i k Θ τ hτ xs hx
+  rw [inputLifting_subst, Lifting.subst_subst, Subst.liftN_comp_append]
+  exact h i hτ xs (w.extendInput hτ hx)
+
+theorem InputSections.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hb : ValidBlock E ℓ (E.get F.args.head).block) (ha : ComputableArgs E Γ F.args)
+    (h : InputSections E Γ F) (i : Fin ι.nnestables) :
+    let Ξ := (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc (F.args.inputs i)
+    E[Ξ] ⊩ F.predicates i : .sort (F.predLevels i) ∧ E[Ξ] ⊩ F.sections i : F.predicates i := by
+  let k := ι.arity i
+  let xs : Subst ζ ℓ k (n + k) := Expr.boundVars n k 0
+  have ⟨hΔ, hx⟩ := hb.inputArgs hE hΓ ha.params i
+  have ht := ha.input hE hΓ hb i
+  have hw := Embedding.wk hΔ ⟨_, ht.typed⟩
+  have hr := h.input i ((Embedding.wkN hΔ).comp hw) (xs.comp Subst.wk) fun j => by
+    have hj := (hx j).map hw
+    rw [Inductive.inputType_subst] at hj
+    simpa [Subst.comp_assoc] using hj
+  have he' : Fin.append ((Subst.wkN k).comp Subst.wk) (xs.comp Subst.wk) = Subst.wk := by
+    rw [← Subst.append_comp, Subst.append_wkN_boundVars, Subst.id_comp]
+  rw [he'] at hr
+  have hy := Computable.last hE hΔ ht
+  rw [← Expr.subst_wk] at hy
+  have hh := (hr.reflects hE hw.target).apply _ hy (.neutral .var)
+  simpa [inputLifting] using hh
+
 theorem InputSections.of_valid (w : ComputableSubst E Γ Δ σ) (hF : ValidMotives E Γ F)
     (hs : ∀ i, E[(Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc
       (F.args.inputs i)] ⊨ F.sections i : F.predicates i) :
-    InputSections E (Section E) Δ (F.subst σ) := by
+    InputSections E Δ (F.subst σ) := by
   apply InputSections.of_subst w
   intro i k Θ τ hτ xs hw
   exact .computed fun x hx => by
@@ -1020,7 +1006,7 @@ structure ComputableEliminator (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminato
     ∃ y, ChoiceNormalises E Ξ G fd q y
 
 theorem ValidEliminator.computable (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F)
-    (w : ComputableSubst E Γ Δ σ) (hr : InputSections E (Reflects E) Δ (F.subst σ)) :
+    (w : ComputableSubst E Γ Δ σ) (hr : InputSections E Δ (F.subst σ)) :
     ComputableEliminator E Δ (F.subst σ) := by
   have ⟨hF, hl, hc, hq⟩ := h
   have ha := ComputableArgs.of_valid (a := F.args) w hF.args.params hF.args.inputs
@@ -1283,70 +1269,6 @@ theorem Reflects.ofEliminator (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : Computabl
       have hA := Computable.ind hE hΓ h.block h.args hi
       exact (hz ((Defeq.uniqTy hE hΓ hA.typed h₀.typed).sort_inj hE hΓ)).elim⟩
 
-theorem ValidEliminator.reflected (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F)
-    (w : ComputableSubst E Γ Δ σ) (hr : InputSections E (Reflects E) Δ (F.subst σ))
-    (s : Fin ι.nsorts) (is : Subst ζ ℓ (ι.nindices s) m)
-    (hi : ∀ i, E[Δ] ⊩ is i : (E.get F.args.head).block.indexType
-      F.args.levels s (F.args.params.comp σ) is i)
-    (x : Expr ζ ℓ m) (hx : E[Δ] ⊩ x : (F.args.subst σ).ind s is)
-    (hn : (E.get F.args.head).block.level{F.args.levels} ≠ .zero → E[Δ] ⊢ x whne) :
-    E[Δ] ⊩ (F.subst σ).apply s is x : motiveResult ((F.motive s).subst σ) is x := by
-  induction h using ValidEliminator.rec
-    (motive_2 := fun {n} Γ {ι} F {d} fd q _ =>
-      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m},
-      E[Γ] ⊨ ok → ValidMotives E Γ F → ComputableSubst E Γ Δ σ →
-      InputSections E (Reflects E) Δ (F.subst σ) → d.Nonrecursive →
-      Reflects E Δ ((fd.interpret E F q).subst σ))
-    generalizing m with
-  | @intro n Γ ι F hF hl hc hq ih =>
-    have h : ValidEliminator E Γ F := ⟨hF, hl, hc, hq⟩
-    have hh := h.computable hE hΓ w hr
-    apply hh.reflected hE w.target hi hx hn
-    intro c hs j
-    let fs : Subst ζ ℓ (ι.ctors s c).nfields m := fun f => .proj f.val x
-    have hf := (hh.projections hE w.target hx hs hn).1
-    have hΞ := hF.args.ordinaryCtx hΓ s c
-    have hw := w.extendOrdinary (F := F) (s := s) (c := c) (fs := fs) hf
-    have hj := ih s c j hΞ (hF.substitution .wkN) hw (by simpa using hr) (hs.no_recursive j)
-    change Reflects E Δ (((F.subst σ).field E s c j).subst (Fin.append Subst.id fs))
-    rw [← Eliminator.field_subst, Lifting.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
-    exact hj
-  | skip ht _ _ w _ _ =>
-    rw [PosField.interpret_skip, PosField.skip, Lifting.const_subst]
-    exact .const (ht.subst w)
-  | @pi n Γ ι F d t u b q ht hb ih m Δ σ hΓ hF w hr hd =>
-    have .pi hd := hd
-    let B := b.interpret E (F.subst Subst.wk) q
-    have hF' := hF.substitution (ValidSubst.wkN (Θ := .snoc .nil t))
-    rw [PosField.interpret, Lifting.pi_subst]
-    apply Reflects.pi (v := b.level E (E.get F.args.head).block F.args.levels) hE w.target (ht.subst w)
-    · intro k Θ τ hτ x hx
-      change E[Θ] ⊩ (B.type.subst σ.lift).subst (τ.extend x) : .sort _
-      rw [Expr.subst_subst, Subst.lift_comp_extend]
-      exact (hb.predicate hE hF').type.subst ((w.map hτ).snoc (by simpa using hx))
-    intro k Θ τ hτ x hx
-    rw [Lifting.subst_subst, Subst.lift_comp_extend]
-    exact ih (.snoc hΓ ⟨_, ht⟩) hF' ((w.map hτ).snoc (by simpa using hx))
-      (by simpa using hr.map hτ) hd
-  | leaf _ _ _ _ _ hd => cases hd
-  | @input n Γ ι F i xs hx m Δ σ _ _ w hr _ =>
-    rw [PosField.interpret_subst]
-    exact hr.input i (.id w.target) (xs.comp σ) (fun j => by simpa using (hx j).subst w)
-  | @nested n Γ ι F κ fields t η ds args ls ps is u ms cs qs es _ hG hi ih ihG m Δ σ hΓ hF w hr hd =>
-    have .nested hd := hd
-    let G := Eliminator.ofLiftings η ls ps
-      (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
-    have ⟨hm, _, _, _⟩ := hG
-    have hr' : InputSections E (Reflects E) Δ (G.subst σ) := by
-      apply InputSections.of_subst w
-      intro i k Θ τ hτ xs hw
-      exact ih i (hm.args.inputCtx hΓ i) (hF.substitution .wkN) hw (by simpa using hr.map hτ) (hd i)
-    have hj i : E[Δ] ⊩ (is.comp σ) i : (E.get η).block.indexType ls t (ps.comp σ) (is.comp σ) i := by
-      simpa using (hi i).subst w
-    rw [PosField.interpret, Lifting.ofEliminator_subst]
-    exact Reflects.ofEliminator (F := G.subst σ) (s := t) (is := is.comp σ)
-      hE w.target (hG.computable hE hΓ w hr') hj (ihG hΓ w hr' t (is.comp σ) hj)
-
 end Reflected
 
 section Section
@@ -1355,85 +1277,118 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ct
   {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
   {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
 
-theorem ValidEliminator.sectionAt {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) m}
+private theorem ValidEliminator.sectionOfFields {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) m}
     (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F) (w : ComputableSubst E Γ Δ σ)
     (hi : ∀ i, E[Δ] ⊩ is i : (E.get F.args.head).block.indexType F.args.levels s (F.args.params.comp σ) is i)
-    (hs : InputSections E (Section E) Δ (F.subst σ)) :
-    Section E Δ (.ofEliminator (F.subst σ) s is) :=
-  .eliminate hΓ h w hi hs.input (Reflects.ofEliminator (F := F.subst σ) (s := s) (is := is)
-    hE w.target (h.computable hE hΓ w hs.reflects) hi (h.reflected hE hΓ w hs.reflects s is hi))
+    (hs : InputSections E Δ (F.subst σ))
+    (hf : ∀ c j, (ι.fields s c j).Nonrecursive →
+      ∀ {fs : Subst ζ ℓ (ι.ctors s c).nfields m},
+      ComputableSubst E
+        (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
+        Δ (Fin.append σ fs) →
+      Section E Δ (((F.subst σ).field E s c j).subst (Fin.append Subst.id fs))) :
+    Section E Δ (.ofEliminator (F.subst σ) s is) := by
+  have hh := h.computable hE hΓ w hs
+  refine .eliminate hΓ h w hi hs.input (.ofEliminator hE w.target hh hi ?_)
+  intro x hx hn
+  apply hh.reflected hE w.target hi hx hn
+  intro c hc j
+  have hp := (hh.projections hE w.target hx hc hn).1
+  let fs : Subst ζ ℓ (ι.ctors s c).nfields m := fun f => .proj f.val x
+  exact (hf c j (hc.no_recursive j) (fs := fs) (w.extendOrdinary hp)).reflects hE w.target
 
-theorem ValidChoice.sectionAt {k : Nat} {Θ : Ctx ζ ℓ 0 k} {G : Eliminator ζ ℓ k ι}
-    {ρ : Subst ζ ℓ k m} (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
+theorem ValidChoice.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     (hF : ValidMotives E Γ F) (h : ValidChoice E Γ F fd q)
-    (w : ComputableSubst E Γ Δ σ) (hs : InputSections E (Section E) Δ (F.subst σ))
-    (hΘ : E[Θ] ⊨ ok) (hg : ValidEliminator E Θ G) (v : ComputableSubst E Θ Δ ρ)
-    (he : F.subst σ = G.subst ρ) :
+    (w : ComputableSubst E Γ Δ σ) (hs : InputSections E Δ (F.subst σ))
+    (hr : ¬ d.Nonrecursive → ∀ {k} {Θ : Ctx ζ ℓ 0 k} {τ : Subst ζ ℓ m k},
+      Embedding E Δ Θ τ → ∀ {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) k},
+      (∀ i, E[Θ] ⊩ is i : (E.get F.args.head).block.indexType
+        F.args.levels s ((F.args.params.comp σ).comp τ) is i) →
+      Section E Θ (.ofEliminator ((F.subst σ).subst τ) s is)) :
     Section E Δ ((fd.interpret E F q).subst σ) := by
   induction h using ValidChoice.rec
-    (motive_1 := fun {_} _ {_} _ _ => True) generalizing m with
-  | intro => trivial
+    (motive_1 := fun {n} Γ {ι} F _ =>
+      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} {s : Fin ι.nsorts}
+        {is : Subst ζ ℓ (ι.nindices s) m},
+      E[Γ] ⊨ ok → ComputableSubst E Γ Δ σ →
+      (∀ i, E[Δ] ⊩ is i : (E.get F.args.head).block.indexType F.args.levels s (F.args.params.comp σ) is i) →
+      InputSections E Δ (F.subst σ) →
+      Section E Δ (.ofEliminator (F.subst σ) s is)) generalizing m with
+  | @intro n Γ ι F hF hl hc hq ih m Δ σ s is hΓ w hi hs =>
+    have h : ValidEliminator E Γ F := ⟨hF, hl, hc, hq⟩
+    apply h.sectionOfFields hE hΓ w hi hs
+    intro c j hj fs wf
+    rw [← Eliminator.field_subst, Lifting.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
+    exact ih s c j (hF.args.ordinaryCtx hΓ s c) (hF.substitution .wkN) wf
+      (by simpa using hs) (fun hn => (hn hj).elim)
   | skip ht =>
     rw [PosField.interpret_skip, PosField.skip, Lifting.const_subst]
     exact .computed fun x hx => by
       simpa [Lifting.const, Expr.inst, Expr.wk_subst_extend] using show _ ∧ _ from ⟨ht.subst w, hx⟩
   | @pi n Γ ι F d t u b q ht hb ih =>
     let B := b.interpret E (F.subst Subst.wk) q
-    have hΓ' : E[Γ.snoc t] ⊨ ok := .snoc hΓ ⟨_, ht⟩
     have hF' := hF.substitution (ValidSubst.wkN (Θ := .snoc .nil t))
-    have hB := (hb.predicate hE hF').type
     rw [PosField.interpret, Lifting.pi_subst]
-    have hd {p} {Ξ : Ctx ζ ℓ 0 p} {τ : Subst ζ ℓ m p} (hτ : Embedding E Δ Ξ τ)
-        (x : Expr ζ ℓ p) (hx : E[Ξ] ⊩ x : (t.subst σ).subst τ) :
-        E[Ξ] ⊩ (B.type.subst σ.lift).subst (τ.extend x) :
-          .sort (b.level E (E.get F.args.head).block F.args.levels) := by
+    apply Section.pi (v := b.level E (E.get F.args.head).block F.args.levels) (ht.subst w)
+    · intro k Θ τ hτ x hx
+      change E[Θ] ⊩ (B.type.subst σ.lift).subst (τ.extend x) : .sort _
       rw [Expr.subst_subst, Subst.lift_comp_extend]
-      exact hB.subst ((w.map hτ).snoc (A := t) (by simpa using hx))
-    have hc {p} {Ξ : Ctx ζ ℓ 0 p} {τ : Subst ζ ℓ m p} (hτ : Embedding E Δ Ξ τ)
-        (x : Expr ζ ℓ p) (hx : E[Ξ] ⊩ x : (t.subst σ).subst τ) :
-        Section E Ξ ((B.subst σ.lift).subst (τ.extend x)) := by
-      rw [Lifting.subst_subst, Subst.lift_comp_extend]
-      exact ih hΓ' hF' ((w.map hτ).snoc (A := t) (by simpa using hx))
-        (by simpa using hs.map hτ) hg (v.map hτ) (by simpa using congrArg (·.subst τ) he)
-    exact .pi (ht.subst w) hd hc (.pi hE w.target (ht.subst w) hd fun hτ x hx => (hc hτ x hx).reflects)
+      exact (hb.predicate hE hF').type.subst ((w.map hτ).snoc (by simpa using hx))
+    intro k Θ τ hτ x hx
+    rw [Lifting.subst_subst, Subst.lift_comp_extend]
+    exact ih (.snoc hΓ ⟨_, ht⟩) hF' ((w.map hτ).snoc (by simpa using hx))
+      (by simpa using hs.map hτ) fun hn _ _ _ hρ _ _ hi => by
+        simpa [Subst.comp_assoc] using hr (fun | .pi h => hn h) (hτ.comp hρ)
+          (by simpa [Subst.comp_assoc] using hi)
   | @leaf n Γ ι F s is hi =>
-    have hj j : E[Δ] ⊩ (is.comp σ) j : (E.get (F.subst σ).args.head).block.indexType
-        (F.subst σ).args.levels s (F.subst σ).args.params (is.comp σ) j := by
-      simpa using (hi j).subst w
     rw [PosField.interpret, Lifting.ofEliminator_subst]
-    rw [he] at hs hj ⊢
-    exact hg.sectionAt hE hΘ v hj hs
+    simpa using hr (fun h => nomatch h) (.id w.target) (s := s) (is := is.comp σ)
+      (fun j => by simpa using (hi j).subst w)
   | @input n Γ ι F i xs hx =>
     rw [PosField.interpret_subst]
     exact hs.input i (.id w.target) (xs.comp σ) (fun j => by
       simpa using (hx j).subst w)
-  | @nested n Γ ι F κ fields t η ds args ls ps is u ms cs qs es hargs hG hi ih _ =>
+  | @nested n Γ ι F κ fields t η ds args ls ps is u ms cs qs es _ hG hi ih ihG =>
     let G := Eliminator.ofLiftings η ls ps
       (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
     have ⟨hM, _, _, _⟩ := hG
     change Section E Δ ((Lifting.ofEliminator G t is).subst σ)
     rw [Lifting.ofEliminator_subst]
-    refine hG.sectionAt hE hΓ w (fun j => by simpa [G, Eliminator.ofLiftings] using (hi j).subst w)
-      (InputSections.of_subst (F := G) (P := Section E) w ?_)
+    refine ihG hΓ w (fun j => by simpa [G, Eliminator.ofLiftings] using (hi j).subst w)
+      (InputSections.of_subst (F := G) w ?_)
     intro i p Ξ τ hτ xs hw
     exact ih i (hM.args.inputCtx hΓ i) (hF.substitution ValidSubst.wkN) hw
-      (by simpa using hs.map hτ) hg (v.map hτ) (by simpa using congrArg (·.subst τ) he)
+      (by simpa using hs.map hτ) fun hn _ _ _ hρ _ _ hi => by
+        simpa [Subst.comp_assoc] using hr (fun | .nested h => hn (h i)) (hτ.comp hρ)
+          (by simpa [Subst.comp_assoc] using hi)
+
+theorem ValidEliminator.sectionAt {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) m}
+    (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F) (w : ComputableSubst E Γ Δ σ)
+    (hi : ∀ i, E[Δ] ⊩ is i : (E.get F.args.head).block.indexType F.args.levels s (F.args.params.comp σ) is i)
+    (hs : InputSections E Δ (F.subst σ)) :
+    Section E Δ (.ofEliminator (F.subst σ) s is) := by
+  apply h.sectionOfFields hE hΓ w hi hs
+  intro c j hj fs wf
+  have ⟨hF, _, _, hq⟩ := h
+  rw [← Eliminator.field_subst, Lifting.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
+  exact (hq s c j).sectionAt hE (hF.args.ordinaryCtx hΓ s c) (hF.substitution .wkN) wf
+    (by simpa using hs) (fun hn => (hn hj).elim)
 
 variable {s : Fin ι.nsorts}
 
 theorem ValidEliminator.field (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F)
-    (w : ComputableSubst E Γ Δ σ) (hs : InputSections E (Section E) Δ (F.subst σ))
+    (w : ComputableSubst E Γ Δ σ) (hs : InputSections E Δ (F.subst σ))
     {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.ctors s c).nfields m}
     (wf : ComputableSubst E
       (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
       Δ (Fin.append σ fs)) (j : Fin (ι.ctors s c).nposFields) :
     Section E Δ (((F.subst σ).field E s c j).subst (Fin.append Subst.id fs)) := by
-  let Ξ := ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
   have ⟨hF, _, _, hq⟩ := h
-  have hΞ : E[Γ ++ Ξ] ⊨ ok := hF.args.ordinaryCtx hΓ s c
   rw [← Eliminator.field_subst, Lifting.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
-  exact (hq s c j).sectionAt hE hΞ (hF.substitution .wkN) wf
-    (by simpa using hs) hΓ h w (by simp)
+  exact (hq s c j).sectionAt hE (hF.args.ordinaryCtx hΓ s c) (hF.substitution .wkN) wf
+    (by simpa using hs) fun _ _ _ _ hτ _ _ hi => by
+      simpa using h.sectionAt hE hΓ (w.map hτ) (by simpa [Subst.comp_assoc] using hi)
+        (by simpa using hs.map hτ)
 
 end Section
 
@@ -1452,7 +1407,7 @@ theorem Section.atomic {u : Level ℓ} {y : Nf E ℓ n}
   by_cases hu : u = .zero
   · have ht := Computable.universe hr
     rw [← eu, hu] at ht
-    exact h.reflects.apply _ hx (.proof ht)
+    exact (h.reflects hE hΓ).apply _ hx (.proof ht)
   cases h with
   | computed hc => exact hc _ hx
   | pi =>
@@ -1534,7 +1489,7 @@ theorem FieldAccessible.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     have e := ht.symm.trans he
     cases ha with
     | computed h => exact h _ hx
-    | @pi _ _ t v w b hd hb hs _ =>
+    | @pi _ _ t v w b hd hb hs =>
       have ⟨ed, _, eb⟩ := e.forallE_inj hE hΓ
       have hπ := Computable.forallE hE hΓ hd hb
       apply Computable.piValue hE hΓ hd
@@ -1563,8 +1518,8 @@ theorem FieldAccessible.sectionAt (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       have ⟨_, _, _, _, _, _, ey⟩ := forallE_inv hy
       cases ey
     | @eliminate m _ Δ _ σ ι F s is hΔ hF w hi hs href =>
-      have hs' : InputSections E (Section E) _ (F.subst σ) := ⟨hs⟩
-      have hf := hF.computable hE hΔ w hs'.reflects
+      have hs' : InputSections E _ (F.subst σ) := ⟨hs⟩
+      have hf := hF.computable hE hΔ w hs'
       have ⟨hr, _⟩ := hx
       have ⟨_, hy⟩ := hn.of_typeEq hE hΓ e hr.typeNorm
       have ⟨hp, hv⟩ := ofEliminator_inst (F.subst σ) s is x
