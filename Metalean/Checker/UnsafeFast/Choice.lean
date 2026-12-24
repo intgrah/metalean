@@ -45,9 +45,9 @@ theorem FFieldElim.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Ind
     FFieldElim.Denotes u xs₂ ys₂ fq q₂ →
     (∀ i ⦃t₁ t₂⦄, E[Γ₁] ⊢ xs₁ i : t₁ → E[Γ₂] ⊢ xs₂ i : t₂ → E[Γ₁] ⊢ xs₁ i ≡ xs₂ i : t₁) →
     (∀ i ⦃t₁ t₂⦄, E[Γ₁] ⊢ ys₁ i : t₁ → E[Γ₂] ⊢ ys₂ i : t₂ → E[Γ₁] ⊢ ys₁ i ≡ ys₂ i : t₁) →
-    ChoiceEq E Γ₁ F₁ F' fd₁ fd' q₁ q' →
-    ChoiceEq E Γ₂ F₂ F₂ (fd{ls}.subst σ₂) (fd{ls}.subst σ₂) q₂ q₂ →
-    ChoiceEq E Γ₁ F₁ F₂ fd₁ (fd{ls}.subst σ₂) q₁ q₂ := by
+    E[Γ₁] ⊢ [F₁; fd₁] q₁ ≡ [F'; fd'] q' →
+    E[Γ₂] ⊢ [F₂; fd{ls}.subst σ₂] q₂ ≡ [F₂; fd{ls}.subst σ₂] q₂ →
+    E[Γ₁] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd{ls}.subst σ₂] q₂ := by
   intro hq₁ hq₂ hx hy h₁ h₂
   induction h₁ using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True)
       generalizing p fq with
@@ -149,18 +149,18 @@ theorem FBlockElim.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator �
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) →
     (∀ p, E[Γ] ⊢ F₂.args.params p :
       (E.get F₂.args.head).block.paramType F₂.args.levels F₂.args.params p) →
-    (∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₁.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₁.args.posField E s c j) (F₁.choices s c j) (F₁.choices s c j)) →
-    (∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels F₂.args.params)
-      (F₂.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₂.args.posField E s c j) (F₂.args.posField E s c j) (F₂.choices s c j) (F₂.choices s c j)) →
-    ∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₂.args.posField E s c j) (F₁.choices s c j) (F₂.choices s c j) := by
+    (∀ s c j,
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j) →
+    (∀ s c j,
+      E[Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels F₂.args.params] ⊢
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j) →
+    ∀ s c j,
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j := by
   intro hq₁ hq₂ hx hy hp₁ hp₂ h₁ h₂ s c j
   have hC := (hE.entryWF F₁.args.head).block.ctors s c
   rw [← hη, ← hl] at hp₂

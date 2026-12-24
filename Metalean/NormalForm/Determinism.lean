@@ -114,7 +114,7 @@ local macro "det% " r:term:max env:term:max : term => `($r
   (motive_6 := fun Γ a a₁ A _ => ∀ {a₂ B}, Neutral $env Γ a a₂ B → a₁ = a₂ ∧ A = B)
   (motive_7 := fun Γ a a₁ A _ => ∀ {a₂ B}, Canonical $env Γ a a₂ B →
     (A = B ∨ ∃ u v, A = .sort u ∧ B = .sort v) → a₁ = a₂ ∧ A = B)
-  (motive_8 := fun {_} Γ {_} F {_} fd q q₁ _ => ∀ {q₂}, ChoiceNormalises $env Γ F fd q q₂ → q₁ = q₂))
+  (motive_8 := fun {_} Γ {_} F {_} fd q q₁ _ => ∀ {q₂}, $env[Γ] ⊢ [F; fd] q ⇓ q₂ → q₁ = q₂))
 
 private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
     (ih : (det% Step.below E) h) :
@@ -456,8 +456,8 @@ private theorem detCanonical {h : E[Γ] ⊢ a ⇓ᵥ x : A} (ih : (det% Canonica
 
 private theorem detChoice {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
-    {q₁ q₂ : Form.Choice E ℓ n d} {h : ChoiceNormalises E Γ F fd q q₁}
-    (ih : (det% ChoiceNormalises.below E) h) (h₂ : ChoiceNormalises E Γ F fd q q₂) :
+    {q₁ q₂ : Form.Choice E ℓ n d} {h : E[Γ] ⊢ [F; fd] q ⇓ q₁}
+    (ih : (det% ChoiceNormalises.below E) h) (h₂ : E[Γ] ⊢ [F; fd] q ⇓ q₂) :
     q₁ = q₂ := by
   cases ih with
   | skip | leaf | input => cases h₂; rfl
@@ -517,7 +517,7 @@ theorem Canonical.unique (h₁ : E[Γ] ⊢ a ⇓ᵥ x : A) (h₂ : E[Γ] ⊢ a �
 theorem ChoiceNormalises.unique {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
     {q₁ q₂ : Form.Choice E ℓ n d}
-    (h₁ : ChoiceNormalises E Γ F fd q q₁) (h₂ : ChoiceNormalises E Γ F fd q q₂) : q₁ = q₂ :=
+    (h₁ : E[Γ] ⊢ [F; fd] q ⇓ q₁) (h₂ : E[Γ] ⊢ [F; fd] q ⇓ q₂) : q₁ = q₂ :=
   (determinism% ChoiceNormalises.brecOn E h₁) h₂
 
 end

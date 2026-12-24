@@ -187,10 +187,10 @@ theorem recr_typed {F : Eliminator ζ ℓ n ι} :
     (E.get F.args.head).block.RecAllowed E F.level ∧
     (∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E) ∧
     (∀ s c, E[Γ] ⊢ F.minor s c : F.caseFnType E s c) ∧
-    (∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-      (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-      (F.args.posField E s c j) (F.args.posField E s c j) (F.choices s c j) (F.choices s c j)) ∧
+    (∀ s c j,
+      E[Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params] ⊢
+      [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j ≡
+      [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j) ∧
     (∀ i, E[Γ] ⊢ is i : (E.get F.args.head).block.indexType F.args.levels s F.args.params is i) ∧
     E[Γ] ⊢ maj : F.args.ind s is := by
   intro hE hΓ h

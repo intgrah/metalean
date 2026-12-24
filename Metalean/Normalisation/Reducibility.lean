@@ -24,7 +24,10 @@ section
 variable {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n}
 
 set_option hygiene false in
-scoped notation:65 E "[" Γ "]" " ⊢ " a:66 " ↠ " b:66 => Heads E Γ a b
+scoped notation:65 (name := Heads.notation) (priority := low)
+  E "[" Γ "]" " ⊢ " a:66 " ↠ " b:66 => Heads E Γ a b
+
+attribute [scoped term_parser] Heads.notation
 
 /--
 `E[Γ] ⊢ a ↠ b` means that `a` evaluates to a weak-head form `b` with each step
@@ -41,6 +44,8 @@ judgement Heads (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Expr ζ �
   E[Γ] ⊢ b ↠ c
   ──────────────────── step {a b c A}
   E[Γ] ⊢ a ↠ c
+
+attribute [inherit_doc Heads] Heads.notation
 
 namespace Heads
 
@@ -675,7 +680,7 @@ abbrev Reducible (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ)
     (A : Expr ζ ℓ n) (P : Expr ζ ℓ n → Prop) :=
   ReducibleAt E (rank u) (lowerUniverses E (rank u)) Γ u A P
 
-scoped syntax:65 term:66 "[" term "]" " ⊩ " term:66 " : " term:51 " ∣ " term:51 : term
+@[inherit_doc Reducible] scoped syntax:65 term:66 "[" term "]" " ⊩ " term:66 " : " term:51 " ∣ " term:51 : term
 
 scoped macro_rules
   | `($E[$Γ] ⊩ $A : .sort $u ∣ $P) => `(Reducible $E $Γ $u $A $P)
@@ -768,7 +773,10 @@ theorem pi {B : Expr ζ ℓ (n + 1)}
 end Reducible
 
 set_option hygiene false in
-scoped notation:65 E "[" Γ "]" " ⊩ " a:66 " : " A:51 => Computable E Γ A a
+scoped notation:65 (name := Computable.notation) (priority := low)
+  E "[" Γ "]" " ⊩ " a:66 " : " A:51 => Computable E Γ A a
+
+attribute [scoped term_parser] Computable.notation
 
 /-- `E[Γ] ⊩ a : A` means that `a` belongs to some reducibility candidate for `A`. -/
 judgement Computable (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A a : Expr ζ ℓ n) : Prop where
@@ -777,6 +785,8 @@ judgement Computable (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A a : Expr ζ ℓ n) : 
   P a
   ──────────────────── intro {u : Level ℓ} {P : Expr ζ ℓ n → Prop}
   E[Γ] ⊩ a : A
+
+attribute [inherit_doc Computable] Computable.notation
 
 end Normalisation
 

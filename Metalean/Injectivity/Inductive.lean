@@ -66,8 +66,7 @@ ordinary and nestable arguments related by `R`.
 -/
 structure IndArgsJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
     (a₁ a₂ : IndArgs ζ ℓ m ι)
-    (R : ∀ {m}, Ctx ζ ℓ 0 m → Expr ζ ℓ m → Expr ζ ℓ m → Expr ζ ℓ m → Prop :=
-      fun Γ => Judgment E Δ Γ) : Prop where
+    (R : ∀ {m}, Ctx ζ ℓ 0 m → Expr ζ ℓ m → Expr ζ ℓ m → Expr ζ ℓ m → Prop := Judgment E Δ) : Prop where
   head : a₁.head = a₂.head
   levels : a₁.levels = a₂.levels
   params : ∀ p, E[Γ] ⊨[Δ] a₁.params p ≡ a₂.params p :
@@ -1244,11 +1243,10 @@ structure EliminatorEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 m) (F₁ F₂ : Eliminato
   level : F₁.level = F₂.level
   motives : ∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E
   minors : ∀ s c, E[Γ] ⊢ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c
-  choices : ∀ s c j, ChoiceEq E
-    (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-    (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-    (F₁.args.posField E s c j) (F₂.args.posField E s c j)
-    (F₁.choices s c j) (F₂.choices s c j)
+  choices : ∀ s c j,
+    E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+    [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+    [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j
 
 theorem EliminatorEq.recr (h : EliminatorEq E Γ F₁ F₂)
     (hr : (E.get F₁.args.head).block.RecAllowed E F₁.level) :

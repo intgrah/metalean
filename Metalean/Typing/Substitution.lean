@@ -41,12 +41,12 @@ private theorem ChoiceEq.subst_field {ι : IndSig} {F₁ F₂ : Eliminator ζ �
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {j : Fin (ι.ctors s c).nposFields}
     {C : Ctor ζ ι s c} {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
     {q₁ q₂ : FieldElim ζ ℓ (m + (ι.ctors s c).nfields) (ι.fields s c j)} :
-    ChoiceEq E (Γ₂ ++ (C.ordinaryFieldTele ls ps).substN σ _)
-      ((F₁.subst (Subst.wkN _)).subst (σ.liftN _)) ((F₂.subst (Subst.wkN _)).subst (σ.liftN _))
-      ((F₁.args.posField E s c j).subst (σ.liftN _)) ((F₂.args.posField E s c j).subst (σ.liftN _)) q₁ q₂ →
-    ChoiceEq E (Γ₂ ++ C.ordinaryFieldTele ls (ps.comp σ))
-      ((F₁.subst σ).subst (Subst.wkN _)) ((F₂.subst σ).subst (Subst.wkN _))
-      ((F₁.subst σ).args.posField E s c j) ((F₂.subst σ).args.posField E s c j) q₁ q₂ := by
+    E[Γ₂ ++ (C.ordinaryFieldTele ls ps).substN σ _] ⊢
+      [(F₁.subst (Subst.wkN _)).subst (σ.liftN _); (F₁.args.posField E s c j).subst (σ.liftN _)] q₁ ≡
+      [(F₂.subst (Subst.wkN _)).subst (σ.liftN _); (F₂.args.posField E s c j).subst (σ.liftN _)] q₂ →
+    E[Γ₂ ++ C.ordinaryFieldTele ls (ps.comp σ)] ⊢
+      [(F₁.subst σ).subst (Subst.wkN _); (F₁.subst σ).args.posField E s c j] q₁ ≡
+      [(F₂.subst σ).subst (Subst.wkN _); (F₂.subst σ).args.posField E s c j] q₂ := by
   intro h
   simpa using! h
 
@@ -84,8 +84,7 @@ private theorem Defeq.substOf
   induction h using Defeq.rec
     (motive_2 := fun {n} Γ₁ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
       ∀ {m} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, P Γ₁ Γ₂ σ →
-      ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
-        (q₁.subst σ) (q₂.subst σ)) generalizing m Γ₂ with
+      E[Γ₂] ⊢ [F₁.subst σ; fd₁.subst σ] q₁.subst σ ≡ [F₂.subst σ; fd₂.subst σ] q₂.subst σ) generalizing m Γ₂ with
     simp! -failIfUnchanged -proj [Expr.inst_subst, -Expr.inst_subst_lift, ↓Quot.compatType_subst,
       -Eliminator.ofLiftings, -Eliminator.ofLiftings_subst, -Eliminator.subst_subst] at *
   | var _ ih =>
@@ -183,9 +182,8 @@ private theorem ChoiceEq.substOf
     {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d}
     (hσ : P Γ₁ Γ₂ σ) :
-    ChoiceEq E Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
-    ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
-      (q₁.subst σ) (q₂.subst σ) := by
+    E[Γ₁] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂ →
+    E[Γ₂] ⊢ [F₁.subst σ; fd₁.subst σ] q₁.subst σ ≡ [F₂.subst σ; fd₂.subst σ] q₂.subst σ := by
   intro h
   induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) generalizing m Γ₂ with
   | skip => exact .skip
@@ -227,9 +225,8 @@ end Defeq
 theorem ChoiceEq.subst_renames {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
     Subst.Renames Γ₁ Γ₂ σ →
-    ChoiceEq E Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
-    ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
-      (q₁.subst σ) (q₂.subst σ) :=
+    E[Γ₁] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂ →
+    E[Γ₂] ⊢ [F₁.subst σ; fd₁.subst σ] q₁.subst σ ≡ [F₂.subst σ; fd₂.subst σ] q₂.subst σ :=
   ChoiceEq.substOf Subst.Renames SubstRen.ofRenames Subst.Renames.lift
 
 private theorem SubstRen.lift {t : Expr ζ ℓ n} (h : SubstRen E Γ₁ Γ₂ σ) :
@@ -329,17 +326,16 @@ end Defeq
 theorem ChoiceEq.substitution {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
     E[Γ₂] ⊢ σ ⊣ Γ₁ →
-    ChoiceEq E Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
-    ChoiceEq E Γ₂ (F₁.subst σ) (F₂.subst σ) (fd₁.subst σ) (fd₂.subst σ)
-      (q₁.subst σ) (q₂.subst σ) :=
+    E[Γ₁] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂ →
+    E[Γ₂] ⊢ [F₁.subst σ; fd₁.subst σ] q₁.subst σ ≡ [F₂.subst σ; fd₂.subst σ] q₂.subst σ :=
   fun hσ => ChoiceEq.substOf (SubstRen E) id SubstRen.lift fun v => .typed (hσ v)
 
 theorem ChoiceEq.snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
     {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ (m + 1) ι} {d : FieldSig ι.toIndArity}
     {fd₁ fd₂ : PosField ζ ℓ (m + 1) d} {q₁ q₂ : FieldElim ζ ℓ (m + 1) d} :
     E[Γ] ⊢ t₁ ≡ t₂ : .sort l →
-    ChoiceEq E (Γ.snoc t₁) F₁ F₂ fd₁ fd₂ q₁ q₂ →
-    ChoiceEq E (Γ.snoc t₂) F₁ F₂ fd₁ fd₂ q₁ q₂ := by
+    E[Γ.snoc t₁] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂ →
+    E[Γ.snoc t₂] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂ := by
   intro ht h
   simpa using h.substOf (SubstRen E) id SubstRen.lift (SubstRen.snocConv ht)
 

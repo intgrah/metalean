@@ -75,7 +75,7 @@ variable {R : ∀ {n}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Ex
 theorem FieldElim.Rel.choiceEq
     (forget : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a b A}, R Γ a b A → E[Γ] ⊢ a ≡ b : A)
     (h : FieldElim.Rel E R Γ F₁ F₂ fd₁ fd₂ q₁ q₂) :
-    ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂ := by
+    E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂ := by
   induction h with
   | skip => exact .skip
   | pi _ ih => exact .pi ih
@@ -84,7 +84,7 @@ theorem FieldElim.Rel.choiceEq
   | nested _ hr hm hc _ ie iq =>
     exact .nested ie hr (fun s => forget (hm s)) (fun s c => forget (hc s c)) iq
 
-theorem ChoiceEq.rel (h : ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂) :
+theorem ChoiceEq.rel (h : E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂) :
     FieldElim.Rel E (fun {_} => Defeq E) Γ F₁ F₂ fd₁ fd₂ q₁ q₂ := by
   induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) with
   | skip => exact .skip
@@ -208,10 +208,9 @@ theorem ChoiceEq.substitution_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hd : E[Ξ] ⊢[(E.get F₁.args.head).block; ps] fd pos)
     (hξ : E[Γ] ⊢ ξ ⊣ Ξ{F₁.args.levels})
     (he : fd{F₁.args.levels}.subst ξ = fd₁)
-    (h : ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂)
+    (h : E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂)
     (hψ : E[Θ] ⊢ ψ₁ ≡ ψ₂ ⊣ Γ) :
-    ChoiceEq E Θ (F₁.subst ψ₁) (F₂.subst ψ₂)
-      (fd₁.subst ψ₁) (fd₂.subst ψ₂) (q₁.subst ψ₁) (q₂.subst ψ₂) :=
+    E[Θ] ⊢ [F₁.subst ψ₁; fd₁.subst ψ₁] q₁.subst ψ₁ ≡ [F₂.subst ψ₂; fd₂.subst ψ₂] q₂.subst ψ₂ :=
   (h.rel.substitution (fun Γ Δ σ τ => E[Δ] ⊢ σ ≡ τ ⊣ Γ) SubstEq.liftN
     (fun hΓ hψ ht => ht.substitution_congr (.ofEq hΓ hψ)) hE hΓ hd hξ he hψ).choiceEq id
 

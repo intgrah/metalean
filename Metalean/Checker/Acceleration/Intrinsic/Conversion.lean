@@ -324,7 +324,7 @@ theorem Convertible.ctor (hE : EnvWF E) {a : IndArgs ζ ℓ n ι} {s : Fin ι.ns
 
 abbrev SameChoice {d : FieldSig ι.toIndArity} (q₁ q₂ : FieldElim ζ ℓ n d) :=
   ∀ {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator ζ ℓ n ι} {fd₁ fd₂ : PosField ζ ℓ n d},
-    ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂
+    E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂
 
 def compareChoice {d : FieldSig ι.toIndArity} :
     (q₁ q₂ : FieldElim ζ ℓ n d) → Option (PLift (SameChoice (E := E) (ι := ι) q₁ q₂))

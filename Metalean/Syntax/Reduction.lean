@@ -33,7 +33,7 @@ def Frame.plug {ℓ n : Nat} (e : Expr ζ ℓ n) : Frame ζ ℓ n → Expr ζ �
   | .quotInd η l α r β f => .quotInd η l α r β f e
 
 set_option hygiene false in
-notation:65 E " ⊢ " e₁ " ⤳ " e₂:lead => WHRed E e₁ e₂
+notation:65 (name := WHRed.notation) E " ⊢ " e₁ " ⤳ " e₂:lead => WHRed E e₁ e₂
 
 /-- `E ⊢ a ⤳ b` means that `a` reduces to `b` in one weak-head step. -/
 judgement WHRed (E : Env ζ) {ℓ : Nat} :
@@ -76,11 +76,13 @@ judgement WHRed (E : Env ζ) {ℓ : Nat} :
     {l l' : Level ℓ} {α α' r r' β f a : Expr ζ ℓ n}
   E ⊢ .quotInd η l α r β f (.quotMk η l' α' r' a) ⤳ f.app a
 
+attribute [inherit_doc WHRed] WHRed.notation
+
 /-- `E ⊢ a ⤳* b` means that `a` reduces to `b` in zero or more weak-head steps. -/
 def WHRedS (E : Env ζ) {ℓ n : Nat} : Expr ζ ℓ n → Expr ζ ℓ n → Prop :=
-  ReflTransGen (WHRed E)
+  ReflTransGen (E ⊢ · ⤳ ·)
 
-notation:65 E " ⊢ " e₁ " ⤳* " e₂:lead => WHRedS E e₁ e₂
+@[inherit_doc] notation:65 E " ⊢ " e₁ " ⤳* " e₂:lead => WHRedS E e₁ e₂
 
 theorem WHRedS.frame {E : Env ζ} {ℓ n : Nat} {e₁ e₂ : Expr ζ ℓ n} (K : Frame ζ ℓ n) :
     E ⊢ e₁ ⤳* e₂ →

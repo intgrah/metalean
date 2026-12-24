@@ -1204,7 +1204,7 @@ structure ValidEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a b A : Expr ζ ℓ n) : P
   left : E[Γ] ⊨ a : A
   right : E[Γ] ⊨ b : A
 
-scoped notation:65 E "[" Γ "]" " ⊨ " a:66 " ≡ " b:66 " : " A:lead => ValidEq E Γ a b A
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨ " a:66 " ≡ " b:66 " : " A:lead => ValidEq E Γ a b A
 
 variable {a b A B : Expr ζ ℓ n} {u : Level ℓ}
   {σ τ : Subst ζ ℓ m n}

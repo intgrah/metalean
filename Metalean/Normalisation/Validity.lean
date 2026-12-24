@@ -89,7 +89,7 @@ structure ComputableSubst (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ 0 
   target : E[Δ] ⊢ ok
   var : ∀ i, E[Δ] ⊩ σ i : (Γ.get i).subst σ
 
-scoped notation:65 E "[" Δ "]" " ⊩ " σ:66 " ⊣ " Γ:51 => ComputableSubst E Γ Δ σ
+@[inherit_doc] scoped notation:65 E "[" Δ "]" " ⊩ " σ:66 " ⊣ " Γ:51 => ComputableSubst E Γ Δ σ
 
 namespace ComputableSubst
 
@@ -131,7 +131,7 @@ structure Valid (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) : Prop 
   subst : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, E[Δ] ⊩ σ ⊣ Γ →
     E[Δ] ⊩ a.subst σ : A.subst σ
 
-scoped notation:65 E "[" Γ "]" " ⊨ " a:66 " : " A:lead => Valid E Γ a A
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨ " a:66 " : " A:lead => Valid E Γ a A
 
 namespace Valid
 
@@ -154,7 +154,7 @@ theorem conv (hE : EnvWF E) (h : E[Γ] ⊨ a : A) (ht : E[Γ] ⊨ B : .sort u) (
 
 end Valid
 
-scoped notation:65 E "[" Γ "]" " ⊨ " "ok" => Interpretation.Context (Valid E) Γ
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨ " "ok" => Interpretation.Context (Valid E) Γ
 
 theorem ValidCtx.identity (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) : E[Γ] ⊩ Subst.id ⊣ Γ := by
   induction hΓ with
@@ -568,7 +568,7 @@ structure ValidSubst (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Θ : Ctx ζ ℓ 0 m)
   comp : ∀ {p} {Ξ : Ctx ζ ℓ 0 p} {ρ : Subst ζ ℓ m p}, E[Ξ] ⊩ ρ ⊣ Θ →
     E[Ξ] ⊩ σ.comp ρ ⊣ Γ
 
-scoped notation:65 E "[" Δ "]" " ⊨ " σ:66 " ⊣ " Γ:51 => ValidSubst E Γ Δ σ
+@[inherit_doc] scoped notation:65 E "[" Δ "]" " ⊨ " σ:66 " ⊣ " Γ:51 => ValidSubst E Γ Δ σ
 
 theorem Valid.substitution (hw : E[Θ] ⊨ σ ⊣ Γ) (h : E[Γ] ⊨ a : A) :
     E[Θ] ⊨ a.subst σ : A.subst σ := by

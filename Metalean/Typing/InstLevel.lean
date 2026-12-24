@@ -37,7 +37,7 @@ theorem Defeq.instLevel (ls : Param ℓ → Level ℓ') :
   intro d
   induction d using Defeq.rec
     (motive_2 := fun {_} Δ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
-      ChoiceEq E Δ{ls} F₁{ls} F₂{ls} fd₁{ls} fd₂{ls} (q₁.instL ls) (q₂.instL ls)) with
+      E[Δ{ls}] ⊢ [F₁{ls}; fd₁{ls}] q₁.instL ls ≡ [F₂{ls}; fd₂{ls}] q₂.instL ls) with
     simp -failIfUnchanged [Ctx.get_instL, Inductive.motiveResult, posField_inst_eq, posField_instL,
       -Eliminator.ofLiftings_subst] at *
   | var _ ih => exact .var ih

@@ -82,10 +82,10 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
     (E.get r.args.head).block.RecAllowed E r.level ∧
     (∀ s, E[Γ] ⊢ r.motive s : r.motiveType s E) ∧
     (∀ s c, E[Γ] ⊢ r.minor s c : r.caseFnType E s c) ∧
-    ∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get r.args.head).block.ctors s c).ordinaryFieldTele r.args.levels r.args.params)
-      (r.subst (Subst.wkN _)) (r.subst (Subst.wkN _))
-      (r.args.posField E s c j) (r.args.posField E s c j) (r.choices s c j) (r.choices s c j) := by
+    ∀ s c j,
+      E[Γ ++ ((E.get r.args.head).block.ctors s c).ordinaryFieldTele r.args.levels r.args.params] ⊢
+      [r.subst (Subst.wkN _); r.args.posField E s c j] r.choices s c j ≡
+      [r.subst (Subst.wkN _); r.args.posField E s c j] r.choices s c j := by
   intro h hS hI hr hP
   induction h using FEliminator.Checked.rec
       (motive_2 := fun G ι I fr args ffd fq _ =>
@@ -105,7 +105,7 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
         E[Δ] ⊢[(E.get r.args.head).block; ps] fd pos →
         FPosField.Denotes E ffd fd →
         FFieldElim.Denotes r.level ms cs fq q →
-        ChoiceEq E Γ r r (fd{r.args.levels}.subst σ) (fd{r.args.levels}.subst σ) q q)
+        E[Γ] ⊢ [r; fd{r.args.levels}.subst σ] q ≡ [r; fd{r.args.levels}.subst σ] q)
       generalizing n with
   | @intro G ι I fr hs hf hrec hm hq hc ih =>
     have hB := (hS.wf.entryWF r.args.head).block
@@ -121,10 +121,9 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
       exact hm' hS hmd hd
         (hB.motiveType hS.ctxWF hP.params fun i => (hP.inputs i).type)
     have hq' (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
-        ChoiceEq E
-          (Γ ++ ((E.get r.args.head).block.ctors s c).ordinaryFieldTele r.args.levels r.args.params)
-          (r.subst (Subst.wkN _)) (r.subst (Subst.wkN _))
-          (r.args.posField E s c j) (r.args.posField E s c j) (r.choices s c j) (r.choices s c j) := by
+        E[Γ ++ ((E.get r.args.head).block.ctors s c).ordinaryFieldTele r.args.levels r.args.params] ⊢
+          [r.subst (Subst.wkN _); r.args.posField E s c j] r.choices s c j ≡
+          [r.subst (Subst.wkN _); r.args.posField E s c j] r.choices s c j := by
       let k := (ι.ctors s c).nfields
       have hC := hB.ctors s c
       have ht := (hI.ctors s c).ordinaryTys hr.args.levelsSize hl hr.args.params
@@ -216,7 +215,7 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
             rw [hls] at hd
             exact hS.append (by simpa [hS.size, Θ, Inductive.inputTele] using! hd) (hΘ i)
           have hq' (i : Fin κ.nnestables) :
-              ChoiceEq E (Γ ++ Θ i) (liftElim i) (liftElim i) (liftField i) (liftField i) (es₁ i) (es₁ i) :=
+              E[Γ ++ Θ i] ⊢ [liftElim i; liftField i] es₁ i ≡ [liftElim i; liftField i] es₁ i :=
             ihs i (hS' i) hI (hr.wkN _)
               hP.wkN (Defeq.motives_wkN hm)
               (by simpa [hS.size] using hargs.liftN (κ.arity i))

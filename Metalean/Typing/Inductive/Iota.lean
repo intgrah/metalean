@@ -30,11 +30,10 @@ theorem iotaLhs_hasType (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
     (E.get F.args.head).block.RecAllowed E F.level →
     (∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E) →
     (∀ s c, E[Γ] ⊢ F.minor s c : F.caseFnType E s c) →
-    (∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-      (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-      (F.args.posField E s c j) (F.args.posField E s c j)
-      (F.choices s c j) (F.choices s c j)) →
+    (∀ s c j,
+      E[Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params] ⊢
+      [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j ≡
+      [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j) →
     (∀ f, E[Γ] ⊢ fs f :
       ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f) →
     (∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j) →
@@ -97,11 +96,10 @@ theorem iotaRhs_hasType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
     (E.get F.args.head).block.RecAllowed E F.level →
     (∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E) →
     (∀ s c, E[Γ] ⊢ F.minor s c : F.caseFnType E s c) →
-    (∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-      (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-      (F.args.posField E s c j) (F.args.posField E s c j)
-      (F.choices s c j) (F.choices s c j)) →
+    (∀ s c j,
+      E[Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params] ⊢
+      [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j ≡
+      [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j) →
     (∀ f, E[Γ] ⊢ fs f :
       ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f) →
     (∀ j, E[Γ] ⊢ xs j : ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j) →

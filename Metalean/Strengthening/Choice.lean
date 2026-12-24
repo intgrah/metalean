@@ -45,11 +45,11 @@ theorem StrengthensChoice.nested {α κ : IndArity}
   have hΞ' i := (hB.inputTele i hp').appendCtxWF hΞ
   have hρ' i := hB.liftInput i hp' hρ
   have he₁ (i : Fin κ.nnestables) :
-      ChoiceEq E (Γ ++ Θ i) (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _)) (a i) (a i) (es i) (es i) := by
+      E[Γ ++ Θ i] ⊢ [F.subst (Subst.wkN _); a i] es i ≡ [F.subst (Subst.wkN _); a i] es i := by
     apply (ie i (hΓ' i)).check (hargs i) (hΞ' i)
       (hΓ' i) (params_lift hps) hP.wkN (Defeq.motives_wkN hm) (hρ' i)
     rw [Eliminator.wkN_subst]
-    change ChoiceEq E (Δ ++ Ctx.substN σ (κ.arity i) (B.inputTele ls' ps₁ i)) _ _ _ _ _ _
+    change E[Δ ++ Ctx.substN σ (κ.arity i) (B.inputTele ls' ps₁ i)] ⊢ [_; _] _ ≡ [_; _] _
     rw [B.inputTele_subst ls' ps₁ i σ]
     simpa [B, ls, ls', ps₁, Subst.comp_assoc] using! he i
   have hP₁ (i : Fin κ.nnestables) := by

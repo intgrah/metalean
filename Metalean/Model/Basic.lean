@@ -48,19 +48,19 @@ def context (Γ : Ctx ζ ℓ 0 n) : Prop :=
 def substitution (Δ : Ctx ζ ℓ 0 m) (σ : Subst ζ ℓ n m) (Γ : Ctx ζ ℓ 0 n) : Prop :=
   ∀ i, M.term Δ (σ i) ((Γ.get i).subst σ)
 
-scoped notation:65 E "[" Γ "]" " ⊨[" M "] " a:51 " ≡ " b:51 " : " A:lead => termEq (E := E) M Γ a b A
-scoped notation:65 E "[" Γ "]" " ⊨[" M "] " a:51 " : " A:lead => term (E := E) M Γ a A
-scoped notation:65 E "[" Γ "]" " ⊨[" M "] " A:51 " ≡ " B:51 " typ" => typeEq (E := E) M Γ A B
-scoped notation:65 E "[" Γ "]" " ⊨[" M "] " A:51 " typ" => type (E := E) M Γ A
-scoped notation:65 E "[" Γ "]" " ⊨[" M "] " "ok" => context (E := E) M Γ
-scoped notation:65 E "[" Δ "]" " ⊨[" M "] " σ:51 " ⊣ " Γ:51 => substitution (E := E) M Δ σ Γ
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " a:51 " ≡ " b:51 " : " A:lead => termEq (E := E) M Γ a b A
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " a:51 " : " A:lead => term (E := E) M Γ a A
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " A:51 " ≡ " B:51 " typ" => typeEq (E := E) M Γ A B
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " A:51 " typ" => type (E := E) M Γ A
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " "ok" => context (E := E) M Γ
+@[inherit_doc] scoped notation:65 E "[" Δ "]" " ⊨[" M "] " σ:51 " ⊣ " Γ:51 => substitution (E := E) M Δ σ Γ
 
 def holds {n} {Γ : Ctx ζ ℓ 0 n} {a b A : Expr ζ ℓ n} (_ : E[Γ] ⊢ a ≡ b : A) : Prop :=
   M.termEq Γ a b A
 
 def holdsChoice {n} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {f₁ f₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d}
-    (_ : ChoiceEq E Γ F₁ F₂ f₁ f₂ q₁ q₂) : Prop :=
+    (_ : E[Γ] ⊢ [F₁; f₁] q₁ ≡ [F₂; f₂] q₂) : Prop :=
   M.choiceEq Γ F₁ F₂ f₁ f₂ q₁ q₂
 
 /-- Every derivable term equality is valid in `M`. -/

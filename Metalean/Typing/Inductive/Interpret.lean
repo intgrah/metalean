@@ -85,18 +85,16 @@ theorem Defeq.minors_wkN :
   exact h
 
 theorem ChoiceEq.choices_wkN :
-    (∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
-      (F₁.choices s c j) (F₂.choices s c j)) →
+    (∀ s c j,
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j) →
     let G₁ := F₁.subst (Subst.wkN k)
     let G₂ := F₂.subst (Subst.wkN k)
-    ∀ s c j, ChoiceEq E
-      ((Γ ++ Θ) ++ ((E.get G₁.args.head).block.ctors s c).ordinaryFieldTele G₁.args.levels G₁.args.params)
-      (G₁.subst (Subst.wkN _)) (G₂.subst (Subst.wkN _))
-      (G₁.args.posField E s c j) (G₂.args.posField E s c j)
-      (G₁.choices s c j) (G₂.choices s c j) := by
+    ∀ s c j,
+      E[(Γ ++ Θ) ++ ((E.get G₁.args.head).block.ctors s c).ordinaryFieldTele G₁.args.levels G₁.args.params] ⊢
+      [G₁.subst (Subst.wkN _); G₁.args.posField E s c j] G₁.choices s c j ≡
+      [G₂.subst (Subst.wkN _); G₂.args.posField E s c j] G₂.choices s c j := by
   intro hq G₁ G₂ s c j
   have hσ := (Subst.renames_wkN (Γ := Γ) Θ).liftN
     (((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
@@ -118,11 +116,10 @@ theorem LiftingEq.ofEliminator (F₁ F₂ : Eliminator ζ ℓ n ι)
     (E.get F₁.args.head).block.RecAllowed E F₁.level →
     (∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E) →
     (∀ s c, E[Γ] ⊢ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c) →
-    (∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
-      (F₁.choices s c j) (F₂.choices s c j)) →
+    (∀ s c j,
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j) →
     LiftingEq E Γ (E.get F₁.args.head).block.level{F₁.args.levels}
       (.ofEliminator F₁ s is₁) (.ofEliminator F₂ s is₂)) := by
   intro hargs hm hi
@@ -197,7 +194,7 @@ theorem PosFieldWF.skip {a₁ a₂ : IndArgs ζ ℓ n ι}
 
 theorem PosFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
     (h : E[Δ] ⊢[I; ps] fd pos)
-    (hd : ChoiceEq E Γ F₁ F₂ (fd{F₁.args.levels}.subst σ₁) (fd{F₁.args.levels}.subst σ₂) q₁ q₂)
+    (hd : E[Γ] ⊢ [F₁; fd{F₁.args.levels}.subst σ₁] q₁ ≡ [F₂; fd{F₁.args.levels}.subst σ₂] q₂)
     (hE : EnvWF E) (hhead : (E.get F₁.args.head).block = I)
     (hΔ : E[Δ] ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hp₁ : Subst.comp ps{F₁.args.levels} σ₁ = F₁.args.params)
@@ -218,11 +215,10 @@ theorem PosFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
         (F₁.args.inputs i)] ⊢ F₁.sections i ≡ F₂.sections i : F₁.predicates i) →
     (E.get F₁.args.head).block.RecAllowed E F₁.level →
     (∀ s c, E[Γ] ⊢ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c) →
-    (∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
-      (F₁.choices s c j) (F₂.choices s c j)) →
+    (∀ s c j,
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j) →
     LiftingEq E Γ (fd.level E I Level.param){F₁.args.levels}
       ((fd{F₁.args.levels}.subst σ₁).interpret E F₁ q₁)
       ((fd{F₁.args.levels}.subst σ₂).interpret E F₂ q₂)) := by
@@ -314,9 +310,9 @@ theorem Eliminator.field_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i) (inputLifting F₂ i)) →
     F₁.level = F₂.level →
     (∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E) →
-    ChoiceEq E (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₂.args.posField E s c j) (F₁.choices s c j) (F₂.choices s c j) →
+    E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j →
     let C := (E.get F₁.args.head).block.ctors s c
     let Δ := Γ ++ C.ordinaryFieldTele F₁.args.levels F₁.args.params
     let u := ((C.positive j).level E (E.get F₁.args.head).block Level.param){F₁.args.levels}
@@ -325,11 +321,10 @@ theorem Eliminator.field_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
         (F₁.args.inputs i)] ⊢ F₁.sections i ≡ F₂.sections i : F₁.predicates i) →
     (E.get F₁.args.head).block.RecAllowed E F₁.level →
     (∀ s c, E[Γ] ⊢ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c) →
-    (∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
-      (F₁.choices s c j) (F₂.choices s c j)) →
+    (∀ s c j,
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j) →
     LiftingEq E Δ u (F₁.field E s c j) (F₂.field E s c j)) := by
   intro hη hl hp hP hu hm hq' C Δ u
   have hB := (hE.entryWF F₁.args.head).block

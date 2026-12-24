@@ -88,10 +88,10 @@ structure Judgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
 
 namespace Domain
 
-scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " a:51 " ≡ " b:51 " : " A:lead => Judgment E Δ Γ a b A
-scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " a:51 " : " A:lead => Judgment E Δ Γ a a A
-scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " "ok" =>
-  Interpretation.Context (fun Ξ t T => Judgment E Δ Ξ t t T) Γ
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " a:51 " ≡ " b:51 " : " A:lead => Judgment E Δ Γ a b A
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " a:51 " : " A:lead => Judgment E Δ Γ a a A
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " "ok" =>
+  Interpretation.Context (fun Ξ t T => E[Ξ] ⊨[Δ] t : T) Γ
 
 end Domain
 

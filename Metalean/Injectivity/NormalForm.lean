@@ -222,6 +222,10 @@ namespace Normalisation
 
 variable {ζ : Sigs}
 
+set_option hygiene false in
+notation:65 (name := ChoiceImage.notation)
+  E "[" Γ "]" " ⊨ " "[" fd "] " q:66 " ⇓ " x:66 => ChoiceImage E Γ fd q x
+
 mutual
 
 /--
@@ -330,8 +334,8 @@ judgement SpineImage (E : Env ζ) {ℓ : Nat} :
   ∀ t c j,
     let C := (E.get F.args.head).block.ctors t c
     let ps' := fun p => (ps p).denote Γ
-    ChoiceImage E (Γ ++ C.ordinaryFieldTele F.args.levels ps')
-      ((C.positive j){F.args.levels}.subst (Subst.liftN ps' _)) (F.choices t c j) (qs t c j)
+    E[Γ ++ C.ordinaryFieldTele F.args.levels ps'] ⊨
+      [(C.positive j){F.args.levels}.subst (Subst.liftN ps' _)] F.choices t c j ⇓ qs t c j
   ∀ i, Image E Γ (is i) (is' i)
   Image E Γ a x
   ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
@@ -373,36 +377,36 @@ judgement ChoiceImage (E : Env ζ) {ℓ : Nat} :
     PosField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
 
   ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α} {fd : PosField ζ ℓ n d}
-  ChoiceImage E Γ fd .skip .skip
+  E[Γ] ⊨ [fd] .skip ⇓ .skip
 
-  ChoiceImage E (Γ.snoc t) fd q x
+  E[Γ.snoc t] ⊨ [fd] q ⇓ x
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α}
     {t u} {fd : PosField ζ ℓ (n + 1) d} {q x}
-  ChoiceImage E Γ (.pi t u fd) (.pi q) (.pi x)
+  E[Γ] ⊨ [.pi t u fd] .pi q ⇓ .pi x
 
   ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {t} {is : Subst ζ ℓ (α.nindices t) n}
-  ChoiceImage E Γ (.leaf is) .leaf .leaf
+  E[Γ] ⊨ [.leaf is] .leaf ⇓ .leaf
 
   ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {i} {xs : Subst ζ ℓ (α.arity i) n}
-  ChoiceImage E Γ (.input xs) .input .input
+  E[Γ] ⊨ [.input xs] .input ⇓ .input
 
   E[Γ] ⊢ ok
   ∀ s, Image E Γ (ms s) (ms' s)
   ∀ s c, Image E Γ (cs s c) (cs' s c)
   ∀ s c j,
     let C := (E.get η).block.ctors s c
-    ChoiceImage E (Γ ++ C.ordinaryFieldTele ls ps)
-      ((C.positive j){ls}.subst (ps.liftN _)) (qs s c j) (qs' s c j)
-  ∀ i, ChoiceImage E (Γ ++ (E.get η).block.inputTele ls ps i) (args i) (es i) (es' i)
+    E[Γ ++ C.ordinaryFieldTele ls ps] ⊨ [(C.positive j){ls}.subst (ps.liftN _)] qs s c j ⇓ qs' s c j
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊨ [args i] es i ⇓ es' i
   ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {α κ : IndArity} {fields t}
     {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig α}
     {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es ms' cs' qs' es'}
-  ChoiceImage E Γ (.nested η ls ps args is) (.nested ⟨u, ms, cs, qs⟩ es)
-    (.nested ⟨u, ms', cs', qs'⟩ es')
+  E[Γ] ⊨ [.nested η ls ps args is] .nested ⟨u, ms, cs, qs⟩ es ⇓ .nested ⟨u, ms', cs', qs'⟩ es'
 
 end
+
+attribute [inherit_doc ChoiceImage] ChoiceImage.notation
 
 variable {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {u : Level ℓ} {a b A : Expr ζ ℓ n} {x y : Nf E ℓ n} {z : Neu E ℓ n}
@@ -436,7 +440,7 @@ theorem Image.unique (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (motive_3 := fun Γ z x _ => E[Γ] ⊢ ok → ∀ {y}, SpineImage E Γ z y → x = y)
     (motive_4 := fun {_} Γ {_} b ps as _ => E[Γ] ⊢ ok → ∀ {qs bs},
       IndArgsImage E Γ b qs bs → ps = qs ∧ as = bs)
-    (motive_5 := fun {_} Γ {_} {_} fd q x _ => ∀ {y}, ChoiceImage E Γ fd q y → x = y)
+    (motive_5 := fun {_} Γ {_} {_} fd q x _ => ∀ {y}, E[Γ] ⊨ [fd] q ⇓ y → x = y)
     (fun ha hA _ ih hΓ _ h₂ => by
       cases h₂ with
       | proof hb hB hp =>
@@ -606,8 +610,8 @@ private abbrev QuotedChoice {α : IndArity} {d : FieldSig α} (Γ : Ctx ζ ℓ 0
   ∀ {fields} (F : Eliminator ζ ℓ n ⟨α, fields⟩),
     E[Γ] ⊢ ok →
     E[Γ] ⊢ fd.type F.args typ →
-    ChoiceEq E Γ F F fd fd (x.denote Γ fd) (x.denote Γ fd) →
-    ChoiceImage E Γ fd (choiceName E Γ F fd (x.denote Γ fd)) x
+    E[Γ] ⊢ [F; fd] x.denote Γ fd ≡ [F; fd] x.denote Γ fd →
+    E[Γ] ⊨ [fd] choiceName E Γ F fd (x.denote Γ fd) ⇓ x
 
 private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
     {c : Fin (ι.nctors s)} {j : Fin (ι.ctors s c).nposFields}
@@ -620,8 +624,8 @@ private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s
     let G := F.subst (Subst.wkN (ι.ctors s c).nfields)
     let fd := F.args.posField E s c j
     QuotedChoice Δ fd x →
-    ChoiceEq E Δ G G fd fd (x.denote Δ fd) (x.denote Δ fd) →
-    ChoiceImage E Δ fd (choiceName E Δ G fd (x.denote Δ fd)) x := by
+    E[Δ] ⊢ [G; fd] x.denote Δ fd ≡ [G; fd] x.denote Δ fd →
+    E[Δ] ⊨ [fd] choiceName E Δ G fd (x.denote Δ fd) ⇓ x := by
   intro Δ G fd ih hq
   have hΔ := (((hE.entryWF F.args.head).block.ctors s c).ordinaryFieldTele hp).appendCtxWF hΓ
   have jB : Block E Γ (E.get F.args.head).block :=

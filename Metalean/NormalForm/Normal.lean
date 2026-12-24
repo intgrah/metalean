@@ -51,7 +51,16 @@ judgement Rigid {n : Nat} : Nf E ℓ n → Prop where
   Rigid (.ind η s ls ps as is)
 
 set_option hygiene false in
-scoped notation:65 env "[" Γ "]" " ⊢ " x:66 " nf" => Normal (E := env) Γ x
+scoped notation:65 (name := Normal.notation) (priority := low)
+  E "[" Γ "]" " ⊢ " x:66 " nf" => Normal E Γ x
+
+attribute [scoped term_parser] Normal.notation
+
+set_option hygiene false in
+scoped notation:65 (name := ChoiceNormal.notation) (priority := low)
+  E "[" Γ "]" " ⊢ " "[" fd "] " x:66 " nf" => ChoiceNormal E Γ fd x
+
+attribute [scoped term_parser] ChoiceNormal.notation
 
 mutual
 
@@ -59,7 +68,7 @@ mutual
 `E[Γ] ⊢ x nf` means that `x` is normal in `Γ`, including the conditions on neutral
 eliminations and η-expansion.
 -/
-judgement Normal {E : Env ζ} {ℓ : Nat} :
+judgement Normal (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {k : Kind} → Form E ℓ n k → Prop where
 
   E[Γ] ⊢ p nf
@@ -149,8 +158,8 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
   ∀ t c j,
     let ctor := (E.get η).block.ctors t c
     let ps' := fun p => (ps p).denote Γ
-    ChoiceNormal (E := E) (Γ ++ ctor.ordinaryFieldTele ls ps')
-      ((ctor.positive j){ls}.subst (Subst.liftN ps' _)) (qs t c j)
+    E[Γ ++ ctor.ordinaryFieldTele ls ps'] ⊢
+      [(ctor.positive j){ls}.subst (Subst.liftN ps' _)] qs t c j nf
   ∀ i, E[Γ] ⊢ is i nf
   E[Γ] ⊢ a nf
   Scrutinee Γ η s ls ps as is a
@@ -169,38 +178,40 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
   E[Γ] ⊢ .quotLift η u v α r β f h a nf
 
 /-- The elimination choice is normal under the binders of its positive field. -/
-judgement ChoiceNormal {E : Env ζ} {ℓ : Nat} :
+judgement ChoiceNormal (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {α : IndArity} → {d : FieldSig α} →
     PosField ζ ℓ n d → Form.Choice E ℓ n d → Prop where
 
   ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α} {fd : PosField ζ ℓ n d}
-  ChoiceNormal Γ fd .skip
+  E[Γ] ⊢ [fd] .skip nf
 
-  ChoiceNormal (Γ.snoc t) fd q
+  E[Γ.snoc t] ⊢ [fd] q nf
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {α} {d : FieldSig α}
     {t u} {fd : PosField ζ ℓ (n + 1) d} {q}
-  ChoiceNormal Γ (.pi t u fd) (.pi q)
+  E[Γ] ⊢ [.pi t u fd] .pi q nf
 
   ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {t} {is : Subst ζ ℓ (α.nindices t) n}
-  ChoiceNormal Γ (.leaf is) .leaf
+  E[Γ] ⊢ [.leaf is] .leaf nf
 
   ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {i} {xs : Subst ζ ℓ (α.arity i) n}
-  ChoiceNormal Γ (.input xs) .input
+  E[Γ] ⊢ [.input xs] .input nf
 
   ∀ s, E[Γ] ⊢ ms s nf
   ∀ s c, E[Γ] ⊢ cs s c nf
   ∀ s c j,
     let ctor := (E.get η).block.ctors s c
-    ChoiceNormal (Γ ++ ctor.ordinaryFieldTele ls ps)
-      ((ctor.positive j){ls}.subst (ps.liftN _)) (qs s c j)
-  ∀ i, ChoiceNormal (Γ ++ (E.get η).block.inputTele ls ps i) (args i) (es i)
+    E[Γ ++ ctor.ordinaryFieldTele ls ps] ⊢ [(ctor.positive j){ls}.subst (ps.liftN _)] qs s c j nf
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ [args i] es i nf
   ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {α κ : IndArity} {fields t}
     {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig α}
     {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es}
-  ChoiceNormal Γ (.nested η ls ps args is) (.nested ⟨u, ms, cs, qs⟩ es)
+  E[Γ] ⊢ [.nested η ls ps args is] .nested ⟨u, ms, cs, qs⟩ es nf
 
 end
+
+attribute [inherit_doc Normal] Normal.notation
+attribute [inherit_doc ChoiceNormal] ChoiceNormal.notation
 
 end Metalean.Normalisation

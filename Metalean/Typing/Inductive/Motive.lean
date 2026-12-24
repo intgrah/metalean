@@ -98,11 +98,10 @@ theorem Defeq.recr {maj₁ maj₂ : Expr ζ ℓ n} {is₁ is₂ : Subst ζ ℓ (
     (E.get F₁.args.head).block.RecAllowed E F₁.level →
     (∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E) →
     (∀ s c, E[Γ] ⊢ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c) →
-    (∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
-      (F₁.choices s c j) (F₂.choices s c j)) →
+    (∀ s c j,
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j) →
     (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
       (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i) →
     E[Γ] ⊢ maj₁ ≡ maj₂ : F₁.args.ind s is₁ →

@@ -370,9 +370,9 @@ private theorem mapChoice {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
     {q' : Form.Choice E ℓ n d}
     (hσ : Subst.Renames Γ Δ (fun i => .var (ρ i))) (hρ : Function.Injective ρ) :
-    ChoiceNormalises E Γ F fd q q' →
+    E[Γ] ⊢ [F; fd] q ⇓ q' →
     let σ : Subst ζ ℓ n m := fun i => .var (ρ i)
-    ChoiceNormalises E Δ (F.subst σ) (fd.subst σ) (q.subst σ) (q'.rename ρ)
+    E[Δ] ⊢ [F.subst σ; fd.subst σ] q.subst σ ⇓ q'.rename ρ
   | .skip => .skip
   | .leaf => .leaf
   | .input => .input
@@ -434,8 +434,8 @@ theorem Canonical.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a ⇓ᵥ x : A
 
 theorem ChoiceNormalises.map {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
-    {q' : Form.Choice E ℓ n d} (hσ : Embedding E Γ Δ σ) (h : ChoiceNormalises E Γ F fd q q') :
-    ChoiceNormalises E Δ (F.subst σ) (fd.subst σ) (q.subst σ) (q'.rename hσ.index) := by
+    {q' : Form.Choice E ℓ n d} (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ [F; fd] q ⇓ q') :
+    E[Δ] ⊢ [F.subst σ; fd.subst σ] q.subst σ ⇓ q'.rename hσ.index := by
   simpa [funext hσ.var] using mapChoice hσ.rename hσ.inj h
 
 end Renaming
@@ -614,6 +614,10 @@ theorem Read.quotLift (hv : v ≠ .zero)
 
 end
 
+set_option hygiene false in
+notation:65 (name := ChoiceRead.notation)
+  E "[" Γ "]" " ⊩ " "[" F "; " fd "] " q:66 " ⇓ " x:66 => ChoiceRead E Γ F fd q x
+
 /-- The normal choice reads back the elimination choice under the binders of the field. -/
 judgement ChoiceRead (E : Env ζ) :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
@@ -621,20 +625,20 @@ judgement ChoiceRead (E : Env ζ) :
 
   ──────────────────── skip {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d}
-  ChoiceRead E Γ F fd .skip .skip
+  E[Γ] ⊩ [F; fd] .skip ⇓ .skip
 
-  ChoiceRead E (Γ.snoc t) (F.subst Subst.wk) fd q q'
+  E[Γ.snoc t] ⊩ [F.subst Subst.wk; fd] q ⇓ q'
   ──────────────────── pi {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {t u} {fd : PosField ζ ℓ (n + 1) d} {q q'}
-  ChoiceRead E Γ F (.pi t u fd) (.pi q) (.pi q')
+  E[Γ] ⊩ [F; .pi t u fd] .pi q ⇓ .pi q'
 
   ──────────────────── leaf {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {t} {is : Subst ζ ℓ (ι.nindices t) n}
-  ChoiceRead E Γ F (.leaf is) .leaf .leaf
+  E[Γ] ⊩ [F; .leaf is] .leaf ⇓ .leaf
 
   ──────────────────── input {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {i} {xs : Subst ζ ℓ (ι.arity i) n}
-  ChoiceRead E Γ F (.input xs) .input .input
+  E[Γ] ⊩ [F; .input xs] .input ⇓ .input
 
   (E.get η).block.RecAllowed E u
   ∀ s,
@@ -648,17 +652,17 @@ judgement ChoiceRead (E : Env ζ) :
   ∀ s c j,
     let G := Eliminator.ofLiftings η ls ps
       (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
-    ChoiceRead E (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps)
-      (G.subst (Subst.wkN _)) (G.args.posField E s c j) (qs s c j) (qs' s c j)
-  ∀ i, ChoiceRead E (Γ ++ (E.get η).block.inputTele ls ps i) (F.subst (Subst.wkN _))
-    (args i) (es i) (es' i)
+    E[Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps] ⊩
+      [G.subst (Subst.wkN _); G.args.posField E s c j] qs s c j ⇓ qs' s c j
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊩ [F.subst (Subst.wkN _); args i] es i ⇓ es' i
   ──────────────────── nested {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
     {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es ms' cs' qs' es'}
-  ChoiceRead E Γ F (.nested η ls ps args is) (.nested ⟨u, ms, cs, qs⟩ es)
-    (.nested ⟨u, ms', cs', qs'⟩ es')
+  E[Γ] ⊩ [F; .nested η ls ps args is] .nested ⟨u, ms, cs, qs⟩ es ⇓ .nested ⟨u, ms', cs', qs'⟩ es'
+
+attribute [inherit_doc ChoiceRead] ChoiceRead.notation
 
 variable {σ : Subst ζ ℓ n m} {ι : IndSig} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
   {c : Fin (ι.nctors s)} {ps : Fin ι.nparams → Nf E ℓ n}
@@ -822,10 +826,11 @@ theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : EnvWF E)
     (hτ : E[Θ₁] ⊢ ρ.comp σ ≡ τ ⊣ Ξ{ls})
     (h₁ : E[Θ₁] ⊢ Subst.id ⊣ Δ)
     (h₁₂ : E[Θ₂] ⊢ Subst.id ⊣ Θ₁) (h₂₁ : E[Θ₁] ⊢ Subst.id ⊣ Θ₂)
-    (h : ChoiceRead E Γ F fd₀ q x) :
-    ChoiceEq E Θ₁ (F.subst σ) G (fd₀.subst σ) (fd{ls}.subst τ)
-      (q.subst σ) ((x.rename hσ.index).denote Θ₂ (fd{ls}.subst τ)) ∧
-    (E[Θ₂] ⊢ ok → ChoiceNormal Θ₂ (fd{ls}.subst τ) (x.rename hσ.index)) := by
+    (h : E[Γ] ⊩ [F; fd₀] q ⇓ x) :
+    E[Θ₁] ⊢
+      [F.subst σ; fd₀.subst σ] q.subst σ ≡
+      [G; fd{ls}.subst τ] (x.rename hσ.index).denote Θ₂ (fd{ls}.subst τ) ∧
+    (E[Θ₂] ⊢ ok → E[Θ₂] ⊢ [fd{ls}.subst τ] x.rename hσ.index nf) := by
   induction h generalizing m p with
   | skip => exact ⟨.skip, fun _ => .skip⟩
   | leaf =>
@@ -923,10 +928,9 @@ theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : EnvWF E)
           h₁₂' h₂₁'
         rw [Eliminator.wkN_subst, IndArgs.posField_subst] at hq
         simp only [hσ', Extension.liftN] at hq
-        have h : ChoiceEq E (Θ₁ ++ (B.ctors s c).ordinaryFieldTele lv₁ ps₂)
-            (r₁.subst (Subst.wkN _)) (r₂.subst (Subst.wkN _))
-            (r₁.args.posField E s c j) (r₂.args.posField E s c j)
-            ((qs s c j).subst (σ.liftN _)) (r₂.choices s c j) := hq.1
+        have h : E[Θ₁ ++ (B.ctors s c).ordinaryFieldTele lv₁ ps₂] ⊢
+          [r₁.subst (Subst.wkN _); r₁.args.posField E s c j] (qs s c j).subst (σ.liftN _) ≡
+          [r₂.subst (Subst.wkN _); r₂.args.posField E s c j] r₂.choices s c j := hq.1
         exact show _ ∧ _ from ⟨h, hq.2⟩
       have hm' (s : Fin κ.nsorts) :=
         (((hm s).atExt hσ).2.sound (by simpa using h₁.comp h₁₂)).substitution h₂₁
@@ -963,21 +967,20 @@ private theorem Read.choice {F : Eliminator ζ ℓ n ι}
     (hE : EnvWF E) (hσ : Extension E Γ Δ σ)
     (hp : ∀ p, Read Γ (F.args.params p)
       ((E.get F.args.head).block.paramType F.args.levels F.args.params p) (ps p))
-    (hq : ChoiceRead E
-      (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-      (F.subst (Subst.wkN _)) (F.args.posField E s c j) (F.choices s c j) q) :
+    (hq :
+      E[Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params] ⊩
+      [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j ⇓ q) :
     let C := (E.get F.args.head).block.ctors s c
     let qs := fun Θ p => ((ps p).rename hσ.index).denote Θ
     let y := q.rename (Ren.liftN hσ.index _)
     let Ω := fun Θ => C.ordinaryFieldTele F.args.levels (qs Θ)
     let d := fun Θ => (C.positive j){F.args.levels}.subst (Subst.liftN (qs Θ) _)
-    ChoiceNormal (Δ ++ Ω Δ) (d Δ) y ∧
+    E[Δ ++ Ω Δ] ⊢ [d Δ] y nf ∧
     ∀ {Θ : Ctx ζ ℓ 0 m}, E[Θ] ⊢ Subst.id ⊣ Δ →
     ∀ G : Eliminator ζ ℓ (m + (ι.ctors s c).nfields) ι,
-    ChoiceEq E (Θ ++ C.ordinaryFieldTele F.args.levels (F.args.params.comp σ))
-      ((F.subst σ).subst (Subst.wkN _)) G
-      ((F.args.subst σ).posField E s c j) (d Θ)
-      ((F.subst σ).choices s c j) (y.denote (Θ ++ Ω Θ) (d Θ)) := by
+    E[Θ ++ C.ordinaryFieldTele F.args.levels (F.args.params.comp σ)] ⊢
+      [(F.subst σ).subst (Subst.wkN _); (F.args.subst σ).posField E s c j] (F.subst σ).choices s c j ≡
+      [G; d Θ] y.denote (Θ ++ Ω Θ) (d Θ) := by
   intro C qs y Ω d
   have hB := (hE.entryWF F.args.head).block
   have hC := hB.ctors s c
@@ -1028,9 +1031,9 @@ theorem Read.recr {F : Eliminator ζ ℓ n ι}
       (F.args.inputs i)) (F.sections i) (F.predicates i) (sections i))
     (hm : ∀ t, Read Γ (F.motive t) (F.motiveType t E) (ms t))
     (hc : ∀ t c, Read Γ (F.minor t c) (F.caseFnType E t c) (cs t c))
-    (hq : ∀ t c j, ChoiceRead E
-      (Γ ++ ((E.get F.args.head).block.ctors t c).ordinaryFieldTele F.args.levels F.args.params)
-      (F.subst (Subst.wkN _)) (F.args.posField E t c j) (F.choices t c j) (qs t c j))
+    (hq : ∀ t c j,
+      E[Γ ++ ((E.get F.args.head).block.ctors t c).ordinaryFieldTele F.args.levels F.args.params] ⊩
+      [F.subst (Subst.wkN _); F.args.posField E t c j] F.choices t c j ⇓ qs t c j)
     (hi : ∀ i, Read Γ (is i)
       ((E.get F.args.head).block.indexType F.args.levels s F.args.params is i) (is' i))
     (hx : Read Γ a (F.args.ind s is) x)
@@ -1170,8 +1173,8 @@ private theorem Stuck.mismatch {c : Fin (ι.nctors s)}
 
 theorem ChoiceNormalises.typed {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
-    {y : Form.Choice E ℓ n d} (h : ChoiceNormalises E Γ F fd q y) :
-    ChoiceEq E Γ F F fd fd q q := by
+    {y : Form.Choice E ℓ n d} (h : E[Γ] ⊢ [F; fd] q ⇓ y) :
+    E[Γ] ⊢ [F; fd] q ≡ [F; fd] q := by
   apply ChoiceNormalises.rec
     (motive_1 := fun _ _ _ _ => True)
     (motive_2 := fun _ _ _ => True)
@@ -1180,7 +1183,7 @@ theorem ChoiceNormalises.typed {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     (motive_5 := fun _ _ _ _ _ => True)
     (motive_6 := fun _ _ _ _ _ => True)
     (motive_7 := fun _ _ _ _ _ => True)
-    (motive_8 := fun {_} Γ {_} F {_} fd q _ _ => ChoiceEq E Γ F F fd fd q q)
+    (motive_8 := fun {_} Γ {_} F {_} fd q _ _ => E[Γ] ⊢ [F; fd] q ≡ [F; fd] q)
     (t := h) <;> try ((repeat intro _); exact trivial)
   next => exact .skip
   next => exact fun _ ih => .pi ih
@@ -1277,7 +1280,7 @@ theorem Normalises.read (hE : EnvWF E) (h : E[Γ] ⊢ a ⇓ x : A) : Read Γ a A
       u ≠ Level.zero → E[Δ] ⊢ A.subst σ : .sort u → Read Γ a A z)
     (motive_7 := fun Γ a x A _ => ∀ {u d}, u ≠ Level.zero → E[Γ] ⊢ A : .sort u →
       E[Γ] ⊢ A ⇓ᵥ d : .sort u → Read Γ A (.sort u) d → Read Γ a A x)
-    (motive_8 := fun {_} Γ {_} F {_} fd q x _ => ChoiceRead E Γ F fd q x)
+    (motive_8 := fun {_} Γ {_} F {_} fd q x _ => E[Γ] ⊩ [F; fd] q ⇓ x)
     (t := h) <;> try ((repeat intro _); exact trivial)
   next => exact ⟨fun h => nomatch h⟩
   next => exact fun _ => ⟨fun h => nomatch h⟩

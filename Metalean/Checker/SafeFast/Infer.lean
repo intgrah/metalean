@@ -595,8 +595,9 @@ mutual
     (hm : ∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E) {d : FieldSig α} :
     (fd : PosField ζ α.nlevels m d) → (q : FieldElim ζ ℓ p d) →
     E[Δ] ⊢[(E.get F.args.head).block; ps] fd pos →
-    CheckM ω trial E Γ τ.subst (Decidable (ChoiceEq E Γ F F (fd{F.args.levels}.subst σ) (fd{F.args.levels}.subst σ)
-      (q.subst τ.subst) (q.subst τ.subst)))
+    CheckM ω trial E Γ τ.subst (Decidable (E[Γ] ⊢
+      [F; fd{F.args.levels}.subst σ] q.subst τ.subst ≡
+      [F; fd{F.args.levels}.subst σ] q.subst τ.subst))
   | _, .skip => fun _ => pure (.isTrue .skip)
   | .leaf .., .leaf => fun _ => pure (.isTrue .leaf)
   | .input .., .input => fun _ => pure (.isTrue .input)
@@ -665,10 +666,10 @@ mutual
     CheckM ω trial E Γ τ.subst (Decidable (
       (E.get F.args.head).block.RecAllowed E F.level ∧
       (∀ t, E[Γ] ⊢ F.motive t : F.motiveType t E) ∧
-      (∀ t c j, ChoiceEq E
-        (Γ ++ ((E.get F.args.head).block.ctors t c).ordinaryFieldTele F.args.levels F.args.params)
-        (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-        (F.args.posField E t c j) (F.args.posField E t c j) (F.choices t c j) (F.choices t c j)) ∧
+      (∀ t c j,
+        E[Γ ++ ((E.get F.args.head).block.ctors t c).ordinaryFieldTele F.args.levels F.args.params] ⊢
+        [F.subst (Subst.wkN _); F.args.posField E t c j] F.choices t c j ≡
+        [F.subst (Subst.wkN _); F.args.posField E t c j] F.choices t c j) ∧
       ∀ t c, E[Γ] ⊢ F.minor t c : F.caseFnType E t c))
   | ⟨u, ms, cs, qs⟩ => fun hP => do
     let inst := (← get).inst

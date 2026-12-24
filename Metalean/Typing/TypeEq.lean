@@ -21,7 +21,7 @@ def TypeEq (E : Env ζ) {ℓ n : Nat} (Γ : Ctx ζ ℓ 0 n) :
     Expr ζ ℓ n → Expr ζ ℓ n → Prop :=
   Relation.TransGen fun t₁ t₂ => ∃ u, E[Γ] ⊢ t₁ ≡ t₂ : .sort u
 
-notation:65 E "[" Γ "]" " ⊢ " t₁:51 " ≡ " t₂:51 " typ" => TypeEq E Γ t₁ t₂
+@[inherit_doc] notation:65 E "[" Γ "]" " ⊢ " t₁:51 " ≡ " t₂:51 " typ" => TypeEq E Γ t₁ t₂
 
 variable {e₁ e₂ t t₁ t₂ t₃ : Expr ζ ℓ n}
 

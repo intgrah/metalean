@@ -15,10 +15,17 @@ namespace Metalean
 
 variable {ζ : Sigs}
 
+syntax:65 (name := Defeq.notation) term:66 "[" term "]" " ⊢ " term:51 (" ≡ " term:51)? " : " term:lead : term
+
 set_option hygiene false in
-notation:65 E "[" Γ "]" " ⊢ " e₁:51 " ≡ " e₂:51 " : " t:lead => Defeq E Γ e₁ e₂ t
+macro_rules
+  | `($E[$Γ] ⊢ $e₁ ≡ $e₂ : $t) => `(Defeq $E $Γ $e₁ $e₂ $t)
+  | `($E[$Γ] ⊢ $e : $t) => `(Defeq $E $Γ $e $e $t)
+
 set_option hygiene false in
-notation:65 E "[" Γ "]" " ⊢ " e:51 " : " t:lead => Defeq E Γ e e t
+notation:65 (name := ChoiceEq.notation)
+  E "[" Γ "]" " ⊢ " "[" F₁ "; " fd₁ "] " q₁:66 " ≡ " "[" F₂ "; " fd₂ "] " q₂:66 =>
+  ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂
 
 set_option linter.longDeclaration false in
 mutual
@@ -130,11 +137,10 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   (E.get F₁.args.head).block.RecAllowed E F₁.level
   ∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E
   ∀ s c, E[Γ] ⊢ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c
-  ∀ s c j, ChoiceEq E
-    (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-    (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-    (F₁.args.posField E s c j) (F₂.args.posField E s c j)
-    (F₁.choices s c j) (F₂.choices s c j)
+  ∀ s c j,
+    E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+    [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+    [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j
   ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
     (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i
   E[Γ] ⊢ maj₁ ≡ maj₂ : F₁.args.ind s is₁
@@ -224,11 +230,10 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
       (F.args.inputs i)] ⊢ F.sections i : F.predicates i
   ∀ s, E[Γ] ⊢ F.motive s : F.motiveType s E
   ∀ s c, E[Γ] ⊢ F.minor s c : F.caseFnType E s c
-  ∀ s c j, ChoiceEq E
-    (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-    (F.subst (Subst.wkN _)) (F.subst (Subst.wkN _))
-    (F.args.posField E s c j) (F.args.posField E s c j)
-    (F.choices s c j) (F.choices s c j)
+  ∀ s c j,
+    E[Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params] ⊢
+    [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j ≡
+    [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j
   ∀ f, E[Γ] ⊢ fds f :
     ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fds f
   ∀ f, E[Γ] ⊢ posFds f :
@@ -303,25 +308,25 @@ judgement ChoiceEq (E : Env ζ) {ℓ : Nat} :
   ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {F₁ F₂ : Eliminator ζ ℓ n ι} {d : FieldSig ι.toIndArity}
     {fd₁ fd₂ : PosField ζ ℓ n d}
-  ChoiceEq E Γ F₁ F₂ fd₁ fd₂ .skip .skip
+  E[Γ] ⊢ [F₁; fd₁] .skip ≡ [F₂; fd₂] .skip
 
-  ChoiceEq E (Γ.snoc t₁) (F₁.subst Subst.wk) (F₂.subst Subst.wk) b₁ b₂ q₁ q₂
+  E[Γ.snoc t₁] ⊢ [F₁.subst Subst.wk; b₁] q₁ ≡ [F₂.subst Subst.wk; b₂] q₂
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {F₁ F₂ : Eliminator ζ ℓ n ι} {d : FieldSig ι.toIndArity}
     {t₁ t₂ u} {b₁ b₂ : PosField ζ ℓ (n + 1) d} {q₁ q₂}
-  ChoiceEq E Γ F₁ F₂ (.pi t₁ u b₁) (.pi t₂ u b₂) (.pi q₁) (.pi q₂)
+  E[Γ] ⊢ [F₁; .pi t₁ u b₁] .pi q₁ ≡ [F₂; .pi t₂ u b₂] .pi q₂
 
   ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {F₁ F₂ : Eliminator ζ ℓ n ι} {s} {is₁ is₂ : Subst ζ ℓ (ι.nindices s) n}
-  ChoiceEq E Γ F₁ F₂ (.leaf is₁) (.leaf is₂) .leaf .leaf
+  E[Γ] ⊢ [F₁; .leaf is₁] .leaf ≡ [F₂; .leaf is₂] .leaf
 
   ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {F₁ F₂ : Eliminator ζ ℓ n ι} {i} {xs₁ xs₂ : Subst ζ ℓ (ι.arity i) n}
-  ChoiceEq E Γ F₁ F₂ (.input xs₁) (.input xs₂) .input .input
+  E[Γ] ⊢ [F₁; .input xs₁] .input ≡ [F₂; .input xs₂] .input
 
-  ∀ i, ChoiceEq E (Γ ++ (E.get η).block.inputTele ls ps₁ i)
-    (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-    (args₁ i) (args₂ i) (es₁ i) (es₂ i)
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps₁ i] ⊢
+    [F₁.subst (Subst.wkN _); args₁ i] es₁ i ≡
+    [F₂.subst (Subst.wkN _); args₂ i] es₂ i
   (E.get η).block.RecAllowed E u
   ∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s :
     (Eliminator.ofLiftings η ls ps₁
@@ -334,19 +339,22 @@ judgement ChoiceEq (E : Env ζ) {ℓ : Nat} :
       (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, mins₁, qs₁⟩
     let G₂ := Eliminator.ofLiftings η ls ps₂
       (fun i => (args₂ i).interpret E (F₂.subst (Subst.wkN _)) (es₂ i)) ⟨u, ms₂, mins₂, qs₂⟩
-    ChoiceEq E (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps₁)
-      (G₁.subst (Subst.wkN _)) (G₂.subst (Subst.wkN _))
-      (G₁.args.posField E s c j) (G₂.args.posField E s c j) (qs₁ s c j) (qs₂ s c j)
+    E[Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps₁] ⊢
+      [G₁.subst (Subst.wkN _); G₁.args.posField E s c j] qs₁ s c j ≡
+      [G₂.subst (Subst.wkN _); G₂.args.posField E s c j] qs₂ s c j
   ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {F₁ F₂ : Eliminator ζ ℓ n ι} {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
     {args₁ args₂ : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps₁ ps₂} {is₁ is₂ : Subst ζ ℓ (κ.nindices t) n} {u ms₁ ms₂ mins₁ mins₂ qs₁ qs₂ es₁ es₂}
-  ChoiceEq E Γ F₁ F₂
-    (.nested η ls ps₁ args₁ is₁) (.nested η ls ps₂ args₂ is₂)
-    (.nested ⟨u, ms₁, mins₁, qs₁⟩ es₁) (.nested ⟨u, ms₂, mins₂, qs₂⟩ es₂)
+  E[Γ] ⊢
+    [F₁; .nested η ls ps₁ args₁ is₁] .nested ⟨u, ms₁, mins₁, qs₁⟩ es₁ ≡
+    [F₂; .nested η ls ps₂ args₂ is₂] .nested ⟨u, ms₂, mins₂, qs₂⟩ es₂
 
 end
+
+attribute [inherit_doc Defeq] Defeq.notation
+attribute [inherit_doc ChoiceEq] ChoiceEq.notation
 
 namespace Defeq
 
@@ -391,8 +399,8 @@ structure IndArgsEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (a₁ a₂ 
 
 theorem ChoiceEq.left {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
-    ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂ →
-    ChoiceEq E Γ F₁ F₁ fd₁ fd₁ q₁ q₁ := by
+    E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂ →
+    E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₁; fd₁] q₁ := by
   intro h
   induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) with
   | skip => exact .skip
@@ -446,7 +454,7 @@ def SubstEq (E : Env ζ) {ℓ n m : Nat} (Γ₁ : Ctx ζ ℓ 0 n) (Γ₂ : Ctx �
     (σ₁ σ₂ : Subst ζ ℓ n m) : Prop :=
   ∀ v : Var n, E[Γ₂] ⊢ σ₁ v ≡ σ₂ v : (Γ₁.get v).subst σ₁
 
-notation:65 E "[" Γ₂ "]" " ⊢ " σ₁:51 " ≡ " σ₂:51 " ⊣ " Γ₁:51 => SubstEq E Γ₁ Γ₂ σ₁ σ₂
+@[inherit_doc] notation:65 E "[" Γ₂ "]" " ⊢ " σ₁:51 " ≡ " σ₂:51 " ⊣ " Γ₁:51 => SubstEq E Γ₁ Γ₂ σ₁ σ₂
 
 @[app_unexpander SubstEq]
 meta def SubstEq.unexpand : Lean.PrettyPrinter.Unexpander
@@ -460,7 +468,7 @@ Each variable of `Γ` receives a term in `Δ` at its substituted type.
 def SubstWF (E : Env ζ) {ℓ n m : Nat} (Γ₁ : Ctx ζ ℓ 0 n) (Γ₂ : Ctx ζ ℓ 0 m) (σ : Subst ζ ℓ n m) : Prop :=
   SubstEq E Γ₁ Γ₂ σ σ
 
-notation:65 E "[" Γ₂ "]" " ⊢ " σ:51 " ⊣ " Γ₁:51 => SubstWF E Γ₁ Γ₂ σ
+@[inherit_doc] notation:65 E "[" Γ₂ "]" " ⊢ " σ:51 " ⊣ " Γ₁:51 => SubstWF E Γ₁ Γ₂ σ
 
 @[app_unexpander SubstWF]
 meta def SubstWF.unexpand : Lean.PrettyPrinter.Unexpander
@@ -477,13 +485,13 @@ theorem SubstEq.left {σ₁ σ₂ : Subst ζ ℓ n m} :
     (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) : Prop :=
   ∃ u, E[Γ] ⊢ t : .sort u
 
-notation:65 E "[" Γ "]" " ⊢ " t:51 " typ" => IsType E Γ t
+@[inherit_doc] notation:65 E "[" Γ "]" " ⊢ " t:51 " typ" => IsType E Γ t
 
 /-- `E[Γ] ⊢ ok` means that each declaration in `Γ` has a type in the preceding context. -/
 def CtxWF (E : Env ζ) {ℓ n : Nat} (Γ : Ctx ζ ℓ 0 n) : Prop :=
   Γ.Forall fun Γ₁ t => E[Γ₁] ⊢ t typ
 
-notation:65 E "[" Γ "]" " ⊢ " "ok" => CtxWF E Γ
+@[inherit_doc] notation:65 E "[" Γ "]" " ⊢ " "ok" => CtxWF E Γ
 
 variable (E) {ι : IndSig} (I : Inductive ζ ι)
 
@@ -509,7 +517,8 @@ structure FieldWF {nfields : Nat} (Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfield
   typeExact : E[Γ] ⊢ fd.type : .sort fd.level
   levelOK : I.LevelOK fd.level
 
-syntax:65 term:66 "[" term "]" " ⊢[" term "; " term "] " term:arg &" pos" : term
+syntax:65 (name := PosFieldWF.notation)
+  term:66 "[" term "]" " ⊢[" term "; " term "] " term:arg &" pos" : term
 
 section
 
@@ -555,6 +564,8 @@ judgement PosFieldWF (E : Env ζ) {ι : IndSig} (I : Inductive ζ ι) :
   E[Γ] ⊢[I; ps] (.nested η ls qs args is) pos
 
 end
+
+attribute [inherit_doc PosFieldWF] PosFieldWF.notation
 
 macro_rules
   | `($E[$Γ] ⊢[$I; $ps] $fd pos) => `(PosFieldWF $E $I $Γ $ps $fd)

@@ -26,14 +26,20 @@ structure SingletonCase (E : Env ζ) {ι : IndSig} (η : Head ζ (.inductive ι)
 
 section
 set_option hygiene false
-notation:65 E "[" Γ "]" " ⊢ " a:66 " ↝ " b:66 => Step E Γ a b
-scoped notation:65 E "[" Γ "]" " ⊢ " a:66 " whnf" => WHNF E Γ a
-scoped notation:65 E "[" Γ "]" " ⊢ " a:66 " whne" => WHNE E Γ a
-notation:65 E "[" Γ "]" " ⊢ " a:66 " ↠ " b:66 " : " A:lead => HeadReduces E Γ a b A
-notation:65 E "[" Γ "]" " ⊢ " a:66 " ⇓ " x:66 " : " A:lead => Normalises E Γ a x A
-notation:65 E "[" Γ "]" " ⊢ " a:66 " ⇓ₙₑ " x:66 " : " A:lead => Neutral E Γ a x A
-notation:65 E "[" Γ "]" " ⊢ " a:66 " ⇓ᵥ " x:66 " : " A:lead => Canonical E Γ a x A
+notation:65 (name := Step.notation) E "[" Γ "]" " ⊢ " a:66 " ↝ " b:66 => Step E Γ a b
+scoped notation:65 (name := WHNF.notation) (priority := low)
+  E "[" Γ "]" " ⊢ " a:66 " whnf" => WHNF E Γ a
+scoped notation:65 (name := WHNE.notation) (priority := low)
+  E "[" Γ "]" " ⊢ " a:66 " whne" => WHNE E Γ a
+notation:65 (name := HeadReduces.notation) E "[" Γ "]" " ⊢ " a:66 " ↠ " b:66 " : " A:lead => HeadReduces E Γ a b A
+notation:65 (name := Normalises.notation) E "[" Γ "]" " ⊢ " a:66 " ⇓ " x:66 " : " A:lead => Normalises E Γ a x A
+notation:65 (name := Neutral.notation) E "[" Γ "]" " ⊢ " a:66 " ⇓ₙₑ " x:66 " : " A:lead => Neutral E Γ a x A
+notation:65 (name := Canonical.notation) E "[" Γ "]" " ⊢ " a:66 " ⇓ᵥ " x:66 " : " A:lead => Canonical E Γ a x A
+notation:65 (name := ChoiceNormalises.notation)
+  E "[" Γ "]" " ⊢ " "[" F "; " fd "] " q:66 " ⇓ " x:66 => ChoiceNormalises E Γ F fd q x
 end
+
+attribute [scoped term_parser] WHNF.notation WHNE.notation
 
 set_option linter.longDeclaration false in
 mutual
@@ -288,8 +294,8 @@ judgement Neutral (E : Env ζ) {ℓ : Nat} :
     E[Γ] ⊢ cs t c ⇓ cs' t c : F.caseFnType E t c
   ∀ t c j,
     let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
-    ChoiceNormalises E (Γ ++ ((E.get η).block.ctors t c).ordinaryFieldTele ls ps)
-      (F.subst (Subst.wkN _)) (F.args.posField E t c j) (qs t c j) (qs' t c j)
+    E[Γ ++ ((E.get η).block.ctors t c).ordinaryFieldTele ls ps] ⊢
+      [F.subst (Subst.wkN _); F.args.posField E t c j] qs t c j ⇓ qs' t c j
   ∀ i, E[Γ] ⊢ is i ⇓ is' i : (E.get η).block.indexType ls s ps is i
   E[Γ] ⊢ a ⇓ a' : .ind η s ls ps as is
   E[Γ] ⊢ Inductive.motiveResult (ms s) is a typ
@@ -384,20 +390,20 @@ judgement ChoiceNormalises (E : Env ζ) {ℓ : Nat} :
 
   ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d}
-  ChoiceNormalises E Γ F fd .skip .skip
+  E[Γ] ⊢ [F; fd] .skip ⇓ .skip
 
-  ChoiceNormalises E (Γ.snoc t) (F.subst Subst.wk) fd q q'
+  E[Γ.snoc t] ⊢ [F.subst Subst.wk; fd] q ⇓ q'
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {t u} {fd : PosField ζ ℓ (n + 1) d} {q q'}
-  ChoiceNormalises E Γ F (.pi t u fd) (.pi q) (.pi q')
+  E[Γ] ⊢ [F; .pi t u fd] .pi q ⇓ .pi q'
 
   ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {t} {is : Subst ζ ℓ (ι.nindices t) n}
-  ChoiceNormalises E Γ F (.leaf is) .leaf .leaf
+  E[Γ] ⊢ [F; .leaf is] .leaf ⇓ .leaf
 
   ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {i} {xs : Subst ζ ℓ (ι.arity i) n}
-  ChoiceNormalises E Γ F (.input xs) .input .input
+  E[Γ] ⊢ [F; .input xs] .input ⇓ .input
 
   (E.get η).block.RecAllowed E u
   ∀ s,
@@ -411,18 +417,25 @@ judgement ChoiceNormalises (E : Env ζ) {ℓ : Nat} :
   ∀ s c j,
     let G := Eliminator.ofLiftings η ls ps
       (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
-    ChoiceNormalises E (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps)
-      (G.subst (Subst.wkN _)) (G.args.posField E s c j) (qs s c j) (qs' s c j)
-  ∀ i, ChoiceNormalises E (Γ ++ (E.get η).block.inputTele ls ps i) (F.subst (Subst.wkN _))
-    (args i) (es i) (es' i)
+    E[Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps] ⊢
+      [G.subst (Subst.wkN _); G.args.posField E s c j] qs s c j ⇓ qs' s c j
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊢ [F.subst (Subst.wkN _); args i] es i ⇓ es' i
   ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
     {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es ms' cs' qs' es'}
-  ChoiceNormalises E Γ F (.nested η ls ps args is)
-    (.nested ⟨u, ms, cs, qs⟩ es) (.nested ⟨u, ms', cs', qs'⟩ es')
+  E[Γ] ⊢ [F; .nested η ls ps args is] .nested ⟨u, ms, cs, qs⟩ es ⇓ .nested ⟨u, ms', cs', qs'⟩ es'
 
 end
+
+attribute [inherit_doc Step] Step.notation
+attribute [inherit_doc WHNF] WHNF.notation
+attribute [inherit_doc WHNE] WHNE.notation
+attribute [inherit_doc HeadReduces] HeadReduces.notation
+attribute [inherit_doc Normalises] Normalises.notation
+attribute [inherit_doc Neutral] Neutral.notation
+attribute [inherit_doc Canonical] Canonical.notation
+attribute [inherit_doc ChoiceNormalises] ChoiceNormalises.notation
 
 end Metalean.Normalisation

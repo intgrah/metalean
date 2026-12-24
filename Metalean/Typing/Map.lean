@@ -66,8 +66,9 @@ theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
     fun {_} => rfl
   induction h using Defeq.rec
     (motive_2 := fun {_} Γ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
-      ChoiceEq E₂ (Γ.map pre.sigs) (F₁.map pre.sigs) (F₂.map pre.sigs)
-        (fd₁.map pre.sigs) (fd₂.map pre.sigs) (q₁.map pre.sigs) (q₂.map pre.sigs)) with
+      E₂[Γ.map pre.sigs] ⊢
+        [F₁.map pre.sigs; fd₁.map pre.sigs] q₁.map pre.sigs ≡
+        [F₂.map pre.sigs; fd₂.map pre.sigs] q₂.map pre.sigs) with
     simp -failIfUnchanged [Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
       ← Entry.constType_map, ← Entry.defValue_map, ← Entry.eqHead_map,
       ← Entry.block_map, ← Env.get_map pre, posField_map pre, wk, -Eliminator.ofLiftings_subst,
@@ -120,9 +121,10 @@ theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
 
 theorem ChoiceEq.map {ι : IndSig} {F₁ F₂ : Eliminator ζ₁ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ₁ ℓ n d} {q₁ q₂ : FieldElim ζ₁ ℓ n d}
-    (pre : Env.Prefix E₁ E₂) (h : ChoiceEq E₁ Γ F₁ F₂ fd₁ fd₂ q₁ q₂) :
-    ChoiceEq E₂ (Γ.map pre.sigs) (F₁.map pre.sigs) (F₂.map pre.sigs)
-      (fd₁.map pre.sigs) (fd₂.map pre.sigs) (q₁.map pre.sigs) (q₂.map pre.sigs) := by
+    (pre : Env.Prefix E₁ E₂) (h : E₁[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂) :
+    E₂[Γ.map pre.sigs] ⊢
+      [F₁.map pre.sigs; fd₁.map pre.sigs] q₁.map pre.sigs ≡
+      [F₂.map pre.sigs; fd₂.map pre.sigs] q₂.map pre.sigs := by
   induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) with
   | skip => exact .skip
   | leaf => exact .leaf

@@ -41,11 +41,10 @@ theorem Eliminator.caseFnType_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i) (inputLifting F₂ i)) →
     F₁.level = F₂.level →
     (∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E) →
-    (∀ j, ChoiceEq E
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
-      (F₁.choices s c j) (F₂.choices s c j)) →
+    (∀ j,
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j) →
     E[Γ] ⊢ F₁.caseFnType E s c ≡ F₂.caseFnType E s c typ := by
   intro hη hl hp hP hu hm hq
   exact Inductive.caseFnType_congr hE hΓ ⟨hη, hl, hp, fun i => (hP i).type⟩ (hm s) fun j =>
@@ -120,7 +119,7 @@ private theorem ChoiceEq.induction {d : FieldSig ι.toIndArity}
     (h₁ : fd{F₁.args.levels}.subst σ₁ = fd₁)
     (h₂ : fd{F₁.args.levels}.subst σ₂ = fd₂)
     (e₁ : E[Γ] ⊢ Subst.id ⊣ Γ₂) (e₂ : E[Γ₂] ⊢ Subst.id ⊣ Γ)
-    (h : ChoiceEq E Γ F₁ F₂ fd₁ fd₂ q₁ q₂) :
+    (h : E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂) :
     motive Γ Γ₂ F₁ F₂ fd₁ fd₂ q₁ q₂ := by
   induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) generalizing m with
   | skip => exact skip
@@ -206,11 +205,10 @@ variable (hΓ : E[Γ] ⊢ ok) (hη : F₁.args.head = F₂.args.head)
       ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i) (inputLifting F₂ i))
     (hu : F₁.level = F₂.level)
     (hm : ∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E)
-    (hq : ∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
-      (F₁.choices s c j) (F₂.choices s c j))
+    (hq : ∀ s c j,
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j)
 
 include hΓ hη hl hp hP hu hm hq
 
@@ -242,13 +240,12 @@ theorem Eliminator.choices_induction (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     exact e₂
 
 theorem Eliminator.choices_right :
-    ∀ s c j, ChoiceEq E
-      (Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels F₂.args.params)
-      (F₂.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₂.args.posField E s c j) (F₂.args.posField E s c j)
-      (F₂.choices s c j) (F₂.choices s c j) :=
+    ∀ s c j,
+      E[Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels F₂.args.params] ⊢
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j :=
   choices_induction hE
-    (fun {_} _ Γ {_} _ F {_} _ fd _ q => ChoiceEq E Γ F F fd fd q q)
+    (fun {_} _ Γ {_} _ F {_} _ fd _ q => E[Γ] ⊢ [F; fd] q ≡ [F; fd] q)
     .skip .leaf .input (fun ih => .pi ih)
     (fun _ e₂ he hr htm hm htc hc hq => .nested he hr
       (fun s => by simpa using ((htm s).conv (hm s).right).substitution e₂)

@@ -285,7 +285,8 @@ theorem SemEnv.Agrees.trans {pre₁ : ζ₁ ≤ ζ₂} {pre₂ : ζ₂ ≤ ζ₃
 
 
 set_option hygiene false in
-notation3:max (prettyPrint := false) ε:max (noWs) "[" ν "; " γ "]⟦" e "⟧" => Expr.denote ε ν γ e
+notation3:max (name := Expr.denote.notation) (prettyPrint := false)
+  ε:max (noWs) "[" ν "; " γ "]⟦" e "⟧" => Expr.denote ε ν γ e
 
 mutual
 
@@ -342,6 +343,8 @@ noncomputable def BlockElim.denote {n : Nat} {ι : IndSig}
 
 end
 
+attribute [inherit_doc Expr.denote] Expr.denote.notation
+
 theorem Subst.denote_extend {n m : Nat} (γ : Slots n)
     (σ : Subst ζ ℓ m n) (e : Expr ζ ℓ n) :
     (ε[ν; γ]⟦σ.extend e ·⟧) = Fin.snoc (ε[ν; γ]⟦σ ·⟧) ε[ν; γ]⟦e⟧ :=
@@ -354,7 +357,7 @@ meta def denote_unexpand : Lean.PrettyPrinter.Unexpander
   | `($_ $ε $ν $γ $e) => `($ε[$ν; $γ]⟦$e⟧)
   | _ => throw ()
 
-notation3:max ε:max (noWs) "[" γ "]⟦" e "⟧" => denote ε ![] γ e
+@[inherit_doc denote] notation3:max ε:max (noWs) "[" γ "]⟦" e "⟧" => denote ε ![] γ e
 
 @[simp] theorem denote_map {ε₁ : SemEnv ζ₁ ℓ} {ε₂ : SemEnv ζ₂ ℓ}
     (pre : ζ₁ ≤ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
@@ -545,7 +548,7 @@ def SemCtx (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
     (γ : Slots n) (Γ : Ctx ζ ℓ 0 n) : Prop :=
   Domains.Fits (fun i xs => ε[ν; xs]⟦Γ.entry (Nat.zero_le i.val) i.isLt⟧) γ
 
-notation3:65 ε:max (noWs) "[" ν "]" " ⊨ " γ " : " Γ:lead => SemCtx ε ν γ Γ
+@[inherit_doc SemCtx] notation3:65 ε:max (noWs) "[" ν "]" " ⊨ " γ " : " Γ:lead => SemCtx ε ν γ Γ
 
 theorem SemCtx.nil {γ : Slots 0} : ε[ν] ⊨ γ : #t[] := nofun
 
@@ -572,8 +575,8 @@ structure SemDefeq (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) (γ : Slots n)
   eq : ε[ν; γ]⟦e₁⟧ = ε[ν; γ]⟦e₂⟧
   mem : ε[ν; γ]⟦e₁⟧ ∈ ε[ν; γ]⟦t⟧
 
-notation3:65 ε:max (noWs) "[" ν "; " γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead => SemDefeq ε ν γ e₁ e₂ t
-notation3:65 ε:max (noWs) "[" γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead => SemDefeq ε ![] γ e₁ e₂ t
+@[inherit_doc SemDefeq] notation3:65 ε:max (noWs) "[" ν "; " γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead => SemDefeq ε ν γ e₁ e₂ t
+@[inherit_doc SemDefeq] notation3:65 ε:max (noWs) "[" γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead => SemDefeq ε ![] γ e₁ e₂ t
 
 /-- Every derivable term equality holds at every realisation of its context for `ε` and `ν`. -/
 def SemSound (E : Env ζ) (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) : Prop :=
