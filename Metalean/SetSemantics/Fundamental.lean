@@ -140,7 +140,7 @@ theorem soundness : (model m.interp E).Sound := by
   | lamDF _ _ _ _ _ iht _ _ ihbody =>
     intro γ hρ
     have ht := iht γ hρ
-    have hbody := fun x hx => ihbody (γ.snoc x) (hρ.snoc hx)
+    have hbody := fun x hx => ihbody (Fin.snoc γ x) (hρ.snoc hx)
     constructor
     · change Aczel.lam _ _ = Aczel.lam _ _
       rw [← ht.eq]
@@ -149,7 +149,7 @@ theorem soundness : (model m.interp E).Sound := by
   | @forallEDF _ _ l₁ l₂ _ _ _ _ _ _ _ iht ihbody =>
     intro γ hρ
     have ht := iht γ hρ
-    have hbody := fun x hx => ihbody (γ.snoc x) (hρ.snoc hx)
+    have hbody := fun x hx => ihbody (Fin.snoc γ x) (hρ.snoc hx)
     constructor
     · change Aczel.pi _ _ = Aczel.pi _ _
       rw [← ht.eq]
@@ -165,7 +165,7 @@ theorem soundness : (model m.interp E).Sound := by
   | @beta _ _ _ _ e t body _ _ _ _ _ _ _ _ _ ihbody ihe =>
     intro γ hρ
     have he := ihe γ hρ
-    have hbody := ihbody (γ.snoc m.interp[γ]⟦e⟧) (hρ.snoc he.mem)
+    have hbody := ihbody (Fin.snoc γ m.interp[γ]⟦e⟧) (hρ.snoc he.mem)
     have heq : m.interp[γ]⟦Expr.app (.lam t body) e⟧ =
         m.interp[γ]⟦body.inst e⟧ := by
       simpa! using Aczel.app_lam he.mem
@@ -273,10 +273,10 @@ theorem soundness : (model m.interp E).Sound := by
       have ⟨f, hfb, hfx⟩ := hx
       let G := F.subst Subst.wk
       have hpoint (z : ZFSet) (hz : z ∈ m.interp[γ]⟦t⟧) :
-          m.interp[(γ.snoc z).snoc (Aczel.app x z)]⟦(b.interpret E G q₁).value⟧ =
-            b.hyp m.interp ![] r hs (γ.snoc z) (q₂.denote m.interp ![] (γ.snoc z)) (Aczel.app x z) ∧
-          m.interp[(γ.snoc z).snoc (Aczel.app x z)]⟦(b.interpret E G q₁).value⟧ ∈
-            m.interp[(γ.snoc z).snoc (Aczel.app x z)]⟦(b.interpret E G q₁).predicate⟧ := by
+          m.interp[Fin.snoc (Fin.snoc γ z) (Aczel.app x z)]⟦(b.interpret E G q₁).value⟧ =
+            b.hyp m.interp ![] r hs (Fin.snoc γ z) (q₂.denote m.interp ![] (Fin.snoc γ z)) (Aczel.app x z) ∧
+          m.interp[Fin.snoc (Fin.snoc γ z) (Aczel.app x z)]⟦(b.interpret E G q₁).value⟧ ∈
+            m.interp[Fin.snoc (Fin.snoc γ z) (Aczel.app x z)]⟦(b.interpret E G q₁).predicate⟧ := by
         apply h.subst (Subst.denote_wk γ z) (hγ.snoc hz) hp ha (hb z hz) hX has hr hh
         rw [hfx, Aczel.app_lam hz]
         exact hfb z hz
@@ -335,8 +335,8 @@ theorem soundness : (model m.interp E).Sound := by
           (he i).subst (Subst.denote_wkN γ xs) (SemCtx.substN ps rfl hps hγ hxs)
             hp ha (hargs i xs hxs) hX has hr hh y hy)
         hl (fun s => (hm s γ hγ).mem) (fun s c => hc s c γ hγ) hq ⟨t, (m.interp[γ]⟦is ·⟧)⟩ x hx
-      change m.interp[γ.snoc x]⟦(Lifting.ofEliminator G t is).value⟧ = _ ∧
-        m.interp[γ.snoc x]⟦(Lifting.ofEliminator G t is).value⟧ ∈ m.interp[γ.snoc x]⟦(Lifting.ofEliminator G t is).predicate⟧
+      change m.interp[Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).value⟧ = _ ∧
+        m.interp[Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).value⟧ ∈ m.interp[Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).predicate⟧
       rw [Lifting.denote_ofEliminator]
       exact ⟨h.1, by simpa [Lifting.ofEliminator, IndSig.applyMotive, Expr.denote] using h.2⟩
 

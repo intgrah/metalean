@@ -180,7 +180,7 @@ judgement SemField (E : Env ζ) (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι)
   SemField E ε I ls δ γ (.const t u)
 
   ε[γ]⟦t⟧ ∈ S_ (u.eval ![])
-  ∀ z ∈ ε[γ]⟦t⟧, SemField E ε I ls δ (γ.snoc z) b
+  ∀ z ∈ ε[γ]⟦t⟧, SemField E ε I ls δ (Fin.snoc γ z) b
   ──────────────────── pi {n} {γ : Slots n} {t u}
     {d : FieldSig ι.toIndArity} {b : PosField ζ 0 (n + 1) d}
   SemField E ε I ls δ γ (.pi t u b)
@@ -1101,8 +1101,8 @@ structure SemChoiceEq (E : Env ζ) (ε : SemEnv.{u} ζ 0) (Γ : Ctx ζ 0 0 n)
       ∀ x ∈ as i xs, F.denoteSections ε ![] γ i xs x = hs i xs x ∧
       F.denoteSections ε ![] γ i xs x ∈ ε[Fin.snoc (Fin.append γ xs) x]⟦F.predicates i⟧) →
     ∀ x ∈ fd.values ε ![] X as γ,
-      ε[γ.snoc x]⟦(fd.interpret E F q₁).value⟧ = fd.hyp ε ![] r hs γ (q₂.denote ε ![] γ) x ∧
-      ε[γ.snoc x]⟦(fd.interpret E F q₁).value⟧ ∈ ε[γ.snoc x]⟦(fd.interpret E F q₁).predicate⟧
+      ε[Fin.snoc γ x]⟦(fd.interpret E F q₁).value⟧ = fd.hyp ε ![] r hs γ (q₂.denote ε ![] γ) x ∧
+      ε[Fin.snoc γ x]⟦(fd.interpret E F q₁).value⟧ ∈ ε[Fin.snoc γ x]⟦(fd.interpret E F q₁).predicate⟧
 
 theorem SemChoiceEq.subst {m : Nat} {Δ : Ctx ζ 0 0 m} {δ : Slots m} {σ : Subst ζ 0 n m}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ 0 m d} {q₁ q₂}
@@ -1122,8 +1122,8 @@ theorem SemChoiceEq.subst {m : Nat} {Δ : Ctx ζ 0 0 m} {δ : Slots m} {σ : Sub
       F.denoteSections ε ![] γ i ys x ∈ ε[Fin.snoc (Fin.append γ ys) x]⟦F.predicates i⟧)
     (x : ZFSet) (hm : x ∈ fd.values ε ![] X as δ) :
     let L := fd.interpret E (F.subst σ) q₁
-    ε[δ.snoc x]⟦L.value⟧ = fd.hyp ε ![] r hs δ (q₂.denote ε ![] δ) x ∧
-    ε[δ.snoc x]⟦L.value⟧ ∈ ε[δ.snoc x]⟦L.predicate⟧ := by
+    ε[Fin.snoc δ x]⟦L.value⟧ = fd.hyp ε ![] r hs δ (q₂.denote ε ![] δ) x ∧
+    ε[Fin.snoc δ x]⟦L.value⟧ ∈ ε[Fin.snoc δ x]⟦L.predicate⟧ := by
   have he := h.hyp (X := X) (as := as) (r := r) (hs := hs) hδ
   simp [Expr.denote_substLift, Expr.denote_substLiftN, hσ] at he
   exact he hp ha hd hx hb hr hh x hm

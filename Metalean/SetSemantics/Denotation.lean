@@ -25,13 +25,6 @@ open ZFSet
 
 abbrev Slots (n : Nat) : Type (u + 1) := Fin n → ZFSet.{u}
 
-namespace Slots
-
-abbrev snoc {n : Nat} (s : Slots n) (x : ZFSet) : Slots (n + 1) :=
-  Fin.snoc s x
-
-end Slots
-
 abbrev Domains (n : Nat) := (i : Fin n) → Slots.{u} i.val → ZFSet.{u}
 
 namespace Domains
@@ -54,15 +47,17 @@ theorem Fits.last (h : D.Fits xs) : xs (Fin.last n) ∈ D (Fin.last n) (Fin.init
   h (Fin.last n)
 
 theorem Fits.snoc {ys : Slots n} {x : ZFSet} (h : Fits (Fin.init D) ys)
-    (hx : x ∈ D (Fin.last n) ys) : D.Fits (ys.snoc x) := by
+    (hx : x ∈ D (Fin.last n) ys) : D.Fits (Fin.snoc ys x) := by
   intro i
   cases i using Fin.lastCases with
   | last =>
-    change ys.snoc x (Fin.last n) ∈ D (Fin.last n) (Fin.init (ys.snoc x))
-    simpa [Slots.snoc] using hx
+    change (Fin.snoc ys x : Slots (n + 1)) (Fin.last n) ∈
+      D (Fin.last n) (Fin.init (Fin.snoc ys x : Slots (n + 1)))
+    simpa using hx
   | cast i =>
-    change ys.snoc x i.castSucc ∈ D i.castSucc (fun j => ys.snoc x (j.castLE i.isLt.le).castSucc)
-    simp only [Slots.snoc, Fin.snoc_castSucc]
+    change (Fin.snoc ys x : Slots (n + 1)) i.castSucc ∈
+      D i.castSucc (fun j => (Fin.snoc ys x : Slots (n + 1)) (j.castLE i.isLt.le).castSucc)
+    simp only [Fin.snoc_castSucc]
     exact h i
 
 theorem Bounded.init (h : D.Bounded U) : Bounded (Fin.init D) U :=
@@ -106,7 +101,7 @@ noncomputable def fold (F : ZFSet → (ZFSet → ZFSet) → ZFSet) :
     {n : Nat} → Domains n → (Slots n → ZFSet) → ZFSet
   | 0 => fun _ leaf => leaf ![]
   | n + 1 => fun D leaf =>
-    fold F (Fin.init D) fun xs => F (D (Fin.last n) xs) fun x => leaf (xs.snoc x)
+    fold F (Fin.init D) fun xs => F (D (Fin.last n) xs) fun x => leaf (Fin.snoc xs x)
 
 variable {D : Domains n} {xs : Slots n} {leaf cod : Slots n → ZFSet}
 
@@ -116,15 +111,15 @@ theorem apps_mem {fn : ZFSet} (hf : fn ∈ D.fold Aczel.pi cod) (h : D.Fits xs) 
   | zero => rw [Subsingleton.elim xs ![]]; exact hf
   | succ n ih =>
     have hx := Aczel.app_mem (ih (cod := fun ys =>
-      Aczel.pi (D (Fin.last n) ys) fun y => cod (ys.snoc y)) hf h.init) h.last
-    simpa [Slots.snoc, ← Aczel.apps_snoc] using hx
+      Aczel.pi (D (Fin.last n) ys) fun y => cod (Fin.snoc ys y)) hf h.init) h.last
+    simpa [← Aczel.apps_snoc] using hx
 
 theorem Fits.apps_lam (h : D.Fits xs) :
     Aczel.apps (D.fold Aczel.lam leaf) xs = leaf xs := by
   induction n with
   | zero => rw [Subsingleton.elim xs ![]]; rfl
   | succ n ih =>
-    have he := ih (leaf := fun ys => Aczel.lam (D (Fin.last n) ys) fun y => leaf (ys.snoc y)) h.init
+    have he := ih (leaf := fun ys => Aczel.lam (D (Fin.last n) ys) fun y => leaf (Fin.snoc ys y)) h.init
     rw [fold, ← Fin.snoc_init_self xs, Aczel.apps_snoc, he]
     exact Aczel.app_lam h.last
 
@@ -157,7 +152,7 @@ theorem lam_apps {fn : ZFSet} (hf : fn ∈ D.fold Aczel.pi cod) :
     refine Eq.trans ?_ (ih hf)
     apply fold_congr Aczel.lam (fun _ _ _ h => Aczel.lam_congr h)
     intro xs hxs
-    simpa [Slots.snoc] using Aczel.lam_app (apps_mem hf hxs)
+    simpa using Aczel.lam_app (apps_mem hf hxs)
 
 theorem pi_mem_truth (h : ∀ xs, cod xs ∈ truth) : D.fold Aczel.pi cod ∈ truth := by
   induction n with
@@ -329,7 +324,7 @@ noncomputable def Expr.denote {n : Nat} (ε : SemEnv ζ ℓ) (ν : Param ℓ →
 noncomputable def FieldElim.denote {n : Nat} {α : IndArity} {d : FieldSig α}
     (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) (γ : Slots n) : FieldElim ζ ℓ n d → SemChoice d
   | .skip => .skip
-  | .pi q => .pi fun x => q.denote ε ν (γ.snoc x)
+  | .pi q => .pi fun x => q.denote ε ν (Fin.snoc γ x)
   | .leaf => .leaf
   | .input => .input
   | .nested b es =>
@@ -549,7 +544,7 @@ theorem SemCtx.nil {γ : Slots 0} : ε[ν] ⊨ γ : #t[] := nofun
 
 theorem SemCtx.snoc {t : Expr ζ ℓ n} {x : ZFSet}
     (hΓ : ε[ν] ⊨ γ : Γ) (hx : x ∈ ε[ν; γ]⟦t⟧) :
-    ε[ν] ⊨ γ.snoc x : Γ.snoc t := by
+    ε[ν] ⊨ Fin.snoc γ x : Γ.snoc t := by
   apply Domains.Fits.snoc
   · intro i
     simp only [Fin.init, Ctx.entry_snoc_of_lt _ _ _ _ i.isLt]
@@ -614,7 +609,7 @@ theorem Ctx.denotes_fold_subst {n count : Nat}
     (K : {n : Nat} → Expr ζ ℓ n → Expr ζ ℓ (n + 1) → Expr ζ ℓ n)
     (F : ZFSet → (ZFSet → ZFSet) → ZFSet)
     (hK : ∀ {n} (γ : Slots n) t e,
-      ε[ν; γ]⟦K t e⟧ = F ε[ν; γ]⟦t⟧ (fun x => ε[ν; γ.snoc x]⟦e⟧))
+      ε[ν; γ]⟦K t e⟧ = F ε[ν; γ]⟦t⟧ (fun x => ε[ν; Fin.snoc γ x]⟦e⟧))
     (σ : Subst ζ ℓ a n) (γ : Slots n) (δ : Slots a)
     (hδ : ε₁[ν] ⊨ δ : Γ₁) (hσ : (ε[ν; γ]⟦σ ·⟧) = δ)
     {e : Expr ζ ℓ (n + count)} {leaf : Slots count → ZFSet}
@@ -633,7 +628,7 @@ theorem Ctx.denotes_fold_subst {n count : Nat}
     simp only [Ctx.domains, Ctx.proj_last, ite_eq_left hδ]
     congr 1
     funext x
-    simpa [Fin.append_snoc, Slots.snoc] using he (Fin.snoc values x)
+    simpa [Fin.append_snoc] using he (Fin.snoc values x)
 
 theorem Ctx.denote_pi_subst {n count : Nat}
     (Δ : Ctx ζ₁ ℓ₁ a (a + count)) (ls : Param ℓ₁ → Level ℓ)
@@ -661,7 +656,7 @@ theorem Expr.denote_pi_ofTypes {count : Nat} (types : Fin count → Expr ζ ℓ 
     rw [ih, Domains.fold]
     congr 1
     funext values
-    simp [Expr.denote, Fin.append_snoc, Slots.snoc]
+    simp [Expr.denote, Fin.append_snoc]
 
 theorem TeleWF.domsIn {E : Env ζ} {Δ : Ctx ζ ℓ a (a + k)} {level : Nat}
     (hsound : SemSound E ε ν) (hΔ : TeleWF E (fun l => l.eval ν ≤ level + 1) Γ Δ)
@@ -791,7 +786,7 @@ theorem Ctx.apps_lam (Δ : Ctx ζ ℓ n (n + k)) {xs : Slots k} (e : Expr ζ ℓ
 
 theorem Lifting.interleave_mem (as : Fin k → Lifting ζ ℓ n) {xs ys : Slots k}
     (hx : ∀ j, xs j ∈ ε[ν; γ]⟦(as j).type⟧)
-    (hy : ∀ j, ys j ∈ ε[ν; γ.snoc (xs j)]⟦(as j).predicate⟧) :
+    (hy : ∀ j, ys j ∈ ε[ν; Fin.snoc γ (xs j)]⟦(as j).predicate⟧) :
     ∀ i : Fin (2 * k), Fin.interleave xs ys i ∈
       ε[ν; Fin.append γ (fun j => Fin.interleave xs ys (j.castLE i.isLt.le))]⟦(Lifting.tele as).proj i⟧ := by
   intro i
@@ -810,7 +805,7 @@ theorem Lifting.apps_mem (as : Fin k → Lifting ζ ℓ n)
     {xs ys : Slots k} {e : Expr ζ ℓ (n + 2 * k)}
     (hf : f ∈ ε[ν; γ]⟦(Lifting.tele as).pi e⟧)
     (hx : ∀ j, xs j ∈ ε[ν; γ]⟦(as j).type⟧)
-    (hy : ∀ j, ys j ∈ ε[ν; γ.snoc (xs j)]⟦(as j).predicate⟧) :
+    (hy : ∀ j, ys j ∈ ε[ν; Fin.snoc γ (xs j)]⟦(as j).predicate⟧) :
     Aczel.apps f (Fin.interleave xs ys) ∈ ε[ν; Fin.append γ (Fin.interleave xs ys)]⟦e⟧ :=
   Ctx.apps_mem (Lifting.tele as) hf (Lifting.interleave_mem as hx hy)
 
@@ -902,7 +897,7 @@ def PosField.values (ε : SemEnv.{u} ζ ℓ) (ν : Param ℓ → Nat)
     {n : Nat} (γ : Slots n) {d : FieldSig ι.toIndArity} : PosField ζ ℓ n d → Set ZFSet.{u}
   | .const t _ => {x | x ∈ ε[ν; γ]⟦t⟧}
   | .pi t _ b =>
-    {x | ∃ f, (∀ z ∈ ε[ν; γ]⟦t⟧, f z ∈ b.values ε ν X as (γ.snoc z)) ∧ x = Aczel.lam ε[ν; γ]⟦t⟧ f}
+    {x | ∃ f, (∀ z ∈ ε[ν; γ]⟦t⟧, f z ∈ b.values ε ν X as (Fin.snoc γ z)) ∧ x = Aczel.lam ε[ν; γ]⟦t⟧ f}
   | .leaf (t := s) is => X ⟨s, (ε[ν; γ]⟦is ·⟧)⟩
   | .input (i := i) xs => as i (ε[ν; γ]⟦xs ·⟧)
   | .nested (t := t) η ls ps args is =>
@@ -929,7 +924,7 @@ def PosField.hyp (ε : SemEnv.{u} ζ ℓ) (ν : Param ℓ → Nat)
     PosField ζ ℓ n d → SemChoice.{u} d → ZFSet.{u} → ZFSet.{u}
   | _, .skip => id
   | .pi t _ b, .pi q => fun x =>
-    Aczel.lam ε[ν; γ]⟦t⟧ fun z => b.hyp ε ν r hs (γ.snoc z) (q z) (Aczel.app x z)
+    Aczel.lam ε[ν; γ]⟦t⟧ fun z => b.hyp ε ν r hs (Fin.snoc γ z) (q z) (Aczel.app x z)
   | .leaf (t := s) is, .leaf => r ⟨s, (ε[ν; γ]⟦is ·⟧)⟩
   | .input (i := i) xs, .input => hs i (ε[ν; γ]⟦xs ·⟧)
   | .nested (t := t) η ls ps args is, .nested mins qs es =>
@@ -1040,9 +1035,9 @@ theorem PosField.denote_type (fd : PosField ζ ℓ n d) (a : IndArgs ζ ℓ n ι
   | const => rfl
   | @pi n d t u b ih =>
     have he (z y : ZFSet) :
-        y ∈ ε[ν; γ.snoc z]⟦b.type (a.subst Subst.wk)⟧ ↔
-          y ∈ b.values ε ν (a.denote ε ν γ) (a.denoteInputs ε ν γ) (γ.snoc z) := by
-      change y ∈ {x | x ∈ ε[ν; γ.snoc z]⟦b.type (a.subst Subst.wk)⟧} ↔ _
+        y ∈ ε[ν; Fin.snoc γ z]⟦b.type (a.subst Subst.wk)⟧ ↔
+          y ∈ b.values ε ν (a.denote ε ν γ) (a.denoteInputs ε ν γ) (Fin.snoc γ z) := by
+      change y ∈ {x | x ∈ ε[ν; Fin.snoc γ z]⟦b.type (a.subst Subst.wk)⟧} ↔ _
       rw [ih, IndArgs.denote_subst, IndArgs.denoteInputs_subst, Subst.denote_wk]
     ext x
     simp [type, Expr.denote, Aczel.mem_pi, values, he]
@@ -1052,42 +1047,41 @@ theorem PosField.denote_type (fd : PosField ζ ℓ n d) (a : IndArgs ζ ℓ n ι
     simp [type, values, Expr.denote, ih, Subst.denote_wkN]
 
 theorem Lifting.denote_pi_subst (x z : ZFSet) :
-    (ε[ν; (γ.snoc x).snoc z]⟦Subst.wk.lift.extend ((Expr.var (Fin.last n)).applyBound 1) ·⟧) =
-      (γ.snoc z).snoc (Aczel.app x z) := by
-  simp [Subst.denote_extend, Expr.denote_substLift, Subst.denote_wk, Expr.applyBound, Expr.denote,
-    Slots.snoc]
+    (ε[ν; Fin.snoc (Fin.snoc γ x) z]⟦Subst.wk.lift.extend ((Expr.var (Fin.last n)).applyBound 1) ·⟧) =
+      Fin.snoc (Fin.snoc γ z) (Aczel.app x z) := by
+  simp [Subst.denote_extend, Expr.denote_substLift, Subst.denote_wk, Expr.applyBound, Expr.denote]
 
 theorem Lifting.denote_pi (t : Expr ζ ℓ n) (u : Level ℓ) (L : Lifting ζ ℓ (n + 1))
     (x : ZFSet) :
-    ε[ν; γ.snoc x]⟦(Lifting.pi t u L).value⟧ =
-      Aczel.lam ε[ν; γ]⟦t⟧ fun z => ε[ν; (γ.snoc z).snoc (Aczel.app x z)]⟦L.value⟧ := by
+    ε[ν; Fin.snoc γ x]⟦(Lifting.pi t u L).value⟧ =
+      Aczel.lam ε[ν; γ]⟦t⟧ fun z => ε[ν; Fin.snoc (Fin.snoc γ z) (Aczel.app x z)]⟦L.value⟧ := by
   simp [pi, Expr.denote, denote_pi_subst]
 
 theorem Lifting.denote_ofEliminator (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
     (is : Subst ζ ℓ (ι.nindices s) n) (x : ZFSet) :
-    ε[ν; γ.snoc x]⟦(Lifting.ofEliminator F s is).value⟧ =
+    ε[ν; Fin.snoc γ x]⟦(Lifting.ofEliminator F s is).value⟧ =
       F.denote ε ν γ ⟨s, (ε[ν; γ]⟦is ·⟧)⟩ x := by
-  change (F.subst Subst.wk).denote ε ν (γ.snoc x)
-    ⟨s, fun i => ε[ν; γ.snoc x]⟦(is i).wk⟧⟩ (γ.snoc x (Fin.last n)) = _
+  change (F.subst Subst.wk).denote ε ν (Fin.snoc γ x)
+    ⟨s, fun i => ε[ν; Fin.snoc γ x]⟦(is i).wk⟧⟩ ((Fin.snoc γ x : Slots (n + 1)) (Fin.last n)) = _
   simp [Subst.denote_wk]
 
 theorem PosField.denote_interpret (E : Env ζ) (F : Eliminator ζ ℓ n ι)
     (fd : PosField ζ ℓ n d) (q : FieldElim ζ ℓ n d) (x : ZFSet) :
-    ε[ν; γ.snoc x]⟦(fd.interpret E F q).value⟧ =
+    ε[ν; Fin.snoc γ x]⟦(fd.interpret E F q).value⟧ =
       fd.hyp ε ν (F.denote ε ν γ) (F.denoteSections ε ν γ) γ (q.denote ε ν γ) x := by
   fun_induction interpret E F fd q generalizing x with
   | case1 => simp [FieldElim.denote, skip, Lifting.const, Expr.denote]
   | case2 => simp [Lifting.denote_pi, FieldElim.denote, hyp, Subst.denote_wk, *]
   | case3 _ F _ is => exact Lifting.denote_ofEliminator F _ is x
   | case4 n F i xs =>
-    change ε[ν; γ.snoc x]⟦(F.sections i).subst (Subst.lift (Fin.append Subst.id xs))⟧ = _
+    change ε[ν; Fin.snoc γ x]⟦(F.sections i).subst (Subst.lift (Fin.append Subst.id xs))⟧ = _
     rw [Expr.denote_subst, Expr.denote_substLift, Fin.append_comp]
     rfl
   | case5 n F κ fields t ds η ls ps args is b es ih =>
     have ⟨v, ms, cs, qs⟩ := b
     let L := fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)
     let G := Eliminator.ofLiftings η ls ps L ⟨v, ms, cs, qs⟩
-    change ε[ν; γ.snoc x]⟦(Lifting.ofEliminator G t is).value⟧ = _
+    change ε[ν; Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).value⟧ = _
     rw [Lifting.denote_ofEliminator]
     have hs : G.denoteSections ε ν γ = fun i xs y =>
         (args i).hyp ε ν (F.denote ε ν γ) (F.denoteSections ε ν γ)
