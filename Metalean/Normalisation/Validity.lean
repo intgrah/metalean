@@ -20,21 +20,6 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat} {Γ : Ctx ζ ℓ 0 n}
   {a b A B C : Expr ζ ℓ n} {u v : Level ℓ} {P : Expr ζ ℓ n → Prop}
   {σ : Subst ζ ℓ n m}
 
-section
-set_option hygiene false
-scoped notation:65 E "[" Γ "]" " ⊩ " a:66 " : " A:51 => Computable E Γ A a
-scoped notation:65 E "[" Γ "]" " ⊨ " a:66 " : " A:lead => Valid E Γ a A
-scoped notation:65 E "[" Γ "]" " ⊨ " "ok" => ValidCtx E Γ
-end
-
-/-- `E[Γ] ⊩ a : A` means that `a` belongs to some reducibility candidate for `A`. -/
-judgement Computable (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A a : Expr ζ ℓ n) : Prop where
-
-  E[Γ] ⊩ A : .sort u ∣ P
-  P a
-  ──────────────────── intro {u : Level ℓ} {P : Expr ζ ℓ n → Prop}
-  E[Γ] ⊩ a : A
-
 theorem Layer.eq_computable {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hr : Layer E k (Normalisation.below E k) Γ u A P) : Computable E Γ A = P := by
   ext a
@@ -142,6 +127,8 @@ structure Valid (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) : Prop 
   subst : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, ComputableSubst E Γ Δ σ →
     E[Δ] ⊩ a.subst σ : A.subst σ
 
+scoped notation:65 E "[" Γ "]" " ⊨ " a:66 " : " A:lead => Valid E Γ a A
+
 namespace Valid
 
 theorem var (i : Var n) : E[Γ] ⊨ .var i : Γ.get i :=
@@ -166,6 +153,8 @@ end Valid
 /-- `E[Γ] ⊨ ok` means that each declaration has a valid type in the preceding context. -/
 def ValidCtx (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Prop :=
   Γ.Forall fun Θ A => ∃ u, E[Θ] ⊨ A : .sort u
+
+scoped notation:65 E "[" Γ "]" " ⊨ " "ok" => ValidCtx E Γ
 
 theorem ValidCtx.identity (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) : ComputableSubst E Γ Γ Subst.id := by
   induction hΓ with

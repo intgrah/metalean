@@ -71,14 +71,10 @@ theorem Layer.map
   | quot _ ih hσ =>
     have ⟨_, hd, hm⟩ := ih hσ
     exact ⟨_, .quot hd, fun ha => ha.map hσ hm⟩
-  | @ind _ _ _ η s ls ps as is qs bs js D P hu hb hd he hr ht _ _ Δ σ hσ =>
-    refine ⟨_, .ind (D := D) (P := P) hu hb hd ?_ ?_ (ElimType.closed.map hσ ht), fun ha => ha.map hσ⟩
-    · intro Q hQ l Θ τ hτ
-      simpa [Extension.comp] using he Q hQ (hσ.comp hτ)
-    intro l Θ τ hτ a ha hw hx
-    have h := hr (hσ.comp hτ) (a := a)
-    rw [← Expr.subst_subst, Expr.subst] at h
-    exact h ha hw (by simpa [Extension.comp] using hx)
+  | ind hu hb hd hc _ hσ =>
+    refine ⟨_, .ind hu hb hd ?_, fun ha => ha.map hσ⟩
+    intro l Θ τ hτ
+    simpa [Extension.comp, Expr.subst] using hc (hσ.comp hτ)
 
 namespace Reducible
 
@@ -121,7 +117,7 @@ theorem Layer.expand (h : Layer E k (Normalisation.below E k) Γ u A R)
       ∀ {a a'}, E[Γ] ⊢ a ↝ a' → E[Γ] ⊢ a ≡ a' : A → R a' → R a) with
   | intro hr _ _ ih => exact ⟨he.left, ih hs (.defeqDF hr.defeq he) ha.rel⟩
   | proof => trivial
-  | neutral _ hs he ha | quot _ _ hs he ha | ind _ _ _ _ _ _ _ hs he ha => exact ha.expand hs he
+  | neutral _ hs he ha | quot _ _ hs he ha | ind _ _ _ _ _ hs he ha => exact ha.expand hs he
   | sort _ hs he ha =>
     rw [below_eq] at ha ⊢
     have ⟨_, hr⟩ := ha
@@ -140,11 +136,6 @@ section Join
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {u v : Level ℓ} {A B : Expr ζ ℓ n} {R S : Expr ζ ℓ n → Prop}
-
-theorem Terms.conv (ht : E[Γ] ⊢ A ≡ B typ) : Terms E Γ A R = Terms E Γ B R := by
-  funext a
-  apply propext
-  exact ⟨fun h => ⟨ht.conv h.typed, h.rel⟩, fun h => ⟨ht.symm.conv h.typed, h.rel⟩⟩
 
 theorem FunctionTerms.congr {P₁ P₂ : Domain E Γ} {Q₁ Q₂ : Codomain E Γ}
     (hd : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ),
@@ -168,30 +159,44 @@ private theorem Shape.proof_eq {k : Nat} {L : Lower ζ ℓ k} {x : Nf E ℓ n}
   | quot => exact (Level.max_one_ne_zero _ hu).elim
 
 private theorem CandidateFamily.amalgamate {D₁ D₂ : TypeFamily ζ ℓ}
-    {P₁ P₂ : CandidateFamily ζ ℓ}
+    {P₁ P₂ : CandidateFamily ζ ℓ} (hE : EnvWF E)
     (he : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A B u v},
       E[Δ] ⊢ ok → D₁ Δ A u → D₂ Δ B v → E[Δ] ⊢ A ≡ B typ →
-      P₁.atType E Δ A = P₂.atType E Δ B)
-    (ht : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₁ Δ A u → E[Δ] ⊢ A typ)
-    (ht' : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₂ Δ A u → E[Δ] ⊢ A typ) :
+      Terms E Δ A (P₁ Δ) = Terms E Δ B (P₂ Δ)) :
     ∃ Q : CandidateFamily ζ ℓ,
-      (∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₁ Δ A u → Q.atType E Δ A = P₁.atType E Δ A) ∧
-      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₂ Δ A u → Q.atType E Δ A = P₂.atType E Δ A := by
-  classical
-  let Q : CandidateFamily ζ ℓ := fun Γ x =>
-    if ∃ A u, D₁ Γ A u ∧ typeName E Γ A = x then P₁ Γ x else P₂ Γ x
-  refine ⟨Q, fun {_ _ A u} _ hd => ite_eq_left (show ∃ B w, D₁ _ B w ∧ typeName E _ B =
-    typeName E _ A from ⟨A, u, hd, rfl⟩), ?_⟩
-  intro m Δ B v hΔ hd
-  dsimp only [atType, Q]
-  split
-  next h =>
-    have ⟨A, u, hd', eq⟩ := h
-    have h₁ := eq_typeName (ht hΔ hd')
-    rw [eq] at h₁
-    have e := he hΔ hd' hd (h₁.trans (eq_typeName (ht' hΔ hd)).symm)
-    simpa [atType, eq] using e
-  next => rfl
+      (∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₁ Δ A u → Terms E Δ A (Q Δ) = Terms E Δ A (P₁ Δ)) ∧
+      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₂ Δ A u → Terms E Δ A (Q Δ) = Terms E Δ A (P₂ Δ) := by
+  let Q : CandidateFamily ζ ℓ := fun Γ a =>
+    (∃ A u, D₁ Γ A u ∧ Terms E Γ A (P₁ Γ) a) ∨
+    (∃ B v, D₂ Γ B v ∧ Terms E Γ B (P₂ Γ) a)
+  refine ⟨Q, ?_, ?_⟩
+  · intro m Δ A u hΔ hd
+    ext a
+    refine ⟨fun h => ?_, fun h => ⟨h.typed, .inl ⟨A, u, hd, h⟩⟩⟩
+    rcases h.rel with ⟨_, _, _, ha⟩ | ⟨_, _, hd', ha⟩
+    · exact ⟨h.typed, ha.rel⟩
+    · rw [he hΔ hd hd' (Defeq.uniqTy hE hΔ h.typed ha.typed)]
+      exact ha
+  · intro m Δ B v hΔ hd
+    ext a
+    refine ⟨fun h => ?_, fun h => ⟨h.typed, .inr ⟨B, v, hd, h⟩⟩⟩
+    rcases h.rel with ⟨_, _, hd', ha⟩ | ⟨_, _, _, ha⟩
+    · rw [← he hΔ hd' hd (Defeq.uniqTy hE hΔ ha.typed h.typed)]
+      exact ha
+    · exact ⟨h.typed, ha.rel⟩
+
+theorem InductiveCandidate.unique {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
+    {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Nf E ℓ n}
+    {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
+    {D₁ D₂ : TypeFamily ζ ℓ} {P₁ P₂ : CandidateFamily ζ ℓ} (hE : EnvWF E)
+    (h₁ : InductiveCandidate E P₁ D₁ Γ A η s ls ps as)
+    (h₂ : InductiveCandidate E P₂ D₂ Γ B η s ls ps as)
+    (he : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A B u v},
+      E[Δ] ⊢ ok → D₁ Δ A u → D₂ Δ B v → E[Δ] ⊢ A ≡ B typ →
+      Terms E Δ A (P₁ Δ) = Terms E Δ B (P₂ Δ)) :
+    Accessible E P₁ Γ η s ls ps as = Accessible E P₂ Γ η s ls ps as := by
+  have ⟨Q, ha, hb⟩ := CandidateFamily.amalgamate (D₁ := D₁) (D₂ := D₂) (P₁ := P₁) (P₂ := P₂) hE he
+  exact (h₁.independent (Q := Q) ha).trans (h₂.independent (Q := Q) hb).symm
 
 theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ)
@@ -231,21 +236,27 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     | quot hp =>
       have ⟨_, he, _⟩ := ht.quot_inj hE hΓ
       rw [ih hΓ (.ofDefEq he) hp]
-  | @ind n Γ ι η s ls ps as is qs₁ bs₁ js₁ D₁ P₁ hu _ hd₁ he₁ _ _ ih _ _ _ hΓ he ht hs =>
+  | ind hu _ _ hc₁ ih hΓ he ht hs =>
     cases hs with
     | proof => exact (hu he).elim
-    | @ind _ _ _ _ _ _ _ _ _ qs₂ bs₂ js₂ D₂ P₂ _ _ hd₂ he₂ =>
-      have ⟨Q, h₁, h₂⟩ := CandidateFamily.amalgamate (D₁ := D₁) (D₂ := D₂) (P₁ := P₁) (P₂ := P₂)
-        (E := E) (fun hw h₁ h₂ e => ih hw h₁ hw e (hd₂ hw h₂))
-        (fun hw h => ⟨_, (hd₁ hw h).typeNorm.choose_spec.typed⟩)
-        (fun hw h => ⟨_, (hd₂ hw h).typeNorm.choose_spec.typed⟩)
-      simpa [Embedding.id, Extension.id] using (he₁ Q h₁ (.id hΓ)).trans (he₂ Q h₂ (.id hΓ)).symm
+    | ind _ _ hd₂ hc₂ =>
+      simpa [Embedding.id, Extension.id] using
+        (hc₁ (.id hΓ)).unique hE (hc₂ (.id hΓ)) (fun hw h₁ h₂ e => ih hw h₁ hw e (hd₂ hw h₂))
 
 theorem Layer.transport {k₁ k₂ : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (he : E[Γ] ⊢ A ≡ B typ)
     (h₁ : Layer E k₁ (Normalisation.below E k₁) Γ u A R)
     (h₂ : Layer E k₂ (Normalisation.below E k₂) Γ v B S) : R = S :=
   (h₁.mono (le_max_left _ k₂)).unique hE hΓ he (h₂.mono (le_max_right _ _))
+
+theorem Layer.terms_eq {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (h : Layer E k (Normalisation.below E k) Γ u A R) :
+    Terms E Γ A (fun a => ∃ B, E[Γ] ⊩ a : B) = R := by
+  ext a
+  refine ⟨fun ha => ?_, fun ha => ⟨h.typed ha, A, h.reducible, ha⟩⟩
+  have ⟨_, hb, hx⟩ := ha.rel
+  rw [h.transport hE hΓ (Defeq.uniqTy hE hΓ ha.typed (hb.typed hx)) hb]
+  exact hx
 
 end Join
 
@@ -349,13 +360,10 @@ theorem Neutral.projection {ι : IndSig} {b : IndArgs ζ ℓ n ι}
   have hd := h.projection_congr hE (.id hΓ) f ⟨rfl, rfl, hp, hi⟩ (.defeqDF ht.defeq (ha.typed hE hΓ))
   exact .proj h rfl ha ht hd.regular
 
-/--
-Every term in `P` normalises at `A`, and every term that normalises to a neutral
-with synthesised type `A` belongs to `P`.
--/
 structure Readback (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (P : Expr ζ ℓ n → Prop) : Prop where
   reify : ∀ {a}, P a → ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A
-  reflect : ∀ {a z}, E[Γ] ⊢ a ⇓ₙₑ z : A → P a
+  reflectAt : ∀ {a z B}, E[Γ] ⊢ a : A → E[Γ] ⊢ a ⇓ₙₑ z : B →
+    B = A ∨ ElimTypeAt E (fun Γ a => ∃ A, E[Γ] ⊩ a : A) Γ B → P a
 
 end Readback
 
@@ -409,11 +417,23 @@ theorem NeutralTerms.readback (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .z
 
 variable {k : Nat} {P : Expr ζ ℓ n → Prop}
 
+private theorem Readback.reflect (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (h : Readback (E := E) Γ A P) (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) : P a :=
+  h.reflectAt (ha.typed hE hΓ) ha (.inl rfl)
+
 private theorem Readback.terms (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (ht : E[Γ] ⊢ A ⇓ x : .sort u)
     (hr : ∀ {a}, Terms E Γ A P a → ∃ y : Nf E ℓ n, E[Γ] ⊢ a ⇓ y : A)
-    (hf : ∀ {a z}, E[Γ] ⊢ a ⇓ₙₑ z : A → P a) :
-    Readback (E := E) Γ A (Terms E Γ A P) :=
-  ⟨hr, fun ha => ⟨ha.typed hE hΓ, hf ha⟩⟩
+    (hf : ∀ {a z B}, E[Γ] ⊢ a : A → E[Γ] ⊢ a ⇓ₙₑ z : B → E[Γ] ⊢ B ⇓ x : .sort u →
+      B = A ∨ ElimTypeAt E (fun Γ a => ∃ A, E[Γ] ⊩ a : A) Γ B → P a) :
+    Readback (E := E) Γ A (Terms E Γ A P) := by
+  refine ⟨hr, fun ha hn hb => ⟨ha, hf ha hn ?_ hb⟩⟩
+  rcases hb with rfl | hb
+  · exact ht
+  have ⟨_, _, hm⟩ := ElimType.closed.normal hΓ hb
+  have he := Defeq.uniqTy hE hΓ ha (hn.typed hE hΓ)
+  obtain ⟨rfl, hy⟩ := ht.of_typeEq hE hΓ he ⟨_, hm⟩
+  exact hy
 
 variable (hE : EnvWF E)
 include hE
@@ -425,54 +445,86 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
       E[Γ] ⊢ T ⇓ᵥ x : .sort u → Readback (E := E) Γ A (Terms E Γ A P)) with
   | intro et ct _ ih => exact ih hΓ et ct
   | proof hΓ et ct =>
-    exact .terms hE hΓ (fun ha => ⟨_, .proof ha.typed et ct⟩) (fun _ => trivial)
+    exact .terms hE hΓ (et.normal_type ct) (fun ha => ⟨_, .proof ha.typed et ct⟩)
+      (fun _ _ _ _ => trivial)
   | neutral hu hΓ et ct =>
-    exact .terms hE hΓ (fun ha => ha.rel.readback hE hΓ hu .ne et ct ha.typed) fun ha => ha.neutral
+    exact .terms hE hΓ (et.normal_type ct) (fun ha => ha.rel.readback hE hΓ hu .ne et ct ha.typed)
+      (fun _ ha _ _ => ha.neutral)
   | quot _ _ hΓ et ct =>
-    refine .terms hE hΓ (fun ha => ?_) fun ha => .neutral ha.neutral
+    refine .terms hE hΓ (et.normal_type ct) (fun ha => ?_) fun _ ha _ _ => .neutral ha.neutral
     cases ha.rel with
     | neutral hn => exact hn.readback hE hΓ (Level.max_one_ne_zero _) .quot et ct ha.typed
     | mk hh hα hr hb =>
       exact hh.readback hE hΓ (Level.max_one_ne_zero _) et ct ha.typed fun hm =>
         ⟨_, .quotMk hα hr hb hm⟩
-  | ind hu _ _ _ hr ht _ hΓ et ct =>
-    have hs := ht.mono (D' := fun _ _ _ => True) (fun _ _ => trivial) (fun _ _ => rfl)
-    refine .terms hE hΓ (fun ha => ?_) fun ha =>
-      .neutral ha.heads (et.normal_type ct) ha (fun _ => ⟨_, _, et, .refl .ind et.defeq.right, hs⟩)
-    have ⟨b, hh⟩ := ha.rel.head
-    apply hh.readback hE hΓ hu et ct ha.typed
-    intro hb
-    have h := hr (.id hΓ) (a := b)
-    simp [Embedding.id, Extension.id] at h
-    exact h hb hh.reduct.2 (ha.rel.heads hh)
+  | ind hu hb hd hi _ hΓ et ct =>
+    have hc := hi (.id hΓ)
+    simp [Embedding.id, Extension.id] at hc
+    apply Readback.terms hE hΓ (et.normal_type ct)
+    · intro a ha
+      have ⟨_, hh⟩ := ha.rel.head
+      exact hh.readback hE hΓ hu et ct ha.typed fun ht =>
+        hc.canonical ht hh.reduct.2 (ha.rel.heads hh)
+    intro a z B ht hn hm hB
+    rcases hB with rfl | hB
+    · have hs := hc.elim.mono (D' := fun _ _ _ => True) (fun _ _ => trivial) (fun _ _ => rfl)
+      exact .neutral hn.heads hm hn (fun _ => ⟨_, _, et, .refl .ind et.defeq.right, hs⟩)
+    have ⟨_, hr, _⟩ := hm.type_inv
+    rw [hc.independent (Q := fun Γ a => ∃ A, E[Γ] ⊩ a : A) (fun hw h => (hd hw h).terms_eq hE hw)]
+    exact .neutral hn.heads hm hn (fun _ => ⟨_, _, hr, hr, hB⟩)
   | sort _ hΓ et ct =>
     rw [below_eq]
-    refine .terms hE hΓ (fun ha => ?_) fun ha => Reducible.neutral (ha.sort hE hΓ et)
-    have ⟨_, hr, hc, _⟩ := ha.rel
-    exact ⟨_, .term (Level.succ_ne_zero _) et ct hr hc⟩
-  | @pi n Γ u v A B d c P Q hv _ _ ihd ihc T hΓ et ct =>
-    apply Readback.terms hE hΓ
+    apply Readback.terms hE hΓ (et.normal_type ct)
+    · intro a ha
+      have ⟨_, hr, hc, _⟩ := ha.rel
+      exact ⟨_, .term (Level.succ_ne_zero _) et ct hr hc⟩
+    intro a z B ht hn hm _
+    have ⟨_, hr, hc⟩ := hm.type_inv
+    cases hc with
+    | sort => exact Reducible.neutral (hn.sort hE hΓ hr)
+  | @pi n Γ u v A B d c P Q hv hd _ ihd ihc T hΓ et ct =>
+    apply Readback.terms hE hΓ (et.normal_type ct)
     · intro f hf
       have hu := (Level.imax_eq_zero_iff u v).not.mpr hv
       generalize Level.imax u v = w at hu et ct
       cases ct with
       | pi ha hB =>
         let hw := Embedding.wk hΓ ⟨_, ha.typed⟩
-        have hx := (ihd hw hw.target).reflect (a := .var (Fin.last n)) (z := .var (Fin.last n))
+        have hx := (ihd hw hw.target).reflect hE hw.target (a := .var (Fin.last n)) (z := .var (Fin.last n))
           (by simpa [Expr.subst_wk] using Neutral.var (hw.target.get (Fin.last n)))
         have ⟨_, hb⟩ := (ihc hw _ hx hw.target).reify (hf.rel.app hw hx)
         have ⟨_, hh⟩ := hf.rel.head
         exact ⟨_, .eta hE hΓ hu et (.pi ha hB) ha hf.typed hh (by simpa [Expr.subst_wk] using hb)⟩
-    intro f z hf
-    refine ⟨⟨_, hf.heads⟩, fun {_ _ _} hσ {a} ha => ?_⟩
-    have ⟨_, hn⟩ := (ihd hσ hσ.target).reify ha
-    have hr := et.map hσ
-    rw [Expr.subst] at hr
-    have ⟨_, _, _, hb, _⟩ := hr.defeq.right.forallE_ty_inv
-    have he := Neutral.app (hf.map hσ) hr hn
-      ⟨_, hb.substitution (SubstEq.extend (by simpa using hn.typed) (SubstWF.id hσ.target))⟩
-    rw [Expr.inst_subst_lift] at he
-    exact (ihc hσ a ha hσ.target).reflect he
+    intro f z U ht hf hm hu
+    refine ⟨⟨_, hf.heads⟩, fun {_ Δ σ} hσ {a} ha => ?_⟩
+    have hx := (hd hσ).typed ha
+    have hfa := ((TypeEq.ofDefEq et.defeq).conv ht).substitution hσ.typed
+    rw [Expr.subst] at hfa
+    have hfa' := hfa.app hx
+    rw [Expr.inst_subst_lift] at hfa'
+    have ⟨_, hr, hc⟩ := hm.type_inv
+    have hz := (Level.imax_eq_zero_iff u v).not.mpr hv
+    generalize Level.imax u v = w at hr hc hz et
+    cases hc with
+    | @pi _ _ A' B' _ _ _ _ _ _ =>
+      have hr' := hr.map hσ
+      rw [Expr.subst] at hr'
+      have harg : (∃ y, E[Δ] ⊢ a ⇓ y : A'.subst σ) ∧
+          ((B'.subst σ.lift).inst a = B.subst (σ.extend a) ∨
+            ElimTypeAt E (fun Γ a => ∃ A, E[Γ] ⊩ a : A) Δ ((B'.subst σ.lift).inst a)) := by
+        rcases hu with rfl | hu
+        · cases hr.unique et
+          exact ⟨(ihd hσ hσ.target).reify ha, .inl (Expr.inst_subst_lift ..)⟩
+        have he := Defeq.uniqTy hE hΓ ht (hf.typed hE hΓ)
+        have he' := (TypeEq.ofDefEq et.defeq.symm).trans (he.trans (.ofDefEq hr.defeq))
+        have hd' := (he'.forallE_inj hE hΓ).1.substitution hσ.typed
+        have ⟨_, happ⟩ := ElimType.closed.app hσ.target (ElimType.closed.map hσ hu) hr' hz
+        exact (happ a ⟨hd'.conv hx, _, (hd hσ).reducible, ha⟩).imp_right Or.inr
+      have ⟨⟨_, hn⟩, hb⟩ := harg
+      have ⟨_, _, _, hc, _⟩ := hr'.defeq.right.forallE_ty_inv
+      have he := Neutral.app (hf.map hσ) hr' hn
+        ⟨_, hc.substitution (SubstEq.extend (by simpa using hn.typed) (SubstWF.id hσ.target))⟩
+      exact (ihc hσ a ha hσ.target).reflectAt hfa' he hb
 
 theorem Layer.reify (hΓ : E[Γ] ⊢ ok)
     (h : Layer E k (Normalisation.below E k) Γ u A P) (ha : P a) :
@@ -481,7 +533,13 @@ theorem Layer.reify (hΓ : E[Γ] ⊢ ok)
 
 theorem Layer.reflect (hΓ : E[Γ] ⊢ ok) (h : Layer E k (Normalisation.below E k) Γ u A P)
     (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) : P a :=
-  (h.readback hE hΓ).reflect ha
+  (h.readback hE hΓ).reflect hE hΓ ha
+
+theorem Layer.reflectAt {B : Expr ζ ℓ n} (hΓ : E[Γ] ⊢ ok)
+    (h : Layer E k (Normalisation.below E k) Γ u A P) (ht : E[Γ] ⊢ a : A)
+    (hn : E[Γ] ⊢ a ⇓ₙₑ z : B)
+    (hb : ElimTypeAt E (fun Γ a => ∃ A, E[Γ] ⊩ a : A) Γ B) : P a :=
+  (h.readback hE hΓ).reflectAt ht hn (.inr hb)
 
 end Reflection
 
