@@ -272,20 +272,30 @@ theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre) :
     map_rule pre, model
     exact .nested ie (pre.allowed hr) im ic iq
 
-theorem validity (hE : EnvWF E) (ℓ : Nat) : Validity E ℓ := by
-  constructor
-  intro n Γ a A hΓ he
-  have hp : Interpretation.Prefix (ℓ := ℓ) (fun Γ => Valid E Γ) (Env.Prefix.refl (E := E)) := by
-    apply Interpretation.Prefix.of_earlier hE
-    intro ζ₀ E₀ pre h₀ hp
-    refine ⟨?_, hp.block h₀⟩
-    intro m Θ b B hΘ hb
-    have hs := soundness hE h₀ hp
-    refine (hs.term hb ?_).left
-    unfold ValidCtx Ctx.map
-    refine Tele.Forall.map _ ?_ hΘ
-    exact fun _ ih ⟨u, ht⟩ => ⟨u, (hs.term ht ih).left⟩
-  simpa using hp.valid hΓ he
+variable {Γ : Ctx ζ ℓ 0 n} {a A : Expr ζ ℓ n}
+
+theorem validity (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a : A) :
+    E[Γ] ⊨ a : A := by
+  suffices Interpretation.Prefix (Valid E) Env.Prefix.refl by
+    simpa using this.valid hΓ he
+  apply Interpretation.Prefix.of_earlier hE
+  intro ζ₀ E₀ pre h₀ hp
+  refine ⟨?_, hp.block h₀⟩
+  intro m Θ b B hΘ hb
+  have hs := soundness hE h₀ hp
+  refine (hs.term hb ?_).left
+  unfold ValidCtx Ctx.map
+  refine Tele.Forall.map _ ?_ hΘ
+  exact fun _ ih ⟨u, ht⟩ => ⟨u, (hs.term ht ih).left⟩
+
+theorem fundamental (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
+    E[Γ] ⊩ a : A := by
+  have hv : E[Γ] ⊨ ok := Tele.Forall.mono (fun hΓ ⟨u, ht⟩ => ⟨u, validity hE hΓ ht⟩) hΓ
+  simpa using (validity hE hΓ ha).subst (hv.identity hE)
+
+theorem total (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
+    ∃ x, E[Γ] ⊢ a ⇓ x : A :=
+  (fundamental hE hΓ ha).reify hE hΓ
 
 end Normalisation
 
@@ -295,9 +305,8 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {a b A : E
 
 theorem Defeq.normalises (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A) :
     ∃! x, E[Γ] ⊢ a ⇓ x : A ∧ E[Γ] ⊢ b ⇓ x : A := by
-  have hv := validity hE ℓ
-  have ⟨_, ha⟩ := hv.total hE hΓ he.left
-  have ⟨_, hb⟩ := hv.total hE hΓ he.right
+  have ⟨_, ha⟩ := total hE hΓ he.left
+  have ⟨_, hb⟩ := total hE hΓ he.right
   obtain rfl := ha.eq_of_defeq hE hΓ he hb
   exact ⟨_, ⟨ha, hb⟩, fun _ h => h.1.unique ha⟩
 

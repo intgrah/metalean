@@ -3,7 +3,7 @@
 \taxon{Lemma}
 \meta{lean}{
   Metalean.Normalisation.ValidArgs.motiveType
-  Metalean.Normalisation.ValidPredicate.pi
+  Metalean.Normalisation.Valid.piPredicate
   Metalean.Normalisation.ValidChoice.predicate
   Metalean.Normalisation.ValidMotives.caseFnType
   Metalean.Normalisation.ValidChoice.of_rel

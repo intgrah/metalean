@@ -81,7 +81,7 @@ theorem Normalises.reify_eq {x : Nf E ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 
 theorem computes (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
     E[Γ] ⊢ a ⇓ reify E Γ a : A := by
-  have ⟨_, hx⟩ := (validity hE ℓ).total hE hΓ ha
+  have ⟨_, hx⟩ := Normalisation.total hE hΓ ha
   rw [hx.reify_eq hE hΓ]
   exact hx
 

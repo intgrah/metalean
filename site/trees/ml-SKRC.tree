@@ -2,10 +2,9 @@
 \title{Reflected sections}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Normalisation.Reflects.pi
-  Metalean.Normalisation.Section.reflects
+  Metalean.Normalisation.Section.apply
   Metalean.Normalisation.ValidEliminator.reflected
-  Metalean.Normalisation.ComputableEliminator.neutral
+  Metalean.Normalisation.ValidEliminator.neutral
 }
 
 \p{A section acts computably on a reflected input. In particular a valid eliminator with

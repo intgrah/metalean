@@ -583,50 +583,44 @@ def rank (u : Level ℓ) := u.eval fun _ => 1
 abbrev Lower (ζ : Sigs) (ℓ k : Nat) :=
   ∀ {n}, Ctx ζ ℓ 0 n → (u : Level ℓ) → rank u < k → Expr ζ ℓ n → Prop
 
-mutual
-
-/--
-At stage `k`, head evaluation of the type and a canonical normal form of its head
-determine a shape. The candidate consists of terms of the original type satisfying
-the predicate specified by that shape.
--/
 judgement Layer (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
     {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → (Expr ζ ℓ n → Prop) → Prop where
 
-  E[Γ] ⊢ A ↠ A₀ : .sort u
-  E[Γ] ⊢ A₀ ⇓ᵥ x : .sort u
-  Shape E k L Γ u A₀ x P
-  ──────────────────── intro {n : Nat} {Γ : Ctx ζ ℓ 0 n} {A A₀ u x P}
-  Layer E k L Γ u A (Terms E Γ A P)
+  E[Γ] ⊢ T ↠ A : .prop
+  E[Γ] ⊢ A ⇓ᵥ x : .prop
+  ──────────────────── proof {n : Nat} {Γ : Ctx ζ ℓ 0 n} {T A x}
+  Layer E k L Γ .zero T (Terms E Γ T fun _ => True)
 
-/-- The level, weak-head type and its normal form specify the predicate on candidate terms. -/
-judgement Shape (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
-    {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → Nf E ℓ n → (Expr ζ ℓ n → Prop) → Prop where
-
-  ──────────────────── proof {n : Nat} {Γ : Ctx ζ ℓ 0 n} {A x}
-  Shape E k L Γ .zero A x (fun _ => True)
-
+  E[Γ] ⊢ T ↠ A : .sort u
+  E[Γ] ⊢ A ⇓ᵥ .ne z : .sort u
   u ≠ .zero
-  ──────────────────── neutral {n : Nat} {Γ : Ctx ζ ℓ 0 n} {u A z}
-  Shape E k L Γ u A (.ne z) (NeutralTerms E Γ)
+  ──────────────────── neutral {n : Nat} {Γ : Ctx ζ ℓ 0 n} {T u A z}
+  Layer E k L Γ u T (Terms E Γ T (NeutralTerms E Γ))
 
-  ──────────────────── sort {n : Nat} {Γ : Ctx ζ ℓ 0 n} {v} (h : rank v < k)
-  Shape E k L Γ (.succ v) (.sort v) (.sort v) (L Γ v h)
+  E[Γ] ⊢ T ↠ .sort v : .sort (.succ v)
+  ──────────────────── sort {n : Nat} {Γ : Ctx ζ ℓ 0 n} {T v} (h : rank v < k)
+  Layer E k L Γ (.succ v) T (Terms E Γ T (L Γ v h))
 
+  E[Γ] ⊢ T ↠ .forallE A B : .sort (.imax u v)
+  E[Γ] ⊢ .forallE A B ⇓ᵥ .forallE d c : .sort (.imax u v)
   v ≠ .zero
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ),
     Layer E k L Δ u (A.subst σ) (P hσ)
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
     (a : Expr ζ ℓ m), P hσ a →
     Layer E k L Δ v (B.subst (σ.extend a)) (Q hσ a)
-  ──────────────────── pi {n : Nat} {Γ : Ctx ζ ℓ 0 n} {u v A B d c}
+  ──────────────────── pi {n : Nat} {Γ : Ctx ζ ℓ 0 n} {T u v A B d c}
     {P : Domain E Γ} {Q : Codomain E Γ}
-  Shape E k L Γ (.imax u v) (.forallE A B) (.forallE d c) (FunctionTerms P Q)
+  Layer E k L Γ (.imax u v) T (Terms E Γ T (FunctionTerms P Q))
 
+  E[Γ] ⊢ T ↠ .quot η u α₀ r₀ : .sort (.max .one u)
+  E[Γ] ⊢ .quot η u α₀ r₀ ⇓ᵥ .quot η u α r : .sort (.max .one u)
   Layer E k L Γ u α₀ P
-  ──────────────────── quot {n : Nat} {Γ : Ctx ζ ℓ 0 n} {α₀ r₀ α r η u P}
-  Shape E k L Γ (.max .one u) (.quot η u α₀ r₀) (.quot η u α r) (QuotTerms E Γ η u α r P)
+  ──────────────────── quot {n : Nat} {Γ : Ctx ζ ℓ 0 n} {T α₀ r₀ α r η u P}
+  Layer E k L Γ (.max .one u) T (Terms E Γ T (QuotTerms E Γ η u α r P))
 
+  E[Γ] ⊢ T ↠ .ind η s ls qs bs js : .sort (E.get η).block.level{ls}
+  E[Γ] ⊢ .ind η s ls qs bs js ⇓ᵥ .ind η s ls ps as is : .sort (E.get η).block.level{ls}
   (E.get η).block.level{ls} ≠ .zero
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A v}, D Δ A v → rank v ≤ rank (E.get η).block.level{ls}
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A v}, E[Δ] ⊢ ok → D Δ A v → Layer E k L Δ v A (Terms E Δ A (P Δ))
@@ -634,22 +628,21 @@ judgement Shape (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
     InductiveCandidate E P D Δ ((Expr.ind η s ls qs bs js).subst σ) η s ls
       (fun p => (ps p).rename hσ.index) (fun i => (as i).rename (Ren.liftN hσ.index _))
   ──────────────────── ind {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {η : Head ζ (.inductive ι)}
-    {s ls ps as is qs bs js} {D : TypeFamily ζ ℓ} {P : CandidateFamily ζ ℓ}
-  Shape E k L Γ (E.get η).block.level{ls} (.ind η s ls qs bs js) (.ind η s ls ps as is)
-    (Accessible E P Γ η s ls ps as)
-
-end
+    {T s ls ps as is qs bs js} {D : TypeFamily ζ ℓ} {P : CandidateFamily ζ ℓ}
+  Layer E k L Γ (E.get η).block.level{ls} T (Terms E Γ T (Accessible E P Γ η s ls ps as))
 
 variable {E : Env ζ} {Γ : Ctx ζ ℓ 0 n} {k : Nat} {L : Lower ζ ℓ k} {u v : Level ℓ}
   {A a : Expr ζ ℓ n} {P : Expr ζ ℓ n → Prop}
 
 theorem Layer.typed (h : Layer E k L Γ u A P) (ha : P a) : E[Γ] ⊢ a : A := by
-  cases h
-  exact ha.typed
+  cases h <;> exact ha.typed
 
-theorem Layer.typeNorm :
-    Layer E k L Γ u A P → ∃ x : Nf E ℓ n, E[Γ] ⊢ A ⇓ x : .sort u
-  | ⟨ht, hc, _⟩ => ⟨_, ht.normal_type hc⟩
+theorem Layer.typeNorm (h : Layer E k L Γ u A P) :
+    ∃ x : Nf E ℓ n, E[Γ] ⊢ A ⇓ x : .sort u := by
+  cases h with
+  | sort _ ht => exact ⟨_, ht.normal_type .sort⟩
+  | proof ht hc | neutral ht hc | pi ht hc | quot ht hc | ind ht hc =>
+    exact ⟨_, ht.normal_type hc⟩
 
 theorem Layer.ind_inv {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
     {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
@@ -661,14 +654,17 @@ theorem Layer.ind_inv {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.n
     ∃ ps' as' is', ∃ Q : CandidateFamily ζ ℓ,
       E[Γ] ⊢ .ind η s ls ps as is ⇓ .ind η s ls ps' as' is' : .sort v ∧
       P = Terms E Γ (.ind η s ls ps as is) (Accessible E Q Γ η s ls ps' as') := by
-  have ⟨hr, hc, hs⟩ := h
-  obtain rfl := hr.unique (.refl .ind hr.defeq.left)
-  have ht := hr.normal_type hc
-  obtain ⟨rfl, _, _, _, rfl⟩ := ht.ind_inv
-  generalize he : (E.get η).block.level{ls} = w at hs
-  cases hs with
-  | proof => exact (hz he).elim
-  | ind => exact ⟨_, _, _, _, ht, rfl⟩
+  cases h with
+  | proof ht hc =>
+    have ⟨he, _, _, _, _⟩ := (ht.normal_type hc).ind_inv
+    exact (hz he.symm).elim
+  | neutral ht hc =>
+    obtain ⟨_, _, _, _, he⟩ := (ht.normal_type hc).ind_inv
+    cases he
+  | sort _ ht | pi ht | quot ht => cases ht.unique (.refl .ind ht.defeq.left)
+  | ind ht hc =>
+    cases ht.unique (.refl .ind ht.defeq.left)
+    exact ⟨_, _, _, _, ht.normal_type hc, rfl⟩
 
 def below (E : Env ζ) (k : Nat) : Lower ζ ℓ k :=
   Nat.strongRecOn (motive := Lower ζ ℓ) k fun _ ih {_} Δ u hu a =>
@@ -706,25 +702,22 @@ theorem rank_imax (u : Level ℓ) (hv : v ≠ .zero) :
 private theorem Layer.reindex {k' : Nat} (h : Layer E k (Normalisation.below E k) Γ u A P)
     (hk : min k (rank u) ≤ k') :
     Layer E k' (Normalisation.below E k') Γ u A P := by
-  induction h using Layer.rec
-    (motive_2 := fun Γ u A x P _ => min k (rank u) ≤ k' →
-      Shape E k' (Normalisation.below E k') Γ u A x P) with
-  | intro hr hc _ ih => exact ⟨hr, hc, ih hk⟩
-  | proof => exact .proof
-  | neutral hu => exact .neutral hu
-  | @sort _ Γ v hv hk =>
+  induction h with
+  | proof ht hc => exact .proof ht hc
+  | neutral ht hc hu => exact .neutral ht hc hu
+  | @sort _ Γ _ v hv ht =>
     have hlt : rank v < rank v.succ := by simp [rank]
-    have hs := Shape.sort (E := E) (Γ := Γ) (L := Normalisation.below E k') ((lt_min hv hlt).trans_le hk)
+    have hs := Layer.sort (L := Normalisation.below E k') ((lt_min hv hlt).trans_le hk) ht
     rw [below_eq] at hs ⊢
     exact hs
-  | pi hv _ _ ihd ihc hk =>
+  | pi ht hc hv _ _ ihd ihc =>
     rw [rank_imax _ hv] at hk
-    exact .pi hv (fun hσ => ihd hσ (by omega)) (fun hσ a h => ihc hσ a h (by omega))
-  | quot _ ih hk =>
+    exact .pi ht hc hv (fun hσ => ihd hσ (by omega)) (fun hσ a h => ihc hσ a h (by omega))
+  | quot ht hc _ ih =>
     simp [rank] at hk
-    exact .quot (ih (by unfold rank; omega))
-  | ind hu hb _ hm ih hk =>
-    exact .ind hu hb (fun hw h => ih hw h ((min_le_min_left _ (hb h)).trans hk)) hm
+    exact .quot ht hc (ih (by unfold rank; omega))
+  | ind ht hc hu hb _ hm ih =>
+    exact .ind ht hc hu hb (fun hw h => ih hw h ((min_le_min_left _ (hb h)).trans hk)) hm
 
 theorem Layer.mono {k' : Nat} (h : Layer E k (Normalisation.below E k) Γ u A P) (hk : k ≤ k') :
     Layer E k' (Normalisation.below E k') Γ u A P :=
@@ -740,14 +733,14 @@ theorem sort (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ) :
     E[Γ] ⊩ .sort u : .sort (.succ u) ∣
       Terms E Γ (.sort u) fun A => ∃ P, E[Γ] ⊩ A : .sort u ∣ P := by
   have hu : rank u < rank u.succ := by simp [rank]
-  have hs := Shape.sort (E := E) (Γ := Γ) (L := below E (rank u.succ)) (v := u) hu
+  have hs := Layer.sort (E := E) (Γ := Γ) (L := below E (rank u.succ)) (v := u) hu (.refl .sort .sortDF)
   rw [below_eq] at hs
-  exact ⟨.refl .sort .sortDF, .sort, hs⟩
+  exact hs
 
 theorem proof {x : Nf E ℓ n} (h : E[Γ] ⊢ A ⇓ x : .prop) :
     E[Γ] ⊩ A : .sort .zero ∣ Terms E Γ A fun _ => True := by
   have ⟨_, hr, hc⟩ := h.type_inv
-  exact ⟨hr, hc, .proof⟩
+  exact Layer.proof hr hc
 
 theorem neutral {z : Neu E ℓ n} (h : E[Γ] ⊢ A ⇓ .ne z : .sort u) :
     ∃ P, E[Γ] ⊩ A : .sort u ∣ P := by
@@ -755,7 +748,7 @@ theorem neutral {z : Neu E ℓ n} (h : E[Γ] ⊢ A ⇓ .ne z : .sort u) :
   · subst u
     exact ⟨_, .proof h⟩
   have ⟨_, hr, hc⟩ := h.type_inv
-  exact ⟨_, hr, hc, .neutral hu⟩
+  exact ⟨_, Layer.neutral hr hc hu⟩
 
 theorem pi {B : Expr ζ ℓ (n + 1)}
     {d : Nf E ℓ n} {c : Nf E ℓ (n + 1)}
@@ -768,8 +761,8 @@ theorem pi {B : Expr ζ ℓ (n + 1)}
       (a : Expr ζ ℓ m), P hσ a →
       E[Δ] ⊩ B.subst (σ.extend a) : .sort v ∣ Q hσ a) :
     E[Γ] ⊩ .forallE A B : .sort (.imax u v) ∣ Terms E Γ (.forallE A B) (FunctionTerms P Q) := by
-  refine ⟨.refl .pi ht.typed, ht.canonical_type .pi, .pi hv (fun hσ => (hd hσ).mono ?_)
-    fun hσ a ha => (hc hσ a ha).mono ?_⟩
+  refine Layer.pi (.refl .pi ht.typed) (ht.canonical_type .pi) hv (fun hσ => (hd hσ).mono ?_)
+    fun hσ a ha => (hc hσ a ha).mono ?_
   · rw [rank_imax _ hv]
     exact le_max_left _ _
   · rw [rank_imax _ hv]

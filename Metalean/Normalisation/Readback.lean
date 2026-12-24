@@ -45,34 +45,30 @@ theorem Layer.map
       L Γ v hv a → L Δ v hv (a.subst σ))
     (hσ : Embedding E Γ Δ σ) (h : Layer E k L Γ u A R) :
     ∃ T, Layer E k L Δ u (A.subst σ) T ∧ ∀ {a}, R a → T (a.subst σ) := by
-  induction h using Layer.rec
-    (motive_2 := fun {n} Γ u A x R _ => ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m},
-      ∀ hσ : Embedding E Γ Δ σ,
-      ∃ T, Shape E k L Δ u (A.subst σ) (x.rename hσ.index) T ∧ ∀ {a}, R a → T (a.subst σ)) generalizing m with
-  | intro hr hc _ ih =>
-    have ⟨_, hs, hm⟩ := ih hσ
-    exact ⟨_, ⟨hr.map hσ, hc.map hσ, hs⟩, fun ha => ⟨ha.typed.substitution hσ.typed, hm ha.rel⟩⟩
-  | proof => exact ⟨_, .proof, fun h => h⟩
-  | neutral hu hσ => exact ⟨_, .neutral hu, fun ha => ha.map hσ⟩
-  | sort hv hσ => exact ⟨_, .sort hv, fun ha => hl hv hσ ha⟩
-  | @pi _ _ _ _ _ _ _ _ P Q hv hd hc _ _ _ Δ _ hσ =>
+  induction h generalizing m with
+  | proof ht hc => exact ⟨_, .proof (ht.map hσ) (hc.map hσ), fun ha => ⟨ha.typed.substitution hσ.typed, trivial⟩⟩
+  | neutral ht hc hu =>
+    exact ⟨_, .neutral (ht.map hσ) (hc.map hσ) hu, fun ha => ⟨ha.typed.substitution hσ.typed, ha.rel.map hσ⟩⟩
+  | sort hv ht =>
+    exact ⟨_, .sort hv (ht.map hσ), fun ha => ⟨ha.typed.substitution hσ.typed, hl hv hσ ha.rel⟩⟩
+  | @pi _ _ _ _ _ _ _ _ _ P Q ht hn hv hd hc _ _ =>
     let P' : Domain E Δ := fun hτ => P (hσ.comp hτ)
     let Q' : Codomain E Δ := fun hτ => Q (hσ.comp hτ)
-    refine ⟨_, .pi (P := P') (Q := Q') hv ?_ ?_, ?_⟩
+    refine ⟨_, .pi (P := P') (Q := Q') (ht.map hσ) (hn.map hσ) hv ?_ ?_, ?_⟩
     · intro l Θ τ hτ
       simpa using hd (hσ.comp hτ)
     · intro l Θ τ hτ a ha
       simpa using hc (hσ.comp hτ) a ha
     · intro f hf
-      have ⟨_, hh⟩ := hf.head
-      refine ⟨⟨_, hh.map hσ⟩, ?_⟩
+      have ⟨_, hh⟩ := hf.rel.head
+      refine ⟨hf.typed.substitution hσ.typed, ⟨_, hh.map hσ⟩, ?_⟩
       intro l Θ τ hτ a ha
-      simpa using hf.app (hσ.comp hτ) ha
-  | quot _ ih hσ =>
+      simpa using hf.rel.app (hσ.comp hτ) ha
+  | quot ht hc _ ih =>
     have ⟨_, hd, hm⟩ := ih hσ
-    exact ⟨_, .quot hd, fun ha => ha.map hσ hm⟩
-  | ind hu hb hd hc _ hσ =>
-    refine ⟨_, .ind hu hb hd ?_, fun ha => ha.map hσ⟩
+    exact ⟨_, .quot (ht.map hσ) (hc.map hσ) hd, fun ha => ⟨ha.typed.substitution hσ.typed, ha.rel.map hσ hm⟩⟩
+  | ind ht hn hu hb hd hc _ =>
+    refine ⟨_, .ind (ht.map hσ) (hn.map hσ) hu hb hd ?_, fun ha => ⟨ha.typed.substitution hσ.typed, ha.rel.map hσ⟩⟩
     intro l Θ τ hτ
     simpa [Extension.comp, Expr.subst] using hc (hσ.comp hτ)
 
@@ -106,29 +102,34 @@ theorem QuotTerms.expand {η : Head ζ .init_quot} {α r : Nf E ℓ n}
   | neutral h => exact .neutral (h.expand hs he)
   | mk ha hd hr hb hp => exact .mk (.step hs he ha) hd hr hb hp
 
-theorem Reducible.expand (hs : E[Γ] ⊢ A ↝ A') (he : E[Γ] ⊢ A ≡ A' : .sort u) :
-    E[Γ] ⊩ A' : .sort u ∣ R → ∃ S, E[Γ] ⊩ A : .sort u ∣ S
-  | ⟨hr, hc, hs'⟩ => ⟨_, .step hs he hr, hc, hs'⟩
+theorem Reducible.expand (hs : E[Γ] ⊢ A ↝ A') (he : E[Γ] ⊢ A ≡ A' : .sort u)
+    (h : E[Γ] ⊩ A' : .sort u ∣ R) : ∃ S, E[Γ] ⊩ A : .sort u ∣ S := by
+  cases h with
+  | proof ht hc => exact ⟨_, Layer.proof (.step hs he ht) hc⟩
+  | neutral ht hc hu => exact ⟨_, Layer.neutral (.step hs he ht) hc hu⟩
+  | sort hv ht => exact ⟨_, Layer.sort hv (.step hs he ht)⟩
+  | pi ht hc hv hd hb => exact ⟨_, Layer.pi (.step hs he ht) hc hv hd hb⟩
+  | quot ht hc hd => exact ⟨_, Layer.quot (.step hs he ht) hc hd⟩
+  | ind ht hc hu hb hd hi => exact ⟨_, Layer.ind (.step hs he ht) hc hu hb hd hi⟩
 
 theorem Layer.expand (h : Layer E k (Normalisation.below E k) Γ u A R)
     (hs : E[Γ] ⊢ a ↝ a') (he : E[Γ] ⊢ a ≡ a' : A) (ha : R a') : R a := by
-  induction h using Layer.rec
-    (motive_2 := fun Γ _ A _ R _ =>
-      ∀ {a a'}, E[Γ] ⊢ a ↝ a' → E[Γ] ⊢ a ≡ a' : A → R a' → R a) with
-  | intro hr _ _ ih => exact ⟨he.left, ih hs (.defeqDF hr.defeq he) ha.rel⟩
-  | proof => trivial
-  | neutral _ hs he ha | quot _ _ hs he ha | ind _ _ _ _ _ hs he ha => exact ha.expand hs he
-  | sort _ hs he ha =>
-    rw [below_eq] at ha ⊢
-    have ⟨_, hr⟩ := ha
-    exact hr.expand hs he
-  | pi _ hd _ _ ih hs he hf =>
-    have ⟨_, hh⟩ := hf.head
-    refine ⟨⟨_, .step hs he hh⟩, ?_⟩
-    intro m Δ σ hσ a ha
-    have happ := (he.substitution hσ.typed).app ((hd hσ).typed ha)
+  induction h with
+  | proof => exact ⟨he.left, trivial⟩
+  | neutral | quot | ind => exact ⟨he.left, ha.rel.expand hs he⟩
+  | sort _ ht =>
+    have hb := ha.rel
+    rw [below_eq] at hb
+    have ⟨_, hr⟩ := hb
+    rw [below_eq]
+    exact ⟨he.left, hr.expand hs (.defeqDF ht.defeq he)⟩
+  | pi ht _ _ hd _ _ ih =>
+    have ⟨_, hh⟩ := ha.rel.head
+    refine ⟨he.left, ⟨_, .step hs he hh⟩, ?_⟩
+    intro m Δ σ hσ a hx
+    have happ := ((Defeq.defeqDF ht.defeq he).substitution hσ.typed).app ((hd hσ).typed hx)
     rw [Expr.inst_subst_lift] at happ
-    exact ih hσ a ha (.app (hs.map hσ)) happ (hf.app hσ ha)
+    exact ih hσ a hx (.app (hs.map hσ)) happ (ha.rel.app hσ hx)
 
 end Stability
 
@@ -148,15 +149,6 @@ theorem FunctionTerms.congr {P₁ P₂ : Domain E Γ} {Q₁ Q₂ : Codomain E Γ
   apply propext
   exact ⟨fun h => ⟨h.head, fun {_ _ _} hσ {_} ha => (hc hσ _ ha ha) ▸ h.app hσ ha⟩,
     fun h => ⟨h.head, fun {_ _ _} hσ {_} ha => (hc hσ _ ha ha).symm ▸ h.app hσ ha⟩⟩
-
-private theorem Shape.proof_eq {k : Nat} {L : Lower ζ ℓ k} {x : Nf E ℓ n}
-    (h : Shape E k L Γ u A x R) (hu : u = .zero) : R = fun _ => True := by
-  cases h with
-  | proof => rfl
-  | neutral hv | ind hv => exact (hv hu).elim
-  | sort => exact (Level.succ_ne_zero _ hu).elim
-  | pi hv => exact (hv ((Level.imax_eq_zero_iff _ _).mp hu)).elim
-  | quot => exact (Level.max_one_ne_zero _ hu).elim
 
 private theorem CandidateFamily.amalgamate {D₁ D₂ : TypeFamily ζ ℓ}
     {P₁ P₂ : CandidateFamily ζ ℓ} (hE : EnvWF E)
@@ -201,47 +193,70 @@ theorem InductiveCandidate.unique {ι : IndSig} {η : Head ζ (.inductive ι)} {
 theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ)
     (h₁ : Layer E k L Γ u A R) (h₂ : Layer E k L Γ v B S) : R = S := by
-  induction h₁ using Layer.rec
-    (motive_2 := fun Γ u A x R _ => ∀ {v B S}, E[Γ] ⊢ ok → u = v →
-      (E[Γ] ⊢ A ≡ B typ) → Shape E k L Γ v B x S → R = S) generalizing v with
-  | intro hr hc _ ih =>
-    have ⟨hr', hc', hs⟩ := h₂
-    have ht := hr.normal_type hc
-    have ht' := hr'.normal_type hc'
-    obtain rfl := ht.eq_of_defeq hE hΓ (he.sortEq hE hΓ ht.typed) ht'
-    obtain rfl := he.level_eq hE hΓ ht.typed ht'.typed
-    have e := (TypeEq.ofDefEq hr.defeq.symm).trans (he.trans (.ofDefEq hr'.defeq))
-    rw [Terms.conv he, ih hΓ rfl e hs]
-  | proof _ he _ hs => exact (hs.proof_eq he.symm).symm
-  | neutral hu _ he _ hs =>
-    cases hs with
-    | proof => exact (hu he).elim
+  induction h₁ generalizing v with
+  | proof ht hc =>
+    have ⟨hu, _⟩ := (ht.normal_type hc).of_typeEq hE hΓ he h₂.typeNorm
+    rw [Terms.conv he]
+    cases h₂ with
+    | proof => rfl
+    | neutral _ _ hv | ind _ _ hv => exact (hv hu.symm).elim
+    | sort => exact (Level.succ_ne_zero _ hu.symm).elim
+    | pi _ _ hv => exact (hv ((Level.imax_eq_zero_iff _ _).mp hu.symm)).elim
+    | quot => exact (Level.max_one_ne_zero _ hu.symm).elim
+  | neutral ht hc hu =>
+    have ⟨hv, hn⟩ := (ht.normal_type hc).of_typeEq hE hΓ he h₂.typeNorm
+    rw [Terms.conv he]
+    cases h₂ with
+    | proof => exact (hu hv).elim
     | neutral => rfl
-  | sort _ _ he _ hs =>
-    cases hs with
-    | proof => exact (Level.succ_ne_zero _ he).elim
-    | sort => rfl
-  | pi hv _ _ ihd ihc hΓ he ht hs =>
-    cases hs with
-    | proof => exact (hv ((Level.imax_eq_zero_iff _ _).mp he)).elim
-    | pi _ hd hc =>
-      have ⟨hed, _, hec⟩ := ht.forallE_inj hE hΓ
+    | sort _ hr => cases hn.unique (hr.normal_type .sort)
+    | pi hr cr | quot hr cr | ind hr cr => cases hn.unique (hr.normal_type cr)
+  | sort _ ht =>
+    have ⟨hu, hn⟩ := (ht.normal_type .sort).of_typeEq hE hΓ he h₂.typeNorm
+    rw [Terms.conv he]
+    cases h₂ with
+    | proof => exact (Level.succ_ne_zero _ hu).elim
+    | sort _ hr => cases hn.unique (hr.normal_type .sort); rfl
+    | neutral hr cr | pi hr cr | quot hr cr | ind hr cr => cases hn.unique (hr.normal_type cr)
+  | pi ht hc hu _ _ ihd ihc =>
+    have ⟨hv, hn⟩ := (ht.normal_type hc).of_typeEq hE hΓ he h₂.typeNorm
+    rw [Terms.conv he]
+    cases h₂ with
+    | proof => exact (hu ((Level.imax_eq_zero_iff _ _).mp hv)).elim
+    | sort _ hr => cases hn.unique (hr.normal_type .sort)
+    | neutral hr cr | quot hr cr | ind hr cr => cases hn.unique (hr.normal_type cr)
+    | pi hr _ _ hd hb =>
+      have e := (TypeEq.ofDefEq ht.defeq.symm).trans (he.trans (.ofDefEq hr.defeq))
+      have ⟨hed, _, hec⟩ := e.forallE_inj hE hΓ
+      apply congrArg
       refine FunctionTerms.congr (fun hσ => ihd hσ hσ.target (hed.substitution hσ.typed) (hd hσ)) ?_
       intro m Δ σ hσ a ha₁ ha₂
       exact ihc hσ a ha₁ hσ.target (hec.substitution (SubstEq.extend ((hd hσ).typed ha₂) hσ.typed))
-        (hc hσ a ha₂)
-  | quot _ ih hΓ he ht hs =>
-    cases hs with
-    | proof => exact (Level.max_one_ne_zero _ he).elim
-    | quot hp =>
-      have ⟨_, he, _⟩ := ht.quot_inj hE hΓ
-      rw [ih hΓ (.ofDefEq he) hp]
-  | ind hu _ _ hc₁ ih hΓ he ht hs =>
-    cases hs with
-    | proof => exact (hu he).elim
-    | ind _ _ hd₂ hc₂ =>
+        (hb hσ a ha₂)
+  | quot ht hc _ ih =>
+    have ⟨hv, hn⟩ := (ht.normal_type hc).of_typeEq hE hΓ he h₂.typeNorm
+    rw [Terms.conv he]
+    cases h₂ with
+    | proof => exact (Level.max_one_ne_zero _ hv).elim
+    | sort _ hr => cases hn.unique (hr.normal_type .sort)
+    | neutral hr cr | pi hr cr | ind hr cr => cases hn.unique (hr.normal_type cr)
+    | quot hr cr hp =>
+      cases hn.unique (hr.normal_type cr)
+      have e := (TypeEq.ofDefEq ht.defeq.symm).trans (he.trans (.ofDefEq hr.defeq))
+      have ⟨_, ea, _⟩ := e.quot_inj hE hΓ
+      rw [ih hΓ (.ofDefEq ea) hp]
+  | ind ht hc hu _ _ hi ih =>
+    have ⟨hv, hn⟩ := (ht.normal_type hc).of_typeEq hE hΓ he h₂.typeNorm
+    rw [Terms.conv he]
+    cases h₂ with
+    | proof => exact (hu hv).elim
+    | sort _ hr => cases hn.unique (hr.normal_type .sort)
+    | neutral hr cr | pi hr cr | quot hr cr => cases hn.unique (hr.normal_type cr)
+    | ind hr cr _ _ hd hi' =>
+      cases hn.unique (hr.normal_type cr)
+      apply congrArg
       simpa [Embedding.id, Extension.id] using
-        (hc₁ (.id hΓ)).unique hE (hc₂ (.id hΓ)) (fun hw h₁ h₂ e => ih hw h₁ hw e (hd₂ hw h₂))
+        (hi (.id hΓ)).unique hE (hi' (.id hΓ)) (fun hw h₁ h₂ e => ih hw h₁ hw e (hd hw h₂))
 
 theorem Layer.transport {k₁ k₂ : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (he : E[Γ] ⊢ A ≡ B typ)
@@ -440,24 +455,21 @@ include hE
 
 private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P)
     (hΓ : E[Γ] ⊢ ok) : Readback (E := E) Γ A P := by
-  induction h using Layer.rec
-    (motive_2 := fun Γ u T x P _ => ∀ {A}, E[Γ] ⊢ ok → E[Γ] ⊢ A ↠ T : .sort u →
-      E[Γ] ⊢ T ⇓ᵥ x : .sort u → Readback (E := E) Γ A (Terms E Γ A P)) with
-  | intro et ct _ ih => exact ih hΓ et ct
-  | proof hΓ et ct =>
+  induction h with
+  | proof et ct =>
     exact .terms hE hΓ (et.normal_type ct) (fun ha => ⟨_, .proof ha.typed et ct⟩)
       (fun _ _ _ _ => trivial)
-  | neutral hu hΓ et ct =>
+  | neutral et ct hu =>
     exact .terms hE hΓ (et.normal_type ct) (fun ha => ha.rel.readback hE hΓ hu .ne et ct ha.typed)
       (fun _ ha _ _ => ha.neutral)
-  | quot _ _ hΓ et ct =>
+  | quot et ct _ _ =>
     refine .terms hE hΓ (et.normal_type ct) (fun ha => ?_) fun _ ha _ _ => .neutral ha.neutral
     cases ha.rel with
     | neutral hn => exact hn.readback hE hΓ (Level.max_one_ne_zero _) .quot et ct ha.typed
     | mk hh hα hr hb =>
       exact hh.readback hE hΓ (Level.max_one_ne_zero _) et ct ha.typed fun hm =>
         ⟨_, .quotMk hα hr hb hm⟩
-  | ind hu hb hd hi _ hΓ et ct =>
+  | ind et ct hu hb hd hi _ =>
     have hc := hi (.id hΓ)
     simp [Embedding.id, Extension.id] at hc
     apply Readback.terms hE hΓ (et.normal_type ct)
@@ -472,17 +484,19 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
     have ⟨_, hr, _⟩ := hm.type_inv
     rw [hc.independent (Q := fun Γ a => ∃ A, E[Γ] ⊩ a : A) (fun hw h => (hd hw h).terms_eq hE hw)]
     exact .neutral hn.heads hm hn (fun _ => ⟨_, _, hr, hr, hB⟩)
-  | sort _ hΓ et ct =>
+  | sort _ et =>
     rw [below_eq]
-    apply Readback.terms hE hΓ (et.normal_type ct)
+    apply Readback.terms hE hΓ (et.normal_type .sort)
     · intro a ha
-      have ⟨_, hr, hc, _⟩ := ha.rel
-      exact ⟨_, .term (Level.succ_ne_zero _) et ct hr hc⟩
+      have ⟨_, hr⟩ := ha.rel
+      have ⟨_, hn⟩ := hr.typeNorm
+      have ⟨_, ht, hc⟩ := hn.type_inv
+      exact ⟨_, .term (Level.succ_ne_zero _) et .sort ht hc⟩
     intro a z B ht hn hm _
     have ⟨_, hr, hc⟩ := hm.type_inv
     cases hc with
     | sort => exact Reducible.neutral (hn.sort hE hΓ hr)
-  | @pi n Γ u v A B d c P Q hv hd _ ihd ihc T hΓ et ct =>
+  | @pi n Γ T u v A B d c P Q et ct hv hd _ ihd ihc =>
     apply Readback.terms hE hΓ (et.normal_type ct)
     · intro f hf
       have hu := (Level.imax_eq_zero_iff u v).not.mpr hv

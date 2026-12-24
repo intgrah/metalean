@@ -56,24 +56,19 @@ theorem Computes.layer {j : Nat} (hE : EnvWF E) (hw : Computes E P k) (hΓ : E[�
 theorem Layer.fieldAccessible {j : Nat} (hE : EnvWF E) (hw : Computes E P k)
     (hΓ : E[Γ] ⊢ ok) (hu : rank u ≤ k) (hr : Layer E j (Normalisation.below E j) Γ u A R) :
     R a ↔ E[Γ] ⊢ a : A ∧ FieldAccessible E P Γ A a := by
-  have atom {m : Nat} {Δ : Ctx ζ ℓ 0 m} {v : Level ℓ} {B T b : Expr ζ ℓ m}
+  have atom {m : Nat} {Δ : Ctx ζ ℓ 0 m} {v : Level ℓ} {B b : Expr ζ ℓ m}
       {x : Nf E ℓ m} {S : Expr ζ ℓ m → Prop}
-      (hΔ : E[Δ] ⊢ ok) (hv : rank v ≤ k) (ht : E[Δ] ⊢ B ↠ T : .sort v)
-      (hc : E[Δ] ⊢ T ⇓ᵥ x : .sort v) (hs : Shape E j (Normalisation.below E j) Δ v T x S)
-      (hx : Atomic v x) :
-      Terms E Δ B S b ↔ E[Δ] ⊢ b : B ∧ FieldAccessible E P Δ B b := by
-    rw [FieldAccessible.atom_iff hE hΔ (ht.normal_type hc) hx, hw.layer hE hΔ hv ⟨ht, hc, hs⟩]
-    exact ⟨fun h => ⟨h.typed, h⟩, And.right⟩
-  induction hr using Layer.rec
-    (motive_2 := fun Γ u T x R _ => ∀ {A a}, E[Γ] ⊢ ok → rank u ≤ k →
-      E[Γ] ⊢ A ↠ T : .sort u → E[Γ] ⊢ T ⇓ᵥ x : .sort u →
-      (Terms E Γ A R a ↔ E[Γ] ⊢ a : A ∧ FieldAccessible E P Γ A a)) with
-  | intro ht hc _ ih => exact ih hΓ hu ht hc
-  | proof hΓ hu ht hc => exact atom hΓ hu ht hc .proof .proof
-  | neutral hz hΓ hu ht hc => exact atom hΓ hu ht hc (.neutral hz) .neutral
-  | sort hl hΓ hu ht hc => exact atom hΓ hu ht hc (.sort hl) .sort
-  | quot hd _ hΓ hu ht hc => exact atom hΓ hu ht hc (.quot hd) .quot
-  | @pi n Γ u v D B d c S Q hv hd _ _ ih A a hΓ hu ht hc =>
+      (hΔ : E[Δ] ⊢ ok) (hv : rank v ≤ k) (hn : E[Δ] ⊢ B ⇓ x : .sort v)
+      (hs : Layer E j (Normalisation.below E j) Δ v B S) (hx : Atomic v x) :
+      S b ↔ E[Δ] ⊢ b : B ∧ FieldAccessible E P Δ B b := by
+    rw [FieldAccessible.atom_iff hE hΔ hn hx, hw.layer hE hΔ hv hs]
+    exact ⟨fun h => ⟨hs.typed h, h⟩, And.right⟩
+  induction hr with
+  | proof ht hc => exact atom hΓ hu (ht.normal_type hc) (.proof ht hc) .proof
+  | neutral ht hc hz => exact atom hΓ hu (ht.normal_type hc) (.neutral ht hc hz) .neutral
+  | sort hl ht => exact atom hΓ hu (ht.normal_type .sort) (.sort hl ht) .sort
+  | quot ht hc hd _ => exact atom hΓ hu (ht.normal_type hc) (.quot ht hc hd) .quot
+  | @pi n Γ A u v D B d c S Q ht hc hv hd _ _ ih =>
     have hz := (Level.imax_eq_zero_iff u v).not.mpr hv
     have hmax := (rank_imax u hv).symm ▸ hu
     have hd' {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) :
@@ -94,7 +89,7 @@ theorem Layer.fieldAccessible {j : Nat} (hE : EnvWF E) (hw : Computes E P k)
         have hb := Defeq.app ha ((hd hσ).typed hx)
         rw [Expr.inst_subst_lift] at hb
         exact (ih hσ x hx hσ.target hvc).mpr ⟨hb, hh.2 hσ x ((hd' hσ).symm ▸ hx)⟩⟩⟩
-  | ind hz hb hd hi _ hΓ hu ht hc =>
+  | ind ht hc hz hb hd hi _ =>
     rw [FieldAccessible.ind_iff hE hΓ hz (ht.normal_type hc)]
     have e := (hi (.id hΓ)).independent (Q := P)
       (fun hΔ h => hw.layer hE hΔ ((hb h).trans hu) (hd hΔ h))
@@ -409,19 +404,19 @@ private theorem Computable.elimType_ind {b : IndArgs ζ ℓ n ι} {is : Subst ζ
     (hz : u ≠ .zero) (hu : rank u ≤ k) :
     ElimType E P (fun Δ T w => rank w ≤ k ∧ E[Δ] ⊩ T : .sort w) Γ (b.ind s is) := by
   have ⟨_, hred⟩ := ht.sort_inv hE hΓ
-  have ⟨hr, hc, hs⟩ := hred
-  obtain rfl := hr.unique hh
-  cases hc with
-  | ne _ _ _ hn => cases hn
-  | ind =>
-    generalize he : (E.get b.head).block.level{b.levels} = w at hs
-    cases hs with
-    | proof => exact (hz he).elim
-    | ind _ hb hd hi =>
-      have he := (hi (.id hΓ)).elim
-      simp at he
-      refine he.mono (fun hΔ h => ⟨(hb h).trans hu, .universe (hd hΔ h).reducible⟩) ?_
-      exact fun hΔ h => (hP.layer hE hΔ ((hb h).trans hu) (hd hΔ h)).symm
+  cases hred with
+  | proof => exact (hz rfl).elim
+  | sort _ hr | pi hr | quot hr => cases hr.unique hh
+  | neutral hr hc =>
+    obtain rfl := hr.unique hh
+    cases hc with
+    | ne _ _ _ hn => cases hn
+  | ind hr _ _ hb hd hi =>
+    cases hr.unique hh
+    have he := (hi (.id hΓ)).elim
+    simp at he
+    refine he.mono (fun hΔ h => ⟨(hb h).trans hu, .universe (hd hΔ h).reducible⟩) ?_
+    exact fun hΔ h => (hP.layer hE hΔ ((hb h).trans hu) (hd hΔ h)).symm
 
 private theorem Computable.elimType_app {D : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hP : Computes E P k)
@@ -431,23 +426,23 @@ private theorem Computable.elimType_app {D : Expr ζ ℓ n} {B : Expr ζ ℓ (n 
     ∀ x, Terms E Γ D (P Γ) x →
       (∃ y, E[Γ] ⊢ x ⇓ y : D) ∧ ∃ v, rank v ≤ k ∧ E[Γ] ⊩ B.inst x : .sort v := by
   have ⟨_, hred⟩ := ht.sort_inv hE hΓ
-  have ⟨hr, hc, hs⟩ := hred
-  obtain rfl := hr.unique hh
-  cases hc with
-  | ne _ _ _ hn => cases hn
-  | @pi _ _ _ _ _ _ u₁ u₂ =>
-    generalize he : Level.imax u₁ u₂ = w at hs
-    cases hs with
-    | proof => exact (hz he).elim
-    | @pi _ _ u₁ u₂ _ _ _ _ S Q hv hd hc =>
-      rw [he, rank_imax _ hv] at hu
-      have hd' : E[Γ] ⊩ D : .sort u₁ := by simpa using Computable.universe (hd (.id hΓ)).reducible
-      have h₁ := (le_max_left (rank u₁) (rank u₂)).trans hu
-      have h₂ := (le_max_right (rank u₁) (rank u₂)).trans hu
-      refine ⟨⟨_, h₁, hd'⟩, fun x hx => ⟨(hP.eq hΓ h₁ hd' ▸ hx).reify hE hΓ, _, h₂, ?_⟩⟩
-      have he := hP.layer hE hΓ h₁ (hd (.id hΓ))
-      have hx' : S (.id hΓ) x := he ▸ (by simpa using hx)
-      simpa [Expr.inst] using Computable.universe (hc (.id hΓ) x hx').reducible
+  cases hred with
+  | proof => exact (hz rfl).elim
+  | sort _ hr | ind hr | quot hr => cases hr.unique hh
+  | neutral hr hc =>
+    obtain rfl := hr.unique hh
+    cases hc with
+    | ne _ _ _ hn => cases hn
+  | @pi _ _ _ u₁ u₂ _ _ _ _ S Q hr _ hv hd hc =>
+    cases hr.unique hh
+    rw [rank_imax _ hv] at hu
+    have hd' : E[Γ] ⊩ D : .sort u₁ := by simpa using Computable.universe (hd (.id hΓ)).reducible
+    have h₁ := (le_max_left (rank u₁) (rank u₂)).trans hu
+    have h₂ := (le_max_right (rank u₁) (rank u₂)).trans hu
+    refine ⟨⟨_, h₁, hd'⟩, fun x hx => ⟨(hP.eq hΓ h₁ hd' ▸ hx).reify hE hΓ, _, h₂, ?_⟩⟩
+    have he := hP.layer hE hΓ h₁ (hd (.id hΓ))
+    have hx' : S (.id hΓ) x := he ▸ (by simpa using hx)
+    simpa [Expr.inst] using Computable.universe (hc (.id hΓ) x hx').reducible
 
 theorem Positive.elimType (hE : EnvWF E) (_ : E[Γ] ⊢ ok) (hP : Computes E P k)
     (hu : rank u ≤ k) (h : Positive E Γ u A) :
@@ -800,7 +795,7 @@ theorem ValidBlock.ind_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     exact ⟨ht, fun h => (h hz).elim⟩
   have hred : E[Γ] ⊩ a.ind s is : .sort u ∣
       Terms E Γ (a.ind s is) (Accessible E P Γ a.head s a.levels ps as) := by
-    refine ⟨.refl .ind hn.typed, hn.canonical_type .ind, .ind (D := D) hz (fun h => h.1) ?_ ?_⟩
+    refine Layer.ind (D := D) (.refl .ind hn.typed) (hn.canonical_type .ind) hz (fun h => h.1) ?_ ?_
     · intro m Δ T v hΔ h
       rw [hP.eq hΔ h.1 h.2]
       exact (h.2.decode hE hΔ).mono h.1
@@ -1077,7 +1072,7 @@ private theorem Reducible.quot (hd : E[Γ] ⊩ α : .sort u ∣ Computable E Γ 
     (ht : E[Γ] ⊢ α ⇓ α' : .sort u) (hr : E[Γ] ⊢ r ⇓ r' : Quot.relType α) :
     E[Γ] ⊩ .quot η u α r : .sort (.max .one u) ∣
       Terms E Γ (.quot η u α r) (QuotTerms E Γ η u α' r' (Computable E Γ α)) :=
-  ⟨.refl .quot (.quotDF ht.typed hr.typed), .quot ht hr, .quot (hd.mono (by simp [rank]))⟩
+  Layer.quot (.refl .quot (.quotDF ht.typed hr.typed)) (.quot ht hr) (hd.mono (by simp [rank]))
 
 theorem Computable.quotLift (hΓ : E[Γ] ⊢ ok)
     (hα : E[Γ] ⊩ α : .sort u) (hr : E[Γ] ⊩ r : Quot.relType α)

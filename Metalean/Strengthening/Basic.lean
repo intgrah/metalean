@@ -72,7 +72,7 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
     have ⟨ι, a, s, c, h, f, hidx, _, _, hm, _⟩ :=
       Defeq.proj_typed (maj := (x.subst τ).subst σ) hE w.target he
     have ⟨_, _, hm', ht, eq⟩ := (ix hΓ w hτ).inferType hE hm
-    have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ ht
+    have ⟨_, hn⟩ := Normalisation.total hE hΓ ht
     have ⟨_, hr, hc⟩ := hn.type_inv
     have htarget := computes hE w.target eq.right
     have ⟨_, _, _, _, hshape⟩ := htarget.ind_inv
@@ -136,7 +136,7 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
   | app f a ihf ia =>
     have ⟨_, _, hf, ha, _⟩ := he.app_inv
     have ⟨_, _, hf', ht, eq⟩ := (ihf hΓ w hτ).inferType hE hf
-    have ⟨_, hn⟩ := (validity hE ℓ).total hE hΓ ht
+    have ⟨_, hn⟩ := Normalisation.total hE hΓ ht
     have ⟨_, hr, hc⟩ := hn.type_inv
     have hx := ((hn.map w).eq_of_defeq hE w.target eq (computes hE w.target eq.right)).trans
       ((normalisation hE ℓ).forallE w.target ⟨_, eq.right⟩)

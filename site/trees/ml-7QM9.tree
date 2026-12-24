@@ -3,9 +3,9 @@
 \taxon{Theorem}
 \meta{uses}{ml-N5IK ml-Q6WK ml-SKRC}
 \meta{lean}{
-  Metalean.Normalisation.ComputableEliminator.ofHeads
+  Metalean.Normalisation.ValidEliminator.ofHeads
   Metalean.Normalisation.proofCases
-  Metalean.Normalisation.ComputableEliminator.record
+  Metalean.Normalisation.ValidEliminator.record
   Metalean.Normalisation.FieldAccessible.sectionAt
   Metalean.Normalisation.Valid.recr
   Metalean.Normalisation.soundness

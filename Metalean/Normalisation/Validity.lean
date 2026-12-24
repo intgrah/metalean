@@ -215,52 +215,38 @@ theorem Computable.of_proof (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊩ A : .prop)
   have ⟨_, hp⟩ := (ht.decode hE hΓ).typeNorm
   exact ⟨Reducible.proof hp, he, trivial⟩
 
-/-- `A` is computable at a sort of nonzero level. -/
-judgement DataType (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) : Prop where
-
-  u ≠ .zero
-  E[Γ] ⊩ A : .sort u
-  ──────────────────── intro {u : Level ℓ}
-  DataType E Γ A
-
-omit hE in
-theorem Computable.dataType (h : E[Γ] ⊩ a : A)
-    (hu : ∀ {x u}, E[Γ] ⊢ A ⇓ x : .sort u → u ≠ .zero) : DataType E Γ A := by
-  have ⟨hr, _⟩ := h
-  have ⟨_, ht⟩ := hr.typeNorm
-  exact ⟨hu ht, .universe hr⟩
-
-theorem DataType.pi_inv {B : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
-    (h : DataType E Γ (.forallE A B)) :
+theorem Computable.pi_inv {B : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
+    (hu : u ≠ .zero) (ht : E[Γ] ⊩ .forallE A B : .sort u) :
     (∃ u, E[Γ] ⊩ A : .sort u) ∧
     (∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ →
-      ∀ a, E[Δ] ⊩ a : A.subst σ → DataType E Δ (B.subst (σ.extend a))) ∧
+      ∀ a, E[Δ] ⊩ a : A.subst σ → ∃ v, v ≠ .zero ∧ E[Δ] ⊩ B.subst (σ.extend a) : .sort v) ∧
     Computable E Γ (.forallE A B) = Terms E Γ (.forallE A B)
       (FunctionTerms (E := E) (Γ := Γ) (fun {_ Δ σ} _ => Computable E Δ (A.subst σ))
         (fun {_ Δ σ} _ a => Computable E Δ (B.subst (σ.extend a)))) := by
-  have ⟨hu, ht⟩ := h
   have hr := ht.decode hE hΓ
   generalize Computable E Γ (.forallE A B) = R at hr ⊢
-  have ⟨et, ct, hs⟩ := hr
-  obtain rfl := et.unique (.refl .pi et.defeq.left)
-  obtain ⟨_, _, _, _, _, _, rfl⟩ := forallE_inv (et.normal_type ct)
-  cases hs with
+  cases hr with
   | proof => exact (hu rfl).elim
-  | pi hw hd hc =>
+  | neutral et ct =>
+    obtain ⟨_, _, _, _, _, _, he⟩ := forallE_inv (et.normal_type ct)
+    cases he
+  | sort _ et | quot et | ind et => cases et.unique (.refl .pi et.defeq.left)
+  | pi et _ hw hd hc =>
+    cases et.unique (.refl .pi et.defeq.left)
     refine ⟨⟨_, by simpa using Computable.universe (hd (.id hΓ)).reducible⟩, ?_, ?_⟩
     · intro m Δ σ hσ a ha
       rw [(hd hσ).eq_computable hE hσ.target] at ha
-      exact ⟨hw, .universe (hc hσ a ha).reducible⟩
+      exact ⟨_, hw, .universe (hc hσ a ha).reducible⟩
     exact congrArg (Terms E Γ (.forallE A B)) (FunctionTerms.congr
       (fun hσ => ((hd hσ).eq_computable hE hσ.target).symm)
       (fun hσ a ha _ => ((hc hσ a ha).eq_computable hE hσ.target).symm))
 
-theorem DataType.app {B : Expr ζ ℓ (n + 1)}
-    (hΓ : E[Γ] ⊢ ok) (h : DataType E Γ (.forallE A B))
+theorem Computable.app_nonzero {B : Expr ζ ℓ (n + 1)}
+    (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero) (ht : E[Γ] ⊩ .forallE A B : .sort u)
     (ha : E[Γ] ⊩ a : A) :
-    DataType E Γ (B.inst a) ∧
+    (∃ v, v ≠ .zero ∧ E[Γ] ⊩ B.inst a : .sort v) ∧
     ∀ {f}, E[Γ] ⊩ f : .forallE A B → E[Γ] ⊩ .app f a : B.inst a := by
-  have ⟨_, hc, he⟩ := h.pi_inv hE hΓ
+  have ⟨_, hc, he⟩ := ht.pi_inv hE hΓ hu
   have ha' : E[Γ] ⊩ a : A.subst Subst.id := by simpa
   rw [he]
   exact ⟨hc (.id hΓ) a ha', fun hf => by simpa [Expr.inst] using hf.rel.app (.id hΓ) ha'⟩
@@ -273,8 +259,7 @@ theorem Computable.app {f : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
   by_cases hz : v = .zero
   · subst v
     exact .of_proof hE hΓ hc (hf.typed.app ha.typed)
-  have ht : DataType E Γ (.forallE A B) := ⟨(Level.imax_eq_zero_iff u v).not.mpr hz, hπ⟩
-  exact (ht.app hE hΓ ha).2 hf
+  exact (hπ.app_nonzero hE hΓ ((Level.imax_eq_zero_iff u v).not.mpr hz) ha).2 hf
 
 theorem Valid.app {f : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
     (hd : E[Γ] ⊨ A : .sort u) (hc : E[Γ.snoc A] ⊨ B : .sort v)
@@ -286,22 +271,6 @@ theorem Valid.app {f : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
   rw [← Expr.inst_subst_lift σ B] at ht
   rw [Expr.subst, Expr.inst_subst]
   exact .app hE w.target ((hd.forallE hE hc).subst w) ht (hf.subst w) (ha.subst w)
-
-/-- Every typing judgement in a well-formed context is valid in the normalisation model. -/
-structure Validity (E : Env ζ) (ℓ : Nat) : Prop where
-  valid : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a A}, E[Γ] ⊢ ok → E[Γ] ⊢ a : A → E[Γ] ⊨ a : A
-
-theorem Validity.identity (h : Validity E ℓ)
-    (hΓ : E[Γ] ⊢ ok) : ComputableSubst E Γ Γ Subst.id :=
-  ValidCtx.identity hE (Tele.Forall.mono (fun hΓ ⟨u, ha⟩ => ⟨u, h.valid hΓ ha⟩) hΓ)
-
-theorem Validity.fundamental (h : Validity E ℓ) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
-    E[Γ] ⊩ a : A := by
-  simpa using (h.valid hΓ ha).subst (h.identity hE hΓ)
-
-theorem Validity.total (h : Validity E ℓ) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
-    ∃ x, E[Γ] ⊢ a ⇓ x : A :=
-  (h.fundamental hE hΓ ha).reify hE hΓ
 
 end Validity
 
@@ -348,8 +317,7 @@ theorem Computable.lam {B e : Expr ζ ℓ (n + 1)}
   by_cases hz : v = .zero
   · rw [(Level.imax_eq_zero_iff u v).mpr hz] at ht
     exact .of_proof hE hΓ ht hl
-  have hπ : DataType E Γ (.forallE A B) := ⟨(Level.imax_eq_zero_iff u v).not.mpr hz, ht⟩
-  rw [(hπ.pi_inv hE hΓ).2.2]
+  rw [(ht.pi_inv hE hΓ ((Level.imax_eq_zero_iff u v).not.mpr hz)).2.2]
   refine ⟨hl, ⟨_, .refl .lam⟩, ?_⟩
   intro m Δ σ hσ a ha
   have hβ := (hb.typed.substitution (hσ.typed.lift ⟨_, hd.typed⟩)).beta_inst ha.typed
@@ -426,23 +394,23 @@ theorem Valid.piTele {Δ : Ctx ζ ℓ n m} {C : Expr ζ ℓ m}
   have ⟨_, _, ht⟩ := hc.piTeleLevel hE hΔ
   exact ⟨_, ht⟩
 
-theorem DataType.apps {p : Nat} {Δ : Ctx ζ ℓ m (m + p)}
+theorem Computable.apps_nonzero {p : Nat} {Δ : Ctx ζ ℓ m (m + p)}
     {σ : Subst ζ ℓ m n} {xs : Fin p → Expr ζ ℓ n} {B : Expr ζ ℓ (m + p)}
-    (hΓ : E[Γ] ⊢ ok) (hr : DataType E Γ ((Δ.pi B).subst σ))
+    (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero) (hr : E[Γ] ⊩ (Δ.pi B).subst σ : .sort u)
     (hxs : ∀ i, E[Γ] ⊩ xs i :
       (Δ.proj i).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le))) :
-    DataType E Γ (B.subst (Fin.append σ xs)) ∧
+    (∃ v, v ≠ .zero ∧ E[Γ] ⊩ B.subst (Fin.append σ xs) : .sort v) ∧
     ∀ {f}, E[Γ] ⊩ f : (Δ.pi B).subst σ →
       E[Γ] ⊩ f.apps xs : B.subst (Fin.append σ xs) := by
   induction Δ using Tele.addInduction with
-  | nil => simp [Ctx.pi] at hr ⊢; exact hr
+  | nil => simp [Ctx.pi] at hr ⊢; exact ⟨_, hu, hr⟩
   | snoc p Δ A ih =>
-    have ⟨hπ, hf⟩ := ih (B := .forallE A B) (xs := fun i => xs i.castSucc)
+    have ⟨⟨_, hv, hπ⟩, hf⟩ := ih (B := .forallE A B) (xs := fun i => xs i.castSucc)
       hr (fun i => by simpa using hxs i.castSucc)
     have hlast := hxs (Fin.last p)
     simp at hlast
     rw [Expr.subst] at hπ
-    have ⟨ht, ha⟩ := hπ.app hE hΓ hlast
+    have ⟨ht, ha⟩ := hπ.app_nonzero hE hΓ hv hlast
     refine ⟨?_, fun h => ?_⟩
     · simpa! [Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using ht
     rw [Expr.apps_last]
@@ -511,7 +479,8 @@ theorem ComputableSubst.snocFamily {l : Nat} {Ω : Ctx ζ ℓ 0 l} {τ : Subst �
 
 theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m (m + p)}
     {ρ : Subst ζ ℓ m n} {B : Expr ζ ℓ (m + p)}
-    (hE : EnvWF E) (wf : ComputableSubst E Θ Γ ρ) (hr : DataType E Γ ((Ξ.pi B).subst ρ))
+    (hE : EnvWF E) (wf : ComputableSubst E Θ Γ ρ) (hu : u ≠ .zero)
+    (hr : E[Γ] ⊩ (Ξ.pi B).subst ρ : .sort u)
     (hf : E[Γ] ⊢ f : (Ξ.pi B).subst ρ)
     (hn : ∀ {j} {Δ : Ctx ζ ℓ 0 j} {σ : Subst ζ ℓ n j}, Embedding E Γ Δ σ →
       ∀ {q} {Ξ' : Ctx ζ ℓ m (m + q)}, Tele.Initial Ξ' Ξ →
@@ -521,27 +490,27 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
       ∀ xs, ComputableSubst E (Θ ++ Ξ) Δ (Fin.append (ρ.comp σ) xs) →
       let C := B.subst (Fin.append (ρ.comp σ) xs)
       let g := (f.subst σ).apps xs
-      DataType E Δ C → E[Δ] ⊢ g : C → E[Δ] ⊩ g : C) :
+      ∀ {v}, v ≠ .zero → E[Δ] ⊩ C : .sort v → E[Δ] ⊢ g : C → E[Δ] ⊩ g : C) :
     E[Γ] ⊩ f : (Ξ.pi B).subst ρ := by
   induction Ξ using Tele.addInduction with
   | nil =>
-    have h := he (.id wf.target) Fin.elim0 (by simpa using wf)
+    have h := he (.id wf.target) Fin.elim0 (by simpa using wf) hu
     simp at h
     exact h hr hf
   | snoc p Ξ A ih =>
     refine ih (B := .forallE A B) hr hf (fun {_ _ _} hσ {_ _} h => hn hσ (.snoc h)) ?_
-    intro j Δ σ hσ xs w C g hπ hg
+    intro j Δ σ hσ xs w C g v hv hπ hg
     simp only [C, Expr.subst] at hg hπ ⊢
-    have ⟨_, hb, heq⟩ := hπ.pi_inv hE hσ.target
+    have ⟨_, hb, heq⟩ := hπ.pi_inv hE hσ.target hv
     rw [heq]
     refine ⟨hg, hn hσ (.snoc .refl) xs w, ?_⟩
     intro l Ω τ hτ a ha
     let ys := Subst.comp xs τ
-    have ht := hb hτ a ha
+    have ⟨_, hz, ht⟩ := hb hτ a ha
     have happ := (hg.substitution hτ.typed).app ha.typed
     have h := he (hσ.comp hτ) (Fin.snoc ys a) (by
       rw [← Subst.comp_assoc]
-      exact w.snocFamily hτ ha)
+      exact w.snocFamily hτ ha) hz
     simp only [Expr.subst_subst, Subst.lift_comp_extend, Subst.append_comp] at ht ⊢
     simp [g, ys, Expr.apps_last, Fin.append_snoc, Subst.extend, Subst.comp_assoc]
       at h ht happ ⊢

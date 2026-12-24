@@ -3,7 +3,6 @@
 \taxon{Definition}
 \meta{lean}{
   Metalean.Normalisation.Layer
-  Metalean.Normalisation.Shape
   Metalean.Normalisation.Terms
 }
 
