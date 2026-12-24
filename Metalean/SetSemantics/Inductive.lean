@@ -760,8 +760,8 @@ theorem Inductive.Sound.map {ζ₂ : Sigs} {E : Env ζ} {E₂ : Env ζ₂}
     {ι : IndSig} {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
     (h : Inductive.Sound E ε η ls) (pre : Env.Prefix E E₂) (ha : SemEnv.Agrees pre.sigs ε ε₂) :
     Inductive.Sound E₂ ε₂ (η.map pre.sigs) ls := by
-  have .intro p model hε hb hdecl := h
-  refine .intro (p.trans pre) model ?_ ?_ ((ha η ls).trans hdecl)
+  have ⟨p, model, hε, hb, hdecl⟩ := h
+  refine ⟨p.trans pre, model, ?_, ?_, (ha η ls).trans hdecl⟩
   · exact hε.trans ha
   · rw [Env.get_map pre, Entry.block_map, hb, Inductive.map_map]
 
@@ -772,7 +772,7 @@ variable {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {I : Inductive ζ ι}
 
 theorem Inductive.Sound.regular (h : Inductive.Sound E ε η ls) :
     RegularBlock ε (E.get η).block ls (ε.get η ls) := by
-  have .intro pre M hm hb hd := h
+  have ⟨pre, M, hm, hb, hd⟩ := h
   rw [hb, hd]
   apply RegularBlock.map pre.sigs hm
   constructor
@@ -789,7 +789,7 @@ theorem Inductive.Sound.carrier_small (h : Inductive.Sound E ε η ls)
     (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
     (ha : SmallInputs ε (E.get η).block ls ps as) :
     ∃ W ∈ S_ ((E.get η).block.level{ls}.eval ![]), ∀ key, ∀ x ∈ (ε.get η ls).carrier ps as key, x ∈ W := by
-  have .intro pre M hm hb hd := h
+  have ⟨pre, M, hm, hb, hd⟩ := h
   rw [hb] at hp ha ⊢
   rw [hd]
   exact M.carrier_small (hp.params_of_map pre.sigs hm) (ha.of_map pre.sigs hm)
@@ -803,7 +803,7 @@ theorem Inductive.Sound.small (h : Inductive.Sound E ε η ls)
 
 theorem Inductive.Sound.carrier_eq (h : Inductive.Sound E ε η ls) :
     (ε.get η ls).carrier ps as = (operator ε (E.get η).block ls ps as).lfp := by
-  have .intro pre M hm hb hd := h
+  have ⟨pre, M, hm, hb, hd⟩ := h
   rw [hb, hd, operator_map pre.sigs hm]
   rfl
 
@@ -890,7 +890,8 @@ theorem Inductive.Sound.ctor (h : Inductive.Sound E ε η ls)
           (((E.get η).block.ctors s c).positive j){ls}.hyp ε ![] r hs
             (Fin.append ps fs) (qs s c j fs) (rs j))) := by
   rw [h.block_eq hp ha, ← h.carrier_eq] at hr
-  have .intro (I := I₀) pre M hm hb hd := h
+  have ⟨pre, M, hm, hb, hd⟩ := h
+  rename_i I₀
   rw [hb] at hp ha hf hr ⊢
   rw [hd] at hr ⊢
   have hp₀ := hp.params_of_map pre.sigs hm
@@ -925,7 +926,7 @@ theorem Inductive.Sound.semField (h : Inductive.Sound E ε η ls)
     (j : Fin (ι.ctors s c).nposFields) :
     SemField E ε (E.get η).block ls ps (Fin.append ps fs)
       (((E.get η).block.ctors s c).positive j){ls} := by
-  have .intro pre M hm hb _ := h
+  have ⟨pre, M, hm, hb, _⟩ := h
   rw [hb] at hp hf ⊢
   rw [StrongInductiveModel.ordinary_map pre.sigs hm] at hf
   simpa [Inductive.map, Ctor.map, ← PosField.map_instL] using
@@ -937,7 +938,8 @@ theorem Inductive.Sound.target (h : Inductive.Sound E ε η ls)
       ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs) :
     (Ctx.domains ε ![] (E.get η).block.params{ls} ((E.get η).block.indices s){ls} ps).Fits
       (fun i => ε[Fin.append ps fs]⟦(((E.get η).block.ctors s c).targetIndices i){ls}⟧) := by
-  have .intro (I := I₀) pre M hm hb hd := h
+  have ⟨pre, M, hm, hb, hd⟩ := h
+  rename_i I₀
   rw [hb] at hp hf ⊢
   have hp' := hp.params_of_map pre.sigs hm
   rw [StrongInductiveModel.ordinary_map pre.sigs hm] at hf

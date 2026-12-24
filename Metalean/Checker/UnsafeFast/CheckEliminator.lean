@@ -111,7 +111,7 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
     have hB := (hS.wf.entryWF r.args.head).block
     have ⟨us, hu, heu⟩ := hr.level
     have ⟨ls, hl, hel⟩ := hr.args.levels
-    have .intro hb _ _ hfield := hr.choices
+    have ⟨hb, _, _, hfield⟩ := hr.choices
     have hm' (s : Fin ι.nsorts) : E[Γ] ⊢ r.motive s : r.motiveType s E := by
       have hd := hr.motiveType s hI
       rw [hS.size] at hm

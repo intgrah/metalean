@@ -192,23 +192,16 @@ abbrev ElimTypeAt (E : Env ζ) (P : CandidateFamily ζ ℓ) :=
 
 theorem ElimType.closed {D : TypeFamily ζ ℓ} :
     ClosedUnderElim E P D (fun Γ => ElimType E P D Γ) where
-  normal hΓ h := by
-    have .intro r ha := h
-    exact r.normal hΓ ha
-  map hσ h := by
-    have .intro r ha := h
-    exact .intro r (r.map hσ ha)
-  app hΓ h ht hu := by
-    have .intro r ha := h
+  normal hΓ := fun ⟨r, ha⟩ => r.normal hΓ ha
+  map hσ := fun ⟨r, ha⟩ => ⟨r, r.map hσ ha⟩
+  app hΓ := fun ⟨r, ha⟩ ht hu =>
     have ⟨hd, hb⟩ := r.app hΓ ha ht hu
-    exact ⟨hd, fun x hx hp => (hb x hx hp).imp_right (.intro r)⟩
-  field hΓ h ht hu hs fs f hf hp := by
-    have .intro r ha := h
+    ⟨hd, fun x hx hp => (hb x hx hp).imp_right fun h => ⟨r, h⟩⟩
+  field hΓ := fun ⟨r, ha⟩ ht hu hs fs f hf hp =>
     have ⟨hd, hb⟩ := r.field hΓ ha ht hu hs fs f hf hp
-    exact ⟨hd, .intro r hb⟩
-  positive hΓ h ht hu hs fs hf hp j := by
-    have .intro r ha := h
-    exact .intro r (r.positive hΓ ha ht hu hs fs hf hp j)
+    ⟨hd, r, hb⟩
+  positive hΓ := fun ⟨r, ha⟩ ht hu hs fs hf hp j =>
+    ⟨r, r.positive hΓ ha ht hu hs fs hf hp j⟩
 
 /-- Accessibility stops at propositions, sorts, neutral types and quotients. -/
 inductive Atomic {E : Env ζ} {ℓ n : Nat} : Level ℓ → Nf E ℓ n → Prop where
@@ -493,7 +486,7 @@ theorem ElimType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ ℓ}
     ElimTypeAt E Q Γ A := by
   let R : TypePredicate ζ ℓ := fun Δ T =>
     ElimTypeAt E P Δ T ∧ ∃ U, ElimType E Q D Δ U ∧ E[Δ] ⊢ T ≡ U typ
-  refine .intro (R := R) ?_ ⟨h, B, ht, he⟩
+  refine ⟨?_, show R Γ A from ⟨h, B, ht, he⟩⟩
   constructor
   · intro m Δ T hΔ hR
     exact ElimType.closed.normal hΔ hR.1
@@ -550,8 +543,9 @@ theorem ElimType.mono {Q : CandidateFamily ζ ℓ} {D D' : TypeFamily ζ ℓ}
     (hm : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v}, E[Δ] ⊢ ok → D Δ T v → D' Δ T v)
     (he : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v}, E[Δ] ⊢ ok → D Δ T v → P.atType E Δ T = Q.atType E Δ T) :
     ElimType E Q D' Γ A := by
-  have .intro (R := R) hR hA := h
-  refine .intro (R := R) ?_ hA
+  have ⟨hR, hA⟩ := h
+  rename_i R
+  refine ⟨?_, hA⟩
   have field {m} {Δ : Ctx ζ ℓ 0 m} {ι} {b : IndArgs ζ ℓ m ι} {s c T is u}
       (hΔ : E[Δ] ⊢ ok) (hT : R Δ T) (hr : E[Δ] ⊢ T ↠ b.ind s is : .sort u)
       (hz : u ≠ .zero) (hs : Projectible ι s c)
@@ -665,10 +659,9 @@ theorem Layer.typed (h : Layer E k L Γ u A P) (ha : P a) : E[Γ] ⊢ a : A := b
   cases h
   exact ha.typed
 
-theorem Layer.typeNorm (h : Layer E k L Γ u A P) :
-    ∃ x : Nf E ℓ n, E[Γ] ⊢ A ⇓ x : .sort u := by
-  have .intro ht hc _ := h
-  exact ⟨_, ht.normal_type hc⟩
+theorem Layer.typeNorm :
+    Layer E k L Γ u A P → ∃ x : Nf E ℓ n, E[Γ] ⊢ A ⇓ x : .sort u
+  | ⟨ht, hc, _⟩ => ⟨_, ht.normal_type hc⟩
 
 theorem Layer.ind_inv {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
     {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
@@ -680,7 +673,7 @@ theorem Layer.ind_inv {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.n
     ∃ ps' as' is', ∃ Q : CandidateFamily ζ ℓ,
       E[Γ] ⊢ .ind η s ls ps as is ⇓ .ind η s ls ps' as' is' : .sort v ∧
       P = Terms E Γ (.ind η s ls ps as is) (Accessible E Q Γ η s ls ps' as') := by
-  have .intro hr hc hs := h
+  have ⟨hr, hc, hs⟩ := h
   obtain rfl := hr.unique (.refl .ind hr.defeq.left)
   have ht := hr.normal_type hc
   obtain ⟨rfl, _, _, _, rfl⟩ := ht.ind_inv
@@ -693,13 +686,26 @@ def below (E : Env ζ) (k : Nat) : Lower ζ ℓ k :=
   Nat.strongRecOn (motive := Lower ζ ℓ) k fun _ ih {_} Δ u hu a =>
     ∃ P, Layer E (rank u) (ih (rank u) hu) Δ u a P
 
-/-- `P` is a reducibility candidate for `A` at level `u`, given by a layer at the rank of `u`. -/
+/--
+`E[Γ] ⊩ A : .sort u ∣ P` means that `P` is a reducibility candidate for `A` at level `u`,
+given by a layer at the rank of `u`.
+-/
 abbrev Reducible (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ)
     (A : Expr ζ ℓ n) (P : Expr ζ ℓ n → Prop) :=
   Layer E (rank u) (below E (rank u)) Γ u A P
 
+scoped syntax:65 term:66 "[" term "]" " ⊩ " term:66 " : " term:51 " ∣ " term:51 : term
+
+scoped macro_rules
+  | `($E[$Γ] ⊩ $A : .sort $u ∣ $P) => `(Reducible $E $Γ $u $A $P)
+
+@[app_unexpander Reducible]
+meta def Reducible.unexpand : Lean.PrettyPrinter.Unexpander
+  | `($_ $E $Γ $u $A $P) => `($E[$Γ] ⊩ $A : .sort $u ∣ $P)
+  | _ => throw ()
+
 theorem below_eq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ) (hu : rank u < k) :
-    below E k Γ u hu = fun A => ∃ P, Reducible E Γ u A P := by
+    below E k Γ u hu = fun A => ∃ P, E[Γ] ⊩ A : .sort u ∣ P := by
   unfold below
   rw [Nat.strongRecOn_eq]
   rfl
@@ -715,7 +721,7 @@ private theorem Layer.reindex {k' : Nat} (h : Layer E k (Normalisation.below E k
   induction h using Layer.rec
     (motive_2 := fun Γ u A x P _ => min k (rank u) ≤ k' →
       Shape E k' (Normalisation.below E k') Γ u A x P) with
-  | intro hr hc _ ih => exact .intro hr hc (ih hk)
+  | intro hr hc _ ih => exact ⟨hr, hc, ih hk⟩
   | proof => exact .proof
   | neutral hu => exact .neutral hu
   | @sort _ Γ v hv hk =>
@@ -737,31 +743,31 @@ theorem Layer.mono {k' : Nat} (h : Layer E k (Normalisation.below E k) Γ u A P)
   h.reindex ((min_le_left _ _).trans hk)
 
 theorem Layer.reducible (h : Layer E k (Normalisation.below E k) Γ u A P) :
-    Reducible E Γ u A P :=
+    E[Γ] ⊩ A : .sort u ∣ P :=
   h.reindex (min_le_right _ _)
 
 namespace Reducible
 
 theorem sort (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ) :
-    Reducible E Γ (.succ u) (.sort u)
-      (Terms E Γ (.sort u) fun A => ∃ P, Reducible E Γ u A P) := by
+    E[Γ] ⊩ .sort u : .sort (.succ u) ∣
+      Terms E Γ (.sort u) fun A => ∃ P, E[Γ] ⊩ A : .sort u ∣ P := by
   have hu : rank u < rank u.succ := by simp [rank]
   have hs := Shape.sort (E := E) (Γ := Γ) (L := below E (rank u.succ)) (v := u) hu
   rw [below_eq] at hs
-  exact .intro (.refl .sort .sortDF) .sort hs
+  exact ⟨.refl .sort .sortDF, .sort, hs⟩
 
 theorem proof {x : Nf E ℓ n} (h : E[Γ] ⊢ A ⇓ x : .prop) :
-    Reducible E Γ .zero A (Terms E Γ A fun _ => True) := by
+    E[Γ] ⊩ A : .sort .zero ∣ Terms E Γ A fun _ => True := by
   have ⟨_, hr, hc⟩ := h.type_inv
-  exact .intro hr hc .proof
+  exact ⟨hr, hc, .proof⟩
 
 theorem neutral {z : Neu E ℓ n} (h : E[Γ] ⊢ A ⇓ .ne z : .sort u) :
-    ∃ P, Reducible E Γ u A P := by
+    ∃ P, E[Γ] ⊩ A : .sort u ∣ P := by
   by_cases hu : u = .zero
   · subst u
     exact ⟨_, .proof h⟩
   have ⟨_, hr, hc⟩ := h.type_inv
-  exact ⟨_, .intro hr hc (.neutral hu)⟩
+  exact ⟨_, hr, hc, .neutral hu⟩
 
 theorem pi {B : Expr ζ ℓ (n + 1)}
     {d : Nf E ℓ n} {c : Nf E ℓ (n + 1)}
@@ -769,13 +775,13 @@ theorem pi {B : Expr ζ ℓ (n + 1)}
     (hv : v ≠ .zero)
     (ht : E[Γ] ⊢ .forallE A B ⇓ .forallE d c : .sort (.imax u v))
     (hd : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ),
-      Reducible E Δ u (A.subst σ) (P hσ))
+      E[Δ] ⊩ A.subst σ : .sort u ∣ P hσ)
     (hc : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
       (a : Expr ζ ℓ m), P hσ a →
-      Reducible E Δ v (B.subst (σ.extend a)) (Q hσ a)) :
-    Reducible E Γ (.imax u v) (.forallE A B) (Terms E Γ (.forallE A B) (FunctionTerms P Q)) := by
-  refine .intro (.refl .pi ht.typed) (ht.canonical_type .pi) (.pi hv (fun hσ => (hd hσ).mono ?_)
-    (fun hσ a ha => (hc hσ a ha).mono ?_))
+      E[Δ] ⊩ B.subst (σ.extend a) : .sort v ∣ Q hσ a) :
+    E[Γ] ⊩ .forallE A B : .sort (.imax u v) ∣ Terms E Γ (.forallE A B) (FunctionTerms P Q) := by
+  refine ⟨.refl .pi ht.typed, ht.canonical_type .pi, .pi hv (fun hσ => (hd hσ).mono ?_)
+    fun hσ a ha => (hc hσ a ha).mono ?_⟩
   · rw [rank_imax _ hv]
     exact le_max_left _ _
   · rw [rank_imax _ hv]

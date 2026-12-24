@@ -70,7 +70,7 @@ theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre) :
     have hb := hp.block h₀ a₁.head
     have ⟨ha₁, ha₂⟩ := ValidEq.indArgs (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs)
       hE hΓ hb (congrArg (Head.map pre.sigs) hη) hl (fun p => ip p hΓ) ia
-    have .intro _ _ hi _ _ _ _ := hb
+    have ⟨_, _, hi, _, _, _, _⟩ := hb
     have ⟨_, hi₂⟩ := ValidEq.args (is₁ := Subst.map pre.sigs is₁) (is₂ := Subst.map pre.sigs is₂)
       (ps₁ := a₁.params.map pre.sigs) (ps₂ := a₂.params.map pre.sigs) hE
       (hi a₁.levels s) (fun p => ip p hΓ) (fun i => ii i hΓ)
@@ -142,7 +142,7 @@ theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre) :
       fun t c j => ValidChoice.of_rel (F₁ := F₁) (F₂ := F₂) hE hΓ' ⟨hη, hl, ep, ea⟩
         (fun i => ⟨ea i, congrFun hv i, (hP i (hΞ i)).defeq⟩) hu (fun t => (hm t).defeq)
         eq' t c j (hq t c j)
-    have .intro _ _ ht _ _ _ _ := hb
+    have ⟨_, _, ht, _, _, _, _⟩ := hb
     have hi₂ := (ValidEq.args (is₁ := is₁) (is₂ := is₂) (ps₁ := F₁.args.params)
       (ps₂ := F₂.args.params) hE (ht F₁.args.levels s) hp hi).2
     have hi₂' (i) : E[Γ] ⊨ is₂ i :

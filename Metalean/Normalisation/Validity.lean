@@ -22,7 +22,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 section
 set_option hygiene false
-scoped notation:65 E "[" Γ "]" " ⊩ " a:66 " : " A:lead => Computable E Γ A a
+scoped notation:65 E "[" Γ "]" " ⊩ " a:66 " : " A:51 => Computable E Γ A a
 scoped notation:65 E "[" Γ "]" " ⊨ " a:66 " : " A:lead => Valid E Γ a A
 scoped notation:65 E "[" Γ "]" " ⊨ " "ok" => ValidCtx E Γ
 end
@@ -30,7 +30,7 @@ end
 /-- `E[Γ] ⊩ a : A` means that `a` belongs to some reducibility candidate for `A`. -/
 judgement Computable (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A a : Expr ζ ℓ n) : Prop where
 
-  Reducible E Γ u A P
+  E[Γ] ⊩ A : .sort u ∣ P
   P a
   ──────────────────── intro {u : Level ℓ} {P : Expr ζ ℓ n → Prop}
   E[Γ] ⊩ a : A
@@ -38,7 +38,7 @@ judgement Computable (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A a : Expr ζ ℓ n) : 
 theorem Layer.eq_computable {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hr : Layer E k (Normalisation.below E k) Γ u A P) : Computable E Γ A = P := by
   ext a
-  refine ⟨fun ⟨ht, ha⟩ => ?_, .intro hr.reducible⟩
+  refine ⟨fun ⟨ht, ha⟩ => ?_, fun ha => ⟨hr.reducible, ha⟩⟩
   have ⟨_, hn⟩ := hr.typeNorm
   rw [hr.transport hE hΓ (.ofDefEq hn.typed) ht]
   exact ha
@@ -57,21 +57,21 @@ theorem map (hσ : Embedding E Γ Δ σ) : E[Γ] ⊩ a : A → E[Δ] ⊩ a.subst
     have ⟨_, ht, hm⟩ := Reducible.map hσ hr
     ⟨ht, hm ha⟩
 
-theorem «universe» (hr : Reducible E Γ u A P) :
+theorem «universe» (hr : E[Γ] ⊩ A : .sort u ∣ P) :
     E[Γ] ⊩ A : .sort u := by
   have ⟨_, ht⟩ := hr.typeNorm
-  exact .intro (Reducible.sort E Γ u) ⟨ht.typed, P, hr⟩
+  exact ⟨Reducible.sort E Γ u, ht.typed, P, hr⟩
 
 variable (hE : EnvWF E)
 include hE
 
 theorem sort_inv (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊩ A : .sort u) :
-    ∃ P, Reducible E Γ u A P := by
+    ∃ P, E[Γ] ⊩ A : .sort u ∣ P := by
   rw [(Reducible.sort E Γ u).eq_computable hE hΓ] at h
   exact h.rel
 
 theorem decode (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊩ A : .sort u) :
-    Reducible E Γ u A (Computable E Γ A) := by
+    E[Γ] ⊩ A : .sort u ∣ Computable E Γ A := by
   have ⟨_, hr⟩ := h.sort_inv hE hΓ
   rw [hr.eq_computable hE hΓ]
   exact hr
@@ -79,7 +79,7 @@ theorem decode (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊩ A : .sort u) :
 theorem conv (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊩ a : A)
     (hb : E[Γ] ⊩ B : .sort v) (he : E[Γ] ⊢ a : B) : E[Γ] ⊩ a : B := by
   have ht := Defeq.uniqTy hE hΓ h.typed he
-  have .intro hr ha := h
+  have ⟨hr, ha⟩ := h
   rw [hr.transport hE hΓ ht (hb.decode hE hΓ)] at ha
   exact ha
 
@@ -224,7 +224,7 @@ theorem Valid.forallE {B : Expr ζ ℓ (n + 1)}
 theorem Computable.of_proof (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊩ A : .prop)
     (he : E[Γ] ⊢ a : A) : E[Γ] ⊩ a : A := by
   have ⟨_, hp⟩ := (ht.decode hE hΓ).typeNorm
-  exact .intro (Reducible.proof hp) ⟨he, trivial⟩
+  exact ⟨Reducible.proof hp, he, trivial⟩
 
 /-- `A` is computable at a sort of nonzero level. -/
 judgement DataType (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) : Prop where
@@ -237,9 +237,9 @@ judgement DataType (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) : Prop
 omit hE in
 theorem Computable.dataType (h : E[Γ] ⊩ a : A)
     (hu : ∀ {x u}, E[Γ] ⊢ A ⇓ x : .sort u → u ≠ .zero) : DataType E Γ A := by
-  have .intro hr _ := h
+  have ⟨hr, _⟩ := h
   have ⟨_, ht⟩ := hr.typeNorm
-  exact .intro (hu ht) (.universe hr)
+  exact ⟨hu ht, .universe hr⟩
 
 theorem DataType.pi_inv {B : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
     (h : DataType E Γ (.forallE A B)) :
@@ -249,10 +249,10 @@ theorem DataType.pi_inv {B : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
     Computable E Γ (.forallE A B) = Terms E Γ (.forallE A B)
       (FunctionTerms (E := E) (Γ := Γ) (fun {_ Δ σ} _ => Computable E Δ (A.subst σ))
         (fun {_ Δ σ} _ a => Computable E Δ (B.subst (σ.extend a)))) := by
-  have .intro hu ht := h
+  have ⟨hu, ht⟩ := h
   have hr := ht.decode hE hΓ
   generalize Computable E Γ (.forallE A B) = R at hr ⊢
-  have .intro et ct hs := hr
+  have ⟨et, ct, hs⟩ := hr
   obtain rfl := et.unique (.refl .pi et.defeq.left)
   obtain ⟨_, _, _, _, _, _, rfl⟩ := forallE_inv (et.normal_type ct)
   cases hs with
@@ -261,7 +261,7 @@ theorem DataType.pi_inv {B : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
     refine ⟨⟨_, by simpa using Computable.universe (hd (.id hΓ)).reducible⟩, ?_, ?_⟩
     · intro m Δ σ hσ a ha
       rw [(hd hσ).eq_computable hE hσ.target] at ha
-      exact .intro hw (.universe (hc hσ a ha).reducible)
+      exact ⟨hw, .universe (hc hσ a ha).reducible⟩
     exact congrArg (Terms E Γ (.forallE A B)) (FunctionTerms.congr
       (fun hσ => ((hd hσ).eq_computable hE hσ.target).symm)
       (fun hσ a ha _ => ((hc hσ a ha).eq_computable hE hσ.target).symm))
@@ -284,7 +284,7 @@ theorem Computable.app {f : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
   by_cases hz : v = .zero
   · subst v
     exact .of_proof hE hΓ hc (hf.typed.app ha.typed)
-  have ht := DataType.intro ((Level.imax_eq_zero_iff u v).not.mpr hz) hπ
+  have ht : DataType E Γ (.forallE A B) := ⟨(Level.imax_eq_zero_iff u v).not.mpr hz, hπ⟩
   exact (ht.app hE hΓ ha).2 hf
 
 theorem Valid.app {f : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
@@ -322,10 +322,9 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : 
   {σ : Subst ζ ℓ n m} {a a' b A A' B : Expr ζ ℓ n} {u v : Level ℓ}
 
 theorem Computable.expand (hs : E[Γ] ⊢ a ↝ a')
-    (he : E[Γ] ⊢ a ≡ a' : A) (h : E[Γ] ⊩ a' : A) :
-    E[Γ] ⊩ a : A := by
-  have .intro ht ha := h
-  exact .intro ht (Layer.expand ht hs he ha)
+    (he : E[Γ] ⊢ a ≡ a' : A) :
+    E[Γ] ⊩ a' : A → E[Γ] ⊩ a : A
+  | ⟨ht, ha⟩ => ⟨ht, Layer.expand ht hs he ha⟩
 
 theorem Computable.expandHeads {T : Expr ζ ℓ n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (f : Expr ζ ℓ n → Expr ζ ℓ n)
@@ -360,7 +359,7 @@ theorem Computable.lam {B e : Expr ζ ℓ (n + 1)}
   by_cases hz : v = .zero
   · rw [(Level.imax_eq_zero_iff u v).mpr hz] at ht
     exact .of_proof hE hΓ ht hl
-  have hπ := DataType.intro ((Level.imax_eq_zero_iff u v).not.mpr hz) ht
+  have hπ : DataType E Γ (.forallE A B) := ⟨(Level.imax_eq_zero_iff u v).not.mpr hz, ht⟩
   rw [(hπ.pi_inv hE hΓ).2.2]
   refine ⟨hl, ⟨_, .refl .lam⟩, ?_⟩
   intro m Δ σ hσ a ha
@@ -379,7 +378,7 @@ theorem Valid.lam {e C : Expr ζ ℓ (n + 1)}
   intro l Θ ρ hρ a ha
   rw [Expr.subst_subst] at ha
   have wa := (w.map hρ).snoc ha
-  simpa using And.intro (hc.subst wa) (he.subst wa)
+  simpa using show _ ∧ _ from ⟨hc.subst wa, he.subst wa⟩
 
 omit hE
 

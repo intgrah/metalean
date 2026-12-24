@@ -73,7 +73,7 @@ theorem equation (Φ : (K → Set V) →o (K → Set V))
   refine induction Φ P ?_ hx
   intro j y _ hy
   let X k := {z ∈ Φ.lfp k | P k z}
-  exact Eval.intro X (run step) (fun g hg => hs X (fun _ _ h => h.1) _ g hg j hy)
-    fun _ _ h => h.2.run_eq.symm ▸ h.2
+  exact ⟨X, run step, fun g hg => hs X (fun _ _ h => h.1) _ g hg j hy,
+    fun _ _ h => h.2.run_eq.symm ▸ h.2⟩
 
 end Metalean.FixedPoint

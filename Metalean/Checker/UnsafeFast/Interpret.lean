@@ -219,7 +219,7 @@ theorem FEliminator.Denotes.motive (s : Fin ι.nsorts) :
     FEliminator.Denotes E fr r ms cs →
     ∃ t, fr.motives[fr.choices.motiveStart + s.val]? = some t ∧ FExpr.Denotes E 0 t (r.motive s) := by
   intro h
-  have .intro hb hm _ _ := h.choices
+  have ⟨hb, hm, _, _⟩ := h.choices
   exact ⟨_, getElem?_pos fr.motives _ (hb.motives s), hm s ▸ h.motives (hb.motive s)⟩
 
 theorem FEliminator.Denotes.minor (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
@@ -227,7 +227,7 @@ theorem FEliminator.Denotes.minor (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     ∃ t, fr.minors[fr.choices.minorStart + (minorIndex ι s c).val]? = some t ∧
       FExpr.Denotes E 0 t (r.minor s c) := by
   intro h
-  have .intro hb _ hc _ := h.choices
+  have ⟨hb, _, hc, _⟩ := h.choices
   exact ⟨_, getElem?_pos fr.minors _ (hb.minors s c), hc s c ▸ h.minors (hb.minor s c)⟩
 
 @[denotation_rule] theorem FLifting.Denotes.pi {ft : FExpr} {t : Expr ζ ℓ n} {u : Level ℓ} {fl : FLevel}
@@ -402,7 +402,7 @@ theorem FEliminator.Denotes.field (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     FEliminator.Denotes E fr r ms cs →
     ∃ x, I.field F fr n s c j = some x ∧ FLifting.Denotes E x (r.field E s c j) := by
   intro hr
-  have .intro hb _ _ hqs := hr.choices
+  have ⟨hb, _, _, hqs⟩ := hr.choices
   have hq := hqs s c j
   have ⟨x, hx, hd⟩ := ((hI.ctors s c).positive j).interpret hF (hr.wkN _) hI
     (hr.args.params.liftN _) hq

@@ -1560,7 +1560,7 @@ theorem FieldJudgment.interpret {k : Nat} {I : Inductive ζ ι} {ls : Fin ι.nle
       cases hd
       case skip =>
         simpa [PosField.skip, ← hF.head, ← hF.levels, hσ.block, hσ.levels] using!
-          And.intro ht (ht.const_lifting hΓ he))
+          show _ ∧ _ from ⟨ht, ht.const_lifting hΓ he⟩)
   | @pi ι I ls k Θ ps d t u b jt hb ih =>
     case pi hd =>
       let Ξ : Ctx ζ ℓ m (m + 1) := .snoc .nil (t.subst ψ₁)

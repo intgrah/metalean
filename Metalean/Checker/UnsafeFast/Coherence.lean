@@ -141,8 +141,8 @@ theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
   have hh' i := hh i (hΞ i) (hh₁ i) (by simpa using (hh₂ i).substitution (hτ i))
   have hq := FBlockElim.Denotes.congr (F₁ := F₁) (F₂ := F₂)
     hE hΓ rfl rfl hq₁ hq₂ hx hy hp₁ hp₂ hq₁' hq₂'
-  have .intro hb₁ hms₁ hmins₁ _ := hq₁
-  have .intro _ hms₂ hmins₂ _ := hq₂
+  have ⟨hb₁, hms₁, hmins₁, _⟩ := hq₁
+  have ⟨_, hms₂, hmins₂, _⟩ := hq₂
   have hm (t : Fin ι.nsorts) := by
     have ht₁ : E[Γ] ⊢ ms₁ t : F₁.motiveType t E := hm₁ t
     have ht₂ : E[Γ] ⊢ ms₂ t : F₂.motiveType t E := hm₂ t

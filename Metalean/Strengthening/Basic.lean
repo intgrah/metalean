@@ -163,7 +163,8 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
     have hA' := (iA hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := u)⟩ hA
     have hv' := (iv hΓ w hτ).check hE hΓ ⟨_, hA'⟩ hv
     have hτ' : ∀ i, ∃ T, E[Γ] ⊢ τ.extend (v.subst τ) i : T := by
-      simpa [Fin.forall_fin_succ'] using And.intro hτ (Exists.intro _ hv')
+      simp [Fin.forall_fin_succ']
+      exact ⟨hτ, _, hv'⟩
     rw [← Expr.inst_subst, Expr.inst_subst_lift] at hb
     have ⟨_, _, hb', ht, _⟩ := (ib hΓ w hτ').inferType hE hb
     rw [← Expr.inst_subst_lift] at hb'

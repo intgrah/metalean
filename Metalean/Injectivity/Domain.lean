@@ -107,7 +107,7 @@ local macro "constructor_order" : tactic => `(tactic| (
     constructor
     · intro h
       cases h
-      solve_by_elim [And.intro]
+      solve_by_elim
     · intro h
       constructor <;> solve_by_elim [And.left, And.right]
   · intro a y h

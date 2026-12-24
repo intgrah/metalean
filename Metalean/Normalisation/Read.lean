@@ -965,7 +965,7 @@ theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : EnvWF E)
             (r₁.subst (Subst.wkN _)) (r₂.subst (Subst.wkN _))
             (r₁.args.posField E s c j) (r₂.args.posField E s c j)
             ((qs s c j).subst (σ.liftN _)) (r₂.choices s c j) := hq.1
-        exact And.intro h hq.2
+        exact show _ ∧ _ from ⟨h, hq.2⟩
       have hm' (s : Fin κ.nsorts) :=
         (((hm s).atExt hσ).2.sound (by simpa using h₁.comp h₁₂)).substitution h₂₁
       have hc' (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) :=
@@ -1221,7 +1221,7 @@ theorem ChoiceNormalises.typed {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     (motive_6 := fun _ _ _ _ _ => True)
     (motive_7 := fun _ _ _ _ _ => True)
     (motive_8 := fun {_} Γ {_} F {_} fd q _ _ => ChoiceEq E Γ F F fd fd q q)
-    (t := h) <;> try ((repeat intro _); exact True.intro)
+    (t := h) <;> try ((repeat intro _); exact trivial)
   next => exact .skip
   next => exact fun _ ih => .pi ih
   next => exact .leaf
@@ -1244,7 +1244,7 @@ theorem Neutral.typed_subst {m : Nat} {Δ : Ctx ζ ℓ 0 m}
       E[Δ] ⊢ σ ⊣ Γ → E[Δ] ⊢ a.subst σ : A.subst σ)
     (motive_7 := fun _ _ _ _ _ => True)
     (motive_8 := fun {_} _ {_} _ {_} _ _ _ _ => True)
-    (t := h) <;> try ((repeat intro _); exact True.intro)
+    (t := h) <;> try ((repeat intro _); exact trivial)
   next =>
     intro n Γ i ht
     have ⟨_, ht⟩ := ht
@@ -1319,7 +1319,7 @@ theorem Normalises.read (hE : EnvWF E) (h : E[Γ] ⊢ a ⇓ x : A) : Read Γ a A
     (motive_7 := fun Γ a x A _ => ∀ {u d}, u ≠ Level.zero → E[Γ] ⊢ A : .sort u →
       E[Γ] ⊢ A ⇓ᵥ d : .sort u → Read Γ A (.sort u) d → Read Γ a A x)
     (motive_8 := fun {_} Γ {_} F {_} fd q x _ => ChoiceRead E Γ F fd q x)
-    (t := h) <;> try ((repeat intro _); exact True.intro)
+    (t := h) <;> try ((repeat intro _); exact trivial)
   next => exact ⟨fun h => nomatch h⟩
   next => exact fun _ => ⟨fun h => nomatch h⟩
   next => exact fun _ _ => ⟨fun h => nomatch h⟩

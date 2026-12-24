@@ -23,10 +23,9 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ct
   {σ : Subst ζ ℓ n m} {a A : Expr ζ ℓ n} {u v : Level ℓ}
   {k : Nat} {L : Lower ζ ℓ k} {R : Expr ζ ℓ n → Prop}
 
-theorem NeutralTerms.map (hσ : Embedding E Γ Δ σ) (h : NeutralTerms E Γ a) :
-    NeutralTerms E Δ (a.subst σ) := by
-  have .intro ha hz := h
-  exact .intro (ha.map hσ) (hz.map hσ)
+theorem NeutralTerms.map (hσ : Embedding E Γ Δ σ) :
+    NeutralTerms E Γ a → NeutralTerms E Δ (a.subst σ)
+  | ⟨ha, hz⟩ => ⟨ha.map hσ, hz.map hσ⟩
 
 theorem QuotTerms.map {η : Head ζ .init_quot} {T : Expr ζ ℓ m → Prop}
     {α r : Nf E ℓ n}
@@ -52,7 +51,7 @@ theorem Layer.map
       ∃ T, Shape E k L Δ u (A.subst σ) (x.rename hσ.index) T ∧ ∀ {a}, R a → T (a.subst σ)) generalizing m with
   | intro hr hc _ ih =>
     have ⟨_, hs, hm⟩ := ih hσ
-    exact ⟨_, .intro (hr.map hσ) (hc.map hσ) hs, fun ha => ⟨ha.typed.substitution hσ.typed, hm ha.rel⟩⟩
+    exact ⟨_, ⟨hr.map hσ, hc.map hσ, hs⟩, fun ha => ⟨ha.typed.substitution hσ.typed, hm ha.rel⟩⟩
   | proof => exact ⟨_, .proof, fun h => h⟩
   | neutral hu hσ => exact ⟨_, .neutral hu, fun ha => ha.map hσ⟩
   | sort hv hσ => exact ⟨_, .sort hv, fun ha => hl hv hσ ha⟩
@@ -92,19 +91,17 @@ theorem below_map (hv : rank v < k) (hσ : Embedding E Γ Δ σ)
     have ⟨_, ht, _⟩ := hr.map (fun hw => ih _ hv hw) hσ
     exact ⟨_, ht⟩
 
-theorem map (hσ : Embedding E Γ Δ σ) (h : Reducible E Γ u A R) :
-    ∃ T, Reducible E Δ u (A.subst σ) T ∧ ∀ {a}, R a → T (a.subst σ) :=
+theorem map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊩ A : .sort u ∣ R) :
+    ∃ T, E[Δ] ⊩ A.subst σ : .sort u ∣ T ∧ ∀ {a}, R a → T (a.subst σ) :=
   Layer.map below_map hσ h
 
 end Reducible
 
 variable {a' A' : Expr ζ ℓ n}
 
-theorem NeutralTerms.expand (hs : E[Γ] ⊢ a ↝ a') (he : E[Γ] ⊢ a ≡ a' : A)
-    (h : NeutralTerms E Γ a') :
-    NeutralTerms E Γ a := by
-  have .intro ha hz := h
-  exact .intro (.step hs he ha) hz
+theorem NeutralTerms.expand (hs : E[Γ] ⊢ a ↝ a') (he : E[Γ] ⊢ a ≡ a' : A) :
+    NeutralTerms E Γ a' → NeutralTerms E Γ a
+  | ⟨ha, hz⟩ => ⟨.step hs he ha, hz⟩
 
 theorem QuotTerms.expand {η : Head ζ .init_quot} {α r : Nf E ℓ n}
     (hs : E[Γ] ⊢ a ↝ a') (he : E[Γ] ⊢ a ≡ a' : A)
@@ -113,10 +110,9 @@ theorem QuotTerms.expand {η : Head ζ .init_quot} {α r : Nf E ℓ n}
   | neutral h => exact .neutral (h.expand hs he)
   | mk ha hd hr hb hp => exact .mk (.step hs he ha) hd hr hb hp
 
-theorem Reducible.expand (hs : E[Γ] ⊢ A ↝ A') (he : E[Γ] ⊢ A ≡ A' : .sort u)
-    (h : Reducible E Γ u A' R) : ∃ S, Reducible E Γ u A S := by
-  have .intro hr hc hs' := h
-  exact ⟨_, .intro (.step hs he hr) hc hs'⟩
+theorem Reducible.expand (hs : E[Γ] ⊢ A ↝ A') (he : E[Γ] ⊢ A ≡ A' : .sort u) :
+    E[Γ] ⊩ A' : .sort u ∣ R → ∃ S, E[Γ] ⊩ A : .sort u ∣ S
+  | ⟨hr, hc, hs'⟩ => ⟨_, .step hs he hr, hc, hs'⟩
 
 theorem Layer.expand (h : Layer E k (Normalisation.below E k) Γ u A R)
     (hs : E[Γ] ⊢ a ↝ a') (he : E[Γ] ⊢ a ≡ a' : A) (ha : R a') : R a := by
@@ -204,7 +200,7 @@ theorem Layer.unique {k : Nat} {L : Lower ζ ℓ k} (hE : EnvWF E)
     (motive_2 := fun Γ u A x R _ => ∀ {v B S}, E[Γ] ⊢ ok → u = v →
       (E[Γ] ⊢ A ≡ B typ) → Shape E k L Γ v B x S → R = S) generalizing v with
   | intro hr hc _ ih =>
-    have .intro hr' hc' hs := h₂
+    have ⟨hr', hc', hs⟩ := h₂
     have ht := hr.normal_type hc
     have ht' := hr'.normal_type hc'
     obtain rfl := ht.eq_of_defeq hE hΓ (he.sortEq hE hΓ ht.typed) ht'
@@ -375,7 +371,7 @@ theorem heads (h : E[Γ] ⊢ a ⇓ₙₑ z : A) : E[Γ] ⊢ a ↠ a :=
   .refl (.ne h.whne)
 
 theorem neutral (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) : NeutralTerms E Γ a :=
-  .intro ha.heads ha
+  ⟨ha.heads, ha⟩
 
 theorem sort (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hs : E[Γ] ⊢ A ↠ .sort v : .sort (.succ v))
@@ -407,7 +403,7 @@ theorem Rigid.canonical {Γ : Ctx ζ ℓ 0 n} (h : Rigid x) (hc : E[Γ] ⊢ T �
 theorem NeutralTerms.readback (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
     (hx : Rigid x) (et : E[Γ] ⊢ A ↠ T : .sort u) (ct : E[Γ] ⊢ T ⇓ᵥ x : .sort u)
     (ha : E[Γ] ⊢ a : A) (hn : NeutralTerms E Γ a) : ∃ y, E[Γ] ⊢ a ⇓ y : A := by
-  have .intro hh hz := hn
+  have ⟨hh, hz⟩ := hn
   exact hh.readback hE hΓ hu et ct ha fun hb =>
     ⟨_, hx.canonical ct hz (Defeq.uniqTy hE hΓ (hz.typed hE hΓ) hb)⟩
 
@@ -452,7 +448,7 @@ private theorem Layer.readback (h : Layer E k (Normalisation.below E k) Γ u A P
   | sort _ hΓ et ct =>
     rw [below_eq]
     refine .terms hE hΓ (fun ha => ?_) fun ha => Reducible.neutral (ha.sort hE hΓ et)
-    have ⟨_, .intro hr hc _⟩ := ha.rel
+    have ⟨_, hr, hc, _⟩ := ha.rel
     exact ⟨_, .term (Level.succ_ne_zero _) et ct hr hc⟩
   | @pi n Γ u v A B d c P Q hv _ _ ihd ihc T hΓ et ct =>
     apply Readback.terms hE hΓ

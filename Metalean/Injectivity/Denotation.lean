@@ -755,7 +755,7 @@ private theorem eval_subst_of_lift
           (fun t => .ofFun fun x => eval E Γ (b.subst τ.lift) (σ.extend t) (Fin.snoc ρ x)) :=
       ⟨fun t x => (hlift b t x).1, fun t x => (hlift b t x).2⟩
     change r ≤ (fun _ => eval E Γ) at hr
-    have he := And.intro hr hr
+    have he : _ ∧ _ := ⟨hr, hr⟩
     simp only [evalStep, ContinuousHom.ofFun_apply]
     cases e with
     | var i =>

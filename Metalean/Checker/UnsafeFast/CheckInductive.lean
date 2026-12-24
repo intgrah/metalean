@@ -88,7 +88,7 @@ def checkOrdFields (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : F
       fd.type (.sort fd.level)
     let hOK ← guardProof (fI.level.alwaysZero = true ∧ ι.isImpredicative ∨
       FLevel.leAt ι.nlevels fd.level fI.level = true)
-    pure (PLift.up (And.intro ht.down hOK.down))
+    pure ⟨show _ ∧ _ from ⟨ht.down, hOK.down⟩⟩
   pure ⟨by
     intro ζ E I ctor hS hI hc f
     induction f using WellFoundedLT.induction with

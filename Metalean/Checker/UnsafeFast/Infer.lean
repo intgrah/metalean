@@ -893,7 +893,7 @@ partial def checkEliminator (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FE
     let hc ← checkAgainst G b t
     pure ⟨show ∃ b t, r.minors[j]? = some b ∧ I.caseFnType F r G.size s c = some t ∧
       CheckSpec F ℓ G b t from ⟨b, t, hb, ht, hc.down⟩⟩
-  pure ⟨.intro hs hf hr hm.down hq.down hc.down⟩
+  pure ⟨hs, hf, hr, hm.down, hq.down, hc.down⟩
 
 partial def checkChoice (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FEliminator) (args : FCtx) :
     (fd : FPosField) → (q : FFieldElim) → CheckM F ℓ (PLift (FFieldElim.Checked F ℓ G I r args fd q))

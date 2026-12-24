@@ -142,25 +142,25 @@ theorem Block.ofMap {I : Inductive ζ₀ ι}
     Block E T (I.map pre.sigs) := by
   have hp := h.params.ctxWF
   have hw s c := (h.ctors s c).ordinaryCtx h
-  exact .intro
-    (fun ls => by simpa [Inductive.map] using j.ctx (hp.instLevel ls))
-    (fun ls i => by
-      simpa [Inductive.map] using j.ctx (((h.inputs i).appendCtxWF hp).instLevel ls))
-    (fun ls s => by
-      simpa [Inductive.argTele, Inductive.map] using j.ctx (((h.indices s).appendCtxWF hp).instLevel ls))
-    (fun ls s c i => by
+  exact ⟨fun ls => by simpa [Inductive.map] using j.ctx (hp.instLevel ls),
+    fun ls i => by
+      simpa [Inductive.map] using j.ctx (((h.inputs i).appendCtxWF hp).instLevel ls),
+    fun ls s => by
+      simpa [Inductive.argTele, Inductive.map] using j.ctx (((h.indices s).appendCtxWF hp).instLevel ls),
+    fun ls s c i => by
       simpa [Inductive.map, Ctor.map, Ctor.ordinaryTele, Field.map, Subst.wkN] using!
-        j.valid ((hw s c).instLevel ls) (((h.ctors s c).targetIndices i).instLevel ls))
-    (fun ls s c => by
-      simpa [Inductive.map, Ctor.map, Field.map] using j.ctx ((hw s c).instLevel ls))
-    (fun {s c} ls f => by
+        j.valid ((hw s c).instLevel ls) (((h.ctors s c).targetIndices i).instLevel ls),
+    fun ls s c => by
+      simpa [Inductive.map, Ctor.map, Field.map] using j.ctx ((hw s c).instLevel ls),
+    fun {s c} ls f => by
       simpa [Inductive.map, Ctor.map, Ctor.ordinaryTele, Field.map] using
-        FieldJudgment.ofMap j hE (hw s c) ls ((h.ctors s c).positive f))
-    (fun {s c} ls f => by
+        FieldJudgment.ofMap j hE (hw s c) ls ((h.ctors s c).positive f),
+    fun {s c} ls f => by
       have hc := h.ctors s c
       have hΓ := ((hc.ordinaryTeleAux f.val).appendCtxWF hp).instLevel ls
-      simpa [Inductive.map, Ctor.map, Field.map] using
-        And.intro (j.ctx hΓ) (j.valid hΓ ((hc.ordinary f).typeExact.instLevel ls)))
+      constructor
+      · simpa [Inductive.map, Ctor.map, Field.map] using j.ctx hΓ
+      simpa [Inductive.map, Ctor.map, Field.map] using j.valid hΓ ((hc.ordinary f).typeExact.instLevel ls)⟩
 
 /-- Every strict prefix of `E₀` satisfies the prefix judgement for `T` in `E`. -/
 structure Earlier (T : Typing ζ ℓ) (pre : Env.Prefix E₀ E) : Prop where

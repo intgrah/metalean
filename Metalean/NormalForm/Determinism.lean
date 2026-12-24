@@ -62,7 +62,7 @@ theorem Neutral.whne {z : Neu E ℓ n} (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
     (motive_8 := fun {_} _ {_} _ {_} _ _ _ _ => True)
     (t := h)
   all_goals intros
-  all_goals try exact True.intro
+  all_goals try exact trivial
   case var => exact .var
   case const hn _ => exact .const hn
   case app ih _ _ => exact .app ih

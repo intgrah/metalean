@@ -58,7 +58,7 @@ noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
     ⟨m.interp, hE, hblock, m.soundness (m.separates hE), fun η us => (m.inductiveModel η us).regular⟩
   let step : Env.Prefix pre (pre.snoc (.inductive I)) := .step .refl
   refine m.snoc (fun ls => (model ls).meaning) (.inductive fun ls =>
-    .intro step (model ls) ?_ ?_ ?_)
+    ⟨step, model ls, ?_, ?_, ?_⟩)
   · exact fun η us => congrFun (m.interp.snoc_there _ η) us
   · rw [Env.get_here, Entry.block_map]
     rfl
@@ -85,7 +85,7 @@ noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     let m := ih hprefix hpre m
     have sound : SemSound E₂ m.interp ![] := m.soundness (m.separates hpre)
     cases entry with
-    | «axiom» type => exact (hfree (.intro type)).elim
+    | «axiom» type => exact (hfree ⟨type⟩).elim
     | «opaque» t =>
       have hex : ∃ e, E₂[.nil] ⊢ e : t :=
         have @EntryWF.opaque _ _ _ e _ heq _ := hwf

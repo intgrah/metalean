@@ -622,8 +622,8 @@ theorem FBlockElim.Denotes.map {ζ₁ ζ₂ : Sigs} (pre : ζ₁ ≤ ζ₂)
     (motive_2 := fun {_} ms cs q {_ _} q' _ =>
       FFieldElim.Denotes u (fun i => (ms i).map pre) (fun i => (cs i).map pre) q (q'.map pre)) with
   | intro h hm hc _ ih =>
-    exact .intro h (fun s => by rw [hm s]) (fun s c => by rw [hc s c])
-      (fun s c j => by simpa using ih s c j)
+    exact ⟨h, fun s => by rw [hm s], fun s c => by rw [hc s c],
+      fun s c j => by simpa using ih s c j⟩
   | skip => exact .skip
   | pi _ ih => exact .pi (by simpa using ih)
   | leaf => exact .leaf

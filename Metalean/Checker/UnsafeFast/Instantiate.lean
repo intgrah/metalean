@@ -40,8 +40,8 @@ theorem FBlockElim.Denotes.instL (ls : Param ℓ → Level ℓ')
     (motive_2 := fun {_} ms cs q {_ _} q' _ =>
       FFieldElim.Denotes u{ls} (fun i => (ms i){ls}) (fun i => (cs i){ls}) q (q'.instL ls)) with
   | intro h hm hc _ ih =>
-    exact .intro h (fun s => by rw [hm s]) (fun s c => by rw [hc s c])
-      (fun s c j => by simpa using ih s c j)
+    exact ⟨h, fun s => by rw [hm s], fun s c => by rw [hc s c],
+      fun s c j => by simpa using ih s c j⟩
   | skip => exact .skip
   | pi _ ih => exact .pi (by simpa using ih)
   | leaf => exact .leaf
@@ -60,8 +60,8 @@ theorem FBlockElim.Denotes.subst (σ : Subst ζ ℓ m n)
       FFieldElim.Denotes u (fun i => (ms i).subst σ) (fun i => (cs i).subst σ) q (q'.subst σ))
       generalizing n with
   | @intro _ _ _ _ ι _ _ _ h hm hc _ ih =>
-    exact .intro h (fun s => by rw [hm s]) (fun s c => by rw [hc s c])
-      (fun s c j => by simpa using ih s c j (σ.liftN (ι.ctors s c).nfields))
+    exact ⟨h, fun s => by rw [hm s], fun s c => by rw [hc s c],
+      fun s c j => by simpa using ih s c j (σ.liftN (ι.ctors s c).nfields)⟩
   | skip => exact .skip
   | @pi _ _ _ _ _ _ _ _ ih _ σ => exact .pi (by simpa using ih σ.lift)
   | leaf => exact .leaf
@@ -81,7 +81,7 @@ theorem FBlockElim.Denotes.unique {ms₂ : Fin ι.nsorts → Expr ζ ℓ m}
     (motive_2 := fun {_} ms cs q {_ _} q₁ _ =>
       ∀ {q₂}, FFieldElim.Denotes u ms cs q q₂ → q₁ = q₂) with
   | intro _ hm₁ hc₁ _ ih =>
-    intro _ _ _ (.intro _ hm₂ hc₂ hq₂)
+    intro _ _ _ ⟨_, hm₂, hc₂, hq₂⟩
     exact ⟨funext fun s => (hm₁ s).symm.trans (hm₂ s),
       funext₂ fun s c => (hc₁ s c).symm.trans (hc₂ s c),
       funext₃ fun s c j => ih s c j (hq₂ s c j)⟩
@@ -232,11 +232,12 @@ theorem FExpr.Denotes.fvarRange_le {m k : Nat} {fe : FExpr} {e : Expr ζ ℓ m} 
     omega
   | ind _ hp ha hi _ _ _ _ _ _ _ ihp iha ihi =>
     simp [FExpr.fold_fvarRange, FExpr.fold_scoped_fvarRange, Array.forall_mem_iff_forall_getElem]
-    simpa [hp, ha, hi, Fin.forall_iff, Nat.add_sub_add_right] using And.intro (And.intro ihp iha) ihi
+    simpa [hp, ha, hi, Fin.forall_iff, Nat.add_sub_add_right] using
+      show (_ ∧ _) ∧ _ from ⟨⟨ihp, iha⟩, ihi⟩
   | ctor _ hp ha hf hr _ _ _ _ _ _ _ _ _ ihp iha ihf ihr =>
     simp [FExpr.fold_fvarRange, FExpr.fold_scoped_fvarRange, Array.forall_mem_iff_forall_getElem, and_assoc]
     simpa [hp, ha, hf, hr, Fin.forall_iff, Nat.add_sub_add_right] using
-      And.intro ihp (And.intro iha (And.intro ihf ihr))
+      show _ ∧ _ ∧ _ ∧ _ from ⟨ihp, iha, ihf, ihr⟩
   | recr _ hp ha _ hpred hsec hi _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
       ihp iha ihpred ihsec ihm ihc ihi ihmaj =>
     simp [FExpr.fold_fvarRange, FExpr.fold_scoped_fvarRange, Array.forall_mem_iff_forall_getElem,

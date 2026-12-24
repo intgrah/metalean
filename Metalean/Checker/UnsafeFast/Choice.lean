@@ -111,8 +111,8 @@ theorem FFieldElim.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Ind
               have hΘ₂ := (hB.inputTele i (hp' hσ₂)).appendCtxWF hΓ₂
               exact ihe i (ha i) hΘ₁ hΘ₂ hs₁ hs₂ rfl (hes₁ i) (hes₂ i)
                 (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hx) (wkN hE hΓ₁ hΓ₂ hΘ₁ hΘ₂ hy) (he₂ i)
-            have .intro hb₁ hms₁ hcs₁ hf₁ := hqs₁
-            have .intro _ hms₂ hcs₂ hf₂ := hqs₂
+            have ⟨hb₁, hms₁, hcs₁, hf₁⟩ := hqs₁
+            have ⟨_, hms₂, hcs₂, hf₂⟩ := hqs₂
             exact .nested he hr
               (fun s => by
                 have ht₁ := (hm₁ s).left
@@ -170,8 +170,8 @@ theorem FBlockElim.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator �
   rw [← Ctx.instL_append] at hs₁ hs₂
   have hΘ₁ := (hC.ordinaryFieldTele hp₁).appendCtxWF hΓ
   have hΘ₂ := (hC.ordinaryFieldTele hp₂).appendCtxWF hΓ
-  have .intro _ _ _ hf₁ := hq₁
-  have .intro _ _ _ hf₂ := hq₂
+  have ⟨_, _, _, hf₁⟩ := hq₁
+  have ⟨_, _, _, hf₂⟩ := hq₂
   have h := h₂ s c j
   unfold IndArgs.posField at h ⊢
   rw [← hη, ← hl] at h ⊢

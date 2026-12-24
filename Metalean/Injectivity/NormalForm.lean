@@ -488,7 +488,7 @@ theorem Image.unique (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       have .proj ha := h₂
       rw [iha hΓ ha])
     (fun hb _ _ _ _ _ _ _ ihb ihp ihs ihm ihc ihq ihi iha hΓ _ h₂ => by
-      have .intro _ hΔ hA _ := hb
+      have ⟨_, hΔ, hA, _⟩ := hb
       have .recr hb hp hs hm hc hq hi ha := h₂
       obtain ⟨rfl, rfl⟩ := ihb hΓ hb
       have hw i := (hΔ i).snoc (hA i)
@@ -500,7 +500,7 @@ theorem Image.unique (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       have .quotLift hα hr hβ hf hh ha := h₂
       rw [ihα hΓ hα, ihr hΓ hr, ihβ hΓ hβ, ihf hΓ hf, ihh hΓ hh, iha hΓ ha])
     (fun _ hΔ _ _ ihp iha hΓ _ _ h₂ => by
-      have .intro hp _ _ ha := h₂
+      have ⟨hp, _, _, ha⟩ := h₂
       obtain rfl := funext fun p => ihp p hΓ (hp p)
       exact ⟨rfl, funext fun i => iha i (hΔ i) (ha i)⟩)
     (fun h₂ => by cases h₂; rfl)
@@ -612,8 +612,8 @@ private theorem IndArgsImage.ofQuoted {ι : IndSig} {η : Head ζ (.inductive ι
     IndArgsImage E Γ (indArgsName E Γ (denoteIndArgs Γ η ls ps as)) ps as := by
   have hw i := ((hE.entryWF η).block.inputTele i hp).appendCtxWF hΓ
   have he := eq_indArgsName (a₁ := denoteIndArgs Γ η ls ps as) hE hΓ hp ha
-  exact .intro (fun p => ip p hΓ (he.params p)) hw (fun i => ⟨_, ha i⟩)
-    (fun i => ia i (hw i) (he.inputs i))
+  exact ⟨fun p => ip p hΓ (he.params p), hw, fun i => ⟨_, ha i⟩,
+    fun i => ia i (hw i) (he.inputs i)⟩
 
 private abbrev QuotedChoice {α : IndArity} {d : FieldSig α} (Γ : Ctx ζ ℓ 0 n)
     (fd : PosField ζ ℓ n d) (x : Form.Choice E ℓ n d) :=

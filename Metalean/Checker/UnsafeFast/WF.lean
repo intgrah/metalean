@@ -107,8 +107,8 @@ partial def FBlockElim.wf (m k : Nat) (ι : IndSig) (q : FBlockElim) :
         fun s c => hqs.symm ▸ (minorIndex ι s c).isLt, fun s c => (hf.down s c).choose⟩
     have hfields s c j := (hf.down s c).choose_spec j u
       (fun i => (ms i).wkN (ι.ctors s c).nfields) (fun i => (cs i).wkN (ι.ctors s c).nfields)
-    exact ⟨_, _, _, .intro h (fun _ => rfl) (fun _ _ => rfl)
-      (fun s c j => (hfields s c j).choose_spec)⟩⟩
+    exact ⟨_, _, _, h, fun _ => rfl, fun _ _ => rfl,
+      fun s c j => (hfields s c j).choose_spec⟩⟩
 
 partial def FFieldElim.wf (m k : Nat) {α : IndArity} :
     (d : FieldSig α) → (q : FFieldElim) → Option (PLift (q.WF m k d))

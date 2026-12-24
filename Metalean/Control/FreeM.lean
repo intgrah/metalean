@@ -119,8 +119,8 @@ private inductive Subcall (body : Body Q) : FreeM Q α → FreeM Q α → Prop w
 
 private theorem Returns.acc (h : Returns body p a) : Acc (Subcall body) p := by
   induction h with
-  | done => exact .intro _ fun _ h => nomatch h
-  | call _ ih => exact .intro _ fun _ h => by cases h; exact ih
+  | done => exact ⟨_, fun _ h => nomatch h⟩
+  | call _ ih => exact ⟨_, fun _ h => by cases h; exact ih⟩
 
 theorem Returns.unique {a' : α} (h : Returns body p a) (h' : Returns body p a') :
     a = a' := by
