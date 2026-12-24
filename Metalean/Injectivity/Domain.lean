@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Mathlib.Order.BourbakiWitt
-public import Metalean.Level.Quot.Relevance
+public import Metalean.Level.Quot
 public import Metalean.Order.Tower
 public import Metalean.Syntax.Inductive.Recursor
 public import Metalean.Typing.Names

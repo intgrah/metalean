@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Level.Raw.Equiv
+public import Metalean.Level.Raw
 
 @[expose] public section
 

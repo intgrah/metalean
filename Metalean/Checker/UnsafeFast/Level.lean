@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Level.Quot.Basic
+public import Metalean.Level.Quot
 
 import Metalean.Fin
 import Metalean.Meta.Judgement

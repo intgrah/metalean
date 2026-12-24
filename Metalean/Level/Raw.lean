@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Level.Inst
-public import Metalean.Level.Quot.Nat
+public import Metalean.Level.Nat
 
 @[expose] public section
 
@@ -67,6 +67,55 @@ instance : InstLevel (Param ℓ → RawLevel ℓ₁) (RawLevel ℓ) (RawLevel �
 
 @[simp] theorem inst_id (l : RawLevel ℓ) : l{(param : Param ℓ → RawLevel ℓ)} = l := by
   induction l <;> simp_all [InstLevel.inst, inst]
+
+variable {l₁ l₂ l₃ l₄ : RawLevel ℓ}
+
+/-- `l₁ ≈ l₂` means that the levels agree under every assignment of natural numbers. -/
+protected def Equiv (l₁ l₂ : RawLevel ℓ) : Prop := l₁.eval = l₂.eval
+
+instance : HasEquiv (RawLevel ℓ) := ⟨RawLevel.Equiv⟩
+
+theorem Equiv.eval (h : l₁ ≈ l₂) (ν : Param ℓ → Nat) : l₁.eval ν = l₂.eval ν :=
+  congrFun h ν
+
+theorem Equiv.of_eval (h : ∀ ν, l₁.eval ν = l₂.eval ν) : l₁ ≈ l₂ := funext h
+
+@[refl] theorem Equiv.refl (l : RawLevel ℓ) : l ≈ l := rfl
+
+theorem Equiv.symm (h : l₁ ≈ l₂) : l₂ ≈ l₁ := Eq.symm h
+
+theorem Equiv.trans {l₃ : RawLevel ℓ} (h : l₁ ≈ l₂) (h' : l₂ ≈ l₃) : l₁ ≈ l₃ :=
+  Eq.trans h h'
+
+instance : Trans (α := RawLevel ℓ) (· ≈ ·) (· ≈ ·) (· ≈ ·) := ⟨Equiv.trans⟩
+
+theorem Equiv.succ (h : l₁ ≈ l₂) : l₁.succ ≈ l₂.succ :=
+  Equiv.of_eval fun ν => congrArg (· + 1) (h.eval ν)
+
+theorem Equiv.max (h₁ : l₁ ≈ l₂) (h₂ : l₃ ≈ l₄) : l₁.max l₃ ≈ l₂.max l₄ :=
+  Equiv.of_eval fun ν => by simp [h₁.eval ν, h₂.eval ν]
+
+theorem Equiv.imax (h₁ : l₁ ≈ l₂) (h₂ : l₃ ≈ l₄) : l₁.imax l₃ ≈ l₂.imax l₄ :=
+  Equiv.of_eval fun ν => by simp [h₁.eval ν, h₂.eval ν]
+
+instance setoid (ℓ : Nat) : Setoid (RawLevel ℓ) where
+  r := (· ≈ ·)
+  iseqv := ⟨Equiv.refl, Equiv.symm, Equiv.trans⟩
+
+instance : Preorder (RawLevel ℓ) where
+  le l₁ l₂ := ∀ ν, l₁.eval ν ≤ l₂.eval ν
+  le_refl _ _ := Nat.le_refl _
+  le_trans _ _ _ h h' ν := Nat.le_trans (h ν) (h' ν)
+
+theorem Equiv.le (h : l₁ ≈ l₂) : l₁ ≤ l₂ := fun ν => Nat.le_of_eq (h.eval ν)
+
+theorem Equiv.ge (h : l₁ ≈ l₂) : l₁ ≥ l₂ := h.symm.le
+
+theorem le_antisymm (h : l₁ ≤ l₂) (h' : l₂ ≤ l₁) : l₁ ≈ l₂ :=
+  Equiv.of_eval fun ν => Nat.le_antisymm (h ν) (h' ν)
+
+theorem equiv_iff_le_le : l₁ ≈ l₂ ↔ l₁ ≤ l₂ ∧ l₂ ≤ l₁ :=
+  ⟨fun h => ⟨h.le, h.ge⟩, fun h => le_antisymm h.1 h.2⟩
 
 end RawLevel
 

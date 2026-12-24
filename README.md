@@ -18,7 +18,7 @@ an impredicative proof-irrelevant `Prop`, quotients, and indexed, mutual
 and nested inductive types [[Lamiaux et al. 2026](#ref-pldi-2026)].
 Definitional equality is transitive and includes η for functions and structures.
 
-[Universe level comparison](Metalean/Level/Raw/Decide.lean) uses a complete algorithm
+[Universe level comparison](Metalean/Level/Decide.lean) uses a complete algorithm
 [[Géran 2026](#ref-csl-2026)].
 
 ## Metatheory

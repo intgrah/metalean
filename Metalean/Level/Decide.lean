@@ -5,12 +5,12 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Level.Raw.Order
+public import Metalean.Level.Raw
 
 import Mathlib.Data.List.Sort
 import Mathlib.Order.Preorder.Finite
 import Metalean.Data.List
-import Metalean.Level.Raw.Normalize
+import Metalean.Level.Normalize
 import Std.Data.ExtTreeMap
 
 /-!

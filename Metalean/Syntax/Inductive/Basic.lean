@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Level.Quot.Order
+public import Metalean.Level.Quot
 public import Metalean.Syntax.Substitution.Basic
 
 import Metalean.Meta.DeriveDecEq

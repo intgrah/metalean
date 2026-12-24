@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Level.Quot.Basic
+public import Metalean.Level.Quot
 public import Metalean.Syntax.Ren
 public import Metalean.Syntax.Sig
 

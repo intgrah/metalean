@@ -7,7 +7,7 @@ module
 
 public import Metalean.NormalForm.Evaluation
 
-import Metalean.Level.Quot.Relevance
+import Metalean.Level.Quot
 
 @[expose] public section
 

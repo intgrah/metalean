@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Level.Raw.Decide
+public import Metalean.Level.Decide
 
 @[expose] public section
 
@@ -142,5 +142,77 @@ theorem eval_inst (σ : Param ℓ → Level ℓ₁) (ν : Param ℓ₁ → Nat) 
   ext ν
   simp [eval_inst, Function.comp_def]
 
+@[simp] def rel (u : Level ℓ) : Bool := decide (u ≠ zero)
+
+theorem max_one_ne_zero (u : Level ℓ) : Level.max .one u ≠ .zero := by
+  intro h
+  have he := congrArg (eval fun _ => 1) h
+  simp at he
+
+theorem imax_eq_zero_iff (u v : Level ℓ) : u.imax v = zero ↔ v = zero := by
+  constructor
+  · intro h
+    exact ext fun ν => by simpa using congrArg (eval ν) h
+  · intro rfl
+    exact ext <| by simp
+
+theorem eval_eq_zero_iff {ν : Param ℓ → Nat} (hν : ∀ p, ν p ≠ 0) (u : Level ℓ) :
+    u.eval ν = 0 ↔ u = zero := by
+  refine ⟨?_, fun h => by simp [h]⟩
+  obtain ⟨u⟩ := u
+  change u.eval ν = 0 → (⟦u⟧ : Level ℓ) = zero
+  induction u with
+  | zero => exact fun _ => rfl
+  | succ => simp
+  | param p => exact fun h => (hν p h).elim
+  | max u v ihu ihv =>
+    intro h
+    have ⟨hu, hv⟩ := Nat.max_eq_zero_iff.mp h
+    change Level.max ⟦u⟧ ⟦v⟧ = zero
+    exact ext fun μ => by simp [ihu hu, ihv hv]
+  | imax u v _ ihv =>
+    intro h
+    exact (imax_eq_zero_iff ⟦u⟧ ⟦v⟧).mpr (ihv (Nat.imax_eq_zero_iff.mp h))
+
+@[simp] theorem rel_imax (u v : Level ℓ) : (u.imax v).rel = v.rel := by
+  simp [imax_eq_zero_iff]
+
+variable {l₁ l₂ : Level ℓ}
+
+instance : SemilatticeSup (Level ℓ) where
+  le l₁ l₂ := ∀ ν, l₁.eval ν ≤ l₂.eval ν
+  le_refl _ _ := Nat.le_refl _
+  le_trans _ _ _ h h' ν := Nat.le_trans (h ν) (h' ν)
+  le_antisymm _ _ h h' := Level.ext fun ν => Nat.le_antisymm (h ν) (h' ν)
+  sup := Level.max
+  le_sup_left _ _ ν := by simp
+  le_sup_right _ _ ν := by simp
+  sup_le _ _ _ h h' ν := by simpa using Nat.max_le.mpr ⟨h ν, h' ν⟩
+
+theorem inst_mono {k : Nat} (σ : Param ℓ → Level k) (h : l₁ ≤ l₂) : l₁{σ} ≤ l₂{σ} := by
+  intro ν
+  rw [eval_inst, eval_inst]
+  exact h _
+
+theorem imax_le_right_of_eq_zero (h : l₂ = zero) : l₁.imax l₂ ≤ l₂ :=
+  fun ν => by simp [h]
+
+theorem eval_le_of_imax_le {ν : Param ℓ → Nat} (h : l₁.imax l₂ ≤ l₂) (hl₂ : l₂.eval ν ≠ 0) :
+    l₁.eval ν ≤ l₂.eval ν :=
+  Nat.le_of_imax_le (by simpa using h ν) hl₂
+
+theorem le_imax_iff : l₁ ≤ l₁.imax l₂ ↔ ∀ ν, l₂.eval ν = 0 → l₁.eval ν = 0 := by
+  refine forall_congr' fun ν => ?_
+  by_cases h : l₂.eval ν = 0 <;> simp [Nat.imax, h]
+
+instance : DecidableLE (Level ℓ) := fun u v =>
+  Quotient.recOnSubsingleton₂ u v fun a b =>
+    decidable_of_iff (a ≤ b) Iff.rfl
+
 end Level
+
+theorem inst_eq_zero_of_le {k ℓ : Nat} {u v : Level k} (h : u ≤ v)
+    (ls : Param k → Level ℓ) (hz : v{ls} = .zero) : u{ls} = .zero :=
+  le_antisymm ((Level.inst_mono ls h).trans_eq hz) (fun _ => Nat.zero_le _)
+
 end Metalean

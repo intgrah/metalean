@@ -7,7 +7,7 @@ module
 
 public import Metalean.Checker.Shared.Source
 public import Metalean.Control.Guard
-public import Metalean.Level.Quot.Relevance
+public import Metalean.Level.Quot
 public import Metalean.Syntax.Reduction
 
 import Metalean.Meta.IfRfl
