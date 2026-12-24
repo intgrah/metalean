@@ -256,7 +256,7 @@ theorem var_wkN {k : Nat} (hΓ : E[Γ] ⊢ ok) (Ξ : Ctx ζ ℓ m (m + k)) (i : 
   simpa [Expr.wkN_eq_subst, -Expr.subst_vars] using! (Judgment.var hi).wkN (Ξ := Ξ)
 
 theorem liftN {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p}
-    {Ξ : Ctx ζ ℓ m (m + k)} (hΞ : TeleWF E (fun _ => True) Γ Ξ)
+    {Ξ : Ctx ζ ℓ m (m + k)} (hΞ : E[Γ] ⊢ Ξ ctx)
     (j : ∀ i, E[Θ] ⊨[Δ] ψ i ≡ ξ i : (Γ.get i).subst ψ) (i : Var (m + k)) :
     E[Θ ++ Ξ.substN ψ k] ⊨[Δ] ψ.liftN k i ≡ ξ.liftN k i :
       ((Γ ++ Ξ).get i).subst (ψ.liftN k) := by
@@ -647,29 +647,38 @@ variable {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ m p}
 def TeleJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m) (Ξ : Ctx ζ ℓ m p) : Prop :=
   Ξ.Forall fun Φ A => ∃ u, E[Γ ++ Φ] ⊨[Δ] A : .sort u
 
-theorem TeleJudgment.wf (h : TeleJudgment E Δ Γ Ξ) : TeleWF E (fun _ => True) Γ Ξ :=
+@[inherit_doc TeleJudgment] macro:65
+  E:term:66 "[" Γ:term "]" " ⊨[" Δ:term "] " Ξ:term:arg &" ctx" : term =>
+  `(TeleJudgment $E $Δ $Γ $Ξ)
+
+@[app_unexpander TeleJudgment]
+meta def TeleJudgment.unexpand : Lean.PrettyPrinter.Unexpander
+  | `($_ $E $Δ $Γ $Ξ) => `($E[$Γ] ⊨[$Δ] $Ξ ctx)
+  | _ => throw ()
+
+theorem TeleJudgment.wf (h : E[Γ] ⊨[Δ] Ξ ctx) : E[Γ] ⊢ Ξ ctx :=
   Tele.Forall.mono (fun _ ⟨u, ht⟩ => ⟨u, trivial, ht.eq⟩) h
 
 theorem Context.substN {Ξ : Ctx ζ ℓ m (m + k)} {ψ : Subst ζ ℓ m p} (h : E[Γ ++ Ξ] ⊨[Δ] ok)
     (j : ∀ i, E[Θ] ⊨[Δ] ψ i : (Γ.get i).subst ψ) :
-    TeleJudgment E Δ Θ (Ξ.substN ψ k) := by
+    E[Θ] ⊨[Δ] (Ξ.substN ψ k) ctx := by
   induction Ξ using Tele.addInduction with
   | nil => exact .nil
   | snoc k Ξ B ih =>
     have .snoc h ⟨u, hB⟩ := h
     have hw := Context.wf h
-    have hΞ : TeleWF E (fun _ => True) Γ Ξ := by
+    have hΞ : E[Γ] ⊢ Ξ ctx := by
       simpa using hw.teleWF.of_append.2
     exact .snoc (ih h) ⟨u, hB.substitution hw (Judgment.liftN hΞ j)⟩
 
-theorem TeleJudgment.appendCtx (h : TeleJudgment E Δ Γ Ξ) (hΓ : E[Γ] ⊨[Δ] ok) :
+theorem TeleJudgment.appendCtx (h : E[Γ] ⊨[Δ] Ξ ctx) (hΓ : E[Γ] ⊨[Δ] ok) :
     E[Γ ++ Ξ] ⊨[Δ] ok := by
   induction h with
   | nil => exact hΓ
   | snoc _ hB ih => exact .snoc ih hB
 
 theorem TeleJudgment.related {ξ ψ : Subst ζ ℓ p n} {x : Val ζ ℓ n p}
-    (h : TeleJudgment E Δ Γ Ξ) (v : Admissible E Δ (Γ ++ Ξ) ξ x)
+    (h : E[Γ] ⊨[Δ] Ξ ctx) (v : Admissible E Δ (Γ ++ Ξ) ξ x)
     (e : E[Δ] ⊢ ξ ≡ ψ ⊣ Γ ++ Ξ)
     (w : Related E Δ Γ (fun i => ξ (i.castLE Ξ.le)) (fun i => ψ (i.castLE Ξ.le))
       (fun i => x (i.castLE Ξ.le))) :
@@ -680,7 +689,7 @@ theorem TeleJudgment.related {ξ ψ : Subst ζ ℓ p n} {x : Val ζ ℓ n p}
     have ⟨_, hB⟩ := ht
     exact v.related_snoc hB e (ih v.wk_comp e.wk_comp w)
 
-theorem TeleJudgment.apps_lam {Ξ : Ctx ζ ℓ m (m + k)} (h : TeleJudgment E Δ Γ Ξ)
+theorem TeleJudgment.apps_lam {Ξ : Ctx ζ ℓ m (m + k)} (h : E[Γ] ⊨[Δ] Ξ ctx)
     {a : Expr ζ ℓ (m + k)} {ts : Subst ζ ℓ k n} {xs : Val ζ ℓ n k}
     (j : ∀ {σ τ ρ}, Related E Δ (Γ ++ Ξ) σ τ ρ → eval E Δ a σ ρ = eval E Δ a τ ρ)
     (v : Admissible E Δ (Γ ++ Ξ) (Fin.append σ ts) (Fin.append ρ xs)) :
@@ -788,7 +797,7 @@ theorem substitution_eq {ξ : Subst ζ ℓ m p} (h : Approximates E Δ r Γ a b)
   h.substitution (fun w => funext fun i => (hj i).agrees w) (fun w => w.comp hΓ hj)
 
 theorem substitution_tele {q : Nat} {Ξ : Ctx ζ ℓ m q} {a b : Expr ζ ℓ q} {ξ₁ ξ₂ : Subst ζ ℓ q p}
-    (h : Approximates E Δ r (Γ ++ Ξ) a b) (hΓ : E[Γ] ⊢ ok) (hΞ : TeleJudgment E Δ Γ Ξ)
+    (h : Approximates E Δ r (Γ ++ Ξ) a b) (hΓ : E[Γ] ⊢ ok) (hΞ : E[Γ] ⊨[Δ] Ξ ctx)
     (j : ∀ i, E[Θ] ⊨[Δ] ξ₁ i ≡ ξ₂ i : ((Γ ++ Ξ).get i).subst ξ₁)
     (hv : ∀ {σ τ ρ}, Related E Δ Θ σ τ ρ →
       Related E Δ Γ (fun i => ξ₁.comp σ (i.castLE Ξ.le)) (fun i => ξ₂.comp τ (i.castLE Ξ.le))
@@ -804,7 +813,7 @@ theorem wkN {Ξ : Ctx ζ ℓ m (m + k)} (h : Approximates E Δ r Γ a b) (hΓ : 
 
 theorem wkN_liftN {Φ : Ctx ζ ℓ m (m + p)} {a b : Expr ζ ℓ (m + p)}
     (h : Approximates E Δ r (Γ ++ Φ) a b) (hΓ : E[Γ] ⊢ ok)
-    (hΦ : TeleWF E (fun _ => True) Γ Φ) (Ξ : Ctx ζ ℓ m (m + k)) :
+    (hΦ : E[Γ] ⊢ Φ ctx) (Ξ : Ctx ζ ℓ m (m + k)) :
     Approximates E Δ r ((Γ ++ Ξ) ++ Φ.substN (Subst.wkN k) p)
       (a.subst ((Subst.wkN k).liftN p)) (b.subst ((Subst.wkN k).liftN p)) :=
   h.substitution_eq (hΦ.appendCtxWF hΓ) (Judgment.liftN hΦ (Judgment.var_wkN hΓ Ξ))

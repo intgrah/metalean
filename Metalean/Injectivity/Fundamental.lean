@@ -67,7 +67,7 @@ theorem soundness : (model Δ pre).Sound := by
     let fs₂ := Subst.map pre.sigs fs₂
     let gs₁ := Subst.map pre.sigs gs₁
     let gs₂ := Subst.map pre.sigs gs₂
-    have hargs : IndArgsJudgment E Δ (Γ.map pre.sigs) a₁ a₂ :=
+    have hargs : E[Γ.map pre.sigs] ⊨[Δ] a₁ ≡ a₂ args :=
       ⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia⟩
     refine ⟨h, ?_, ?_⟩
     · intro σ τ ρ w
@@ -116,7 +116,7 @@ theorem soundness : (model Δ pre).Sound := by
     have j := blocks a₁.head
     let a₁ := a₁.map pre.sigs
     let maj₁ := maj₁.map pre.sigs
-    have hargs : IndArgsJudgment E Δ (Γ.map pre.sigs) a₁ (a₂.map pre.sigs) :=
+    have hargs : E[Γ.map pre.sigs] ⊨[Δ] a₁ ≡ (a₂.map pre.sigs) args :=
       ⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia⟩
     refine ⟨he, fun w => ?_, ?_⟩
     · rw [eval_proj, eval_proj, hm.agrees w]
@@ -149,7 +149,7 @@ theorem soundness : (model Δ pre).Sound := by
     let a := a.map pre.sigs
     let fs := Subst.map pre.sigs fs
     let gs := Subst.map pre.sigs gs
-    have hargs : IndArgsJudgment E Δ (Γ.map pre.sigs) a a := ⟨rfl, rfl, ip, ia⟩
+    have hargs : E[Γ.map pre.sigs] ⊨[Δ] a ≡ a args := ⟨rfl, rfl, ip, ia⟩
     apply Judgment.ofRight he hr
     intro σ ρ w
     have hv :
@@ -241,7 +241,7 @@ theorem soundness : (model Δ pre).Sound := by
     have j := blocks b.head
     let b := b.map pre.sigs
     let maj := maj.map pre.sigs
-    have hargs : IndArgsJudgment E Δ (Γ.map pre.sigs) b b := ⟨rfl, rfl, ip, ia⟩
+    have hargs : E[Γ.map pre.sigs] ⊨[Δ] b ≡ b args := ⟨rfl, rfl, ip, ia⟩
     apply Judgment.ofRight he hm
     intro σ ρ w
     rw [h.indices_eq (Subst.map pre.sigs is)] at hm

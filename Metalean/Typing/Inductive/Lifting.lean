@@ -105,7 +105,7 @@ theorem Defeq.wkN_lift {Δ : Ctx ζ ℓ n (n + k)} {t : Expr ζ ℓ n}
 
 theorem Lifting.tele_congr {as₁ as₂ : Fin k → Lifting ζ ℓ n} {us : Fin k → Level ℓ} :
     (∀ j, PredicateEq E Γ (us j) (as₁ j) (as₂ j)) →
-    TeleEq E Γ (tele as₁) (tele as₂) := by
+    E[Γ] ⊢ tele as₁ ≡ (tele as₂) ctx := by
   intro has
   induction k with
   | zero => exact .nil

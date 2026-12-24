@@ -53,7 +53,7 @@ theorem PosFieldWF.instantiatedType_congr {Δ : Ctx ζ ι.nlevels 0 m}
     (h : E[Δ] ⊢[I; ps] fd pos) (hE : EnvWF E) (hhead : (E.get a₁.head).block = I)
     (hΔ : E[Δ] ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     (hp₁ : Subst.comp ps{a₁.levels} σ₁ = a₁.params) (hp₂ : Subst.comp ps{a₁.levels} σ₂ = a₂.params)
-    (hargs : IndArgsEq E Γ a₁ a₂) :
+    (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Δ{a₁.levels} →
     E[Γ] ⊢ fd.instantiatedType a₁ σ₁ ≡ fd.instantiatedType a₂ σ₂ : .sort (fd.level E I Level.param){a₁.levels} := by
   intro hσ
@@ -116,7 +116,7 @@ theorem CtorWF.ordinaryCtx (h : CtorWF E I ctor) (hB : InductiveWF E I) :
 
 theorem CtorWF.positiveFieldExpr_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     (h : CtorWF E (E.get a₁.head).block ctor) (f : Fin (ι.ctors s c).nposFields)
-    (hargs : IndArgsEq E Γ a₁ a₂) :
+    (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     (∀ g, E[Γ] ⊢ fds₁ g ≡ fds₂ g : ctor.ordinaryFieldExpr a₁.levels a₁.params fds₁ g) →
     E[Γ] ⊢ ctor.positiveFieldExpr a₁ fds₁ f ≡ ctor.positiveFieldExpr a₂ fds₂ f :
       .sort ((ctor.positive f).level E (E.get a₁.head).block Level.param){a₁.levels} := by
@@ -142,18 +142,18 @@ theorem CtorWF.fieldTele (h : CtorWF E (E.get a.head).block ctor)
     (ha : ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
       a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels})
     (stop : Fin ((ι.ctors s c).nposFields + 1) := ⟨(ι.ctors s c).nposFields, Nat.lt_succ_self _⟩) :
-    TeleWF E (fun _ => True) Γ (ctor.fieldTele a stop) := by
+    E[Γ] ⊢ (ctor.fieldTele a stop) ctx := by
   have htele := h.ordinaryFieldTele hp
   refine htele.append ?_
   apply TeleWF.ofTypes
   intro f
-  have hargs : IndArgsEq E Γ a a := ⟨rfl, rfl, hp, ha⟩
+  have hargs : E[Γ] ⊢ a ≡ a args := ⟨rfl, rfl, hp, ha⟩
   exact ⟨_, trivial, h.positiveFieldExpr_congr hE (.id (htele.appendCtxWF hΓ)) _
     (hargs.wkN _) fun g => h.boundOrdinary g hp⟩
 
 @[typing_rule]
 theorem Defeq.ctor_congr {posFds₁ posFds₂ : Subst ζ ℓ (ι.ctors s c).nposFields n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) (hargs : IndArgsEq E Γ a₁ a₂) :
+    (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
       ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f) →
     (∀ f, E[Γ] ⊢ posFds₁ f ≡ posFds₂ f :

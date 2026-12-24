@@ -237,6 +237,15 @@ structure ComputableArgs (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : IndArgs ζ ℓ 
     (∀ j, E[Δ] ⊩ xs j : (E.get a.head).block.inputType a.levels (a.params.comp σ) i xs j) →
     P Δ ((E.get a.head).block.inputLevels i){a.levels} ((a.inputs i).subst (Fin.append σ xs))
 
+@[inherit_doc ComputableArgs] scoped macro:65
+  E:term:66 "[" Γ:term "]" " ⊩ " a:term:arg &" args" : term =>
+  `(ComputableArgs $E $Γ $a)
+
+@[app_unexpander ComputableArgs]
+meta def ComputableArgs.unexpand : Lean.PrettyPrinter.Unexpander
+  | `($_ $E $Γ $a) => `($E[$Γ] ⊩ $a args)
+  | _ => throw ()
+
 theorem ComputableArgs.map {a : IndArgs ζ ℓ n ι} {σ : Subst ζ ℓ n m}
     {P : ∀ {m}, Ctx ζ ℓ 0 m → Level ℓ → Expr ζ ℓ m → Prop}
     (hσ : Embedding E Γ Δ σ) (h : ComputableArgs E Γ a P) :
@@ -245,7 +254,7 @@ theorem ComputableArgs.map {a : IndArgs ζ ℓ n ι} {σ : Subst ζ ℓ n m}
   intro i k Θ τ hτ xs hx
   simpa using h.inputs i (hσ.comp hτ) xs (by simpa [Subst.comp_assoc] using hx)
 
-theorem ComputableArgs.positive {a : IndArgs ζ ℓ n ι} (h : ComputableArgs E Γ a) :
+theorem ComputableArgs.positive {a : IndArgs ζ ℓ n ι} (h : E[Γ] ⊩ a args) :
     ComputableArgs E Γ a (PositiveType E) :=
   ⟨h.params, fun i {_ _ _} hσ xs hx => .computed (h.inputs i hσ xs hx)⟩
 
@@ -327,7 +336,7 @@ variable {σ : Subst ζ ℓ n m} {ι : IndSig} {a : IndArgs ζ ℓ n ι}
 namespace ComputableArgs
 
 theorem input (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
-    (h : ComputableArgs E Γ a) (i : Fin ι.nnestables) :
+    (h : E[Γ] ⊩ a args) (i : Fin ι.nnestables) :
     E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊩ a.inputs i :
       .sort ((E.get a.head).block.inputLevels i){a.levels} := by
   have ⟨hΔ, hx⟩ := hb.inputArgs hE hΓ h.params i
@@ -335,11 +344,11 @@ theorem input (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get 
   simpa using hh
 
 theorem typed (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
-    (h : ComputableArgs E Γ a) : IndArgsEq E Γ a a :=
+    (h : E[Γ] ⊩ a args) : E[Γ] ⊢ a ≡ a args :=
   ⟨rfl, rfl, fun p => (h.params p).typed, fun i => (h.input hE hΓ hb i).typed⟩
 
 theorem reify (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
-    (h : ComputableArgs E Γ a) :
+    (h : E[Γ] ⊩ a args) :
     ∃ (ps : Fin ι.nparams → Nf E ℓ n)
       (as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)),
     (∀ p, E[Γ] ⊢ a.params p ⇓ ps p : (E.get a.head).block.paramType a.levels a.params p) ∧
@@ -354,7 +363,7 @@ theorem of_valid (w : E[Δ] ⊩ σ ⊣ Γ)
     (hp : ∀ p, E[Γ] ⊨ a.params p : (E.get a.head).block.paramType a.levels a.params p)
     (ha : ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊨ a.inputs i :
       .sort ((E.get a.head).block.inputLevels i){a.levels}) :
-    ComputableArgs E Δ (a.subst σ) := by
+    E[Δ] ⊩ (a.subst σ) args := by
   refine ⟨fun p => by simpa using (hp p).subst w, ?_⟩
   intro i k Θ τ hτ xs hx
   simpa using (ha i).subst (w.extendInput hτ hx)
@@ -636,7 +645,7 @@ theorem AccessibleInductive.projections (h : Projectible ι s c)
     (∀ f, E[Γ] ⊩ .proj f.val a : h.projType E b f a) ∧
     (∀ j, E[Γ] ⊩ .proj ((ι.ctors s c).nfields + j.val) a : h.projPositiveType E b j a) := by
   let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
-  have hargs : IndArgsEq E Γ b b := ⟨rfl, rfl, fun p => (hp p).typed, fun i => (hm i).typed⟩
+  have hargs : E[Γ] ⊢ b ≡ b args := ⟨rfl, rfl, fun p => (hp p).typed, fun i => (hm i).typed⟩
   have hproj :
       (∀ f, (∀ g < f, E[Γ] ⊩ .proj g.val a : h.projType E b g a) →
         (E[Γ] ⊩ h.projType E b f a : .sort (((E.get η).block.ctors s c).ordinary f).level{ls}) →
@@ -756,7 +765,7 @@ variable {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
   {s : Fin ι.nsorts} {a : IndArgs ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n}
 
 theorem ValidBlock.ind_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
+    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : E[Γ] ⊩ a args)
     (hi : ∀ i, E[Γ] ⊩ is i : (E.get a.head).block.indexType a.levels s a.params is i)
     (hr : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ →
       ∀ {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.ctors s c).nfields m},
@@ -805,10 +814,10 @@ theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ �
     (hE : EnvWF E) (h : ValidField E ℓ I ls Δ ps fd)
     (w : E[Γ] ⊩ σ ⊣ Δ) (he : (E.get a.head).block = I)
     (hl : a.levels = ls) (hps : ps.comp σ = a.params)
-    (ha : ComputableArgs E Γ a)
+    (ha : E[Γ] ⊩ a args)
     (hd : ¬ d.Nonrecursive → ∀ {n} {Γ : Ctx ζ ℓ 0 n} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
       {is : Subst ζ ℓ (ι.nindices s) n},
-      (E.get b.head).block = I → E[Γ] ⊢ ok → ComputableArgs E Γ b →
+      (E.get b.head).block = I → E[Γ] ⊢ ok → E[Γ] ⊩ b args →
       (∀ i, E[Γ] ⊩ is i : I.indexType b.levels s b.params is i) →
       E[Γ] ⊩ b.ind s is : .sort I.level{b.levels}) :
     E[Γ] ⊩ (fd.subst σ).type a : .sort (fd.level E I ls) := by
@@ -816,7 +825,7 @@ theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ �
     (motive_1 := fun {ι} I _ =>
       ∀ {n} {Γ : Ctx ζ ℓ 0 n} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
       {is : Subst ζ ℓ (ι.nindices s) n},
-      (E.get b.head).block = I → E[Γ] ⊢ ok → ComputableArgs E Γ b →
+      (E.get b.head).block = I → E[Γ] ⊢ ok → E[Γ] ⊩ b args →
       (∀ i, E[Γ] ⊩ is i : I.indexType b.levels s b.params is i) →
       E[Γ] ⊩ b.ind s is : .sort I.level{b.levels}) generalizing n with
   | @intro ι I jp ja ji jt jo jr jf ih n Γ b s is he hΓ ha hi =>
@@ -849,7 +858,7 @@ theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ �
   | @nested ι I ls m Δ ps κ fields t η ds args us qs is _ hq _ hu hi ib ih =>
     let b : IndArgs ζ ℓ n ⟨κ, fields⟩ := ⟨η, us, qs.comp σ,
       fun i => ((args i).subst (σ.liftN _)).type (a.subst (Subst.wkN _))⟩
-    have hargs : ComputableArgs E Γ b := ⟨fun p => by simpa [b] using (hq p).subst w,
+    have hargs : E[Γ] ⊩ b args := ⟨fun p => by simpa [b] using (hq p).subst w,
       fun i _ Θ τ hτ xs hx => by
         have hc := ih i (w.extendInput hτ hx) he hl (by simp [Subst.comp_assoc, ← hps]) (ha.map hτ)
           (fun hn => hd fun | .nested h => hn (h i))
@@ -860,7 +869,7 @@ theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ �
 
 theorem ValidBlock.nonrecursive {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.ctors s c).nfields n}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
-    (ha : ComputableArgs E Γ a)
+    (ha : E[Γ] ⊩ a args)
     (hf : ∀ f, E[Γ] ⊩ fs f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
     (j : Fin (ι.ctors s c).nposFields) (hj : (ι.fields s c j).Nonrecursive) :
     let C := (E.get a.head).block.ctors s c
@@ -871,7 +880,7 @@ theorem ValidBlock.nonrecursive {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.c
   exact ValidField.computable hE (hb.positive a.levels j) w rfl rfl (by simp) ha (fun h => (h hj).elim)
 
 theorem Computable.ind (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
+    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : E[Γ] ⊩ a args)
     (hi : ∀ i, E[Γ] ⊩ is i : (E.get a.head).block.indexType a.levels s a.params is i) :
     E[Γ] ⊩ a.ind s is : .sort (E.get a.head).block.level{a.levels} :=
   (hb.ind_of_fields hE hΓ ha hi (fun hσ => hb.nonrecursive hE hσ.target (ha.map hσ))).1
@@ -879,7 +888,7 @@ theorem Computable.ind (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 theorem Computable.ind_eq {ps : Fin ι.nparams → Nf E ℓ n}
     {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
-    (ha : ComputableArgs E Γ a)
+    (ha : E[Γ] ⊩ a args)
     (hi : ∀ i, E[Γ] ⊩ is i : (E.get a.head).block.indexType a.levels s a.params is i)
     (hz : (E.get a.head).block.level{a.levels} ≠ .zero)
     (hn : ∀ p, E[Γ] ⊢ a.params p ⇓ ps p : (E.get a.head).block.paramType a.levels a.params p)
@@ -930,7 +939,7 @@ theorem ValidBlock.target (hb : ValidBlock E ℓ I) (hΓ : E[Γ] ⊢ ok)
   simpa [Ctor.targetIndex, Subst.wkN] using! h
 
 theorem ValidBlock.positiveField (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
+    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : E[Γ] ⊩ a args)
     (hf : ∀ f, E[Γ] ⊩ fs f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
     (r : Fin (ι.ctors s c).nposFields) :
     let C := (E.get a.head).block.ctors s c
@@ -944,7 +953,7 @@ theorem ValidBlock.positiveField (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   exact .ind hE hΓ (he.symm ▸ hb) h hi
 
 theorem Computable.ctor (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
+    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : E[Γ] ⊩ a args)
     (hf : ∀ f, E[Γ] ⊩ fs f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
     (hr : ∀ r, E[Γ] ⊩ rs r : ((E.get a.head).block.ctors s c).positiveFieldExpr a fs r) :
     E[Γ] ⊩ a.ctor s c fs rs :
@@ -987,7 +996,7 @@ theorem Valid.ctor (hE : EnvWF E) (hb : ValidBlock E ℓ (E.get a.head).block)
 
 theorem Computable.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
+    (hb : ValidBlock E ℓ (E.get a.head).block) (ha : E[Γ] ⊩ a args)
     (h : Projectible ι s c) (f : (ι.ctors s c).Field)
     (hm : E[Γ] ⊩ maj : a.ind s h.indices)
     (ht : E[Γ] ⊩ h.projectionType E a f maj : .sort u) :

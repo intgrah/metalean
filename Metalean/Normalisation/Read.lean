@@ -698,7 +698,7 @@ theorem Read.input (hE : EnvWF E)
         z.denote ((Θ ++ Ω Θ).snoc (x.denote (Θ ++ Ω Θ))) : t.subst (σ.liftN _).lift := by
   intro I x Ξ Ω
   have hB := (hE.entryWF b.head).block
-  have hΞ' : TeleWF E (fun _ => True) Δ Ξ :=
+  have hΞ' : E[Δ] ⊢ Ξ ctx :=
     hB.inputTele i fun p => (Read.params hσ hp (.id hσ.target) p).left
   have hv {Θ : Ctx ζ ℓ 0 m} (hτ : E[Θ] ⊢ Subst.id ⊣ Δ) :=
     hB.inputTele_congr i hτ.id_of_id (Inductive.paramSubstEq (Read.params hσ hp hτ))
@@ -709,7 +709,7 @@ theorem Read.input (hE : EnvWF E)
       ((E.get b.head).block.inputTele b.levels b.params i).substN σ (ι.arity i) := by
     rw [Inductive.inputTele_subst]
     exact (hv (.id hσ.target)).2
-  have hΩ : TeleWF E (fun _ => True) Δ (Ω Δ) :=
+  have hΩ : E[Δ] ⊢ (Ω Δ) ctx :=
     hB.inputTele i fun p => Inductive.paramType_conv hB p (Read.params hσ hp (.id hσ.target))
   let hw' := hw.conv (hΩ.appendCtxWF hσ.target) hid
   have ⟨hn, hd⟩ := (ha i).atExt hw'
@@ -991,11 +991,11 @@ private theorem Read.choice {F : Eliminator ζ ℓ n ι}
       E[Θ] ⊢ F.args.params.comp σ ≡ qs Θ ⊣ (E.get F.args.head).block.params{F.args.levels} :=
     Inductive.paramSubstEq (Read.params hσ hp hτ)
   let Ψ := C.ordinaryFieldTele F.args.levels (F.args.params.comp σ)
-  have hΨ : TeleWF E (fun _ => True) Δ Ψ := hΦ.substitution (hp' (.id hσ.target)).left
+  have hΨ : E[Δ] ⊢ Ψ ctx := hΦ.substitution (hp' (.id hσ.target)).left
   let w := hσ.liftN (C.ordinaryFieldTele F.args.levels F.args.params) (by
     rw [Ctor.ordinaryFieldTeleAux_subst]
     exact hΨ.appendCtxWF hσ.target)
-  have hΩ : TeleWF E (fun _ => True) Δ (Ω Δ) :=
+  have hΩ : E[Δ] ⊢ (Ω Δ) ctx :=
     hΦ.substitution ((hp' (.id hσ.target)).symm h₀).left
   have hv {Θ : Ctx ζ ℓ 0 m} (hτ : E[Θ] ⊢ Subst.id ⊣ Δ) :=
     (hΦ.substN_congr h₀ (hp' hτ)).append_id hτ.id_of_id hτ.id_of_id
@@ -1256,7 +1256,7 @@ theorem projectionType_prop {b : IndArgs ζ ℓ n ι} {c : Fin (ι.nctors s)}
     E[Γ] ⊢ h.projectionType E b f a : .prop := by
   have hz := (Defeq.ind_result (a₂ := b) ht).sort_inj hE hΓ
   have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := b) hE hΓ ht
-  have hargs : IndArgsEq E Γ b b := ⟨rfl, rfl, hp, ha⟩
+  have hargs : E[Γ] ⊢ b ≡ b args := ⟨rfl, rfl, hp, ha⟩
   have hB := (hE.entryWF b.head).block
   have hl {v : Level ι.nlevels} (hv : v ≤ (E.get b.head).block.level) :=
     inst_eq_zero_of_le hv b.levels hz.symm

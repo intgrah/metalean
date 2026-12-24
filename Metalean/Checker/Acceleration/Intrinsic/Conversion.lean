@@ -245,9 +245,9 @@ theorem Convertible.indArgs (hE : EnvWF E) {Γ : Ctx ζ ℓ 0 n} {a : IndArgs ζ
       ((E.get a.head).block.paramType a.levels a.params p))
     (ha : ∀ i, Convertible E (a.inputs i) (as i)) :
     E[Γ] ⊢ ok →
-    IndArgsEq E Γ a a →
-    IndArgsEq E Γ { a with params := ps, inputs := as } { a with params := ps, inputs := as } →
-    IndArgsEq E Γ a { a with params := ps, inputs := as } := by
+    E[Γ] ⊢ a ≡ a args →
+    E[Γ] ⊢ { a with params := ps, inputs := as } ≡ { a with params := ps, inputs := as } args →
+    E[Γ] ⊢ a ≡ { a with params := ps, inputs := as } args := by
   intro hΓ ⟨_, _, hp₁, ha₁⟩ ⟨_, _, hp₂, ha₂⟩
   have hB := (hE.entryWF a.head).block
   have hps p : E[Γ] ⊢ a.params p ≡ ps p : (E.get a.head).block.paramType a.levels a.params p := by
@@ -275,7 +275,7 @@ theorem Convertible.ind (hE : EnvWF E) {a : IndArgs ζ ℓ n ι} {s : Fin ι.nso
   have ⟨hp₁, ha₁, hi₁⟩ := Defeq.ind_typed (a := a) hE hΓ h₁
   have ⟨hp₂, ha₂, hi₂⟩ := Defeq.ind_typed (a := a₂) hE hΓ h₂
   have hB := (hE.entryWF a.head).block
-  have hargs : IndArgsEq E Γ a a₂ :=
+  have hargs : E[Γ] ⊢ a ≡ a₂ args :=
     indArgs hE hp ha hΓ ⟨rfl, rfl, hp₁, ha₁⟩ ⟨rfl, rfl, hp₂, ha₂⟩
   have his i : E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get a.head).block.indexType a.levels s a.params is₁ i := by
     induction i using Fin.strong_induction_on with
@@ -307,7 +307,7 @@ theorem Convertible.ctor (hE : EnvWF E) {a : IndArgs ζ ℓ n ι} {s : Fin ι.ns
   have ⟨hp₁, ha₁, hf₁, hr₁⟩ := Defeq.ctor_typed (a := a) hE hΓ h₁
   have ⟨hp₂, ha₂, hf₂, hr₂⟩ := Defeq.ctor_typed (a := a₂) hE hΓ h₂
   have hB := (hE.entryWF a.head).block
-  have hargs : IndArgsEq E Γ a a₂ :=
+  have hargs : E[Γ] ⊢ a ≡ a₂ args :=
     indArgs hE hp ha hΓ ⟨rfl, rfl, hp₁, ha₁⟩ ⟨rfl, rfl, hp₂, ha₂⟩
   have hC := hB.ctors s c
   have hfs i : E[Γ] ⊢ fs₁ i ≡ fs₂ i :
@@ -362,7 +362,7 @@ theorem Convertible.recr (hE : EnvWF E) {F₁ F₂ : Eliminator ζ ℓ n ι}
   unfold IndArgs.ind at ht
   rw [← hh] at ht
   have ⟨hl, hps, ha, hi⟩ := ht.ind_inj hE hΓ
-  have hargs : IndArgsEq E Γ F₁.args F₂.args := ⟨hh, hl, hps, ha⟩
+  have hargs : E[Γ] ⊢ F₁.args ≡ F₂.args args := ⟨hh, hl, hps, ha⟩
   have he := Defeq.recr (F₁ := F₁) (F₂ := F₂) (s := s) (is₁ := is₁) (is₂ := is₂)
     hargs
     hv (by rw [← hp]; exact hP) (by rw [← hs]; exact hS)

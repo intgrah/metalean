@@ -48,7 +48,7 @@ theorem CtorWF.ordinaryTeleAux (h : CtorWF E I ctor) (count : Nat)
   Ctor.wfOrdinaryTeleAux count hcount fun f => h.ordinary (f.castLE hcount)
 
 theorem CtorWF.ordinaryTele (h : CtorWF E I ctor) (ls : Fin ι.nlevels → Level ℓ) :
-    TeleWF E (fun _ => True) I.params{ls} ctor.ordinaryTele{ls} :=
+    E[I.params{ls}] ⊢ ctor.ordinaryTele{ls} ctx :=
   (h.ordinaryTeleAux _ le_rfl).instLevel ls fun _ => trivial
 
 theorem CtorWF.ordinaryTele_get (h : CtorWF E I ctor) (f : Fin (ι.ctors s c).nfields) :
@@ -61,7 +61,7 @@ theorem CtorWF.ordinaryTele_get (h : CtorWF E I ctor) (f : Fin (ι.ctors s c).nf
 
 theorem CtorWF.ordinaryFieldTele (h : CtorWF E I ctor)
     (hps : ∀ p, E[Γ] ⊢ ps p : I.paramType ls ps p) :
-    TeleWF E (fun _ => True) Γ (ctor.ordinaryFieldTele ls ps) :=
+    E[Γ] ⊢ (ctor.ordinaryFieldTele ls ps) ctx :=
   (h.ordinaryTele ls).substitution (Inductive.paramSubstEq hps).left
 
 theorem CtorWF.boundOrdinarySubstWF (h : CtorWF E I ctor) :
@@ -93,7 +93,7 @@ theorem CtorWF.targetIndex (h : CtorWF E I ctor) (i : Fin (ι.nindices s)) :
     ((h.targetIndices i).instLevel ls).substitution hσ
 
 theorem CtorWF.targetIndex_congr (h : CtorWF E I ctor)
-    (hBparams : TeleWF E (fun _ => True) .nil I.params) (i : Fin (ι.nindices s)) :
+    (hBparams : E[.nil] ⊢ I.params ctx) (i : Fin (ι.nindices s)) :
     (∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p :
       I.paramType ls ps₁ p) →
     (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f : ctor.ordinaryFieldExpr ls ps₁ fds₁ f) →
@@ -108,7 +108,7 @@ theorem CtorWF.targetIndex_congr (h : CtorWF E I ctor)
     ((h.targetIndices i).instLevel ls).substitution_congr (.ofEq (hsource.instLevel ls) hσ)
 
 theorem CtorWF.fieldType_congr (h : CtorWF E I ctor)
-    (hBparams : TeleWF E (fun _ => True) .nil I.params)
+    (hBparams : E[.nil] ⊢ I.params ctx)
     (f : Fin (ι.ctors s c).nfields) {xs₁ xs₂ : Fin f.val → Expr ζ ℓ n}
     (hps : ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p)
     (hfields : ∀ g, E[Γ] ⊢ xs₁ g ≡ xs₂ g :
@@ -120,7 +120,7 @@ theorem CtorWF.fieldType_congr (h : CtorWF E I ctor)
     (.ofEq (ht.instLevel ls) (Ctor.forall_ordinarySubst f.isLt.le hps hfields))
 
 theorem CtorWF.ordinaryFieldExpr_congr (h : CtorWF E I ctor)
-    (hBparams : TeleWF E (fun _ => True) .nil I.params)
+    (hBparams : E[.nil] ⊢ I.params ctx)
     (f : Fin (ι.ctors s c).nfields)
     (hps : ∀ p, E[Γ] ⊢ ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p)
     (hfields : ∀ g, g < f → E[Γ] ⊢ fds₁ g ≡ fds₂ g : ctor.ordinaryFieldExpr ls ps₁ fds₁ g) :

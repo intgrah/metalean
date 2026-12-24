@@ -267,7 +267,7 @@ def withTele {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
   fun _ => f.run' s.wkN
 
 def withInputs (τ : TypedSubst E Γ m) {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
-    (hΔ : TeleWF E (fun _ => True) Γ Δ)
+    (hΔ : E[Γ] ⊢ Δ ctx)
     (f : CheckM ω trial E (Γ ++ Δ) (τ.liftN hΔ).subst α) : CheckM ω trial E Γ τ.subst α := by
   by_cases h : k = 0
   · subst k

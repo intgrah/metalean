@@ -41,7 +41,7 @@ theorem defValue {ℓ' : Nat} {η : Head ζ (.const .def ℓ')}
 theorem ctorType {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ n ι}
     (h : EntryWF E (E.get a₁.head)) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     {fds₁ fds₂ : Subst ζ ℓ (ι.ctors s c).nfields n} :
-    IndArgsEq E Γ a₁ a₂ →
+    E[Γ] ⊢ a₁ ≡ a₂ args →
     (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
       ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f) →
     E[Γ] ⊢ a₁.ind s (((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fds₁) ≡
@@ -200,7 +200,7 @@ theorem recr_typed {F : Eliminator ζ ℓ n ι} :
     have hB := (hE.entryWF F₁.args.head).block
     have hσ i := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq hp)
     have hτ i := ((hσ i).1.snoc_congr_id (hσ i).2 (ha i)).2
-    have hargs : IndArgsEq E Γ F₁.args F₂.args := ⟨hη, hl, hp, ha⟩
+    have hargs : E[Γ] ⊢ F₁.args ≡ F₂.args args := ⟨hη, hl, hp, ha⟩
     refine ⟨?_, Defeq.inputs_right hE hΓ hargs, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
       .defeqDF (.indDF hη hl hp ha hi) hj.right⟩
     · intro p

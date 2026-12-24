@@ -13,6 +13,11 @@ import Metalean.Meta.Judgement
 
 namespace Metalean
 
+set_option hygiene false in
+notation:65 (name := FieldElim.Rel.notation)
+  E "[" Γ "]" " ⊢[" R "] " "[" F₁ "; " fd₁ "] " q₁:66 " ≡ " "[" F₂ "; " fd₂ "] " q₂:66 =>
+  FieldElim.Rel E R Γ F₁ F₂ fd₁ fd₂ q₁ q₂
+
 /--
 The choices agree at fields of the same shape, using `R` to compare terms in nested
 elimination data.
@@ -25,23 +30,24 @@ judgement FieldElim.Rel {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 
   ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d}
-  FieldElim.Rel E R Γ F₁ F₂ fd₁ fd₂ .skip .skip
+  E[Γ] ⊢[R] [F₁; fd₁] .skip ≡ [F₂; fd₂] .skip
 
-  FieldElim.Rel E R (Γ.snoc t₁) (F₁.subst Subst.wk) (F₂.subst Subst.wk) b₁ b₂ q₁ q₂
+  E[Γ.snoc t₁] ⊢[R] [F₁.subst Subst.wk; b₁] q₁ ≡ [F₂.subst Subst.wk; b₂] q₂
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {t₁ t₂ u} {b₁ b₂ : PosField ζ ℓ (n + 1) d} {q₁ q₂}
-  FieldElim.Rel E R Γ F₁ F₂ (.pi t₁ u b₁) (.pi t₂ u b₂) (.pi q₁) (.pi q₂)
+  E[Γ] ⊢[R] [F₁; .pi t₁ u b₁] .pi q₁ ≡ [F₂; .pi t₂ u b₂] .pi q₂
 
   ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {s} {is₁ is₂ : Subst ζ ℓ (ι.nindices s) n}
-  FieldElim.Rel E R Γ F₁ F₂ (.leaf is₁) (.leaf is₂) .leaf .leaf
+  E[Γ] ⊢[R] [F₁; .leaf is₁] .leaf ≡ [F₂; .leaf is₂] .leaf
 
   ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {i} {xs₁ xs₂ : Subst ζ ℓ (ι.arity i) n}
-  FieldElim.Rel E R Γ F₁ F₂ (.input xs₁) (.input xs₂) .input .input
+  E[Γ] ⊢[R] [F₁; .input xs₁] .input ≡ [F₂; .input xs₂] .input
 
-  ∀ i, FieldElim.Rel E R (Γ ++ (E.get η).block.inputTele ls ps₁ i)
-    (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _)) (args₁ i) (args₂ i) (es₁ i) (es₂ i)
+  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps₁ i] ⊢[R]
+    [F₁.subst (Subst.wkN _); args₁ i] es₁ i ≡
+    [F₂.subst (Subst.wkN _); args₂ i] es₂ i
   (E.get η).block.RecAllowed E u
   ∀ s, R Γ (ms₁ s) (ms₂ s)
     ((Eliminator.ofLiftings η ls ps₁
@@ -54,17 +60,19 @@ judgement FieldElim.Rel {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
       (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, cs₁, qs₁⟩
     let G₂ := Eliminator.ofLiftings η ls ps₂
       (fun i => (args₂ i).interpret E (F₂.subst (Subst.wkN _)) (es₂ i)) ⟨u, ms₂, cs₂, qs₂⟩
-    FieldElim.Rel E R (Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps₁)
-      (G₁.subst (Subst.wkN _)) (G₂.subst (Subst.wkN _))
-      (G₁.args.posField E s c j) (G₂.args.posField E s c j) (qs₁ s c j) (qs₂ s c j)
+    E[Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps₁] ⊢[R]
+      [G₁.subst (Subst.wkN _); G₁.args.posField E s c j] qs₁ s c j ≡
+      [G₂.subst (Subst.wkN _); G₂.args.posField E s c j] qs₂ s c j
   ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
     {args₁ args₂ : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
     {ls ps₁ ps₂} {is₁ is₂ : Subst ζ ℓ (κ.nindices t) n} {u ms₁ ms₂ cs₁ cs₂ qs₁ qs₂ es₁ es₂}
-  FieldElim.Rel E R Γ F₁ F₂
-    (.nested η ls ps₁ args₁ is₁) (.nested η ls ps₂ args₂ is₂)
-    (.nested ⟨u, ms₁, cs₁, qs₁⟩ es₁) (.nested ⟨u, ms₂, cs₂, qs₂⟩ es₂)
+  E[Γ] ⊢[R]
+    [F₁; .nested η ls ps₁ args₁ is₁] .nested ⟨u, ms₁, cs₁, qs₁⟩ es₁ ≡
+    [F₂; .nested η ls ps₂ args₂ is₂] .nested ⟨u, ms₂, cs₂, qs₂⟩ es₂
+
+attribute [inherit_doc FieldElim.Rel] FieldElim.Rel.notation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ m : Nat} {Γ : Ctx ζ ℓ 0 m}
   {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ m ι}
@@ -74,7 +82,7 @@ variable {R : ∀ {n}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Ex
 
 theorem FieldElim.Rel.choiceEq
     (forget : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a b A}, R Γ a b A → E[Γ] ⊢ a ≡ b : A)
-    (h : FieldElim.Rel E R Γ F₁ F₂ fd₁ fd₂ q₁ q₂) :
+    (h : E[Γ] ⊢[R] [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂) :
     E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂ := by
   induction h with
   | skip => exact .skip
@@ -85,7 +93,7 @@ theorem FieldElim.Rel.choiceEq
     exact .nested ie hr (fun s => forget (hm s)) (fun s c => forget (hc s c)) iq
 
 theorem ChoiceEq.rel (h : E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂) :
-    FieldElim.Rel E (fun {_} => Defeq E) Γ F₁ F₂ fd₁ fd₂ q₁ q₂ := by
+    E[Γ] ⊢[fun {_} => Defeq E] [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂ := by
   induction h using ChoiceEq.rec (motive_1 := fun {_} _ _ _ _ _ => True) with
   | skip => exact .skip
   | leaf => exact .leaf
@@ -99,7 +107,7 @@ section
 variable
     (S : ∀ {n m}, Ctx ζ ℓ 0 n → Ctx ζ ℓ 0 m → Subst ζ ℓ n m → Subst ζ ℓ n m → Prop)
     (lift : ∀ {n m k} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ n (n + k)} {σ τ},
-      TeleWF E (fun _ => True) Γ Ξ → S Γ Δ σ τ →
+      E[Γ] ⊢ Ξ ctx → S Γ Δ σ τ →
       S (Γ ++ Ξ) (Δ ++ Ξ.substN σ k) (σ.liftN k) (τ.liftN k))
     (sub : ∀ {n m} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {σ τ a b A},
       E[Γ] ⊢ ok → S Γ Δ σ τ → R Γ a b A → R Δ (a.subst σ) (b.subst τ) (A.subst σ))
@@ -114,10 +122,9 @@ theorem FieldElim.Rel.substitution
     (hd : E[Ξ] ⊢[(E.get F₁.args.head).block; ps] fd pos)
     (hξ : E[Γ] ⊢ ξ ⊣ Ξ{F₁.args.levels})
     (he : fd{F₁.args.levels}.subst ξ = fd₁)
-    (h : FieldElim.Rel E R Γ F₁ F₂ fd₁ fd₂ q₁ q₂)
+    (h : E[Γ] ⊢[R] [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂)
     (hψ : S Γ Θ ψ₁ ψ₂) :
-    FieldElim.Rel E R Θ (F₁.subst ψ₁) (F₂.subst ψ₂)
-      (fd₁.subst ψ₁) (fd₂.subst ψ₂) (q₁.subst ψ₁) (q₂.subst ψ₂) := by
+    E[Θ] ⊢[R] [F₁.subst ψ₁; fd₁.subst ψ₁] q₁.subst ψ₁ ≡ [F₂.subst ψ₂; fd₂.subst ψ₂] q₂.subst ψ₂ := by
   induction h generalizing k p with
   | skip => exact .skip
   | leaf => exact .leaf
@@ -129,7 +136,7 @@ theorem FieldElim.Rel.substitution
       have ht' := ht.instLevel F₁.args.levels
       have hdom := ht'.substitution hξ
       let Ψ : Ctx ζ ℓ m (m + 1) := .snoc .nil (t{F₁.args.levels}.subst ξ)
-      have hΨ : TeleWF E (fun _ => True) Γ Ψ := .snoc .nil ⟨_, trivial, hdom⟩
+      have hΨ : E[Γ] ⊢ Ψ ctx := .snoc .nil ⟨_, trivial, hdom⟩
       have hh := ih (hΓ.snoc ⟨_, hdom⟩) hb (SubstEq.lift ⟨_, ht'⟩ hξ) rfl (lift hΨ hψ)
       exact .pi (by simpa [Ψ, Ctx.substN, Subst.liftN] using! hh)
   | @nested m Γ ι F₁ F₂ κ fields t θ ds args₁ args₂ ls ps₁ ps₂ is₁ is₂ u ms₁ ms₂ mins₁ mins₂
@@ -171,19 +178,17 @@ theorem FieldElim.Rel.choices_substitution {p : Nat} {Θ : Ctx ζ ℓ 0 p} {σ �
     (hσ : S Γ Θ σ τ)
     (hp : ∀ p, E[Γ] ⊢ F₁.args.params p :
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p)
-    (hq : ∀ s c j, FieldElim.Rel E R
-      (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
-      (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
-      (F₁.args.posField E s c j) (F₂.args.posField E s c j)
-      (F₁.choices s c j) (F₂.choices s c j))
+    (hq : ∀ s c j,
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢[R]
+      [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
+      [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
     let G₁ := F₁.subst σ
     let G₂ := F₂.subst τ
-    FieldElim.Rel E R (Θ ++ ((E.get G₁.args.head).block.ctors s c).ordinaryFieldTele
-      G₁.args.levels G₁.args.params)
-      (G₁.subst (Subst.wkN _)) (G₂.subst (Subst.wkN _))
-      (G₁.args.posField E s c j) (G₂.args.posField E s c j)
-      (G₁.choices s c j) (G₂.choices s c j) := by
+    E[Θ ++ ((E.get G₁.args.head).block.ctors s c).ordinaryFieldTele
+      G₁.args.levels G₁.args.params] ⊢[R]
+      [G₁.subst (Subst.wkN _); G₁.args.posField E s c j] G₁.choices s c j ≡
+      [G₂.subst (Subst.wkN _); G₂.args.posField E s c j] G₂.choices s c j := by
   intro G₁ G₂
   have hC := (hE.entryWF F₁.args.head).block.ctors s c
   have hΞ := hC.ordinaryFieldTele hp

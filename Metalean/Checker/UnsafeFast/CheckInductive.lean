@@ -112,8 +112,8 @@ def FCtor.ordinaryContext (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts)
 
 structure HeaderWF {ζ : Sigs} (E : Env ζ) {ι : IndSig} (I : Inductive ζ ι) : Prop where
   params : E[I.params] ⊢ ok
-  inputs : ∀ i, Metalean.TeleWF E (fun _ => True) I.params (I.inputs i)
-  indices : ∀ t, Metalean.TeleWF E (fun _ => True) I.params (I.indices t)
+  inputs : ∀ i, E[I.params] ⊢ (I.inputs i) ctx
+  indices : ∀ t, E[I.params] ⊢ (I.indices t) ctx
 
 def PosFieldSpec (ι : IndSig) (fI : FInductive ι) (G : FCtx) (ffd : FPosField) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃I : Inductive ζ ι⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ι.nlevels 0 n⦄

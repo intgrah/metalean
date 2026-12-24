@@ -120,7 +120,7 @@ def IdxSpec (G : FCtx) (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts)
     ⦃is₀ : Fin (ι.nindices s) → Expr ζ ℓ n⦄ (hus : us.size = ι.nlevels),
   Sem F G E Γ →
   FInductive.Denotes E fI I →
-  Metalean.TeleWF E (fun _ => True) I.params (I.indices s) →
+  E[I.params] ⊢ (I.indices s) ctx →
   (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (ls' i)) →
   ArgsDenote E ps σ →
   (∀ p, E[Γ] ⊢ σ p : I.paramType (⟦ls' ·⟧) σ p) →

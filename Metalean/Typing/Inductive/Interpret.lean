@@ -105,7 +105,7 @@ theorem ChoiceEq.choices_wkN :
 theorem LiftingEq.ofEliminator (F₁ F₂ : Eliminator ζ ℓ n ι)
     {s : Fin ι.nsorts} {is₁ is₂ : Subst ζ ℓ (ι.nindices s) n}
     (hu : F₁.level = F₂.level) :
-    IndArgsEq E Γ F₁.args F₂.args →
+    E[Γ] ⊢ F₁.args ≡ F₂.args args →
     E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E →
     (∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
       (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i) →
@@ -184,7 +184,7 @@ theorem PosFieldWF.skip {a₁ a₂ : IndArgs ζ ℓ n ι}
     (hΔ : E[Δ] ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     (hp₁ : Subst.comp ps{a₁.levels} σ₁ = a₁.params)
     (hp₂ : Subst.comp ps{a₁.levels} σ₂ = a₂.params)
-    (hargs : IndArgsEq E Γ a₁ a₂)
+    (hargs : E[Γ] ⊢ a₁ ≡ a₂ args)
     (hσ : E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Δ{a₁.levels}) :
     LiftingEq E Γ (fd.level E I Level.param){a₁.levels}
       ((fd{a₁.levels}.subst σ₁).skip E a₁) ((fd{a₁.levels}.subst σ₂).skip E a₂) := by

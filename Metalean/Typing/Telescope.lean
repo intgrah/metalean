@@ -31,7 +31,7 @@ theorem TeleWF.ctxWF (hΓ : TeleWF E P .nil Γ) : E[Γ] ⊢ ok := by
   simpa using hΓ.appendCtxWF .nil
 
 theorem CtxWF.teleWF (hΓ : E[Γ] ⊢ ok) :
-    TeleWF E (fun _ => True) .nil Γ := by
+    E[.nil] ⊢ Γ ctx := by
   induction hΓ with
   | nil => exact .nil
   | snoc _ ht ih =>
@@ -125,10 +125,19 @@ the preceding declarations of `Δ₁`.
 def TeleEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ₁ Δ₂ : Ctx ζ ℓ n m) : Prop :=
   Tele.Forall₂ (fun Δ _ A B => ∃ u, E[Γ ++ Δ] ⊢ A ≡ B : .sort u) Δ₁ Δ₂
 
+@[inherit_doc TeleEq] macro:65
+  E:term:66 "[" Γ:term "]" " ⊢ " Ξ₁:term:51 " ≡ " Ξ₂:term:arg &" ctx" : term =>
+  `(TeleEq $E $Γ $Ξ₁ $Ξ₂)
+
+@[app_unexpander TeleEq]
+meta def TeleEq.unexpand : Lean.PrettyPrinter.Unexpander
+  | `($_ $E $Γ $Ξ₁ $Ξ₂) => `($E[$Γ] ⊢ $Ξ₁ ≡ $Ξ₂ ctx)
+  | _ => throw ()
+
 theorem TeleWF.substN_congr {k : Nat} {Θ : Ctx ζ ℓ 0 m}
     {Ξ : Ctx ζ ℓ m (m + k)} {ψ₁ ψ₂ : Subst ζ ℓ m n} (hΞ : TeleWF E P Θ Ξ) (hΘ : E[Θ] ⊢ ok) :
     E[Γ] ⊢ ψ₁ ≡ ψ₂ ⊣ Θ →
-    TeleEq E Γ (Ξ.substN ψ₁ k) (Ξ.substN ψ₂ k) := by
+    E[Γ] ⊢ Ξ.substN ψ₁ k ≡ (Ξ.substN ψ₂ k) ctx := by
   intro h
   induction Ξ using Tele.addInduction with
   | nil => exact .nil
@@ -140,7 +149,7 @@ namespace TeleEq
 
 variable {Δ₁ Δ₂ : Ctx ζ ℓ n m}
 
-theorem left (h : TeleEq E Γ Δ₁ Δ₂) : TeleWF E (fun _ => True) Γ Δ₁ := by
+theorem left (h : E[Γ] ⊢ Δ₁ ≡ Δ₂ ctx) : E[Γ] ⊢ Δ₁ ctx := by
   induction h with
   | nil => exact .nil
   | snoc _ h ih =>
@@ -148,15 +157,15 @@ theorem left (h : TeleEq E Γ Δ₁ Δ₂) : TeleWF E (fun _ => True) Γ Δ₁ :
     exact .snoc ih ⟨u, trivial, ht.left⟩
 
 theorem append {k : Nat} {Θ₁ Θ₂ : Ctx ζ ℓ m k}
-    (hΔ : TeleEq E Γ Δ₁ Δ₂) (hΘ : TeleEq E (Γ ++ Δ₁) Θ₁ Θ₂) :
-    TeleEq E Γ (Δ₁ ++ Θ₁) (Δ₂ ++ Θ₂) := by
+    (hΔ : E[Γ] ⊢ Δ₁ ≡ Δ₂ ctx) (hΘ : E[Γ ++ Δ₁] ⊢ Θ₁ ≡ Θ₂ ctx) :
+    E[Γ] ⊢ Δ₁ ++ Θ₁ ≡ (Δ₂ ++ Θ₂) ctx := by
   induction hΘ with
   | nil => exact hΔ
   | snoc _ h ih =>
     rw [Tele.append_assoc] at h
     exact .snoc ih h
 
-theorem append_id {Γ₂ : Ctx ζ ℓ 0 n} (h : TeleEq E Γ₁ Δ₁ Δ₂)
+theorem append_id {Γ₂ : Ctx ζ ℓ 0 n} (h : E[Γ₁] ⊢ Δ₁ ≡ Δ₂ ctx)
     (h₁ : E[Γ₁] ⊢ Subst.id ⊣ Γ₂) (h₂ : E[Γ₂] ⊢ Subst.id ⊣ Γ₁) :
     E[Γ₁ ++ Δ₁] ⊢ Subst.id ⊣ Γ₂ ++ Δ₂ ∧ E[Γ₂ ++ Δ₂] ⊢ Subst.id ⊣ Γ₁ ++ Δ₁ := by
   induction h with
@@ -165,7 +174,7 @@ theorem append_id {Γ₂ : Ctx ζ ℓ 0 n} (h : TeleEq E Γ₁ Δ₁ Δ₂)
     have ⟨_, ht⟩ := h
     exact ih.1.snoc_congr_id ih.2 ht
 
-theorem pi {e₁ e₂ : Expr ζ ℓ m} {u : Level ℓ} (h : TeleEq E Γ Δ₁ Δ₂) :
+theorem pi {e₁ e₂ : Expr ζ ℓ m} {u : Level ℓ} (h : E[Γ] ⊢ Δ₁ ≡ Δ₂ ctx) :
     E[Γ ++ Δ₁] ⊢ e₁ ≡ e₂ : .sort u →
     ∃ v, E[Γ] ⊢ Δ₁.pi e₁ ≡ Δ₂.pi e₂ : .sort v := by
   intro he
@@ -175,7 +184,7 @@ theorem pi {e₁ e₂ : Expr ζ ℓ m} {u : Level ℓ} (h : TeleEq E Γ Δ₁ Δ
     have ⟨_, ht⟩ := h
     exact ih (.forallEDF ht he (ht.snocConv he))
 
-theorem lam {e₁ e₂ t : Expr ζ ℓ m} (h : TeleEq E Γ Δ₁ Δ₂) :
+theorem lam {e₁ e₂ t : Expr ζ ℓ m} (h : E[Γ] ⊢ Δ₁ ≡ Δ₂ ctx) :
     E[Γ ++ Δ₁] ⊢ e₁ ≡ e₂ : t →
     E[Γ] ⊢ Δ₁.lam e₁ ≡ Δ₂.lam e₂ : Δ₁.pi t := by
   intro he

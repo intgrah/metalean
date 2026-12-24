@@ -39,12 +39,12 @@ theorem InductiveWF.paramClosedWF {ℓ : Nat} (hB : InductiveWF E I) (ls : Fin �
 
 theorem InductiveWF.indexTele (hB : InductiveWF E I)
     (hps : ∀ p, E[Γ] ⊢ ps p : I.paramType ls ps p) :
-    TeleWF E (fun _ => True) Γ (I.indexTele ls s ps) :=
+    E[Γ] ⊢ (I.indexTele ls s ps) ctx :=
   ((hB.indices s).instLevel ls fun _ => trivial).substitution (paramSubstEq hps).left
 
 theorem InductiveWF.inputTele (hB : InductiveWF E I) (i : Fin ι.nnestables)
     (hps : ∀ p, E[Γ] ⊢ ps p : I.paramType ls ps p) :
-    TeleWF E (fun _ => True) Γ (I.inputTele ls ps i) :=
+    E[Γ] ⊢ (I.inputTele ls ps i) ctx :=
   ((hB.inputs i).instLevel ls fun _ => trivial).substitution (paramSubstEq hps).left
 
 theorem InductiveWF.liftInput {ℓ' : Nat} {Ξ : Ctx ζ ℓ' 0 m} {us : Fin ι.nlevels → Level ℓ'}
@@ -67,14 +67,14 @@ theorem Inductive.paramType_isType (hB : InductiveWF E I) (p : Fin ι.nparams) :
       simpa [Inductive.paramType] using
         hps ⟨q, by omega⟩ (by simpa [Fin.lt_def] using hq)
 
-theorem Inductive.indexType_isType (hidx : TeleWF E (fun _ => True) I.params (I.indices s))
+theorem Inductive.indexType_isType (hidx : E[I.params] ⊢ (I.indices s) ctx)
     (i : Fin (ι.nindices s)) :
     E[Γ] ⊢ ok →
     (∀ p, E[Γ] ⊢ ps p : I.paramType ls ps p) →
     (∀ j : Fin (ι.nindices s), j < i → E[Γ] ⊢ is j : I.indexType ls s ps is j) →
     E[Γ] ⊢ I.indexType ls s ps is i typ := by
   intro hΓ hps his
-  have hΔ : TeleWF E (fun _ => True) Γ (I.indexTele ls s ps) :=
+  have hΔ : E[Γ] ⊢ (I.indexTele ls s ps) ctx :=
     (hidx.instLevel ls fun _ => trivial).substitution (paramSubstEq hps).left
   have h := TeleWF.proj_isType hΔ i
     (fun v => by rw [Expr.subst_id]; exact hΓ.var v)
@@ -194,12 +194,12 @@ theorem Defeq.inputs_wkN {k : Nat} {Θ : Ctx ζ ℓ n (n + k)} :
   have hw := (Subst.renames_wkN (Γ := Γ) Θ).liftN ((E.get a₁.head).block.inputTele a₁.levels a₁.params i)
   simpa using Defeq.subst_renames hw (ha i)
 
-theorem IndArgsEq.wkN {k : Nat} (h : IndArgsEq E Γ a₁ a₂) (Θ : Ctx ζ ℓ n (n + k)) :
-    IndArgsEq E (Γ ++ Θ) (a₁.subst (Subst.wkN k)) (a₂.subst (Subst.wkN k)) :=
+theorem IndArgsEq.wkN {k : Nat} (h : E[Γ] ⊢ a₁ ≡ a₂ args) (Θ : Ctx ζ ℓ n (n + k)) :
+    E[Γ ++ Θ] ⊢ a₁.subst (Subst.wkN k) ≡ (a₂.subst (Subst.wkN k)) args :=
   ⟨h.head, h.levels, Defeq.params_wkN h.params, Defeq.inputs_wkN h.inputs⟩
 
 theorem Defeq.inputs_right (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (h : IndArgsEq E Γ a₁ a₂) :
+    (h : E[Γ] ⊢ a₁ ≡ a₂ args) :
     ∀ i, E[Γ ++ (E.get a₂.head).block.inputTele a₂.levels a₂.params i] ⊢
       a₂.inputs i : .sort ((E.get a₂.head).block.inputLevels i){a₂.levels} := by
   intro i

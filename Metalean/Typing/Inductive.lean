@@ -19,7 +19,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {F₁ F₂ : Eliminator ζ ℓ n ι} {us : Fin (ι.ctors s c).nposFields → Level ℓ}
 
 theorem Inductive.caseFnType_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hargs : IndArgsEq E Γ F₁.args F₂.args) :
+    (hargs : E[Γ] ⊢ F₁.args ≡ F₂.args args) :
     E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E →
     (∀ j, PredicateEq E (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele
       F₁.args.levels F₁.args.params) (us j) (F₁.field E s c j) (F₂.field E s c j)) →

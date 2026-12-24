@@ -108,7 +108,7 @@ def extend (τ : TypedSubst E Γ m) (h : E[Γ] ⊢ e : A) : TypedSubst E Γ (m +
     | cast i => simpa using τ.typed i
 
 def liftN (τ : TypedSubst E Γ m) {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
-    (hΔ : TeleWF E (fun _ => True) Γ Δ) : TypedSubst E (Γ ++ Δ) (m + k) :=
+    (hΔ : E[Γ] ⊢ Δ ctx) : TypedSubst E (Γ ++ Δ) (m + k) :=
   let slots := Vector.ofFn fun i : Fin k => Slot.mk (n + k) (.var (i.natAdd n))
     ((Γ ++ Δ).get (i.natAdd n))
   pack (τ.slots ++ slots) (τ.subst.liftN k)

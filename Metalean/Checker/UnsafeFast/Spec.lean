@@ -192,7 +192,7 @@ theorem Sem.proj {G : FCtx} {E : Env ζ} {n : Nat} {Γ : Ctx ζ ℓ 0 n}
   have hproj : fctor.projType F fa n idx fe = some ft := hS.size ▸ hidx
   have ⟨_, heT⟩ := he.regular
   have ⟨hpt, hat, _⟩ := Defeq.ind_typed (a := a) hS.wf hS.ctxWF heT
-  have hargs : IndArgsEq E Γ a a := ⟨rfl, rfl, hpt, hat⟩
+  have hargs : E[Γ] ⊢ a ≡ a args := ⟨rfl, rfl, hpt, hat⟩
   have hm : E[Γ] ⊢ e : a.ind t hstruct.indices := hstruct.indices_eq is' ▸ he
   have hc : FCtor.Denotes E fctor ((E.get η).block.ctors t c) := hI.ctors t c
   let fs := FExpr.projFields pos t.val fctor.ordinary.size fe

@@ -923,9 +923,9 @@ abbrev TypedCompare (ω : Type) (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) :=
 @[nospecialize] def compareIndArgs (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (cmp : TypedCompare ω E Γ)
     {ι : IndSig} (a : IndArgs ζ ℓ n ι) (ps : Subst ζ ℓ ι.nparams n)
     (as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i))
-    (h₁ : IndArgsEq E Γ a a)
-    (h₂ : IndArgsEq E Γ { a with params := ps, inputs := as } { a with params := ps, inputs := as }) :
-    TryM ω E ℓ (PLift (IndArgsEq E Γ a { a with params := ps, inputs := as })) := do
+    (h₁ : E[Γ] ⊢ a ≡ a args)
+    (h₂ : E[Γ] ⊢ { a with params := ps, inputs := as } ≡ { a with params := ps, inputs := as } args) :
+    TryM ω E ℓ (PLift (E[Γ] ⊢ a ≡ { a with params := ps, inputs := as } args)) := do
   have hB := (hE.entryWF a.head).block
   let ⟨hp⟩ ← Fin.sequenceLtM fun p hlt =>
     cmp (a.params p) (ps p) (fun _ => (E.get a.head).block.paramType a.levels a.params p)

@@ -397,6 +397,15 @@ structure IndArgsEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (a₁ a₂ 
   inputs : ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
     a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}
 
+@[inherit_doc IndArgsEq] macro:65
+  E:term:66 "[" Γ:term "]" " ⊢ " a₁:term:51 " ≡ " a₂:term:arg &" args" : term =>
+  `(IndArgsEq $E $Γ $a₁ $a₂)
+
+@[app_unexpander IndArgsEq]
+meta def IndArgsEq.unexpand : Lean.PrettyPrinter.Unexpander
+  | `($_ $E $Γ $a₁ $a₂) => `($E[$Γ] ⊢ $a₁ ≡ $a₂ args)
+  | _ => throw ()
+
 theorem ChoiceEq.left {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd₁ fd₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d} :
     E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂ →
@@ -502,6 +511,14 @@ Each type is checked in `Γ` extended by the preceding declarations of `Δ`.
 def TeleWF (P : Level ℓ → Prop) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n m) : Prop :=
   Δ.Forall fun Δ' t => ∃ u, P u ∧ E[Γ ++ Δ'] ⊢ t : .sort u
 
+@[inherit_doc TeleWF] macro:65 E:term:66 "[" Γ:term "]" " ⊢ " Ξ:term:arg &" ctx" : term =>
+  `(TeleWF $E (fun _ => True) $Γ $Ξ)
+
+@[app_unexpander TeleWF]
+meta def TeleWF.unexpand : Lean.PrettyPrinter.Unexpander
+  | `($_ $E (fun _ => True) $Γ $Ξ) => `($E[$Γ] ⊢ $Ξ ctx)
+  | _ => throw ()
+
 /-- The indices instantiate the index telescope of sort `s` at levels `ls` and parameters `ps`. -/
 def Inductive.IdxWF (Γ : Ctx ζ ℓ 0 n) (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ)
     (ps : Fin ι.nparams → Expr ζ ℓ n) (is : Fin (ι.nindices s) → Expr ζ ℓ n) : Prop :=
@@ -591,10 +608,10 @@ structure CtorWF {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (ctor : Ctor ζ ι 
 /-- `I` is a well-formed mutual inductive block in `E`. -/
 structure InductiveWF : Prop where
   flags : ι.FlagsWF I.level
-  params : TeleWF E (fun _ => True) .nil I.params
-  inputs : ∀ i, TeleWF E (fun _ => True) I.params (I.inputs i)
+  params : E[.nil] ⊢ I.params ctx
+  inputs : ∀ i, E[I.params] ⊢ (I.inputs i) ctx
   indices : ∀ s : Fin ι.nsorts,
-    TeleWF E (fun _ => True) I.params (I.indices s)
+    E[I.params] ⊢ (I.indices s) ctx
   ctors : ∀ (s : Fin ι.nsorts) (c : Fin (ι.nctors s)),
     CtorWF E I (I.ctors s c)
 

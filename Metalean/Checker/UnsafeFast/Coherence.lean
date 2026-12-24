@@ -89,7 +89,7 @@ theorem ctor {c : Fin (ι.nctors s)}
   have hσ i := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq hp')
   have ha' i := ha i ((hB.inputTele i hp₁).appendCtxWF hΓ) (ha₁ i)
     (by simpa using (ha₂ i).substitution (hσ i).1)
-  have hargs : IndArgsEq E Γ a₁ a₂ := ⟨rfl, rfl, hp', ha'⟩
+  have hargs : E[Γ] ⊢ a₁ ≡ a₂ args := ⟨rfl, rfl, hp', ha'⟩
   have hf' (f : Fin (ι.ctors s c).nfields) :
       E[Γ] ⊢ fs₁ f ≡ fs₂ f : ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps₁ fs₁ f := by
     induction f using Fin.strong_induction_on with

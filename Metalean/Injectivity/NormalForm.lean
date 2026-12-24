@@ -126,7 +126,7 @@ theorem Reflects.projections (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     simp only [Projectible.projType, hd]
     rfl
   · intro i
-    have hargs : IndArgsJudgment E Γ Γ b b := ⟨rfl, rfl, hp', ha'⟩
+    have hargs : E[Γ] ⊨[Γ] b ≡ b args := ⟨rfl, rfl, hp', ha'⟩
     refine ⟨h.projPositive_congr hE (.id hΓ) i hargs.eq ht.typed, ?_⟩
     have ⟨hΞ, _⟩ := j.fieldTele hE hΓ hargs s c
     have hd := apps_fieldFamily w hΞ hf (fun f => by simpa [Projectible.projType] using ef f)

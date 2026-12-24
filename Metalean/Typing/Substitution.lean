@@ -266,12 +266,12 @@ private theorem SubstRen.snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
   cases v using Fin.lastCases with
   | last =>
     refine .typed ?_
-    rw [Ctx.get_last, Expr.subst_id]
+    rw [Γ.get_last, Expr.subst_id]
     refine .defeqDF (l := l) (t₁ := t₂.wk) ?_ ?_
     · exact ht.symm.wk t₂
-    · rw [← Ctx.get_last Γ t₂]
+    · rw [← Γ.get_last t₂]
       refine .var (l := l) ?_
-      rw [Ctx.get_last]
+      rw [Γ.get_last]
       exact (ht.right).wk t₂
   | cast v =>
     exact .renamed v.castSucc rfl <| by
@@ -384,7 +384,7 @@ theorem SubstEq.lift {t : Expr ζ ℓ n} :
 theorem SubstEq.liftN {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ n (n + k)}
     (hΔ : TeleWF E P Γ₁ Δ) :
     E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁ →
-    E[Γ₂ ++ Ctx.substN σ₁ k Δ] ⊢ σ₁.liftN k ≡ σ₂.liftN k ⊣ Γ₁ ++ Δ := by
+    E[Γ₂ ++ Δ.substN σ₁ k] ⊢ σ₁.liftN k ≡ σ₂.liftN k ⊣ Γ₁ ++ Δ := by
   intro hσ
   induction Δ using Tele.addInduction with
   | nil => exact hσ

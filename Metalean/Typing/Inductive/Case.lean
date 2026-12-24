@@ -89,7 +89,7 @@ theorem InductiveWF.caseTele_congr {us : Fin (ι.ctors s c).nposFields → Level
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) →
     (∀ j, PredicateEq E (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele
       F₁.args.levels F₁.args.params) (us j) (F₁.field E s c j) (F₂.field E s c j)) →
-    TeleEq E Γ (F₁.caseTele E s c) (F₂.caseTele E s c) := by
+    E[Γ] ⊢ F₁.caseTele E s c ≡ (F₂.caseTele E s c) ctx := by
   intro hp hf
   have hΔ := (hB.ctors s c).ordinaryTele F₁.args.levels
   have he := hΔ.substN_congr (hB.paramClosedWF _) (Inductive.paramSubstEq hp)
@@ -97,7 +97,7 @@ theorem InductiveWF.caseTele_congr {us : Fin (ι.ctors s c).nposFields → Level
   exact he.append (Lifting.tele_congr hf)
 
 theorem Eliminator.caseType_congr (hE : EnvWF E) (hΓ : E[Γ ++ F₁.caseTele E s c] ⊢ ok)
-    (hargs : IndArgsEq E Γ F₁.args F₂.args) :
+    (hargs : E[Γ] ⊢ F₁.args ≡ F₂.args args) :
     E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E →
     E[Γ ++ F₁.caseTele E s c] ⊢ F₁.caseType E s c ≡ F₂.caseType E s c : .sort F₁.level := by
   intro hm

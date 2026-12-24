@@ -660,7 +660,7 @@ def TypedSubst.extend (τ : TypedSubst E Γ m) (h : E[Γ] ⊢ e : A) : TypedSubs
     | cast i => simpa using τ.typed i
 
 def TypedSubst.liftN (τ : TypedSubst E Γ m) {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
-    (hΔ : TeleWF E (fun _ => True) Γ Δ) : TypedSubst E (Γ ++ Δ) (m + k) where
+    (hΔ : E[Γ] ⊢ Δ ctx) : TypedSubst E (Γ ++ Δ) (m + k) where
   subst := τ.subst.liftN k
   type := Fin.append (fun i => (τ.type i).wkN k) (fun i => (Γ ++ Δ).get (i.natAdd n))
   «ok» := hΔ.appendCtxWF τ.ok

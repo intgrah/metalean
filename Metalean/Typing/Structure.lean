@@ -22,7 +22,7 @@ variable (h : Projectible ι s c)
 
 include hE
 
-theorem projection_spec (f : Fin (ι.ctors s c).nfields) (hargs : IndArgsEq E Γ a₁ a₂) :
+theorem projection_spec (f : Fin (ι.ctors s c).nfields) (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     E[Γ] ⊢ maj₁ ≡ maj₂ : a₁.ind s h.indices →
     E[Γ] ⊢ h.projType E a₁ f maj₁ ≡ h.projType E a₂ f maj₂ :
       .sort (((E.get a₁.head).block.ctors s c).ordinary f).level{a₁.levels} := by
@@ -36,7 +36,7 @@ theorem projection_spec (f : Fin (ι.ctors s c).nfields) (hargs : IndArgsEq E Γ
     simpa [projType, CtorSig.Field.index, ← hη, ← hl] using hC.ordinaryFieldExpr_congr hB.params f hp hf
 
 theorem projTerm_congr (f : Fin (ι.ctors s c).nfields)
-    (hargs : IndArgsEq E Γ a₁ a₂) :
+    (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     E[Γ] ⊢ maj₁ ≡ maj₂ : a₁.ind s h.indices →
     E[Γ] ⊢ .proj f.val maj₁ ≡ .proj f.val maj₂ : h.projType E a₁ f maj₁ := by
   intro hm
@@ -45,7 +45,7 @@ theorem projTerm_congr (f : Fin (ι.ctors s c).nfields)
 
 include hΓ
 
-theorem positive_projection_spec (j : Fin (ι.ctors s c).nposFields) (hargs : IndArgsEq E Γ a₁ a₂) :
+theorem positive_projection_spec (j : Fin (ι.ctors s c).nposFields) (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     E[Γ] ⊢ maj₁ ≡ maj₂ : a₁.ind s h.indices →
     E[Γ] ⊢ h.projPositiveType E a₁ j maj₁ ≡ h.projPositiveType E a₂ j maj₂ :
       .sort (((E.get a₁.head).block.ctors s c).positive j |>.level
@@ -56,7 +56,7 @@ theorem positive_projection_spec (j : Fin (ι.ctors s c).nposFields) (hargs : In
   simpa [projPositiveType, ← hargs.head] using ht
 
 theorem projPositive_congr (j : Fin (ι.ctors s c).nposFields)
-    (hargs : IndArgsEq E Γ a₁ a₂) :
+    (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     E[Γ] ⊢ maj₁ ≡ maj₂ : a₁.ind s h.indices →
     E[Γ] ⊢ .proj ((ι.ctors s c).nfields + j.val) maj₁ ≡
       .proj ((ι.ctors s c).nfields + j.val) maj₂ : h.projPositiveType E a₁ j maj₁ := by
@@ -65,7 +65,7 @@ theorem projPositive_congr (j : Fin (ι.ctors s c).nposFields)
     (h.positive_projection_spec hE hΓ j hargs hm)
 
 theorem projection_congr (f : (ι.ctors s c).Field)
-    (hargs : IndArgsEq E Γ a₁ a₂) :
+    (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     E[Γ] ⊢ maj₁ ≡ maj₂ : a₁.ind s h.indices →
     E[Γ] ⊢ .proj f.index maj₁ ≡ .proj f.index maj₂ : h.projectionType E a₁ f maj₁ := by
   cases f with
@@ -73,7 +73,7 @@ theorem projection_congr (f : (ι.ctors s c).Field)
   | inr j => exact h.projPositive_congr hE hΓ j hargs
 
 theorem projectionType_congr (f : (ι.ctors s c).Field)
-    (hargs : IndArgsEq E Γ a₁ a₂) :
+    (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     E[Γ] ⊢ maj₁ ≡ maj₂ : a₁.ind s h.indices →
     E[Γ] ⊢ h.projectionType E a₁ f maj₁ ≡ h.projectionType E a₂ f maj₂ typ := by
   intro hm
@@ -91,7 +91,7 @@ theorem projTerm_ctor (f : Fin (ι.ctors s c).nfields)
     E[Γ] ⊢ .proj f.val (a.ctor s c fs xs) ≡ fs f :
       h.projType E a f (a.ctor s c fs xs) := by
   intro hp ha hf hx
-  have hargs : IndArgsEq E Γ a a := ⟨rfl, rfl, hp, ha⟩
+  have hargs : E[Γ] ⊢ a ≡ a args := ⟨rfl, rfl, hp, ha⟩
   have hm := Defeq.ctor_congr hE hΓ hargs hf hx
   rw [h.indices_eq (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs)] at hm
   induction f using Fin.strong_induction_on with
@@ -111,7 +111,7 @@ theorem projPositive_ctor (j : Fin (ι.ctors s c).nposFields)
     E[Γ] ⊢ .proj ((ι.ctors s c).nfields + j.val) (a.ctor s c fs xs) ≡ xs j :
       h.projPositiveType E a j (a.ctor s c fs xs) := by
   intro hp ha hf hx
-  have hargs : IndArgsEq E Γ a a := ⟨rfl, rfl, hp, ha⟩
+  have hargs : E[Γ] ⊢ a ≡ a args := ⟨rfl, rfl, hp, ha⟩
   have hm := Defeq.ctor_congr hE hΓ hargs hf hx
   rw [h.indices_eq (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs)] at hm
   have hC := (hE.entryWF a.head).block.ctors s c
@@ -140,7 +140,7 @@ theorem rebuildTerm_hasType (is : Subst ζ ℓ (ι.nindices s) n) :
     E[Γ] ⊢ maj : a.ind s h.indices →
     E[Γ] ⊢ h.rebuildTerm a maj : a.ind s is := by
   intro hp ha hm
-  have hargs : IndArgsEq E Γ a a := ⟨rfl, rfl, hp, ha⟩
+  have hargs : E[Γ] ⊢ a ≡ a args := ⟨rfl, rfl, hp, ha⟩
   have ht := Defeq.ctor_congr hE hΓ hargs
     (fun f => h.projTerm_congr hE f hargs hm) (fun j => h.projPositive_congr hE hΓ j hargs hm)
   rw [h.indices_eq is]
@@ -183,7 +183,7 @@ theorem ext {is : Subst ζ ℓ (ι.nindices s) n} :
     E[Γ] ⊢ maj₁ ≡ maj₂ : a.ind s is := by
   rw [h.indices_eq is]
   intro hp ha hm₁ hm₂ hf hr
-  have hargs : IndArgsEq E Γ a a := ⟨rfl, rfl, hp, ha⟩
+  have hargs : E[Γ] ⊢ a ≡ a args := ⟨rfl, rfl, hp, ha⟩
   let C := (E.get a.head).block.ctors s c
   let fs₁ : Subst ζ ℓ (ι.ctors s c).nfields n := fun f => .proj f.val maj₁
   let fs₂ : Subst ζ ℓ (ι.ctors s c).nfields n := fun f => .proj f.val maj₂

@@ -99,7 +99,7 @@ theorem eq_indArgsName (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊢ a₁.params p : (E.get a₁.head).block.paramType a₁.levels a₁.params p)
     (ha : ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
       a₁.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) :
-    IndArgsEq E Γ a₁ (indArgsName E Γ a₁) := by
+    E[Γ] ⊢ a₁ ≡ (indArgsName E Γ a₁) args := by
   have ep p := eq_name (hp p)
   refine ⟨rfl, rfl, ep, fun i => ?_⟩
   have hB := (hE.entryWF a₁.head).block
@@ -112,7 +112,7 @@ theorem eq_indArgsName (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   simpa using! (eq_name ht).substitution e₁
 
 theorem indArgsName_eq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (hargs : IndArgsEq E Γ a₁ a₂) :
+    (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     indArgsName E Γ a₁ = indArgsName E Γ a₂ := by
   have ⟨hη, hl, hp, ha⟩ := hargs
   let b₁ := indArgsName E Γ a₁
@@ -133,7 +133,7 @@ theorem indArgsName_eq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 
 theorem indArgsName_subst_eq {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ τ : Subst ζ ℓ n m}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hΔ : E[Δ] ⊢ ok) (w : E[Δ] ⊢ σ ≡ τ ⊣ Γ)
-    (hargs : IndArgsEq E Γ a₁ a₂) :
+    (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     indArgsName E Δ (a₁.subst σ) = indArgsName E Δ (a₂.subst τ) := by
   refine indArgsName_eq hE hΔ ⟨hargs.head, hargs.levels, ?_, ?_⟩
   · intro p
@@ -156,7 +156,7 @@ theorem indexNames_eq (hE : EnvWF E)
 theorem indName_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X₁ X₂ : Expr ζ ℓ n}
     (e : indName E Γ a₁ s is₁ = indName E Γ a₂ s is₂)
     (h₁ : E[Γ] ⊢ a₁.ind s is₁ : X₁) (h₂ : E[Γ] ⊢ a₂.ind s is₂ : X₂) :
-    IndArgsEq E Γ a₁ a₂ ∧
+    E[Γ] ⊢ a₁ ≡ a₂ args ∧
     ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get a₁.head).block.indexType a₁.levels s a₁.params is₁ i := by
   have ⟨η₂, ls₂, ps₂, _⟩ := a₂
   simp only [indName, IndArgs.ind, indArgsName, Expr.ind.injEq, heq_eq_eq, true_and] at e

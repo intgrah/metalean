@@ -21,8 +21,9 @@ def Interpretation.comap
     Interpretation E₀ ℓ where
   termEq Γ a b A := R (Γ.map pre.sigs) (a.map pre.sigs) (b.map pre.sigs) (A.map pre.sigs)
   choiceEq {_} Γ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ :=
-    FieldElim.Rel E R (Γ.map pre.sigs) (F₁.map pre.sigs) (F₂.map pre.sigs)
-      (fd₁.map pre.sigs) (fd₂.map pre.sigs) (q₁.map pre.sigs) (q₂.map pre.sigs)
+    E[Γ.map pre.sigs] ⊢[R]
+      [F₁.map pre.sigs; fd₁.map pre.sigs] q₁.map pre.sigs ≡
+      [F₂.map pre.sigs; fd₂.map pre.sigs] q₂.map pre.sigs
 
 scoped macro "map_rule " pre:ident ", " model:ident : tactic =>
   `(tactic| simp [Interpretation.holds, Interpretation.holdsChoice, ↓ $model, ↓ Interpretation.comap,

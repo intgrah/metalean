@@ -34,9 +34,9 @@ theorem InductiveWF.motiveTele (hB : InductiveWF E (E.get a₁.head).block)
       (E.get a₁.head).block.paramType a₁.levels a₁.params p)
     (ha : ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
       a₁.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) :
-    TeleWF E (fun _ => True) Γ
+    E[Γ] ⊢
       (((E.get a₁.head).block.indexTele a₁.levels s a₁.params).snoc
-        ((a₁.subst (Subst.wkN _)).ind s (Expr.boundVars n _ 0))) :=
+        ((a₁.subst (Subst.wkN _)).ind s (Expr.boundVars n _ 0))) ctx :=
   .snoc (hB.indexTele hp) ⟨_, trivial, .indDF rfl rfl
     (Defeq.params_wkN hp) (Defeq.inputs_wkN ha) (hB.indexVars s hp)⟩
 
@@ -51,7 +51,7 @@ theorem InductiveWF.motiveType (hB : InductiveWF E (E.get F.args.head).block)
 
 theorem Inductive.motiveType_congr (hB : InductiveWF E (E.get F₁.args.head).block)
     (hu : F₁.level = F₂.level)
-    (hargs : IndArgsEq E Γ F₁.args F₂.args) :
+    (hargs : E[Γ] ⊢ F₁.args ≡ F₂.args args) :
     E[Γ] ⊢ F₁.motiveType s E ≡ F₂.motiveType s E typ := by
   have ⟨hη, hls, hp, ha⟩ := hargs
   have hdom := Defeq.indDF
@@ -88,7 +88,7 @@ theorem Inductive.motiveResult_congr {m₁ m₂ maj₁ maj₂ : Expr ζ ℓ n}
 
 @[typing_rule]
 theorem Defeq.recr {maj₁ maj₂ : Expr ζ ℓ n} {is₁ is₂ : Subst ζ ℓ (ι.nindices s) n} :
-    IndArgsEq E Γ F₁.args F₂.args →
+    E[Γ] ⊢ F₁.args ≡ F₂.args args →
     F₁.predLevels = F₂.predLevels →
     (∀ i, E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
         (F₁.args.inputs i)] ⊢ F₁.predicates i ≡ F₂.predicates i : .sort (F₁.predLevels i)) →

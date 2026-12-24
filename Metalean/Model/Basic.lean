@@ -55,13 +55,17 @@ def substitution (Δ : Ctx ζ ℓ 0 m) (σ : Subst ζ ℓ n m) (Γ : Ctx ζ ℓ 
 @[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " "ok" => context (E := E) M Γ
 @[inherit_doc] scoped notation:65 E "[" Δ "]" " ⊨[" M "] " σ:51 " ⊣ " Γ:51 => substitution (E := E) M Δ σ Γ
 
+@[inherit_doc] scoped notation:65
+  E "[" Γ "]" " ⊨[" M "] " "[" F₁ "; " fd₁ "] " q₁:66 " ≡ " "[" F₂ "; " fd₂ "] " q₂:66 =>
+  choiceEq (M : Interpretation E _) Γ F₁ F₂ fd₁ fd₂ q₁ q₂
+
 def holds {n} {Γ : Ctx ζ ℓ 0 n} {a b A : Expr ζ ℓ n} (_ : E[Γ] ⊢ a ≡ b : A) : Prop :=
   M.termEq Γ a b A
 
 def holdsChoice {n} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {f₁ f₂ : PosField ζ ℓ n d} {q₁ q₂ : FieldElim ζ ℓ n d}
     (_ : E[Γ] ⊢ [F₁; f₁] q₁ ≡ [F₂; f₂] q₂) : Prop :=
-  M.choiceEq Γ F₁ F₂ f₁ f₂ q₁ q₂
+  E[Γ] ⊨[M] [F₁; f₁] q₁ ≡ [F₂; f₂] q₂
 
 /-- Every derivable term equality is valid in `M`. -/
 def Sound : Prop :=
