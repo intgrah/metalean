@@ -164,7 +164,7 @@ variable {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
 theorem ComputableSubst.ofParams
     (D : Inductive ζ ι) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊩ ps p : D.paramType ls ps p) :
-    ComputableSubst E D.params{ls} Γ ps :=
+    E[Γ] ⊩ ps ⊣ D.params{ls} :=
   ⟨hΓ, (D.forall_paramSubst ls (ps₂ := ps) (fun a _ A => E[Γ] ⊩ a : A)).mpr hp⟩
 
 theorem ComputableSubst.ofOrdinary
@@ -172,15 +172,15 @@ theorem ComputableSubst.ofOrdinary
     (D : Inductive ζ ι) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊩ ps p : D.paramType ls ps p)
     (hf : ∀ f, E[Γ] ⊩ fs f : (D.ctors s j).ordinaryFieldExpr ls ps fs f) :
-    ComputableSubst E (D.params ++ (D.ctors s j).ordinaryTele){ls} Γ (Fin.append ps fs) :=
+    E[Γ] ⊩ Fin.append ps fs ⊣ (D.params ++ (D.ctors s j).ordinaryTele){ls} :=
   ⟨hΓ, Ctor.forall_ordinarySubst (motive := fun a _ A => E[Γ] ⊩ a : A)
     (ps₂ := ps) (fds₂ := fs) le_rfl hp hf⟩
 
 theorem ComputableSubst.extendInput {k : Nat} {Θ : Ctx ζ ℓ 0 k}
     {σ : Subst ζ ℓ n m} {τ : Subst ζ ℓ m k} {i : Fin ι.nnestables} {xs : Subst ζ ℓ (ι.arity i) k}
-    (w : ComputableSubst E Γ Δ σ) (hτ : Embedding E Δ Θ τ)
+    (w : E[Δ] ⊩ σ ⊣ Γ) (hτ : Embedding E Δ Θ τ)
     (hx : ∀ j, E[Θ] ⊩ xs j : I.inputType ls ((ps.comp σ).comp τ) i xs j) :
-    ComputableSubst E (Γ ++ I.inputTele ls ps i) Θ (Fin.append (σ.comp τ) xs) :=
+    E[Θ] ⊩ Fin.append (σ.comp τ) xs ⊣ (Γ ++ I.inputTele ls ps i) :=
   (w.map hτ).extendFamily fun j => by simpa [Subst.comp_assoc] using hx j
 
 theorem ValidBlock.inputArgs (hE : EnvWF E) (h : ValidBlock E ℓ I) (hΓ : E[Γ] ⊢ ok)
@@ -289,7 +289,7 @@ theorem PositiveType.normalises {u : Level ℓ} {A : Expr ζ ℓ n} (hE : EnvWF 
 theorem ValidField.positive {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ m n}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ m d} {a : IndArgs ζ ℓ n ι}
     (h : ValidField E ℓ I ls Δ ps fd) (hb : ValidBlock E ℓ I)
-    (w : ComputableSubst E Δ Γ σ) (he : (E.get a.head).block = I)
+    (w : E[Γ] ⊩ σ ⊣ Δ) (he : (E.get a.head).block = I)
     (hl : a.levels = ls) (hps : ps.comp σ = a.params)
     (ha : ComputableArgs E Γ a (PositiveType E)) :
     PositiveType E Γ (fd.level E I ls) ((fd.subst σ).type a) := by
@@ -350,7 +350,7 @@ theorem reify (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get 
     (h.input hE hΓ hb i).reify hE (hb.inputArgs hE hΓ h.params i).1
   exact ⟨ps, as, hp, ha⟩
 
-theorem of_valid (w : ComputableSubst E Γ Δ σ)
+theorem of_valid (w : E[Δ] ⊩ σ ⊣ Γ)
     (hp : ∀ p, E[Γ] ⊨ a.params p : (E.get a.head).block.paramType a.levels a.params p)
     (ha : ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊨ a.inputs i :
       .sort ((E.get a.head).block.inputLevels i){a.levels}) :
@@ -803,7 +803,7 @@ theorem ValidBlock.ind_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ m n}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ m d}
     (hE : EnvWF E) (h : ValidField E ℓ I ls Δ ps fd)
-    (w : ComputableSubst E Δ Γ σ) (he : (E.get a.head).block = I)
+    (w : E[Γ] ⊩ σ ⊣ Δ) (he : (E.get a.head).block = I)
     (hl : a.levels = ls) (hps : ps.comp σ = a.params)
     (ha : ComputableArgs E Γ a)
     (hd : ¬ d.Nonrecursive → ∀ {n} {Γ : Ctx ζ ℓ 0 n} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
@@ -907,7 +907,7 @@ variable {ps : Subst ζ ℓ ι.nparams n}
 
 theorem ValidSubst.params {D : Inductive ζ ι}
     (hp : ∀ p, E[Γ] ⊨ ps p : D.paramType ls ps p) :
-    ValidSubst E D.params{ls} Γ ps :=
+    E[Γ] ⊨ ps ⊣ D.params{ls} :=
   .of_valid ((D.forall_paramSubst ls (ps₂ := ps) (fun a _ => Valid E Γ a)).mpr hp)
 
 
@@ -1204,6 +1204,8 @@ structure ValidEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a b A : Expr ζ ℓ n) : P
   left : E[Γ] ⊨ a : A
   right : E[Γ] ⊨ b : A
 
+scoped notation:65 E "[" Γ "]" " ⊨ " a:66 " ≡ " b:66 " : " A:lead => ValidEq E Γ a b A
+
 variable {a b A B : Expr ζ ℓ n} {u : Level ℓ}
   {σ τ : Subst ζ ℓ m n}
 
@@ -1211,26 +1213,26 @@ variable (hE : EnvWF E)
 include hE
 
 theorem ValidEq.of_valid (he : E[Γ] ⊢ a ≡ b : A) (ha : E[Γ] ⊨ a : A) (hb : E[Γ] ⊨ b : B) :
-    ValidEq E Γ a b A := by
+    E[Γ] ⊨ a ≡ b : A := by
   refine ⟨he, ha, ⟨fun w => ?_⟩⟩
   have ⟨hr, _⟩ := ha.subst w
   exact (hb.subst w).conv hE w.target (.universe hr) (he.right.substitution w.typed)
 
-theorem ValidEq.rightAt (h : ValidEq E Γ a b A) (ht : E[Γ] ⊨ B : .sort u)
+theorem ValidEq.rightAt (h : E[Γ] ⊨ a ≡ b : A) (ht : E[Γ] ⊨ B : .sort u)
     (he : E[Γ] ⊢ A ≡ B : .sort u) : E[Γ] ⊨ b : B :=
   h.right.conv hE ht (.defeqDF he h.defeq.right)
 
-theorem ValidEq.conv (h : ValidEq E Γ a b A) (ht : ValidEq E Γ A B (.sort u)) :
+theorem ValidEq.conv (h : E[Γ] ⊨ a ≡ b : A) (ht : E[Γ] ⊨ A ≡ B : .sort u) :
     E[Γ] ⊨ b : B :=
   h.rightAt hE ht.right ht.defeq
 
-theorem ValidEq.rel (h : ValidEq E Γ a b (Quot.relType A)) (ht : ValidEq E Γ A B (.sort u)) :
+theorem ValidEq.rel (h : E[Γ] ⊨ a ≡ b : Quot.relType A) (ht : E[Γ] ⊨ A ≡ B : .sort u) :
     E[Γ] ⊨ b : Quot.relType B :=
   h.rightAt hE (ht.right.relType hE) (Quot.relType_congr ht.defeq)
 
 theorem ValidSubst.of_eq (hΔ : E[Δ] ⊨ ok)
-    (h : ∀ i, ValidEq E Γ (σ i) (τ i) ((Δ.get i).subst σ)) :
-    ValidSubst E Δ Γ σ ∧ ValidSubst E Δ Γ τ := by
+    (h : ∀ i, E[Γ] ⊨ σ i ≡ τ i : (Δ.get i).subst σ) :
+    E[Γ] ⊨ σ ⊣ Δ ∧ E[Γ] ⊨ τ ⊣ Δ := by
   have he : E[Γ] ⊢ σ ≡ τ ⊣ Δ := fun i => (h i).defeq
   refine ⟨.of_valid (fun i => (h i).left), ⟨fun w => ValidCtx.relatedOfTypes hΔ w.target ?_⟩⟩
   intro i u ht
@@ -1242,15 +1244,15 @@ variable {ι : IndSig} {D : Inductive ζ ι} {s : Fin ι.nsorts} {ls : Fin ι.nl
   {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n} {is₁ is₂ : Fin (ι.nindices s) → Expr ζ ℓ n}
 
 theorem ValidEq.params (hΔ : E[D.params{ls}] ⊨ ok)
-    (hp : ∀ p, ValidEq E Γ (ps₁ p) (ps₂ p) (D.paramType ls ps₁ p)) :
+    (hp : ∀ p, E[Γ] ⊨ ps₁ p ≡ ps₂ p : D.paramType ls ps₁ p) :
     ∀ p, E[Γ] ⊨ ps₂ p : D.paramType ls ps₂ p :=
   have ⟨_, w⟩ := ValidSubst.of_eq hE hΔ ((D.forall_paramSubst ls (ValidEq E Γ)).mpr hp)
   (D.forall_paramSubst ls (ps₂ := ps₂) (fun a _ => Valid E Γ a)).mp
     (fun p => (Valid.var p).substitution w)
 
 theorem ValidEq.args (hΔ : E[(D.argTele s){ls}] ⊨ ok)
-    (hp : ∀ p, ValidEq E Γ (ps₁ p) (ps₂ p) (D.paramType ls ps₁ p))
-    (hi : ∀ i, ValidEq E Γ (is₁ i) (is₂ i) (D.indexType ls s ps₁ is₁ i)) :
+    (hp : ∀ p, E[Γ] ⊨ ps₁ p ≡ ps₂ p : D.paramType ls ps₁ p)
+    (hi : ∀ i, E[Γ] ⊨ is₁ i ≡ is₂ i : D.indexType ls s ps₁ is₁ i) :
     (∀ p, E[Γ] ⊨ ps₂ p : D.paramType ls ps₂ p) ∧
     ∀ i, E[Γ] ⊨ is₂ i : D.indexType ls s ps₂ is₂ i :=
   have ⟨_, w⟩ := ValidSubst.of_eq hE hΔ ((D.forall_argSubst ls (ValidEq E Γ)).mpr ⟨hp, hi⟩)
@@ -1266,6 +1268,6 @@ In a valid context, semantic equality requires definitional equality and validit
 both terms at the common type.
 -/
 def model (ℓ : Nat) (pre : Env.Prefix E₀ E) : Interpretation E₀ ℓ :=
-  .comap pre (fun {_} Γ a b A => E[Γ] ⊨ ok → ValidEq E Γ a b A)
+  .comap pre (fun {_} Γ a b A => E[Γ] ⊨ ok → E[Γ] ⊨ a ≡ b : A)
 
 end Metalean.Normalisation

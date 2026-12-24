@@ -81,14 +81,14 @@ structure ValidMotives (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ
     (F.args.inputs i)] ⊨ F.predicates i : .sort (F.predLevels i)
   motives : ∀ s, E[Γ] ⊨ F.motive s : F.motiveType s E
 
-theorem ValidSubst.wkN : ValidSubst E Γ (Γ ++ Θ) (Subst.wkN k) := by
+theorem ValidSubst.wkN : E[Γ ++ Θ] ⊨ Subst.wkN k ⊣ Γ := by
   apply ValidSubst.of_valid
   intro i
   have h := Valid.var (E := E) (Γ := Γ ++ Θ) (i.castAdd k)
   rw [Ctx.get_append, Expr.wkN_eq_subst] at h
   exact h
 
-theorem ValidArgs.substitution (h : ValidArgs E Γ a) (w : ValidSubst E Γ Δ σ) :
+theorem ValidArgs.substitution (h : ValidArgs E Γ a) (w : E[Δ] ⊨ σ ⊣ Γ) :
     ValidArgs E Δ (a.subst σ) := by
   constructor
   · exact h.block
@@ -102,7 +102,7 @@ theorem ValidArgs.substitution (h : ValidArgs E Γ a) (w : ValidSubst E Γ Δ σ
     rw [Inductive.inputTele_subst] at ha
     exact ha
 
-theorem ValidMotives.substitution (h : ValidMotives E Γ F) (w : ValidSubst E Γ Δ σ) :
+theorem ValidMotives.substitution (h : ValidMotives E Γ F) (w : E[Δ] ⊨ σ ⊣ Γ) :
     ValidMotives E Δ (F.subst σ) := by
   constructor
   · exact h.args.substitution w
@@ -205,8 +205,8 @@ theorem Valid.piPredicate (hE : EnvWF E) (ht : E[Γ] ⊨ t : .sort u)
   let Ξ := Ω.snoc (t.subst Subst.wk)
   let x : Expr ζ ℓ (n + 1) := .var (Fin.last n)
   let y : Expr ζ ℓ (n + 2) := .var (Fin.last (n + 1))
-  have hσ : ValidSubst E Γ Ω Subst.wk := .wkN (Θ := .snoc .nil T)
-  have hτ : ValidSubst E Ω Ξ Subst.wk := .wkN (Θ := .snoc .nil (t.subst Subst.wk))
+  have hσ : E[Ω] ⊨ Subst.wk ⊣ Γ := .wkN (Θ := .snoc .nil T)
+  have hτ : E[Ξ] ⊨ Subst.wk ⊣ Ω := .wkN (Θ := .snoc .nil (t.subst Subst.wk))
   have hx : E[Ω] ⊨ x : T.subst Subst.wk := by
     simpa [Expr.subst_wk, Ω, x] using Valid.var (E := E) (Γ := Ω) (Fin.last n)
   have hy : E[Ξ] ⊨ y : (t.subst Subst.wk).subst Subst.wk := by
@@ -216,7 +216,7 @@ theorem Valid.piPredicate (hE : EnvWF E) (ht : E[Γ] ⊨ t : .sort u)
     have ha := Valid.app hE ((ht.substitution hσ).substitution hτ) hB (hx.substitution hτ) hy
     rw [Expr.inst_subst_lift, Subst.extend_wk, Expr.subst_id] at ha
     simpa [Expr.applyBound, Expr.subst_wk] using ha
-  have hψ : ValidSubst E ((Γ.snoc t).snoc b.type) Ξ (Subst.wk.lift.extend (x.applyBound 1)) := by
+  have hψ : E[Ξ] ⊨ Subst.wk.lift.extend (x.applyBound 1) ⊣ (Γ.snoc t).snoc b.type := by
     refine ⟨fun {p Ξ' ρ} w => ?_⟩
     have he : (Subst.wk.lift.extend (x.applyBound 1)).comp ρ =
         (Subst.wk.lift.comp ρ).extend ((x.applyBound 1).subst ρ) :=
@@ -323,14 +323,14 @@ judgement ValidChoice (E : Env ζ) :
 end
 
 theorem ValidChoice.normalises (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
-    (h : ValidChoice E Γ F fd q) (w : ComputableSubst E Γ Δ σ) :
+    (h : ValidChoice E Γ F fd q) (w : E[Δ] ⊩ σ ⊣ Γ) :
     ChoiceEq E Δ (F.subst σ) (F.subst σ) (fd.subst σ) (fd.subst σ) (q.subst σ) (q.subst σ) ∧
     ∃ q', ChoiceNormalises E Δ (F.subst σ) (fd.subst σ) (q.subst σ) q' := by
   suffices ∃ y, ChoiceNormalises E Δ (F.subst σ) (fd.subst σ) (q.subst σ) y from
     ⟨this.choose_spec.typed, this⟩
   induction h using ValidChoice.rec
     (motive_1 := fun {n} Γ {ι} G _ =>
-      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, E[Γ] ⊨ ok → ComputableSubst E Γ Δ σ →
+      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, E[Γ] ⊨ ok → E[Δ] ⊩ σ ⊣ Γ →
       let K := G.subst σ
       (∀ s, ∃ y, E[Δ] ⊢ K.motive s ⇓ y : K.motiveType s E) ∧
       (∀ s c, ∃ y, E[Δ] ⊢ K.minor s c ⇓ y : K.caseFnType E s c) ∧
@@ -388,7 +388,7 @@ theorem ValidMotives.ofEliminator (hE : EnvWF E) (hF : ValidMotives E Γ F)
     E[Γ.snoc (F.args.ind s is)] ⊨ (Lifting.ofEliminator F s is).predicate : .sort F.level := by
   let T := F.args.ind s is
   refine ⟨Valid.ind hE hF.args.block hF.args.params hF.args.inputs hi, ?_⟩
-  have hw : ValidSubst E Γ (Γ.snoc T) Subst.wk :=
+  have hw : E[Γ.snoc T] ⊨ Subst.wk ⊣ Γ :=
     ValidSubst.wkN (Θ := .snoc .nil T)
   have hi' i : E[Γ.snoc T] ⊨ (is.comp Subst.wk) i :
       (E.get F.args.head).block.indexType F.args.levels s (F.args.subst Subst.wk).params
@@ -416,14 +416,14 @@ theorem ValidChoice.predicate (hE : EnvWF E) (hF : ValidMotives E Γ F)
     rw [PosField.interpret_skip]
     exact ⟨ht, ht.wk _⟩
   | @pi n Γ ι F d t u b q ht _ ih =>
-    have hw : ValidSubst E Γ (Γ.snoc t) Subst.wk :=
+    have hw : E[Γ.snoc t] ⊨ Subst.wk ⊣ Γ :=
       ValidSubst.wkN (Θ := .snoc .nil t)
     have ⟨hb, hp⟩ := ih (hF.substitution hw)
     exact ⟨ht.forallE hE hb, Valid.piPredicate hE ht hb hp⟩
   | leaf hi => exact ValidMotives.ofEliminator hE hF hi
   | @input n Γ ι F i xs hx =>
     let Ξ := (E.get F.args.head).block.inputTele F.args.levels F.args.params i
-    have hτ : ValidSubst E (Γ ++ Ξ) Γ (Fin.append Subst.id xs) := by
+    have hτ : E[Γ] ⊨ Fin.append Subst.id xs ⊣ (Γ ++ Ξ) := by
       refine ⟨fun w => ?_⟩
       rw [Subst.append_comp, Subst.id_comp]
       exact w.extendFamily fun j => by simpa [Ξ] using (hx j).subst w
@@ -549,7 +549,7 @@ variable {σ : Subst ζ ℓ m n}
   {ps : Subst ζ ℓ ι.nparams m}
 
 theorem ValidField.substitution {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ m d}
-    (h : ValidField E ℓ I ls Δ ps fd) (w : ValidSubst E Δ Γ σ) :
+    (h : ValidField E ℓ I ls Δ ps fd) (w : E[Γ] ⊨ σ ⊣ Δ) :
     ValidField E ℓ I ls Γ (ps.comp σ) (fd.subst σ) := by
   induction h using Interpretation.FieldJudgment.rec (motive_1 := fun _ _ => True) generalizing n with
   | intro => trivial
@@ -581,7 +581,7 @@ theorem ValidArgs.posField {a : IndArgs ζ ℓ n ι} (h : ValidArgs E Γ a)
 theorem ValidField.type {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ m d}
     {a : IndArgs ζ ℓ n ι} (hE : EnvWF E)
     (h : ValidField E ℓ I ls Δ ps fd)
-    (w : ValidSubst E Δ Γ σ) (he : (E.get a.head).block = I)
+    (w : E[Γ] ⊨ σ ⊣ Δ) (he : (E.get a.head).block = I)
     (hl : a.levels = ls) (hp : ps.comp σ = a.params) (ha : ValidArgs E Γ a) :
     E[Γ] ⊨ (fd.subst σ).type a : .sort (fd.level E I ls) := by
   constructor
@@ -602,12 +602,12 @@ variable {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ n ι} {F₁ F₂ : Eliminator
 theorem ValidEq.indArgs (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     (hb : ValidBlock E ℓ (E.get a₁.head).block)
     (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
-    (hp : ∀ p, ValidEq E Γ (a₁.params p) (a₂.params p)
-      ((E.get a₁.head).block.paramType a₁.levels a₁.params p))
+    (hp : ∀ p, E[Γ] ⊨ a₁.params p ≡ a₂.params p :
+      (E.get a₁.head).block.paramType a₁.levels a₁.params p)
     (ha : ∀ i,
       let Ξ := Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i
-      E[Ξ] ⊨ ok → ValidEq E Ξ (a₁.inputs i) (a₂.inputs i)
-        (.sort ((E.get a₁.head).block.inputLevels i){a₁.levels})) :
+      E[Ξ] ⊨ ok → E[Ξ] ⊨ a₁.inputs i ≡ a₂.inputs i :
+        .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) :
     ValidArgs E Γ a₁ ∧ ValidArgs E Γ a₂ := by
   have hp₁ p := (hp p).left
   have hp₂ := ValidEq.params hE (hb.params a₁.levels) hp
@@ -627,12 +627,14 @@ theorem ValidEq.sections (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     (h₁ : ValidArgs E Γ F₁.args)
     (hargs : IndArgsEq E Γ F₁.args F₂.args)
     (hv : F₁.predLevels = F₂.predLevels)
-    (hP : ∀ i, ValidEq E
-      ((Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc (F₁.args.inputs i))
-      (F₁.predicates i) (F₂.predicates i) (.sort (F₁.predLevels i)))
-    (hs : ∀ i, ValidEq E
-      ((Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc (F₁.args.inputs i))
-      (F₁.sections i) (F₂.sections i) (F₁.predicates i)) (i : Fin ι.nnestables) :
+    (hP : ∀ i,
+      E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
+        (F₁.args.inputs i)] ⊨
+      F₁.predicates i ≡ F₂.predicates i : .sort (F₁.predLevels i))
+    (hs : ∀ i,
+      E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
+        (F₁.args.inputs i)] ⊨
+      F₁.sections i ≡ F₂.sections i : F₁.predicates i) (i : Fin ι.nnestables) :
     let Ξ := (Γ ++ (E.get F₂.args.head).block.inputTele F₂.args.levels F₂.args.params i).snoc (F₂.args.inputs i)
     E[Ξ] ⊨ F₂.predicates i : .sort (F₂.predLevels i) ∧ E[Ξ] ⊨ F₂.sections i : F₂.predicates i := by
   let Δ₁ := Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i
@@ -663,9 +665,9 @@ theorem ValidEliminator.of_rel (hE : EnvWF E)
       (F₂.args.inputs i)] ⊨ F₂.predicates i : .sort (F₂.predLevels i))
     (hr₁ : (E.get F₁.args.head).block.RecAllowed E F₁.level)
     (hr₂ : (E.get F₂.args.head).block.RecAllowed E F₂.level)
-    (hm : ∀ s, ValidEq E Γ₁ (F₁.motive s) (F₂.motive s) (F₁.motiveType s E))
+    (hm : ∀ s, E[Γ₁] ⊨ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E)
     (hm₂ : ∀ s, E[Γ₂] ⊢ F₂.motive s : F₂.motiveType s E)
-    (hc : ∀ s c, ValidEq E Γ₁ (F₁.minor s c) (F₂.minor s c) (F₁.caseFnType E s c))
+    (hc : ∀ s c, E[Γ₁] ⊨ F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c)
     (hc₂ : ∀ s c, E[Γ₂] ⊢ F₂.minor s c : F₂.caseFnType E s c)
     (hq : ∀ s c j,
       let Ξ₁ := Γ₁ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params
@@ -707,7 +709,7 @@ theorem ValidChoice.of_rel (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     let Ξ₂ := Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels F₂.args.params
     let G₁ := F₁.subst (Subst.wkN _)
     let G₂ := F₂.subst (Subst.wkN _)
-    FieldElim.Rel E (fun {_} Γ a b A => E[Γ] ⊨ ok → ValidEq E Γ a b A) Ξ₁ G₁ G₂
+    FieldElim.Rel E (fun {_} Γ a b A => E[Γ] ⊨ ok → E[Γ] ⊨ a ≡ b : A) Ξ₁ G₁ G₂
       (F₁.args.posField E s c j) (F₂.args.posField E s c j) (F₁.choices s c j) (F₂.choices s c j) →
     E[Ξ₁] ⊨ ok → E[Ξ₂] ⊨ ok →
     ValidMotives E Ξ₁ G₁ → ValidMotives E Ξ₂ G₂ →
@@ -717,7 +719,7 @@ theorem ValidChoice.of_rel (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     ValidChoice E Ξ₂ G₂ (F₂.args.posField E s c j) (F₂.choices s c j) := by
   refine Eliminator.choices_induction hE
     (fun {_} Γ₁ Γ₂ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ =>
-      FieldElim.Rel E (fun {_} Γ a b A => E[Γ] ⊨ ok → ValidEq E Γ a b A) Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
+      FieldElim.Rel E (fun {_} Γ a b A => E[Γ] ⊨ ok → E[Γ] ⊨ a ≡ b : A) Γ₁ F₁ F₂ fd₁ fd₂ q₁ q₂ →
       E[Γ₁] ⊨ ok → E[Γ₂] ⊨ ok →
       ValidMotives E Γ₁ F₁ → ValidMotives E Γ₂ F₂ →
       ValidField E ℓ (E.get F₁.args.head).block F₁.args.levels Γ₁ F₁.args.params fd₁ →
@@ -725,7 +727,7 @@ theorem ValidChoice.of_rel (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       ValidChoice E Γ₁ F₁ fd₁ q₁ ∧ ValidChoice E Γ₂ F₂ fd₂ q₂)
     ?_ ?_ ?_ ?_ ?_ hΓ ha.head ha.levels ha.params hP hu hm hq s c j
   · intro n Γ₁ Γ₂ ι F₁ F₂ d fd₁ fd₂ _ _ _ hF₁ hF₂ hd₁ hd₂
-    have wid (Γ : Ctx ζ ℓ 0 n) : ValidSubst E Γ Γ Subst.id :=
+    have wid (Γ : Ctx ζ ℓ 0 n) : E[Γ] ⊨ Subst.id ⊣ Γ :=
       ⟨fun w => by simpa using w⟩
     exact ⟨.skip (by simpa using ValidField.type hE hd₁ (wid _) rfl rfl (by simp) hF₁.args),
       .skip (by simpa using ValidField.type hE hd₂ (wid _) rfl rfl (by simp) hF₂.args)⟩
@@ -773,12 +775,12 @@ open Inductive
 variable {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
   {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
 
-theorem ValidEliminator.args (h : ValidEliminator E Γ F) (w : ComputableSubst E Γ Δ σ) :
+theorem ValidEliminator.args (h : ValidEliminator E Γ F) (w : E[Δ] ⊩ σ ⊣ Γ) :
     ValidBlock E ℓ (E.get (F.subst σ).args.head).block ∧ ComputableArgs E Δ (F.subst σ).args := by
   have ⟨hm, _, _, _⟩ := h
   exact ⟨hm.args.block, .of_valid w hm.args.params hm.args.inputs⟩
 
-theorem ValidEliminator.motive (h : ValidEliminator E Γ F) (w : ComputableSubst E Γ Δ σ)
+theorem ValidEliminator.motive (h : ValidEliminator E Γ F) (w : E[Δ] ⊩ σ ⊣ Γ)
     (s : Fin ι.nsorts) :
     E[Δ] ⊩ (F.subst σ).motive s : (F.subst σ).motiveType s E := by
   have ⟨hm, _, _, _⟩ := h
@@ -806,7 +808,7 @@ judgement ComputableSection (E : Env ζ) : {n : Nat} → Ctx ζ ℓ 0 n → Lift
 
   E[Γ] ⊨ ok
   ValidEliminator E Γ F
-  ComputableSubst E Γ Δ σ
+  E[Δ] ⊩ σ ⊣ Γ
   ∀ i, E[Δ] ⊩ is i : (E.get F.args.head).block.indexType F.args.levels s (F.args.params.comp σ) is i
   ∀ i, ∀ {k} {Θ : Ctx ζ ℓ 0 k} {τ : Subst ζ ℓ m k}, Embedding E Δ Θ τ →
     ∀ xs : Subst ζ ℓ (ι.arity i) k,
@@ -882,11 +884,11 @@ theorem ComputableSections.map (hσ : Embedding E Γ Δ σ) (h : ComputableSecti
   exact h.input i (hσ.comp hτ) xs (fun j => by
     simpa [Subst.comp_assoc] using hx j)
 
-theorem ComputableSections.of_subst (w : ComputableSubst E Γ Δ σ)
+theorem ComputableSections.of_subst (w : E[Δ] ⊩ σ ⊣ Γ)
     (h : ∀ i, ∀ {k} {Θ : Ctx ζ ℓ 0 k} {τ : Subst ζ ℓ m k}, Embedding E Δ Θ τ →
       ∀ xs : Subst ζ ℓ (ι.arity i) k,
-      ComputableSubst E (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i)
-        Θ (Fin.append (σ.comp τ) xs) →
+      E[Θ] ⊩ Fin.append (σ.comp τ) xs ⊣
+        (Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i) →
       ComputableSection E Θ ((inputLifting F i).subst (Fin.append (σ.comp τ) xs))) :
     ComputableSections E Δ (F.subst σ) := by
   constructor
@@ -916,7 +918,7 @@ theorem ComputableSections.computable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   have hh := hr.apply hE hw.target _ hy (.inl .var)
   simpa [inputLifting] using hh
 
-theorem ComputableSections.of_valid (w : ComputableSubst E Γ Δ σ) (hF : ValidMotives E Γ F)
+theorem ComputableSections.of_valid (w : E[Δ] ⊩ σ ⊣ Γ) (hF : ValidMotives E Γ F)
     (hs : ∀ i, E[(Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc
       (F.args.inputs i)] ⊨ F.sections i : F.predicates i) :
     ComputableSections E Δ (F.subst σ) := by
@@ -971,7 +973,7 @@ variable {σ : Subst ζ ℓ m n} {ι : IndSig} {G : Eliminator ζ ℓ m ι}
   {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
 
 variable (hE : EnvWF E) (hΔ : E[Δ] ⊨ ok) (h : ValidEliminator E Δ G)
-  (w : ComputableSubst E Δ Γ σ) (hi₀ : ComputableSections E Γ (G.subst σ))
+  (w : E[Γ] ⊩ σ ⊣ Δ) (hi₀ : ComputableSections E Γ (G.subst σ))
 
 include h w
 
@@ -1218,12 +1220,11 @@ variable {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s :
   {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.ctors s c).nfields m}
   {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
 
-theorem ComputableSubst.extendOrdinary (w : ComputableSubst E Γ Δ σ)
+theorem ComputableSubst.extendOrdinary (w : E[Δ] ⊩ σ ⊣ Γ)
     (hf : ∀ f, E[Δ] ⊩ fs f : ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr
       F.args.levels (F.args.params.comp σ) fs f) :
-    ComputableSubst E
-      (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-      Δ (Fin.append σ fs) :=
+    E[Δ] ⊩ Fin.append σ fs ⊣
+      (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params) :=
   w.extendFamily fun f => by simpa using hf f
 
 end Reflected
@@ -1234,14 +1235,13 @@ variable {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
   {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
 
 private theorem ValidEliminator.sectionOfFields {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) m}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F) (w : ComputableSubst E Γ Δ σ)
+    (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F) (w : E[Δ] ⊩ σ ⊣ Γ)
     (hi : ∀ i, E[Δ] ⊩ is i : (E.get F.args.head).block.indexType F.args.levels s (F.args.params.comp σ) is i)
     (hs : ComputableSections E Δ (F.subst σ))
     (hf : ∀ c j, (ι.fields s c j).Nonrecursive →
       ∀ {fs : Subst ζ ℓ (ι.ctors s c).nfields m},
-      ComputableSubst E
-        (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-        Δ (Fin.append σ fs) →
+      E[Δ] ⊩ Fin.append σ fs ⊣
+        (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params) →
       ComputableSection E Δ (((F.subst σ).field E s c j).subst (Fin.append Subst.id fs))) :
     ComputableSection E Δ (.ofEliminator (F.subst σ) s is) := by
   refine .eliminate hΓ h w hi hs.input ?_
@@ -1254,7 +1254,7 @@ private theorem ValidEliminator.sectionOfFields {s : Fin ι.nsorts} {is : Subst 
 
 theorem ValidChoice.section (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     (hF : ValidMotives E Γ F) (h : ValidChoice E Γ F fd q)
-    (w : ComputableSubst E Γ Δ σ) (hs : ComputableSections E Δ (F.subst σ))
+    (w : E[Δ] ⊩ σ ⊣ Γ) (hs : ComputableSections E Δ (F.subst σ))
     (hr : ¬ d.Nonrecursive → ∀ {k} {Θ : Ctx ζ ℓ 0 k} {τ : Subst ζ ℓ m k},
       Embedding E Δ Θ τ → ∀ {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) k},
       (∀ i, E[Θ] ⊩ is i : (E.get F.args.head).block.indexType
@@ -1265,7 +1265,7 @@ theorem ValidChoice.section (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     (motive_1 := fun {n} Γ {ι} F _ =>
       ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} {s : Fin ι.nsorts}
         {is : Subst ζ ℓ (ι.nindices s) m},
-      E[Γ] ⊨ ok → ComputableSubst E Γ Δ σ →
+      E[Γ] ⊨ ok → E[Δ] ⊩ σ ⊣ Γ →
       (∀ i, E[Δ] ⊩ is i : (E.get F.args.head).block.indexType F.args.levels s (F.args.params.comp σ) is i) →
       ComputableSections E Δ (F.subst σ) →
       ComputableSection E Δ (.ofEliminator (F.subst σ) s is)) generalizing m with
@@ -1318,7 +1318,7 @@ theorem ValidChoice.section (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
           (by simpa [Subst.comp_assoc] using hi)
 
 theorem ValidEliminator.section {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) m}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F) (w : ComputableSubst E Γ Δ σ)
+    (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F) (w : E[Δ] ⊩ σ ⊣ Γ)
     (hi : ∀ i, E[Δ] ⊩ is i : (E.get F.args.head).block.indexType F.args.levels s (F.args.params.comp σ) is i)
     (hs : ComputableSections E Δ (F.subst σ)) :
     ComputableSection E Δ (.ofEliminator (F.subst σ) s is) := by
@@ -1332,11 +1332,11 @@ theorem ValidEliminator.section {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindi
 variable {s : Fin ι.nsorts}
 
 theorem ValidEliminator.field (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidEliminator E Γ F)
-    (w : ComputableSubst E Γ Δ σ) (hs : ComputableSections E Δ (F.subst σ))
+    (w : E[Δ] ⊩ σ ⊣ Γ) (hs : ComputableSections E Δ (F.subst σ))
     {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.ctors s c).nfields m}
-    (wf : ComputableSubst E
-      (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params)
-      Δ (Fin.append σ fs)) (j : Fin (ι.ctors s c).nposFields) :
+    (wf : E[Δ] ⊩ Fin.append σ fs ⊣
+      (Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params))
+    (j : Fin (ι.ctors s c).nposFields) :
     ComputableSection E Δ (((F.subst σ).field E s c j).subst (Fin.append Subst.id fs)) := by
   have ⟨hF, _, _, hq⟩ := h
   rw [← Eliminator.field_subst, Lifting.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
@@ -1390,7 +1390,7 @@ theorem AccessibleField.apply (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
       ∀ {m} {Δ : Ctx ζ ℓ 0 m} {G : Eliminator ζ ℓ m ι} {σ : Subst ζ ℓ m n}
         {is : Subst ζ ℓ (ι.nindices s) n},
       let F := G.subst σ
-      E[Δ] ⊨ ok → ValidEliminator E Δ G → ComputableSubst E Δ Γ σ → ComputableSections E Γ F →
+      E[Δ] ⊨ ok → ValidEliminator E Δ G → E[Γ] ⊩ σ ⊣ Δ → ComputableSections E Γ F →
       (∀ y, E[Γ] ⊩ y : F.args.ind s is →
         ((E.get F.args.head).block.level{F.args.levels} ≠ .zero → E[Γ] ⊢ y whne) →
         E[Γ] ⊩ F.apply s is y : motiveResult (F.motive s) is y) →

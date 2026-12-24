@@ -16,17 +16,19 @@ import Metalean.Syntax.Structure.Projection
 
 namespace Metalean
 
+open scoped Domain
+
 section Block
 
 variable {ζ : Sigs} {ℓ n : Nat}
 
 /-- The block's typing premises hold in the domain model at target `Δ`. -/
 abbrev Block (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) :=
-  @Interpretation.Block ζ ℓ E (fun {_} Γ a A => Judgment E Δ Γ a a A)
+  @Interpretation.Block ζ ℓ E (fun {_} Γ a A => E[Γ] ⊨[Δ] a : A)
 
 /-- The positive field's typing premises hold in the domain model at target `Δ`. -/
 abbrev FieldJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) :=
-  @Interpretation.FieldJudgment ζ ℓ E (fun {_} Γ a A => Judgment E Δ Γ a a A)
+  @Interpretation.FieldJudgment ζ ℓ E (fun {_} Γ a A => E[Γ] ⊨[Δ] a : A)
 
 end Block
 
@@ -37,14 +39,14 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
   {is₁ is₂ : Subst ζ ℓ (ι.nindices s) m}
 
 theorem Judgment.id (hΓ : E[Γ] ⊢ ok) (v : Var m) :
-    Judgment E Δ Γ (Subst.id v) (Subst.id v) ((Γ.get v).subst Subst.id) := by
+    E[Γ] ⊨[Δ] Subst.id v : (Γ.get v).subst Subst.id := by
   have ⟨_, ht⟩ := hΓ.get v
   rw [Expr.subst_id]
   exact .var ht
 
 theorem Block.inputTele {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
     {ps₁ ps₂ : Subst ζ ℓ ι.nparams m} (h : Block E Δ I)
-    (hp : ∀ p, Judgment E Δ Γ (ps₁ p) (ps₂ p) (I.paramType ls ps₁ p)) (i : Fin ι.nnestables) :
+    (hp : ∀ p, E[Γ] ⊨[Δ] ps₁ p ≡ ps₂ p : I.paramType ls ps₁ p) (i : Fin ι.nnestables) :
     TeleJudgment E Δ Γ (I.inputTele ls ps₁ i) :=
   Context.substN (h.inputs ls i) ((I.forall_paramSubst _ (Judgment E Δ Γ)).mpr fun p => (hp p).left)
 
@@ -68,8 +70,8 @@ structure IndArgsJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 
       fun Γ => Judgment E Δ Γ) : Prop where
   head : a₁.head = a₂.head
   levels : a₁.levels = a₂.levels
-  params : ∀ p, Judgment E Δ Γ (a₁.params p) (a₂.params p)
-    ((E.get a₁.head).block.paramType a₁.levels a₁.params p)
+  params : ∀ p, E[Γ] ⊨[Δ] a₁.params p ≡ a₂.params p :
+    (E.get a₁.head).block.paramType a₁.levels a₁.params p
   inputs : ∀ i, R (Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i)
     (a₁.inputs i) (a₂.inputs i) (.sort ((E.get a₁.head).block.inputLevels i){a₁.levels})
 
@@ -82,8 +84,8 @@ theorem IndArgsJudgment.eq (h : IndArgsJudgment E Δ Γ a₁ a₂) : IndArgsEq E
 theorem Approximates.ind_step {r : Evaluation ζ ℓ n}
     (hr : r ≤ fun _ => eval E Δ) (hE : EnvWF E)
     (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
-    (hp : ∀ p, Judgment E Δ Γ (a₁.params p) (a₂.params p)
-      ((E.get a₁.head).block.paramType a₁.levels a₁.params p))
+    (hp : ∀ p, E[Γ] ⊨[Δ] a₁.params p ≡ a₂.params p :
+      (E.get a₁.head).block.paramType a₁.levels a₁.params p)
     (ha : ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
       a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels})
     (hi : ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
@@ -144,7 +146,7 @@ theorem Approximates.ind_step {r : Evaluation ζ ℓ n}
 theorem Judgment.ind_of_approx
     (ht : E[Γ] ⊢ a₁.ind s is₁ ≡ a₂.ind s is₂ : .sort (E.get a₁.head).block.level{a₁.levels})
     (ha : Approximates E Δ (fun _ => eval E Δ) Γ (a₁.ind s is₁) (a₂.ind s is₂)) :
-    Judgment E Δ Γ (a₁.ind s is₁) (a₂.ind s is₂) (.sort (E.get a₁.head).block.level{a₁.levels}) := by
+    E[Γ] ⊨[Δ] a₁.ind s is₁ ≡ a₂.ind s is₂ : .sort (E.get a₁.head).block.level{a₁.levels} := by
   apply Judgment.ofSort ht ha.agrees
   intro σ ρ _ hz
   rw [IndArgs.ind, eval_eq, evaluate, decodeProp_unfold, inductiveCode, unpack_pack, restrict]
@@ -160,11 +162,11 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
 
 theorem Context.lam_congr {p : Nat} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ p (p + k)}
     {ψ₁ ψ₂ : Subst ζ ℓ p m} {b₁ b₂ B : Expr ζ ℓ (m + k)}
-    (h : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) (Θ ++ Ξ))
-    (hp : ∀ i, Judgment E Δ Γ (ψ₁ i) (ψ₂ i) ((Θ.get i).subst ψ₁))
-    (hb : Judgment E Δ (Γ ++ Ξ.substN ψ₁ k) b₁ b₂ B) :
-    Judgment E Δ Γ ((Ξ.substN ψ₁ k).lam b₁) ((Ξ.substN ψ₂ k).lam b₂)
-      ((Ξ.substN ψ₁ k).pi B) := by
+    (h : E[Θ ++ Ξ] ⊨[Δ] ok)
+    (hp : ∀ i, E[Γ] ⊨[Δ] ψ₁ i ≡ ψ₂ i : (Θ.get i).subst ψ₁)
+    (hb : E[Γ ++ Ξ.substN ψ₁ k] ⊨[Δ] b₁ ≡ b₂ : B) :
+    E[Γ] ⊨[Δ] (Ξ.substN ψ₁ k).lam b₁ ≡ (Ξ.substN ψ₂ k).lam b₂ :
+      (Ξ.substN ψ₁ k).pi B := by
   induction Ξ using Tele.addInduction with
   | nil => exact hb
   | snoc k Ξ t ih =>
@@ -177,8 +179,8 @@ theorem Context.lam_congr {p : Nat} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ p (p 
 
 theorem Context.approximates_lam {p : Nat} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ p (p + k)}
     {ψ₁ ψ₂ : Subst ζ ℓ p m} {b₁ b₂ : Expr ζ ℓ (m + k)} {r : Evaluation ζ ℓ n}
-    (h : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) (Θ ++ Ξ)) (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
-    (hp : ∀ i, Judgment E Δ Γ (ψ₁ i) (ψ₂ i) ((Θ.get i).subst ψ₁))
+    (h : E[Θ ++ Ξ] ⊨[Δ] ok) (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
+    (hp : ∀ i, E[Γ] ⊨[Δ] ψ₁ i ≡ ψ₂ i : (Θ.get i).subst ψ₁)
     (hb : Approximates E Δ r (Γ ++ Ξ.substN ψ₁ k) b₁ b₂) :
     Approximates E Δ r Γ ((Ξ.substN ψ₁ k).lam b₁) ((Ξ.substN ψ₂ k).lam b₂) := by
   induction Ξ using Tele.addInduction with
@@ -195,8 +197,8 @@ variable {b : IndArgs ζ ℓ m ι}
     {ts : Subst ζ ℓ (ι.ctors s c).nfields n} {σ ρ}
     (w : Admissible E Δ Γ σ ρ)
     (h : TeleJudgment E Δ Γ (((E.get b.head).block.ctors s c).ordinaryFieldTele b.levels b.params))
-    (hf : ∀ i, Judgment E Δ Γ (fs i) (fs i)
-      (((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs i))
+    (hf : ∀ i, E[Γ] ⊨[Δ] fs i :
+      ((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs i)
     (ef : ∀ i, E[Δ] ⊢ (fs i).subst σ ≡ ts i :
       ((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels (b.params.comp σ) (fs.comp σ) i)
 
@@ -213,9 +215,8 @@ theorem Admissible.ordinaryFields :
   · simpa using w.refl
 
 theorem apps_fieldFamily {u : Level ℓ} (j : Fin (ι.ctors s c).nposFields)
-    (hb : Judgment E Δ (Γ ++ ((E.get b.head).block.ctors s c).ordinaryFieldTele b.levels b.params)
-      ((b.posField E s c j).type (b.subst (Subst.wkN _)))
-      ((b.posField E s c j).type (b.subst (Subst.wkN _))) (.sort u)) :
+    (hb : E[Γ ++ ((E.get b.head).block.ctors s c).ordinaryFieldTele b.levels b.params] ⊨[Δ]
+      (b.posField E s c j).type (b.subst (Subst.wkN _)) : .sort u) :
     apps (eval E Δ (fieldFamily E b s c j) σ ρ) ts (fun i => eval E Δ (fs i) σ ρ) =
       eval E Δ (((E.get b.head).block.ctors s c).positiveFieldExpr b fs j) σ ρ := by
   have hw := w.ordinaryFields h hf ef
@@ -239,13 +240,13 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
   {ψ₁ ψ₂ : Subst ζ ℓ k m}
 
 theorem Judgment.params_wkN {Ξ : Ctx ζ ℓ m (m + k)}
-    (hp : ∀ p, Judgment E Δ Γ (a₁.params p) (a₂.params p)
-      ((E.get a₁.head).block.paramType a₁.levels a₁.params p))
+    (hp : ∀ p, E[Γ] ⊨[Δ] a₁.params p ≡ a₂.params p :
+      (E.get a₁.head).block.paramType a₁.levels a₁.params p)
     (p : Fin ι.nparams) :
     let b₁ := a₁.subst (Subst.wkN k)
     let b₂ := a₂.subst (Subst.wkN k)
-    Judgment E Δ (Γ ++ Ξ) (b₁.params p) (b₂.params p)
-      ((E.get a₁.head).block.paramType a₁.levels b₁.params p) := by
+    E[Γ ++ Ξ] ⊨[Δ] b₁.params p ≡ b₂.params p :
+      (E.get a₁.head).block.paramType a₁.levels b₁.params p := by
   have j := (hp p).wkN (Ξ := Ξ)
   simp only [Expr.wkN_eq_subst, Inductive.paramType_subst] at j
   exact j
@@ -268,7 +269,7 @@ structure FieldInstantiation (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (I : Inductive �
   levels : a₁.levels = ls
   params₁ : ps.comp ψ₁ = a₁.params
   params₂ : ps.comp ψ₂ = a₂.params
-  subst : ∀ i, Judgment E Δ Γ (ψ₁ i) (ψ₂ i) ((Θ.get i).subst ψ₁)
+  subst : ∀ i, E[Γ] ⊨[Δ] ψ₁ i ≡ ψ₂ i : (Θ.get i).subst ψ₁
 
 theorem FieldInstantiation.liftN {p : Nat} {Ξ : Ctx ζ ℓ k (k + p)}
     (h : FieldInstantiation E Δ I ls Θ ps Γ a₁ a₂ ψ₁ ψ₂) (hw : TeleWF E (fun _ => True) Θ Ξ) :
@@ -307,13 +308,13 @@ private def PreservesFormationApprox (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (r : Eva
 private theorem FieldJudgment.approximates_type {r : Evaluation ζ ℓ n}
     (hE : EnvWF E) (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
     (hF : PreservesFormationApprox E Δ r) (h : FieldJudgment E Δ I ls Θ ps fd)
-    (j : Block E Δ I) (hΘ : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Θ) (hΓ : E[Γ] ⊢ ok)
+    (j : Block E Δ I) (hΘ : E[Θ] ⊨[Δ] ok) (hΓ : E[Γ] ⊢ ok)
     (hσ : FieldInstantiation E Δ I ls Θ ps Γ a₁ a₂ ψ₁ ψ₂)
     (hargs : IndArgsApprox E Δ r Γ a₁ a₂) :
     (E[Γ] ⊢ (fd.subst ψ₁).type a₁ ≡ (fd.subst ψ₂).type a₂ : .sort (fd.level E I ls)) ∧
     Approximates E Δ r Γ ((fd.subst ψ₁).type a₁) ((fd.subst ψ₂).type a₂) ∧
     (r = (fun _ => eval E Δ) → IndArgsJudgment E Δ Γ a₁ a₂ →
-      Judgment E Δ Γ ((fd.subst ψ₁).type a₁) ((fd.subst ψ₂).type a₂) (.sort (fd.level E I ls))) := by
+      E[Γ] ⊨[Δ] (fd.subst ψ₁).type a₁ ≡ (fd.subst ψ₂).type a₂ : .sort (fd.level E I ls)) := by
   induction h using Interpretation.FieldJudgment.rec (motive_1 := fun _ _ => True) generalizing m with
   | intro => trivial
   | const ht =>
@@ -339,8 +340,8 @@ private theorem FieldJudgment.approximates_type {r : Evaluation ζ ℓ n}
   | @input ι I ls k Θ ps i xs hx =>
     obtain ⟨rfl, rfl, hp₁, _, hψ⟩ := hσ
     have hu := j.inputTele hargs.params i
-    have hx' q : Judgment E Δ Γ (xs.comp ψ₁ q) (xs.comp ψ₂ q)
-        ((E.get a₁.head).block.inputType a₁.levels a₁.params i (xs.comp ψ₁) q) := by
+    have hx' q : E[Γ] ⊨[Δ] xs.comp ψ₁ q ≡ xs.comp ψ₂ q :
+        (E.get a₁.head).block.inputType a₁.levels a₁.params i (xs.comp ψ₁) q := by
       simpa [hp₁] using (hx q).substitution_congr hΘ hψ
     let Ξ := (E.get a₁.head).block.inputTele a₁.levels a₁.params i
     have hj := Judgment.extendFamily (Ξ := Ξ) (xs := xs.comp ψ₁) (ys := xs.comp ψ₂)
@@ -357,8 +358,8 @@ private theorem FieldJudgment.approximates_type {r : Evaluation ζ ℓ n}
     let b (a : IndArgs ζ ℓ m ι) (ψ : Subst ζ ℓ k m) :
         IndArgs ζ ℓ m ⟨κ, fields⟩ := ⟨η, us, qs.comp ψ,
       fun i => ((args i).subst (ψ.liftN _)).type (a.subst (Subst.wkN _))⟩
-    have jq p : Judgment E Δ Γ (qs.comp ψ₁ p) (qs.comp ψ₂ p)
-        ((E.get η).block.paramType us (qs.comp ψ₁) p) := by
+    have jq p : E[Γ] ⊨[Δ] qs.comp ψ₁ p ≡ qs.comp ψ₂ p :
+        (E.get η).block.paramType us (qs.comp ψ₁) p := by
       simpa using (hq p).substitution_congr hΘ hσ.subst
     have ja : IndArgsApprox E Δ r Γ (b a₁ ψ₁) (b a₂ ψ₂) := by
       refine ⟨rfl, rfl, jq, fun i => ?_⟩
@@ -386,11 +387,11 @@ private theorem Block.approximates_fieldFamily {r : Evaluation ζ ℓ n}
     (c : Fin (ι.nctors s)) (f : Fin (ι.ctors s c).nposFields) :
     Approximates E Δ r Γ (fieldFamily E a₁ s c f) (fieldFamily E a₂ s c f) ∧
     (r = (fun _ => eval E Δ) → IndArgsJudgment E Δ Γ a₁ a₂ →
-    Judgment E Δ (Γ ++ ((E.get a₁.head).block.ctors s c).ordinaryFieldTele a₁.levels a₁.params)
-      ((a₁.posField E s c f).type (a₁.subst (Subst.wkN _)))
-      ((a₂.posField E s c f).type (a₂.subst (Subst.wkN _)))
-      (.sort ((((E.get a₁.head).block.ctors s c).positive f).level E
-        (E.get a₁.head).block Level.param){a₁.levels})) := by
+    E[Γ ++ ((E.get a₁.head).block.ctors s c).ordinaryFieldTele a₁.levels a₁.params] ⊨[Δ]
+      (a₁.posField E s c f).type (a₁.subst (Subst.wkN _)) ≡
+      (a₂.posField E s c f).type (a₂.subst (Subst.wkN _)) :
+      .sort ((((E.get a₁.head).block.ctors s c).positive f).level E
+        (E.get a₁.head).block Level.param){a₁.levels}) := by
   have hw := ((hE.entryWF a₁.head).block.ctors s c).ordinaryTele a₁.levels
   have hs := ((E.get a₁.head).block.forall_paramSubst _ (Judgment E Δ Γ)).mpr ha.params
   have hΞ := ((hE.entryWF a₁.head).block.ctors s c).ordinaryFieldTele (fun p => (ha.params p).eq.left)
@@ -419,9 +420,9 @@ private theorem preservesFormationApprox (hE : EnvWF E) :
 
 theorem Block.ind (hE : EnvWF E) (j : Block E Δ (E.get a₁.head).block)
     (ha : IndArgsJudgment E Δ Γ a₁ a₂)
-    (hi : ∀ i, Judgment E Δ Γ (is₁ i) (is₂ i)
-      ((E.get a₁.head).block.indexType a₁.levels s a₁.params is₁ i)) :
-    Judgment E Δ Γ (a₁.ind s is₁) (a₂.ind s is₂) (.sort (E.get a₁.head).block.level{a₁.levels}) := by
+    (hi : ∀ i, E[Γ] ⊨[Δ] is₁ i ≡ is₂ i :
+      (E.get a₁.head).block.indexType a₁.levels s a₁.params is₁ i) :
+    E[Γ] ⊨[Δ] a₁.ind s is₁ ≡ a₂.ind s is₂ : .sort (E.get a₁.head).block.level{a₁.levels} := by
   apply Judgment.ind_of_approx
     (.indDF ha.head ha.levels ha.eq.params ha.eq.inputs (fun i => (hi i).eq))
   constructor
@@ -429,10 +430,10 @@ theorem Block.ind (hE : EnvWF E) (j : Block E Δ (E.get a₁.head).block)
   exact (preservesFormationApprox hE w.left.source j ha.approximates (fun i => (hi i).eq)).le ψ σ ρ w
 
 theorem FieldJudgment.type (hE : EnvWF E) (h : FieldJudgment E Δ I ls Θ ps fd)
-    (j : Block E Δ I) (hΘ : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Θ) (hΓ : E[Γ] ⊢ ok)
+    (j : Block E Δ I) (hΘ : E[Θ] ⊨[Δ] ok) (hΓ : E[Γ] ⊢ ok)
     (hσ : FieldInstantiation E Δ I ls Θ ps Γ a₁ a₂ ψ₁ ψ₂)
     (ha : IndArgsJudgment E Δ Γ a₁ a₂) :
-    Judgment E Δ Γ ((fd.subst ψ₁).type a₁) ((fd.subst ψ₂).type a₂) (.sort (fd.level E I ls)) := by
+    E[Γ] ⊨[Δ] (fd.subst ψ₁).type a₁ ≡ (fd.subst ψ₂).type a₂ : .sort (fd.level E I ls) := by
   have ⟨_, _, ht⟩ := FieldJudgment.approximates_type hE
     (le_of_eq (ContinuousHom.leastFix_eq (evalStep E Δ))) le_rfl (preservesFormationApprox hE)
     h j hΘ hΓ hσ ha.approximates
@@ -447,21 +448,21 @@ include hE j hΓ ha
 
 theorem posField
     (c : Fin (ι.nctors s)) (f : Fin (ι.ctors s c).nposFields) :
-    Judgment E Δ (Γ ++ ((E.get a₁.head).block.ctors s c).ordinaryFieldTele a₁.levels a₁.params)
-      ((a₁.posField E s c f).type (a₁.subst (Subst.wkN _)))
-      ((a₂.posField E s c f).type (a₂.subst (Subst.wkN _)))
-      (.sort ((((E.get a₁.head).block.ctors s c).positive f).level E
-        (E.get a₁.head).block Level.param){a₁.levels}) :=
+    E[Γ ++ ((E.get a₁.head).block.ctors s c).ordinaryFieldTele a₁.levels a₁.params] ⊨[Δ]
+      (a₁.posField E s c f).type (a₁.subst (Subst.wkN _)) ≡
+      (a₂.posField E s c f).type (a₂.subst (Subst.wkN _)) :
+      .sort ((((E.get a₁.head).block.ctors s c).positive f).level E
+        (E.get a₁.head).block Level.param){a₁.levels} :=
   (j.approximates_fieldFamily hE (le_of_eq (ContinuousHom.leastFix_eq (evalStep E Δ)))
     le_rfl (preservesFormationApprox hE) hΓ ha.approximates c f).2 rfl ha
 
 theorem positiveFieldExpr {c : Fin (ι.nctors s)} {fs₁ fs₂ : Subst ζ ℓ (ι.ctors s c).nfields m}
-    (hf : ∀ i, Judgment E Δ Γ (fs₁ i) (fs₂ i)
-      (((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fs₁ i))
+    (hf : ∀ i, E[Γ] ⊨[Δ] fs₁ i ≡ fs₂ i :
+      ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fs₁ i)
     (f : Fin (ι.ctors s c).nposFields) :
     letI C := (E.get a₁.head).block.ctors s c
-    Judgment E Δ Γ (C.positiveFieldExpr a₁ fs₁ f) (C.positiveFieldExpr a₂ fs₂ f)
-      (.sort ((C.positive f).level E (E.get a₁.head).block Level.param){a₁.levels}) := by
+    E[Γ] ⊨[Δ] C.positiveFieldExpr a₁ fs₁ f ≡ C.positiveFieldExpr a₂ fs₂ f :
+      .sort ((C.positive f).level E (E.get a₁.head).block Level.param){a₁.levels} := by
   have hψ := Ctor.forall_ordinarySubst le_rfl ha.params hf
   have hb := FieldJudgment.type hE (j.positive a₁.levels f)
     j (j.ordinary _ _ _) hΓ ⟨rfl, rfl, by simp, by simp, hψ⟩ ha
@@ -481,9 +482,9 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m}
   {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
 
 theorem Block.fieldType (j : Block E Δ (E.get η).block) (w : Admissible E Δ Γ σ ρ)
-    (hp : ∀ p, Judgment E Δ Γ (ps p) (ps p) ((E.get η).block.paramType ls ps p))
-    (hf : ∀ i, Judgment E Δ Γ (fs i) (fs i)
-      (((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i))
+    (hp : ∀ p, E[Γ] ⊨[Δ] ps p : (E.get η).block.paramType ls ps p)
+    (hf : ∀ i, E[Γ] ⊨[Δ] fs i :
+      ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i)
     {qs : Fin ι.nparams → Expr ζ ℓ n} {ts : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
     (ep : ∀ p, E[Δ] ⊢ (ps p).subst σ ≡ qs p :
       (E.get η).block.paramType ls (fun i => (ps i).subst σ) p)
@@ -562,10 +563,10 @@ theorem record_fixed (hE : EnvWF E) (j : Block E Δ (E.get b.head).block)
     (h : Projectible ι s c) (hl : (E.get b.head).block.level{b.levels}.rel)
     (w : Admissible E Δ Γ σ ρ)
     (hargs : IndArgsJudgment E Δ Γ b b)
-    (hf : ∀ i, Judgment E Δ Γ (fs i) (fs i)
-      (((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs i))
-    (hg : ∀ i, Judgment E Δ Γ (gs i) (gs i)
-      (((E.get b.head).block.ctors s c).positiveFieldExpr b fs i))
+    (hf : ∀ i, E[Γ] ⊨[Δ] fs i :
+      ((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs i)
+    (hg : ∀ i, E[Γ] ⊨[Δ] gs i :
+      ((E.get b.head).block.ctors s c).positiveFieldExpr b fs i)
     {is : Fin (ι.nindices s) → Expr ζ ℓ m}
     (ht : E[Γ] ⊢ b.ctor s c fs gs : b.ind s is) :
     let A := b.ind s is
@@ -646,15 +647,15 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
 
 theorem Approximates.lam_ofTypes {ts₁ ts₂ : Subst ζ ℓ k m} {b₁ b₂ : Expr ζ ℓ (m + k)}
     (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
-    (ht : ∀ i, ∃ u, Judgment E Δ Γ (ts₁ i) (ts₂ i) (.sort u))
+    (ht : ∀ i, ∃ u, E[Γ] ⊨[Δ] ts₁ i ≡ ts₂ i : .sort u)
     (hb : Approximates E Δ r (Γ ++ Ctx.ofTypes ts₁) b₁ b₂) :
     Approximates E Δ r Γ ((Ctx.ofTypes ts₁).lam b₁) ((Ctx.ofTypes ts₂).lam b₂) := by
   induction k with
   | zero => exact hb
   | succ k ih =>
     have ⟨u, h⟩ := ht (Fin.last k)
-    have hw : Judgment E Δ (Γ ++ Ctx.ofTypes fun i : Fin k => ts₁ i.castSucc)
-        ((ts₁ (Fin.last k)).wkN k) ((ts₂ (Fin.last k)).wkN k) (.sort u) := by
+    have hw : E[Γ ++ Ctx.ofTypes fun i : Fin k => ts₁ i.castSucc] ⊨[Δ]
+        (ts₁ (Fin.last k)).wkN k ≡ (ts₂ (Fin.last k)).wkN k : .sort u := by
       simpa using h.wkN (Ξ := Ctx.ofTypes fun i : Fin k => ts₁ i.castSucc)
     exact ih (fun i => ht i.castSucc) (Approximates.lambda hr he hw hb)
 
@@ -686,10 +687,10 @@ theorem Judgment.boundFields {a : IndArgs ζ ℓ m ι}
     let C := (E.get a.head).block.ctors s c
     let χ := ι.ctors s c
     let b := (a.subst (Subst.wkN χ.nfields)).subst (Subst.wkN χ.nposFields)
-    (∀ f, Judgment E Δ (Γ ++ C.fieldTele a) (χ.fieldOrdinary f) (χ.fieldOrdinary f)
-      (C.ordinaryFieldExpr b.levels b.params χ.fieldOrdinary f)) ∧
-    (∀ j, Judgment E Δ (Γ ++ C.fieldTele a) (χ.fieldPositive j) (χ.fieldPositive j)
-      (C.positiveFieldExpr b χ.fieldOrdinary j)) := by
+    (∀ f, E[Γ ++ C.fieldTele a] ⊨[Δ] χ.fieldOrdinary f :
+      C.ordinaryFieldExpr b.levels b.params χ.fieldOrdinary f) ∧
+    (∀ j, E[Γ ++ C.fieldTele a] ⊨[Δ] χ.fieldPositive j :
+      C.positiveFieldExpr b χ.fieldOrdinary j) := by
   intro C χ b
   have hc := (hE.entryWF a.head).block.ctors s c
   have hw := (hc.fieldTele hE hΓ hp ha).appendCtxWF hΓ
@@ -717,7 +718,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ct
   {ts : Subst ζ ℓ (ι.ctors s c).nfields n} {us : Subst ζ ℓ (ι.ctors s c).nposFields n}
 
 theorem TeleJudgment.ofTypes {k : Nat} {ts : Subst ζ ℓ k m}
-    (ht : ∀ i, ∃ u, Judgment E Δ Γ (ts i) (ts i) (.sort u)) :
+    (ht : ∀ i, ∃ u, E[Γ] ⊨[Δ] ts i : .sort u) :
     TeleJudgment E Δ Γ (Ctx.ofTypes ts) := by
   induction k with
   | zero => exact .nil
@@ -749,10 +750,10 @@ theorem Block.fieldTele (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (j : Block E Δ (E.g
   exact ⟨hΞ, hΦ⟩
 
 theorem Related.fields (w : Admissible E Δ Γ σ ρ)
-    (hf : ∀ f, Judgment E Δ Γ (fs f) (fs f)
-      (((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f))
-    (hg : ∀ j, Judgment E Δ Γ (gs j) (gs j)
-      (((E.get a.head).block.ctors s c).positiveFieldExpr a fs j))
+    (hf : ∀ f, E[Γ] ⊨[Δ] fs f :
+      ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
+    (hg : ∀ j, E[Γ] ⊨[Δ] gs j :
+      ((E.get a.head).block.ctors s c).positiveFieldExpr a fs j)
     (ef : ∀ f, E[Δ] ⊢ (fs f).subst σ ≡ ts f :
       ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels (a.params.comp σ) (fs.comp σ) f)
     (eg : ∀ j, E[Δ] ⊢ (gs j).subst σ ≡ us j :
@@ -1091,9 +1092,9 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
   {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
 
 private theorem erasedProjection {A maj : Expr ζ ℓ m} {idx : Nat}
-    (ht : Judgment E Δ Γ A A .prop) (hp : E[Γ] ⊢ .proj idx maj : A)
+    (ht : E[Γ] ⊨[Δ] A : .prop) (hp : E[Γ] ⊢ .proj idx maj : A)
     (hm : ∀ {σ ρ}, Admissible E Δ Γ σ ρ → eval E Δ maj σ ρ = ⊥) :
-    Judgment E Δ Γ (.proj idx maj) (.proj idx maj) A := by
+    E[Γ] ⊨[Δ] .proj idx maj : A := by
   refine ⟨hp, fun w => by simp [eval_proj, hm w.left, hm w.right], ?_⟩
   intro σ ρ w
   have e := ht.fixed w
@@ -1107,9 +1108,9 @@ theorem Block.erasedProjections {a : IndArgs ζ ℓ m ι} {maj : Expr ζ ℓ m}
     (hE : EnvWF E) (j : Block E Δ (E.get a.head).block) (hΓ : E[Γ] ⊢ ok)
     (h : Projectible ι s c) (hz : (E.get a.head).block.level{a.levels} = .zero)
     (hargs : IndArgsJudgment E Δ Γ a a)
-    (hm : Judgment E Δ Γ maj maj (a.ind s h.indices))
+    (hm : E[Γ] ⊨[Δ] maj : a.ind s h.indices)
     (f : (ι.ctors s c).Field) :
-    Judgment E Δ Γ (.proj f.index maj) (.proj f.index maj) (h.projectionType E a f maj) := by
+    E[Γ] ⊨[Δ] .proj f.index maj : h.projectionType E a f maj := by
   have hm₀ {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m} (w : Admissible E Δ Γ σ ρ) :
       eval E Δ maj σ ρ = ⊥ := by
     have hd := hm.fixed w
@@ -1121,7 +1122,7 @@ theorem Block.erasedProjections {a : IndArgs ζ ℓ m ι} {maj : Expr ζ ℓ m}
     rwa [ite_eq_right hl, eq_comm] at hd
   have hI := (hE.entryWF a.head).block
   have hf (i : Fin (ι.ctors s c).nfields) :
-      Judgment E Δ Γ (.proj i.val maj) (.proj i.val maj) (h.projType E a i maj) := by
+      E[Γ] ⊨[Δ] .proj i.val maj : h.projType E a i maj := by
     induction i using Fin.strong_induction_on with
     | ind i ih =>
       have ⟨hΘ, q⟩ := j.field a.levels i
@@ -1145,8 +1146,8 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k p : Nat} {Δ : Ctx ζ ℓ 0 n} {r :
 
 theorem Approximates.pi {t₁ t₂ : Expr ζ ℓ m} {b₁ b₂ : Lifting ζ ℓ (m + 1)}
     (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ) (hΓ : E[Γ] ⊢ ok)
-    (ht : Judgment E Δ Γ t₁ t₂ (.sort u))
-    (hB : Judgment E Δ (Γ.snoc t₁) b₁.type b₁.type (.sort v))
+    (ht : E[Γ] ⊨[Δ] t₁ ≡ t₂ : .sort u)
+    (hB : E[Γ.snoc t₁] ⊨[Δ] b₁.type : .sort v)
     (hb : Approximates E Δ r ((Γ.snoc t₁).snoc b₁.type) b₁.value b₂.value) :
     Approximates E Δ r (Γ.snoc (.forallE t₁ b₁.type))
       (Lifting.pi t₁ u b₁).value (Lifting.pi t₂ u b₂).value := by
@@ -1163,35 +1164,35 @@ theorem Approximates.pi {t₁ t₂ : Expr ζ ℓ m} {b₁ b₂ : Lifting ζ ℓ 
     rw [← Expr.subst_wk (.forallE t C), Expr.subst, Expr.subst_wk]
   have hlift {k : Nat} {Γ₀ : Ctx ζ ℓ 0 k} (hΓ₀ : E[Γ₀] ⊢ ok) (s t : Expr ζ ℓ k)
       (ht : E[Γ₀] ⊢ t : .sort u) (i : Var (k + 1)) :
-      Judgment E Δ ((Γ₀.snoc s).snoc t.wk) (Subst.wk.lift i) (Subst.wk.lift i)
-        (((Γ₀.snoc t).get i).subst Subst.wk.lift) := by
+      E[(Γ₀.snoc s).snoc t.wk] ⊨[Δ] Subst.wk.lift i :
+        ((Γ₀.snoc t).get i).subst Subst.wk.lift := by
     have ht' : TeleWF E (fun _ => True) Γ₀ (.snoc .nil t) := .snoc .nil ⟨u, trivial, ht⟩
     simpa [Ctx.substN, Subst.liftN, ← Expr.subst_wk] using!
       Judgment.liftN ht' (Judgment.var_wkN hΓ₀ (.snoc .nil s)) i
   have hΓt : E[Γ.snoc t₁] ⊢ ok := .snoc hΓ ⟨_, ht.eq.left⟩
   have hΩ : E[Ω] ⊢ ok := .snoc hΓ ⟨_, .forallEDF ht.eq.left hB.eq hB.eq⟩
-  have ht' : Judgment E Δ Ω A t₂.wk (.sort u) := ht.wkN (Ξ := .snoc .nil T)
+  have ht' : E[Ω] ⊨[Δ] A ≡ t₂.wk : .sort u := ht.wkN (Ξ := .snoc .nil T)
   have hΞ : E[Ξ] ⊢ ok := .snoc hΩ ⟨_, ht'.eq.left⟩
-  have hB' : Judgment E Δ Ξ B B (.sort v) :=
+  have hB' : E[Ξ] ⊨[Δ] B : .sort v :=
     hB.substitution hΓt (hlift hΓ T t₁ ht.eq.left)
-  have hB'' : Judgment E Δ (Ξ.snoc A.wk) (B.subst Subst.wk.lift) (B.subst Subst.wk.lift) (.sort v) :=
+  have hB'' : E[Ξ.snoc A.wk] ⊨[Δ] B.subst Subst.wk.lift : .sort v :=
     hB'.substitution hΞ (hlift hΩ A A ht'.eq.left)
-  have hx : Judgment E Δ Ω x x (.forallE A B) := by
+  have hx : E[Ω] ⊨[Δ] x : .forallE A B := by
     simpa [Ω, T, A, B, x, hforall] using! Judgment.id (Δ := Δ) hΩ (Fin.last m)
-  have hx' : Judgment E Δ Ξ x.wk x.wk (.forallE A.wk (B.subst Subst.wk.lift)) := by
+  have hx' : E[Ξ] ⊨[Δ] x.wk : .forallE A.wk (B.subst Subst.wk.lift) := by
     rw [← hforall]
     exact hx.wkN (Ξ := .snoc .nil A)
-  have hy : Judgment E Δ Ξ y y A.wk := by
+  have hy : E[Ξ] ⊨[Δ] y : A.wk := by
     simpa [Ξ, y] using! Judgment.id (Δ := Δ) hΞ (Fin.last (m + 1))
   have hi : (B.subst Subst.wk.lift).inst y = B := by
     rw [← Subst.wkFrom_eq_lift_wk, ← Expr.wkFrom_eq_subst]
     exact Expr.inst_wkFrom_last B
-  have hz : Judgment E Δ Ξ (x.applyBound 1) (x.applyBound 1) B := by
+  have hz : E[Ξ] ⊨[Δ] x.applyBound 1 : B := by
     rw [← hi]
     exact Judgment.application (ht'.left.wkN (Ξ := .snoc .nil A)) hB'' hx' hy
       (hi.symm ▸ hB'.eq)
-  have hψ (i : Var (m + 2)) : Judgment E Δ Ξ (ψ i) (ψ i)
-      ((((Γ.snoc t₁).snoc b₁.type).get i).subst ψ) := by
+  have hψ (i : Var (m + 2)) : E[Ξ] ⊨[Δ] ψ i :
+      (((Γ.snoc t₁).snoc b₁.type).get i).subst ψ := by
     cases i using Fin.lastCases with
     | last => simpa [ψ, B, Expr.wk_subst_extend] using hz
     | cast i => simpa [ψ, Ξ, Ω, A, Expr.wk_subst_extend] using hlift hΓ T t₁ ht.eq.left i
@@ -1200,18 +1201,18 @@ theorem Approximates.pi {t₁ t₂ : Expr ζ ℓ m} {b₁ b₂ : Lifting ζ ℓ 
 theorem Approximates.input {Ξ : Ctx ζ ℓ m (m + k)} {xs₁ xs₂ : Subst ζ ℓ k m}
     {A : Expr ζ ℓ (m + k)} {b₁ b₂ : Expr ζ ℓ (m + k + 1)}
     (hΓ : E[Γ] ⊢ ok) (hΞ : TeleJudgment E Δ Γ Ξ)
-    (hA : Judgment E Δ (Γ ++ Ξ) A A (.sort u))
+    (hA : E[Γ ++ Ξ] ⊨[Δ] A : .sort u)
     (hb : Approximates E Δ r ((Γ ++ Ξ).snoc A) b₁ b₂)
-    (hx : ∀ i, Judgment E Δ Γ (xs₁ i) (xs₂ i)
-      ((Ξ.proj i).subst
-        (Fin.append Subst.id fun q : Fin i.val => xs₁ (q.castLE i.isLt.le)))) :
+    (hx : ∀ i, E[Γ] ⊨[Δ] xs₁ i ≡ xs₂ i :
+      (Ξ.proj i).subst
+        (Fin.append Subst.id fun q : Fin i.val => xs₁ (q.castLE i.isLt.le))) :
     Approximates E Δ r (Γ.snoc (A.subst (Fin.append Subst.id xs₁)))
       (b₁.subst (Subst.lift (Fin.append Subst.id xs₁)))
       (b₂.subst (Subst.lift (Fin.append Subst.id xs₂))) := by
   let ψ₁ := Subst.lift (Fin.append Subst.id xs₁)
   let ψ₂ := Subst.lift (Fin.append Subst.id xs₂)
   let B := A.subst (Fin.append Subst.id xs₁)
-  have j (i) : Judgment E Δ (Γ.snoc B) (ψ₁ i) (ψ₂ i) ((((Γ ++ Ξ).snoc A).get i).subst ψ₁) :=
+  have j (i) : E[Γ.snoc B] ⊨[Δ] ψ₁ i ≡ ψ₂ i : (((Γ ++ Ξ).snoc A).get i).subst ψ₁ :=
     Judgment.liftN (.snoc .nil ⟨_, trivial, hA.eq⟩) (Judgment.extendFamily (Judgment.id hΓ) hx) i
   have h : TeleJudgment E Δ Γ (Ξ.snoc A) := .snoc hΞ ⟨_, hA⟩
   apply hb.substitution_tele hΓ h j
@@ -1416,8 +1417,8 @@ structure EliminatorJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (r : Evaluation 
     (F₁.sections i) (F₂.sections i)
   level : F₁.level = F₂.level
   allowed : (E.get F₁.args.head).block.RecAllowed E F₁.level
-  motives : ∀ s, Judgment E Δ Γ (F₁.motive s) (F₂.motive s) (F₁.motiveType s E)
-  minors : ∀ s c, Judgment E Δ Γ (F₁.minor s c) (F₂.minor s c) (F₁.caseFnType E s c)
+  motives : ∀ s, E[Γ] ⊨[Δ] F₁.motive s ≡ F₂.motive s : F₁.motiveType s E
+  minors : ∀ s c, E[Γ] ⊨[Δ] F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c
   choices : ∀ s c j, FieldElim.Rel E (fun {_} => Judgment E Δ)
     (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params)
     (F₁.subst (Subst.wkN _)) (F₂.subst (Subst.wkN _))
@@ -1461,7 +1462,7 @@ theorem EliminatorJudgment.wkN {k : Nat} (h : EliminatorJudgment E Δ r Γ F₁ 
       rw [Eliminator.caseFnType_wkN, Expr.wkN_eq_subst, Expr.wkN_eq_subst] at j
       exact j,
     FieldElim.Rel.choices_substitution (R := fun {_} => Judgment E Δ)
-      (fun Γ Θ σ τ => σ = τ ∧ ∀ i, Judgment E Δ Θ (σ i) (σ i) ((Γ.get i).subst σ))
+      (fun Γ Θ σ τ => σ = τ ∧ ∀ i, E[Θ] ⊨[Δ] σ i : (Γ.get i).subst σ)
       (fun hΞ ⟨e, h⟩ => ⟨congrArg (Subst.liftN · _) e, Judgment.liftN hΞ h⟩)
       (fun hΓ ⟨e, h⟩ ht => e ▸ ht.substitution hΓ h)
       hE hΓ ⟨rfl, Judgment.var_wkN hΓ Ξ⟩ hp h.choices⟩
@@ -1477,16 +1478,16 @@ def PreservesElimination (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (r : Evaluation ζ �
   E[Γ] ⊢ ok →
   Block E Δ (E.get F₁.args.head).block →
   EliminatorJudgment E Δ r Γ F₁ F₂ →
-  (∀ i, Judgment E Δ Γ (is₁ i) (is₂ i)
-    ((E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i)) →
-  Judgment E Δ Γ maj₁ maj₂ (F₁.args.ind s is₁) →
+  (∀ i, E[Γ] ⊨[Δ] is₁ i ≡ is₂ i :
+    (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i) →
+  E[Γ] ⊨[Δ] maj₁ ≡ maj₂ : F₁.args.ind s is₁ →
   Approximates E Δ r Γ (F₁.apply s is₁ maj₁) (F₂.apply s is₂ maj₂)
 
 theorem PreservesElimination.ofEliminator (h : PreservesElimination E Δ r)
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (j : Block E Δ (E.get F₁.args.head).block)
     (hF : EliminatorJudgment E Δ r Γ F₁ F₂)
-    (hi : ∀ i, Judgment E Δ Γ (is₁ i) (is₂ i)
-      ((E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i)) :
+    (hi : ∀ i, E[Γ] ⊨[Δ] is₁ i ≡ is₂ i :
+      (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i) :
     LiftingEq E Γ (E.get F₁.args.head).block.level{F₁.args.levels}
         (.ofEliminator F₁ s is₁) (.ofEliminator F₂ s is₂) ∧
       Approximates E Δ r (Γ.snoc (F₁.args.ind s is₁))
@@ -1497,14 +1498,14 @@ theorem PreservesElimination.ofEliminator (h : PreservesElimination E Δ r)
   let Θ : Ctx ζ ℓ m (m + 1) := .snoc .nil t
   let G₁ := F₁.subst Subst.wk
   have hΓ' : E[Γ.snoc t] ⊢ ok := .snoc hΓ ⟨_, he.type.left⟩
-  have hi' i : Judgment E Δ (Γ.snoc t) (is₁ i).wk (is₂ i).wk
-      ((E.get G₁.args.head).block.indexType G₁.args.levels s G₁.args.params (fun i => (is₁ i).wk) i) := by
+  have hi' i : E[Γ.snoc t] ⊨[Δ] (is₁ i).wk ≡ (is₂ i).wk :
+      (E.get G₁.args.head).block.indexType G₁.args.levels s G₁.args.params (fun i => (is₁ i).wk) i := by
     have hj := (hi i).wkN (Ξ := Θ)
     simp only [Expr.wkN_eq_subst, Inductive.indexType_subst] at hj
     simp only [← Expr.subst_wk]
     exact hj
-  have hx : Judgment E Δ (Γ.snoc t) (.var (Fin.last m)) (.var (Fin.last m))
-      (G₁.args.ind s (fun i => (is₁ i).wk)) := by
+  have hx : E[Γ.snoc t] ⊨[Δ] .var (Fin.last m) :
+      G₁.args.ind s (fun i => (is₁ i).wk) := by
     have hj := Judgment.id (Δ := Δ) hΓ' (Fin.last m)
     rw [Expr.subst_id, Ctx.get_last, ← Expr.subst_wk, IndArgs.ind_subst] at hj
     simpa [t, G₁, ← Expr.subst_wk] using! hj
@@ -1521,7 +1522,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ct
   {is₁ is₂ : Subst ζ ℓ (ι.nindices s) m} {maj₁ maj₂ : Expr ζ ℓ m} {r : Evaluation ζ ℓ n}
 
 private theorem Judgment.const_lifting {A₁ A₂ : Expr ζ ℓ m} {u : Level ℓ}
-    (h : Judgment E Δ Γ A₁ A₂ (.sort u)) (hΓ : E[Γ] ⊢ ok) (he : r ≤ fun _ => eval E Δ) :
+    (h : E[Γ] ⊨[Δ] A₁ ≡ A₂ : .sort u) (hΓ : E[Γ] ⊢ ok) (he : r ≤ fun _ => eval E Δ) :
     LiftingEq E Γ u (.const A₁ u) (.const A₂ u) ∧
       Approximates E Δ r (Γ.snoc A₁) (Lifting.const A₁ u).value (Lifting.const A₂ u).value :=
   ⟨.const h.eq, (Judgment.id (hΓ.snoc ⟨_, h.eq.left⟩) (Fin.last m)).approximates he⟩
@@ -1531,13 +1532,13 @@ theorem FieldJudgment.interpret {k : Nat} {I : Inductive ζ ι} {ls : Fin ι.nle
     {fd : PosField ζ ℓ k d} {ψ₁ ψ₂ : Subst ζ ℓ k m} {q₁ q₂ : FieldElim ζ ℓ m d}
     (h : FieldJudgment E Δ I ls Θ ps fd)
     (hrec : PreservesElimination E Δ r) (hstep : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
-    (hE : EnvWF E) (j : Block E Δ I) (hΘ : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Θ) (hΓ : E[Γ] ⊢ ok)
+    (hE : EnvWF E) (j : Block E Δ I) (hΘ : E[Θ] ⊨[Δ] ok) (hΓ : E[Γ] ⊢ ok)
     (hσ : FieldInstantiation E Δ I ls Θ ps Γ F₁.args F₂.args ψ₁ ψ₂)
     (hF : EliminatorJudgment E Δ r Γ F₁ F₂)
     (hd : FieldElim.Rel E (fun {_} => Judgment E Δ) Γ F₁ F₂ (fd.subst ψ₁) (fd.subst ψ₂) q₁ q₂) :
     let b₁ := (fd.subst ψ₁).interpret E F₁ q₁
     let b₂ := (fd.subst ψ₂).interpret E F₂ q₂
-    Judgment E Δ Γ b₁.type b₂.type (.sort (fd.level E I ls)) ∧
+    E[Γ] ⊨[Δ] b₁.type ≡ b₂.type : .sort (fd.level E I ls) ∧
       LiftingEq E Γ (fd.level E I ls) b₁ b₂ ∧
       Approximates E Δ r (Γ.snoc b₁.type) b₁.value b₂.value := by
   have hfd := h
@@ -1565,8 +1566,8 @@ theorem FieldJudgment.interpret {k : Nat} {I : Inductive ζ ι} {ls : Fin ι.nle
   | @input ι I ls k Θ ps i xs hx =>
     obtain ⟨rfl, rfl, hp₁, _, hψ⟩ := hσ
     have hΞ := j.inputTele hF.params i
-    have hj f : Judgment E Δ Γ (xs.comp ψ₁ f) (xs.comp ψ₂ f)
-        ((E.get F₁.args.head).block.inputType F₁.args.levels F₁.args.params i (xs.comp ψ₁) f) := by
+    have hj f : E[Γ] ⊨[Δ] xs.comp ψ₁ f ≡ xs.comp ψ₂ f :
+        (E.get F₁.args.head).block.inputType F₁.args.levels F₁.args.params i (xs.comp ψ₁) f := by
       simpa [hp₁] using (hx f).substitution_congr hΘ hψ
     exact ⟨ht, (LiftingEq.input (xs₁ := xs.comp ψ₁) (xs₂ := xs.comp ψ₂) hE hΓ
       (fun p => (hF.params p).eq.left) (hF.liftings i).toPredicateEq (fun f => (hj f).eq)).2
@@ -1576,8 +1577,8 @@ theorem FieldJudgment.interpret {k : Nat} {I : Inductive ζ ι} {ls : Fin ι.nle
         fun f => by simpa using hj f⟩
   | @nested ι I ls k Θ ps κ fields t η ds args us qs is hB jq hj heq hi _ ih =>
     case nested u ms₁ ms₂ mins₁ mins₂ qs₁ qs₂ es₁ es₂ hr' hm' hc' hd hq' =>
-      have jp p : Judgment E Δ Γ (qs.comp ψ₁ p) (qs.comp ψ₂ p)
-          ((E.get η).block.paramType us (qs.comp ψ₁) p) := by
+      have jp p : E[Γ] ⊨[Δ] qs.comp ψ₁ p ≡ qs.comp ψ₂ p :
+          (E.get η).block.paramType us (qs.comp ψ₁) p := by
         simpa using (jq p).substitution_congr hΘ hσ.subst
       have hargs (i : Fin κ.nnestables) := by
         have hinput := Block.inputTele hB jq i
@@ -1657,7 +1658,7 @@ theorem Approximates.apps (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval
     {a₁ a₂ : Expr ζ ℓ m} {B : Expr ζ ℓ (m + k + p)}
     {xs₁ xs₂ : Subst ζ ℓ k m} {ys₁ ys₂ : Subst ζ ℓ p m}
     (hw : E[Γ ++ (Ξ ++ Φ)] ⊢ ok)
-    (ha : Judgment E Δ Γ a₁ a₂ ((Ξ ++ Φ).pi B))
+    (ha : E[Γ] ⊨[Δ] a₁ ≡ a₂ : (Ξ ++ Φ).pi B)
     (hs : E[Γ] ⊢ Fin.append (Fin.append Subst.id xs₁) ys₁ ≡
       Fin.append (Fin.append Subst.id xs₂) ys₂ ⊣ Γ ++ (Ξ ++ Φ))
     (hx : ∀ i, Approximates E Δ r Γ (xs₁ i) (xs₂ i))
@@ -1672,7 +1673,7 @@ theorem Approximates.apps (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval
     have h₂ : ωScottContinuous (Metalean.apps d₂ ts) := by fun_prop
     exact (h₁.monotone hd vs₁).trans (h₂.monotone hv)
   have hbound {a b : Expr ζ ℓ m} {xs us : Subst ζ ℓ k m} {ys vs : Subst ζ ℓ p m}
-      (hb : Judgment E Δ Γ b b ((Ξ ++ Φ).pi B))
+      (hb : E[Γ] ⊨[Δ] b : (Ξ ++ Φ).pi B)
       (hsub : E[Δ] ⊢ Fin.append (Fin.append τ (us.comp τ)) (vs.comp τ) ≡
         Fin.append (Fin.append (ψ.comp σ) (xs.comp (ψ.comp σ))) (ys.comp (ψ.comp σ))
           ⊣ Γ ++ (Ξ ++ Φ))
@@ -1708,10 +1709,10 @@ theorem Approximates.motiveResult (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p)
     (ha : ∀ i, E[Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i] ⊢
       F₁.args.inputs i : .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels})
-    (hm : Judgment E Δ Γ (F₁.motive s) (F₂.motive s) (F₁.motiveType s E))
-    (hi : ∀ i, Judgment E Δ Γ (is₁ i) (is₂ i)
-      ((E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i))
-    (hx : Judgment E Δ Γ maj₁ maj₂ (F₁.args.ind s is₁)) :
+    (hm : E[Γ] ⊨[Δ] F₁.motive s ≡ F₂.motive s : F₁.motiveType s E)
+    (hi : ∀ i, E[Γ] ⊨[Δ] is₁ i ≡ is₂ i :
+      (E.get F₁.args.head).block.indexType F₁.args.levels s F₁.args.params is₁ i)
+    (hx : E[Γ] ⊨[Δ] maj₁ ≡ maj₂ : F₁.args.ind s is₁) :
     Approximates E Δ r Γ (motiveResult (F₁.motive s) is₁ maj₁)
       (motiveResult (F₂.motive s) is₂ maj₂) := by
   let I := (E.get F₁.args.head).block
@@ -1756,11 +1757,11 @@ theorem Approximates.iotaRhs {us : Fin (ι.ctors s c).nposFields → Level ℓ}
     (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊢ F₁.args.params p :
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p)
-    (hc : Judgment E Δ Γ (F₁.minor s c) (F₂.minor s c) (F₁.caseFnType E s c))
-    (hf : ∀ f, Judgment E Δ Γ (fs f) (fs f)
-      (((E.get F₁.args.head).block.ctors s c).ordinaryFieldExpr F₁.args.levels F₁.args.params fs f))
-    (hx : ∀ j, Judgment E Δ Γ (xs j) (xs j)
-      (((E.get F₁.args.head).block.ctors s c).positiveFieldExpr F₁.args fs j))
+    (hc : E[Γ] ⊨[Δ] F₁.minor s c ≡ F₂.minor s c : F₁.caseFnType E s c)
+    (hf : ∀ f, E[Γ] ⊨[Δ] fs f :
+      ((E.get F₁.args.head).block.ctors s c).ordinaryFieldExpr F₁.args.levels F₁.args.params fs f)
+    (hx : ∀ j, E[Γ] ⊨[Δ] xs j :
+      ((E.get F₁.args.head).block.ctors s c).positiveFieldExpr F₁.args fs j)
     (hd : ∀ j,
       let Ξ := Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params
       LiftingEq E Ξ (us j) (F₁.field E s c j) (F₂.field E s c j) ∧
@@ -1778,14 +1779,14 @@ theorem Approximates.iotaRhs {us : Fin (ι.ctors s c).nposFields → Level ℓ}
   have hΞ := (hB.ctors s c).ordinaryFieldTele hp
   have hw : E[Γ ++ (Ξ ++ Φ)] ⊢ ok :=
     (hΞ.append (Lifting.tele_congr fun j => (hd j).1.toPredicateEq).left).appendCtxWF hΓ
-  have hσ (i : Var (m + χ.nfields)) : Judgment E Δ Γ (σ i) (σ i) (((Γ ++ Ξ).get i).subst σ) :=
+  have hσ (i : Var (m + χ.nfields)) : E[Γ] ⊨[Δ] σ i : ((Γ ++ Ξ).get i).subst σ :=
     Judgment.extendFamily (Judgment.id hΓ) (fun f => by simpa [Ξ, C] using hf f) i
-  have hx' j : Judgment E Δ Γ (xs j) (xs j) ((F₁.field E s c j).subst σ).type := by
+  have hx' j : E[Γ] ⊨[Δ] xs j : ((F₁.field E s c j).subst σ).type := by
     rw [Eliminator.field_subst_type]
     exact hx j
   have hsub j (i : Var (m + χ.nfields + 1)) :
-      Judgment E Δ Γ (σ.extend (xs j) i) (σ.extend (xs j) i)
-        ((((Γ ++ Ξ).snoc (F₁.field E s c j).type).get i).subst (σ.extend (xs j))) := by
+      E[Γ] ⊨[Δ] σ.extend (xs j) i :
+        (((Γ ++ Ξ).snoc (F₁.field E s c j).type).get i).subst (σ.extend (xs j)) := by
     cases i using Fin.lastCases with
     | last =>
       rw [Ctx.get_last, Expr.wk_subst_extend, Subst.extend_last]
@@ -1933,9 +1934,9 @@ variable {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
 theorem erased_values (j : Block E Δ (E.get η).block) (h : (E.get η).block.Subsingleton E)
     (hz : (E.get η).block.level{ls} = .zero)
     (w : Admissible E Δ Γ σ ρ)
-    (hp : ∀ i, Judgment E Δ Γ (ps i) (ps i) ((E.get η).block.paramType ls ps i))
-    (hf : ∀ i, Judgment E Δ Γ (fs i) (fs i)
-      (((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i)) :
+    (hp : ∀ i, E[Γ] ⊨[Δ] ps i : (E.get η).block.paramType ls ps i)
+    (hf : ∀ i, E[Γ] ⊨[Δ] fs i :
+      ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i) :
     (fun i => eval E Δ (fs i) σ ρ) = ⊥ := by
   funext i
   apply (hf i).erased w
@@ -2012,10 +2013,10 @@ theorem TeleJudgment.approximates_lam {k : Nat} {Ξ : Ctx ζ ℓ m (m + k)}
 
 variable (hE : EnvWF E) (j : Block E Δ (E.get F.args.head).block)
     (hF : EliminatorJudgment E Δ (fun _ => eval E Δ) Γ F F)
-    (hf : ∀ f, Judgment E Δ Γ (fs f) (fs f)
-      (((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f))
-    (hg : ∀ j, Judgment E Δ Γ (gs j) (gs j)
-      (((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j))
+    (hf : ∀ f, E[Γ] ⊨[Δ] fs f :
+      ((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f)
+    (hg : ∀ j, E[Γ] ⊨[Δ] gs j :
+      ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j)
 
 include hE j hF hf hg
 

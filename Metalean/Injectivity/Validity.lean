@@ -86,12 +86,23 @@ structure Judgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
     project E Δ (name E Δ (A.subst σ) (a.subst σ)) (eval E Δ A σ ρ, eval E Δ a σ ρ) =
       eval E Δ a σ ρ
 
+namespace Domain
+
+scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " a:51 " ≡ " b:51 " : " A:lead => Judgment E Δ Γ a b A
+scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " a:51 " : " A:lead => Judgment E Δ Γ a a A
+scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " "ok" =>
+  Interpretation.Context (fun Ξ t T => Judgment E Δ Ξ t t T) Γ
+
+end Domain
+
+open scoped Domain
+
 variable {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {Γ : Ctx ζ ℓ 0 m}
   {σ τ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m} {a b c A B : Expr ζ ℓ m}
   {u : Level ℓ}
 
 theorem Related.extend (v : Related E Δ Γ σ τ ρ) {t t' : Expr ζ ℓ n} {x : V ζ ℓ n}
-    (hA : Judgment E Δ Γ A A (.sort u)) (ht : E[Δ] ⊢ t ≡ t' : A.subst σ)
+    (hA : E[Γ] ⊨[Δ] A : .sort u) (ht : E[Δ] ⊢ t ≡ t' : A.subst σ)
     (hx : project E Δ (Metalean.name E Δ (A.subst σ) t) (eval E Δ A σ ρ, x) = x) :
     Related E Δ (Γ.snoc A) (σ.extend t) (τ.extend t') (Fin.snoc ρ x) := by
   have e := v.type hA.eq
@@ -99,7 +110,7 @@ theorem Related.extend (v : Related E Δ Γ σ τ ρ) {t t' : Expr ζ ℓ n} {x 
     .extend ht v.eq⟩
   rwa [← name_eq e ht, ← hA.agrees v]
 
-theorem Context.wf (h : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Γ) : E[Γ] ⊢ ok :=
+theorem Context.wf (h : E[Γ] ⊨[Δ] ok) : E[Γ] ⊢ ok :=
   Tele.Forall.mono (fun _ ⟨u, ht⟩ => ⟨u, ht.eq⟩) h
 
 theorem eval_wk_comp (t : Expr ζ ℓ m) (ξ : Subst ζ ℓ (m + 1) n)
@@ -120,7 +131,7 @@ theorem Related.wk_comp {ξ ψ : Subst ζ ℓ (m + 1) n} {x : Val ζ ℓ n (m + 
   ⟨v.left.wk_comp, v.right.wk_comp, v.eq.wk_comp⟩
 
 theorem Admissible.related_snoc {ξ ψ : Subst ζ ℓ (m + 1) n} {x : Val ζ ℓ n (m + 1)}
-    (v : Admissible E Δ (Γ.snoc A) ξ x) (hA : Judgment E Δ Γ A A (.sort u))
+    (v : Admissible E Δ (Γ.snoc A) ξ x) (hA : E[Γ] ⊨[Δ] A : .sort u)
     (e : E[Δ] ⊢ ξ ≡ ψ ⊣ Γ.snoc A)
     (w : Related E Δ Γ (Subst.wk.comp ξ) (Subst.wk.comp ψ) (Fin.init x)) :
     Related E Δ (Γ.snoc A) ξ ψ x := by
@@ -129,7 +140,7 @@ theorem Admissible.related_snoc {ξ ψ : Subst ζ ℓ (m + 1) n} {x : Val ζ ℓ
   simpa using w.extend hA et (x := x (Fin.last m))
     (by simpa [Expr.wk_subst, eval_wk_comp] using v.fixed (Fin.last m))
 
-theorem Context.related (h : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Γ) (v : Admissible E Δ Γ σ ρ)
+theorem Context.related (h : E[Γ] ⊨[Δ] ok) (v : Admissible E Δ Γ σ ρ)
     (e : E[Δ] ⊢ σ ≡ τ ⊣ Γ) : Related E Δ Γ σ τ ρ := by
   induction h with
   | nil =>
@@ -142,7 +153,7 @@ theorem Context.related (h : Interpretation.Context (fun Γ a A => Judgment E Δ
 
 theorem Admissible.comp {k : Nat} {Θ : Ctx ζ ℓ 0 k} {ψ : Subst ζ ℓ k m}
     (v : Admissible E Δ Γ σ ρ) (h : E[Θ] ⊢ ok)
-    (j : ∀ i, Judgment E Δ Γ (ψ i) (ψ i) ((Θ.get i).subst ψ)) :
+    (j : ∀ i, E[Γ] ⊨[Δ] ψ i : (Θ.get i).subst ψ) :
     Admissible E Δ Θ (ψ.comp σ) (fun i => eval E Δ (ψ i) σ ρ) := by
   refine ⟨h, v.target, ?_, fun i => ?_⟩
   · intro i
@@ -151,7 +162,7 @@ theorem Admissible.comp {k : Nat} {Θ : Ctx ζ ℓ 0 k} {ψ : Subst ζ ℓ k m}
 
 theorem Related.comp {k : Nat} {Θ : Ctx ζ ℓ 0 k} {ψ : Subst ζ ℓ k m}
     (v : Related E Δ Γ σ τ ρ) (h : E[Θ] ⊢ ok)
-    (j : ∀ i, Judgment E Δ Γ (ψ i) (ψ i) ((Θ.get i).subst ψ)) :
+    (j : ∀ i, E[Γ] ⊨[Δ] ψ i : (Θ.get i).subst ψ) :
     Related E Δ Θ (ψ.comp σ) (ψ.comp τ) (fun i => eval E Δ (ψ i) σ ρ) := by
   have hv := v.right.comp h j
   rw [← funext fun i => (j i).agrees v] at hv
@@ -159,33 +170,33 @@ theorem Related.comp {k : Nat} {Θ : Ctx ζ ℓ 0 k} {ψ : Subst ζ ℓ k m}
 
 namespace Judgment
 
-theorem ofRight (h : E[Γ] ⊢ a ≡ b : A) (k : Judgment E Δ Γ b b A)
+theorem ofRight (h : E[Γ] ⊢ a ≡ b : A) (k : E[Γ] ⊨[Δ] b : A)
     (e : ∀ {σ ρ}, Admissible E Δ Γ σ ρ → eval E Δ a σ ρ = eval E Δ b σ ρ) :
-    Judgment E Δ Γ a b A := by
+    E[Γ] ⊨[Δ] a ≡ b : A := by
   refine ⟨h, fun v => (e v.left).trans (k.agrees v), fun v => ?_⟩
   rw [e v, v.refl.name h]
   exact k.fixed v
 
-theorem symm (h : Judgment E Δ Γ a b A) : Judgment E Δ Γ b a A := by
+theorem symm (h : E[Γ] ⊨[Δ] a ≡ b : A) : E[Γ] ⊨[Δ] b ≡ a : A := by
   refine ⟨h.eq.symm, fun v => (h.agrees v.symm).symm, fun v => ?_⟩
   rw [← h.agrees v.refl, ← v.refl.name h.eq]
   exact h.fixed v
 
-theorem trans (h : Judgment E Δ Γ a b A) (k : Judgment E Δ Γ b c A) : Judgment E Δ Γ a c A :=
+theorem trans (h : E[Γ] ⊨[Δ] a ≡ b : A) (k : E[Γ] ⊨[Δ] b ≡ c : A) : E[Γ] ⊨[Δ] a ≡ c : A :=
   ⟨h.eq.trans k.eq, fun v => (h.agrees v.left.refl).trans (k.agrees v), h.fixed⟩
 
-theorem left (h : Judgment E Δ Γ a b A) : Judgment E Δ Γ a a A := h.trans h.symm
+theorem left (h : E[Γ] ⊨[Δ] a ≡ b : A) : E[Γ] ⊨[Δ] a : A := h.trans h.symm
 
-theorem right (h : Judgment E Δ Γ a b A) : Judgment E Δ Γ b b A := h.symm.left
+theorem right (h : E[Γ] ⊨[Δ] a ≡ b : A) : E[Γ] ⊨[Δ] b : A := h.symm.left
 
-theorem erased (h : Judgment E Δ Γ a a A) (w : Admissible E Δ Γ σ ρ)
+theorem erased (h : E[Γ] ⊨[Δ] a : A) (w : Admissible E Δ Γ σ ρ)
     (e : decodeProp E (eval E Δ A σ ρ) = eval E Δ A σ ρ) :
     eval E Δ a σ ρ = ⊥ := by
   have k := project_decodeProp E Δ (name E Δ (A.subst σ) (a.subst σ))
     (eval E Δ A σ ρ) (eval E Δ a σ ρ)
   rwa [e, h.fixed w] at k
 
-theorem empty (h : Judgment E Δ Γ a a A) (p : Judgment E Δ Γ A A .prop)
+theorem empty (h : E[Γ] ⊨[Δ] a : A) (p : E[Γ] ⊨[Δ] A : .prop)
     (v : Admissible E Δ Γ σ ρ) : eval E Δ a σ ρ = ⊥ := by
   have e := p.fixed v
   rw [eval_eq E Δ .prop, evaluate, project_unfold] at e
@@ -195,7 +206,7 @@ theorem ofSort (h : E[Γ] ⊢ a ≡ b : .sort u)
     (e : ∀ {σ τ ρ}, Related E Δ Γ σ τ ρ → eval E Δ a σ ρ = eval E Δ b τ ρ)
     (p : ∀ {σ ρ}, Admissible E Δ Γ σ ρ → u = .zero →
       decodeProp E (eval E Δ a σ ρ) = eval E Δ a σ ρ) :
-    Judgment E Δ Γ a b (.sort u) := by
+    E[Γ] ⊨[Δ] a ≡ b : .sort u := by
   refine ⟨h, e, fun v => ?_⟩
   rw [eval_eq E Δ (.sort u), evaluate, project_unfold, next, unpack_pack, reflect]
   by_cases hu : u = .zero
@@ -203,25 +214,25 @@ theorem ofSort (h : E[Γ] ⊢ a ≡ b : .sort u)
   · simp [hu]
 
 theorem var {i : Var m} (h : E[Γ] ⊢ Γ.get i : .sort u) :
-    Judgment E Δ Γ (.var i) (.var i) (Γ.get i) := by
+    E[Γ] ⊨[Δ] .var i : Γ.get i := by
   refine ⟨.var h, fun v => ?_, fun v => ?_⟩
   · simp [eval_eq E Δ (.var _), evaluate]
   · rw [eval_eq E Δ (.var _), evaluate]
     exact v.fixed i
 
 theorem substitution {p : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ : Subst ζ ℓ m p}
-    (h : Judgment E Δ Γ a b A) (hΓ : E[Γ] ⊢ ok)
-    (j : ∀ i, Judgment E Δ Θ (ψ i) (ψ i) ((Γ.get i).subst ψ)) :
-    Judgment E Δ Θ (a.subst ψ) (b.subst ψ) (A.subst ψ) := by
+    (h : E[Γ] ⊨[Δ] a ≡ b : A) (hΓ : E[Γ] ⊢ ok)
+    (j : ∀ i, E[Θ] ⊨[Δ] ψ i : (Γ.get i).subst ψ) :
+    E[Θ] ⊨[Δ] a.subst ψ ≡ b.subst ψ : A.subst ψ := by
   refine ⟨h.eq.substitution (fun i => (j i).eq), fun v => ?_, fun v => ?_⟩
   · rw [eval_subst, eval_subst, ← funext fun i => (j i).agrees v]
     exact h.agrees (v.comp hΓ j)
   · simpa [eval_subst] using h.fixed (v.comp hΓ j)
 
 theorem substitution_congr {p : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ₁ ψ₂ : Subst ζ ℓ m p}
-    (h : Judgment E Δ Γ a b A) (hΓ : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Γ)
-    (j : ∀ i, Judgment E Δ Θ (ψ₁ i) (ψ₂ i) ((Γ.get i).subst ψ₁)) :
-    Judgment E Δ Θ (a.subst ψ₁) (b.subst ψ₂) (A.subst ψ₁) := by
+    (h : E[Γ] ⊨[Δ] a ≡ b : A) (hΓ : E[Γ] ⊨[Δ] ok)
+    (j : ∀ i, E[Θ] ⊨[Δ] ψ₁ i ≡ ψ₂ i : (Γ.get i).subst ψ₁) :
+    E[Θ] ⊨[Δ] a.subst ψ₁ ≡ b.subst ψ₂ : A.subst ψ₁ := by
   have hj : E[Θ] ⊢ ψ₁ ≡ ψ₂ ⊣ Γ := fun i => (j i).eq
   have hl := h.left.substitution (Context.wf hΓ) (fun i => (j i).left)
   refine ⟨h.eq.substitution_congr (.ofEq (Context.wf hΓ) hj), fun v => ?_, hl.fixed⟩
@@ -230,8 +241,8 @@ theorem substitution_congr {p : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ₁ ψ₂ : Subst 
     (SubstEq.comp v.left.source hj v.eq))
 
 theorem wkN {k : Nat} {Ξ : Ctx ζ ℓ m (m + k)}
-    (h : Judgment E Δ Γ a b A) :
-    Judgment E Δ (Γ ++ Ξ) (a.wkN k) (b.wkN k) (A.wkN k) := by
+    (h : E[Γ] ⊨[Δ] a ≡ b : A) :
+    E[Γ ++ Ξ] ⊨[Δ] a.wkN k ≡ b.wkN k : A.wkN k := by
   induction Ξ using Tele.addInduction with
   | nil => exact h
   | snoc k Ξ t ih =>
@@ -240,15 +251,15 @@ theorem wkN {k : Nat} {Ξ : Ctx ζ ℓ m (m + k)}
       fun v => by simpa [Expr.wkN, Expr.wk_subst, eval_wk_comp] using ih.fixed v.wk_comp⟩
 
 theorem var_wkN {k : Nat} (hΓ : E[Γ] ⊢ ok) (Ξ : Ctx ζ ℓ m (m + k)) (i : Var m) :
-    Judgment E Δ (Γ ++ Ξ) (Subst.wkN k i) (Subst.wkN k i) ((Γ.get i).subst (Subst.wkN k)) := by
+    E[Γ ++ Ξ] ⊨[Δ] Subst.wkN k i : (Γ.get i).subst (Subst.wkN k) := by
   have ⟨_, hi⟩ := hΓ.get i
   simpa [Expr.wkN_eq_subst, -Expr.subst_vars] using! (Judgment.var hi).wkN (Ξ := Ξ)
 
 theorem liftN {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p}
     {Ξ : Ctx ζ ℓ m (m + k)} (hΞ : TeleWF E (fun _ => True) Γ Ξ)
-    (j : ∀ i, Judgment E Δ Θ (ψ i) (ξ i) ((Γ.get i).subst ψ)) (i : Var (m + k)) :
-    Judgment E Δ (Θ ++ Ξ.substN ψ k) (ψ.liftN k i) (ξ.liftN k i)
-      (((Γ ++ Ξ).get i).subst (ψ.liftN k)) := by
+    (j : ∀ i, E[Θ] ⊨[Δ] ψ i ≡ ξ i : (Γ.get i).subst ψ) (i : Var (m + k)) :
+    E[Θ ++ Ξ.substN ψ k] ⊨[Δ] ψ.liftN k i ≡ ξ.liftN k i :
+      ((Γ ++ Ξ).get i).subst (ψ.liftN k) := by
   induction Ξ using Tele.addInduction with
   | nil => exact j i
   | snoc k Ξ t ih =>
@@ -270,12 +281,12 @@ theorem liftN {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p}
 
 theorem extendFamily {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p}
     {Ξ : Ctx ζ ℓ m (m + k)} {xs ys : Fin k → Expr ζ ℓ p}
-    (j : ∀ i, Judgment E Δ Θ (ψ i) (ξ i) ((Γ.get i).subst ψ))
-    (hx : ∀ i, Judgment E Δ Θ (xs i) (ys i)
-      ((Ξ.proj i).subst
-        (Fin.append ψ fun q : Fin i.val => xs (q.castLE i.isLt.le)))) (i : Var (m + k)) :
-    Judgment E Δ Θ (Fin.append ψ xs i) (Fin.append ξ ys i)
-      (((Γ ++ Ξ).get i).subst (Fin.append ψ xs)) := by
+    (j : ∀ i, E[Θ] ⊨[Δ] ψ i ≡ ξ i : (Γ.get i).subst ψ)
+    (hx : ∀ i, E[Θ] ⊨[Δ] xs i ≡ ys i :
+      (Ξ.proj i).subst
+        (Fin.append ψ fun q : Fin i.val => xs (q.castLE i.isLt.le))) (i : Var (m + k)) :
+    E[Θ] ⊨[Δ] Fin.append ψ xs i ≡ Fin.append ξ ys i :
+      ((Γ ++ Ξ).get i).subst (Fin.append ψ xs) := by
   cases i using Fin.addCases with
   | left i => simpa using j i
   | right i => simpa [Ctx.get_subst_append_right] using hx i
@@ -283,6 +294,8 @@ theorem extendFamily {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p
 end Judgment
 
 end Judgment
+
+open scoped Domain
 
 section Binder
 
@@ -308,7 +321,7 @@ theorem eval_lam :
 theorem eval_app {f : Expr ζ ℓ m} :
     eval E Δ (.app f a) σ ρ = app (eval E Δ f σ ρ) (a.subst σ) (eval E Δ a σ ρ) := eval_eq ..
 
-theorem Related.projected (w : Related E Δ Γ σ τ ρ) (hA : Judgment E Δ Γ A A (.sort u))
+theorem Related.projected (w : Related E Δ Γ σ τ ρ) (hA : E[Γ] ⊨[Δ] A : .sort u)
     {t : Expr ζ ℓ n} (ht : E[Δ] ⊢ t : typeName E Δ (A.subst σ))
     (hn : Metalean.name E Δ (typeName E Δ (A.subst σ)) t = t) (d : V ζ ℓ n) :
     Related E Δ (Γ.snoc A) (σ.extend t) (τ.extend t) (Fin.snoc ρ (project E Δ t (eval E Δ A σ ρ, d))) := by
@@ -317,7 +330,7 @@ theorem Related.projected (w : Related E Δ Γ σ τ ρ) (hA : Judgment E Δ Γ 
   apply w.extend hA h
   rw [name_eq e h, hn, project_idempotent]
 
-theorem body_agrees (w : Related E Δ Γ σ τ ρ) (hA : Judgment E Δ Γ A₁ A₂ (.sort u))
+theorem body_agrees (w : Related E Δ Γ σ τ ρ) (hA : E[Γ] ⊨[Δ] A₁ ≡ A₂ : .sort u)
     (hB : ∀ {σ τ ρ}, Related E Δ (Γ.snoc A₁) σ τ ρ → eval E Δ B₁ σ ρ = eval E Δ B₂ τ ρ) :
     body E Δ A₁ B₁ σ ρ = body E Δ A₂ B₂ τ ρ := by
   unfold body family
@@ -332,8 +345,8 @@ theorem body_apply {t : Expr ζ ℓ n} {x : V ζ ℓ n} (ht : E[Δ] ⊢ t : A.su
   have e := eq_typeName (IsType.typeEq ht.regular).left
   simp [body, family, bind_typed _ (e.conv ht), ← name_eq e ht, hf]
 
-theorem body_at (w : Admissible E Δ Γ σ ρ) (hA : Judgment E Δ Γ A A (.sort u))
-    (hb : Judgment E Δ (Γ.snoc A) b b B) (ha : Judgment E Δ Γ a a A) :
+theorem body_at (w : Admissible E Δ Γ σ ρ) (hA : E[Γ] ⊨[Δ] A : .sort u)
+    (hb : E[Γ.snoc A] ⊨[Δ] b : B) (ha : E[Γ] ⊨[Δ] a : A) :
     body E Δ A b σ ρ (a.subst σ) (eval E Δ a σ ρ) = eval E Δ (b.inst a) σ ρ := by
   have h := w.refl.sub ha.eq
   rw [eval_inst, body_apply h (ha.fixed w)]
@@ -345,10 +358,10 @@ theorem body_point {t : Expr ζ ℓ n} (ht : E[Δ] ⊢ t : typeName E Δ (A.subs
       eval E Δ B (σ.extend t) (Fin.snoc ρ (project E Δ t (eval E Δ A σ ρ, d))) := by
   simp [body, family, bind_typed _ ht, hn]
 
-theorem Judgment.pi (hA : Judgment E Δ Γ A₁ A₂ (.sort u))
-    (hB : Judgment E Δ (Γ.snoc A₁) B₁ B₂ (.sort v))
+theorem Judgment.pi (hA : E[Γ] ⊨[Δ] A₁ ≡ A₂ : .sort u)
+    (hB : E[Γ.snoc A₁] ⊨[Δ] B₁ ≡ B₂ : .sort v)
     (hB₂ : E[Γ.snoc A₂] ⊢ B₁ ≡ B₂ : .sort v) :
-    Judgment E Δ Γ (.forallE A₁ B₁) (.forallE A₂ B₂) (.sort (.imax u v)) := by
+    E[Γ] ⊨[Δ] .forallE A₁ B₁ ≡ .forallE A₂ B₂ : .sort (.imax u v) := by
   apply ofSort (.forallEDF hA.eq hB.eq hB₂)
   · intro σ τ ρ w
     have ha : E[Γ] ⊢ A₁ typ := ⟨_, hA.eq.left⟩
@@ -431,11 +444,11 @@ end
 
 variable {A A₁ A₂ f f₁ f₂ a a₁ a₂ : Expr ζ ℓ m} {B b b₁ b₂ : Expr ζ ℓ (m + 1)}
 
-theorem Judgment.application (hA : Judgment E Δ Γ A A (.sort u))
-    (hB : Judgment E Δ (Γ.snoc A) B B (.sort v))
-    (hf : Judgment E Δ Γ f₁ f₂ (.forallE A B)) (ha : Judgment E Δ Γ a₁ a₂ A)
+theorem Judgment.application (hA : E[Γ] ⊨[Δ] A : .sort u)
+    (hB : E[Γ.snoc A] ⊨[Δ] B : .sort v)
+    (hf : E[Γ] ⊨[Δ] f₁ ≡ f₂ : .forallE A B) (ha : E[Γ] ⊨[Δ] a₁ ≡ a₂ : A)
     (hi : E[Γ] ⊢ B.inst a₁ ≡ B.inst a₂ : .sort v) :
-    Judgment E Δ Γ (.app f₁ a₁) (.app f₂ a₂) (B.inst a₁) := by
+    E[Γ] ⊨[Δ] .app f₁ a₁ ≡ .app f₂ a₂ : B.inst a₁ := by
   refine ⟨.appDF hA.eq hB.eq hf.eq ha.eq hi, fun {σ τ ρ} w => ?_, fun {σ ρ} w => ?_⟩
   · have p := hf.fixed w.left
     rw [eval_pi] at p
@@ -460,10 +473,10 @@ theorem Judgment.application (hA : Judgment E Δ Γ A A (.sort u))
     rw [eval_app, Expr.inst_subst, Expr.subst, k, q]
     exact project_idempotent ..
 
-theorem Judgment.lambda (hA : Judgment E Δ Γ A₁ A₂ (.sort u))
+theorem Judgment.lambda (hA : E[Γ] ⊨[Δ] A₁ ≡ A₂ : .sort u)
     (hB : E[Γ.snoc A₁] ⊢ B : .sort v) (hB' : E[Γ.snoc A₂] ⊢ B : .sort v)
-    (hb : Judgment E Δ (Γ.snoc A₁) b₁ b₂ B) (hb' : E[Γ.snoc A₂] ⊢ b₁ ≡ b₂ : B) :
-    Judgment E Δ Γ (.lam A₁ b₁) (.lam A₂ b₂) (.forallE A₁ B) := by
+    (hb : E[Γ.snoc A₁] ⊨[Δ] b₁ ≡ b₂ : B) (hb' : E[Γ.snoc A₂] ⊢ b₁ ≡ b₂ : B) :
+    E[Γ] ⊨[Δ] .lam A₁ b₁ ≡ .lam A₂ b₂ : .forallE A₁ B := by
   refine ⟨.lamDF hA.eq hB hB' hb.eq hb', fun w => ?_, fun {σ ρ} w => ?_⟩
   · rw [eval_lam, eval_lam, typeName_eq (w.type hA.eq), body_agrees w hA hb.agrees]
   rw [eval_pi, eval_lam, project_pi]
@@ -590,7 +603,7 @@ theorem Spine.agree {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ m p}
 theorem lam_agree {Γ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ 0 p} {Θ : Ctx ζ ℓ p (p + k)}
     {τ : Subst ζ ℓ m n} {ψ : Subst ζ ℓ p m} {y : Val ζ ℓ n p}
     (v : Related E Δ Ξ (ψ.comp σ) (ψ.comp τ) y)
-    (e : E[Δ] ⊢ σ ≡ τ ⊣ Γ) (j : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) (Ξ ++ Θ))
+    (e : E[Δ] ⊢ σ ≡ τ ⊣ Γ) (j : E[Ξ ++ Θ] ⊨[Δ] ok)
     (a : Expr ζ ℓ (m + k))
     (ha : ∀ ts xs, Related E Δ (Ξ ++ Θ) (Fin.append (ψ.comp σ) ts)
       (Fin.append (ψ.comp τ) ts) (Fin.append y xs) →
@@ -632,13 +645,13 @@ variable {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ m p}
 
 /-- Each type in `Ξ` is valid at target `Δ` over `Γ` and the preceding declarations. -/
 def TeleJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m) (Ξ : Ctx ζ ℓ m p) : Prop :=
-  Ξ.Forall fun Φ A => ∃ u, Judgment E Δ (Γ ++ Φ) A A (.sort u)
+  Ξ.Forall fun Φ A => ∃ u, E[Γ ++ Φ] ⊨[Δ] A : .sort u
 
 theorem TeleJudgment.wf (h : TeleJudgment E Δ Γ Ξ) : TeleWF E (fun _ => True) Γ Ξ :=
   Tele.Forall.mono (fun _ ⟨u, ht⟩ => ⟨u, trivial, ht.eq⟩) h
 
-theorem Context.substN {Ξ : Ctx ζ ℓ m (m + k)} {ψ : Subst ζ ℓ m p} (h : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) (Γ ++ Ξ))
-    (j : ∀ i, Judgment E Δ Θ (ψ i) (ψ i) ((Γ.get i).subst ψ)) :
+theorem Context.substN {Ξ : Ctx ζ ℓ m (m + k)} {ψ : Subst ζ ℓ m p} (h : E[Γ ++ Ξ] ⊨[Δ] ok)
+    (j : ∀ i, E[Θ] ⊨[Δ] ψ i : (Γ.get i).subst ψ) :
     TeleJudgment E Δ Θ (Ξ.substN ψ k) := by
   induction Ξ using Tele.addInduction with
   | nil => exact .nil
@@ -649,8 +662,8 @@ theorem Context.substN {Ξ : Ctx ζ ℓ m (m + k)} {ψ : Subst ζ ℓ m p} (h : 
       simpa using hw.teleWF.of_append.2
     exact .snoc (ih h) ⟨u, hB.substitution hw (Judgment.liftN hΞ j)⟩
 
-theorem TeleJudgment.appendCtx (h : TeleJudgment E Δ Γ Ξ) (hΓ : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Γ) :
-    Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) (Γ ++ Ξ) := by
+theorem TeleJudgment.appendCtx (h : TeleJudgment E Δ Γ Ξ) (hΓ : E[Γ] ⊨[Δ] ok) :
+    E[Γ ++ Ξ] ⊨[Δ] ok := by
   induction h with
   | nil => exact hΓ
   | snoc _ hB ih => exact .snoc ih hB
@@ -720,7 +733,7 @@ theorem Approximates.of_agrees
   exact ⟨(hr _ _ σ ρ).trans_eq ((eval_subst E Δ a ψ σ ρ).trans (h w)),
     (hr _ _ σ ρ).trans_eq ((eval_subst E Δ b ψ σ ρ).trans (h w.symm).symm)⟩
 
-theorem Judgment.approximates (h : Judgment E Δ Γ a b A) (hr : r ≤ fun _ => eval E Δ) :
+theorem Judgment.approximates (h : E[Γ] ⊨[Δ] a ≡ b : A) (hr : r ≤ fun _ => eval E Δ) :
     Approximates E Δ r Γ a b :=
   .of_agrees h.agrees hr
 
@@ -770,13 +783,13 @@ theorem substitution {ξ₁ ξ₂ : Subst ζ ℓ m p} (h : Approximates E Δ r �
 
 theorem substitution_eq {ξ : Subst ζ ℓ m p} (h : Approximates E Δ r Γ a b)
     (hΓ : E[Γ] ⊢ ok)
-    (hj : ∀ i, Judgment E Δ Θ (ξ i) (ξ i) ((Γ.get i).subst ξ)) :
+    (hj : ∀ i, E[Θ] ⊨[Δ] ξ i : (Γ.get i).subst ξ) :
     Approximates E Δ r Θ (a.subst ξ) (b.subst ξ) :=
   h.substitution (fun w => funext fun i => (hj i).agrees w) (fun w => w.comp hΓ hj)
 
 theorem substitution_tele {q : Nat} {Ξ : Ctx ζ ℓ m q} {a b : Expr ζ ℓ q} {ξ₁ ξ₂ : Subst ζ ℓ q p}
     (h : Approximates E Δ r (Γ ++ Ξ) a b) (hΓ : E[Γ] ⊢ ok) (hΞ : TeleJudgment E Δ Γ Ξ)
-    (j : ∀ i, Judgment E Δ Θ (ξ₁ i) (ξ₂ i) (((Γ ++ Ξ).get i).subst ξ₁))
+    (j : ∀ i, E[Θ] ⊨[Δ] ξ₁ i ≡ ξ₂ i : ((Γ ++ Ξ).get i).subst ξ₁)
     (hv : ∀ {σ τ ρ}, Related E Δ Θ σ τ ρ →
       Related E Δ Γ (fun i => ξ₁.comp σ (i.castLE Ξ.le)) (fun i => ξ₂.comp τ (i.castLE Ξ.le))
         (fun i => eval E Δ (ξ₁ (i.castLE Ξ.le)) σ ρ)) :
@@ -798,7 +811,7 @@ theorem wkN_liftN {Φ : Ctx ζ ℓ m (m + p)} {a b : Expr ζ ℓ (m + p)}
 
 private theorem family_le {τ : Subst ζ ℓ m n} {ψ : Subst ζ ℓ m k} {σ : Subst ζ ℓ k n}
     {ρ : Val ζ ℓ n k} {b₁ b₂ : Expr ζ ℓ (m + 1)} {u : Level ℓ}
-    (hA : Judgment E Δ Γ A A (.sort u)) (hb : Approximates E Δ r (Γ.snoc A) b₁ b₂)
+    (hA : E[Γ] ⊨[Δ] A : .sort u) (hb : Approximates E Δ r (Γ.snoc A) b₁ b₂)
     (w : Related E Δ Γ (ψ.comp σ) τ (fun i => eval E Δ (ψ i) σ ρ)) :
     let T := typeName E Δ (A.subst (ψ.comp σ))
     let a := eval E Δ A (ψ.comp σ) (fun i => eval E Δ (ψ i) σ ρ)
@@ -827,7 +840,7 @@ private theorem family_le {τ : Subst ζ ℓ m n} {ψ : Subst ζ ℓ m k} {σ : 
 
 theorem lambda {u : Level ℓ} {b₁ b₂ : Expr ζ ℓ (m + 1)}
     (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
-    (hA : Judgment E Δ Γ A₁ A₂ (.sort u)) (hb : Approximates E Δ r (Γ.snoc A₁) b₁ b₂) :
+    (hA : E[Γ] ⊨[Δ] A₁ ≡ A₂ : .sort u) (hb : Approximates E Δ r (Γ.snoc A₁) b₁ b₂) :
     Approximates E Δ r Γ (.lam A₁ b₁) (.lam A₂ b₂) := by
   constructor
   intro k ψ σ ρ τ xs w
@@ -838,7 +851,7 @@ theorem lambda {u : Level ℓ} {b₁ b₂ : Expr ζ ℓ (m + 1)}
   let g (b : Expr ζ ℓ (m + 1)) : Body ζ ℓ n :=
     fun t => .ofFun fun x => eval E Δ b (τ.extend t) (Fin.snoc xs x)
   have hle {A B : Expr ζ ℓ m} {b c : Expr ζ ℓ (m + 1)}
-      (h₁ : Judgment E Δ Γ A₁ A (.sort u)) (h₂ : Judgment E Δ Γ A₁ B (.sort u))
+      (h₁ : E[Γ] ⊨[Δ] A₁ ≡ A : .sort u) (h₂ : E[Γ] ⊨[Δ] A₁ ≡ B : .sort u)
       (h : family E Δ T a (f b) ≤ family E Δ T a (g c)) :
       r k ((Expr.lam A b).subst ψ) σ ρ ≤ eval E Δ (.lam B c) τ xs := by
     apply (hr _ _ σ ρ).trans
@@ -853,7 +866,7 @@ theorem lambda {u : Level ℓ} {b₁ b₂ : Expr ζ ℓ (m + 1)}
 
 theorem forallE {u v : Level ℓ} {b₁ b₂ : Expr ζ ℓ (m + 1)}
     (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
-    (hA : Judgment E Δ Γ A₁ A₂ (.sort u))
+    (hA : E[Γ] ⊨[Δ] A₁ ≡ A₂ : .sort u)
     (hB : E[Γ.snoc A₁] ⊢ b₁ ≡ b₂ : .sort v)
     (hb : Approximates E Δ r (Γ.snoc A₁) b₁ b₂) :
     Approximates E Δ r Γ (.forallE A₁ b₁) (.forallE A₂ b₂) := by
@@ -873,7 +886,7 @@ theorem forallE {u v : Level ℓ} {b₁ b₂ : Expr ζ ℓ (m + 1)}
     have hd := hb.substitution_congr (.ofEq (.snoc w'.left.source ht) (w'.eq.lift ht))
     exact (typeName_eq ((eq_typeName (w'.type hA.eq).left).snocConvTy (.ofDefEq hd))).symm
   have hle {A B : Expr ζ ℓ m} {b c : Expr ζ ℓ (m + 1)}
-      (h₁ : Judgment E Δ Γ A₁ A (.sort u)) (h₂ : Judgment E Δ Γ A₁ B (.sort u))
+      (h₁ : E[Γ] ⊨[Δ] A₁ ≡ A : .sort u) (h₂ : E[Γ] ⊨[Δ] A₁ ≡ B : .sort u)
       (hb₁ : E[Γ.snoc A₁] ⊢ b₁ ≡ b : .sort v) (hb₂ : E[Γ.snoc A₁] ⊢ b₁ ≡ c : .sort v)
       (h : family E Δ T a (f b) ≤ family E Δ T a (g c)) :
       r k ((Expr.forallE A b).subst ψ) σ ρ ≤ eval E Δ (.forallE B c) τ xs := by
@@ -910,14 +923,10 @@ theorem liftSpine_congr {η : Head ζ .init_quot} {u v : Level ℓ}
 
 end Quotient
 
-namespace Domain
-
 variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {ℓ n : Nat}
 
 /-- The domain interpretation compares terms at related assignments into `Δ`. -/
-def model (Δ : Ctx ζ ℓ 0 n) (pre : Env.Prefix E₀ E) : Interpretation E₀ ℓ :=
+def Domain.model (Δ : Ctx ζ ℓ 0 n) (pre : Env.Prefix E₀ E) : Interpretation E₀ ℓ :=
   .comap pre (fun {_} => Judgment E Δ)
-
-end Domain
 
 end Metalean

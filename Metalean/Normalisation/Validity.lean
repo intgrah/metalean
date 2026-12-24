@@ -89,33 +89,35 @@ structure ComputableSubst (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ 0 
   target : E[Δ] ⊢ ok
   var : ∀ i, E[Δ] ⊩ σ i : (Γ.get i).subst σ
 
+scoped notation:65 E "[" Δ "]" " ⊩ " σ:66 " ⊣ " Γ:51 => ComputableSubst E Γ Δ σ
+
 namespace ComputableSubst
 
-theorem typed (h : ComputableSubst E Γ Δ σ) : E[Δ] ⊢ σ ⊣ Γ :=
+theorem typed (h : E[Δ] ⊩ σ ⊣ Γ) : E[Δ] ⊢ σ ⊣ Γ :=
   fun i => (h.var i).typed
 
 theorem map {ρ : Subst ζ ℓ m p} (hρ : Embedding E Δ Θ ρ)
-    (h : ComputableSubst E Γ Δ σ) : ComputableSubst E Γ Θ (σ.comp ρ) := by
+    (h : E[Δ] ⊩ σ ⊣ Γ) : E[Θ] ⊩ σ.comp ρ ⊣ Γ := by
   refine ⟨hρ.target, fun i => ?_⟩
   simpa using (h.var i).map hρ
 
-theorem snoc {a : Expr ζ ℓ m} (h : ComputableSubst E Γ Δ σ)
-    (ha : E[Δ] ⊩ a : A.subst σ) : ComputableSubst E (Γ.snoc A) Δ (σ.extend a) := by
+theorem snoc {a : Expr ζ ℓ m} (h : E[Δ] ⊩ σ ⊣ Γ)
+    (ha : E[Δ] ⊩ a : A.subst σ) : E[Δ] ⊩ σ.extend a ⊣ Γ.snoc A := by
   refine ⟨h.target, fun i => ?_⟩
   cases i using Fin.lastCases with
   | last => simpa [Expr.wk_subst_extend] using ha
   | cast i => simpa [Expr.wk_subst_extend] using h.var i
 
-theorem lift (hE : EnvWF E) (w : ComputableSubst E Γ Δ σ) (ha : E[Δ] ⊩ A.subst σ : .sort u) :
-    ComputableSubst E (Γ.snoc A) (Δ.snoc (A.subst σ)) σ.lift := by
+theorem lift (hE : EnvWF E) (w : E[Δ] ⊩ σ ⊣ Γ) (ha : E[Δ] ⊩ A.subst σ : .sort u) :
+    E[Δ.snoc (A.subst σ)] ⊩ σ.lift ⊣ Γ.snoc A := by
   let hw := Embedding.wk w.target ⟨u, ha.typed⟩
   have hl := Computable.last hE w.target ha
   rw [← Expr.subst_wk, Expr.subst_subst] at hl
   simpa using (w.map hw).snoc (A := A) hl
 
 theorem of_snoc {a : Expr ζ ℓ m}
-    (w : ComputableSubst E (Γ.snoc A) Δ (σ.extend a)) :
-    ComputableSubst E Γ Δ σ ∧ E[Δ] ⊩ a : A.subst σ :=
+    (w : E[Δ] ⊩ σ.extend a ⊣ Γ.snoc A) :
+    E[Δ] ⊩ σ ⊣ Γ ∧ E[Δ] ⊩ a : A.subst σ :=
   ⟨⟨w.target, fun i => by simpa [Expr.wk_subst_extend] using w.var i.castSucc⟩,
     by simpa [Expr.wk_subst_extend] using w.var (Fin.last n)⟩
 
@@ -126,7 +128,7 @@ end ComputableSubst
 at `A[σ]`.
 -/
 structure Valid (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) : Prop where
-  subst : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, ComputableSubst E Γ Δ σ →
+  subst : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, E[Δ] ⊩ σ ⊣ Γ →
     E[Δ] ⊩ a.subst σ : A.subst σ
 
 scoped notation:65 E "[" Γ "]" " ⊨ " a:66 " : " A:lead => Valid E Γ a A
@@ -154,7 +156,7 @@ end Valid
 
 scoped notation:65 E "[" Γ "]" " ⊨ " "ok" => Interpretation.Context (Valid E) Γ
 
-theorem ValidCtx.identity (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) : ComputableSubst E Γ Γ Subst.id := by
+theorem ValidCtx.identity (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) : E[Γ] ⊩ Subst.id ⊣ Γ := by
   induction hΓ with
   | nil => exact ⟨.nil, fun i => i.elim0⟩
   | snoc _ ha ih =>
@@ -166,7 +168,7 @@ theorem Valid.typed (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : E[Γ] ⊨ a : A) : 
 
 theorem ValidCtx.relatedOfTypes (hΓ : E[Γ] ⊨ ok) (hΔ : E[Δ] ⊢ ok)
     (h : ∀ i {u}, E[Δ] ⊩ (Γ.get i).subst σ : .sort u → E[Δ] ⊩ σ i : (Γ.get i).subst σ) :
-    ComputableSubst E Γ Δ σ := by
+    E[Δ] ⊩ σ ⊣ Γ := by
   induction hΓ with
   | nil => exact ⟨hΔ, fun i => i.elim0⟩
   | @snoc n Γ A _ ht ih =>
@@ -415,7 +417,7 @@ theorem Computable.apps_nonzero {p : Nat} {Δ : Ctx ζ ℓ m (m + p)}
 
 theorem Computable.apps {xs : Fin k → Expr ζ ℓ m} {f : Expr ζ ℓ m} {C : Expr ζ ℓ (n + k)}
     (hΔ : E[Γ ++ Δ] ⊨ ok) (hc : E[Γ ++ Δ] ⊨ C : .sort u)
-    (w : ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs))
+    (w : E[Θ] ⊩ Fin.append σ xs ⊣ (Γ ++ Δ))
     (hf : E[Θ] ⊩ f : (Δ.pi C).subst σ) :
     E[Θ] ⊩ f.apps xs : C.subst (Fin.append σ xs) := by
   induction Δ using Tele.addInduction generalizing u with
@@ -432,9 +434,9 @@ theorem Computable.apps {xs : Fin k → Expr ζ ℓ m} {f : Expr ζ ℓ m} {C : 
 
 end
 
-theorem ComputableSubst.liftN (hE : EnvWF E) (w : ComputableSubst E Γ Θ σ)
+theorem ComputableSubst.liftN (hE : EnvWF E) (w : E[Θ] ⊩ σ ⊣ Γ)
     (h : E[Γ ++ Δ] ⊨ ok) :
-    ComputableSubst E (Γ ++ Δ) (Θ ++ Δ.substN σ k) (σ.liftN k) := by
+    E[Θ ++ Δ.substN σ k] ⊩ σ.liftN k ⊣ (Γ ++ Δ) := by
   induction Δ using Tele.addInduction with
   | nil => exact w
   | snoc k Δ A ih =>
@@ -442,32 +444,32 @@ theorem ComputableSubst.liftN (hE : EnvWF E) (w : ComputableSubst E Γ Θ σ)
     exact (ih h).lift hE (ha.subst (ih h))
 
 theorem ComputableSubst.extendFamily {xs : Fin k → Expr ζ ℓ m}
-    (w : ComputableSubst E Γ Θ σ)
+    (w : E[Θ] ⊩ σ ⊣ Γ)
     (hx : ∀ i, E[Θ] ⊩ xs i :
       (Δ.proj i).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le))) :
-    ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs) := by
+    E[Θ] ⊩ Fin.append σ xs ⊣ (Γ ++ Δ) := by
   refine ⟨w.target, fun i => ?_⟩
   cases i using Fin.addCases with
   | left i => simpa using w.var i
   | right i => simpa [Ctx.get_subst_append_right] using hx i
 
 theorem ComputableSubst.of_append {xs : Fin k → Expr ζ ℓ m}
-    (w : ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs)) :
-    ComputableSubst E Γ Θ σ :=
+    (w : E[Θ] ⊩ Fin.append σ xs ⊣ (Γ ++ Δ)) :
+    E[Θ] ⊩ σ ⊣ Γ :=
   ⟨w.target, fun i => by simpa using w.var (i.castAdd k)⟩
 
 theorem ComputableSubst.entry {xs : Fin k → Expr ζ ℓ m}
-    (w : ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs)) (i : Fin k) :
+    (w : E[Θ] ⊩ Fin.append σ xs ⊣ (Γ ++ Δ)) (i : Fin k) :
     E[Θ] ⊩ xs i :
       (Δ.proj i).subst (Fin.append σ fun j => xs (j.castLE i.isLt.le)) := by
   simpa [Ctx.get_subst_append_right] using w.var (i.natAdd n)
 
 theorem ComputableSubst.snocFamily {l : Nat} {Ω : Ctx ζ ℓ 0 l} {τ : Subst ζ ℓ m l}
     {xs : Fin k → Expr ζ ℓ m} {A : Expr ζ ℓ (n + k)} {a : Expr ζ ℓ l}
-    (w : ComputableSubst E (Γ ++ Δ) Θ (Fin.append σ xs))
+    (w : E[Θ] ⊩ Fin.append σ xs ⊣ (Γ ++ Δ))
     (hτ : Embedding E Θ Ω τ) (ha : E[Ω] ⊩ a : (A.subst (Fin.append σ xs)).subst τ) :
     let ρ := Fin.append (σ.comp τ) (Fin.snoc (fun i => (xs i).subst τ) a)
-    ComputableSubst E (Γ ++ Δ.snoc A) Ω ρ := by
+    E[Ω] ⊩ ρ ⊣ (Γ ++ Δ.snoc A) := by
   dsimp only
   rw [Expr.subst_subst] at ha
   have wa := (w.map hτ).snoc (A := A) ha
@@ -476,15 +478,15 @@ theorem ComputableSubst.snocFamily {l : Nat} {Ω : Ctx ζ ℓ 0 l} {τ : Subst �
 
 theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m (m + p)}
     {ρ : Subst ζ ℓ m n} {B : Expr ζ ℓ (m + p)}
-    (hE : EnvWF E) (wf : ComputableSubst E Θ Γ ρ) (hu : u ≠ .zero)
+    (hE : EnvWF E) (wf : E[Γ] ⊩ ρ ⊣ Θ) (hu : u ≠ .zero)
     (hr : E[Γ] ⊩ (Ξ.pi B).subst ρ : .sort u)
     (hf : E[Γ] ⊢ f : (Ξ.pi B).subst ρ)
     (hn : ∀ {j} {Δ : Ctx ζ ℓ 0 j} {σ : Subst ζ ℓ n j}, Embedding E Γ Δ σ →
       ∀ {q} {Ξ' : Ctx ζ ℓ m (m + q)}, Tele.Initial Ξ' Ξ →
-      ∀ xs, ComputableSubst E (Θ ++ Ξ') Δ (Fin.append (ρ.comp σ) xs) →
+      ∀ xs, E[Δ] ⊩ Fin.append (ρ.comp σ) xs ⊣ (Θ ++ Ξ') →
       ∃ t, E[Δ] ⊢ (f.subst σ).apps xs ↠ t)
     (he : ∀ {j} {Δ : Ctx ζ ℓ 0 j} {σ : Subst ζ ℓ n j}, Embedding E Γ Δ σ →
-      ∀ xs, ComputableSubst E (Θ ++ Ξ) Δ (Fin.append (ρ.comp σ) xs) →
+      ∀ xs, E[Δ] ⊩ Fin.append (ρ.comp σ) xs ⊣ (Θ ++ Ξ) →
       let C := B.subst (Fin.append (ρ.comp σ) xs)
       let g := (f.subst σ).apps xs
       ∀ {v}, v ≠ .zero → E[Δ] ⊩ C : .sort v → E[Δ] ⊢ g : C → E[Δ] ⊩ g : C) :
@@ -514,9 +516,9 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
     exact h ht happ
 
 theorem Computable.lamTele {B e : Expr ζ ℓ (m + k)}
-    (hE : EnvWF E) (hΔ : E[Γ ++ Δ] ⊨ ok) (w : ComputableSubst E Γ Θ σ)
+    (hE : EnvWF E) (hΔ : E[Γ ++ Δ] ⊨ ok) (w : E[Θ] ⊩ σ ⊣ Γ)
     (he : ∀ {l} {Ω : Ctx ζ ℓ 0 l} {τ : Subst ζ ℓ m l}, Embedding E Θ Ω τ →
-      ∀ xs, ComputableSubst E (Γ ++ Δ) Ω (Fin.append (σ.comp τ) xs) →
+      ∀ xs, E[Ω] ⊩ Fin.append (σ.comp τ) xs ⊣ (Γ ++ Δ) →
       E[Ω] ⊩ B.subst (Fin.append τ xs) : .sort u ∧
       E[Ω] ⊩ e.subst (Fin.append τ xs) : B.subst (Fin.append τ xs)) :
     E[Θ] ⊩ (Δ.substN σ k).lam e : (Δ.substN σ k).pi B := by
@@ -563,10 +565,12 @@ into `Γ`.
 -/
 structure ValidSubst (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Θ : Ctx ζ ℓ 0 m)
     (σ : Subst ζ ℓ n m) : Prop where
-  comp : ∀ {p} {Ξ : Ctx ζ ℓ 0 p} {ρ : Subst ζ ℓ m p}, ComputableSubst E Θ Ξ ρ →
-    ComputableSubst E Γ Ξ (σ.comp ρ)
+  comp : ∀ {p} {Ξ : Ctx ζ ℓ 0 p} {ρ : Subst ζ ℓ m p}, E[Ξ] ⊩ ρ ⊣ Θ →
+    E[Ξ] ⊩ σ.comp ρ ⊣ Γ
 
-theorem Valid.substitution (hw : ValidSubst E Γ Θ σ) (h : E[Γ] ⊨ a : A) :
+scoped notation:65 E "[" Δ "]" " ⊨ " σ:66 " ⊣ " Γ:51 => ValidSubst E Γ Δ σ
+
+theorem Valid.substitution (hw : E[Θ] ⊨ σ ⊣ Γ) (h : E[Γ] ⊨ a : A) :
     E[Θ] ⊨ a.subst σ : A.subst σ := by
   refine ⟨fun w => ?_⟩
   simpa using h.subst (hw.comp w)
@@ -575,12 +579,12 @@ namespace ValidSubst
 
 theorem of_valid
     (h : ∀ i, E[Θ] ⊨ σ i : (Γ.get i).subst σ) :
-    ValidSubst E Γ Θ σ := by
+    E[Θ] ⊨ σ ⊣ Γ := by
   refine ⟨fun w => ⟨w.target, fun i => ?_⟩⟩
   simpa using (h i).subst w
 
-theorem lift (h : ValidSubst E Γ Θ σ) (A : Expr ζ ℓ n) :
-    ValidSubst E (Γ.snoc A) (Θ.snoc (A.subst σ)) σ.lift := by
+theorem lift (h : E[Θ] ⊨ σ ⊣ Γ) (A : Expr ζ ℓ n) :
+    E[Θ.snoc (A.subst σ)] ⊨ σ.lift ⊣ Γ.snoc A := by
   constructor
   intro p Ξ ρ w
   rw [← Subst.extend_wk_comp ρ] at w ⊢
@@ -589,8 +593,8 @@ theorem lift (h : ValidSubst E Γ Θ σ) (A : Expr ζ ℓ n) :
   rw [Subst.lift_comp_extend]
   exact (h.comp w₀).snoc ha
 
-theorem liftN (h : ValidSubst E Γ Θ σ) (Δ : Ctx ζ ℓ n (n + k)) :
-    ValidSubst E (Γ ++ Δ) (Θ ++ Δ.substN σ k) (σ.liftN k) := by
+theorem liftN (h : E[Θ] ⊨ σ ⊣ Γ) (Δ : Ctx ζ ℓ n (n + k)) :
+    E[Θ ++ Δ.substN σ k] ⊨ σ.liftN k ⊣ (Γ ++ Δ) := by
   induction Δ using Tele.addInduction with
   | nil => exact h
   | snoc k Δ A ih => exact ih.lift A
@@ -598,7 +602,7 @@ theorem liftN (h : ValidSubst E Γ Θ σ) (Δ : Ctx ζ ℓ n (n + k)) :
 end ValidSubst
 
 theorem ValidCtx.substN (hΔ : E[Γ ++ Δ] ⊨ ok) (hΘ : E[Θ] ⊨ ok)
-    (hσ : ValidSubst E Γ Θ σ) : E[Θ ++ Δ.substN σ k] ⊨ ok := by
+    (hσ : E[Θ] ⊨ σ ⊣ Γ) : E[Θ ++ Δ.substN σ k] ⊨ ok := by
   induction Δ using Tele.addInduction with
   | nil => exact hΘ
   | snoc k Δ A ih =>

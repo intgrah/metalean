@@ -25,7 +25,7 @@ variable {ζ₀ : Sigs} {E₀ : Env ζ₀}
 private theorem validate (he : E₀[Γ] ⊢ a ≡ b : A)
     (h : E[Γ.map pre.sigs] ⊨ ok →
       E[Γ.map pre.sigs] ⊢ a.map pre.sigs ≡ b.map pre.sigs : A.map pre.sigs →
-      ValidEq E (Γ.map pre.sigs) (a.map pre.sigs) (b.map pre.sigs) (A.map pre.sigs)) :
+      E[Γ.map pre.sigs] ⊨ a.map pre.sigs ≡ b.map pre.sigs : A.map pre.sigs) :
     (model ℓ pre).holds he :=
   fun hΓ => h hΓ (he.map pre)
 
