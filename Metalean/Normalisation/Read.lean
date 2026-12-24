@@ -33,7 +33,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat} {Γ : Ctx ζ ℓ 0 n}
 /-- `Δ` is well formed and `σ` is a well-typed injective variable substitution into `Γ`. -/
 structure Extension (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ 0 m)
     (σ : Subst ζ ℓ n m) where
-  index (i : Var n) : Var m
+  index : Var n → Var m
   inj : Function.Injective index
   var : ∀ i, σ i = .var (index i)
   typed : E[Δ] ⊢ σ ⊣ Γ
