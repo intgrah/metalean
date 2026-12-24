@@ -12,14 +12,16 @@ import Metalean.Meta.Judgement
 @[expose] public section
 
 namespace Metalean
+
+variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
+
 namespace Normalisation
 
 section Candidates
 
 section
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n}
+variable {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n}
 
 set_option hygiene false in
 scoped notation:65 E "[" Γ "]" " ⊢ " a:66 " ↠ " b:66 => Heads E Γ a b
@@ -71,8 +73,6 @@ theorem unique (h₁ : E[Γ] ⊢ a ↠ A) (h₂ : E[Γ] ⊢ a ↠ B) : A = B :=
 end Heads
 
 end
-
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 /-- The candidate consists of terms of type `A` satisfying `P`. -/
 structure TypedTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n)
@@ -126,8 +126,6 @@ judgement QuotTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .init_quot)
 end Candidates
 
 section Accessibility
-
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
 
 theorem TypedTerms.conv {A B : Expr ζ ℓ n} {R : Expr ζ ℓ n → Prop}
     (ht : E[Γ] ⊢ A ≡ B typ) : TypedTerms E Γ A R = TypedTerms E Γ B R := by
@@ -196,7 +194,7 @@ theorem EliminationType.closed {D : TypeFamily ζ ℓ} :
     ⟨r, r.positive hΓ ha ht hu hs fs hf j⟩
 
 /-- Accessibility stops at propositions, sorts, neutral types and quotients. -/
-inductive AtomicType {E : Env ζ} {ℓ n : Nat} : Level ℓ → Nf E ℓ n → Prop where
+inductive AtomicType : Level ℓ → Nf E ℓ n → Prop where
   | proof {x} : AtomicType .zero x
   | sort {u v} : AtomicType u (.sort v)
   | neutral {u z} : AtomicType u (.ne z)
@@ -576,8 +574,6 @@ structure InductiveCandidate (E : Env ζ) (P : CandidateFamily ζ ℓ) (D : Type
 
 end Accessibility
 
-variable {ζ : Sigs} {ℓ n : Nat}
-
 def rank (u : Level ℓ) := u.eval fun _ => 1
 
 abbrev LowerUniverses (ζ : Sigs) (ℓ k : Nat) :=
@@ -631,7 +627,7 @@ judgement ReducibleAt (E : Env ζ) (k : Nat) (L : LowerUniverses ζ ℓ k) :
     {T s ls ps as is qs bs js} {D : TypeFamily ζ ℓ} {P : CandidateFamily ζ ℓ}
   ReducibleAt E k L Γ (E.get η).block.level{ls} T (TypedTerms E Γ T (AccessibleInductive E P Γ η s ls ps as))
 
-variable {E : Env ζ} {Γ : Ctx ζ ℓ 0 n} {k : Nat} {L : LowerUniverses ζ ℓ k} {u v : Level ℓ}
+variable {k : Nat} {L : LowerUniverses ζ ℓ k} {u v : Level ℓ}
   {A a : Expr ζ ℓ n} {P : Expr ζ ℓ n → Prop}
 
 theorem ReducibleAt.typed (h : ReducibleAt E k L Γ u A P) (ha : P a) : E[Γ] ⊢ a : A := by
@@ -785,7 +781,7 @@ end Normalisation
 
 open Normalisation
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {ι : IndSig} {D : Inductive ζ ι}
+variable {ι : IndSig} {D : Inductive ζ ι}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {C : Ctor ζ ι s c}
   {ls : Fin ι.nlevels → Level ℓ}
 

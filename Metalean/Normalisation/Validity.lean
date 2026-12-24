@@ -13,10 +13,11 @@ import Metalean.Meta.Judgement
 
 namespace Metalean.Normalisation
 
+variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n}
+
 section Validity
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {Δ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p}
+variable {p : Nat} {Δ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p}
   {a b A B C : Expr ζ ℓ n} {u v : Level ℓ} {P : Expr ζ ℓ n → Prop}
   {σ : Subst ζ ℓ n m}
 
@@ -276,7 +277,7 @@ end Validity
 
 section Expansion
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
+variable {k : Nat} {Δ : Ctx ζ ℓ 0 m}
   {σ : Subst ζ ℓ n m} {a a' b A A' B : Expr ζ ℓ n} {u v : Level ℓ}
 
 theorem Computable.expand (hs : E[Γ] ⊢ a ↝ a')
@@ -364,8 +365,7 @@ end Expansion
 
 section Telescope
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat}
-  {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ n (n + k)} {Θ : Ctx ζ ℓ 0 m}
+variable {k : Nat} {Δ : Ctx ζ ℓ n (n + k)} {Θ : Ctx ζ ℓ 0 m}
   {u : Level ℓ} {σ : Subst ζ ℓ n m} {a A : Expr ζ ℓ n}
 
 theorem Valid.wkN (h : E[Γ] ⊨ a : A) :

@@ -12,9 +12,13 @@ public section
 
 namespace Metalean
 
+variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {a b A : Expr ζ ℓ n}
+
 namespace Normalisation
 
-variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {ℓ n : Nat}
+section
+
+variable {ζ₀ : Sigs} {E₀ : Env ζ₀}
   {pre : Env.Prefix E₀ E} {Γ : Ctx ζ₀ ℓ 0 n}
   {a b A : Expr ζ₀ ℓ n}
 
@@ -272,7 +276,7 @@ theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : ValidPrefix ℓ pre) 
     map_rule pre, model
     exact .nested ie (pre.allowed hr) im ic iq
 
-variable {Γ : Ctx ζ ℓ 0 n} {a A : Expr ζ ℓ n}
+end
 
 theorem validity (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a : A) :
     E[Γ] ⊨ a : A := by
@@ -300,8 +304,6 @@ theorem normalisation (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A)
 end Normalisation
 
 open Normalisation
-
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {a b A : Expr ζ ℓ n}
 
 theorem Defeq.normalises (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A) :
     ∃! x, E[Γ] ⊢ a ⇓ x : A ∧ E[Γ] ⊢ b ⇓ x : A := by

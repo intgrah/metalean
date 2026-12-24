@@ -17,10 +17,11 @@ import Metalean.Typing.Env
 
 namespace Metalean.Normalisation
 
+variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
+
 section Stability
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {σ : Subst ζ ℓ n m} {a A : Expr ζ ℓ n} {u v : Level ℓ}
+variable {σ : Subst ζ ℓ n m} {a A : Expr ζ ℓ n} {u v : Level ℓ}
   {k : Nat} {L : LowerUniverses ζ ℓ k} {R : Expr ζ ℓ n → Prop}
 
 theorem NeutralTerms.map (hσ : Embedding E Γ Δ σ) :
@@ -135,8 +136,7 @@ end Stability
 
 section Join
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {u v : Level ℓ} {A B : Expr ζ ℓ n} {R S : Expr ζ ℓ n → Prop}
+variable {u v : Level ℓ} {A B : Expr ζ ℓ n} {R S : Expr ζ ℓ n → Prop}
 
 theorem FunctionTerms.congr {P₁ P₂ : DomainCandidate E Γ} {Q₁ Q₂ : CodomainCandidate E Γ}
     (hd : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ),
@@ -277,8 +277,7 @@ end Join
 
 section Iota
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
+variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
   {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
   {is₁ is₂ : Fin (ι.nindices s) → Expr ζ ℓ n}
   {xs : Fin (ι.nindices s) → Nf E ℓ n}
@@ -333,8 +332,7 @@ end Iota
 
 section Readback
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {A T f f₀ : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)} {u v : Level ℓ}
+variable {A T f f₀ : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)} {u v : Level ℓ}
   {d : Nf E ℓ n} {c f' : Nf E ℓ (n + 1)}
 
 theorem Heads.readback {a b : Expr ζ ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
@@ -384,8 +382,7 @@ end Readback
 
 section Reflection
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {a A T : Expr ζ ℓ n}
+variable {a A T : Expr ζ ℓ n}
   {z : Neu E ℓ n} {x : Nf E ℓ n} {u v : Level ℓ}
 
 namespace Neutral
@@ -405,7 +402,7 @@ theorem sort (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 
 end Neutral
 
-theorem Rigid.canonical {Γ : Ctx ζ ℓ 0 n} (h : Rigid x) (hc : E[Γ] ⊢ T ⇓ᵥ x : .sort u)
+theorem Rigid.canonical (h : Rigid x) (hc : E[Γ] ⊢ T ⇓ᵥ x : .sort u)
     (he : E[Γ] ⊢ a ⇓ₙₑ z : A) (ht : E[Γ] ⊢ A ≡ T typ) :
     E[Γ] ⊢ a ⇓ᵥ .ne z : T := by
   have hw := he.whne

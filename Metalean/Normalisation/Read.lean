@@ -23,10 +23,12 @@ import Metalean.Typing.Inductive.Motive
 
 namespace Metalean.Normalisation
 
+variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
+
 section World
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {Δ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p}
+variable {p : Nat}
+  {Θ : Ctx ζ ℓ 0 p}
   {σ : Subst ζ ℓ n m} {τ : Subst ζ ℓ m p}
   {A : Expr ζ ℓ n}
 
@@ -174,8 +176,7 @@ end World
 
 section Renaming
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {a b A : Expr ζ ℓ n} {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
+variable {a b A : Expr ζ ℓ n} {σ : Subst ζ ℓ n m}
   {x : Nf E ℓ n} {z : Neu E ℓ n}
   {ρ : Ren n m}
 
@@ -479,8 +480,7 @@ section Read
 
 section
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
+variable {σ : Subst ζ ℓ n m}
   {a b A B : Expr ζ ℓ n} {u v : Level ℓ}
   {k : Kind} {x : Form E ℓ n k} {d : Nf E ℓ n} {c : Nf E ℓ (n + 1)}
 
@@ -607,8 +607,7 @@ end
 
 section
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {η : Head ζ .init_quot} {u v : Level ℓ} {α r β f p a : Expr ζ ℓ n}
+variable {η : Head ζ .init_quot} {u v : Level ℓ} {α r β f p a : Expr ζ ℓ n}
   {α' r' β' f' p' x : Nf E ℓ n} {y : Neu E ℓ n}
 
 theorem Read.quot (hα : Read Γ α (.sort u) α') (hr : Read Γ r (Quot.relType α) r') :
@@ -652,24 +651,24 @@ theorem Read.quotLift (hv : v ≠ .zero)
 end
 
 /-- The normal choice reads back the elimination choice under the binders of the field. -/
-judgement ChoiceRead {ζ : Sigs} (E : Env ζ) {ℓ : Nat} :
+judgement ChoiceRead (E : Env ζ) :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
     {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
 
-  ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+  ──────────────────── skip {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d}
   ChoiceRead E Γ F fd .skip .skip
 
   ChoiceRead E (Γ.snoc t) (F.subst Subst.wk) fd q q'
-  ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+  ──────────────────── pi {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {t u} {fd : PosField ζ ℓ (n + 1) d} {q q'}
   ChoiceRead E Γ F (.pi t u fd) (.pi q) (.pi q')
 
-  ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+  ──────────────────── leaf {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {t} {is : Subst ζ ℓ (ι.nindices t) n}
   ChoiceRead E Γ F (.leaf is) .leaf .leaf
 
-  ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+  ──────────────────── input {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {i} {xs : Subst ζ ℓ (ι.arity i) n}
   ChoiceRead E Γ F (.input xs) .input .input
 
@@ -689,7 +688,7 @@ judgement ChoiceRead {ζ : Sigs} (E : Env ζ) {ℓ : Nat} :
       (G.subst (Subst.wkN _)) (G.args.posField E s c j) (qs s c j) (qs' s c j)
   ∀ i, ChoiceRead E (Γ ++ (E.get η).block.inputTele ls ps i) (F.subst (Subst.wkN _))
     (args i) (es i) (es' i)
-  ──────────────────── nested {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
+  ──────────────────── nested {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
     {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
     {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
@@ -697,8 +696,7 @@ judgement ChoiceRead {ζ : Sigs} (E : Env ζ) {ℓ : Nat} :
   ChoiceRead E Γ F (.nested η ls ps args is) (.nested ⟨u, ms, cs, qs⟩ es)
     (.nested ⟨u, ms', cs', qs'⟩ es')
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {σ : Subst ζ ℓ n m} {ι : IndSig} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
+variable {σ : Subst ζ ℓ n m} {ι : IndSig} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
   {c : Fin (ι.nctors s)} {ps : Fin ι.nparams → Nf E ℓ n}
   {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
   {is : Subst ζ ℓ (ι.nindices s) n} {is' : Fin (ι.nindices s) → Nf E ℓ n}
@@ -846,8 +844,8 @@ end Read
 
 section Choice
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat}
-  {Γ : Ctx ζ ℓ 0 n} {Δ Θ₁ Θ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
+variable {p : Nat}
+  {Θ₁ Θ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
   {ι : IndSig} {F : Eliminator ζ ℓ n ι} {I : Inductive ζ ι} {d : FieldSig ι.toIndArity}
   {Ξ : Ctx ζ ι.nlevels 0 p} {ps : Subst ζ ι.nlevels ι.nparams p} {fd : PosField ζ ι.nlevels p d}
   {ls : Fin ι.nlevels → Level ℓ} {ρ : Subst ζ ℓ p n} {τ : Subst ζ ℓ p m}
@@ -990,8 +988,7 @@ end Choice
 
 section Eliminator
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {σ : Subst ζ ℓ n m} {ι : IndSig} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
+variable {σ : Subst ζ ℓ n m} {ι : IndSig} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
   {c : Fin (ι.nctors s)} {ps : Fin ι.nparams → Nf E ℓ n}
   {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
   {is : Subst ζ ℓ (ι.nindices s) n} {is' : Fin (ι.nindices s) → Nf E ℓ n}
@@ -1114,8 +1111,7 @@ end Eliminator
 
 section Coherence
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
+variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
   {ls : Fin ι.nlevels → Level ℓ} {u : Level ℓ}
   {ps : Fin ι.nparams → Expr ζ ℓ n} {ps' : Fin ι.nparams → Nf E ℓ n}
   {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
@@ -1230,8 +1226,7 @@ theorem ChoiceNormalises.typed {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     exact fun hr hm hc _ _ _ _ ihq ihe =>
       .nested ihe hr (fun t => (hm t).typed) (fun t c => (hc t c).typed) ihq
 
-theorem Neutral.typed_subst {m : Nat} {Δ : Ctx ζ ℓ 0 m}
-    (hE : EnvWF E) (hΔ : E[Δ] ⊢ ok) (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
+theorem Neutral.typed_subst (hE : EnvWF E) (hΔ : E[Δ] ⊢ ok) (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
     ∀ σ : Subst ζ ℓ n m, E[Δ] ⊢ σ ⊣ Γ →
     E[Δ] ⊢ a.subst σ : A.subst σ := by
   apply Neutral.rec

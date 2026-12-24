@@ -14,10 +14,11 @@ import Metalean.Meta.Judgement
 
 namespace Metalean.Normalisation
 
+variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
+
 section Case
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+variable {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nposFields n}
 
 theorem Computable.iotaRhs (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
@@ -61,7 +62,7 @@ section Motive
 
 open Inductive
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
+variable {k : Nat}
   {Θ : Ctx ζ ℓ n (n + k)} {σ : Subst ζ ℓ n m}
   {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {a : IndArgs ζ ℓ n ι}
   {F : Eliminator ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
@@ -196,8 +197,7 @@ end Motive
 
 section Lifting
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {t f : Expr ζ ℓ n} {u v : Level ℓ} {b : Lifting ζ ℓ (n + 1)}
+variable {t f : Expr ζ ℓ n} {u v : Level ℓ} {b : Lifting ζ ℓ (n + 1)}
 
 theorem Valid.piPredicate (hE : EnvWF E) (ht : E[Γ] ⊨ t : .sort u)
     (hb : E[Γ.snoc t] ⊨ b.type : .sort v)
@@ -260,8 +260,7 @@ end Lifting
 
 section Choice
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {ι : IndSig} {F : Eliminator ζ ℓ n ι} {d : FieldSig ι.toIndArity}
+variable {ι : IndSig} {F : Eliminator ζ ℓ n ι} {d : FieldSig ι.toIndArity}
   {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d} {σ : Subst ζ ℓ n m}
 
 mutual
@@ -382,7 +381,7 @@ end Choice
 
 section Predicate
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {Γ : Ctx ζ ℓ 0 n}
+variable {k : Nat}
   {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) n}
   {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
 
@@ -452,8 +451,7 @@ end Predicate
 
 section Minor
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+variable {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
 
 theorem caseFields (s : Fin ι.nsorts)
     (c : Fin (ι.nctors s)) :
@@ -527,8 +525,7 @@ end Minor
 
 section Substitution
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat}
-  {Γ₁ Γ₂ : Ctx ζ ℓ 0 n} {A B x : Expr ζ ℓ n} {u : Level ℓ}
+variable {Γ₁ Γ₂ : Ctx ζ ℓ 0 n} {A B x : Expr ζ ℓ n} {u : Level ℓ}
 
 theorem Valid.changeCtx (hE : EnvWF E) (hΓ : E[Γ₁] ⊨ ok)
     (hw : E[Γ₂] ⊢ Subst.id ⊣ Γ₁) (h : E[Γ₁] ⊨ x : A) :
@@ -550,8 +547,7 @@ end Substitution
 
 section FieldSubstitution
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat}
-  {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ m n}
+variable {σ : Subst ζ ℓ m n}
   {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
   {ps : Subst ζ ℓ ι.nparams m}
 
@@ -605,8 +601,7 @@ end FieldSubstitution
 
 section Parameters
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ n ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
+variable {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ n ι} {F₁ F₂ : Eliminator ζ ℓ n ι}
 
 theorem ValidEq.indArgs (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
     (hb : ValidBlock E ℓ (E.get a₁.head).block)
@@ -661,7 +656,7 @@ section ChoiceValidity
 
 open Inductive
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ Γ₁ Γ₂ : Ctx ζ ℓ 0 n}
+variable {Γ₁ Γ₂ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
 
 theorem ValidEliminator.of_rel (hE : EnvWF E)
@@ -782,8 +777,7 @@ section ComputableSection
 
 open Inductive
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
+variable {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
   {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
 
 theorem ValidEliminator.args (h : ValidEliminator E Γ F) (w : ComputableSubst E Γ Δ σ) :
@@ -878,8 +872,7 @@ end ComputableSection
 
 section ComputableSections
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
+variable {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
   {s : Fin ι.nsorts}
 
 structure ComputableSections (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
@@ -947,8 +940,7 @@ section ProofCases
 
 open Inductive
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {ls : Fin ι.nlevels → Level ℓ} {F : Eliminator ζ ℓ n ι}
   {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
 
@@ -982,8 +974,7 @@ namespace ValidEliminator
 
 open Inductive
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Δ : Ctx ζ ℓ 0 m} {Γ : Ctx ζ ℓ 0 n}
-  {σ : Subst ζ ℓ m n} {ι : IndSig} {G : Eliminator ζ ℓ m ι}
+variable {σ : Subst ζ ℓ m n} {ι : IndSig} {G : Eliminator ζ ℓ m ι}
   {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
 
 variable (hE : EnvWF E) (hΔ : E[Δ] ⊨ ok) (h : ValidEliminator E Δ G)
@@ -1230,8 +1221,7 @@ section Reflected
 
 open Inductive
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
+variable {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
   {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.ctors s c).nfields m}
   {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
 
@@ -1247,8 +1237,7 @@ end Reflected
 
 section ComputableSection
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
+variable {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
   {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
 
 private theorem ValidEliminator.sectionOfFields {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) m}
@@ -1367,7 +1356,7 @@ end ComputableSection
 
 section SectionReflection
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {a : Lifting ζ ℓ n}
+variable {a : Lifting ζ ℓ n}
   {ι : IndSig} {F : Eliminator ζ ℓ n ι} {A x : Expr ζ ℓ n}
 
 theorem ComputableSection.atomic {u : Level ℓ} {y : Nf E ℓ n}
@@ -1396,8 +1385,7 @@ section Elimination
 
 open Inductive
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
+variable {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
   {is : Subst ζ ℓ (ι.nindices s) n} {A x : Expr ζ ℓ n} {a : Lifting ζ ℓ n}
 
 theorem AccessibleField.apply (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)

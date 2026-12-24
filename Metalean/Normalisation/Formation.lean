@@ -16,9 +16,9 @@ import Metalean.SubjectReduction
 
 namespace Metalean.Normalisation
 
-section Block
+variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
 
-variable {ζ : Sigs}
+section Block
 
 /-- The block's typing premises are valid in the normalisation model. -/
 abbrev ValidBlock (E : Env ζ) (ℓ : Nat) :=
@@ -28,15 +28,14 @@ abbrev ValidBlock (E : Env ζ) (ℓ : Nat) :=
 abbrev ValidField (E : Env ζ) (ℓ : Nat) :=
   @Interpretation.FieldJudgment ζ ℓ E (fun {_} Γ => Valid E Γ)
 
-abbrev ValidPrefix {ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} (ℓ : Nat) (pre : Env.Prefix E₀ E) :=
+abbrev ValidPrefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (ℓ : Nat) (pre : Env.Prefix E₀ E) :=
   Interpretation.Earlier (ℓ := ℓ) (fun Γ => Valid E Γ) pre
 
 end Block
 
 section Field
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {P : CandidateFamily ζ ℓ} {k : Nat} {u : Level ℓ} {A a : Expr ζ ℓ n}
+variable {P : CandidateFamily ζ ℓ} {k : Nat} {u : Level ℓ} {A a : Expr ζ ℓ n}
   {R : Expr ζ ℓ n → Prop}
 
 /-- The candidate family agrees with computability on computable types of rank at most `k`. -/
@@ -100,7 +99,7 @@ end Field
 
 section Ordinary
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {Γ : Ctx ζ ℓ 0 n}
+variable {k : Nat}
   {ι : IndSig} {I : Inductive ζ ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {ls : Fin ι.nlevels → Level ℓ} {ps qs : Subst ζ ℓ ι.nparams n}
   {fs : Subst ζ ℓ (ι.ctors s c).nfields n}
@@ -158,8 +157,7 @@ end Ordinary
 
 section PositiveType
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
+variable {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
   {s : Fin ι.nsorts} {j : Fin (ι.nctors s)} {ps : Subst ζ ℓ ι.nparams n}
 
 theorem ComputableSubst.ofParams
@@ -324,8 +322,7 @@ end PositiveType
 
 section Args
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {σ : Subst ζ ℓ n m} {ι : IndSig} {a : IndArgs ζ ℓ n ι}
+variable {σ : Subst ζ ℓ n m} {ι : IndSig} {a : IndArgs ζ ℓ n ι}
 
 namespace ComputableArgs
 
@@ -368,7 +365,7 @@ end Args
 
 section Transfer
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n k : Nat} {Γ : Ctx ζ ℓ 0 n} {P Q : CandidateFamily ζ ℓ}
+variable {k : Nat} {P Q : CandidateFamily ζ ℓ}
   {A B a : Expr ζ ℓ n} {u v : Level ℓ} {ι : IndSig} {η : Head ζ (.inductive ι)}
   {ls : Fin ι.nlevels → Level ℓ} {s : Fin ι.nsorts}
   {ps : Fin ι.nparams → Nf E ℓ n}
@@ -612,8 +609,7 @@ end Transfer
 
 section Structure
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
+variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
   {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
   {ps' : Fin ι.nparams → Nf E ℓ n}
@@ -758,8 +754,7 @@ end Structure
 
 section Formation
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
-  {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
+variable {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
   {s : Fin ι.nsorts} {a : IndArgs ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n}
 
 theorem ValidBlock.ind_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
@@ -924,8 +919,7 @@ end Formation
 
 section Constructor
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {a : IndArgs ζ ℓ n ι}
+variable {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {a : IndArgs ζ ℓ n ι}
   {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {rs : Subst ζ ℓ (ι.ctors s c).nposFields n}
   {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
 
@@ -1045,8 +1039,7 @@ end Constructor
 
 section Quotient
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
-  {η : Head ζ .init_quot} {u v : Level ℓ} {α r β f p a b : Expr ζ ℓ n}
+variable {η : Head ζ .init_quot} {u v : Level ℓ} {α r β f p a b : Expr ζ ℓ n}
   {α' r' : Nf E ℓ n}
 
 variable (hE : EnvWF E)
@@ -1211,16 +1204,14 @@ end Quotient
 
 section ValidEq
 
-variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat}
-
 /-- `a` and `b` are definitionally equal at `A` and both are valid at `A`. -/
 structure ValidEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a b A : Expr ζ ℓ n) : Prop where
   defeq : E[Γ] ⊢ a ≡ b : A
   left : E[Γ] ⊨ a : A
   right : E[Γ] ⊨ b : A
 
-variable {Γ : Ctx ζ ℓ 0 n} {a b A B : Expr ζ ℓ n} {u : Level ℓ}
-  {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ τ : Subst ζ ℓ m n}
+variable {a b A B : Expr ζ ℓ n} {u : Level ℓ}
+  {σ τ : Subst ζ ℓ m n}
 
 variable (hE : EnvWF E)
 include hE
@@ -1274,7 +1265,7 @@ theorem ValidEq.args (hΔ : E[(D.argTele s){ls}] ⊨ ok)
 
 end ValidEq
 
-variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀}
+variable {ζ₀ : Sigs} {E₀ : Env ζ₀}
 
 /--
 In a valid context, semantic equality requires definitional equality and validity of
