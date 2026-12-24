@@ -5,7 +5,7 @@
   Metalean.quotientCompat_respects
   Metalean.quotientIndResult_mem
   Metalean.quotientLiftResult_mem
-  Metalean.SetSemantics.quotIota
+  Metalean.SetSemantics.soundness
 }
 
 \p{Suppose #{\Eq} in #{Ε} separates distinct elements. A compatibility witness implies

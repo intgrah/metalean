@@ -26,23 +26,22 @@ private theorem validate {pre : Env.Prefix E₀ E} {m} {Γ : Ctx ζ₀ ℓ 0 m} 
     (model Δ pre).holds he :=
   h (he.map pre)
 
-theorem var : modelRule% (model Δ pre) var :=
-  fun _ ih => by
+set_option linter.longDeclaration false in
+include hE blocks in
+theorem soundness : (model Δ pre).Sound := by
+  intro _ _ _ _ _ he
+  change (model Δ pre).holds he
+  induction he using Defeq.rec (motive_2 := @Interpretation.holdsChoice _ _ _ (model Δ pre)) with
+  | var _ ih =>
     map_rule pre, model
     exact .var ih.eq
-
-theorem symm : modelRule% (model Δ pre) symm :=
-  fun _ ih => by
+  | symm _ ih =>
     map_rule pre, model
     exact ih.symm
-
-theorem trans : modelRule% (model Δ pre) trans :=
-  fun _ _ ih₁ ih₂ => by
+  | trans _ _ ih₁ ih₂ =>
     map_rule pre, model
     exact ih₁.trans ih₂
-
-theorem sort : modelRule% (model Δ pre) sortDF :=
-  fun {_ _ _} => by
+  | sortDF =>
     map_rule pre, model
     apply Judgment.ofSort .sortDF
     · intro σ τ ρ v
@@ -50,23 +49,15 @@ theorem sort : modelRule% (model Δ pre) sortDF :=
     · intro σ ρ v h
       have e := congrArg (Level.eval (fun _ => 0)) h
       simp at e
-
-theorem const : modelRule% (model Δ pre) constDF :=
-  fun _ ht => by
+  | constDF _ ht =>
     map_rule pre, model
     refine ⟨.constDF ht.eq, fun w => ?_, fun w => ?_⟩
     · simp [eval_eq E Δ (.const ..), evaluate]
     · simp [eval_eq E Δ (.const ..), evaluate, eval_closed, Expr.wkClosed_subst]
-
-include hE blocks in
-theorem ind : modelRule% (model Δ pre) indDF :=
-  fun hη hl _ _ _ ip ia ii => by
+  | indDF hη hl _ _ _ ip ia ii =>
     map_rule pre, model
     exact Block.ind hE (blocks _) ⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia⟩ ii
-
-include hE blocks in
-theorem ctor : modelRule% (model Δ pre) ctorDF :=
-  fun {_ Γ ι a₁ a₂ s c fs₁ fs₂ gs₁ gs₂ _ _} hη hl _ _ _ _ _ _ _ ip ia hf hg jt ju _ => by
+  | @ctorDF _ Γ ι a₁ a₂ s c fs₁ fs₂ gs₁ gs₂ _ _ hη hl _ _ _ _ _ _ _ ip ia hf hg jt ju =>
     refine validate _ fun h => ?_
     map_rule pre, model
     have j := blocks a₁.head
@@ -119,10 +110,7 @@ theorem ctor : modelRule% (model Δ pre) ctorDF :=
       · have hl' : ¬ (E.get d.head).block.level{d.levels}.rel := hl
         have hl'' : ¬ (E.get b.head).block.level{b.levels}.rel := hl
         rw [ite_eq_right hl', constructorValue, ite_eq_right hl'']
-
-include hE blocks in
-theorem proj : modelRule% (model Δ pre) projDF :=
-  fun {_ Γ ι a₁ a₂ s c f maj₁ _ _} h hη hl _ _ _ _ ip ia hm _ => by
+  | @projDF _ Γ ι a₁ a₂ s c f maj₁ _ _ h hη hl _ _ _ _ ip ia hm =>
     refine validate _ fun he => ?_
     map_rule pre, model
     have j := blocks a₁.head
@@ -152,10 +140,7 @@ theorem proj : modelRule% (model Δ pre) projDF :=
           exact hr i hfield
       · have hz : (E.get a₁.head).block.level{a₁.levels} = .zero := by simpa using hrel
         exact (j.erasedProjections hE w.source h hz hargs.left hm.left f).fixed w
-
-include hE blocks in
-theorem projCtor : modelRule% (model Δ pre) projCtor :=
-  fun {_ Γ ι a s c f fs gs _} h _ _ _ _ _ _ _ ip ia hf hg _ _ hr => by
+  | @projCtor _ Γ ι a s c f fs gs _ h _ _ _ _ _ _ _ ip ia hf hg _ _ hr =>
     refine validate _ fun he => ?_
     map_rule pre, model
     have j : Block E Δ (E.get (a.map pre.sigs).head).block := blocks a.head
@@ -191,10 +176,7 @@ theorem projCtor : modelRule% (model Δ pre) projCtor :=
         rw [inst_eq_zero_of_le (hI.projection_positive_level h i) a.levels hz] at ht
         exact ((hg i).empty ht w).symm
     rw [eval_proj, hv]
-
-include hE blocks in
-theorem recr : modelRule% (model Δ pre) recrDF :=
-  fun {_ Γ _ F₁ F₂ s is₁ _ maj₁ _} hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ip ia iP ih im ic iq hi hx _ => by
+  | @recrDF _ Γ _ F₁ F₂ s is₁ _ maj₁ _ hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ip ia iP ih im ic iq hi hx =>
     map_rule pre, model
     have j := blocks F₁.args.head
     let F₁ := F₁.map pre.sigs
@@ -210,47 +192,33 @@ theorem recr : modelRule% (model Δ pre) recrDF :=
         rw [eval_eq E Δ (F₁.apply s is₁ maj₁) σ ρ]
         simp only [Eliminator.apply_subst, Inductive.motiveResult_subst]
         exact project_idempotent ..⟩
-
-theorem app : modelRule% (model Δ pre) appDF :=
-  fun _ _ _ _ _ ia ib iff ix hi => by
+  | appDF _ _ _ _ _ ia ib iff ix hi =>
     map_rule pre, model
     exact .application ia ib iff ix hi.eq
-
-theorem lam : modelRule% (model Δ pre) lamDF :=
-  fun _ _ _ _ _ ia hB hB' ib hb' => by
+  | lamDF _ _ _ _ _ ia hB hB' ib hb' =>
     map_rule pre, model
     exact .lambda ia hB.eq hB'.eq ib hb'.eq
-
-theorem pi : modelRule% (model Δ pre) forallEDF :=
-  fun _ _ _ ia ib hB' => by
+  | forallEDF _ _ _ ia ib hB' =>
     map_rule pre, model
     exact .pi ia ib hB'.eq
-
-theorem conv : modelRule% (model Δ pre) defeqDF :=
-  fun _ _ e h => by
+  | defeqDF _ _ e h =>
     map_rule pre, model
     refine ⟨.defeqDF e.eq h.eq, h.agrees, fun v => ?_⟩
     rw [← e.agrees v.refl, ← name_eq (v.refl.type e.eq) (v.refl.sub h.eq.left)]
     exact h.fixed v
-
-theorem beta : modelRule% (model Δ pre) beta :=
-  fun _ _ _ _ _ _ ia _ ib ix _ ih => by
+  | beta _ _ _ _ _ _ ia _ ib ix _ ih =>
     refine validate _ fun he => ?_
     map_rule pre, model
     apply Judgment.ofRight he ih
     intro σ ρ w
     rw [eval_app, eval_lam, app_lam, body_at w ia ib ix]
-
-theorem zeta : modelRule% (model Δ pre) zeta :=
-  fun _ _ _ _ _ _ _ ih => by
+  | zeta _ _ _ _ _ _ _ ih =>
     refine validate _ fun he => ?_
     map_rule pre, model
     apply Judgment.ofRight he ih
     intro σ ρ w
     rw [eval_eq E Δ (.letE ..), evaluate, eval_inst]
-
-theorem eta : modelRule% (model Δ pre) eta :=
-  fun {_ _ _ _ _ A _} _ _ _ _ _ _ _ _ _ hf => by
+  | @eta _ _ _ _ _ A _ _ _ _ _ _ _ _ _ _ hf =>
     refine validate _ fun he => ?_
     map_rule pre, model
     apply Judgment.ofRight he hf
@@ -268,10 +236,7 @@ theorem eta : modelRule% (model Δ pre) eta :=
     have k := app_equation p ht (project E Δ t (eval E Δ (A.map pre.sigs) σ ρ, d))
     simp only [hn, project_idempotent] at k
     simpa [eval_app, eval_wk, eval_eq E Δ (.var _), evaluate] using k
-
-include hE blocks in
-theorem etaStruct : modelRule% (model Δ pre) etaStruct :=
-  fun {_ Γ ι b s c is maj} h _ _ _ _ ip ia hm _ => by
+  | @etaStruct _ Γ ι b s c is maj h _ _ _ _ ip ia hm =>
     refine validate _ fun he => ?_
     map_rule pre, model
     have j := blocks b.head
@@ -316,16 +281,11 @@ theorem etaStruct : modelRule% (model Δ pre) etaStruct :=
       rw [project_unfold, next, inductiveCode, unpack_pack, reflect, ite_eq_right hl''] at hx
       rw [constructorValue, ite_eq_right hl']
       exact hx
-
-theorem proofIrrel : modelRule% (model Δ pre) proofIrrel :=
-  fun _ _ _ ip ia ib => by
+  | proofIrrel _ _ _ ip ia ib =>
     map_rule pre, model
     exact Judgment.ofRight (.proofIrrel ip.eq ia.eq ib.eq) ib fun v =>
       (ia.empty ip v).trans (ib.empty ip v).symm
-
-include hE blocks in
-theorem iota : modelRule% (model Δ pre) iota :=
-  fun {_ Γ _ F s c fs gs} hal _ _ _ _ _ _ _ _ _ _ _ _ ip ia iP ih im ic iq hf hg _ _ hr => by
+  | @iota _ Γ _ F s c fs gs hal _ _ _ _ _ _ _ _ _ _ _ _ ip ia iP ih im ic iq hf hg _ _ hr =>
     refine validate _ fun e => ?_
     map_rule pre, model
     have j := blocks F.args.head
@@ -373,9 +333,7 @@ theorem iota : modelRule% (model Δ pre) iota :=
     rw [Eliminator.iotaType, motiveResult_subst] at hn h
     rw [eval_eq E Δ (F.iotaLhs E s c fs gs)]
     exact (congr(project E Δ $hn (eval E Δ (F.iotaType E s c fs gs) σ ρ, $hd))).trans h
-
-theorem quot : modelRule% (model Δ pre) quotDF :=
-  fun {_ _ η u _ _ _ _} _ _ iα ir => by
+  | @quotDF _ _ η u _ _ _ _ _ _ iα ir =>
     map_rule pre, model
     have hα := iα.eq
     have hr := ir.eq
@@ -389,9 +347,7 @@ theorem quot : modelRule% (model Δ pre) quotDF :=
     · intro σ ρ w e
       have h := congrArg (Level.eval fun _ => 0) e
       simp at h
-
-theorem quotMk : modelRule% (model Δ pre) quotMkDF :=
-  fun _ _ _ iα ir ia => by
+  | quotMkDF _ _ _ iα ir ia =>
     map_rule pre, model
     have hα := iα.eq
     have hr := ir.eq
@@ -399,10 +355,7 @@ theorem quotMk : modelRule% (model Δ pre) quotMkDF :=
     refine ⟨.quotMkDF hα hr ha, fun w => ?_, fun w => ?_⟩
     · simp [eval_eq E Δ (.quotMk ..), evaluate, name_eq (w.type hα) (w.sub ha), ia.agrees w]
     · rw [eval_eq E Δ (.quot ..), evaluate, project_unfold, next, unpack_pack, reflect]
-
-include hE in
-theorem quotLift : modelRule% (model Δ pre) quotLiftDF :=
-  fun {_ Γ η _ v α _ r _ β _ f _ h₁ h₂ _ _} _ _ _ _ _ _ iα ir ib iff ih ia => by
+  | @quotLiftDF _ Γ η _ v α _ r _ β _ f _ h₁ h₂ _ _ _ _ _ _ _ _ iα ir ib iff ih ia =>
     refine validate _ fun h => ?_
     map_rule pre, model
     have hh : E[Γ.map pre.sigs] ⊢ h₁.map pre.sigs ≡ h₂.map pre.sigs :
@@ -419,9 +372,7 @@ theorem quotLift : modelRule% (model Δ pre) quotLiftDF :=
           rw [Quot.compatType_subst] at hs
           exact hs)]
     · rw [eval_eq E Δ (.quotLift ..), evaluate, project_idempotent]
-
-theorem quotInd : modelRule% (model Δ pre) quotIndDF :=
-  fun _ _ _ _ _ _ _ _ _ _ _ ht => by
+  | quotIndDF _ _ _ _ _ _ _ _ _ _ _ ht =>
     refine validate _ fun he => ?_
     map_rule pre, model
     refine ⟨he, fun w => ?_, fun w => ?_⟩
@@ -430,10 +381,7 @@ theorem quotInd : modelRule% (model Δ pre) quotIndDF :=
       rw [eval_eq E Δ .prop, evaluate, project_unfold, next, unpack_pack, reflect] at e
       simp at e
       rw [eval_eq E Δ (.quotInd ..), evaluate, ← e, project_decodeProp]
-
-open Metalean renaming app → applyValue in
-theorem quotIota : modelRule% (model Δ pre) quotIota :=
-  fun {_ _ η u v α r β f h a} _ _ _ _ _ _ _ _ iα _ _ iF _ ia _ ik => by
+  | @quotIota _ _ η u v α r β f h a _ _ _ _ _ _ _ _ iα _ _ iF _ ia _ ik =>
     refine validate _ fun e => ?_
     map_rule pre, model
     have hα := iα.eq
@@ -445,16 +393,14 @@ theorem quotIota : modelRule% (model Δ pre) quotIota :=
     have t := w.refl.sub ha
     have d := eq_typeName (w.refl.type hα).left
     have eq (b : Expr ζ ℓ n) (hb : E[Δ] ⊢ (a.map pre.sigs).subst σ ≡ b : (α.map pre.sigs).subst σ) :
-        applyValue (eval E Δ (f.map pre.sigs) σ ρ) b (eval E Δ (a.map pre.sigs) σ ρ) =
+        app (eval E Δ (f.map pre.sigs) σ ρ) b (eval E Δ (a.map pre.sigs) σ ρ) =
           eval E Δ (.app (f.map pre.sigs) (a.map pre.sigs)) σ ρ := by
       rw [eval_app, app_equation p (d.conv hb.right), app_equation p (d.conv t),
         name_eq d.right.typeEq (d.conv hb)]
     simp only [eval_eq E Δ (.quotLift ..), evaluate, w.refl.name e,
       eval_eq E Δ (.quotMk ..), evaluate, unpack_pack, liftAt, eq _ (eq_name t)]
     exact ik.fixed w
-
-theorem delta : modelRule% (model Δ pre) delta :=
-  fun {_ _ _ η ls _} _ _ ht ih => by
+  | @delta _ _ _ η ls _ _ _ ht ih =>
     map_rule pre, model
     let η := η.map pre.sigs
     have h := Defeq.delta ht.eq ih.eq
@@ -468,39 +414,14 @@ theorem delta : modelRule% (model Δ pre) delta :=
     have d : constant (fun _ => eval E Δ) η ls (E.get η) =
         eval E Δ (E.get η).defValue{ls} Fin.elim0 ⊥ := by cases E.get η; rfl
     rwa [d]
-
-include hE blocks in
-theorem soundness : (model Δ pre).Laws where
-  var := var pre
-  symm := symm pre
-  trans := trans pre
-  sort := sort pre
-  const := const pre
-  ind := ind hE pre blocks
-  ctor := ctor hE pre blocks
-  proj := proj hE pre blocks
-  projCtor := projCtor hE pre blocks
-  recr := recr hE pre blocks
-  app := app pre
-  lam := lam pre
-  pi := pi pre
-  conv := conv pre
-  beta := beta pre
-  zeta := zeta pre
-  eta := eta pre
-  etaStruct := etaStruct hE pre blocks
-  proofIrrel := proofIrrel pre
-  iota := iota hE pre blocks
-  quot := quot pre
-  quotMk := quotMk pre
-  quotLift := quotLift hE pre
-  quotInd := quotInd pre
-  quotIota := quotIota pre
-  delta := delta pre
-  skip := Interpretation.comap.skip pre
-  fieldPi := Interpretation.comap.fieldPi pre
-  leaf := Interpretation.comap.leaf pre
-  input := Interpretation.comap.input pre
-  nested := Interpretation.comap.nested pre
+  | skip => exact .skip
+  | pi _ ih =>
+    map_rule pre, model
+    exact .pi ih
+  | leaf => exact .leaf
+  | input => exact .input
+  | nested _ hr _ _ _ ie im ic iq =>
+    map_rule pre, model
+    exact .nested ie (pre.allowed hr) im ic iq
 
 end Metalean.Domain

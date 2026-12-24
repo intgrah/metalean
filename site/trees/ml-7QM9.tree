@@ -8,7 +8,7 @@
   Metalean.Normalisation.ComputableEliminator.record
   Metalean.Normalisation.FieldAccessible.sectionAt
   Metalean.Normalisation.Valid.recr
-  Metalean.Normalisation.Laws.recr
+  Metalean.Normalisation.soundness
 }
 
 \p{Valid elimination data, sections, indices and scrutinee give a valid recursor in

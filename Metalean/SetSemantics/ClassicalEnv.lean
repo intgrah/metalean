@@ -31,7 +31,7 @@ include hsep
 
 theorem Env.Model.soundness :
     SemSound E m.interp ![] :=
-  fun h => (SetSemantics.soundness m hsep).soundness h
+  fun h => SetSemantics.soundness m hsep h
 
 theorem Env.Model.soundness_inst {ℓ : Nat} (ls : Param ℓ → Level 0) :
     SemSound E (m.interp.instL ls) (Level.eval ![] ∘ ls) := by

@@ -3,8 +3,7 @@
 \taxon{Lemma}
 \meta{lean}{
   Metalean.SmallInputs.denote
-  Metalean.SetSemantics.ind
-  Metalean.SetSemantics.ctor
+  Metalean.SetSemantics.soundness
 }
 
 \p{Denotations of typed input families are small. Inductive types belong to their

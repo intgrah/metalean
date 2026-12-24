@@ -1,7 +1,7 @@
 \import{macros}
 \title{Conversion}
 \taxon{Lemma}
-\meta{lean}{Metalean.Domain.conv}
+\meta{lean}{Metalean.Domain.soundness}
 
 \p{If #{Ε[\Gamma]\models_{\mathrm D} A\equiv B:\S u} and
   #{Ε[\Gamma]\models_{\mathrm D} a\equiv b:A}, then

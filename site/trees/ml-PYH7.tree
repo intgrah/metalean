@@ -1,7 +1,7 @@
 \import{macros}
 \title{Conversion}
 \taxon{Lemma}
-\meta{lean}{Metalean.Normalisation.Computable.conv Metalean.Normalisation.Laws.conv}
+\meta{lean}{Metalean.Normalisation.Computable.conv Metalean.Normalisation.soundness}
 
 \p{If #{Ε[\Gamma]\models_{\mathrm N} A\equiv B:\S u} and
   #{Ε[\Gamma]\models_{\mathrm N} a\equiv b:A}, then

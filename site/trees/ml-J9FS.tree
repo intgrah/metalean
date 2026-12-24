@@ -11,8 +11,8 @@
 \p{Suppose #{\vdash Ε\env} and #{\varepsilon} models #{Ε}. If #{\J a\equiv b:A}, then
   #{Ε[\Gamma]\models_{\mathrm S} a\equiv b:A} at every ground level instance #{\nu}.}
 \proof{
-  \p{Instantiate the level parameters. By [soundness](ml-FX2Y) it suffices to validate
-    the rules at ground levels. Variables use the realisation, constants the model. The
+  \p{Instantiate the level parameters. Apply [mutual induction](ml-FX2Y) to the
+    derivation at ground levels. Variables use the realisation, constants the model. The
     [substitution laws](ml-F73U) identify the ground denotation with the one at #{\nu}.}
 
   \p{\em{Abstraction.} Let #{X=\sem A_\gamma}. For each #{x\in X}, the tuple

@@ -1,13 +1,7 @@
 \import{macros}
 \title{Π formation and function rules}
 \taxon{Lemma}
-\meta{lean}{
-  Metalean.SetSemantics.pi
-  Metalean.SetSemantics.lam
-  Metalean.SetSemantics.app
-  Metalean.SetSemantics.beta
-  Metalean.SetSemantics.eta
-}
+\meta{lean}{Metalean.SetSemantics.soundness}
 
 \p{If #{Ε[\Gamma]\models_{\mathrm S} A:\S u} and
   #{Ε[\Gamma,x:A]\models_{\mathrm S} B:\S v}, then}

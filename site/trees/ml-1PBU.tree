@@ -5,8 +5,7 @@
   Metalean.Eliminator.case_mem
   Metalean.Lifting.interleave_mem
   Metalean.Inductive.Sound.run
-  Metalean.SetSemantics.recr
-  Metalean.SetSemantics.iota
+  Metalean.SetSemantics.soundness
 }
 
 \p{Let #{F} be well-typed elimination data, which at a realisation #{\gamma} give a

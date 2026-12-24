@@ -1,7 +1,7 @@
 \import{macros}
 \title{Proof irrelevance}
 \taxon{Lemma}
-\meta{lean}{Metalean.Judgment.empty Metalean.Domain.proofIrrel}
+\meta{lean}{Metalean.Judgment.empty Metalean.Domain.soundness}
 
 \p{If #{\J P:\Prop} holds semantically, then all semantic inhabitants of #{P} have value
   #{\bot}.}

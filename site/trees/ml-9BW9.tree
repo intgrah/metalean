@@ -2,8 +2,7 @@
 \title{Definitions and quotients}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Normalisation.Laws.zeta
-  Metalean.Normalisation.Laws.const
+  Metalean.Normalisation.soundness
   Metalean.Normalisation.Valid.quot
   Metalean.Normalisation.Valid.quotMk
   Metalean.Normalisation.Valid.quotLift

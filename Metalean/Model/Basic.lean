@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Typing.TypeEq
-import Lean.Elab.Term
 
 @[expose] public section
 
@@ -54,69 +53,20 @@ def holdsChoice {n} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {F₁ F₂ : Eliminator 
     (_ : ChoiceEq E Γ F₁ F₂ f₁ f₂ q₁ q₂) : Prop :=
   M.choiceEq Γ F₁ F₂ f₁ f₂ q₁ q₂
 
-open Lean Elab Term Meta in
-elab "modelRule% " m:term:max rule:ident : term => do
-  let recursor ← elabTerm (← `(@Defeq.rec _ _ _ (@holds _ _ _ $m) (@holdsChoice _ _ _ $m))) none
-  let ty ← instantiateMVars (← inferType recursor)
-  let .recInfo info ← getConstInfo ``Defeq.rec | throwError "expected a recursor"
-  forallBoundedTelescope ty (some info.numMinors) fun fields _ => do
-    for field in fields do
-      let decl ← field.fvarId!.getDecl
-      if decl.userName == rule.getId then
-        return decl.type
-    throwErrorAt rule "unknown rule {rule}"
+def Sound : Prop :=
+  ∀ ⦃n⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃a b A : Expr ζ ℓ n⦄,
+  E[Γ] ⊢ a ≡ b : A →
+  E[Γ] ⊨[M] a ≡ b : A
 
-structure Laws : Prop where
-  var : modelRule% M var
-  symm : modelRule% M symm
-  trans : modelRule% M trans
-  sort : modelRule% M sortDF
-  const : modelRule% M constDF
-  ind : modelRule% M indDF
-  ctor : modelRule% M ctorDF
-  proj : modelRule% M projDF
-  projCtor : modelRule% M projCtor
-  recr : modelRule% M recrDF
-  app : modelRule% M appDF
-  lam : modelRule% M lamDF
-  pi : modelRule% M forallEDF
-  conv : modelRule% M defeqDF
-  beta : modelRule% M beta
-  zeta : modelRule% M zeta
-  eta : modelRule% M eta
-  etaStruct : modelRule% M etaStruct
-  proofIrrel : modelRule% M proofIrrel
-  iota : modelRule% M iota
-  quot : modelRule% M quotDF
-  quotMk : modelRule% M quotMkDF
-  quotLift : modelRule% M quotLiftDF
-  quotInd : modelRule% M quotIndDF
-  quotIota : modelRule% M quotIota
-  delta : modelRule% M delta
-  skip : modelRule% M skip
-  fieldPi : modelRule% M pi
-  leaf : modelRule% M leaf
-  input : modelRule% M input
-  nested : modelRule% M nested
+namespace Sound
 
-namespace Laws
-
-variable {M} (h : M.Laws)
+variable {M} (h : M.Sound)
 include h
-
-theorem soundness :
-    E[Γ] ⊢ a ≡ b : A →
-    E[Γ] ⊨[M] a ≡ b : A :=
-  @Defeq.rec _ _ _ (@holds _ _ _ M) (@holdsChoice _ _ _ M)
-    h.var h.symm h.trans h.sort h.const h.ind h.ctor h.proj h.projCtor h.recr
-    h.app h.lam h.pi h.conv h.beta h.zeta h.eta h.etaStruct h.proofIrrel h.iota
-    h.quot h.quotMk h.quotLift h.quotInd h.quotIota h.delta
-    h.skip h.fieldPi h.leaf h.input h.nested n Γ a b A
 
 theorem term :
     E[Γ] ⊢ a : A →
     E[Γ] ⊨[M] a : A :=
-  h.soundness
+  fun ht => h ht
 
 theorem type :
     E[Γ] ⊢ A typ →
@@ -126,7 +76,7 @@ theorem type :
 theorem typeEq :
     E[Γ] ⊢ A ≡ B typ →
     E[Γ] ⊨[M] A ≡ B typ :=
-  Relation.TransGen.mono (fun _ _ ⟨u, hu⟩ => ⟨u, h.soundness hu⟩) _ _
+  Relation.TransGen.mono (fun _ _ ⟨u, hu⟩ => ⟨u, h hu⟩) _ _
 
 theorem context :
     E[Γ] ⊢ ok →
@@ -138,7 +88,7 @@ theorem substitution {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} :
     E[Δ] ⊨[M] σ ⊣ Γ :=
   fun hσ i => h.term (hσ i)
 
-end Laws
+end Sound
 
 end Interpretation
 

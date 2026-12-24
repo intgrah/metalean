@@ -1,7 +1,7 @@
 \import{macros}
 \title{Conversion}
 \taxon{Lemma}
-\meta{lean}{Metalean.SetSemantics.conv}
+\meta{lean}{Metalean.SetSemantics.soundness}
 
 \p{If #{Ε[\Gamma]\models_{\mathrm S} A\equiv B:\S u} and
   #{Ε[\Gamma]\models_{\mathrm S} a\equiv b:A}, then

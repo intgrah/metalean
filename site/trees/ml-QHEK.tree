@@ -1,7 +1,7 @@
 \import{macros}
 \title{Recursor congruence and ι}
 \taxon{Theorem}
-\meta{lean}{Metalean.Domain.recr Metalean.Domain.iota}
+\meta{lean}{Metalean.Domain.soundness}
 
 \p{Recursor congruence and the computation rule ι preserve semantic judgements.}
 \proof{

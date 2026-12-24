@@ -1,11 +1,7 @@
 \import{macros}
 \title{Projection and η}
 \taxon{Lemma}
-\meta{lean}{
-  Metalean.SetSemantics.proj
-  Metalean.SetSemantics.projCtor
-  Metalean.SetSemantics.etaStruct
-}
+\meta{lean}{Metalean.SetSemantics.soundness}
 
 \p{A projection inhabits its dependent field type. It returns the designated field on a
   constructor. Structure reconstruction is the identity.}

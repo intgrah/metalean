@@ -36,29 +36,4 @@ scoped macro "map_rule " pre:ident ", " model:ident : tactic =>
     PosField.map, Inductive.motiveResult, Env.Prefix.level $pre, Env.Prefix.ctor $pre,
     Env.Prefix.target $pre, eqInputs_map, Env.Prefix.inputLevel $pre] at *)
 
-namespace Interpretation.comap
-
-variable {R : ∀ {n}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop}
-
-theorem skip : modelRule% (comap pre R) skip :=
-  fun {_ _ _ _ _ _ _ _} => .skip
-
-theorem fieldPi : modelRule% (comap pre R) pi :=
-  fun _ ih => by
-    map_rule pre, comap
-    exact .pi ih
-
-theorem leaf : modelRule% (comap pre R) leaf :=
-  fun {_ _ _ _ _ _ _ _} => .leaf
-
-theorem input : modelRule% (comap pre R) input :=
-  fun {_ _ _ _ _ _ _ _} => .input
-
-theorem nested : modelRule% (comap pre R) nested :=
-  fun _ hr _ _ _ ie im ic iq => by
-    map_rule pre, comap
-    exact .nested ie (pre.allowed hr) im ic iq
-
-end Interpretation.comap
-
 end Metalean

@@ -12,8 +12,8 @@
     instance in #{Ε}, and semantic validity of derivations over #{Ε_0} after transport
     to #{Ε}.}
 
-  \p{Suppose every inductive block in #{Ε_0} has an interpretation. By
-    [soundness](ml-FX2Y) it suffices to validate the rules. For variables use
+  \p{Suppose every inductive block in #{Ε_0} has an interpretation. Apply
+    [mutual induction](ml-FX2Y) to the derivation. For variables use
     admissibility. For transitivity compare the first two terms at related assignments,
     then the second and third at the right assignment. Conversion preserves both the
     term class and the type code, hence also the projection equation.}
@@ -30,7 +30,7 @@
     parameters, input and index telescopes, and the constructor field expressions. For a
     positive field these premises validate its nonrecursive constituents; the recursive
     occurrences are accounted for by the stage induction in [formation](ml-SQGW). This
-    constructs the block interpretation before invoking rule soundness for the extended
+    constructs the block interpretation before invoking soundness for the extended
     prefix. For a constant, its type and any definition body were checked in the
     preceding prefix. For the quotient declaration the rules use the quotient codes
     directly. Older interpretations still take values in the same target #{Ε}; no change

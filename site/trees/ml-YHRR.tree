@@ -4,10 +4,7 @@
 \meta{lean}{
   Metalean.SemChoiceEq
   Metalean.SemChoiceEq.subst
-  Metalean.SetSemantics.skip
-  Metalean.SetSemantics.leaf
-  Metalean.SetSemantics.input
-  Metalean.SetSemantics.fieldPi
+  Metalean.SetSemantics.soundness
 }
 
 \p{Validity of a choice comparison is relative to a realisation of its context. Let #{F}

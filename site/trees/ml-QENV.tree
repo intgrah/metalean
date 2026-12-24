@@ -1,7 +1,7 @@
 \import{macros}
 \title{Constructors and projections}
 \taxon{Lemma}
-\meta{lean}{Metalean.constructorValue Metalean.Domain.ctor Metalean.Domain.proj Metalean.Domain.projCtor}
+\meta{lean}{Metalean.constructorValue Metalean.Domain.soundness}
 
 \p{Construction and projection respect semantic equality. Projecting a constructed
   element returns the value of the specified field.}

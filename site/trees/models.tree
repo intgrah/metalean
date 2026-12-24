@@ -10,7 +10,7 @@
   interpreting its type.}
 
 \p{We use #{\models_{\mathrm D}}, #{\models_{\mathrm N}} and #{\models_{\mathrm S}} for
-  validity in these models. We first give the common proof of soundness, writing #{M}
+  validity in these models. We first give the common structure of the soundness proofs, writing #{M}
   for any of the three interpretations.}
 
 \transclude{ml-2LIX}

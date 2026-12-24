@@ -25,37 +25,29 @@ private theorem validate (he : E₀[Γ] ⊢ a ≡ b : A)
     (model ℓ pre).holds he :=
   fun hΓ => h hΓ (he.map pre)
 
-namespace Laws
-
-variable (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre)
-
-theorem var : modelRule% (model ℓ pre) var :=
-  fun _ _ => by
+set_option linter.longDeclaration false in
+theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre) :
+    (model ℓ pre).Sound := by
+  intro _ _ _ _ _ he
+  change (model ℓ pre).holds he
+  induction he using Defeq.rec (motive_2 := @Interpretation.holdsChoice _ _ _ (model ℓ pre)) with
+  | var =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, .var _, .var _⟩
-
-theorem symm : modelRule% (model ℓ pre) symm :=
-  fun _ ih => by
+  | symm _ ih =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, (ih hΓ).right, (ih hΓ).left⟩
-
-theorem trans : modelRule% (model ℓ pre) trans :=
-  fun _ _ ih₁ ih₂ => by
+  | trans _ _ ih₁ ih₂ =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, (ih₁ hΓ).left, (ih₂ hΓ).right⟩
-
-theorem sort : modelRule% (model ℓ pre) sortDF :=
-  fun {_ _ _} => by
+  | sortDF =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, .sort _, .sort _⟩
-
-include hE h₀ hp in
-theorem const : modelRule% (model ℓ pre) constDF :=
-  fun {_ _ kind Γ η ls _} _ ht => by
+  | @constDF _ _ kind Γ η ls _ _ ht =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have ht := (ht hΓ).left
@@ -72,10 +64,7 @@ theorem const : modelRule% (model ℓ pre) constDF :=
       have ⟨_, hn⟩ := ht.typeNorm
       exact ht.reflect hE w.target (.const h ⟨_, hn.typed⟩)
     exact ⟨hd, hc, hc⟩
-
-include hE h₀ hp in
-theorem ind : modelRule% (model ℓ pre) indDF :=
-  fun {_ _ _ a₁ a₂ s is₁ is₂} hη hl _ _ _ ip ia ii => by
+  | @indDF _ _ _ a₁ a₂ s is₁ is₂ hη hl _ _ _ ip ia ii =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have hb := hp.block h₀ a₁.head
@@ -90,10 +79,7 @@ theorem ind : modelRule% (model ℓ pre) indDF :=
       (.ind (a := a₂.map pre.sigs) hE ha₂.block ha₂.params ha₂.inputs (fun i => by
         rw [hη, hl] at hi₂
         exact hi₂ i))
-
-include hE h₀ hp in
-theorem ctor : modelRule% (model ℓ pre) ctorDF :=
-  fun {_ _ _ a₁ a₂ s c _ _ _ _ _ _} hη hl _ _ _ _ _ _ _ ip ia jf jg jt ju _ => by
+  | @ctorDF _ _ _ a₁ a₂ s c _ _ _ _ _ _ hη hl _ _ _ _ _ _ _ ip ia jf jg jt ju =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have ⟨ha₁, ha₂⟩ := ValidEq.indArgs (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs)
@@ -103,10 +89,7 @@ theorem ctor : modelRule% (model ℓ pre) ctorDF :=
         (fun f => (jf f hΓ).left) (fun j => (jg j hΓ).left))
       (.ctor (a := a₂.map pre.sigs) hE ha₂.block ha₂.params ha₂.inputs
         (fun f => (jf f hΓ).conv hE (jt f hΓ)) (fun j => (jg j hΓ).conv hE (ju j hΓ)))
-
-include hE h₀ hp in
-theorem proj : modelRule% (model ℓ pre) projDF :=
-  fun {_ _ _ a₁ a₂ s _ f _ _ _} h hη hl _ _ _ _ ip ia im it => by
+  | @projDF _ _ _ a₁ a₂ s _ f _ _ _ h hη hl _ _ _ _ ip ia im it =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have ⟨ha₁, ha₂⟩ := ValidEq.indArgs (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs)
@@ -121,16 +104,11 @@ theorem proj : modelRule% (model ℓ pre) projDF :=
     exact .of_valid hE hd
       (.projection hE ha₁.block ha₁.params ha₁.inputs h f (im hΓ).left (it hΓ).left)
       (.projection hE ha₂.block ha₂.params ha₂.inputs h f ((im hΓ).right.conv hE hT hm₂) (it hΓ).right)
-
-theorem projCtor : modelRule% (model ℓ pre) projCtor :=
-  fun _ _ _ _ _ _ _ _ _ _ _ _ _ il ir => by
+  | projCtor _ _ _ _ _ _ _ _ _ _ _ _ _ il ir =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, (il hΓ).left, (ir hΓ).left⟩
-
-include hE h₀ hp in
-theorem recr : modelRule% (model ℓ pre) recrDF :=
-  fun {_ Γ ι F₁ F₂ s is₁ is₂ _ _} hη hl _ _ hv _ _ hu hr _ _ eq _ _ _ ip ha hP hs im ic hq ii ix _ => by
+  | @recrDF _ Γ ι F₁ F₂ s is₁ is₂ _ _ hη hl _ _ hv _ _ hu hr _ _ eq _ _ _ ip ha hP hs im ic hq ii ix =>
     refine validate _ fun hΓ hd => ?_
     have eq' t c j := (eq t c j).map pre
     map_rule pre, model
@@ -175,65 +153,45 @@ theorem recr : modelRule% (model ℓ pre) recrDF :=
     exact ValidEq.of_valid hE hd
       (Valid.recr hE hΓ hF₁ (fun i => (hs i (hΞ i)).left) (fun i => (hi i).left) hx.left)
       (Valid.recr hE hΓ hF₂ (fun i => (hsec₂ i).2) hi₂' (hx.right.conv hE hT hx₂))
-
-include hE in
-theorem app : modelRule% (model ℓ pre) appDF :=
-  fun _ _ _ _ _ id ic iff ia _ => by
+  | appDF _ _ _ _ _ id ic iff ia =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have h := (id hΓ).left
     have hc := (ic (.snoc hΓ ⟨_, h⟩)).left
     exact .of_valid hE hd (.app hE h hc (iff hΓ).left (ia hΓ).left)
       (.app hE h hc (iff hΓ).right (ia hΓ).right)
-
-include hE in
-theorem lam : modelRule% (model ℓ pre) lamDF :=
-  fun _ _ _ _ _ id ic₁ ic₂ ie₁ ie₂ => by
+  | lamDF _ _ _ _ _ id ic₁ ic₂ ie₁ ie₂ =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have h₁ := hΓ.snoc ⟨_, (id hΓ).left⟩
     have h₂ := hΓ.snoc ⟨_, (id hΓ).right⟩
     exact .of_valid hE hd (.lam hE (id hΓ).left (ic₁ h₁).left (ie₁ h₁).left)
       (.lam hE (id hΓ).right (ic₂ h₂).left (ie₂ h₂).right)
-
-include hE in
-theorem pi : modelRule% (model ℓ pre) forallEDF :=
-  fun _ _ _ id ic₁ ic₂ => by
+  | forallEDF _ _ _ id ic₁ ic₂ =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have h := id hΓ
     exact ⟨hd, .forallE hE h.left (ic₁ (hΓ.snoc ⟨_, h.left⟩)).left,
       .forallE hE h.right (ic₂ (hΓ.snoc ⟨_, h.right⟩)).right⟩
-
-include hE in
-theorem conv : modelRule% (model ℓ pre) defeqDF :=
-  fun _ _ it ia => by
+  | defeqDF _ _ it ia =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, (ia hΓ).left.conv hE (it hΓ).right hd.left, (ia hΓ).right.conv hE (it hΓ).right hd.right⟩
-
-include hE in
-theorem beta : modelRule% (model ℓ pre) beta :=
-  fun _ _ _ _ _ _ id ic ie ia _ ih => by
+  | beta _ _ _ _ _ _ id ic ie ia _ ih =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have h := (id hΓ).left
     have hΔ := hΓ.snoc ⟨_, h⟩
     have hc := (ic hΔ).left
     exact ⟨hd, .app hE h hc (.lam hE h hc (ie hΔ).left) (ia hΓ).left, (ih hΓ).left⟩
-
-theorem zeta : modelRule% (model ℓ pre) zeta :=
-  fun _ _ _ _ _ _ _ ih => by
+  | zeta _ _ _ _ _ _ _ ih =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     refine ⟨hd, (ih hΓ).left.expand hd ?_, (ih hΓ).left⟩
     intro m Δ σ
     rw [Expr.inst_subst]
     exact .zeta
-
-include hE in
-theorem eta : modelRule% (model ℓ pre) eta :=
-  fun {_ _ _ _ _ _ C} _ _ _ _ _ id ic _ _ ih => by
+  | @eta _ _ _ _ _ _ C _ _ _ _ _ id ic _ _ ih =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have ha := (id hΓ).left
@@ -248,37 +206,25 @@ theorem eta : modelRule% (model ℓ pre) eta :=
     rw [← Expr.inst_subst_lift _ (C.map pre.sigs)] at ht
     simpa [Expr.wk_subst] using
       Computable.app hE w.target ((ha.forallE hE hc).subst w') ht (hf.subst w') hx
-
-theorem etaStruct : modelRule% (model ℓ pre) etaStruct :=
-  fun _ _ _ _ _ _ _ ia ib => by
+  | etaStruct _ _ _ _ _ _ _ ia ib =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, (ib hΓ).left, (ia hΓ).left⟩
-
-theorem proofIrrel : modelRule% (model ℓ pre) proofIrrel :=
-  fun _ _ _ _ ia ib => by
+  | proofIrrel _ _ _ _ ia ib =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, (ia hΓ).left, (ib hΓ).left⟩
-
-theorem iota : modelRule% (model ℓ pre) iota :=
-  fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ia ib => by
+  | iota _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ia ib =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, (ia hΓ).left, (ib hΓ).left⟩
-
-include hE in
-theorem quot : modelRule% (model ℓ pre) quotDF :=
-  fun _ _ iα ir => by
+  | quotDF _ _ iα ir =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have hα := iα hΓ
     have hr := ir hΓ
     exact ⟨hd, .quot hE hα.left hr.left, .quot hE hα.right (hr.rel hE hα)⟩
-
-include hE in
-theorem quotMk : modelRule% (model ℓ pre) quotMkDF :=
-  fun _ _ _ iα ir ia => by
+  | quotMkDF _ _ _ iα ir ia =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have hα := iα hΓ
@@ -286,10 +232,7 @@ theorem quotMk : modelRule% (model ℓ pre) quotMkDF :=
     have ha := ia hΓ
     exact .of_valid hE hd (.quotMk hE hα.left hr.left ha.left)
       (.quotMk hE hα.right (hr.rel hE hα) (ha.conv hE hα))
-
-include hE h₀ hp in
-theorem quotLift : modelRule% (model ℓ pre) quotLiftDF :=
-  fun {_ _ η _ v _ _ _ _ _ _ _ _ _ _ _ _} _ _ _ _ _ _ iα ir iβ iff ih ia => by
+  | @quotLiftDF _ _ η _ v _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ iα ir iβ iff ih ia =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have hD := hp.block h₀ (E₀.get η).eqHead
@@ -307,61 +250,27 @@ theorem quotLift : modelRule% (model ℓ pre) quotLiftDF :=
       (.quotLift hE hα.right hr' hβ.right hf' ?_ ?_)
     · exact (ih hΓ).rightAt hE ht (Quot.compatType_congr he hα.defeq hr.defeq hβ.defeq hf.defeq)
     exact (ia hΓ).rightAt hE (hα.right.quot hE hr') (.quotDF hα.defeq hr.defeq)
-
-include hE in
-theorem quotInd : modelRule% (model ℓ pre) quotIndDF :=
-  fun _ _ _ _ _ _ _ _ _ _ _ it => by
+  | quotIndDF _ _ _ _ _ _ _ _ _ _ _ it =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, .of_proof hE hd.left (it hΓ).left, .of_proof hE hd.right (it hΓ).left⟩
-
-theorem quotIota : modelRule% (model ℓ pre) quotIota :=
-  fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ il ik => by
+  | quotIota _ _ _ _ _ _ _ _ _ _ _ _ _ _ il ik =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, (il hΓ).left, (ik hΓ).left⟩
-
-theorem delta : modelRule% (model ℓ pre) delta :=
-  fun _ _ it ih => by
+  | delta _ _ it ih =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, .delta (it hΓ).defeq (ih hΓ).defeq (ih hΓ).left, (ih hΓ).left⟩
-
-end Laws
-
-theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre) :
-    (model ℓ pre).Laws where
-  var := Laws.var
-  symm := Laws.symm
-  trans := Laws.trans
-  sort := Laws.sort
-  const := Laws.const hE h₀ hp
-  ind := Laws.ind hE h₀ hp
-  ctor := Laws.ctor hE h₀ hp
-  proj := Laws.proj hE h₀ hp
-  projCtor := Laws.projCtor
-  recr := Laws.recr hE h₀ hp
-  app := Laws.app hE
-  lam := Laws.lam hE
-  pi := Laws.pi hE
-  conv := Laws.conv hE
-  beta := Laws.beta hE
-  zeta := Laws.zeta
-  eta := Laws.eta hE
-  etaStruct := Laws.etaStruct
-  proofIrrel := Laws.proofIrrel
-  iota := Laws.iota
-  quot := Laws.quot hE
-  quotMk := Laws.quotMk hE
-  quotLift := Laws.quotLift hE h₀ hp
-  quotInd := Laws.quotInd hE
-  quotIota := Laws.quotIota
-  delta := Laws.delta
-  skip := Interpretation.comap.skip pre
-  fieldPi := Interpretation.comap.fieldPi pre
-  leaf := Interpretation.comap.leaf pre
-  input := Interpretation.comap.input pre
-  nested := Interpretation.comap.nested pre
+  | skip => exact .skip
+  | pi _ ih =>
+    map_rule pre, model
+    exact .pi ih
+  | leaf => exact .leaf
+  | input => exact .input
+  | nested _ hr _ _ _ ie im ic iq =>
+    map_rule pre, model
+    exact .nested ie (pre.allowed hr) im ic iq
 
 theorem validity (hE : EnvWF E) (ℓ : Nat) : Validity E ℓ := by
   constructor

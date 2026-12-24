@@ -15,42 +15,35 @@ namespace Metalean.SetSemantics
 
 open ZFSet Inductive
 
-variable {ζ : Sigs}
-variable {E : Env ζ} (m : Env.Model.{u} E)
+variable {ζ : Sigs} {E : Env ζ} (m : Env.Model.{u} E)
   (hsep : ∀ (η : Head ζ .init_quot) (l : Level 0), EqualitySeparates fun b x y =>
     (m.interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] (fun i => i.elim0) ⟨0, ![y]⟩)
 
-theorem var : modelRule% (model m.interp E) var :=
-  fun {n Γ v _} _ _ => by
+set_option linter.longDeclaration false in
+include hsep in
+theorem soundness : (model m.interp E).Sound := by
+  intro _ _ _ _ _ he
+  induction he using Defeq.rec (motive_2 := @Interpretation.holdsChoice _ _ _ (model m.interp E)) with
+  | @var _ _ v =>
     intro γ hρ
     exact ⟨rfl, hρ.get v⟩
-
-theorem symm : modelRule% (model m.interp E) symm :=
-  fun _ ih => by
+  | symm _ ih =>
     intro γ hρ
     have h := ih γ hρ
     exact ⟨h.eq.symm, h.eq ▸ h.mem⟩
-
-theorem trans : modelRule% (model m.interp E) trans :=
-  fun _ _ ih₁ ih₂ => by
+  | trans _ _ ih₁ ih₂ =>
     intro γ hρ
     have h₁ := ih₁ γ hρ
     exact ⟨h₁.eq.trans (ih₂ γ hρ).eq, h₁.mem⟩
-
-theorem sort : modelRule% (model m.interp E) sortDF :=
-  fun {n Γ l} => by
+  | @sortDF _ _ l =>
     intro γ hρ
     refine ⟨rfl, ?_⟩
     simpa! using sort_mem_succ (l.eval ![])
-
-theorem const : modelRule% (model m.interp E) constDF :=
-  fun {n ℓ' kind Γ η ls _} _ _ => by
+  | @constDF _ _ _ _ η ls =>
     intro γ hρ
     refine ⟨rfl, ?_⟩
     simpa! using m.semDecls η ls
-
-theorem ind : modelRule% (model m.interp E) indDF :=
-  fun {_ _ ι a₁ a₂ s is₁ is₂} hh hl _ _ _ ip ha ii => by
+  | @indDF _ _ ι a₁ a₂ _ _ _ hh hl _ _ _ ip ha ii =>
     intro γ hγ
     have h := m.inductiveModel a₁.head a₁.levels
     have hp := fun p => ip p γ hγ
@@ -70,9 +63,7 @@ theorem ind : modelRule% (model m.interp E) indDF :=
       exact ZFSet.ext fun _ => ⟨fun hx => h.regular.mono hp₁ (fun i xs hx => (he i xs hx).le) _ hx,
         fun hx => h.regular.mono hp₁ (fun i xs hx => (he i xs hx).ge) _ hx⟩
     · exact h.small hp₁ ha₁ _
-
-theorem ctor : modelRule% (model m.interp E) ctorDF :=
-  fun {_ _ _ a₁ a₂ s c _ _ _ _ _ _} hη hl _ _ _ _ _ _ _ ip ia jf jr _ _ _ => by
+  | @ctorDF _ _ _ a₁ a₂ s c _ _ _ _ _ _ hη hl _ _ _ _ _ _ _ ip ia jf jr =>
     intro γ hρ
     have ⟨hp, ha⟩ := a₁.denoteArgs hρ ip ia
     have h := m.inductiveModel a₁.head a₁.levels
@@ -83,9 +74,7 @@ theorem ctor : modelRule% (model m.interp E) ctorDF :=
         Ctor.targetIndex, Expr.denote_subst, Fin.append_comp]
       exact h.mem hp ha (SemCtx.ordinary hp fun f => (jf f γ hρ).mem)
         (Ctor.positive_mem fun j => (jr j γ hρ).mem)
-
-theorem proj : modelRule% (model m.interp E) projDF :=
-  fun {_ _ ι a _ s c f maj _ _} hs _ _ _ _ _ _ ip ia im _ => by
+  | @projDF _ _ ι a _ s c f maj _ _ hs _ _ _ _ _ _ ip ia im =>
     intro γ hρ
     have h := m.inductiveModel a.head a.levels
     have ⟨hp, ha⟩ := a.denoteArgs hρ ip ia
@@ -111,9 +100,7 @@ theorem proj : modelRule% (model m.interp E) projDF :=
           PosField.denote_type, PosField.values_subst, Fin.append_comp, funext hfield]
         exact hr j
       exact hv
-
-theorem projCtor : modelRule% (model m.interp E) projCtor :=
-  fun {_ _ _ a s c f fs xs _} h _ _ _ _ _ _ _ ip ia jf jr _ ij _ => by
+  | @projCtor _ _ _ a s c f fs xs _ h _ _ _ _ _ _ _ ip ia jf jr _ ij =>
     intro γ hρ
     have ⟨hp, ha⟩ := a.denoteArgs hρ ip ia
     have hi := m.inductiveModel a.head a.levels
@@ -125,9 +112,7 @@ theorem projCtor : modelRule% (model m.interp E) projCtor :=
       (Ctor.positive_mem fun j => (jr j γ hρ).mem) he f
     refine ⟨?_, (ij γ hρ).mem⟩
     cases f <;> exact hpj
-
-theorem recr : modelRule% (model m.interp E) recrDF :=
-  fun {_ _ _ F₁ F₂ s is₁ _ maj₁ _} hη hl _ _ _ _ _ _ hr _ _ _ _ _ _ ip ia _ ih im ic iq ii ix _ => by
+  | @recrDF _ _ _ F₁ F₂ s is₁ _ maj₁ _ hη hl _ _ _ _ _ _ hr _ _ _ _ _ _ ip ia _ ih im ic iq ii ix =>
     intro γ hρ
     have ⟨hp, ha⟩ := F₁.args.denoteArgs hρ ip ia
     have hx := ix γ hρ
@@ -144,9 +129,7 @@ theorem recr : modelRule% (model m.interp E) recrDF :=
       rfl
     · simp only [Expr.denote, Expr.denote_apps]
       exact hy.2
-
-theorem app : modelRule% (model m.interp E) appDF :=
-  fun {n Γ _ _ f₁ f₂ a₁ a₂ t bt} _ _ _ _ _ _ _ ihf iha _ => by
+  | appDF _ _ _ _ _ _ _ ihf iha =>
     intro γ hρ
     have hf := ihf γ hρ
     have ha := iha γ hρ
@@ -154,9 +137,7 @@ theorem app : modelRule% (model m.interp E) appDF :=
     · exact congr(Aczel.app $hf.eq $ha.eq)
     · simp
       exact Aczel.app_mem hf.mem ha.mem
-
-theorem lam : modelRule% (model m.interp E) lamDF :=
-  fun {n Γ _ _ t₁ t₂ body₁ body₂ bt} _ _ _ _ _ iht _ _ ihbody _ => by
+  | lamDF _ _ _ _ _ iht _ _ ihbody =>
     intro γ hρ
     have ht := iht γ hρ
     have hbody := fun x hx => ihbody (γ.snoc x) (hρ.snoc hx)
@@ -165,9 +146,7 @@ theorem lam : modelRule% (model m.interp E) lamDF :=
       rw [← ht.eq]
       exact Aczel.lam_congr fun x hx => (hbody x hx).eq
     · exact Aczel.lam_mem_pi fun x hx => (hbody x hx).mem
-
-theorem pi : modelRule% (model m.interp E) forallEDF :=
-  fun {n Γ l₁ l₂ t₁ t₂ body₁ body₂} _ _ _ iht ihbody _ => by
+  | @forallEDF _ _ l₁ l₂ _ _ _ _ _ _ _ iht ihbody =>
     intro γ hρ
     have ht := iht γ hρ
     have hbody := fun x hx => ihbody (γ.snoc x) (hρ.snoc hx)
@@ -178,16 +157,12 @@ theorem pi : modelRule% (model m.interp E) forallEDF :=
     · change Aczel.pi _ _ ∈ S_ ((l₁.imax l₂).eval ![])
       rw [Level.eval_imax]
       exact pi_mem_sort_imax ht.mem fun x hx => (hbody x hx).mem
-
-theorem conv : modelRule% (model m.interp E) defeqDF :=
-  fun _ _ iht ihe => by
+  | defeqDF _ _ iht ihe =>
     intro γ hρ
     have ht := iht γ hρ
     have he := ihe γ hρ
     exact ⟨he.eq, ht.eq ▸ he.mem⟩
-
-theorem beta : modelRule% (model m.interp E) beta :=
-  fun {n Γ _ _ e t body bt} _ _ _ _ _ _ _ _ ihbody ihe _ _ => by
+  | @beta _ _ _ _ e t body _ _ _ _ _ _ _ _ _ ihbody ihe =>
     intro γ hρ
     have he := ihe γ hρ
     have hbody := ihbody (γ.snoc m.interp[γ]⟦e⟧) (hρ.snoc he.mem)
@@ -196,26 +171,20 @@ theorem beta : modelRule% (model m.interp E) beta :=
       simpa! using Aczel.app_lam he.mem
     refine ⟨heq, ?_⟩
     simpa [heq] using hbody.mem
-
-theorem zeta : modelRule% (model m.interp E) zeta :=
-  fun _ _ _ _ _ _ _ ihbody => by
+  | zeta _ _ _ _ _ _ _ ihbody =>
     intro γ hρ
     have hbody := ihbody γ hρ
     refine ⟨?_, ?_⟩
     · simp!
     · simpa! using hbody.mem
-
-theorem eta : modelRule% (model m.interp E) eta :=
-  fun {n Γ _ _ e t bt} _ _ _ _ _ _ _ _ _ ihe => by
+  | @eta n _ _ _ e t _ _ _ _ _ _ _ _ _ _ ihe =>
     intro γ hρ
     have he := ihe γ hρ
     have heq : m.interp[γ]⟦Expr.lam t (.app e.wk (.var (Fin.last n)))⟧ =
         m.interp[γ]⟦e⟧ := by
       simpa! using Aczel.lam_app he.mem
     exact ⟨heq, heq ▸ he.mem⟩
-
-theorem etaStruct : modelRule% (model m.interp E) etaStruct :=
-  fun {_ _ ι a s c _ maj} hs _ _ _ _ ip ia ix _ => by
+  | @etaStruct _ _ ι a s c _ maj hs _ _ _ _ ip ia ix =>
     intro γ hρ
     have ⟨hp, ha⟩ := a.denoteArgs hρ ip ia
     have h := m.inductiveModel a.head a.levels
@@ -231,17 +200,13 @@ theorem etaStruct : modelRule% (model m.interp E) etaStruct :=
       ⟨eq, eq.symm ▸ hm⟩
     rw [Projectible.rebuildTerm, IndArgs.ctor, Expr.denote, h.regular.level, hfs, hrs]
     exact he
-
-theorem proofIrrel : modelRule% (model m.interp E) proofIrrel :=
-  fun _ _ _ ihp ih₁ ih₂ => by
+  | proofIrrel _ _ _ ihp ih₁ ih₂ =>
     intro γ hρ
     have hp := ihp γ hρ
     have h₁ := ih₁ γ hρ
     have h₂ := ih₂ γ hρ
     exact ⟨eq_of_mem_truth hp.mem h₁.mem h₂.mem, h₁.mem⟩
-
-theorem iota : modelRule% (model m.interp E) iota :=
-  fun {_ _ _ F s c fds posFds} hl _ _ _ _ _ _ _ _ _ _ _ _ ip ia _ _ _ _ _ jf jr _ il _ => by
+  | @iota _ _ _ F s c fds posFds hl _ _ _ _ _ _ _ _ _ _ _ _ ip ia _ _ _ _ _ jf jr _ il =>
     intro γ hρ
     have ⟨hp, ha⟩ := F.args.denoteArgs hρ ip ia
     refine ⟨?_, (il γ hρ).mem⟩
@@ -261,23 +226,16 @@ theorem iota : modelRule% (model m.interp E) iota :=
     refine (Eliminator.field_value (ε := m.interp) (γ := γ) E F
       (m.interp[γ]⟦fds ·⟧) j m.interp[γ]⟦posFds j⟧).symm.trans ?_
     simp [Eliminator.iotaIH, Subst.denote_extend, Fin.append_comp, Subst.id, Expr.denote]
-
-theorem quot : modelRule% (model m.interp E) quotDF :=
-  fun {_ _ _ _ _ _ r₁ _} _ _ ihα ihr => by
+  | @quotDF _ _ _ _ _ _ r₁ _ _ _ ihα ihr =>
     intro γ hρ
     have hα := ihα γ hρ
     refine ⟨by simp! [hα.eq, (ihr γ hρ).eq], ?_⟩
     simpa! using quotientCarrier_mem_sort (r := m.interp[γ]⟦r₁⟧) hα.mem
-
-theorem quotMk : modelRule% (model m.interp E) quotMkDF :=
-  fun _ _ _ ihα ihr iha => by
+  | quotMkDF _ _ _ ihα ihr iha =>
     intro γ hρ
     have ha := iha γ hρ
     exact ⟨by simp! [(ihα γ hρ).eq, (ihr γ hρ).eq, ha.eq], quotientMk_mem ha.mem⟩
-
-include hsep in
-theorem quotLift : modelRule% (model m.interp E) quotLiftDF :=
-  fun {_ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _} _ _ _ _ _ _ ihα _ _ ihf ihh iha => by
+  | @quotLiftDF _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ ihf ihh iha =>
     intro γ hρ
     have hf := ihf γ hρ
     have ha := iha γ hρ
@@ -285,40 +243,29 @@ theorem quotLift : modelRule% (model m.interp E) quotLiftDF :=
     rw [denote_compatType] at hp
     exact ⟨by simp! [hf.eq, ha.eq],
       quotientLiftResult_mem (hsep η _) (by simpa! using hf.mem) hp ha.mem⟩
-
-theorem quotInd : modelRule% (model m.interp E) quotIndDF :=
-  fun _ _ _ _ _ _ _ _ ihβ ihf iha _ => by
+  | quotIndDF _ _ _ _ _ _ _ _ ihβ ihf iha =>
     intro γ hρ
     have hm := (ihβ γ hρ).mem
     have hn := (ihf γ hρ).mem
     have hx := (iha γ hρ).mem
     simp! [Quot.motiveType, Quot.minorType, Quot.minorQuotMk] at hm hn hx
     exact ⟨rfl, quotientIndResult_mem hm hn hx⟩
-
-include hsep in
-theorem quotIota : modelRule% (model m.interp E) quotIota :=
-  fun {_ _ η _ _ _ _ _ _ _ _} _ _ _ _ _ _ _ _ ihα _ _ _ ihh iha ihlift _ => by
+  | @quotIota _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ _ ihh iha ihlift =>
     intro γ hρ
     have hp := (ihh γ hρ).mem
     rw [denote_compatType] at hp
     exact ⟨quotientLift_equivClosure (iha γ hρ).mem (quotientCompat_respects (hsep η _) hp),
       (ihlift γ hρ).mem⟩
-
-theorem delta : modelRule% (model m.interp E) delta :=
-  fun {_ _ _ η ls _} _ _ _ _ => by
+  | @delta _ _ _ η ls =>
     intro γ hρ
     exact ⟨by simpa! using m.defEq η ls, by simpa! using m.semDecls η ls⟩
-
-theorem skip : modelRule% (model m.interp E) skip :=
-  fun {_ _ _ F _ _ fd _} => by
+  | @skip _ _ _ F _ _ fd =>
     constructor
     intro γ X as r hs hγ hp ha hf hX has hr hh x hx
     have hx' := fd.values_mono hX has hx
     rw [← PosField.denote_type fd F.args] at hx'
     simpa [PosField.skip, Lifting.const, FieldElim.denote, Expr.denote] using hx'
-
-theorem fieldPi : modelRule% (model m.interp E) pi :=
-  fun {_ _ _ F _ _ t _ _ b _ q₁ q₂} _ h => by
+  | @pi _ _ _ F _ _ t _ _ b _ q₁ q₂ _ h =>
     constructor
     intro γ X as r hs hγ hp ha hf hX has hr hh x hx
     cases hf with
@@ -339,17 +286,13 @@ theorem fieldPi : modelRule% (model m.interp E) pi :=
       simp only [Lifting.pi, Expr.denote, Expr.denote_wk, Expr.denote_subst, Lifting.denote_pi_subst]
       apply Aczel.lam_mem_pi
       exact fun z hz => (hpoint z hz).2
-
-theorem leaf : modelRule% (model m.interp E) leaf :=
-  fun {_ _ _ _ _ s is _} => by
+  | @leaf _ _ _ _ _ s is =>
     constructor
     intro γ X as r hs hγ hp ha hf hX has hr hh x hx
     rw [PosField.denote_interpret]
     simpa [PosField.hyp, FieldElim.denote, PosField.interpret, Lifting.ofEliminator,
       IndSig.applyMotive, Expr.denote] using hr ⟨s, (m.interp[γ]⟦is ·⟧)⟩ x hx
-
-theorem input : modelRule% (model m.interp E) input :=
-  fun {_ _ _ _ _ i xs _} => by
+  | @input _ _ _ _ _ i xs =>
     constructor
     intro γ X as r hs hγ hp ha hf hX has hr hh x hx
     cases hf with
@@ -358,13 +301,10 @@ theorem input : modelRule% (model m.interp E) input :=
       simpa [PosField.hyp, FieldElim.denote, PosField.interpret, inputLifting,
         Expr.denote_substLift, Fin.append_comp, Subst.id, Expr.denote]
         using hh i (m.interp[γ]⟦xs ·⟧) hxs x hx
-
-theorem nested : modelRule% (model m.interp E) nested :=
-  fun {_ _ _ F _ κ fields t η _ args _ ls ps _ is _ l ms₁ _ mins₁ mins₂ qs₁ qs₂ es₁ es₂}
-    _ hl _ _ _ he hm hc hq => by
-    have hE := @m.inductiveModel
+  | @nested _ _ _ F _ κ fields t η _ args _ ls ps _ is _ l ms₁ _ mins₁ mins₂ qs₁ qs₂ es₁ es₂ _ hl _ _ _ he hm hc hq =>
     constructor
     intro γ X as r hs hγ hp ha hf hX has hr hh x hx
+    have hE := @m.inductiveModel
     cases hf with
     | nested hps hargs hlevels =>
       let L := fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es₁ i)
@@ -399,40 +339,5 @@ theorem nested : modelRule% (model m.interp E) nested :=
         m.interp[γ.snoc x]⟦(Lifting.ofEliminator G t is).value⟧ ∈ m.interp[γ.snoc x]⟦(Lifting.ofEliminator G t is).predicate⟧
       rw [Lifting.denote_ofEliminator]
       exact ⟨h.1, by simpa [Lifting.ofEliminator, IndSig.applyMotive, Expr.denote] using h.2⟩
-
-include hsep in
-theorem soundness :
-    (model m.interp E).Laws where
-  var := var m
-  symm := symm m
-  trans := trans m
-  sort := sort m
-  const := const m
-  ind := ind m
-  ctor := ctor m
-  proj := proj m
-  projCtor := projCtor m
-  recr := recr m
-  app := app m
-  lam := lam m
-  pi := pi m
-  conv := conv m
-  beta := beta m
-  zeta := zeta m
-  eta := eta m
-  etaStruct := etaStruct m
-  proofIrrel := proofIrrel m
-  iota := iota m
-  quot := quot m
-  quotMk := quotMk m
-  quotLift := quotLift m hsep
-  quotInd := quotInd m
-  quotIota := quotIota m hsep
-  delta := delta m
-  skip := skip m
-  fieldPi := fieldPi m
-  leaf := leaf m
-  input := input m
-  nested := nested m
 
 end Metalean.SetSemantics

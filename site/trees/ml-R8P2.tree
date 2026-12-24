@@ -18,8 +18,8 @@
     definition, its body at the chosen instance. Both were checked in the preceding
     prefix. The same induction supplies validity of earlier blocks.}
 
-  \p{\em{Terms.} Assume the context valid. By [soundness](ml-FX2Y) it suffices to
-    validate each rule. For transitivity take validity of the left endpoint from the
+  \p{\em{Terms.} Assume the context valid. Apply [mutual induction](ml-FX2Y) to the
+    derivation. For transitivity take validity of the left endpoint from the
     first premise and of the right endpoint from the second. Conversion transports
     membership between candidates. For a computation rule, use [expansion](ml-44F4) at a
     relevant type and computability of proofs at a proposition. The recursor case uses

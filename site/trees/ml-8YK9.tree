@@ -5,7 +5,7 @@
   Metalean.Normalisation.Valid.forallE
   Metalean.Normalisation.Valid.app
   Metalean.Normalisation.Valid.lam
-  Metalean.Normalisation.Laws.eta
+  Metalean.Normalisation.soundness
 }
 
 \p{If #{Ε[\Gamma]\models_{\mathrm N} A:\S u} and

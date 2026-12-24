@@ -5,7 +5,7 @@
   Metalean.Interpretation.Block.ofMap
   Metalean.Block.approximates_fieldFamily
   Metalean.preservesFormationApprox
-  Metalean.Domain.ind
+  Metalean.Domain.soundness
 }
 
 \p{Suppose the declarations preceding a mutual inductive block have been interpreted.

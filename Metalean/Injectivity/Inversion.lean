@@ -19,20 +19,17 @@ section Prefix
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m}
   {Δ : Ctx ζ ℓ 0 n} {a b A : Expr ζ ℓ m}
 
-def Interprets {ζ₀ : Sigs} {E₀ : Env ζ₀} (Δ : Ctx ζ ℓ 0 n) (pre : Env.Prefix E₀ E) : Prop :=
-  ∀ {m} {Γ : Ctx ζ₀ ℓ 0 m} {a b A : Expr ζ₀ ℓ m}, E₀[Γ] ⊢ a ≡ b : A →
-    Judgment E Δ (Γ.map pre.sigs) (a.map pre.sigs) (b.map pre.sigs) (A.map pre.sigs)
-
 theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Prefix E₀ E) :
-    Interprets Δ pre ∧ ∀ {ι} (η : Head ζ₀ (.inductive ι)), Block E Δ (E.get (η.map pre.sigs)).block := by
+    (Domain.model Δ pre).Sound ∧
+    ∀ {ι} (η : Head ζ₀ (.inductive ι)), Block E Δ (E.get (η.map pre.sigs)).block := by
   have hp : Interpretation.Prefix (ℓ := ℓ) (fun Γ a A => Judgment E Δ Γ a a A) pre := by
     apply Interpretation.Prefix.of_earlier hE
     intro ζ₁ E₁ p h₁ h
     exact ⟨fun _ ht => (Domain.soundness hE p (h.block h₁)).term ht, h.block h₁⟩
-  exact ⟨fun h => (Domain.soundness hE pre hp.block).soundness h, hp.block⟩
+  exact ⟨Domain.soundness hE pre hp.block, hp.block⟩
 
 theorem sound (hE : EnvWF E) (h : E[Γ] ⊢ a ≡ b : A) : Judgment E Δ Γ a b A := by
-  simpa using (interpret_prefix (Δ := Δ) hE .refl).1 h
+  simpa [Domain.model, Interpretation.comap] using (interpret_prefix (Δ := Δ) hE .refl).1 h
 
 end Prefix
 

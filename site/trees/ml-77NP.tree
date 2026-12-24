@@ -1,13 +1,7 @@
 \import{macros}
 \title{Π formation and function rules}
 \taxon{Lemma}
-\meta{lean}{
-  Metalean.Domain.pi
-  Metalean.Domain.lam
-  Metalean.Domain.app
-  Metalean.Domain.beta
-  Metalean.Domain.eta
-}
+\meta{lean}{Metalean.Domain.soundness}
 
 \p{If #{Ε[\Gamma]\models_{\mathrm D} A:\S u} and
   #{Ε[\Gamma,x:A]\models_{\mathrm D} B:\S v}, then}

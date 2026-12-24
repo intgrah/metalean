@@ -1,8 +1,9 @@
 \import{macros}
 \title{Interpretation of the rules}
 \taxon{Definition}
-\meta{lean}{Metalean.Interpretation.Laws}
+\meta{lean}{Metalean.Interpretation.Sound}
 
-\p{An interpretation is a \em{model} if it validates each rule. Given its syntactic
-  premises and the validity of its judgemental premises, we must establish the validity
-  of its conclusion. The side conditions of the rule are unchanged.}
+\p{An interpretation is sound if every derivable term equality is valid.
+  In the induction case for each rule, given its syntactic premises and the
+  validity of its judgemental premises, we must establish the validity of its
+  conclusion. The side conditions of the rule are unchanged.}

@@ -1,13 +1,7 @@
 \import{macros}
 \title{Quotients}
 \taxon{Lemma}
-\meta{lean}{
-  Metalean.Domain.quot
-  Metalean.Domain.quotMk
-  Metalean.Domain.quotLift
-  Metalean.Domain.quotInd
-  Metalean.Domain.quotIota
-}
+\meta{lean}{Metalean.Domain.soundness}
 
 \p{The quotient rules preserve semantic judgements. The code for
   #{\Quot\univs{u}(\alpha,r)} stores the declaration, level, #{\alpha^\sigma} and
