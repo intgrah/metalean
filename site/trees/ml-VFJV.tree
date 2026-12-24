@@ -7,7 +7,7 @@
   Metalean.Normalisation.ValidChoice.predicate
   Metalean.Normalisation.ValidMotives.caseFnType
   Metalean.Normalisation.ValidChoice.of_rel
-  Metalean.Normalisation.InputSections.of_valid
+  Metalean.Normalisation.ComputableSections.of_valid
 }
 
 \p{Valid arguments give valid motive types in #{Ε}. The predicates induced by valid

@@ -2,8 +2,8 @@
 \title{Sections}
 \taxon{Definition}
 \meta{lean}{
-  Metalean.Normalisation.Section
-  Metalean.Normalisation.InputSections
+  Metalean.Normalisation.ComputableSection
+  Metalean.Normalisation.ComputableSections
   Metalean.Normalisation.ValidChoice
 }
 

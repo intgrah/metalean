@@ -3,7 +3,7 @@
 \taxon{Lemma}
 \meta{lean}{
   Metalean.Normalisation.ValidField.positive
-  Metalean.Normalisation.Positive.elimType
+  Metalean.Normalisation.PositiveType.eliminationType
   Metalean.Normalisation.ValidField.computable
 }
 

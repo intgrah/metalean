@@ -2,8 +2,8 @@
 \title{Computability calculus}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Normalisation.Layer.eq_computable
-  Metalean.Normalisation.Computable.decode
+  Metalean.Normalisation.ReducibleAt.eq_computable
+  Metalean.Normalisation.Computable.reducible
   Metalean.Normalisation.Computable.conv
   Metalean.Normalisation.Computable.expand
 }

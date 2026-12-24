@@ -3,7 +3,7 @@
 \taxon{Definition}
 \meta{lean}{
   Metalean.Normalisation.rank
-  Metalean.Normalisation.below
+  Metalean.Normalisation.lowerUniverses
   Metalean.Normalisation.Reducible
 }
 

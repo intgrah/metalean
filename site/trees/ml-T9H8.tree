@@ -2,9 +2,9 @@
 \title{Change of stage}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Normalisation.Layer.reindex
-  Metalean.Normalisation.Layer.mono
-  Metalean.Normalisation.Layer.reducible
+  Metalean.Normalisation.ReducibleAt.reindex
+  Metalean.Normalisation.ReducibleAt.mono
+  Metalean.Normalisation.ReducibleAt.reducible
 }
 
 \p{A layer for #{A} at #{u} and stage #{k} gives the same candidate at every stage

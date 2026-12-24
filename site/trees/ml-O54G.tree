@@ -2,8 +2,8 @@
 \title{Layer}
 \taxon{Definition}
 \meta{lean}{
-  Metalean.Normalisation.Layer
-  Metalean.Normalisation.Terms
+  Metalean.Normalisation.ReducibleAt
+  Metalean.Normalisation.TypedTerms
 }
 
 \p{\form{#{Ε[\Gamma]\Vdash_k A:\S u\mid C}} At stage #{k}, a \em{layer} for #{A} at #{u}

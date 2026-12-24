@@ -26,7 +26,7 @@ def projectionType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
     have ⟨_, hp⟩ := he
     have ⟨ι, ⟨η, ls, _, _⟩, s, c, h, f, hf, _, _, hm, _⟩ := Defeq.proj_typed hE hΓ hp
     have ⟨_, ha⟩ := hm.regular
-    have ⟨_, hn⟩ := Normalisation.total hE hΓ ha
+    have ⟨_, hn⟩ := Normalisation.normalisation hE hΓ ha
     have ⟨_, _, _, _, hx⟩ := hn.ind_inv
     have hc := shape hE hΓ ht (Defeq.uniqTy hE hΓ hw hm) hn
     rw [hx] at hc

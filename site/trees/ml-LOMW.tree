@@ -2,8 +2,8 @@
 \title{Stability}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Normalisation.Layer.map
-  Metalean.Normalisation.Layer.expand
+  Metalean.Normalisation.ReducibleAt.map
+  Metalean.Normalisation.ReducibleAt.expand
   Metalean.Normalisation.Reducible.expand
 }
 

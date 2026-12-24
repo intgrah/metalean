@@ -2,9 +2,9 @@
 \title{Transfer}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Normalisation.ElimType.transfer
-  Metalean.Normalisation.FieldAccessible.of_computable
-  Metalean.Normalisation.Accessible.transfer
+  Metalean.Normalisation.EliminationType.transfer
+  Metalean.Normalisation.AccessibleField.of_computable
+  Metalean.Normalisation.AccessibleInductive.transfer
 }
 
 \p{Computability supplies field-accessibility at the corresponding computable types. For

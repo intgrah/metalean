@@ -346,7 +346,7 @@ def expectForall (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (d : Inferred E Γ e) :
     have hs (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1)) (he : E[Γ] ⊢ e : .forallE A B) :
         ∃ d c, T = .forallE d c := by
       have ⟨_, ha⟩ := he.regular
-      have ⟨_, hn⟩ := Normalisation.total hE hΓ ha
+      have ⟨_, hn⟩ := Normalisation.normalisation hE hΓ ha
       have ⟨_, _, _, _, _, _, h⟩ := forallE_inv hn
       have hc := shape hE hΓ hw (Defeq.uniqTy hE hΓ ht he) hn
       rw [h] at hc

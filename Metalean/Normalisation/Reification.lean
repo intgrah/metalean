@@ -81,11 +81,11 @@ theorem Normalises.reify_eq {x : Nf E ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 
 theorem computes (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
     E[Γ] ⊢ a ⇓ reify E Γ a : A := by
-  have ⟨_, hx⟩ := Normalisation.total hE hΓ ha
+  have ⟨_, hx⟩ := Normalisation.normalisation hE hΓ ha
   rw [hx.reify_eq hE hΓ]
   exact hx
 
-noncomputable def normalisation (hE : EnvWF E) (ℓ : Nat) : Reification E ℓ where
+noncomputable def reification (hE : EnvWF E) (ℓ : Nat) : Reification E ℓ where
   reify := reify E
   normal hΓ ha := (((computes hE hΓ ha).read hE).here hΓ).1
   sound hΓ ha := (computes hE hΓ ha).represents hE hΓ

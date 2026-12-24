@@ -4,8 +4,8 @@
 \meta{lean}{
   Metalean.Normalisation.Computable.ctor
   Metalean.Normalisation.Computable.projection
-  Metalean.Normalisation.Accessible.projections
-  Metalean.Normalisation.Accessible.canonical
+  Metalean.Normalisation.AccessibleInductive.projections
+  Metalean.Normalisation.AccessibleInductive.canonical
 }
 
 \p{Constructors with computable fields are computable. Projections of a computable

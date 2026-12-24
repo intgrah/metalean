@@ -2,7 +2,7 @@
 \title{Reflected sections}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Normalisation.Section.apply
+  Metalean.Normalisation.ComputableSection.apply
   Metalean.Normalisation.ValidEliminator.reflected
   Metalean.Normalisation.ValidEliminator.neutral
 }

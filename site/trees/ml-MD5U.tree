@@ -2,8 +2,8 @@
 \title{Elimination types}
 \taxon{Definition}
 \meta{lean}{
-  Metalean.Normalisation.ClosedUnderElim
-  Metalean.Normalisation.ElimType
+  Metalean.Normalisation.ClosedUnderElimination
+  Metalean.Normalisation.EliminationType
 }
 
 \p{Let #{P_\Gamma([A])} be a set of terms for each context and type class. Let

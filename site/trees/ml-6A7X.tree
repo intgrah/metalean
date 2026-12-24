@@ -2,9 +2,9 @@
 \title{Field candidates}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Normalisation.Layer.reflectAt
-  Metalean.Normalisation.Layer.fieldAccessible
-  Metalean.Normalisation.Computes.ordinary
+  Metalean.Normalisation.ReducibleAt.reflectAt
+  Metalean.Normalisation.ReducibleAt.accessible_iff
+  Metalean.Normalisation.AgreesWithComputability.ordinary
 }
 
 \p{In well-formed #{Ε[\Gamma]}, let #{P} give the computable terms through rank #{k}. At

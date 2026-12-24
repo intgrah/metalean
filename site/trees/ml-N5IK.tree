@@ -2,8 +2,8 @@
 \title{Accessibility}
 \taxon{Definition}
 \meta{lean}{
-  Metalean.Normalisation.Accessible
-  Metalean.Normalisation.FieldAccessible
+  Metalean.Normalisation.AccessibleInductive
+  Metalean.Normalisation.AccessibleField
 }
 
 \p{For a family #{P} as above we define two predicates by mutual induction.}

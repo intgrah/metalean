@@ -26,7 +26,7 @@ private theorem validate (he : E₀[Γ] ⊢ a ≡ b : A)
   fun hΓ => h hΓ (he.map pre)
 
 set_option linter.longDeclaration false in
-theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre) :
+theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : ValidPrefix ℓ pre) :
     (model ℓ pre).Sound := by
   intro _ _ _ _ _ he
   change (model ℓ pre).holds he
@@ -59,9 +59,9 @@ theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : Earlier ℓ pre) :
     have hc : E[Γ.map pre.sigs] ⊨ .const (η.map pre.sigs) ls :
         (E.get (η.map pre.sigs)).constType{ls}.wkClosed := by
       refine ⟨fun w => ?_⟩
-      have ht := (ht.subst w).decode hE w.target
+      have ht := (ht.subst w).reducible hE w.target
       simp only [Expr.wkClosed_subst] at ht ⊢
-      have ⟨_, hn⟩ := ht.typeNorm
+      have ⟨_, hn⟩ := ht.normalises
       exact ht.reflect hE w.target (.const h ⟨_, hn.typed⟩)
     exact ⟨hd, hc, hc⟩
   | @indDF _ _ _ a₁ a₂ s is₁ is₂ hη hl _ _ _ ip ia ii =>
@@ -293,7 +293,7 @@ theorem fundamental (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
   have hv : E[Γ] ⊨ ok := Tele.Forall.mono (fun hΓ ⟨u, ht⟩ => ⟨u, validity hE hΓ ht⟩) hΓ
   simpa using (validity hE hΓ ha).subst (hv.identity hE)
 
-theorem total (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
+theorem normalisation (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
     ∃ x, E[Γ] ⊢ a ⇓ x : A :=
   (fundamental hE hΓ ha).reify hE hΓ
 
@@ -305,8 +305,8 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {a b A : E
 
 theorem Defeq.normalises (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A) :
     ∃! x, E[Γ] ⊢ a ⇓ x : A ∧ E[Γ] ⊢ b ⇓ x : A := by
-  have ⟨_, ha⟩ := total hE hΓ he.left
-  have ⟨_, hb⟩ := total hE hΓ he.right
+  have ⟨_, ha⟩ := normalisation hE hΓ he.left
+  have ⟨_, hb⟩ := normalisation hE hΓ he.right
   obtain rfl := ha.eq_of_defeq hE hΓ he hb
   exact ⟨_, ⟨ha, hb⟩, fun _ h => h.1.unique ha⟩
 

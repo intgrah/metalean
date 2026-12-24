@@ -2,9 +2,9 @@
 \title{Reification and reflection}
 \taxon{Theorem}
 \meta{lean}{
-  Metalean.Normalisation.Layer.readback
-  Metalean.Normalisation.Layer.reify
-  Metalean.Normalisation.Layer.reflect
+  Metalean.Normalisation.ReducibleAt.readback
+  Metalean.Normalisation.ReducibleAt.reify
+  Metalean.Normalisation.ReducibleAt.reflect
 }
 
 \p{In well-formed #{Ε[\Gamma]}, every member of a layer for #{A} normalises at #{A}.

@@ -3,8 +3,8 @@
 \taxon{Lemma}
 \meta{lean}{
   Metalean.Normalisation.CandidateFamily.amalgamate
-  Metalean.Normalisation.Layer.unique
-  Metalean.Normalisation.Layer.transport
+  Metalean.Normalisation.ReducibleAt.unique
+  Metalean.Normalisation.ReducibleAt.transport
 }
 
 \p{Suppose #{\J A_1\equiv A_2\typ} in well-formed #{Ε[\Gamma]}. Then}

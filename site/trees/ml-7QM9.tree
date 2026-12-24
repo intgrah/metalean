@@ -6,7 +6,7 @@
   Metalean.Normalisation.ValidEliminator.ofHeads
   Metalean.Normalisation.proofCases
   Metalean.Normalisation.ValidEliminator.record
-  Metalean.Normalisation.FieldAccessible.sectionAt
+  Metalean.Normalisation.AccessibleField.apply
   Metalean.Normalisation.Valid.recr
   Metalean.Normalisation.soundness
 }

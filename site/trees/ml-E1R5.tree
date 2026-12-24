@@ -5,7 +5,7 @@
   Metalean.Normalisation.NeutralTerms
   Metalean.Normalisation.FunctionTerms
   Metalean.Normalisation.QuotTerms
-  Metalean.Normalisation.Accessible
+  Metalean.Normalisation.AccessibleInductive
 }
 
 \p{At level zero the candidate contains every typed proof, irrespective of the head of

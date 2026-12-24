@@ -494,14 +494,14 @@ variable {e t A : Expr ζ ℓ n} {u : Level ℓ}
 def normalise (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (he : E[Γ] ⊢ e : t) :
     {x // E[Γ] ⊢ e ⇓ x : t} :=
   run Query.body (of (.term Γ e t)) (by
-    have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ e ⇓ x : t := Normalisation.total hE hΓ he
+    have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ e ⇓ x : t := Normalisation.normalisation hE hΓ he
     exact ⟨x, (executes hx).1, hx⟩)
 
 def whnfType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     {T : Expr ζ ℓ n // ∃ u, E[Γ] ⊢ t ↠ T : .sort u} :=
   run (Query.body (E := E)) (of (.head Γ t)) (by
     have ⟨u, ht⟩ := ht
-    have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ t ⇓ x : .sort u := Normalisation.total hE hΓ ht
+    have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ t ⇓ x : .sort u := Normalisation.normalisation hE hΓ ht
     have ⟨b, hr, hb, _⟩ := (executes hx).2 u rfl
     exact ⟨b, hb, u, hr⟩)
 
@@ -510,7 +510,7 @@ def normaliseType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : 
       (E[Γ] ⊢ t ⇓ r.1.1 : .sort r.1.2) ∧ (E[Γ] ⊢ t ↠ r.2 : .sort r.1.2)} :=
   run Query.body (of (.type Γ t)) (by
     have ⟨u, ht⟩ := ht
-    have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ t ⇓ x : .sort u := Normalisation.total hE hΓ ht
+    have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ t ⇓ x : .sort u := Normalisation.normalisation hE hΓ ht
     have ⟨b, hr, _, hb⟩ := (executes hx).2 u rfl
     exact ⟨((x, u), b), hb, hx, hr⟩)
 
@@ -579,7 +579,7 @@ def expectForall (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t 
     have hs (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1)) (he : E[Γ] ⊢ e : .forallE A B) :
         ∃ d c, T = .forallE d c := by
       have ⟨_, ha⟩ := he.regular
-      have ⟨_, hn⟩ := Normalisation.total hE hΓ ha
+      have ⟨_, hn⟩ := Normalisation.normalisation hE hΓ ha
       have ⟨_, _, _, _, _, _, h⟩ := forallE_inv hn
       have hc := shape hE hΓ hw (Defeq.uniqTy hE hΓ ht he) hn
       rw [h] at hc
@@ -601,7 +601,7 @@ def inferProjection (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
       have ⟨_, hp⟩ := he
       have ⟨ι, ⟨η, ls, _, _⟩, s, c, h, f, hf, _, _, hm, _⟩ := Defeq.proj_typed hE hΓ hp
       have ⟨_, ha⟩ := hm.regular
-      have ⟨_, hn⟩ := Normalisation.total hE hΓ ha
+      have ⟨_, hn⟩ := Normalisation.normalisation hE hΓ ha
       have ⟨_, _, _, _, hx⟩ := hn.ind_inv
       have hc := shape hE hΓ ht (Defeq.uniqTy hE hΓ hw hm) hn
       rw [hx] at hc
