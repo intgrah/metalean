@@ -118,15 +118,13 @@ theorem ValidMotives.substitution (h : ValidMotives E Γ F) (w : ValidSubst E Γ
     exact hm
 
 theorem ValidArgs.inputCtx (hΓ : E[Γ] ⊨ ok) (h : ValidArgs E Γ a) (i : Fin ι.nnestables) :
-    E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊨ ok := by
-  have ⟨_, ha, _, _, _, _, _⟩ := h.block
-  exact ValidCtx.substN (ha a.levels i) hΓ (.params h.params)
+    E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊨ ok :=
+  ValidCtx.substN (h.block.inputs a.levels i) hΓ (.params h.params)
 
 theorem ValidArgs.ordinaryCtx (hΓ : E[Γ] ⊨ ok) (h : ValidArgs E Γ a)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     E[Γ ++ ((E.get a.head).block.ctors s c).ordinaryFieldTele a.levels a.params] ⊨ ok := by
-  have ⟨_, _, _, _, hf, _, _⟩ := h.block
-  have hΔ := hf a.levels s c
+  have hΔ := h.block.ordinary a.levels s c
   rw [Ctx.instL_append] at hΔ
   exact ValidCtx.substN hΔ hΓ (.params h.params)
 
@@ -137,9 +135,8 @@ theorem ValidArgs.motiveType (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : ValidArgs 
   let Ξ := I.indexTele F.args.levels s F.args.params
   let a := F.args.subst (Subst.wkN (ι.nindices s))
   let is : Subst ζ ℓ (ι.nindices s) (n + ι.nindices s) := Expr.boundVars n (ι.nindices s) 0
-  have ⟨_, _, hj, _, _, _, _⟩ := h.block
   have hΞ : E[Γ ++ Ξ] ⊨ ok := by
-    have h₀ := hj F.args.levels s
+    have h₀ := h.block.indices F.args.levels s
     rw [Inductive.argTele, Ctx.instL_append] at h₀
     exact ValidCtx.substN h₀ hΓ (.params h.params)
   have ha : ValidArgs E (Γ ++ Ξ) a := h.substitution .wkN
@@ -532,7 +529,7 @@ theorem Valid.changeCtx (hE : EnvWF E) (hΓ : E[Γ₁] ⊨ ok)
     E[Γ₂] ⊨ x : A := by
   constructor
   intro m Θ σ w
-  exact h.subst (hΓ.relatedOfTypes w.target fun i {_} hi => by
+  exact h.subst (ValidCtx.relatedOfTypes hΓ w.target fun i {_} hi => by
     have ht := (hw i).substitution w.typed
     rw [Expr.subst_id] at ht
     exact (w.var i).conv hE w.target hi ht)
@@ -574,8 +571,7 @@ theorem ValidArgs.posField {a : IndArgs ζ ℓ n ι} (h : ValidArgs E Γ a)
     ValidField E ℓ (E.get a.head).block a.levels
       (Γ ++ ((E.get a.head).block.ctors s c).ordinaryFieldTele a.levels a.params)
       (a.params.comp (Subst.wkN _)) (a.posField E s c j) := by
-  have ⟨_, _, _, _, _, hf, _⟩ := h.block
-  have hd := hf a.levels j
+  have hd := h.block.positive a.levels j
   rw [Ctx.instL_append] at hd
   have w := (ValidSubst.params h.params).liftN (((E.get a.head).block.ctors s c).ordinaryTele){a.levels}
   have hd := ValidField.substitution hd w
@@ -613,16 +609,15 @@ theorem ValidEq.indArgs (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
       E[Ξ] ⊨ ok → ValidEq E Ξ (a₁.inputs i) (a₂.inputs i)
         (.sort ((E.get a₁.head).block.inputLevels i){a₁.levels})) :
     ValidArgs E Γ a₁ ∧ ValidArgs E Γ a₂ := by
-  have ⟨hp₀, hi₀, _, _, _, _, _⟩ := hb
   have hp₁ p := (hp p).left
-  have hp₂ := ValidEq.params hE (hp₀ a₁.levels) hp
-  have hΞ i := ValidCtx.substN (hi₀ a₁.levels i) hΓ (.params hp₁)
+  have hp₂ := ValidEq.params hE (hb.params a₁.levels) hp
+  have hΞ i := ValidCtx.substN (hb.inputs a₁.levels i) hΓ (.params hp₁)
   have h₁ : ValidArgs E Γ a₁ := ⟨hb, hp₁, fun i => (ha i (hΞ i)).left⟩
   have hB := (hE.entryWF a₁.head).block
   have ha₂ (i : Fin ι.nnestables) :
       E[Γ ++ (E.get a₂.head).block.inputTele a₂.levels a₂.params i] ⊨ a₂.inputs i :
         .sort ((E.get a₂.head).block.inputLevels i){a₂.levels} := by
-    have hσ := hB.inputTele_congr i (.id (hΓ.identity hE).target)
+    have hσ := hB.inputTele_congr i (.id (ValidCtx.identity hE hΓ).target)
       (Inductive.paramSubstEq fun p => (hp p).defeq)
     rw [← hη, ← hl]
     exact (ha i (hΞ i)).right.changeCtx hE (hΞ i) hσ.2
@@ -643,7 +638,7 @@ theorem ValidEq.sections (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok)
   let Δ₁ := Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i
   have hΔ₁ := h₁.inputCtx hΓ i
   have hB := (hE.entryWF F₁.args.head).block
-  have ⟨e₁, e₂⟩ := hB.inputTele_congr i (.id (hΓ.identity hE).target) (Inductive.paramSubstEq hargs.params)
+  have ⟨e₁, e₂⟩ := hB.inputTele_congr i (.id (ValidCtx.identity hE hΓ).target) (Inductive.paramSubstEq hargs.params)
   have hτ := (e₁.snoc_congr_id e₂ (hargs.inputs i)).2
   have hΞ : E[Δ₁.snoc (F₁.args.inputs i)] ⊨ ok := .snoc hΔ₁ ⟨_, h₁.inputs i⟩
   have hP₂ := (hP i).right.changeCtx hE hΞ hτ
@@ -755,10 +750,8 @@ theorem ValidChoice.of_rel (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     have .nested he _ hm hc hq := h
     have .nested hb₁ hp₁ ha₁ hu₁ hi₁ := hd₁
     have .nested hb₂ hp₂ ha₂ hu₂ hi₂ := hd₂
-    have ⟨_, ht₁, _, _, _, _, _⟩ := hb₁
-    have ⟨_, ht₂, _, _, _, _, _⟩ := hb₂
-    have hv i := ie i (he i) (ValidCtx.substN (ht₁ ls i) hΓ₁ (.params hp₁))
-      (ValidCtx.substN (ht₂ ls i) hΓ₂ (.params hp₂))
+    have hv i := ie i (he i) (ValidCtx.substN (hb₁.inputs ls i) hΓ₁ (.params hp₁))
+      (ValidCtx.substN (hb₂.inputs ls i) hΓ₂ (.params hp₂))
       (hF₁.substitution .wkN) (hF₂.substitution .wkN) (ha₁ i) (ha₂ i)
     have hv₁ i := (hv i).1.predicate hE (hF₁.substitution .wkN)
     have hv₂ i := (hv i).2.predicate hE (hF₂.substitution .wkN)

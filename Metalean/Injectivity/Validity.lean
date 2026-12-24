@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Injectivity.Denotation
+public import Metalean.Model.Block
 public import Metalean.Model.Map
 
 @[expose] public noncomputable section
@@ -98,11 +99,7 @@ theorem Related.extend (v : Related E Δ Γ σ τ ρ) {t t' : Expr ζ ℓ n} {x 
     .extend ht v.eq⟩
   rwa [← name_eq e ht, ← hA.agrees v]
 
-/-- Each declaration of `Γ` has a valid type in the preceding context at target `Δ`. -/
-def Context (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m) : Prop :=
-  Γ.Forall fun Θ T => ∃ u, Judgment E Δ Θ T T (.sort u)
-
-theorem Context.wf (h : Context E Δ Γ) : E[Γ] ⊢ ok :=
+theorem Context.wf (h : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Γ) : E[Γ] ⊢ ok :=
   Tele.Forall.mono (fun _ ⟨u, ht⟩ => ⟨u, ht.eq⟩) h
 
 theorem eval_wk_comp (t : Expr ζ ℓ m) (ξ : Subst ζ ℓ (m + 1) n)
@@ -132,7 +129,7 @@ theorem Admissible.related_snoc {ξ ψ : Subst ζ ℓ (m + 1) n} {x : Val ζ ℓ
   simpa using w.extend hA et (x := x (Fin.last m))
     (by simpa [Expr.wk_subst, eval_wk_comp] using v.fixed (Fin.last m))
 
-theorem Context.related (h : Context E Δ Γ) (v : Admissible E Δ Γ σ ρ)
+theorem Context.related (h : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Γ) (v : Admissible E Δ Γ σ ρ)
     (e : E[Δ] ⊢ σ ≡ τ ⊣ Γ) : Related E Δ Γ σ τ ρ := by
   induction h with
   | nil =>
@@ -222,14 +219,14 @@ theorem substitution {p : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ : Subst ζ ℓ m p}
   · simpa [eval_subst] using h.fixed (v.comp hΓ j)
 
 theorem substitution_congr {p : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ₁ ψ₂ : Subst ζ ℓ m p}
-    (h : Judgment E Δ Γ a b A) (hΓ : Context E Δ Γ)
+    (h : Judgment E Δ Γ a b A) (hΓ : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Γ)
     (j : ∀ i, Judgment E Δ Θ (ψ₁ i) (ψ₂ i) ((Γ.get i).subst ψ₁)) :
     Judgment E Δ Θ (a.subst ψ₁) (b.subst ψ₂) (A.subst ψ₁) := by
   have hj : E[Θ] ⊢ ψ₁ ≡ ψ₂ ⊣ Γ := fun i => (j i).eq
-  have hl := h.left.substitution hΓ.wf (fun i => (j i).left)
-  refine ⟨h.eq.substitution_congr (.ofEq hΓ.wf hj), fun v => ?_, hl.fixed⟩
+  have hl := h.left.substitution (Context.wf hΓ) (fun i => (j i).left)
+  refine ⟨h.eq.substitution_congr (.ofEq (Context.wf hΓ) hj), fun v => ?_, hl.fixed⟩
   rw [eval_subst, eval_subst, ← funext fun i => (j i).agrees v]
-  exact h.agrees (hΓ.related (v.left.comp hΓ.wf fun i => (j i).left)
+  exact h.agrees (Context.related hΓ (v.left.comp (Context.wf hΓ) fun i => (j i).left)
     (SubstEq.comp v.left.source hj v.eq))
 
 theorem wkN {k : Nat} {Ξ : Ctx ζ ℓ m (m + k)}
@@ -593,7 +590,7 @@ theorem Spine.agree {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ m p}
 theorem lam_agree {Γ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ 0 p} {Θ : Ctx ζ ℓ p (p + k)}
     {τ : Subst ζ ℓ m n} {ψ : Subst ζ ℓ p m} {y : Val ζ ℓ n p}
     (v : Related E Δ Ξ (ψ.comp σ) (ψ.comp τ) y)
-    (e : E[Δ] ⊢ σ ≡ τ ⊣ Γ) (j : Context E Δ (Ξ ++ Θ))
+    (e : E[Δ] ⊢ σ ≡ τ ⊣ Γ) (j : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) (Ξ ++ Θ))
     (a : Expr ζ ℓ (m + k))
     (ha : ∀ ts xs, Related E Δ (Ξ ++ Θ) (Fin.append (ψ.comp σ) ts)
       (Fin.append (ψ.comp τ) ts) (Fin.append y xs) →
@@ -640,7 +637,7 @@ def TeleJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m) (Ξ : 
 theorem TeleJudgment.wf (h : TeleJudgment E Δ Γ Ξ) : TeleWF E (fun _ => True) Γ Ξ :=
   Tele.Forall.mono (fun _ ⟨u, ht⟩ => ⟨u, trivial, ht.eq⟩) h
 
-theorem Context.substN {Ξ : Ctx ζ ℓ m (m + k)} {ψ : Subst ζ ℓ m p} (h : Context E Δ (Γ ++ Ξ))
+theorem Context.substN {Ξ : Ctx ζ ℓ m (m + k)} {ψ : Subst ζ ℓ m p} (h : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) (Γ ++ Ξ))
     (j : ∀ i, Judgment E Δ Θ (ψ i) (ψ i) ((Γ.get i).subst ψ)) :
     TeleJudgment E Δ Θ (Ξ.substN ψ k) := by
   induction Ξ using Tele.addInduction with
@@ -652,8 +649,8 @@ theorem Context.substN {Ξ : Ctx ζ ℓ m (m + k)} {ψ : Subst ζ ℓ m p} (h : 
       simpa using hw.teleWF.of_append.2
     exact .snoc (ih h) ⟨u, hB.substitution hw (Judgment.liftN hΞ j)⟩
 
-theorem TeleJudgment.appendCtx (h : TeleJudgment E Δ Γ Ξ) (hΓ : Context E Δ Γ) :
-    Context E Δ (Γ ++ Ξ) := by
+theorem TeleJudgment.appendCtx (h : TeleJudgment E Δ Γ Ξ) (hΓ : Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) Γ) :
+    Interpretation.Context (fun Γ a A => Judgment E Δ Γ a a A) (Γ ++ Ξ) := by
   induction h with
   | nil => exact hΓ
   | snoc _ hB ih => exact .snoc ih hB

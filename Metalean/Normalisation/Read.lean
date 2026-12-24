@@ -180,299 +180,263 @@ variable {a b A : Expr ζ ℓ n} {σ : Subst ζ ℓ n m}
   {x : Nf E ℓ n} {z : Neu E ℓ n}
   {ρ : Ren n m}
 
-local macro "ren% " r:term:max env:term:max : term => `($r
-  (E := $env)
-  (motive_1 := fun {n} Γ a b _ => ∀ {m} {Δ : Ctx _ _ 0 m} {σ} {ρ : Ren n m},
-    Subst.Renames Γ Δ σ → Function.Injective ρ → (∀ i, σ i = .var (ρ i)) →
-    Step $env Δ (a.subst σ) (b.subst σ))
-  (motive_2 := fun {n} Γ a _ => ∀ {m} {Δ : Ctx _ _ 0 m} {σ} {ρ : Ren n m},
-    Subst.Renames Γ Δ σ → Function.Injective ρ → (∀ i, σ i = .var (ρ i)) →
-    WHNF $env Δ (a.subst σ))
-  (motive_3 := fun {n} Γ a _ => ∀ {m} {Δ : Ctx _ _ 0 m} {σ} {ρ : Ren n m},
-    Subst.Renames Γ Δ σ → Function.Injective ρ → (∀ i, σ i = .var (ρ i)) →
-    WHNE $env Δ (a.subst σ))
-  (motive_4 := fun {n} Γ a b T _ => ∀ {m} {Δ : Ctx _ _ 0 m} {σ} {ρ : Ren n m},
-    Subst.Renames Γ Δ σ → Function.Injective ρ → (∀ i, σ i = .var (ρ i)) →
-    HeadReduces $env Δ (a.subst σ) (b.subst σ) (T.subst σ))
-  (motive_5 := fun {n} Γ a x T _ => ∀ {m} {Δ : Ctx _ _ 0 m} {σ} {ρ : Ren n m},
-    Subst.Renames Γ Δ σ → Function.Injective ρ → (∀ i, σ i = .var (ρ i)) →
-    Normalises $env Δ (a.subst σ) (x.rename ρ) (T.subst σ))
-  (motive_6 := fun {n} Γ a z T _ => ∀ {m} {Δ : Ctx _ _ 0 m} {σ} {ρ : Ren n m},
-    Subst.Renames Γ Δ σ → Function.Injective ρ → (∀ i, σ i = .var (ρ i)) →
-    Neutral $env Δ (a.subst σ) (z.rename ρ) (T.subst σ))
-  (motive_7 := fun {n} Γ a x T _ => ∀ {m} {Δ : Ctx _ _ 0 m} {σ} {ρ : Ren n m},
-    Subst.Renames Γ Δ σ → Function.Injective ρ → (∀ i, σ i = .var (ρ i)) →
-    Canonical $env Δ (a.subst σ) (x.rename ρ) (T.subst σ))
-  (motive_8 := fun {n} Γ {_} F {_} fd q q' _ => ∀ {m} {Δ : Ctx _ _ 0 m} {σ} {ρ : Ren n m},
-    Subst.Renames Γ Δ σ → Function.Injective ρ → (∀ i, σ i = .var (ρ i)) →
-    ChoiceNormalises $env Δ (F.subst σ) (fd.subst σ) (q.subst σ) (q'.rename ρ)))
+private theorem renames_lift (h : Subst.Renames Γ Δ (fun i => .var (ρ i))) :
+    Subst.Renames (Γ.snoc A) (Δ.snoc (A.subst fun i => .var (ρ i))) (fun i => .var (ρ.lift i)) := by
+  simpa using h.lift (t := A)
 
-private theorem mapStep {h : E[Γ] ⊢ a ↝ b} (ih : (ren% Step.below E) h)
-    (hσ : Subst.Renames Γ Δ σ) (hρ : Function.Injective ρ) (hv : ∀ i, σ i = .var (ρ i)) :
-    E[Δ] ⊢ a.subst σ ↝ b.subst σ := by
-  cases ih with
-  | beta =>
-    rw [Expr.inst_subst]
-    exact .beta
-  | zeta =>
-    rw [Expr.inst_subst]
-    exact .zeta
-  | delta =>
-    rw [Expr.wkClosed_subst]
-    exact .delta
-  | app _ _ ih => exact .app (ih hσ hρ hv)
-  | quotLift _ _ ih => exact .quotLift (ih hσ hρ hv)
-  | quotIota => exact .quotIota
-  | proj _ _ ih => exact .proj (ih hσ hρ hv)
-  | @projCtor _ _ _ _ _ _ f _ _ _ _ _ _ hf => cases f <;> exact .projCtor hf
-  | recr hz _ _ ih => exact .recr hz (ih hσ hρ hv)
-  | iota hz =>
+private theorem renames_liftN {k : Nat} (Ξ : Ctx ζ ℓ n (n + k))
+    (h : Subst.Renames Γ Δ (fun i => .var (ρ i))) :
+    Subst.Renames (Γ ++ Ξ) (Δ ++ Ξ.substN (fun i => .var (ρ i)) k) (fun i => .var (ρ.liftN k i)) := by
+  simpa using h.liftN Ξ
+
+attribute [-simp] Expr.subst_vars Subst.lift_vars Subst.liftN_vars in
+mutual
+
+private theorem mapStep {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {ρ : Ren n m}
+    {a b : Expr ζ ℓ n}
+    (hσ : Subst.Renames Γ Δ (fun i => .var (ρ i))) (hρ : Function.Injective ρ) :
+    E[Γ] ⊢ a ↝ b →
+    E[Δ] ⊢ a.subst (fun i => .var (ρ i)) ↝ b.subst (fun i => .var (ρ i))
+  | .beta => by rw [Expr.inst_subst]; exact .beta
+  | .zeta => by rw [Expr.inst_subst]; exact .zeta
+  | .delta => by rw [Expr.wkClosed_subst]; exact .delta
+  | .app h => .app (mapStep hσ hρ h)
+  | .quotLift h => .quotLift (mapStep hσ hρ h)
+  | .quotIota => .quotIota
+  | .proj h => .proj (mapStep hσ hρ h)
+  | .projCtor (f := f) hf => by cases f <;> exact .projCtor hf
+  | .recr hz h => .recr hz (mapStep hσ hρ h)
+  | .iota hz => by rw [Eliminator.iotaRhs_subst]; exact .iota hz
+  | .eta hs hz h => by
     rw [Eliminator.iotaRhs_subst]
-    exact .iota hz
-  | eta hs hz _ _ ih =>
-    rw [Eliminator.iotaRhs_subst]
-    exact .eta hs hz (ih hσ hρ hv)
-  | proofStruct hs hz =>
+    exact .eta hs hz (mapWHNE hσ hρ h)
+  | .proofStruct hs hz => by
     rw [Eliminator.iotaRhs_subst]
     exact .proofStruct hs hz
-  | @transport _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ c fs _ js is' hz hc _ _ he _ ih₁ _ ih₂ =>
-    subst js
+  | .transport hz hc hi hj he => by
+    have hj' i := mapNormal hσ hρ (hj i)
+    rw [he] at hj'
     rw [Eliminator.iotaRhs_subst]
-    exact .transport hz hc
-      (fun i => by simpa using ih₁ i hσ hρ hv)
-      (fun i => by simpa using ih₂ i hσ hρ hv) rfl
+    exact .transport hz hc (fun i => by simpa using mapNormal hσ hρ (hi i))
+      (fun i => by simpa using hj' i) rfl
 
-private theorem mapWHNF {h : E[Γ] ⊢ a whnf} (ih : (ren% WHNF.below E) h)
-    (hσ : Subst.Renames Γ Δ σ) (hρ : Function.Injective ρ) (hv : ∀ i, σ i = .var (ρ i)) :
-    E[Δ] ⊢ a.subst σ whnf := by
-  cases ih with
-  | sort => exact .sort
-  | pi => exact .pi
-  | lam => exact .lam
-  | ind => exact .ind
-  | ctor => exact .ctor
-  | quot => exact .quot
-  | quotMk => exact .quotMk
-  | ne _ _ ih => exact .ne (ih hσ hρ hv)
+private theorem mapWHNF {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {ρ : Ren n m}
+    {a : Expr ζ ℓ n}
+    (hσ : Subst.Renames Γ Δ (fun i => .var (ρ i))) (hρ : Function.Injective ρ) :
+    E[Γ] ⊢ a whnf →
+    E[Δ] ⊢ a.subst (fun i => .var (ρ i)) whnf
+  | .sort => .sort
+  | .pi => .pi
+  | .lam => .lam
+  | .ind => .ind
+  | .ctor => .ctor
+  | .quot => .quot
+  | .quotMk => .quotMk
+  | .ne h => .ne (mapWHNE hσ hρ h)
 
-private theorem mapWHNE {h : E[Γ] ⊢ a whne} (ih : (ren% WHNE.below E) h)
-    (hσ : Subst.Renames Γ Δ σ) (hρ : Function.Injective ρ) (hv : ∀ i, σ i = .var (ρ i)) :
-    E[Δ] ⊢ a.subst σ whne := by
-  cases ih with
-  | var =>
-    rw [Expr.subst, hv]
-    exact .var
-  | const hn => exact .const hn
-  | app _ _ ih => exact .app (ih hσ hρ hv)
-  | quotLift _ _ ih => exact .quotLift (ih hσ hρ hv)
-  | proj _ _ ih => exact .proj (ih hσ hρ hv)
-  | recr hz _ hn _ ih => exact .recr hz (ih hσ hρ hv) hn
-  | empty hz he => exact .empty hz he
-  | @mismatch _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ c fs js is' js' hz hc _ _ he hn _ ih₁ _ ih₂ =>
-    subst js
-    exact .mismatch hz hc
-      (fun i => by simpa using ih₁ i hσ hρ hv)
-      (fun i => by simpa using ih₂ i hσ hρ hv) rfl
+private theorem mapWHNE {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {ρ : Ren n m}
+    {a : Expr ζ ℓ n}
+    (hσ : Subst.Renames Γ Δ (fun i => .var (ρ i))) (hρ : Function.Injective ρ) :
+    E[Γ] ⊢ a whne →
+    E[Δ] ⊢ a.subst (fun i => .var (ρ i)) whne
+  | .var => .var
+  | .const hn => .const hn
+  | .app h => .app (mapWHNE hσ hρ h)
+  | .quotLift h => .quotLift (mapWHNE hσ hρ h)
+  | .proj h => .proj (mapWHNE hσ hρ h)
+  | .recr hz h hn => .recr hz (mapWHNE hσ hρ h) hn
+  | .empty hz he => .empty hz he
+  | .mismatch hz hc hi hj he hn => by
+    have hj' i := mapNormal hσ hρ (hj i)
+    rw [he] at hj'
+    exact .mismatch hz hc (fun i => by simpa using mapNormal hσ hρ (hi i))
+      (fun i => by simpa using hj' i) rfl
       (fun h => hn (funext fun i => Form.rename_injective hρ (congrFun h i)))
 
-private theorem mapHead {h : E[Γ] ⊢ a ↠ b : A} (ih : (ren% HeadReduces.below E) h)
-    (hσ : Subst.Renames Γ Δ σ) (hρ : Function.Injective ρ) (hv : ∀ i, σ i = .var (ρ i)) :
-    E[Δ] ⊢ a.subst σ ↠ b.subst σ : A.subst σ := by
-  cases ih with
-  | refl _ ht _ ih => exact .refl (ih hσ hρ hv) (ht.subst_renames hσ)
-  | step _ he _ _ ih₁ _ ih₂ => exact .step (ih₁ hσ hρ hv) (he.subst_renames hσ) (ih₂ hσ hρ hv)
+private theorem mapHead {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {ρ : Ren n m}
+    {a b A : Expr ζ ℓ n}
+    (hσ : Subst.Renames Γ Δ (fun i => .var (ρ i))) (hρ : Function.Injective ρ) :
+    E[Γ] ⊢ a ↠ b : A →
+    E[Δ] ⊢ a.subst (fun i => .var (ρ i)) ↠ b.subst (fun i => .var (ρ i)) : A.subst (fun i => .var (ρ i))
+  | .refl hw ht => .refl (mapWHNF hσ hρ hw) (ht.subst_renames hσ)
+  | .step hs he hr => .step (mapStep hσ hρ hs) (he.subst_renames hσ) (mapHead hσ hρ hr)
 
-private theorem mapNormal {h : E[Γ] ⊢ a ⇓ x : A} (ih : (ren% Normalises.below E) h)
-    (hσ : Subst.Renames Γ Δ σ) (hρ : Function.Injective ρ) (hv : ∀ i, σ i = .var (ρ i)) :
-    E[Δ] ⊢ a.subst σ ⇓ x.rename ρ : A.subst σ := by
-  cases ih with
-  | proof ht _ _ _ ih₁ _ ih₂ => exact .proof (ht.subst_renames hσ) (ih₁ hσ hρ hv) (ih₂ hσ hρ hv)
-  | term hu _ _ _ _ _ iht _ ihc _ iha _ ihn => exact .term hu (iht hσ hρ hv) (ihc hσ hρ hv) (iha hσ hρ hv) (ihn hσ hρ hv)
+private theorem mapNormal {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {ρ : Ren n m}
+    {a A : Expr ζ ℓ n} {x : Nf E ℓ n}
+    (hσ : Subst.Renames Γ Δ (fun i => .var (ρ i))) (hρ : Function.Injective ρ) :
+    E[Γ] ⊢ a ⇓ x : A →
+    E[Δ] ⊢ a.subst (fun i => .var (ρ i)) ⇓ x.rename ρ : A.subst (fun i => .var (ρ i))
+  | .proof ht hr hc => .proof (ht.subst_renames hσ) (mapHead hσ hρ hr) (mapCanonical hσ hρ hc)
+  | .term hu ht hc ha hn =>
+    .term hu (mapHead hσ hρ ht) (mapCanonical hσ hρ hc) (mapHead hσ hρ ha) (mapCanonical hσ hρ hn)
 
-private theorem mapNeutral {h : E[Γ] ⊢ a ⇓ₙₑ z : A} (ih : (ren% Neutral.below E) h)
-    (hσ : Subst.Renames Γ Δ σ) (hρ : Function.Injective ρ) (hv : ∀ i, σ i = .var (ρ i)) :
-    E[Δ] ⊢ a.subst σ ⇓ₙₑ z.rename ρ : A.subst σ := by
-  have hvl k (i : Var (n + k)) : σ.liftN k i = .var (ρ.liftN k i) := by
-    rw [funext hv, Subst.liftN_vars]
-  have hvls k (i : Var (n + k + 1)) : (σ.liftN k).lift i = .var ((ρ.liftN k).lift i) := by
-    rw [funext hv, Subst.liftN_vars, Subst.lift_vars]
-  have hty {B C : Expr ζ ℓ n} (h : E[Γ] ⊢ B ≡ C typ) : E[Δ] ⊢ B.subst σ ≡ C.subst σ typ :=
-    Relation.TransGen.lift (Expr.subst σ) (fun _ _ ⟨u, he⟩ => ⟨u, he.subst_renames hσ⟩) _ _ h
-  cases ih with
-  | @var _ _ i ht =>
+private theorem mapNeutral {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {ρ : Ren n m}
+    {a A : Expr ζ ℓ n} {z : Neu E ℓ n}
+    (hσ : Subst.Renames Γ Δ (fun i => .var (ρ i))) (hρ : Function.Injective ρ) :
+    E[Γ] ⊢ a ⇓ₙₑ z : A →
+    E[Δ] ⊢ a.subst (fun i => .var (ρ i)) ⇓ₙₑ z.rename ρ : A.subst (fun i => .var (ρ i))
+  | .var (i := i) ht => by
     have ⟨j, hj, hg⟩ := hσ i
-    have e : j = ρ i := Expr.var.inj (hj.symm.trans (hv i))
-    rw [e] at hg
-    rw [Expr.subst, hv, ← hg]
+    obtain rfl := Expr.var.inj hj
+    rw [← hg]
     exact .var (hg ▸ ht.subst_renames hσ)
-  | const hn ht =>
+  | .const hn ht => by
     have ht := ht.subst_renames hσ
     rw [Expr.wkClosed_subst] at ht ⊢
     exact .const hn ht
-  | app _ _ _ ht _ ihf _ iht _ iha =>
+  | .app hf hd ha ht => by
     have ht := ht.subst_renames hσ
     rw [Expr.inst_subst] at ht ⊢
-    exact .app (ihf hσ hρ hv) (iht hσ hρ hv) (iha hσ hρ hv) ht
-  | quotLift _ _ _ _ _ _ ht _ ihα _ ihr _ ihβ _ ihf _ ihp _ iha =>
-    exact .quotLift (ihα hσ hρ hv)
-      (by simpa [Expr.subst] using ihr hσ hρ hv) (ihβ hσ hρ hv)
-      (by simpa [Expr.subst] using ihf hσ hρ hv)
+    exact .app (mapNeutral hσ hρ hf) (mapHead hσ hρ hd) (mapNormal hσ hρ ha) ht
+  | .quotLift hα hr hβ hf hp ha ht =>
+    .quotLift (mapNormal hσ hρ hα)
+      (by simpa [Expr.subst] using mapNormal hσ hρ hr) (mapNormal hσ hρ hβ)
+      (by simpa [Expr.subst] using mapNormal hσ hρ hf)
       (by
-        have h := ihp hσ hρ hv
+        have h := mapNormal hσ hρ hp
         rw [Quot.compatType_subst] at h
         exact h)
-      (iha hσ hρ hv) (hty ht)
-  | proj h hf _ _ hd _ iha _ iht =>
+      (mapNeutral hσ hρ ha)
+      (Relation.TransGen.lift (Expr.subst fun i => .var (ρ i))
+        (fun _ _ ⟨u, he⟩ => ⟨u, he.subst_renames hσ⟩) _ _ ht)
+  | .proj h hf ha hr hd => by
     have hd := hd.subst_renames hσ
     rw [Projectible.projectionType_subst] at hd ⊢
-    exact .proj h hf (iha hσ hρ hv) (iht hσ hρ hv) hd
-  | @recr _ _ ι η s ls u ps as vs preds sections ms cs qs is a _ _ _ _ _ _ _ _ _
-      _ hl hu hs _ _ _ _ _ _ _ _ _ ht _ ihw _ ihp _ ihas _ ihP _ ihsec _ ihm _ ihc _ ihq _ ihi _ iha =>
+    exact .proj h hf (mapNeutral hσ hρ ha) (mapHead hσ hρ hr) hd
+  | .recr hw hl hu hs hp hi hP hsec hm hc hq hj ha ht => by
     have ht := ht.subst_renames hσ
     rw [Inductive.motiveResult_subst] at ht ⊢
-    exact .recr (ihw hσ hρ hv) hl hu hs
-      (fun p => by simpa using ihp p hσ hρ hv)
-      (fun i => by
-        simpa using ihas i (hσ.liftN ((E.get η).block.inputTele ls ps i)) (liftN_injective hρ _) (hvl _))
-      (fun i => by
-        simpa using ihP i ((hσ.liftN ((E.get η).block.inputTele ls ps i)).lift)
-          (lift_injective (liftN_injective hρ _)) (hvls _))
-      (fun i => by
-        simpa using ihsec i ((hσ.liftN ((E.get η).block.inputTele ls ps i)).lift)
-          (lift_injective (liftN_injective hρ _)) (hvls _))
-      (fun t => by simpa using ihm t hσ hρ hv)
-      (fun t c => by simpa using ihc t c hσ hρ hv)
+    exact .recr (mapWHNE hσ hρ hw) hl hu hs
+      (fun p => by simpa using mapNormal hσ hρ (hp p))
+      (fun i => by simpa [← Subst.liftN_vars] using mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (hi i))
+      (fun i => by simpa [← Subst.lift_vars, ← Subst.liftN_vars] using mapNormal (renames_lift (renames_liftN _ hσ)) (lift_injective (liftN_injective hρ _)) (hP i))
+      (fun i => by simpa [← Subst.lift_vars, ← Subst.liftN_vars] using mapNormal (renames_lift (renames_liftN _ hσ)) (lift_injective (liftN_injective hρ _)) (hsec i))
+      (fun t => by simpa using mapNormal hσ hρ (hm t))
+      (fun t c => by simpa using mapNormal hσ hρ (hc t c))
       (fun t c j => by
-        have h := ihq t c j (hσ.liftN (((E.get η).block.ctors t c).ordinaryFieldTele ls ps))
-          (liftN_injective hρ _) (hvl _)
+        have h := mapChoice (renames_liftN _ hσ) (liftN_injective hρ _) (hq t c j)
+        simp only [← Subst.liftN_vars] at h
         rw [Eliminator.wkN_subst, IndArgs.posField_subst, Ctor.ordinaryFieldTeleAux_subst] at h
         exact h)
-      (fun i => by simpa using ihi i hσ hρ hv) (iha hσ hρ hv) ht
+      (fun i => by simpa using mapNormal hσ hρ (hj i)) (mapNormal hσ hρ ha) ht
 
-private theorem mapCanonical {h : E[Γ] ⊢ a ⇓ᵥ x : A} (ih : (ren% Canonical.below E) h)
-    (hσ : Subst.Renames Γ Δ σ) (hρ : Function.Injective ρ) (hv : ∀ i, σ i = .var (ρ i)) :
-    E[Δ] ⊢ a.subst σ ⇓ᵥ x.rename ρ : A.subst σ := by
-  have hvl k (i : Var (n + k)) : σ.liftN k i = .var (ρ.liftN k i) := by
-    rw [funext hv, Subst.liftN_vars]
-  cases ih with
-  | sort => exact .sort
-  | pi _ _ _ ihd _ ihc =>
-    exact .pi (ihd hσ hρ hv) (ihc hσ.lift (lift_injective hρ) (hvl 1))
-  | lam he _ _ _ _ ihw _ ihd _ ihb =>
-    exact .lam (he.subst_renames hσ) (ihw hσ hρ hv) (ihd hσ hρ hv)
-      (by simpa [Expr.subst, Expr.wk_subst_lift] using ihb hσ.lift (lift_injective hρ) (hvl 1))
-  | quot _ _ _ ihα _ ihr =>
-    exact .quot (ihα hσ hρ hv) (by simpa [Expr.subst] using ihr hσ hρ hv)
-  | quotMk _ _ _ he _ ihα _ ihr _ iha =>
-    exact .quotMk (ihα hσ hρ hv) (by simpa [Expr.subst] using ihr hσ hρ hv) (iha hσ hρ hv) (he.subst_renames hσ)
-  | @ind _ _ _ η _ ls ps _ _ _ _ _ _ _ _ _ ihp _ ihas _ ihi =>
-    exact .ind (fun p => by simpa using ihp p hσ hρ hv)
-      (fun i => by
-        simpa using ihas i (hσ.liftN ((E.get η).block.inputTele ls ps i)) (liftN_injective hρ _) (hvl _))
-      (fun i => by simpa using ihi i hσ hρ hv)
-  | @ctor _ _ _ η _ _ ls ps _ _ _ _ _ _ _ _ _ _ hz hs he _ _ _ _ _ ihp _ ihas _ ihf _ ihr =>
-    exact .ctor hz hs (he.subst_renames hσ) (fun p => by simpa using ihp p hσ hρ hv)
-      (fun i => by
-        simpa using ihas i (hσ.liftN ((E.get η).block.inputTele ls ps i)) (liftN_injective hρ _) (hvl _))
-      (fun f => by simpa using ihf f hσ hρ hv)
-      (fun r => by simpa using ihr r hσ hρ hv)
-  | @eta _ _ _ η _ _ ls ps _ _ _ _ _ _ _ hs hz he _ _ _ _ _ _ ihw _ ihp _ ihas _ ihf _ ihr =>
-    exact .eta hs hz (he.subst_renames hσ) (ihw hσ hρ hv)
-      (fun p => by simpa using ihp p hσ hρ hv)
-      (fun i => by
-        simpa using ihas i (hσ.liftN ((E.get η).block.inputTele ls ps i)) (liftN_injective hρ _) (hvl _))
-      (fun f => by simpa using ihf f hσ hρ hv)
-      (fun j => by simpa using ihr j hσ hρ hv)
-  | @ne _ _ A _ _ _ _ hp hs _ _ ht _ _ ihw _ ihn _ iha _ ihl =>
-    exact .ne (ihw hσ hρ hv)
+private theorem mapCanonical {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {ρ : Ren n m}
+    {a A : Expr ζ ℓ n} {x : Nf E ℓ n}
+    (hσ : Subst.Renames Γ Δ (fun i => .var (ρ i))) (hρ : Function.Injective ρ) :
+    E[Γ] ⊢ a ⇓ᵥ x : A →
+    E[Δ] ⊢ a.subst (fun i => .var (ρ i)) ⇓ᵥ x.rename ρ : A.subst (fun i => .var (ρ i))
+  | .sort => .sort
+  | .pi hd hc =>
+    .pi (mapNormal hσ hρ hd)
+      (by simpa [← Subst.lift_vars] using mapNormal (renames_lift hσ) (lift_injective hρ) hc)
+  | .lam he hw hd hb =>
+    .lam (he.subst_renames hσ) (mapWHNF hσ hρ hw) (mapNormal hσ hρ hd)
+      (by simpa [← Subst.lift_vars, Expr.subst, Expr.wk_subst_lift] using mapNormal (renames_lift hσ) (lift_injective hρ) hb)
+  | .quot hα hr =>
+    .quot (mapNormal hσ hρ hα) (by simpa [Expr.subst] using mapNormal hσ hρ hr)
+  | .quotMk hα hr ha he =>
+    .quotMk (mapNormal hσ hρ hα) (by simpa [Expr.subst] using mapNormal hσ hρ hr)
+      (mapNormal hσ hρ ha) (he.subst_renames hσ)
+  | .ind hp ha hi =>
+    .ind (fun p => by simpa using mapNormal hσ hρ (hp p))
+      (fun i => by simpa [← Subst.liftN_vars] using mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (ha i))
+      (fun i => by simpa using mapNormal hσ hρ (hi i))
+  | .ctor hz hs he hp ha hf hr =>
+    .ctor hz hs (he.subst_renames hσ) (fun p => by simpa using mapNormal hσ hρ (hp p))
+      (fun i => by simpa [← Subst.liftN_vars] using mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (ha i))
+      (fun f => by simpa using mapNormal hσ hρ (hf f))
+      (fun r => by simpa using mapNormal hσ hρ (hr r))
+  | .eta hs hz he hw hp ha hf hr =>
+    .eta hs hz (he.subst_renames hσ) (mapWHNF hσ hρ hw)
+      (fun p => by simpa using mapNormal hσ hρ (hp p))
+      (fun i => by simpa [← Subst.liftN_vars] using mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (ha i))
+      (fun f => by simpa using mapNormal hσ hρ (hf f))
+      (fun j => by simpa using mapNormal hσ hρ (hr j))
+  | .ne (A := A) hw hp hs hn ha ht hl =>
+    .ne (mapWHNF hσ hρ hw)
       (fun D C e => by
-        cases A <;> simp [Expr.subst, hv] at e
+        cases A <;> simp [Expr.subst] at e
         exact hp _ _ rfl)
       (fun η s ls ps as is c e h => by
-        cases A <;> simp only [Expr.subst, hv] at e <;> cases e
+        cases A <;> simp only [Expr.subst] at e <;> cases e
         exact hs _ _ _ _ _ _ _ rfl h)
-      (ihn hσ hρ hv) (iha hσ hρ hv)
-      (Relation.TransGen.lift (Expr.subst σ) (fun _ _ ⟨u, he⟩ => ⟨u, he.subst_renames hσ⟩) _ _ ht)
-      (fun u e => ihl u (Expr.subst_injective hρ hv e) hσ hρ hv)
+      (mapWHNE hσ hρ hn) (mapNeutral hσ hρ ha)
+      (Relation.TransGen.lift (Expr.subst fun i => .var (ρ i))
+        (fun _ _ ⟨u, he⟩ => ⟨u, he.subst_renames hσ⟩) _ _ ht)
+      (fun u e => mapHead hσ hρ (hl u (Expr.subst_injective hρ (fun _ => rfl) e)))
 
-private theorem mapChoice {ι : IndSig} {F : Eliminator ζ ℓ n ι}
+private theorem mapChoice {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {ρ : Ren n m}
+    {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
-    {q' : Form.Choice E ℓ n d} {h : ChoiceNormalises E Γ F fd q q'}
-    (ih : (ren% ChoiceNormalises.below E) h)
-    (hσ : Subst.Renames Γ Δ σ) (hρ : Function.Injective ρ) (hv : ∀ i, σ i = .var (ρ i)) :
-    ChoiceNormalises E Δ (F.subst σ) (fd.subst σ) (q.subst σ) (q'.rename ρ) := by
-  have hvl k (i : Var (n + k)) : σ.liftN k i = .var (ρ.liftN k i) := by
-    rw [funext hv, Subst.liftN_vars]
-  cases ih with
-  | skip => exact .skip
-  | leaf => exact .leaf
-  | input => exact .input
-  | pi _ _ ih => exact .pi (by simpa using ih hσ.lift (lift_injective hρ) (hvl 1))
-  | nested hr _ _ _ _ _ ihm _ ihc _ ihq _ ihe =>
-    exact .nested hr
-      (fun s => by simpa using! ihm s hσ hρ hv)
-      (fun s c => by simpa using! ihc s c hσ hρ hv)
+    {q' : Form.Choice E ℓ n d}
+    (hσ : Subst.Renames Γ Δ (fun i => .var (ρ i))) (hρ : Function.Injective ρ) :
+    ChoiceNormalises E Γ F fd q q' →
+    let σ : Subst ζ ℓ n m := fun i => .var (ρ i)
+    ChoiceNormalises E Δ (F.subst σ) (fd.subst σ) (q.subst σ) (q'.rename ρ)
+  | .skip => .skip
+  | .leaf => .leaf
+  | .input => .input
+  | .pi h => .pi (by simpa [← Subst.lift_vars] using mapChoice (renames_lift hσ) (lift_injective hρ) h)
+  | .nested hr hm hc hq he =>
+    .nested hr
+      (fun s => by simpa using! mapNormal hσ hρ (hm s))
+      (fun s c => by simpa using! mapNormal hσ hρ (hc s c))
       (fun s c j => by
-        have h := ihq s c j (hσ.liftN _) (liftN_injective hρ _) (hvl _)
-        rw [Eliminator.wkN_subst, IndArgs.posField_subst, Ctor.ordinaryFieldTeleAux_subst] at h
-        simpa using! h)
+        have h := mapChoice (renames_liftN _ hσ) (liftN_injective hρ _) (hq s c j)
+        simp only [← Subst.liftN_vars] at h
+        rw [Eliminator.wkN_subst] at h
+        simpa [IndArgs.posField] using! h)
       (fun i => by
-        have h := ihe i (hσ.liftN _) (liftN_injective hρ _) (hvl _)
+        have h := mapChoice (renames_liftN _ hσ) (liftN_injective hρ _) (he i)
         rw [Inductive.inputTele_subst] at h
-        simpa using! h)
+        simpa [← Subst.liftN_vars] using! h)
 
-local macro "renaming% " r:term:max env:term:max h:term:max : term =>
-  `((ren% $r $env) $h
-    (fun {_} _ _ _ _ ih {_ _ _ _} => mapStep ih)
-    (fun {_} _ _ _ ih {_ _ _ _} => mapWHNF ih)
-    (fun {_} _ _ _ ih {_ _ _ _} => mapWHNE ih)
-    (fun {_} _ _ _ _ _ ih {_ _ _ _} => mapHead ih)
-    (fun {_} _ _ _ _ _ ih {_ _ _ _} => mapNormal ih)
-    (fun {_} _ _ _ _ _ ih {_ _ _ _} => mapNeutral ih)
-    (fun {_} _ _ _ _ _ ih {_ _ _ _} => mapCanonical ih)
-    (fun {_} _ {_} _ {_} _ _ _ _ ih {_ _ _ _} => mapChoice ih))
+end
+
+private theorem Embedding.rename (hσ : Embedding E Γ Δ σ) :
+    Subst.Renames Γ Δ (fun i => .var (hσ.index i)) :=
+  (funext hσ.var) ▸ hσ.renames
 
 theorem Step.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a ↝ b) :
-    E[Δ] ⊢ a.subst σ ↝ b.subst σ :=
-  (renaming% Step.brecOn E h) hσ.renames hσ.inj hσ.var
+    E[Δ] ⊢ a.subst σ ↝ b.subst σ := by
+  simpa [funext hσ.var] using mapStep hσ.rename hσ.inj h
 
 theorem WHNF.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a whnf) :
-    E[Δ] ⊢ a.subst σ whnf :=
-  (renaming% WHNF.brecOn E h) hσ.renames hσ.inj hσ.var
+    E[Δ] ⊢ a.subst σ whnf := by
+  simpa [funext hσ.var] using mapWHNF hσ.rename hσ.inj h
 
 theorem WHNE.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a whne) :
-    E[Δ] ⊢ a.subst σ whne :=
-  (renaming% WHNE.brecOn E h) hσ.renames hσ.inj hσ.var
+    E[Δ] ⊢ a.subst σ whne := by
+  simpa [funext hσ.var] using mapWHNE hσ.rename hσ.inj h
 
 theorem HeadReduces.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a ↠ b : A) :
-    E[Δ] ⊢ a.subst σ ↠ b.subst σ : A.subst σ :=
-  (renaming% HeadReduces.brecOn E h) hσ.renames hσ.inj hσ.var
+    E[Δ] ⊢ a.subst σ ↠ b.subst σ : A.subst σ := by
+  simpa [funext hσ.var] using mapHead hσ.rename hσ.inj h
 
 theorem Normalises.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a ⇓ x : A) :
-    E[Δ] ⊢ a.subst σ ⇓ x.rename hσ.index : A.subst σ :=
-  (renaming% Normalises.brecOn E h) hσ.renames hσ.inj hσ.var
+    E[Δ] ⊢ a.subst σ ⇓ x.rename hσ.index : A.subst σ := by
+  simpa [funext hσ.var] using mapNormal hσ.rename hσ.inj h
 
 theorem Normalises.map_liftN {k : Nat} {Ξ : Ctx ζ ℓ n (n + k)}
     {a A : Expr ζ ℓ (n + k)} {x : Nf E ℓ (n + k)}
     (hσ : Embedding E Γ Δ σ) (h : E[Γ ++ Ξ] ⊢ a ⇓ x : A) :
-    E[Δ ++ Ξ.substN σ k] ⊢ a.subst (σ.liftN k) ⇓ x.rename (Ren.liftN hσ.index k) : A.subst (σ.liftN k) :=
-  (renaming% Normalises.brecOn E h) (hσ.renames.liftN Ξ) (liftN_injective hσ.inj k)
-    fun i => congrFun ((congrArg (Subst.liftN · k) (funext hσ.var)).trans
-      (Subst.liftN_vars hσ.index k)) i
+    E[Δ ++ Ξ.substN σ k] ⊢ a.subst (σ.liftN k) ⇓ x.rename (Ren.liftN hσ.index k) : A.subst (σ.liftN k) := by
+  simpa [funext hσ.var] using
+    mapNormal (renames_liftN Ξ hσ.rename) (liftN_injective hσ.inj k) h
 
 theorem Neutral.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
-    E[Δ] ⊢ a.subst σ ⇓ₙₑ z.rename hσ.index : A.subst σ :=
-  (renaming% Neutral.brecOn E h) hσ.renames hσ.inj hσ.var
+    E[Δ] ⊢ a.subst σ ⇓ₙₑ z.rename hσ.index : A.subst σ := by
+  simpa [funext hσ.var] using mapNeutral hσ.rename hσ.inj h
 
 theorem Canonical.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a ⇓ᵥ x : A) :
-    E[Δ] ⊢ a.subst σ ⇓ᵥ x.rename hσ.index : A.subst σ :=
-  (renaming% Canonical.brecOn E h) hσ.renames hσ.inj hσ.var
+    E[Δ] ⊢ a.subst σ ⇓ᵥ x.rename hσ.index : A.subst σ := by
+  simpa [funext hσ.var] using mapCanonical hσ.rename hσ.inj h
 
 theorem ChoiceNormalises.map {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
     {q' : Form.Choice E ℓ n d} (hσ : Embedding E Γ Δ σ) (h : ChoiceNormalises E Γ F fd q q') :
-    ChoiceNormalises E Δ (F.subst σ) (fd.subst σ) (q.subst σ) (q'.rename hσ.index) :=
-  (renaming% ChoiceNormalises.brecOn E h) hσ.renames hσ.inj hσ.var
+    ChoiceNormalises E Δ (F.subst σ) (fd.subst σ) (q.subst σ) (q'.rename hσ.index) := by
+  simpa [funext hσ.var] using mapChoice hσ.rename hσ.inj h
 
 end Renaming
 

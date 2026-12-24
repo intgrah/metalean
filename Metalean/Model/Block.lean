@@ -8,6 +8,7 @@ module
 public import Metalean.Typing.Env
 
 import Metalean.Meta.Judgement
+import Metalean.Meta.Projections
 
 @[expose] public section
 
@@ -93,6 +94,8 @@ end
 variable {ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {n : Nat} {ι : IndSig}
   {T : Typing ζ ℓ} {pre : Env.Prefix E₀ E} {Γ : Ctx ζ₀ ℓ 0 n}
 
+generate_projections Block params inputs indices targets ordinary positive field
+
 /--
 Typing judgements in well-formed contexts and inductive blocks of the prefix
 remain valid under `T` in the larger environment.
@@ -103,10 +106,8 @@ structure Prefix (T : Typing ζ ℓ) (pre : Env.Prefix E₀ E) : Prop where
   block : ∀ {ι : IndSig} (η : Head ζ₀ (.inductive ι)), Block E T (E.get (η.map pre.sigs)).block
 
 theorem Prefix.ctx (h : Prefix T pre) (hΓ : E₀[Γ] ⊢ ok) :
-    Context T (Γ.map pre.sigs) := by
-  unfold Context Ctx.map
-  refine Tele.Forall.map _ ?_ hΓ
-  exact fun hΓ _ ⟨u, ha⟩ => ⟨u, h.valid hΓ ha⟩
+    Context T (Γ.map pre.sigs) :=
+  Tele.Forall.map _ (fun hΓ _ ⟨u, ha⟩ => ⟨u, h.valid hΓ ha⟩) hΓ
 
 theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι}
     {m : Nat} {Γ : Ctx ζ₀ ι.nlevels 0 m} {ps : Subst ζ₀ ι.nlevels ι.nparams m}
@@ -139,10 +140,10 @@ theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι}
 
 theorem Block.ofMap {I : Inductive ζ₀ ι}
     (j : Prefix T pre) (hE : EnvWF E₀) (h : InductiveWF E₀ I) :
-    Block E T (I.map pre.sigs) := by
+    Block E T (I.map pre.sigs) :=
   have hp := h.params.ctxWF
   have hw s c := (h.ctors s c).ordinaryCtx h
-  exact ⟨fun ls => by simpa [Inductive.map] using j.ctx (hp.instLevel ls),
+  ⟨fun ls => by simpa [Inductive.map] using j.ctx (hp.instLevel ls),
     fun ls i => by
       simpa [Inductive.map] using j.ctx (((h.inputs i).appendCtxWF hp).instLevel ls),
     fun ls s => by

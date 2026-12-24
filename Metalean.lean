@@ -136,6 +136,7 @@ public import Metalean.Level.Raw
 public import Metalean.Meta.DeriveDecEq
 public import Metalean.Meta.IfRfl
 public import Metalean.Meta.Judgement
+public import Metalean.Meta.Projections
 public import Metalean.Meta.Typing
 public import Metalean.Meta.ZF
 public import Metalean.Model.Basic

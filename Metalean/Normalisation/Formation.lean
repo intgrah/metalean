@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Model.Map
-public import Metalean.Model.Block
 public import Metalean.Normalisation.Validity
 
 import Metalean.Meta.Judgement
@@ -126,9 +125,8 @@ theorem ValidBlock.ordinaryField (h : ValidBlock E ℓ I) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊩ ps p : I.paramType ls ps p) (f : Fin (ι.ctors s c).nfields)
     (hf : ∀ g < f, E[Γ] ⊩ fs g : (I.ctors s c).ordinaryFieldExpr ls ps fs g) :
     let C := I.ctors s c
-    E[Γ] ⊩ C.ordinaryFieldExpr ls ps fs f : .sort (C.ordinary f).level{ls} := by
-  have ⟨_, _, _, _, _, _, ht⟩ := h
-  exact (ht ls f).2.subst ⟨hΓ, Ctor.forall_ordinarySubst (motive := fun a _ A => E[Γ] ⊩ a : A)
+    E[Γ] ⊩ C.ordinaryFieldExpr ls ps fs f : .sort (C.ordinary f).level{ls} :=
+  (h.field ls f).2.subst ⟨hΓ, Ctor.forall_ordinarySubst (motive := fun a _ A => E[Γ] ⊩ a : A)
     (ps₂ := ps) (fds₁ := fun g => fs (g.castLE f.isLt.le))
     (fds₂ := fun g => fs (g.castLE f.isLt.le))
     f.isLt.le hp (fun g => hf (g.castLE f.isLt.le) g.isLt)⟩
@@ -190,8 +188,7 @@ theorem ValidBlock.inputArgs (hE : EnvWF E) (h : ValidBlock E ℓ I) (hΓ : E[Γ
     E[Γ ++ I.inputTele ls ps i] ⊢ ok ∧
     ∀ j, E[Γ ++ I.inputTele ls ps i] ⊩ (Expr.boundVars n (ι.arity i) 0) j :
       I.inputType ls (ps.comp (Subst.wkN _)) i (Expr.boundVars n (ι.arity i) 0) j := by
-  have ⟨_, ha, _, _, _, _, _⟩ := h
-  have w := (ComputableSubst.ofParams I hΓ hp).liftN hE (ha ls i)
+  have w := (ComputableSubst.ofParams I hΓ hp).liftN hE (h.inputs ls i)
   rw [Subst.liftN_eq_append] at w
   exact ⟨w.target, fun j => by
     have hj := w.var (j.natAdd ι.nparams)
@@ -515,8 +512,7 @@ theorem PositiveType.eliminationType (hE : EnvWF E) (_ : E[Γ] ⊢ ok) (hP : Agr
       have hfs' f := (hP.ordinary (s := s) (c := c) (fs := fs)
         hI hb hΓ hz hv hP ha.params (fun p => (ha.params p).typed) f (fun g _ => hf g)).1
       have hw := ComputableSubst.ofOrdinary _ hΓ ha.params hfs'
-      have ⟨_, _, _, _, _, hposFds, _⟩ := hb
-      have ht := ValidField.positive (hposFds b.levels j) hb hw rfl rfl (by simp) ha
+      have ht := ValidField.positive (hb.positive b.levels j) hb hw rfl rfl (by simp) ha
       have hv' := (hI.ctors s c).positiveBound hz j
       simp at hv'
       exact .inl ⟨_, hv'.trans hv, by simpa [Ctor.positiveFieldExpr, PosField.instantiatedType] using ht⟩
@@ -559,10 +555,9 @@ theorem AccessibleInductive.transfer {qs : Subst ζ ℓ ι.nparams n}
         f (fun g _ => by simpa using ho hσ g)
     apply AccessibleInductive.ctor hh hq hj hf hr (fun hσ f => by simpa using (hfields hσ f).2)
     intro m Δ σ hσ r
-    have ⟨_, _, _, _, _, hposFds, _⟩ := hb
     have hw := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs.comp σ)
       (ps := qs.comp σ) I hσ.target (hargs.map hσ).params (fun f => (hfields hσ f).1)
-    have ht := ValidField.positive (hposFds b.levels r) hb hw rfl rfl (by simp) (hargs.map hσ)
+    have ht := ValidField.positive (hb.positive b.levels r) hb hw rfl rfl (by simp) (hargs.map hσ)
     have hu' := ((hI.ctors s c).positiveBound hz r).trans hu
     simp at hu'
     have he := (hI.ctors s c).positiveFieldExpr_congr (a₁ := d) (a₂ := b)
@@ -871,10 +866,9 @@ theorem ValidBlock.nonrecursive {c : Fin (ι.nctors s)} {fs : Subst ζ ℓ (ι.c
     let C := (E.get a.head).block.ctors s c
     E[Γ] ⊩ C.positiveFieldExpr a fs j :
       .sort ((C.positive j).level E (E.get a.head).block Level.param){a.levels} := by
-  have ⟨_, _, _, _, _, hr, _⟩ := hb
   have w := ComputableSubst.ofOrdinary _ hΓ ha.params hf
   simp only [PosField.level_instL, Level.inst_param_tuple]
-  exact ValidField.computable hE (hr a.levels j) w rfl rfl (by simp) ha (fun h => (h hj).elim)
+  exact ValidField.computable hE (hb.positive a.levels j) w rfl rfl (by simp) ha (fun h => (h hj).elim)
 
 theorem Computable.ind (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hb : ValidBlock E ℓ (E.get a.head).block) (ha : ComputableArgs E Γ a)
@@ -931,9 +925,8 @@ theorem ValidBlock.target (hb : ValidBlock E ℓ I) (hΓ : E[Γ] ⊢ ok)
     (i : Fin (ι.nindices s)) :
     let is := (I.ctors s c).targetIndex ls ps fs
     E[Γ] ⊩ is i : I.indexType ls s ps is i := by
-  have ⟨_, _, _, ht, _, _, _⟩ := hb
   have w := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs) I hΓ hp hf
-  have h := (ht ls s c i).subst w
+  have h := (hb.targets ls s c i).subst w
   simpa [Ctor.targetIndex, Subst.wkN] using! h
 
 theorem ValidBlock.positiveField (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
@@ -943,10 +936,9 @@ theorem ValidBlock.positiveField (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     let C := (E.get a.head).block.ctors s c
     E[Γ] ⊩ C.positiveFieldExpr a fs r :
       .sort ((C.positive r).level E (E.get a.head).block Level.param){a.levels} := by
-  have ⟨_, _, _, _, _, hr, _⟩ := hb
   have w := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs) _ hΓ ha.params hf
   simp only [PosField.level_instL, Level.inst_param_tuple]
-  apply ValidField.computable hE (hr a.levels r) w rfl rfl (by simp) ha
+  apply ValidField.computable hE (hb.positive a.levels r) w rfl rfl (by simp) ha
   intro _ n Γ b s is he hΓ h hi
   rw [← he] at hi ⊢
   exact .ind hE hΓ (he.symm ▸ hb) h hi
@@ -1240,9 +1232,9 @@ theorem ValidSubst.of_eq (hΔ : E[Δ] ⊨ ok)
     (h : ∀ i, ValidEq E Γ (σ i) (τ i) ((Δ.get i).subst σ)) :
     ValidSubst E Δ Γ σ ∧ ValidSubst E Δ Γ τ := by
   have he : E[Γ] ⊢ σ ≡ τ ⊣ Δ := fun i => (h i).defeq
-  refine ⟨.of_valid (fun i => (h i).left), ⟨fun w => hΔ.relatedOfTypes w.target ?_⟩⟩
+  refine ⟨.of_valid (fun i => (h i).left), ⟨fun w => ValidCtx.relatedOfTypes hΔ w.target ?_⟩⟩
   intro i u ht
-  have hb := ((he.symm (hΔ.identity hE).target).left i).substitution w.typed
+  have hb := ((he.symm (ValidCtx.identity hE hΔ).target).left i).substitution w.typed
   rw [Expr.subst_subst] at hb
   exact ((h i).right.subst w).conv hE w.target ht hb
 

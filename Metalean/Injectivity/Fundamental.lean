@@ -165,8 +165,7 @@ theorem soundness : (model Δ pre).Sound := by
       have hI := (hE.entryWF a.head).block
       cases f with
       | inl i =>
-        have ⟨_, _, _, _, _, _, ho⟩ := j
-        have ⟨hΘ, q⟩ := ho a.levels i
+        have ⟨hΘ, q⟩ := j.field a.levels i
         have ht := q.substitution (Context.wf hΘ) (Ctor.forall_ordinarySubst i.isLt.le hargs.params
           (fun k => hf (k.castLE i.isLt.le)))
         rw [inst_eq_zero_of_le (hI.projection_field_level h i) a.levels hz] at ht

@@ -5,6 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Model.Block
 public import Metalean.Normalisation.Readback
 
 import Metalean.Meta.Judgement
@@ -151,11 +152,7 @@ theorem conv (hE : EnvWF E) (h : E[Γ] ⊨ a : A) (ht : E[Γ] ⊨ B : .sort u) (
 
 end Valid
 
-/-- `E[Γ] ⊨ ok` means that each declaration has a valid type in the preceding context. -/
-def ValidCtx (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Prop :=
-  Γ.Forall fun Θ A => ∃ u, E[Θ] ⊨ A : .sort u
-
-scoped notation:65 E "[" Γ "]" " ⊨ " "ok" => ValidCtx E Γ
+scoped notation:65 E "[" Γ "]" " ⊨ " "ok" => Interpretation.Context (Valid E) Γ
 
 theorem ValidCtx.identity (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) : ComputableSubst E Γ Γ Subst.id := by
   induction hΓ with
@@ -165,7 +162,7 @@ theorem ValidCtx.identity (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) : ComputableSubst 
     simpa using ih.lift hE (ha.subst ih)
 
 theorem Valid.typed (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : E[Γ] ⊨ a : A) : E[Γ] ⊢ a : A := by
-  simpa using (h.subst (hΓ.identity hE)).typed
+  simpa using (h.subst (ValidCtx.identity hE hΓ)).typed
 
 theorem ValidCtx.relatedOfTypes (hΓ : E[Γ] ⊨ ok) (hΔ : E[Δ] ⊢ ok)
     (h : ∀ i {u}, E[Δ] ⊩ (Γ.get i).subst σ : .sort u → E[Δ] ⊩ σ i : (Γ.get i).subst σ) :

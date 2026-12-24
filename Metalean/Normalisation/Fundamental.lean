@@ -74,10 +74,9 @@ theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : ValidPrefix ℓ pre) 
     have hb := hp.block h₀ a₁.head
     have ⟨ha₁, ha₂⟩ := ValidEq.indArgs (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs)
       hE hΓ hb (congrArg (Head.map pre.sigs) hη) hl (fun p => ip p hΓ) ia
-    have ⟨_, _, hi, _, _, _, _⟩ := hb
     have ⟨_, hi₂⟩ := ValidEq.args (is₁ := Subst.map pre.sigs is₁) (is₂ := Subst.map pre.sigs is₂)
       (ps₁ := a₁.params.map pre.sigs) (ps₂ := a₂.params.map pre.sigs) hE
-      (hi a₁.levels s) (fun p => ip p hΓ) (fun i => ii i hΓ)
+      (hb.indices a₁.levels s) (fun p => ip p hΓ) (fun i => ii i hΓ)
     exact .of_valid hE hd
       (.ind (a := a₁.map pre.sigs) hE ha₁.block ha₁.params ha₁.inputs (fun i => (ii i hΓ).left))
       (.ind (a := a₂.map pre.sigs) hE ha₂.block ha₂.params ha₂.inputs (fun i => by
@@ -130,7 +129,7 @@ theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : ValidPrefix ℓ pre) 
     have hc := fun t c => ic t c hΓ
     have hi := fun i => ii i hΓ
     have hx := ix hΓ
-    have hΓ' := (hΓ.identity hE).target
+    have hΓ' := (ValidCtx.identity hE hΓ).target
     have ⟨_, _, _, _, hr₂, hm₂, hc₂, _, _, hx₂⟩ := Defeq.recr_typed (F := F₂) hE hΓ' hd.right
     have ⟨hA₁, hA₂⟩ := ValidEq.indArgs (a₁ := F₁.args) (a₂ := F₂.args) hE hΓ hb hη hl hp ha
     have hΞ (i : Fin ι.nnestables) :
@@ -146,9 +145,8 @@ theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : ValidPrefix ℓ pre) 
       fun t c j => ValidChoice.of_rel (F₁ := F₁) (F₂ := F₂) hE hΓ' ⟨hη, hl, ep, ea⟩
         (fun i => ⟨ea i, congrFun hv i, (hP i (hΞ i)).defeq⟩) hu (fun t => (hm t).defeq)
         eq' t c j (hq t c j)
-    have ⟨_, _, ht, _, _, _, _⟩ := hb
     have hi₂ := (ValidEq.args (is₁ := is₁) (is₂ := is₂) (ps₁ := F₁.args.params)
-      (ps₂ := F₂.args.params) hE (ht F₁.args.levels s) hp hi).2
+      (ps₂ := F₂.args.params) hE (hb.indices F₁.args.levels s) hp hi).2
     have hi₂' (i) : E[Γ] ⊨ is₂ i :
         (E.get F₂.args.head).block.indexType F₂.args.levels s F₂.args.params is₂ i := by
       rw [← hη, ← hl]
@@ -288,14 +286,14 @@ theorem validity (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a : A) :
   intro m Θ b B hΘ hb
   have hs := soundness hE h₀ hp
   refine (hs.term hb ?_).left
-  unfold ValidCtx Ctx.map
+  unfold Interpretation.Context Ctx.map
   refine Tele.Forall.map _ ?_ hΘ
   exact fun _ ih ⟨u, ht⟩ => ⟨u, (hs.term ht ih).left⟩
 
 theorem fundamental (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
     E[Γ] ⊩ a : A := by
   have hv : E[Γ] ⊨ ok := Tele.Forall.mono (fun hΓ ⟨u, ht⟩ => ⟨u, validity hE hΓ ht⟩) hΓ
-  simpa using (validity hE hΓ ha).subst (hv.identity hE)
+  simpa using (validity hE hΓ ha).subst (ValidCtx.identity hE hv)
 
 theorem normalisation (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
     ∃ x, E[Γ] ⊢ a ⇓ x : A :=

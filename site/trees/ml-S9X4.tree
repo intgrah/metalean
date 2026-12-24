@@ -2,7 +2,7 @@
 \title{Joining candidate families}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Normalisation.CandidateFamily.amalgamate
+  Metalean.Normalisation.InductiveCandidate.unique
   Metalean.Normalisation.ReducibleAt.unique
   Metalean.Normalisation.ReducibleAt.transport
 }

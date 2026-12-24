@@ -150,20 +150,20 @@ theorem FunctionTerms.congr {P₁ P₂ : DomainCandidate E Γ} {Q₁ Q₂ : Codo
   exact ⟨fun h => ⟨h.head, fun {_ _ _} hσ {_} ha => (hc hσ _ ha ha) ▸ h.app hσ ha⟩,
     fun h => ⟨h.head, fun {_ _ _} hσ {_} ha => (hc hσ _ ha ha).symm ▸ h.app hσ ha⟩⟩
 
-private theorem CandidateFamily.amalgamate {D₁ D₂ : TypeFamily ζ ℓ}
-    {P₁ P₂ : CandidateFamily ζ ℓ} (hE : EnvWF E)
+theorem InductiveCandidate.unique {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
+    {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Nf E ℓ n}
+    {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
+    {D₁ D₂ : TypeFamily ζ ℓ} {P₁ P₂ : CandidateFamily ζ ℓ} (hE : EnvWF E)
+    (h₁ : InductiveCandidate E P₁ D₁ Γ A η s ls ps as)
+    (h₂ : InductiveCandidate E P₂ D₂ Γ B η s ls ps as)
     (he : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A B u v},
       E[Δ] ⊢ ok → D₁ Δ A u → D₂ Δ B v → E[Δ] ⊢ A ≡ B typ →
       TypedTerms E Δ A (P₁ Δ) = TypedTerms E Δ B (P₂ Δ)) :
-    ∃ Q : CandidateFamily ζ ℓ,
-      (∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u},
-        E[Δ] ⊢ ok → D₁ Δ A u → ∀ a, TypedTerms E Δ A (Q Δ) a ↔ TypedTerms E Δ A (P₁ Δ) a) ∧
-      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u},
-        E[Δ] ⊢ ok → D₂ Δ A u → ∀ a, TypedTerms E Δ A (Q Δ) a ↔ TypedTerms E Δ A (P₂ Δ) a := by
+    AccessibleInductive E P₁ Γ η s ls ps as = AccessibleInductive E P₂ Γ η s ls ps as := by
   let Q : CandidateFamily ζ ℓ := fun Γ a =>
     (∃ A u, D₁ Γ A u ∧ TypedTerms E Γ A (P₁ Γ) a) ∨
     (∃ B v, D₂ Γ B v ∧ TypedTerms E Γ B (P₂ Γ) a)
-  refine ⟨Q, ?_, ?_⟩
+  refine (h₁.independent (Q := Q) ?_).trans (h₂.independent (Q := Q) ?_).symm
   · intro m Δ A u hΔ hd a
     refine ⟨fun h => ?_, fun h => ⟨h.typed, .inl ⟨A, u, hd, h⟩⟩⟩
     rcases h.rel with ⟨_, _, _, ha⟩ | ⟨_, _, hd', ha⟩
@@ -177,86 +177,55 @@ private theorem CandidateFamily.amalgamate {D₁ D₂ : TypeFamily ζ ℓ}
       exact ha
     · exact ⟨h.typed, ha.rel⟩
 
-theorem InductiveCandidate.unique {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
-    {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Nf E ℓ n}
-    {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
-    {D₁ D₂ : TypeFamily ζ ℓ} {P₁ P₂ : CandidateFamily ζ ℓ} (hE : EnvWF E)
-    (h₁ : InductiveCandidate E P₁ D₁ Γ A η s ls ps as)
-    (h₂ : InductiveCandidate E P₂ D₂ Γ B η s ls ps as)
-    (he : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A B u v},
-      E[Δ] ⊢ ok → D₁ Δ A u → D₂ Δ B v → E[Δ] ⊢ A ≡ B typ →
-      TypedTerms E Δ A (P₁ Δ) = TypedTerms E Δ B (P₂ Δ)) :
-    AccessibleInductive E P₁ Γ η s ls ps as = AccessibleInductive E P₂ Γ η s ls ps as := by
-  have ⟨Q, ha, hb⟩ := CandidateFamily.amalgamate (D₁ := D₁) (D₂ := D₂) (P₁ := P₁) (P₂ := P₂) hE he
-  exact (h₁.independent (Q := Q) ha).trans (h₂.independent (Q := Q) hb).symm
-
 theorem ReducibleAt.unique {k : Nat} {L : LowerUniverses ζ ℓ k} (hE : EnvWF E)
     (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ)
     (h₁ : ReducibleAt E k L Γ u A R) (h₂ : ReducibleAt E k L Γ v B S) : R = S := by
-  induction h₁ generalizing v with
-  | proof ht hc =>
+  induction h₁ generalizing v <;> rw [TypedTerms.conv he]
+  case proof ht hc =>
     have ⟨hu, _⟩ := (ht.normal_type hc).of_typeEq hE hΓ he h₂.normalises
-    rw [TypedTerms.conv he]
     cases h₂ with
     | proof => rfl
     | neutral _ _ hv | ind _ _ hv => exact (hv hu.symm).elim
     | sort => exact (Level.succ_ne_zero _ hu.symm).elim
     | pi _ _ hv => exact (hv ((Level.imax_eq_zero_iff _ _).mp hu.symm)).elim
     | quot => exact (Level.max_one_ne_zero _ hu.symm).elim
-  | neutral ht hc hu =>
-    have ⟨hv, hn⟩ := (ht.normal_type hc).of_typeEq hE hΓ he h₂.normalises
-    rw [TypedTerms.conv he]
-    cases h₂ with
-    | proof => exact (hu hv).elim
-    | neutral => rfl
-    | sort _ hr => cases hn.unique (hr.normal_type .sort)
-    | pi hr cr | quot hr cr | ind hr cr => cases hn.unique (hr.normal_type cr)
-  | sort _ ht =>
-    have ⟨hu, hn⟩ := (ht.normal_type .sort).of_typeEq hE hΓ he h₂.normalises
-    rw [TypedTerms.conv he]
-    cases h₂ with
-    | proof => exact (Level.succ_ne_zero _ hu).elim
-    | sort _ hr => cases hn.unique (hr.normal_type .sort); rfl
-    | neutral hr cr | pi hr cr | quot hr cr | ind hr cr => cases hn.unique (hr.normal_type cr)
-  | pi ht hc hu _ _ ihd ihc =>
-    have ⟨hv, hn⟩ := (ht.normal_type hc).of_typeEq hE hΓ he h₂.normalises
-    rw [TypedTerms.conv he]
-    cases h₂ with
-    | proof => exact (hu ((Level.imax_eq_zero_iff _ _).mp hv)).elim
-    | sort _ hr => cases hn.unique (hr.normal_type .sort)
-    | neutral hr cr | quot hr cr | ind hr cr => cases hn.unique (hr.normal_type cr)
-    | pi hr _ _ hd hb =>
-      have e := (TypeEq.ofDefEq ht.defeq.symm).trans (he.trans (.ofDefEq hr.defeq))
-      have ⟨hed, _, hec⟩ := e.forallE_inj hE hΓ
-      apply congrArg
-      refine FunctionTerms.congr (fun hσ => ihd hσ hσ.target (hed.substitution hσ.typed) (hd hσ)) ?_
-      intro m Δ σ hσ a ha₁ ha₂
-      exact ihc hσ a ha₁ hσ.target (hec.substitution (SubstEq.extend ((hd hσ).typed ha₂) hσ.typed))
-        (hb hσ a ha₂)
-  | quot ht hc _ ih =>
-    have ⟨hv, hn⟩ := (ht.normal_type hc).of_typeEq hE hΓ he h₂.normalises
-    rw [TypedTerms.conv he]
-    cases h₂ with
-    | proof => exact (Level.max_one_ne_zero _ hv).elim
-    | sort _ hr => cases hn.unique (hr.normal_type .sort)
-    | neutral hr cr | pi hr cr | ind hr cr => cases hn.unique (hr.normal_type cr)
-    | quot hr cr hp =>
-      cases hn.unique (hr.normal_type cr)
-      have e := (TypeEq.ofDefEq ht.defeq.symm).trans (he.trans (.ofDefEq hr.defeq))
-      have ⟨_, ea, _⟩ := e.quot_inj hE hΓ
-      rw [ih hΓ (.ofDefEq ea) hp]
-  | ind ht hc hu _ _ hi ih =>
-    have ⟨hv, hn⟩ := (ht.normal_type hc).of_typeEq hE hΓ he h₂.normalises
-    rw [TypedTerms.conv he]
-    cases h₂ with
-    | proof => exact (hu hv).elim
-    | sort _ hr => cases hn.unique (hr.normal_type .sort)
-    | neutral hr cr | pi hr cr | quot hr cr => cases hn.unique (hr.normal_type cr)
-    | ind hr cr _ _ hd hi' =>
-      cases hn.unique (hr.normal_type cr)
-      apply congrArg
-      simpa [Embedding.id, Extension.id] using
-        (hi (.id hΓ)).unique hE (hi' (.id hΓ)) (fun hw h₁ h₂ e => ih hw h₁ hw e (hd hw h₂))
+  case' neutral ht hc hz => have ha := ht.normal_type hc
+  case' sort w _ ht =>
+    have ha := ht.normal_type .sort
+    have hz := Level.succ_ne_zero w
+  case' pi u w _ _ _ _ _ _ ht hc hw _ _ ihd ihc =>
+    have ha := ht.normal_type hc
+    have hz := mt (Level.imax_eq_zero_iff u w).mp hw
+  case' quot u _ ht hc _ ih =>
+    have ha := ht.normal_type hc
+    have hz := Level.max_one_ne_zero u
+  case' ind ht hc hz _ _ hi ih => have ha := ht.normal_type hc
+  all_goals
+    have ⟨hv, hn⟩ := ha.of_typeEq hE hΓ he h₂.normalises
+    cases h₂
+    case proof => exact (hz hv).elim
+    case' neutral cr hr => cases hn.unique (hr.normal_type cr)
+    case' sort hr => cases hn.unique (hr.normal_type .sort)
+    case' pi cr hd hb hr => cases hn.unique (hr.normal_type cr)
+    case' quot cr hp hr => cases hn.unique (hr.normal_type cr)
+    case' ind hd _ _ _ _ _ _ cr hi' hr => cases hn.unique (hr.normal_type cr)
+  case neutral.neutral | sort.sort => rfl
+  case pi.pi =>
+    have e := (TypeEq.ofDefEq ht.defeq.symm).trans (he.trans (.ofDefEq hr.defeq))
+    have ⟨hed, _, hec⟩ := e.forallE_inj hE hΓ
+    apply congrArg
+    refine FunctionTerms.congr (fun hσ => ihd hσ hσ.target (hed.substitution hσ.typed) (hd hσ)) ?_
+    intro m Δ σ hσ a ha₁ ha₂
+    exact ihc hσ a ha₁ hσ.target (hec.substitution (SubstEq.extend ((hd hσ).typed ha₂) hσ.typed))
+      (hb hσ a ha₂)
+  case quot.quot =>
+    have e := (TypeEq.ofDefEq ht.defeq.symm).trans (he.trans (.ofDefEq hr.defeq))
+    have ⟨_, ea, _⟩ := e.quot_inj hE hΓ
+    rw [ih hΓ (.ofDefEq ea) hp]
+  case ind.ind =>
+    apply congrArg
+    simpa [Embedding.id, Extension.id] using
+      (hi (.id hΓ)).unique hE (hi' (.id hΓ)) (fun hw h₁ h₂ e => ih hw h₁ hw e (hd hw h₂))
 
 theorem ReducibleAt.transport {k₁ k₂ : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (he : E[Γ] ⊢ A ≡ B typ)
