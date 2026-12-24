@@ -156,21 +156,21 @@ private theorem CandidateFamily.amalgamate {D₁ D₂ : TypeFamily ζ ℓ}
       E[Δ] ⊢ ok → D₁ Δ A u → D₂ Δ B v → E[Δ] ⊢ A ≡ B typ →
       TypedTerms E Δ A (P₁ Δ) = TypedTerms E Δ B (P₂ Δ)) :
     ∃ Q : CandidateFamily ζ ℓ,
-      (∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₁ Δ A u → TypedTerms E Δ A (Q Δ) = TypedTerms E Δ A (P₁ Δ)) ∧
-      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u}, E[Δ] ⊢ ok → D₂ Δ A u → TypedTerms E Δ A (Q Δ) = TypedTerms E Δ A (P₂ Δ) := by
+      (∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u},
+        E[Δ] ⊢ ok → D₁ Δ A u → ∀ a, TypedTerms E Δ A (Q Δ) a ↔ TypedTerms E Δ A (P₁ Δ) a) ∧
+      ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A u},
+        E[Δ] ⊢ ok → D₂ Δ A u → ∀ a, TypedTerms E Δ A (Q Δ) a ↔ TypedTerms E Δ A (P₂ Δ) a := by
   let Q : CandidateFamily ζ ℓ := fun Γ a =>
     (∃ A u, D₁ Γ A u ∧ TypedTerms E Γ A (P₁ Γ) a) ∨
     (∃ B v, D₂ Γ B v ∧ TypedTerms E Γ B (P₂ Γ) a)
   refine ⟨Q, ?_, ?_⟩
-  · intro m Δ A u hΔ hd
-    ext a
+  · intro m Δ A u hΔ hd a
     refine ⟨fun h => ?_, fun h => ⟨h.typed, .inl ⟨A, u, hd, h⟩⟩⟩
     rcases h.rel with ⟨_, _, _, ha⟩ | ⟨_, _, hd', ha⟩
     · exact ⟨h.typed, ha.rel⟩
     · rw [he hΔ hd hd' (Defeq.uniqTy hE hΔ h.typed ha.typed)]
       exact ha
-  · intro m Δ B v hΔ hd
-    ext a
+  · intro m Δ B v hΔ hd a
     refine ⟨fun h => ?_, fun h => ⟨h.typed, .inr ⟨B, v, hd, h⟩⟩⟩
     rcases h.rel with ⟨_, _, hd', ha⟩ | ⟨_, _, _, ha⟩
     · rw [← he hΔ hd' hd (Defeq.uniqTy hE hΔ ha.typed h.typed)]
@@ -264,10 +264,9 @@ theorem ReducibleAt.transport {k₁ k₂ : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ 
     (h₂ : ReducibleAt E k₂ (Normalisation.lowerUniverses E k₂) Γ v B S) : R = S :=
   (h₁.mono (le_max_left _ k₂)).unique hE hΓ he (h₂.mono (le_max_right _ _))
 
-theorem ReducibleAt.terms_eq {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (h : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A R) :
-    TypedTerms E Γ A (fun a => ∃ B, E[Γ] ⊩ a : B) = R := by
-  ext a
+theorem ReducibleAt.terms_iff {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (h : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A R) (a : Expr ζ ℓ n) :
+    TypedTerms E Γ A (fun a => ∃ B, E[Γ] ⊩ a : B) a ↔ R a := by
   refine ⟨fun ha => ?_, fun ha => ⟨h.typed ha, A, h.reducible, ha⟩⟩
   have ⟨_, hb, hx⟩ := ha.rel
   rw [h.transport hE hΓ (Defeq.uniqTy hE hΓ ha.typed (hb.typed hx)) hb]
@@ -476,10 +475,10 @@ private theorem ReducibleAt.readback (h : ReducibleAt E k (Normalisation.lowerUn
         hc.canonical ht hh.reduct.2 (ha.rel.heads hh)
     intro a z B ht hn hm hB
     rcases hB with rfl | hB
-    · have hs := hc.elim.mono (D' := fun _ _ _ => True) (fun _ _ => trivial) (fun _ _ => rfl)
+    · have hs := hc.elim.mono (D' := fun _ _ _ => True) (fun _ _ => trivial) (fun _ _ _ => Iff.rfl)
       exact .neutral hn.heads hm hn (fun _ => ⟨_, _, et, .refl .ind et.defeq.right, hs⟩)
     have ⟨_, hr, _⟩ := hm.type_inv
-    rw [hc.independent (Q := fun Γ a => ∃ A, E[Γ] ⊩ a : A) (fun hw h => (hd hw h).terms_eq hE hw)]
+    rw [hc.independent (Q := fun Γ a => ∃ A, E[Γ] ⊩ a : A) (fun hw h => (hd hw h).terms_iff hE hw)]
     exact .neutral hn.heads hm hn (fun _ => ⟨_, _, hr, hr, hB⟩)
   | sort _ et =>
     rw [lowerUniverses_eq]

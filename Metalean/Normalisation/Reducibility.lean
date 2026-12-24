@@ -129,8 +129,7 @@ section Accessibility
 
 theorem TypedTerms.conv {A B : Expr ζ ℓ n} {R : Expr ζ ℓ n → Prop}
     (ht : E[Γ] ⊢ A ≡ B typ) : TypedTerms E Γ A R = TypedTerms E Γ B R := by
-  funext a
-  apply propext
+  ext a
   exact ⟨fun h => ⟨ht.conv h.typed, h.rel⟩, fun h => ⟨ht.symm.conv h.typed, h.rel⟩⟩
 
 abbrev CandidateFamily (ζ : Sigs) (ℓ : Nat) :=
@@ -468,7 +467,7 @@ theorem EliminationType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ
     (hE : EnvWF E) (_ : E[Γ] ⊢ ok)
     (h : EliminationTypeAt E P Γ A) (ht : EliminationType E Q D Γ B) (he : E[Γ] ⊢ A ≡ B typ)
     (ha : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v},
-      E[Δ] ⊢ ok → D Δ T v → TypedTerms E Δ T (P Δ) = TypedTerms E Δ T (Q Δ)) :
+      E[Δ] ⊢ ok → D Δ T v → ∀ x, TypedTerms E Δ T (P Δ) x ↔ TypedTerms E Δ T (Q Δ) x) :
     EliminationTypeAt E Q Γ A := by
   let R : CandidateFamily ζ ℓ := fun Δ T =>
     EliminationTypeAt E P Δ T ∧ ∃ U, EliminationType E Q D Δ U ∧ E[Δ] ⊢ T ≡ U typ
@@ -489,7 +488,7 @@ theorem EliminationType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ
     have ⟨_, hp⟩ := EliminationType.closed.app hΔ h₁ hr hz
     refine ⟨⟨v, trivial⟩, fun x hx => ?_⟩
     have hq' : TypedTerms E Δ B₂ (Q Δ) x := ⟨hd.conv hx.typed, hx.rel⟩
-    have hp' : TypedTerms E Δ B₂ (P Δ) x := (ha hΔ hv).symm ▸ hq'
+    have hp' := (ha hΔ hv x).mpr hq'
     have ⟨hn, hx'⟩ := hp x ⟨hx.typed, hp'.rel⟩
     exact ⟨hn, hx', C₂.inst x, (hq x hq').2,
       hc.substitution (SubstEq.extend (by simpa using hx.typed) (SubstWF.id hΔ))⟩
@@ -504,8 +503,8 @@ theorem EliminationType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ
         TypedTerms E Δ (C.ordinaryFieldExpr b.levels b.params fs g) (P Δ) (fs g) := by
       have ⟨⟨_, hw⟩, _, he⟩ := transfer_field hE hΔ h₂ hr₂ hz hs hp fs g
         (fun i hi => hq i (hi.trans hg))
-      rw [TypedTerms.conv he, ha hΔ hw, TypedTerms.conv he.symm]
-      exact hq g hg
+      have hx := hq g hg
+      exact ⟨hx.typed, ((ha hΔ hw (fs g)).mpr ⟨he.conv hx.typed, hx.rel⟩).rel⟩
     exact ⟨⟨v, trivial⟩, (EliminationType.closed.field hΔ h₁ hr hz hs fs f hf₁).2, _, hf₂, heq⟩
   · intro m Δ ι b s c T is u hΔ hR hr hz hs C fs hq j
     have ⟨h₁, U, h₂, hTU⟩ := hR
@@ -516,8 +515,8 @@ theorem EliminationType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ
     have hfield g := transfer_field hE hΔ h₂ hr₂ hz hs hp fs g (fun i _ => hq i)
     have hf₁ g : TypedTerms E Δ (C.ordinaryFieldExpr b.levels b.params fs g) (P Δ) (fs g) := by
       have ⟨⟨_, hv⟩, _, hg⟩ := hfield g
-      rw [TypedTerms.conv hg, ha hΔ hv, TypedTerms.conv hg.symm]
-      exact hq g
+      have hx := hq g
+      exact ⟨hx.typed, ((ha hΔ hv (fs g)).mpr ⟨hg.conv hx.typed, hx.rel⟩).rel⟩
     have hC := (hE.entryWF b.head).block.ctors s c
     have heq := hC.positiveFieldExpr_congr (a₁ := b) (a₂ := ⟨b.head, b.levels, qs, bs⟩)
       hE (.id hΔ) j ⟨rfl, rfl, hp, hb⟩ (fun g => (hq g).typed)
@@ -528,7 +527,8 @@ theorem EliminationType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ
 theorem EliminationType.mono {Q : CandidateFamily ζ ℓ} {D D' : TypeFamily ζ ℓ}
     (h : EliminationType E P D Γ A)
     (hm : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v}, E[Δ] ⊢ ok → D Δ T v → D' Δ T v)
-    (he : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v}, E[Δ] ⊢ ok → D Δ T v → TypedTerms E Δ T (P Δ) = TypedTerms E Δ T (Q Δ)) :
+    (he : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v},
+      E[Δ] ⊢ ok → D Δ T v → ∀ x, TypedTerms E Δ T (P Δ) x ↔ TypedTerms E Δ T (Q Δ) x) :
     EliminationType E Q D' Γ A := by
   have ⟨hR, hA⟩ := h
   rename_i R
@@ -545,13 +545,13 @@ theorem EliminationType.mono {Q : CandidateFamily ζ ℓ} {D D' : TypeFamily ζ 
     | ind f ih =>
       have ⟨⟨v, hv⟩, _⟩ := hR.field hΔ hT hr hz hs fs f
         (fun g hg => ih g hg (fun i hi => hq i (hi.trans hg.le)))
-      exact (he hΔ hv).symm ▸ hq f le_rfl
+      exact (he hΔ hv (fs f)).mpr (hq f le_rfl)
   exact {
     normal := hR.normal
     map := hR.map
     app := fun hΔ hT hr hz => by
       have ⟨⟨v, hv⟩, hc⟩ := hR.app hΔ hT hr hz
-      exact ⟨⟨v, hm hΔ hv⟩, fun x hq => hc x ((he hΔ hv).symm ▸ hq)⟩
+      exact ⟨⟨v, hm hΔ hv⟩, fun x hq => hc x ((he hΔ hv x).mpr hq)⟩
     field := fun hΔ hT hr hz hs fs f hq => by
       have ⟨⟨v, hv⟩, hc⟩ := hR.field hΔ hT hr hz hs fs f
         (fun g hg => field hΔ hT hr hz hs fs g (fun i hi => hq i (hi.trans_lt hg)))
@@ -569,7 +569,8 @@ structure InductiveCandidate (E : Env ζ) (P : CandidateFamily ζ ℓ) (D : Type
   canonical : ∀ {a}, E[Γ] ⊢ a : T → E[Γ] ⊢ a whnf → AccessibleInductive E P Γ η s ls ps as a →
     ∃ y, E[Γ] ⊢ a ⇓ᵥ y : T
   independent : ∀ {Q : CandidateFamily ζ ℓ},
-    (∀ {m} {Δ : Ctx ζ ℓ 0 m} {B v}, E[Δ] ⊢ ok → D Δ B v → TypedTerms E Δ B (Q Δ) = TypedTerms E Δ B (P Δ)) →
+    (∀ {m} {Δ : Ctx ζ ℓ 0 m} {B v},
+      E[Δ] ⊢ ok → D Δ B v → ∀ x, TypedTerms E Δ B (Q Δ) x ↔ TypedTerms E Δ B (P Δ) x) →
     AccessibleInductive E P Γ η s ls ps as = AccessibleInductive E Q Γ η s ls ps as
 
 end Accessibility
