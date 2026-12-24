@@ -30,6 +30,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m p : Nat} {Γ : Ctx ζ ℓ 0 n}
   {σ : Subst ζ ℓ n m} {τ : Subst ζ ℓ m p}
   {A : Expr ζ ℓ n}
 
+/-- `Δ` is well formed and `σ` is a well-typed injective variable substitution into `Γ`. -/
 structure Extension (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ 0 m)
     (σ : Subst ζ ℓ n m) where
   index (i : Var n) : Var m
@@ -112,6 +113,7 @@ def conv {Δ' : Ctx ζ ℓ 0 m} (hσ : Extension E Γ Δ σ)
 
 end Extension
 
+/-- An extension that preserves declared types literally after renaming. -/
 structure Embedding (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ 0 m)
     (σ : Subst ζ ℓ n m) extends Extension E Γ Δ σ where
   get : ∀ i, Δ.get (index i) = (Γ.get i).subst σ
@@ -482,6 +484,10 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n}
   {a b A B : Expr ζ ℓ n} {u v : Level ℓ}
   {k : Kind} {x : Form E ℓ n k} {d : Nf E ℓ n} {c : Nf E ℓ (n + 1)}
 
+/--
+In every extension, the renaming of `x` is normal and represents the renamed term `a`
+at its renamed type `A`.
+-/
 structure Read (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) (x : Form E ℓ n k) : Prop where
   atExt : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Extension E Γ Δ σ),
     E[Δ] ⊢ x.rename hσ.index nf ∧ Represents Δ (a.subst σ) (A.subst σ) (x.rename hσ.index)
@@ -645,6 +651,7 @@ theorem Read.quotLift (hv : v ≠ .zero)
 
 end
 
+/-- The normal choice reads back the elimination choice under the binders of the field. -/
 judgement ChoiceRead {ζ : Sigs} (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
     {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
@@ -1151,6 +1158,10 @@ theorem Read.eq_of_defeq {b B : Expr ζ ℓ n} {y : Nf E ℓ n}
   exact hx.denote_inj hE hΓ hy (((ra.sound (.id hΓ)).symm.trans he).trans
     ((rb.sound (.id hΓ)).retype hE hΓ he.right))
 
+/--
+For a recursor on a proof, the readbacks of the parameters and indices rule out
+a constructor application at the scrutinee type in every extension.
+-/
 private structure Stuck (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (e : Expr ζ ℓ n) : Prop where
   proof : ∀ {ι : IndSig} {η : Head ζ (.inductive ι)} {s ls ps as vs preds sections b is a}
     {ps' : Fin ι.nparams → Nf E ℓ n}

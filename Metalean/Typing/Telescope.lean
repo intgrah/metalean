@@ -118,6 +118,10 @@ theorem SubstWF.snoc_congr_id {Γ₂ : Ctx ζ ℓ 0 n} {A₁ A₂ : Expr ζ ℓ 
   exact ⟨.snocConv (.ofDefEq h.symm) (h₁.snoc_id ⟨_, e.right⟩),
     .snocConv (.ofDefEq e) (h₂.snoc_id ⟨_, h.left⟩)⟩
 
+/--
+Corresponding types are definitionally equal at a common sort in `Γ` extended by
+the preceding declarations of `Δ₁`.
+-/
 def TeleEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ₁ Δ₂ : Ctx ζ ℓ n m) : Prop :=
   Tele.Forall₂ (fun Δ _ A B => ∃ u, E[Γ ++ Δ] ⊢ A ≡ B : .sort u) Δ₁ Δ₂
 

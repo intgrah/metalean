@@ -13,8 +13,11 @@ namespace Metalean
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ m n : Nat}
 
+/-- An interpretation assigns semantic equality judgements to terms and to choices. -/
 structure Interpretation (E : Env ζ) (ℓ : Nat) where
+  /-- `E[Γ] ⊨[M] a ≡ b : A` means that `a` and `b` are semantically equal at `A`. -/
   termEq : ∀ {n}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop
+  /-- The choices agree in the interpretation of the two eliminators. -/
   choiceEq : ∀ {n}, Ctx ζ ℓ 0 n → ∀ {ι : IndSig}, Eliminator ζ ℓ n ι →
     Eliminator ζ ℓ n ι → ∀ {d : FieldSig ι.toIndArity}, PosField ζ ℓ n d →
     PosField ζ ℓ n d → FieldElim ζ ℓ n d → FieldElim ζ ℓ n d → Prop
@@ -23,18 +26,25 @@ namespace Interpretation
 
 variable (M : Interpretation E ℓ) {Γ : Ctx ζ ℓ 0 n} {a b A B : Expr ζ ℓ n}
 
+/-- `E[Γ] ⊨[M] a : A` is the diagonal judgement `E[Γ] ⊨[M] a ≡ a : A`. -/
 def term (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) : Prop :=
   M.termEq Γ a a A
 
+/-- `E[Γ] ⊨[M] A typ` means that `A` is valid at some sort. -/
 def type (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) : Prop :=
   ∃ u, M.term Γ A (.sort u)
 
+/-- `E[Γ] ⊨[M] A ≡ B typ` is a nonempty chain of valid equalities at possibly different sorts. -/
 def typeEq (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Expr ζ ℓ n → Prop :=
   Relation.TransGen fun A B => ∃ u, M.termEq Γ A B (.sort u)
 
+/--
+`E[Γ] ⊨[M] ok` means that each declaration of `Γ` has a valid type in the preceding context.
+-/
 def context (Γ : Ctx ζ ℓ 0 n) : Prop :=
   Γ.Forall fun Γ A => M.type Γ A
 
+/-- `E[Δ] ⊨[M] σ ⊣ Γ` assigns each variable of `Γ` a valid term in `Δ` at its substituted type. -/
 def substitution (Δ : Ctx ζ ℓ 0 m) (σ : Subst ζ ℓ n m) (Γ : Ctx ζ ℓ 0 n) : Prop :=
   ∀ i, M.term Δ (σ i) ((Γ.get i).subst σ)
 
@@ -53,6 +63,7 @@ def holdsChoice {n} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {F₁ F₂ : Eliminator 
     (_ : ChoiceEq E Γ F₁ F₂ f₁ f₂ q₁ q₂) : Prop :=
   M.choiceEq Γ F₁ F₂ f₁ f₂ q₁ q₂
 
+/-- Every derivable term equality is valid in `M`. -/
 def Sound : Prop :=
   ∀ ⦃n⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃a b A : Expr ζ ℓ n⦄,
   E[Γ] ⊢ a ≡ b : A →

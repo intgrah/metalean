@@ -16,6 +16,10 @@ section Valuation
 
 variable {ζ : Sigs} {ℓ n m : Nat}
 
+/--
+In well-formed contexts, `σ` is a well-typed substitution and each value in `ρ` is fixed
+by projection at the corresponding substituted variable and its interpreted type.
+-/
 structure Admissible (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
     (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) : Prop where
   source : E[Γ] ⊢ ok
@@ -24,6 +28,7 @@ structure Admissible (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
   fixed : ∀ i, project E Δ (name E Δ ((Γ.get i).subst σ) (σ i))
     (eval E Δ (Γ.get i) σ ρ, ρ i) = ρ i
 
+/-- Two admissible assignments share a valuation and have definitionally equal substitutions. -/
 structure Related (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
     (σ τ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) : Prop where
   left : Admissible E Δ Γ σ ρ
@@ -67,6 +72,11 @@ section Judgment
 
 variable {ζ : Sigs} {ℓ n m : Nat}
 
+/--
+At target `Δ`, `a` and `b` are definitionally equal at `A` and have equal values at
+related assignments. Projection at `A` fixes the common value, so it can be assigned
+to a fresh variable of type `A`.
+-/
 structure Judgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
     (a b A : Expr ζ ℓ m) : Prop where
   eq : E[Γ] ⊢ a ≡ b : A
@@ -88,6 +98,7 @@ theorem Related.extend (v : Related E Δ Γ σ τ ρ) {t t' : Expr ζ ℓ n} {x 
     .extend ht v.eq⟩
   rwa [← name_eq e ht, ← hA.agrees v]
 
+/-- Each declaration of `Γ` has a valid type in the preceding context at target `Δ`. -/
 def Context (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m) : Prop :=
   Γ.Forall fun Θ T => ∃ u, Judgment E Δ Θ T T (.sort u)
 
@@ -622,6 +633,7 @@ theorem lam_agree {Γ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ 0 p} {Θ : Ctx ζ ℓ p
 
 variable {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ m p}
 
+/-- Each type in `Ξ` is valid at target `Δ` over `Γ` and the preceding declarations. -/
 def TeleJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m) (Ξ : Ctx ζ ℓ m p) : Prop :=
   Ξ.Forall fun Φ A => ∃ u, Judgment E Δ (Γ ++ Φ) A A (.sort u)
 
@@ -689,6 +701,10 @@ open OmegaCompletePartialOrder
 
 variable {ζ : Sigs} {ℓ n m k p : Nat}
 
+/--
+At related assignments, evaluating either substituted term with `r` gives a value
+below the full interpretation of the other.
+-/
 structure Approximates (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (r : Evaluation ζ ℓ n)
     (Γ : Ctx ζ ℓ 0 m) (a b : Expr ζ ℓ m) : Prop where
   le : ∀ {k} (ψ : Subst ζ ℓ m k) (σ : Subst ζ ℓ k n) (ρ : Val ζ ℓ n k) {τ : Subst ζ ℓ m n},
@@ -901,6 +917,7 @@ namespace Domain
 
 variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {ℓ n : Nat}
 
+/-- The domain interpretation compares terms at related assignments into `Δ`. -/
 def model (Δ : Ctx ζ ℓ 0 n) (pre : Env.Prefix E₀ E) : Interpretation E₀ ℓ :=
   .comap pre (fun {_} => Judgment E Δ)
 

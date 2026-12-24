@@ -23,7 +23,11 @@ notation:65 E "[" Γ "]" " ⊢ " e:51 " : " t:lead => Defeq E Γ e e t
 set_option linter.longDeclaration false in
 mutual
 
-/-- Definitional equality with regularity -/
+/--
+`E[Γ] ⊢ a ≡ b : A` means that `a` and `b` are definitionally equal at `A`.
+Typing is the diagonal: `E[Γ] ⊢ a : A` means `E[Γ] ⊢ a ≡ a : A`.
+Regularity ensures that the common type `A` inhabits a sort.
+-/
 judgement Defeq (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
 
@@ -289,6 +293,7 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ .const η ls ≡ (E.get η).defValue{ls}.wkClosed :
     (E.get η).constType{ls}.wkClosed
 
+/-- The two eliminators make equal choices for positive fields of the same shape. -/
 judgement ChoiceEq (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} →
     Eliminator ζ ℓ n ι → Eliminator ζ ℓ n ι →
@@ -372,6 +377,10 @@ section
 
 variable {E : Env ζ} {ℓ n m : Nat} {Γ Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m}
 
+/--
+The arguments instantiate the same block at the same universe levels.
+Corresponding ordinary and nestable parameters are definitionally equal.
+-/
 structure IndArgsEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (a₁ a₂ : IndArgs ζ ℓ n ι) : Prop where
   head : a₁.head = a₂.head
   levels : a₁.levels = a₂.levels
@@ -429,6 +438,10 @@ theorem Defeq.regular {e₁ e₂ t : Expr ζ ℓ n} :
   | delta htype => exact ⟨_, htype⟩
   | _ => trivial
 
+/--
+`E[Δ] ⊢ σ ≡ τ ⊣ Γ` means that `σ` and `τ` are equal substitutions from `Δ` to `Γ`.
+Corresponding terms are definitionally equal at the types obtained by applying `σ`.
+-/
 def SubstEq (E : Env ζ) {ℓ n m : Nat} (Γ₁ : Ctx ζ ℓ 0 n) (Γ₂ : Ctx ζ ℓ 0 m)
     (σ₁ σ₂ : Subst ζ ℓ n m) : Prop :=
   ∀ v : Var n, E[Γ₂] ⊢ σ₁ v ≡ σ₂ v : (Γ₁.get v).subst σ₁
@@ -440,6 +453,10 @@ meta def SubstEq.unexpand : Lean.PrettyPrinter.Unexpander
   | `($_ $E $Γ₁ $Γ₂ $σ₁ $σ₂) => `($E[$Γ₂] ⊢ $σ₁ ≡ $σ₂ ⊣ $Γ₁)
   | _ => throw ()
 
+/--
+`E[Δ] ⊢ σ ⊣ Γ` means that `σ` is a substitution from `Δ` to `Γ`.
+Each variable of `Γ` receives a term in `Δ` at its substituted type.
+-/
 def SubstWF (E : Env ζ) {ℓ n m : Nat} (Γ₁ : Ctx ζ ℓ 0 n) (Γ₂ : Ctx ζ ℓ 0 m) (σ : Subst ζ ℓ n m) : Prop :=
   SubstEq E Γ₁ Γ₂ σ σ
 
@@ -455,12 +472,14 @@ theorem SubstEq.left {σ₁ σ₂ : Subst ζ ℓ n m} :
     E[Γ₂] ⊢ σ₁ ⊣ Γ₁ :=
   fun h v => (h v).left
 
+/-- `E[Γ] ⊢ A typ` means that `A` inhabits some sort. -/
 @[implicit_reducible] def IsType (E : Env ζ) {ℓ n : Nat}
     (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) : Prop :=
   ∃ u, E[Γ] ⊢ t : .sort u
 
 notation:65 E "[" Γ "]" " ⊢ " t:51 " typ" => IsType E Γ t
 
+/-- `E[Γ] ⊢ ok` means that each declaration in `Γ` has a type in the preceding context. -/
 def CtxWF (E : Env ζ) {ℓ n : Nat} (Γ : Ctx ζ ℓ 0 n) : Prop :=
   Γ.Forall fun Γ₁ t => E[Γ₁] ⊢ t typ
 
@@ -468,9 +487,14 @@ notation:65 E "[" Γ "]" " ⊢ " "ok" => CtxWF E Γ
 
 variable (E) {ι : IndSig} (I : Inductive ζ ι)
 
+/--
+`Δ` is a well-formed telescope over `Γ` with sort levels satisfying `P`.
+Each type is checked in `Γ` extended by the preceding declarations of `Δ`.
+-/
 def TeleWF (P : Level ℓ → Prop) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n m) : Prop :=
   Δ.Forall fun Δ' t => ∃ u, P u ∧ E[Γ ++ Δ'] ⊢ t : .sort u
 
+/-- The indices instantiate the index telescope of sort `s` at levels `ls` and parameters `ps`. -/
 def Inductive.IdxWF (Γ : Ctx ζ ℓ 0 n) (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ)
     (ps : Fin ι.nparams → Expr ζ ℓ n) (is : Fin (ι.nindices s) → Expr ζ ℓ n) : Prop :=
   ∀ i, E[Γ] ⊢ is i : I.indexType ls s ps is i
@@ -479,6 +503,7 @@ end
 
 variable (E : Env ζ) {ι : IndSig} (I : Inductive ζ ι)
 
+/-- The ordinary field has its declared sort and its level is permitted by the block. -/
 structure FieldWF {nfields : Nat} (Γ : Ctx ζ ι.nlevels 0 (ι.nparams + nfields))
     (fd : Field ζ ι nfields) : Prop where
   typeExact : E[Γ] ⊢ fd.type : .sort fd.level
@@ -492,6 +517,10 @@ set_option hygiene false in
 local macro_rules
   | `($E[$Γ] ⊢[$I; $ps] $fd pos) => `(PosFieldWF $E $I $Γ $ps $fd)
 
+/--
+`E[Γ] ⊢[I; ps] R pos` means that `R` is a well-formed positive field expression
+for the block `I` with ordinary parameters `ps`.
+-/
 judgement PosFieldWF (E : Env ζ) {ι : IndSig} (I : Inductive ζ ι) :
     {n : Nat} → Ctx ζ ι.nlevels 0 n → Subst ζ ι.nlevels ι.nparams n →
     {d : FieldSig ι.toIndArity} → PosField ζ ι.nlevels n d → Prop where
@@ -535,6 +564,10 @@ meta def unexpandPosFieldWF : Lean.PrettyPrinter.Unexpander
   | `($_ $E $I $Γ $ps $fd) => `($E[$Γ] ⊢[$I; $ps] $fd pos)
   | _ => throw ()
 
+/--
+The ordinary and positive fields are well formed at levels permitted by the block.
+The target indices are checked over the ordinary parameters and ordinary fields.
+-/
 structure CtorWF {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (ctor : Ctor ζ ι s c) : Prop where
   ordinary : ∀ f,
     FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val) (ctor.ordinary f)
@@ -544,6 +577,7 @@ structure CtorWF {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} (ctor : Ctor ζ ι 
   targetIndices :
     I.IdxWF E (I.params ++ ctor.ordinaryTele) s Level.param (Subst.wkN _) ctor.targetIndices
 
+/-- `I` is a well-formed mutual inductive block in `E`. -/
 structure InductiveWF : Prop where
   flags : ι.FlagsWF I.level
   params : TeleWF E (fun _ => True) .nil I.params

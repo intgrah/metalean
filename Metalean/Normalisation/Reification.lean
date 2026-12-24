@@ -14,6 +14,10 @@ namespace Metalean.Normalisation
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {a b A B : Expr ζ ℓ n}
 
+/--
+Reification assigns a normal form representing each well-typed term in a well-formed
+context. Definitionally equal terms at a common type receive the same normal form.
+-/
 structure Reification (E : Env ζ) (ℓ : Nat) where
   reify {n : Nat} (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : Nf E ℓ n
   normal : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a A}, E[Γ] ⊢ ok →

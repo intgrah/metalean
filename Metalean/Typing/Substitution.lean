@@ -407,6 +407,10 @@ theorem TeleWF.substitution {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ 
     have .snoc hΔ ⟨u, hu, ht⟩ := hΔ
     exact .snoc (ih hΔ) ⟨u, hu, ht.substitution (SubstEq.liftN hΔ hσ)⟩
 
+/--
+The substitutions agree by identity, by a common well-formed substitution, or by
+successive extensions with definitionally equal terms.
+-/
 inductive SubstCongr (E : Env ζ) (Γ₂ : Ctx ζ ℓ 0 m) :
     {n : Nat} → Ctx ζ ℓ 0 n → Subst ζ ℓ n m → Subst ζ ℓ n m → Prop where
   | id : SubstCongr E Γ₂ Γ₂ Subst.id Subst.id

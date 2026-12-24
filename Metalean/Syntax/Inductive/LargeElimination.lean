@@ -18,6 +18,7 @@ variable {ζ ζ₁ ζ₂ : Sigs} {E : Env ζ} {E₁ : Env ζ₁} {E₂ : Env ζ�
   {ι : IndSig} {I : Inductive ζ ι} {s : Fin ι.nsorts}
   {u : Level ℓ} {ν : Param ℓ → Nat}
 
+/-- The field contains no recursive occurrence of the block, even under nested types. -/
 judgement FieldSig.Nonrecursive {α : IndArity} : FieldSig α → Prop where
 
   ──────────────────── const
@@ -48,6 +49,10 @@ instance FieldSig.Nonrecursive.instDecidable {α : IndArity} :
     decidable_of_iff (∀ i, (args i).Nonrecursive)
       ⟨.nested, fun | .nested h => h⟩
 
+/--
+The block's level and constructor shapes justify its impredicativity, K, projection,
+η and large elimination flags.
+-/
 @[mk_iff]
 structure IndSig.FlagsWF (ι : IndSig) (u : Level ι.nlevels) : Prop where
   impredicative : ι.isImpredicative → u = .zero
@@ -65,6 +70,10 @@ instance (ι : IndSig) (u : Level ι.nlevels) : Decidable (ι.FlagsWF u) :=
 
 namespace Inductive
 
+/--
+The block has one sort and at most one constructor. Its fields are nonrecursive and
+bounded by the block level. A constructor must support η or be fieldless at level zero.
+-/
 @[mk_iff subsingleton_iff]
 structure Subsingleton (I : Inductive ζ ι) (E : Env ζ) : Prop where
   single : ι.nsorts = 1
@@ -75,9 +84,14 @@ structure Subsingleton (I : Inductive ζ ι) (E : Env ζ) : Prop where
   ordinary : ∀ s c f, ((I.ctors s c).ordinary f).level ≤ I.level
   positive : ∀ s c j, ((I.ctors s c).positive j).level E I Level.param ≤ I.level
 
+/--
+Large elimination is enabled and the block satisfies the subsingleton conditions or
+has level at least one.
+-/
 def LargeElim (I : Inductive ζ ι) (E : Env ζ) : Prop :=
   ι.hasLargeElim ∧ (I.Subsingleton E ∨ Level.one ≤ I.level)
 
+/-- The target is `Prop` or the block admits large elimination. -/
 def RecAllowed (I : Inductive ζ ι) (E : Env ζ) (l : Level ℓ) : Prop :=
   I.LargeElim E ∨ l = .zero
 

@@ -13,6 +13,10 @@ import Metalean.Meta.Judgement
 
 namespace Metalean
 
+/--
+The choices agree at fields of the same shape, using `R` to compare terms in nested
+elimination data.
+-/
 judgement FieldElim.Rel {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
     (R : ∀ {n}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop) :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι → Eliminator ζ ℓ n ι →

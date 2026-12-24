@@ -35,6 +35,7 @@ def Frame.plug {ℓ n : Nat} (e : Expr ζ ℓ n) : Frame ζ ℓ n → Expr ζ �
 set_option hygiene false in
 notation:65 E " ⊢ " e₁ " ⤳ " e₂:lead => WHRed E e₁ e₂
 
+/-- `E ⊢ a ⤳ b` means that `a` reduces to `b` in one weak-head step. -/
 judgement WHRed (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
 
@@ -75,6 +76,7 @@ judgement WHRed (E : Env ζ) {ℓ : Nat} :
     {l l' : Level ℓ} {α α' r r' β f a : Expr ζ ℓ n}
   E ⊢ .quotInd η l α r β f (.quotMk η l' α' r' a) ⤳ f.app a
 
+/-- `E ⊢ a ⤳* b` means that `a` reduces to `b` in zero or more weak-head steps. -/
 def WHRedS (E : Env ζ) {ℓ n : Nat} : Expr ζ ℓ n → Expr ζ ℓ n → Prop :=
   ReflTransGen (WHRed E)
 

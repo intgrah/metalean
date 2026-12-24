@@ -17,6 +17,7 @@ namespace Metalean
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ n m}
 
+/-- The declaration is well formed over the preceding environment `E`. -/
 judgement EntryWF (E : Env ζ) : {sig : Sig} → Entry ζ sig → Prop where
 
   E[.nil] ⊢ t typ
@@ -41,6 +42,7 @@ judgement EntryWF (E : Env ζ) : {sig : Sig} → Entry ζ sig → Prop where
   ──────────────────── «inductive» {ι : IndSig} {I : Inductive ζ ι}
   EntryWF E (.inductive I)
 
+/-- Each entry of the environment is well formed over the preceding declarations. -/
 judgement EnvWF : {ζ : Sigs} → Env ζ → Prop
 
   ──────────────────── nil
@@ -69,11 +71,8 @@ theorem EnvWF.comap {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂} (
   | step _ ih => exact ih hE.snoc_inv.1
 
 /--
-It is not the case that every closed type has a closed inhabitant
-This is for a particular environment.
-This effectively means you cannot enter new things into the environment like
-inductive types, or axioms or definitions.
-However definitions are admissible because of let bindings/inlining.
+`E` is consistent if not every closed type has a closed inhabitant in `E`.
+Both the type and its inhabitant have no universe parameters.
 -/
 def Env.Con (E : Env ζ) : Prop :=
   ¬∀ t : Expr ζ 0 0, E[.nil] ⊢ t typ → ∃ e, E[.nil] ⊢ e : t

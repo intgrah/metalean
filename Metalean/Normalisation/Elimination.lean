@@ -65,12 +65,14 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : 
   {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {a : IndArgs ζ ℓ n ι}
   {F : Eliminator ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
 
+/-- The block and its ordinary and nestable arguments are valid in the normalisation model. -/
 structure ValidArgs (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : IndArgs ζ ℓ n ι) : Prop where
   block : ValidBlock E ℓ (E.get a.head).block
   params : ∀ p, E[Γ] ⊨ a.params p : (E.get a.head).block.paramType a.levels a.params p
   inputs : ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊨ a.inputs i :
     .sort ((E.get a.head).block.inputLevels i){a.levels}
 
+/-- The arguments, input predicates and motives of `F` are valid at their declared types. -/
 structure ValidMotives (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
   args : ValidArgs E Γ F.args
   predicates : ∀ i, E[(Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc
@@ -193,6 +195,7 @@ section Lifting
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
   {t f : Expr ζ ℓ n} {u v : Level ℓ} {b : Lifting ζ ℓ (n + 1)}
 
+/-- The carrier is valid at level `u` and the predicate is valid over the carrier. -/
 structure ValidPredicate (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ) (a : Lifting ζ ℓ n) : Prop where
   type : E[Γ] ⊨ a.type : .sort u
   predicate : E[Γ.snoc a.type] ⊨ a.predicate : .sort a.level
@@ -264,6 +267,10 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ct
 
 mutual
 
+/--
+The motives, methods and choices are valid and the block permits elimination into
+the target sort.
+-/
 judgement ValidEliminator (E : Env ζ) :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι → Prop where
 
@@ -276,6 +283,10 @@ judgement ValidEliminator (E : Env ζ) :
   ──────────────────── intro {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
   ValidEliminator E Γ F
 
+/--
+The choice is valid for the positive field, recursively checking the elimination data
+of nested occurrences.
+-/
 judgement ValidChoice (E : Env ζ) :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
     {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d → Prop where
@@ -769,6 +780,7 @@ section Reflection
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
   {σ : Subst ζ ℓ n m} {A x : Expr ζ ℓ n} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
 
+/-- `x` is weak-head neutral or `A` is a computable proposition. -/
 judgement Reflected (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A x : Expr ζ ℓ n) : Prop where
 
   E[Γ] ⊢ x whne
@@ -779,10 +791,12 @@ judgement Reflected (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A x : Expr ζ ℓ n) : P
   ──────────────────── proof
   Reflected E Γ A x
 
+/-- The predicate and its section are computable at every reflected computable argument. -/
 structure Reflects (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : Lifting ζ ℓ n) : Prop where
   apply : ∀ x, E[Γ] ⊩ x : a.type → Reflected E Γ a.type x →
     E[Γ] ⊩ a.predicate.inst x : .sort a.level ∧ E[Γ] ⊩ a.value.inst x : a.predicate.inst x
 
+/-- In every extension, the input liftings satisfy `P` at all computable input tuples. -/
 structure InputSections (E : Env ζ) (P : ∀ {m}, Ctx ζ ℓ 0 m → Lifting ζ ℓ m → Prop)
     (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
   input : ∀ i, ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ →
@@ -876,6 +890,10 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ct
   {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
   {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
 
+/--
+A section is given by pointwise computability, by lifting through a product, or by
+elimination with sections for the nestable parameters.
+-/
 judgement Section (E : Env ζ) : {n : Nat} → Ctx ζ ℓ 0 n → Lifting ζ ℓ n → Prop where
 
   ∀ x, E[Γ] ⊩ x : a.type →
@@ -1034,6 +1052,10 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ct
   {σ : Subst ζ ℓ n m} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
   {s : Fin ι.nsorts} {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
 
+/--
+The elimination data are computable at their assigned types and elimination into
+the target sort is allowed.
+-/
 structure ComputableEliminator (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
   block : ValidBlock E ℓ (E.get F.args.head).block
   args : ComputableArgs E Γ F.args

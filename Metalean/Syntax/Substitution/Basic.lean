@@ -315,6 +315,9 @@ theorem Subst.wkFrom_eq_lift_wk :
   | last => simp [Subst.wkFrom]
   | cast v => simp [Subst.wkFrom, Subst.wk]
 
+/--
+Each variable is sent to a variable whose declared type is the original type renamed by `σ`.
+-/
 def Subst.Renames (Γ₁ : Ctx ζ ℓ 0 n) (Γ₂ : Ctx ζ ℓ 0 m) (σ : Subst ζ ℓ n m) : Prop :=
   ∀ v, ∃ w, σ v = .var w ∧ Γ₂.get w = (Γ₁.get v).subst σ
 

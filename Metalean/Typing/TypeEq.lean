@@ -13,6 +13,10 @@ namespace Metalean
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {u : Level ℓ}
 
+/--
+`E[Γ] ⊢ A ≡ B typ` means that a nonempty chain of definitional equalities connects
+`A` and `B`. Each equality is at a sort, which may vary along the chain.
+-/
 def TypeEq (E : Env ζ) {ℓ n : Nat} (Γ : Ctx ζ ℓ 0 n) :
     Expr ζ ℓ n → Expr ζ ℓ n → Prop :=
   Relation.TransGen fun t₁ t₂ => ∃ u, E[Γ] ⊢ t₁ ≡ t₂ : .sort u

@@ -13,12 +13,14 @@ namespace Metalean
 
 variable {ζ : Sigs} {ℓ n : Nat}
 
+/-- The carriers are equal and the predicates agree at a common level over the first carrier. -/
 structure PredicateEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ)
     (a₁ a₂ : Lifting ζ ℓ n) : Prop where
   type : E[Γ] ⊢ a₁.type ≡ a₂.type : .sort u
   level : a₁.level = a₂.level
   predicate : E[Γ.snoc a₁.type] ⊢ a₁.predicate ≡ a₂.predicate : .sort a₁.level
 
+/-- The predicates agree and their sections are definitionally equal at the first predicate. -/
 structure LiftingEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ)
     (a₁ a₂ : Lifting ζ ℓ n) : Prop extends PredicateEq E Γ u a₁ a₂ where
   value : E[Γ.snoc a₁.type] ⊢ a₁.value ≡ a₂.value : a₁.predicate

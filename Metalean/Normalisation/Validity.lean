@@ -27,6 +27,7 @@ scoped notation:65 E "[" Γ "]" " ⊨ " a:66 " : " A:lead => Valid E Γ a A
 scoped notation:65 E "[" Γ "]" " ⊨ " "ok" => ValidCtx E Γ
 end
 
+/-- `E[Γ] ⊩ a : A` means that `a` belongs to some reducibility candidate for `A`. -/
 judgement Computable (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A a : Expr ζ ℓ n) : Prop where
 
   Reducible E Γ u A P
@@ -37,28 +38,24 @@ judgement Computable (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A a : Expr ζ ℓ n) : 
 theorem Layer.eq_computable {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     (hr : Layer E k (Normalisation.below E k) Γ u A P) : Computable E Γ A = P := by
   ext a
-  refine ⟨fun ha => ?_, .intro hr.reducible⟩
-  have .intro ht ha := ha
+  refine ⟨fun ⟨ht, ha⟩ => ?_, .intro hr.reducible⟩
   have ⟨_, hn⟩ := hr.typeNorm
   rw [hr.transport hE hΓ (.ofDefEq hn.typed) ht]
   exact ha
 
 namespace Computable
 
-theorem reify (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊩ a : A) :
-    ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A := by
-  have .intro ht ha := h
-  exact ht.reify hE hΓ ha
+theorem reify (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) : E[Γ] ⊩ a : A →
+    ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A
+  | ⟨ht, ha⟩ => ht.reify hE hΓ ha
 
-theorem typed (h : E[Γ] ⊩ a : A) : E[Γ] ⊢ a : A := by
-  have .intro hr ha := h
-  exact hr.typed ha
+theorem typed : E[Γ] ⊩ a : A → E[Γ] ⊢ a : A
+  | ⟨hr, ha⟩ => hr.typed ha
 
-theorem map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊩ a : A) :
-    E[Δ] ⊩ a.subst σ : A.subst σ := by
-  have .intro hr ha := h
-  have ⟨_, ht, hm⟩ := Reducible.map hσ hr
-  exact .intro ht (hm ha)
+theorem map (hσ : Embedding E Γ Δ σ) : E[Γ] ⊩ a : A → E[Δ] ⊩ a.subst σ : A.subst σ
+  | ⟨hr, ha⟩ =>
+    have ⟨_, ht, hm⟩ := Reducible.map hσ hr
+    ⟨ht, hm ha⟩
 
 theorem «universe» (hr : Reducible E Γ u A P) :
     E[Γ] ⊩ A : .sort u := by
@@ -96,6 +93,10 @@ theorem last (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊩ A : .sort u) :
 
 end Computable
 
+/--
+`Δ` is well formed and `σ` assigns each variable of `Γ` a computable term in `Δ`
+at its substituted type.
+-/
 structure ComputableSubst (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ 0 m)
     (σ : Subst ζ ℓ n m) : Prop where
   target : E[Δ] ⊢ ok
@@ -133,6 +134,10 @@ theorem of_snoc {a : Expr ζ ℓ m}
 
 end ComputableSubst
 
+/--
+`E[Γ] ⊨ a : A` means that every computable substitution `σ` makes `a[σ]` computable
+at `A[σ]`.
+-/
 structure Valid (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) : Prop where
   subst : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, ComputableSubst E Γ Δ σ →
     E[Δ] ⊩ a.subst σ : A.subst σ
@@ -158,6 +163,7 @@ theorem conv (hE : EnvWF E) (h : E[Γ] ⊨ a : A) (ht : E[Γ] ⊨ B : .sort u) (
 
 end Valid
 
+/-- `E[Γ] ⊨ ok` means that each declaration has a valid type in the preceding context. -/
 def ValidCtx (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Prop :=
   Γ.Forall fun Θ A => ∃ u, E[Θ] ⊨ A : .sort u
 
@@ -220,6 +226,7 @@ theorem Computable.of_proof (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊩ A : .prop)
   have ⟨_, hp⟩ := (ht.decode hE hΓ).typeNorm
   exact .intro (Reducible.proof hp) ⟨he, trivial⟩
 
+/-- `A` is computable at a sort of nonzero level. -/
 judgement DataType (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) : Prop where
 
   u ≠ .zero
@@ -291,6 +298,7 @@ theorem Valid.app {f : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
   rw [Expr.subst, Expr.inst_subst]
   exact .app hE w.target ((hd.forallE hE hc).subst w) ht (hf.subst w) (ha.subst w)
 
+/-- Every typing judgement in a well-formed context is valid in the normalisation model. -/
 structure Validity (E : Env ζ) (ℓ : Nat) : Prop where
   valid : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a A}, E[Γ] ⊢ ok → E[Γ] ⊢ a : A → E[Γ] ⊨ a : A
 
@@ -595,6 +603,10 @@ theorem ValidCtx.ofTypes {ts : Fin k → Expr ζ ℓ n} (hΓ : E[Γ] ⊨ ok)
     rw [Expr.wkN_sort] at h
     exact h
 
+/--
+Composing `σ` with any computable substitution into `Θ` gives a computable substitution
+into `Γ`.
+-/
 structure ValidSubst (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (Θ : Ctx ζ ℓ 0 m)
     (σ : Subst ζ ℓ n m) : Prop where
   comp : ∀ {p} {Ξ : Ctx ζ ℓ 0 p} {ρ : Subst ζ ℓ m p}, ComputableSubst E Θ Ξ ρ →

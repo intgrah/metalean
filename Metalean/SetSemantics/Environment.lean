@@ -43,6 +43,10 @@ def SemEnv.snoc {sig : Sig} (ε : SemEnv.{u} ζ 0)
     (ε.snoc fresh).get η.there = ε.get η := by
   simp [snoc, Head.there, Nat.ne_of_lt η.position_lt]
 
+/--
+The proposed interpretation of the declaration satisfies its semantic obligations
+over the preceding environment.
+-/
 inductive Entry.Sound (pre : Env ζ) (ε : SemEnv.{u} ζ 0) :
     {sig : Sig} → Entry ζ sig → ((Fin sig.levels → Level 0) → sig.Value.{u}) → Prop
   | axiom {nlevels : Nat} {type : Expr ζ nlevels 0} {v : (Fin nlevels → Level 0) → ZFSet.{u}}
@@ -61,6 +65,10 @@ inductive Entry.Sound (pre : Env ζ) (ε : SemEnv.{u} ζ 0) :
   | quot {eqHead : Head ζ (.inductive Eq.sig)} :
     Sound pre ε (.quot eqHead) (fun _ => PUnit.unit)
 
+/--
+Constants inhabit their declared types, definitions denote their bodies and inductive
+blocks have sound interpretations.
+-/
 structure Env.Model (E : Env ζ) where
   interp : SemEnv.{u} ζ 0
   semDecls : ∀ {kind nlevels} (η : Head ζ (.const kind nlevels)) ls,
@@ -119,6 +127,10 @@ noncomputable def Env.Model.addAxiom {pre : Env ζ} {nlevels : Nat}
     Model.{u} (pre.snoc (.axiom type)) :=
   m.snoc (fun ls => (hvalid ls).choose) (.axiom fun ls => (hvalid ls).choose_spec)
 
+/--
+Term equality holds when every realisation of the context gives the two terms the
+same value in the denotation of their type.
+-/
 def SetSemantics.model (ε : SemEnv.{u} ζ 0) (E : Env ζ) : Interpretation E 0 where
   termEq Γ a b A := ∀ γ, ε[![]] ⊨ γ : Γ → ε[![]; γ] ⊨ a ≡ b : A
   choiceEq {_} Γ {_} F₁ _ {_} fd₁ _ q₁ q₂ := SemChoiceEq E ε Γ F₁ fd₁ q₁ q₂

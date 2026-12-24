@@ -20,6 +20,10 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat}
 set_option hygiene false in
 notation:65 E "[" Γ "]" " ⊢ᵍ " e:51 " : " t:lead => Generation E Γ e t
 
+/--
+`E[Γ] ⊢ᵍ a : A` gives the typing premises for the outermost constructor of `a`,
+with its resulting type definitionally equal to `A`.
+-/
 judgement Generation (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
 

@@ -28,6 +28,7 @@ theorem reflectDefeq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (w : Embedding E Γ Δ 
   have eq := Form.rename_injective w.inj ((ha'.map w).eq_of_defeq hE w.target he (hb'.map w))
   exact ha'.defeq hE hΓ (eq.symm ▸ hb')
 
+/-- If the image of `a` under the embedding is typable in `Δ`, then `a` is typable in `Γ`. -/
 structure Strengthens (w : Embedding E Γ Δ σ) (a : Expr ζ ℓ n) : Prop where
   infer : ∀ {T}, E[Δ] ⊢ a.subst σ : T → ∃ A, E[Γ] ⊢ a : A
 
@@ -82,6 +83,10 @@ theorem liftTypableN {j : Nat} {τ : Subst ζ ℓ k n} {Ξ : Ctx ζ ℓ n (n + j
   | nil => exact hτ
   | snoc j Ξ A ih => exact liftTypable hΓ (ih hΓ.init)
 
+/--
+A choice that checks after embedding also checks at the original field when the field,
+predicates and motives are well formed.
+-/
 structure StrengthensChoice (w : Embedding E Γ Δ σ) {α : IndArity} {d : FieldSig α}
     (q : FieldElim ζ ℓ n d) : Prop where
   check : ∀ {fields} {F : Eliminator ζ ℓ n ⟨α, fields⟩}
@@ -100,6 +105,10 @@ structure StrengthensChoice (w : Embedding E Γ Δ σ) {α : IndArity} {d : Fiel
 
 variable {w : Embedding E Γ Δ σ} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
 
+/--
+The motives and methods strengthen along `w`, and the choices strengthen under
+the ordinary field telescopes.
+-/
 judgement StrengthensBlock (w : Embedding E Γ Δ σ) : BlockElim ζ ℓ n ι → Prop where
 
   ∀ s, Strengthens w (ms s)

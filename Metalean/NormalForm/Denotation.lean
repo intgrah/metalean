@@ -14,6 +14,10 @@ namespace Metalean.Normalisation
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {k : Kind} {a b A B : Expr ζ ℓ n} {x : Form E ℓ n k} {d : Nf E ℓ n}
 
+/--
+The denotation of `x` is definitionally equal to `a` at `A` in every context that
+admits the identity substitution into `Γ`.
+-/
 structure Represents (Γ : Ctx ζ ℓ 0 n) (a A : Expr ζ ℓ n) (x : Form E ℓ n k) : Prop where
   sound : ∀ {Δ : Ctx ζ ℓ 0 n}, E[Δ] ⊢ Subst.id ⊣ Γ → E[Δ] ⊢ a ≡ x.denote Δ : A
 

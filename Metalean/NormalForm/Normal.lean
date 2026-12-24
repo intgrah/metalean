@@ -15,6 +15,10 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat}
 
+/--
+A recursor can remain neutral on a neutral term of a non-structure data type or on
+a proof whose proposition admits no well-typed constructor application.
+-/
 judgement Scrutinee {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig}
     (η : Head ζ (.inductive ι)) (s : Fin ι.nsorts) (ls : Fin ι.nlevels → Level ℓ)
     (ps : Fin ι.nparams → Nf E ℓ n)
@@ -33,6 +37,7 @@ judgement Scrutinee {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig}
   ──────────────────── proof
   Scrutinee Γ η s ls ps as is (.proof (.ind η s ls ps as is))
 
+/-- A neutral, quotient or non-structure inductive type admits a neutral normal form. -/
 judgement Rigid {n : Nat} : Nf E ℓ n → Prop where
 
   ──────────────────── ne {z : _}
@@ -50,6 +55,10 @@ scoped notation:65 env "[" Γ "]" " ⊢ " x:66 " nf" => Normal (E := env) Γ x
 
 mutual
 
+/--
+`E[Γ] ⊢ x nf` means that `x` is normal in `Γ`, including the conditions on neutral
+eliminations and η-expansion.
+-/
 judgement Normal {E : Env ζ} {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {k : Kind} → Form E ℓ n k → Prop where
 
@@ -159,6 +168,7 @@ judgement Normal {E : Env ζ} {ℓ : Nat} :
   ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η u v α r β f h a}
   E[Γ] ⊢ .quotLift η u v α r β f h a nf
 
+/-- The elimination choice is normal under the binders of its positive field. -/
 judgement ChoiceNormal {E : Env ζ} {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {α : IndArity} → {d : FieldSig α} →
     PosField ζ ℓ n d → Form.Choice E ℓ n d → Prop where

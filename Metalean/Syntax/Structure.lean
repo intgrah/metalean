@@ -14,11 +14,13 @@ namespace Metalean
 
 variable {ζ : Sigs} {ℓ n : Nat} {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
 
+/-- Sort `s` has projections enabled, a unique constructor `c` and no indices. -/
 structure Projectible (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Prop where
   ctor_unique : ∀ d, d = c
   no_indices : IsEmpty (Fin (ι.nindices s))
   enabled : ι.hasProjections[s]
 
+/-- Sort `s` admits projections and η, and its constructor has no recursive fields. -/
 structure IsStructure (ι : IndSig) (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) : Prop
     extends Projectible ι s c where
   no_recursive : ∀ j, (ι.fields s c j).Nonrecursive

@@ -353,6 +353,10 @@ theorem Neutral.projection {ι : IndSig} {b : IndArgs ζ ℓ n ι}
   have hd := h.projection_congr hE (.id hΓ) f ⟨rfl, rfl, hp, hi⟩ (.defeqDF ht.defeq (ha.typed hE hΓ))
   exact .proj h rfl ha ht hd.regular
 
+/--
+Every term in `P` normalises at `A`, and every term that normalises to a neutral
+with synthesised type `A` belongs to `P`.
+-/
 structure Readback (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (P : Expr ζ ℓ n → Prop) : Prop where
   reify : ∀ {a}, P a → ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A
   reflect : ∀ {a z}, E[Γ] ⊢ a ⇓ₙₑ z : A → P a

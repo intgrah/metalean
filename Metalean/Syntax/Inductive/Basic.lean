@@ -324,6 +324,9 @@ def indexTele (I : Inductive ζ₁ ι)
   simp [indexTele]
   rfl
 
+/--
+The field level is at most the block level, unless the block is impredicative at level zero.
+-/
 def LevelOK (l : Level ι.nlevels) : Prop :=
   I.level = .zero ∧ ι.isImpredicative ∨ l ≤ I.level
 

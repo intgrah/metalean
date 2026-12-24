@@ -31,9 +31,11 @@ namespace Domains
 
 variable {n : Nat}
 
+/-- Each component belongs to the domain determined by the preceding components. -/
 def Fits (D : Domains n) (xs : Slots n) : Prop :=
   ∀ i, xs i ∈ D i (fun j => xs (j.castLE i.isLt.le))
 
+/-- At every tuple fitting the preceding domains, the next domain belongs to `U`. -/
 def Bounded (D : Domains n) (U : ZFSet) : Prop :=
   ∀ (i : Fin n) (xs : Slots i.val),
   Fits (n := i.val) (fun j => D (j.castLE i.isLt.le)) xs → D i xs ∈ U
@@ -262,6 +264,7 @@ abbrev Sig.Value : Sig → Type (u + 1)
   | .inductive ι => ι.Interp.{u}
   | .init_quot => PUnit
 
+/-- A semantic environment assigns a value to each declaration at each universe instantiation. -/
 structure SemEnv (ζ : Sigs) (ℓ : Nat) where
   get {sig : Sig} (η : Head ζ sig) (ls : Fin sig.levels → Level ℓ) : sig.Value.{u}
 
@@ -534,6 +537,10 @@ section
 variable {ζ : Sigs} {E : Env ζ} {ℓ : Nat} {ε : SemEnv ζ ℓ} {ν : Param ℓ → Nat}
   {n : Nat} {Γ : Ctx ζ ℓ 0 n} {γ : Slots n}
 
+/--
+`γ` realises `Γ` if each component belongs to the denotation of its declared type
+at the preceding components.
+-/
 def SemCtx (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat)
     (γ : Slots n) (Γ : Ctx ζ ℓ 0 n) : Prop :=
   Domains.Fits (fun i xs => ε[ν; xs]⟦Γ.entry (Nat.zero_le i.val) i.isLt⟧) γ
@@ -556,6 +563,10 @@ theorem SemCtx.get (hΓ : ε[ν] ⊨ γ : Γ) (v : Var n) :
   rw [Ctx.get_eq_entry_rename Γ v v.val v.isLt rfl, Expr.denote_rename]
   exact hΓ v
 
+/--
+At `ε`, `ν` and `γ`, the two terms have the same denotation and it belongs to the
+denotation of their common type.
+-/
 structure SemDefeq (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) (γ : Slots n)
     (e₁ e₂ t : Expr ζ ℓ n) : Prop where
   eq : ε[ν; γ]⟦e₁⟧ = ε[ν; γ]⟦e₂⟧
@@ -564,6 +575,7 @@ structure SemDefeq (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) (γ : Slots n)
 notation3:65 ε:max (noWs) "[" ν "; " γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead => SemDefeq ε ν γ e₁ e₂ t
 notation3:65 ε:max (noWs) "[" γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead => SemDefeq ε ![] γ e₁ e₂ t
 
+/-- Every derivable term equality holds at every realisation of its context for `ε` and `ν`. -/
 def SemSound (E : Env ζ) (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) : Prop :=
   ∀ {n} {Γ : Ctx ζ ℓ 0 n} {e₁ e₂ t}, E[Γ] ⊢ e₁ ≡ e₂ : t →
   ∀ γ, ε[ν] ⊨ γ : Γ → ε[ν; γ] ⊨ e₁ ≡ e₂ : t

@@ -21,9 +21,11 @@ section Block
 
 variable {ζ : Sigs} {ℓ n : Nat}
 
+/-- The block's typing premises hold in the domain model at target `Δ`. -/
 abbrev Block (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) :=
   @Interpretation.Block ζ ℓ E (fun {_} Γ a A => Judgment E Δ Γ a a A)
 
+/-- The positive field's typing premises hold in the domain model at target `Δ`. -/
 abbrev FieldJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) :=
   @Interpretation.FieldJudgment ζ ℓ E (fun {_} Γ a A => Judgment E Δ Γ a a A)
 
@@ -58,6 +60,10 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
   {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ m ι} {s : Fin ι.nsorts}
   {is₁ is₂ : Subst ζ ℓ (ι.nindices s) m}
 
+/--
+Both argument tuples instantiate the same block at the same levels, with corresponding
+ordinary and nestable arguments related by `R`.
+-/
 structure IndArgsJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
     (a₁ a₂ : IndArgs ζ ℓ m ι)
     (R : ∀ {m}, Ctx ζ ℓ 0 m → Expr ζ ℓ m → Expr ζ ℓ m → Expr ζ ℓ m → Prop :=
@@ -253,6 +259,10 @@ theorem IndArgsJudgment.wkN (h : IndArgsJudgment E Δ Γ a₁ a₂)
   have hΘ := (hE.entryWF a₁.head).block.inputTele i (fun p => (h.params p).eq.left)
   simpa using (h.inputs i).substitution (hΘ.appendCtxWF hΓ) (Judgment.liftN hΘ (Judgment.var_wkN hΓ Ξ))
 
+/--
+The substitutions instantiate the field context with semantically equal terms
+and give the ordinary parameters of the two argument tuples.
+-/
 structure FieldInstantiation (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (I : Inductive ζ ι)
     (ls : Fin ι.nlevels → Level ℓ) (Θ : Ctx ζ ℓ 0 k) (ps : Subst ζ ℓ ι.nparams k)
     (Γ : Ctx ζ ℓ 0 m) (a₁ a₂ : IndArgs ζ ℓ m ι) (ψ₁ ψ₂ : Subst ζ ℓ k m) : Prop where
@@ -1231,6 +1241,10 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ct
   {ι : IndSig} {s : Fin ι.nsorts} {F₁ F₂ : Eliminator ζ ℓ m ι}
   {is₁ is₂ : Subst ζ ℓ (ι.nindices s) m} {maj₁ maj₂ : Expr ζ ℓ m} {r : Evaluation ζ ℓ n}
 
+/--
+The eliminators share their block and universe levels and have definitionally equal
+arguments, predicates, sections, motives, methods and choices.
+-/
 structure EliminatorEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 m) (F₁ F₂ : Eliminator ζ ℓ m ι) : Prop where
   head : F₁.args.head = F₂.args.head
   levels : F₁.args.levels = F₂.args.levels
@@ -1397,6 +1411,10 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ct
   {ι : IndSig} {s : Fin ι.nsorts} {F₁ F₂ : Eliminator ζ ℓ m ι}
   {is₁ is₂ : Subst ζ ℓ (ι.nindices s) m} {maj₁ maj₂ : Expr ζ ℓ m} {r : Evaluation ζ ℓ n}
 
+/--
+The elimination data agree in the domain model, with the sections compared by
+approximation at `r` as well as by definitional equality.
+-/
 structure EliminatorJudgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (r : Evaluation ζ ℓ n)
     (Γ : Ctx ζ ℓ 0 m) (F₁ F₂ : Eliminator ζ ℓ m ι) : Prop
     extends args : IndArgsJudgment E Δ Γ F₁.args F₂.args where
@@ -1460,6 +1478,10 @@ theorem EliminatorJudgment.wkN {k : Nat} (h : EliminatorJudgment E Δ r Γ F₁ 
       (fun hΓ ⟨e, h⟩ ht => e ▸ ht.substitution hΓ h)
       hE hΓ ⟨rfl, Judgment.var_wkN hΓ Ξ⟩ hp h.choices⟩
 
+/--
+Related elimination data, indices and scrutinees give recursor applications that
+approximate one another at `r`.
+-/
 def PreservesElimination (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (r : Evaluation ζ ℓ n) : Prop :=
   ∀ {m : Nat} {Γ : Ctx ζ ℓ 0 m} {ι : IndSig} {s : Fin ι.nsorts}
     {F₁ F₂ : Eliminator ζ ℓ m ι}

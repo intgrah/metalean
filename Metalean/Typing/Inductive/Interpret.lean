@@ -40,6 +40,10 @@ theorem PredicateEq.inputs_wkN :
     ((E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i)
   simpa using (h i).subst_renames hσ
 
+/--
+The ordinary parameters are well typed and each nestable parameter carries a well-formed
+predicate over its input telescope.
+-/
 structure PredicatesWF (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (F : Eliminator ζ ℓ n ι) : Prop where
   params : ∀ p, E[Γ] ⊢ F.args.params p :
     (E.get F.args.head).block.paramType F.args.levels F.args.params p

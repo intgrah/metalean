@@ -30,12 +30,17 @@ variable {ζ : Sigs} {ι : IndSig} {ε : SemEnv.{u} ζ 0}
   {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level 0} {J : ι.Interp.{u}}
   {ps : Slots.{u} ι.nparams} {as : ι.Inputs.{u}}
 
+/-- At level zero, every member of an input family at a fitting tuple is the proof value. -/
 structure ErasedInputs (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι) (ls : Fin ι.nlevels → Level 0)
     (ps : Slots.{u} ι.nparams) (as : ι.Inputs.{u}) : Prop where
   proof : ∀ i, (I.inputLevels i){ls}.eval ![] = 0 →
     ∀ xs, (Ctx.domains ε ![] I.params{ls} (I.inputs i){ls} ps).Fits xs →
     ∀ x ∈ as i xs, x = ZFSet.proof
 
+/--
+The inputs erase proofs and, at levels at most `k + 1`, their values eventually lie
+in the bounding set `W` along the closed filter.
+-/
 structure BoundedInputs (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι) (ls : Fin ι.nlevels → Level 0)
     (ps : Slots.{u} ι.nparams) (k : Nat) (as : ZFSet.{u} → ι.Inputs.{u}) : Prop where
   erased : ∀ W, ErasedInputs ε I ls ps (as W)
@@ -43,6 +48,10 @@ structure BoundedInputs (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι) (ls : Fin �
     ∀ xs, (Ctx.domains ε ![] I.params{ls} (I.inputs i){ls} ps).Fits xs →
     ∀ᶠ W in closedFilter k, ∀ x ∈ as W i xs, x ∈ W
 
+/--
+The interpretation has the declared level, is monotone and bounded in its inputs,
+and gives equal results for sections agreeing on those inputs.
+-/
 structure RegularBlock (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι) (ls : Fin ι.nlevels → Level 0)
     (J : ι.Interp.{u}) : Prop where
   level : J.level = I.level{ls}.eval ![]
@@ -96,6 +105,10 @@ theorem RegularBlock.map {ζ₂ : Sigs} {ε₂ : SemEnv.{u} ζ₂ 0}
     apply h.congr (hp.params_of_map pre hmap) (he ha)
     simpa [Inductive.map, ← Ctx.map_instL, Ctx.domains_map pre hmap] using hh
 
+/--
+A well-formed block over a well-formed environment with a sound interpretation
+in which all earlier blocks are regular at every universe instantiation.
+-/
 structure StrongInductiveModel (E : Env ζ) (I : Inductive ζ ι)
     (ls : Fin ι.nlevels → Level 0) where
   interp : SemEnv.{u} ζ 0
@@ -113,6 +126,7 @@ variable {ζ ζ₁ ζ₂ : Sigs} {ι : IndSig} {ε : SemEnv.{u} ζ 0}
   {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level 0}
   {ps : Slots.{u} ι.nparams} {as : ι.Inputs.{u}}
 
+/-- At every fitting tuple, each input family is represented by a set in its declared universe. -/
 structure SmallInputs (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι) (ls : Fin ι.nlevels → Level 0)
     (ps : Slots.{u} ι.nparams) (as : ι.Inputs.{u}) : Prop where
   small : ∀ i xs, (Ctx.domains ε ![] I.params{ls} (I.inputs i){ls} ps).Fits xs →
@@ -171,6 +185,10 @@ open Filter
 
 variable {ζ : Sigs} {ι : IndSig}
 
+/--
+The positive field satisfies its formation premises in the set model at the given
+parameters and local assignment.
+-/
 judgement SemField (E : Env ζ) (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι)
     (ls : Fin ι.nlevels → Level 0) (δ : Slots.{u} ι.nparams) :
     {n : Nat} → Slots.{u} n → {d : FieldSig ι.toIndArity} → PosField ζ 0 n d → Prop where
@@ -432,6 +450,10 @@ variable (M : StrongInductiveModel.{u} E I ls)
 abbrev ordinary (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :=
   Ctx.domains M.interp ![] I.params{ls} (I.ctors s c).ordinaryTele{ls}
 
+/--
+One constructor application gives a member at its target indices. Ordinary fields fit
+their telescope and positive fields are interpreted with recursive occurrences in `X`.
+-/
 inductive Layer (ε : SemEnv.{u} ζ 0) (I : Inductive ζ ι) (ls : Fin ι.nlevels → Level 0)
     (ps : Slots ι.nparams)
     (as : ι.Inputs) (X : ι.Key → Set ZFSet) : ι.Key → ZFSet → Prop where
@@ -720,6 +742,10 @@ open StrongInductiveModel
 
 variable {ζ : Sigs}
 
+/--
+The block and its interpretation come from a strong inductive model over a prefix
+on which the semantic environments agree.
+-/
 inductive Inductive.Sound (E : Env ζ) (ε : SemEnv.{u} ζ 0) {ι : IndSig}
     (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level 0) : Prop where
   | intro {ζ₀ : Sigs} {E₀ : Env ζ₀} {I : Inductive ζ₀ ι}
@@ -1082,6 +1108,10 @@ section Choice
 variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {n : Nat}
   {Γ : Ctx ζ 0 0 n} {γ : Slots.{u} n} {F : Eliminator ζ 0 n ι} {s : Fin ι.nsorts}
 
+/--
+On each admissible field value, the section given by the first choice agrees with
+the induction hypothesis given by the second and inhabits its predicate.
+-/
 structure SemChoiceEq (E : Env ζ) (ε : SemEnv.{u} ζ 0) (Γ : Ctx ζ 0 0 n)
     (F : Eliminator ζ 0 n ι) {d : FieldSig ι.toIndArity}
     (fd : PosField ζ 0 n d) (q₁ q₂ : FieldElim ζ 0 n d) : Prop where

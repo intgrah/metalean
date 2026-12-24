@@ -14,6 +14,11 @@ namespace Metalean.FixedPoint
 
 variable {K V Y : Type*}
 
+/--
+`Eval step i x y` means that `x` in fibre `i` evaluates to `y`.
+The step may use recursive values on a family of points where they have already
+been derived, provided its result depends only on those values.
+-/
 inductive Eval (step : (K → V → Y) → K → V → Y) : K → V → Y → Prop where
   | intro (X : K → Set V) (f : K → V → Y) {i : K} {x : V} :
     (∀ g, (∀ j, Set.EqOn (f j) (g j) (X j)) → step f i x = step g i x) →

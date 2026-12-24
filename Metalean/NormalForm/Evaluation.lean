@@ -16,6 +16,7 @@ namespace Metalean.Normalisation
 
 variable {ζ : Sigs}
 
+/-- The sort has a unique constructor with no fields and is not a structure. -/
 structure SingletonCase (E : Env ζ) {ι : IndSig} (η : Head ζ (.inductive ι))
     {s : Fin ι.nsorts} (c : Fin (ι.nctors s)) : Prop where
   unique : ∀ j, j = c
@@ -37,6 +38,7 @@ end
 set_option linter.longDeclaration false in
 mutual
 
+/-- `E[Γ] ⊢ a ↝ b` means that `a` evaluates to `b` in one head evaluation step. -/
 judgement Step (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
 
@@ -107,6 +109,10 @@ judgement Step (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a ↝
     (⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩ : Eliminator ζ ℓ n ι).iotaRhs E s c fs rs
 
+/--
+A weak-head form is a sort, product, abstraction, inductive type, constructor,
+quotient, quotient class or weak-head neutral term.
+-/
 judgement WHNF (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Prop where
 
@@ -135,6 +141,10 @@ judgement WHNF (E : Env ζ) {ℓ : Nat} :
   ──────────────────── ne {n} {Γ : Ctx ζ ℓ 0 n} {a}
   E[Γ] ⊢ a whnf
 
+/--
+A weak-head neutral term is a variable, a non-unfolding constant or an elimination
+that cannot compute at its principal argument.
+-/
 judgement WHNE (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Prop where
 
@@ -180,6 +190,10 @@ judgement WHNE (E : Env ζ) {ℓ : Nat} :
     {s ls u ps as vs preds sections ms cs qs is a c fs js} {is' js' : Fin (ι.nindices s) → Nf E ℓ n}
   E[Γ] ⊢ .recr η s ls ps as vs preds sections ⟨u, ms, cs, qs⟩ is a whne
 
+/--
+`E[Γ] ⊢ a ↠ b : A` means that `a` evaluates to the weak-head form `b` at type `A`.
+Each step is justified by definitional equality at `A`.
+-/
 judgement HeadReduces (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
 
@@ -194,6 +208,10 @@ judgement HeadReduces (E : Env ζ) {ℓ : Nat} :
   ──────────────────── step {n} {Γ : Ctx ζ ℓ 0 n} {a₁ a₂ a₃ A}
   E[Γ] ⊢ a₁ ↠ a₃ : A
 
+/--
+`E[Γ] ⊢ a ⇓ x : A` means that `a` normalises to `x` at type `A`.
+For a proof, normalising its proposition already determines the result.
+-/
 judgement Normalises (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Nf E ℓ n → Expr ζ ℓ n → Prop where
 
@@ -211,6 +229,10 @@ judgement Normalises (E : Env ζ) {ℓ : Nat} :
   ──────────────────── term {n} {Γ : Ctx ζ ℓ 0 n} {a a₀ A A₀ u A' a'}
   E[Γ] ⊢ a ⇓ a' : A
 
+/--
+`E[Γ] ⊢ a ⇓ₙₑ z : A` means that `a` normalises to the neutral form `z` with
+synthesised type `A`.
+-/
 judgement Neutral (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Neu E ℓ n → Expr ζ ℓ n → Prop where
 
@@ -277,6 +299,10 @@ judgement Neutral (E : Env ζ) {ℓ : Nat} :
     .recr η s ls ps' as' vs preds' sections' ⟨u, ms', cs', qs'⟩ is' a' :
     Inductive.motiveResult (ms s) is a
 
+/--
+`E[Γ] ⊢ a ⇓ᵥ x : A` normalises a weak-head form at a given type, expanding functions
+by application to a fresh variable and structures by projection.
+-/
 judgement Canonical (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Nf E ℓ n → Expr ζ ℓ n → Prop where
 
@@ -351,6 +377,7 @@ judgement Canonical (E : Env ζ) {ℓ : Nat} :
   ──────────────────── ne {n} {Γ : Ctx ζ ℓ 0 n} {A T a a'}
   E[Γ] ⊢ a ⇓ᵥ .ne a' : A
 
+/-- An elimination choice normalises by normalising its data under the field's binders. -/
 judgement ChoiceNormalises (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
     {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where

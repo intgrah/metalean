@@ -20,6 +20,7 @@ open OmegaCompletePartialOrder
 
 variable {ζ : Sigs} {ℓ n : Nat}
 
+/-- The value of `a` is the projection of the neutral spine `z` at the interpreted type `A`. -/
 structure Reflects (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (ρ : Val ζ ℓ n n)
     (a : Expr ζ ℓ n) (z : Layer.Spine ζ ℓ n) (A : Expr ζ ℓ n) : Prop where
   typed : E[Γ] ⊢ a : A
@@ -216,6 +217,10 @@ variable {ζ : Sigs}
 
 mutual
 
+/--
+The normal form is an image of the term class in the domain model. This relation can
+be used before a normalisation derivation for a representative is available.
+-/
 judgement Image (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Nf E ℓ n → Prop where
 
@@ -238,6 +243,7 @@ judgement Image (E : Env ζ) {ℓ : Nat} :
   ──────────────────── rigid {n} {Γ : Ctx ζ ℓ 0 n} {a x}
   Image E Γ a x
 
+/-- A rigid normal form is obtained by inspecting the outer layer of the semantic value. -/
 judgement ValueImage (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Layer ζ ℓ n (V ζ ℓ n) → Nf E ℓ n → Prop where
 
@@ -286,6 +292,9 @@ judgement ValueImage (E : Env ζ) {ℓ : Nat} :
   ──────────────────── propNe {n} {Γ : Ctx ζ ℓ 0 n} {a z x}
   ValueImage E Γ a (.propNe z) (.ne x)
 
+/--
+A neutral spine gives a neutral form by taking images of its arguments and elimination data.
+-/
 judgement SpineImage (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Layer.Spine ζ ℓ n → Neu E ℓ n → Prop where
 
@@ -332,6 +341,10 @@ judgement SpineImage (E : Env ζ) {ℓ : Nat} :
   ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η u v α r β f h a α' r' β' f' h' a'}
   SpineImage E Γ (.quotLift η u v α r β f h a) (.quotLift η u v α' r' β' f' h' a')
 
+/--
+Take images of the ordinary arguments and of the nestable arguments under their
+instantiated input telescopes.
+-/
 judgement IndArgsImage (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → IndArgs ζ ℓ n ι →
     (Fin ι.nparams → Nf E ℓ n) →
@@ -347,6 +360,7 @@ judgement IndArgsImage (E : Env ζ) {ℓ : Nat} :
   ──────────────────── intro {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι} {ps as}
   IndArgsImage E Γ b ps as
 
+/-- The image preserves the choice constructors and takes images under the field's binders. -/
 judgement ChoiceImage (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {α : IndArity} → {d : FieldSig α} →
     PosField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where

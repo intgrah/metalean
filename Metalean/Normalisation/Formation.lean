@@ -20,9 +20,11 @@ section Block
 
 variable {ζ : Sigs}
 
+/-- The block's typing premises are valid in the normalisation model. -/
 abbrev ValidBlock (E : Env ζ) (ℓ : Nat) :=
   @Interpretation.Block ζ ℓ E (fun {_} Γ => Valid E Γ)
 
+/-- The positive field's typing premises are valid in the normalisation model. -/
 abbrev ValidField (E : Env ζ) (ℓ : Nat) :=
   @Interpretation.FieldJudgment ζ ℓ E (fun {_} Γ => Valid E Γ)
 
@@ -37,6 +39,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {P : CandidateFamily ζ ℓ} {k : Nat} {u : Level ℓ} {A a : Expr ζ ℓ n}
   {R : Expr ζ ℓ n → Prop}
 
+/-- `a` is computable at some type definitionally equal to `A`. -/
 judgement ComputableAt (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Expr ζ ℓ n → Prop where
 
   E[Γ] ⊢ A ≡ B typ
@@ -44,6 +47,7 @@ judgement ComputableAt (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Ex
   ──────────────────── intro {A B a}
   ComputableAt E Γ A a
 
+/-- The candidate family agrees with computability on computable types of rank at most `k`. -/
 structure Computes (E : Env ζ) (P : CandidateFamily ζ ℓ) (k : Nat) : Prop where
   eq : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {u A},
     E[Γ] ⊢ ok → rank u ≤ k → E[Γ] ⊩ A : .sort u → P.atType E Γ A = Computable E Γ A
@@ -284,6 +288,10 @@ theorem ValidBlock.inputArgs (hE : EnvWF E) (h : ValidBlock E ℓ I) (hΓ : E[Γ
     rw [← Ctx.instL_append, ← Ctx.get_instL, I.inputType_eq_get_subst] at hj
     simpa [Inductive.inputTele] using hj⟩
 
+/--
+A positive type is computable, a product with computable domain and positive fibres,
+or an inductive type with positive nestable arguments and computable parameters and indices.
+-/
 judgement Positive (E : Env ζ) : {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → Prop where
 
   E[Γ] ⊩ A : .sort u
@@ -309,6 +317,10 @@ judgement Positive (E : Env ζ) : {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ →
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
   Positive E Γ (E.get η).block.level{ls} (.ind η s ls ps as is)
 
+/--
+The ordinary arguments are computable. In every extension, each nestable argument
+satisfies `P` when applied to computable inputs.
+-/
 structure ComputableArgs (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : IndArgs ζ ℓ n ι)
     (P : ∀ {m}, Ctx ζ ℓ 0 m → Level ℓ → Expr ζ ℓ m → Prop := fun Δ u T => E[Δ] ⊩ T : .sort u) :
     Prop where
@@ -1301,6 +1313,7 @@ section ValidEq
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat}
 
+/-- `a` and `b` are definitionally equal at `A` and both are valid at `A`. -/
 structure ValidEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a b A : Expr ζ ℓ n) : Prop where
   defeq : E[Γ] ⊢ a ≡ b : A
   left : E[Γ] ⊨ a : A
@@ -1363,6 +1376,10 @@ end ValidEq
 
 variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀}
 
+/--
+In a valid context, semantic equality requires definitional equality and validity of
+both terms at the common type.
+-/
 def model (ℓ : Nat) (pre : Env.Prefix E₀ E) : Interpretation E₀ ℓ :=
   .comap pre (fun {_} Γ a b A => E[Γ] ⊨ ok → ValidEq E Γ a b A)
 

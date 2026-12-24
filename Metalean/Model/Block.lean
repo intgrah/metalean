@@ -18,11 +18,16 @@ variable {ζ : Sigs} {ℓ : Nat}
 abbrev Typing (ζ : Sigs) (ℓ : Nat) :=
   ∀ {n}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Prop
 
+/-- Each declaration has a sort under `T` in the preceding context. -/
 def Context (T : Typing ζ ℓ) {n} (Γ : Ctx ζ ℓ 0 n) : Prop :=
   Γ.Forall fun Δ A => ∃ u, T Δ A (.sort u)
 
 mutual
 
+/--
+At every universe instantiation, the block's telescopes, constructor fields and target
+indices satisfy the typing judgement `T`.
+-/
 judgement Block (E : Env ζ) (T : Typing ζ ℓ) : {ι : IndSig} → Inductive ζ ι → Prop where
 
   ∀ ls : Fin ι.nlevels → Level ℓ, Context T I.params{ls}
@@ -44,6 +49,7 @@ judgement Block (E : Env ζ) (T : Typing ζ ℓ) : {ι : IndSig} → Inductive �
   ──────────────────── intro {ι} {I : Inductive ζ ι}
   Block E T I
 
+/-- The positive field is well formed with its typing premises interpreted by `T`. -/
 judgement FieldJudgment (E : Env ζ) (T : Typing ζ ℓ) :
     {ι : IndSig} → Inductive ζ ι → (Fin ι.nlevels → Level ℓ) →
     {m : Nat} → Ctx ζ ℓ 0 m → Subst ζ ℓ ι.nparams m →
@@ -87,6 +93,10 @@ end
 variable {ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {n : Nat} {ι : IndSig}
   {T : Typing ζ ℓ} {pre : Env.Prefix E₀ E} {Γ : Ctx ζ₀ ℓ 0 n}
 
+/--
+Typing judgements in well-formed contexts and inductive blocks of the prefix
+remain valid under `T` in the larger environment.
+-/
 structure Prefix (T : Typing ζ ℓ) (pre : Env.Prefix E₀ E) : Prop where
   valid : ∀ {n} {Γ : Ctx ζ₀ ℓ 0 n} {a A}, E₀[Γ] ⊢ ok → E₀[Γ] ⊢ a : A →
     T (Γ.map pre.sigs) (a.map pre.sigs) (A.map pre.sigs)
@@ -152,6 +162,7 @@ theorem Block.ofMap {I : Inductive ζ₀ ι}
       simpa [Inductive.map, Ctor.map, Field.map] using
         And.intro (j.ctx hΓ) (j.valid hΓ ((hc.ordinary f).typeExact.instLevel ls)))
 
+/-- Every strict prefix of `E₀` satisfies the prefix judgement for `T` in `E`. -/
 structure Earlier (T : Typing ζ ℓ) (pre : Env.Prefix E₀ E) : Prop where
   valid : ∀ {ζ₁} {E₁ : Env ζ₁} (p : Env.Prefix E₁ E₀), ζ₁.length < ζ₀.length →
     Prefix T (p.trans pre)

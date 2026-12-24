@@ -24,6 +24,10 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ct
 set_option hygiene false in
 scoped notation:65 E "[" Γ "]" " ⊢ " a:66 " ↠ " b:66 => Heads E Γ a b
 
+/--
+`E[Γ] ⊢ a ↠ b` means that `a` evaluates to a weak-head form `b` with each step
+justified by definitional equality at some type.
+-/
 judgement Heads (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Expr ζ ℓ n → Prop where
 
   E[Γ] ⊢ a whnf
@@ -70,6 +74,7 @@ end
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
+/-- The candidate consists of terms of type `A` satisfying `P`. -/
 structure Terms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n)
     (P : Expr ζ ℓ n → Prop) (a : Expr ζ ℓ n) : Prop where
   typed : E[Γ] ⊢ a : A
@@ -82,11 +87,16 @@ abbrev Codomain (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) :=
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m},
     Embedding E Γ Δ σ → Expr ζ ℓ m → Expr ζ ℓ m → Prop
 
+/--
+`f` has a weak-head form and in every extension maps arguments in `P` to results
+in the corresponding fibre of `Q`.
+-/
 structure FunctionTerms (P : Domain E Γ) (Q : Codomain E Γ) (f : Expr ζ ℓ n) : Prop where
   head : ∃ f₀, E[Γ] ⊢ f ↠ f₀
   app : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
     {a}, P hσ a → Q hσ a (.app (f.subst σ) a)
 
+/-- The term evaluates to a weak-head form that normalises to a neutral. -/
 judgement NeutralTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Prop where
 
   E[Γ] ⊢ a ↠ b
@@ -94,6 +104,10 @@ judgement NeutralTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Expr ζ ℓ n → Pr
   ──────────────────── intro {a b A} {z : Neu E ℓ n}
   NeutralTerms E Γ a
 
+/--
+The term evaluates to a neutral or a quotient class whose representative normalises
+and belongs to the carrier candidate `P`.
+-/
 judgement QuotTerms (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (η : Head ζ .init_quot)
     (u : Level ℓ) (α r : Nf E ℓ n) (P : Expr ζ ℓ n → Prop) : Expr ζ ℓ n → Prop where
 
@@ -115,11 +129,13 @@ section Accessibility
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m}
 
+/-- A predicate on terms indexed by a context and a type name. -/
 abbrev CandidateFamily (ζ : Sigs) (ℓ : Nat) :=
   ∀ {n : Nat}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Prop
 
 variable {P : CandidateFamily ζ ℓ}
 
+/-- Membership in the candidate indexed by the definitional equality class of `A`. -/
 def CandidateFamily.atType (P : CandidateFamily ζ ℓ) (E : Env ζ) (Γ : Ctx ζ ℓ 0 n)
     (A : Expr ζ ℓ n) : Expr ζ ℓ n → Prop :=
   P Γ (typeName E Γ A)
@@ -135,6 +151,10 @@ abbrev TypeFamily (ζ : Sigs) (ℓ : Nat) :=
 abbrev TypePredicate (ζ : Sigs) (ℓ : Nat) :=
   ∀ {n : Nat}, Ctx ζ ℓ 0 n → Expr ζ ℓ n → Prop
 
+/--
+Types in `R` normalise and remain in `R` under embeddings, application to candidate
+arguments and projection of fields.
+-/
 structure ClosedUnderElim (E : Env ζ) (P : CandidateFamily ζ ℓ)
     (D : TypeFamily ζ ℓ) (R : TypePredicate ζ ℓ) : Prop where
   normal : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {A}, E[Γ] ⊢ ok → R Γ A → ∃ u x, E[Γ] ⊢ A ⇓ x : .sort u
@@ -158,6 +178,7 @@ structure ClosedUnderElim (E : Env ζ) (P : CandidateFamily ζ ℓ)
     (∀ f, P.atType E Γ (C.ordinaryFieldExpr b.levels b.params fs f) (fs f)) →
     ∀ j, R Γ (C.positiveFieldExpr b fs j)
 
+/-- `A` belongs to some family of types closed under elimination. -/
 judgement ElimType (E : Env ζ) (P : CandidateFamily ζ ℓ) (D : TypeFamily ζ ℓ)
     (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) : Prop where
 
@@ -189,6 +210,7 @@ theorem ElimType.closed {D : TypeFamily ζ ℓ} :
     have .intro r ha := h
     exact .intro r (r.positive hΓ ha ht hu hs fs hf hp j)
 
+/-- Accessibility stops at propositions, sorts, neutral types and quotients. -/
 inductive Atomic {E : Env ζ} {ℓ n : Nat} : Level ℓ → Nf E ℓ n → Prop where
   | proof {x} : Atomic .zero x
   | sort {u v} : Atomic u (.sort v)
@@ -197,6 +219,10 @@ inductive Atomic {E : Env ζ} {ℓ n : Nat} : Level ℓ → Nf E ℓ n → Prop 
 
 mutual
 
+/--
+The term is accessible at the given inductive sort and normalised parameters.
+A constructor requires accessibility of its positive fields.
+-/
 judgement Accessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Head ζ (.inductive ι) →
     Fin ι.nsorts → (Fin ι.nlevels → Level ℓ) →
@@ -231,6 +257,10 @@ judgement Accessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
     {rs' : Fin (ι.ctors s c).nposFields → Nf E ℓ n}
   Accessible E P Γ b.head s b.levels ps as a
 
+/--
+The field is accessible at its type, following products through application and
+inductive types through accessibility at the corresponding sort.
+-/
 judgement FieldAccessible (E : Env ζ) (P : CandidateFamily ζ ℓ) :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Expr ζ ℓ n → Prop where
 
@@ -563,6 +593,11 @@ abbrev Lower (ζ : Sigs) (ℓ k : Nat) :=
 
 mutual
 
+/--
+At stage `k`, head evaluation of the type and a canonical normal form of its head
+determine a shape. The candidate consists of terms of the original type satisfying
+the predicate specified by that shape.
+-/
 judgement Layer (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
     {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → (Expr ζ ℓ n → Prop) → Prop where
 
@@ -572,6 +607,7 @@ judgement Layer (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
   ──────────────────── intro {n : Nat} {Γ : Ctx ζ ℓ 0 n} {A A₀ u x P}
   Layer E k L Γ u A (Terms E Γ A P)
 
+/-- The level, weak-head type and its normal form specify the predicate on candidate terms. -/
 judgement Shape (E : Env ζ) (k : Nat) (L : Lower ζ ℓ k) :
     {n : Nat} → Ctx ζ ℓ 0 n → Level ℓ → Expr ζ ℓ n → Nf E ℓ n → (Expr ζ ℓ n → Prop) → Prop where
 
@@ -657,6 +693,7 @@ def below (E : Env ζ) (k : Nat) : Lower ζ ℓ k :=
   Nat.strongRecOn (motive := Lower ζ ℓ) k fun _ ih {_} Δ u hu a =>
     ∃ P, Layer E (rank u) (ih (rank u) hu) Δ u a P
 
+/-- `P` is a reducibility candidate for `A` at level `u`, given by a layer at the rank of `u`. -/
 abbrev Reducible (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ)
     (A : Expr ζ ℓ n) (P : Expr ζ ℓ n → Prop) :=
   Layer E (rank u) (below E (rank u)) Γ u A P

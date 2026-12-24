@@ -13,6 +13,7 @@ namespace Metalean.RawLevel
 
 variable {ℓ : Nat} {l l₁ l₂ l₃ l₄ : RawLevel ℓ}
 
+/-- `l₁ ≈ l₂` means that the levels agree under every assignment of natural numbers. -/
 @[expose] protected def Equiv (l₁ l₂ : RawLevel ℓ) : Prop := l₁.eval = l₂.eval
 
 instance : HasEquiv (RawLevel ℓ) := ⟨RawLevel.Equiv⟩
