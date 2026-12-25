@@ -161,7 +161,7 @@ judgement FEntry.Denotes {ζ : Sigs} (E : Env ζ) :
 
   ζ.lookup eqPos = some ⟨.inductive Eq.sig, η⟩
   ──────────────────── quot {eqPos} {η : Head ζ (.inductive Eq.sig)}
-  Denotes E (.init_quot eqPos) (.quot η)
+  Denotes E (.init_quot eqPos) (.init_quot η)
 
 section
 
@@ -320,7 +320,7 @@ theorem FEnv.Denotes.quot {F : FEnv} {E : Env ζ} {pos eqPos : Nat}
   have ⟨η, hη, hden⟩ := hE.get hfe
   generalize hentry : E.get η = entry at hden
   have .quot hηeq := hden
-  have hentry' : E.get (sig := .init_quot) η = .quot _ := hentry
+  have hentry' : E.get (sig := .init_quot) η = .init_quot _ := hentry
   exact ⟨η, hη, by rw [hentry']; exact hηeq⟩
 
 section

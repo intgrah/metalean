@@ -40,7 +40,7 @@ judgement EntryWF (E : Env ζ) : {sig : Sig} → Entry ζ sig → Prop where
 
   (E.get η).block = Eq.block
   ──────────────────── quot {η : Head ζ (.inductive Eq.sig)}
-  E ⊢ (.quot η) entry
+  E ⊢ (.init_quot η) entry
 
   InductiveWF E I
   ──────────────────── «inductive» {ι : IndSig} {I : Inductive ζ ι}
@@ -65,12 +65,12 @@ judgement EnvWF : {ζ : Sigs} → Env ζ → Prop
   E ⊢ ok
   E ⊢ entry entry
   ──────────────────── snoc {ζ : Sigs} {sig : Sig} {E : Env ζ} {entry : Entry ζ sig}
-  (.snoc E entry) ⊢ ok
+  .snoc E entry ⊢ ok
 
 attribute [inherit_doc EnvWF] EnvWF.notation
 
 theorem EnvWF.snoc_inv {sig : Sig} {entry : Entry ζ sig} :
-    (E.snoc entry) ⊢ ok → E ⊢ ok ∧ E ⊢ entry entry := by
+    E.snoc entry ⊢ ok → E ⊢ ok ∧ E ⊢ entry entry := by
   intro h
   generalize he : E.snoc entry = E' at h
   cases h with

@@ -165,7 +165,7 @@ def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
     let eqHead ← headAt st (.inductive Eq.sig) pos
     let ⟨hblock⟩ ← guardProof ((st.env.get eqHead).block = Eq.block)
     let table ← bindName st.table name (.quot st.env.size .type)
-    pure (extend { st with table } (.quot eqHead) (.quot hblock))
+    pure (extend { st with table } (.init_quot eqHead) (.quot hblock))
   | kind => do
     let pos ← st.table.quotPrerequisite kind
     let table ← bindName st.table name (.quot pos kind)

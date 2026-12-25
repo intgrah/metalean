@@ -63,7 +63,7 @@ inductive Entry.Sound (pre : Env ζ) (ε : SemEnv.{u} ζ 0) :
       (ε.snoc (sig := .inductive ι) v) .here ls) :
     Sound pre ε (.inductive block) v
   | quot {eqHead : Head ζ (.inductive Eq.sig)} :
-    Sound pre ε (.quot eqHead) (fun _ => PUnit.unit)
+    Sound pre ε (.init_quot eqHead) (fun _ => PUnit.unit)
 
 /--
 Constants inhabit their declared types, definitions denote their bodies and inductive

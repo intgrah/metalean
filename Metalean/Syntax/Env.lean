@@ -18,7 +18,7 @@ inductive Entry (ζ : Sigs) : Sig → Type
   | opaque {ℓ : Nat} (t : Expr ζ ℓ 0) : Entry ζ (.const .opaque ℓ)
   | def {ℓ : Nat} (t e : Expr ζ ℓ 0) : Entry ζ (.const .def ℓ)
   | inductive {ι : IndSig} (I : Inductive ζ ι) : Entry ζ (.inductive ι)
-  | quot (η : Head ζ (.inductive Eq.sig)) : Entry ζ .init_quot
+  | init_quot (η : Head ζ (.inductive Eq.sig)) : Entry ζ .init_quot
 
 variable {sig sig₁ sig₂ : Sig} {ζ ζ₁ ζ₂ ζ₃ : Sigs}
   {nlevels : Nat} {ι : IndSig} {kind : ConstKind}
@@ -30,7 +30,7 @@ def map (pre : ζ₁ ≤ ζ₂) : Entry ζ₁ sig → Entry ζ₂ sig
   | .opaque t => .opaque (t.map pre)
   | .def t e => .def (t.map pre) (e.map pre)
   | .inductive I => .inductive (I.map pre)
-  | .quot η => .quot (η.map pre)
+  | .init_quot η => .init_quot (η.map pre)
 
 @[simp] theorem map_refl (entry : Entry ζ sig) : entry.map le_rfl = entry := by
   cases entry <;> simp [map]
@@ -50,7 +50,7 @@ def block : Entry ζ (.inductive ι) → Inductive ζ ι
   | .inductive I => I
 
 def eqHead : Entry ζ .init_quot → Head ζ (.inductive Eq.sig)
-  | .quot η => η
+  | .init_quot η => η
 
 @[simp] theorem block_map (entry : Entry ζ₁ (.inductive ι)) (pre : ζ₁ ≤ ζ₂) :
     (entry.map pre).block = entry.block.map pre := by

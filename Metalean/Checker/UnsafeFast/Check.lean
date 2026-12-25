@@ -87,7 +87,7 @@ def checkQuot (eqPos : Nat) :
   let ⟨hfe⟩ ← guardProof (F[eqPos]? = some (.inductive Eq.sig FEq.raw))
   let hex : EntryWF F (.init_quot eqPos) := fun {_ _} hF =>
     have ⟨η, hη, _⟩ := hF.inductive hfe
-    ⟨.quot η, .quot hη⟩
+    ⟨.init_quot η, .quot hη⟩
   pure ⟨⟨hex⟩, ⟨fun {_ _ _} hF _ (.quot hη) => by
     have ⟨_, hη', hI⟩ := hF.inductive hfe
     cases Sigs.lookup_head_eq hη' hη

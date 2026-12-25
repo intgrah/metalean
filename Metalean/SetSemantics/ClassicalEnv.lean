@@ -97,7 +97,7 @@ noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
       have .def _ htyped := hwf
       exact (sound (htyped.instLevel ls) ![] .nil).mem
     | «inductive» => exact m.addInductive hpre hwf
-    | quot => exact m.snoc (fun _ => PUnit.unit) .quot
+    | «init_quot» => exact m.snoc (fun _ => PUnit.unit) .quot
 
 end
 
@@ -282,7 +282,7 @@ def classicalChoiceType : Expr ζ 1 0 :=
 abbrev env₁ := Env.nil.snoc (.inductive Eq.block)
 theorem wf₁ : env₁ ⊢ ok := EnvWF.nil.snoc (.inductive (Eq.wf _))
 
-abbrev env₂ := env₁.snoc (.quot (by repeat econstructor))
+abbrev env₂ := env₁.snoc (.init_quot (by repeat econstructor))
 theorem wf₂ : env₂ ⊢ ok := wf₁.snoc (.quot (Eq.block_map _))
 
 abbrev env₃ := env₂.snoc (.inductive Iff.block)
