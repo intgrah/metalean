@@ -223,8 +223,9 @@ private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
         exact h (funext fun i =>
           (hi i (hi' i) (.inl rfl)).1.symm.trans (hj i (hj' i) (.inl rfl)).1)
 
-private theorem detWHNF {h : E[Γ] ⊢ a whnf} (ih : (det% WHNF.below E) h)
-    (hs : E[Γ] ⊢ a ↝ b) : False := by
+private theorem detWHNF {h : E[Γ] ⊢ a whnf} (ih : (det% WHNF.below E) h) :
+    ¬E[Γ] ⊢ a ↝ b := by
+  intro hs
   cases ih with
   | ne _ _ ih => exact ih hs
   | _ => cases hs
@@ -487,11 +488,11 @@ local macro "determinism% " r:term:max env:term:max h:term:max : term =>
 theorem Step.unique {c : Expr ζ ℓ n} (h₁ : E[Γ] ⊢ a ↝ b) (h₂ : E[Γ] ⊢ a ↝ c) : b = c :=
   (determinism% Step.brecOn E h₁).1 h₂
 
-theorem WHNF.not_step (h : E[Γ] ⊢ a whnf) (hs : E[Γ] ⊢ a ↝ b) : False :=
-  (determinism% WHNF.brecOn E h) hs
+theorem WHNF.not_step (h : E[Γ] ⊢ a whnf) : ¬E[Γ] ⊢ a ↝ b :=
+  determinism% WHNF.brecOn E h
 
-theorem WHNE.not_step (h : E[Γ] ⊢ a whne) (hs : E[Γ] ⊢ a ↝ b) : False :=
-  (determinism% WHNE.brecOn E h) hs
+theorem WHNE.not_step (h : E[Γ] ⊢ a whne) : ¬E[Γ] ⊢ a ↝ b :=
+  determinism% WHNE.brecOn E h
 
 theorem HeadReduces.unique {c : Expr ζ ℓ n} (h₁ : E[Γ] ⊢ a ↠ b : A) (h₂ : E[Γ] ⊢ a ↠ c : B) :
     b = c :=
