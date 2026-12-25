@@ -93,7 +93,8 @@ structure Judgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
 
 namespace Domain
 
-@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " a:51 " ≡ " b:51 " : " A:lead => Judgment E Δ Γ a b A
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " a:51 " ≡ " b:51 " : " A:lead =>
+    Judgment E Δ Γ a b A
 @[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " a:51 " : " A:lead => Judgment E Δ Γ a a A
 @[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" Δ "] " "ok" =>
   Interpretation.Context (fun Ξ t T => E[Ξ] ⊨[Δ] t : T) Γ
@@ -274,7 +275,8 @@ theorem liftN {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p}
       have hs : E[Θ ++ Ctx.substN ψ k Ξ] ⊢ ψ.liftN k ⊣ Γ ++ Ξ :=
         SubstEq.liftN hΞ (fun i => (j i).eq.left)
       have ht' := ht.substitution hs
-      simp [Ctx.substN, Subst.liftN]
+      simp only [Ctx.substN, Nat.add_eq, Tele.append_snoc, Subst.liftN,
+        Subst.lift_last, Ctx.get_last, Expr.wk_subst_lift]
       convert Judgment.var ?_ using 1
       · simp
       · exact u
@@ -317,7 +319,8 @@ def body (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ m) (B : Expr ζ ℓ
 
 theorem eval_pi :
     E[Δ; σ; ρ]⟦.forallE A B⟧ =
-      pi (typeName E Δ (A.subst σ)) (typeName E (Δ.snoc (typeName E Δ (A.subst σ))) (B.subst σ.lift))
+      pi (typeName E Δ (A.subst σ)) (typeName E (Δ.snoc (typeName E Δ (A.subst σ)))
+        (B.subst σ.lift))
         (E[Δ; σ; ρ]⟦A⟧) (body E Δ A B σ ρ) := eval_eq ..
 
 theorem eval_lam :
@@ -388,7 +391,8 @@ theorem Judgment.pi (hA : E[Γ] ⊨[Δ] A₁ ≡ A₂ : .sort u)
       have wp := w.refl.projected hA.left e.right hn d
       have k := hB.fixed wp.left
       rw [eval_eq E Δ (.sort _), evaluate, project_unfold] at k
-      simp [next, reflect] at k
+      simp only [next, reflect, unpack_pack, Level.rel, ne_eq, not_true_eq_false,
+        decide_false, Bool.false_eq_true, ↓reduceIte] at k
       exact k
     · exact decodeProp_bot E
 
@@ -545,7 +549,7 @@ theorem apps_lam (Θ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k))
   | snoc k Θ A ih =>
     have ⟨ht, hn, hx⟩ := h (Fin.last k)
     have e' (j : Fin k) (h : k ≤ k + 1) : j.castLE h = j.castSucc := rfl
-    simp [e', ← Fin.init_def] at ht hn hx
+    simp only [Fin.val_last, e', ← Fin.init_def, Ctx.proj_last] at ht hn hx
     have q := ih (.lam A e) (Fin.init ts) (Fin.init us) (Fin.init xs)
       (fun i => by simpa [Fin.init] using h i.castSucc)
     rw [← hn] at hx
@@ -715,7 +719,8 @@ theorem TeleJudgment.apps_lam {Ξ : Ctx ζ ℓ m (m + k)} (h : E[Γ] ⊨[Δ] Ξ 
     have v' := v.wk_comp
     have ht := v.typed (Fin.last (m + k))
     have hf := v.fixed (Fin.last (m + k))
-    simp [Expr.wk_subst_extend, eval_wk] at v' ht hf
+    simp only [Nat.add_eq, Subst.wk_comp_extend, Fin.init_snoc, Subst.extend_last,
+      Tele.append_snoc, Ctx.get_last, Expr.wk_subst_extend, eval_wk, Fin.snoc_last] at v' ht hf
     have q := ih h (fun w => by
       rw [eval_lam, eval_lam, typeName_eq (w.type hB.eq), body_agrees w hB j]) v'
     rw [q, eval_lam, app_lam, body_apply ht hf]

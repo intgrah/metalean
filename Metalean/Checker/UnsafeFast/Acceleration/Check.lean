@@ -32,7 +32,8 @@ def natAt (p : Nat) : Option (PLift (NatSpec F p)) := do
   let ⟨hsig⟩ ← inductiveSig F Nat.sig p
   pure ⟨⟨hsig⟩⟩
 
-def Op.at {α : Type} [s : Acceleration.Signature Literal α] {f : α} (op : Op F f) (ps : s.Layout Nat) :
+def Op.at {α : Type} [s : Acceleration.Signature Literal α] {f : α} (op : Op F f)
+    (ps : s.Layout Nat) :
     Option (PLift (OpSpec F f ps op.pos)) :=
   letI := s.layoutDecEq Nat
   if h : op.layout = ps then pure ⟨h ▸ op.spec⟩ else failure

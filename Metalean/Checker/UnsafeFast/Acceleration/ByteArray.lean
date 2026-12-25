@@ -91,7 +91,8 @@ theorem Spec.typed (h : Spec F P) (hF : FEnv.Denotes F E) (hE : E ⊢ ok) (bs : 
 theorem Spec.sizeEq (h : Spec F P) (hF : FEnv.Denotes F E) (hE : E ⊢ ok)
     (hn : Schema.Spec F (sizeNil P pos)) (hc : Schema.Spec F (sizeCons P pos))
     (hs : Schema.Spec F (succCongr P)) (bs : List UInt8) :
-    FEq E (op₁ pos (byteArrayMk P (byteListExpand P bs))) (.natLit P.nat bs.length) (FExpr.nat P.nat) := by
+    FEq E (op₁ pos (byteArrayMk P (byteListExpand P bs))) (.natLit P.nat bs.length)
+      (FExpr.nat P.nat) := by
   induction bs with
   | nil => exact hn.closed hF hE
   | cons b bs ih =>

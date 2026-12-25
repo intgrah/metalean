@@ -148,7 +148,8 @@ def iotaStep {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.ns
     let ⟨rfl⟩ ← sameHead F.args.head η
     let ⟨rfl⟩ ← guardProof (F.args.head = η)
     let ⟨rfl⟩ ← guardProof (s = t)
-    guard ((E.find F.args.head).entry.block.level{F.args.levels} ≠ .zero ∨ F.args = ⟨F.args.head, ls, ps, as⟩)
+    guard ((E.find F.args.head).entry.block.level{F.args.levels} ≠ .zero ∨ F.args =
+      ⟨F.args.head, ls, ps, as⟩)
     let ⟨y, h⟩ := iotaRhs E F s c fs xs args
     pure ⟨y, (spineRed E args (.single .iota)).trans h⟩
   | _ => none

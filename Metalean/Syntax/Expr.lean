@@ -152,7 +152,8 @@ mutual
   | .sort u => .sort u
   | .const η ls => .const (η.map pre) ls
   | .ind η s ls ps as is =>
-    .ind (η.map pre) s ls (fun i => (ps i).map pre) (fun i => (as i).map pre) fun i => (is i).map pre
+    .ind (η.map pre) s ls (fun i => (ps i).map pre) (fun i => (as i).map pre) fun i =>
+      (is i).map pre
   | .ctor η s c ls ps as fds posFds =>
     .ctor (η.map pre) s c ls (fun i => (ps i).map pre) (fun i => (as i).map pre)
       (fun i => (fds i).map pre) fun i => (posFds i).map pre
@@ -671,7 +672,7 @@ def precomp (σ : Subst ζ ℓ n k) (ρ : Ren m n) : Subst ζ ℓ m k :=
 @[simp] theorem map_lift (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ m n) :
     σ.lift.map pre = (σ.map pre).lift := by
   funext v
-  simp [map, lift]
+  simp only [map, lift]
   split
   · rw [Expr.map_wk]
   · rfl
@@ -726,7 +727,7 @@ def precomp (σ : Subst ζ ℓ n k) (ρ : Ren m n) : Subst ζ ℓ m k :=
 @[simp] theorem instL_lift (ls : Param ℓ → Level ℓ') (σ : Subst ζ ℓ m n) :
     σ.lift{ls} = Subst.lift σ{ls} := by
   funext v
-  simp [lift, Expr.wk, Expr.wkFrom]
+  simp only [InstLevel.inst_apply, lift, Expr.wk, Expr.wkFrom]
   split
   · exact Expr.instL_rename ls _ _
   · rfl

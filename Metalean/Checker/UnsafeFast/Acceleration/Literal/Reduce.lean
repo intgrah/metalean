@@ -15,7 +15,8 @@ namespace Metalean.Checker.UnsafeFast
 
 variable (F : FEnv) (ℓ : Nat) (G : FCtx)
 
-def reduceLiteral (accel : Accel F) (normalize : Acceleration.RewriteM (CheckM F ℓ) (RedSpec F ℓ G)) :
+def reduceLiteral (accel : Accel F) (normalize : Acceleration.RewriteM (CheckM F ℓ)
+    (RedSpec F ℓ G)) :
     (fe₁ : FExpr) → CheckM F ℓ (Option {fe₂ : FExpr // RedSpec F ℓ G fe₁ fe₂})
   | .app f a => (accel.reduce F ℓ G normalize (.app f a)).run
   | .const pos ls => (accel.reduce F ℓ G normalize (.const pos ls)).run

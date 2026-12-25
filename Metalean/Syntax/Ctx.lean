@@ -108,7 +108,7 @@ abbrev snoc : Ctx ζ ℓ a b → Expr ζ ℓ b → Ctx ζ ℓ a (b + 1) :=
   induction Γ with
   | nil => exact Fin.elim0 v
   | snoc Γ t ih =>
-      simp!
+      simp! only [Tele.map_snoc, get]
       split
       · simp
       · exact (congrArg Expr.wk (ih _)).trans (Expr.map_wk pre _).symm
@@ -256,7 +256,7 @@ theorem proj_eq_entry (f : Fin k) (Γ : Ctx ζ ℓ a (a + k)) :
   | nil => rfl
   | @snoc d Δ t ih =>
     have hpd : p < d := hp.trans_le (Tele.le Δ)
-    simp! [hpd.ne]
+    simp! only [Tele.append_snoc, entry, hpd.ne, ↓reduceDIte]
     exact ih hpd
 
 -- TODO ha is admissible via Γ.le.trans hb
@@ -268,7 +268,7 @@ theorem entry_append_right (Γ : Ctx ζ ℓ a b)
   | @snoc d Δ t ih =>
     by_cases h : p = d
     · simp! [h]
-    · simp! [h]
+    · simp! only [Tele.append_snoc, entry, h, ↓reduceDIte]
       exact ih (by omega)
 
 theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var n) :
@@ -276,7 +276,7 @@ theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var
   induction Γ with
   | nil => exact Fin.elim0 v
   | @snoc n Γ t ih =>
-    simp! [instL]
+    simp! only [get, inst_snoc]
     split
     · exact Expr.instL_wk ls t
     · exact (Expr.instL_wk ls _).trans (congrArg Expr.wk (ih _))
@@ -366,8 +366,7 @@ abbrev ofTypes (types : Fin k → Expr ζ ℓ n) : Ctx ζ ℓ n (n + k) :=
   induction f using Fin.lastInduction with
   | last k => simp!
   | cast f ih =>
-    simp! [f.isLt.ne]
-    exact congrArg Expr.wk (ih fun i => types i.castSucc)
+    simpa! [f.isLt.ne] using! congrArg Expr.wk (ih fun i => types i.castSucc)
 
 theorem ofEntries_substN (ts : (i : Fin k) → Expr ζ ℓ (n + i.val)) (σ : Subst ζ ℓ n m) :
     substN σ k (ofEntries ts) = ofEntries fun i => (ts i).subst (σ.liftN i.val) := by

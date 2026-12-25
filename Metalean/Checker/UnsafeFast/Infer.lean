@@ -31,7 +31,8 @@ theorem FIndArgs.Denotes.inputCtx {fa : FIndArgs} {a : IndArgs ζ ℓ G.size ι}
     FIndArgs.Denotes E fa a →
     Sem F G E Γ →
     FInductive.Denotes E I (E.get a.head).block →
-    FCtx.Denotes E (I.inputCtx G fa i) (Γ ++ (E.get a.head).block.inputTele a.levels a.params i) := by
+    FCtx.Denotes E (I.inputCtx G fa i) (Γ ++ (E.get a.head).block.inputTele a.levels a.params i) :=
+      by
   intro hd hS hI
   have ⟨_, hl, he⟩ := hd.levels
   rw [← he]
@@ -400,7 +401,8 @@ partial def inferCore (G : FCtx) :
         obtain ⟨_, hls, rfl⟩ := hd.levels
         have ⟨_, hl, hleq⟩ := hI.levelInst hd.levelsSize hls
         have ⟨hepsT, heasT⟩ := ha hS hI hd
-        have heisT := hisT hd.levelsSize hS hI ((hS.wf.entryWF η).block.indices t) hls hd.params hepsT hi
+        have heisT := hisT hd.levelsSize hS hI ((hS.wf.entryWF η).block.indices t)
+          hls hd.params hepsT hi
         exact ⟨_, .sort hl, by rw [hleq]; typing⟩⟩
     | _ => failure
   | .ctor pos s c ls ps as fds posFds =>
@@ -434,7 +436,8 @@ partial def inferCore (G : FCtx) :
         have hefsT := CheckSpec.fixArgs hS
           (((E.get η₀).block.ctors t d).ordinaryFieldExpr vs eps efs) hfsD
           (hC.ordinaryFieldExpr haD.levelsSize hl haD.params hfsD)
-          (fun f hxs => ⟨_, hW.fieldType (ls := vs) f (previous := fun g => efs (g.castLE f.isLt.le))
+          (fun f hxs => ⟨_, hW.fieldType (ls := vs) f (previous := fun g =>
+            efs (g.castLE f.isLt.le))
             hepsT (fun g => hxs (g.castLE f.isLt.le) g.isLt)⟩)
           hfdsT.down
         have hersT (j : Fin (ι.ctors t d).nposFields) :
@@ -442,7 +445,8 @@ partial def inferCore (G : FCtx) :
           have ⟨t₁, ht₁, ht⟩ := hposFdsT.down j
           have ⟨t₂, ht₂, htd⟩ := hC.positiveFieldExpr hS.env haD hfsD j
           obtain rfl : t₂ = t₁ := Option.some.inj (ht₂.symm.trans ht₁)
-          exact ht hS (hrsD.denotes j) htd (hW.positiveFieldExpr (a := b) hS.wf hS.ctxWF j hepsT heasT hefsT)
+          exact ht hS (hrsD.denotes j) htd (hW.positiveFieldExpr (a :=
+            b) hS.wf hS.ctxWF j hepsT heasT hefsT)
         have hi := hC.instTargetIndices haD.levelsSize hl haD.params hfsD
         have hiT i := hW.targetIndex i (Ctor.forall_ordinarySubst le_rfl hepsT hefsT)
         exact ⟨_, haD.ind t hi, by typing⟩⟩
@@ -470,7 +474,8 @@ partial def inferCore (G : FCtx) :
         have hB := (hS.wf.entryWF R.args.head).block
         have ⟨_, hl, he⟩ := hR.args.levels
         have ⟨hps, has⟩ := ha hS hI hR.args
-        have his := hisT hR.args.levelsSize hS hI (hB.indices t) hl hR.args.params (he.symm ▸ hps) hi
+        have his := hisT hR.args.levelsSize hS hI (hB.indices t) hl hR.args.params
+          (he.symm ▸ hps) hi
         rw [he] at his
         have ⟨hp, hh⟩ := hP hS hI hR hps has
         have ⟨hrec, hmotT, hminT, hqT⟩ := hr.down.sound hS hI hR
@@ -623,7 +628,8 @@ partial def inferOnlyCore (G : FCtx) :
         obtain ⟨s', c', _, _, _, _, _, rfl, rfl, rfl, ha, hf, _⟩ := hd.ctor_inv hη
         obtain ⟨_, hl, rfl⟩ := ha.levels
         have hi := (hI.ctors s' c').instTargetIndices ha.levelsSize hl ha.params hf
-        exact ⟨_, ha.ind s' hi, (Defeq.ctor_result (a₂ := ⟨_, _, _, _⟩) (s := s') (c := c') he).conv he⟩⟩
+        exact ⟨_, ha.ind s' hi, (Defeq.ctor_result (a₂ := ⟨_, _, _, _⟩) (s :=
+          s') (c := c') he).conv he⟩⟩
     | _ => failure
   | .recr pos s ls ps as vs preds secs l ms mins qs is maj => do
     let ⟨m, hm⟩ ← Option.attach ms[qs.motiveStart + s]?
@@ -672,7 +678,8 @@ partial def inferLamTele (only : Bool) (G : FCtx) (k : Nat) (hk : k ≤ G.size) 
     let t' := t.openBVars (G.size - k) k
     let ⟨htt⟩ ← (if h : only then pure ⟨by simp [h]⟩ else do
       let ⟨l, ht⟩ ← inferSortedLevel G t'
-      pure ⟨fun _ => ⟨l, ht⟩⟩ : CheckM F ℓ (PLift (only = false → ∃ l, InferSpec F ℓ G t' (.sort l))))
+      pure ⟨fun _ => ⟨l, ht⟩⟩ :
+        CheckM F ℓ (PLift (only = false → ∃ l, InferSpec F ℓ G t' (.sort l))))
     let ⟨G', hG'⟩ ← pushCtx F ℓ G t'
     let ⟨(ds, ty), hr⟩ ← inferLamTele only G' (k + 1) (by subst hG'; simp; omega) b
     pure ⟨(t' :: ds, ty), TeleSpec.lam hk htt (hG' ▸ hr)⟩
@@ -699,7 +706,8 @@ partial def inferLetTele (only : Bool) (G : FCtx) (rev : List FExpr) :
     let v' := FExpr.instManyRev rev v
     let ⟨hv⟩ ← (if h : only then pure ⟨by simp [h]⟩ else do
       let ⟨hv⟩ ← checkTyped G v' (FExpr.instManyRev rev t)
-      pure ⟨fun _ => hv⟩ : CheckM F ℓ (PLift (only = false → TypedSpec F ℓ G v' (FExpr.instManyRev rev t))))
+      pure ⟨fun _ => hv⟩ :
+        CheckM F ℓ (PLift (only = false → TypedSpec F ℓ G v' (FExpr.instManyRev rev t))))
     let ⟨r, hr⟩ ← inferLetTele only G (v' :: rev) b
     pure ⟨r, TeleSpec.letPending hv hr⟩
   | fe => inferWith G (FExpr.instManyRev rev fe) only
@@ -766,7 +774,8 @@ partial def ensureForall (G : FCtx) (ft : FExpr) :
     have ⟨_, .forallE ht₁ hb, hr⟩ := hred hS htd htu
     ⟨_, _, ht₁, hb, .ofDefEq hr⟩⟩
 
-partial def checkParams (G : FCtx) (ι : IndSig) (fI : FInductive ι) (us : Array FLevel) (ps : FCtx) :
+partial def checkParams (G : FCtx) (ι : IndSig) (fI : FInductive ι) (us :
+    Array FLevel) (ps : FCtx) :
     CheckM F ℓ (PLift (∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄
       ⦃I : Inductive ζ ι⦄ ⦃ls : Fin ι.nlevels → RawLevel ℓ⦄ ⦃σ : Subst ζ ℓ ι.nparams n⦄
       (hus : us.size = ι.nlevels),
@@ -828,12 +837,15 @@ partial def checkPredicates (G : FCtx) {ι : IndSig} (I : FInductive ι) (fr : F
       Sem F G E Γ →
       FInductive.Denotes E I (E.get r.args.head).block →
       FEliminator.Denotes E fr r ms cs →
-      (∀ p, E[Γ] ⊢ r.args.params p : (E.get r.args.head).block.paramType r.args.levels r.args.params p) →
+      (∀ p, E[Γ] ⊢ r.args.params p :
+        (E.get r.args.head).block.paramType r.args.levels r.args.params p) →
       (∀ i, E[Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i] ⊢
         r.args.inputs i : .sort ((E.get r.args.head).block.inputLevels i){r.args.levels}) →
-      (∀ i, E[(Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i).snoc (r.args.inputs i)] ⊢
+      (∀ i, E[(Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i).snoc
+        (r.args.inputs i)] ⊢
         r.predicates i : .sort (r.predLevels i)) ∧
-      ∀ i, E[(Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i).snoc (r.args.inputs i)] ⊢
+      ∀ i, E[(Γ ++ (E.get r.args.head).block.inputTele r.args.levels r.args.params i).snoc
+        (r.args.inputs i)] ⊢
         r.sections i : r.predicates i)) := do
   let ⟨ht⟩ ← guardProof (fr.args.inputs.size = ι.nnestables)
   let ⟨hv⟩ ← guardProof (fr.predLevels.size = ι.nnestables)
@@ -896,7 +908,8 @@ partial def checkEliminator (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FE
   pure ⟨hs, hf, hr, hm.down, hq.down, hc.down⟩
 
 partial def checkChoice (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FEliminator) (args : FCtx) :
-    (fd : FPosField) → (q : FFieldElim) → CheckM F ℓ (PLift (FFieldElim.Checked F ℓ G I r args fd q))
+    (fd : FPosField) → (q : FFieldElim) →
+      CheckM F ℓ (PLift (FFieldElim.Checked F ℓ G I r args fd q))
   | _, .skip => pure ⟨.skip⟩
   | .leaf .., .leaf => pure ⟨.leaf⟩
   | .input .., .input => pure ⟨.input⟩
@@ -923,7 +936,8 @@ partial def checkChoice (G : FCtx) {ι : IndSig} (I : FInductive ι) (r : FElimi
         match hx : x with
         | some a => pure (⟨a, hx⟩ : {a : FLifting // x = some a})
         | none => failure
-      let r' := FEliminator.ofLiftings G.size p us params (Array.ofFn fun i => (κ.arity i, (xs i).val))
+      let r' := FEliminator.ofLiftings G.size p us params (Array.ofFn fun i =>
+        (κ.arity i, (xs i).val))
         r.level r.motives r.minors ⟨m, c, qs⟩
       let h ← checkEliminator G J r'
       pure ⟨.nested ha he hJ hs.down (fun i => (xs i).property) h.down⟩
@@ -1015,7 +1029,8 @@ partial def reduceProjCore (G : FCtx) (pos s idx : Nat) {e₁ : FExpr} :
     pure (reduceProjCtor G pos s idx ⟨e₂, hr.trans (RedSpec.trans RedSpec.strLit h)⟩)
   | ⟨.byteArrayLit P bs, hr⟩ =>
     if pos == P.byteArray && s == 0 && idx == 0 then
-      pure (reduceProjCtor G pos s idx ⟨FExpr.byteArrayLitExpand P bs, hr.trans RedSpec.byteArrayLit⟩)
+      pure (reduceProjCtor G pos s idx ⟨FExpr.byteArrayLitExpand P bs,
+        hr.trans RedSpec.byteArrayLit⟩)
     else pure none
   | r => pure (reduceProjCtor G pos s idx r)
 
@@ -1168,10 +1183,10 @@ partial def etaStructCore (G : FCtx) (fe₁ : FExpr) :
             (hstruct.rebuildTerm a e) :=
           hargs.ctor s' c
             ⟨Array.size_ofFn, fun f => by
-              simp [FExpr.projFields]
+              simp only [FExpr.projFields, Fin.eta, Array.getElem_ofFn]
               exact .proj hd⟩
             ⟨Array.size_ofFn, fun j => by
-              simp
+              simp only [Fin.eta, Array.getElem_ofFn]
               exact .proj hd⟩
         exact ⟨_, hden, Defeq.retype hS.wf hS.ctxWF heta he⟩⟩
     | _ => failure
@@ -1420,7 +1435,8 @@ partial def isDefEqFields (G : FCtx) (xs ys : FCtx) (h : ys.size = xs.size) :
     pure ⟨fun {_ _ _ _ _ _ _} hS hd₁ hd₂ he₁ he₂ => hxy hS hd₁ hd₂ he₁ he₂⟩
 
 partial def isDefEqIndArgs (G : FCtx) {ι : IndSig} (I : FInductive ι) (fa₁ fa₂ : FIndArgs) :
-    CheckM F ℓ (PLift (∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃a₁ a₂ : IndArgs ζ ℓ G.size ι⦄,
+    CheckM F ℓ (PLift (∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃Γ : Ctx ζ ℓ 0 G.size⦄ ⦃a₁ a₂ :
+      IndArgs ζ ℓ G.size ι⦄,
       Sem F G E Γ →
       FInductive.Denotes E I (E.get a₁.head).block →
       FIndArgs.Denotes E fa₁ a₁ →
@@ -1456,7 +1472,8 @@ partial def isDefEqOverInputs (G : FCtx) {ι : IndSig} (I : FInductive ι) (a : 
     CheckM F ℓ (PLift (∀ i : Fin ι.nnestables,
       ∃ (ht : i.val < a.inputs.size) (h₁ : i.val < xs₁.size) (h₂ : i.val < xs₂.size),
       DefEqSpec F ℓ ((I.inputCtx G a i).push (a.inputs[i.val].2.openBVars G.size (ι.arity i)))
-        (xs₁[i.val].2.openBVars G.size (ι.arity i + 1)) (xs₂[i.val].2.openBVars G.size (ι.arity i + 1)))) := do
+        (xs₁[i.val].2.openBVars G.size (ι.arity i + 1))
+          (xs₂[i.val].2.openBVars G.size (ι.arity i + 1)))) := do
   let ⟨ht⟩ ← guardProof (a.inputs.size = ι.nnestables)
   let ⟨h₁⟩ ← guardProof (xs₁.size = ι.nnestables)
   let ⟨h₂⟩ ← guardProof (xs₂.size = ι.nnestables)
@@ -1551,7 +1568,8 @@ partial def isDefEqCore (G : FCtx) :
       obtain ⟨rfl, hp, ht⟩ := ha hS hD ha₁ ha₂
       exact EqWhenTyped.ctor hS.wf hS.ctxWF hp ht
         (fun f _ hx hy => ef (f.cast hf₁.size.symm) hS (hf₁.denotes f) (hf₂.denotes f) hx hy)
-        (fun j _ hx hy => er (j.cast hr₁.size.symm) hS (hr₁.denotes j) (hr₂.denotes j) hx hy) he₁ he₂⟩
+        (fun j _ hx hy => er (j.cast hr₁.size.symm) hS (hr₁.denotes j) (hr₂.denotes j) hx hy)
+          he₁ he₂⟩
   | .recr pos₁ s₁ ls₁ ps₁ as₁ vs₁ preds₁ secs₁ l₁ ms₁ mins₁ qs₁ is₁ maj₁,
       .recr pos₂ s₂ ls₂ ps₂ as₂ vs₂ preds₂ secs₂ l₂ ms₂ mins₂ qs₂ is₂ maj₂ => do
     let ⟨hpos⟩ ← guardProof (pos₁ = pos₂ ∧ s₁ = s₂ ∧ qs₁ = qs₂)

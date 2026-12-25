@@ -281,7 +281,8 @@ def verifyBits (check : Rule.Check E m) (hd : Division.Correct E C.nat D.div Nat
           rule_have r := hp using hN k, hN a, hN b, hh
           rule_have s := hs using hN k, hN a, hN b, hh
           have ⟨h', c⟩ := hc _ _ _ _ _ _ _ (hN k) (hd (a + 1) 2) (hd (b + 1) 2) r
-          have u := ih _ ((b + 1) / 2) (Nat.lt_of_lt_of_le (Nat.bitwise_rec_lemma (Nat.succ_ne_zero a))
+          have u :=
+            ih _ ((b + 1) / 2) (Nat.lt_of_lt_of_le (Nat.bitwise_rec_lemma (Nat.succ_ne_zero a))
             (Nat.le_of_lt_succ ha)) _ h'
           unfold Nat.bitwise
           simp only [Nat.succ_ne_zero, ↓reduceIte]

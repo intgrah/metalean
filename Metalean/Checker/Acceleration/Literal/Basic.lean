@@ -189,7 +189,8 @@ abbrev op₂ (e₁ e₂ : Expr ζ ℓ n) : Expr ζ ℓ n := .appList (.const η 
 
 abbrev list (u : Level ℓ) (α : Expr ζ ℓ n) : Expr ζ ℓ n := ind ηList 0 ![u] ![] ![α] ![]
 abbrev listNil (u : Level ℓ) (α : Expr ζ ℓ n) : Expr ζ ℓ n := .ctor ηList 0 0 ![u] ![] ![α] ![] ![]
-abbrev listCons (u : Level ℓ) (α h t : Expr ζ ℓ n) : Expr ζ ℓ n := .ctor ηList 0 1 ![u] ![] ![α] ![] ![h, t]
+abbrev listCons (u : Level ℓ) (α h t : Expr ζ ℓ n) : Expr ζ ℓ n :=
+    .ctor ηList 0 1 ![u] ![] ![α] ![] ![h, t]
 
 abbrev char : Expr ζ ℓ n := ind ηChar 0 ![] ![] nofun ![]
 

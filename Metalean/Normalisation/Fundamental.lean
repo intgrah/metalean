@@ -106,12 +106,14 @@ theorem soundness (hE : E ⊢ ok) (h₀ : E₀ ⊢ ok) (hp : ValidPrefix ℓ pre
       ha₂.block ha₂.params ha₂.inputs h.no_indices.elim
     exact .of_valid hE hd
       (.projection hE ha₁.block ha₁.params ha₁.inputs h f (im hΓ).left (it hΓ).left)
-      (.projection hE ha₂.block ha₂.params ha₂.inputs h f ((im hΓ).right.conv hE hT hm₂) (it hΓ).right)
+      (.projection hE ha₂.block ha₂.params ha₂.inputs h f ((im hΓ).right.conv hE hT hm₂)
+        (it hΓ).right)
   | projCtor _ _ _ _ _ _ _ _ _ _ _ _ _ il ir =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     exact ⟨hd, (il hΓ).left, (ir hΓ).left⟩
-  | @recrDF _ Γ ι F₁ F₂ s is₁ is₂ _ _ hη hl _ _ hv _ _ hu hr _ _ eq _ _ _ ip ha hP hs im ic hq ii ix =>
+  | @recrDF _ Γ ι F₁ F₂ s is₁ is₂ _ _ hη hl _ _ hv _ _ hu hr _ _ eq _ _ _ ip ha
+      hP hs im ic hq ii ix =>
     refine validate _ fun hΓ hd => ?_
     have eq' t c j := (eq t c j).map pre
     map_rule pre, model
@@ -178,7 +180,8 @@ theorem soundness (hE : E ⊢ ok) (h₀ : E₀ ⊢ ok) (hp : ValidPrefix ℓ pre
   | defeqDF _ _ it ia =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
-    exact ⟨hd, (ia hΓ).left.conv hE (it hΓ).right hd.left, (ia hΓ).right.conv hE (it hΓ).right hd.right⟩
+    exact ⟨hd, (ia hΓ).left.conv hE (it hΓ).right hd.left,
+      (ia hΓ).right.conv hE (it hΓ).right hd.right⟩
   | beta _ _ _ _ _ _ id ic ie ia _ ih =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model

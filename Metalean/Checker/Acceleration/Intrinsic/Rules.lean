@@ -43,7 +43,8 @@ theorem Extends.trans (h₁ : s₁.Extends s₂) (h₂ : s₂.Extends s₃) : s�
   exact ⟨pre₁.trans pre₂, by rw [he₂, he₁]; rfl⟩
 
 structure Table (A : Scope sig → Type) (s : Scope sig) where
-  entries : Rules Nat (ι := fun s : Erased (Scope sig) => {t : Erased (Scope sig) // s.out.Extends t.out})
+  entries : Rules Nat (ι := fun s : Erased (Scope sig) =>
+    {t : Erased (Scope sig) // s.out.Extends t.out})
     (fun _ i => i.val) (fun t => A t.out) (.mk s) := {}
 
 variable {A : Scope sig → Type} (t : Table A s)

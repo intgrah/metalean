@@ -32,7 +32,8 @@ judgement FieldSig.Nonrecursive {α : IndArity} : FieldSig α → Prop where
   Nonrecursive (.input i)
 
   ∀ i, Nonrecursive (args i)
-  ──────────────────── nested {κ : IndArity} {fields} {s : Fin κ.nsorts} {args : Fin κ.nnestables → FieldSig α}
+  ──────────────────── nested {κ : IndArity} {fields} {s : Fin κ.nsorts} {args :
+    Fin κ.nnestables → FieldSig α}
   Nonrecursive (.nested κ fields s args)
 
 instance FieldSig.Nonrecursive.instDecidable {α : IndArity} :

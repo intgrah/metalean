@@ -42,7 +42,8 @@ Similar to `Lean.Expr.Data`
 - [44..63], `looseBVarRange`: one more than largest loose de Bruijn index, saturating at
   `maxRange`
 
-A `looseBVarRange` of `maxRange` stands for any range of `maxRange` or more, so `binderRange` does not decrement it.
+A `looseBVarRange` of `maxRange` stands for any range of `maxRange` or more,
+    so `binderRange` does not decrement it.
 -/
 abbrev Data := UInt64
 
@@ -187,14 +188,14 @@ deriving Hashable, Inhabited
 
 def FFieldElim.decEq (a b : FFieldElim) : Decidable (a = b) := by
   cases a with
-  | skip | leaf | input => cases b <;> simp <;> infer_instance
+  | skip | leaf | input => cases b <;> simp only [reduceCtorEq] <;> infer_instance
   | pi q =>
     letI := q.decEq
-    cases b <;> simp <;> infer_instance
+    cases b <;> simp only [pi.injEq, reduceCtorEq] <;> infer_instance
   | nested _ _ qs args =>
     letI := qs.decEqOfMem fun row _ => row.decEqOfMem fun q _ => q.decEq
     letI := args.decEqOfMem fun q _ => q.decEq
-    cases b <;> simp <;> infer_instance
+    cases b <;> simp only [nested.injEq, reduceCtorEq] <;> infer_instance
 termination_by sizeOf a
 decreasing_by
   · simp
@@ -266,7 +267,8 @@ with
       let d := as.foldl (fun d a => Data.mkApp d (Data.mkScope a.fst a.snd.data)) d
       is.foldl (fun d x => Data.mkApp d x.data) d
     | .ctor pos s c ls ps as fds posFds =>
-      let d := Data.mk (mixHash 23 (Data.levelsHash (mixHash (hash pos) (mixHash (hash s) (hash c))) ls))
+      let d :=
+        Data.mk (mixHash 23 (Data.levelsHash (mixHash (hash pos) (mixHash (hash s) (hash c))) ls))
         0 0 (ls.any FLevel.hasParam)
       let d := ps.foldl (fun d x => Data.mkApp d x.data) d
       let d := as.foldl (fun d a => Data.mkApp d (Data.mkScope a.fst a.snd.data)) d
@@ -332,7 +334,8 @@ with
     | .quot _ _ α r => max (max 0 α.fvarRange) r.fvarRange
     | .quotMk _ _ α r a => max (max (max 0 α.fvarRange) r.fvarRange) a.fvarRange
     | .quotLift _ _ _ α r β f h a =>
-      max (max (max (max (max (max 0 α.fvarRange) r.fvarRange) β.fvarRange) f.fvarRange) h.fvarRange)
+      max (max (max (max (max (max 0 α.fvarRange) r.fvarRange) β.fvarRange) f.fvarRange)
+        h.fvarRange)
         a.fvarRange
     | .quotInd _ _ α r β f a =>
       max (max (max (max (max 0 α.fvarRange) r.fvarRange) β.fvarRange) f.fvarRange) a.fvarRange
@@ -367,13 +370,15 @@ private theorem foldl_iff {α β : Type} (f : α → β → α) (p : α → Prop
 theorem fold_looseBVarRange_lt (d : Data) (es : Array FExpr) (k : Nat) :
     (es.foldl (fun a e => Data.mkApp a e.data) d).looseBVarRange.toNat < k ↔
       d.looseBVarRange.toNat < k ∧ ∀ e ∈ es, e.data.looseBVarRange.toNat < k :=
-  foldl_iff _ (fun a : Data => a.looseBVarRange.toNat < k) (fun e => e.data.looseBVarRange.toNat < k)
+  foldl_iff _ (fun a : Data => a.looseBVarRange.toNat < k) (fun e =>
+    e.data.looseBVarRange.toNat < k)
     (by simp [Data.toNat_looseBVarRange_mkApp]) d es
 
 theorem fold_looseBVarRange (d : Data) (es : Array FExpr) (k : Nat) :
     (es.foldl (fun a e => Data.mkApp a e.data) d).looseBVarRange.toNat ≤ k ↔
       d.looseBVarRange.toNat ≤ k ∧ ∀ e ∈ es, e.data.looseBVarRange.toNat ≤ k :=
-  foldl_iff _ (fun a : Data => a.looseBVarRange.toNat ≤ k) (fun e => e.data.looseBVarRange.toNat ≤ k)
+  foldl_iff _ (fun a : Data => a.looseBVarRange.toNat ≤ k) (fun e =>
+    e.data.looseBVarRange.toNat ≤ k)
     (by simp [Data.toNat_looseBVarRange_mkApp]) d es
 
 theorem fold_fvarRange (n : Nat) (es : Array FExpr) (k : Nat) :
@@ -514,8 +519,12 @@ def decEq (a b : FExpr) : Decidable (a = b) :=
         (motive_4 := fun xs => ∀ ys, Decidable (xs = ys))
         (motive_5 := fun xs => ∀ ys, Decidable (xs = ys))
         (motive_6 := fun xs => ∀ ys, Decidable (xs = ys))
-    repeat' exact fun y => by cases y <;> simp <;> infer_instance
-    repeat' (next ys => cases ys <;> simp <;> infer_instance)
+    repeat' exact fun y => by cases y <;> simp only [Prod.mk.injEq, app.injEq, bvar.injEq,
+      byteArrayLit.injEq, const.injEq, ctor.injEq, forallE.injEq, fvar.injEq, ind.injEq, lam.injEq,
+      letE.injEq, natLit.injEq, proj.injEq, quot.injEq, quotInd.injEq, quotLift.injEq,
+      quotMk.injEq, recr.injEq, reduceCtorEq, sort.injEq, strLit.injEq] <;> infer_instance
+    repeat' (next ys => cases ys <;> simp only [Array.mk.injEq, List.cons.injEq,
+      List.nil_eq, reduceCtorEq] <;> infer_instance)
 
 def ptrEq (fe₁ fe₂ : FExpr) : Bool :=
   unsafe _root_.ptrEq fe₁ fe₂
@@ -575,7 +584,8 @@ judgement FFieldElim.Denotes {ζ : Sigs} {ℓ m k : Nat} (u : Level ℓ) :
     {n : Nat} → (Fin m → Expr ζ ℓ n) → (Fin k → Expr ζ ℓ n) → FFieldElim →
     {α : IndArity} → {d : FieldSig α} → FieldElim ζ ℓ n d → Prop where
 
-  ──────────────────── skip {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n} {α} {d : FieldSig α}
+  ──────────────────── skip {n} {ms : Fin m → Expr ζ ℓ n} {cs : Fin k → Expr ζ ℓ n}
+    {α} {d : FieldSig α}
   FFieldElim.Denotes u ms cs .skip (.skip (d := d))
 
   FFieldElim.Denotes u (fun i => (ms i).wk) (fun i => (cs i).wk) q q'
@@ -830,7 +840,8 @@ judgement Denotes {ℓ : Nat} {ζ : Sigs} (E : Env ζ) :
   Denotes E k β β'
   Denotes E k f f'
   Denotes E k a a'
-  ──────────────────── quotInd {n k pos : Nat} {η : Head ζ .init_quot} {l : FLevel} {l' : RawLevel ℓ}
+  ──────────────────── quotInd {n k pos : Nat} {η : Head ζ .init_quot} {l :
+    FLevel} {l' : RawLevel ℓ}
     {α r β f a : FExpr} {α' r' β' f' a' : Expr ζ ℓ n}
   Denotes E k (.quotInd pos l α r β f a) (.quotInd η ⟦l'⟧ α' r' β' f' a')
 
@@ -896,7 +907,8 @@ theorem Denotes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     Denotes E₁ k fe e →
     Denotes E₂ k fe (e.map pre.sigs) := by
   intro h
-  induction h <;> simp <;> constructor <;>
+  induction h <;> simp only [Expr.byteArrayMk_map, Expr.byteList_map, Expr.map,
+    BlockElim.map, Expr.charList_map, Expr.natLit_map] <;> constructor <;>
     solve_by_elim only [*, Sigs.lookup_map pre.sigs, FBlockElim.Denotes.map pre.sigs]
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n k num : Nat}
@@ -1068,7 +1080,8 @@ theorem Denotes.strLitExpand {P : StrPos}
 theorem Denotes.ofStrLit {P : StrPos} {str : String} {e : Expr ζ ℓ n} :
     Denotes E k (.strLit P str) e →
     Denotes E k (FExpr.strLitExpand P str) e
-  | .strLit hηNat hηList hηChar hηOfNat hηOfList => .strLitExpand hηNat hηList hηChar hηOfNat hηOfList str
+  | .strLit hηNat hηList hηChar hηOfNat hηOfList =>
+      .strLitExpand hηNat hηList hηChar hηOfNat hηOfList str
 
 theorem Denotes.natArrow {p : Nat} (hη : ζ.lookup p = some ⟨.inductive Nat.sig, ηNat⟩) :
     Denotes E k (FExpr.natArrow p) (Expr.natToNat ηNat : Expr ζ ℓ n) :=

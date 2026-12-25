@@ -182,7 +182,8 @@ def ofEliminator (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
 @[simp] theorem ofEliminator_subst (σ : Subst ζ ℓ n m) (F : Eliminator ζ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ ℓ (ι.nindices s) n) :
     (ofEliminator F s is).subst σ = ofEliminator (F.subst σ) s (is.comp σ) := by
-  simp only [ofEliminator, subst, Expr.subst, IndArgs.ind_subst, Expr.subst_apps, Expr.wk_subst_lift,
+  simp only [ofEliminator, subst, Expr.subst, IndArgs.ind_subst, Expr.subst_apps,
+    Expr.wk_subst_lift,
     Subst.lift_last, Eliminator.apply_subst, Eliminator.subst_subst, Subst.wk_comp_lift]
   have hi : Subst.comp (fun i => (is i).wk) σ.lift = fun i => (is.comp σ i).wk :=
     funext fun i => Expr.wk_subst_lift σ (is i)
@@ -193,7 +194,8 @@ end Lifting
 def inputLifting (F : Eliminator ζ ℓ n ι) (i : Fin ι.nnestables) : Lifting ζ ℓ (n + ι.arity i) :=
   ⟨F.args.inputs i, F.predLevels i, F.predicates i, F.sections i⟩
 
-@[simp] theorem inputLifting_subst (F : Eliminator ζ ℓ n ι) (i : Fin ι.nnestables) (σ : Subst ζ ℓ n m) :
+@[simp] theorem inputLifting_subst (F : Eliminator ζ ℓ n ι) (i : Fin ι.nnestables)
+    (σ : Subst ζ ℓ n m) :
     inputLifting (F.subst σ) i = (inputLifting F i).subst (σ.liftN _) :=
   rfl
 

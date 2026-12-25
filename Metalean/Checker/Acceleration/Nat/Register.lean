@@ -46,7 +46,8 @@ def addOp (o : Primitive E (Expr.natLit r.nat) (Expr.natLit r.nat)) : Numbers E 
 def addOffset (o : Arithmetic E r.nat) : Numbers E :=
   { r with offsets := r.offsets.add o.fn.position fun s h => o.map s.out h }
 
-def provide {d : Native Kind} (k : Ref required d) (h : Meaning E r.nat (f.head ()) d) : Numbers E :=
+def provide {d : Native Kind} (k : Ref required d) (h : Meaning E r.nat (f.head ()) d) :
+    Numbers E :=
   { r with
     proofs := r.proofs.insert k.key (f.head ()).position
       ⟨f.head (), rfl, by rw [k.eq]; exact h⟩ }

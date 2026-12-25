@@ -100,7 +100,8 @@ theorem toRaw_eq_some_iff {l : FLevel} {l' : RawLevel ℓ} :
     toRaw ℓ l = some l' ↔ Denotes l l' := by
   induction l generalizing l' with
   | _ =>
-    simp_all [toRaw, Option.bind_eq_some_iff]
+    simp_all only [toRaw, Option.dite_none_right_eq_some, Option.some.injEq,
+      Option.map_eq_some_iff, Option.pure_def, Option.bind_eq_bind, Option.bind_eq_some_iff]
     constructor
     · aesop (add safe constructors Denotes)
     · intro h

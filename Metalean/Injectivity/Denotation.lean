@@ -153,7 +153,8 @@ def posField (v : V ζ ℓ n) (j : Fin k) : V ζ ℓ n := (unpack v).posField j 
   apply Layer.ωScottContinuous_of_cases _ rfl <;> intros <;>
     simp only [Layer.posField] <;> (try split) <;> fun_prop
 
-@[fun_prop] theorem ωScottContinuous_posField {v : X → V ζ ℓ n} (j : Fin k) (h : ωScottContinuous v) :
+@[fun_prop] theorem ωScottContinuous_posField {v : X → V ζ ℓ n} (j : Fin k) (h :
+    ωScottContinuous v) :
     ωScottContinuous fun x => posField (v x) j := by
   fun_prop [posField]
 
@@ -229,7 +230,8 @@ def reflect (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (x : V ζ ℓ n) :
         let us := fun j => name E Γ (p.projPositiveType E b j s)
           (.proj ((ι.ctors i h.choose).nfields + j.val) s)
         let types := fun j => f h.choose j (fun k => fs (k.castLE j.isLt.le))
-        let xs := fun j => (unpack (unpack x).components).field j fun z => pack (.ne (.proj j.val z))
+        let xs := fun j => (unpack (unpack x).components).field j fun z =>
+          pack (.ne (.proj j.val z))
         let ys := fun j => (unpack (unpack x).components).posField j fun z =>
           pack (.ne (.proj ((ι.ctors i h.choose).nfields + j.val) z))
         let vs := projectField r ts types xs

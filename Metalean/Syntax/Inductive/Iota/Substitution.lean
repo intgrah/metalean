@@ -107,13 +107,15 @@ theorem forall_caseSubst
       (.var v) (Γ.get v))
     (hfs : ∀ f, motive ((f.natAdd n).castAdd (2 * (χ).nposFields)) (fs f)
       (((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f))
-    (hxs : ∀ j, motive (Fin.natAdd (n + (χ).nfields) (⟨2 * j.val, by omega⟩ : Fin (2 * (χ).nposFields)))
+    (hxs : ∀ j, motive (Fin.natAdd (n + (χ).nfields) (⟨2 * j.val, by omega⟩ :
+      Fin (2 * (χ).nposFields)))
       (xs j) (((F.field E s c j).subst (Fin.append Subst.id fs)).type))
     (hihs : ∀ j, motive
       (Fin.natAdd (n + (χ).nfields) (⟨2 * j.val + 1, by omega⟩ : Fin (2 * (χ).nposFields)))
       (ihs j) (((F.field E s c j).subst (Fin.append Subst.id fs)).predicate.inst (xs j)))
     (v : Var (n + (χ).nfields + 2 * (χ).nposFields)) :
-    motive v ((χ).caseSubst fs xs ihs v) (((Γ ++ F.caseTele E s c).get v).subst ((χ).caseSubst fs xs ihs)) := by
+    motive v ((χ).caseSubst fs xs ihs v) (((Γ ++ F.caseTele E s c).get v).subst
+      ((χ).caseSubst fs xs ihs)) := by
   rw [caseTele, ← Tele.append_assoc]
   cases v using Fin.addCases with
   | left v =>

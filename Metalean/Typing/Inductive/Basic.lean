@@ -62,7 +62,8 @@ theorem Inductive.paramType_isType (hB : InductiveWF E I) (p : Fin ι.nparams) :
     (∀ q : Fin ι.nparams, q < p → E[Γ] ⊢ ps q : I.paramType ls ps q) →
     E[Γ] ⊢ I.paramType ls ps p typ := by
   intro hps
-  simpa [Inductive.paramType] using TeleWF.entry_isType_nil (hB.paramClosedWF ls).teleWF p.val p.isLt
+  simpa [Inductive.paramType] using
+    TeleWF.entry_isType_nil (hB.paramClosedWF ls).teleWF p.val p.isLt
     fun q hq => by
       simpa [Inductive.paramType] using
         hps ⟨q, by omega⟩ (by simpa [Fin.lt_def] using hq)
@@ -187,11 +188,13 @@ variable {a₁ a₂ : IndArgs ζ ℓ n ι}
 theorem Defeq.inputs_wkN {k : Nat} {Θ : Ctx ζ ℓ n (n + k)} :
     (∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
       a₁.inputs i ≡ a₂.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) →
-    ∀ i, E[(Γ ++ Θ) ++ (E.get a₁.head).block.inputTele a₁.levels (a₁.subst (Subst.wkN k)).params i] ⊢
+    ∀ i, E[(Γ ++ Θ) ++ (E.get a₁.head).block.inputTele a₁.levels
+      (a₁.subst (Subst.wkN k)).params i] ⊢
       (a₁.subst (Subst.wkN k)).inputs i ≡ (a₂.subst (Subst.wkN k)).inputs i :
         .sort ((E.get a₁.head).block.inputLevels i){a₁.levels} := by
   intro ha i
-  have hw := (Subst.renames_wkN (Γ := Γ) Θ).liftN ((E.get a₁.head).block.inputTele a₁.levels a₁.params i)
+  have hw :=
+    (Subst.renames_wkN (Γ := Γ) Θ).liftN ((E.get a₁.head).block.inputTele a₁.levels a₁.params i)
   simpa using Defeq.subst_renames hw (ha i)
 
 theorem IndArgsEq.wkN {k : Nat} (h : E[Γ] ⊢ a₁ ≡ a₂ args) (Θ : Ctx ζ ℓ n (n + k)) :

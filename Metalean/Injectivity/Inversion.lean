@@ -95,7 +95,7 @@ theorem TypeEq.forallE_inj
     E[Γ] ⊢ t₁ ≡ t₂ typ ∧ E[Γ.snoc t₁] ⊢ t₁' ≡ t₂' typ ∧ E[Γ.snoc t₂] ⊢ t₁' ≡ t₂' typ := by
   intro hE hΓ h
   have e := congrArg unpack (typeValue_eq hE hΓ h)
-  simp [value, eval_pi, pi] at e
+  simp only [value, eval_pi, pi, Expr.subst_id, Subst.lift_id, unpack_pack, Layer.pi.injEq] at e
   have ⟨hd, hc, _⟩ := e
   exact piName_inj h.left h.right congr(Expr.forallE $hd $hc)
 
@@ -106,7 +106,8 @@ theorem TypeEq.ind_head {ι₁ ι₂ : IndSig} {a₁ : IndArgs ζ ℓ n ι₁} {
     (h : E[Γ] ⊢ a₁.ind s₁ is₁ ≡ a₂.ind s₂ is₂ typ) :
     ι₁ = ι₂ ∧ HEq a₁.head a₂.head ∧ HEq s₁ s₂ := by
   have e := congrArg unpack (typeValue_eq hE hΓ h)
-  simp [IndArgs.ind, value, eval_eq E Γ (.ind ..), evaluate, inductiveCode] at e
+  simp only [value, IndArgs.ind, eval_eq E Γ (.ind ..), evaluate, inductiveCode,
+    IndArgs.subst_id, Subst.comp_id, unpack_pack, Layer.ind.injEq] at e
   have ⟨rfl, hb, hs, _⟩ := e
   have hh := congrArg IndArgs.head (eq_of_heq hb)
   exact ⟨rfl, heq_of_eq hh, hs⟩
@@ -128,7 +129,8 @@ theorem TypeEq.ind_inj {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.
   let a₁ : IndArgs ζ ℓ n ι := ⟨η, ls₁, ps₁, as₁⟩
   let a₂ : IndArgs ζ ℓ n ι := ⟨η, ls₂, ps₂, as₂⟩
   have e := congrArg unpack (typeValue_eq hE hΓ h)
-  simp [value, eval_eq E Γ (.ind ..), evaluate, inductiveCode] at e
+  simp only [value, eval_eq E Γ (.ind ..), evaluate, inductiveCode, IndArgs.subst_id,
+    Subst.comp_id, unpack_pack, Layer.ind.injEq, heq_eq_eq, true_and] at e
   have ⟨hb, hi, _⟩ := e
   have ht : indName E Γ a₁ s is₁ = indName E Γ a₂ s is₂ :=
     congr(IndArgs.ind $hb s $hi)
@@ -162,7 +164,8 @@ theorem TypeEq.quot_inj
     l₁ = l₂ ∧ E[Γ] ⊢ α ≡ α' : .sort l₁ ∧ E[Γ] ⊢ r ≡ r' : Quot.relType α := by
   intro hE hΓ h
   have e := congrArg unpack (typeValue_eq hE hΓ h)
-  simp [value, eval_eq E Γ (.quot ..), evaluate] at e
+  simp only [value, eval_eq E Γ (.quot ..), evaluate, Expr.subst_id, unpack_pack,
+    Layer.quot.injEq, true_and] at e
   have ⟨hu, ha, hr⟩ := e
   exact quotName_inj h.left h.right congr(Expr.quot η $hu $ha $hr)
 
@@ -207,7 +210,8 @@ theorem Defeq.uniqTy :
   | app ht hf ha _ ih =>
     have ⟨_, _, hf₂, _, ht₂⟩ := h₂.app_inv
     have hc := ((ih hΓ hf hf₂).forallE_inj hE hΓ).2.1
-    exact ht.trans ((hc.substitution (SubstEq.extend (by simpa using ha) (SubstWF.id hΓ))).trans ht₂.symm)
+    exact ht.trans ((hc.substitution (SubstEq.extend (by simpa using ha) (SubstWF.id hΓ))).trans
+      ht₂.symm)
   | lam ht hd hb _ ih =>
     have ⟨_, _, hb₂, ht₂⟩ := h₂.lam_inv
     have ⟨_, hd⟩ := hd

@@ -18,12 +18,14 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat}
 def FExpr.motiveResult (motive : FExpr) (is : Array FExpr) (maj : FExpr) : FExpr :=
   .app (motive.apps is) maj
 
-@[denotation_rule] theorem FExpr.Denotes.motiveResult {n k : Nat} {fmotive fmaj : FExpr} {is : Array FExpr}
+@[denotation_rule] theorem FExpr.Denotes.motiveResult {n k : Nat} {fmotive fmaj :
+    FExpr} {is : Array FExpr}
     {motive maj : Expr ζ ℓ n} {is' : Fin k → Expr ζ ℓ n} :
     FExpr.Denotes E 0 fmotive motive →
     ArgsDenote E is is' →
     FExpr.Denotes E 0 fmaj maj →
-    FExpr.Denotes E 0 (FExpr.motiveResult fmotive is fmaj) (Inductive.motiveResult motive is' maj) :=
+    FExpr.Denotes E 0 (FExpr.motiveResult fmotive is fmaj)
+      (Inductive.motiveResult motive is' maj) :=
   fun hm his hmaj => .app (hm.apps his.size his.denotes) hmaj
 
 structure FIndArgs where
@@ -70,7 +72,8 @@ def FLifting.ofEliminator (n : Nat) (r : FEliminator) (s : Nat) (is : FCtx) : Op
   return ⟨r.args.ind s is, r.level, .motiveResult m is (.fvar n), r.apply s is (.fvar n)⟩
 
 def FEliminator.ofLiftings (n pos : Nat) (ls : Array FLevel) (ps : FCtx)
-    (as : Array (Nat × FLifting)) (l : FLevel) (ms mins : FCtx) (qs : FBlockElim) : FEliminator where
+    (as : Array (Nat × FLifting)) (l : FLevel) (ms mins : FCtx) (qs : FBlockElim) :
+      FEliminator where
   args := ⟨pos, ls, ps, as.map fun (k, a) => (k, a.type.closeFVars n k)⟩
   predLevels := as.map (·.2.level)
   predicates := as.map fun (k, a) => (k + 1, a.predicate.closeFVars n (k + 1))
@@ -231,7 +234,8 @@ def FInductive.largeElim (F : FEnv) {ι : IndSig} (fI : FInductive ι) : Bool :=
   ι.hasLargeElim && (fI.level.isNotZero || decide (ι.nsorts = 1 ∧
     (∀ s, ι.nctors s ≤ 1) ∧
     (∀ s c j, (ι.fields s c j).Nonrecursive) ∧
-    (∀ s c, ι.hasEta.get s ∧ ι.nindices s = 0 ∨ fI.level.alwaysZero = true ∧ (ι.ctors s c).nfields = 0 ∧
+    (∀ s c, ι.hasEta.get s ∧ ι.nindices s = 0 ∨ fI.level.alwaysZero =
+      true ∧ (ι.ctors s c).nfields = 0 ∧
       (ι.ctors s c).nposFields = 0) ∧
     (∀ s c (f : Fin (ι.ctors s c).nfields),
       FLevel.leAt ι.nlevels (fI.ctor s c).ordinary[f].level fI.level = true) ∧
@@ -406,7 +410,8 @@ theorem FInductive.Denotes.largeElim (hF : FEnv.Denotes F E) (h : fB.largeElim F
   | inr h =>
     have ⟨hs, hc, hr, hi, hf, hposFds⟩ := of_decide_eq_true h
     exact .inl ⟨hs, fun s c₁ c₂ => Fin.ext (by have := hc s; omega), hr,
-      fun s c => (hi s c).imp_right fun ⟨hz, hshape⟩ => ⟨he.symm.trans (hl.interp_eq_zero hz), hshape⟩,
+      fun s c => (hi s c).imp_right fun ⟨hz, hshape⟩ =>
+        ⟨he.symm.trans (hl.interp_eq_zero hz), hshape⟩,
       fun s c f => by
         have ⟨u, hu, hu'⟩ := ((hI.ctors s c).ordinary f).level
         have h := hf s c f

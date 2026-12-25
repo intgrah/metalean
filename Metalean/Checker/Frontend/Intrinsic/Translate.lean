@@ -226,7 +226,8 @@ partial def translateSpine {m n : Nat} (Γ : Thunk (Ctx ζ lps.length 0 m))
     pure ((Expr.proj (← project Γ.get name idx (x.subst σ.get)) x).appList args)
   | .natLit k => do liftM (translateBinding [] args (.const (← table.literals.get? (.nat k))))
   | .stringLit s => do liftM (translateBinding [] args (.const (← table.literals.get? (.str s))))
-  | .byteArrayLit bs => do liftM (translateBinding [] args (.const (← table.literals.get? (.bytes bs))))
+  | .byteArrayLit bs =>
+      do liftM (translateBinding [] args (.const (← table.literals.get? (.bytes bs))))
 
 end
 
@@ -305,7 +306,8 @@ def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (I : E
   let inputs ← Fin.mapM fun i : Fin D.inputs.size =>
     buildFrom E table defs D.levelParams project params (paramScope D.order D.inputs[i].leanPos _)
       D.inputs[i].bindersRev
-  let inputLevels ← Fin.mapM fun i : Fin D.inputs.size => translateLevel D.levelParams D.inputs[i].level
+  let inputLevels ← Fin.mapM fun i : Fin D.inputs.size =>
+    translateLevel D.levelParams D.inputs[i].level
   let indices ← Fin.mapM fun s : Fin I.types.length =>
     buildFrom E table defs D.levelParams project params (paramScope D.order D.params.length _)
       (D.sorts s).indicesRev

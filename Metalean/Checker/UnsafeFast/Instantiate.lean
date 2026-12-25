@@ -27,7 +27,8 @@ variable {ζ : Sigs} {m n a b : Nat} {u : Level ℓ} {ms : Fin a → Expr ζ ℓ
 
 theorem FBlockElim.Denotes.cast {a' b' : Nat} (ha : a = a') (hb : b = b') :
     FBlockElim.Denotes u ms cs q ms' cs' qs →
-    FBlockElim.Denotes u (fun i => ms (i.cast ha.symm)) (fun i => cs (i.cast hb.symm)) q ms' cs' qs := by
+    FBlockElim.Denotes u (fun i => ms (i.cast ha.symm)) (fun i =>
+      cs (i.cast hb.symm)) q ms' cs' qs := by
   subst a' b'
   exact id
 
@@ -139,7 +140,8 @@ theorem FExpr.Denotes.rewrite
   | @recr _ _ _ _ ι _ _ _ _ _ _ _ ms mins _ _ _ _ _ _ _ _ _ _ _ ms' mins' _ _ _ _ _ _
       _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp hpd hs hsd hm hc hq _ _
       _ _ ihp ihs ihm ihc =>
-    simp [FExpr.rewriteCore, ← Level.mk_inst, InstLevel.inst_tuple]
+    simp only [rewriteCore, Expr.inst_recr, InstLevel.inst_tuple, ← Level.mk_inst,
+      BlockElim.instL, Expr.subst.eq_7, BlockElim.subst]
     have hm' : (ms.map (FExpr.rewrite under pre level d)).size = ms.size := Array.size_map
     have hc' : (mins.map (FExpr.rewrite under pre level d)).size = mins.size := Array.size_map
     have hq' := ((hq.instL (fun p => ⟦υ p⟧)).subst σ).cast hm'.symm hc'.symm
@@ -147,7 +149,8 @@ theorem FExpr.Denotes.rewrite
     apply FExpr.Denotes.recr
       (ms' := fun i => ((ms' (i.cast hm')).instL (fun p => ⟦υ p⟧)).subst σ)
       (mins' := fun i => ((mins' (i.cast hc')).instL (fun p => ⟦υ p⟧)).subst σ) <;>
-      simp (failIfUnchanged := false) [*]
+      simp -failIfUnchanged only [Fin.getElem_fin, Array.getElem_map, Array.size_map,
+        Function.iterate_succ, Function.comp_apply, implies_true, *]
     · exact fun i => by
         simpa [Nat.add_assoc, Subst.liftN] using ihp i _ (hliftN (ι.arity i + 1) hP) (hpd i)
     · exact fun i => by
@@ -156,7 +159,13 @@ theorem FExpr.Denotes.rewrite
     · exact fun i => ihc (i.cast hc') σ hP (hc _)
     · exact hq'
   | _ =>
-    simp [FExpr.rewriteCore, ← Level.mk_inst]
+    simp only [rewriteCore, Expr.byteArrayMk_instL, Expr.byteList_instL, Expr.byteArrayMk_subst,
+      Expr.byteList_subst, Expr.instL_app, Expr.inst_const, InstLevel.inst_vecEmpty,
+      Expr.charList_instL, Expr.subst.eq_12, Expr.subst, Expr.charList_subst, Expr.inst_forallE,
+      Expr.subst.eq_14, Expr.inst_lam, Expr.subst.eq_13, Expr.inst_letE, Expr.subst.eq_15,
+      Expr.inst_quot, ← Level.mk_inst, Expr.subst.eq_8, Expr.inst_quotInd, Expr.subst.eq_11,
+      Expr.inst_quotLift, Expr.subst.eq_10, Expr.inst_quotMk, Expr.subst.eq_9,
+      Expr.inst_sort, Expr.subst.eq_2, Expr.natLit_instL, Expr.natLit_subst]
     constructor <;> denote
 
 private inductive FExpr.Lifted (under : δ → δ) {m n : Nat} (σ : Subst ζ ℓ m n)
@@ -208,7 +217,8 @@ elab "align_denotations" : tactic => do
                 u.bindingBody!.isAppOf ``FLevel.Denotes && t.bindingDomain! == u.bindingDomain! &&
                 t.bindingBody!.appArg! != u.bindingBody!.appArg! then
               let same ← withLocalDeclD `i t.bindingDomain! fun i =>
-                isDefEq (t.bindingBody!.appFn!.instantiate1 i) (u.bindingBody!.appFn!.instantiate1 i)
+                isDefEq (t.bindingBody!.appFn!.instantiate1 i)
+                  (u.bindingBody!.appFn!.instantiate1 i)
               if same then return some (← `(funext fun i => FLevel.Denotes.unique ($g i) ($h i)))
             return none : TacticM (Option Term)) | continue
           evalTactic (← `(tactic| cases ($proof)))
@@ -235,13 +245,14 @@ theorem FExpr.Denotes.fvarRange_le {m k : Nat} {fe : FExpr} {e : Expr ζ ℓ m} 
     simpa [hp, ha, hi, Fin.forall_iff, Nat.add_sub_add_right] using
       show (_ ∧ _) ∧ _ from ⟨⟨ihp, iha⟩, ihi⟩
   | ctor _ hp ha hf hr _ _ _ _ _ _ _ _ _ ihp iha ihf ihr =>
-    simp [FExpr.fold_fvarRange, FExpr.fold_scoped_fvarRange, Array.forall_mem_iff_forall_getElem, and_assoc]
+    simp [FExpr.fold_fvarRange, FExpr.fold_scoped_fvarRange, Array.forall_mem_iff_forall_getElem,
+      and_assoc]
     simpa [hp, ha, hf, hr, Fin.forall_iff, Nat.add_sub_add_right] using
       show _ ∧ _ ∧ _ ∧ _ from ⟨ihp, iha, ihf, ihr⟩
   | recr _ hp ha _ hpred hsec hi _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
       ihp iha ihpred ihsec ihm ihc ihi ihmaj =>
-    simp [FExpr.fold_fvarRange, FExpr.fold_scoped_fvarRange, Array.forall_mem_iff_forall_getElem,
-      ihmaj, and_assoc]
+    simp only [fvarRange, sup_le_iff, fold_fvarRange, fold_scoped_fvarRange,
+      zero_le, Array.forall_mem_iff_forall_getElem, true_and, and_assoc, ihmaj, and_true]
     simp only [hp, ha, hpred, hsec, hi]
     exact ⟨Fin.forall_iff.mp ihp, by simpa [Fin.forall_iff, Nat.add_sub_add_right] using iha,
       by simpa [Fin.forall_iff, Nat.add_assoc, Nat.add_sub_add_right] using ihpred,
@@ -319,7 +330,8 @@ theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr ζ ℓ 
   induction h generalizing n d with
     simp only [FExpr.fvarRange, FExpr.data, Data.toNat_looseBVarRange_mkApp,
       FExpr.fold_fvarRange, FExpr.fold_looseBVarRange, FExpr.fold_looseBVarRange_lt,
-      FExpr.fold_scoped_fvarRange, FExpr.fold_scoped_looseBVarRange, FExpr.fold_scoped_looseBVarRange_lt,
+      FExpr.fold_scoped_fvarRange, FExpr.fold_scoped_looseBVarRange,
+        FExpr.fold_scoped_looseBVarRange_lt,
       max_le_iff, max_lt_iff, hsplit, hforall] at hs
   | @bvar m k i j hi hj =>
     have hc := hs.2
@@ -376,7 +388,7 @@ theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr ζ ℓ 
   | strLit hn hl hc ho hlist => simpa using! FExpr.Denotes.strLit hn hl hc ho hlist
   | byteArrayLit hn hl hu ho ha hb => simpa using! FExpr.Denotes.byteArrayLit hn hl hu ho ha hb
   | _ =>
-    simp [Expr.subst]
+    simp only [Expr.subst]
     constructor <;> intros <;> apply_rules only [*] <;> simp +contextual [hs]
 
 theorem FExpr.Denotes.rename {m k : Nat} {fe : FExpr} {e : Expr ζ ℓ m} {n k' : Nat}
@@ -392,7 +404,8 @@ theorem FExpr.Denotes.rename {m k : Nat} {fe : FExpr} {e : Expr ζ ℓ m} {n k' 
 theorem FExpr.Denotes.wkOpen {n : Nat} {fe : FExpr} {e : Expr ζ ℓ n} :
     FExpr.Denotes E 0 fe e →
     FExpr.Denotes E 1 fe e.wk := fun h =>
-  h.rename _ (Nat.zero_le 1) (by have := h.fvarRange_le; omega) ⟨fun v _ => by simp, fun v hv => by omega⟩
+  h.rename _ (Nat.zero_le 1) (by have := h.fvarRange_le; omega) ⟨fun v _ => by
+    simp, fun v hv => by omega⟩
 
 theorem FExpr.Denotes.wk {n : Nat} {fe : FExpr} {e : Expr ζ ℓ n} :
     FExpr.Denotes E 0 fe e →
@@ -504,7 +517,7 @@ theorem FExpr.Denotes.inst {n : Nat} {fb fa : FExpr} {b : Expr ζ ℓ (n + 1)} {
       free v hv := ⟨⟨v.val, hv⟩, by simp [Subst.extend, Fin.snoc, hv]; rfl, rfl⟩
       here v hv := by
         obtain rfl : v = Fin.last n := Fin.ext hv
-        simp
+        simp only [Subst.extend_last, Fin.castLE_rfl]
         exact (Expr.rename_id a).symm
       bound v hv := absurd v.isLt (by omega) }
 
@@ -551,7 +564,7 @@ private theorem FExpr.Denotes.closeAt {m d k base : Nat} {fe : FExpr} {e : Expr 
     | @fvar _ _ i hi =>
       have hlo : base ≤ i := by simp at hfree; omega
       have hhi : i < base + k := by omega
-      simp [hlo, hhi] at hp
+      simp only [hlo, hhi, and_self, ↓reduceIte, Option.some.injEq] at hp
       subst r
       exact .bvar (by omega) (by omega)
     | _ => simp at hp
@@ -750,7 +763,8 @@ namespace FExpr.Denotes
         | right i =>
           cases i using Fin.cases with
           | zero =>
-            have hpre : Subst.precomp (Fin.append Subst.id (fun i => σ i.succ)) (Fin.castAdd as.length) =
+            have hpre : Subst.precomp (Fin.append Subst.id (fun i => σ i.succ))
+              (Fin.castAdd as.length) =
                 (Subst.id : Subst ζ ℓ n n) := by
               funext j
               exact Fin.append_left _ _ j
@@ -784,7 +798,8 @@ namespace FExpr.Denotes
     | @fvar _ _ i hi =>
       subst r
       let v : Fin m := ⟨i, by omega⟩
-      rw [Expr.subst, show (⟨i, by omega⟩ : Fin (m + k)) = v.castAdd k from rfl, Subst.liftN_castAdd]
+      rw [Expr.subst, show (⟨i, by omega⟩ : Fin (m + k)) = v.castAdd k from rfl,
+        Subst.liftN_castAdd]
       simpa [getElem?_pos args i (hargs.size.symm ▸ v.isLt)] using (hargs.denotes v).wkNOpen k
   simpa [FExpr.instFVars, ← Level.param.eq_def] using h.rewriteLiftN (under := id) (d := ())
     (pre := FExpr.instFVarsStep args) (level := id) (υ := RawLevel.param) (k₂ := 0) σ

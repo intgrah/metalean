@@ -6,9 +6,6 @@ defaultTargets = ["Metalean"]
 autoImplicit = false
 weak.linter.mathlibStandardSet = true
 weak.linter.style.header = false      # temporary
-weak.linter.flexible = false          # temporary
-weak.linter.style.longLine = false    # temporary
-weak.linter.style.multiGoal = false   # temporary
 weak.linter.style.emptyLine = false   # judgements use blank lines 
 
 [[lean_lib]]

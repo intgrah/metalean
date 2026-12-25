@@ -268,7 +268,8 @@ theorem Convertible.ind (hE : E ⊢ ok) {a : IndArgs ζ ℓ n ι} {s : Fin ι.ns
     (ha : ∀ i, Convertible E (a.inputs i) (as i))
     (hi : ∀ i, EqualAt E (is₁ i) (is₂ i)
       ((E.get a.head).block.indexType a.levels s a.params is₁ i)) :
-    Convertible E (a.ind s is₁) (({ a with params := ps, inputs := as } : IndArgs ζ ℓ n ι).ind s is₂) := by
+    Convertible E (a.ind s is₁) (({ a with params := ps, inputs := as } :
+      IndArgs ζ ℓ n ι).ind s is₂) := by
   constructor
   intro Γ t₁ t₂ hΓ h₁ h₂
   let a₂ := { a with params := ps, inputs := as }

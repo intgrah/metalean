@@ -15,7 +15,8 @@ namespace Metalean.Checker.Acceleration.Nat
 
 variable {P : Presentation 0} {m : Type → Type} {α : Type} {lib : Library}
 
-structure Target (lib : Library) (L : Language P) (f : P.Definition) (m : Type → Type) (α : Type) where
+structure Target (lib : Library) (L : Language P) (f : P.Definition) (m : Type →
+    Type) (α : Type) where
   check : P.Check m
   bool : Option (Booleans P)
   install {d : Native Kind} (k : Ref lib d) (guard : d.signature.Guard)

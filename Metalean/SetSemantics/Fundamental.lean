@@ -23,7 +23,8 @@ set_option linter.longDeclaration false in
 include hsep in
 theorem soundness : (model m.interp E).Sound := by
   intro _ _ _ _ _ he
-  induction he using Defeq.rec (motive_2 := @Interpretation.holdsChoice _ _ _ (model m.interp E)) with
+  induction he using Defeq.rec (motive_2 := @Interpretation.holdsChoice _ _ _
+    (model m.interp E)) with
   | @var _ _ v =>
     intro γ hρ
     exact ⟨rfl, hρ.get v⟩
@@ -83,7 +84,8 @@ theorem soundness : (model m.interp E).Sound := by
     have ⟨d, fs, rs, hf, hr, he⟩ := h.cases (s := s) hp ha hm.mem
     obtain rfl := hs.ctor_unique d
     have hproj := h.projection hs hp ha hf hr he
-    have hfield (g : Fin (ι.ctors s d).nfields) : m.interp[γ]⟦.proj g.val maj⟧ = fs g := hproj (.inl g)
+    have hfield (g : Fin (ι.ctors s d).nfields) : m.interp[γ]⟦.proj g.val maj⟧ =
+      fs g := hproj (.inl g)
     rw [hproj]
     cases f with
     | inl f =>
@@ -135,7 +137,7 @@ theorem soundness : (model m.interp E).Sound := by
     have ha := iha γ hρ
     constructor
     · exact congr(Aczel.app $hf.eq $ha.eq)
-    · simp
+    · simp only [Expr.denote_inst]
       exact Aczel.app_mem hf.mem ha.mem
   | lamDF _ _ _ _ _ iht _ _ ihbody =>
     intro γ hρ
@@ -195,7 +197,8 @@ theorem soundness : (model m.interp E).Sound := by
     have hfs : (fun (f : Fin (ι.ctors s d).nfields) => m.interp[γ]⟦.proj f.val maj⟧) = fs :=
       funext fun f => hproj (.inl f)
     have hrs : (fun (j : Fin (ι.ctors s d).nposFields) =>
-        m.interp[γ]⟦.proj ((ι.ctors s d).nfields + j.val) maj⟧) = rs := funext fun j => hproj (.inr j)
+        m.interp[γ]⟦.proj ((ι.ctors s d).nfields + j.val) maj⟧) = rs :=
+          funext fun j => hproj (.inr j)
     suffices eq : m.interp[γ]⟦hs.rebuildTerm a maj⟧ = m.interp[γ]⟦maj⟧ from
       ⟨eq, eq.symm ▸ hm⟩
     rw [Projectible.rebuildTerm, IndArgs.ctor, Expr.denote, h.regular.level, hfs, hrs]
@@ -248,7 +251,7 @@ theorem soundness : (model m.interp E).Sound := by
     have hm := (ihβ γ hρ).mem
     have hn := (ihf γ hρ).mem
     have hx := (iha γ hρ).mem
-    simp! [Quot.motiveType, Quot.minorType, Quot.minorQuotMk] at hm hn hx
+    simp! only [Expr.denote, Level.eval_zero, sort, Expr.denote_wk, Fin.snoc_last] at hm hn hx
     exact ⟨rfl, quotientIndResult_mem hm hn hx⟩
   | @quotIota _ _ η _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihα _ _ _ ihh iha ihlift =>
     intro γ hρ
@@ -274,7 +277,8 @@ theorem soundness : (model m.interp E).Sound := by
       let G := F.subst Subst.wk
       have hpoint (z : ZFSet) (hz : z ∈ m.interp[γ]⟦t⟧) :
           m.interp[Fin.snoc (Fin.snoc γ z) (Aczel.app x z)]⟦(b.interpret E G q₁).value⟧ =
-            b.hyp m.interp ![] r hs (Fin.snoc γ z) (q₂.denote m.interp ![] (Fin.snoc γ z)) (Aczel.app x z) ∧
+            b.hyp m.interp ![] r hs (Fin.snoc γ z) (q₂.denote m.interp ![] (Fin.snoc γ z))
+              (Aczel.app x z) ∧
           m.interp[Fin.snoc (Fin.snoc γ z) (Aczel.app x z)]⟦(b.interpret E G q₁).value⟧ ∈
             m.interp[Fin.snoc (Fin.snoc γ z) (Aczel.app x z)]⟦(b.interpret E G q₁).predicate⟧ := by
         apply h.subst (Subst.denote_wk γ z) (hγ.snoc hz) hp ha (hb z hz) hX has hr hh
@@ -283,7 +287,8 @@ theorem soundness : (model m.interp E).Sound := by
       rw [PosField.interpret, Lifting.denote_pi]
       simp only [PosField.hyp, FieldElim.denote]
       refine ⟨Aczel.lam_congr fun z hz => (hpoint z hz).1, ?_⟩
-      simp only [Lifting.pi, Expr.denote, Expr.denote_wk, Expr.denote_subst, Lifting.denote_pi_subst]
+      simp only [Lifting.pi, Expr.denote, Expr.denote_wk, Expr.denote_subst,
+        Lifting.denote_pi_subst]
       apply Aczel.lam_mem_pi
       exact fun z hz => (hpoint z hz).2
   | @leaf _ _ _ _ _ s is =>
@@ -301,7 +306,8 @@ theorem soundness : (model m.interp E).Sound := by
       simpa [PosField.hyp, FieldElim.denote, PosField.interpret, inputLifting,
         Expr.denote_substLift, Fin.append_comp, Subst.id, Expr.denote]
         using hh i (m.interp[γ]⟦xs ·⟧) hxs x hx
-  | @nested _ _ _ F _ κ fields t η _ args _ ls ps _ is _ l ms₁ _ mins₁ mins₂ qs₁ qs₂ es₁ es₂ _ hl _ _ _ he hm hc hq =>
+  | @nested _ _ _ F _ κ fields t η _ args _ ls ps _ is _ l ms₁ _ mins₁ mins₂ qs₁
+      qs₂ es₁ es₂ _ hl _ _ _ he hm hc hq =>
     constructor
     intro γ X as r hs hγ hp ha hf hX has hr hh x hx
     have hE := @m.inductiveModel
@@ -312,15 +318,18 @@ theorem soundness : (model m.interp E).Sound := by
       let bs : (⟨κ, fields⟩ : IndSig).Inputs.{u} :=
         fun i xs => (args i).values m.interp ![] X as (Fin.append γ xs)
       let gs : (⟨κ, fields⟩ : IndSig).Sections.{u} :=
-        fun i xs => (args i).hyp m.interp ![] r hs (Fin.append γ xs) ((es₂ i).denote m.interp ![] (Fin.append γ xs))
+        fun i xs => (args i).hyp m.interp ![] r hs (Fin.append γ xs)
+          ((es₂ i).denote m.interp ![] (Fin.append γ xs))
       have hbs (i) (xs : Slots (κ.arity i)) :
           G.args.denoteInputs m.interp ![] γ i xs =
-            (args i).values m.interp ![] (F.args.denote m.interp ![] γ) (F.args.denoteInputs m.interp ![] γ) (Fin.append γ xs) := by
+            (args i).values m.interp ![] (F.args.denote m.interp ![] γ)
+              (F.args.denoteInputs m.interp ![] γ) (Fin.append γ xs) := by
         change {x | x ∈ m.interp[Fin.append γ xs]⟦(L i).type⟧} = _
         rw [show (L i).type = (args i).type (F.args.subst (Subst.wkN _)) from
           PosField.interpret_type E (F.subst (Subst.wkN _)) _ _, PosField.denote_type]
         simp [Subst.wkN, Expr.denote]
-      have hA : SmallInputs m.interp (E.get η).block ls (m.interp[γ]⟦ps ·⟧) (G.args.denoteInputs m.interp ![] γ) := by
+      have hA : SmallInputs m.interp (E.get η).block ls (m.interp[γ]⟦ps ·⟧)
+        (G.args.denoteInputs m.interp ![] γ) := by
         constructor
         intro i xs hxs
         rw [hbs, ← hlevels i]
@@ -336,7 +345,8 @@ theorem soundness : (model m.interp E).Sound := by
             hp ha (hargs i xs hxs) hX has hr hh y hy)
         hl (fun s => (hm s γ hγ).mem) (fun s c => hc s c γ hγ) hq ⟨t, (m.interp[γ]⟦is ·⟧)⟩ x hx
       change m.interp[Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).value⟧ = _ ∧
-        m.interp[Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).value⟧ ∈ m.interp[Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).predicate⟧
+        m.interp[Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).value⟧ ∈
+          m.interp[Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).predicate⟧
       rw [Lifting.denote_ofEliminator]
       exact ⟨h.1, by simpa [Lifting.ofEliminator, IndSig.applyMotive, Expr.denote] using h.2⟩
 

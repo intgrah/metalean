@@ -74,7 +74,8 @@ variable (F₁ : Eliminator ζ₁ ℓ n ι) (pre : E₁.Prefix E₂) (ls : Param
 
 @[simp] theorem field_map (j : Fin (ι.ctors s c).nposFields) :
     (F₁.field E₁ s c j).map pre.sigs = (F₁.map pre.sigs).field E₂ s c j := by
-  simp [field, PosField.interpret_map pre, IndArgs.posField, Env.get_map pre, Inductive.map, Ctor.map]
+  simp [field, PosField.interpret_map pre, IndArgs.posField, Env.get_map pre,
+    Inductive.map, Ctor.map]
 
 @[simp] theorem field_instL (j : Fin (ι.ctors s c).nposFields) :
     (F.field E s c j){ls} = F{ls}.field E s c j := by
@@ -96,7 +97,8 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
 @[simp] theorem iotaType_map :
     (F₁.iotaType E₁ s c fs₁ xs₁).map pre.sigs =
       (F₁.map pre.sigs).iotaType E₂ s c (fs₁.map pre.sigs) (xs₁.map pre.sigs) := by
-  simp [iotaType, Inductive.motiveResult]
+  simp only [iotaType, Inductive.motiveResult, Expr.map.eq_12, Expr.map_apps,
+    IndArgs.ctor_map, map_motive, map_args, Expr.app.injEq, and_true]
   exact congrArg ((F₁.motive s).map pre.sigs).apps (F₁.targetIndices_map s c pre fs₁)
 
 @[simp] theorem iotaType_instL :

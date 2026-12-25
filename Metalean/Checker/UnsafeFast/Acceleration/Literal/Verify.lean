@@ -112,7 +112,8 @@ def verifyNative (r : Registry F) (pos : Nat) :
         ← table.const ``Nat.zero_lt_of_ne_zero⟩
       let op ← Gcd.verify F G hints hd hb pos beq mod
       return by rw [hk]; exact op
-    let B : Bitwise.Consts := ⟨C, ← table.const ``Decidable.decide, ← table.const ``Nat.bitwise._unary,
+    let B : Bitwise.Consts := ⟨C, ← table.const ``Decidable.decide,
+      ← table.const ``Nat.bitwise._unary,
       ← table.const ``Nat.bitwise_rec_lemma⟩
     let ⟨he⟩ ← Decide.verifyDecideEqNat F hints B table beq
     let div ← r.lookup ⟨``Nat.div, rfl⟩

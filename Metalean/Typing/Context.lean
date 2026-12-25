@@ -56,7 +56,7 @@ theorem CtxWF.varLast :
 theorem SubstWF.id :
     E[Γ] ⊢ ok →
     E[Γ] ⊢ Subst.id ⊣ Γ :=
-  fun hΓ v => by simp; exact hΓ.var v
+  fun hΓ v => by simp only [Expr.subst_id]; exact hΓ.var v
 
 theorem SubstWF.wk (t : Expr ζ ℓ n) :
     E[Γ] ⊢ ok →

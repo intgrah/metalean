@@ -302,14 +302,14 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     | projCtor hf =>
       cases hf
       refine .bind .done ?_
-      simp [projStep]
+      simp only [projStep, CtorSig.field?_index, Option.map_some]
       exact .done
     | recr hz _ _ ih =>
       exact .ite_false hz (.bind ih .done)
     | iota hz =>
       refine .ite_false hz ?_
       refine .bind .done ?_
-      simp [dataRecr]
+      simp only [dataRecr, ↓reduceDIte]
       exact .done
     | eta hs hz hn _ ihn =>
       exact .ite_false hz (.bind ihn (by
@@ -369,7 +369,8 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
         rw [ite_eq_left rfl]
         exact .done))), fun u he => by
         cases he
-        exact (Level.succ_ne_zero u ((ht.normal_type hc).level_unique (normal_sort E Γ u)).symm).elim⟩
+        exact (Level.succ_ne_zero u ((ht.normal_type hc).level_unique
+          (normal_sort E Γ u)).symm).elim⟩
     | term hu ht _ ha _ _ iht _ ihc _ iha _ ihn =>
       exact ⟨.of (.bind iht (.bind (ihc.2 _ rfl) (by
         dsimp only
@@ -398,10 +399,12 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
       refine .of (.bind iha (.bind iht ?_))
       simp only [select_yes hs (fun c _ => hs.ctor_unique c), CtorSig.field?_index]
       exact .done
-    | recr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihp _ ihas _ ihP _ ihsec _ ihm _ ihc _ ihq _ ihi _ iha =>
+    | recr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihp _ ihas _ ihP _ ihsec _ ihm _
+        ihc _ ihq _ ihi _ iha =>
       exact .of (.bind (.mapM fun p => (ihp p).1) (.bind (.mapM fun i => (ihas i).1)
         (.bind (.mapM fun i => (ihP i).1) (.bind (.mapM fun i => (ihsec i).1)
-          (.bind (.bind (.mapM fun t => (ihm t).1) (.bind (.mapM fun t => .mapM fun c => (ihc t c).1)
+          (.bind (.bind (.mapM fun t => (ihm t).1) (.bind (.mapM fun t => .mapM fun c =>
+            (ihc t c).1)
             (.bind (.mapM fun t => .mapM fun c => .mapM fun j => ihq t c j) .done)))
             (.bind (.mapM fun i => (ihi i).1) (.bind iha.1 .done)))))))
   | F_7 Γ a x A h ih =>
@@ -442,8 +445,10 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     | skip | leaf | input => exact .of .done
     | pi _ _ ih => exact .of (.bind ih .done)
     | nested _ _ _ _ _ _ ihm _ ihc _ ihq _ ihe =>
-      exact .of (.bind (.bind (.mapM fun s => (ihm s).1) (.bind (.mapM fun s => .mapM fun c => (ihc s c).1)
-        (.bind (.mapM fun s => .mapM fun c => .mapM fun j => ihq s c j) .done))) (.bind (.mapM ihe) .done))
+      exact .of (.bind (.bind (.mapM fun s =>
+        (ihm s).1) (.bind (.mapM fun s => .mapM fun c => (ihc s c).1)
+        (.bind (.mapM fun s => .mapM fun c => .mapM fun j => ihq s c j) .done)))
+          (.bind (.mapM ihe) .done))
 
 variable {e t A : Expr ζ ℓ n} {u : Level ℓ}
 

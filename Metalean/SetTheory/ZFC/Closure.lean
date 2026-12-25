@@ -70,7 +70,8 @@ theorem exists_mem_type {k : Nat} (hS : S ∈ U_ k) :
   have hk : κ.IsInaccessible := (Cardinal.inaccessible_isInaccessible k).lift
   have hcard {X : ZFSet.{u}} (hx : X ∈ U_ k) : Cardinal.mk (↥X) < κ := by
     rw [cardinalMk_coe_sort]
-    exact Cardinal.lift_lt.mpr (card_lt_of_mem_vonNeumann (Cardinal.inaccessible_isInaccessible k) hx)
+    exact Cardinal.lift_lt.mpr (card_lt_of_mem_vonNeumann
+      (Cardinal.inaccessible_isInaccessible k) hx)
   have hl : Cardinal.mk (Label S) < κ := by
     simpa [Label, Cardinal.mk_nat, Cardinal.mk_unit] using
       Cardinal.add_lt_of_lt hk.aleph0_lt.le (hcard hS)

@@ -70,7 +70,8 @@ variable {fa : FIndArgs} {a : IndArgs ζ ℓ n ι}
   have ⟨_, hv, he⟩ := ha.levels
   exact ⟨_, hl.inst ha.levelsSize hv, by rw [Level.mk_inst, he]⟩
 
-theorem FIndArgs.Denotes.instLevels {k : Nat} {fls : Fin k → FLevel} {ls : Fin k → RawLevel ι.nlevels} :
+theorem FIndArgs.Denotes.instLevels {k : Nat} {fls : Fin k → FLevel} {ls : Fin k →
+    RawLevel ι.nlevels} :
     FIndArgs.Denotes E fa a →
     (∀ i, FLevel.Denotes (fls i) (ls i)) →
     ∃ us : Fin k → RawLevel ℓ,
@@ -86,7 +87,8 @@ theorem FIndArgs.Denotes.wkN (j : Nat) :
   fun h => ⟨h.head, h.levelsSize, h.levels, h.params.wkN j,
     h.inputsSize, h.arity, fun i => (h.inputs i).wkN_liftN j⟩
 
-@[denotation_rule] theorem FIndArgs.Denotes.ind (s : Fin ι.nsorts) {fis : FCtx} {is : Subst ζ ℓ (ι.nindices s) n} :
+@[denotation_rule] theorem FIndArgs.Denotes.ind (s : Fin ι.nsorts) {fis : FCtx}
+    {is : Subst ζ ℓ (ι.nindices s) n} :
     FIndArgs.Denotes E fa a →
     ArgsDenote E fis is →
     FExpr.Denotes E 0 (fa.ind s.val fis) (a.ind s is) := by
@@ -124,18 +126,20 @@ theorem FPosField.Denotes.instType {d : FieldSig ι.toIndArity} {ffd : FPosField
   intro hfd
   induction hfd generalizing n args with
   | const | leaf =>
-    simp [FPosField.instType]
+    simp only [instType, Option.some.injEq, exists_eq_left']
     denote
   | pi _ _ _ ih =>
     rw [FPosField.instType]
     denote [ih (ha.wkN 1) hσ.lift]
   | @input _ i _ _ _ =>
-    simp [FPosField.instType, getElem?_pos, ha.inputsSize, ← Array.toList_map]
+    simp only [instType, ha.inputsSize, Fin.is_lt, getElem?_pos, ← Array.toList_map,
+      Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.some.injEq, exists_eq_left']
     denote [ha.inputs i]
   | @nested _ p κ fields t ds η fls ls fps ps fas as fis is hη hl hp _ hi ih =>
     have ⟨J, hJ, _⟩ := hF.block hη
     have ⟨_, hls, he⟩ := ha.instLevels hl
-    simp [FPosField.instType, hJ, -Array.map_ofFn]
+    simp only [instType, hJ, Array.size_ofFn, ↓reduceDIte, Fin.getElem_fin,
+      Fin.val_cast, Array.getElem_ofFn, Fin.eta, Option.pure_def, Option.bind_eq_bind]
     apply Denotation.mapM fun i => ih i (ha.wkN (κ.arity i)) (hσ.liftN _)
     intro ts hd
     apply Denotation.pure
@@ -198,7 +202,8 @@ theorem FEliminator.Denotes.wkN (j : Nat) :
       simp only [Expr.wkN_eq_subst]
       exact hc⟩
 
-@[denotation_rule] theorem FEliminator.Denotes.apply (s : Fin ι.nsorts) {fis : FCtx} {is : Subst ζ ℓ (ι.nindices s) n}
+@[denotation_rule] theorem FEliminator.Denotes.apply (s : Fin ι.nsorts) {fis :
+    FCtx} {is : Subst ζ ℓ (ι.nindices s) n}
     {fx : FExpr} {x : Expr ζ ℓ n} :
     FEliminator.Denotes E fr r ms cs →
     ArgsDenote E fis is →
@@ -210,14 +215,16 @@ theorem FEliminator.Denotes.wkN (j : Nat) :
   have ⟨vs, hv, hev⟩ := h.predLevels
   simpa [FEliminator.apply, Eliminator.apply, Eliminator.blockElim, he, heu, hev] using
     FExpr.Denotes.recr h.args.levelsSize h.args.params.size h.args.inputsSize h.predLevelsSize
-      h.predicatesSize h.sectionsSize hi.size h.args.head rfl hl hu h.args.params.denotes h.args.arity
+      h.predicatesSize h.sectionsSize hi.size h.args.head rfl hl hu h.args.params.denotes
+        h.args.arity
       (fun i => by simpa using h.args.inputs i) hv h.predicateArity
       (fun i => by simpa using h.predicates i) h.sectionArity (fun i => by simpa using h.sections i)
       h.motives h.minors (heu.symm ▸ h.choices) hi.denotes hx
 
 theorem FEliminator.Denotes.motive (s : Fin ι.nsorts) :
     FEliminator.Denotes E fr r ms cs →
-    ∃ t, fr.motives[fr.choices.motiveStart + s.val]? = some t ∧ FExpr.Denotes E 0 t (r.motive s) := by
+    ∃ t, fr.motives[fr.choices.motiveStart + s.val]? = some t ∧ FExpr.Denotes E 0 t (r.motive s) :=
+      by
   intro h
   have ⟨hb, hm, _, _⟩ := h.choices
   exact ⟨_, getElem?_pos fr.motives _ (hb.motives s), hm s ▸ h.motives (hb.motive s)⟩
@@ -230,7 +237,8 @@ theorem FEliminator.Denotes.minor (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
   have ⟨hb, _, hc, _⟩ := h.choices
   exact ⟨_, getElem?_pos fr.minors _ (hb.minors s c), hc s c ▸ h.minors (hb.minor s c)⟩
 
-@[denotation_rule] theorem FLifting.Denotes.pi {ft : FExpr} {t : Expr ζ ℓ n} {u : Level ℓ} {fl : FLevel}
+@[denotation_rule] theorem FLifting.Denotes.pi {ft : FExpr} {t : Expr ζ ℓ n} {u :
+    Level ℓ} {fl : FLevel}
     {fx : FLifting} {x : Lifting ζ ℓ (n + 1)} :
     FExpr.Denotes E 0 ft t →
     (∃ l, FLevel.Denotes fl l ∧ ⟦l⟧ = u) →
@@ -255,7 +263,8 @@ theorem FEliminator.Denotes.minor (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
   intro h hi
   have ⟨fm, hfm, hm⟩ := h.motive s
   have hx : FExpr.Denotes E 0 (.fvar n) (.var (Fin.last n) : Expr ζ ℓ (n + 1)) := .fvar (by simp)
-  simp [FLifting.ofEliminator, hfm]
+  simp only [FLifting.ofEliminator, hfm, Option.pure_def, Option.bind_eq_bind,
+    Option.bind_some, Option.some.injEq, exists_eq_left']
   refine ⟨?_, h.level, ?_, ?_⟩ <;> denote [h.args, hm.wk, hi.wk, h.wkN 1]
 
 theorem FEliminator.Denotes.ofLiftings {κ : IndSig} {η : Head ζ (.inductive κ)}
@@ -281,11 +290,14 @@ theorem FEliminator.Denotes.ofLiftings {κ : IndSig} {η : Head ζ (.inductive �
   have ⟨us, hu⟩ := Fin.exists_forall fun i => (hx i).level
   refine ⟨⟨hη, hls, hl, hp, ?_, ?_, ?_⟩, h.level, ?_, ⟨us, ?_, funext fun i => (hu i).2⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, h.motives, h.minors, hq⟩ <;>
-    simp [FEliminator.ofLiftings, Eliminator.ofLiftings, Fin.cast, Function.comp_def] <;>
+    simp only [FEliminator.ofLiftings, Array.map_ofFn, Function.comp_def, Array.size_ofFn, Fin.cast,
+      Fin.getElem_fin, Array.getElem_ofFn, Fin.eta, Eliminator.ofLiftings,
+      implies_true] <;>
     denote [FExpr.Denotes.closeFVars, fun i => (hu i).1, fun i => (hx i).type,
       fun i => (hx i).predicate, fun i => (hx i).value]
 
-@[denotation_rule] theorem FExpr.Denotes.instMany_lift {k : Nat} {ft : FExpr} {t : Expr ζ ℓ (n + k + 1)}
+@[denotation_rule] theorem FExpr.Denotes.instMany_lift {k : Nat} {ft : FExpr} {t :
+    Expr ζ ℓ (n + k + 1)}
     {args : FCtx} {σ : Subst ζ ℓ k n} :
     FExpr.Denotes E (k + 1) ft t →
     ArgsDenote E args σ →
@@ -310,7 +322,8 @@ theorem FPosField.Denotes.skip {d : FieldSig ι.toIndArity} {ffd : FPosField}
   have ⟨fl, l, hl, hl', he⟩ := hd.levelInst hr.args.levelsSize hus hF hI
   rw [hls, PosField.level_instL, Level.inst_param_tuple] at he
   rw [PosField.interpret_skip]
-  simp [FPosField.interpret, ht, hl]
+  simp only [interpret, ht, hl, Option.pure_def, Option.bind_eq_bind, Option.bind_some,
+    Option.some.injEq, exists_eq_left']
   exact ⟨ht', ⟨l, hl', by simpa [PosField.skip, Lifting.const] using he⟩, ht'.wk, .fvar (by simp)⟩
 
 theorem FPosField.Denotes.interpret {d : FieldSig ι.toIndArity} {ffd : FPosField}
@@ -335,14 +348,17 @@ theorem FPosField.Denotes.interpret {d : FieldSig ι.toIndArity} {ffd : FPosFiel
     denote [hr.args]
   | @input _ i _ _ hx =>
     have ⟨_, hvs, he⟩ := hr.predLevels
-    simp [FPosField.interpret, getElem?_pos, hr.args.inputsSize, hr.predicatesSize,
-      hr.sectionsSize, hr.predLevelsSize, ← Array.toList_map]
+    simp only [interpret, hr.args.inputsSize, Fin.is_lt, getElem?_pos, hr.predicatesSize,
+      hr.sectionsSize, hr.predLevelsSize, ← Array.toList_map, Option.pure_def,
+      Option.bind_eq_bind, Option.bind_some, Option.some.injEq, exists_eq_left']
     refine ⟨?_, ⟨_, hvs i, congrFun he i⟩, ?_, ?_⟩ <;>
       denote [hr.args, hr.args.inputs i, hr.predicates i, hr.sections i]
   | @nested _ p κ fields t ds η fls ls fps ps fas as fis is hη hl hp ha hi ih =>
     case nested es hs _ _ _ hqs _ hes =>
       have ⟨J, hJ, _⟩ := hF.block hη
-      simp [FPosField.interpret, hJ, guardProof, hs, -Array.map_ofFn]
+      simp only [interpret, hJ, guardProof, hs, ↓reduceDIte, Option.pure_def, Array.size_ofFn,
+        Fin.getElem_fin, Fin.val_cast, Array.getElem_ofFn, Fin.eta, Option.bind_eq_bind,
+        Option.bind_some]
       apply Denotation.mapM fun i => ih i (hr.wkN (κ.arity i)) hI (hσ.liftN _) (hes i) (ha i)
       intro xs hd
       have hr' := hr.ofLiftings hη (by simp) (hr.args.instLevels hl) (hr.args.instArgs hσ hp) hd hqs
@@ -352,7 +368,8 @@ theorem FLifting.Denotes.tele {k b : Nat} {fields : Fin k → Option FLifting}
     {xs : Fin k → Lifting ζ ℓ n} {ts : FCtx} {Δ : Ctx ζ ℓ b n} :
     FCtx.Denotes E ts Δ →
     (∀ i, ∃ fx, fields i = some fx ∧ FLifting.Denotes E fx (xs i)) →
-    ∃ tele, FLifting.tele n k fields ts = some tele ∧ FCtx.Denotes E tele (Δ ++ Lifting.tele xs) := by
+    ∃ tele, FLifting.tele n k fields ts = some tele ∧ FCtx.Denotes E tele (Δ ++ Lifting.tele xs) :=
+      by
   intro hΔ hx
   induction k with
   | zero => exact ⟨ts, by simp [FLifting.tele], hΔ⟩
@@ -362,7 +379,7 @@ theorem FLifting.Denotes.tele {k b : Nat} {fields : Fin k → Option FLifting}
     have hσ : ArgsDenote (ℓ := ℓ) E (FExpr.fvars 0 n) (Subst.wkN (2 * k)) := ArgsDenote.params
     have ht := hfx.type.wkN (2 * k)
     rw [Expr.wkN_eq_subst] at ht
-    simp [FLifting.tele] at htele
+    simp only [FLifting.tele, Option.pure_def, Option.bind_eq_bind] at htele
     exact ⟨_, by simp [FLifting.tele, Fin.foldlM_succ_last, htele, hf],
       .snoc (.snoc hd ht) (hfx.predicate.instFVars hσ.lift)⟩
 
@@ -387,8 +404,8 @@ theorem FLifting.Denotes.apps {k : Nat} {fields : Fin k → Option FLifting}
     have ⟨a, ha, had⟩ := ha (Fin.last k)
     have hih := had.value.instFVars (hσ.push hxd)
     rw [← Expr.inst_subst_lift] at hih
-    simp at hx
-    simp [FLifting.apps] at hr
+    simp only [Fin.val_last] at hx
+    simp only [FLifting.apps, Array.push_append, Option.pure_def, Option.bind_eq_bind] at hr
     exact ⟨(rhs.app x).app (a.value.instFVars ((FExpr.fvars 0 n ++ fs).push x)), by
       simp [FLifting.apps, Fin.foldlM_succ_last, hr, hx, ha], by
       rw [Fin.interleave_succ, Expr.apps_last, Expr.apps_last]
@@ -466,7 +483,8 @@ theorem FEliminator.Denotes.iotaType (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     FExpr.Denotes E 0 fm (r.motive s) →
     ArgsDenote E fs fds →
     ArgsDenote E xs ys →
-    FExpr.Denotes E 0 (.motiveResult fm ((I.ctor s c).instTargetIndices fr.args.levels fr.args.params fs)
+    FExpr.Denotes E 0
+      (.motiveResult fm ((I.ctor s c).instTargetIndices fr.args.levels fr.args.params fs)
       (.ctor fr.args.pos s.val c.val fr.args.levels fr.args.params fr.args.inputs fs xs))
       (r.iotaType E s c fds ys) := by
   intro hr hm hf hx
@@ -491,7 +509,7 @@ theorem FEliminator.Denotes.caseFnType (s : Fin ι.nsorts) (c : Fin (ι.nctors s
     ⟨by simp, fun i => by simpa using .fvar (by omega)⟩
   have hx : ArgsDenote (ℓ := ℓ) E xs (χ.casePositive) :=
     ⟨by simp [xs], fun j => by
-      simp [xs, CtorSig.casePositive]
+      simp only [Array.getElem_ofFn, CtorSig.casePositive, Fin.natAdd_mk, xs]
       exact .fvar (by omega)⟩
   have hr' := (hr.wkN χ.nfields).wkN (2 * χ.nposFields)
   have hm' := (hm.wkN χ.nfields).wkN (2 * χ.nposFields)
@@ -539,7 +557,8 @@ theorem FExpr.Denotes.recr_inv {fis : FCtx} {fmaj : FExpr} :
       ArgsDenote E fis is ∧ FExpr.Denotes E 0 fmaj maj := by
   intro h
   cases h with
-  | recr hls hps has hvs hpreds hsecs his hη hs hl hu hp ha hinput hv hP hpred hh hsec hm hc hq hi hmaj =>
+  | recr hls hps has hvs hpreds hsecs his hη hs hl hu hp ha hinput hv hP hpred
+      hh hsec hm hc hq hi hmaj =>
     exact ⟨_, ⟨⟨_, _, _, _⟩, _, _, _, _, _, _, _⟩, _, _, _, _, _, hs, rfl,
       ⟨⟨hη, hls, ⟨_, hl, rfl⟩, ⟨hps, hp⟩, has, ha, fun i => by simpa using hinput i⟩,
         ⟨_, hu, rfl⟩, hvs, ⟨_, hv, rfl⟩, hpreds, hP, (fun i => by simpa using hpred i),

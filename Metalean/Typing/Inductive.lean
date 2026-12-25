@@ -38,11 +38,13 @@ theorem Eliminator.caseFnType_congr (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) →
     (∀ i, PredicateEq E (Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i)
-      ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i) (inputLifting F₂ i)) →
+      ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i)
+        (inputLifting F₂ i)) →
     F₁.level = F₂.level →
     (∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E) →
     (∀ j,
-      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels
+        F₁.args.params] ⊢
       [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
       [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j) →
     E[Γ] ⊢ F₁.caseFnType E s c ≡ F₂.caseFnType E s c typ := by
@@ -112,8 +114,10 @@ private theorem ChoiceEq.induction {d : FieldSig ι.toIndArity}
     (hl : F₁.args.levels = F₂.args.levels)
     (hp : ∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p)
-    (hP : ∀ i, PredicateEq E (Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i)
-      ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i) (inputLifting F₂ i))
+    (hP : ∀ i, PredicateEq E (Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels
+      F₁.args.params i)
+      ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i)
+        (inputLifting F₂ i))
     (hm : ∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E)
     (hσ : E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Δ{F₁.args.levels})
     (h₁ : fd{F₁.args.levels}.subst σ₁ = fd₁)
@@ -194,19 +198,23 @@ private theorem ChoiceEq.induction {d : FieldSig ι.toIndArity}
           (Defeq.motives_wkN hm') hτ rfl rfl e₁' e₂'
       exact nested e₁ e₂ hen hr
         (fun _ => motiveType_congr hB rfl ⟨rfl, rfl, hqs', fun i => (hP' i).type⟩) hm'
-        (fun s c => Eliminator.caseFnType_congr hE hΓ s c rfl rfl hqs' hP' rfl hm' (hq' s c)) hc' hqn
+        (fun s c => Eliminator.caseFnType_congr hE hΓ s c rfl rfl hqs' hP' rfl hm'
+          (hq' s c)) hc' hqn
   | _ => trivial
 
 variable (hΓ : E[Γ] ⊢ ok) (hη : F₁.args.head = F₂.args.head)
     (hl : F₁.args.levels = F₂.args.levels)
     (hp : ∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p)
-    (hP : ∀ i, PredicateEq E (Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i)
-      ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i) (inputLifting F₂ i))
+    (hP : ∀ i, PredicateEq E (Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels
+      F₁.args.params i)
+      ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels} (inputLifting F₁ i)
+        (inputLifting F₂ i))
     (hu : F₁.level = F₂.level)
     (hm : ∀ s, E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E)
     (hq : ∀ s c j,
-      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels
+        F₁.args.params] ⊢
       [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
       [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j)
 
@@ -241,7 +249,8 @@ theorem Eliminator.choices_induction (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
 
 theorem Eliminator.choices_right :
     ∀ s c j,
-      E[Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels F₂.args.params] ⊢
+      E[Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels
+        F₂.args.params] ⊢
       [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j ≡
       [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j :=
   choices_induction hE

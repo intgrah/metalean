@@ -33,7 +33,8 @@ theorem natForm_injective :
     cases b with
     | zero => simp [natForm] at h
     | succ b =>
-      simp [natForm, funext_iff] at h
+      simp only [natForm, Fin.isValue, Form.ctor.injEq, heq_eq_eq, funext_iff,
+        Nat.succ_eq_add_one, Nat.reduceAdd, Matrix.cons_val_fin_one, forall_const, true_and] at h
       exact congrArg Nat.succ (ih h)
 
 theorem natNormal (hz : (E.get η).block.level{(![] : Fin 0 → Level ℓ)} ≠ .zero) (k : Nat) :

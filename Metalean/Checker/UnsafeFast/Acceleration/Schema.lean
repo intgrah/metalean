@@ -108,7 +108,8 @@ private theorem FExpr.Denotes.instFVars_eq {n k : Nat} {fe : FExpr} {e : Expr ζ
     intro hn
     rw [hcore rfl]
     simp [FExpr.rewriteCore, iht hn, ihv hn, ihb (congrArg (· + 1) hn)]
-  | sort | const | quot | quotMk | quotLift | quotInd | proj | app | natLit | strLit | byteArrayLit =>
+  | sort | const | quot | quotMk | quotLift | quotInd | proj | app | natLit |
+      strLit | byteArrayLit =>
     intro hn
     rw [hcore rfl]
     simp_all [FExpr.rewriteCore]

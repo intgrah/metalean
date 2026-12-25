@@ -348,14 +348,14 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     | projCtor hf =>
       cases hf
       refine .bind .done ?_
-      simp [projStep]
+      simp only [projStep, CtorSig.field?_index, Option.map_some]
       exact .done
     | recr hz _ _ ih =>
       exact .ite_false hz (.bind ih .done)
     | iota hz =>
       refine .ite_false hz ?_
       refine .bind .done ?_
-      simp [dataRecr]
+      simp only [dataRecr, ↓reduceDIte]
       exact .done
     | eta hs hz hn _ ihn =>
       exact .ite_false hz (.bind ihn (by
@@ -415,7 +415,8 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
         rw [ite_eq_left rfl]
         exact .done))), fun u he => by
         cases he
-        exact (Level.succ_ne_zero u ((ht.normal_type hc).level_unique (normal_sort E Γ u)).symm).elim⟩
+        exact (Level.succ_ne_zero u ((ht.normal_type hc).level_unique
+          (normal_sort E Γ u)).symm).elim⟩
     | term hu ht _ ha _ _ iht _ ihc _ iha _ ihn =>
       exact ⟨.of (.bind iht (.bind (ihc.2 _ rfl) (by
         dsimp only
@@ -442,10 +443,12 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
       refine .of (.bind iha (.bind iht ?_))
       simp only [select_yes hs (fun c _ => hs.ctor_unique c), CtorSig.field?_index]
       exact .done
-    | recr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihp _ ihas _ ihP _ ihsec _ ihm _ ihc _ ihq _ ihi _ iha =>
+    | recr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihp _ ihas _ ihP _ ihsec _ ihm _
+        ihc _ ihq _ ihi _ iha =>
       exact .of (.bind (.mapM fun p => (ihp p).1) (.bind (.mapM fun i => (ihas i).1)
         (.bind (.mapM fun i => (ihP i).1) (.bind (.mapM fun i => (ihsec i).1)
-          (.bind (.bind (.mapM fun t => (ihm t).1) (.bind (.mapM fun t => .mapM fun c => (ihc t c).1)
+          (.bind (.bind (.mapM fun t => (ihm t).1) (.bind (.mapM fun t => .mapM fun c =>
+            (ihc t c).1)
             (.bind (.mapM fun t => .mapM fun c => .mapM fun j => ihq t c j) .done)))
             (.bind (.mapM fun i => (ihi i).1) (.bind iha.1 .done)))))))
   | F_7 Γ a x A h ih =>
@@ -486,8 +489,10 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
     | skip | leaf | input => exact .of .done
     | pi _ _ ih => exact .of (.bind ih .done)
     | nested _ _ _ _ _ _ ihm _ ihc _ ihq _ ihe =>
-      exact .of (.bind (.bind (.mapM fun s => (ihm s).1) (.bind (.mapM fun s => .mapM fun c => (ihc s c).1)
-        (.bind (.mapM fun s => .mapM fun c => .mapM fun j => ihq s c j) .done))) (.bind (.mapM ihe) .done))
+      exact .of (.bind (.bind (.mapM fun s =>
+        (ihm s).1) (.bind (.mapM fun s => .mapM fun c => (ihc s c).1)
+        (.bind (.mapM fun s => .mapM fun c => .mapM fun j => ihq s c j) .done)))
+          (.bind (.mapM ihe) .done))
 
 variable {e t A : Expr ζ ℓ n} {u : Level ℓ}
 
@@ -618,7 +623,8 @@ def inferProjection (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
           have ha := Defeq.ind_typed (a := ⟨η, ls, ps, as⟩) hE hΓ hw.regular.choose_spec
           rw [h.indices_eq is] at hw
           rw [← CtorSig.index_of_field? (Option.get_mem hf)]
-          exact .isTrue _ (h.projection_congr hE (.id hΓ) (field.get hf) ⟨rfl, rfl, ha.1, ha.2.1⟩ hw)
+          exact .isTrue _ (h.projection_congr hE (.id hΓ) (field.get hf) ⟨rfl,
+            rfl, ha.1, ha.2.1⟩ hw)
         else .isFalse fun he => by
           have ⟨_, ⟨_, _, _, _⟩, _, d, h, f, hf, eq⟩ := hs he
           cases eq
@@ -702,7 +708,8 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     let a := (IndArgs.mk η ls ps as).subst τ.subst
     have hB := (hE.entryWF η).block
     .ofDecidable (Defeq.ctor_typed (a := a) hE τ.ok)
-      (fun ⟨hp, ha, hf, hr⟩ => ⟨_, .ctor_congr (a₁ := a) (a₂ := a) hE (.id τ.ok) ⟨rfl, rfl, hp, ha⟩ hf hr⟩) <|
+      (fun ⟨hp, ha, hf, hr⟩ =>
+        ⟨_, .ctor_congr (a₁ := a) (a₂ := a) hE (.id τ.ok) ⟨rfl, rfl, hp, ha⟩ hf hr⟩) <|
     decideAnd (Fin.decideForallLt fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     decideAnd (@Nat.decidableForallFin _ _ fun i =>
@@ -741,7 +748,8 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     decideAnd (Fin.decideForallLt fun i hlt =>
       expectType hE τ.ok _ (Inductive.indexType_isType (hB.indices s) i τ.ok hp hlt)
         (inferSubst hE τ (is i))) fun hi =>
-    expectType hE τ.ok (a.ind s (Subst.comp is τ.subst)) ⟨_, .indDF (a₁ := a) (a₂ := a) rfl rfl hp ha hi⟩
+    expectType hE τ.ok (a.ind s (Subst.comp is τ.subst)) ⟨_, .indDF (a₁ :=
+      a) (a₂ := a) rfl rfl hp ha hi⟩
       (inferSubst hE τ maj)
   | .quot _ _ α r =>
     .ofDecidable (fun h => h.quot_formation_inv)
@@ -807,7 +815,8 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     | .isFalse hn => .isFalse fun ⟨_, h⟩ => have ⟨_, _, hv, _⟩ := h.letE_inv; hn hv
     | .isTrue hv =>
       let r := inferSubst hE (τ.extend hv) b
-      have hb : DecidableExists fun t => E[Γ] ⊢ (b.subst τ.subst.lift).inst (v.subst τ.subst) : t := by
+      have hb : DecidableExists fun t => E[Γ] ⊢ (b.subst τ.subst.lift).inst (v.subst τ.subst) :
+        t := by
         rw [Expr.inst_subst_lift]
         exact r
       hb.bind
@@ -846,7 +855,8 @@ def checkChoice (hE : E ⊢ ok) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSub
     let us := ls{F.args.levels}
     let params := Subst.comp qs{F.args.levels} σ
     let inputs := fun i => (args i){F.args.levels}.subst (σ.liftN (κ.arity i))
-    let xs := fun i => (inputs i).interpret E (F.subst (Subst.wkN _)) ((es i).subst (τ.subst.liftN _))
+    let xs := fun i => (inputs i).interpret E (F.subst (Subst.wkN _))
+      ((es i).subst (τ.subst.liftN _))
     let b := BlockElim.mk u ms cs rs
     have hB := (hE.entryWF η).block
     have hqs : ∀ p, E[Δ] ⊢ qs p : (E.get η).block.paramType ls qs p :=
@@ -895,7 +905,8 @@ def checkChoice (hE : E ⊢ ok) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSub
       (E.get F.args.head).block.RecAllowed E F.level ∧
       (∀ t, E[Γ] ⊢ F.motive t : F.motiveType t E) ∧
       (∀ t c j,
-        E[Γ ++ ((E.get F.args.head).block.ctors t c).ordinaryFieldTele F.args.levels F.args.params] ⊢
+        E[Γ ++ ((E.get F.args.head).block.ctors t c).ordinaryFieldTele F.args.levels
+          F.args.params] ⊢
         [F.subst (Subst.wkN _); F.args.posField E t c j] F.choices t c j ≡
         [F.subst (Subst.wkN _); F.args.posField E t c j] F.choices t c j) ∧
       ∀ t c, E[Γ] ⊢ F.minor t c : F.caseFnType E t c)

@@ -78,7 +78,8 @@ theorem soundness : (model Δ pre).Sound := by
       have hη' : b₁.head = b₂.head := hargs.head
       have hl' : b₁.levels = b₂.levels := hargs.levels
       have hb := indArgsName_subst_eq hE w.left.source w.left.target w.eq hargs.eq
-      have ef f : name E Δ (C₁.ordinaryFieldExpr b₁.levels b₁.params (fs₁.comp σ) f) (fs₁.comp σ f) =
+      have ef f : name E Δ (C₁.ordinaryFieldExpr b₁.levels b₁.params (fs₁.comp σ) f)
+        (fs₁.comp σ f) =
           name E Δ (C₂.ordinaryFieldExpr b₂.levels b₂.params (fs₂.comp τ) f) (fs₂.comp τ f) := by
         simpa using! name_eq (w.type (jt f).eq) (w.sub (hf f).eq)
       have eg f : name E Δ (C₁.positiveFieldExpr b₁ (fs₁.comp σ) f) (gs₁.comp σ f) =
@@ -86,7 +87,8 @@ theorem soundness : (model Δ pre).Sound := by
         have h := name_eq (w.type (ju f).eq) (w.sub (hg f).eq)
         rw [Ctor.positiveFieldExpr_subst, Ctor.positiveFieldExpr_subst] at h
         exact h
-      have hlev : (E.get b₁.head).block.level{b₁.levels} = (E.get b₂.head).block.level{b₂.levels} := by
+      have hlev : (E.get b₁.head).block.level{b₁.levels} =
+        (E.get b₂.head).block.level{b₂.levels} := by
         rw [hη', hl']
       simp only [IndArgs.ctor, eval_eq E Δ (.ctor ..), evaluate, constructorValue]
       rw [hlev]
@@ -157,7 +159,8 @@ theorem soundness : (model Δ pre).Sound := by
           E[Δ; σ; ρ]⟦Sum.elim fs gs f⟧ := by
       simp only [IndArgs.ctor, eval_eq E Δ (.ctor ..), evaluate, constructorValue]
       by_cases hrel : (E.get (a.subst σ).head).block.level{(a.subst σ).levels}.rel
-      · rw [ite_eq_left hrel, projectionValue, components_withFields_ctor, unpack_pack, Layer.projection_ctor]
+      · rw [ite_eq_left hrel, projectionValue, components_withFields_ctor,
+          unpack_pack, Layer.projection_ctor]
         cases f <;> rfl
       rw [ite_eq_right hrel, projectionValue_bot]
       have hz : (E.get a.head).block.level{a.levels} = .zero := by
@@ -175,7 +178,8 @@ theorem soundness : (model Δ pre).Sound := by
         rw [inst_eq_zero_of_le (hI.projection_positive_level h i) a.levels hz] at ht
         exact ((hg i).empty ht w).symm
     rw [eval_proj, hv]
-  | @recrDF _ Γ _ F₁ F₂ s is₁ _ maj₁ _ hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ip ia iP ih im ic iq hi hx =>
+  | @recrDF _ Γ _ F₁ F₂ s is₁ _ maj₁ _ hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ip ia
+      iP ih im ic iq hi hx =>
     map_rule pre, model
     have j := blocks F₁.args.head
     let F₁ := F₁.map pre.sigs
@@ -252,7 +256,8 @@ theorem soundness : (model Δ pre).Sound := by
     have hx := hm.fixed w
     rw [Projectible.rebuildTerm, IndArgs.ctor, eval_eq E Δ (.ctor ..), evaluate]
     by_cases hl : (E.get b.head).block.level{b.levels}.rel
-    · have ⟨he, _, _⟩ := j.projection_arguments hE h.toProjectible hl w hargs (h.name_major w hm.eq) hx
+    · have ⟨he, _, _⟩ := j.projection_arguments hE h.toProjectible hl w hargs
+        (h.name_major w hm.eq) hx
       have ⟨hn, hk⟩ := projection_names hE h.toProjectible w hm.eq
       have ev (f : Fin (ι.ctors s c).nfields) : E[Δ; σ; ρ]⟦.proj f.val maj⟧ = field y f := by
         rw [eval_proj]
@@ -264,7 +269,8 @@ theorem soundness : (model Δ pre).Sound := by
       have hl' : (E.get B.head).block.level{B.levels}.rel := hl
       have hnη : ¬ (Projectible ι s c ∧ ¬IsStructure ι s c) := fun hh => hh.2 h
       have hy : y = x := by
-        rw [eval_eq E Δ (b.ind s h.indices), IndArgs.ind, evaluate, project_record h.toProjectible hl',
+        rw [eval_eq E Δ (b.ind s h.indices), IndArgs.ind, evaluate,
+          project_record h.toProjectible hl',
           withFields, ite_eq_right hnη] at hx
         have hy := congrArg (fun v => (unpack v).components) hx
         rw [unpack_pack] at hy
@@ -272,7 +278,8 @@ theorem soundness : (model Δ pre).Sound := by
       simp only [h.projType_subst, Expr.subst] at hn
       simp only [h.projPositiveType_subst, Expr.subst] at hk
       rw [constructorValue, ite_eq_left hl', withFields, ite_eq_right hnη]
-      exact (congr(pack (Layer.ctor a s c $(funext hn) $(funext hk) $(funext ev) $(funext er)))).trans
+      exact
+        (congr(pack (Layer.ctor a s c $(funext hn) $(funext hk) $(funext ev) $(funext er)))).trans
         (he.trans hy)
     · have hl' : ¬ (E.get B.head).block.level{B.levels}.rel := hl
       have hl'' : ¬ (E.get a.head).block.level{a.levels}.rel := hl
@@ -378,7 +385,8 @@ theorem soundness : (model Δ pre).Sound := by
     · simp [eval_eq E Δ (.quotInd ..), evaluate]
     · have e := ht.fixed w
       rw [eval_eq E Δ .prop, evaluate, project_unfold, next, unpack_pack, reflect] at e
-      simp at e
+      simp only [Level.rel, ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true,
+        ↓reduceIte] at e
       rw [eval_eq E Δ (.quotInd ..), evaluate, ← e, project_decodeProp]
   | @quotIota _ _ η u v α r β f h a _ _ _ _ _ _ _ _ iα _ _ iF _ ia _ ik =>
     refine validate _ fun e => ?_

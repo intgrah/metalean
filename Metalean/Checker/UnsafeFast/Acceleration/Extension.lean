@@ -50,7 +50,8 @@ theorem Valid.push {s : Acceleration.Signature Literal α} {ps : s.Layout Nat} (
     have ⟨_, hi⟩ := h
     exact .arg ⟨_, FEnv.getElem?_push_of_getElem? hi⟩ ih
 
-def Op.push [Acceleration.Signature Literal α] {f : α} (op : Op F f) (fe : FEntry) : Op (F.push fe) f where
+def Op.push [Acceleration.Signature Literal α] {f : α} (op : Op F f) (fe : FEntry) :
+    Op (F.push fe) f where
   layout := op.layout
   pos := op.pos
   spec := {

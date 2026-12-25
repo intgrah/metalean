@@ -97,7 +97,8 @@ judgement Generation (E : Env ζ) {ℓ : Nat} :
   ∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
     (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p
   ∀ i, E[Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i] ⊢
-    F₁.args.inputs i ≡ F₂.args.inputs i : .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}
+    F₁.args.inputs i ≡ F₂.args.inputs i :
+      .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}
   F₁.predLevels = F₂.predLevels
   ∀ i, E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
       (F₁.args.inputs i)] ⊢ F₁.predicates i ≡ F₂.predicates i : .sort (F₁.predLevels i)
@@ -252,7 +253,9 @@ private theorem Defeq.generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
     exact fun ht => ⟨.lam ht ⟨_, hd⟩ he ge, (ih ht).1⟩
   | etaStruct _ _ _ _ _ _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₂ ht).1, (ih₁ ht).1⟩
   | proofIrrel _ _ _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₁ ht).1, (ih₂ ht).1⟩
-  | iota _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih₁ ih₂ => exact fun ht => ⟨(ih₁ ht).1, (ih₂ ht).1⟩
+  | iota _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih₁ ih₂ =>
+    exact fun ht =>
+      ⟨(ih₁ ht).1, (ih₂ ht).1⟩
   | quotDF hα hr => exact fun ht =>
     ⟨.quot ht hα.left hr.left, .quot ht hα.right (.defeqDF (Quot.relType_congr hα) hr.right)⟩
   | quotMkDF hα hr ha => exact fun ht =>
@@ -376,7 +379,8 @@ theorem ind_result :
 
 theorem ctor_result :
     E[Γ] ⊢ a₂.ctor s c fds₂ posFds₂ : t →
-    E[Γ] ⊢ t ≡ a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fds₂) typ := by
+    E[Γ] ⊢ t ≡ a₂.ind s (((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fds₂)
+      typ := by
   intro h
   obtain ⟨⟩ := a₂
   have .ctor ht _ _ _ _ _ _ _ _ hres := h.generation

@@ -36,11 +36,13 @@ local elab "map_fexpr " fe:ident " using " mode:ident : term <= expected => do
         if shared then
           let y := mkIdent (n.appendAfter "'")
           let k ← if binder then `(off + 1) else `(off)
-          binds := binds.push (y, ← if arr then `(replaceArray pre $k $x) else `(replaceCached pre $k $x))
+          binds :=
+            binds.push (y, ← if arr then `(replaceArray pre $k $x) else `(replaceCached pre $k $x))
           same ← `($same && ptrAddrUnsafe $x == ptrAddrUnsafe $y)
           mapped := mapped.push y
         else if inst then
-          mapped := mapped.push (← if arr then `((← instLArray us $x)) else `((← instLCached us $x)))
+          mapped :=
+            mapped.push (← if arr then `((← instLArray us $x)) else `((← instLCached us $x)))
         else
           let k ← if binder then `(under d) else `(d)
           let f ← `(rewrite under pre level $k)
@@ -57,7 +59,8 @@ local elab "map_fexpr " fe:ident " using " mode:ident : term <= expected => do
           mapped := mapped.push (← `(Array.map (fun a => (a.1,
             rewrite under pre level (under^[a.1] d) a.2)) $x))
       else if elem.isConstOf ``FLevel && !shared then
-        mapped := mapped.push (← if inst then `($x{us}) else if arr then `(Array.map level $x) else `(level $x))
+        mapped := mapped.push (← if inst then `($x{us}) else if arr then
+          `(Array.map level $x) else `(level $x))
       else
         mapped := mapped.push x
     let mut rhs ← `($ctor $mapped*)
@@ -76,7 +79,8 @@ variable {ω : Type}
 
 mutual
 
-@[specialize] unsafe def replaceCached (pre : Nat → FExpr → Option FExpr) (off : Nat) (fe : @& FExpr) :
+@[specialize] unsafe def replaceCached (pre : Nat → FExpr → Option FExpr) (off :
+    Nat) (fe : @& FExpr) :
     ReplaceM ω FExpr := do
   if let some r := pre off fe then return r
   if fe.data.approxDepth ≤ 3 || isExclusiveUnsafe fe then
@@ -87,7 +91,8 @@ mutual
   modify (·.insert key r)
   return r
 
-@[specialize] unsafe def replaceArray (pre : Nat → FExpr → Option FExpr) (off : Nat) (xs : @& Array FExpr) :
+@[specialize] unsafe def replaceArray (pre : Nat → FExpr → Option FExpr) (off :
+    Nat) (xs : @& Array FExpr) :
     ReplaceM ω (Array FExpr) :=
   xs.mapMonoM (replaceCached pre off)
 
@@ -97,7 +102,8 @@ mutual
     let y ← replaceCached pre (off + p.1) p.2
     return if ptrAddrUnsafe p.2 == ptrAddrUnsafe y then p else (p.1, y)
 
-@[specialize] unsafe def replaceCoreShared (pre : Nat → FExpr → Option FExpr) (off : Nat) (fe : @& FExpr) :
+@[specialize] unsafe def replaceCoreShared (pre : Nat → FExpr → Option FExpr)
+    (off : Nat) (fe : @& FExpr) :
     ReplaceM ω FExpr :=
   map_fexpr fe using replace
 
@@ -136,7 +142,8 @@ termination_by (sizeOf fe, 0)
 
 end
 
-@[specialize] unsafe def replaceShared (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) : FExpr :=
+@[specialize] unsafe def replaceShared (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) :
+    FExpr :=
   runST fun _ => (replaceCached pre d fe).run' ∅
 
 @[implemented_by replaceShared]
@@ -232,7 +239,7 @@ def instL (us : Array FLevel) (fe : FExpr) : FExpr :=
 instance : InstLevel (Array FLevel) FExpr FExpr := ⟨FExpr.instL⟩
 
 @[simp] theorem instL_empty (fe : FExpr) : fe{(#[] : Array FLevel)} = fe := by
-  simp [InstLevel.inst, instL]
+  simp only [InstLevel.inst, instL, FLevel.inst_empty]
   induction fe using (measure (α := FExpr) sizeOf).wf.induction with
   | h fe ih =>
     have hi (x : FExpr) (hx : sizeOf x < sizeOf fe) :

@@ -150,15 +150,18 @@ theorem FBlockElim.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator �
     (∀ p, E[Γ] ⊢ F₂.args.params p :
       (E.get F₂.args.head).block.paramType F₂.args.levels F₂.args.params p) →
     (∀ s c j,
-      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels
+        F₁.args.params] ⊢
       [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
       [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j) →
     (∀ s c j,
-      E[Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels F₂.args.params] ⊢
+      E[Γ ++ ((E.get F₂.args.head).block.ctors s c).ordinaryFieldTele F₂.args.levels
+        F₂.args.params] ⊢
       [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j ≡
       [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j) →
     ∀ s c j,
-      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels
+        F₁.args.params] ⊢
       [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
       [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j := by
   intro hq₁ hq₂ hx hy hp₁ hp₂ h₁ h₂ s c j

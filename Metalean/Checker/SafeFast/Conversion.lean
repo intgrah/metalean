@@ -344,7 +344,8 @@ def enterBody {ζ₀ : Sigs} {ℓ₀ m : Nat} (E : Env ζ)
       let ⟨ls, hl⟩ := s.levelArgs us
       let ⟨y, h⟩ := enterBody E (.constant d.pre ls) Fin.elim0 k d.entry.defValue sp
       ⟨y, by
-        simp only [Source.apply, Source.instantiate, Expr.subst_closed, ← Entry.defValue_map, hl] at h
+        simp only [Source.apply, Source.instantiate, Expr.subst_closed,
+          ← Entry.defValue_map, hl] at h
         cases s <;> exact (sp.red (.single .delta)).trans h⟩
   | _, _, _ => ⟨_, .refl⟩
 termination_by structural k _ _ => k
@@ -708,7 +709,8 @@ def abbrevHint {n : Nat} : Nat → Expr ζ ℓ n → Export.Hints
   | 0, .lam .. => .regular 0
   | _, _ => .abbrev
 
-def hintOf (E : Env ζ) (hints : PArray Export.Hints) (arity : Nat) : Expr ζ ℓ n → Option Export.Hints
+def hintOf (E : Env ζ) (hints : PArray Export.Hints) (arity : Nat) : Expr ζ ℓ n →
+    Option Export.Hints
   | .app f _ => hintOf E hints (arity + 1) f
   | .const (kind := .def) η _ =>
     let h := hints[η.position]?.getD (.regular 0)
@@ -757,7 +759,8 @@ def lazyDelta (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ))
       | .equal h => return .equal (ofSteps hE hu hv h)
       | .distinct _ => failure
     let next (a : Reduct E u) (b : Reduct E v) :=
-      lazyDelta hE cmp projected x y k true ⟨a.val, hu.trans a.property⟩ ⟨b.val, hv.trans b.property⟩
+      lazyDelta hE cmp projected x y k true ⟨a.val, hu.trans a.property⟩ ⟨b.val,
+        hv.trans b.property⟩
     let memo ← get
     let hints := memo.hints
     match hintOf E hints 0 u, hintOf E hints 0 v with
@@ -924,7 +927,8 @@ abbrev TypedCompare (ω : Type) (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) :=
     {ι : IndSig} (a : IndArgs ζ ℓ n ι) (ps : Subst ζ ℓ ι.nparams n)
     (as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i))
     (h₁ : E[Γ] ⊢ a ≡ a args)
-    (h₂ : E[Γ] ⊢ { a with params := ps, inputs := as } ≡ { a with params := ps, inputs := as } args) :
+    (h₂ : E[Γ] ⊢ { a with params := ps, inputs := as } ≡
+      { a with params := ps, inputs := as } args) :
     TryM ω E ℓ (PLift (E[Γ] ⊢ a ≡ { a with params := ps, inputs := as } args)) := do
   have hB := (hE.entryWF a.head).block
   let ⟨hp⟩ ← Fin.sequenceLtM fun p hlt =>

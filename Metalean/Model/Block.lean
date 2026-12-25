@@ -122,13 +122,17 @@ theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι}
     exact .pi (j.valid (hΓ.instLevel ls) (ht.instLevel ls))
       (by simpa [← PosField.inst_eq] using ih (.snoc hΓ ⟨_, ht⟩))
   | leaf hi =>
-    exact .leaf fun i => by simpa [-Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hi i).instLevel ls)
+    exact .leaf fun i => by
+      simpa [-Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hi i).instLevel ls)
   | input hx =>
-    exact .input fun i => by simpa [Subst.map, -Expr.map_instL] using j.valid (hΓ.instLevel ls) ((hx i).instLevel ls)
+    exact .input fun i => by
+      simpa [Subst.map, -Expr.map_instL] using j.valid (hΓ.instLevel ls) ((hx i).instLevel ls)
   | @nested m Γ ps κ fields t η ds args us qs is hp _ hl hi ih =>
     have hB := (hE.entryWF η).block
     exact .nested (j.block η)
-      (fun p => by simpa [Env.get_map pre, -Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hp p).instLevel ls))
+      (fun p => by
+        simpa [Env.get_map pre, -Expr.map_instL] using!
+          j.valid (hΓ.instLevel ls) ((hp p).instLevel ls))
       (fun i => by
         have h := ih i ((hB.inputTele i hp).appendCtxWF hΓ)
         rw [Ctx.instL_append, Inductive.inputTele_instL] at h
@@ -136,7 +140,9 @@ theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι}
       (fun i => by
         have h := congrArg (fun u : Level ι.nlevels => u{ls}) (hl i)
         simpa [Env.get_map pre, PosField.level_map pre, -PosField.map_instL] using! h)
-      (fun i => by simpa [Env.get_map pre, -Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hi i).instLevel ls))
+      (fun i => by
+        simpa [Env.get_map pre, -Expr.map_instL] using!
+          j.valid (hΓ.instLevel ls) ((hi i).instLevel ls))
 
 theorem Block.ofMap {I : Inductive ζ₀ ι}
     (j : Prefix T pre) (hE : E₀ ⊢ ok) (h : InductiveWF E₀ I) :
@@ -147,7 +153,8 @@ theorem Block.ofMap {I : Inductive ζ₀ ι}
     fun ls i => by
       simpa [Inductive.map] using j.ctx (((h.inputs i).appendCtxWF hp).instLevel ls),
     fun ls s => by
-      simpa [Inductive.argTele, Inductive.map] using j.ctx (((h.indices s).appendCtxWF hp).instLevel ls),
+      simpa [Inductive.argTele, Inductive.map] using
+        j.ctx (((h.indices s).appendCtxWF hp).instLevel ls),
     fun ls s c i => by
       simpa [Inductive.map, Ctor.map, Ctor.ordinaryTele, Field.map, Subst.wkN] using!
         j.valid ((hw s c).instLevel ls) (((h.ctors s c).targetIndices i).instLevel ls),
@@ -161,7 +168,8 @@ theorem Block.ofMap {I : Inductive ζ₀ ι}
       have hΓ := ((hc.ordinaryTeleAux f.val).appendCtxWF hp).instLevel ls
       constructor
       · simpa [Inductive.map, Ctor.map, Field.map] using j.ctx hΓ
-      simpa [Inductive.map, Ctor.map, Field.map] using j.valid hΓ ((hc.ordinary f).typeExact.instLevel ls)⟩
+      simpa [Inductive.map, Ctor.map, Field.map] using
+        j.valid hΓ ((hc.ordinary f).typeExact.instLevel ls)⟩
 
 /-- Every strict prefix of `E₀` satisfies the prefix judgement for `T` in `E`. -/
 structure Earlier (T : Typing ζ ℓ) (pre : Env.Prefix E₀ E) : Prop where

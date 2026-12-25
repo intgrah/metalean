@@ -26,7 +26,8 @@ def Interpretation.comap
       [F₂.map pre.sigs; fd₂.map pre.sigs] q₂.map pre.sigs
 
 scoped macro "map_rule " pre:ident ", " model:ident : tactic =>
-  `(tactic| simp [Interpretation.holds, Interpretation.holdsChoice, ↓ $model, ↓ Interpretation.comap,
+  `(tactic| simp [Interpretation.holds, Interpretation.holdsChoice, ↓ $model,
+    ↓ Interpretation.comap,
     Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
     ← Entry.constType_map, ← Entry.defValue_map, ← Entry.eqHead_map,
     ← Entry.block_map, ← Env.get_map $pre, posField_map $pre, -Eliminator.ofLiftings_subst,

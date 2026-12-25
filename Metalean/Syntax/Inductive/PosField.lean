@@ -78,7 +78,8 @@ instance : InstLevel (Param ℓ → Level ℓ') (IndArgs ζ ℓ n ι) (IndArgs �
 @[simp] theorem params_instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι) :
     a{ls}.params = a.params{ls} := rfl
 
-@[simp] theorem inputs_instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι) (i : Fin ι.nnestables) :
+@[simp] theorem inputs_instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι) (i :
+    Fin ι.nnestables) :
     a{ls}.inputs i = (a.inputs i){ls} := rfl
 
 @[simp] theorem subst_id (a : IndArgs ζ ℓ n ι) : a.subst Subst.id = a := by

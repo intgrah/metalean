@@ -32,7 +32,8 @@ judgement Scrutinee {n : Nat} (Γ : Ctx ζ ℓ 0 n) {ι : IndSig}
 
   (E.get η).block.level{ls} = .zero
   ∀ c fs rs, ¬E[Γ] ⊢ .ctor η s c ls (fun p => (ps p).denote Γ)
-      (fun i => (as i).denote (Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i)) fs rs :
+      (fun i => (as i).denote (Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i))
+        fs rs :
     (Form.ind η s ls ps as is).denote Γ
   ──────────────────── proof
   Scrutinee Γ η s ls ps as is (.proof (.ind η s ls ps as is))
@@ -104,7 +105,8 @@ judgement Normal (E : Env ζ) {ℓ : Nat} :
   ∀ i, E[Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i] ⊢ as i nf
   ∀ f, E[Γ] ⊢ fs f nf
   ∀ r, E[Γ] ⊢ rs r nf
-  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s c ls ps as fs rs}
+  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
+    {s c ls ps as fs rs}
   E[Γ] ⊢ .ctor η s c ls ps as fs rs nf
 
   E[Γ] ⊢ α nf
@@ -190,7 +192,8 @@ judgement ChoiceNormal (E : Env ζ) {ℓ : Nat} :
     {t u} {fd : PosField ζ ℓ (n + 1) d} {q}
   E[Γ] ⊢ [.pi t u fd] .pi q nf
 
-  ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {t} {is : Subst ζ ℓ (α.nindices t) n}
+  ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {t} {is :
+    Subst ζ ℓ (α.nindices t) n}
   E[Γ] ⊢ [.leaf is] .leaf nf
 
   ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {i} {xs : Subst ζ ℓ (α.arity i) n}

@@ -343,7 +343,7 @@ theorem Ctx.pi_applyFamily {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {σ : Subst ζ 
     have hprefix := ih (xs₁ := fun i => xs₁ i.castSucc) (xs₂ := fun i => xs₂ i.castSucc)
       (t := .forallE t₁ t) he (fun i => by simpa using hxs i.castSucc)
     have hlast := hxs (Fin.last k)
-    simp at hlast
+    simp only [Fin.val_last, proj_last] at hlast
     rw [Expr.subst] at hprefix
     rw [Expr.apps_last, Expr.apps_last]
     simpa! [Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using
@@ -374,7 +374,7 @@ theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
             xs₀ (previous.castLE p.isLt.le)) := by
       simpa [xs₀] using hxs p.castSucc
     have hlast := hxs (Fin.last k)
-    simp at hlast
+    simp only [Fin.val_last, proj_last] at hlast
     have hfun := ih hΔ hprefix (.lamDF ht₁ ht ht he he)
     have hσ := SubstEq.extendFamily (Δ := Δ₀) (xs₁ := xs₀) (xs₂ := xs₀) hΓ hprefix
     have hbeta := (he.substitution (hσ.lift ⟨u₁, ht₁⟩)).beta_inst hlast
@@ -425,7 +425,7 @@ theorem Ctx.pi_ofTypes_congr {k : Nat} {ts₁ ts₂ : Fin k → Expr ζ ℓ n}
   | succ k ih =>
     have ⟨v, ht⟩ := hts (Fin.last k)
     have ht := ht.wkN (Δ := Ctx.ofTypes fun i => ts₁ i.castSucc)
-    simp at ht
+    simp only [Expr.wkN_sort] at ht
     exact ih (fun i => hts i.castSucc) (.forallEDF ht he (ht.snocConv he))
 
 theorem SubstEq.get {σ₁ σ₂ : Subst ζ ℓ n m} (v : Var n) :

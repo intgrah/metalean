@@ -223,12 +223,14 @@ def run (σ : @& Scope) {m n : @& Nat} (ρ : @& Lifted σ.ζ σ.ℓ m n) :
   | .quot η u α r =>
     let ⟨α', hα⟩ := run σ ρ α
     let ⟨r', hr⟩ := run σ ρ r
-    ⟨.quot (σ.source.head η) (σ.source.level u) α' r', by rw [hα, hr]; cases σ with | mk s => cases s <;> rfl⟩
+    ⟨.quot (σ.source.head η) (σ.source.level u) α' r', by rw [hα, hr]; cases σ with | mk s =>
+      cases s <;> rfl⟩
   | .quotMk η u α r a =>
     let ⟨α', hα⟩ := run σ ρ α
     let ⟨r', hr⟩ := run σ ρ r
     let ⟨a', ha⟩ := run σ ρ a
-    ⟨.quotMk (σ.source.head η) (σ.source.level u) α' r' a', by rw [hα, hr, ha]; cases σ with | mk s => cases s <;> rfl⟩
+    ⟨.quotMk (σ.source.head η) (σ.source.level u) α' r' a', by
+      rw [hα, hr, ha]; cases σ with | mk s => cases s <;> rfl⟩
   | .quotLift η u v α r β f h a =>
     let ⟨α', hα⟩ := run σ ρ α
     let ⟨r', hr⟩ := run σ ρ r

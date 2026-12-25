@@ -48,12 +48,16 @@ def context (Γ : Ctx ζ ℓ 0 n) : Prop :=
 def substitution (Δ : Ctx ζ ℓ 0 m) (σ : Subst ζ ℓ n m) (Γ : Ctx ζ ℓ 0 n) : Prop :=
   ∀ i, M.term Δ (σ i) ((Γ.get i).subst σ)
 
-@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " a:51 " ≡ " b:51 " : " A:lead => termEq (E := E) M Γ a b A
-@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " a:51 " : " A:lead => term (E := E) M Γ a A
-@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " A:51 " ≡ " B:51 " typ" => typeEq (E := E) M Γ A B
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " a:51 " ≡ " b:51 " : " A:lead =>
+    termEq (E := E) M Γ a b A
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " a:51 " : " A:lead =>
+    term (E := E) M Γ a A
+@[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " A:51 " ≡ " B:51 " typ" =>
+    typeEq (E := E) M Γ A B
 @[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " A:51 " typ" => type (E := E) M Γ A
 @[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨[" M "] " "ok" => context (E := E) M Γ
-@[inherit_doc] scoped notation:65 E "[" Δ "]" " ⊨[" M "] " σ:51 " ⊣ " Γ:51 => substitution (E := E) M Δ σ Γ
+@[inherit_doc] scoped notation:65 E "[" Δ "]" " ⊨[" M "] " σ:51 " ⊣ " Γ:51 =>
+    substitution (E := E) M Δ σ Γ
 
 @[inherit_doc] scoped notation:65
   E "[" Γ "]" " ⊨[" M "] " "[" F₁ "; " fd₁ "] " q₁:66 " ≡ " "[" F₂ "; " fd₂ "] " q₂:66 =>

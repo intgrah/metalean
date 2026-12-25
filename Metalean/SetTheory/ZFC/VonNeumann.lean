@@ -59,7 +59,8 @@ theorem card_lt_of_mem_vonNeumann (hκ : κ.IsInaccessible) (hx : x ∈ V_ κ.or
 theorem range_mem_of_mem_vonNeumann (hκ : κ.IsInaccessible) (hx : x ∈ V_ κ.ord)
     {f : x → ZFSet.{u}} (hf : ∀ i, f i ∈ V_ κ.ord) : range f ∈ V_ κ.ord := by
   refine range_mem_vonNeumann (Cardinal.isSuccLimit_ord hκ.aleph0_lt.le) ?_ hf
-  rw [Cardinal.lift_ord, hκ.isRegular.lift.cof_ord, cardinalMk_coe_sort, Cardinal.lift_id'.{u, u + 1}]
+  rw [Cardinal.lift_ord, hκ.isRegular.lift.cof_ord, cardinalMk_coe_sort,
+    Cardinal.lift_id'.{u, u + 1}]
   exact Cardinal.lift_lt.mpr (card_lt_of_mem_vonNeumann hκ hx)
 
 theorem prod_mem_vonNeumann (ho : Order.IsSuccLimit o)

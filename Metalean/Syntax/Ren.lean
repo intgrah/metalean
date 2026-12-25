@@ -72,7 +72,7 @@ def liftN (ρ : Ren m n) : (k : Nat) → Ren (m + k) (n + k)
     (wkFrom cut : Ren n (n + 1)).lift =
       (wkFrom cut : Ren (n + 1) (n + 1 + 1)) := by
   funext v
-  simp [wkFrom, lift]
+  simp only [lift, wkFrom, Fin.castSucc_mk, Fin.eta, Fin.succ_mk, dite_eq_ite]
   split <;> split <;> ext <;> simp_all <;> omega
 
 @[simp] theorem lift_comp_wkFrom (ρ : Ren n k) :

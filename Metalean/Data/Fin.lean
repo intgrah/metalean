@@ -39,7 +39,8 @@ def decideFamily {k : Nat} {α : Fin k → Type u} {P : (i : Fin k) → α i →
       (P := fun i => P i.castSucc) fun i h =>
         f i.castSucc fun j hj => h (j.castLT (Nat.lt_trans hj i.isLt)) hj
     init.bind (fun {ys} h => ⟨Fin.init ys, fun i : Fin k => h i.castSucc⟩) fun xs hxs =>
-    (f (last k) fun j hj => ⟨_, hxs (j.castLT hj)⟩).bind (fun {ys} h => ⟨ys _, h (last k)⟩) fun x hx =>
+    (f (last k) fun j hj => ⟨_, hxs (j.castLT hj)⟩).bind (fun {ys} h =>
+      ⟨ys _, h (last k)⟩) fun x hx =>
     .isTrue (snoc xs x) (by
       intro i
       cases i using lastCases with
@@ -132,7 +133,9 @@ theorem snoc_of_lt {α : Type u} {k : Nat} (as : Fin k → α) (a : α) (i : Fin
       append u (fun j => v (j.castLE h)) i := by
   cases i using addCases with
   | left i => exact (append_left u v i).trans (append_left u _ i).symm
-  | right i => exact (append_right u v (i.castLE h)).trans (append_right u (fun j => v (j.castLE h)) i).symm
+  | right i =>
+    exact (append_right u v (i.castLE h)).trans
+      (append_right u (fun j => v (j.castLE h)) i).symm
 
 theorem append_comp {α : Type u} {β : Type v} {n m : Nat} (u : Fin m → α) (w : Fin n → α)
     (g : α → β) :

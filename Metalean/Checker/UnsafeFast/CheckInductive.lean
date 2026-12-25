@@ -42,7 +42,8 @@ theorem TeleWFSpec.of {G : FCtx} {P : Level ℓ → Prop} {Q : FLevel → Bool}
         simpa [Array.extract_push_of_le j.isLt.le, Array.getElem_push_lt j.isLt] using hl, hQl⟩
     have hwf := ih h₀
     have ⟨l, hl, hQl⟩ := h ⟨ts₀.size, by simp⟩
-    rw [Array.extract_push_of_le le_rfl, Array.extract_size, Fin.getElem_fin, Array.getElem_push_eq] at hl
+    rw [Array.extract_push_of_le le_rfl, Array.extract_size, Fin.getElem_fin,
+      Array.getElem_push_eq] at hl
     have ⟨_, .sort hl', hty⟩ := hl.apply (hS.append hΔ₀ hwf) ht
     exact .snoc hwf ⟨_, hQ hl' hQl, hty⟩
 
@@ -84,7 +85,8 @@ def checkOrdFields (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : F
     CheckM F ι.nlevels (PLift (OrdFieldsSpec F ι fI s c fctor)) := do
   let checks ← Fin.sequenceM fun f : Fin (ι.ctors s c).nfields => do
     let fd := fctor.ordinary[f]
-    let ht ← checkAgainst F ι.nlevels hints accel (fI.params.toArray ++ fctor.ordinaryTemplates f.val)
+    let ht ← checkAgainst F ι.nlevels hints accel
+      (fI.params.toArray ++ fctor.ordinaryTemplates f.val)
       fd.type (.sort fd.level)
     let hOK ← guardProof (fI.level.alwaysZero = true ∧ ι.isImpredicative ∨
       FLevel.leAt ι.nlevels fd.level fI.level = true)
@@ -212,7 +214,8 @@ partial def checkPosField (ι : IndSig) (fI : FInductive ι) (G : FCtx) :
         have hzt := hidx hls hS hJd (hB.indices t) hld hd hyt hdi
         let us : Fin κ'.nlevels → Level ι.nlevels := (⟦ls' ·⟧)
         have hfields (i : Fin κ'.nnestables) :
-            E[Γ ++ (E.get η).block.inputTele us ps' i] ⊢[I; σ.comp (Subst.wkN (κ'.arity i))] (as' i) pos ∧
+            E[Γ ++ (E.get η).block.inputTele us ps' i] ⊢[I; σ.comp (Subst.wkN (κ'.arity i))]
+              (as' i) pos ∧
             (as' i).level E I Level.param = ((E.get η).block.inputLevels i){us} := by
           have ⟨hf, l, he, hlv⟩ := hargs.down i
           have hΔ := (hJd.inputs i).instTele hls hld hd
@@ -224,7 +227,8 @@ partial def checkPosField (ι : IndSig) (fI : FInductive ι) (G : FCtx) :
           have ⟨v, hlv', hv⟩ := hJd.inputLevels i
           have hlo := (by simpa using he : (fas i).level F fI (FLevel.params ι.nlevels) = some l)
           obtain rfl := Option.some.inj (hlo.symm.trans hfl)
-          exact ⟨hwf, hu.symm.trans ((hlv hlu (hlv'.inst hls hld)).trans (by rw [Level.mk_inst, hv]))⟩
+          exact ⟨hwf, hu.symm.trans ((hlv hlu (hlv'.inst hls hld)).trans
+            (by rw [Level.mk_inst, hv]))⟩
         exact .nested hyt (fun i => (hfields i).1) (fun i => (hfields i).2) hzt⟩
 
 def CtorDeclSpec (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
@@ -248,7 +252,8 @@ def checkCtorDecl (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fi
       FLevel.leAt ι.nlevels l fI.level = true)
     pure ⟨show PosFieldSpec F ι fI (fctor.ordinaryContext ι fI s c) fd ∧
       ∃ l, fd.level F fI (FLevel.params ι.nlevels) = some l ∧
-        (fI.level.alwaysZero = true ∧ ι.isImpredicative ∨ FLevel.leAt ι.nlevels l fI.level = true) from
+        (fI.level.alwaysZero = true ∧ ι.isImpredicative ∨ FLevel.leAt ι.nlevels l fI.level =
+          true) from
       ⟨h.down, l, hl, hOK.down⟩⟩
   have hposFds := hposFds.down
   let ⟨htgt⟩ ← checkIdx F ι.nlevels hints accel (fctor.ordinaryContext ι fI s c) ι fI s

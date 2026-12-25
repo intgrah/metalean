@@ -81,7 +81,8 @@ private theorem iotaArgs (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
   refine ⟨hfs, hσ, fun p => ?_⟩
   have hp := forall_caseSubst (motive := fun _ e t => E[Γ] ⊢ e : t)
     (fun v => hΓ.var v) hf hxs hihs (p.natAdd (n + (ι.ctors s c).nfields))
-  rw [CtorSig.caseSubst, Fin.append_right, caseTele, ← Tele.append_assoc, Ctx.get_subst_append_right] at hp
+  rw [CtorSig.caseSubst, Fin.append_right, caseTele, ← Tele.append_assoc,
+    Ctx.get_subst_append_right] at hp
   exact hp
 
 theorem iotaRhs_hasType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) :
@@ -152,7 +153,8 @@ theorem iotaRhs_lam_of_fields (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
         (Fin.append Subst.id fun q => ws (q.castLE p.isLt.le)) := by
     rw [Ctx.proj_substN, Expr.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
     exact hargs p
-  have hbeta := Ctx.lam_applyFamily hΓ (hΘ.left.substitution hσ) hargs' (hxbody.substitution (hσ.liftN hΘ.left))
+  have hbeta := Ctx.lam_applyFamily hΓ (hΘ.left.substitution hσ) hargs'
+    (hxbody.substitution (hσ.liftN hΘ.left))
   rw [← Ctx.lam_subst] at hbeta
   simp only [Expr.subst_subst, Subst.liftN_comp_append, Subst.comp_id] at hbeta
   have hr := hfam.trans hbeta

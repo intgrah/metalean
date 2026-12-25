@@ -156,14 +156,15 @@ theorem strengthensSubst (hE : E ⊢ ok) (e : Expr ζ ℓ k)
     have ⟨u, v, hA, hB, _⟩ := he.forallE_ty_inv
     have hA' := (iA hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := u)⟩ hA
     have hΓ' := hΓ.snoc ⟨_, hA'⟩
-    have hB' := (iB hΓ' (w.snoc ⟨_, hA'⟩) (liftTypable hΓ' hτ)).check hE hΓ' ⟨_, .sortDF (l := v)⟩ hB
+    have hB' := (iB hΓ' (w.snoc ⟨_, hA'⟩) (liftTypable hΓ' hτ)).check hE hΓ' ⟨_,
+      .sortDF (l := v)⟩ hB
     exact ⟨_, .forallEDF hA' hB' hB'⟩
   | letE A v b iA iv ib =>
     have ⟨_, ⟨u, hA⟩, hv, hb, _⟩ := he.letE_inv
     have hA' := (iA hΓ w hτ).check hE hΓ ⟨_, .sortDF (l := u)⟩ hA
     have hv' := (iv hΓ w hτ).check hE hΓ ⟨_, hA'⟩ hv
     have hτ' : ∀ i, ∃ T, E[Γ] ⊢ τ.extend (v.subst τ) i : T := by
-      simp [Fin.forall_fin_succ']
+      simp only [Fin.forall_fin_succ', Subst.extend_castSucc, Subst.extend_last]
       exact ⟨hτ, _, hv'⟩
     rw [← Expr.inst_subst, Expr.inst_subst_lift] at hb
     have ⟨_, _, hb', ht, _⟩ := (ib hΓ w hτ').inferType hE hb

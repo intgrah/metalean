@@ -31,10 +31,14 @@ scoped notation:65 (name := WHNF.notation) (priority := low)
   E "[" Γ "]" " ⊢ " a:66 " whnf" => WHNF E Γ a
 scoped notation:65 (name := WHNE.notation) (priority := low)
   E "[" Γ "]" " ⊢ " a:66 " whne" => WHNE E Γ a
-notation:65 (name := HeadReduces.notation) E "[" Γ "]" " ⊢ " a:66 " ↠ " b:66 " : " A:lead => HeadReduces E Γ a b A
-notation:65 (name := Normalises.notation) E "[" Γ "]" " ⊢ " a:66 " ⇓ " x:66 " : " A:lead => Normalises E Γ a x A
-notation:65 (name := Neutral.notation) E "[" Γ "]" " ⊢ " a:66 " ⇓ₙₑ " x:66 " : " A:lead => Neutral E Γ a x A
-notation:65 (name := Canonical.notation) E "[" Γ "]" " ⊢ " a:66 " ⇓ᵥ " x:66 " : " A:lead => Canonical E Γ a x A
+notation:65 (name := HeadReduces.notation) E "[" Γ "]" " ⊢ " a:66 " ↠ " b:66 " : " A:lead =>
+    HeadReduces E Γ a b A
+notation:65 (name := Normalises.notation) E "[" Γ "]" " ⊢ " a:66 " ⇓ " x:66 " : " A:lead =>
+    Normalises E Γ a x A
+notation:65 (name := Neutral.notation) E "[" Γ "]" " ⊢ " a:66 " ⇓ₙₑ " x:66 " : " A:lead =>
+    Neutral E Γ a x A
+notation:65 (name := Canonical.notation) E "[" Γ "]" " ⊢ " a:66 " ⇓ᵥ " x:66 " : " A:lead =>
+    Canonical E Γ a x A
 notation:65 (name := ChoiceNormalises.notation)
   E "[" Γ "]" " ⊢ " "[" F "; " fd "] " q:66 " ⇓ " x:66 => ChoiceNormalises E Γ F fd q x
 end
@@ -134,7 +138,8 @@ judgement WHNF (E : Env ζ) {ℓ : Nat} :
   ──────────────────── ind {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s ls ps as is}
   E[Γ] ⊢ .ind η s ls ps as is whnf
 
-  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)} {s c ls ps as fs rs}
+  ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
+    {s c ls ps as fs rs}
   E[Γ] ⊢ .ctor η s c ls ps as fs rs whnf
 
   ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {η u α r}
@@ -386,7 +391,8 @@ judgement Canonical (E : Env ζ) {ℓ : Nat} :
 /-- An elimination choice normalises by normalising its data under the field's binders. -/
 judgement ChoiceNormalises (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
-    {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
+    {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d →
+      Form.Choice E ℓ n d → Prop where
 
   ──────────────────── skip {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d}

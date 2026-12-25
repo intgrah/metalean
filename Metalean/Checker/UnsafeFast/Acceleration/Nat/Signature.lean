@@ -24,7 +24,8 @@ def NatSpec.language (h : NatSpec F p) : Language (presentation F) where
     exact ⟨_, hd, rfl⟩)
   nat := ⟨FExpr.nat p, fun _ => FExpr.Denotes.nat (by apply Sigs.At.lookup)⟩
   zero := ⟨FExpr.zero p, fun _ => FExpr.Denotes.zero (by apply Sigs.At.lookup)⟩
-  succ a := ⟨FExpr.succ p a.val, fun w => FExpr.Denotes.succ (by apply Sigs.At.lookup) (a.property w)⟩
+  succ a := ⟨FExpr.succ p a.val, fun w => FExpr.Denotes.succ (by apply Sigs.At.lookup)
+    (a.property w)⟩
   lit k := ⟨FExpr.natLit p k, fun _ => FExpr.Denotes.natLit (by apply Sigs.At.lookup)⟩
 
 def booleans (h : ∃ I, F[q]? = some (.inductive Bool.sig I)) : Booleans (presentation F) where

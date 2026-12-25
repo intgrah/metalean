@@ -60,7 +60,8 @@ def verify (hd : Decide.DecLe F C) (pos : Nat) (sub : Op F Nat.sub) :
     OptionT BaseIO (Op F Nat.div) := do
   let ⟨hop⟩ ← constDef F pos
   let ⟨h⟩ ← Fuel.verify F C hints hd (fuelRec C pos) sub (f := HDiv.hDiv) (fuel_proof% Nat.div)
-  pure ⟨(C.Nat, C.Nat, C.Nat), pos, .arg h.natSpec.sig (.arg h.natSpec.sig (.result h.natSpec.sig)), hop, h.eq⟩
+  pure ⟨(C.Nat, C.Nat, C.Nat), pos, .arg h.natSpec.sig (.arg h.natSpec.sig (.result h.natSpec.sig)),
+    hop, h.eq⟩
 
 end Div
 

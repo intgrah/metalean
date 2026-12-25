@@ -56,7 +56,7 @@ def FCtx.Ancestors.root (G : FCtx) : FCtx.Ancestors G where
   arr := Array.replicate (G.size + 1) G
   size_le := by simp
   spec i h := by
-    simp at h ⊢
+    simp only [Array.size_replicate, Array.getElem_replicate] at h ⊢
     exact ⟨by omega, .refl⟩
 
 def FCtx.Ancestors.push {G : FCtx} (a : FCtx.Ancestors G) (t : FExpr) (G' : FCtx)
@@ -70,7 +70,7 @@ def FCtx.Ancestors.push {G : FCtx} (a : FCtx.Ancestors G) (t : FExpr) (G' : FCtx
     · rw [Array.getElem_push_lt hi]
       exact ⟨(a.spec i hi).1, (a.spec i hi).2.push t⟩
     · obtain rfl : i = a.arr.size := by grind
-      simp
+      simp only [Array.getElem_push_eq, Array.size_push]
       have := a.size_le
       exact ⟨by omega, .refl⟩
 
@@ -135,7 +135,7 @@ theorem ofFn {a k k' : Nat} (hk : k' = k) (Δ : Ctx ζ ℓ a (a + k)) (f : Fin k
   subst hk
   induction Δ using Tele.addInduction with
   | nil =>
-    simp
+    simp only [Array.ofFn_zero, Nat.add_zero]
     exact .nil
   | snoc k Δ t ih =>
     rw [Array.ofFn_succ]
@@ -164,7 +164,8 @@ theorem piTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} {fbody : FEx
   | nil => exact hbody
   | @snoc ts b Δ ft t hΔ ht ih =>
     have hb := hΔ.size
-    simp! [FExpr.piTele]
+    simp! only [FExpr.piTele, Array.size_push, FExpr.teleAux, Array.getElem_push_eq,
+      Tele.foldr_snoc]
     rw [FExpr.teleAux_push _ a ts ft ts.size le_rfl]
     exact ih (.forallE ht hbody.abstractAt)
 
@@ -178,7 +179,8 @@ theorem lamTele {a b : Nat} {ts : Array FExpr} {Δ : Ctx ζ ℓ a b} {fbody : FE
   | nil => exact hbody
   | @snoc ts b Δ ft t hΔ ht ih =>
     have hb := hΔ.size
-    simp! [FExpr.lamTele]
+    simp! only [FExpr.lamTele, Array.size_push, FExpr.teleAux, Array.getElem_push_eq,
+      Tele.foldr_snoc]
     rw [FExpr.teleAux_push _ a ts ft ts.size le_rfl]
     exact ih (.lam ht hbody.abstractAt)
 
@@ -212,9 +214,9 @@ theorem get {n : Nat} {G : FCtx} {Γ : Ctx ζ ℓ 0 n} (i : Nat) (hi : i < n) :
     have hsize : ts.size = b := by have := hΔ.size; omega
     simp only [Array.getElem_push, Ctx.get]
     by_cases hib : i = b
-    · simp [hsize, hib]
+    · simp only [hib, hsize, lt_self_iff_false, ↓reduceDIte]
       exact ht.wk
-    · simp [hsize, show i < b by omega, hib]
+    · simp only [hsize, show i < b by omega, ↓reduceDIte, hib, Fin.castLT_mk]
       exact (ih i (by omega)).wk
 
 theorem unique {a b : Nat} {G : FCtx} {Δ₁ Δ₂ : Ctx ζ ℓ a b} :

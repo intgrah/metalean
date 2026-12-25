@@ -48,7 +48,8 @@ judgement FFieldElim.Checked (F : FEnv) (ℓ : Nat) :
 
   FFieldElim.Checked F ℓ (G.push (t{r.args.levels}.instFVars args)) I r
     (args.push (.fvar G.size)) b q
-  ──────────────────── pi {G : FCtx} {ι} {I : FInductive ι} {r : FEliminator} {args : FCtx} {t : FExpr} {u b q}
+  ──────────────────── pi {G : FCtx} {ι} {I : FInductive ι} {r : FEliminator}
+    {args : FCtx} {t : FExpr} {u b q}
   FFieldElim.Checked F ℓ G I r args (.pi t u b) (.pi q)
 
   F[p]? = some (.inductive κ J)
@@ -121,7 +122,8 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
       exact hm' hS hmd hd
         (hB.motiveType hS.ctxWF hP.params fun i => (hP.inputs i).type)
     have hq' (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
-        E[Γ ++ ((E.get r.args.head).block.ctors s c).ordinaryFieldTele r.args.levels r.args.params] ⊢
+        E[Γ ++ ((E.get r.args.head).block.ctors s c).ordinaryFieldTele r.args.levels
+          r.args.params] ⊢
           [r.subst (Subst.wkN _); r.args.posField E s c j] r.choices s c j ≡
           [r.subst (Subst.wkN _); r.args.posField E s c j] r.choices s c j := by
       let k := (ι.ctors s c).nfields
@@ -130,7 +132,8 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
       rw [hel] at ht
       have hS' := hS.append (ts := (I.ctor s c).ordinaryTys fr.args.levels fr.args.params G.size)
         (by simpa [hS.size] using ht) (hC.ordinaryFieldTele hP.params)
-      have hargs : ArgsDenote E (fr.args.params ++ FExpr.fvars G.size k) (r.args.params.liftN k) := by
+      have hargs : ArgsDenote E (fr.args.params ++ FExpr.fvars G.size k) (r.args.params.liftN k) :=
+        by
         simpa [hS.size] using hr.args.params.liftN k
       exact ih s c j hS' hI (hr.wkN k) hP.wkN (Defeq.motives_wkN hm')
         hargs (hC.ordinaryCtx hB) (hC.boundOrdinarySubstWF hP.params) (by simp)
@@ -173,7 +176,8 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
             (hP.wkN (Θ := Θ)) (Defeq.motives_wkN (Θ := Θ) hm) (by simpa [hS.size] using hargs.lift)
             (hΔ.snoc ⟨_, ht₀⟩) (SubstEq.lift ⟨_, hti⟩ hσ) (Inductive.params_lift he)
             hb' hb (by simpa [Function.comp_def] using! hq))
-  | @nested G ι I fr args pos s fls fps fas fis a b fqs fes κ₀ J fxs hfas hfes hJ hcheck hxs hrec ihs ihr
+  | @nested G ι I fr args pos s fls fps fas fis a b fqs fes κ₀ J fxs hfas hfes
+      hJ hcheck hxs hrec ihs ihr
       n m Γ r ms cs d fd q Δ ps σ hS hI hr hP hm hargs hΔ hσ he hw hd hq =>
     cases hd with
     | @nested _ _ κ fields t ds η fls ls fps ps₁ fas args₁ fis is hpos hl hp₁ ha₁ hi₁ =>
@@ -220,7 +224,8 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
               hP.wkN (Defeq.motives_wkN hm)
               (by simpa [hS.size] using hargs.liftN (κ.arity i))
               (hΔ' i) (hσ' i) (Inductive.params_lift he) (hw₁ i)
-              (by simpa [Fin.cast] using! ha₁ i) (by simpa [Fin.cast, Function.comp_def] using! he₁ i)
+              (by simpa [Fin.cast] using! ha₁ i)
+                (by simpa [Fin.cast, Function.comp_def] using! he₁ i)
           have hr' (i : Fin κ.nnestables) :
               PredicateEq E (Γ ++ Θ i) ((E.get η).block.inputLevels i){ls₁} (xs i) (xs i) := by
             have ⟨h, _⟩ := (hw₁ i).interpret (hq' i) hS.wf rfl (hΔ' i) (hS' i).ctxWF
@@ -229,10 +234,12 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
             rw [hlevels i, Level.inst_inst] at h
             exact h
           have hden (i : Fin κ.nnestables) : FLifting.Denotes E (fxs i) (xs i) := by
-            have ⟨x, hx, hx'⟩ := (ha₁ i).interpret hS.env (hr.wkN (κ.arity i)) hI (hargs.liftN _) (he₁ i)
+            have ⟨x, hx, hx'⟩ := (ha₁ i).interpret hS.env (hr.wkN (κ.arity i)) hI
+              (hargs.liftN _) (he₁ i)
             have he := hxs i
             simp [Fin.cast] at hx
-            simp [Fin.cast, hS.size, hx] at he
+            simp only [hS.size, Fin.cast, Fin.getElem_fin, Array.getElem_ofFn,
+              Fin.eta, hx, Option.some.injEq] at he
             obtain rfl := he
             exact hx'
           have hden' := hr.ofLiftings hpos (by simp) (hr.args.instLevels hl) hfparams hden hq₁

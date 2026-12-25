@@ -292,7 +292,8 @@ theorem Spec.goEval {G : FExpr} {f : Nat → Nat → Nat} (hg : FEq E G G (funTy
     (hbody : BodyEval C E G f)
     (k a b : Nat) (q : FExpr) (hak : a < k)
     (hq : FEq E q q (lt C (μ C (pair C (.natLit C.Nat a) (.natLit C.Nat b))) (.natLit C.Nat k))) :
-    FEq E (go C G (.natLit C.Nat k) (pair C (.natLit C.Nat a) (.natLit C.Nat b)) q) (.natLit C.Nat (f a b))
+    FEq E (go C G (.natLit C.Nat k) (pair C (.natLit C.Nat a) (.natLit C.Nat b)) q)
+      (.natLit C.Nat (f a b))
       (nat C.Nat) := by
   induction k generalizing a b q with
   | zero => omega

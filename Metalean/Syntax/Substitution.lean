@@ -38,8 +38,7 @@ variable {ζ : Sigs} {ℓ n m k : Nat}
     (α r β f : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
     (compatType η u α r β f).subst σ =
       compatType η u (α.subst σ) (r.subst σ) (β.subst σ) (f.subst σ) := by
-  simp! [compatType, eqApp, Fin.fun_vecCons, Fin.const_fin_one]
-  exact funext nofun
+  simp! [compatType, eqApp, Fin.fun_vecCons, Fin.const_fin_one, funext_iff]
 
 @[simp] theorem Inductive.motiveResult_subst
     (motive : Expr ζ ℓ m) (is : Fin k → Expr ζ ℓ m)

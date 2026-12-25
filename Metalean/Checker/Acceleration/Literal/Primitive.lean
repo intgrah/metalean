@@ -85,7 +85,7 @@ def run (hE : E ⊢ ok) (o : Primitive E input output)
     have he := (h.instLevel (![] : Fin 0 → Level ℓ)).wkClosed (Γ := Γ)
     rw [ho, appList_hom (fun e : Expr ζ 0 0 => e{(![] : Fin 0 → Level ℓ)}.wkClosed)
       (fun _ _ => by simp) _ hi] at he
-    simp at he
+    simp only [Expr.inst_const, InstLevel.inst_vecEmpty, Expr.wkClosed_const] at he
     exact Defeq.retype hE hΓ he hx⟩⟩
 
 end Primitive

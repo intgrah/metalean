@@ -42,8 +42,10 @@ private theorem ChoiceEq.subst_field {ι : IndSig} {F₁ F₂ : Eliminator ζ �
     {C : Ctor ζ ι s c} {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
     {q₁ q₂ : FieldElim ζ ℓ (m + (ι.ctors s c).nfields) (ι.fields s c j)} :
     E[Γ₂ ++ (C.ordinaryFieldTele ls ps).substN σ _] ⊢
-      [(F₁.subst (Subst.wkN _)).subst (σ.liftN _); (F₁.args.posField E s c j).subst (σ.liftN _)] q₁ ≡
-      [(F₂.subst (Subst.wkN _)).subst (σ.liftN _); (F₂.args.posField E s c j).subst (σ.liftN _)] q₂ →
+      [(F₁.subst (Subst.wkN _)).subst (σ.liftN _); (F₁.args.posField E s c j).subst
+        (σ.liftN _)] q₁ ≡
+      [(F₂.subst (Subst.wkN _)).subst (σ.liftN _); (F₂.args.posField E s c j).subst
+        (σ.liftN _)] q₂ →
     E[Γ₂ ++ C.ordinaryFieldTele ls (ps.comp σ)] ⊢
       [(F₁.subst σ).subst (Subst.wkN _); (F₁.subst σ).args.posField E s c j] q₁ ≡
       [(F₂.subst σ).subst (Subst.wkN _); (F₂.subst σ).args.posField E s c j] q₂ := by
@@ -84,9 +86,17 @@ private theorem Defeq.substOf
   induction h using Defeq.rec
     (motive_2 := fun {n} Γ₁ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
       ∀ {m} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, P Γ₁ Γ₂ σ →
-      E[Γ₂] ⊢ [F₁.subst σ; fd₁.subst σ] q₁.subst σ ≡ [F₂.subst σ; fd₂.subst σ] q₂.subst σ) generalizing m Γ₂ with
-    simp! -failIfUnchanged -proj [Expr.inst_subst, -Expr.inst_subst_lift, ↓Quot.compatType_subst,
-      -Eliminator.ofLiftings, -Eliminator.ofLiftings_subst, -Eliminator.subst_subst] at *
+      E[Γ₂] ⊢ [F₁.subst σ; fd₁.subst σ] q₁.subst σ ≡ [F₂.subst σ; fd₂.subst σ] q₂.subst σ)
+        generalizing m Γ₂ with
+    simp -failIfUnchanged -proj only [Eliminator.motiveType_subst,
+      Eliminator.caseFnType_subst, PosField.subst, FieldElim.subst,
+      BlockElim.subst, Expr.subst, Expr.inst_subst, Expr.wk_subst_lift, Subst.lift_last,
+      ↓Quot.compatType_subst, Expr.wkClosed_subst, Inductive.paramType_subst,
+      Ctor.fieldType_subst, Ctor.positiveFieldExpr_subst, IndArgs.ind_subst,
+      Ctor.targetIndex_tuple_subst, IndArgs.ctor_subst, Projectible.projectionType_subst,
+      Eliminator.iotaType_subst, Eliminator.iotaLhs_subst, Eliminator.iotaRhs_subst,
+      Inductive.indexType_subst, Expr.subst_apps, Eliminator.apply_subst,
+      Projectible.indices_subst, Projectible.rebuildTerm_subst] at *
   | var _ ih =>
     cases image hσ _ with
     | typed d => exact d
@@ -98,7 +108,8 @@ private theorem Defeq.substOf
   | sortDF => exact .sortDF
   | constDF _ ih => exact .constDF (ih hσ)
   | indDF hη hl _ _ _ ihp iha ihi =>
-    exact .indDF hη hl (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ)) (fun i => ihi i hσ)
+    exact .indDF hη hl (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ))
+      (fun i => ihi i hσ)
   | ctorDF hη hl _ _ _ _ _ _ _ ihp iha ihf ihr iht ihtr ihres =>
     exact .ctorDF hη hl (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ))
       (fun f => ihf f hσ) (fun f => ihr f hσ) (fun f => iht f hσ) (fun f => ihtr f hσ) (ihres hσ)
@@ -141,7 +152,7 @@ private theorem Defeq.substOf
       (by simpa using ihtwk (lift hσ))
       (by
         have dewk := ihewk (lift hσ)
-        simp! [Expr.wkFrom_subst σ.lift.lift] at dewk
+        simp! only [Expr.wk_subst_lift, Expr.wkFrom_subst σ.lift.lift] at dewk
         rwa [hlift, ← Expr.subst_wkFrom σ.lift] at dewk)
       (ihe hσ)
   | @etaStruct _ _ _ a _ _ _ _ hs _ _ _ _ ihp iha ihmaj ihr =>
@@ -243,7 +254,7 @@ private theorem SubstRen.lift {t : Expr ζ ℓ n} (h : SubstRen E Γ₁ Γ₂ σ
     | renamed w hw htype =>
       refine .renamed w.castSucc ?_ ?_
       · simp [hw, Expr.wk]
-      · simp
+      · simp only [Ctx.get_castSucc, Expr.wk_subst_lift]
         exact congrArg Expr.wk htype
 
 private theorem SubstRen.id : SubstRen E Γ Γ Subst.id :=
@@ -375,7 +386,7 @@ theorem SubstEq.lift {t : Expr ζ ℓ n} :
   intro ⟨u, ht⟩ hσ v
   cases v using Fin.lastCases with
   | last =>
-    simp
+    simp only [Subst.lift_last, Ctx.get_last, Expr.wk_subst_lift]
     rw [← Γ₂.get_last (t.subst σ₁)]
     exact .var <| by
       simpa [Expr.wk] using (ht.substitution hσ.left).wk (t.subst σ₁)

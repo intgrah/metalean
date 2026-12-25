@@ -114,7 +114,8 @@ def verifyGet (rem pow : Head ζ (.const .def 0)) (hm : Nat.Division.Correct E C
   return ⟨by
     have hN (i : Nat) := Expr.natLit_typed (E := E) (Γ := (#t[] : Ctx ζ 0 0 0)) C.nat i
     have h (bs : List UInt8) (i : Nat) :
-        E[(#t[] : Ctx ζ 0 0 0)] ⊢ .op₂ op (M (B bs)) (N i) ≡ N (ByteArray.getAsNat!.go bs i) : ℕ := by
+        E[(#t[] : Ctx ζ 0 0 0)] ⊢ .op₂ op (M (B bs)) (N i) ≡ N (ByteArray.getAsNat!.go bs i) :
+          ℕ := by
       induction bs generalizing i with
       | nil =>
         rule_have n := hn using hN i

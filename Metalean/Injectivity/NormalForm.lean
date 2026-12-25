@@ -164,7 +164,8 @@ theorem Reflects.recr {F : Eliminator ζ ℓ n ι}
   rw [eval_eq, Eliminator.apply, Eliminator.blockElim, evaluate, recursor,
     Eliminator.subst_id, Subst.comp_id, Expr.subst_id]
   by_cases hz : (E.get F.args.head).block.level{F.args.levels} = .zero
-  · have hl : ¬(E.get (canonical E Γ F).args.head).block.level{(canonical E Γ F).args.levels}.rel := by
+  · have hl : ¬(E.get (canonical E Γ F).args.head).block.level{(canonical E Γ F).args.levels}.rel :=
+      by
       simp [canonical, indArgsName, hz]
     have hn : ¬∃ v, Matches E Γ s (canonical E Γ F).args (indexNames E Γ F.args s is) v := hp hz
     rw [eliminate, ite_eq_right hl, dite_eq_right hn]
@@ -396,7 +397,8 @@ judgement ChoiceImage (E : Env ζ) {ℓ : Nat} :
     {t u} {fd : PosField ζ ℓ (n + 1) d} {q x}
   E[Γ] ⊨ [.pi t u fd] .pi q ⇓ .pi x
 
-  ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {t} {is : Subst ζ ℓ (α.nindices t) n}
+  ──────────────────── leaf {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {t} {is :
+    Subst ζ ℓ (α.nindices t) n}
   E[Γ] ⊨ [.leaf is] .leaf ⇓ .leaf
 
   ──────────────────── input {n} {Γ : Ctx ζ ℓ 0 n} {α : IndArity} {i} {xs : Subst ζ ℓ (α.arity i) n}
@@ -430,7 +432,7 @@ private theorem ValueImage.notProof (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ha : E[Γ] ⊢ a : A) (hA : E[Γ] ⊢ A : .prop)
     (h : E[Γ] ⊨ [a] unpack (unpack (E[Γ]⟦a⟧)).major ⇓ᵥ x) : False := by
   have he : E[Γ]⟦a⟧ = ⊥ := (sound hE ha).empty (sound hE hA) (admissible hΓ)
-  simp [he, Layer.major] at h
+  simp only [Layer.major, he, unpack_bot, pack_bot] at h
   cases h
 
 private theorem ValueImage.notLam {B : Expr ζ ℓ (n + 1)}
@@ -442,9 +444,9 @@ private theorem ValueImage.notLam {B : Expr ζ ℓ (n + 1)}
   rw [← he] at h
   unfold lam at h
   split at h
-  · simp [Layer.major] at h
+  · simp only [Layer.major, unpack_bot, pack_bot] at h
     cases h
-  · simp [Layer.major] at h
+  · simp only [Layer.major, Expr.subst_id, Subst.lift_id, Expr.subst, unpack_pack] at h
     cases h
 
 theorem Image.unique (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
@@ -571,8 +573,11 @@ private theorem imageOfNeutral (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     | @ind ι η s ls ps as is hn =>
       let d := denoteIndArgs Γ η ls ps as
       have e : u = (E.get η).block.level{ls} := (Defeq.ind_result (a₂ := d) ht).sort_inj hE hΓ
-      rw [hv, Form.denote, value, eval_eq, evaluate, inductiveCode, project_unfold, next, unpack_pack, reflect]
-      simp [indArgsName, ← e, hu]
+      rw [hv, Form.denote, value, eval_eq, evaluate, inductiveCode, project_unfold,
+        next, unpack_pack, reflect]
+      simp only [Level.rel, indArgsName, Subst.comp_id, Subst.comp, Expr.subst_id, Subst.liftN_id,
+        ← e, ne_eq, hu, not_false_eq_true, decide_true, ↓reduceIte, unpack_pack,
+        Fin.val_castLE, OmegaCompletePartialOrder.ContinuousHom.ofFun_apply]
       split
       · next hp => simp [withFields, hn, Layer.major, hp.choose_spec]
       · simp [Layer.major]
@@ -580,9 +585,11 @@ private theorem imageOfNeutral (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     rw [← value_eq hE hΓ he, h.sort]
     by_cases hv : v = .zero
     · subst v
-      simp [Layer.major]
+      simp only [Layer.major, Level.rel, ne_eq, not_true_eq_false, decide_false,
+        Bool.false_eq_true, ↓reduceIte, unpack_pack]
       exact .propNe (he.retype hE hΓ h.typed).right hs
-    simp [hv, Layer.major]
+    simp only [Layer.major, Level.rel, ne_eq, hv, not_false_eq_true, decide_true,
+      ↓reduceIte, unpack_pack]
     exact .ne (fun _ _ => by
       rw [← value_eq hE hΓ he, h.sort]
       simp [hv]) hs
@@ -632,10 +639,12 @@ private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s
     {c : Fin (ι.nctors s)} {j : Fin (ι.ctors s c).nposFields}
     {x : Form.Choice E ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
     (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
-    (hp : ∀ p, E[Γ] ⊢ F.args.params p : (E.get F.args.head).block.paramType F.args.levels F.args.params p)
+    (hp : ∀ p, E[Γ] ⊢ F.args.params p :
+      (E.get F.args.head).block.paramType F.args.levels F.args.params p)
     (ha : ∀ i, E[Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i] ⊢
       F.args.inputs i : .sort ((E.get F.args.head).block.inputLevels i){F.args.levels}) :
-    let Δ := Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
+    let Δ := Γ ++ ((E.get F.args.head).block.ctors s c).ordinaryFieldTele
+      F.args.levels F.args.params
     let G := F.subst (Subst.wkN (ι.ctors s c).nfields)
     let fd := F.args.posField E s c j
     QuotedChoice Δ fd x →
@@ -663,7 +672,7 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : E ⊢ ok) (hΓ : E[�
     intro b A he
     apply Image.rigid
     rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate]
-    simp [Layer.major]
+    simp only [Layer.major, unpack_pack]
     exact .sort
   | forallE _ _ id ic =>
     intro b A he
@@ -672,7 +681,7 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : E ⊢ ok) (hΓ : E[�
     have ec := eq_typeName ⟨_, Defeq.snocConvTy e h₂⟩
     apply Image.rigid
     rw [← value_eq hE hΓ he, Form.denote, value, eval_pi, pi]
-    simp [Layer.major]
+    simp only [Layer.major, Expr.subst_id, Subst.lift_id, unpack_pack]
     exact .pi ⟨_, h₁⟩ (id hΓ (e.sortEq hE hΓ h₁))
       (ic (hΓ.snoc ⟨_, h₁⟩) ((e.symm.snocConvTy ec).sortEq hE (hΓ.snoc ⟨_, h₁⟩) h₂))
   | lam _ _ hu ht ha id ib =>
@@ -688,7 +697,7 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : E ⊢ ok) (hΓ : E[�
     have ⟨hp, ha, hi⟩ := Defeq.ind_typed (a := d) hE hΓ he.left
     apply Image.rigid
     rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate, inductiveCode]
-    simp [Layer.major]
+    simp only [Layer.major, IndArgs.subst_id, Subst.comp_id, unpack_pack]
     exact .ind (.ofQuoted hE hΓ ip ia hp ha) (fun i => ii i hΓ (eq_name (hi i)))
   | @ctor _ Γ ι η s c ls ps as fs rs hz _ _ _ _ ip ia ifs ir =>
     intro b A he
@@ -697,7 +706,9 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : E ⊢ ok) (hΓ : E[�
       hE hΓ he.left
     apply Image.rigid
     rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate]
-    simp [constructorValue, hz]
+    simp only [constructorValue, Level.rel, ne_eq, hz, not_false_eq_true, decide_true, ↓reduceIte,
+      IndArgs.subst_id, Ctor.ordinaryFieldExpr, Subst.comp_id, Subst.comp,
+      Expr.subst_id, major_withFields_ctor, unpack_pack]
     exact .ctor (.ofQuoted hE hΓ ip ia hp ha) (fun f => ifs f hΓ (eq_name (hf f)))
       (fun r => ir r hΓ (eq_name (hr r)))
   | quot _ _ iα ir =>
@@ -705,14 +716,14 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : E ⊢ ok) (hΓ : E[�
     have ⟨hα, hr⟩ := he.left.quot_formation_inv
     apply Image.rigid
     rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate]
-    simp [Layer.major]
+    simp only [Layer.major, Expr.subst_id, unpack_pack]
     exact .quot (iα hΓ (eq_name hα)) (ir hΓ (eq_name hr))
   | quotMk _ _ _ iα ir ia =>
     intro b A he
     have ⟨hα, hr, ha⟩ := he.left.quotMk_typed
     apply Image.rigid
     rw [← value_eq hE hΓ he, Form.denote, value, eval_eq, evaluate]
-    simp [Layer.major]
+    simp only [Layer.major, Expr.subst_id, unpack_pack]
     refine .quotMk (he.left.quotMk_inv.conv he.right) ?_ (iα hΓ (eq_name hα))
       (ir hΓ (eq_name hr)) (ia hΓ (eq_name ha))
     rw [value, eval_eq, evaluate, unpack_pack]
@@ -771,7 +782,8 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : E ⊢ ok) (hΓ : E[�
         simp [Expr.prop, value, IndArgs.ind, eval_eq E Γ (.ind ..), eval_eq E Γ (.sort ..),
           evaluate, inductiveCode] at eq
     have hn (hz : (E.get η).block.level{ls} = .zero) :
-        ¬∃ v, Matches E Γ s (indArgsName E Γ d) (indexNames E Γ d s fun i => (is i).denote Γ) v := by
+        ¬∃ v, Matches E Γ s (indArgsName E Γ d) (indexNames E Γ d s fun i =>
+          (is i).denote Γ) v := by
       cases hs with
       | neutral h => exact (h hz).elim
       | proof _ hn => exact noMatch hE hΓ ht.regular.choose_spec hn

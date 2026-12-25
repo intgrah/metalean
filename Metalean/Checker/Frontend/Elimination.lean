@@ -234,7 +234,9 @@ def elimination (defs : Export.Definitions) (blocks : Array Specialization)
     for t in List.finRange T.block.sig.nsorts do
       for c in List.finRange (T.block.sig.nctors t) do
         let m ← mkMinor defs blocks T t c nm minors.size
-        minors := minors.push { m with type := m.type.instLevels inst, adapter := m.adapter.instLevels inst }
+        minors := minors.push { m with
+          type := m.type.instLevels inst
+          adapter := m.adapter.instLevels inst }
   let major := shiftTelescope (nm + minors.size) ((S.major sort).map (·.instLevels inst))
   pure ⟨root.block.params.map (·.instLevels inst), motives.toList, minors, major⟩
 
@@ -272,7 +274,8 @@ def Recursors.derive (r : Recursors) (defs : Export.Definitions) (blocks : Array
   let extra := r.names.size + r.numMinors
   let major := shiftTelescope extra (S.major sort)
   let motive := EExpr.bvar (extra + major.length - 1 - i)
-  let type := bindTelescope .forallE (r.common ++ major) (applyArgs motive (boundVars major.length 0))
+  let type := bindTelescope .forallE (r.common ++ major)
+    (applyArgs motive (boundVars major.length 0))
   let rules ← if B.sig.hasLargeElim then
     (List.finRange (S.block.sig.nctors s)).mapM (r.rule defs blocks S s)
   else pure []

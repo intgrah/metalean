@@ -68,7 +68,8 @@ def shape (fn : Lean.Name) : TermElabM Shape := do
   let mut t := (← getConstInfo fn).type
   let mut inputs := #[]
   while t.isForall do
-    let some n := t.bindingDomain!.consumeMData.constName? | throwError "expected a literal input in {t}"
+    let some n := t.bindingDomain!.consumeMData.constName? |
+      throwError "expected a literal input in {t}"
     inputs := inputs.push n
     t := t.bindingBody!
   let some result := t.constName? | throwError "expected a literal result in {t}"
@@ -216,7 +217,8 @@ def branch (fn eqn : Lean.Name) (ty : Lean.Name) (fixed : Array (Nat × Ident))
       binders := binders.push x
       bindings := bindings.push (i, x)
   while t.isForall do
-    let some n := t.bindingDomain!.consumeMData.constName? | throwError "expected a literal binder in {t}"
+    let some n := t.bindingDomain!.consumeMData.constName? |
+      throwError "expected a literal binder in {t}"
     let some (_, x) := bindings.find? (·.1 == t.getForallArity - 1)
       | throwError "unbound pattern variable in {eqn}"
     ctx := ctx.push (n, x)
@@ -232,7 +234,8 @@ def branch (fn eqn : Lean.Name) (ty : Lean.Name) (fixed : Array (Nat × Ident))
         let subst := (Array.range ctx.size).map fun j =>
           if j == i then pat else mkBVar (ctx.size - 1 - j + ys.size - (if j < i then 1 else 0))
         let branchCtx := ctx.eraseIdx! i ++ fields.zip ys
-        let step ← derive fn (eqn ++ ctor) ty branchCtx (l.instantiateRev subst) (r.instantiateRev subst)
+        let step ← derive fn (eqn ++ ctor) ty branchCtx (l.instantiateRev subst)
+          (r.instantiateRev subst)
         let names ← ys.mapM fun y => `(binderIdent| $y:ident)
         split ← `(tactic| ($split:tactic; next $names* => $step:tactic))
       pure split
@@ -294,7 +297,8 @@ elab "literal_verifiers " ids:ident,* : command => do
           ($body))
       let ds := deps.map (localId "dep")
       let ops := deps.map mkIdent
-      `(def $name:ident (F : FEnv) (hints : PArray Export.Hints) (t : Table) (pos : Nat)$[ ($ds : Op F $ops)]* :
+      `(def $name:ident (F : FEnv) (hints : PArray Export.Hints) (t : Table) (pos :
+        Nat)$[ ($ds : Op F $ops)]* :
           OptionT BaseIO (Op F $id) := do
         let ⟨hop⟩ ← constDef F pos
         ($body))

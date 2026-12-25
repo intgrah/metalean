@@ -63,7 +63,8 @@ theorem interleave_comp (xs ys : Fin k → α) (f : α → β) :
     exact hi.symm ▸ right j
 
 theorem interleave_succ (xs ys : Fin (k + 1) → α) :
-    interleave xs ys = snoc (snoc (interleave (init xs) (init ys)) (xs (last k))) (ys (last k)) := by
+    interleave xs ys = snoc (snoc (interleave (init xs) (init ys)) (xs (last k))) (ys (last k)) :=
+      by
   let zs := interleave xs ys
   have hl : init zs (last (2 * k)) = xs (last k) := interleave_left xs ys (last k)
   have hr : zs (last (2 * k + 1)) = ys (last k) := interleave_right xs ys (last k)

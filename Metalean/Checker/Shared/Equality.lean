@@ -36,7 +36,8 @@ abbrev Checked (p : Prop) := { k : UInt32 // k ≠ 0 → p }
 
 def Cache.unlimited : UInt32 := ~~~0
 
-@[specialize] def allSame {k : Nat} {p : Fin k → Prop} (cmp : ∀ i, UInt32 → Option (Remaining (p i)))
+@[specialize] def allSame {k : Nat} {p : Fin k → Prop} (cmp : ∀ i, UInt32 →
+    Option (Remaining (p i)))
     (fuel : UInt32) (j : Nat) (h : ∀ i : Fin k, i.val < j → p i) :
     Checked (∀ i, p i) :=
   if hj : j < k then
@@ -209,7 +210,8 @@ def sameRenamed {ζ : @& Sigs} {ℓ p m : @& Nat} (ρ : @& Cut p m) :
     let ⟨k, hd⟩ ← sameArgs k fun i k => unpack (sameRenamed (ρ.liftN _).lift k (ds i) (ds' i))
     let ⟨k, he⟩ ← sameArgs k fun i k => unpack (sameRenamed (ρ.liftN _).lift k (es i) (es' i))
     let ⟨k, hm⟩ ← sameArgs k fun i k => unpack (sameRenamed ρ k (ms i) (ms' i))
-    let ⟨k, hc⟩ ← sameArgs k fun i k => sameArgs k fun j k => unpack (sameRenamed ρ k (cs i j) (cs' i j))
+    let ⟨k, hc⟩ ← sameArgs k fun i k => sameArgs k fun j k =>
+      unpack (sameRenamed ρ k (cs i j) (cs' i j))
     let ⟨hq⟩ ← guardProof ((fun i j f => (qs i j f).rename (ρ.ren.liftN _)) = qs')
     return ⟨k, by
       simp only [Cut.ren_lift, Cut.ren_liftN] at ha hd he

@@ -85,7 +85,8 @@ def indArgsName (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : IndArgs ζ ℓ n ι) :
   let ps := fun p => name E Γ (I.paramType a.levels a.params p) (a.params p)
   { a with
     params := ps
-    inputs i := name E (Γ ++ I.inputTele a.levels ps i) (.sort (I.inputLevels i){a.levels}) (a.inputs i) }
+    inputs i := name E (Γ ++ I.inputTele a.levels ps i) (.sort (I.inputLevels i){a.levels})
+      (a.inputs i) }
 
 def indexNames (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
     (is : Subst ζ ℓ (ι.nindices s) n) (i : Fin (ι.nindices s)) : Expr ζ ℓ n :=
@@ -103,7 +104,8 @@ theorem eq_indArgsName (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
   have ep p := eq_name (hp p)
   refine ⟨rfl, rfl, ep, fun i => ?_⟩
   have hB := (hE.entryWF a₁.head).block
-  have hσ : E[Γ] ⊢ a₁.params ≡ (indArgsName E Γ a₁).params ⊣ (E.get a₁.head).block.params{a₁.levels} :=
+  have hσ : E[Γ] ⊢ a₁.params ≡ (indArgsName E Γ a₁).params ⊣
+    (E.get a₁.head).block.params{a₁.levels} :=
     Inductive.paramSubstEq ep
   have ⟨e₁, e₂⟩ := hB.inputTele_congr i (.id hΓ) hσ
   have ht : E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels (indArgsName E Γ a₁).params i] ⊢
@@ -165,7 +167,8 @@ theorem indName_inj (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {X₁ X₂ : Expr ζ �
   have ⟨hp₁, ha₁, hi₁⟩ := h₁.ind_typed hE hΓ
   have ⟨hp₂, ha₂, hi₂⟩ := h₂.ind_typed hE hΓ
   have hB := (hE.entryWF a₁.head).block
-  have hp p : E[Γ] ⊢ a₁.params p ≡ ps₂ p : (E.get a₁.head).block.paramType a₁.levels a₁.params p := by
+  have hp p : E[Γ] ⊢ a₁.params p ≡ ps₂ p : (E.get a₁.head).block.paramType a₁.levels a₁.params p :=
+    by
     induction p using Fin.strong_induction_on with
     | ind p ih =>
       exact of_name_eq (Inductive.paramType_congrLt hB p hp₁ ih) (hp₁ p) (hp₂ p) (congrFun ep p)

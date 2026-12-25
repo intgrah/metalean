@@ -141,7 +141,8 @@ theorem ctor_typed {a : IndArgs ζ ℓ n ι} :
     (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) ∧
     (∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
       a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}) ∧
-    (∀ f, E[Γ] ⊢ fds f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fds f) ∧
+    (∀ f, E[Γ] ⊢ fds f : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fds f)
+      ∧
     ∀ f, E[Γ] ⊢ posFds f : ((E.get a.head).block.ctors s c).positiveFieldExpr a fds f := by
   intro hE hΓ h
   obtain ⟨⟩ := a
@@ -177,7 +178,8 @@ theorem recr_typed {F : Eliminator ζ ℓ n ι} :
     E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ F.apply s is maj : t →
-    (∀ p, E[Γ] ⊢ F.args.params p : (E.get F.args.head).block.paramType F.args.levels F.args.params p) ∧
+    (∀ p, E[Γ] ⊢ F.args.params p :
+      (E.get F.args.head).block.paramType F.args.levels F.args.params p) ∧
     (∀ i, E[Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i] ⊢
       F.args.inputs i : .sort ((E.get F.args.head).block.inputLevels i){F.args.levels}) ∧
     (∀ i, E[(Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i).snoc

@@ -43,7 +43,8 @@ def fieldType (f : Fin (ι.ctors s c).nfields) (previous : Fin f.val → Expr ζ
       (ctor.map pre).fieldType ls (fun i => (ps i).map pre) f fun i => (previous i).map pre := by
   simp [fieldType, map, Field.map]
 
-@[simp] theorem fieldType_instL (f : Fin (ι.ctors s c).nfields) (previous : Fin f.val → Expr ζ₁ ℓ n) :
+@[simp] theorem fieldType_instL (f : Fin (ι.ctors s c).nfields) (previous :
+    Fin f.val → Expr ζ₁ ℓ n) :
     (ctor.fieldType ls ps f previous){ls'} =
       ctor.fieldType ls{ls'} ps{ls'} f fun i => (previous i){ls'} := by
   simp [fieldType, InstLevel.inst_tuple, Fin.append_comp]

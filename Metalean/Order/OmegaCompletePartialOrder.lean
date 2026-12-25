@@ -148,7 +148,8 @@ lemma ωScottContinuous.strict [OrderBot X] [OrderBot Y] {f : X → Y} (hf : ωS
     rw [hf.map_ωSup]
     apply ωSup_le
     intro j
-    have e : c (max i j) ≠ ⊥ := fun a => hi (le_bot_iff.mp ((c.monotone (le_max_left i j)).trans_eq a))
+    have e : c (max i j) ≠ ⊥ := fun a =>
+      hi (le_bot_iff.mp ((c.monotone (le_max_left i j)).trans_eq a))
     refine le_trans ?_ (le_ωSup (c.map ⟨_, hm⟩) (max i j))
     simpa [e] using hf.monotone (c.monotone (le_max_right i j))
 

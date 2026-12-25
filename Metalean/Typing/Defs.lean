@@ -15,7 +15,8 @@ namespace Metalean
 
 variable {ζ : Sigs}
 
-syntax:65 (name := Defeq.notation) term:66 "[" term "]" " ⊢ " term:51 (" ≡ " term:51)? " : " term:lead : term
+syntax:65 (name := Defeq.notation) term:66 "[" term "]" " ⊢ " term:51
+    (" ≡ " term:51)? " : " term:lead : term
 
 set_option hygiene false in
 macro_rules
@@ -115,7 +116,8 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   ∀ i, E[Γ] ⊢ fs i : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs i
   ∀ j, E[Γ] ⊢ xs j : ((E.get a.head).block.ctors s c).positiveFieldExpr a fs j
   E[Γ] ⊢ h.projectionType E a f (a.ctor s c fs xs) : .sort u
-  E[Γ] ⊢ .proj (CtorSig.Field.index f) (a.ctor s c fs xs) : h.projectionType E a f (a.ctor s c fs xs)
+  E[Γ] ⊢ .proj (CtorSig.Field.index f) (a.ctor s c fs xs) :
+    h.projectionType E a f (a.ctor s c fs xs)
   E[Γ] ⊢ Sum.elim fs xs f : h.projectionType E a f (a.ctor s c fs xs)
   ──────────────────── projCtor {n} {Γ : Ctx ζ ℓ 0 n} {ι}
     {a : IndArgs ζ ℓ n ι} {s c f fs xs u} (h : Projectible ι s c)
@@ -127,7 +129,8 @@ judgement Defeq (E : Env ζ) {ℓ : Nat} :
   ∀ p, E[Γ] ⊢ F₁.args.params p ≡ F₂.args.params p :
     (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p
   ∀ i, E[Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i] ⊢
-    F₁.args.inputs i ≡ F₂.args.inputs i : .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}
+    F₁.args.inputs i ≡ F₂.args.inputs i :
+      .sort ((E.get F₁.args.head).block.inputLevels i){F₁.args.levels}
   F₁.predLevels = F₂.predLevels
   ∀ i, E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
       (F₁.args.inputs i)] ⊢ F₁.predicates i ≡ F₂.predicates i : .sort (F₁.predLevels i)
@@ -330,10 +333,12 @@ judgement ChoiceEq (E : Env ζ) {ℓ : Nat} :
   (E.get η).block.RecAllowed E u
   ∀ s, E[Γ] ⊢ ms₁ s ≡ ms₂ s :
     (Eliminator.ofLiftings η ls ps₁
-      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, mins₁, qs₁⟩).motiveType s E
+      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁,
+        mins₁, qs₁⟩).motiveType s E
   ∀ s c, E[Γ] ⊢ mins₁ s c ≡ mins₂ s c :
     (Eliminator.ofLiftings η ls ps₁
-      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, mins₁, qs₁⟩).caseFnType E s c
+      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁,
+        mins₁, qs₁⟩).caseFnType E s c
   ∀ s c j,
     let G₁ := Eliminator.ofLiftings η ls ps₁
       (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, mins₁, qs₁⟩
@@ -389,7 +394,8 @@ variable {E : Env ζ} {ℓ n m : Nat} {Γ Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx �
 The arguments instantiate the same block at the same universe levels.
 Corresponding ordinary and nestable parameters are definitionally equal.
 -/
-structure IndArgsEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (a₁ a₂ : IndArgs ζ ℓ n ι) : Prop where
+structure IndArgsEq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (a₁ a₂ : IndArgs ζ ℓ n ι) :
+    Prop where
   head : a₁.head = a₂.head
   levels : a₁.levels = a₂.levels
   params : ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
@@ -474,7 +480,8 @@ meta def SubstEq.unexpand : Lean.PrettyPrinter.Unexpander
 `E[Δ] ⊢ σ ⊣ Γ` means that `σ` is a substitution from `Δ` to `Γ`.
 Each variable of `Γ` receives a term in `Δ` at its substituted type.
 -/
-def SubstWF (E : Env ζ) {ℓ n m : Nat} (Γ₁ : Ctx ζ ℓ 0 n) (Γ₂ : Ctx ζ ℓ 0 m) (σ : Subst ζ ℓ n m) : Prop :=
+def SubstWF (E : Env ζ) {ℓ n m : Nat} (Γ₁ : Ctx ζ ℓ 0 n) (Γ₂ : Ctx ζ ℓ 0 m) (σ : Subst ζ ℓ n m) :
+    Prop :=
   SubstEq E Γ₁ Γ₂ σ σ
 
 @[inherit_doc] notation:65 E "[" Γ₂ "]" " ⊢ " σ:51 " ⊣ " Γ₁:51 => SubstWF E Γ₁ Γ₂ σ

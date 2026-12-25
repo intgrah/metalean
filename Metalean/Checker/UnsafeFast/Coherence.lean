@@ -116,7 +116,8 @@ theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
     (∀ i, E[Γ ++ (E.get η).block.inputTele ls ps₁ i] ⊢ ok →
       EqWhenTyped E (Γ ++ (E.get η).block.inputTele ls ps₁ i) (as₁ i) (as₂ i)) →
     (∀ i, E[(Γ ++ (E.get η).block.inputTele ls ps₁ i).snoc (as₁ i)] ⊢ ok →
-      EqWhenTyped E ((Γ ++ (E.get η).block.inputTele ls ps₁ i).snoc (as₁ i)) (preds₁ i) (preds₂ i)) →
+      EqWhenTyped E ((Γ ++ (E.get η).block.inputTele ls ps₁ i).snoc (as₁ i))
+        (preds₁ i) (preds₂ i)) →
     (∀ i, E[(Γ ++ (E.get η).block.inputTele ls ps₁ i).snoc (as₁ i)] ⊢ ok →
       EqWhenTyped E ((Γ ++ (E.get η).block.inputTele ls ps₁ i).snoc (as₁ i)) (secs₁ i) (secs₂ i)) →
     (∀ i, EqWhenTyped E Γ (xs₁ i) (xs₂ i)) →
@@ -160,7 +161,8 @@ theorem recr {l : Level ℓ} {vs : Fin ι.nnestables → Level ℓ}
     rw [hmins₁ t c, hmins₂ t c] at he
     exact he
   exact Defeq.retype hE hΓ (Defeq.recr (F₁ := F₁) (F₂ := F₂)
-    ⟨rfl, rfl, hp', ha'⟩ rfl hP' hh' rfl hr hm hc hq (fun i => hi i (hi₁ i) (hi₂ i)) (hmaj hj₁ hj₂)) h₁
+    ⟨rfl, rfl, hp', ha'⟩ rfl hP' hh' rfl hr hm hc hq (fun i => hi i (hi₁ i) (hi₂ i))
+      (hmaj hj₁ hj₂)) h₁
 
 end
 

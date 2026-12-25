@@ -121,7 +121,8 @@ theorem Fits.apps_lam (h : D.Fits xs) :
   induction n with
   | zero => rw [Subsingleton.elim xs ![]]; rfl
   | succ n ih =>
-    have he := ih (leaf := fun ys => Aczel.lam (D (Fin.last n) ys) fun y => leaf (Fin.snoc ys y)) h.init
+    have he := ih (leaf := fun ys => Aczel.lam (D (Fin.last n) ys) fun y =>
+      leaf (Fin.snoc ys y)) h.init
     rw [fold, ← Fin.snoc_init_self xs, Aczel.apps_snoc, he]
     exact Aczel.app_lam h.last
 
@@ -207,7 +208,8 @@ private theorem decodeFields_encode {k : Nat} (xs : Slots.{u} k) :
 theorem fieldValue_entryValue {m l : Nat} {σ : CtorSig} {s : Fin m} {c : Fin l}
     {fs : Slots.{u} σ.nfields} {rs : Slots.{u} σ.nposFields} (f : σ.Field) :
     fieldValue (entryValue s c fs rs) f.index = Sum.elim fs rs f := by
-  rw [fieldValue, entryValue, snd_pair, fst_pair, snd_pair, decodeFields_encode, decodeFields_encode]
+  rw [fieldValue, entryValue, snd_pair, fst_pair, snd_pair, decodeFields_encode,
+    decodeFields_encode]
   cases f with
   | inl i =>
     have hi : i.val < σ.nfields + σ.nposFields := by omega
@@ -225,7 +227,8 @@ inductive SemChoice : {α : IndArity} → FieldSig α → Type (u + 1) where
   | leaf {α : IndArity} {s : Fin α.nsorts} : SemChoice (.leaf s)
   | input {α : IndArity} {i : Fin α.nnestables} : SemChoice (.input i)
   | nested {α κ : IndArity}
-    {fields : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → Fin (κ.ctors s c).nposFields → FieldSig κ}
+    {fields : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → Fin (κ.ctors s c).nposFields →
+      FieldSig κ}
     {t : Fin κ.nsorts} {ds : Fin κ.nnestables → FieldSig α}
     (mins : (s : Fin κ.nsorts) → Slots.{u} (κ.nctors s))
     (qs : (s : Fin κ.nsorts) → (c : Fin (κ.nctors s)) → (j : Fin (κ.ctors s c).nposFields) →
@@ -575,8 +578,10 @@ structure SemDefeq (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) (γ : Slots n)
   eq : ε[ν; γ]⟦e₁⟧ = ε[ν; γ]⟦e₂⟧
   mem : ε[ν; γ]⟦e₁⟧ ∈ ε[ν; γ]⟦t⟧
 
-@[inherit_doc SemDefeq] notation3:65 ε:max (noWs) "[" ν "; " γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead => SemDefeq ε ν γ e₁ e₂ t
-@[inherit_doc SemDefeq] notation3:65 ε:max (noWs) "[" γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead => SemDefeq ε ![] γ e₁ e₂ t
+@[inherit_doc SemDefeq] notation3:65 ε:max (noWs) "[" ν "; " γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead =>
+    SemDefeq ε ν γ e₁ e₂ t
+@[inherit_doc SemDefeq] notation3:65 ε:max (noWs) "[" γ "]" " ⊨ " e₁ " ≡ " e₂ " : " t:lead =>
+    SemDefeq ε ![] γ e₁ e₂ t
 
 /-- Every derivable term equality holds at every realisation of its context for `ε` and `ν`. -/
 def SemSound (E : Env ζ) (ε : SemEnv ζ ℓ) (ν : Param ℓ → Nat) : Prop :=
@@ -803,7 +808,8 @@ theorem Lifting.interleave_mem (as : Fin k → Lifting ζ ℓ n) {xs ys : Slots 
     (hx : ∀ j, xs j ∈ ε[ν; γ]⟦(as j).type⟧)
     (hy : ∀ j, ys j ∈ ε[ν; Fin.snoc γ (xs j)]⟦(as j).predicate⟧) :
     ∀ i : Fin (2 * k), Fin.interleave xs ys i ∈
-      ε[ν; Fin.append γ (fun j => Fin.interleave xs ys (j.castLE i.isLt.le))]⟦(Lifting.tele as).proj i⟧ := by
+      ε[ν; Fin.append γ (fun j => Fin.interleave xs ys (j.castLE i.isLt.le))]⟦(Lifting.tele as).proj
+        i⟧ := by
   intro i
   cases i using Fin.interleaveCases with
   | left j => simpa [tele_proj_field, Subst.denote_wkN] using hx j
@@ -888,7 +894,8 @@ variable {ζ : Sigs} {ε : SemEnv.{v} ζ 0}
 theorem denote_compatType {n : Nat} (γ : Slots n) (eqHead : Head ζ (.inductive Eq.sig))
     (l : Level 0) (α r β f : Expr ζ 0 n) :
     ε[γ]⟦Quot.compatType eqHead l α r β f⟧ =
-      quotientCompat (fun b x y => (ε.get eqHead (fun _ => l)).block ![b, x] (fun i => i.elim0) ⟨0, ![y]⟩)
+      quotientCompat (fun b x y => (ε.get eqHead (fun _ => l)).block ![b, x]
+        (fun i => i.elim0) ⟨0, ![y]⟩)
         ε[γ]⟦α⟧ ε[γ]⟦r⟧ ε[γ]⟦β⟧ ε[γ]⟦f⟧ := by
   have he (as : Eq.sig.Inputs.{v}) : as = fun i => i.elim0 := funext nofun
   simp! [quotientCompat, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one, he]
@@ -912,7 +919,8 @@ def PosField.values (ε : SemEnv.{u} ζ ℓ) (ν : Param ℓ → Nat)
     {n : Nat} (γ : Slots n) {d : FieldSig ι.toIndArity} : PosField ζ ℓ n d → Set ZFSet.{u}
   | .const t _ => {x | x ∈ ε[ν; γ]⟦t⟧}
   | .pi t _ b =>
-    {x | ∃ f, (∀ z ∈ ε[ν; γ]⟦t⟧, f z ∈ b.values ε ν X as (Fin.snoc γ z)) ∧ x = Aczel.lam ε[ν; γ]⟦t⟧ f}
+    {x | ∃ f, (∀ z ∈ ε[ν; γ]⟦t⟧, f z ∈ b.values ε ν X as (Fin.snoc γ z)) ∧ x =
+      Aczel.lam ε[ν; γ]⟦t⟧ f}
   | .leaf (t := s) is => X ⟨s, (ε[ν; γ]⟦is ·⟧)⟩
   | .input (i := i) xs => as i (ε[ν; γ]⟦xs ·⟧)
   | .nested (t := t) η ls ps args is =>
@@ -1062,7 +1070,8 @@ theorem PosField.denote_type (fd : PosField ζ ℓ n d) (a : IndArgs ζ ℓ n ι
     simp [type, values, Expr.denote, ih, Subst.denote_wkN]
 
 theorem Lifting.denote_pi_subst (x z : ZFSet) :
-    (ε[ν; Fin.snoc (Fin.snoc γ x) z]⟦Subst.wk.lift.extend ((Expr.var (Fin.last n)).applyBound 1) ·⟧) =
+    (ε[ν; Fin.snoc (Fin.snoc γ x) z]⟦Subst.wk.lift.extend ((Expr.var (Fin.last n)).applyBound 1) ·⟧)
+      =
       Fin.snoc (Fin.snoc γ z) (Aczel.app x z) := by
   simp [Subst.denote_extend, Expr.denote_substLift, Subst.denote_wk, Expr.applyBound, Expr.denote]
 

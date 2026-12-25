@@ -39,7 +39,8 @@ def Expr.zetaHeight {n : Nat} (ρ : Var n → Nat) : Expr ζ ℓ n → Nat
     1 + Finset.univ.sup (fun i => Expr.zetaHeight ρ (ps i)) +
       Finset.univ.sup (fun i => Expr.zetaHeight (liftHeight ρ (ι.arity i)) (as i)) +
       Finset.univ.sup (fun i => Expr.zetaHeight (Fin.snoc (liftHeight ρ (ι.arity i)) 0) (preds i)) +
-      Finset.univ.sup (fun i => Expr.zetaHeight (Fin.snoc (liftHeight ρ (ι.arity i)) 0) (sections i)) +
+      Finset.univ.sup (fun i => Expr.zetaHeight (Fin.snoc (liftHeight ρ (ι.arity i)) 0)
+        (sections i)) +
       b.zetaHeight ρ +
       Finset.univ.sup (fun i => Expr.zetaHeight ρ (is i)) + Expr.zetaHeight ρ a
   | .quot _ _ α r => 1 + Expr.zetaHeight ρ α + Expr.zetaHeight ρ r
@@ -48,11 +49,13 @@ def Expr.zetaHeight {n : Nat} (ρ : Var n → Nat) : Expr ζ ℓ n → Nat
     1 + Expr.zetaHeight ρ α + Expr.zetaHeight ρ r + Expr.zetaHeight ρ β +
       Expr.zetaHeight ρ f + Expr.zetaHeight ρ h + Expr.zetaHeight ρ a
   | .quotInd _ _ α r β f a =>
-    1 + Expr.zetaHeight ρ α + Expr.zetaHeight ρ r + Expr.zetaHeight ρ β + Expr.zetaHeight ρ f + Expr.zetaHeight ρ a
+    1 + Expr.zetaHeight ρ α + Expr.zetaHeight ρ r + Expr.zetaHeight ρ β +
+      Expr.zetaHeight ρ f + Expr.zetaHeight ρ a
   | .app f a => 1 + Expr.zetaHeight ρ f + Expr.zetaHeight ρ a
   | .lam t b | .forallE t b => 1 + Expr.zetaHeight ρ t + Expr.zetaHeight (Fin.snoc ρ 0) b
   | .letE t v b =>
-    1 + Expr.zetaHeight ρ t + Expr.zetaHeight ρ v + Expr.zetaHeight (Fin.snoc ρ (Expr.zetaHeight ρ v)) b
+    1 + Expr.zetaHeight ρ t + Expr.zetaHeight ρ v + Expr.zetaHeight
+      (Fin.snoc ρ (Expr.zetaHeight ρ v)) b
 
 def FieldElim.zetaHeight {n : Nat} (ρ : Var n → Nat) {α : IndArity} {d : FieldSig α} :
     FieldElim ζ ℓ n d → Nat
@@ -104,7 +107,8 @@ private theorem zetaHeight_rename (ρ : Var n → Nat) (r : Ren m n) (e : Expr �
     (motive_2 := fun m _ _ q =>
       ∀ {n} (ρ : Var n → Nat) (r : Ren m n),
         (q.rename r).zetaHeight ρ = q.zetaHeight (fun i => ρ (r i))) generalizing n <;>
-    simp [zetaHeight, FieldElim.zetaHeight, BlockElim.zetaHeight, snocHeight_rename, liftHeight_rename, *]
+    simp [zetaHeight, FieldElim.zetaHeight, BlockElim.zetaHeight, snocHeight_rename,
+      liftHeight_rename, *]
 
 private theorem snocHeight_subst (ρ : Var n → Nat) (σ : Subst ζ ℓ m n) (k : Nat) :
     (fun i => (σ.lift i).zetaHeight (Fin.snoc ρ k)) =
@@ -136,7 +140,8 @@ theorem zetaHeight_subst (ρ : Var n → Nat) (σ : Subst ζ ℓ m n) (e : Expr 
     (motive_2 := fun m _ _ q =>
       ∀ {n} (ρ : Var n → Nat) (σ : Subst ζ ℓ m n),
         (q.subst σ).zetaHeight ρ = q.zetaHeight (fun i => (σ i).zetaHeight ρ)) generalizing n <;>
-    simp [zetaHeight, FieldElim.zetaHeight, BlockElim.zetaHeight, snocHeight_subst, liftHeight_subst, *]
+    simp [zetaHeight, FieldElim.zetaHeight, BlockElim.zetaHeight, snocHeight_subst,
+      liftHeight_subst, *]
 
 theorem zetaHeight_inst (ρ : Var n → Nat) (b : Expr ζ ℓ (n + 1)) (v : Expr ζ ℓ n) :
     (b.inst v).zetaHeight ρ = b.zetaHeight (Fin.snoc ρ (v.zetaHeight ρ)) := by

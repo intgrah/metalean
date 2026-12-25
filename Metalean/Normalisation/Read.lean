@@ -186,8 +186,30 @@ private theorem renames_lift (h : Subst.Renames Γ Δ (fun i => .var (ρ i))) :
 
 private theorem renames_liftN {k : Nat} (Ξ : Ctx ζ ℓ n (n + k))
     (h : Subst.Renames Γ Δ (fun i => .var (ρ i))) :
-    Subst.Renames (Γ ++ Ξ) (Δ ++ Ξ.substN (fun i => .var (ρ i)) k) (fun i => .var (ρ.liftN k i)) := by
+    Subst.Renames (Γ ++ Ξ) (Δ ++ Ξ.substN (fun i => .var (ρ i)) k)
+      (fun i => .var (ρ.liftN k i)) := by
   simpa using h.liftN Ξ
+
+private theorem mapTypeEq (hσ : Subst.Renames Γ Δ σ) :
+    E[Γ] ⊢ a ≡ b typ →
+    E[Δ] ⊢ a.subst σ ≡ b.subst σ typ :=
+  Relation.TransGen.lift (Expr.subst σ)
+    (fun _ _ ⟨u, he⟩ => ⟨u, he.subst_renames hσ⟩) _ _
+
+private theorem mapNotPi (h : ∀ D C, A ≠ .forallE D C) (D C) :
+    A.subst (fun i => .var (ρ i)) ≠ .forallE D C :=
+  fun e => by
+    cases A <;> simp only [Expr.subst] at e <;> cases e
+    exact h _ _ rfl
+
+private theorem mapNotStruct
+    (h : ∀ {ι} (η : Head ζ (.inductive ι)) s ls ps as is c,
+      A = .ind η s ls ps as is → ¬IsStructure ι s c)
+    {ι} (η : Head ζ (.inductive ι)) s ls ps as is c
+    (e : A.subst (fun i => .var (ρ i)) = .ind η s ls ps as is) :
+    ¬IsStructure ι s c := by
+  cases A <;> simp only [Expr.subst] at e <;> cases e
+  exact h _ _ _ _ _ _ _ rfl
 
 attribute [-simp] Expr.subst_vars Subst.lift_vars Subst.liftN_vars in
 mutual
@@ -257,7 +279,8 @@ private theorem mapHead {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} 
     {a b A : Expr ζ ℓ n}
     (hσ : Subst.Renames Γ Δ (fun i => .var (ρ i))) (hρ : Function.Injective ρ) :
     E[Γ] ⊢ a ↠ b : A →
-    E[Δ] ⊢ a.subst (fun i => .var (ρ i)) ↠ b.subst (fun i => .var (ρ i)) : A.subst (fun i => .var (ρ i))
+    E[Δ] ⊢ a.subst (fun i => .var (ρ i)) ↠ b.subst (fun i => .var (ρ i)) :
+      A.subst (fun i => .var (ρ i))
   | .refl hw ht => .refl (mapWHNF hσ hρ hw) (ht.subst_renames hσ)
   | .step hs he hr => .step (mapStep hσ hρ hs) (he.subst_renames hσ) (mapHead hσ hρ hr)
 
@@ -292,13 +315,8 @@ private theorem mapNeutral {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 
     .quotLift (mapNormal hσ hρ hα)
       (by simpa [Expr.subst] using mapNormal hσ hρ hr) (mapNormal hσ hρ hβ)
       (by simpa [Expr.subst] using mapNormal hσ hρ hf)
-      (by
-        have h := mapNormal hσ hρ hp
-        rw [Quot.compatType_subst] at h
-        exact h)
-      (mapNeutral hσ hρ ha)
-      (Relation.TransGen.lift (Expr.subst fun i => .var (ρ i))
-        (fun _ _ ⟨u, he⟩ => ⟨u, he.subst_renames hσ⟩) _ _ ht)
+      (by rw [← Quot.compatType_subst]; exact mapNormal hσ hρ hp)
+      (mapNeutral hσ hρ ha) (mapTypeEq hσ ht)
   | .proj h hf ha hr hd => by
     have hd := hd.subst_renames hσ
     rw [Projectible.projectionType_subst] at hd ⊢
@@ -308,9 +326,17 @@ private theorem mapNeutral {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 
     rw [Inductive.motiveResult_subst] at ht ⊢
     exact .recr (mapWHNE hσ hρ hw) hl hu hs
       (fun p => by simpa using mapNormal hσ hρ (hp p))
-      (fun i => by simpa [← Subst.liftN_vars] using mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (hi i))
-      (fun i => by simpa [← Subst.lift_vars, ← Subst.liftN_vars] using mapNormal (renames_lift (renames_liftN _ hσ)) (lift_injective (liftN_injective hρ _)) (hP i))
-      (fun i => by simpa [← Subst.lift_vars, ← Subst.liftN_vars] using mapNormal (renames_lift (renames_liftN _ hσ)) (lift_injective (liftN_injective hρ _)) (hsec i))
+      (fun i => by
+        simpa [← Subst.liftN_vars] using
+          mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (hi i))
+      (fun i => by
+        simpa [← Subst.lift_vars, ← Subst.liftN_vars] using
+          mapNormal (renames_lift (renames_liftN _ hσ)) (lift_injective (liftN_injective hρ _))
+            (hP i))
+      (fun i => by
+        simpa [← Subst.lift_vars, ← Subst.liftN_vars] using
+          mapNormal (renames_lift (renames_liftN _ hσ)) (lift_injective (liftN_injective hρ _))
+            (hsec i))
       (fun t => by simpa using mapNormal hσ hρ (hm t))
       (fun t c => by simpa using mapNormal hσ hρ (hc t c))
       (fun t c j => by
@@ -331,7 +357,8 @@ private theorem mapCanonical {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 
       (by simpa [← Subst.lift_vars] using mapNormal (renames_lift hσ) (lift_injective hρ) hc)
   | .lam he hw hd hb =>
     .lam (he.subst_renames hσ) (mapWHNF hσ hρ hw) (mapNormal hσ hρ hd)
-      (by simpa [← Subst.lift_vars, Expr.subst, Expr.wk_subst_lift] using mapNormal (renames_lift hσ) (lift_injective hρ) hb)
+      (by simpa [← Subst.lift_vars, Expr.subst, Expr.wk_subst_lift] using
+        mapNormal (renames_lift hσ) (lift_injective hρ) hb)
   | .quot hα hr =>
     .quot (mapNormal hσ hρ hα) (by simpa [Expr.subst] using mapNormal hσ hρ hr)
   | .quotMk hα hr ha he =>
@@ -339,30 +366,28 @@ private theorem mapCanonical {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 
       (mapNormal hσ hρ ha) (he.subst_renames hσ)
   | .ind hp ha hi =>
     .ind (fun p => by simpa using mapNormal hσ hρ (hp p))
-      (fun i => by simpa [← Subst.liftN_vars] using mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (ha i))
+      (fun i => by
+        simpa [← Subst.liftN_vars] using
+          mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (ha i))
       (fun i => by simpa using mapNormal hσ hρ (hi i))
   | .ctor hz hs he hp ha hf hr =>
     .ctor hz hs (he.subst_renames hσ) (fun p => by simpa using mapNormal hσ hρ (hp p))
-      (fun i => by simpa [← Subst.liftN_vars] using mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (ha i))
+      (fun i => by
+        simpa [← Subst.liftN_vars] using
+          mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (ha i))
       (fun f => by simpa using mapNormal hσ hρ (hf f))
       (fun r => by simpa using mapNormal hσ hρ (hr r))
   | .eta hs hz he hw hp ha hf hr =>
     .eta hs hz (he.subst_renames hσ) (mapWHNF hσ hρ hw)
       (fun p => by simpa using mapNormal hσ hρ (hp p))
-      (fun i => by simpa [← Subst.liftN_vars] using mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (ha i))
+      (fun i => by
+        simpa [← Subst.liftN_vars] using
+          mapNormal (renames_liftN _ hσ) (liftN_injective hρ _) (ha i))
       (fun f => by simpa using mapNormal hσ hρ (hf f))
       (fun j => by simpa using mapNormal hσ hρ (hr j))
   | .ne (A := A) hw hp hs hn ha ht hl =>
-    .ne (mapWHNF hσ hρ hw)
-      (fun D C e => by
-        cases A <;> simp [Expr.subst] at e
-        exact hp _ _ rfl)
-      (fun η s ls ps as is c e h => by
-        cases A <;> simp only [Expr.subst] at e <;> cases e
-        exact hs _ _ _ _ _ _ _ rfl h)
-      (mapWHNE hσ hρ hn) (mapNeutral hσ hρ ha)
-      (Relation.TransGen.lift (Expr.subst fun i => .var (ρ i))
-        (fun _ _ ⟨u, he⟩ => ⟨u, he.subst_renames hσ⟩) _ _ ht)
+    .ne (mapWHNF hσ hρ hw) (mapNotPi hp) (mapNotStruct hs)
+      (mapWHNE hσ hρ hn) (mapNeutral hσ hρ ha) (mapTypeEq hσ ht)
       (fun u e => mapHead hσ hρ (hl u (Expr.subst_injective hρ (fun _ => rfl) e)))
 
 private theorem mapChoice {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {ρ : Ren n m}
@@ -376,7 +401,8 @@ private theorem mapChoice {n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m
   | .skip => .skip
   | .leaf => .leaf
   | .input => .input
-  | .pi h => .pi (by simpa [← Subst.lift_vars] using mapChoice (renames_lift hσ) (lift_injective hρ) h)
+  | .pi h =>
+    .pi (by simpa [← Subst.lift_vars] using mapChoice (renames_lift hσ) (lift_injective hρ) h)
   | .nested hr hm hc hq he =>
     .nested hr
       (fun s => by simpa using! mapNormal hσ hρ (hm s))
@@ -420,7 +446,8 @@ theorem Normalises.map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a ⇓ x : A) 
 theorem Normalises.map_liftN {k : Nat} {Ξ : Ctx ζ ℓ n (n + k)}
     {a A : Expr ζ ℓ (n + k)} {x : Nf E ℓ (n + k)}
     (hσ : Embedding E Γ Δ σ) (h : E[Γ ++ Ξ] ⊢ a ⇓ x : A) :
-    E[Δ ++ Ξ.substN σ k] ⊢ a.subst (σ.liftN k) ⇓ x.rename (Ren.liftN hσ.index k) : A.subst (σ.liftN k) := by
+    E[Δ ++ Ξ.substN σ k] ⊢ a.subst (σ.liftN k) ⇓ x.rename (Ren.liftN hσ.index k) :
+      A.subst (σ.liftN k) := by
   simpa [funext hσ.var] using
     mapNormal (renames_liftN Ξ hσ.rename) (liftN_injective hσ.inj k) h
 
@@ -623,7 +650,8 @@ notation:65 (name := ChoiceRead.notation)
 /-- The normal choice reads back the elimination choice under the binders of the field. -/
 judgement ChoiceRead (E : Env ζ) :
     {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
-    {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d → Form.Choice E ℓ n d → Prop where
+    {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d →
+      Form.Choice E ℓ n d → Prop where
 
   ──────────────────── skip {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d}
@@ -690,7 +718,8 @@ theorem Read.input (hE : E ⊢ ok)
     let Ω := fun Θ => I.inputTele b.levels (fun p => ((ps p).rename hσ.index).denote Θ) i
     (E[Δ ++ Ω Δ] ⊢ x nf ∧
       ∀ {Θ : Ctx ζ ℓ 0 m}, E[Θ] ⊢ Subst.id ⊣ Δ →
-        E[Θ ++ Ξ] ⊢ (b.subst σ).inputs i ≡ x.denote (Θ ++ Ω Θ) : .sort (I.inputLevels i){b.levels}) ∧
+        E[Θ ++ Ξ] ⊢ (b.subst σ).inputs i ≡ x.denote (Θ ++ Ω Θ) :
+          .sort (I.inputLevels i){b.levels}) ∧
     ∀ {e t : Expr ζ ℓ (n + ι.arity i + 1)} {y : Nf E ℓ (n + ι.arity i + 1)},
     E[(Γ ++ I.inputTele b.levels b.params i).snoc (b.inputs i)] ⊩ e ⇓ y : t →
     let z := y.rename (Ren.lift (Ren.liftN hσ.index _))
@@ -731,7 +760,8 @@ theorem Read.ind (hE : E ⊢ ok)
     (ha : ∀ i, E[Γ ++ (E.get b.head).block.inputTele b.levels b.params i] ⊩ b.inputs i ⇓ as i :
       .sort ((E.get b.head).block.inputLevels i){b.levels})
     (hi : ∀ i, E[Γ] ⊩ is i ⇓ is' i : (E.get b.head).block.indexType b.levels s b.params is i) :
-    E[Γ] ⊩ b.ind s is ⇓ .ind b.head s b.levels ps as is' : .sort (E.get b.head).block.level{b.levels} := by
+    E[Γ] ⊩ b.ind s is ⇓ .ind b.head s b.levels ps as is' :
+      .sort (E.get b.head).block.level{b.levels} := by
   refine ⟨fun hσ => ⟨.ind (fun p => ((hp p).atExt hσ).1)
     (fun i => (Read.input hE hp ha hσ i).1.1) (fun i => ((hi i).atExt hσ).1),
     ⟨fun hτ => Defeq.indDF (a₁ := b.subst _) (a₂ := ⟨b.head, b.levels, _, _⟩)
@@ -901,7 +931,8 @@ theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : E ⊢ ok)
         have he := hΩ.substN_congr (hB.paramClosedWF lv₁) (Inductive.paramSubstEq hps₃)
         have ⟨h₂₁', h₁₂'⟩ := he.append_id h₂₁ h₁₂
         have hq := ihe i (G.subst (Subst.wkN k)) hσ' hΞ' (hargs i) rfl
-          (by simpa [B, Θ, Inductive.inputTele, ps₂, ps₀, lv₁, Subst.comp_assoc, SubstWF] using! hρ')
+          (by simpa [B, Θ, Inductive.inputTele, ps₂, ps₀, lv₁, Subst.comp_assoc,
+            SubstWF] using! hρ')
           (by simpa [ps₂, ps₀, Subst.comp_assoc] using! hτ')
           (by simpa [B, Θ, Inductive.inputTele] using h₁.append_id hΔ') h₁₂' h₂₁'
         rw [Eliminator.wkN_subst] at hq
@@ -922,9 +953,11 @@ theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : E ⊢ ok)
         have ⟨h₂₁', h₁₂'⟩ := he.append_id h₂₁ h₁₂
         have hq := ihq s c j (r₂.subst (Subst.wkN k)) hσ' (hC.ordinaryCtx hB)
           (hC.positive j) rfl
-          (by simpa [B, Θ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux, ps₂, SubstWF, k] using! hρ')
+          (by simpa [B, Θ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux,
+            ps₂, SubstWF, k] using! hρ')
           (by simpa [ps₂, k] using! hτ')
-          (by simpa [B, Θ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux] using h₁.append_id hΔ')
+          (by simpa [B, Θ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux] using
+            h₁.append_id hΔ')
           h₁₂' h₂₁'
         rw [Eliminator.wkN_subst, IndArgs.posField_subst] at hq
         simp only [hσ', Extension.liftN] at hq
@@ -963,7 +996,8 @@ variable {σ : Subst ζ ℓ n m} {ι : IndSig} {b : IndArgs ζ ℓ n ι} {s : Fi
   {a : Expr ζ ℓ n} {x : Nf E ℓ n} {y : Neu E ℓ n}
 
 private theorem Read.choice {F : Eliminator ζ ℓ n ι}
-    {j : Fin (ι.ctors s c).nposFields} {q : Form.Choice E ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
+    {j : Fin (ι.ctors s c).nposFields} {q : Form.Choice E ℓ (n + (ι.ctors s c).nfields)
+      (ι.fields s c j)}
     (hE : E ⊢ ok) (hσ : Extension E Γ Δ σ)
     (hp : ∀ p, E[Γ] ⊩ F.args.params p ⇓ ps p :
       (E.get F.args.head).block.paramType F.args.levels F.args.params p)
@@ -979,7 +1013,8 @@ private theorem Read.choice {F : Eliminator ζ ℓ n ι}
     ∀ {Θ : Ctx ζ ℓ 0 m}, E[Θ] ⊢ Subst.id ⊣ Δ →
     ∀ G : Eliminator ζ ℓ (m + (ι.ctors s c).nfields) ι,
     E[Θ ++ C.ordinaryFieldTele F.args.levels (F.args.params.comp σ)] ⊢
-      [(F.subst σ).subst (Subst.wkN _); (F.args.subst σ).posField E s c j] (F.subst σ).choices s c j ≡
+      [(F.subst σ).subst (Subst.wkN _); (F.args.subst σ).posField E s c j]
+        (F.subst σ).choices s c j ≡
       [G; d Θ] y.denote (Θ ++ Ω Θ) (d Θ) := by
   intro C qs y Ω d
   have hB := (hE.entryWF F.args.head).block
@@ -1039,14 +1074,16 @@ theorem Read.recr {F : Eliminator ζ ℓ n ι}
     (hq : ∀ t c j,
       E[Γ ++ ((E.get F.args.head).block.ctors t c).ordinaryFieldTele F.args.levels F.args.params] ⊩
       [F.subst (Subst.wkN _); F.args.posField E t c j] F.choices t c j ⇓ qs t c j)
-    (hi : ∀ i, E[Γ] ⊩ is i ⇓ is' i : (E.get F.args.head).block.indexType F.args.levels s F.args.params is i)
+    (hi : ∀ i, E[Γ] ⊩ is i ⇓ is' i :
+      (E.get F.args.head).block.indexType F.args.levels s F.args.params is i)
     (hx : E[Γ] ⊩ a ⇓ x : F.args.ind s is)
     (hs : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ} (hσ : Extension E Γ Δ σ),
       Scrutinee Δ F.args.head s F.args.levels (fun p => (ps p).rename hσ.index)
         (fun i => (as i).rename (Ren.liftN hσ.index _))
         (fun i => (is' i).rename hσ.index) (x.rename hσ.index)) :
     E[Γ] ⊩ F.apply s is a ⇓
-      .recr F.args.head s F.args.levels ps as F.predLevels preds sections ⟨F.level, ms, cs, qs⟩ is' x :
+      .recr F.args.head s F.args.levels ps as F.predLevels preds sections ⟨F.level,
+        ms, cs, qs⟩ is' x :
       Inductive.motiveResult (F.motive s) is a := by
   refine ⟨fun {m Δ σ} hσ => ?_⟩
   have ha' := Read.input hE hp ha hσ
@@ -1067,7 +1104,8 @@ theorem Read.recr {F : Eliminator ζ ℓ n ι}
       (fun t c => ((cs t c).rename hσ.index).denote Θ),
       fun t c j =>
         let C := (E.get F.args.head).block.ctors t c
-        ((qs t c j).rename (Ren.liftN hσ.index _)).denote (Θ ++ C.ordinaryFieldTele F.args.levels qs₀)
+        ((qs t c j).rename (Ren.liftN hσ.index _)).denote
+          (Θ ++ C.ordinaryFieldTele F.args.levels qs₀)
           ((C.positive j){F.args.levels}.subst (Subst.liftN qs₀ _))⟩
   rw [Inductive.motiveResult_subst]
   refine Defeq.recr (F₁ := F.subst σ) (F₂ := G)
@@ -1166,7 +1204,8 @@ private theorem Stuck.mismatch {c : Fin (ι.nctors s)}
   subst js
   refine .of_not_typeEq (fs := Subst.comp fs σ) (ps := Subst.comp ps σ)
     (as := fun i => (as i).subst (σ.liftN _)) (is := Subst.comp is σ)
-    (hE.entryWF _).block hz hc.fields hc.unique (Read.params (b := ⟨η, ls, ps, as⟩) w hp (.id w.target))
+    (hE.entryWF _).block hz hc.fields hc.unique (Read.params (b := ⟨η, ls, ps, as⟩) w hp
+      (.id w.target))
     (fun i => (Read.input (b := ⟨η, ls, ps, as⟩) hE hp ha w i).1.2 (.id w.target)) (fun i => ?_) ?_
   · simpa using ((hi' i).atExt w).2.sound (.id w.target)
   intro he
@@ -1228,7 +1267,8 @@ theorem Neutral.typed_subst (hE : E ⊢ ok) (hΔ : E[Δ] ⊢ ok) (h : E[Γ] ⊢ 
   next =>
     intro n Γ η u v α r β f h a α' r' β' f' h' a' A hα hr hβ hf hp _ he _ _ _ _ _ ih
     exact fun σ hσ =>
-      .quotLiftDF (hα.typed.substitution hσ) (by simpa [Quot.relType] using hr.typed.substitution hσ)
+      .quotLiftDF (hα.typed.substitution hσ)
+        (by simpa [Quot.relType] using hr.typed.substitution hσ)
         (hβ.typed.substitution hσ) (by simpa using hf.typed.substitution hσ)
         (by rw [← Quot.compatType_subst]; exact hp.typed.substitution hσ)
         ((he.substitution hσ).conv (ih σ hσ))
@@ -1237,7 +1277,8 @@ theorem Neutral.typed_subst (hE : E ⊢ ok) (hΔ : E[Δ] ⊢ ok) (h : E[Γ] ⊢ 
     let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
     rw [hs.indices_eq is] at ht
     have hd : E[Δ] ⊢ A.subst σ ≡ (b.subst σ).ind s hs.indices : .sort u := by
-      have he : E[Δ] ⊢ A.subst σ ≡ (b.ind s hs.indices).subst σ : .sort u := ht.defeq.substitution hσ
+      have he : E[Δ] ⊢ A.subst σ ≡ (b.ind s hs.indices).subst σ : .sort u :=
+        ht.defeq.substitution hσ
       simpa using he
     have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := b.subst σ) hE hΔ hd.right
     rw [← hidx]
@@ -1246,7 +1287,8 @@ theorem Neutral.typed_subst (hE : E ⊢ ok) (hΔ : E[Δ] ⊢ ok) (h : E[Γ] ⊢ 
     intro n Γ ι η s ls u ps as vs preds sections ms cs qs is a _ _ _ _ _ _ _ _ _
       _ hl _ _ hp ha hP hh hm hc hq hi hj _ _ _ _ _ _ _ _ _ _ _ σ hσ
     let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
-    exact (Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, fun p => (hp p).typed, fun i => (ha i).typed⟩ rfl
+    exact (Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, fun p => (hp p).typed, fun i =>
+      (ha i).typed⟩ rfl
       (fun i => (hP i).typed) (fun i => (hh i).typed) rfl (.inl hl)
       (fun t => (hm t).typed) (fun t c => (hc t c).typed) (fun t c j => (hq t c j).typed)
       (fun i => (hi i).typed) hj.typed).substitution hσ
@@ -1321,8 +1363,8 @@ theorem Normalises.read (hE : E ⊢ ok) (h : E[Γ] ⊢ a ⇓ x : A) : E[Γ] ⊩ 
   next =>
     intro n Γ f f' a a' F A B v _ hr ha _ ihf _ iha m Δ σ w u hu hA
     have ⟨v, v', _, hc, he⟩ := hr.defeq.right.forallE_ty_inv
-    have hB := hc.substitution (SubstEq.extend (e₁ := a.subst σ) (by simpa using ha.typed.substitution w.typed)
-      w.typed)
+    have hB := hc.substitution (SubstEq.extend (e₁ := a.subst σ)
+      (by simpa using ha.typed.substitution w.typed) w.typed)
     rw [Expr.inst_subst, Expr.inst_subst_lift] at hA
     have eq := (Defeq.uniqTy hE w.target hB hA).sort_inj hE w.target
     have hv : v.imax v' ≠ .zero := by
@@ -1358,7 +1400,8 @@ theorem Normalises.read (hE : E ⊢ ok) (h : E[Γ] ⊢ a ⇓ x : A) : E[Γ] ⊩ 
       have hb' := projectionType_prop (b := b.subst σ) hE w.target hs f
         (by simpa using hb₀.substitution w.typed) (by simpa using hm₀)
       exact hv ((Defeq.uniqTy hE w.target hvtype (by simpa using! hb')).sort_inj hE w.target)
-    have ra := ih w hz ((he.symm.substitution w.typed).sortEq hE w.target (hb.substitution w.typed)).right
+    have ra := ih w hz ((he.symm.substitution w.typed).sortEq hE w.target
+      (hb.substitution w.typed)).right
     rw [← hidx]
     exact Read.proj (b := b) hs hE hz f hb (ra.conv he)
   next =>

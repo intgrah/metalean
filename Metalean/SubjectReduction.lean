@@ -188,7 +188,8 @@ theorem Frame.plug_defeq (K : Frame ζ ℓ n) (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ o
   | proj => exact Defeq.proj_congr_defeq hE hΓ hty hred
   | recr =>
     have ⟨hp, ha, hP, hh, hr, hm, hc, hq, hi, hj⟩ := hty.recr_typed hE hΓ
-    exact hty.recr_result.symm.conv (.recr ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi (hred hj))
+    exact hty.recr_result.symm.conv (.recr ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi
+      (hred hj))
   | quotLift η l₁ l₂ α r β f h =>
     have .quotLift ht hα hr hβ hf hh ha := hty.generation
     exact ht.symm.conv

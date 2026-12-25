@@ -90,9 +90,11 @@ theorem FFrame.denotes {K : FFrame} {e₁ e₂ : FExpr} {e₁' : Expr ζ ℓ n} 
     change FExpr.Denotes E 0 (r.apply s is e₁) e₁' at h
     unfold FEliminator.apply at h
     cases h with
-    | recr hls hps has hvs hpreds hsecs his hη hs hl hu hp ha hinput hv hP hpred hh hsec hm hc hq hi hmaj =>
+    | recr hls hps has hvs hpreds hsecs his hη hs hl hu hp ha hinput hv hP hpred
+        hh hsec hm hc hq hi hmaj =>
       exact ⟨.recr ⟨⟨_, _, _, _⟩, _, _, _, _, _, _, _⟩ _ _, _, rfl, hmaj,
-        fun h₂ => .recr hls hps has hvs hpreds hsecs his hη hs hl hu hp ha hinput hv hP hpred hh hsec hm hc hq hi h₂⟩
+        fun h₂ => .recr hls hps has hvs hpreds hsecs his hη hs hl hu hp ha hinput
+          hv hP hpred hh hsec hm hc hq hi h₂⟩
   | quotLift pos l₁ l₂ α r β f g =>
     have .quotLift hη hl₁ hl₂ hα hr hβ hf hg ha := h
     exact ⟨.quotLift _ _ _ _ _ _ _ _, _, by rfl, ha,

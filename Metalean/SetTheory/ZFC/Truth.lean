@@ -31,7 +31,7 @@ theorem falsum_mem_truth : falsum ∈ truth := by simp
 
 /-- Propositions are either true or false -/
 @[simp] theorem mem_truth {z : ZFSet} : z ∈ truth ↔ z = falsum ∨ z = verum := by
-  simp
+  simp only [truth, verum, proof, mem_powerset, falsum]
   constructor
   · intro h
     rcases eq_empty_or_nonempty z with hz | ⟨w, hw⟩

@@ -41,7 +41,8 @@ theorem encode_length {m : Nat} {xs₁ : Fin m → ZFSet.{u}} {xs₂ : Fin n →
     | zero => exact (pair_ne_empty _ _ h).elim
     | succ n => exact congrArg Nat.succ (ih (pair_inj.mp h).1)
 
-theorem encode_sigma_injective : Function.Injective (fun xs : Σ n, Fin n → ZFSet.{u} => encode xs.2) :=
+theorem encode_sigma_injective : Function.Injective (fun xs : Σ n, Fin n →
+    ZFSet.{u} => encode xs.2) :=
   fun ⟨m, fs⟩ ⟨n, gs⟩ h => by
     obtain rfl := encode_length h
     exact congrArg (Sigma.mk m) (encode_injective h)

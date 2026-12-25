@@ -173,7 +173,8 @@ theorem get_insert (Γ₀ : Ctx ζ ℓ 0 cutPos) (t : Expr ζ ℓ cutPos)
 
 end Ctx
 
-@[simp] theorem Expr.var_wk {ℓ n : Nat} (v : Var n) : (Expr.var v : Expr ζ ℓ n).wk = .var v.castSucc := by
+@[simp] theorem Expr.var_wk {ℓ n : Nat} (v : Var n) : (Expr.var v : Expr ζ ℓ n).wk =
+    .var v.castSucc := by
   simp [Expr.wk, Expr.wkFrom]
 
 end Metalean

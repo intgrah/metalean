@@ -31,13 +31,14 @@ deriving Inhabited
 
 def FPosField.decEq (a b : FPosField) : Decidable (a = b) := by
   cases a with
-  | const | leaf | input => cases b <;> simp <;> infer_instance
+  | const | leaf | input => cases b <;> simp only [const.injEq, input.injEq,
+      leaf.injEq, reduceCtorEq] <;> infer_instance
   | pi _ _ d =>
     letI := d.decEq
-    cases b <;> simp <;> infer_instance
+    cases b <;> simp only [pi.injEq, reduceCtorEq] <;> infer_instance
   | nested _ _ _ _ args _ =>
     letI := args.decEqOfMem fun d _ => d.decEq
-    cases b <;> simp <;> infer_instance
+    cases b <;> simp only [nested.injEq, reduceCtorEq] <;> infer_instance
 termination_by sizeOf a
 
 instance : DecidableEq FPosField := FPosField.decEq
@@ -274,7 +275,8 @@ theorem FEnv.Denotes.inductive {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig}
 theorem FEnv.Denotes.block {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig}
     {η : Head ζ (.inductive ι)} (hF : FEnv.Denotes F E)
     (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) :
-    ∃ I : FInductive ι, F[pos]? = some (.inductive ι I) ∧ FInductive.Denotes E I (E.get η).block := by
+    ∃ I : FInductive ι, F[pos]? = some (.inductive ι I) ∧ FInductive.Denotes E I (E.get η).block :=
+      by
   have hp : pos < F.size := by
     rw [hF.size, ← Sigs.position_of_lookup hη]
     exact η.position_lt

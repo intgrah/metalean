@@ -67,7 +67,8 @@ theorem FExpr.Denotes.eqApp {k eqPos : Nat} {ηeq : Head ζ (.inductive Eq.sig)}
     FExpr.Denotes E k fe₂ e₂ →
     FExpr.Denotes E k (FExpr.eqApp eqPos l α fe₁ fe₂) (Quot.eqApp ηeq ⟦l'⟧ α' e₁ e₂) :=
   fun hl hα he₁ he₂ => by
-    rw [Quot.eqApp, show (![⟦l'⟧] : Fin 1 → Level ℓ) = (⟦![l'] ·⟧) from funext (Fin.cases rfl nofun)]
+    rw [Quot.eqApp, show (![⟦l'⟧] : Fin 1 → Level ℓ) =
+      (⟦![l'] ·⟧) from funext (Fin.cases rfl nofun)]
     exact .ind rfl rfl rfl rfl hη rfl (fun ⟨0, _⟩ => hl) (fun | ⟨0, _⟩ => hα | ⟨1, _⟩ => he₁)
       nofun nofun (fun ⟨0, _⟩ => he₂)
 
@@ -79,7 +80,8 @@ theorem FExpr.Denotes.compatType {eqPos : Nat} {ηeq : Head ζ (.inductive Eq.si
     FExpr.Denotes E 0 r r' →
     FExpr.Denotes E 0 β β' →
     FExpr.Denotes E 0 ff f →
-    FExpr.Denotes E 0 (FExpr.compatType eqPos l α r β ff) (Quot.compatType ηeq ⟦l'⟧ α' r' β' f) := by
+    FExpr.Denotes E 0 (FExpr.compatType eqPos l α r β ff) (Quot.compatType ηeq ⟦l'⟧ α' r' β' f) :=
+      by
   intro hl hα hr hβ hf
   refine .forallE hα (.forallE hα.wkOpen (.forallE ?_ ?_)) <;>
     denote [FExpr.Denotes.eqApp hη hl, hr.wkNOpen 2, hβ.wkNOpen 3, hf.wkNOpen 3,

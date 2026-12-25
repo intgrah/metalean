@@ -19,7 +19,8 @@ structure Decide.Structure.Consts extends Decide.BoolConsts where
   protected «Bool.Reflects» : ℕ
   protected «Decidable.reflects_decide» : ℕ
 
-instance : CoeOut Decide.Structure.Consts Decide.BoolConsts := ⟨Decide.Structure.Consts.toBoolConsts⟩
+instance : CoeOut Decide.Structure.Consts Decide.BoolConsts :=
+    ⟨Decide.Structure.Consts.toBoolConsts⟩
 
 namespace FExpr
 
@@ -160,7 +161,8 @@ def verifyDecEqBool (D : Decide.EqBoolConsts) (t : Table) :
     let r := FExpr.Decidable.reflects_decide C p d
     let v := boolLit D.Bool (β == γ)
     let ⟨hp⟩ ← Schema.check F hints (schema% ⊢ p : prop)
-    let ⟨hd⟩ ← Schema.check F hints (schema% ⊢ d ≡ FExpr.Decidable.intro C p v r : FExpr.Decidable C p)
+    let ⟨hd⟩ ← Schema.check F hints (schema% ⊢ d ≡ FExpr.Decidable.intro C p v r :
+      FExpr.Decidable C p)
     let ⟨hr⟩ ← Schema.check F hints (schema% ⊢ r : FExpr.Bool.Reflects C v p)
     pure ⟨fun {_ _} hF hE {_ _} ht he =>
       h.reduces hF hE (hp.closed hF hE) ht he (hd.closed hF hE) (hr.closed hF hE)

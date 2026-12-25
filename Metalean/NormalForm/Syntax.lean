@@ -163,13 +163,15 @@ end
     (motive_3 := fun _ _ b => ∀ {m p} (ρ₂ : Ren m p) ρ₁,
       (b.rename ρ₁).rename ρ₂ = b.rename (ρ₂.comp ρ₁))
     (motive_2 := fun _ _ _ q => ∀ {m p} (ρ₂ : Ren m p) ρ₁,
-      (q.rename ρ₁).rename ρ₂ = q.rename (ρ₂.comp ρ₁)) generalizing m p <;> simp [*]
+      (q.rename ρ₁).rename ρ₂ = q.rename (ρ₂.comp ρ₁)) generalizing m p <;> simp only
+        [BlockElim.rename, Ren.liftN_comp, *, Choice.rename, Ren.lift_comp, rename, var.injEq]
   case var => rfl
 
 theorem lift_injective {m : Nat} {ρ : Ren n m} (hρ : Function.Injective ρ) :
     Function.Injective ρ.lift := by
   intro i j
-  cases i using Fin.lastCases <;> cases j using Fin.lastCases <;> simp [hρ.eq_iff]
+  cases i using Fin.lastCases <;> cases j using Fin.lastCases <;> simp only
+    [Ren.lift_castSucc, Fin.castSucc_inj, hρ.eq_iff, imp_self, Ren.lift_last, Fin.castSucc_ne_last]
   exact fun h => (Fin.castSucc_ne_last _ h.symm).elim
 
 theorem liftN_injective {m : Nat} {ρ : Ren n m} (hρ : Function.Injective ρ) (count : Nat) :
@@ -188,14 +190,14 @@ theorem Form.rename_injective {m : Nat} {ρ : Ren n m} (hρ : Function.Injective
       ∀ y, q.rename ρ = Choice.rename ρ y → q = y) generalizing m with
   | skip _ y h | leaf _ y h | input _ y h => cases y <;> simp_all
   | pi _ ih hρ y h =>
-    cases y <;> simp at h
+    cases y <;> simp only [Choice.rename, Choice.pi.injEq, reduceCtorEq] at h
     exact congrArg Choice.pi (ih (lift_injective hρ) _ h)
   | nested _ _ ib ie hρ y h =>
-    cases y <;> simp [funext_iff] at h ⊢
+    cases y <;> simp only [Choice.rename, Choice.nested.injEq, funext_iff, reduceCtorEq] at h ⊢
     exact ⟨ib hρ _ h.1, fun i => ie i (liftN_injective hρ _) _ (h.2 i)⟩
   | mk _ _ _ _ im ic iq hρ y h =>
     cases y
-    simp [funext_iff] at h ⊢
+    simp only [BlockElim.rename, BlockElim.mk.injEq, funext_iff] at h ⊢
     have ⟨hu, hm, hc, hq⟩ := h
     exact ⟨hu, fun s => im s hρ (hm s), fun s c => ic s c hρ (hc s c),
       fun s c j => iq s c j (liftN_injective hρ _) _ (hq s c j)⟩
@@ -260,7 +262,8 @@ noncomputable def Form.BlockElim.denote {n : Nat} {ι : IndSig} (Γ : Ctx ζ ℓ
   | ⟨u, ms, cs, qs⟩ =>
     ⟨u, fun t => (ms t).denote Γ, fun t c => (cs t c).denote Γ, fun t c j =>
       let ctor := I.ctors t c
-      (qs t c j).denote (Γ ++ ctor.ordinaryFieldTele ls ps) ((ctor.positive j){ls}.subst (ps.liftN _))⟩
+      (qs t c j).denote (Γ ++ ctor.ordinaryFieldTele ls ps)
+        ((ctor.positive j){ls}.subst (ps.liftN _))⟩
 
 end
 

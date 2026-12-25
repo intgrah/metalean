@@ -16,7 +16,8 @@ variable (F : FEnv) (hints : PArray Export.Hints)
 def isDelta : FExpr → Option (Nat × Export.Hints)
   | .const pos ls =>
     match F[pos]? with
-    | some (.def nlevels _ _) => if ls.size = nlevels then some (pos, hints[pos]?.getD .opaque) else none
+    | some (.def nlevels _ _) => if ls.size =
+        nlevels then some (pos, hints[pos]?.getD .opaque) else none
     | _ => none
   | .app f _ => isDelta f
   | _ => none

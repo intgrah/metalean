@@ -24,7 +24,8 @@ inductive Layer.Spine (ζ : Sigs) (ℓ n : Nat) where
   | const {k : Nat} {kind : ConstKind} (η : Head ζ (.const kind k)) (ls : Fin k → Level ℓ)
   | app (f : Layer.Spine ζ ℓ n) (a : Expr ζ ℓ n)
   | proj (idx : Nat) (a : Layer.Spine ζ ℓ n)
-  | quotLift (η : Head ζ .init_quot) (u v : Level ℓ) (α r β f h : Expr ζ ℓ n) (a : Layer.Spine ζ ℓ n)
+  | quotLift (η : Head ζ .init_quot) (u v : Level ℓ) (α r β f h : Expr ζ ℓ n) (a :
+      Layer.Spine ζ ℓ n)
   | recr {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
     (is : Fin (ι.nindices s) → Expr ζ ℓ n) (a : Expr ζ ℓ n)
 
@@ -251,7 +252,8 @@ def mapFun (p : X →𝒄 Y) (q : Y →𝒄 X) : Layer ζ ℓ n X → Layer ζ �
 
 def map (p : X →𝒄 Y) (q : Y →𝒄 X) : Layer ζ ℓ n X →𝒄 Layer ζ ℓ n Y :=
   .ofFun (mapFun p q) (by
-    apply ωScottContinuous_of_cases _ rfl <;> intros <;> fun_prop [mapFun, uncurry, Function.comp_def])
+    apply ωScottContinuous_of_cases _ rfl <;> intros <;> fun_prop
+      [mapFun, uncurry, Function.comp_def])
 
 @[simp] theorem map_id (x : Layer ζ ℓ n X) : map .id .id x = x := by cases x <;> rfl
 
@@ -283,10 +285,13 @@ def stages (ζ : Sigs) (ℓ n : Nat) : Nat → Σ X : Type, OmegaCompletePartial
     let ⟨X, _⟩ := stages ζ ℓ n i
     ⟨Layer ζ ℓ n X, inferInstance⟩
 
-instance (ζ : Sigs) (ℓ n : Nat) (i : Nat) : OmegaCompletePartialOrder (stages ζ ℓ n i).1 := (stages ζ ℓ n i).2
+instance (ζ : Sigs) (ℓ n : Nat) (i : Nat) : OmegaCompletePartialOrder (stages ζ ℓ n i).1 :=
+    (stages ζ ℓ n i).2
 
-def step (ζ : Sigs) (ℓ n : Nat) : (i : Nat) → EmbeddingProjection (stages ζ ℓ n i).1 (stages ζ ℓ n (i + 1)).1
-  | 0 => ⟨.const (⊥ : Layer ζ ℓ n PUnit), .const (), fun _ => rfl, fun _ => bot_le (α := Layer ζ ℓ n PUnit)⟩
+def step (ζ : Sigs) (ℓ n : Nat) : (i : Nat) → EmbeddingProjection (stages ζ ℓ n i).1
+    (stages ζ ℓ n (i + 1)).1
+  | 0 => ⟨.const (⊥ : Layer ζ ℓ n PUnit), .const (), fun _ => rfl, fun _ =>
+      bot_le (α := Layer ζ ℓ n PUnit)⟩
   | i + 1 => Layer.lift (step ζ ℓ n i)
 
 def tower (ζ : Sigs) (ℓ n : Nat) : Tower where
@@ -330,7 +335,8 @@ def layers : Chain (V ζ ℓ n →𝒄 Layer ζ ℓ n (V ζ ℓ n)) where
     change Layer.map (⊹.embed i) (⊹.project i) (x.val (i + 1)) ≤ _
     rw [← x.property (i + 1)]
     refine (Layer.map_comp (⊹.step i).project (⊹.step i).embed (⊹.embed i) (⊹.project i)
-      (x.val (i + 2))).le.trans (Layer.map_mono (p' := ⊹.embed (i + 1)) (q' := ⊹.project (i + 1)) ?_ ?_ _)
+      (x.val (i + 2))).le.trans (Layer.map_mono (p' := ⊹.embed (i + 1)) (q' :=
+        ⊹.project (i + 1)) ?_ ?_ _)
     · intro a
       simpa using (⊹.embed (i + 1)).monotone ((⊹.step i).embed_project a)
     · intro a
@@ -396,7 +402,8 @@ def Layer.components : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
 
 @[fun_prop] theorem Layer.ωScottContinuous_components :
     ωScottContinuous (components (ζ := ζ) (ℓ := ℓ) (n := n)) := by
-  apply ωScottContinuous_of_cases components pack_bot <;> intros <;> fun_prop [components, Function.uncurry]
+  apply ωScottContinuous_of_cases components pack_bot <;> intros <;> fun_prop
+    [components, Function.uncurry]
 
 def withFields {ι : IndSig} (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (x y : V ζ ℓ n) : V ζ ℓ n :=
   if Projectible ι s c ∧ ¬IsStructure ι s c then pack (.record x y) else y
@@ -462,7 +469,8 @@ def lam (A : Expr ζ ℓ n) (f : Body ζ ℓ n) : V ζ ℓ n :=
 @[fun_prop] theorem ωScottContinuous_app :
     ωScottContinuous (app (ζ := ζ) (ℓ := ℓ) (n := n)) := by
   refine ωScottContinuous.comp (g := Layer.apply) ?_ (by fun_prop)
-  apply Layer.ωScottContinuous_of_cases _ rfl <;> intros <;> fun_prop [Layer.apply, Function.uncurry]
+  apply Layer.ωScottContinuous_of_cases _ rfl <;> intros <;> fun_prop
+    [Layer.apply, Function.uncurry]
 
 open scoped Classical in
 def bind (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (f : Body ζ ℓ n) (t : Expr ζ ℓ n) :

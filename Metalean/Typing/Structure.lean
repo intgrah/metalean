@@ -33,7 +33,8 @@ theorem projection_spec (f : Fin (ι.ctors s c).nfields) (hargs : E[Γ] ⊢ a₁
     have hC := hB.ctors s c
     have ⟨hη, hl, hp, ha⟩ := hargs
     have hf g hg := Defeq.projDF (f := .inl g) h hη hl hp ha hm (ih g hg)
-    simpa [projType, CtorSig.Field.index, ← hη, ← hl] using hC.ordinaryFieldExpr_congr hB.params f hp hf
+    simpa [projType, CtorSig.Field.index, ← hη, ← hl] using
+      hC.ordinaryFieldExpr_congr hB.params f hp hf
 
 theorem projTerm_congr (f : Fin (ι.ctors s c).nfields)
     (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
@@ -204,7 +205,8 @@ theorem ext {is : Subst ζ ℓ (ι.nindices s) n} :
       (.defeqDF ht.symm (h.projPositive_congr hE hΓ j hargs hm₂))
   have he := Defeq.ctor_congr hE hΓ hargs hf' hr'
   rw [h.indices_eq (C.targetIndex a.levels a.params fs₁)] at he
-  exact (h.rebuildTerm_eta hE hΓ hp ha hm₁).trans (he.trans (h.rebuildTerm_eta hE hΓ hp ha hm₂).symm)
+  exact (h.rebuildTerm_eta hE hΓ hp ha hm₁).trans
+    (he.trans (h.rebuildTerm_eta hE hΓ hp ha hm₂).symm)
 
 end IsStructure
 

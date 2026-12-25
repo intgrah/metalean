@@ -69,7 +69,8 @@ elab_rules : tactic
       let id := mkIdent name
       let extra := (us.map (·.getElems)).getD #[]
       evalTactic (← `(tactic| (
-        have $c := ($h).inst (by assumption) (by assumption) (as := #[$as,*]) (bs := #[$bs,*]) rfl rfl
+        have $c := ($h).inst (by assumption) (by assumption) (as := #[$as,*])
+          (bs := #[$bs,*]) rfl rfl
           (by schema_args $id using $hs,*)
         fexpr_simp [$id:ident, $[$extra:ident],*] at $c:ident)))
 

@@ -47,9 +47,12 @@ theorem ReducibleAt.map
     (hσ : Embedding E Γ Δ σ) (h : ReducibleAt E k L Γ u A R) :
     ∃ T, ReducibleAt E k L Δ u (A.subst σ) T ∧ ∀ {a}, R a → T (a.subst σ) := by
   induction h generalizing m with
-  | proof ht hc => exact ⟨_, .proof (ht.map hσ) (hc.map hσ), fun ha => ⟨ha.typed.substitution hσ.typed, trivial⟩⟩
+  | proof ht hc =>
+    exact ⟨_, .proof (ht.map hσ) (hc.map hσ), fun ha =>
+      ⟨ha.typed.substitution hσ.typed, trivial⟩⟩
   | neutral ht hc hu =>
-    exact ⟨_, .neutral (ht.map hσ) (hc.map hσ) hu, fun ha => ⟨ha.typed.substitution hσ.typed, ha.rel.map hσ⟩⟩
+    exact ⟨_, .neutral (ht.map hσ) (hc.map hσ) hu, fun ha =>
+      ⟨ha.typed.substitution hσ.typed, ha.rel.map hσ⟩⟩
   | sort hv ht =>
     exact ⟨_, .sort hv (ht.map hσ), fun ha => ⟨ha.typed.substitution hσ.typed, hl hv hσ ha.rel⟩⟩
   | @pi _ _ _ _ _ _ _ _ _ P Q ht hn hv hd hc _ _ =>
@@ -67,9 +70,11 @@ theorem ReducibleAt.map
       simpa using hf.rel.app (hσ.comp hτ) ha
   | quot ht hc _ ih =>
     have ⟨_, hd, hm⟩ := ih hσ
-    exact ⟨_, .quot (ht.map hσ) (hc.map hσ) hd, fun ha => ⟨ha.typed.substitution hσ.typed, ha.rel.map hσ hm⟩⟩
+    exact ⟨_, .quot (ht.map hσ) (hc.map hσ) hd, fun ha =>
+      ⟨ha.typed.substitution hσ.typed, ha.rel.map hσ hm⟩⟩
   | ind ht hn hu hb hd hc _ =>
-    refine ⟨_, .ind (ht.map hσ) (hn.map hσ) hu hb hd ?_, fun ha => ⟨ha.typed.substitution hσ.typed, ha.rel.map hσ⟩⟩
+    refine ⟨_, .ind (ht.map hσ) (hn.map hσ) hu hb hd ?_, fun ha =>
+      ⟨ha.typed.substitution hσ.typed, ha.rel.map hσ⟩⟩
     intro l Θ τ hτ
     simpa [Extension.comp, Expr.subst] using hc (hσ.comp hτ)
 
@@ -338,7 +343,8 @@ theorem Neutral.projection {ι : IndSig} {b : IndArgs ζ ℓ n ι}
     E[Γ] ⊢ .proj f.index a ⇓ₙₑ .proj f.index z : h.projectionType E b f a := by
   rw [h.indices_eq is] at ht
   have ⟨hp, hi, _⟩ := Defeq.ind_typed (a := b) hE hΓ ht.defeq.right
-  have hd := h.projection_congr hE (.id hΓ) f ⟨rfl, rfl, hp, hi⟩ (.defeqDF ht.defeq (ha.typed hE hΓ))
+  have hd := h.projection_congr hE (.id hΓ) f ⟨rfl, rfl, hp, hi⟩
+    (.defeqDF ht.defeq (ha.typed hE hΓ))
   exact .proj h rfl ha ht hd.regular
 
 structure Readback (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (P : Expr ζ ℓ n → Prop) : Prop where
@@ -418,7 +424,8 @@ private theorem Readback.terms (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
 variable (hE : E ⊢ ok)
 include hE
 
-private theorem ReducibleAt.readback (h : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P)
+private theorem ReducibleAt.readback (h :
+    ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P)
     (hΓ : E[Γ] ⊢ ok) : Readback (E := E) Γ A P := by
   induction h with
   | proof et ct =>
@@ -469,7 +476,8 @@ private theorem ReducibleAt.readback (h : ReducibleAt E k (Normalisation.lowerUn
       cases ct with
       | pi ha hB =>
         let hw := Embedding.wk hΓ ⟨_, ha.typed⟩
-        have hx := (ihd hw hw.target).reflect hE hw.target (a := .var (Fin.last n)) (z := .var (Fin.last n))
+        have hx := (ihd hw hw.target).reflect hE hw.target (a := .var (Fin.last n))
+          (z := .var (Fin.last n))
           (by simpa [Expr.subst_wk] using Neutral.var (hw.target.get (Fin.last n)))
         have ⟨_, hb⟩ := (ihc hw _ hx hw.target).reify (hf.rel.app hw hx)
         have ⟨_, hh⟩ := hf.rel.head
@@ -497,7 +505,8 @@ private theorem ReducibleAt.readback (h : ReducibleAt E k (Normalisation.lowerUn
         have he := Defeq.uniqTy hE hΓ ht (hf.typed hE hΓ)
         have he' := (TypeEq.ofDefEq et.defeq.symm).trans (he.trans (.ofDefEq hr.defeq))
         have hd' := (he'.forallE_inj hE hΓ).1.substitution hσ.typed
-        have ⟨_, happ⟩ := EliminationType.closed.app hσ.target (EliminationType.closed.map hσ hu) hr' hz
+        have ⟨_, happ⟩ := EliminationType.closed.app hσ.target
+          (EliminationType.closed.map hσ hu) hr' hz
         exact (happ a ⟨hd'.conv hx, _, (hd hσ).reducible, ha⟩).imp_right Or.inr
       have ⟨⟨_, hn⟩, hb⟩ := harg
       have ⟨_, _, _, hc, _⟩ := hr'.defeq.right.forallE_ty_inv
@@ -510,7 +519,8 @@ theorem ReducibleAt.reify (hΓ : E[Γ] ⊢ ok)
     ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A :=
   (h.readback hE hΓ).reify ha
 
-theorem ReducibleAt.reflect (hΓ : E[Γ] ⊢ ok) (h : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P)
+theorem ReducibleAt.reflect (hΓ : E[Γ] ⊢ ok) (h :
+    ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P)
     (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) : P a :=
   (h.readback hE hΓ).reflect hE hΓ ha
 

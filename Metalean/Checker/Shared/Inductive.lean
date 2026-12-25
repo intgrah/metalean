@@ -195,7 +195,8 @@ def checkPreInductive (hE : E ⊢ ok) (pre : PreInductive ζ ι) :
       have hf := (h.block.ctors s c).ordinary f
       ⟨hf.levelOK, hf.typeExact⟩⟩) fun us hord =>
     let positive := Fin.mapM fun s : Fin ι.nsorts => Fin.mapM fun c : Fin (ι.nctors s) =>
-      have hΔ : E[pre.params] ⊢ (pre.ctors s c).ordinaryTele ctx[levelOK] := .ofEntries fun f => ⟨_, hord s c f⟩
+      have hΔ : E[pre.params] ⊢ (pre.ctors s c).ordinaryTele ctx[levelOK] :=
+        .ofEntries fun f => ⟨_, hord s c f⟩
       Fin.mapM fun j => inferLevels hE (hΔ.appendCtxWF hΓp) ((pre.ctors s c).positive j)
     have hr (levels) (hwf : E ⊢ (.inductive (pre.withLevels levels)) entry) :
         positive = some (fun s c => (levels s c).positive) :=

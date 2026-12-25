@@ -132,7 +132,8 @@ structure Input where
 def usesBinder (types : List EExpr) (p : Nat) : Bool :=
   types.zipIdx.any fun (type, j) => p < j && occurs (j - 1 - p) type
 
-def nestable? (defs : Export.Definitions) (table : Table) (sortIdx? : Lean.Name → Option (Fin nsorts))
+def nestable? (defs : Export.Definitions) (table : Table) (sortIdx? : Lean.Name →
+    Option (Fin nsorts))
     (params : List EExpr) (sorts : Fin nsorts → RawSort) (p : Binder) : Option Input := do
   let (binders, .sort u) := peelFieldForalls defs p.type | none
   guard (!usesBinder params p.leanPos)
@@ -144,7 +145,8 @@ def nestable? (defs : Export.Definitions) (table : Table) (sortIdx? : Lean.Name 
       guard (!ctor.indices.any (occurs (i + ctor.fields.length)))
       for (t, j) in ctor.fields.zipIdx do
         if occurs (i + j) t then
-          guard (!usesBinder ctor.fields j && !ctor.indices.any (occurs (ctor.fields.length - 1 - j)))
+          guard (!usesBinder ctor.fields j && !ctor.indices.any
+            (occurs (ctor.fields.length - 1 - j)))
           guard (positive defs table sortIdx? params.length binders.length (i + j) t)
   pure ⟨p.leanPos, binders.reverse, u⟩
 
@@ -160,7 +162,8 @@ def shapeCtor (sortIdx? : Lean.Name → Option (Fin nsorts)) (np : Nat)
     (inputs : Array Input) (ctor : RawCtor) : Option CtorShape := do
   let fields := ctor.fields.zipIdx.map fun (type, j) => Binder.mk j type
   let (posFields, ords) := fields.partition fun f =>
-    mentionsSort sortIdx? f.type || inputs.any fun i => occurs (np + f.leanPos - 1 - i.leanPos) f.type
+    mentionsSort sortIdx? f.type || inputs.any fun i =>
+      occurs (np + f.leanPos - 1 - i.leanPos) f.type
   let order ← FieldOrder.ofPositions ((ords ++ posFields).map (·.leanPos)).toArray
   pure ⟨⟨ctor.name, ctor.fields, order, ctor.indices⟩, ords.toArray, posFields.toArray⟩
 
@@ -253,7 +256,8 @@ partial def describe (defs : Export.Definitions) (table : Table) (B : BlockShape
     return .pi t (← describe defs table B (depth + 1) b)
   let (head, args) := spineOf e
   if let .bvar j := head then
-    if let some i := B.inputs.findFinIdx? (fun i => B.params.length + depth == j + 1 + i.leanPos) then
+    if let some i := B.inputs.findFinIdx? (fun i =>
+      B.params.length + depth == j + 1 + i.leanPos) then
       return .input i args
   if let .const name ls := head then
     if let some s := B.sortIdx? name then
@@ -335,7 +339,8 @@ def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := {}
     let sort := raw s
     let shapes ← sort.ctors.mapM (shapeCtor sortIdx? params.length inputs.toArray)
     let t := types[s.val]
-    pure (SortData.mk t.name t.hasProjections t.hasEta sort.indices.reverse sort.level shapes.toArray)
+    pure (SortData.mk t.name t.hasProjections t.hasEta sort.indices.reverse
+      sort.level shapes.toArray)
   let B : BlockShape types.length :=
     ⟨lps, params, order, ordinary.toArray, inputs.toArray, sorts,
       first.isImpredicative, first.isK, first.hasLargeElim⟩

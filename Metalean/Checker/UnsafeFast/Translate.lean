@@ -308,7 +308,8 @@ partial def translateCore {n k : Nat} (ρ : Scope n)
     return applyArgs F (← project F table name idx e) args
   | .natLit num => return applyArgs F (← witness F (.natLit (← table.nat) num)) args
   | .stringLit str => return applyArgs F (← witness F (.strLit (← strPos table) str)) args
-  | .byteArrayLit bs => return applyArgs F (← witness F (.byteArrayLit (← byteArrayPos table) bs)) args
+  | .byteArrayLit bs =>
+      return applyArgs F (← witness F (.byteArrayLit (← byteArrayPos table) bs)) args
 
 end
 
@@ -423,7 +424,8 @@ def preCtorOf {nsorts : Nat} (D : Frontend.Declaration nsorts) (params : FCtx)
     let ords ← Fin.mapM (α := fun f : Fin shape.ords.size => {fd : FField // FieldWF F D.sig f fd})
       fun f => do
         let j := f.cast hsize.symm
-        let level ← inferSortedLevel F D.sig.nlevels hints accel (params ++ fields.extract 0 j) fields[j]
+        let level ← inferSortedLevel F D.sig.nlevels hints accel
+          (params ++ fields.extract 0 j) fields[j]
         let l ← checkLevel D.sig.nlevels level.val
         pure ⟨⟨fields[j], level.val⟩, fun {_ _} hE =>
           ⟨⟨_, ⟦l.val⟧⟩, (hfields j j.isLt hE).choose_spec, l.val, l.property, rfl⟩⟩
@@ -442,7 +444,8 @@ def analyzeBlock (eI : EInductive) (defs : Export.Definitions := {}) :
       CheckM F ι.nlevels {I : FInductive ι // InductiveWF F ι I}) := do
   let D ← Frontend.shapeBlock table eI defs
   let ⟨hpos⟩ ← guardProof (0 < eI.types.length)
-  let levels ← Fin.mapM fun s : Fin eI.types.length => translateLevel D.levelParams (D.sorts s).level
+  let levels ← Fin.mapM fun s : Fin eI.types.length =>
+    translateLevel D.levelParams (D.sorts s).level
   let level := levels ⟨0, hpos⟩
   let rawLevels ← Fin.mapM fun s : Fin eI.types.length => checkLevel D.sig.nlevels (levels s).val
   if ∃ s, ¬(rawLevels s).val ≈ (rawLevels ⟨0, hpos⟩).val then failure
@@ -473,11 +476,13 @@ def analyzeBlock (eI : EInductive) (defs : Export.Definitions := {}) :
         (b := D.sig.nparams) (by simpa using! hparamsSize)
       have ⟨as, ha⟩ := Fin.exists_forall fun i =>
         TeleWF.of
-          (fun j => (inputs i).property.2 j j.isLt) hE (congrArg (D.sig.nparams + ·) (inputs i).property.1)
+          (fun j => (inputs i).property.2 j j.isLt) hE
+            (congrArg (D.sig.nparams + ·) (inputs i).property.1)
       have ⟨vs, hv⟩ := Fin.exists_forall fun i => (inputLevels i).property
       have ⟨is, hi⟩ := Fin.exists_forall fun s =>
         TeleWF.of
-          (fun j => (indices s).property.2 j j.isLt) hE (congrArg (D.sig.nparams + ·) (indices s).property.1)
+          (fun j => (indices s).property.2 j j.isLt) hE
+            (congrArg (D.sig.nparams + ·) (indices s).property.1)
       have ⟨ctors, hc⟩ := Fin.exists_forall fun s => Fin.exists_forall fun c => (cs s c).property hE
       refine ⟨⟨params', as, fun i => ⟦vs i⟧, is, ⟦l⟧, ctors⟩, hp, ?_, ?_, ?_, ⟨l, hl, rfl⟩, ?_⟩
       · simpa [I] using! ha

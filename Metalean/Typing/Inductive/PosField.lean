@@ -22,7 +22,8 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n}
 theorem Defeq.input_apply (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     {i : Fin ι.nnestables} {xs₁ xs₂ : Subst ζ ℓ (ι.arity i) n} :
     (∀ p, E[Γ] ⊢ ps₁ p : (E.get η).block.paramType ls ps₁ p) →
-    E[Γ ++ (E.get η).block.inputTele ls ps₁ i] ⊢ as₁ i ≡ as₂ i : .sort ((E.get η).block.inputLevels i){ls} →
+    E[Γ ++ (E.get η).block.inputTele ls ps₁ i] ⊢ as₁ i ≡ as₂ i :
+      .sort ((E.get η).block.inputLevels i){ls} →
     (∀ j, E[Γ] ⊢ xs₁ j ≡ xs₂ j : (E.get η).block.inputType ls ps₁ i xs₁ j) →
     E[Γ] ⊢ (as₁ i).subst (Fin.append Subst.id xs₁) ≡
       (as₂ i).subst (Fin.append Subst.id xs₂) : .sort ((E.get η).block.inputLevels i){ls} := by
@@ -55,11 +56,14 @@ theorem PosFieldWF.instantiatedType_congr {Δ : Ctx ζ ι.nlevels 0 m}
     (hp₁ : Subst.comp ps{a₁.levels} σ₁ = a₁.params) (hp₂ : Subst.comp ps{a₁.levels} σ₂ = a₂.params)
     (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Δ{a₁.levels} →
-    E[Γ] ⊢ fd.instantiatedType a₁ σ₁ ≡ fd.instantiatedType a₂ σ₂ : .sort (fd.level E I Level.param){a₁.levels} := by
+    E[Γ] ⊢ fd.instantiatedType a₁ σ₁ ≡ fd.instantiatedType a₂ σ₂ :
+      .sort (fd.level E I Level.param){a₁.levels} := by
   intro hσ
   simp only [PosField.instantiatedType, ← hargs.levels]
   induction h generalizing n with
-  | const ht => exact (ht.instLevel a₁.levels).substitution_congr (.ofEq (hΔ.instLevel a₁.levels) hσ)
+  | const ht =>
+    exact (ht.instLevel a₁.levels).substitution_congr
+      (.ofEq (hΔ.instLevel a₁.levels) hσ)
   | @pi m Δ ps t u d b ht _ ih =>
     have ht' := ht.instLevel a₁.levels
     have ht₁ := ht'.substitution_congr (.ofEq (hΔ.instLevel a₁.levels) hσ)
@@ -72,13 +76,15 @@ theorem PosFieldWF.instantiatedType_congr {Δ : Ctx ζ ι.nlevels 0 m}
     subst I
     rw [PosField.level, Level.inst_id]
     refine Defeq.indDF hargs.head hargs.levels hargs.params hargs.inputs fun i => ?_
-    simpa [← hp₁] using! ((hi i).instLevel a₁.levels).substitution_congr (.ofEq (hΔ.instLevel a₁.levels) hσ)
+    simpa [← hp₁] using! ((hi i).instLevel a₁.levels).substitution_congr
+      (.ofEq (hΔ.instLevel a₁.levels) hσ)
   | @input _ _ i _ xs hx =>
     subst I
     rw [PosField.level, Level.inst_id]
     refine Defeq.input_apply
       hE hΓ (fun p => (hargs.params p).left) (hargs.inputs i) fun j => ?_
-    simpa [hp₁] using! ((hx j).instLevel a₁.levels).substitution_congr (.ofEq (hΔ.instLevel a₁.levels) hσ)
+    simpa [hp₁] using! ((hx j).instLevel a₁.levels).substitution_congr
+      (.ofEq (hΔ.instLevel a₁.levels) hσ)
   | @nested m Δ ps κ fields t θ ds args us qs is hq _ hl hi ih =>
     let b (a : IndArgs ζ ℓ n ι) (σ : Subst ζ ℓ m n) : IndArgs ζ ℓ n ⟨κ, fields⟩ :=
       ⟨θ, us{a₁.levels}, Subst.comp qs{a₁.levels} σ,
@@ -86,7 +92,8 @@ theorem PosFieldWF.instantiatedType_congr {Δ : Ctx ζ ι.nlevels 0 m}
     rw [PosField.level, Level.inst_inst]
     refine Defeq.indDF (a₁ := b a₁ σ₁) (a₂ := b a₂ σ₂) rfl rfl ?_ ?_ ?_
     · intro p
-      simpa [b] using! ((hq p).instLevel a₁.levels).substitution_congr (.ofEq (hΔ.instLevel a₁.levels) hσ)
+      simpa [b] using! ((hq p).instLevel a₁.levels).substitution_congr
+        (.ofEq (hΔ.instLevel a₁.levels) hσ)
     · intro i
       have hΘ := (hE.entryWF θ).block.inputTele i hq
       have hΘ' := hΘ.instLevel (Q := fun _ => True) a₁.levels fun _ => trivial
@@ -97,7 +104,8 @@ theorem PosFieldWF.instantiatedType_congr {Δ : Ctx ζ ι.nlevels 0 m}
       rw [Inductive.inputTele_instL, Inductive.inputTele_subst] at hb
       simpa [b, hl i] using! hb
     · intro j
-      simpa [b] using! ((hi j).instLevel a₁.levels).substitution_congr (.ofEq (hΔ.instLevel a₁.levels) hσ)
+      simpa [b] using! ((hi j).instLevel a₁.levels).substitution_congr
+        (.ofEq (hΔ.instLevel a₁.levels) hσ)
 
 variable {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {ctor : Ctor ζ ι s c}
   {a a₁ a₂ : IndArgs ζ ℓ n ι}
@@ -164,9 +172,11 @@ theorem Defeq.ctor_congr {posFds₁ posFds₂ : Subst ζ ℓ (ι.ctors s c).npos
   have ⟨hη, hl, hp, ha⟩ := hargs
   have hB := (hE.entryWF a₁.head).block
   have hC := hB.ctors s c
-  refine Defeq.ctorDF (fieldLevels := fun f => (((E.get a₁.head).block.ctors s c).ordinary f).level{a₁.levels})
+  refine Defeq.ctorDF (fieldLevels := fun f =>
+    (((E.get a₁.head).block.ctors s c).ordinary f).level{a₁.levels})
     (posFieldLevels := fun f =>
-      (((E.get a₁.head).block.ctors s c).positive f |>.level E (E.get a₁.head).block Level.param){a₁.levels})
+      (((E.get a₁.head).block.ctors s c).positive f |>.level E
+        (E.get a₁.head).block Level.param){a₁.levels})
     hη hl hp ha hf hr ?_ ?_ (.indDF hη hl hp ha ?_)
   · intro f
     simpa [← hη, ← hl] using hC.ordinaryFieldExpr_congr hB.params f hp (fun g _ => hf g)

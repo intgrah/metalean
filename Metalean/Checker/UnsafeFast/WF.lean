@@ -201,7 +201,8 @@ theorem quotMk (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F �
     (ha : WFSpec F ℓ n k a) : WFSpec F ℓ n k (.quotMk pos l α r a) :=
   fun {_ _} hE =>
     have ⟨η, hη, _⟩ := hE.get hpos
-    ⟨_, .quotMk (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec (ha hE).choose_spec⟩
+    ⟨_, .quotMk (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec
+      (ha hE).choose_spec⟩
 
 theorem quotLift (hl₁ : LevelWF ℓ l₁) (hl₂ : LevelWF ℓ l₂)
     (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r) (hβ : WFSpec F ℓ n k β)
@@ -210,7 +211,8 @@ theorem quotLift (hl₁ : LevelWF ℓ l₁) (hl₂ : LevelWF ℓ l₂)
   fun {_ _} hE =>
     have ⟨η, hη, _⟩ := hE.get hpos
     ⟨_, .quotLift (η := η) hη hl₁.choose_spec hl₂.choose_spec (hα hE).choose_spec
-      (hr hE).choose_spec (hβ hE).choose_spec (hf hE).choose_spec (hh hE).choose_spec (ha hE).choose_spec⟩
+      (hr hE).choose_spec (hβ hE).choose_spec (hf hE).choose_spec (hh hE).choose_spec
+        (ha hE).choose_spec⟩
 
 theorem quotInd (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r)
     (hβ : WFSpec F ℓ n k β) (hf : WFSpec F ℓ n k f) (ha : WFSpec F ℓ n k a) :
@@ -222,7 +224,8 @@ theorem quotInd (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F 
 
 end
 
-variable {ι : IndSig} {I : FInductive ι} {s c : Nat} {ls : Array FLevel} {ps is fds posFds ms mins : FCtx}
+variable {ι : IndSig} {I : FInductive ι} {s c : Nat} {ls : Array FLevel}
+    {ps is fds posFds ms mins : FCtx}
   {as preds secs : Array (Nat × FExpr)} {vs : Array FLevel} {qs : FBlockElim}
   (hpos : F[pos]? = some (.inductive ι I)) (hs : s < ι.nsorts)
 
@@ -235,7 +238,8 @@ theorem ind (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams)
   fun {_ _} hE =>
     have ⟨_, hη, _⟩ := hE.inductive hpos
     ⟨_, .ind hls hps ha.size his hη rfl (LevelWF.choose hls hus).choose_spec
-      (hp.choose hps hE).choose_spec ha.count (ha.choose hE).choose_spec (hi.choose his hE).choose_spec⟩
+      (hp.choose hps hE).choose_spec ha.count (ha.choose hE).choose_spec
+        (hi.choose his hE).choose_spec⟩
 
 theorem ctor (hc : c < ι.nctors ⟨s, hs⟩) (hls : ls.size = ι.nlevels) (hps : ps.size = ι.nparams)
     (hfds : fds.size = (ι.ctors ⟨s, hs⟩ ⟨c, hc⟩).nfields)
@@ -345,7 +349,8 @@ abbrev WFM (ℓ : Nat) := StateT (WFCache F ℓ) Option
 mutual
 
 partial def FExpr.wfM (ℓ n k : Nat) (fe : FExpr) : WFM F ℓ (PLift (WFSpec F ℓ n k fe)) := do
-  if fe matches .bvar _ | .fvar _ | .sort _ | .const .. | .natLit .. | .strLit .. | .byteArrayLit .. then
+  if fe matches .bvar _ | .fvar _ | .sort _ | .const .. | .natLit .. | .strLit
+    .. | .byteArrayLit .. then
     return ← FExpr.wfCore ℓ n k fe
   match (← get).get? (n, k, fe) with
   | some h => return h
@@ -414,7 +419,8 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
       let ⟨his⟩ ← guardProof (is.size = ι.nindices ⟨s, hs⟩)
       let arity := fun i => ι.arity i + 1
       pure ⟨WFSpec.recr hpos hs hls hps hvs his (← checkLevels ℓ ls).down
-        ⟨_, (← checkLevel ℓ l).property⟩ (← wfArrM ℓ n k ps).down (← wfScopesM ℓ n k ι.arity as).down
+        ⟨_, (← checkLevel ℓ l).property⟩ (← wfArrM ℓ n k ps).down
+          (← wfScopesM ℓ n k ι.arity as).down
         (← checkLevels ℓ vs).down (← wfScopesM ℓ n k arity preds).down
         (← wfScopesM ℓ n k arity secs).down (← wfArrM ℓ n k ms).down (← wfArrM ℓ n k mins).down
         (← qs.wf ms.size mins.size ι).down (← wfArrM ℓ n k is).down (← wfM ℓ n k maj).down⟩
@@ -422,7 +428,8 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
   | .quot pos l α r =>
     match hpos : F[pos]? with
     | some (.init_quot _) => do
-      pure ⟨WFSpec.quot hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down (← wfM ℓ n k r).down⟩
+      pure ⟨WFSpec.quot hpos ⟨_, (← checkLevel ℓ l).property⟩ (← wfM ℓ n k α).down
+        (← wfM ℓ n k r).down⟩
     | _ => failure
   | .quotMk pos l α r a =>
     match hpos : F[pos]? with

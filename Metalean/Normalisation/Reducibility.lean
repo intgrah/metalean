@@ -96,7 +96,8 @@ abbrev CodomainCandidate (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) :=
 `f` has a weak-head form and in every extension maps arguments in `P` to results
 in the corresponding fibre of `Q`.
 -/
-structure FunctionTerms (P : DomainCandidate E Γ) (Q : CodomainCandidate E Γ) (f : Expr ζ ℓ n) : Prop where
+structure FunctionTerms (P : DomainCandidate E Γ) (Q : CodomainCandidate E Γ) (f : Expr ζ ℓ n) :
+    Prop where
   head : ∃ f₀, E[Γ] ⊢ f ↠ f₀
   app : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
     {a}, P hσ a → Q hσ a (.app (f.subst σ) a)
@@ -234,7 +235,8 @@ judgement AccessibleInductive (E : Env ζ) (P : CandidateFamily ζ ℓ) :
     ((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs f
   ∀ r, E[Γ] ⊢ rs r ⇓ rs' r : ((E.get b.head).block.ctors s c).positiveFieldExpr b fs r
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → ∀ f,
-    TypedTerms E Δ ((((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs f).subst σ) (P Δ)
+    TypedTerms E Δ ((((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels
+      b.params fs f).subst σ) (P Δ)
       ((fs f).subst σ)
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, Embedding E Γ Δ σ → ∀ r,
     AccessibleField E P Δ ((((E.get b.head).block.ctors s c).positiveFieldExpr b fs r).subst σ)
@@ -429,7 +431,8 @@ private theorem related_pi_heads {U B₁ : Expr ζ ℓ n} {C₁ : Expr ζ ℓ (n
     cases hc₂ with
     | pi => exact ⟨_, _, hr, hW⟩
 
-private theorem related_ind_heads {U : Expr ζ ℓ n} {b : IndArgs ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n}
+private theorem related_ind_heads {U : Expr ζ ℓ n} {b : IndArgs ζ ℓ n ι} {is :
+    Subst ζ ℓ (ι.nindices s) n}
     {u v w : Level ℓ} {x y : Nf E ℓ n}
     (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ht : E[Γ] ⊢ A ↠ b.ind s is : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
@@ -457,7 +460,8 @@ private theorem transfer_field {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ �
     (∀ g < f, TypedTerms E Γ (C.ordinaryFieldExpr b.levels b.params fs g) (Q Γ) (fs g)) →
     (∃ v, D Γ (C.ordinaryFieldExpr b.levels qs fs f) v) ∧
     EliminationType E Q D Γ (C.ordinaryFieldExpr b.levels qs fs f) ∧
-    E[Γ] ⊢ C.ordinaryFieldExpr b.levels b.params fs f ≡ C.ordinaryFieldExpr b.levels qs fs f typ := by
+    E[Γ] ⊢ C.ordinaryFieldExpr b.levels b.params fs f ≡ C.ordinaryFieldExpr b.levels qs fs f typ :=
+      by
   intro C hq
   have hI := (hE.entryWF b.head).block
   have hC := hI.ctors s c
@@ -482,7 +486,8 @@ theorem EliminationType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ
     exact EliminationType.closed.normal hΔ hR.1
   · intro m k Δ Θ σ T hσ hR
     have ⟨hh, U, hu, hu'⟩ := hR
-    exact ⟨EliminationType.closed.map hσ hh, U.subst σ, EliminationType.closed.map hσ hu, hu'.substitution hσ.typed⟩
+    exact ⟨EliminationType.closed.map hσ hh, U.subst σ, EliminationType.closed.map hσ hu,
+      hu'.substitution hσ.typed⟩
   · intro m Δ T B₁ C₁ u hΔ hR hr hz
     have ⟨h₁, U, h₂, hTU⟩ := hR
     have ⟨_, _, hn₁⟩ := EliminationType.closed.normal hΔ h₁
@@ -625,13 +630,15 @@ judgement ReducibleAt (E : Env ζ) (k : Nat) (L : LowerUniverses ζ ℓ k) :
   E[Γ] ⊢ .ind η s ls qs bs js ⇓ᵥ .ind η s ls ps as is : .sort (E.get η).block.level{ls}
   (E.get η).block.level{ls} ≠ .zero
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A v}, D Δ A v → rank v ≤ rank (E.get η).block.level{ls}
-  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A v}, E[Δ] ⊢ ok → D Δ A v → ReducibleAt E k L Δ v A (TypedTerms E Δ A (P Δ))
+  ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A v}, E[Δ] ⊢ ok → D Δ A v →
+    ReducibleAt E k L Δ v A (TypedTerms E Δ A (P Δ))
   ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ),
     InductiveCandidate E P D Δ ((Expr.ind η s ls qs bs js).subst σ) η s ls
       (fun p => (ps p).rename hσ.index) (fun i => (as i).rename (Ren.liftN hσ.index _))
   ──────────────────── ind {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {η : Head ζ (.inductive ι)}
     {T s ls ps as is qs bs js} {D : TypeFamily ζ ℓ} {P : CandidateFamily ζ ℓ}
-  ReducibleAt E k L Γ (E.get η).block.level{ls} T (TypedTerms E Γ T (AccessibleInductive E P Γ η s ls ps as))
+  ReducibleAt E k L Γ (E.get η).block.level{ls} T
+    (TypedTerms E Γ T (AccessibleInductive E P Γ η s ls ps as))
 
 variable {k : Nat} {L : LowerUniverses ζ ℓ k} {u v : Level ℓ}
   {A a : Expr ζ ℓ n} {P : Expr ζ ℓ n → Prop}
@@ -680,7 +687,8 @@ abbrev Reducible (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ)
     (A : Expr ζ ℓ n) (P : Expr ζ ℓ n → Prop) :=
   ReducibleAt E (rank u) (lowerUniverses E (rank u)) Γ u A P
 
-@[inherit_doc Reducible] scoped syntax:65 term:66 "[" term "]" " ⊩ " term:66 " : " term:51 " ∣ " term:51 : term
+@[inherit_doc Reducible] scoped syntax:65 term:66 "[" term "]" " ⊩ " term:66
+    " : " term:51 " ∣ " term:51 : term
 
 scoped macro_rules
   | `($E[$Γ] ⊩ $A : .sort $u ∣ $P) => `(Reducible $E $Γ $u $A $P)
@@ -701,7 +709,8 @@ theorem rank_imax (u : Level ℓ) (hv : v ≠ .zero) :
   have hv' := (Level.eval_eq_zero_iff (ν := fun _ => 1) (by simp) v).not.mpr hv
   simp [rank, Nat.imax, hv']
 
-private theorem ReducibleAt.reindex {k' : Nat} (h : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P)
+private theorem ReducibleAt.reindex {k' : Nat} (h :
+    ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P)
     (hk : min k (rank u) ≤ k') :
     ReducibleAt E k' (Normalisation.lowerUniverses E k') Γ u A P := by
   induction h with
@@ -709,7 +718,8 @@ private theorem ReducibleAt.reindex {k' : Nat} (h : ReducibleAt E k (Normalisati
   | neutral ht hc hu => exact .neutral ht hc hu
   | @sort _ Γ _ v hv ht =>
     have hlt : rank v < rank v.succ := by simp [rank]
-    have hs := ReducibleAt.sort (L := Normalisation.lowerUniverses E k') ((lt_min hv hlt).trans_le hk) ht
+    have hs := ReducibleAt.sort (L := Normalisation.lowerUniverses E k')
+      ((lt_min hv hlt).trans_le hk) ht
     rw [lowerUniverses_eq] at hs ⊢
     exact hs
   | pi ht hc hv _ _ ihd ihc =>
@@ -721,7 +731,8 @@ private theorem ReducibleAt.reindex {k' : Nat} (h : ReducibleAt E k (Normalisati
   | ind ht hc hu hb _ hm ih =>
     exact .ind ht hc hu hb (fun hw h => ih hw h ((min_le_min_left _ (hb h)).trans hk)) hm
 
-theorem ReducibleAt.mono {k' : Nat} (h : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P) (hk : k ≤ k') :
+theorem ReducibleAt.mono {k' : Nat} (h : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P)
+    (hk : k ≤ k') :
     ReducibleAt E k' (Normalisation.lowerUniverses E k') Γ u A P :=
   h.reindex ((min_le_left _ _).trans hk)
 
@@ -735,7 +746,8 @@ theorem sort (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ) :
     E[Γ] ⊩ .sort u : .sort (.succ u) ∣
       TypedTerms E Γ (.sort u) fun A => ∃ P, E[Γ] ⊩ A : .sort u ∣ P := by
   have hu : rank u < rank u.succ := by simp [rank]
-  have hs := ReducibleAt.sort (E := E) (Γ := Γ) (L := lowerUniverses E (rank u.succ)) (v := u) hu (.refl .sort .sortDF)
+  have hs := ReducibleAt.sort (E := E) (Γ := Γ) (L := lowerUniverses E (rank u.succ))
+    (v := u) hu (.refl .sort .sortDF)
   rw [lowerUniverses_eq] at hs
   exact hs
 
@@ -762,7 +774,8 @@ theorem pi {B : Expr ζ ℓ (n + 1)}
     (hc : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
       (a : Expr ζ ℓ m), P hσ a →
       E[Δ] ⊩ B.subst (σ.extend a) : .sort v ∣ Q hσ a) :
-    E[Γ] ⊩ .forallE A B : .sort (.imax u v) ∣ TypedTerms E Γ (.forallE A B) (FunctionTerms P Q) := by
+    E[Γ] ⊩ .forallE A B : .sort (.imax u v) ∣ TypedTerms E Γ (.forallE A B) (FunctionTerms P Q) :=
+      by
   refine ReducibleAt.pi (.refl .pi ht.typed) (ht.canonical_type .pi) hv (fun hσ => (hd hσ).mono ?_)
     fun hσ a ha => (hc hσ a ha).mono ?_
   · rw [rank_imax _ hv]

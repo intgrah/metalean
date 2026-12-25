@@ -311,7 +311,8 @@ theorem Computable.lam {B e : Expr ζ ℓ (n + 1)}
   have ht := Computable.forallE (B := B) hE hΓ hd fun hσ a ha => (he hσ a ha).1
   refine ⟨ht, ?_⟩
   let hw := Embedding.wk hΓ ⟨_, hd.typed⟩
-  have ⟨hc, hb⟩ := he hw (.var (Fin.last n)) (by simpa [Expr.subst_wk] using Computable.last hE hΓ hd)
+  have ⟨hc, hb⟩ := he hw (.var (Fin.last n))
+    (by simpa [Expr.subst_wk] using Computable.last hE hΓ hd)
   simp only [Subst.extend_wk, Expr.subst_id] at hc hb
   have hl := Defeq.lamDF hd.typed hc.typed hc.typed hb.typed hb.typed
   by_cases hz : v = .zero
@@ -402,12 +403,13 @@ theorem Computable.apps_nonzero {p : Nat} {Δ : Ctx ζ ℓ m (m + p)}
     ∀ {f}, E[Γ] ⊩ f : (Δ.pi B).subst σ →
       E[Γ] ⊩ f.apps xs : B.subst (Fin.append σ xs) := by
   induction Δ using Tele.addInduction with
-  | nil => simp [Ctx.pi] at hr ⊢; exact ⟨_, hu, hr⟩
+  | nil => simp only [Ctx.pi, Nat.add_zero, Tele.foldr_nil, ne_eq, Fin.append_zero_right,
+      Expr.apps_zero, imp_self, implies_true, and_true] at hr ⊢; exact ⟨_, hu, hr⟩
   | snoc p Δ A ih =>
     have ⟨⟨_, hv, hπ⟩, hf⟩ := ih (B := .forallE A B) (xs := fun i => xs i.castSucc)
       hr (fun i => by simpa using hxs i.castSucc)
     have hlast := hxs (Fin.last p)
-    simp at hlast
+    simp only [Fin.val_last, Ctx.proj_last] at hlast
     rw [Expr.subst] at hπ
     have ⟨ht, ha⟩ := hπ.app_nonzero hE hΓ hv hlast
     refine ⟨?_, fun h => ?_⟩
@@ -494,7 +496,8 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
   induction Ξ using Tele.addInduction with
   | nil =>
     have h := he (.id wf.target) Fin.elim0 (by simpa using wf) hu
-    simp at h
+    simp only [Nat.add_zero, Subst.comp_id, Fin.append_zero_right, Expr.subst_id,
+      Expr.apps_zero] at h
     exact h hr hf
   | snoc p Ξ A ih =>
     refine ih (B := .forallE A B) hr hf (fun {_ _ _} hσ {_ _} h => hn hσ (.snoc h)) ?_
@@ -511,8 +514,9 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
       rw [← Subst.comp_assoc]
       exact w.snocFamily hτ ha) hz
     simp only [Expr.subst_subst, Subst.lift_comp_extend, Subst.append_comp] at ht ⊢
-    simp [g, ys, Expr.apps_last, Fin.append_snoc, Subst.extend, Subst.comp_assoc]
-      at h ht happ ⊢
+    simp only [Fin.append_snoc, Nat.add_eq, Expr.apps_last, Fin.snoc_castSucc, Subst.comp,
+      Fin.snoc_last, Subst.extend, Subst.comp_assoc, Expr.subst_apps, Expr.subst_subst,
+      Subst.lift_comp, Subst.append_comp, Expr.inst_subst_lift, ys, g] at h ht happ ⊢
     exact h ht happ
 
 theorem Computable.lamTele {B e : Expr ζ ℓ (m + k)}

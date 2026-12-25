@@ -51,10 +51,12 @@ judgement FieldElim.Rel {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
   (E.get η).block.RecAllowed E u
   ∀ s, R Γ (ms₁ s) (ms₂ s)
     ((Eliminator.ofLiftings η ls ps₁
-      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, cs₁, qs₁⟩).motiveType s E)
+      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁,
+        cs₁, qs₁⟩).motiveType s E)
   ∀ s c, R Γ (cs₁ s c) (cs₂ s c)
     ((Eliminator.ofLiftings η ls ps₁
-      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, cs₁, qs₁⟩).caseFnType E s c)
+      (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁,
+        cs₁, qs₁⟩).caseFnType E s c)
   ∀ s c j,
     let G₁ := Eliminator.ofLiftings η ls ps₁
       (fun i => (args₁ i).interpret E (F₁.subst (Subst.wkN _)) (es₁ i)) ⟨u, ms₁, cs₁, qs₁⟩
@@ -124,7 +126,8 @@ theorem FieldElim.Rel.substitution
     (he : fd{F₁.args.levels}.subst ξ = fd₁)
     (h : E[Γ] ⊢[R] [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂)
     (hψ : S Γ Θ ψ₁ ψ₂) :
-    E[Θ] ⊢[R] [F₁.subst ψ₁; fd₁.subst ψ₁] q₁.subst ψ₁ ≡ [F₂.subst ψ₂; fd₂.subst ψ₂] q₂.subst ψ₂ := by
+    E[Θ] ⊢[R] [F₁.subst ψ₁; fd₁.subst ψ₁] q₁.subst ψ₁ ≡ [F₂.subst ψ₂; fd₂.subst ψ₂] q₂.subst ψ₂ :=
+      by
   induction h generalizing k p with
   | skip => exact .skip
   | leaf => exact .leaf
@@ -155,7 +158,8 @@ theorem FieldElim.Rel.substitution
         rw [Inductive.inputTele_subst (E.get θ).block us{ls} ps₁ i ψ₁] at h
         simp only [Eliminator.wkN_subst] at h
         exact h
-      have hchoices (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (i : Fin (κ.ctors s c).nposFields) := by
+      have hchoices (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (i : Fin (κ.ctors s c).nposFields) :=
+        by
         have hC := hB.ctors s c
         have hΩ := hC.ordinaryTele us{ls}
         have hξ' := (Inductive.paramSubstEq hp).liftN hΩ
@@ -179,7 +183,8 @@ theorem FieldElim.Rel.choices_substitution {p : Nat} {Θ : Ctx ζ ℓ 0 p} {σ �
     (hp : ∀ p, E[Γ] ⊢ F₁.args.params p :
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p)
     (hq : ∀ s c j,
-      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels F₁.args.params] ⊢[R]
+      E[Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele F₁.args.levels
+        F₁.args.params] ⊢[R]
       [F₁.subst (Subst.wkN _); F₁.args.posField E s c j] F₁.choices s c j ≡
       [F₂.subst (Subst.wkN _); F₂.args.posField E s c j] F₂.choices s c j)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :

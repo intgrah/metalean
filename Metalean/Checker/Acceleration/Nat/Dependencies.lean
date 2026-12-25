@@ -75,7 +75,8 @@ def Meaning (E : Env ζ) (η : Head ζ (.inductive Nat.sig))
 
 variable {lib : Library}
 
-def Provides (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) (k : Native.Key lib) (pos : Nat) : Prop :=
+def Provides (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) (k : Native.Key lib) (pos : Nat) :
+    Prop :=
   ∃ f : Head ζ (.const .def 0), f.position = pos ∧
     Meaning E η f k.decl
 

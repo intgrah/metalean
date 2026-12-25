@@ -28,8 +28,10 @@ theorem Lifting.get_field (as : Fin k → Lifting ζ ℓ n) (j : Fin k) :
 private theorem targetIndices_congr {a₁ a₂ : IndArgs ζ ℓ n ι}
     {fs : Subst ζ ℓ (ι.ctors s c).nfields n} (hE : E ⊢ ok)
     (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels) :
-    (∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p : (E.get a₁.head).block.paramType a₁.levels a₁.params p) →
-    (∀ f, E[Γ] ⊢ fs f : ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fs f) →
+    (∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
+      (E.get a₁.head).block.paramType a₁.levels a₁.params p) →
+    (∀ f, E[Γ] ⊢ fs f : ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr
+      a₁.levels a₁.params fs f) →
     ∀ i, E[Γ] ⊢ ((E.get a₁.head).block.ctors s c).targetIndex a₁.levels a₁.params fs i ≡
       ((E.get a₂.head).block.ctors s c).targetIndex a₂.levels a₂.params fs i :
       (E.get a₁.head).block.indexType a₁.levels s a₁.params
@@ -55,7 +57,8 @@ theorem Eliminator.caseFields (hE : E ⊢ ok)
   let Δ := C.ordinaryFieldTele F₁.args.levels F₁.args.params
   let Θ := Lifting.tele (F₁.field E s c)
   let σ₁ : Subst ζ ℓ n (n + χ.nfields) := Subst.wkN χ.nfields
-  let σ₂ : Subst ζ ℓ (n + χ.nfields) (n + χ.nfields + 2 * χ.nposFields) := Subst.wkN (2 * χ.nposFields)
+  let σ₂ : Subst ζ ℓ (n + χ.nfields) (n + χ.nfields + 2 * χ.nposFields) :=
+    Subst.wkN (2 * χ.nposFields)
   let G₁ := (F₁.subst σ₁).subst σ₂
   have hw : E[(Γ ++ Δ) ++ Θ] ⊢ Subst.id ⊣ (Γ ++ Δ) ++ Θ := by
     simpa [Eliminator.caseTele, Δ, Θ, C, Tele.append_assoc] using hΓ
@@ -74,7 +77,8 @@ theorem Eliminator.caseFields (hE : E ⊢ ok)
     have hx := hw.var (Fin.natAdd (n + χ.nfields) (⟨2 * j.val, by omega⟩ : Fin (2 * χ.nposFields)))
     change E[(Γ ++ Δ) ++ Θ] ⊢ χ.casePositive j :
       ((Γ ++ Δ) ++ Lifting.tele (F₁.field E s c)).get _ at hx
-    rw [Lifting.get_field, Lifting.subst_type, Eliminator.field_type, Ctor.positiveFieldExpr_subst] at hx
+    rw [Lifting.get_field, Lifting.subst_type, Eliminator.field_type,
+      Ctor.positiveFieldExpr_subst] at hx
     change E[(Γ ++ Δ) ++ Θ] ⊢ χ.casePositive j :
       C.positiveFieldExpr G₁.args χ.caseOrdinary j
     rw [hs]
@@ -106,7 +110,8 @@ theorem Eliminator.caseType_congr (hE : E ⊢ ok) (hΓ : E[Γ ++ F₁.caseTele E
   let Δ := C.ordinaryFieldTele F₁.args.levels F₁.args.params
   let Θ := Lifting.tele (F₁.field E s c)
   let σ₁ : Subst ζ ℓ n (n + χ.nfields) := Subst.wkN χ.nfields
-  let σ₂ : Subst ζ ℓ (n + χ.nfields) (n + χ.nfields + 2 * χ.nposFields) := Subst.wkN (2 * χ.nposFields)
+  let σ₂ : Subst ζ ℓ (n + χ.nfields) (n + χ.nfields + 2 * χ.nposFields) :=
+    Subst.wkN (2 * χ.nposFields)
   let G₁ := (F₁.subst σ₁).subst σ₂
   let G₂ := (F₂.subst σ₁).subst σ₂
   have hw : E[(Γ ++ Δ) ++ Θ] ⊢ ok := by

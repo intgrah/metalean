@@ -123,7 +123,7 @@ theorem dominates_sound {t₁ t₂ : Sub ℓ} :
       simp only [dominates, Bool.and_eq_true, decide_eq_true_eq, eval]
       intro ⟨hsub, hk⟩
       by_cases h₁ : Guard.sat G₁ ν = true
-      · simp [h₁, Guard.sat_of_subset ν hsub h₁]
+      · simp only [h₁, ↓reduceIte, Guard.sat_of_subset ν hsub h₁, ge_iff_le]
         exact hk
       · simp [h₁]
     | var p₁ G₁ k₁ => simp!

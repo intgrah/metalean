@@ -324,7 +324,8 @@ theorem dropExplicit_spec (ls : List (RawLevel ℓ)) :
     refine ⟨?_, fun _ => List.ne_nil_of_mem ha⟩
     conv => rhs; rw [← hsplit]
     rw [evalMax_append, hk]
-    exact ((natMax_def _ _).trans (ite_eq_left_iff.mpr fun h => absurd (Nat.le_trans hle' ha') h)).symm
+    exact ((natMax_def _ _).trans (ite_eq_left_iff.mpr fun h =>
+      absurd (Nat.le_trans hle' ha') h)).symm
   · refine ⟨?_, fun _ => List.cons_ne_nil _ _⟩
     conv => rhs; rw [← hsplit]
     rw [evalMax_append, hk, evalMax_cons, eval_succN, eval_zero, Nat.zero_add]

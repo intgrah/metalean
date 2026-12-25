@@ -55,7 +55,8 @@ noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
     have .inductive hblock := hwf
     hblock
   let model (ls) : StrongInductiveModel.{u} pre I ls :=
-    ⟨m.interp, hE, hblock, m.soundness (m.separates hE), fun η us => (m.inductiveModel η us).regular⟩
+    ⟨m.interp, hE, hblock, m.soundness (m.separates hE), fun η us =>
+      (m.inductiveModel η us).regular⟩
   let step : Env.Prefix pre (pre.snoc (.inductive I)) := .step .refl
   refine m.snoc (fun ls => (model ls).meaning) (.inductive fun ls =>
     ⟨step, model ls, ?_, ?_, ?_⟩)
@@ -314,16 +315,22 @@ theorem classicalChoice_valid (m : Env.Model.{u} E) (hblock : (E.get η).block =
     (ls : Fin 1 → Level 0) :
     ∃ v, v ∈ m.interp[![]]⟦(classicalChoiceType η){ls}⟧ := by
   have he (ps : Slots.{u} 0) : ps = ![] := funext nofun
-  simp! [classicalChoiceType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one, he]
+  simp! only [classicalChoiceType, Fin.isValue, Nat.reduceAdd, Fin.const_fin_one, Nat.add_zero,
+    Expr.inst_forallE, Expr.inst_sort, Level.inst_param, Expr.inst_ind, InstLevel.inst_vecCons,
+    InstLevel.inst_vecEmpty, Expr.inst_var, Expr.denote, Matrix.Fin.snoc_vecEmpty,
+    InstLevel.inst_apply, Expr.denote_instL, he, Fin.append_zero_right,
+    Matrix.cons_val_fin_one, SetLike.setOfPred_mem_eq, Fin.snoc_apply_zero]
   refine Aczel.exists_mem_pi fun α hα => Aczel.exists_mem_pi fun witness hwitness => ?_
   have hp : m.interp[![]] ⊨ ![] : (E.get η).block.params{![ls 0]} := nofun
-  have ha : SmallInputs m.interp (E.get η).block ![ls 0] ![] ![fun _ : Slots.{u} 0 => {x | x ∈ α}] := by
+  have ha : SmallInputs m.interp (E.get η).block ![ls 0] ![] ![fun _ : Slots.{u} 0 =>
+    {x | x ∈ α}] := by
     rw [hblock]
     constructor
     intro i xs _
     obtain rfl := Fin.eq_zero i
     exact ⟨α, hα, rfl⟩
-  have ⟨c, fs, rs, hf, hr, he⟩ := (m.inductiveModel η ![ls 0]).cases (s := 0) (is := ![]) hp ha hwitness
+  have ⟨c, fs, rs, hf, hr, he⟩ := (m.inductiveModel η ![ls 0]).cases (s :=
+    0) (is := ![]) hp ha hwitness
   rw [hblock] at hr
   exact ⟨rs 0, hr 0⟩
 
@@ -356,7 +363,14 @@ theorem quotSound_valid (m : Env.Model.{u} E) (heq : (E.get ηeq).block = Eq.blo
   refine ⟨[zf|fun (α : $(S_ ((ls 0).eval ![]))) (r : α → α → $(S_ 0))
     (a₁ a₂ : α) (_h : r a₁ a₂) => proof], ?_⟩
   have he (as : Eq.sig.Inputs.{u}) : as = fun i => i.elim0 := funext nofun
-  simp! [quotSoundType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one, he]
+  simp! only [quotSoundType, Fin.zero_eta, Fin.isValue, Nat.reduceAdd, Expr.appList_cons,
+    Expr.appList_nil, Expr.inst_forallE, Expr.inst_sort, Level.inst_param, Expr.inst_var,
+    Level.inst_zero, Expr.instL_app, Expr.inst_ind, InstLevel.inst_vecCons, Level.inst_max,
+    Level.inst_one, InstLevel.inst_vecEmpty, Expr.inst_quot, Expr.inst_quotMk, Expr.denote,
+    Matrix.Fin.snoc_vecEmpty, Matrix.cons_val_fin_one, Fin.snoc_apply_zero, Level.eval_zero,
+    sort, Matrix.Fin.snoc_vecCons, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val, Fin.fun_vecCons, Fin.const_fin_one, Expr.denote_instL,
+    SetLike.setOfPred_mem_eq, he, Fin.elim0, not_lt_zero]
   refine lam_mem_pi fun α hα => lam_mem_pi fun r hr => lam_mem_pi fun a ha =>
     lam_mem_pi fun b hb => lam_mem_pi fun witness hwitness => ?_
   have hra := Aczel.app_mem hr ha
@@ -378,7 +392,12 @@ theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.bl
     ∃ v, v ∈ m.interp[![]]⟦(propextType ηeq ηiff){ls}⟧ := by
   have he (as : Eq.sig.Inputs.{u}) : as = fun i => i.elim0 := funext nofun
   have hl (us : Fin 0 → Level 0) : us = ![] := funext nofun
-  simp! [propextType, Fin.fun_vecCons, Fin.fun_vecEmpty, Fin.const_fin_one, he, hl]
+  simp! only [hl, propextType, Nat.reduceAdd, Fin.isValue, Expr.inst_forallE, Expr.inst_sort,
+    Level.inst_zero, Expr.inst_ind, InstLevel.inst_vecCons, Expr.inst_var, InstLevel.inst_vecEmpty,
+    Level.inst_one, Expr.denote, Level.eval_zero, sort, Matrix.Fin.snoc_vecEmpty,
+    Matrix.Fin.snoc_vecCons, Fin.fun_vecCons, Matrix.cons_val_zero, Matrix.cons_val_fin_one,
+    Matrix.cons_val_one, Fin.const_fin_one, Expr.denote_instL,
+    SetLike.setOfPred_mem_eq, InstLevel.inst_apply, he, Fin.elim0, not_lt_zero]
   refine Aczel.exists_mem_pi fun a ha => Aczel.exists_mem_pi fun b hb =>
     Aczel.exists_mem_pi fun witness hwitness => ⟨proof, ?_⟩
   have ⟨c, xs, hfields, _⟩ := (m.inductiveModel ηiff ![]).invert hiff (ps := ![a, b]) hwitness
@@ -400,7 +419,8 @@ theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.bl
 end
 
 noncomputable def model : ClassicalEnv.E.Model :=
-  let m₄ : env₄.Model := Env.Model.nil.extend (by repeat constructor) (by (repeat constructor) <;>nofun) wf₄
+  let m₄ : env₄.Model := Env.Model.nil.extend (by repeat constructor)
+    (by (repeat constructor) <;>nofun) wf₄
   let m₅ : env₅.Model := m₄.addAxiom (quotSound_valid m₄ (Eq.block_map _))
   let m₆ : env₆.Model := m₅.addAxiom (propext_valid m₅ (Iff.block_map _) (Eq.block_map _))
   let m₇ : env₇.Model := m₆.addAxiom (classicalChoice_valid m₆ (Nonempty.block_map _))

@@ -34,7 +34,8 @@ structure Rec where
   step (r : FExpr) : FExpr
   base (x : FExpr) : FExpr
   instFVars_entry : ∀ args x y,
-    (entry x y).instFVars args = entry (x.instFVars args) (y.instFVars args) := by intros; fexpr_simp
+    (entry x y).instFVars args = entry (x.instFVars args) (y.instFVars args) := by
+      intros; fexpr_simp
   instFVars_step : ∀ args r,
     (step r).instFVars args = step (r.instFVars args) := by intros; fexpr_simp
   instFVars_base : ∀ args x,
@@ -128,14 +129,17 @@ section
 
 variable {F C} {R : Rec} (hd : Decide.DecLe F C) (hf : Spec F C) (h : RecSpec F C R)
   {ζ : Sigs} {E : Env ζ} (hF : FEnv.Denotes F E) (hE : E ⊢ ok) (hn : NatSpec F C.Nat)
-  (hsub : OpSpec F Nat.sub (C.Nat, C.Nat, C.Nat) C.«Nat.sub») {f : Nat → Nat → Nat} (hc : R.Computes F C f)
+  (hsub : OpSpec F Nat.sub (C.Nat, C.Nat, C.Nat) C.«Nat.sub») {f : Nat → Nat →
+    Nat} (hc : R.Computes F C f)
 
 include hd hf h hF hE hn hsub hc in
 theorem RecSpec.goEval {b : Nat} (hb : 0 < b) {hy : FExpr}
-    (hhy : FEq E hy hy (FExpr.Nat.le C (.natLit C.Nat 1) (.natLit C.Nat b))) {k a : Nat} (ha : a < k)
+    (hhy : FEq E hy hy (FExpr.Nat.le C (.natLit C.Nat 1) (.natLit C.Nat b))) {k a :
+      Nat} (ha : a < k)
     {hfuel : FExpr}
     (hh : FEq E hfuel hfuel (FExpr.Nat.le C (succ C.Nat (.natLit C.Nat a)) (.natLit C.Nat k))) :
-    FEq E (R.go (.natLit C.Nat b) hy (.natLit C.Nat k) (.natLit C.Nat a) hfuel) (.natLit C.Nat (f a b))
+    FEq E (R.go (.natLit C.Nat b) hy (.natLit C.Nat k) (.natLit C.Nat a) hfuel)
+      (.natLit C.Nat (f a b))
       (nat C.Nat) := by
   induction k generalizing a hfuel with
   | zero => omega
@@ -161,7 +165,8 @@ theorem RecSpec.goEval {b : Nat} (hb : 0 < b) {hy : FExpr}
       apply_schema hlt₂ := hf.ltCongr using hs, hk
       have c₄ : ∀ q,
           FEq E q q
-            (FExpr.Nat.le C (succ C.Nat (op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b))) (.natLit C.Nat k)) →
+            (FExpr.Nat.le C (succ C.Nat (op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b)))
+              (.natLit C.Nat k)) →
           FEq E
             (R.step (R.go (.natLit C.Nat b) hy (.natLit C.Nat k)
               (op₂ C.«Nat.sub» (.natLit C.Nat a) (.natLit C.Nat b)) q))

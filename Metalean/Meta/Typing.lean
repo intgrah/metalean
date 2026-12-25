@@ -112,7 +112,8 @@ def Context.finish (ctx : Context) (g : MVarId) (h : Expr) : MetaM Unit := do
   let a ← ctx.reduce t₁
   let b ← ctx.reduce t₂
   unless ← isDefEq (mkApp j₁ a.expr) (mkApp j₂ b.expr) do
-    throwError "typing inferred{indentExpr a.expr}\nbut expected{indentExpr b.expr}\nfor{indentExpr q}"
+    throwError
+      "typing inferred{indentExpr a.expr}\nbut expected{indentExpr b.expr}\nfor{indentExpr q}"
   let h ← if let some e := a.proof? then mkEqMP (← mkCongrArg j₁ e) h else pure h
   let h ← if let some e := b.proof? then mkEqMPR (← mkCongrArg j₂ e) h else pure h
   g.assign h

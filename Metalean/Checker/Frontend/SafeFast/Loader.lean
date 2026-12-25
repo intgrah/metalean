@@ -162,7 +162,8 @@ def Queue.push (q : Queue) (deps : Dependencies) (item : Item) : Queue :=
     items := q.items.push item
     costs := q.costs.push (deps.seen.size + 1)
     waiting := q.waiting.push deps.after.size
-    users := deps.after.fold (fun users j => users.alter j fun js => some ((js.getD #[]).push i)) q.users }
+    users := deps.after.fold (fun users j => users.alter j fun js =>
+      some ((js.getD #[]).push i)) q.users }
 
 def Queue.priorities (q : Queue) : DriverM (Array Nat) := do
   let mut costs := q.costs
@@ -228,7 +229,7 @@ def submit (ds : Declarations) (done : Std.Channel.Sync Nat) (st : State) (i : N
     return r
   return ⟨⟨st.ζ, .mk st.env, by
     rw [Erased.out_mk]
-    exact task⟩, by simp [Erased.out_mk]; exact ⟨.refl⟩⟩
+    exact task⟩, by simp only [eq_mpr_eq_cast, Erased.out_mk]; exact ⟨.refl⟩⟩
 
 structure Batch where
   st : State
