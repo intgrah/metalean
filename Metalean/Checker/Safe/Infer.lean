@@ -35,7 +35,7 @@ def isDefEq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)
     decidable_of_iff (r₁.val = r₂.val) (r₁.property.defeq_iff hE hΓ r₂.property).symm
 
 def typeHead (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) :
-    Nat → (t : Expr ζ ℓ n) → E[Γ] ⊢ t typ → {T // (E[Γ] ⊢ t ≡ T typ) ∧ E[Γ] ⊢ T whnf}
+    Nat → (t : Expr ζ ℓ n) → E[Γ] ⊢ t typ → {T // E[Γ] ⊢ t ≡ T typ ∧ E[Γ] ⊢ T whnf}
   | 0 => fun t ht =>
     let ⟨T, hr⟩ := whnfType hE hΓ t ht
     ⟨T, hr.elim fun _ h => ⟨.ofDefEq h.defeq, h.reduct.2⟩⟩
@@ -69,10 +69,10 @@ where
     | (.forallE A₁ B₁, .forallE A₂ B₂) => fun ht₁ ht₂ =>
       have ⟨ha₁, hb₁⟩ := ht₁.elim fun _ h => h.forallE_inv
       have ⟨ha₂, hb₂⟩ := ht₂.elim fun _ h => h.forallE_inv
-      letI : Decidable ((E[Γ] ⊢ A₁ ≡ A₂ typ) ∧ E[Γ.snoc A₁] ⊢ B₁ ≡ B₂ typ) :=
+      letI : Decidable (E[Γ] ⊢ A₁ ≡ A₂ typ ∧ E[Γ.snoc A₁] ⊢ B₁ ≡ B₂ typ) :=
         decideAnd (go hΓ (A₁, A₂) ha₁ ha₂) fun ha =>
           go (hΓ.snoc ha₁) (B₁, B₂) hb₁ (ha.symm.snocConvTy hb₂.typeEq).left
-      decidable_of_iff ((E[Γ] ⊢ A₁ ≡ A₂ typ) ∧ E[Γ.snoc A₁] ⊢ B₁ ≡ B₂ typ)
+      decidable_of_iff (E[Γ] ⊢ A₁ ≡ A₂ typ ∧ E[Γ.snoc A₁] ⊢ B₁ ≡ B₂ typ)
         ⟨fun ⟨ha, hb⟩ => .forallE_congr ha hb, fun h =>
           have ⟨ha, hb, _⟩ := TypeEq.forallE_inj hE hΓ h
           ⟨ha, hb⟩⟩
@@ -96,7 +96,7 @@ namespace Cache
 open Shared.Cache (Table lookup)
 
 abbrev HeadResult (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) :=
-  {T // (E[Γ] ⊢ t ≡ T typ) ∧ E[Γ] ⊢ T whnf}
+  {T // E[Γ] ⊢ t ≡ T typ ∧ E[Γ] ⊢ T whnf}
 
 structure Tables (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (σ : Subst ζ ℓ m n) where
   types : Table (fun e : Expr ζ ℓ m => Inferred E Γ (e.subst σ)) := ∅
@@ -496,7 +496,7 @@ def checkAgainst (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (ht 
   Cache.run fun _ => checkAgainstM hE hΓ e t ht
 
 def checkValue (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) :
-    DecidableExists fun u => (E[Γ] ⊢ t : .sort u) ∧ E[Γ] ⊢ e : t :=
+    DecidableExists fun u => E[Γ] ⊢ t : .sort u ∧ E[Γ] ⊢ e : t :=
   Cache.run fun _ => do
     match ← checkIsTypeM hE hΓ t with
     | .isFalse hn => return .isFalse fun ⟨u, h⟩ => hn ⟨u, h.1⟩

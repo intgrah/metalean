@@ -891,12 +891,12 @@ where
       return ⟨z, h.trans r⟩
 
 def typeHead (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (k : Nat) (t : Expr ζ ℓ n)
-    (ht : E[Γ] ⊢ t typ) : ConvM ω E ℓ {T // (E[Γ] ⊢ t ≡ T typ) ∧ E[Γ] ⊢ T whnf} := do
+    (ht : E[Γ] ⊢ t typ) : ConvM ω E ℓ {T // E[Γ] ⊢ t ≡ T typ ∧ E[Γ] ⊢ T whnf} := do
   let ⟨T, h⟩ ← reduceType hE hΓ k t ht
   return finish T h
 where
   finish : (T : Expr ζ ℓ n) → E[Γ] ⊢ t ≡ T typ →
-      {U // (E[Γ] ⊢ t ≡ U typ) ∧ E[Γ] ⊢ U whnf}
+      {U // E[Γ] ⊢ t ≡ U typ ∧ E[Γ] ⊢ U whnf}
     | .forallE .. => fun h => ⟨_, h, .pi⟩
     | .sort .. => fun h => ⟨_, h, .sort⟩
     | .ind .. => fun h => ⟨_, h, .ind⟩

@@ -82,7 +82,7 @@ private theorem Canonical.sort_inv (h : E[Γ] ⊢ .sort u ⇓ᵥ x : .sort v) :
   | ne _ _ _ hn => cases hn
 
 theorem Normalises.type_inv (h : E[Γ] ⊢ a ⇓ x : .sort u) :
-    ∃ a₀, (E[Γ] ⊢ a ↠ a₀ : .sort u) ∧ E[Γ] ⊢ a₀ ⇓ᵥ x : .sort u := by
+    ∃ a₀, E[Γ] ⊢ a ↠ a₀ : .sort u ∧ E[Γ] ⊢ a₀ ⇓ᵥ x : .sort u := by
   cases h with
   | proof _ ht hc =>
     obtain rfl := ht.sort_inv
@@ -118,7 +118,7 @@ local macro "det% " r:term:max env:term:max : term => `($r
 
 private theorem detStep {a₁ : Expr ζ ℓ n} {h : E[Γ] ⊢ a ↝ a₁}
     (ih : (det% Step.below E) h) :
-    (∀ {a₂}, E[Γ] ⊢ a ↝ a₂ → a₁ = a₂) ∧ (E[Γ] ⊢ a whne → False) := by
+    (∀ {a₂}, E[Γ] ⊢ a ↝ a₂ → a₁ = a₂) ∧ ¬E[Γ] ⊢ a whne := by
   constructor
   · intro a₂ h₂
     cases ih with
@@ -229,8 +229,9 @@ private theorem detWHNF {h : E[Γ] ⊢ a whnf} (ih : (det% WHNF.below E) h)
   | ne _ _ ih => exact ih hs
   | _ => cases hs
 
-private theorem detWHNE {h : E[Γ] ⊢ a whne} (ih : (det% WHNE.below E) h)
-    (hs : E[Γ] ⊢ a ↝ b) : False := by
+private theorem detWHNE {h : E[Γ] ⊢ a whne} (ih : (det% WHNE.below E) h) :
+    ¬E[Γ] ⊢ a ↝ b := by
+  intro hs
   cases ih with
   | var => cases hs
   | const hn => cases hs; exact hn rfl
@@ -631,7 +632,7 @@ theorem normal_forallE {C : Expr ζ ℓ (n + 1)}
 
 theorem forallE_inv {C : Expr ζ ℓ (n + 1)}
     (h : E[Γ] ⊢ .forallE A C ⇓ x : .sort u) :
-    ∃ A' C' v w, (E[Γ] ⊢ A ⇓ A' : .sort v) ∧ (E[Γ.snoc A] ⊢ C ⇓ C' : .sort w) ∧
+    ∃ A' C' v w, E[Γ] ⊢ A ⇓ A' : .sort v ∧ E[Γ.snoc A] ⊢ C ⇓ C' : .sort w ∧
       x = .forallE A' C' := by
   cases h.canonical_type .pi with
   | pi hd hc => exact ⟨_, _, _, _, hd, hc, rfl⟩

@@ -721,7 +721,7 @@ def checkAgainst (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (ht 
 
 def checkValue (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n)
     (hints : PArray Export.Hints := ∅) :
-    DecidableExists fun u => (E[Γ] ⊢ t : .sort u) ∧ E[Γ] ⊢ e : t :=
+    DecidableExists fun u => E[Γ] ⊢ t : .sort u ∧ E[Γ] ⊢ e : t :=
   Cache.run (hints := hints) fun _ =>
     DecidableExists.bindM (checkIsTypeM hE hΓ t)
       (fun h => ⟨_, h.1⟩) fun u ht => do

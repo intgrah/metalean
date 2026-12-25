@@ -507,7 +507,7 @@ def whnfType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ
 
 def normaliseType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     {r : (Nf E ℓ n × Level ℓ) × Expr ζ ℓ n //
-      (E[Γ] ⊢ t ⇓ r.1.1 : .sort r.1.2) ∧ (E[Γ] ⊢ t ↠ r.2 : .sort r.1.2)} :=
+      E[Γ] ⊢ t ⇓ r.1.1 : .sort r.1.2 ∧ E[Γ] ⊢ t ↠ r.2 : .sort r.1.2} :=
   run Query.body (of (.type Γ t)) (by
     have ⟨u, ht⟩ := ht
     have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ t ⇓ x : .sort u := Normalisation.normalisation hE hΓ ht
@@ -540,10 +540,10 @@ where
     | (.forallE A₁ B₁, .forallE A₂ B₂) => fun ht₁ ht₂ =>
       have ⟨ha₁, hb₁⟩ := ht₁.elim fun _ h => h.forallE_inv
       have ⟨ha₂, hb₂⟩ := ht₂.elim fun _ h => h.forallE_inv
-      letI : Decidable ((E[Γ] ⊢ A₁ ≡ A₂ typ) ∧ E[Γ.snoc A₁] ⊢ B₁ ≡ B₂ typ) :=
+      letI : Decidable (E[Γ] ⊢ A₁ ≡ A₂ typ ∧ E[Γ.snoc A₁] ⊢ B₁ ≡ B₂ typ) :=
         decideAnd (go hΓ (A₁, A₂) ha₁ ha₂) fun ha =>
           go (hΓ.snoc ha₁) (B₁, B₂) hb₁ (ha.symm.snocConvTy hb₂.typeEq).left
-      decidable_of_iff ((E[Γ] ⊢ A₁ ≡ A₂ typ) ∧ E[Γ.snoc A₁] ⊢ B₁ ≡ B₂ typ)
+      decidable_of_iff (E[Γ] ⊢ A₁ ≡ A₂ typ ∧ E[Γ.snoc A₁] ⊢ B₁ ≡ B₂ typ)
         ⟨fun ⟨ha, hb⟩ => .forallE_congr ha hb, fun h =>
           have ⟨ha, hb, _⟩ := TypeEq.forallE_inj hE hΓ h
           ⟨ha, hb⟩⟩

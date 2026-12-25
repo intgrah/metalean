@@ -406,8 +406,8 @@ private theorem related_type_heads {U V : Expr ζ ℓ n} {u v w : Level ℓ}
     (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ht : E[Γ] ⊢ A ↠ V : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
     (hn₁ : E[Γ] ⊢ A ⇓ x : .sort v) (hn₂ : E[Γ] ⊢ U ⇓ y : .sort w) :
-    ∃ W, (E[Γ] ⊢ U ↠ W : .sort u) ∧ (E[Γ] ⊢ V ⇓ᵥ x : .sort v) ∧
-      (E[Γ] ⊢ W ⇓ᵥ x : .sort u) ∧ E[Γ] ⊢ V ≡ W typ := by
+    ∃ W, E[Γ] ⊢ U ↠ W : .sort u ∧ E[Γ] ⊢ V ⇓ᵥ x : .sort v ∧
+      E[Γ] ⊢ W ⇓ᵥ x : .sort u ∧ E[Γ] ⊢ V ≡ W typ := by
   obtain rfl := he.level_eq hE hΓ ht.defeq.left hn₂.typed
   obtain rfl := hn₁.eq_of_defeq hE hΓ (he.sortEq hE hΓ hn₁.typed) hn₂
   have ⟨_, hr₁, hc₁⟩ := hn₁.type_inv
