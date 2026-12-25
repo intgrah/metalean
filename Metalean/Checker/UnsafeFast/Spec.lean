@@ -58,11 +58,11 @@ def ForallSpec (G : FCtx) (ft ft₁ fb : FExpr) : Prop :=
   ∃ t₁ b, FExpr.Denotes E 0 ft₁ t₁ ∧ FExpr.Denotes E 1 fb b ∧
     E[Γ] ⊢ t ≡ .forallE t₁ b typ
 
-def CheckSpec (G : FCtx) (fe ft : FExpr) : Prop :=
+def CheckSpec (G : FCtx) (fe ft : FExpr) (k : Nat := 0) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃e : Expr ζ ℓ n⦄,
   Sem F G E Γ →
-  FExpr.Denotes E 0 fe e →
-  ∀ ⦃t⦄, FExpr.Denotes E 0 ft t → E[Γ] ⊢ t typ → E[Γ] ⊢ e : t
+  FExpr.Denotes E k fe e →
+  ∀ ⦃t⦄, FExpr.Denotes E k ft t → E[Γ] ⊢ t typ → E[Γ] ⊢ e : t
 
 def TypeEqSpec (G : FCtx) (ft₁ ft₂ : FExpr) (k : Nat := 0) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃t₁ t₂ : Expr ζ ℓ n⦄,
@@ -326,6 +326,27 @@ theorem CheckSpec.ofInfer {G : FCtx} {fe te ft : FExpr} :
   fun he hconv {_ _ _ _ _} hS hed {_} htd htt =>
     have ⟨_, hte, hety⟩ := he.apply hS hed
     (hconv hS hte htd hety.regular htt).conv hety
+
+theorem CheckSpec.openBVars {G : FCtx} {k : Nat} {v ft : FExpr} (hk : k ≤ G.size) :
+    CheckSpec F ℓ G (v.openBVars (G.size - k) k) (ft.openBVars (G.size - k) k) →
+    CheckSpec F ℓ G v ft k := by
+  intro h _ _ n _ _ hS he _ ht
+  have hn := hS.size
+  subst n
+  exact h hS he.openBVars ht.openBVars
+
+theorem CheckSpec.lam {G : FCtx} {k : Nat} {a b c : FExpr} (hk : k ≤ G.size) :
+    CheckSpec F ℓ (G.push (a.openBVars (G.size - k) k)) b c (k + 1) →
+    CheckSpec F ℓ G (.lam a b) (.forallE a c) k := by
+  intro h _ _ n _ _ hS he _ ht ⟨_, hty⟩
+  have hn := hS.size
+  subst n
+  have .lam ha hb := he
+  have .forallE ha' hc := ht
+  cases ha.unique ha'
+  have ⟨⟨_, hd⟩, ⟨_, hcod⟩⟩ := hty.forallE_inv
+  have hbody := h (hS.snoc ha.openBVars hd) hb hc ⟨_, hcod⟩
+  exact .lamDF hd hcod hcod hbody hbody
 
 theorem TypedSpec.ofCheck {G : FCtx} {fe ft : FExpr} {l : FLevel} :
     InferSpec F ℓ G ft (.sort l) →

@@ -69,7 +69,7 @@ recursive arguments last.
   the preliminary comparisons are inconclusive.
 - [UnsafeFast](Metalean/Checker/UnsafeFast/Infer.lean) uses a separate term
   representation and unsafe optimisations. Its
-  [acceptance theorem](Metalean/Checker/UnsafeFast/Loader.lean#L210-L229)
+  [acceptance theorem](Metalean/Checker/UnsafeFast/Loader.lean#L230-L249)
   states that the resulting environment represents a well-formed
   environment of the formal theory.
 

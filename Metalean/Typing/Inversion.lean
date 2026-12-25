@@ -243,9 +243,7 @@ private theorem Defeq.generation_pair {e₁ e₂ r : Expr ζ ℓ n} :
   | zeta hd hv hr hb _ _ _ ih =>
     exact fun ht => ⟨.letE ht ⟨_, hd⟩ hv hb (ih (.ofDefEq hr)).1, (ih ht).1⟩
   | @eta n Γ u v e t₁ t' hd hc hw hf _ _ _ _ ihf ih =>
-    have hv : E[Γ.snoc t₁] ⊢ .var (Fin.last n) : t₁.wk := by
-      rw [← Ctx.get_last]
-      exact .var (by simpa using hw)
+    have hv := hd.varLast
     have hc' := hc.wkFrom Γ #t[t₁] t₁
     have he := appDF hw hc' hf hv (by rw [Expr.inst_wkFrom_last]; exact hc)
     have ge := Generation.app (IsType.typeEq he.regular) hf hv (ihf (IsType.typeEq hf.regular)).1

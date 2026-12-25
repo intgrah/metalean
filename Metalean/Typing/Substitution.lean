@@ -115,23 +115,9 @@ private theorem Defeq.substOf
   | beta _ _ _ _ _ _ iht iht' ihe' ihe ihres ihinst =>
     exact .beta (iht hσ) (iht' (lift hσ)) (ihe' (lift hσ)) (ihe hσ) (ihres hσ) (ihinst hσ)
   | zeta _ _ _ _ iht ihv ihr ihinst => exact .zeta (iht hσ) (ihv hσ) (ihr hσ) (ihinst hσ)
-  | @eta n Γ₁ l₁ l₂ e t t' _ _ _ _ _ iht iht' ihtwk ihewk ihe =>
-    have hlift : ((fun w => σ.lift.lift (Ren.wkFrom n w)) :
-        Subst ζ ℓ (n + 1) (m + 2)) = fun v => (σ.lift v).wkFrom m := by
-      funext w
-      cases w using Fin.lastCases with
-      | last => simp
-      | cast w =>
-        simp
-        rfl
-    exact .eta
-      (iht hσ) (iht' (lift hσ))
-      (by simpa using ihtwk (lift hσ))
-      (by
-        have dewk := ihewk (lift hσ)
-        simp! only [Expr.wk_subst_lift, Expr.wkFrom_subst σ.lift.lift] at dewk
-        rwa [hlift, ← Expr.subst_wkFrom σ.lift] at dewk)
-      (ihe hσ)
+  | eta _ _ _ _ _ iht iht' ihtwk ihewk ihe =>
+    exact .eta (iht hσ) (iht' (lift hσ)) (by simpa using ihtwk (lift hσ))
+      (by simpa [Expr.wkFrom_subst_lift] using ihewk (lift hσ)) (ihe hσ)
   | @etaStruct _ _ _ a _ _ _ _ hs _ _ _ _ ihp iha ihmaj ihr =>
     exact .etaStruct (a := a.subst σ) hs (fun p => ihp p hσ)
       (fun i => iha i (liftInput lift i hσ)) (ihmaj hσ) (ihr hσ)
@@ -208,6 +194,11 @@ theorem wk {e₁ e₂ t : Expr ζ ℓ m} (t₁ : Expr ζ ℓ m) :
     E[Γ.snoc t₁] ⊢ e₁.wk ≡ e₂.wk : t.wk :=
   wkFrom Γ #t[] t₁
 
+theorem varLast {t : Expr ζ ℓ m} {u : Level ℓ} (ht : E[Γ] ⊢ t : .sort u) :
+    E[Γ.snoc t] ⊢ .var (Fin.last m) : t.wk := by
+  rw [← Ctx.get_last]
+  exact .var (by simpa using! ht.wk t)
+
 end Defeq
 
 theorem ChoiceEq.subst_renames {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
@@ -220,19 +211,11 @@ theorem ChoiceEq.subst_renames {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι
 private theorem SubstRen.lift {t : Expr ζ ℓ n} (h : SubstRen E Γ₁ Γ₂ σ) :
     SubstRen E (Γ₁.snoc t) (Γ₂.snoc (t.subst σ)) σ.lift := fun v => by
   cases v using Fin.lastCases with
-  | last =>
-    exact .renamed (Fin.last m) (Subst.lift_last σ)
-      (by simp)
+  | last => exact .renamed (Fin.last m) (Subst.lift_last σ) (by simp)
   | cast v =>
     cases h v with
-    | typed d =>
-      refine .typed ?_
-      simpa using d.wk (t.subst σ)
-    | renamed w hw htype =>
-      refine .renamed w.castSucc ?_ ?_
-      · simp [hw, Expr.wk]
-      · simp only [Ctx.get_castSucc, Expr.wk_subst_lift]
-        exact congrArg Expr.wk htype
+    | typed d => exact .typed (by simpa using d.wk (t.subst σ))
+    | renamed w hw ht => exact .renamed w.castSucc (by simp [hw]) (by simp [ht])
 
 private theorem SubstRen.id : SubstRen E Γ Γ Subst.id :=
   fun v => .renamed v rfl (Expr.subst_id _).symm
@@ -252,19 +235,8 @@ private theorem SubstRen.snocConv {t₁ t₂ : Expr ζ ℓ m} {l : Level ℓ}
     (ht : E[Γ] ⊢ t₁ ≡ t₂ : .sort l) :
     SubstRen E (Γ.snoc t₁) (Γ.snoc t₂) Subst.id := fun v => by
   cases v using Fin.lastCases with
-  | last =>
-    refine .typed ?_
-    rw [Γ.get_last, Expr.subst_id]
-    refine .defeqDF (l := l) (t₁ := t₂.wk) ?_ ?_
-    · exact ht.symm.wk t₂
-    · rw [← Γ.get_last t₂]
-      refine .var (l := l) ?_
-      rw [Γ.get_last]
-      exact (ht.right).wk t₂
-  | cast v =>
-    exact .renamed v.castSucc rfl <| by
-      rw [Expr.subst_id, Γ.get_snoc t₂ v.castSucc (Nat.ne_of_lt v.isLt),
-        Γ.get_snoc t₁ v.castSucc (Nat.ne_of_lt v.isLt)]
+  | last => exact .typed (by simpa using! Defeq.defeqDF (ht.symm.wk t₂) ht.right.varLast)
+  | cast v => exact .renamed v.castSucc rfl (by simp)
 
 namespace Defeq
 
@@ -362,11 +334,7 @@ theorem SubstEq.lift {t : Expr ζ ℓ n} :
     E[Γ₂.snoc (t.subst σ₁)] ⊢ σ₁.lift ≡ σ₂.lift ⊣ Γ₁.snoc t := by
   intro ⟨u, ht⟩ hσ v
   cases v using Fin.lastCases with
-  | last =>
-    simp only [Subst.lift_last, Ctx.get_last, Expr.wk_subst_lift]
-    rw [← Γ₂.get_last (t.subst σ₁)]
-    exact .var <| by
-      simpa [Expr.wk] using (ht.substitution hσ.left).wk (t.subst σ₁)
+  | last => simpa using (ht.substitution hσ.left).varLast
   | cast v => simpa using (hσ v).wk (t.subst σ₁)
 
 theorem SubstEq.liftN {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ n (n + k)}

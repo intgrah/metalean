@@ -67,10 +67,6 @@ theorem wkClosed_of_rename {f : (n : Nat) → Expr ζ ℓ n}
     rw [wkClosed, wkClosed_of_rename hf n]
     exact hf _
 
-end Expr
-
-namespace Expr
-
 @[simp] theorem wkFrom_sort (l : Level ℓ) :
     (Expr.sort l : Expr ζ ℓ n).wkFrom cut = .sort l := rfl
 
@@ -88,10 +84,6 @@ namespace Expr
 @[simp] theorem wk_wkFrom (h : cut ≤ n) (e : Expr ζ ℓ n) :
     e.wk.wkFrom cut = (e.wkFrom cut).wk :=
   wkFrom_wkFrom h e
-
-end Expr
-
-namespace Expr
 
 theorem wkFrom_subst (σ : Subst ζ ℓ (m + 1) n) (e : Expr ζ ℓ m) :
     (e.wkFrom cut).subst σ =
@@ -118,58 +110,25 @@ end Expr
 
 namespace Ctx
 
-@[simp] theorem get_snoc (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n)
-    (v : Var (n + 1)) (h : v.val ≠ n) :
-    (Γ.snoc t).get v = (Γ.get (v.castLT (by omega))).wk := by
-  simp! [h]
-
-@[simp] theorem get_castSucc (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) (v : Var n) :
-    (Γ.snoc t).get v.castSucc = (Γ.get v).wk := by
-  simp [v.isLt.ne]
-
 @[simp] theorem get_append (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n (n + k))
     (v : Var n) :
     Ctx.get (v.castAdd k) (Γ ++ Δ) = (Γ.get v).wkN k := by
   induction Δ using Tele.addInduction with
   | nil => rfl
   | snoc k Δ A ih =>
-    rw [Tele.append_snoc, get_snoc _ _ _ (by simp; omega)]
-    change (Ctx.get (v.castAdd k) (Γ ++ Δ)).wk = _
-    rw [ih]
-    rfl
+    rw [Tele.append_snoc, Expr.wkN, ← ih]
+    exact get_castSucc _ _ (v.castAdd k)
 
 theorem get_insert (Γ₀ : Ctx ζ ℓ 0 cutPos) (t : Expr ζ ℓ cutPos)
     {n : Nat} (Δ : Ctx ζ ℓ cutPos n) (v : Var n) :
     Ctx.get (Ren.wkFrom cutPos v) (Γ₀.insert t Δ) =
       (Ctx.get v (Γ₀ ++ Δ)).wkFrom cutPos := by
   induction Δ with
-  | nil =>
-    rw [Ren.wkFrom_of_lt v v.isLt]
-    exact Γ₀.get_snoc t v.castSucc (Nat.ne_of_lt v.isLt)
-  | @snoc m Δ t₁ ih =>
-    rw [insert, Ctx.wkFrom, Tele.append_snoc, Tele.append_snoc]
-    have hcm : cutPos ≤ m := Tele.le Δ
-    by_cases hv : v.val = m
-    · have hs : (Ren.wkFrom cutPos v).val = m + 1 := by
-        rw [Ren.wkFrom_of_ge v (by omega)]
-        change v.val + 1 = m + 1
-        omega
-      rw [Ctx.get, Ctx.get, dite_eq_left hs, dite_eq_left hv]
-      exact (t₁.wk_wkFrom hcm).symm
-    · have hlt : v.val < m := by omega
-      have hs : (Ren.wkFrom cutPos v).val ≠ m + 1 := by
-        by_cases hc : v.val < cutPos <;> simp [Ren.wkFrom, hc] <;> omega
-      have hb : (Ren.wkFrom cutPos v).val < m + 1 := by
-        by_cases hc : v.val < cutPos
-        · simp [hc]
-        · simpa [Ren.wkFrom, hc] using hlt
-      have he : (Ren.wkFrom cutPos v).castLT hb = Ren.wkFrom cutPos (v.castLT hlt) := by
-        ext
-        by_cases hc : v.val < cutPos <;> simp [Ren.wkFrom, hc]
-      rw [Ctx.get, Ctx.get, dite_eq_right hs, dite_eq_right hv, he]
-      change ((Γ₀.insert t Δ).get (Ren.wkFrom cutPos (v.castLT hlt))).wk = _
-      rw [ih (v.castLT hlt)]
-      exact (Expr.wk_wkFrom hcm _).symm
+  | nil => rw [Ren.wkFrom_of_lt v v.isLt]; exact get_castSucc Γ₀ t v
+  | snoc Δ A ih =>
+    rw [insert, Ctx.wkFrom, Tele.append_snoc, Tele.append_snoc, ← Ren.wkFrom_lift _ Δ.le]
+    unfold insert at ih
+    cases v using Fin.lastCases <;> simp [Expr.wk_wkFrom Δ.le, ih]
 
 end Ctx
 

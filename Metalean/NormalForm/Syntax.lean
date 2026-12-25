@@ -155,7 +155,7 @@ end
     q.rename Ren.id = q := by
   induction q using Form.Choice.rec
     (motive_3 := fun _ _ b => b.rename Ren.id = b)
-    (motive_1 := fun _ _ x => x.rename Ren.id = x) <;> simp [Ren.id, *]
+    (motive_1 := fun _ _ _ => True) <;> simp [*]
 
 @[simp] theorem Form.rename_rename {m p : Nat} (ρ₂ : Ren m p) (ρ₁ : Ren n m)
     (x : Form E ℓ n k) : (x.rename ρ₁).rename ρ₂ = x.rename (ρ₂.comp ρ₁) := by
@@ -163,16 +163,13 @@ end
     (motive_3 := fun _ _ b => ∀ {m p} (ρ₂ : Ren m p) ρ₁,
       (b.rename ρ₁).rename ρ₂ = b.rename (ρ₂.comp ρ₁))
     (motive_2 := fun _ _ _ q => ∀ {m p} (ρ₂ : Ren m p) ρ₁,
-      (q.rename ρ₁).rename ρ₂ = q.rename (ρ₂.comp ρ₁)) generalizing m p <;> simp only
-        [BlockElim.rename, Ren.liftN_comp, *, Choice.rename, Ren.lift_comp, rename, var.injEq]
-  case var => rfl
+      (q.rename ρ₁).rename ρ₂ = q.rename (ρ₂.comp ρ₁)) generalizing m p <;> simp [Ren.comp, *]
 
 theorem lift_injective {m : Nat} {ρ : Ren n m} (hρ : Function.Injective ρ) :
     Function.Injective ρ.lift := by
   intro i j
-  cases i using Fin.lastCases <;> cases j using Fin.lastCases <;> simp only
-    [Ren.lift_castSucc, Fin.castSucc_inj, hρ.eq_iff, imp_self, Ren.lift_last, Fin.castSucc_ne_last]
-  exact fun h => (Fin.castSucc_ne_last _ h.symm).elim
+  cases i using Fin.lastCases <;> cases j using Fin.lastCases <;>
+    simp [hρ.eq_iff, (Fin.castSucc_ne_last _).symm]
 
 theorem liftN_injective {m : Nat} {ρ : Ren n m} (hρ : Function.Injective ρ) (count : Nat) :
     Function.Injective (ρ.liftN count) := by

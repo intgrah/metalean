@@ -349,8 +349,7 @@ theorem input (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get
     E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊩ a.inputs i :
       .sort ((E.get a.head).block.inputLevels i){a.levels} := by
   have ⟨hΔ, hx⟩ := hb.inputArgs hE hΓ h.params i
-  have hh := h.inputs i (.wkN hΔ) _ hx
-  simpa using hh
+  simpa using h.inputs i (.wkN hΔ) _ hx
 
 theorem typed (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
     (h : E[Γ] ⊩ a args) : E[Γ] ⊢ a ≡ a args :=
@@ -930,10 +929,8 @@ theorem Valid.ind (hE : E ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
   constructor
   intro m Δ σ w
   rw [IndArgs.ind_subst]
-  exact .ind (a := a.subst σ) hE w.target hb (.of_valid (a := a) w hp ha) (fun i => by
-    have h := (hi i).subst w
-    rw [Inductive.indexType_subst] at h
-    exact h)
+  exact .ind (a := a.subst σ) hE w.target hb (.of_valid w hp ha)
+    (fun i => by simpa using (hi i).subst w)
 
 variable {ps : Subst ζ ℓ ι.nparams n}
 
@@ -1000,8 +997,7 @@ theorem Computable.ctor (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     have h := (hf f).map hσ
     exact ⟨h.typed, _, h⟩
   intro m Δ σ hσ r
-  have h := (hr r).map hσ
-  have ⟨hd, hx⟩ := h
+  have ⟨hd, hx⟩ := (hr r).map hσ
   exact ((hd.accessible_iff hE (AgreesWithComputability.computable hE _) hσ.target le_rfl).mp hx).2
 
 theorem Valid.ctor (hE : E ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
@@ -1195,27 +1191,20 @@ theorem Valid.compatType {ηeq : Head ζ (.inductive Eq.sig)}
   have eq := Valid.eqApp hE hEq hd hc hfa hfb
   have h := hα.forallE hE ((hα.wk α).forallE hE (he.forallE hE (eq.wk _)))
   convert h using 1
-  · simp (disch := omega) only [Quot.compatType, Expr.wk, Expr.wkFrom, Expr.appList,
-      Expr.rename_rename, List.foldl_cons, List.foldl_nil, Quot.eqApp, Fin.isValue, Expr.rename,
-      Fin.fun_vecCons, Matrix.cons_val_fin_one, Expr.rename.eq_12, Ren.wkFrom_of_lt,
-      Fin.const_fin_one, Expr.forallE.injEq, Expr.ind.injEq, heq_eq_eq, and_true, true_and]
-    exact funext nofun
+  · simp (disch := omega) [Quot.compatType, Quot.eqApp, Expr.wk, Expr.wkFrom, Expr.appList,
+      Ren.wkFrom_of_lt, funext_iff]
   · simp [Level.imax_zero, Expr.prop]
 
 theorem Valid.quot (hα : E[Γ] ⊨ α : .sort u) (hr : E[Γ] ⊨ r : Quot.relType α) :
     E[Γ] ⊨ .quot η u α r : .sort (.max .one u) := by
   refine ⟨fun w => ?_⟩
-  have h := hr.subst w
-  simp only [Expr.subst, Expr.wk_subst_lift] at h
-  exact .quot hE w.target (hα.subst w) h
+  exact .quot hE w.target (hα.subst w) (by simpa [Quot.relType] using hr.subst w)
 
 theorem Valid.quotMk (hα : E[Γ] ⊨ α : .sort u) (hr : E[Γ] ⊨ r : Quot.relType α)
     (ha : E[Γ] ⊨ a : α) :
     E[Γ] ⊨ .quotMk η u α r a : .quot η u α r := by
   refine ⟨fun w => ?_⟩
-  have er := hr.subst w
-  simp only [Expr.subst, Expr.wk_subst_lift] at er
-  exact .quotMk hE w.target (hα.subst w) er (ha.subst w)
+  exact .quotMk hE w.target (hα.subst w) (by simpa [Quot.relType] using hr.subst w) (ha.subst w)
 
 theorem Valid.quotLift (hα : E[Γ] ⊨ α : .sort u) (hr : E[Γ] ⊨ r : Quot.relType α)
     (hβ : E[Γ] ⊨ β : .sort v) (hf : E[Γ] ⊨ f : .forallE α β.wk)
@@ -1223,14 +1212,9 @@ theorem Valid.quotLift (hα : E[Γ] ⊨ α : .sort u) (hr : E[Γ] ⊨ r : Quot.r
     (ha : E[Γ] ⊨ a : .quot η u α r) :
     E[Γ] ⊨ .quotLift η u v α r β f p a : β := by
   refine ⟨fun w => ?_⟩
-  have ht := (hα.forallE hE (hβ.wk α)).subst w
-  have er := hr.subst w
-  have ef := hf.subst w
-  have ep := hp.subst w
-  have ea := ha.subst w
-  simp only [Expr.subst, Expr.wk_subst_lift] at er ef ea ht
-  rw [Quot.compatType_subst] at ep
-  exact Computable.quotLift hE w.target (hα.subst w) er (hβ.subst w) ht ef ep ea
+  exact .quotLift hE w.target (hα.subst w) (by simpa [Quot.relType] using hr.subst w)
+    (hβ.subst w) (by simpa using (hα.forallE hE (hβ.wk α)).subst w)
+    (by simpa using hf.subst w) (by simpa [subst_simps] using hp.subst w) (ha.subst w)
 
 end Quotient
 

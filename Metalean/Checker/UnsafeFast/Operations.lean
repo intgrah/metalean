@@ -109,7 +109,7 @@ mutual
 
 end
 
-def openStep (base k off : Nat) (fe : FExpr) : Option FExpr :=
+@[inline] def openStep (base k off : Nat) (fe : FExpr) : Option FExpr :=
   if fe.data.looseBVarRange.toNat ≤ off ∧ fe.data.looseBVarRange.toNat < Data.maxRange then some fe
   else match fe with
     | .bvar i =>
@@ -118,7 +118,7 @@ def openStep (base k off : Nat) (fe : FExpr) : Option FExpr :=
         else .bvar (i - k))
     | _ => none
 
-def closeStep (base k off : Nat) (fe : FExpr) : Option FExpr :=
+@[inline] def closeStep (base k off : Nat) (fe : FExpr) : Option FExpr :=
   if fe.fvarRange ≤ base then some fe
   else match fe with
     | .fvar i => some (if base ≤ i ∧ i < base + k then .bvar (k - 1 - (i - base) + off) else fe)
@@ -144,7 +144,9 @@ end
 
 @[specialize] unsafe def replaceShared (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) :
     FExpr :=
-  runST fun _ => (replaceCached pre d fe).run' ∅
+  match pre d fe with
+  | some r => r
+  | none => runST fun _ => (replaceCoreShared pre d fe).run' ∅
 
 @[implemented_by replaceShared]
 def replace (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) : FExpr :=
@@ -161,7 +163,7 @@ def wkN (k : Nat) (fe : FExpr) : FExpr :=
       | .bvar i => some (if i < off then e else .bvar (i + k))
       | _ => none) 0 fe
 
-def instAtStep (fa : FExpr) (d : Nat) (fe : FExpr) : Option FExpr :=
+@[inline] def instAtStep (fa : FExpr) (d : Nat) (fe : FExpr) : Option FExpr :=
   if fe.data.looseBVarRange.toNat ≤ d ∧ fe.data.looseBVarRange.toNat < Data.maxRange then some fe
   else match fe with
     | .bvar i => some (if i < d then fe else if i = d then fa else .bvar (i - 1))
@@ -171,7 +173,7 @@ def instAtStep (fa : FExpr) (d : Nat) (fe : FExpr) : Option FExpr :=
 def instAt (fa : FExpr) (d : Nat) (fe : FExpr) : FExpr :=
   replace (instAtStep fa) d fe
 
-def abstractAtStep (x d : Nat) (fe : FExpr) : Option FExpr :=
+@[inline] def abstractAtStep (x d : Nat) (fe : FExpr) : Option FExpr :=
   if fe.fvarRange ≤ x then some fe
   else match fe with
     | .fvar i => some (if i = x then .bvar d else fe)
@@ -206,7 +208,7 @@ mutual
 
 unsafe def instLCached (us : Array FLevel) (fe : @& FExpr) : InstLM ω FExpr := do
   if !fe.data.hasLevelParam then return fe
-  if isExclusiveUnsafe fe then return ← instLCoreShared us fe
+  if fe.data.approxDepth == 0 || isExclusiveUnsafe fe then return ← instLCoreShared us fe
   let key := ptrAddrUnsafe fe
   if let some r := (← get).get? key then return r
   let r ← instLCoreShared us fe
@@ -214,19 +216,30 @@ unsafe def instLCached (us : Array FLevel) (fe : @& FExpr) : InstLM ω FExpr := 
   return r
 
 unsafe def instLArray (us : Array FLevel) (xs : Array FExpr) : InstLM ω (Array FExpr) :=
-  xs.mapM (instLCached us)
+  xs.mapMonoM (instLCached us)
 
 unsafe def instLScopes (us : Array FLevel) (xs : Array (Nat × FExpr)) :
     InstLM ω (Array (Nat × FExpr)) :=
-  xs.mapM fun (k, x) => do pure (k, ← instLCached us x)
+  xs.mapMonoM fun p => do
+    let y ← instLCached us p.2
+    return if ptrAddrUnsafe p.2 == ptrAddrUnsafe y then p else (p.1, y)
 
 unsafe def instLCoreShared (us : Array FLevel) (fe : @& FExpr) : InstLM ω FExpr :=
   map_fexpr fe using instL
 
 end
 
+def identityLevels (us : Array FLevel) : Bool := Id.run do
+  for u in us, i in [:us.size] do
+    let .param j := u | return false
+    unless i == j do return false
+  return true
+
+@[noinline] unsafe def instLTraverse (us : Array FLevel) (fe : FExpr) : FExpr :=
+  runST fun _ => (instLCoreShared us fe).run' ∅
+
 unsafe def instLShared (us : Array FLevel) (fe : FExpr) : FExpr :=
-  if fe.data.hasLevelParam then runST fun _ => (instLCached us fe).run' ∅ else fe
+  if !fe.data.hasLevelParam || identityLevels us then fe else instLTraverse us fe
 
 def instLStep (_ : Unit) : FExpr → Option FExpr
   | fe@(.bvar _) | fe@(.fvar _) => some fe
@@ -403,7 +416,7 @@ def instFVarsStep (args : Array FExpr) (_ : Unit) (fe : FExpr) : Option FExpr :=
   | .fvar i => some (args[i]?.getD fe)
   | _ => none
 
-def instFVarsPre (args : Array FExpr) (_ : Nat) (fe : FExpr) : Option FExpr :=
+@[inline] def instFVarsPre (args : Array FExpr) (_ : Nat) (fe : FExpr) : Option FExpr :=
   if fe.fvarRange = 0 then some fe else instFVarsStep args () fe
 
 def instFVarsShared (args : Array FExpr) (fe : FExpr) : FExpr :=

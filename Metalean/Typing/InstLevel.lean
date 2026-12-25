@@ -15,6 +15,7 @@ namespace Metalean
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ ℓ' n : Nat} {Γ : Ctx ζ ℓ 0 n} {e e₁ e₂ t : Expr ζ ℓ n}
 
+@[local instL_simps↓]
 private theorem compatType_instL (ls : Param ℓ → Level ℓ') (η : Head ζ (.inductive Eq.sig))
     (u : Level ℓ) (α r β f : Expr ζ ℓ n) :
     (Quot.compatType η u α r β f){ls} = Quot.compatType η u{ls} α{ls} r{ls} β{ls} f{ls} := by
@@ -27,8 +28,7 @@ theorem Defeq.instLevel (ls : Param ℓ → Level ℓ') :
   induction d using Defeq.rec
     (motive_2 := fun {_} Δ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
       E[Δ{ls}] ⊢ [F₁{ls}; fd₁{ls}] q₁.instL ls ≡ [F₂{ls}; fd₂{ls}] q₂.instL ls) with
-    simp -failIfUnchanged only [instL_simps, Ctor.ordinaryFieldExpr, Inductive.motiveResult,
-      Expr.appList_cons, Expr.appList_nil, Fin.isValue] at *
+    simp -failIfUnchanged only [instL_simps, Ctor.ordinaryFieldExpr, Inductive.motiveResult] at *
   | var _ ih => exact .var ih
   | symm _ ih => exact .symm ih
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
@@ -62,11 +62,10 @@ theorem Defeq.instLevel (ls : Param ℓ → Level ℓ') :
     exact .iota hl ihp iha ihP ihh ihm ihc ihq ihfs ihxs iht ih₁ ih₂
   | quotDF _ _ ihα ihr => exact .quotDF ihα ihr
   | quotMkDF _ _ _ ihα ihr iha => exact .quotMkDF ihα ihr iha
-  | quotLiftDF _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha =>
-    exact .quotLiftDF ihα ihr ihβ ihf (by rw [← compatType_instL]; simpa using ihh) iha
+  | quotLiftDF _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha => exact .quotLiftDF ihα ihr ihβ ihf ihh iha
   | quotIndDF _ _ _ _ _ _ ihα ihr ihβ ihf iha ihres => exact .quotIndDF ihα ihr ihβ ihf iha ihres
   | quotIota _ _ _ _ _ _ _ _ ihα ihr ihβ ihf ihh iha ih₁ ih₂ =>
-    exact .quotIota ihα ihr ihβ ihf (by rw [← compatType_instL]; simpa using ihh) iha ih₁ ih₂
+    exact .quotIota ihα ihr ihβ ihf ihh iha ih₁ ih₂
   | delta _ _ iht ihv => exact .delta iht ihv
   | skip => exact .skip
   | pi _ ih => exact .pi ih

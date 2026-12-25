@@ -366,11 +366,8 @@ meta def denote_unexpand : Lean.PrettyPrinter.Unexpander
     (pre : ζ₁ ≤ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
     {n : Nat} (γ : Fin n → ZFSet) (e : Expr ζ₁ ℓ n) :
     ε₂[ν; γ]⟦e.map pre⟧ = ε₁[ν; γ]⟦e⟧ := by
-  induction e using Expr.rec
-    (motive_3 := fun _ _ b => ∀ γ,
-      (b.map pre).denote ε₂ ν γ = b.denote ε₁ ν γ)
-    (motive_2 := fun _ _ _ q => ∀ γ,
-      (q.map pre).denote ε₂ ν γ = q.denote ε₁ ν γ) <;>
+  induction e using (exprRec% _ q => ∀ γ,
+    (q.map pre).denote ε₂ ν γ = q.denote ε₁ ν γ) <;>
     simp! [FieldElim.denote, BlockElim.denote, hmap, *]
 
 @[simp] theorem denote_instL {ℓ' n : Nat} (ε : SemEnv ζ ℓ')
@@ -378,11 +375,8 @@ meta def denote_unexpand : Lean.PrettyPrinter.Unexpander
     ε[ν; γ]⟦e{ls}⟧ =
       (ε.instL ls)[Level.eval ν ∘ ls; γ]⟦e⟧ := by
   change ε[ν; γ]⟦e.instL ls⟧ = (ε.instL ls)[Level.eval ν ∘ ls; γ]⟦e⟧
-  induction e using Expr.rec
-    (motive_3 := fun _ _ b => ∀ γ,
-      (b.instL ls).denote ε ν γ = b.denote (ε.instL ls) (Level.eval ν ∘ ls) γ)
-    (motive_2 := fun _ _ _ q => ∀ γ,
-      (q.instL ls).denote ε ν γ = q.denote (ε.instL ls) (Level.eval ν ∘ ls) γ) <;>
+  induction e using (exprRec% _ q => ∀ γ,
+    (q.instL ls).denote ε ν γ = q.denote (ε.instL ls) (Level.eval ν ∘ ls) γ) <;>
     simp! [FieldElim.denote, BlockElim.denote, SemEnv.instL, Level.eval_inst, *]
 
 private theorem denote_snoc_lift {m n : Nat} (γ : Fin n → ZFSet) (ρ : Ren m n) (x : ZFSet) :
@@ -398,11 +392,8 @@ private theorem denote_append_liftN {m n k : Nat} (γ : Slots n) (ρ : Ren m n) 
 
 @[simp] theorem denote_rename {m n : Nat} (γ : Fin n → ZFSet) (ρ : Ren m n) (e : Expr ζ ℓ m) :
     ε[ν; γ]⟦e.rename ρ⟧ = ε[ν; γ ∘ ρ]⟦e⟧ := by
-  induction e using Expr.rec
-    (motive_3 := fun _ _ b => ∀ {n} (γ : Slots n) ρ,
-      (b.rename ρ).denote ε ν γ = b.denote ε ν (γ ∘ ρ))
-    (motive_2 := fun _ _ _ q => ∀ {n} (γ : Slots n) ρ,
-      (q.rename ρ).denote ε ν γ = q.denote ε ν (γ ∘ ρ)) generalizing n <;>
+  induction e using (exprRec% _ q => ∀ {n} (γ : Slots n) ρ,
+    (q.rename ρ).denote ε ν γ = q.denote ε ν (γ ∘ ρ)) generalizing n <;>
     simp! [FieldElim.denote, BlockElim.denote, denote_snoc_lift, denote_append_liftN, *]
 
 @[simp] theorem denote_wkFrom {n : Nat} (γ : Fin (n + 1) → ZFSet) (cut : Nat) (e : Expr ζ ℓ n) :
@@ -444,11 +435,8 @@ theorem denote_substLift {m n : Nat} (γ : Fin n → ZFSet) (σ : Subst ζ ℓ m
 @[simp] theorem denote_subst {m n : Nat} (γ : Fin n → ZFSet) (σ : Subst ζ ℓ m n)
     (e : Expr ζ ℓ m) :
     ε[ν; γ]⟦e.subst σ⟧ = ε[ν; (ε[ν; γ]⟦σ ·⟧)]⟦e⟧ := by
-  induction e using Expr.rec
-    (motive_3 := fun _ _ b => ∀ {n} (γ : Slots n) σ,
-      (b.subst σ).denote ε ν γ = b.denote ε ν (ε[ν; γ]⟦σ ·⟧))
-    (motive_2 := fun _ _ _ q => ∀ {n} (γ : Slots n) σ,
-      (q.subst σ).denote ε ν γ = q.denote ε ν (ε[ν; γ]⟦σ ·⟧)) generalizing n <;>
+  induction e using (exprRec% _ q => ∀ {n} (γ : Slots n) σ,
+    (q.subst σ).denote ε ν γ = q.denote ε ν (ε[ν; γ]⟦σ ·⟧)) generalizing n <;>
     simp! [FieldElim.denote, BlockElim.denote, denote_substLift, denote_substLiftN, *]
 
 theorem denote_substLiftN_append {m n k : Nat} (γ : Fin n → ZFSet) (σ : Subst ζ ℓ m n)
@@ -497,40 +485,25 @@ variable {α : IndArity} {d : FieldSig α}
     (pre : ζ₁ ≤ ζ₂) (hmap : SemEnv.Agrees pre ε₁ ε₂)
     {n : Nat} (γ : Slots n) (q : FieldElim ζ₁ ℓ n d) :
     (q.map pre).denote ε₂ ν γ = q.denote ε₁ ν γ := by
-  induction q using FieldElim.rec
-    (motive_3 := fun _ _ b => ∀ γ,
-      (b.map pre).denote ε₂ ν γ = b.denote ε₁ ν γ)
-    (motive_1 := fun _ e => ∀ γ, ε₂[ν; γ]⟦e.map pre⟧ = ε₁[ν; γ]⟦e⟧) <;>
-    simp! [FieldElim.denote, BlockElim.denote, hmap, *]
+  induction q using FieldElim.induction <;>
+    simp [denote, BlockElim.denote, Expr.denote_map _ hmap, *]
 
 @[simp] theorem denote_instL {ℓ' n : Nat} (ε : SemEnv ζ ℓ')
     (ν : Param ℓ' → Nat) (ls : Param ℓ → Level ℓ') (γ : Slots n) (q : FieldElim ζ ℓ n d) :
     (q.instL ls).denote ε ν γ = q.denote (ε.instL ls) (Level.eval ν ∘ ls) γ := by
-  induction q using FieldElim.rec
-    (motive_3 := fun _ _ b => ∀ γ,
-      (b.instL ls).denote ε ν γ = b.denote (ε.instL ls) (Level.eval ν ∘ ls) γ)
-    (motive_1 := fun _ e => ∀ γ, ε[ν; γ]⟦e.instL ls⟧ =
-      (ε.instL ls)[Level.eval ν ∘ ls; γ]⟦e⟧) <;>
-    simp! [FieldElim.denote, BlockElim.denote, SemEnv.instL, Level.eval_inst, *]
+  induction q using FieldElim.induction <;>
+    simp [denote, BlockElim.denote, Expr.instL_eq, *]
 
 @[simp] theorem denote_rename {m n : Nat} (γ : Slots n) (ρ : Ren m n) (q : FieldElim ζ ℓ m d) :
     (q.rename ρ).denote ε ν γ = q.denote ε ν (γ ∘ ρ) := by
-  induction q using FieldElim.rec
-    (motive_3 := fun _ _ b => ∀ {n} (γ : Slots n) ρ,
-      (b.rename ρ).denote ε ν γ = b.denote ε ν (γ ∘ ρ))
-    (motive_1 := fun _ e => ∀ {n} (γ : Slots n) ρ,
-      ε[ν; γ]⟦e.rename ρ⟧ = ε[ν; γ ∘ ρ]⟦e⟧) generalizing n <;>
-    simp! [FieldElim.denote, BlockElim.denote, Expr.denote_snoc_lift, Expr.denote_append_liftN, *]
+  induction q using FieldElim.induction generalizing n <;>
+    simp [denote, BlockElim.denote, Expr.denote_snoc_lift, Expr.denote_append_liftN, *]
 
 @[simp] theorem denote_subst {m n : Nat} (γ : Slots n) (σ : Subst ζ ℓ m n)
     (q : FieldElim ζ ℓ m d) :
     (q.subst σ).denote ε ν γ = q.denote ε ν (ε[ν; γ]⟦σ ·⟧) := by
-  induction q using FieldElim.rec
-    (motive_3 := fun _ _ b => ∀ {n} (γ : Slots n) σ,
-      (b.subst σ).denote ε ν γ = b.denote ε ν (ε[ν; γ]⟦σ ·⟧))
-    (motive_1 := fun _ e => ∀ {n} (γ : Slots n) σ,
-      ε[ν; γ]⟦e.subst σ⟧ = ε[ν; (ε[ν; γ]⟦σ ·⟧)]⟦e⟧) generalizing n <;>
-    simp! [FieldElim.denote, BlockElim.denote, Expr.denote_substLift, Expr.denote_substLiftN, *]
+  induction q using FieldElim.induction generalizing n <;>
+    simp [denote, BlockElim.denote, Expr.denote_substLift, Expr.denote_substLiftN, *]
 
 end FieldElim
 

@@ -216,6 +216,7 @@ abbrev Work.Result (st : State) (w : Work) :=
   {a : Option (Addition st.env) // a = none → w.runLocal st = none}
 
 def Work.check (ds : Declarations) (st : State) (w : Work) : IO (w.Result st) := do
+  if !ds.verbose then return ⟨w.runLocal st, id⟩
   let start ← IO.monoNanosNow
   let a := w.runLocal st
   ds.log w.source start
@@ -283,7 +284,8 @@ def flush (ds : Declarations) (st : State) (q : Queue) : DriverM State := do
       let j := p.2
       let some item := q.items[j]? | throwThe IO.Error (.userError "invalid declaration index")
       if let .constant w := item then
-        if active != 0 || !ready.isEmpty then
+        if ds.pool.workers > 1 && (active != 0 || !ready.isEmpty) &&
+            q.costs[j]?.getD 0 > 8 then
           let ⟨st, jobs⟩ := batch
           batch := ⟨st, jobs.set j (some (← submit ds done st j w))⟩
           active := active + 1

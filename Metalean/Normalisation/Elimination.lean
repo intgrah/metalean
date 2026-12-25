@@ -108,32 +108,18 @@ theorem ValidSubst.wkN : E[Γ ++ Θ] ⊨ Subst.wkN k ⊣ Γ := by
 
 theorem ValidArgs.substitution (h : E[Γ] ⊨ a args) (w : E[Δ] ⊨ σ ⊣ Γ) :
     E[Δ] ⊨ (a.subst σ) args := by
-  constructor
-  · exact h.block
-  · intro p
-    have hp := (h.params p).substitution w
-    rw [Inductive.paramType_subst] at hp
-    exact hp
-  · intro i
-    have ha := (h.inputs i).substitution
-      (w.liftN ((E.get a.head).block.inputTele a.levels a.params i))
-    rw [Inductive.inputTele_subst] at ha
-    exact ha
+  refine ⟨h.block, fun p => by simpa using (h.params p).substitution w, ?_⟩
+  intro i
+  simpa using (h.inputs i).substitution
+    (w.liftN ((E.get a.head).block.inputTele a.levels a.params i))
 
 theorem ValidMotives.substitution (h : E[Γ] ⊨ F motives) (w : E[Δ] ⊨ σ ⊣ Γ) :
     E[Δ] ⊨ (F.subst σ) motives := by
-  constructor
-  · exact h.args.substitution w
-  · intro i
-    have hp := (h.predicates i).substitution
-      ((w.liftN ((E.get F.args.head).block.inputTele F.args.levels F.args.params i)).lift
-        (F.args.inputs i))
-    rw [Inductive.inputTele_subst] at hp
-    exact hp
-  · intro s
-    have hm := (h.motives s).substitution w
-    rw [Eliminator.motiveType_subst] at hm
-    exact hm
+  refine ⟨h.args.substitution w, ?_, fun s => by simpa using (h.motives s).substitution w⟩
+  intro i
+  simpa using (h.predicates i).substitution
+    ((w.liftN ((E.get F.args.head).block.inputTele F.args.levels F.args.params i)).lift
+      (F.args.inputs i))
 
 theorem ValidArgs.inputCtx (hΓ : E[Γ] ⊨ ok) (h : E[Γ] ⊨ a args) (i : Fin ι.nnestables) :
     E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊨ ok :=
@@ -201,13 +187,8 @@ theorem Valid.motiveResult (hE : E ⊢ ok)
   constructor
   intro m Δ σ w
   rw [Inductive.motiveResult_subst]
-  have h := hm.subst w
-  rw [Eliminator.motiveType_subst] at h
-  exact Computable.motiveResult (F := F.subst σ) (s := s) (is := is.comp σ) hE w.target h
-    (fun i => by
-      have hi := (hi i).subst w
-      rw [Inductive.indexType_subst] at hi
-      exact hi) (hx.subst w)
+  exact Computable.motiveResult (F := F.subst σ) (s := s) (is := is.comp σ) hE w.target
+    (by simpa using hm.subst w) (fun i => by simpa using (hi i).subst w) (hx.subst w)
 
 end Motive
 
@@ -431,9 +412,7 @@ theorem ValidMotives.ofEliminator (hE : E ⊢ ok) (hF : E[Γ] ⊨ F motives)
   have hi' i : E[Γ.snoc T] ⊨ (is.comp Subst.wk) i :
       (E.get F.args.head).block.indexType F.args.levels s (F.args.subst Subst.wk).params
         (is.comp Subst.wk) i := by
-    have hj := (hi i).substitution hw
-    rw [Inductive.indexType_subst] at hj
-    exact hj
+    simpa using (hi i).substitution hw
   have hx : E[Γ.snoc T] ⊨ .var (Fin.last n) :
       (F.args.subst Subst.wk).ind s (is.comp Subst.wk) := by
     rw [← IndArgs.ind_subst, Expr.subst_wk]
@@ -1581,9 +1560,7 @@ theorem Valid.recr (hE : E ⊢ ok) (hΓ : E[Γ] ⊨ ok) (h : E[Γ] ⊨ F elim)
   have hs' := ComputableSections.of_valid w hm hs
   have hi' i : E[Δ] ⊩ (is.comp σ) i :
       (E.get F.args.head).block.indexType F.args.levels s (F.args.params.comp σ) (is.comp σ) i := by
-    have h := (hi i).subst w
-    rw [Inductive.indexType_subst] at h
-    exact h
+    simpa using (hi i).subst w
   have hA := Computable.ind
     hE w.target hm.args.block (.of_valid w hm.args.params hm.args.inputs) hi'
   have hx' := hx.subst w
@@ -1593,9 +1570,7 @@ theorem Valid.recr (hE : E ⊢ ok) (hΓ : E[Γ] ⊨ ok) (h : E[Γ] ⊨ F elim)
   have hsec := h.section hE hΓ w hi' hs'
   have hc := (ha.2.apply hE w.target hsec (.ofDefEq hA.typed) hx').2
   have ⟨hp, hv⟩ := ofEliminator_inst (F.subst σ) s (is.comp σ) (x.subst σ)
-  rw [hp, hv] at hc
-  rw [Eliminator.apply_subst, Inductive.motiveResult_subst]
-  exact hc
+  simpa [hp, hv] using hc
 
 end Elimination
 

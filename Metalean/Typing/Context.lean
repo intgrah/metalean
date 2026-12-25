@@ -34,13 +34,10 @@ theorem CtxWF.get (v : Var n) :
   intro hΓ
   induction hΓ with
   | nil => exact Fin.elim0 v
-  | @snoc n Γ t _ ht ih =>
-    by_cases hv : v.val = n
-    · rw [show Ctx.get v (Γ.snoc t) = t.wk by simp! [hv]]
-      exact ht.wk t
-    · rw [show Ctx.get v (Γ.snoc t) =
-          (Ctx.get (v.castLT (by omega)) Γ).wk by simp [hv]]
-      exact (ih (v.castLT (by omega))).wk t
+  | @snoc _ _ t _ ht ih =>
+    cases v using Fin.lastCases with
+    | last => simpa using ht.wk t
+    | cast v => simpa using (ih v).wk t
 
 @[typing_rule]
 theorem CtxWF.var (v : Var n) :
@@ -62,9 +59,6 @@ theorem SubstWF.wk (t : Expr ζ ℓ n) :
     E[Γ] ⊢ ok →
     E[Γ.snoc t] ⊢ Subst.wk ⊣ Γ := by
   intro hΓ v
-  rw [Expr.subst_wk]
-  have h := (hΓ.var v).wk t
-  rw [Expr.var_wk] at h
-  exact h
+  simpa [Expr.subst_wk, Subst.wk] using (hΓ.var v).wk t
 
 end Metalean

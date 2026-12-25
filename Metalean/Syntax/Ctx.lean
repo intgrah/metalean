@@ -86,6 +86,20 @@ abbrev nil : Ctx ζ ℓ a a := #t[]
 abbrev snoc : Ctx ζ ℓ a b → Expr ζ ℓ b → Ctx ζ ℓ a (b + 1) :=
   Tele.snoc
 
+@[simp] theorem get_last (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) :
+    (Γ.snoc t).get (Fin.last n) = t.wk := by
+  change dite _ _ _ = _
+  simp
+
+@[simp] theorem get_snoc (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n)
+    (v : Var (n + 1)) (h : v.val ≠ n) :
+    (Γ.snoc t).get v = (Γ.get (v.castLT (by omega))).wk := by
+  simp! [h]
+
+@[simp] theorem get_castSucc (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) (v : Var n) :
+    (Γ.snoc t).get v.castSucc = (Γ.get v).wk := by
+  simp [v.isLt.ne]
+
 @[reducible] def map (pre : ζ₁ ≤ ζ₂) (Γ : Ctx ζ₁ ℓ a b) : Ctx ζ₂ ℓ a b :=
   Tele.map (fun _ e => e.map pre) Γ
 
@@ -105,13 +119,9 @@ abbrev snoc : Ctx ζ ℓ a b → Expr ζ ℓ b → Ctx ζ ℓ a (b + 1) :=
 @[simp, map_simps ←] theorem get_map (pre : ζ₁ ≤ ζ₂) (v : Var n)
     (Γ : Ctx ζ₁ ℓ 0 n) :
     (Γ.map pre).get v = (Γ.get v).map pre := by
-  induction Γ with
-  | nil => exact Fin.elim0 v
-  | snoc Γ t ih =>
-      simp! only [Tele.map_snoc, get]
-      split
-      · simp
-      · exact (congrArg Expr.wk (ih _)).trans (Expr.map_wk pre _).symm
+  induction v using Fin.lastInduction with
+  | last => cases Γ; simp
+  | cast v ih => cases Γ; simp [ih]
 
 def instL (ls : Param ℓ → Level ℓ') : Ctx ζ ℓ a b → Ctx ζ ℓ' a b :=
   Tele.map fun _ e => e{ls}
@@ -212,11 +222,6 @@ theorem ext (Δ₁ Δ₂ : Ctx ζ ℓ a (a + k)) (h : ∀ i, Δ₁.proj i = Δ�
     exact congrArg₂ Tele.snoc (ih Δ₂ fun i => by simpa using h i.castSucc)
       (by simpa using h (Fin.last k))
 
-@[simp] theorem get_last (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) :
-    (Γ.snoc t).get (Fin.last n) = t.wk := by
-  change dite _ _ _ = _
-  simp
-
 @[simp] theorem entry_map (pre : ζ₁ ≤ ζ₂)
     (Γ : Ctx ζ₁ ℓ a b) (ha : a ≤ p) (hp : p < b) :
     (Γ.entry ha hp).map pre = (Γ.map pre).entry ha hp := by
@@ -273,13 +278,9 @@ theorem entry_append_right (Γ : Ctx ζ ℓ a b)
 
 @[instL_simps] theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var n) :
     (Γ.get v){ls} = Γ{ls}.get v := by
-  induction Γ with
-  | nil => exact Fin.elim0 v
-  | @snoc n Γ t ih =>
-    simp! only [get, inst_snoc]
-    split
-    · exact Expr.instL_wk ls t
-    · exact (Expr.instL_wk ls _).trans (congrArg Expr.wk (ih _))
+  induction v using Fin.lastInduction with
+  | last => cases Γ; simp
+  | cast v ih => cases Γ; simp [ih]
 
 @[simp] theorem instL_instL (ls₁ : Param ℓ → Level ℓ')
     (ls₂ : Param ℓ' → Level k)

@@ -1215,80 +1215,52 @@ private theorem Stuck.mismatch {c : Fin (ι.nctors s)}
   simp only [Subst.comp, ← Ctor.targetIndex_subst, ← Inductive.indexType_subst] at e
   exact Read.eq_of_defeq hE w.target e ((hi i).map w) ((hj i).map w)
 
-theorem ChoiceNormalises.typed {ι : IndSig} {F : Eliminator ζ ℓ n ι}
+theorem ChoiceNormalises.typed {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
     {y : Form.Choice E ℓ n d} (h : E[Γ] ⊢ [F; fd] q ⇓ y) :
-    E[Γ] ⊢ [F; fd] q ≡ [F; fd] q := by
-  apply ChoiceNormalises.rec
-    (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun _ _ _ => True)
-    (motive_3 := fun _ _ _ => True)
-    (motive_4 := fun _ _ _ _ _ => True)
-    (motive_5 := fun _ _ _ _ _ => True)
-    (motive_6 := fun _ _ _ _ _ => True)
-    (motive_7 := fun _ _ _ _ _ => True)
-    (motive_8 := fun {_} Γ {_} F {_} fd q _ _ => E[Γ] ⊢ [F; fd] q ≡ [F; fd] q)
-    (t := h) <;> try ((repeat intro _); exact trivial)
-  next => exact .skip
-  next => exact fun _ ih => .pi ih
-  next => exact .leaf
-  next => exact .input
-  next =>
-    exact fun hr hm hc _ _ _ _ ihq ihe =>
-      .nested ihe hr (fun t => (hm t).typed) (fun t c => (hc t c).typed) ihq
+    E[Γ] ⊢ [F; fd] q ≡ [F; fd] q :=
+  match h with
+  | .skip => .skip
+  | .pi h => .pi h.typed
+  | .leaf => .leaf
+  | .input => .input
+  | .nested hr hm hc hq he =>
+    .nested (fun i => (he i).typed) hr (fun t => (hm t).typed)
+      (fun t c => (hc t c).typed) (fun t c j => (hq t c j).typed)
 
-theorem Neutral.typed_subst (hE : E ⊢ ok) (hΔ : E[Δ] ⊢ ok) (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
+theorem Neutral.typed_subst {a A : Expr ζ ℓ n} {z : Neu E ℓ n}
+    (hE : E ⊢ ok) (hΔ : E[Δ] ⊢ ok) (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
     ∀ σ : Subst ζ ℓ n m, E[Δ] ⊢ σ ⊣ Γ →
-    E[Δ] ⊢ a.subst σ : A.subst σ := by
-  apply Neutral.rec
-    (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun _ _ _ => True)
-    (motive_3 := fun _ _ _ => True)
-    (motive_4 := fun _ _ _ _ _ => True)
-    (motive_5 := fun _ _ _ _ _ => True)
-    (motive_6 := fun {n} Γ a _ A _ => ∀ σ : Subst ζ ℓ n m,
-      E[Δ] ⊢ σ ⊣ Γ → E[Δ] ⊢ a.subst σ : A.subst σ)
-    (motive_7 := fun _ _ _ _ _ => True)
-    (motive_8 := fun {_} _ {_} _ {_} _ _ _ _ => True)
-    (t := h) <;> try ((repeat intro _); exact trivial)
-  next =>
-    intro n Γ i ht
-    have ⟨_, ht⟩ := ht
-    exact fun _ hσ => (Defeq.var ht).substitution hσ
-  next =>
-    intro n k kind Γ η ls h ht
-    have ⟨_, ht⟩ := ht
-    exact fun _ hσ => (Defeq.constDF ht).substitution hσ
-  next =>
-    intro n Γ f f' a a' F A B u _ hr ha _ ih _ _
-    exact fun σ hσ => by
-      simpa [Expr.inst_subst] using
-        (Defeq.defeqDF (hr.defeq.substitution hσ) (ih σ hσ)).app (ha.typed.substitution hσ)
-  next =>
-    intro n Γ η u v α r β f h a α' r' β' f' h' a' A hα hr hβ hf hp _ he _ _ _ _ _ ih
-    exact fun σ hσ =>
-      .quotLiftDF (hα.typed.substitution hσ)
-        (by simpa [Quot.relType] using hr.typed.substitution hσ)
-        (hβ.typed.substitution hσ) (by simpa using hf.typed.substitution hσ)
-        (by rw [← Quot.compatType_subst]; exact hp.typed.substitution hσ)
-        ((he.substitution hσ).conv (ih σ hσ))
-  next =>
-    intro n Γ ι η s c f idx ls ps as is a _ A u hs hidx _ ht _ ih _ σ hσ
-    let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
+    E[Δ] ⊢ a.subst σ : A.subst σ :=
+  match h with
+  | .var ⟨_, ht⟩ => fun _ hσ => (Defeq.var ht).substitution hσ
+  | .const _ ⟨_, ht⟩ => fun _ hσ => (Defeq.constDF ht).substitution hσ
+  | .app hf hr ha _ => fun σ hσ => by
+    simpa [Expr.inst_subst] using
+      (Defeq.defeqDF (hr.defeq.substitution hσ) (hf.typed_subst hE hΔ σ hσ)).app
+        (ha.typed.substitution hσ)
+  | .quotLift hα hr hβ hf hp ha he => fun σ hσ =>
+    .quotLiftDF (hα.typed.substitution hσ)
+      (by simpa [Quot.relType] using hr.typed.substitution hσ)
+      (hβ.typed.substitution hσ) (by simpa using hf.typed.substitution hσ)
+      (by rw [← Quot.compatType_subst]; exact hp.typed.substitution hσ)
+      ((he.substitution hσ).conv (ha.typed_subst hE hΔ σ hσ))
+  | .proj (η := η) (s := s) (f := f) (ls := ls) (ps := ps) (as := as) (is := is)
+      (A := A) (u := u) hs hidx ha ht _ => fun σ hσ => by
+    let b := IndArgs.mk η ls ps as
     rw [hs.indices_eq is] at ht
     have hd : E[Δ] ⊢ A.subst σ ≡ (b.subst σ).ind s hs.indices : .sort u := by
-      have he : E[Δ] ⊢ A.subst σ ≡ (b.ind s hs.indices).subst σ : .sort u :=
-        ht.defeq.substitution hσ
-      simpa using he
-    have ⟨hp, ha, _⟩ := Defeq.ind_typed (a := b.subst σ) hE hΔ hd.right
+      rw [← show (b.ind s hs.indices).subst σ = (b.subst σ).ind s hs.indices by simp]
+      exact ht.defeq.substitution hσ
+    have ⟨hp, ha', _⟩ := Defeq.ind_typed (a := b.subst σ) hE hΔ hd.right
     rw [← hidx]
-    simpa using hs.projection_congr hE (.id hΔ) f ⟨rfl, rfl, hp, ha⟩ (.defeqDF hd (ih σ hσ))
-  next =>
-    intro n Γ ι η s ls u ps as vs preds sections ms cs qs is a _ _ _ _ _ _ _ _ _
-      _ hl _ _ hp ha hP hh hm hc hq hi hj _ _ _ _ _ _ _ _ _ _ _ σ hσ
-    let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
-    exact (Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, fun p => (hp p).typed, fun i =>
-      (ha i).typed⟩ rfl
+    simpa using hs.projection_congr hE (.id hΔ) f ⟨rfl, rfl, hp, ha'⟩
+      (.defeqDF hd (ha.typed_subst hE hΔ σ hσ))
+  | .recr (η := η) (ls := ls) (u := u) (ps := ps) (as := as) (vs := vs) (preds := preds)
+      (sections := sections) (ms := ms) (cs := cs) (qs := qs)
+      _ hl _ _ hp ha hP hh hm hc hq hi hj _ => fun _ hσ =>
+    let F : Eliminator ζ ℓ n _ := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
+    (Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, fun p => (hp p).typed, fun i => (ha i).typed⟩ rfl
       (fun i => (hP i).typed) (fun i => (hh i).typed) rfl (.inl hl)
       (fun t => (hm t).typed) (fun t c => (hc t c).typed) (fun t c j => (hq t c j).typed)
       (fun i => (hi i).typed) hj.typed).substitution hσ

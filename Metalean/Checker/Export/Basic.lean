@@ -56,11 +56,13 @@ deriving DecidableEq, Repr
 instance : Hashable EExpr := ⟨EExpr.digest⟩
 
 instance : BEq EExpr where
-  beq x y := withPtrEq x y (fun _ => decide (x = y)) fun h => by simp [h]
+  beq x y := withPtrEq x y (fun _ => x.digest == y.digest && decide (x = y)) fun h => by simp [h]
 
 instance : LawfulBEq EExpr where
-  eq_of_beq := of_decide_eq_true
-  rfl := decide_eq_true rfl
+  eq_of_beq h := of_decide_eq_true (Bool.and_eq_true_iff.mp h).2
+  rfl {x} := by
+    change (x.digest == x.digest && decide (x = x)) = true
+    simp
 
 namespace Export
 

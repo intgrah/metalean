@@ -41,13 +41,13 @@ theorem typed : E[Γ] ⊩ a : A → E[Γ] ⊢ a : A
 
 theorem map (hσ : Embedding E Γ Δ σ) : E[Γ] ⊩ a : A → E[Δ] ⊩ a.subst σ : A.subst σ
   | ⟨hr, ha⟩ =>
-    have ⟨_, ht, hm⟩ := Reducible.map hσ hr
+    have ⟨_, ht, hm⟩ := hr.map hσ
     ⟨ht, hm ha⟩
 
 theorem «universe» (hr : E[Γ] ⊩ A : .sort u ∣ P) :
     E[Γ] ⊩ A : .sort u := by
   have ⟨_, ht⟩ := hr.normalises
-  exact ⟨Reducible.sort E Γ u, ht.typed, P, hr⟩
+  exact ⟨.sort E Γ u, ht.typed, P, hr⟩
 
 variable (hE : E ⊢ ok)
 include hE
@@ -146,7 +146,7 @@ theorem wk (h : E[Γ] ⊨ a : A) (C : Expr ζ ℓ n) :
   simpa [Expr.wk_subst] using h.subst w.of_snoc.1
 
 theorem sort (u : Level ℓ) : E[Γ] ⊨ .sort u : .sort (.succ u) :=
-  ⟨fun _ => .universe (Reducible.sort E _ u)⟩
+  ⟨fun _ => .universe (.sort E _ u)⟩
 
 theorem conv (hE : E ⊢ ok) (h : E[Γ] ⊨ a : A) (ht : E[Γ] ⊨ B : .sort u) (he : E[Γ] ⊢ a : B) :
     E[Γ] ⊨ a : B :=
@@ -195,10 +195,8 @@ theorem Computable.forallE {B : Expr ζ ℓ (n + 1)}
   have hπ := normal_forallE ht hb
   by_cases hz : v = .zero
   · rw [(Level.imax_eq_zero_iff u v).mpr hz] at hπ ⊢
-    exact .universe (Reducible.proof hπ)
-  exact .universe (Reducible.pi
-    (P := fun {_ Δ σ} _ => Computable E Δ (A.subst σ))
-    (Q := fun {_ Δ σ} _ a => Computable E Δ (B.subst (σ.extend a))) hz hπ
+    exact .universe (.proof hπ)
+  exact .universe (.pi hz hπ
     (fun hσ => (hd.map hσ).reducible hE hσ.target)
     (fun hσ a ha => (hc hσ a ha).reducible hE hσ.target))
 
@@ -211,9 +209,9 @@ theorem Valid.forallE {B : Expr ζ ℓ (n + 1)}
   simpa using hc.subst ((w.map hρ).snoc ha)
 
 theorem Computable.of_proof (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊩ A : .prop)
-    (he : E[Γ] ⊢ a : A) : E[Γ] ⊩ a : A := by
+    (he : E[Γ] ⊢ a : A) : E[Γ] ⊩ a : A :=
   have ⟨_, hp⟩ := (ht.reducible hE hΓ).normalises
-  exact ⟨Reducible.proof hp, he, trivial⟩
+  ⟨.proof hp, he, trivial⟩
 
 theorem Computable.pi_inv {B : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
     (hu : u ≠ .zero) (ht : E[Γ] ⊩ .forallE A B : .sort u) :
@@ -267,10 +265,10 @@ theorem Valid.app {f : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
     E[Γ] ⊨ .app f a : B.inst a := by
   constructor
   intro m Δ σ w
-  have ht := hc.subst (w.snoc (ha.subst w))
-  rw [← Expr.inst_subst_lift σ B] at ht
+  have ha := ha.subst w
   rw [Expr.subst, Expr.inst_subst]
-  exact .app hE w.target ((hd.forallE hE hc).subst w) ht (hf.subst w) (ha.subst w)
+  exact .app hE w.target ((hd.forallE hE hc).subst w)
+    (by simpa using hc.subst (w.snoc ha)) (hf.subst w) ha
 
 end Validity
 
@@ -403,8 +401,8 @@ theorem Computable.apps_nonzero {p : Nat} {Δ : Ctx ζ ℓ m (m + p)}
     ∀ {f}, E[Γ] ⊩ f : (Δ.pi B).subst σ →
       E[Γ] ⊩ f.apps xs : B.subst (Fin.append σ xs) := by
   induction Δ using Tele.addInduction with
-  | nil => simp only [Ctx.pi, Nat.add_zero, Tele.foldr_nil, ne_eq, Fin.append_zero_right,
-      Expr.apps_zero, imp_self, implies_true, and_true] at hr ⊢; exact ⟨_, hu, hr⟩
+  | nil =>
+    exact ⟨⟨u, hu, by simpa [Ctx.pi] using hr⟩, fun h => by simpa [Ctx.pi] using h⟩
   | snoc p Δ A ih =>
     have ⟨⟨_, hv, hπ⟩, hf⟩ := ih (B := .forallE A B) (xs := fun i => xs i.castSucc)
       hr (fun i => by simpa using hxs i.castSucc)
@@ -430,9 +428,8 @@ theorem Computable.apps {xs : Fin k → Expr ζ ℓ m} {f : Expr ζ ℓ m} {C : 
     cases xs using Fin.snocCases
     rw [Fin.append_snoc, ← Subst.extend] at w ⊢
     have ⟨w₀, hx⟩ := w.of_snoc
-    have ht := hc.subst w
-    rw [← Expr.inst_subst_lift _ C] at ht ⊢
-    simpa! [Expr.apps_last] using Computable.app hE w.target (hπ.subst w₀) ht (ih hΔ hπ w₀ hf) hx
+    simpa! [Expr.apps_last] using Computable.app hE w.target (hπ.subst w₀)
+      (by simpa using hc.subst w) (ih hΔ hπ w₀ hf) hx
 
 end
 
@@ -495,10 +492,8 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
     E[Γ] ⊩ f : (Ξ.pi B).subst ρ := by
   induction Ξ using Tele.addInduction with
   | nil =>
-    have h := he (.id wf.target) Fin.elim0 (by simpa using wf) hu
-    simp only [Nat.add_zero, Subst.comp_id, Fin.append_zero_right, Expr.subst_id,
-      Expr.apps_zero] at h
-    exact h hr hf
+    simpa using he (.id wf.target) Fin.elim0 (by simpa using wf) hu
+      (by simpa using hr) (by simpa using hf)
   | snoc p Ξ A ih =>
     refine ih (B := .forallE A B) hr hf (fun {_ _ _} hσ {_ _} h => hn hσ (.snoc h)) ?_
     intro j Δ σ hσ xs w C g v hv hπ hg
@@ -513,11 +508,9 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
     have h := he (hσ.comp hτ) (Fin.snoc ys a) (by
       rw [← Subst.comp_assoc]
       exact w.snocFamily hτ ha) hz
-    simp only [Expr.subst_subst, Subst.lift_comp_extend, Subst.append_comp] at ht ⊢
-    simp only [Fin.append_snoc, Nat.add_eq, Expr.apps_last, Fin.snoc_castSucc, Subst.comp,
-      Fin.snoc_last, Subst.extend, Subst.comp_assoc, Expr.subst_apps, Expr.subst_subst,
-      Subst.lift_comp, Subst.append_comp, Expr.inst_subst_lift, ys, g] at h ht happ ⊢
-    exact h ht happ
+    simp only [Fin.append_snoc, Expr.apps_last, Fin.snoc_castSucc, Fin.snoc_last,
+      ← Subst.comp_assoc] at h
+    simpa [g] using! h (by simpa using! ht) (by simpa [g] using! happ)
 
 theorem Computable.lamTele {B e : Expr ζ ℓ (m + k)}
     (hE : E ⊢ ok) (hΔ : E[Γ ++ Δ] ⊨ ok) (w : E[Θ] ⊩ σ ⊣ Γ)
@@ -539,8 +532,7 @@ theorem Computable.lamTele {B e : Expr ζ ℓ (m + k)}
     have hb := he (hτ.comp hρ) (Fin.snoc (fun i => (xs i).subst ρ) a) (by
       rw [← Subst.comp_assoc]
       exact wx.snocFamily hρ ha)
-    simp only [Expr.subst_subst, Subst.lift_comp_extend, Subst.append_comp]
-    simpa! [Subst.extend, ← Fin.append_snoc] using hb
+    simpa [Fin.append_snoc] using! hb
 
 theorem Valid.applyBound {C : Expr ζ ℓ (n + k)} (hE : E ⊢ ok)
     (hΔ : E[Γ ++ Δ] ⊨ ok) (hc : E[Γ ++ Δ] ⊨ C : .sort u)
@@ -559,9 +551,7 @@ theorem ValidCtx.ofTypes {ts : Fin k → Expr ζ ℓ n} (hΓ : E[Γ] ⊨ ok)
   | succ k ih =>
     have ⟨u, ha⟩ := ht (Fin.last k)
     refine .snoc (ih (ts := fun i => ts i.castSucc) fun i => ht i.castSucc) ⟨u, ?_⟩
-    have h := ha.wkN (Δ := Ctx.ofTypes fun i : Fin k => ts i.castSucc)
-    rw [Expr.wkN_sort] at h
-    exact h
+    simpa using! ha.wkN (Δ := Ctx.ofTypes fun i : Fin k => ts i.castSucc)
 
 /--
 Composing `σ` with any computable substitution into `Θ` gives a computable substitution

@@ -142,14 +142,16 @@ def iotaRhs {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nso
   else ⟨(minor.apps fields).appList args, by rw [he]; exact .refl⟩
 
 def iotaStep {n : Nat} {ι : IndSig} (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
-    (is : Subst ζ ℓ (ι.nindices s) n) (args : List (Expr ζ ℓ n)) :
-    (maj : Expr ζ ℓ n) → Option {e // E ⊢ (F.apply s is maj).appList args ⤳* e}
+    (is : Subst ζ ℓ (ι.nindices s) n) (args : List (Expr ζ ℓ n)) (maj : Expr ζ ℓ n)
+    (exactProofParams := true) : Option {e // E ⊢ (F.apply s is maj).appList args ⤳* e} :=
+  match maj with
   | .ctor η t c ls ps as fs xs => do
     let ⟨rfl⟩ ← sameHead F.args.head η
     let ⟨rfl⟩ ← guardProof (F.args.head = η)
     let ⟨rfl⟩ ← guardProof (s = t)
-    guard ((E.find F.args.head).entry.block.level{F.args.levels} ≠ .zero ∨ F.args =
-      ⟨F.args.head, ls, ps, as⟩)
+    if exactProofParams then
+      guard ((E.find F.args.head).entry.block.level{F.args.levels} ≠ .zero ∨ F.args =
+        ⟨F.args.head, ls, ps, as⟩)
     let ⟨y, h⟩ := iotaRhs E F s c fs xs args
     pure ⟨y, (spineRed E args (.single .iota)).trans h⟩
   | _ => none

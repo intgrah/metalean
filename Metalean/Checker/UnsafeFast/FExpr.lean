@@ -13,8 +13,6 @@ public import Metalean.Syntax.Structure.Naturality
 meta import Lean.Elab.Term
 public meta import Lean.LabelAttribute
 import Metalean.Meta.Judgement
-import Std.Tactic.BVDecide
-meta import Std.Tactic.BVDecide.Reflect
 
 @[expose] public section
 
@@ -98,28 +96,28 @@ def levelsHash (init : UInt64) (ls : Array FLevel) : UInt64 :=
 
 theorem toNat_looseBVarRange_mk (h : UInt64) (r : Nat) (dep : UInt32) (lp : Bool) :
     (mk h r dep lp).looseBVarRange.toNat = min r maxRange := by
-  have hlt : min r maxRange < 1048576 := by
-    unfold maxRange
-    omega
-  have hr : (min r maxRange).toUInt64.toNat = min r maxRange :=
-    UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
-  unfold mk looseBVarRange
-  generalize (min r maxRange).toUInt64 = ru at hr ⊢
-  have hru : ru < 1048576 := by
-    rw [UInt64.lt_iff_toNat_lt, hr]
-    exact hlt
-  have hshift : (h.toUInt32.toUInt64 ||| (if dep ≤ 255 then dep else 255).toUInt64 <<< 32 |||
-      lp.toUInt64 <<< 43 ||| ru <<< 44) >>> 44 = ru := by
-    bv_decide
-  rw [hshift, UInt64.toNat_toUInt32, Nat.mod_eq_of_lt (by omega), hr]
+  have hd : (if dep ≤ 255 then dep else 255).toNat ≤ 255 := by
+    simp [apply_ite UInt32.toNat, UInt32.le_iff_toNat_le]
+    split <;> omega
+  have hl : lp.toUInt64.toNat ≤ 1 := by cases lp <;> decide
+  simp [mk, looseBVarRange, maxRange, Nat.shiftRight_or_distrib, Nat.shiftLeft_eq]
+  simp (disch := omega) [Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt]
+  omega
 
 theorem toNat_looseBVarRange_mkApp (f a : Data) :
     (mkApp f a).looseBVarRange.toNat = max f.looseBVarRange.toNat a.looseBVarRange.toNat := by
-  have h : (mkApp f a).looseBVarRange =
-      if f.looseBVarRange ≤ a.looseBVarRange then a.looseBVarRange else f.looseBVarRange := by
-    unfold mkApp looseBVarRange approxDepth
-    bv_decide
-  simp [h, apply_ite UInt32.toNat, UInt32.le_iff_toNat_le, max_def]
+  dsimp only [mkApp]
+  generalize (if f.approxDepth ≤ a.approxDepth then a.approxDepth else f.approxDepth) = d
+  have hd : (if d < 255 then d + 1 else 255).toNat ≤ 255 := by
+    simp [apply_ite UInt32.toNat, UInt32.lt_iff_toNat_lt]
+    split <;> omega
+  simp only [UInt32.le_iff_toNat_le]
+  simp [looseBVarRange, Nat.shiftRight_or_distrib, Nat.shiftRight_and_distrib, Nat.shiftLeft_eq]
+  simp (disch := omega) [Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt]
+  simp [apply_ite UInt32.toNat, Nat.shiftRight_eq_div_pow]
+  have hf := UInt64.toNat_lt f
+  have ha := UInt64.toNat_lt a
+  split <;> omega
 
 theorem toNat_looseBVarRange_mkBinder (t b : Data) :
     (mkBinder t b).looseBVarRange.toNat = min (binderRange t b) maxRange :=
@@ -403,6 +401,8 @@ theorem fold_scoped_looseBVarRange_lt (d : Data) (es : Array (Nat × FExpr)) (k 
     (fun e : Nat × FExpr => (Data.mkScope e.1 e.2.data).looseBVarRange.toNat < k)
     (by simp [Data.toNat_looseBVarRange_mkApp]) d es
 
+def eqCacheDepth : UInt32 := 4
+
 abbrev EqM (ω : Type) := StateRefT (Std.HashSet (USize × USize)) (ST ω)
 
 variable {ω : Type}
@@ -456,33 +456,37 @@ local elab "eq_fexpr " a:ident b:ident : term <= expected => do
           ($rhs))
     if !children.isEmpty then
       rhs ← `(do
-        if !root && ($a).data.approxDepth > 4 then
-          if ← eqSeen $a $b then return true
+        if !root && ($a).data.approxDepth > eqCacheDepth then
+          if ← seen $a $b then return true
         ($rhs))
     alts := alts.push (← `(matchAltExpr| | $ctor $xs*, $ctor $ys* => $rhs))
   alts := alts.push (← `(matchAltExpr| | _, _ => pure false))
   elabTerm (← `(match $a:ident, $b:ident with $alts:matchAlt*)) expected
 
+section
+
+variable {m : Type → Type} [Monad m] (seen : FExpr → FExpr → m Bool)
+
 mutual
 
-unsafe def eqCached (root : Bool) (a b : @& FExpr) : EqM ω Bool := do
+@[specialize] unsafe def eqCached (root : Bool) (a b : @& FExpr) : m Bool := do
   if ptrAddrUnsafe a == ptrAddrUnsafe b then return true
-  if a.data.hash != b.data.hash then return false
+  if a.data != b.data then return false
   if a.ctorIdx != b.ctorIdx then return false
   eq_fexpr a b
 
-unsafe def eqArrayFrom (xs ys : @& Array FExpr) : Nat → EqM ω Bool
+@[specialize] unsafe def eqArrayFrom (xs ys : @& Array FExpr) : Nat → m Bool
   | 0 => pure true
   | i + 1 => do
     unless ← eqCached false xs[i]! ys[i]! do return false
     eqArrayFrom xs ys i
 
-unsafe def eqArray (xs ys : @& Array FExpr) : EqM ω Bool := do
+@[specialize] unsafe def eqArray (xs ys : @& Array FExpr) : m Bool := do
   if ptrAddrUnsafe xs == ptrAddrUnsafe ys then return true
   unless xs.size == ys.size do return false
   eqArrayFrom xs ys xs.size
 
-unsafe def eqScopes (xs ys : @& Array (Nat × FExpr)) : EqM ω Bool := do
+@[specialize] unsafe def eqScopes (xs ys : @& Array (Nat × FExpr)) : m Bool := do
   if ptrAddrUnsafe xs == ptrAddrUnsafe ys then return true
   unless xs.size == ys.size do return false
   for (i, x) in xs, (j, y) in ys do
@@ -490,7 +494,7 @@ unsafe def eqScopes (xs ys : @& Array (Nat × FExpr)) : EqM ω Bool := do
     unless ← eqCached false x y do return false
   return true
 
-unsafe def eqSpine : (@& FExpr) → (@& FExpr) → EqM ω Bool
+@[specialize] unsafe def eqSpine : (@& FExpr) → (@& FExpr) → m Bool
   | e₁@(.app f₁ a₁), e₂@(.app f₂ a₂) => do
     if ptrAddrUnsafe e₁ == ptrAddrUnsafe e₂ then return true
     unless ← eqCached false a₁ a₂ do return false
@@ -500,11 +504,16 @@ unsafe def eqSpine : (@& FExpr) → (@& FExpr) → EqM ω Bool
 
 end
 
+end
+
 unsafe def decEqShared (a b : FExpr) : Decidable (a = b) :=
   if ptrEq a b then isTrue lcProof
-  else if a.data.hash != b.data.hash then isFalse lcProof
+  else if a.data != b.data then isFalse lcProof
   else
-    let same := runST fun _ => (eqCached true a b).run' ∅
+    let same : Bool :=
+      if a.data.approxDepth ≤ eqCacheDepth then
+        eqCached (m := Id) (fun _ _ => false) true a b
+      else runST fun _ => (eqCached eqSeen true a b).run' ∅
     if same then isTrue lcProof else isFalse lcProof
 
 @[implemented_by decEqShared]

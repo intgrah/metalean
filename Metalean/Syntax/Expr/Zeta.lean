@@ -101,12 +101,8 @@ private theorem liftHeight_rename (ρ : Var n → Nat) (r : Ren m n) (k : Nat) :
 
 private theorem zetaHeight_rename (ρ : Var n → Nat) (r : Ren m n) (e : Expr ζ ℓ m) :
     (e.rename r).zetaHeight ρ = e.zetaHeight (fun i => ρ (r i)) := by
-  induction e using Expr.rec
-    (motive_3 := fun m _ b => ∀ {n} (ρ : Var n → Nat) (r : Ren m n),
-      (b.rename r).zetaHeight ρ = b.zetaHeight (fun i => ρ (r i)))
-    (motive_2 := fun m _ _ q =>
-      ∀ {n} (ρ : Var n → Nat) (r : Ren m n),
-        (q.rename r).zetaHeight ρ = q.zetaHeight (fun i => ρ (r i))) generalizing n <;>
+  induction e using (exprRec% m q => ∀ {n} (ρ : Var n → Nat) (r : Ren m n),
+    (q.rename r).zetaHeight ρ = q.zetaHeight (fun i => ρ (r i))) generalizing n <;>
     simp [zetaHeight, FieldElim.zetaHeight, BlockElim.zetaHeight, snocHeight_rename,
       liftHeight_rename, *]
 
@@ -134,12 +130,8 @@ private theorem liftHeight_subst (ρ : Var n → Nat) (σ : Subst ζ ℓ m n) (k
 
 theorem zetaHeight_subst (ρ : Var n → Nat) (σ : Subst ζ ℓ m n) (e : Expr ζ ℓ m) :
     (e.subst σ).zetaHeight ρ = e.zetaHeight (fun i => (σ i).zetaHeight ρ) := by
-  induction e using Expr.rec
-    (motive_3 := fun m _ b => ∀ {n} (ρ : Var n → Nat) (σ : Subst ζ ℓ m n),
-      (b.subst σ).zetaHeight ρ = b.zetaHeight (fun i => (σ i).zetaHeight ρ))
-    (motive_2 := fun m _ _ q =>
-      ∀ {n} (ρ : Var n → Nat) (σ : Subst ζ ℓ m n),
-        (q.subst σ).zetaHeight ρ = q.zetaHeight (fun i => (σ i).zetaHeight ρ)) generalizing n <;>
+  induction e using (exprRec% m q => ∀ {n} (ρ : Var n → Nat) (σ : Subst ζ ℓ m n),
+    (q.subst σ).zetaHeight ρ = q.zetaHeight (fun i => (σ i).zetaHeight ρ)) generalizing n <;>
     simp [zetaHeight, FieldElim.zetaHeight, BlockElim.zetaHeight, snocHeight_subst,
       liftHeight_subst, *]
 

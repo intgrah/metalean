@@ -58,11 +58,7 @@ def liftN (ρ : Ren m n) : (k : Nat) → Ren (m + k) (n + k)
 @[simp] theorem lift_comp (ρ₂ : Ren n k) (ρ₁ : Ren m n) :
     (ρ₂.comp ρ₁).lift = ρ₂.lift.comp ρ₁.lift := by
   funext v
-  by_cases h : v.val < m
-  · have hr := (ρ₁ ⟨v.val, h⟩).isLt
-    simp [comp, lift, h]
-  · obtain rfl : v = Fin.last m := Fin.ext (by simp; omega)
-    simp [comp]
+  cases v using Fin.lastCases <;> simp [comp]
 
 @[simp] theorem liftN_comp (ρ₂ : Ren n k) (ρ₁ : Ren m n) (count : Nat) :
     (ρ₂.comp ρ₁).liftN count = (ρ₂.liftN count).comp (ρ₁.liftN count) := by
@@ -72,8 +68,9 @@ def liftN (ρ : Ren m n) : (k : Nat) → Ren (m + k) (n + k)
     (wkFrom cut : Ren n (n + 1)).lift =
       (wkFrom cut : Ren (n + 1) (n + 1 + 1)) := by
   funext v
-  simp only [lift, wkFrom, Fin.castSucc_mk, Fin.eta, Fin.succ_mk, dite_eq_ite]
-  split <;> split <;> ext <;> simp_all <;> omega
+  cases v using Fin.lastCases with
+  | last => rw [lift_last, wkFrom_of_ge _ h]; rfl
+  | cast v => rw [lift_castSucc]; simp [wkFrom]; split <;> rfl
 
 @[simp] theorem lift_comp_wkFrom (ρ : Ren n k) :
     ρ.lift.comp (wkFrom n) = (wkFrom k).comp ρ := by
@@ -85,8 +82,10 @@ theorem wkFrom_comm {cut₁ cut₂ : Nat} (h : cut₁ ≤ cut₂) :
       (wkFrom (cut₂ + 1) : Ren (n + 1) (n + 2)).comp
         (wkFrom cut₁ : Ren n (n + 1)) := by
   funext v
-  simp [comp, wkFrom]
-  split <;> split <;> split <;> split <;> simp_all <;> omega
+  by_cases h₁ : v.val < cut₁
+  · simp [comp, h₁, h₁.trans_le h, Nat.lt_succ_of_lt (h₁.trans_le h)]
+  · by_cases h₂ : v.val < cut₂ <;> simp [comp, wkFrom, h₁, h₂]
+    omega
 
 end Ren
 

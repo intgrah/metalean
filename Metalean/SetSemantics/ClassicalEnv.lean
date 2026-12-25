@@ -307,6 +307,21 @@ end
 
 open Aczel (lam_mem_pi)
 
+private theorem empty_slots (ps : Slots.{u} 0) : ps = ![] := funext nofun
+
+private theorem empty_inputs (as : Eq.sig.Inputs.{u}) : as = fun i => i.elim0 := funext nofun
+
+private theorem empty_levels (us : Fin 0 → Level 0) : us = ![] := funext nofun
+
+local macro "denote_axiom " ty:ident : tactic =>
+  `(tactic| simp! only [$ty:term, empty_slots, empty_inputs, empty_levels, instL_simps,
+    Expr.denote, Expr.denote_instL,
+    InstLevel.inst_apply, Level.eval_zero, sort, Expr.appList_cons, Expr.appList_nil,
+    Nat.reduceAdd, Nat.add_zero, Fin.isValue, Fin.zero_eta, Fin.const_fin_one,
+    Fin.snoc_apply_zero, Fin.append_zero_right, Fin.fun_vecCons, Fin.elim0, not_lt_zero,
+    Matrix.Fin.snoc_vecEmpty, Matrix.Fin.snoc_vecCons, Matrix.cons_val_fin_one,
+    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val, SetLike.setOfPred_mem_eq])
+
 section
 
 variable {η : Head ζ (.inductive Nonempty.sig)}
@@ -314,11 +329,7 @@ variable {η : Head ζ (.inductive Nonempty.sig)}
 theorem classicalChoice_valid (m : Env.Model.{u} E) (hblock : (E.get η).block = Nonempty.block)
     (ls : Fin 1 → Level 0) :
     ∃ v, v ∈ m.interp[![]]⟦(classicalChoiceType η){ls}⟧ := by
-  have he (ps : Slots.{u} 0) : ps = ![] := funext nofun
-  simp! only [classicalChoiceType, instL_simps, Fin.isValue, Nat.reduceAdd, Fin.const_fin_one,
-    Nat.add_zero, Expr.denote, Matrix.Fin.snoc_vecEmpty,
-    InstLevel.inst_apply, Expr.denote_instL, he, Fin.append_zero_right,
-    Matrix.cons_val_fin_one, SetLike.setOfPred_mem_eq, Fin.snoc_apply_zero]
+  denote_axiom classicalChoiceType
   refine Aczel.exists_mem_pi fun α hα => Aczel.exists_mem_pi fun witness hwitness => ?_
   have hp : m.interp[![]] ⊨ ![] : (E.get η).block.params{![ls 0]} := nofun
   have ha : SmallInputs m.interp (E.get η).block ![ls 0] ![] ![fun _ : Slots.{u} 0 =>
@@ -361,13 +372,7 @@ theorem quotSound_valid (m : Env.Model.{u} E) (heq : (E.get ηeq).block = Eq.blo
     ∃ v, v ∈ m.interp[![]]⟦(quotSoundType ηeq ηquot){ls}⟧ := by
   refine ⟨[zf|fun (α : $(S_ ((ls 0).eval ![]))) (r : α → α → $(S_ 0))
     (a₁ a₂ : α) (_h : r a₁ a₂) => proof], ?_⟩
-  have he (as : Eq.sig.Inputs.{u}) : as = fun i => i.elim0 := funext nofun
-  simp! only [quotSoundType, instL_simps, Fin.zero_eta, Fin.isValue, Nat.reduceAdd,
-    Expr.appList_cons, Expr.appList_nil, Expr.denote,
-    Matrix.Fin.snoc_vecEmpty, Matrix.cons_val_fin_one, Fin.snoc_apply_zero, Level.eval_zero,
-    sort, Matrix.Fin.snoc_vecCons, Matrix.cons_val_zero, Matrix.cons_val_one,
-    Matrix.cons_val, Fin.fun_vecCons, Fin.const_fin_one, Expr.denote_instL,
-    SetLike.setOfPred_mem_eq, he, Fin.elim0, not_lt_zero]
+  denote_axiom quotSoundType
   refine lam_mem_pi fun α hα => lam_mem_pi fun r hr => lam_mem_pi fun a ha =>
     lam_mem_pi fun b hb => lam_mem_pi fun witness hwitness => ?_
   have hra := Aczel.app_mem hr ha
@@ -387,13 +392,7 @@ variable {ηeq : Head ζ (.inductive Eq.sig)} {ηiff : Head ζ (.inductive Iff.s
 theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.block)
     (heq : (E.get ηeq).block = Eq.block) (ls : Fin 0 → Level 0) :
     ∃ v, v ∈ m.interp[![]]⟦(propextType ηeq ηiff){ls}⟧ := by
-  have he (as : Eq.sig.Inputs.{u}) : as = fun i => i.elim0 := funext nofun
-  have hl (us : Fin 0 → Level 0) : us = ![] := funext nofun
-  simp! only [hl, propextType, instL_simps, Nat.reduceAdd, Fin.isValue, Expr.denote,
-    Level.eval_zero, sort, Matrix.Fin.snoc_vecEmpty,
-    Matrix.Fin.snoc_vecCons, Fin.fun_vecCons, Matrix.cons_val_zero, Matrix.cons_val_fin_one,
-    Matrix.cons_val_one, Fin.const_fin_one, Expr.denote_instL,
-    SetLike.setOfPred_mem_eq, InstLevel.inst_apply, he, Fin.elim0, not_lt_zero]
+  denote_axiom propextType
   refine Aczel.exists_mem_pi fun a ha => Aczel.exists_mem_pi fun b hb =>
     Aczel.exists_mem_pi fun witness hwitness => ⟨proof, ?_⟩
   have ⟨c, xs, hfields, _⟩ := (m.inductiveModel ηiff ![]).invert hiff (ps := ![a, b]) hwitness
@@ -416,7 +415,7 @@ end
 
 noncomputable def model : ClassicalEnv.E.Model :=
   let m₄ : env₄.Model := Env.Model.nil.extend (by repeat constructor)
-    (by (repeat constructor) <;>nofun) wf₄
+    (by (repeat constructor) <;> nofun) wf₄
   let m₅ : env₅.Model := m₄.addAxiom (quotSound_valid m₄ (Eq.block_map _))
   let m₆ : env₆.Model := m₅.addAxiom (propext_valid m₅ (Iff.block_map _) (Eq.block_map _))
   let m₇ : env₇.Model := m₆.addAxiom (classicalChoice_valid m₆ (Nonempty.block_map _))

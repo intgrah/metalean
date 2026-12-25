@@ -17,27 +17,17 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ct
   {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n} {u v : Level ℓ}
   {x y : Nf E ℓ n}
 
-theorem HeadReduces.induction
+theorem HeadReduces.induction {a b A : Expr ζ ℓ n}
     {motive : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a b A}, (E[Γ] ⊢ a ↠ b : A) → Prop}
-    (h : E[Γ] ⊢ a ↠ b : A)
     (refl : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a A} (hn : E[Γ] ⊢ a whnf) (ha : E[Γ] ⊢ a : A),
       motive (.refl hn ha))
     (step : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {a₁ a₂ a₃ A} (hs : E[Γ] ⊢ a₁ ↝ a₂)
       (he : E[Γ] ⊢ a₁ ≡ a₂ : A) (hr : E[Γ] ⊢ a₂ ↠ a₃ : A),
       motive hr → motive (.step hs he hr)) :
-    motive h := by
-  apply HeadReduces.rec
-    (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun _ _ _ => True)
-    (motive_3 := fun _ _ _ => True)
-    (motive_4 := fun _ _ _ _ h => motive h)
-    (motive_5 := fun _ _ _ _ _ => True)
-    (motive_6 := fun _ _ _ _ _ => True)
-    (motive_7 := fun _ _ _ _ _ => True)
-    (motive_8 := fun {_} _ {_} _ {_} _ _ _ _ => True) (t := h)
-  case refl => exact fun hn ha _ => refl hn ha
-  case step => exact fun hs he hr _ ih => step hs he hr ih
-  all_goals intros; trivial
+    (h : E[Γ] ⊢ a ↠ b : A) →
+    motive h
+  | .refl hn ha => refl hn ha
+  | .step hs he hr => step hs he hr (hr.induction refl step)
 
 theorem HeadReduces.defeq (h : E[Γ] ⊢ a ↠ b : A) : E[Γ] ⊢ a ≡ b : A := by
   induction h using HeadReduces.induction with
@@ -49,26 +39,14 @@ theorem Normalises.typed (h : E[Γ] ⊢ a ⇓ x : A) : E[Γ] ⊢ a : A := by
   | proof ha => exact ha
   | term _ ht _ ha => exact .defeqDF ht.defeq.symm ha.defeq.left
 
-theorem Neutral.whne {z : Neu E ℓ n} (h : E[Γ] ⊢ a ⇓ₙₑ z : A) :
-    E[Γ] ⊢ a whne := by
-  apply Neutral.rec
-    (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun _ _ _ => True)
-    (motive_3 := fun _ _ _ => True)
-    (motive_4 := fun _ _ _ _ _ => True)
-    (motive_5 := fun _ _ _ _ _ => True)
-    (motive_6 := fun Γ a _ _ _ => E[Γ] ⊢ a whne)
-    (motive_7 := fun _ _ _ _ _ => True)
-    (motive_8 := fun {_} _ {_} _ {_} _ _ _ _ => True)
-    (t := h)
-  all_goals intros
-  all_goals try exact trivial
-  case var => exact .var
-  case const hn _ => exact .const hn
-  case app ih _ _ => exact .app ih
-  case quotLift ih => exact .quotLift ih
-  case proj _ _ _ _ _ ih _ => exact .proj ih
-  case recr => assumption
+theorem Neutral.whne {a A : Expr ζ ℓ n} {z : Neu E ℓ n} : E[Γ] ⊢ a ⇓ₙₑ z : A →
+    E[Γ] ⊢ a whne
+  | .var _ => .var
+  | .const hn _ => .const hn
+  | .app hf _ _ _ => .app hf.whne
+  | .quotLift _ _ _ _ _ ha _ => .quotLift ha.whne
+  | .proj _ _ ha _ _ => .proj ha.whne
+  | .recr hn .. => hn
 
 private theorem HeadReduces.sort_inv (h : E[Γ] ⊢ .sort u ↠ a : A) : a = .sort u := by
   cases h with

@@ -130,6 +130,32 @@ deriving DecidableEq
 
 end
 
+theorem FieldElim.induction {n : Nat} {α : IndArity} {d : FieldSig α}
+    {motive : ∀ {n} {α : IndArity} {d : FieldSig α}, FieldElim ζ ℓ n d → Prop}
+    (q : FieldElim ζ ℓ n d)
+    (skip : ∀ {n α d}, motive (.skip (n := n) (α := α) (d := d)))
+    (pi : ∀ {n α d} (q : FieldElim ζ ℓ (n + 1) (α := α) d), motive q → motive (.pi q))
+    (leaf : ∀ {n α s}, motive (.leaf (n := n) (α := α) (s := s)))
+    (input : ∀ {n α i}, motive (.input (n := n) (α := α) (i := i)))
+    (nested : ∀ {n α κ fields t args u ms cs qs es},
+      (∀ s c j, motive (qs s c j)) → (∀ i, motive (es i)) →
+      motive (@FieldElim.nested ζ ℓ n α κ fields t args ⟨u, ms, cs, qs⟩ es)) :
+    motive q := by
+  induction q using FieldElim.rec
+    (motive_1 := fun _ _ => True)
+    (motive_3 := fun _ _ b => match b with
+      | ⟨_, _, _, qs⟩ => ∀ s c j, motive (qs s c j)) with
+  | skip => exact skip
+  | pi b ih => exact pi b ih
+  | leaf => exact leaf
+  | input => exact input
+  | nested b es ib ie => cases b; exact nested ib ie
+  | mk _ _ _ _ _ _ ih => exact ih
+  | _ => trivial
+
+scoped macro "exprRec% " m:Lean.Parser.Term.funBinder q:ident " => " P:term : term =>
+  `(Expr.rec (motive_2 := fun $m _ _ $q => $P) (motive_3 := fun $m _ $q => $P))
+
 @[match_pattern] def Expr.appList (η : Expr ζ ℓ n) (args : List (Expr ζ ℓ n)) : Expr ζ ℓ n :=
   args.foldl .app η
 
@@ -192,29 +218,21 @@ mutual
 end
 
 @[simp] theorem Expr.map_refl (e : Expr ζ ℓ n) : e.map le_rfl = e := by
-  induction e using Expr.rec
-    (motive_3 := fun _ _ q => q.map le_rfl = q)
-    (motive_2 := fun _ _ _ q => q.map le_rfl = q) <;> simp [*]
+  induction e using (exprRec% _ q => q.map le_rfl = q) <;> simp [*]
 
 @[simp] theorem FieldElim.map_refl {α : IndArity} {d : FieldSig α} (q : FieldElim ζ ℓ n d) :
     q.map le_rfl = q := by
-  induction q using FieldElim.rec
-    (motive_3 := fun _ _ e => e.map le_rfl = e)
-    (motive_1 := fun _ e => e.map le_rfl = e) <;> simp [*]
+  induction q using FieldElim.induction <;> simp [*]
 
 @[simp] theorem Expr.map_map {ζ₃ : Sigs} (pre₁ : ζ₁ ≤ ζ₂)
     (pre₂ : ζ₂ ≤ ζ₃) (e : Expr ζ₁ ℓ n) :
     (e.map pre₁).map pre₂ = e.map (pre₁.trans pre₂) := by
-  induction e using Expr.rec
-    (motive_3 := fun _ _ q => (q.map pre₁).map pre₂ = q.map (pre₁.trans pre₂))
-    (motive_2 := fun _ _ _ q => (q.map pre₁).map pre₂ = q.map (pre₁.trans pre₂)) <;> simp [*]
+  induction e using (exprRec% _ q => (q.map pre₁).map pre₂ = q.map (pre₁.trans pre₂)) <;> simp [*]
 
 @[simp] theorem FieldElim.map_map {ζ₃ : Sigs} (pre₁ : ζ₁ ≤ ζ₂)
     (pre₂ : ζ₂ ≤ ζ₃) {α : IndArity} {d : FieldSig α} (q : FieldElim ζ₁ ℓ n d) :
     (q.map pre₁).map pre₂ = q.map (pre₁.trans pre₂) := by
-  induction q using FieldElim.rec
-    (motive_3 := fun _ _ e => (e.map pre₁).map pre₂ = e.map (pre₁.trans pre₂))
-    (motive_1 := fun _ e => (e.map pre₁).map pre₂ = e.map (pre₁.trans pre₂)) <;> simp [*]
+  induction q using FieldElim.induction <;> simp [*]
 
 mutual
 
@@ -315,17 +333,12 @@ end
 namespace Expr
 
 @[simp] theorem rename_id (e : Expr ζ ℓ n) : e.rename Ren.id = e := by
-  induction e using Expr.rec
-    (motive_3 := fun _ _ q => q.rename Ren.id = q)
-    (motive_2 := fun _ _ _ q => q.rename Ren.id = q) <;> simp [Ren.id, *]
+  induction e using (exprRec% _ q => q.rename Ren.id = q) <;> simp [Ren.id, *]
 
 @[simp] theorem rename_rename (ρ₂ : Ren n k) (ρ₁ : Ren m n) (e : Expr ζ ℓ m) :
     (e.rename ρ₁).rename ρ₂ = e.rename (ρ₂.comp ρ₁) := by
-  induction e using Expr.rec
-    (motive_3 := fun m _ q => ∀ {n k} (ρ₂ : Ren n k) (ρ₁ : Ren m n),
-      (q.rename ρ₁).rename ρ₂ = q.rename (ρ₂.comp ρ₁))
-    (motive_2 := fun m _ _ q => ∀ {n k} (ρ₂ : Ren n k) (ρ₁ : Ren m n),
-      (q.rename ρ₁).rename ρ₂ = q.rename (ρ₂.comp ρ₁)) generalizing n k <;>
+  induction e using (exprRec% m q => ∀ {n k} (ρ₂ : Ren n k) (ρ₁ : Ren m n),
+    (q.rename ρ₁).rename ρ₂ = q.rename (ρ₂.comp ρ₁)) generalizing n k <;>
     simp [Ren.comp, *]
 
 def wkFrom (cut : Nat) (e : Expr ζ ℓ n) : Expr ζ ℓ (n + 1) :=
@@ -340,15 +353,13 @@ def wkN (e : Expr ζ ℓ n) : (k : Nat) → Expr ζ ℓ (n + k)
 theorem wkN_eq_rename (e : Expr ζ ℓ n) (k : Nat) :
     e.wkN k = e.rename (Ren.wkN k) := by
   induction k with
-  | zero =>
-      change e = e.rename Ren.id
-      rw [rename_id]
+  | zero => exact e.rename_id.symm
   | succ k ih =>
-      rw [wkN, ih, wk, wkFrom, rename_rename]
-      congr 1
-      funext v
-      ext
-      simp [Ren.comp, Ren.wkN, Ren.wkFrom, show v.val < n + k by omega]
+    rw [wkN, ih, wk, wkFrom, rename_rename]
+    congr 1
+    funext v
+    rw [Ren.comp, Ren.wkFrom_of_lt _ (Ren.wkN k v).isLt]
+    rfl
 
 @[simp] theorem var_wkN (i : Fin n) (count : Nat) :
     (Expr.var i : Expr ζ ℓ n).wkN count =
@@ -376,11 +387,8 @@ def wkClosed (e : Expr ζ ℓ 0) : {n : Nat} → Expr ζ ℓ n
 @[simp] theorem map_rename (pre : ζ₁ ≤ ζ₂) (ρ : Ren m n)
     (e : Expr ζ₁ ℓ m) :
     (e.rename ρ).map pre = (e.map pre).rename ρ := by
-  induction e using Expr.rec
-    (motive_3 := fun m _ q => ∀ {n} (ρ : Ren m n),
-      (q.rename ρ).map pre = (q.map pre).rename ρ)
-    (motive_2 := fun m _ _ q => ∀ {n} (ρ : Ren m n),
-      (q.rename ρ).map pre = (q.map pre).rename ρ) generalizing n <;> simp [*]
+  induction e using (exprRec% m q => ∀ {n} (ρ : Ren m n),
+    (q.rename ρ).map pre = (q.map pre).rename ρ) generalizing n <;> simp [*]
 
 @[simp, map_simps] theorem map_wkFrom (pre : ζ₁ ≤ ζ₂) (cut : Nat)
     (e : Expr ζ₁ ℓ n) :
@@ -403,6 +411,8 @@ def wkClosed (e : Expr ζ ℓ 0) : {n : Nat} → Expr ζ ℓ n
 
 instance : InstLevel (Param ℓ → Level ℓ') (Expr ζ ℓ n) (Expr ζ ℓ' n) where
   inst ls e := e.instL ls
+
+theorem instL_eq (ls : Param ℓ → Level ℓ') (e : Expr ζ ℓ n) : e.instL ls = e{ls} := rfl
 
 @[simp, instL_simps] theorem inst_var (ls : Param ℓ → Level ℓ') (v : Var n) :
     (var v : Expr ζ ℓ n){ls} = .var v := rfl
@@ -485,9 +495,7 @@ instance : InstLevel (Param ℓ → Level ℓ') (Expr ζ ℓ n) (Expr ζ ℓ' n)
     (ls : Param ℓ → Level ℓ') (e : Expr ζ₁ ℓ n) :
     e{ls}.map pre = (e.map pre){ls} := by
   change (e.instL ls).map pre = (e.map pre).instL ls
-  induction e using Expr.rec
-    (motive_3 := fun _ _ q => (q.instL ls).map pre = (q.map pre).instL ls)
-    (motive_2 := fun _ _ _ q => (q.instL ls).map pre = (q.map pre).instL ls) <;> simp [*]
+  induction e using (exprRec% _ q => (q.instL ls).map pre = (q.map pre).instL ls) <;> simp [*]
 
 def boundVars (ambient count suffix : Nat) :
     Fin count → Expr ζ ℓ (ambient + count + suffix) :=
@@ -506,21 +514,14 @@ def applyBound (η : Expr ζ ℓ n) : (k : Nat) → Expr ζ ℓ (n + k)
 @[simp] theorem map_applyBound (pre : ζ₁ ≤ ζ₂)
     (η : Expr ζ₁ ℓ n) (k : Nat) :
     (η.applyBound k).map pre = (η.map pre).applyBound k := by
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-      rw [applyBound, map, map_wk, ih, applyBound]
-      rfl
+  induction k <;> simp_all!
 
 @[simp] theorem instL_rename (ls : Param ℓ → Level ℓ') (ρ : Ren m n)
     (e : Expr ζ ℓ m) :
     (e.rename ρ){ls} = e{ls}.rename ρ := by
   change (e.rename ρ).instL ls = (e.instL ls).rename ρ
-  induction e using Expr.rec
-    (motive_3 := fun m _ q => ∀ {n} (ρ : Ren m n),
-      (q.rename ρ).instL ls = (q.instL ls).rename ρ)
-    (motive_2 := fun m _ _ q => ∀ {n} (ρ : Ren m n),
-      (q.rename ρ).instL ls = (q.instL ls).rename ρ) generalizing n <;> simp [*]
+  induction e using (exprRec% m q => ∀ {n} (ρ : Ren m n),
+    (q.rename ρ).instL ls = (q.instL ls).rename ρ) generalizing n <;> simp [*]
 
 @[simp, instL_simps] theorem instL_wkFrom (ls : Param ℓ → Level ℓ') (cut : Nat)
     (e : Expr ζ ℓ n) :
@@ -542,9 +543,7 @@ def applyBound (η : Expr ζ ℓ n) : (k : Nat) → Expr ζ ℓ (n + k)
     e{ls₁}{ls₂} = e{ls₁{ls₂}} := by
   rw [InstLevel.inst_tuple ls₂ ls₁]
   change (e.instL ls₁).instL ls₂ = e.instL (fun p => (ls₁ p){ls₂})
-  induction e using Expr.rec
-    (motive_3 := fun _ _ q => (q.instL ls₁).instL ls₂ = q.instL (fun p => (ls₁ p){ls₂}))
-    (motive_2 := fun _ _ _ q => (q.instL ls₁).instL ls₂ = q.instL (fun p => (ls₁ p){ls₂})) <;>
+  induction e using (exprRec% _ q => (q.instL ls₁).instL ls₂ = q.instL (fun p => (ls₁ p){ls₂})) <;>
     simp [funext_iff, *]
 
 @[simp] theorem wkN_instL (ls : Param ℓ → Level ℓ') (e : Expr ζ ℓ n) (k : Nat) :
@@ -565,9 +564,7 @@ def applyBound (η : Expr ζ ℓ n) : (k : Nat) → Expr ζ ℓ (n + k)
 @[simp] theorem instL_param (e : Expr ζ ℓ n) :
     e{(Level.param : Param ℓ → Level ℓ)} = e := by
   change e.instL Level.param = e
-  induction e using Expr.rec
-    (motive_3 := fun _ _ q => q.instL Level.param = q)
-    (motive_2 := fun _ _ _ q => q.instL Level.param = q) <;> simp [funext_iff, *]
+  induction e using (exprRec% _ q => q.instL Level.param = q) <;> simp [funext_iff, *]
 
 @[simp] theorem wkN_sort (u : Level ℓ) (k scope : Nat) :
     (Expr.sort u : Expr ζ ℓ scope).wkN k = .sort u := by
@@ -636,51 +633,33 @@ def precomp (σ : Subst ζ ℓ n k) (ρ : Ren m n) : Subst ζ ℓ m k :=
 @[simp] theorem rename_lift (ρ : Ren n k) (σ : Subst ζ ℓ m n) :
     rename ρ.lift σ.lift = (rename ρ σ).lift := by
   funext v
-  by_cases h : v.val < m
-  · simp [rename, lift, h, Expr.wk, Expr.wkFrom]
-  · obtain rfl : v = Fin.last m := Fin.ext (by simp [Fin.last]; omega)
-    simp [rename, lift]
+  cases v using Fin.lastCases <;> simp [rename, Expr.wk, Expr.wkFrom]
 
 @[simp] theorem lift_vars (ρ : Ren m n) :
     Subst.lift (fun v => Expr.var (ρ v) : Subst ζ ℓ m n) =
       fun v => Expr.var (ρ.lift v) := by
   funext v
-  by_cases h : v.val < m
-  · have hr := (ρ ⟨v.val, h⟩).isLt
-    simp [Subst.lift, Ren.lift, Ren.wkFrom, h, hr,
-      Expr.wk, Expr.wkFrom]
-  · obtain rfl : v = Fin.last m := Fin.ext (by simp [Fin.last]; omega)
-    simp [Subst.lift, Ren.lift]
+  cases v using Fin.lastCases <;> simp [Expr.wk, Expr.wkFrom]
 
 @[simp] theorem liftN_vars (ρ : Ren m n) (count : Nat) :
     Subst.liftN (fun v => Expr.var (ρ v) : Subst ζ ℓ m n) count =
       fun v => Expr.var (ρ.liftN count v) := by
-  induction count with
-  | zero => rfl
-  | succ count ih =>
-      rw [Subst.liftN, Ren.liftN, ih, Subst.lift_vars]
-      rfl
+  induction count <;> simp! [Ren.liftN, Subst.liftN, *]
+  rfl
 
 @[simp] theorem precomp_lift (σ : Subst ζ ℓ n k) (ρ : Ren m n) :
     precomp σ.lift ρ.lift = (precomp σ ρ).lift := by
   funext v
-  by_cases h : v.val < m
-  · have hr := (ρ ⟨v.val, h⟩).isLt
-    simp [precomp, lift, Ren.lift, h, hr]
-  · obtain rfl : v = Fin.last m := Fin.ext (by simp [Fin.last]; omega)
-    simp [precomp, lift, Ren.lift]
+  cases v using Fin.lastCases <;> simp [precomp]
 
 @[simp] theorem map_lift (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ m n) :
     σ.lift.map pre = (σ.map pre).lift := by
   funext v
-  simp only [map, lift]
-  split
-  · rw [Expr.map_wk]
-  · rfl
+  cases v using Fin.lastCases <;> simp
 
 @[simp] theorem map_liftN (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ m n)
     (k : Nat) : (σ.liftN k).map pre = (σ.map pre).liftN k := by
-  induction k <;> simp_all!
+  induction k <;> simp! [*]
 
 @[simp] theorem map_id (pre : ζ₁ ≤ ζ₂) :
     (id : Subst ζ₁ ℓ n n).map pre = id := by
@@ -696,26 +675,19 @@ def precomp (σ : Subst ζ ℓ n k) (ρ : Ren m n) : Subst ζ ℓ m k :=
 @[simp] theorem lift_id :
     Subst.id (ζ := ζ) (ℓ := ℓ) (n := n).lift = Subst.id := by
   funext v
-  by_cases h : v.val < n
-  · simp [Subst.lift, Subst.id, h, Expr.wk, Expr.wkFrom,
-      Ren.wkFrom]
-  · have hv : v = Fin.last n := Fin.ext (by simp [Fin.last]; omega)
-    rw [hv]
-    simp [Subst.lift, Subst.id]
+  cases v using Fin.lastCases <;> simp [Subst.id, Expr.wk, Expr.wkFrom]
 
 @[simp] theorem liftN_id (k : Nat) :
     Subst.id (ζ := ζ) (ℓ := ℓ) (n := n).liftN k = Subst.id := by
-  induction k with
-  | zero => rfl
-  | succ k ih => rw [Subst.liftN, ih, Subst.lift_id]
+  induction k <;> simp! [*]
 
 @[simp] theorem rename_liftN (ρ : Ren n k) (σ : Subst ζ ℓ m n) (count : Nat) :
     Subst.rename (ρ.liftN count) (σ.liftN count) = (σ.rename ρ).liftN count := by
-  induction count <;> simp_all! [Ren.liftN, Subst.liftN]
+  induction count <;> simp! [Ren.liftN, Subst.liftN, *]
 
 @[simp] theorem precomp_liftN (σ : Subst ζ ℓ n k) (ρ : Ren m n) (count : Nat) :
     (σ.liftN count).precomp (ρ.liftN count) = (σ.precomp ρ).liftN count := by
-  induction count <;> simp_all! [Ren.liftN, Subst.liftN]
+  induction count <;> simp! [Ren.liftN, Subst.liftN, *]
 
 @[simp] theorem instL_id (ls : Param ℓ → Level ℓ') :
     (id : Subst ζ ℓ n n){ls} = id := rfl
@@ -728,14 +700,11 @@ def precomp (σ : Subst ζ ℓ n k) (ρ : Ren m n) : Subst ζ ℓ m k :=
 @[simp] theorem instL_lift (ls : Param ℓ → Level ℓ') (σ : Subst ζ ℓ m n) :
     σ.lift{ls} = Subst.lift σ{ls} := by
   funext v
-  simp only [InstLevel.inst_apply, lift, Expr.wk, Expr.wkFrom]
-  split
-  · exact Expr.instL_rename ls _ _
-  · rfl
+  cases v using Fin.lastCases <;> simp
 
 @[simp] theorem instL_liftN (ls : Param ℓ → Level ℓ') (σ : Subst ζ ℓ m n) (k : Nat) :
     (σ.liftN k){ls} = Subst.liftN σ{ls} k := by
-  induction k <;> simp_all!
+  induction k <;> simp! [*]
 
 @[simp] theorem instL_extend (ls : Param ℓ → Level ℓ') (σ : Subst ζ ℓ m n)
     (e : Expr ζ ℓ n) :
@@ -802,68 +771,45 @@ def FieldElim.subst {m n : Nat} (σ : Subst ζ ℓ m n) {α : IndArity} {d : Fie
 end
 
 @[simp] theorem Expr.subst_id (e : Expr ζ ℓ n) : e.subst Subst.id = e := by
-  induction e using Expr.rec
-    (motive_3 := fun _ _ q => q.subst Subst.id = q)
-    (motive_2 := fun _ _ _ q => q.subst Subst.id = q) with
+  induction e using (exprRec% _ q => q.subst Subst.id = q) with
   | var => rfl
   | _ => simp [*]
 
 @[simp] theorem FieldElim.subst_id {α : IndArity} {d : FieldSig α} (q : FieldElim ζ ℓ n d) :
     q.subst Subst.id = q := by
-  induction q using FieldElim.rec
-    (motive_3 := fun _ _ e => e.subst Subst.id = e)
-    (motive_1 := fun _ e => e.subst Subst.id = e) with
-  | var => rfl
-  | _ => simp [*]
+  induction q using FieldElim.induction <;> simp [*]
 
 @[simp] theorem Expr.subst_vars (ρ : Ren m n) (e : Expr ζ ℓ m) :
     e.subst (fun v => .var (ρ v)) = e.rename ρ := by
-  induction e using Expr.rec
-    (motive_3 := fun m _ q => ∀ {n} (ρ : Ren m n),
-      q.subst (fun v => .var (ρ v)) = q.rename ρ)
-    (motive_2 := fun m _ _ q => ∀ {n} (ρ : Ren m n),
-      q.subst (fun v => .var (ρ v)) = q.rename ρ) generalizing n <;> simp [*]
+  induction e using (exprRec% m q => ∀ {n} (ρ : Ren m n),
+    q.subst (fun v => .var (ρ v)) = q.rename ρ) generalizing n <;> simp [*]
 
 @[simp] theorem Expr.subst_rename (ρ : Ren n k) (σ : Subst ζ ℓ m n)
     (e : Expr ζ ℓ m) :
     (e.subst σ).rename ρ = e.subst (σ.rename ρ) := by
-  induction e using Expr.rec
-    (motive_3 := fun m _ q => ∀ {n k} (ρ : Ren n k) (σ : Subst ζ ℓ m n),
-      (q.subst σ).rename ρ = q.subst (σ.rename ρ))
-    (motive_2 := fun m _ _ q => ∀ {n k} (ρ : Ren n k) (σ : Subst ζ ℓ m n),
-      (q.subst σ).rename ρ = q.subst (σ.rename ρ)) generalizing n k <;>
+  induction e using (exprRec% m q => ∀ {n k} (ρ : Ren n k) (σ : Subst ζ ℓ m n),
+    (q.subst σ).rename ρ = q.subst (σ.rename ρ)) generalizing n k <;>
     simp [Subst.rename, *]
 
 @[simp] theorem Expr.rename_subst (σ : Subst ζ ℓ n k) (ρ : Ren m n)
     (e : Expr ζ ℓ m) :
     (e.rename ρ).subst σ = e.subst (σ.precomp ρ) := by
-  induction e using Expr.rec
-    (motive_3 := fun m _ q => ∀ {n k} (σ : Subst ζ ℓ n k) (ρ : Ren m n),
-      (q.rename ρ).subst σ = q.subst (σ.precomp ρ))
-    (motive_2 := fun m _ _ q => ∀ {n k} (σ : Subst ζ ℓ n k) (ρ : Ren m n),
-      (q.rename ρ).subst σ = q.subst (σ.precomp ρ)) generalizing n k <;>
+  induction e using (exprRec% m q => ∀ {n k} (σ : Subst ζ ℓ n k) (ρ : Ren m n),
+    (q.rename ρ).subst σ = q.subst (σ.precomp ρ)) generalizing n k <;>
     simp [Subst.precomp, *]
 
 @[simp] theorem Expr.map_subst (pre : ζ₁ ≤ ζ₂)
     (σ : Subst ζ₁ ℓ m n) (e : Expr ζ₁ ℓ m) :
     (e.subst σ).map pre =
       (e.map pre).subst (σ.map pre) := by
-  induction e using Expr.rec
-    (motive_3 := fun m _ q => ∀ {n} (σ : Subst ζ₁ ℓ m n),
-      (q.subst σ).map pre = (q.map pre).subst (σ.map pre))
-    (motive_2 := fun m _ _ q => ∀ {n} (σ : Subst ζ₁ ℓ m n),
-      (q.subst σ).map pre = (q.map pre).subst (σ.map pre)) generalizing n <;>
+  induction e using (exprRec% m q => ∀ {n} (σ : Subst ζ₁ ℓ m n),
+    (q.subst σ).map pre = (q.map pre).subst (σ.map pre)) generalizing n <;>
     simp [Subst.map, *]
 
 @[simp] theorem FieldElim.map_subst (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ m n)
     {α : IndArity} {d : FieldSig α} (q : FieldElim ζ₁ ℓ m d) :
     (q.subst σ).map pre = (q.map pre).subst (σ.map pre) := by
-  induction q using FieldElim.rec
-    (motive_3 := fun m _ e => ∀ {n} (σ : Subst ζ₁ ℓ m n),
-      (e.subst σ).map pre = (e.map pre).subst (σ.map pre))
-    (motive_1 := fun m e => ∀ {n} (σ : Subst ζ₁ ℓ m n),
-      (e.subst σ).map pre = (e.map pre).subst (σ.map pre)) generalizing n <;>
-    simp [Subst.map, *]
+  induction q using FieldElim.induction generalizing n <;> simp [*]
 
 def Expr.inst (e' : Expr ζ ℓ (n + 1)) (value : Expr ζ ℓ n) : Expr ζ ℓ n :=
   e'.subst (Subst.id.extend value)
@@ -878,24 +824,15 @@ def Expr.inst (e' : Expr ζ ℓ (n + 1)) (value : Expr ζ ℓ n) : Expr ζ ℓ n
     (e : Expr ζ ℓ m) :
     (e.subst σ){ls} = e{ls}.subst σ{ls} := by
   change (e.subst σ).instL ls = (e.instL ls).subst σ{ls}
-  induction e using Expr.rec
-    (motive_3 := fun m _ q => ∀ {n} (σ : Subst ζ ℓ m n),
-      (q.subst σ).instL ls = (q.instL ls).subst σ{ls})
-    (motive_2 := fun m _ _ q => ∀ {n} (σ : Subst ζ ℓ m n),
-      (q.subst σ).instL ls = (q.instL ls).subst σ{ls}) generalizing n with
+  induction e using (exprRec% m q => ∀ {n} (σ : Subst ζ ℓ m n),
+    (q.subst σ).instL ls = (q.instL ls).subst σ{ls}) generalizing n with
   | var => rfl
   | _ => simp [*]
 
 @[simp] theorem FieldElim.instL_subst (ls : Param ℓ → Level ℓ') (σ : Subst ζ ℓ m n)
     {α : IndArity} {d : FieldSig α} (q : FieldElim ζ ℓ m d) :
     (q.subst σ).instL ls = (q.instL ls).subst σ{ls} := by
-  induction q using FieldElim.rec
-    (motive_3 := fun m _ e => ∀ {n} (σ : Subst ζ ℓ m n),
-      (e.subst σ).instL ls = (e.instL ls).subst σ{ls})
-    (motive_1 := fun m e => ∀ {n} (σ : Subst ζ ℓ m n),
-      (e.subst σ).instL ls = (e.instL ls).subst σ{ls}) generalizing n with
-  | var => rfl
-  | _ => simp [*]
+  induction q using FieldElim.induction generalizing n <;> simp [Expr.instL_eq, *]
 
 @[simp, instL_simps] theorem Expr.instL_inst (ls : Param ℓ → Level ℓ') (e' : Expr ζ ℓ (n + 1))
     (e : Expr ζ ℓ n) :
@@ -924,41 +861,30 @@ def Expr.inst (e' : Expr ζ ℓ (n + 1)) (value : Expr ζ ℓ n) : Expr ζ ℓ n
 
 @[simp, subst_simps] theorem Expr.wk_subst_lift (σ : Subst ζ ℓ m n) (e : Expr ζ ℓ m) :
     e.wk.subst σ.lift = (e.subst σ).wk := by
-  rw [Expr.wk, Expr.wkFrom, Expr.rename_subst, Expr.wk, Expr.wkFrom, Expr.subst_rename]
+  simp only [Expr.wk, Expr.wkFrom, Expr.rename_subst, Expr.subst_rename]
   congr 1
   funext v
-  simp [Subst.precomp, Subst.rename, Ren.wkFrom, Expr.wk, Expr.wkFrom]
+  simp [Subst.precomp, Subst.rename, Expr.wk, Expr.wkFrom]
 
 @[simp] theorem Subst.lift_comp (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p) :
     σ₁.lift.comp σ₂.lift = (σ₁.comp σ₂).lift := by
   funext v
-  by_cases h : v.val < m
-  · simp [Subst.lift, h]
-  · have hv : v = Fin.last m := Fin.ext (by simp [Fin.last]; omega)
-    subst v
-    simp [Subst.lift]
+  cases v using Fin.lastCases <;> simp
 
 @[simp] theorem Subst.liftN_comp (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p) (k : Nat) :
     (σ₁.liftN k).comp (σ₂.liftN k) = (σ₁.comp σ₂).liftN k := by
-  induction k <;> simp_all!
+  induction k <;> simp! [*]
 
 @[simp] theorem Expr.subst_subst (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p)
     (e : Expr ζ ℓ m) :
     (e.subst σ₁).subst σ₂ = e.subst (σ₁.comp σ₂) := by
-  induction e using Expr.rec
-    (motive_3 := fun m _ q => ∀ {n p} (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p),
-      (q.subst σ₁).subst σ₂ = q.subst (σ₁.comp σ₂))
-    (motive_2 := fun m _ _ q => ∀ {n p} (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p),
-      (q.subst σ₁).subst σ₂ = q.subst (σ₁.comp σ₂)) generalizing n p <;> simp [*]
+  induction e using (exprRec% m q => ∀ {n p} (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p),
+    (q.subst σ₁).subst σ₂ = q.subst (σ₁.comp σ₂)) generalizing n p <;> simp [*]
 
 @[simp] theorem FieldElim.subst_subst (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p)
     {α : IndArity} {d : FieldSig α} (q : FieldElim ζ ℓ m d) :
     (q.subst σ₁).subst σ₂ = q.subst (σ₁.comp σ₂) := by
-  induction q using FieldElim.rec
-    (motive_3 := fun m _ e => ∀ {n p} (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p),
-      (e.subst σ₁).subst σ₂ = e.subst (σ₁.comp σ₂))
-    (motive_1 := fun m e => ∀ {n p} (σ₁ : Subst ζ ℓ m n) (σ₂ : Subst ζ ℓ n p),
-      (e.subst σ₁).subst σ₂ = e.subst (σ₁.comp σ₂)) generalizing n p <;> simp [*]
+  induction q using FieldElim.induction generalizing n p <;> simp [*]
 
 theorem Subst.comp_assoc (σ₁ : Subst ζ ℓ k m) (σ₂ : Subst ζ ℓ m n) (σ₃ : Subst ζ ℓ n p) :
     (σ₁.comp σ₂).comp σ₃ = σ₁.comp (σ₂.comp σ₃) :=

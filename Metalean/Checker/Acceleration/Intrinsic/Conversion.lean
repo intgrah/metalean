@@ -347,27 +347,43 @@ theorem Convertible.recr (hE : E ⊢ ok) {F₁ F₂ : Eliminator ζ ℓ n ι}
     (hh : F₁.args.head = F₂.args.head)
     (ht : Convertible E (F₁.args.ind s is₁) (F₂.args.ind s is₂))
     (hv : F₁.predLevels = F₂.predLevels)
-    (hp : F₁.predicates = F₂.predicates) (hs : F₁.sections = F₂.sections)
+    (hp : ∀ i, Convertible E (F₁.predicates i) (F₂.predicates i))
+    (hs : ∀ i, EqualAt E (F₁.sections i) (F₂.sections i) (F₁.predicates i))
     (hu : F₁.level = F₂.level) (hm : ∀ t, Convertible E (F₁.motive t) (F₂.motive t))
-    (hc : ∀ t c, Convertible E (F₁.minor t c) (F₂.minor t c))
+    (hc : F₁.level = .zero ∨ ∀ t c, Convertible E (F₁.minor t c) (F₂.minor t c))
     (hq : F₁ = F₂ ∨ ∀ t c j,
       SameChoice (E := E) (ι := ι) (F₁.choices t c j) (F₂.choices t c j))
     (h : EqualAt E x y (F₁.args.ind s is₁)) :
     Convertible E (F₁.apply s is₁ x) (F₂.apply s is₂ y) := by
   constructor
   intro Γ t₁ t₂ hΓ h₁ h₂
-  have ⟨_, _, hP, hS, hr, hm₁, hc₁, hq₁, _, hx⟩ := Defeq.recr_typed (F := F₁) hE hΓ h₁
-  have ⟨_, _, _, _, _, hm₂, hc₂, _, _, hy⟩ := Defeq.recr_typed (F := F₂) hE hΓ h₂
+  have ⟨hp₁, ha₁, hP₁, hS₁, hr, hm₁, hc₁, hq₁, _, hx⟩ := Defeq.recr_typed (F := F₁) hE hΓ h₁
+  have ⟨_, _, hP₂, hS₂, _, hm₂, hc₂, _, _, hy⟩ := Defeq.recr_typed (F := F₂) hE hΓ h₂
   have ht := TypeEq.ofDefEq (ht.eq hΓ hx.regular.choose_spec hy.regular.choose_spec)
   have hxy := h.eq hΓ hx (ht.symm.conv hy)
   unfold IndArgs.ind at ht
   rw [← hh] at ht
   have ⟨hl, hps, ha, hi⟩ := ht.ind_inj hE hΓ
   have hargs : E[Γ] ⊢ F₁.args ≡ F₂.args args := ⟨hh, hl, hps, ha⟩
+  have hm' t := (hm t).eq hΓ (hm₁ t) (hm₂ t)
+  rcases hc with hz | hc
+  · have hres := Inductive.motiveResult_congr (F := F₁) (hm' s) hi hxy
+    rw [hz] at hres
+    have hleft := Defeq.recr_result (F₂ := F₁) h₁
+    have hright := Defeq.recr_result (F₂ := F₂) h₂
+    exact hleft.symm.conv (.proofIrrel hres.left (hleft.conv h₁)
+      (.defeqDF hres.symm (hright.conv h₂)))
+  have hB := (hE.entryWF F₁.args.head).block
+  have hσ i := hB.inputTele_congr i (.id hΓ) (Inductive.paramSubstEq hps)
+  have hτ i := ((hσ i).1.snoc_congr_id (hσ i).2 (ha i)).1
+  have hΔ i := ((hB.inputTele i hp₁).appendCtxWF hΓ).snoc ⟨_, ha₁ i⟩
+  simp only [← hh, ← hl] at hP₂ hS₂
+  have hP i := (hp i).eq (hΔ i) (hP₁ i)
+    (by simpa using (hP₂ i).substitution (hτ i))
+  have hS i := (hs i).eq (hΔ i) (hS₁ i)
+    (.defeqDF (hP i).symm (by simpa using (hS₂ i).substitution (hτ i)))
   have he := Defeq.recr (F₁ := F₁) (F₂ := F₂) (s := s) (is₁ := is₁) (is₂ := is₂)
-    hargs
-    hv (by rw [← hp]; exact hP) (by rw [← hs]; exact hS)
-    hu hr (fun t => (hm t).eq hΓ (hm₁ t) (hm₂ t))
+    hargs hv hP hS hu hr hm'
     (fun t c => (hc t c).eq hΓ (hc₁ t c) (hc₂ t c)) (by
       rcases hq with rfl | hq
       · exact hq₁
@@ -448,8 +464,9 @@ def compareRec (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M) (F₁ F₂ : E
     M (PLift (Convertible E (F₁.apply s is₁ x) (F₂.apply s is₂ y))) := do
   let ⟨hh⟩ ← guardProof (F₁.args.head = F₂.args.head)
   let ⟨hv⟩ ← guardProof (F₁.predLevels = F₂.predLevels)
-  let ⟨hp⟩ ← guardProof (F₁.predicates = F₂.predicates)
-  let ⟨hs⟩ ← guardProof (F₁.sections = F₂.sections)
+  let ⟨hp⟩ ← Fin.sequenceM fun i => cmp (F₁.predicates i) (F₂.predicates i)
+  let ⟨hs⟩ ← Fin.sequenceM fun i =>
+    compareAt hE cmp (F₁.sections i) (F₂.sections i) (fun _ => F₁.predicates i)
   let ⟨hu⟩ ← guardProof (F₁.level = F₂.level)
   let ⟨hq⟩ ← ((Fin.sequenceM fun t => Fin.sequenceM fun c => Fin.sequenceM fun j =>
     compareChoice (E := E) (ι := ι) (F₁.choices t c j) (F₂.choices t c j)).map
@@ -460,7 +477,9 @@ def compareRec (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M) (F₁ F₂ : E
   let ⟨ht⟩ ← cmp t (F₂.args.ind s is₂)
   let ⟨h⟩ ← compareAt hE cmp x y (fun _ => t)
   let ⟨hm⟩ ← Fin.sequenceM fun t => cmp (F₁.motive t) (F₂.motive t)
-  let ⟨hc⟩ ← Fin.sequenceM fun t => Fin.sequenceM fun c => cmp (F₁.minor t c) (F₂.minor t c)
+  let ⟨hc⟩ ← if hz : F₁.level = .zero then pure (PLift.up (Or.inl hz)) else do
+    let ⟨hc⟩ ← Fin.sequenceM fun t => Fin.sequenceM fun c => cmp (F₁.minor t c) (F₂.minor t c)
+    pure (PLift.up (Or.inr hc))
   pure ⟨.recr hE hh ht hv hp hs hu hm hc hq h⟩
 
 def propArgument (hE : E ⊢ ok) (A : Expr ζ ℓ n) :
@@ -493,7 +512,9 @@ def compareArgument (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M)
     return ⟨⟨fun hΓ hx hy => .proofIrrel (hp hΓ hx) hx hy⟩⟩
   pure ⟨hf.appArg hE hk ha⟩
 
-def congruent (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M) : Compare E ℓ n M
+def congruentWith (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M)
+    (field : (a b : Expr ζ ℓ n) → (T : Unit → Expr ζ ℓ n) → M (PLift (EqualAt E a b (T ())))) :
+    Compare E ℓ n M
   | .lam A b, .lam B c => do
     let ⟨ha⟩ ← cmp A B
     let ⟨hb⟩ ← cmp b c
@@ -504,7 +525,7 @@ def congruent (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M) : Compare E ℓ
     pure ⟨ha.pi hE hb⟩
   | .app f a, .app g b => do
     let ⟨hf⟩ ← if h : f = g then pure ⟨h ▸ Convertible.refl⟩
-      else if f matches .app .. then congruent hE cmp f g
+      else if f matches .app .. then congruentWith hE cmp field f g
       else cmp f g
     if h : a = b then return ⟨hf.app (h ▸ Convertible.refl)⟩
     if let some ⟨.forallE A _, hk⟩ := knownType hE f then
@@ -580,12 +601,15 @@ def congruent (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M) : Compare E ℓ
     let ⟨hp⟩ ← Fin.sequenceM fun i => compareAt hE cmp (ps i) (ps' i)
       (fun _ => (E.get η).block.paramType ls ps i)
     let ⟨ha⟩ ← Fin.sequenceM fun i => cmp (as i) (as' i)
-    let ⟨hf⟩ ← Fin.sequenceM fun i => compareAt hE cmp (fs i) (fs' i)
+    let ⟨hf⟩ ← Fin.sequenceM fun i => field (fs i) (fs' i)
       (fun _ => ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i)
-    let ⟨hr⟩ ← Fin.sequenceM fun i => compareAt hE cmp (rs i) (rs' i)
+    let ⟨hr⟩ ← Fin.sequenceM fun i => field (rs i) (rs' i)
       (fun _ => ((E.get η).block.ctors s c).positiveFieldExpr ⟨η, ls, ps, as⟩ fs i)
     pure ⟨.ctor (a := ⟨η, ls, ps, as⟩) hE hp ha hf hr⟩
   | _, _ => failure
+
+def congruent (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M) : Compare E ℓ n M :=
+  congruentWith hE cmp (compareAt hE cmp)
 
 end
 

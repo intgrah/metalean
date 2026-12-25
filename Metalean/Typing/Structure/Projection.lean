@@ -33,9 +33,7 @@ theorem varMajor :
     E[Γ.snoc (a.ind s h.indices)] ⊢ .var (Fin.last n) :
       (a.subst Subst.wk).ind s h.indices := by
   intro hp ha
-  have hv : E[Γ.snoc (a.ind s h.indices)] ⊢ .var (Fin.last n) : (a.ind s h.indices).wk := by
-    rw [← Γ.get_last]
-    exact .var (by simpa [Expr.wk] using (h.indType hp ha).wk (a.ind s h.indices))
+  have hv := (h.indType hp ha).varLast
   rw [← Expr.subst_wk, IndArgs.ind_subst, h.indices_eq (Subst.comp h.indices Subst.wk)] at hv
   exact hv
 

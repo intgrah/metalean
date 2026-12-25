@@ -217,6 +217,27 @@ instance {e₁ : FExpr} : Nonempty {e₂ : FExpr // FWHRedS F n e₁ e₂} :=
 
 variable (F n)
 
+theorem FExpr.LamBody.snoc {n : Nat} {f t b : FExpr} (h : LamBody n f (.lam t b)) :
+    LamBody (n + 1) f b := by
+  induction n generalizing f with
+  | zero => cases h; exact .succ .zero
+  | succ n ih => cases h with | succ h => exact .succ (ih h)
+
+def betaSpine (f : FExpr) (args : List FExpr) :
+    {e : FExpr // FWHRedS F n (FExpr.appList f args) e} :=
+  go f [] args .zero
+where
+  go (b : FExpr) (rev as : List FExpr) (h : FExpr.LamBody rev.length f b) :
+      {e : FExpr // FWHRedS F n (FExpr.appList f (rev.reverse ++ as)) e} :=
+    match b, as with
+    | .lam _ b, a :: as => by
+      simpa using
+        go b (a :: rev) as h.snoc
+    | b, as => ⟨FExpr.appList (FExpr.instManyRev rev b) as, by
+        have hb : FExpr.LamBody rev.reverse.length f b := by simpa using h
+        simpa [FExpr.appList, FExpr.instManyRev] using
+          FWHRedS.appList as (FWHRedS.betaMany (F := F) (n := n) hb)⟩
+
 def litToCtor : (maj : FExpr) → {maj₂ : FExpr // FWHRedS F n maj maj₂}
   | .natLit _ 0 => ⟨_, .single .natLitZero⟩
   | .natLit _ (_ + 1) => ⟨_, .single .natLitSucc⟩

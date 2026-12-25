@@ -20,12 +20,8 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 theorem LiftingEq.const {t₁ t₂ : Expr ζ ℓ n} {u : Level ℓ} :
     E[Γ] ⊢ t₁ ≡ t₂ : .sort u →
-    LiftingEq E Γ u (.const t₁ u) (.const t₂ u) := by
-  intro ht
-  have hv : E[Γ.snoc t₁] ⊢ .var (Fin.last n) : t₁.wk := by
-    rw [← Ctx.get_last]
-    exact .var (by simpa using! ht.left.wk t₁)
-  exact ⟨⟨ht, rfl, ht.wk t₁⟩, hv⟩
+    LiftingEq E Γ u (.const t₁ u) (.const t₂ u) :=
+  fun ht => ⟨⟨ht, rfl, ht.wk t₁⟩, ht.left.varLast⟩
 
 variable {k : Nat} {Θ : Ctx ζ ℓ n (n + k)}
 
@@ -132,9 +128,6 @@ theorem LiftingEq.ofEliminator (F₁ F₂ : Eliminator ζ ℓ n ι)
   intro hargs hm hi
   let t := F₁.args.ind s is₁
   have ht := Defeq.indDF hargs.head hargs.levels hargs.params hargs.inputs hi
-  have hx : E[Γ.snoc t] ⊢ .var (Fin.last n) : t.wk := by
-    rw [← Ctx.get_last]
-    exact .var (by simpa using! ht.left.wk t)
   have hm' : E[Γ.snoc t] ⊢ (F₁.subst Subst.wk).motive s ≡ (F₂.subst Subst.wk).motive s :
       (F₁.subst Subst.wk).motiveType s E := by
     simpa [← Expr.subst_wk] using hm.wk t
@@ -144,7 +137,7 @@ theorem LiftingEq.ofEliminator (F₁ F₂ : Eliminator ζ ℓ n ι)
     simpa [← Expr.subst_wk] using! (hi i).wk t
   have hx' : E[Γ.snoc t] ⊢ .var (Fin.last n) :
       (F₁.args.subst Subst.wk).ind s (fun i => (is₁ i).wk) := by
-    simpa [t, ← Expr.subst_wk] using! hx
+    simpa [← Expr.subst_wk] using! ht.left.varLast
   have h : PredicateEq E Γ (E.get F₁.args.head).block.level{F₁.args.levels}
       (.ofEliminator F₁ s is₁) (.ofEliminator F₂ s is₂) :=
     ⟨ht, hu, by

@@ -66,8 +66,9 @@ abbrev ConvM (ω : Type) (E : Env ζ) (ℓ : Nat) := StateRefT (Memo E ℓ) (ST 
 
 variable [Shortcuts E]
 
-def dataKey {n : Nat} : Nat → Expr ζ ℓ n → UInt64
-  | k + 1, x@(.ctor (ι := ι) _ s c _ _ _ fs rs) =>
+def dataKey {n : Nat} (fuel : Nat) (x : @& Expr ζ ℓ n) : UInt64 :=
+  match fuel, x with
+  | k + 1, .ctor (ι := ι) _ s c _ _ _ fs rs =>
     let ar := ι.ctors s c
     let rest := k / (ar.nfields + ar.nposFields)
     let h := Fin.foldl ar.nfields (fun h i => mixHash h (dataKey rest (fs i))) (hash x)
@@ -75,33 +76,35 @@ def dataKey {n : Nat} : Nat → Expr ζ ℓ n → UInt64
   | k + 1, .app f a => mixHash (dataKey (k / 2) f) (dataKey (k / 2) a)
   | k + 1, .proj i x => mixHash (hash i) (dataKey k x)
   | k + 1, .lam _ b => mixHash 12 (dataKey k b)
-  | k + 1, x@(.recr _ _ _ _ _ _ _ _ _ _ a) => mixHash (hash x) (dataKey k a)
-  | _, x => hash x
+  | k + 1, .recr _ _ _ _ _ _ _ _ _ _ a => mixHash (hash x) (dataKey k a)
+  | _, _ => hash x
 
-@[specialize] def spineKey (key : Expr ζ ℓ n → UInt64) (seed : UInt64) : Expr ζ ℓ n → UInt64
+@[specialize] def spineKey (key : Expr ζ ℓ n → UInt64) (seed : UInt64)
+    (e : @& Expr ζ ℓ n) : UInt64 :=
+  match e with
   | .app f a => mixHash (spineKey key seed f) (key a)
   | .proj i x => mixHash (hash i) (spineKey key seed x)
-  | e@(.recr _ _ _ _ _ _ _ _ _ _ x) => mixHash (mixHash seed (hash e)) (key x)
+  | .recr _ _ _ _ _ _ _ _ _ _ x => mixHash (mixHash seed (hash e)) (key x)
   | x => mixHash seed (key x)
 
 @[inline] def keyOf (x : Expr ζ ℓ n) := spineKey hash (hash n) x
 
 def majorKey (x : Expr ζ ℓ n) := spineKey (dataKey 64) (hash n) x
 
-def termArgument : Expr ζ ℓ n → UInt64
-  | a@(.ctor ..) => dataKey 32 a
-  | a => hash a
+def termArgument (a : @& Expr ζ ℓ n) : UInt64 :=
+  if a matches .ctor .. then dataKey 32 a else hash a
 
 @[inline] def hashArgs {k : Nat} {scope : Fin k → Nat} (seed : UInt64)
     (xs : ∀ i, Expr ζ ℓ (scope i)) : UInt64 :=
   Fin.foldl k (fun h i => mixHash h (spineKey termArgument 0 (xs i))) seed
 
-def termKey : Expr ζ ℓ n → UInt64
-  | e@(.ind _ _ _ ps as is) => hashArgs (hashArgs (hashArgs (hash e) ps) as) is
-  | e@(.ctor _ _ _ _ ps as fs rs) => hashArgs (hashArgs (hashArgs (hashArgs (hash e) ps) as) fs) rs
-  | e => spineKey termArgument 0 e
+def termKey (e : @& Expr ζ ℓ n) : UInt64 :=
+  match e with
+  | .ind _ _ _ ps as is => hashArgs (hashArgs (hashArgs (hash e) ps) as) is
+  | .ctor _ _ _ _ ps as fs rs => hashArgs (hashArgs (hashArgs (hashArgs (hash e) ps) as) fs) rs
+  | _ => spineKey termArgument 0 e
 
-def compact : Expr ζ ℓ n → Bool
+def compact : (x : @& Expr ζ ℓ n) → Bool
   | .app f a => compact f && compact a
   | .proj _ x => compact x
   | .const .. | .var .. | .sort .. => true
@@ -112,14 +115,14 @@ def compact : Expr ζ ℓ n → Bool
       (ι.ctors s c).nfields == 0 && (ι.ctors s c).nposFields == 0
   | _ => false
 
-def probeArgs {k : Nat} (left : Nat) (f : Nat → Fin k → Nat) :=
+@[inline] def probeArgs {k : Nat} (left : Nat) (f : Nat → Fin k → Nat) :=
   Fin.foldl k (fun rest i => if rest == 0 then 0 else f rest i) left
 
 inductive Probe where
   | speculative
   | term
 
-def probeFuel (mode : Probe) {n : Nat} (fuel : Nat) : Expr ζ ℓ n → Nat
+def probeFuel (mode : Probe) {n : Nat} (fuel : Nat) : (x : @& Expr ζ ℓ n) → Nat
   | .app f a =>
     if fuel == 0 then 0 else probeFuel mode (probeFuel mode (fuel - 1) f) a
   | .lam A b | .forallE A b =>
@@ -350,13 +353,20 @@ def enterBody {ζ₀ : Sigs} {ℓ₀ m : Nat} (E : Env ζ)
   | _, _, _ => ⟨_, .refl⟩
 termination_by structural k _ _ => k
 
-def enterSpine (E : Env ζ) (sp : Spine ζ ℓ n) :
-    (x : Expr ζ ℓ n) → Option {y // E ⊢ sp.plug x ⤳* y}
-  | .app f a => enterSpine E (.app (Thunk.pure a) sp) f
-  | .proj i x => enterSpine E (.proj i sp) x
+def projectionBody {n : Nat} : Expr ζ ℓ n → Bool
+  | .lam _ b => projectionBody b
+  | .proj _ (.var _) => true
+  | _ => false
+
+def enterSpine (E : Env ζ) (sp : Spine ζ ℓ n) (x : Expr ζ ℓ n)
+    (onlyProjection := false) : Option {y // E ⊢ sp.plug x ⤳* y} :=
+  match x with
+  | .app f a => enterSpine E (.app (Thunk.pure a) sp) f onlyProjection
+  | .proj i x => enterSpine E (.proj i sp) x onlyProjection
   | .const (kind := .def) (nlevels := l) η ls => do
     guard (l != 0)
     let d := E.find η
+    guard (!onlyProjection || projectionBody d.entry.defValue)
     let ⟨y, h⟩ := enterBody E (.constant d.pre ls) Fin.elim0 128 d.entry.defValue sp
     return ⟨y, by
       simp only [Source.apply, Source.instantiate, Expr.subst_closed, ← Entry.defValue_map] at h
@@ -396,7 +406,7 @@ def reduceCore (hE : E ⊢ ok) (cmp : Compare E ℓ n (TryM ω E ℓ))
     if let some ⟨_, h⟩ ← OptionT.lift (singletonStep hE cmp e).run then
       return ⟨_, stepSpine hE args h⟩
     if let some ⟨y, h⟩ ← OptionT.lift (force .full x).run then
-      let ⟨z, r⟩ ← (iotaStep E F s is args y).getM
+      let ⟨z, r⟩ ← (iotaStep E F s is args y (exactProofParams := false)).getM
       return ⟨z, (stepSpine hE args (h.frame hE (.recr F s is))).trans (.red hE r)⟩
     let ⟨_, h⟩ ← (Shared.reduce hE (fun _ => none) e).getM
     return ⟨_, stepSpine hE args h⟩
@@ -566,6 +576,17 @@ theorem ProofTerm.irrel {a : Expr ζ ℓ n} (h : ProofTerm E a) (b A : Expr ζ �
     EqualAt E a b A :=
   ⟨fun hΓ ha hb => .proofIrrel (h.prop hΓ ha) ha hb⟩
 
+def compareProofTerms (hE : E ⊢ ok) (a b : Expr ζ ℓ n) :
+    TryM ω E ℓ (PLift (∀ A, EqualAt E a b A)) := do
+  if let some ⟨h⟩ ← OptionT.lift (proofType hE a).run then return ⟨h.irrel b⟩
+  let ⟨h⟩ ← proofType hE b
+  return ⟨fun A => ⟨fun hΓ ha hb => ((h.irrel a A).eq hΓ hb ha).symm⟩⟩
+
+def compareCongruent (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ)) :
+    Compare E ℓ n (TryM ω E ℓ) :=
+  congruentWith hE cmp fun a b T =>
+    compareAt hE cmp a b T <|> ((fun ⟨h⟩ => ⟨h _⟩) <$> compareProofTerms hE a b)
+
 def compareLambda (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ)) {n : Nat} (b : Expr ζ ℓ n) :
     (a : Expr ζ ℓ n) → TryM ω E ℓ (PLift (∀ A, EqualAt E a b A))
   | .lam A body => do
@@ -636,10 +657,8 @@ def compareDirect (hE : E ⊢ ok) (cmp : Compare E ℓ n (TryM ω E ℓ))
     TryM ω E ℓ (PLift (Convertible E f g → Convertible E (.app f a) (.app g b))) := do
   if a matches .const .. | .sort .. | .var .. then
     if let some ⟨h⟩ := same a b then return ⟨fun hf => hf.app (h ▸ Convertible.refl)⟩
-  if let some ⟨h⟩ ← OptionT.lift (proofType hE a).run then
-    return ⟨appCongr hE (h.irrel b)⟩
-  if let some ⟨h⟩ ← OptionT.lift (proofType hE b).run then
-    return ⟨fun hf => (appCongr hE (h.irrel a) (hf.symm hE)).symm hE⟩
+  if let some ⟨h⟩ ← OptionT.lift (compareProofTerms hE a b).run then
+    return ⟨appCongr hE h⟩
   let ⟨ha⟩ ← cmp a b
   return ⟨fun hf => hf.app ha⟩
 
@@ -692,20 +711,34 @@ def compareProofSpine (hE : E ⊢ ok) (cmp : Compare E ℓ n (TryM ω E ℓ)) :
     let ⟨ha⟩ ← compareDirect hE cmp f g a b
     let ⟨hf⟩ ← compareProofSpine hE cmp f g
     return ⟨ha hf⟩
-  | x, y => compareSame x y
+  | x, y => if x matches .lam .. then cmp x y <|> compareSame x y else compareSame x y
+
+omit [Shortcuts E] in
+theorem ofSteps (hE : E ⊢ ok) {x y u v : Expr ζ ℓ n}
+    (hu : Step E x u) (hv : Step E y v) (h : Convertible E u v) : Convertible E x y :=
+  ((h.symm hE).step hv).symm hE |>.step hu
+
+def projectFunction (E : Env ζ) (x : Expr ζ ℓ n) : Option {z // E ⊢ x ⤳* z} := do
+  let ⟨.proj i t, hr⟩ ← enterSpine E .done x (onlyProjection := true) | none
+  if let some ⟨y, hy⟩ := projStep E i t then return ⟨y, hr.trans (.single hy)⟩
+  return ⟨.proj i t, hr⟩
 
 def compareMatching (hE : E ⊢ ok) : Nat → ∀ {m}, Compare E ℓ m (TryM ω E ℓ)
   | 0 => compareSame
   | k + 1 => fun x y => do
-    if let some ⟨h⟩ := same x y 1025 then return ⟨h ▸ Convertible.refl⟩
-    if x matches .app .. then return ← compareProofSpine hE (compareMatching hE k) x y
+    if let some ⟨h⟩ := same x y 129 then return ⟨h ▸ Convertible.refl⟩
+    if x matches .app .. then
+      if let some ⟨u, hu⟩ := projectFunction E x then
+        if let some ⟨v, hv⟩ := projectFunction E y then
+          if let some ⟨h⟩ ← OptionT.lift (compareMatching hE k u v).run then
+            return ⟨ofSteps hE (.red hE hu) (.red hE hv) h⟩
+      return ← compareProofSpine hE (compareMatching hE k) x y
     if x matches .ind .. | .ctor .. | .lam .. | .forallE .. | .proj .. then
-      return ← congruent hE (compareMatching hE k) x y
+      return ← compareCongruent hE (compareMatching hE k) x y
     failure
 
 def abbrevHint {n : Nat} : Nat → Expr ζ ℓ n → Export.Hints
   | k + 1, .lam _ b => abbrevHint k b
-  | _ + 1, .proj .. => .opaque
   | 0, .lam .. => .regular 0
   | _, _ => .abbrev
 
@@ -716,11 +749,6 @@ def hintOf (E : Env ζ) (hints : PArray Export.Hints) (arity : Nat) : Expr ζ �
     let h := hints[η.position]?.getD (.regular 0)
     if h == .abbrev then some (abbrevHint arity (E.find η).entry.defValue) else some h
   | _ => none
-
-omit [Shortcuts E] in
-theorem ofSteps (hE : E ⊢ ok) {x y u v : Expr ζ ℓ n}
-    (hu : Step E x u) (hv : Step E y v) (h : Convertible E u v) : Convertible E x y :=
-  ((h.symm hE).step hv).symm hE |>.step hu
 
 inductive Delta (E : Env ζ) (x y : Expr ζ ℓ n) where
   | equal (h : Convertible E x y)
@@ -823,7 +851,7 @@ def compareReducts (hE : E ⊢ ok) (cmp : Compare E ℓ n (TryM ω E ℓ)) {x y 
     return ← compareReducts hE cmp (a.getD ⟨x, .refl⟩) (b.getD ⟨y, .refl⟩)
   if (x matches .app ..) && (y matches .app ..) then return ← compareSpine hE cmp false x y
   if (x matches .proj ..) || (y matches .proj ..) then failure
-  congruent hE cmp x y
+  compareCongruent hE cmp x y
 
 def compareStep (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ)) :
     Compare E ℓ n (TryM ω E ℓ) := fun x y => do
@@ -1021,9 +1049,11 @@ def checkTypeEq {trial : Bool} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) :
     (x y : Expr ζ ℓ n) → E[Γ] ⊢ x typ → E[Γ] ⊢ y typ →
     CheckConvM ω trial E ℓ (Decidable (E[Γ] ⊢ x ≡ y typ))
   | .sort u, .sort v => fun _ _ =>
+    letI := levelEq u v
     pure (decidable_of_iff (u = v)
       ⟨fun h => h ▸ TypeEq.ofDefEq .sortDF, TypeEq.sort_inj hE hΓ⟩)
   | x, y => fun hx hy => do
+    if let some ⟨h⟩ := same x y 129 then return .isTrue (h ▸ hx.typeEq)
     let depth := (← get).depth
     if let some ⟨h⟩ ← ExceptT.lift (compareHeads hE depth x y).run then
       return .isTrue (hx.elim fun _ h₁ => hy.elim fun _ h₂ => .ofDefEq (h.eq hΓ h₁ h₂))

@@ -26,16 +26,9 @@ def Interpretation.comap
       [F₂.map pre.sigs; fd₂.map pre.sigs] q₂.map pre.sigs
 
 scoped macro "map_rule " pre:ident ", " model:ident : tactic =>
-  `(tactic| simp [Interpretation.holds, Interpretation.holdsChoice, ↓ $model,
-    ↓ Interpretation.comap,
-    Fin.fun_vecCons, Fin.const_fin_one, ← Ctx.get_map,
-    ← Entry.constType_map, ← Entry.defValue_map, ← Entry.eqHead_map,
-    ← Entry.block_map, ← Env.get_map $pre, posField_map $pre, -Eliminator.ofLiftings_subst,
-    Projectible.projectionType_map (pre := $pre), PosField.interpret_map $pre,
-    Eliminator.motiveType_map $pre, Eliminator.caseFnType_map (pre := $pre),
-    Eliminator.iotaType_map (pre := $pre), Eliminator.iotaLhs_map (pre := $pre),
-    Eliminator.iotaRhs_map (pre := $pre),
-    PosField.map, Inductive.motiveResult, Env.Prefix.level $pre, Env.Prefix.ctor $pre,
-    Env.Prefix.target $pre, eqInputs_map, Env.Prefix.inputLevel $pre] at *)
+  `(tactic|
+    (simp -failIfUnchanged only [Interpretation.holds, Interpretation.holdsChoice, ↓ $model,
+      ↓ Interpretation.comap] at *
+     map_judgement $pre))
 
 end Metalean

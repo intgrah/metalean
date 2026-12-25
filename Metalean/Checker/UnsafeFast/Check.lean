@@ -74,7 +74,7 @@ def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) (requ
     CheckM F nlevels (PLift (EntryWFSpec F (.opaque nlevels ft))) := do
   let ⟨l, ht⟩ ← inferSortedLevel F nlevels hints accel #[] ft
   if requireProp && !l.alwaysZero then failure
-  let ⟨hc⟩ ← checkAgainst F nlevels hints accel #[] v.val ft
+  let ⟨hc⟩ ← checkValue F nlevels hints accel #[] 0 le_rfl v.val ft
   have hv := TypedSpec.ofCheck ht hc
   pure ⟨fun {_ _ _} hF hE (.opaque ht') =>
     have hS := Sem.nil (ℓ := nlevels) hF hE

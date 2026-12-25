@@ -91,7 +91,7 @@ def FState.apply : (st : FState) → Change st.F → FState
     .add ⟨bindings, definition, fe, hint, hex, wf⟩ =>
     {
       F := F.push fe
-      hints := hints.push hint
+      hints := hints.push hint false
       accel := accel.push fe
       table := bindings.foldl (fun t (name, b) => t.insert name b) table
       definitions := match definition with
@@ -107,15 +107,33 @@ def checked {F : FEnv} {ℓ : Nat} {P : Prop} (d : Declaration) (check : CheckM 
   let some h ← check.eval.run | Driver.reject d.line
   pure h
 
+def checkLocally (d : Declaration) : Bool :=
+  match d.decl with
+  | .axiom c _ => small 4 c.type
+  | .def c v .. | .opaque c v _ | .theorem c v => small 4 c.type && small 4 v
+  | .inductive .. | .quot .. => false
+where
+  small : Nat → EExpr → Bool
+    | 0, _ => false
+    | k + 1, .app a b | k + 1, .lam a b | k + 1, .forallE a b => small k a && small k b
+    | k + 1, .letE t v b => small k t && small k v && small k b
+    | k + 1, .proj _ _ a => small k a
+    | _, _ => true
+
 def later {F : FEnv} {fe : FEntry} (ds : Declarations) (d : Declaration)
     (check : DriverM (PLift (EntryWFSpec F fe))) : BaseIO (Justification F fe) := do
-  let task ← ds.pool.submit do
+  let run := (do
+    if !ds.verbose then return ← check.run
     let start ← IO.monoNanosNow
-    (do
-      let r ← check.run
-      ds.log d start
-      pure r : IO _).toBaseIO
-  pure (.later d.line task)
+    let r ← check.run
+    ds.log d start
+    return r : IO _).toBaseIO
+  if checkLocally d then
+    match ← run with
+    | .ok (.ok ⟨h⟩) => pure (.now h)
+    | result => pure (.later d.line (.pure (some result)))
+  else
+    pure (.later d.line (← ds.pool.submit run))
 
 def FState.checkFresh (st : FState) (names : List Lean.Name) : Option Unit := do
   checkDistinctNames names

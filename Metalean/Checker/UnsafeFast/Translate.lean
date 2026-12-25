@@ -35,13 +35,12 @@ def translateLevel (lps : List Lean.Name) :
 
 def translateLevels (lps : List Lean.Name) (us : List ELevel) :
     Option {ls : Array FLevel // ∀ i : Fin ls.size, LevelWF lps.length ls[i]} := do
-  let rs ← us.mapM (translateLevel lps)
-  pure ⟨(rs.map Subtype.val).toArray, by
+  if us.isEmpty then return ⟨#[], nofun⟩
+  let rs ← us.toArray.mapM (translateLevel lps)
+  return ⟨rs.map Subtype.val, by
     intro i
-    have hmem : (rs.map Subtype.val).toArray[i] ∈ rs.map Subtype.val :=
-      List.getElem_mem (by simpa using i.isLt)
-    have ⟨r, hr, hval⟩ := List.mem_map.mp hmem
-    exact hval ▸ r.property⟩
+    rw [Fin.getElem_fin, Array.getElem_map]
+    exact (rs[i.val]'(by simpa using i.isLt)).property⟩
 
 variable (F : FEnv) (table : Table) (defs : Export.Definitions) (lps : List Lean.Name)
   (hints : PArray Export.Hints)
@@ -66,7 +65,7 @@ theorem mem_witnessed {ℓ n k : Nat} {args : List (Witnessed F ℓ n k)} {a : F
 
 def applyArgs {ℓ n k : Nat} (e : Witnessed F ℓ n k) (args : List (Witnessed F ℓ n k)) :
     Witnessed F ℓ n k :=
-  ⟨e.val.appList (args.map Subtype.val), WFSpec.appList _ e.property fun _ => mem_witnessed F⟩
+  args.foldl (fun f a => ⟨f.val.app a.val, f.property.app a.property⟩) e
 
 theorem teleWF_push {ℓ n : Nat} {Δ : Array FExpr} {t : FExpr}
     (hΔ : ∀ j (hj : j < Δ.size), WFSpec F ℓ (n + j) 0 Δ[j])
@@ -178,15 +177,21 @@ def translateQuot {n k : Nat} (us : List ELevel)
 def saturate {n k : Nat} (arity : Nat) (args : List (Witnessed F lps.length (n + k) k))
     (node : (Fin arity → FExpr) → FExpr) (tele : Unit → OptionT BaseIO FCtx) :
     TranslateM F lps n (Witnessed F lps.length (n + k) k) := do
-  let e ← if h : arity ≤ args.length then do
+  let (e, rest) ← if h : arity ≤ args.length then do
     let xs := (args.take arity).toArray
-    pure (node fun i => (xs[i.val]'(by simp [xs]; omega)).val)
+    modify fun st =>
+      let wf := xs.foldl (fun wf x =>
+        if x.val matches .app .. | .lam .. | .forallE .. | .letE .. then
+          wf.insert (n + k, k, x.val) ⟨x.property⟩
+        else wf) st.wf
+      { st with wf }
+    pure (node (fun i => (xs[i.val]'(by simp [xs]; omega)).val), args.drop arity)
   else do
     let Γ ← tele ()
     unless Γ.size == arity do failure
-    pure (FExpr.lamTele 0 Γ (node fun i => .fvar i.val))
+    pure (FExpr.lamTele 0 Γ (node fun i => .fvar i.val), args)
   let ⟨h⟩ ← liftWF F lps (FExpr.wfM F lps.length (n + k) k e)
-  return applyArgs F ⟨e, h⟩ (if arity ≤ args.length then args.drop arity else args)
+  return applyArgs F ⟨e, h⟩ rest
 
 unsafe def exprAddrImpl (e : EExpr) : USize :=
   ptrAddrUnsafe e
@@ -255,19 +260,20 @@ partial def translateWith {n k : Nat} (ρ : Scope n)
     (args : List (Witnessed F lps.length (n + k) k)) (e : EExpr) :
     TranslateM F lps n (Witnessed F lps.length (n + k) k) := do
   unless args.isEmpty do return ← translateCore ρ args e
-  if let some w := (← get).closed.get? (exprAddr e) then
-    return ⟨w.val, w.property.wkNOpen k⟩
-  let key := (exprAddr e, k)
-  if let some ⟨k', w⟩ := (← get).cache.get? key then
-    if h : k' = k then return h ▸ w
-  let w ← translateCore ρ [] e
+  let addr := exprAddr e
   if e.looseMask == 0 then
+    if let some w := (← get).closed.get? addr then
+      return ⟨w.val, w.property.wkNOpen k⟩
+    let w ← translateCore ρ [] e
     if hc : w.val.data.looseBVarRange.toNat = 0 then
       if hr : w.val.fvarRange = 0 then
         modify fun st =>
-          { st with
-            closed := st.closed.insert (exprAddr e) ⟨w.val, w.property.ofClosed (by omega) hc⟩ }
-        return w
+          { st with closed := st.closed.insert addr ⟨w.val, w.property.ofClosed (by omega) hc⟩ }
+    return w
+  let key := (addr, k)
+  if let some ⟨k', w⟩ := (← get).cache.get? key then
+    if h : k' = k then return h ▸ w
+  let w ← translateCore ρ [] e
   modify fun st => { st with cache := st.cache.insert key ⟨k, w⟩ }
   return w
 
