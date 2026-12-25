@@ -228,6 +228,10 @@ set_option hygiene false in
 notation:65 (name := Image.notation) E "[" Γ "]" " ⊨ " a:66 " ⇓ " x:66 => Image E Γ a x
 
 set_option hygiene false in
+notation:65 (name := ValueImage.notation)
+  E "[" Γ "]" " ⊨ " "[" a "] " v:66 " ⇓ᵥ " x:66 => ValueImage E Γ a v x
+
+set_option hygiene false in
 notation:65 (name := SpineImage.notation) E "[" Γ "]" " ⊨ " z:66 " ⇓ₙₑ " x:66 => SpineImage E Γ z x
 
 set_option hygiene false in
@@ -258,7 +262,7 @@ judgement Image (E : Env ζ) {ℓ : Nat} :
   ──────────────────── lam {n} {Γ : Ctx ζ ℓ 0 n} {a A B u} {x : Nf E ℓ n} {y}
   E[Γ] ⊨ a ⇓ .lam x y
 
-  ValueImage E Γ a (unpack (unpack (E[Γ]⟦a⟧)).major) x
+  E[Γ] ⊨ [a] unpack (unpack (E[Γ]⟦a⟧)).major ⇓ᵥ x
   ──────────────────── rigid {n} {Γ : Ctx ζ ℓ 0 n} {a x}
   E[Γ] ⊨ a ⇓ x
 
@@ -267,31 +271,31 @@ judgement ValueImage (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Expr ζ ℓ n → Layer ζ ℓ n (V ζ ℓ n) → Nf E ℓ n → Prop where
 
   ──────────────────── sort {n} {Γ : Ctx ζ ℓ 0 n} {a u}
-  ValueImage E Γ a (.sort u) (.sort u)
+  E[Γ] ⊨ [a] .sort u ⇓ᵥ .sort u
 
   E[Γ] ⊢ x.denote Γ typ
   E[Γ] ⊨ A ⇓ x
   E[Γ.snoc (x.denote Γ)] ⊨ B ⇓ y
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {a A B d f} {x : Nf E ℓ n} {y}
-  ValueImage E Γ a (.pi A B d f) (.forallE x y)
+  E[Γ] ⊨ [a] .pi A B d f ⇓ᵥ .forallE x y
 
   IndArgsImage E Γ b ps as
   ∀ i, E[Γ] ⊨ is i ⇓ is' i
   ──────────────────── ind {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι}
     {a s is f g ps as is'}
-  ValueImage E Γ a (.ind b s is f g) (.ind b.head s b.levels ps as is')
+  E[Γ] ⊨ [a] .ind b s is f g ⇓ᵥ .ind b.head s b.levels ps as is'
 
   IndArgsImage E Γ b ps as
   ∀ f, E[Γ] ⊨ fs f ⇓ fs' f
   ∀ r, E[Γ] ⊨ rs r ⇓ rs' r
   ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι}
     {a s c fs rs vs ws ps as fs' rs'}
-  ValueImage E Γ a (.ctor b s c fs rs vs ws) (.ctor b.head s c b.levels ps as fs' rs')
+  E[Γ] ⊨ [a] .ctor b s c fs rs vs ws ⇓ᵥ .ctor b.head s c b.levels ps as fs' rs'
 
   E[Γ] ⊨ α ⇓ x
   E[Γ] ⊨ r ⇓ y
   ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {a η u α r x y}
-  ValueImage E Γ a (.quot η u α r) (.quot η u x y)
+  E[Γ] ⊨ [a] .quot η u α r ⇓ᵥ .quot η u x y
 
   E[Γ] ⊢ a : A
   unpack (E[Γ]⟦A⟧) = .quot η u α r
@@ -299,17 +303,17 @@ judgement ValueImage (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊨ r ⇓ y
   E[Γ] ⊨ t ⇓ z
   ──────────────────── quotMk {n} {Γ : Ctx ζ ℓ 0 n} {a A η u α r t d x y z}
-  ValueImage E Γ a (.quotMk t d) (.quotMk η u x y z)
+  E[Γ] ⊨ [a] .quotMk t d ⇓ᵥ .quotMk η u x y z
 
   ∀ u, E[Γ] ⊢ a : .sort u → unpack (E[Γ]⟦a⟧) = .ne z
   E[Γ] ⊨ z ⇓ₙₑ x
   ──────────────────── ne {n} {Γ : Ctx ζ ℓ 0 n} {a z x}
-  ValueImage E Γ a (.ne z) (.ne x)
+  E[Γ] ⊨ [a] .ne z ⇓ᵥ .ne x
 
   E[Γ] ⊢ a : .prop
   E[Γ] ⊨ z ⇓ₙₑ x
   ──────────────────── propNe {n} {Γ : Ctx ζ ℓ 0 n} {a z x}
-  ValueImage E Γ a (.propNe z) (.ne x)
+  E[Γ] ⊨ [a] .propNe z ⇓ᵥ .ne x
 
 /--
 A neutral spine gives a neutral form by taking images of its arguments and elimination data.
@@ -415,6 +419,7 @@ judgement ChoiceImage (E : Env ζ) {ℓ : Nat} :
 end
 
 attribute [inherit_doc Image] Image.notation
+attribute [inherit_doc ValueImage] ValueImage.notation
 attribute [inherit_doc SpineImage] SpineImage.notation
 attribute [inherit_doc ChoiceImage] ChoiceImage.notation
 
@@ -423,14 +428,14 @@ variable {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 private theorem ValueImage.notProof (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ha : E[Γ] ⊢ a : A) (hA : E[Γ] ⊢ A : .prop)
-    (h : ValueImage E Γ a (unpack (unpack (E[Γ]⟦a⟧)).major) x) : False := by
+    (h : E[Γ] ⊨ [a] unpack (unpack (E[Γ]⟦a⟧)).major ⇓ᵥ x) : False := by
   have he : E[Γ]⟦a⟧ = ⊥ := (sound hE ha).empty (sound hE hA) (admissible hΓ)
   simp [he, Layer.major] at h
   cases h
 
 private theorem ValueImage.notLam {B : Expr ζ ℓ (n + 1)}
     (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : .forallE A B)
-    (h : ValueImage E Γ a (unpack (unpack (E[Γ]⟦a⟧)).major) x) : False := by
+    (h : E[Γ] ⊨ [a] unpack (unpack (E[Γ]⟦a⟧)).major ⇓ᵥ x) : False := by
   have he := (sound hE ha).fixed (admissible hΓ)
   rw [eval_pi, project_pi] at he
   unfold value at h
@@ -446,7 +451,7 @@ theorem Image.unique (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h₁ : E[Γ] ⊨ a ⇓ x) (h₂ : E[Γ] ⊨ a ⇓ y) : x = y :=
   Image.rec
     (motive_1 := fun Γ a x _ => E[Γ] ⊢ ok → ∀ {y}, E[Γ] ⊨ a ⇓ y → x = y)
-    (motive_2 := fun Γ a d x _ => E[Γ] ⊢ ok → ∀ {y}, ValueImage E Γ a d y → x = y)
+    (motive_2 := fun Γ a d x _ => E[Γ] ⊢ ok → ∀ {y}, E[Γ] ⊨ [a] d ⇓ᵥ y → x = y)
     (motive_3 := fun Γ z x _ => E[Γ] ⊢ ok → ∀ {y}, E[Γ] ⊨ z ⇓ₙₑ y → x = y)
     (motive_4 := fun {_} Γ {_} b ps as _ => E[Γ] ⊢ ok → ∀ {qs bs},
       IndArgsImage E Γ b qs bs → ps = qs ∧ as = bs)
