@@ -3,15 +3,19 @@
 \taxon{Lemma}
 \meta{lean}{
   Metalean.Normalisation.Represents.defeq
+  Metalean.Normalisation.Represents.defeqAt
   Metalean.Normalisation.Represents.conv
   Metalean.Normalisation.Represents.expand
   Metalean.Normalisation.Represents.proof
 }
 
 \p{Representation is stable under conversion and expansion by equality. Terms
-  represented by the same form at the same type in a well-formed context are equal. A
-  form representing a proposition gives a proof form representing every inhabitant.}
+  represented by the same form at the same type in a well-formed context are equal.
+  For #{\vdash Ε\env} the types may differ. A form representing a proposition gives a
+  proof form representing every inhabitant.}
 \proof{
-  \p{Substitute the identity in the equality and compose. For proofs, convert the given
-    inhabitant to the denoted proposition, choose a witness and use proof irrelevance.}
+  \p{Substitute the identity and compose. If the types differ, apply
+    [uniqueness of typing](ml-W9V3) to the common denotation and convert. For proofs,
+    convert the given inhabitant to the denoted proposition, choose a witness and use
+    proof irrelevance.}
 }

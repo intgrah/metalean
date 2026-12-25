@@ -2,6 +2,7 @@
 \title{Soundness of normalisation}
 \taxon{Theorem}
 \meta{lean}{
+  Metalean.Normalisation.Read.eq_of_defeq
   Metalean.Normalisation.Stuck.mismatch
   Metalean.Normalisation.Normalises.read
   Metalean.Normalisation.Normalises.represents
@@ -19,12 +20,12 @@
     #{\vec n}, with #{\vec m\ne\vec n}. To read back the neutral recursor we must
     exclude a match in every extension #{\rho:\Delta\to\Gamma}.}
   \p{A match would make the instantiated inductive types equal. [Injectivity](ml-88SN)
-    gives equality of the index tuples at the first telescope. By the readback
+    gives equality of the index tuples at the scrutinee telescope. By the readback
     hypotheses, component by component,}
   ##{\at\Delta\ulcorner m_h[\rho]\urcorner
     \equiv\ulcorner n_h[\rho]\urcorner:A_h.}
-  \p{Here #{A_h} uses the preceding indices; conversion along the preceding equalities
-    justifies using it on both sides. [Separation](ml-X333) yields
+  \p{Here [uniqueness of typing](ml-W9V3) on #{j_h[\rho]} justifies conversion to
+    #{A_h}. [Separation](ml-X333) yields
     #{\vec m[\rho]=\vec n[\rho]}. Renaming by an injective map is injective on forms,
     contradicting #{\vec m\ne\vec n}.}
 }
