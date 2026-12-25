@@ -651,28 +651,6 @@ theorem ReducibleAt.normalises (h : ReducibleAt E k L Γ u A P) :
   | proof ht hc | neutral ht hc | pi ht hc | quot ht hc | ind ht hc =>
     exact ⟨_, ht.normal_type hc⟩
 
-theorem ReducibleAt.ind_inv {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
-    {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
-    {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
-    {is : Fin (ι.nindices s) → Expr ζ ℓ n}
-    (hz : (E.get η).block.level{ls} ≠ .zero)
-    (h : ReducibleAt E k L Γ u (.ind η s ls ps as is) P) :
-    let v := (E.get η).block.level{ls}
-    ∃ ps' as' is', ∃ Q : CandidateFamily ζ ℓ,
-      E[Γ] ⊢ .ind η s ls ps as is ⇓ .ind η s ls ps' as' is' : .sort v ∧
-      P = TypedTerms E Γ (.ind η s ls ps as is) (AccessibleInductive E Q Γ η s ls ps' as') := by
-  cases h with
-  | proof ht hc =>
-    have ⟨he, _, _, _, _⟩ := (ht.normal_type hc).ind_inv
-    exact (hz he.symm).elim
-  | neutral ht hc =>
-    obtain ⟨_, _, _, _, he⟩ := (ht.normal_type hc).ind_inv
-    cases he
-  | sort _ ht | pi ht | quot ht => cases ht.unique (.refl .ind ht.defeq.left)
-  | ind ht hc =>
-    cases ht.unique (.refl .ind ht.defeq.left)
-    exact ⟨_, _, _, _, ht.normal_type hc, rfl⟩
-
 def lowerUniverses (E : Env ζ) (k : Nat) : LowerUniverses ζ ℓ k :=
   Nat.strongRecOn (motive := LowerUniverses ζ ℓ) k fun _ ih {_} Δ u hu a =>
     ∃ P, ReducibleAt E (rank u) (ih (rank u) hu) Δ u a P

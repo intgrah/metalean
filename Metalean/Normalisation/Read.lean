@@ -1427,11 +1427,8 @@ theorem Normalises.represents (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] �
   ((h.read hE).here hΓ).2
 
 theorem Normalises.defeq {b B : Expr ζ ℓ n} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
-    (ha : E[Γ] ⊢ a ⇓ x : A) (hb : E[Γ] ⊢ b ⇓ x : B) : E[Γ] ⊢ a ≡ b : A := by
-  have ra := ha.represents hE hΓ
-  have rb := hb.represents hE hΓ
-  have ht := Defeq.uniqTy hE hΓ (rb.sound (.id hΓ)).right (ra.sound (.id hΓ)).right
-  exact ra.defeq hΓ (rb.conv ht)
+    (ha : E[Γ] ⊢ a ⇓ x : A) (hb : E[Γ] ⊢ b ⇓ x : B) : E[Γ] ⊢ a ≡ b : A :=
+  (ha.represents hE hΓ).defeqAt hE hΓ (hb.represents hE hΓ)
 
 theorem Normalises.eq_of_defeq {b B : Expr ζ ℓ n} {y : Nf E ℓ n}
     (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A)

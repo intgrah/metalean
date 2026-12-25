@@ -1220,10 +1220,10 @@ theorem ofHeads (hx : E[Γ] ⊩ x : (G.subst σ).args.ind s is) (hh : E[Γ] ⊢ 
     E[Γ] ⊩ (G.subst σ).apply s is x : motiveResult ((G.subst σ).motive s) is x := by
   have hxy := (hh.typed hE w.target hx.typed).defeq
   have hy' : E[Γ] ⊩ y : (G.subst σ).args.ind s is := by
-    have ⟨ht, hx'⟩ := hx
-    have ⟨_, _, _, _, _, hp⟩ := ReducibleAt.ind_inv hz ht
-    rw [hp] at hx'
-    exact ⟨ht, hp.symm ▸ ⟨hxy.right, AccessibleInductive.heads hh hx'.rel⟩⟩
+    have ⟨hb, ha⟩ := h.args w
+    have ⟨_, _, hn, hs⟩ := ha.reify hE w.target hb
+    rw [Computable.ind_eq hE w.target hb ha hi hz hn hs] at hx ⊢
+    exact ⟨hxy.right, hx.rel.heads hh⟩
   have hm {a b : Expr ζ ℓ n} (he : E[Γ] ⊢ a ≡ b : (G.subst σ).args.ind s is) :=
     motiveResult_congr (h.motive w s).typed (fun i => (hi i).typed) he
   have ht := Computable.motiveResult hE w.target (h.motive w s) hi hx

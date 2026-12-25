@@ -250,25 +250,10 @@ end Join
 
 section Iota
 
-variable {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
-  {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Expr ζ ℓ n}
-  {is₁ is₂ : Fin (ι.nindices s) → Expr ζ ℓ n}
+variable {ι : IndSig} {s : Fin ι.nsorts}
+  {is₁ : Fin (ι.nindices s) → Expr ζ ℓ n}
   {xs : Fin (ι.nindices s) → Nf E ℓ n}
-
-theorem Represents.indices
-    (hΓ : E[Γ] ⊢ ok) (hI : InductiveWF E (E.get η).block)
-    (hp : ∀ p, E[Γ] ⊢ ps p : (E.get η).block.paramType ls ps p)
-    (hi₁ : ∀ i, Represents Γ (is₁ i) ((E.get η).block.indexType ls s ps is₁ i) (xs i))
-    (hi₂ : ∀ i, Represents Γ (is₂ i) ((E.get η).block.indexType ls s ps is₂ i) (xs i))
-    (i : Fin (ι.nindices s)) :
-    E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get η).block.indexType ls s ps is₁ i := by
-  induction i using WellFoundedLT.induction with
-  | ind i ih =>
-    have ht := Inductive.indexType_congrLt hI i hp
-      (fun j => ((hi₁ j).sound (.id hΓ)).left) ih
-    exact (hi₁ i).defeq hΓ ((hi₂ i).conv ht.symm)
-
-variable {F : Eliminator ζ ℓ n ι} {c : Fin (ι.nctors s)}
+  {F : Eliminator ζ ℓ n ι} {c : Fin (ι.nctors s)}
   {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
   {rs : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n}
   {a : Expr ζ ℓ n}
@@ -295,8 +280,7 @@ theorem transport {A : Expr ζ ℓ n}
     (hc : E[Γ] ⊢ F.args.ctor s c fs rs : F.args.ind s (F.targetIndices E s c fs)) :
     E[Γ] ⊢ F.apply s is₁ a ≡ F.iotaRhs E s c fs rs : A := by
   have ⟨hp, ha, _, _, _, _, _, _, _, hm⟩ := Defeq.recr_typed hE hΓ ht
-  have he := Represents.indices hΓ (hE.entryWF F.args.head).block hp hi hj
-  have h := Defeq.indDF rfl rfl hp ha he
+  have h := Defeq.indDF rfl rfl hp ha (fun i => (hi i).defeqAt hE hΓ (hj i))
   have hp' := h.left
   rw [hz] at hp'
   exact iota hE hΓ ht (.proofIrrel hp' hm (.defeqDF h.symm hc))

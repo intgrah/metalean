@@ -6,6 +6,9 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.NormalForm.Syntax
+public import Metalean.Typing.Env.Defs
+
+import Metalean.Injectivity.Inversion
 
 public section
 
@@ -26,6 +29,12 @@ namespace Represents
 theorem defeq (hΓ : E[Γ] ⊢ ok) (ha : Represents Γ a A x) (hb : Represents Γ b A x) :
     E[Γ] ⊢ a ≡ b : A :=
   (ha.sound (.id hΓ)).trans (hb.sound (.id hΓ)).symm
+
+theorem defeqAt (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
+    (ha : Represents Γ a A x) (hb : Represents Γ b B x) :
+    E[Γ] ⊢ a ≡ b : A :=
+  have he := ha.sound (.id hΓ)
+  he.trans ((hb.sound (.id hΓ)).symm.retype hE hΓ he.right)
 
 theorem conv (ht : E[Γ] ⊢ A ≡ B typ) (ha : Represents Γ a A x) :
     Represents Γ a B x := by
