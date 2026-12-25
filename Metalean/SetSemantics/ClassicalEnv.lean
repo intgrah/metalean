@@ -88,7 +88,7 @@ noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     | «axiom» type => exact (hfree ⟨type⟩).elim
     | «opaque» t =>
       have hex : ∃ e, E₂[.nil] ⊢ e : t :=
-        have @EntryWF.opaque _ _ _ e _ heq _ := hwf
+        have .opaque (e := e) heq _ := hwf
         ⟨e, heq⟩
       refine m.snoc (m.interp[![]]⟦hex.choose{·}⟧) (.opaque fun ls => ?_)
       exact (sound (hex.choose_spec.instLevel ls) ![] .nil).mem

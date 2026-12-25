@@ -183,9 +183,7 @@ theorem strengthensSubst (hE : E ⊢ ok) (e : Expr ζ ℓ k)
     exact .input
   | @pi _ _ _ q ih n m Γ Δ σ hΓ w τ hτ =>
     constructor
-    intro fields F r Ξ ps fd ρ hd hΞ _ hp₀ hP hm hρ hq
-    have @PosFieldWF.pi _ _ _ _ _ _ _ t _ _ _ ht hb := hd
-    have .pi he := hq
+    intro fields F r Ξ ps fd ρ (.pi (t := t) ht hb) hΞ _ hp₀ hP hm hρ (.pi he)
     have ht' := ht.instLevel F.args.levels
     have hA : E[Γ] ⊢ t{F.args.levels}.subst ρ typ := ⟨_, ht'.substitution hρ⟩
     let Θ : Ctx ζ ℓ n (n + 1) := .snoc .nil (t{F.args.levels}.subst ρ)
