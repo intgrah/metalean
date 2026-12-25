@@ -514,9 +514,14 @@ def TeleWF (P : Level ℓ → Prop) (Γ : Ctx ζ ℓ 0 n) (Δ : Ctx ζ ℓ n m) 
 @[inherit_doc TeleWF] macro:65 E:term:66 "[" Γ:term "]" " ⊢ " Ξ:term:arg &" ctx" : term =>
   `(TeleWF $E (fun _ => True) $Γ $Ξ)
 
+@[inherit_doc TeleWF] macro:65
+  E:term:66 "[" Γ:term "]" " ⊢ " Ξ:term:arg &" ctx" "[" P:term "]" : term =>
+  `(TeleWF $E $P $Γ $Ξ)
+
 @[app_unexpander TeleWF]
 meta def TeleWF.unexpand : Lean.PrettyPrinter.Unexpander
   | `($_ $E (fun _ => True) $Γ $Ξ) => `($E[$Γ] ⊢ $Ξ ctx)
+  | `($_ $E $P $Γ $Ξ) => `($E[$Γ] ⊢ $Ξ ctx[$P])
   | _ => throw ()
 
 /-- The indices instantiate the index telescope of sort `s` at levels `ls` and parameters `ps`. -/

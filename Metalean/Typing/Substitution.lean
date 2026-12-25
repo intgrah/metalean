@@ -382,7 +382,7 @@ theorem SubstEq.lift {t : Expr ζ ℓ n} :
   | cast v => simpa using (hσ v).wk (t.subst σ₁)
 
 theorem SubstEq.liftN {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ n (n + k)}
-    (hΔ : TeleWF E P Γ₁ Δ) :
+    (hΔ : E[Γ₁] ⊢ Δ ctx[P]) :
     E[Γ₂] ⊢ σ₁ ≡ σ₂ ⊣ Γ₁ →
     E[Γ₂ ++ Δ.substN σ₁ k] ⊢ σ₁.liftN k ≡ σ₂.liftN k ⊣ Γ₁ ++ Δ := by
   intro hσ
@@ -394,8 +394,8 @@ theorem SubstEq.liftN {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ n (n +
 
 theorem TeleWF.substitution {k : Nat} {P : Level ℓ → Prop} {Δ : Ctx ζ ℓ n (n + k)} :
     E[Γ₂] ⊢ σ ⊣ Γ₁ →
-    TeleWF E P Γ₁ Δ →
-    TeleWF E P Γ₂ (Δ.substN σ k) := by
+    E[Γ₁] ⊢ Δ ctx[P] →
+    E[Γ₂] ⊢ (Δ.substN σ k) ctx[P] := by
   intro hσ hΔ
   induction Δ using Tele.addInduction with
   | nil => exact .nil

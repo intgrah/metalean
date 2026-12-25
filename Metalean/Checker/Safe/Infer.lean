@@ -24,7 +24,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {σ : Su
 variable {e t : Expr ζ ℓ n} {ω : Type}
 variable [Shortcuts E]
 
-def isDefEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)
+def isDefEq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)
     (he₁ : E[Γ] ⊢ e₁ : t) (he₂ : E[Γ] ⊢ e₂ : t) :
     Decidable (E[Γ] ⊢ e₁ ≡ e₂ : t) :=
   if let some ⟨h⟩ := Shortcuts.refute (E := E) e₁ e₂ then .isFalse (h hΓ)
@@ -34,7 +34,7 @@ def isDefEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)
     let r₂ := normalise hE hΓ e₂ t he₂
     decidable_of_iff (r₁.val = r₂.val) (r₁.property.defeq_iff hE hΓ r₂.property).symm
 
-def typeHead (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
+def typeHead (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) :
     Nat → (t : Expr ζ ℓ n) → E[Γ] ⊢ t typ → {T // (E[Γ] ⊢ t ≡ T typ) ∧ E[Γ] ⊢ T whnf}
   | 0 => fun t ht =>
     let ⟨T, hr⟩ := whnfType hE hΓ t ht
@@ -50,7 +50,7 @@ def typeHead (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
         ⟨T, he.trans hr, hw⟩
       else typeHead hE hΓ 0 t ht
 
-def checkTypeEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t₁ t₂ : Expr ζ ℓ n)
+def checkTypeEq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t₁ t₂ : Expr ζ ℓ n)
     (ht₁ : E[Γ] ⊢ t₁ typ) (ht₂ : E[Γ] ⊢ t₂ typ) :
     Decidable (E[Γ] ⊢ t₁ ≡ t₂ typ) :=
   if h : t₁ = t₂ then .isTrue (h ▸ ht₁.typeEq)
@@ -123,7 +123,7 @@ abbrev CheckM (ω : Type) (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (σ : Subst ζ ℓ 
   modify fun s => { s with types := s.types.insert key ⟨e, r⟩ }
   return r
 
-def force (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
+def force (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     CheckM ω E Γ σ (HeadResult E Γ t) := do
   if t matches .sort .. | .forallE .. | .ind .. then return typeHead hE hΓ 32 t ht
   let key := hash t
@@ -132,7 +132,7 @@ def force (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] �
   modify fun s => { s with heads := s.heads.insert key ⟨t, r⟩ }
   return r
 
-def equal (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (u t : Expr ζ ℓ n)
+def equal (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (u t : Expr ζ ℓ n)
     (hu : E[Γ] ⊢ u typ) (ht : E[Γ] ⊢ t typ) :
     CheckM ω E Γ σ (Decidable (E[Γ] ⊢ u ≡ t typ)) := do
   if u matches .sort .. | .forallE .. | .ind .. then return checkTypeEq hE hΓ u t hu ht
@@ -165,7 +165,7 @@ omit [Shortcuts E] in
   | last => simp [Thunk.get]
   | cast i => simp [Subst.id]
 
-@[inline] def withHead {α : Type} {P : α → Prop} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+@[inline] def withHead {α : Type} {P : α → Prop} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (r : CheckM ω E Γ σ (Inferred E Γ e)) (inv : ∀ {a}, P a → ∃ t, E[Γ] ⊢ e : t)
     (f : ∀ T, E[Γ] ⊢ e : T → E[Γ] ⊢ T whnf → DecidableExists P) :
     CheckM ω E Γ σ (DecidableExists P) :=
@@ -173,7 +173,7 @@ omit [Shortcuts E] in
     let ⟨T, hr, hw⟩ ← Cache.force hE hΓ t ht.regular
     return f T (hr.conv ht) hw
 
-def expectSort (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : CheckM ω E Γ σ (Inferred E Γ e)) :
+def expectSort (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (r : CheckM ω E Γ σ (Inferred E Γ e)) :
     CheckM ω E Γ σ (DecidableExists fun u => E[Γ] ⊢ e : .sort u) :=
   withHead hE hΓ r (fun h => ⟨_, h⟩) fun T ht hw => by
     have hs (u : Level ℓ) (he : E[Γ] ⊢ e : .sort u) : T = .sort u := by
@@ -184,7 +184,7 @@ def expectSort (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : CheckM ω E Γ σ (Infer
     | sort u => exact .isTrue u ht
     | _ => exact .isFalse fun ⟨u, hu⟩ => by cases hs u hu
 
-def expectForall (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : CheckM ω E Γ σ (Inferred E Γ e)) :
+def expectForall (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (r : CheckM ω E Γ σ (Inferred E Γ e)) :
     CheckM ω E Γ σ (DecidableExists fun AB : Expr ζ ℓ n × Expr ζ ℓ (n + 1) =>
       E[Γ] ⊢ e : .forallE AB.1 AB.2) :=
   withHead hE hΓ r (fun h => ⟨_, h⟩) fun T ht hw => by
@@ -201,13 +201,13 @@ def expectForall (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : CheckM ω E Γ σ (Inf
     | forallE A B => exact .isTrue (A, B) ht
     | _ => exact .isFalse fun ⟨_, h⟩ => by have ⟨_, _, he⟩ := hs _ _ h; cases he
 
-def inferProjection (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
+def inferProjection (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
     (r : CheckM ω E Γ σ (Inferred E Γ e)) : CheckM ω E Γ σ (Inferred E Γ (.proj idx e)) :=
   withHead hE hΓ r (fun ht => by
     have ⟨_, _, _, _, _, _, _, _, _, hm, _⟩ := Defeq.proj_typed hE hΓ ht
     exact ⟨_, hm⟩) (projectionType hE hΓ idx)
 
-def expectType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {e : Expr ζ ℓ n}
+def expectType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {e : Expr ζ ℓ n}
     (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) (r : CheckM ω E Γ σ (Inferred E Γ e)) :
     CheckM ω E Γ σ (Decidable (E[Γ] ⊢ e : t)) := do
   match ← r with
@@ -221,7 +221,7 @@ def expectType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {e : Expr ζ ℓ n}
 set_option linter.longDeclaration false in
 mutual
 
-def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ m) :
+def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ m) :
     (e : Expr ζ ℓ m) → CheckM ω E Γ τ.subst (Inferred E Γ (e.subst τ.subst))
   | .var v => pure (.isTrue (τ.type v) (τ.typed v))
   | .sort l => pure (.isTrue (.sort (.succ l)) .sortDF)
@@ -364,7 +364,7 @@ def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst
         have ⟨_, hB⟩ := hb.regular
         (Defeq.zeta hA hv hB hb).left
 
-def checkChoice (hE : EnvWF E) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ p)
+def checkChoice (hE : E ⊢ ok) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ p)
     {α : IndArity} {fields} (F : Eliminator ζ ℓ n ⟨α, fields⟩) {m : Nat} (σ : Subst ζ ℓ m n)
     {Δ : Ctx ζ α.nlevels 0 m} {ps : Subst ζ α.nlevels α.nparams m} (hΔ : E[Δ] ⊢ ok)
     (hσ : E[Γ] ⊢ σ ⊣ Δ{F.args.levels})
@@ -434,7 +434,7 @@ def checkChoice (hE : EnvWF E) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
         cases h with
         | nested he' hr hm hc hq => exact ⟨he', hr, hm, hq, hc⟩⟩
 
-@[instance_reducible] def checkBlock (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n}
+@[instance_reducible] def checkBlock (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n}
     (τ : TypedSubst E Γ m)
     {ι : IndSig} (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ)
     (ps : Subst ζ ℓ ι.nparams n) (xs : (i : Fin ι.nnestables) → Lifting ζ ℓ (n + ι.arity i)) :
@@ -471,31 +471,31 @@ def checkChoice (hE : EnvWF E) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
 
 end
 
-def inferM (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e : Expr ζ ℓ n) :
+def inferM (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e : Expr ζ ℓ n) :
     CheckM ω E Γ Subst.id (Inferred E Γ e) := by
   simpa [TypedSubst.id, TypedSubst.pack] using inferSubst (ω := ω) hE (.id hΓ) e
 
-def infer (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e : Expr ζ ℓ n) :
+def infer (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e : Expr ζ ℓ n) :
     DecidableExists fun t => E[Γ] ⊢ e : t :=
   Cache.run fun _ => inferM hE hΓ e
 
-def checkIsTypeM (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
+def checkIsTypeM (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
     CheckM ω E Γ Subst.id (DecidableExists fun u => E[Γ] ⊢ t : .sort u) :=
   expectSort hE hΓ (inferM hE hΓ t)
 
-def checkAgainstM (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
+def checkAgainstM (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     CheckM ω E Γ Subst.id (Decidable (E[Γ] ⊢ e : t)) :=
   expectType hE hΓ t ht (inferM hE hΓ e)
 
-def checkIsType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
+def checkIsType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
     DecidableExists fun u => E[Γ] ⊢ t : .sort u :=
   Cache.run fun _ => checkIsTypeM hE hΓ t
 
-def checkAgainst (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
+def checkAgainst (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     Decidable (E[Γ] ⊢ e : t) :=
   Cache.run fun _ => checkAgainstM hE hΓ e t ht
 
-def checkValue (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) :
+def checkValue (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) :
     DecidableExists fun u => (E[Γ] ⊢ t : .sort u) ∧ E[Γ] ⊢ e : t :=
   Cache.run fun _ => do
     match ← checkIsTypeM hE hΓ t with
@@ -505,7 +505,7 @@ def checkValue (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) :
       | .isFalse hn => return .isFalse fun ⟨_, h⟩ => hn h.2
       | .isTrue he => return .isTrue u ⟨ht, he⟩
 
-def decideDefeq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e₁ e₂ t : Expr ζ ℓ n) :
+def decideDefeq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e₁ e₂ t : Expr ζ ℓ n) :
     Decidable (E[Γ] ⊢ e₁ ≡ e₂ : t) :=
   Cache.run fun _ => do
     match ← checkIsTypeM hE hΓ t with

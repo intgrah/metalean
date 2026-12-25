@@ -95,8 +95,8 @@ theorem CtxWF.instLevel (ls : Param ℓ → Level ℓ') :
 
 theorem TeleWF.instLevel {m : Nat} {Δ : Ctx ζ ℓ n m} {P : Level ℓ → Prop} {Q : Level ℓ' → Prop}
     (ls : Param ℓ → Level ℓ') (hPQ : ∀ {u}, P u → Q u{ls}) :
-    TeleWF E P Γ Δ →
-    TeleWF E Q Γ{ls} Δ{ls} :=
+    E[Γ] ⊢ Δ ctx[P] →
+    E[Γ{ls}] ⊢ Δ{ls} ctx[Q] :=
   Tele.Forall.map _ fun _ _ ⟨u, hu, ht⟩ => ⟨u{ls}, hPQ hu, by
     simpa using! ht.instLevel ls⟩
 

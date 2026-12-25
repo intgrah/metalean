@@ -74,7 +74,7 @@ variable (F : FEnv)
 structure OpSpec [s : Signature Literal α] (f : α) (ps : s.Layout Nat) (pos : Nat) : Prop where
   valid : Valid F s ps
   opDef : ∃ t v, F[pos]? = some (.def 0 t v)
-  eq : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → EnvWF E →
+  eq : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → E ⊢ ok →
     s.Simulates encoding FExpr.app (Result E) ps (.const pos #[]) f
 
 structure Op [s : Signature Literal α] (f : α) where
@@ -93,7 +93,7 @@ abbrev Accel := Acceleration.Rules Nat (ι := fun _ => FEntry) (fun E => E.push)
 variable {F} {ℓ : Nat}
 
 theorem RedSpec.ofFEq {G : FCtx} {x y : FExpr}
-    (h : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → EnvWF E → ∃ t, FEq E x y t) :
+    (h : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → E ⊢ ok → ∃ t, FEq E x y t) :
     RedSpec F ℓ G x y := by
   intro ζ E n Γ e t hS hd he
   have ⟨_, eq⟩ := h hS.env hS.wf

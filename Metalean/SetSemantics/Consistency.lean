@@ -26,7 +26,7 @@ def Expr.falseTy {ℓ : Nat} : Expr ζ ℓ 0 := .forallE .prop (.var (Fin.last 0
   Aczel.pi_truth_id_eq_falsum
 
 theorem consistency {E : Env ζ} (pre : Env.Prefix ClassicalEnv.E E)
-    (hax : pre.Forall (¬IsAxiom ·)) : EnvWF E → E.Con := by
+    (hax : pre.Forall (¬IsAxiom ·)) : E ⊢ ok → E.Con := by
   intro hE hall
   have m := ClassicalEnv.model.{0}.extend pre hax hE
   have ⟨e, he⟩ := hall .falseTy (by typing)

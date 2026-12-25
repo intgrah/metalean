@@ -111,7 +111,7 @@ def Env.Model.snoc {pre : Env ζ} {sig : Sig} {entry : Entry ζ sig}
       exact hi ls
     | there η => exact (m.inductiveModel η ls).map p ha
 
-theorem Env.Model.separates {E : Env ζ} (m : Model.{u} E) (hE : EnvWF E)
+theorem Env.Model.separates {E : Env ζ} (m : Model.{u} E) (hE : E ⊢ ok)
     (η : Head ζ .init_quot) (l : Level 0) :
     EqualitySeparates fun b x y =>
       (m.interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] (fun i => i.elim0) ⟨0, ![y]⟩ := by

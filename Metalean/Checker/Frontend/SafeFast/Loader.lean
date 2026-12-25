@@ -21,7 +21,7 @@ open Intrinsic Checker.Shared Checker.SafeFast
 
 section
 
-variable {ζ : Sigs} {E : Env ζ} (hE : EnvWF E)
+variable {ζ : Sigs} {E : Env ζ} (hE : E ⊢ ok)
 
 def checkRule [Shortcuts E] : Acceleration.Rule.Check E Option := fun hΓ x y t => do
   let .isTrue h := decideDefeq hE hΓ x y t | none
@@ -81,7 +81,7 @@ def Work.run (st : State) (w : Work) : Option (Addition st.env) :=
   | .opaque v p => checkBody st w.constant v true p
 
 @[noinline] def Work.runSnoc (w : Work) (ζ : Sigs) (sig : Sig)
-    (env : Env (ζ.snoc sig)) (wf : EnvWF env) (numbers : Option (Acceleration.Nat.Numbers env))
+    (env : Env (ζ.snoc sig)) (wf : env ⊢ ok) (numbers : Option (Acceleration.Nat.Numbers env))
     (table : Table) (literals : Std.HashMap Literal Nat)
     (payloads : Std.HashMap Nat (String ⊕ ByteArray)) (definitions : Export.Definitions)
     (hints : PArray Export.Hints) :

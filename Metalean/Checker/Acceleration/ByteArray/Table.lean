@@ -53,7 +53,7 @@ def map (pre : Env.Prefix E E') : Table E' (η.map pre.sigs) where
     simpa [Code.lit, Code.map, Expr.byteArrayLit, Expr.op₂, Expr.appList, ↓Nat.nat_map]
       using! (h bs i).map pre⟩
 
-def push (f : Head ζ (.const .def 0)) (bs : ByteArray) (hE : EnvWF E)
+def push (f : Head ζ (.const .def 0)) (bs : ByteArray) (hE : E ⊢ ok)
     (hv : (E.get f).defValue = r.code.lit bs) : Table E η :=
   { r with
     values := r.values.insert f.position (Thunk.pure (some (false, bs))) <| by
@@ -89,7 +89,7 @@ def read (f : Head ζ (.const .def 0)) (project : Bool) :
       (Sigs.lookup_position g) (hp.symm ▸ Sigs.lookup_position f)
     exact he⟩
 
-variable (hE : EnvWF E)
+variable (hE : E ⊢ ok)
 
 abbrev expand (C : Code ζ) (bs : ByteArray) : Expr ζ ℓ n :=
   (C.lit bs){(![] : Fin 0 → Level ℓ)}.wkClosed

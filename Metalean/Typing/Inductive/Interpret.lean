@@ -153,7 +153,7 @@ theorem LiftingEq.ofEliminator (F₁ F₂ : Eliminator ζ ℓ n ι)
         (Defeq.motives_wkN (Θ := Θ) hm) (Defeq.minors_wkN (Θ := Θ) hc)
         (ChoiceEq.choices_wkN (Θ := Θ) hq) hi' hx'⟩⟩
 
-theorem LiftingEq.input (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {i : Fin ι.nnestables}
+theorem LiftingEq.input (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {i : Fin ι.nnestables}
     {xs₁ xs₂ : Subst ζ ℓ (ι.arity i) n} :
     (∀ p, E[Γ] ⊢ F₁.args.params p :
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) →
@@ -180,7 +180,7 @@ variable {I : Inductive ζ ι} {Δ : Ctx ζ ι.nlevels 0 m}
   {fd : PosField ζ ι.nlevels m d} {σ₁ σ₂ : Subst ζ ℓ m n}
 
 theorem PosFieldWF.skip {a₁ a₂ : IndArgs ζ ℓ n ι}
-    (h : E[Δ] ⊢[I; ps] fd pos) (hE : EnvWF E) (hhead : (E.get a₁.head).block = I)
+    (h : E[Δ] ⊢[I; ps] fd pos) (hE : E ⊢ ok) (hhead : (E.get a₁.head).block = I)
     (hΔ : E[Δ] ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     (hp₁ : Subst.comp ps{a₁.levels} σ₁ = a₁.params)
     (hp₂ : Subst.comp ps{a₁.levels} σ₂ = a₂.params)
@@ -195,7 +195,7 @@ theorem PosFieldWF.skip {a₁ a₂ : IndArgs ζ ℓ n ι}
 theorem PosFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
     (h : E[Δ] ⊢[I; ps] fd pos)
     (hd : E[Γ] ⊢ [F₁; fd{F₁.args.levels}.subst σ₁] q₁ ≡ [F₂; fd{F₁.args.levels}.subst σ₂] q₂)
-    (hE : EnvWF E) (hhead : (E.get F₁.args.head).block = I)
+    (hE : E ⊢ ok) (hhead : (E.get F₁.args.head).block = I)
     (hΔ : E[Δ] ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hp₁ : Subst.comp ps{F₁.args.levels} σ₁ = F₁.args.params)
     (hp₂ : Subst.comp ps{F₁.args.levels} σ₂ = F₂.args.params) :
@@ -300,7 +300,7 @@ theorem PosFieldWF.interpret {q₁ q₂ : FieldElim ζ ℓ n d}
         ((hargs' i).2 (Defeq.sections_wkN hh) hr
           (Defeq.minors_wkN hc) (ChoiceEq.choices_wkN hq)).value⟩) hr' hm' hc' hq'⟩
 
-theorem Eliminator.field_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem Eliminator.field_congr (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
     F₁.args.head = F₂.args.head →
     F₁.args.levels = F₂.args.levels →

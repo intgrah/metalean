@@ -48,8 +48,8 @@ section
 variable {ζ ζ₁ ζ₂ : Sigs}
 
 noncomputable def Env.Model.addInductive {pre : Env ζ} {ι : IndSig}
-    {I : Inductive ζ ι} (m : Env.Model.{u} pre) (hE : EnvWF pre)
-    (hwf : EntryWF pre (.inductive I)) :
+    {I : Inductive ζ ι} (m : Env.Model.{u} pre) (hE : pre ⊢ ok)
+    (hwf : pre ⊢ (.inductive I) entry) :
     Env.Model.{u} (pre.snoc (.inductive I)) := by
   have hblock : InductiveWF pre I :=
     have .inductive hblock := hwf
@@ -69,19 +69,19 @@ inductive IsAxiom {ζ : Sigs} : {sig : Sig} → Entry ζ sig → Prop
 
 noncomputable def Env.Model.extend {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     (pre : Env.Prefix E₁ E₂)
-    (h : pre.Forall fun entry => ¬ IsAxiom entry) (hE : EnvWF E₂)
+    (h : pre.Forall fun entry => ¬ IsAxiom entry) (hE : E₂ ⊢ ok)
     (m : Model E₁) :
     Model E₂ := by
   induction pre with
   | refl => exact m
   | @step ζ₂ sig E₁ E₂ entry pre ih =>
-    have hwf : EntryWF E₂ entry := hE.snoc_inv.2
+    have hwf : E₂ ⊢ entry entry := hE.snoc_inv.2
     have ⟨hprefix, hfree⟩ := Env.Prefix.Forall.rec
       (motive := fun {_ _ _} p _ => Env.Prefix.rec (motive := fun {_} _ _ _ => Prop)
         (fun {_} => True) (fun {_ _ _ _ e} q _ =>
           (q.Forall fun entry => ¬ IsAxiom entry) ∧ ¬ IsAxiom e) p)
       (fun {_} => trivial) (fun {_ _ _ _ _ _} hp he _ => ⟨hp, he⟩) h
-    have hpre : EnvWF E₂ := hE.comap (.step .refl)
+    have hpre : E₂ ⊢ ok := hE.comap (.step .refl)
     let m := ih hprefix hpre m
     have sound : SemSound E₂ m.interp ![] := m.soundness (m.separates hpre)
     cases entry with
@@ -280,25 +280,25 @@ def classicalChoiceType : Expr ζ 1 0 :=
 /-! ## Environment construction -/
 
 abbrev env₁ := Env.nil.snoc (.inductive Eq.block)
-theorem wf₁ : EnvWF env₁ := EnvWF.nil.snoc (.inductive (Eq.wf _))
+theorem wf₁ : env₁ ⊢ ok := EnvWF.nil.snoc (.inductive (Eq.wf _))
 
 abbrev env₂ := env₁.snoc (.quot (by repeat econstructor))
-theorem wf₂ : EnvWF env₂ := wf₁.snoc (.quot (Eq.block_map _))
+theorem wf₂ : env₂ ⊢ ok := wf₁.snoc (.quot (Eq.block_map _))
 
 abbrev env₃ := env₂.snoc (.inductive Iff.block)
-theorem wf₃ : EnvWF env₃ := wf₂.snoc (.inductive (Iff.wf _))
+theorem wf₃ : env₃ ⊢ ok := wf₂.snoc (.inductive (Iff.wf _))
 
 abbrev env₄ := env₃.snoc (.inductive Nonempty.block)
-theorem wf₄ : EnvWF env₄ := wf₃.snoc (.inductive (Nonempty.wf _))
+theorem wf₄ : env₄ ⊢ ok := wf₃.snoc (.inductive (Nonempty.wf _))
 
 abbrev env₅ := env₄.snoc (.axiom (quotSoundType (by repeat econstructor) (by repeat econstructor)))
-theorem wf₅ : EnvWF env₅ := wf₄.snoc (.axiom (by typing))
+theorem wf₅ : env₅ ⊢ ok := wf₄.snoc (.axiom (by typing))
 
 abbrev env₆ := env₅.snoc (.axiom (propextType (by repeat econstructor) (by repeat econstructor)))
-theorem wf₆ : EnvWF env₆ := wf₅.snoc (.axiom (by typing))
+theorem wf₆ : env₆ ⊢ ok := wf₅.snoc (.axiom (by typing))
 
 abbrev env₇ := env₆.snoc (.axiom (classicalChoiceType (by repeat econstructor)))
-theorem wf₇ : EnvWF env₇ := wf₆.snoc (.axiom (by typing))
+theorem wf₇ : env₇ ⊢ ok := wf₆.snoc (.axiom (by typing))
 
 protected abbrev E := env₇
 

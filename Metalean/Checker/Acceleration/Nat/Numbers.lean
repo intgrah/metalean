@@ -101,7 +101,7 @@ variable {x y : Expr ζ ℓ n} {a b : Nat}
     (Expr.succ η e){ls} = Expr.succ η e{ls} := by simp [funext_iff]
 
 theorem Arithmetic.leftTyped {Γ : Ctx ζ ℓ 0 n} {t : Expr ζ ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (o : Arithmetic E η)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (o : Arithmetic E η)
     (ht : constType E o.fn = .natToNatToNat η) (h : E[Γ] ⊢ Expr.op₂ o.fn x y : t) :
     E[Γ] ⊢ x : .nat η := by
   have ⟨_, _, hf, _, _⟩ := h.app_inv
@@ -116,7 +116,7 @@ theorem Arithmetic.leftTyped {Γ : Ctx ζ ℓ 0 n} {t : Expr ζ ℓ n}
     simpa [ht, Expr.natToNatToNat, Expr.natToNat] using hc
   exact ((Defeq.uniqTy hE hΓ hg ho).forallE_inj hE hΓ).1.conv hx
 
-def Arithmetic.baseStep (hE : EnvWF E) (o : Arithmetic E η)
+def Arithmetic.baseStep (hE : E ⊢ ok) (o : Arithmetic E η)
     (ht : constType E o.fn = .natToNatToNat η) :
     {z // Step E (.op₂ o.fn x (.zero η)) z} := by
   have he := o.zero.instLevel (![] : Fin 0 → Level ℓ)
@@ -127,7 +127,7 @@ def Arithmetic.baseStep (hE : EnvWF E) (o : Arithmetic E η)
   have hx := Arithmetic.leftTyped hE hΓ o ht h
   exact SubstEq.extend (by rw [nat_subst]; exact hx) .nil
 
-def Arithmetic.nextStep (hE : EnvWF E) (o : Arithmetic E η)
+def Arithmetic.nextStep (hE : E ⊢ ok) (o : Arithmetic E η)
     (ht : constType E o.fn = .natToNatToNat η) :
     {z // Step E (.op₂ o.fn x (.succ η y)) z} := by
   have he := o.succ.instLevel (![] : Fin 0 → Level ℓ)
@@ -148,7 +148,7 @@ def Arithmetic.nextStep (hE : EnvWF E) (o : Arithmetic E η)
   exact SubstEq.extend (by rw [nat_subst]; exact hy)
     (SubstEq.extend (by rw [nat_subst]; exact hx) .nil)
 
-theorem Numbers.literal (hE : EnvWF E) (r : Numbers E) (h : IsNumeral E r.nat op.position a) :
+theorem Numbers.literal (hE : E ⊢ ok) (r : Numbers E) (h : IsNumeral E r.nat op.position a) :
     Step E (.const op ![] : Expr ζ ℓ n) (.natLit r.nat a) := by
   have ⟨f, hp, hv⟩ := h
   obtain rfl := Sigs.lookup_head_eq (η₁ := f) (η₂ := op)
@@ -157,7 +157,7 @@ theorem Numbers.literal (hE : EnvWF E) (r : Numbers E) (h : IsNumeral E r.nat op
   intro Γ t hΓ hx
   simpa [hv] using WHRed.delta_defeq hE hx
 
-theorem succStep (hE : EnvWF E) (h : Step E x (.natLit η a)) :
+theorem succStep (hE : E ⊢ ok) (h : Step E x (.natLit η a)) :
     Step E (.succ η x) (.natLit η (a + 1)) := by
   constructor
   intro Γ t hΓ ht
@@ -168,7 +168,7 @@ theorem succStep (hE : EnvWF E) (h : Step E x (.natLit η a)) :
 
 namespace Numbers
 
-variable (hE : EnvWF E) (r : Numbers E)
+variable (hE : E ⊢ ok) (r : Numbers E)
 
 open Presentation
 

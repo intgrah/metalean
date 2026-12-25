@@ -72,20 +72,20 @@ noncomputable def reify (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) :
   letI : Nonempty (Nf E ℓ n) := ⟨.sort .zero⟩
   Classical.epsilon fun x => ∃ A, E[Γ] ⊢ a ⇓ x : A
 
-theorem Normalises.reify_eq {x : Nf E ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem Normalises.reify_eq {x : Nf E ℓ n} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ha : E[Γ] ⊢ a ⇓ x : A) : reify E Γ a = x :=
   have : Nonempty (Nf E ℓ n) := ⟨.sort .zero⟩
   have he : ∃ B, E[Γ] ⊢ a ⇓ reify E Γ a : B :=
     Classical.epsilon_spec (p := fun y => ∃ B, E[Γ] ⊢ a ⇓ y : B) ⟨x, A, ha⟩
   Normalises.eq_of_defeq hE hΓ he.choose_spec.typed he.choose_spec ha
 
-theorem computes (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
+theorem computes (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
     E[Γ] ⊢ a ⇓ reify E Γ a : A := by
   have ⟨_, hx⟩ := Normalisation.normalisation hE hΓ ha
   rw [hx.reify_eq hE hΓ]
   exact hx
 
-noncomputable def reification (hE : EnvWF E) (ℓ : Nat) : Reification E ℓ where
+noncomputable def reification (hE : E ⊢ ok) (ℓ : Nat) : Reification E ℓ where
   reify := reify E
   normal hΓ ha := (((computes hE hΓ ha).read hE).here hΓ).1
   sound hΓ ha := (computes hE hΓ ha).represents hE hΓ

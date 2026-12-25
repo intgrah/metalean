@@ -491,13 +491,13 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
 
 variable {e t A : Expr ζ ℓ n} {u : Level ℓ}
 
-def normalise (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (he : E[Γ] ⊢ e : t) :
+def normalise (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (he : E[Γ] ⊢ e : t) :
     {x // E[Γ] ⊢ e ⇓ x : t} :=
   run Query.body (of (.term Γ e t)) (by
     have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ e ⇓ x : t := Normalisation.normalisation hE hΓ he
     exact ⟨x, (executes hx).1, hx⟩)
 
-def whnfType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
+def whnfType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     {T : Expr ζ ℓ n // ∃ u, E[Γ] ⊢ t ↠ T : .sort u} :=
   run (Query.body (E := E)) (of (.head Γ t)) (by
     have ⟨u, ht⟩ := ht
@@ -505,7 +505,7 @@ def whnfType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ]
     have ⟨b, hr, hb, _⟩ := (executes hx).2 u rfl
     exact ⟨b, hb, u, hr⟩)
 
-def normaliseType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
+def normaliseType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     {r : (Nf E ℓ n × Level ℓ) × Expr ζ ℓ n //
       (E[Γ] ⊢ t ⇓ r.1.1 : .sort r.1.2) ∧ (E[Γ] ⊢ t ↠ r.2 : .sort r.1.2)} :=
   run Query.body (of (.type Γ t)) (by
@@ -514,14 +514,14 @@ def normaliseType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : 
     have ⟨b, hr, _, hb⟩ := (executes hx).2 u rfl
     exact ⟨((x, u), b), hb, hx, hr⟩)
 
-def isDefEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)
+def isDefEq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)
     (he₁ : E[Γ] ⊢ e₁ : t) (he₂ : E[Γ] ⊢ e₂ : t) :
     Decidable (E[Γ] ⊢ e₁ ≡ e₂ : t) :=
   let r₁ := normalise hE hΓ e₁ t he₁
   let r₂ := normalise hE hΓ e₂ t he₂
   decidable_of_iff (r₁.val = r₂.val) (r₁.property.defeq_iff hE hΓ r₂.property).symm
 
-def checkTypeEq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t₁ t₂ : Expr ζ ℓ n)
+def checkTypeEq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t₁ t₂ : Expr ζ ℓ n)
     (ht₁ : E[Γ] ⊢ t₁ typ) (ht₂ : E[Γ] ⊢ t₂ typ) :
     Decidable (E[Γ] ⊢ t₁ ≡ t₂ typ) :=
   if h : t₁ = t₂ then .isTrue (h ▸ ht₁.typeEq)
@@ -555,14 +555,14 @@ where
         decidable_of_iff (x₁ = x₂) (h₁.typeEq_iff hE hΓ h₂).symm
   termination_by ts => sizeOf ts.1
 
-@[inline] def withHead {α : Type} {P : α → Prop} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+@[inline] def withHead {α : Type} {P : α → Prop} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (r : DecidableExists fun t => E[Γ] ⊢ e : t) (inv : ∀ {a}, P a → ∃ t, E[Γ] ⊢ e : t)
     (k : ∀ T, E[Γ] ⊢ e : T → E[Γ] ⊢ T whnf → DecidableExists P) : DecidableExists P :=
   r.bind inv fun t ht =>
     let ⟨T, hr⟩ := whnfType hE hΓ t ht.regular
     k T (hr.elim fun _ h => (TypeEq.ofDefEq h.defeq).conv ht) (hr.elim fun _ h => h.reduct.2)
 
-def expectSort (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t => E[Γ] ⊢ e : t) :
+def expectSort (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t => E[Γ] ⊢ e : t) :
     DecidableExists fun u => E[Γ] ⊢ e : .sort u :=
   withHead hE hΓ r (fun h => ⟨_, h⟩) fun T ht hw => by
     have hs (u : Level ℓ) (he : E[Γ] ⊢ e : .sort u) : T = .sort u := by
@@ -573,7 +573,7 @@ def expectSort (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t =>
     | sort u => exact .isTrue u ht
     | _ => exact .isFalse fun ⟨u, hu⟩ => by cases hs u hu
 
-def expectForall (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t => E[Γ] ⊢ e : t) :
+def expectForall (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t => E[Γ] ⊢ e : t) :
     DecidableExists fun AB : Expr ζ ℓ n × Expr ζ ℓ (n + 1) => E[Γ] ⊢ e : .forallE AB.1 AB.2 :=
   withHead hE hΓ r (fun h => ⟨_, h⟩) fun T ht hw => by
     have hs (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1)) (he : E[Γ] ⊢ e : .forallE A B) :
@@ -589,7 +589,7 @@ def expectForall (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (r : DecidableExists fun t 
     | forallE A B => exact .isTrue (A, B) ht
     | _ => exact .isFalse fun ⟨_, h⟩ => by have ⟨_, _, he⟩ := hs _ _ h; cases he
 
-def inferProjection (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
+def inferProjection (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
     (r : DecidableExists fun t => E[Γ] ⊢ e : t) :
     DecidableExists fun t => E[Γ] ⊢ .proj idx e : t :=
   withHead hE hΓ r (fun ht => by
@@ -633,7 +633,7 @@ def inferProjection (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
         have ⟨_, _, _, _, _, _, _, eq⟩ := hs he
         cases eq
 
-def expectType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {e : Expr ζ ℓ n}
+def expectType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {e : Expr ζ ℓ n}
     (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     (DecidableExists fun A => E[Γ] ⊢ e : A) → Decidable (E[Γ] ⊢ e : t)
   | .isFalse hn => .isFalse fun he => hn ⟨_, he⟩
@@ -677,7 +677,7 @@ def TypedSubst.lift (τ : TypedSubst E Γ m) (h : E[Γ] ⊢ A typ) :
 set_option linter.longDeclaration false in
 mutual
 
-def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ m) :
+def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ m) :
     (e : Expr ζ ℓ m) → DecidableExists fun t => E[Γ] ⊢ e.subst τ.subst : t
   | .var v => .isTrue (τ.type v) (τ.typed v)
   | .sort l => .isTrue (.sort (.succ l)) .sortDF
@@ -816,7 +816,7 @@ def inferSubst (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst
         have ⟨_, hB⟩ := hb.regular
         (Defeq.zeta hA hv hB hb).left
 
-def checkChoice (hE : EnvWF E) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ p)
+def checkChoice (hE : E ⊢ ok) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubst E Γ p)
     {α : IndArity} {fields} (F : Eliminator ζ ℓ n ⟨α, fields⟩) {m : Nat} (σ : Subst ζ ℓ m n)
     {Δ : Ctx ζ α.nlevels 0 m} {ps : Subst ζ α.nlevels α.nparams m} (hΔ : E[Δ] ⊢ ok)
     (hσ : E[Γ] ⊢ σ ⊣ Δ{F.args.levels})
@@ -884,7 +884,7 @@ def checkChoice (hE : EnvWF E) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
         cases h with
         | nested he' hr hm hc hq => exact ⟨he', hr, hm, hq, hc⟩⟩
 
-@[instance_reducible] def checkBlock (hE : EnvWF E) {n m : Nat} {Γ : Ctx ζ ℓ 0 n}
+@[instance_reducible] def checkBlock (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n}
     (τ : TypedSubst E Γ m)
     {ι : IndSig} (η : Head ζ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ)
     (ps : Subst ζ ℓ ι.nparams n) (xs : (i : Fin ι.nnestables) → Lifting ζ ℓ (n + ι.arity i)) :
@@ -921,19 +921,19 @@ def checkChoice (hE : EnvWF E) {n p : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
 
 end
 
-def infer (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e : Expr ζ ℓ n) :
+def infer (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e : Expr ζ ℓ n) :
     DecidableExists fun t => E[Γ] ⊢ e : t := by
   simpa using inferSubst hE ⟨Subst.id, Γ.get, hΓ, hΓ.var⟩ e
 
-def checkIsType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
+def checkIsType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
     DecidableExists fun u => E[Γ] ⊢ t : .sort u :=
   expectSort hE hΓ (infer hE hΓ t)
 
-def checkAgainst (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
+def checkAgainst (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     Decidable (E[Γ] ⊢ e : t) :=
   expectType hE hΓ t ht (infer hE hΓ e)
 
-def decideDefeq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e₁ e₂ t : Expr ζ ℓ n) :
+def decideDefeq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e₁ e₂ t : Expr ζ ℓ n) :
     Decidable (E[Γ] ⊢ e₁ ≡ e₂ : t) :=
   match checkIsType hE hΓ t with
   | .isFalse hn => .isFalse fun h => hn h.regular

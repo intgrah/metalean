@@ -22,7 +22,7 @@ variable {p : Nat} {Δ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p}
   {a b A B C : Expr ζ ℓ n} {u v : Level ℓ} {P : Expr ζ ℓ n → Prop}
   {σ : Subst ζ ℓ n m}
 
-theorem ReducibleAt.eq_computable {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem ReducibleAt.eq_computable {k : Nat} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hr : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P) : Computable E Γ A = P := by
   ext a
   refine ⟨fun ⟨ht, ha⟩ => ?_, fun ha => ⟨hr.reducible, ha⟩⟩
@@ -32,7 +32,7 @@ theorem ReducibleAt.eq_computable {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 
 namespace Computable
 
-theorem reify (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) : E[Γ] ⊩ a : A →
+theorem reify (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) : E[Γ] ⊩ a : A →
     ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A
   | ⟨ht, ha⟩ => ht.reify hE hΓ ha
 
@@ -49,7 +49,7 @@ theorem «universe» (hr : E[Γ] ⊩ A : .sort u ∣ P) :
   have ⟨_, ht⟩ := hr.normalises
   exact ⟨Reducible.sort E Γ u, ht.typed, P, hr⟩
 
-variable (hE : EnvWF E)
+variable (hE : E ⊢ ok)
 include hE
 
 theorem sort_inv (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊩ A : .sort u) :
@@ -108,7 +108,7 @@ theorem snoc {a : Expr ζ ℓ m} (h : E[Δ] ⊩ σ ⊣ Γ)
   | last => simpa [Expr.wk_subst_extend] using ha
   | cast i => simpa [Expr.wk_subst_extend] using h.var i
 
-theorem lift (hE : EnvWF E) (w : E[Δ] ⊩ σ ⊣ Γ) (ha : E[Δ] ⊩ A.subst σ : .sort u) :
+theorem lift (hE : E ⊢ ok) (w : E[Δ] ⊩ σ ⊣ Γ) (ha : E[Δ] ⊩ A.subst σ : .sort u) :
     E[Δ.snoc (A.subst σ)] ⊩ σ.lift ⊣ Γ.snoc A := by
   let hw := Embedding.wk w.target ⟨u, ha.typed⟩
   have hl := Computable.last hE w.target ha
@@ -148,7 +148,7 @@ theorem wk (h : E[Γ] ⊨ a : A) (C : Expr ζ ℓ n) :
 theorem sort (u : Level ℓ) : E[Γ] ⊨ .sort u : .sort (.succ u) :=
   ⟨fun _ => .universe (Reducible.sort E _ u)⟩
 
-theorem conv (hE : EnvWF E) (h : E[Γ] ⊨ a : A) (ht : E[Γ] ⊨ B : .sort u) (he : E[Γ] ⊢ a : B) :
+theorem conv (hE : E ⊢ ok) (h : E[Γ] ⊨ a : A) (ht : E[Γ] ⊨ B : .sort u) (he : E[Γ] ⊢ a : B) :
     E[Γ] ⊨ a : B :=
   ⟨fun w => (h.subst w).conv hE w.target (ht.subst w) (he.substitution w.typed)⟩
 
@@ -156,14 +156,14 @@ end Valid
 
 @[inherit_doc] scoped notation:65 E "[" Γ "]" " ⊨ " "ok" => Interpretation.Context (Valid E) Γ
 
-theorem ValidCtx.identity (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) : E[Γ] ⊩ Subst.id ⊣ Γ := by
+theorem ValidCtx.identity (hE : E ⊢ ok) (hΓ : E[Γ] ⊨ ok) : E[Γ] ⊩ Subst.id ⊣ Γ := by
   induction hΓ with
   | nil => exact ⟨.nil, fun i => i.elim0⟩
   | snoc _ ha ih =>
     have ⟨_, ha⟩ := ha
     simpa using ih.lift hE (ha.subst ih)
 
-theorem Valid.typed (hE : EnvWF E) (hΓ : E[Γ] ⊨ ok) (h : E[Γ] ⊨ a : A) : E[Γ] ⊢ a : A := by
+theorem Valid.typed (hE : E ⊢ ok) (hΓ : E[Γ] ⊨ ok) (h : E[Γ] ⊨ a : A) : E[Γ] ⊢ a : A := by
   simpa using (h.subst (ValidCtx.identity hE hΓ)).typed
 
 theorem ValidCtx.relatedOfTypes (hΓ : E[Γ] ⊨ ok) (hΔ : E[Δ] ⊢ ok)
@@ -179,7 +179,7 @@ theorem ValidCtx.relatedOfTypes (hΓ : E[Γ] ⊨ ok) (hΔ : E[Δ] ⊢ ok)
     rw [Ctx.get_last, Expr.wk_subst] at ha
     simpa using w.snoc (A := A) ha
 
-variable (hE : EnvWF E)
+variable (hE : E ⊢ ok)
 include hE
 
 theorem Computable.forallE {B : Expr ζ ℓ (n + 1)}
@@ -285,7 +285,7 @@ theorem Computable.expand (hs : E[Γ] ⊢ a ↝ a')
   | ⟨ht, ha⟩ => ⟨ht, ReducibleAt.expand ht hs he ha⟩
 
 theorem Computable.expandHeads {T : Expr ζ ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (f : Expr ζ ℓ n → Expr ζ ℓ n)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (f : Expr ζ ℓ n → Expr ζ ℓ n)
     (hs : E[Γ] ⊢ a ↠ b) (ha : E[Γ] ⊢ a : T)
     (hc : ∀ {d e}, E[Γ] ⊢ d ↝ e → E[Γ] ⊢ d ≡ e : T → E[Γ] ⊢ e ≡ b : T →
       E[Γ] ⊢ f d ↝ f e ∧ E[Γ] ⊢ f d ≡ f e : A)
@@ -297,7 +297,7 @@ theorem Computable.expandHeads {T : Expr ζ ℓ n}
     have ⟨hs, hd⟩ := hc hs he (hr.typed hE hΓ he.right).defeq
     exact (ih he.right hc h).expand hs hd
 
-variable (hE : EnvWF E)
+variable (hE : E ⊢ ok)
 include hE
 
 theorem Computable.lam {B e : Expr ζ ℓ (n + 1)}
@@ -374,7 +374,7 @@ theorem Valid.wkN (h : E[Γ] ⊨ a : A) :
   | snoc k Δ C ih => exact ih.wk C
 
 section
-variable (hE : EnvWF E)
+variable (hE : E ⊢ ok)
 include hE
 
 theorem Valid.piTeleLevel {Δ : Ctx ζ ℓ n m} {C : Expr ζ ℓ m}
@@ -434,7 +434,7 @@ theorem Computable.apps {xs : Fin k → Expr ζ ℓ m} {f : Expr ζ ℓ m} {C : 
 
 end
 
-theorem ComputableSubst.liftN (hE : EnvWF E) (w : E[Θ] ⊩ σ ⊣ Γ)
+theorem ComputableSubst.liftN (hE : E ⊢ ok) (w : E[Θ] ⊩ σ ⊣ Γ)
     (h : E[Γ ++ Δ] ⊨ ok) :
     E[Θ ++ Δ.substN σ k] ⊩ σ.liftN k ⊣ (Γ ++ Δ) := by
   induction Δ using Tele.addInduction with
@@ -478,7 +478,7 @@ theorem ComputableSubst.snocFamily {l : Nat} {Ω : Ctx ζ ℓ 0 l} {τ : Subst �
 
 theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m (m + p)}
     {ρ : Subst ζ ℓ m n} {B : Expr ζ ℓ (m + p)}
-    (hE : EnvWF E) (wf : E[Γ] ⊩ ρ ⊣ Θ) (hu : u ≠ .zero)
+    (hE : E ⊢ ok) (wf : E[Γ] ⊩ ρ ⊣ Θ) (hu : u ≠ .zero)
     (hr : E[Γ] ⊩ (Ξ.pi B).subst ρ : .sort u)
     (hf : E[Γ] ⊢ f : (Ξ.pi B).subst ρ)
     (hn : ∀ {j} {Δ : Ctx ζ ℓ 0 j} {σ : Subst ζ ℓ n j}, Embedding E Γ Δ σ →
@@ -516,7 +516,7 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
     exact h ht happ
 
 theorem Computable.lamTele {B e : Expr ζ ℓ (m + k)}
-    (hE : EnvWF E) (hΔ : E[Γ ++ Δ] ⊨ ok) (w : E[Θ] ⊩ σ ⊣ Γ)
+    (hE : E ⊢ ok) (hΔ : E[Γ ++ Δ] ⊨ ok) (w : E[Θ] ⊩ σ ⊣ Γ)
     (he : ∀ {l} {Ω : Ctx ζ ℓ 0 l} {τ : Subst ζ ℓ m l}, Embedding E Θ Ω τ →
       ∀ xs, E[Ω] ⊩ Fin.append (σ.comp τ) xs ⊣ (Γ ++ Δ) →
       E[Ω] ⊩ B.subst (Fin.append τ xs) : .sort u ∧
@@ -538,7 +538,7 @@ theorem Computable.lamTele {B e : Expr ζ ℓ (m + k)}
     simp only [Expr.subst_subst, Subst.lift_comp_extend, Subst.append_comp]
     simpa! [Subst.extend, ← Fin.append_snoc] using hb
 
-theorem Valid.applyBound {C : Expr ζ ℓ (n + k)} (hE : EnvWF E)
+theorem Valid.applyBound {C : Expr ζ ℓ (n + k)} (hE : E ⊢ ok)
     (hΔ : E[Γ ++ Δ] ⊨ ok) (hc : E[Γ ++ Δ] ⊨ C : .sort u)
     (hf : E[Γ] ⊨ a : Δ.pi C) :
     E[Γ ++ Δ] ⊨ a.applyBound k : C := by

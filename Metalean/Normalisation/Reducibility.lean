@@ -61,7 +61,7 @@ theorem map (hσ : Embedding E Γ Δ σ) (h : E[Γ] ⊢ a ↠ b) :
   | refl hw => exact .refl (hw.map hσ)
   | step hs he _ ih => exact .step (hs.map hσ) (he.substitution hσ.typed) ih
 
-theorem typed (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊢ a ↠ b) (ha : E[Γ] ⊢ a : A) :
+theorem typed (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊢ a ↠ b) (ha : E[Γ] ⊢ a : A) :
     E[Γ] ⊢ a ↠ b : A := by
   induction h with
   | refl hw => exact .refl hw ha
@@ -293,7 +293,7 @@ theorem AtomicType.ind_zero {u : Level ℓ} {is : Fin (ι.nindices s) → Nf E �
   rfl
 
 theorem AtomicType.conv {u v : Level ℓ} {x y : Nf E ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ)
     (ha : E[Γ] ⊢ A ⇓ x : .sort u) (hb : E[Γ] ⊢ B ⇓ y : .sort v) (h : AtomicType u x) :
     AtomicType v y :=
   he.level_eq hE hΓ ha.typed hb.typed ▸ ha.eq_of_defeq hE hΓ (he.sortEq hE hΓ ha.typed) hb ▸ h
@@ -306,7 +306,7 @@ theorem AccessibleField.conv (he : E[Γ] ⊢ A ≡ B typ) (ha : AccessibleField 
   | ind ht hn hu h => exact .ind (he.symm.trans ht) hn hu h
 
 theorem AccessibleField.atom_iff {u : Level ℓ} {x : Nf E ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ A ⇓ x : .sort u) (hx : AtomicType u x) :
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ A ⇓ x : .sort u) (hx : AtomicType u x) :
     AccessibleField E P Γ A a ↔ TypedTerms E Γ A (P Γ) a := by
   constructor
   · intro ha
@@ -317,7 +317,7 @@ theorem AccessibleField.atom_iff {u : Level ℓ} {x : Nf E ℓ n}
   · exact fun hp => .atom (.ofDefEq ht.typed) ht hx hp
 
 theorem AccessibleField.ind_iff {is : Fin (ι.nindices s) → Nf E ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : (E.get η).block.level{ls} ≠ .zero)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hu : (E.get η).block.level{ls} ≠ .zero)
     (ht : E[Γ] ⊢ A ⇓ .ind η s ls ps as is : .sort (E.get η).block.level{ls}) :
     AccessibleField E P Γ A a ↔ AccessibleInductive E P Γ η s ls ps as a := by
   constructor
@@ -335,7 +335,7 @@ theorem AccessibleField.ind_iff {is : Fin (ι.nindices s) → Nf E ℓ n}
 
 theorem AccessibleField.pi_iff {u : Level ℓ} {D : Expr ζ ℓ n} {T : Expr ζ ℓ (n + 1)}
     {d : Nf E ℓ n} {c : Nf E ℓ (n + 1)}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
     (ht : E[Γ] ⊢ .forallE D T ⇓ .forallE d c : .sort u) :
     AccessibleField E P Γ (.forallE D T) a ↔
       (∃ f, E[Γ] ⊢ a ↠ f) ∧
@@ -403,7 +403,7 @@ end AccessibleInductive
 
 private theorem related_type_heads {U V : Expr ζ ℓ n} {u v w : Level ℓ}
     {x y : Nf E ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ht : E[Γ] ⊢ A ↠ V : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
     (hn₁ : E[Γ] ⊢ A ⇓ x : .sort v) (hn₂ : E[Γ] ⊢ U ⇓ y : .sort w) :
     ∃ W, (E[Γ] ⊢ U ↠ W : .sort u) ∧ (E[Γ] ⊢ V ⇓ᵥ x : .sort v) ∧
@@ -417,7 +417,7 @@ private theorem related_type_heads {U V : Expr ζ ℓ n} {u v w : Level ℓ}
 
 private theorem related_pi_heads {U B₁ : Expr ζ ℓ n} {C₁ : Expr ζ ℓ (n + 1)}
     {u v w : Level ℓ} {x y : Nf E ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ht : E[Γ] ⊢ A ↠ .forallE B₁ C₁ : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
     (hn₁ : E[Γ] ⊢ A ⇓ x : .sort v) (hn₂ : E[Γ] ⊢ U ⇓ y : .sort w) :
     ∃ B₂ C₂, (E[Γ] ⊢ U ↠ .forallE B₂ C₂ : .sort u) ∧
@@ -431,7 +431,7 @@ private theorem related_pi_heads {U B₁ : Expr ζ ℓ n} {C₁ : Expr ζ ℓ (n
 
 private theorem related_ind_heads {U : Expr ζ ℓ n} {b : IndArgs ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n}
     {u v w : Level ℓ} {x y : Nf E ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ht : E[Γ] ⊢ A ↠ b.ind s is : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
     (hn₁ : E[Γ] ⊢ A ⇓ x : .sort v) (hn₂ : E[Γ] ⊢ U ⇓ y : .sort w) :
     ∃ qs bs js, (E[Γ] ⊢ U ↠ .ind b.head s b.levels qs bs js : .sort u) ∧
@@ -448,7 +448,7 @@ private theorem transfer_field {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ �
     {b : IndArgs ζ ℓ n ι} {qs : Subst ζ ℓ ι.nparams n}
     {bs : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {is : Subst ζ ℓ (ι.nindices s) n} {u : Level ℓ} {c : Fin (ι.nctors s)}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : EliminationType E Q D Γ B) (ht : E[Γ] ⊢ B ↠ .ind b.head s b.levels qs bs is : .sort u)
     (hu : u ≠ .zero) (hs : Projectible ι s c)
     (hp : ∀ p, E[Γ] ⊢ b.params p ≡ qs p : (E.get b.head).block.paramType b.levels b.params p)
@@ -469,7 +469,7 @@ private theorem transfer_field {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ �
   exact ⟨hv, hr, he f le_rfl⟩
 
 theorem EliminationType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ ℓ}
-    (hE : EnvWF E) (_ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (_ : E[Γ] ⊢ ok)
     (h : EliminationTypeAt E P Γ A) (ht : EliminationType E Q D Γ B) (he : E[Γ] ⊢ A ≡ B typ)
     (ha : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v},
       E[Δ] ⊢ ok → D Δ T v → ∀ x, TypedTerms E Δ T (P Δ) x ↔ TypedTerms E Δ T (Q Δ) x) :
@@ -797,7 +797,7 @@ variable {ι : IndSig} {D : Inductive ζ ι}
   {ls : Fin ι.nlevels → Level ℓ}
 
 theorem CtorWF.ordinaryBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero) :
-    TeleWF E (fun u => rank u ≤ rank D.level{ls}) D.params{ls} C.ordinaryTele{ls} :=
+    E[D.params{ls}] ⊢ C.ordinaryTele{ls} ctx[fun u => rank u ≤ rank D.level{ls}] :=
   (h.ordinaryTeleAux _ le_rfl).instLevel ls fun hu => Inductive.LevelOK.inst_le hu hz (fun _ => 1)
 
 theorem CtorWF.positiveBound (h : CtorWF E D C) (hz : D.level{ls} ≠ .zero)

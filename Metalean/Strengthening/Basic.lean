@@ -18,7 +18,7 @@ open Normalisation Inductive
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 n}
   {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n}
 
-theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
+theorem strengthensSubst (hE : E ⊢ ok) (e : Expr ζ ℓ k)
     (hΓ : E[Γ] ⊢ ok) (w : Embedding E Γ Δ σ) {τ : Subst ζ ℓ k n}
     (hτ : ∀ i, ∃ T, E[Γ] ⊢ τ i : T) :
     Strengthens w (e.subst τ) := by
@@ -204,7 +204,7 @@ theorem strengthensSubst (hE : EnvWF E) (e : Expr ζ ℓ k)
       (fun s c j _ h => iq s c j h (w.liftN h) (liftTypableN h hτ))
 
 public theorem Defeq.infer_wkN {Ξ : Ctx ζ ℓ n (n + k)} {T : Expr ζ ℓ (n + k)} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ ++ Ξ] ⊢ ok →
     E[Γ ++ Ξ] ⊢ a.wkN k : T →
@@ -216,7 +216,7 @@ public theorem Defeq.infer_wkN {Ξ : Ctx ζ ℓ n (n + k)} {T : Expr ζ ℓ (n +
   exact hs.infer he
 
 public theorem Defeq.strengthen {e₁ e₂ : Expr ζ ℓ n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ.snoc B] ⊢ ok →
     E[Γ.snoc B] ⊢ e₁.wk ≡ e₂.wk : A.wk →
     E[Γ] ⊢ e₁ ≡ e₂ : A := by

@@ -17,7 +17,7 @@ open Normalisation
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
 variable {e t T : Expr ζ ℓ n}
 
-def projectionType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
+def projectionType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
     (T : Expr ζ ℓ n) (hw : E[Γ] ⊢ e : T) (ht : E[Γ] ⊢ T whnf) :
     DecidableExists fun t => E[Γ] ⊢ .proj idx e : t := by
   have hs (he : ∃ T, E[Γ] ⊢ .proj idx e : T) :

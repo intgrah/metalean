@@ -18,7 +18,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nposFields n}
 
-theorem iotaLhs_hasType (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
+theorem iotaLhs_hasType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
     (∀ p, E[Γ] ⊢ F.args.params p :
       (E.get F.args.head).block.paramType F.args.levels F.args.params p) →
     (∀ i, E[Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i] ⊢
@@ -84,7 +84,7 @@ private theorem iotaArgs (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
   rw [CtorSig.caseSubst, Fin.append_right, caseTele, ← Tele.append_assoc, Ctx.get_subst_append_right] at hp
   exact hp
 
-theorem iotaRhs_hasType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
+theorem iotaRhs_hasType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) :
     (∀ p, E[Γ] ⊢ F.args.params p :
       (E.get F.args.head).block.paramType F.args.levels F.args.params p) →
     (∀ i, E[Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i] ⊢
@@ -120,7 +120,7 @@ theorem iotaRhs_hasType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
     (F.caseType E s c).subst ((ι.ctors s c).caseSubst fs xs (F.iotaIH E s c fs xs)) at hrhs
   simpa using hrhs
 
-theorem iotaRhs_lam_of_fields (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
+theorem iotaRhs_lam_of_fields (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     {x : Expr ζ ℓ (n + (ι.ctors s c).nfields + 2 * (ι.ctors s c).nposFields)}
     (hxbody : E[Γ ++ F.caseTele E s c] ⊢ x : F.caseType E s c)
     (hminor : F.minor s c = (F.caseTele E s c).lam x) :

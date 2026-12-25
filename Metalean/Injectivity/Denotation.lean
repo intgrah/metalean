@@ -678,8 +678,10 @@ def evalStep : Evaluation ζ ℓ n →𝒄 Evaluation ζ ℓ n :=
 def eval (e : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) : Val ζ ℓ n m →𝒄 V ζ ℓ n :=
   ContinuousHom.leastFix (evalStep E Γ) m e σ
 
+notation3:max E:max (noWs) "[" Δ "; " σ "; " ρ "]⟦" a "⟧" => eval E Δ a σ ρ
+
 theorem eval_eq (e : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) :
-    eval E Γ e σ ρ = evaluate E Γ (fun _ => eval E Γ) σ ρ e :=
+    E[Γ; σ; ρ]⟦e⟧ = evaluate E Γ (fun _ => eval E Γ) σ ρ e :=
   congrArg (fun r : Evaluation ζ ℓ n => r m e σ ρ) (ContinuousHom.leastFix_eq (evalStep E Γ))
 
 end Expr
@@ -692,7 +694,7 @@ variable {ζ : Sigs} {ℓ n m k : Nat} (E : Env ζ) (Γ : Ctx ζ ℓ 0 n)
 
 theorem eval_proj {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {idx : Nat}
     {maj : Expr ζ ℓ m} {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m} :
-    eval E Δ (.proj idx maj) σ ρ = projectionValue idx (eval E Δ maj σ ρ) :=
+    E[Δ; σ; ρ]⟦.proj idx maj⟧ = projectionValue idx (E[Δ; σ; ρ]⟦maj⟧) :=
   eval_eq ..
 
 @[simp] theorem fieldFamily_subst {ι : IndSig} (b : IndArgs ζ ℓ m ι)
@@ -717,15 +719,15 @@ private theorem eval_subst_of_lift
     (hl : ∀ {m k} {τ : Subst ζ ℓ m k}, P τ → P τ.lift)
     (hv : ∀ {m k} {τ : Subst ζ ℓ m k}, P τ →
       ∀ (σ : Subst ζ ℓ k n) (ρ : Val ζ ℓ n k) (t : Expr ζ ℓ n) (x : V ζ ℓ n),
-      (fun i => eval E Γ (τ.lift i) (σ.extend t) (Fin.snoc ρ x)) =
-        Fin.snoc (fun i => eval E Γ (τ i) σ ρ) x)
+      (fun i => E[Γ; σ.extend t; Fin.snoc ρ x]⟦τ.lift i⟧) =
+        Fin.snoc (fun i => E[Γ; σ; ρ]⟦τ i⟧) x)
     (e : Expr ζ ℓ m) (τ : Subst ζ ℓ m k) (σ : Subst ζ ℓ k n) (ρ : Val ζ ℓ n k) (hτ : P τ) :
-    eval E Γ (e.subst τ) σ ρ = eval E Γ e (τ.comp σ) (fun i => eval E Γ (τ i) σ ρ) := by
+    E[Γ; σ; ρ]⟦e.subst τ⟧ = E[Γ; τ.comp σ; fun i => E[Γ; σ; ρ]⟦τ i⟧]⟦e⟧ := by
   let Q (r : Evaluation ζ ℓ n) : Prop :=
     ∀ {m k : Nat} (e : Expr ζ ℓ m) (τ : Subst ζ ℓ m k)
       (σ : Subst ζ ℓ k n) (ρ : Val ζ ℓ n k), P τ →
-      r k (e.subst τ) σ ρ ≤ eval E Γ e (τ.comp σ) (fun i => eval E Γ (τ i) σ ρ) ∧
-      r m e (τ.comp σ) (fun i => eval E Γ (τ i) σ ρ) ≤ eval E Γ (e.subst τ) σ ρ
+      r k (e.subst τ) σ ρ ≤ E[Γ; τ.comp σ; fun i => E[Γ; σ; ρ]⟦τ i⟧]⟦e⟧ ∧
+      r m e (τ.comp σ) (fun i => E[Γ; σ; ρ]⟦τ i⟧) ≤ E[Γ; σ; ρ]⟦e.subst τ⟧
   have mono {X Y : Type} [OmegaCompletePartialOrder X] [OmegaCompletePartialOrder Y]
       {x₁ x₂ y₁ y₂ : X} (h : x₁ ≤ y₁ ∧ x₂ ≤ y₂) (g : X → Y)
       (hg : ωScottContinuous g := by fun_prop) :
@@ -743,16 +745,16 @@ private theorem eval_subst_of_lift
   apply ContinuousHom.leastFix_induction_le (evalStep E Γ) (P := Q)
   · exact fun _ _ _ _ _ => ⟨bot_le, bot_le⟩
   · intro r _ hr h m k e τ σ ρ hτ'
-    let ρ' := fun i => eval E Γ (τ i) σ ρ
+    let ρ' := fun i => E[Γ; σ; ρ]⟦τ i⟧
     have hh e := h e τ σ ρ hτ'
     have hlift b t x := h b τ.lift (σ.extend t) (Fin.snoc ρ x) (hl hτ')
     simp only [Subst.lift_comp_extend, hv hτ'] at hlift
     have htuple {j : Nat} (xs : Fin j → Expr ζ ℓ m) := pointwise fun i => hh (xs i)
     have hbody (b : Expr ζ ℓ (m + 1)) :
         (fun t => .ofFun fun x => r _ (b.subst τ.lift) (σ.extend t) (Fin.snoc ρ x) : Body ζ ℓ n) ≤
-          (fun t => .ofFun fun x => eval E Γ b ((τ.comp σ).extend t) (Fin.snoc ρ' x)) ∧
+          (fun t => .ofFun fun x => E[Γ; (τ.comp σ).extend t; Fin.snoc ρ' x]⟦b⟧) ∧
         (fun t => .ofFun fun x => r _ b ((τ.comp σ).extend t) (Fin.snoc ρ' x) : Body ζ ℓ n) ≤
-          (fun t => .ofFun fun x => eval E Γ (b.subst τ.lift) (σ.extend t) (Fin.snoc ρ x)) :=
+          (fun t => .ofFun fun x => E[Γ; σ.extend t; Fin.snoc ρ x]⟦b.subst τ.lift⟧) :=
       ⟨fun t x => (hlift b t x).1, fun t x => (hlift b t x).2⟩
     change r ≤ (fun _ => eval E Γ) at hr
     have he : _ ∧ _ := ⟨hr, hr⟩
@@ -827,28 +829,28 @@ private theorem eval_subst_of_lift
       exact ⟨(hlift b t x₁).1.trans
           ((eval E Γ b ((τ.comp σ).extend t)).monotone (hm.monotone (hh v).1)),
         ((r _ b ((τ.comp σ).extend t)).monotone (hm.monotone (hh v).2)).trans
-          (hlift b t (eval E Γ (v.subst τ) σ ρ)).2⟩
+          (hlift b t (E[Γ; σ; ρ]⟦v.subst τ⟧)).2⟩
   · intro c h m k e τ σ ρ ht
     simp only [Pi.ωSup_apply, ContinuousHom.ωSup_def, ContinuousHom.ωSup_apply, ωSup_le_iff]
     exact ⟨fun i => (h i e τ σ ρ ht).1, fun i => (h i e τ σ ρ ht).2⟩
 
 theorem eval_rename (e : Expr ζ ℓ m) (ξ : Ren m k) (σ : Subst ζ ℓ k n) (ρ : Val ζ ℓ n k) :
-    eval E Γ (e.rename ξ) σ ρ = eval E Γ e (σ.precomp ξ) (ρ ∘ ξ) := by
+    E[Γ; σ; ρ]⟦e.rename ξ⟧ = E[Γ; σ.precomp ξ; ρ ∘ ξ]⟦e⟧ := by
   let P {m k : Nat} (τ : Subst ζ ℓ m k) : Prop := ∃ ξ : Ren m k, τ = fun i => .var (ξ i)
   have hl {m k : Nat} {τ : Subst ζ ℓ m k} (hτ : P τ) : P τ.lift := by
     obtain ⟨ξ', rfl⟩ := hτ
     exact ⟨ξ'.lift, Subst.lift_vars ξ'⟩
   have hv {m k : Nat} {τ : Subst ζ ℓ m k} (hτ : P τ)
       (σ : Subst ζ ℓ k n) (ρ : Val ζ ℓ n k) (t : Expr ζ ℓ n) (x : V ζ ℓ n) :
-      (fun i => eval E Γ (τ.lift i) (σ.extend t) (Fin.snoc ρ x)) =
-        Fin.snoc (fun i => eval E Γ (τ i) σ ρ) x := by
+      (fun i => E[Γ; σ.extend t; Fin.snoc ρ x]⟦τ.lift i⟧) =
+        Fin.snoc (fun i => E[Γ; σ; ρ]⟦τ i⟧) x := by
     obtain ⟨ξ', rfl⟩ := hτ
     rw [Subst.lift_vars]
     funext i
     cases i using Fin.lastCases <;> simp [eval_eq, evaluate]
   let τ : Subst ζ ℓ m k := fun i => .var (ξ i)
   have h := eval_subst_of_lift E Γ P hl hv e τ σ ρ ⟨ξ, rfl⟩
-  have hρ : (fun i => eval E Γ (τ i) σ ρ) = ρ ∘ ξ := by
+  have hρ : (fun i => E[Γ; σ; ρ]⟦τ i⟧) = ρ ∘ ξ := by
     funext i
     exact eval_eq E Γ (τ i) σ ρ
   rw [show e.rename ξ = e.subst τ from (Expr.subst_vars ξ e).symm, h, hρ]
@@ -856,7 +858,7 @@ theorem eval_rename (e : Expr ζ ℓ m) (ξ : Ren m k) (σ : Subst ζ ℓ k n) (
 
 theorem eval_wk (e : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m)
     (t : Expr ζ ℓ n) (x : V ζ ℓ n) :
-    eval E Γ e.wk (σ.extend t) (Fin.snoc ρ x) = eval E Γ e σ ρ := by
+    E[Γ; σ.extend t; Fin.snoc ρ x]⟦e.wk⟧ = E[Γ; σ; ρ]⟦e⟧ := by
   rw [Expr.wk, Expr.wkFrom, eval_rename]
   have h : (σ.extend t).precomp (Ren.wkFrom m) = σ := by
     funext v
@@ -868,34 +870,34 @@ theorem eval_wk (e : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m
 
 theorem lift_valuation (τ : Subst ζ ℓ m k) (σ : Subst ζ ℓ k n) (ρ : Val ζ ℓ n k)
     (t : Expr ζ ℓ n) (x : V ζ ℓ n) :
-    (fun i => eval E Γ (τ.lift i) (σ.extend t) (Fin.snoc ρ x)) =
-      Fin.snoc (fun i => eval E Γ (τ i) σ ρ) x := by
+    (fun i => E[Γ; σ.extend t; Fin.snoc ρ x]⟦τ.lift i⟧) =
+      Fin.snoc (fun i => E[Γ; σ; ρ]⟦τ i⟧) x := by
   funext i
   cases i using Fin.lastCases with
   | last => simp [eval_eq E Γ (.var _), evaluate]
   | cast => simp [eval_wk]
 
 theorem eval_subst (e : Expr ζ ℓ m) (τ : Subst ζ ℓ m k) (σ : Subst ζ ℓ k n) (ρ : Val ζ ℓ n k) :
-    eval E Γ (e.subst τ) σ ρ = eval E Γ e (τ.comp σ) (fun i => eval E Γ (τ i) σ ρ) :=
+    E[Γ; σ; ρ]⟦e.subst τ⟧ = E[Γ; τ.comp σ; fun i => E[Γ; σ; ρ]⟦τ i⟧]⟦e⟧ :=
   eval_subst_of_lift E Γ (fun _ => True) (fun _ => trivial)
     (fun _ => lift_valuation E Γ _) e τ σ ρ trivial
 
 @[simp] theorem eval_id (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) (i : Var m) :
-    eval E Γ (Subst.id i) σ ρ = ρ i :=
+    E[Γ; σ; ρ]⟦Subst.id i⟧ = ρ i :=
   eval_eq ..
 
 theorem eval_inst (e : Expr ζ ℓ (m + 1)) (t : Expr ζ ℓ m)
     (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) :
-    eval E Γ (e.inst t) σ ρ = eval E Γ e (σ.extend (t.subst σ)) (Fin.snoc ρ (eval E Γ t σ ρ)) := by
+    E[Γ; σ; ρ]⟦e.inst t⟧ = E[Γ; σ.extend (t.subst σ); Fin.snoc ρ (E[Γ; σ; ρ]⟦t⟧)]⟦e⟧ := by
   rw [Expr.inst, eval_subst]
-  apply congrArg₂ (fun σ ρ => eval E Γ e σ ρ)
+  apply congrArg₂ (fun σ ρ => E[Γ; σ; ρ]⟦e⟧)
   · exact Fin.comp_snoc (Expr.subst σ) Subst.id t
-  · simpa [Function.comp_def, Subst.extend] using Fin.comp_snoc (fun a => eval E Γ a σ ρ) Subst.id t
+  · simpa [Function.comp_def, Subst.extend] using Fin.comp_snoc (fun a => E[Γ; σ; ρ]⟦a⟧) Subst.id t
 
 theorem eval_closed (e : Expr ζ ℓ 0) (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) :
-    eval E Γ e.wkClosed σ ρ = eval E Γ e Fin.elim0 ⊥ := by
+    E[Γ; σ; ρ]⟦e.wkClosed⟧ = E[Γ; Fin.elim0; ⊥]⟦e⟧ := by
   rw [← Expr.subst_closed e Fin.elim0, eval_subst]
-  exact congrArg₂ (fun σ ρ => eval E Γ e σ ρ) (Subsingleton.elim _ _) (Subsingleton.elim _ _)
+  exact congrArg₂ (fun σ ρ => E[Γ; σ; ρ]⟦e⟧) (Subsingleton.elim _ _) (Subsingleton.elim _ _)
 
 end Substitution
 

@@ -35,7 +35,7 @@ theorem numeral_eq {ℓ n : Nat} (k : Nat) :
     rfl
 
 abbrev LiteralEntry (E : Env ζ) :=
-  {entry : Entry ζ (.const .def 0) // EntryWF E entry}
+  {entry : Entry ζ (.const .def 0) // E ⊢ entry entry}
 
 def natEntry (k : Nat) : LiteralEntry E :=
   have h : E[.nil] ⊢ (numeral ηNat k : Expr ζ 0 0) : Expr.nat ηNat := by

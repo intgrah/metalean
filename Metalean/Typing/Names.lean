@@ -95,7 +95,7 @@ def indName (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : IndArgs ζ ℓ n ι) (s : Fi
     (is : Fin (ι.nindices s) → Expr ζ ℓ n) : Expr ζ ℓ n :=
   (indArgsName E Γ a).ind s (indexNames E Γ a s is)
 
-theorem eq_indArgsName (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem eq_indArgsName (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊢ a₁.params p : (E.get a₁.head).block.paramType a₁.levels a₁.params p)
     (ha : ∀ i, E[Γ ++ (E.get a₁.head).block.inputTele a₁.levels a₁.params i] ⊢
       a₁.inputs i : .sort ((E.get a₁.head).block.inputLevels i){a₁.levels}) :
@@ -111,7 +111,7 @@ theorem eq_indArgsName (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     simpa using (ha i).substitution e₂
   simpa using! (eq_name ht).substitution e₁
 
-theorem indArgsName_eq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem indArgsName_eq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     indArgsName E Γ a₁ = indArgsName E Γ a₂ := by
   have ⟨hη, hl, hp, ha⟩ := hargs
@@ -132,7 +132,7 @@ theorem indArgsName_eq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   exact congr(IndArgs.mk $hη $hl $ep $ea)
 
 theorem indArgsName_subst_eq {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ τ : Subst ζ ℓ n m}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hΔ : E[Δ] ⊢ ok) (w : E[Δ] ⊢ σ ≡ τ ⊣ Γ)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hΔ : E[Δ] ⊢ ok) (w : E[Δ] ⊢ σ ≡ τ ⊣ Γ)
     (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     indArgsName E Δ (a₁.subst σ) = indArgsName E Δ (a₂.subst τ) := by
   refine indArgsName_eq hE hΔ ⟨hargs.head, hargs.levels, ?_, ?_⟩
@@ -142,7 +142,7 @@ theorem indArgsName_subst_eq {m : Nat} {Δ : Ctx ζ ℓ 0 m} {σ τ : Subst ζ �
     have h := (hE.entryWF a₁.head).block.inputTele i fun p => (hargs.params p).left
     simpa using! (hargs.inputs i).substitution_congr (.ofEq (h.appendCtxWF hΓ) (w.liftN h))
 
-theorem indexNames_eq (hE : EnvWF E)
+theorem indexNames_eq (hE : E ⊢ ok)
     (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
     (hp : ∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p :
       (E.get a₁.head).block.paramType a₁.levels a₁.params p)
@@ -153,7 +153,7 @@ theorem indexNames_eq (hE : EnvWF E)
   simpa [indexNames, ← hη, ← hl] using
     name_eq (Inductive.indexType_congr (hE.entryWF _).block i hp hi) (hi i)
 
-theorem indName_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X₁ X₂ : Expr ζ ℓ n}
+theorem indName_inj (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {X₁ X₂ : Expr ζ ℓ n}
     (e : indName E Γ a₁ s is₁ = indName E Γ a₂ s is₂)
     (h₁ : E[Γ] ⊢ a₁.ind s is₁ : X₁) (h₂ : E[Γ] ⊢ a₂.ind s is₂ : X₂) :
     E[Γ] ⊢ a₁ ≡ a₂ args ∧

@@ -79,7 +79,7 @@ theorem Spec.compact (h : Spec F P) (hF : FEnv.Denotes F E) {bs : ByteArray} {e 
   have hbs := Denotes.byteArrayLit (E := E) (ℓ := 0) (n := 0) (k := 0) (bs := bs) hn hl hu ho ha hb
   exact hd.unique hbs.ofByteArrayLit ▸ hbs
 
-theorem Spec.typed (h : Spec F P) (hF : FEnv.Denotes F E) (hE : EnvWF E) (bs : List UInt8) :
+theorem Spec.typed (h : Spec F P) (hF : FEnv.Denotes F E) (hE : E ⊢ ok) (bs : List UInt8) :
     FEq E (byteListExpand P bs) (byteListExpand P bs) (listUInt8 P) := by
   induction bs with
   | nil => exact h.nil.closed hF hE
@@ -88,7 +88,7 @@ theorem Spec.typed (h : Spec F P) (hF : FEnv.Denotes F E) (hE : EnvWF E) (bs : L
     apply_schema hc := h.cons using hb, ih
     exact hc
 
-theorem Spec.sizeEq (h : Spec F P) (hF : FEnv.Denotes F E) (hE : EnvWF E)
+theorem Spec.sizeEq (h : Spec F P) (hF : FEnv.Denotes F E) (hE : E ⊢ ok)
     (hn : Schema.Spec F (sizeNil P pos)) (hc : Schema.Spec F (sizeCons P pos))
     (hs : Schema.Spec F (succCongr P)) (bs : List UInt8) :
     FEq E (op₁ pos (byteArrayMk P (byteListExpand P bs))) (.natLit P.nat bs.length) (FExpr.nat P.nat) := by
@@ -101,7 +101,7 @@ theorem Spec.sizeEq (h : Spec F P) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     apply_schema h₂ := hs using ih
     exact h₁.trans (h₂.trans (FEq.succLit hF h.nat bs.length))
 
-theorem Spec.getEq (h : Spec F P) (hF : FEnv.Denotes F E) (hE : EnvWF E)
+theorem Spec.getEq (h : Spec F P) (hF : FEnv.Denotes F E) (hE : E ⊢ ok)
     {mod : Nat} (hm : OpSpec F Nat.mod (P.nat, P.nat, P.nat) mod)
     (hn : Schema.Spec F (getNil P pos)) (hz : Schema.Spec F (getZero P pos mod))
     (hs : Schema.Spec F (getSucc P pos)) (hc : Schema.Spec F (getCongr P pos))

@@ -447,13 +447,13 @@ theorem executes (h : E[Γ] ⊢ a ⇓ x : A) :
 
 variable {e t A : Expr ζ ℓ n} {u : Level ℓ}
 
-def normalise (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (he : E[Γ] ⊢ e : t) :
+def normalise (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (he : E[Γ] ⊢ e : t) :
     {x // E[Γ] ⊢ e ⇓ x : t} :=
   run Query.body (of (.term Γ e t)) <|
     have ⟨x, hx⟩ : ∃ x, E[Γ] ⊢ e ⇓ x : t := Normalisation.normalisation hE hΓ he
     ⟨x, (executes hx).1, hx⟩
 
-def whnfType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
+def whnfType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     {T : Expr ζ ℓ n // ∃ u, E[Γ] ⊢ t ↠ T : .sort u} :=
   run (Query.body (E := E)) (of (.head Γ t)) <|
     have ⟨u, ht⟩ := ht
@@ -461,7 +461,7 @@ def whnfType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ]
     have ⟨b, hr, hb, _⟩ := (executes hx).2 u rfl
     ⟨b, hb, u, hr⟩
 
-def normaliseType (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
+def normaliseType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     {r : (Nf E ℓ n × Level ℓ) × Expr ζ ℓ n //
       (E[Γ] ⊢ t ⇓ r.1.1 : .sort r.1.2) ∧ (E[Γ] ⊢ t ↠ r.2 : .sort r.1.2)} :=
   run Query.body (of (.type Γ t)) <|

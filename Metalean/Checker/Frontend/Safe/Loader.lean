@@ -17,7 +17,7 @@ open Intrinsic Checker.Shared Checker.Safe
 
 section
 
-variable {ζ : Sigs} {E : Env ζ} (hE : EnvWF E)
+variable {ζ : Sigs} {E : Env ζ} (hE : E ⊢ ok)
 
 def checkRule [Shortcuts E] : Acceleration.Rule.Check E Option := fun hΓ x y t => do
   let .isTrue h := decideDefeq hE hΓ x y t | none

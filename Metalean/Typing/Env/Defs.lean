@@ -17,44 +17,60 @@ namespace Metalean
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ n m}
 
+set_option hygiene false in
+macro:65 (name := EntryWF.notation) E:term:66 " ⊢ " e:term:arg &" entry" : term =>
+  `(Metalean.EntryWF $E $e)
+
 /-- The declaration is well formed over the preceding environment `E`. -/
 judgement EntryWF (E : Env ζ) : {sig : Sig} → Entry ζ sig → Prop where
 
   E[.nil] ⊢ t typ
   ──────────────────── «axiom» {ℓ : Nat} {t : Expr ζ ℓ 0}
-  EntryWF E (.axiom t)
+  E ⊢ (.axiom t) entry
 
   E[.nil] ⊢ e : t
   E[.nil] ⊢ t typ
   ──────────────────── «opaque» {ℓ : Nat} {e t : Expr ζ ℓ 0}
-  EntryWF E (.opaque t)
+  E ⊢ (.opaque t) entry
 
   E[.nil] ⊢ t typ
   E[.nil] ⊢ e : t
   ──────────────────── «def» {ℓ : Nat} {e t : Expr ζ ℓ 0}
-  EntryWF E (.def t e)
+  E ⊢ (.def t e) entry
 
   (E.get η).block = Eq.block
   ──────────────────── quot {η : Head ζ (.inductive Eq.sig)}
-  EntryWF E (.quot η)
+  E ⊢ (.quot η) entry
 
   InductiveWF E I
   ──────────────────── «inductive» {ι : IndSig} {I : Inductive ζ ι}
-  EntryWF E (.inductive I)
+  E ⊢ (.inductive I) entry
+
+attribute [inherit_doc EntryWF] EntryWF.notation
+
+@[app_unexpander EntryWF]
+meta def EntryWF.unexpand : Lean.PrettyPrinter.Unexpander
+  | `($_ $E $e) => `($E ⊢ $e entry)
+  | _ => throw ()
+
+set_option hygiene false in
+notation:65 (name := EnvWF.notation) E " ⊢ " "ok" => EnvWF E
 
 /-- Each entry of the environment is well formed over the preceding declarations. -/
 judgement EnvWF : {ζ : Sigs} → Env ζ → Prop
 
   ──────────────────── nil
-  EnvWF .nil
+  .nil ⊢ ok
 
-  EnvWF E
-  EntryWF E entry
+  E ⊢ ok
+  E ⊢ entry entry
   ──────────────────── snoc {ζ : Sigs} {sig : Sig} {E : Env ζ} {entry : Entry ζ sig}
-  EnvWF (.snoc E entry)
+  (.snoc E entry) ⊢ ok
+
+attribute [inherit_doc EnvWF] EnvWF.notation
 
 theorem EnvWF.snoc_inv {sig : Sig} {entry : Entry ζ sig} :
-    EnvWF (E.snoc entry) → EnvWF E ∧ EntryWF E entry := by
+    (E.snoc entry) ⊢ ok → E ⊢ ok ∧ E ⊢ entry entry := by
   intro h
   generalize he : E.snoc entry = E' at h
   cases h with
@@ -63,8 +79,8 @@ theorem EnvWF.snoc_inv {sig : Sig} {entry : Entry ζ sig} :
     exact ⟨hE, hentry⟩
 
 theorem EnvWF.comap {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂} (pre : E₁.Prefix E₂) :
-    EnvWF E₂ →
-    EnvWF E₁ := by
+    E₂ ⊢ ok →
+    E₁ ⊢ ok := by
   intro hE
   induction pre with
   | refl => exact hE
@@ -82,8 +98,8 @@ namespace EntryWF
 variable {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
 
 theorem map {sig : Sig} {entry : Entry ζ₁ sig} (pre : Env.Prefix E₁ E₂) :
-    EntryWF E₁ entry →
-    EntryWF E₂ (entry.map pre.sigs) := by
+    E₁ ⊢ entry entry →
+    E₂ ⊢ (entry.map pre.sigs) entry := by
   intro h
   induction h with
   | «axiom» ht =>
@@ -105,15 +121,15 @@ theorem map {sig : Sig} {entry : Entry ζ₁ sig} (pre : Env.Prefix E₁ E₂) :
   | «inductive» hi => exact .inductive (hi.map pre)
 
 theorem block {ι : IndSig} {entry : Entry ζ (.inductive ι)} :
-    EntryWF E entry →
+    E ⊢ entry entry →
     InductiveWF E entry.block :=
   fun (.inductive hi) => hi
 
 end EntryWF
 
 theorem EnvWF.entryWF {sig : Sig} (η : Head ζ sig) :
-    EnvWF E →
-    EntryWF E (E.get η) := by
+    E ⊢ ok →
+    E ⊢ (E.get η) entry := by
   intro hE
   induction hE generalizing sig with
   | nil => exact nomatch η.valid

@@ -26,7 +26,7 @@ variable {ζ : Sigs} (F : FEnv) (ℓ : Nat)
 structure Sem (G : FCtx) {ζ : Sigs} {ℓ : Nat} (E : Env ζ) {n : Nat} (Γ : Ctx ζ ℓ 0 n) :
     Prop where
   env : FEnv.Denotes F E
-  wf : EnvWF E
+  wf : E ⊢ ok
   ctx : FCtx.Denotes E G Γ
   ctxWF : E[Γ] ⊢ ok
 
@@ -154,7 +154,7 @@ instance {α : Type} : Inhabited (CheckM F ℓ α) := ⟨failure⟩
 
 variable {F ℓ}
 
-theorem Sem.nil {E : Env ζ} (hF : FEnv.Denotes F E) (hE : EnvWF E) :
+theorem Sem.nil {E : Env ζ} (hF : FEnv.Denotes F E) (hE : E ⊢ ok) :
     Sem F #[] E (.nil (ℓ := ℓ)) :=
   ⟨hF, hE, .nil, Tele.Forall.nil⟩
 
@@ -648,7 +648,7 @@ theorem Sem.append {G ts : FCtx} {E : Env ζ} {n b : Nat} {Γ : Ctx ζ ℓ 0 n}
     {Δ : Ctx ζ ℓ n b} {P : Level ℓ → Prop} :
     Sem F G E Γ →
     FCtx.Denotes E ts Δ →
-    TeleWF E P Γ Δ →
+    E[Γ] ⊢ Δ ctx[P] →
     Sem F (G ++ ts) E (Γ ++ Δ) := fun hS hΔ hwf =>
   ⟨hS.env, hS.wf, hS.ctx.append hΔ, hwf.appendCtxWF hS.ctxWF⟩
 

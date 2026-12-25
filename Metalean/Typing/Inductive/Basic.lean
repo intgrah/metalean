@@ -198,7 +198,7 @@ theorem IndArgsEq.wkN {k : Nat} (h : E[Γ] ⊢ a₁ ≡ a₂ args) (Θ : Ctx ζ 
     E[Γ ++ Θ] ⊢ a₁.subst (Subst.wkN k) ≡ (a₂.subst (Subst.wkN k)) args :=
   ⟨h.head, h.levels, Defeq.params_wkN h.params, Defeq.inputs_wkN h.inputs⟩
 
-theorem Defeq.inputs_right (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem Defeq.inputs_right (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : E[Γ] ⊢ a₁ ≡ a₂ args) :
     ∀ i, E[Γ ++ (E.get a₂.head).block.inputTele a₂.levels a₂.params i] ⊢
       a₂.inputs i : .sort ((E.get a₂.head).block.inputLevels i){a₂.levels} := by

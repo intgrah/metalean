@@ -18,7 +18,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ₁ Γ₂ : Ctx ζ ℓ 0 
   {ι : IndSig} {u : Level ℓ} {xs₁ xs₂ : Fin m → Expr ζ ℓ n} {ys₁ ys₂ : Fin k → Expr ζ ℓ n}
 
 private theorem wkN {j : Nat} {Θ₁ Θ₂ : Ctx ζ ℓ n (n + j)}
-    (hE : EnvWF E) (hΓ₁ : E[Γ₁] ⊢ ok) (hΓ₂ : E[Γ₂] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ₁ : E[Γ₁] ⊢ ok) (hΓ₂ : E[Γ₂] ⊢ ok)
     (hΘ₁ : E[Γ₁ ++ Θ₁] ⊢ ok) (hΘ₂ : E[Γ₂ ++ Θ₂] ⊢ ok) :
     (∀ i ⦃t₁ t₂⦄, E[Γ₁] ⊢ xs₁ i : t₁ → E[Γ₂] ⊢ xs₂ i : t₂ → E[Γ₁] ⊢ xs₁ i ≡ xs₂ i : t₁) →
     ∀ i ⦃t₁ t₂⦄,
@@ -37,7 +37,7 @@ theorem FFieldElim.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Ind
     {fd : PosField ζ ι.nlevels p d} {ps : Subst ζ ι.nlevels ι.nparams p}
     {fd₁ fd' : PosField ζ ℓ n d} {fq : FFieldElim} {q₁ q₂ q' : FieldElim ζ ℓ n d}
     {ls : Fin ι.nlevels → Level ℓ} {σ₁ σ₂ : Subst ζ ℓ p n}
-    (hE : EnvWF E) (hd : E[Δ] ⊢[B; ps] fd pos)
+    (hE : E ⊢ ok) (hd : E[Δ] ⊢[B; ps] fd pos)
     (hΓ₁ : E[Γ₁] ⊢ ok) (hΓ₂ : E[Γ₂] ⊢ ok)
     (hσ₁ : E[Γ₁] ⊢ σ₁ ⊣ Δ{ls}) (hσ₂ : E[Γ₂] ⊢ σ₂ ⊣ Δ{ls})
     (he : fd{ls}.subst σ₁ = fd₁) :
@@ -139,7 +139,7 @@ theorem FFieldElim.Denotes.congr {p : Nat} {d : FieldSig ι.toIndArity} {B : Ind
   | _ => trivial
 
 theorem FBlockElim.Denotes.congr {Γ : Ctx ζ ℓ 0 n} {F₁ F₂ : Eliminator ζ ℓ n ι}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hη : F₁.args.head = F₂.args.head) (hl : F₁.args.levels = F₂.args.levels) :
     FBlockElim.Denotes u xs₁ ys₁ q F₁.motive F₁.minor F₁.choices →
     FBlockElim.Denotes u xs₂ ys₂ q F₂.motive F₂.minor F₂.choices →

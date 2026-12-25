@@ -23,7 +23,7 @@ local notation:65 E "[" Γ "]" " ⊢ " e₁:51 " : " t:51 " ⤳ " e₂:lead =>
 
 theorem WHRed.beta_defeq {t e : Expr ζ ℓ n}
     {e' : Expr ζ ℓ (n + 1)} {t₁ : Expr ζ ℓ n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .app (.lam t e') e : t₁ ⤳ e'.inst e := by
   intro hE hΓ hty
@@ -41,7 +41,7 @@ theorem WHRed.zeta_defeq :
 
 theorem WHRed.delta_defeq {nlevels : Nat} {η : Head ζ (.const .def nlevels)}
     {ls : Fin nlevels → Level ℓ} {t : Expr ζ ℓ n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ .const η ls : t ⤳ (E.get η).defValue{ls}.wkClosed := by
   intro hE hty
   have ⟨u, htype⟩ := (hE.entryWF η).constType (Γ := Γ) ls
@@ -49,7 +49,7 @@ theorem WHRed.delta_defeq {nlevels : Nat} {η : Head ζ (.const .def nlevels)}
 
 private theorem Defeq.quotMk_conv {η : Head ζ .init_quot} {l lq : Level ℓ}
     {α αq r rq a : Expr ζ ℓ n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .quotMk η lq αq rq a : .quot η l α r →
     E[Γ] ⊢ a : α ∧
@@ -63,7 +63,7 @@ private theorem Defeq.quotMk_conv {η : Head ζ .init_quot} {l lq : Level ℓ}
 theorem WHRed.quotIota_defeq
     {η : Head ζ .init_quot} {l₁ lq l₂ : Level ℓ}
     {α αq r rq β f h a : Expr ζ ℓ n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .quotLift η l₁ l₂ α r β f h (.quotMk η lq αq rq a) : t ⤳ .app f a := by
   intro hE hΓ hty
@@ -78,7 +78,7 @@ theorem WHRed.quotIota_defeq
 
 theorem WHRed.quotIndIota_defeq {η : Head ζ .init_quot}
     {l lq : Level ℓ} {α αq r rq β f a : Expr ζ ℓ n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .quotInd η l α r β f (.quotMk η lq αq rq a) : t ⤳ .app f a := by
   intro hE hΓ hty
@@ -99,7 +99,7 @@ private theorem Defeq.ctor_conv
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {is : Subst ζ ℓ (ι.nindices s) n}
     {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {posFds : Subst ζ ℓ (ι.ctors s c).nposFields n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .ctor a.head s c ls ps as fds posFds : a.ind s is →
     E[Γ] ⊢ .ctor a.head s c ls ps as fds posFds ≡ a.ctor s c fds posFds : a.ind s is := by
@@ -117,7 +117,7 @@ theorem WHRed.iota_defeq
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {is : Subst ζ ℓ (ι.nindices s) n}
     {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {posFds : Subst ζ ℓ (ι.ctors s c).nposFields n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ F.apply s is (.ctor F.args.head s c ls ps as fds posFds) : t ⤳
       F.iotaRhs E s c fds posFds := by
@@ -146,7 +146,7 @@ theorem WHRed.proj_defeq
     {as : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nposFields n}
     {f : (ι.ctors s c).Field} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .proj f.index (.ctor η s c ls ps as fs xs) : t ⤳ Sum.elim fs xs f := by
   intro hE hΓ hty
@@ -168,7 +168,7 @@ theorem WHRed.proj_defeq
 
 theorem Defeq.proj_congr_defeq
     {idx : Nat} {maj₁ maj₂ : Expr ζ ℓ n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .proj idx maj₁ : t₁ →
     (∀ {T}, E[Γ] ⊢ maj₁ : T → E[Γ] ⊢ maj₁ ≡ maj₂ : T) →
@@ -177,7 +177,7 @@ theorem Defeq.proj_congr_defeq
   obtain ⟨_, _, _, _, h, f, rfl, hp, ha, hm, ht⟩ := hty.proj_typed hE hΓ
   exact ht.symm.conv (h.projection_congr hE (.id hΓ) f ⟨rfl, rfl, hp, ha⟩ (hmaj hm))
 
-theorem Frame.plug_defeq (K : Frame ζ ℓ n) (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) :
+theorem Frame.plug_defeq (K : Frame ζ ℓ n) (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) :
     (∀ {t₁}, E[Γ] ⊢ e₁ : t₁ ⤳ e₂) →
     E[Γ] ⊢ K.plug e₁ : t ⤳ K.plug e₂ := by
   intro hred hty
@@ -202,7 +202,7 @@ theorem Frame.plug_defeq (K : Frame ζ ℓ n) (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok
         (.quotIndDF hα hr hβ hf ha₂ (hβ.app ha₂)))
 
 theorem WHRed.defeq :
-    EnvWF E →
+    E ⊢ ok →
     E ⊢ e₁ ⤳ e₂ →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ e₁ : t ⤳ e₂ := by
@@ -218,7 +218,7 @@ theorem WHRed.defeq :
   | quotIndIota => exact WHRed.quotIndIota_defeq hE hΔ h
 
 theorem WHRedS.defeq :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E ⊢ e₁ ⤳* e₂ →
     E[Γ] ⊢ e₁ : t ⤳ e₂ := by
@@ -233,7 +233,7 @@ theorem WHRed.klike_defeq
     {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
     {is : Subst ζ ℓ (ι.nindices s) n} {maj t : Expr ζ ℓ n}
     {fds : Subst ζ ℓ (ι.ctors s c).nfields n} {posFds : Subst ζ ℓ (ι.ctors s c).nposFields n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ F.args.ind s is : .prop →
     E[Γ] ⊢ maj : F.args.ind s is →

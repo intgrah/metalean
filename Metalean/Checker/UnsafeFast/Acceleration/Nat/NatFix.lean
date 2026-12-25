@@ -214,7 +214,7 @@ def BodyEval (G : FExpr) (f : Nat → Nat → Nat) : Prop :=
 
 section
 
-variable {F C E} {beq : Nat} (h : Spec F C beq) (hF : FEnv.Denotes F E) (hE : EnvWF E)
+variable {F C E} {beq : Nat} (h : Spec F C beq) (hF : FEnv.Denotes F E) (hE : E ⊢ ok)
   (hn : NatSpec F C.Nat)
 
 include h hF hE in

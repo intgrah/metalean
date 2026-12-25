@@ -18,7 +18,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {F₁ F₂ : Eliminator ζ ℓ n ι} {us : Fin (ι.ctors s c).nposFields → Level ℓ}
 
-theorem Inductive.caseFnType_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem Inductive.caseFnType_congr (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hargs : E[Γ] ⊢ F₁.args ≡ F₂.args args) :
     E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E →
     (∀ j, PredicateEq E (Γ ++ ((E.get F₁.args.head).block.ctors s c).ordinaryFieldTele
@@ -31,7 +31,7 @@ theorem Inductive.caseFnType_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   have ⟨_, h⟩ := ht.pi he
   exact .ofDefEq h
 
-theorem Eliminator.caseFnType_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem Eliminator.caseFnType_congr (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
     F₁.args.head = F₂.args.head →
     F₁.args.levels = F₂.args.levels →
@@ -52,7 +52,7 @@ theorem Eliminator.caseFnType_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
 
 variable {Γ₁ Γ₂ : Ctx ζ ℓ 0 n}
 
-variable (hE : EnvWF E)
+variable (hE : E ⊢ ok)
     (motive : ∀ {n}, Ctx ζ ℓ 0 n → Ctx ζ ℓ 0 n → ∀ {ι : IndSig},
       Eliminator ζ ℓ n ι → Eliminator ζ ℓ n ι → ∀ {d : FieldSig ι.toIndArity},
       PosField ζ ℓ n d → PosField ζ ℓ n d → FieldElim ζ ℓ n d → FieldElim ζ ℓ n d → Prop)

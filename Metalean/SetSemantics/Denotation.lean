@@ -674,7 +674,7 @@ theorem Expr.denote_pi_ofTypes {count : Nat} (types : Fin count → Expr ζ ℓ 
     simp [Expr.denote, Fin.append_snoc]
 
 theorem TeleWF.domsIn {E : Env ζ} {Δ : Ctx ζ ℓ a (a + k)} {level : Nat}
-    (hsound : SemSound E ε ν) (hΔ : TeleWF E (fun l => l.eval ν ≤ level + 1) Γ Δ)
+    (hsound : SemSound E ε ν) (hΔ : E[Γ] ⊢ Δ ctx[fun l => l.eval ν ≤ level + 1])
     (γ : Slots a) : (Ctx.domains ε ν Γ Δ γ).Bounded (U_ level) := by
   induction Δ using Tele.addInduction with
   | nil => nofun

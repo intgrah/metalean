@@ -112,7 +112,7 @@ theorem Prefix.ctx (h : Prefix T pre) (hΓ : E₀[Γ] ⊢ ok) :
 theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι}
     {m : Nat} {Γ : Ctx ζ₀ ι.nlevels 0 m} {ps : Subst ζ₀ ι.nlevels ι.nparams m}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ₀ ι.nlevels m d}
-    (j : Prefix T pre) (hE : EnvWF E₀) (hΓ : E₀[Γ] ⊢ ok)
+    (j : Prefix T pre) (hE : E₀ ⊢ ok) (hΓ : E₀[Γ] ⊢ ok)
     (ls : Fin ι.nlevels → Level ℓ) (h : E₀[Γ] ⊢[I; ps] fd pos) :
     FieldJudgment E T (I.map pre.sigs) ls (Γ{ls}.map pre.sigs) (Subst.map pre.sigs ps{ls})
       (fd{ls}.map pre.sigs) := by
@@ -139,7 +139,7 @@ theorem FieldJudgment.ofMap {I : Inductive ζ₀ ι}
       (fun i => by simpa [Env.get_map pre, -Expr.map_instL] using! j.valid (hΓ.instLevel ls) ((hi i).instLevel ls))
 
 theorem Block.ofMap {I : Inductive ζ₀ ι}
-    (j : Prefix T pre) (hE : EnvWF E₀) (h : InductiveWF E₀ I) :
+    (j : Prefix T pre) (hE : E₀ ⊢ ok) (h : InductiveWF E₀ I) :
     Block E T (I.map pre.sigs) :=
   have hp := h.params.ctxWF
   have hw s c := (h.ctors s c).ordinaryCtx h
@@ -170,7 +170,7 @@ structure Earlier (T : Typing ζ ℓ) (pre : Env.Prefix E₀ E) : Prop where
 
 namespace Earlier
 
-variable (h : Earlier T pre) (hE : EnvWF E₀)
+variable (h : Earlier T pre) (hE : E₀ ⊢ ok)
 
 include h hE
 
@@ -190,9 +190,9 @@ theorem block {ι : IndSig} (η : Head ζ₀ (.inductive ι)) :
 
 end Earlier
 
-theorem Prefix.of_earlier (hE : EnvWF E)
+theorem Prefix.of_earlier (hE : E ⊢ ok)
     (step : ∀ {ζ₀} {E₀ : Env ζ₀} (pre : Env.Prefix E₀ E),
-      EnvWF E₀ → Earlier T pre → Prefix T pre) {ζ₀ : Sigs} {E₀ : Env ζ₀} (pre : Env.Prefix E₀ E) :
+      E₀ ⊢ ok → Earlier T pre → Prefix T pre) {ζ₀ : Sigs} {E₀ : Env ζ₀} (pre : Env.Prefix E₀ E) :
     Prefix T pre :=
   step pre (hE.comap pre) ⟨fun p _ => of_earlier hE step (p.trans pre)⟩
 termination_by ζ₀.length

@@ -30,7 +30,7 @@ theorem extend {a₁ a₂ b₁ b₂ t₁ t₂ : Expr ζ ℓ n} :
     E[Γ] ⊢ a₁ ≡ b₂ : t₁ :=
   fun h ha hb => ha.trans (h ha.right hb.right)
 
-variable (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+variable (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
 include hE hΓ
 
 theorem app {f₁ f₂ a₁ a₂ : Expr ζ ℓ n} :

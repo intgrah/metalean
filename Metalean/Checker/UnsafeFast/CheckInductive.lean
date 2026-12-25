@@ -18,7 +18,7 @@ def TeleWFSpec (G : FCtx) (P : Level ℓ → Prop) (ts : FCtx) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃n : Nat⦄ ⦃Γ : Ctx ζ ℓ 0 n⦄ ⦃b : Nat⦄ ⦃Δ₀ : Ctx ζ ℓ n b⦄,
   Sem F G E Γ →
   FCtx.Denotes E ts Δ₀ →
-  Metalean.TeleWF E P Γ Δ₀
+  E[Γ] ⊢ Δ₀ ctx[P]
 
 def TeleEntriesSpec (G : FCtx) (Q : FLevel → Bool) (ts : FCtx) : Prop :=
   ∀ j : Fin ts.size,
@@ -279,7 +279,7 @@ def checkCtorDecl (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fi
 def InductiveWFSpec (ι : IndSig) (fI : FInductive ι) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃I₀ : Inductive ζ ι⦄,
   FEnv.Denotes F E →
-  EnvWF E →
+  E ⊢ ok →
   FInductive.Denotes E fI I₀ →
   Metalean.InductiveWF E I₀
 

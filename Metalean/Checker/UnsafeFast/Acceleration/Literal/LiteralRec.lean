@@ -18,7 +18,7 @@ open Frontend (Table)
 structure LiteralInfo (F : FEnv) (α : Type) [c : Literal α] where
   pos : Nat
   sig : ∃ I, F[pos]? = some (.inductive c.sig I)
-  typed : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → EnvWF E →
+  typed : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F E → E ⊢ ok →
     ∀ x : α, FEq E (c.encode pos x) (c.encode pos x) (c.type pos)
 
 class ResolveLiteral (α : Type) [Literal α] where

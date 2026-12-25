@@ -21,7 +21,7 @@ section Prefix
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m}
   {Δ : Ctx ζ ℓ 0 n} {a b A : Expr ζ ℓ m}
 
-theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre : Env.Prefix E₀ E) :
+theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : E ⊢ ok) (pre : Env.Prefix E₀ E) :
     (Domain.model Δ pre).Sound ∧
     ∀ {ι} (η : Head ζ₀ (.inductive ι)), Block E Δ (E.get (η.map pre.sigs)).block := by
   have hp : Interpretation.Prefix (ℓ := ℓ) (fun Γ a A => E[Γ] ⊨[Δ] a : A) pre := by
@@ -30,7 +30,7 @@ theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E) (pre :
     exact ⟨fun _ ht => (Domain.soundness hE p (h.block h₁)).term ht, h.block h₁⟩
   exact ⟨Domain.soundness hE pre hp.block, hp.block⟩
 
-theorem sound (hE : EnvWF E) (h : E[Γ] ⊢ a ≡ b : A) : E[Γ] ⊨[Δ] a ≡ b : A := by
+theorem sound (hE : E ⊢ ok) (h : E[Γ] ⊢ a ≡ b : A) : E[Γ] ⊨[Δ] a ≡ b : A := by
   simpa [Domain.model, Interpretation.comap] using (interpret_prefix (Δ := Δ) hE .refl).1 h
 
 end Prefix
@@ -43,30 +43,36 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {a b A B :
 
 def reflectVars (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Val ζ ℓ n n →𝒄 Val ζ ℓ n n :=
   .ofFun fun ρ i => project E Γ (name E Γ (Γ.get i) (.var i))
-    (eval E Γ (Γ.get i) Subst.id ρ, pack (.ne (.var i)))
+    (E[Γ; Subst.id; ρ]⟦Γ.get i⟧, pack (.ne (.var i)))
 
 def valuation (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) : Val ζ ℓ n n :=
   ContinuousHom.leastFix (reflectVars E Γ)
 
 def value (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (a : Expr ζ ℓ n) : V ζ ℓ n :=
-  eval E Γ a Subst.id (valuation E Γ)
+  E[Γ; Subst.id; valuation E Γ]⟦a⟧
+
+namespace Domain
+
+scoped notation3:max E:max (noWs) "[" Γ "]⟦" a "⟧" => value E Γ a
+
+end Domain
 
 theorem valuation_eq (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (i : Fin n) :
     valuation E Γ i = project E Γ (name E Γ (Γ.get i) (.var i))
-      (value E Γ (Γ.get i), pack (.ne (.var i))) :=
+      (E[Γ]⟦Γ.get i⟧, pack (.ne (.var i))) :=
   congrFun (ContinuousHom.leastFix_eq (reflectVars E Γ)) i
 
-theorem admissible (hΓ : E[Γ] ⊢ ok) : Admissible E Γ Γ Subst.id (valuation E Γ) := by
+theorem admissible (hΓ : E[Γ] ⊢ ok) : E[Γ] ⊨[valuation E Γ] Subst.id ⊣ Γ := by
   refine ⟨hΓ, hΓ, .id hΓ, fun i => ?_⟩
   rw [Expr.subst_id, valuation_eq]
   exact project_idempotent ..
 
-theorem value_eq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A) :
-    value E Γ a = value E Γ b :=
+theorem value_eq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A) :
+    E[Γ]⟦a⟧ = E[Γ]⟦b⟧ :=
   (sound hE he).agrees (admissible hΓ).refl
 
-theorem typeValue_eq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ) :
-    value E Γ A = value E Γ B := by
+theorem typeValue_eq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ) :
+    E[Γ]⟦A⟧ = E[Γ]⟦B⟧ := by
   induction he using Relation.TransGen.trans_induction_on with
   | single he =>
     have ⟨_, he⟩ := he
@@ -77,13 +83,13 @@ end Identity
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
-theorem TypeEq.sort_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {l₁ l₂ : Level ℓ}
+theorem TypeEq.sort_inj (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {l₁ l₂ : Level ℓ}
     (h : E[Γ] ⊢ .sort l₁ ≡ .sort l₂ typ) : l₁ = l₂ := by
   simpa [value, eval_eq E Γ (.sort _), evaluate] using congrArg unpack (typeValue_eq hE hΓ h)
 
 theorem TypeEq.forallE_inj
     {t₁ t₂ : Expr ζ ℓ n} {t₁' t₂' : Expr ζ ℓ (n + 1)} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .forallE t₁ t₁' ≡ .forallE t₂ t₂' typ →
     E[Γ] ⊢ t₁ ≡ t₂ typ ∧ E[Γ.snoc t₁] ⊢ t₁' ≡ t₂' typ ∧ E[Γ.snoc t₂] ⊢ t₁' ≡ t₂' typ := by
@@ -96,7 +102,7 @@ theorem TypeEq.forallE_inj
 theorem TypeEq.ind_head {ι₁ ι₂ : IndSig} {a₁ : IndArgs ζ ℓ n ι₁} {a₂ : IndArgs ζ ℓ n ι₂}
     {s₁ : Fin ι₁.nsorts} {s₂ : Fin ι₂.nsorts}
     {is₁ : Subst ζ ℓ (ι₁.nindices s₁) n} {is₂ : Subst ζ ℓ (ι₂.nindices s₂) n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : E[Γ] ⊢ a₁.ind s₁ is₁ ≡ a₂.ind s₂ is₂ typ) :
     ι₁ = ι₂ ∧ HEq a₁.head a₂.head ∧ HEq s₁ s₂ := by
   have e := congrArg unpack (typeValue_eq hE hΓ h)
@@ -110,7 +116,7 @@ theorem TypeEq.ind_inj {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.
     {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n}
     {as₁ as₂ : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {is₁ is₂ : Fin (ι.nindices s) → Expr ζ ℓ n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .ind η s ls₁ ps₁ as₁ is₁ ≡ .ind η s ls₂ ps₂ as₂ is₂ typ →
     ls₁ = ls₂ ∧
@@ -136,7 +142,7 @@ theorem Defeq.ind_inj {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.n
     {ps₁ ps₂ : Fin ι.nparams → Expr ζ ℓ n}
     {as₁ as₂ : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
     {is₁ is₂ : Fin (ι.nindices s) → Expr ζ ℓ n} {X : Expr ζ ℓ n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .ind η s ls₁ ps₁ as₁ is₁ ≡ .ind η s ls₂ ps₂ as₂ is₂ : X →
     ls₁ = ls₂ ∧
@@ -150,7 +156,7 @@ theorem Defeq.ind_inj {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.n
 
 theorem TypeEq.quot_inj
     {η : Head ζ .init_quot} {l₁ l₂ : Level ℓ} {α α' r r' : Expr ζ ℓ n} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .quot η l₁ α r ≡ .quot η l₂ α' r' typ →
     l₁ = l₂ ∧ E[Γ] ⊢ α ≡ α' : .sort l₁ ∧ E[Γ] ⊢ r ≡ r' : Quot.relType α := by
@@ -163,7 +169,7 @@ theorem TypeEq.quot_inj
 variable {e e₁ e₂ t₁ t₂ : Expr ζ ℓ n}
 
 theorem Defeq.uniqTy :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ e : t₁ →
     E[Γ] ⊢ e : t₂ →
@@ -217,7 +223,7 @@ theorem Defeq.uniqTy :
     exact ht.trans ((ih hΓ hb hb₂).trans ht₂.symm)
 
 theorem TypeEq.sort_uniq :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ t₁ ≡ t₂ typ →
     ∃ l, E[Γ] ⊢ t₁ ≡ t₂ : .sort l := by
@@ -230,19 +236,19 @@ theorem TypeEq.sort_uniq :
     obtain rfl := TypeEq.sort_inj hE hΓ (Defeq.uniqTy hE hΓ h₁.right h₂.left)
     exact ⟨l₁, h₁.trans h₂⟩
 
-theorem TypeEq.sortEq {u : Level ℓ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem TypeEq.sortEq {u : Level ℓ} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : E[Γ] ⊢ t₁ ≡ t₂ typ) (ht : E[Γ] ⊢ t₁ : .sort u) :
     E[Γ] ⊢ t₁ ≡ t₂ : .sort u := by
   have ⟨_, he⟩ := h.sort_uniq hE hΓ
   exact (Defeq.uniqTy hE hΓ he.left ht).conv he
 
-theorem TypeEq.level_eq {u v : Level ℓ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem TypeEq.level_eq {u v : Level ℓ} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : E[Γ] ⊢ t₁ ≡ t₂ typ) (h₁ : E[Γ] ⊢ t₁ : .sort u) (h₂ : E[Γ] ⊢ t₂ : .sort v) :
     u = v :=
   (Defeq.uniqTy hE hΓ (h.sortEq hE hΓ h₁).right h₂).sort_inj hE hΓ
 
 theorem Defeq.retype :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ e₁ ≡ e₂ : t₁ →
     E[Γ] ⊢ e₁ : t₂ →

@@ -17,29 +17,29 @@ variable {ζ ζ₁ ζ₂ : Sigs} {E : Env ζ} {E₁ : Env ζ₁} {E₂ : Env ζ�
 namespace EntryWF
 
 theorem value {entry : Entry ζ (.const .def ℓ)} :
-    EntryWF E entry →
+    E ⊢ entry entry →
     E[.nil] ⊢ entry.defValue : entry.constType
   | «def» _ he => he
 
 theorem type {kind : ConstKind} {entry : Entry ζ (.const kind ℓ)} :
-    EntryWF E entry →
+    E ⊢ entry entry →
     E[.nil] ⊢ entry.constType typ
   | «axiom» ht | «opaque» _ ht | «def» ht _ => ht
 
 theorem constType {kind : ConstKind} {ℓ' : Nat}
-    {η : Head ζ (.const kind ℓ')} (h : EntryWF E (E.get η)) (ls : Fin ℓ' → Level ℓ) :
+    {η : Head ζ (.const kind ℓ')} (h : E ⊢ (E.get η) entry) (ls : Fin ℓ' → Level ℓ) :
     E[Γ] ⊢ (E.get η).constType{ls}.wkClosed typ :=
   have ⟨l, ht⟩ := h.type
   ⟨l{ls}, by simpa! using (ht.instLevel ls).wkClosed⟩
 
 theorem defValue {ℓ' : Nat} {η : Head ζ (.const .def ℓ')}
-    (h : EntryWF E (E.get η)) (ls : Fin ℓ' → Level ℓ) :
+    (h : E ⊢ (E.get η) entry) (ls : Fin ℓ' → Level ℓ) :
     E[Γ] ⊢ (E.get η).defValue{ls}.wkClosed :
       (E.get η).constType{ls}.wkClosed :=
   (h.value.instLevel ls).wkClosed
 
 theorem ctorType {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ n ι}
-    (h : EntryWF E (E.get a₁.head)) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (h : E ⊢ (E.get a₁.head) entry) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     {fds₁ fds₂ : Subst ζ ℓ (ι.ctors s c).nfields n} :
     E[Γ] ⊢ a₁ ≡ a₂ args →
     (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
@@ -55,7 +55,7 @@ theorem ctorType {ι : IndSig} {a₁ a₂ : IndArgs ζ ℓ n ι}
 end EntryWF
 
 theorem EnvWF.eqBlock (η : Head ζ .init_quot) :
-    EnvWF E →
+    E ⊢ ok →
     (E.get (E.get η).eqHead).block = Eq.block := by
   intro hE
   have hη := hE.entryWF η
@@ -63,7 +63,7 @@ theorem EnvWF.eqBlock (η : Head ζ .init_quot) :
   have .quot heq := hη
   exact heq
 
-theorem EnvWF.block_spec {ι : IndSig} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E₀)
+theorem EnvWF.block_spec {ι : IndSig} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : E₀ ⊢ ok)
     (pre : Env.Prefix E₀ E) (η : Head ζ₀ (.inductive ι)) :
     ∃ (ζ₂ : Sigs) (E₂ : Env ζ₂) (pre₂ : Env.Prefix E₂ E₀) (I : Inductive ζ₂ ι),
       ζ₂.length < ζ₀.length ∧ InductiveWF E₂ I ∧
@@ -85,7 +85,7 @@ theorem EnvWF.block_spec {ι : IndSig} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : E
       rw [← Env.Prefix.trans_assoc] at hget
       exact hget
 
-theorem EnvWF.def_spec {ℓ' : Nat} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : EnvWF E₀)
+theorem EnvWF.def_spec {ℓ' : Nat} {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : E₀ ⊢ ok)
     (pre : Env.Prefix E₀ E) (η : Head ζ₀ (.const .def ℓ')) :
     ∃ (ζ₂ : Sigs) (E₂ : Env ζ₂) (pre₂ : Env.Prefix E₂ E₀) (t e : Expr ζ₂ ℓ' 0),
       ζ₂.length < ζ₀.length ∧ E₂[.nil] ⊢ e : t ∧
@@ -116,7 +116,7 @@ variable {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {posFds : Fin (ι.ctors s c).nposFields → Expr ζ ℓ n}
 
 theorem ind_typed {a : IndArgs ζ ℓ n ι} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ a.ind s is : t →
     (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) ∧
@@ -135,7 +135,7 @@ theorem ind_typed {a : IndArgs ζ ℓ n ι} :
     exact Inductive.indexType_conv (hE.entryWF _).block i hp hi
 
 theorem ctor_typed {a : IndArgs ζ ℓ n ι} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ a.ctor s c fds posFds : t →
     (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) ∧
@@ -154,7 +154,7 @@ theorem ctor_typed {a : IndArgs ζ ℓ n ι} :
   exact Inductive.paramType_conv (hE.entryWF _).block p hp
 
 theorem proj_typed {idx : Nat} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ .proj idx maj : t →
     ∃ (ι : IndSig) (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
@@ -174,7 +174,7 @@ theorem proj_typed {idx : Nat} :
     exact Inductive.paramType_conv (hE.entryWF _).block p hp
 
 theorem recr_typed {F : Eliminator ζ ℓ n ι} :
-    EnvWF E →
+    E ⊢ ok →
     E[Γ] ⊢ ok →
     E[Γ] ⊢ F.apply s is maj : t →
     (∀ p, E[Γ] ⊢ F.args.params p : (E.get F.args.head).block.paramType F.args.levels F.args.params p) ∧

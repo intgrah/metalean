@@ -26,7 +26,7 @@ theorem Lifting.get_field (as : Fin k → Lifting ζ ℓ n) (j : Fin k) :
   rfl
 
 private theorem targetIndices_congr {a₁ a₂ : IndArgs ζ ℓ n ι}
-    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} (hE : EnvWF E)
+    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} (hE : E ⊢ ok)
     (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels) :
     (∀ p, E[Γ] ⊢ a₁.params p ≡ a₂.params p : (E.get a₁.head).block.paramType a₁.levels a₁.params p) →
     (∀ f, E[Γ] ⊢ fs f : ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fs f) →
@@ -39,7 +39,7 @@ private theorem targetIndices_congr {a₁ a₂ : IndArgs ζ ℓ n ι}
   rw [← hη, ← hl]
   exact (hB.ctors s c).targetIndex_congr hB.params i hp hf
 
-theorem Eliminator.caseFields (hE : EnvWF E)
+theorem Eliminator.caseFields (hE : E ⊢ ok)
     (hΓ : E[Γ ++ F₁.caseTele E s c] ⊢ Subst.id ⊣ Γ ++ F₁.caseTele E s c)
     (hp : ∀ p, E[Γ] ⊢ F₁.args.params p :
       (E.get F₁.args.head).block.paramType F₁.args.levels F₁.args.params p) :
@@ -96,7 +96,7 @@ theorem InductiveWF.caseTele_congr {us : Fin (ι.ctors s c).nposFields → Level
   rw [Eliminator.caseTele, Eliminator.caseTele, ← hη, ← hl]
   exact he.append (Lifting.tele_congr hf)
 
-theorem Eliminator.caseType_congr (hE : EnvWF E) (hΓ : E[Γ ++ F₁.caseTele E s c] ⊢ ok)
+theorem Eliminator.caseType_congr (hE : E ⊢ ok) (hΓ : E[Γ ++ F₁.caseTele E s c] ⊢ ok)
     (hargs : E[Γ] ⊢ F₁.args ≡ F₂.args args) :
     E[Γ] ⊢ F₁.motive s ≡ F₂.motive s : F₁.motiveType s E →
     E[Γ ++ F₁.caseTele E s c] ⊢ F₁.caseType E s c ≡ F₂.caseType E s c : .sort F₁.level := by

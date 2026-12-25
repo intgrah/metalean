@@ -150,8 +150,8 @@ theorem CtxWF.map (pre : Env.Prefix E₁ E₂) :
     exact .snoc ih ⟨u, ht.map pre⟩
 
 theorem TeleWF.map (pre : Env.Prefix E₁ E₂) {m : Nat} {P : Level ℓ → Prop} {T : Ctx ζ₁ ℓ n m}
-    (h : TeleWF E₁ P Γ T) :
-    TeleWF E₂ P (Γ.map pre.sigs) (T.map pre.sigs) := by
+    (h : E₁[Γ] ⊢ T ctx[P]) :
+    E₂[Γ.map pre.sigs] ⊢ (T.map pre.sigs) ctx[P] := by
   induction h with
   | nil => exact .nil
   | snoc _ ht ih =>

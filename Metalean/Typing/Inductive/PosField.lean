@@ -19,7 +19,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n}
   {ps₁ ps₂ : Subst ζ ℓ ι.nparams n}
   {as₁ as₂ : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
 
-theorem Defeq.input_apply (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
+theorem Defeq.input_apply (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     {i : Fin ι.nnestables} {xs₁ xs₂ : Subst ζ ℓ (ι.arity i) n} :
     (∀ p, E[Γ] ⊢ ps₁ p : (E.get η).block.paramType ls ps₁ p) →
     E[Γ ++ (E.get η).block.inputTele ls ps₁ i] ⊢ as₁ i ≡ as₂ i : .sort ((E.get η).block.inputLevels i){ls} →
@@ -50,7 +50,7 @@ open Inductive
 theorem PosFieldWF.instantiatedType_congr {Δ : Ctx ζ ι.nlevels 0 m}
     {ps : Subst ζ ι.nlevels ι.nparams m} {d : FieldSig ι.toIndArity}
     {fd : PosField ζ ι.nlevels m d} {σ₁ σ₂ : Subst ζ ℓ m n} {a₁ a₂ : IndArgs ζ ℓ n ι}
-    (h : E[Δ] ⊢[I; ps] fd pos) (hE : EnvWF E) (hhead : (E.get a₁.head).block = I)
+    (h : E[Δ] ⊢[I; ps] fd pos) (hE : E ⊢ ok) (hhead : (E.get a₁.head).block = I)
     (hΔ : E[Δ] ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     (hp₁ : Subst.comp ps{a₁.levels} σ₁ = a₁.params) (hp₂ : Subst.comp ps{a₁.levels} σ₂ = a₂.params)
     (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
@@ -114,7 +114,7 @@ theorem CtorWF.ordinaryCtx (h : CtorWF E I ctor) (hB : InductiveWF E I) :
     E[I.params ++ ctor.ordinaryTele] ⊢ ok :=
   (h.ordinaryTeleAux _ le_rfl).appendCtxWF hB.params.ctxWF
 
-theorem CtorWF.positiveFieldExpr_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
+theorem CtorWF.positiveFieldExpr_congr (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     (h : CtorWF E (E.get a₁.head).block ctor) (f : Fin (ι.ctors s c).nposFields)
     (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     (∀ g, E[Γ] ⊢ fds₁ g ≡ fds₂ g : ctor.ordinaryFieldExpr a₁.levels a₁.params fds₁ g) →
@@ -128,7 +128,7 @@ theorem CtorWF.positiveFieldExpr_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id 
   simpa [Ctor.positiveFieldExpr, ← hargs.levels] using ht
 
 theorem CtorWF.positiveFieldExpr (h : CtorWF E (E.get a.head).block ctor)
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (f : Fin (ι.ctors s c).nposFields) :
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (f : Fin (ι.ctors s c).nposFields) :
     (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) →
     (∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
       a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}) →
@@ -137,7 +137,7 @@ theorem CtorWF.positiveFieldExpr (h : CtorWF E (E.get a.head).block ctor)
   fun hp ha hf => ⟨_, h.positiveFieldExpr_congr hE (.id hΓ) f ⟨rfl, rfl, hp, ha⟩ hf⟩
 
 theorem CtorWF.fieldTele (h : CtorWF E (E.get a.head).block ctor)
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p)
     (ha : ∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
       a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels})
@@ -153,7 +153,7 @@ theorem CtorWF.fieldTele (h : CtorWF E (E.get a.head).block ctor)
 
 @[typing_rule]
 theorem Defeq.ctor_congr {posFds₁ posFds₂ : Subst ζ ℓ (ι.ctors s c).nposFields n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) (hargs : E[Γ] ⊢ a₁ ≡ a₂ args) :
     (∀ f, E[Γ] ⊢ fds₁ f ≡ fds₂ f :
       ((E.get a₁.head).block.ctors s c).ordinaryFieldExpr a₁.levels a₁.params fds₁ f) →
     (∀ f, E[Γ] ⊢ posFds₁ f ≡ posFds₂ f :

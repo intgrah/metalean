@@ -22,7 +22,7 @@ open Intrinsic
 structure State where
   {ζ : Sigs}
   env : Env ζ
-  wf : EnvWF env
+  wf : env ⊢ ok
   table : Table := {}
   definitions : Export.Definitions := {}
 
@@ -31,7 +31,7 @@ def State.initial : State where
   wf := .nil
 
 def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
-    (hwf : EntryWF st.env entry) : State where
+    (hwf : st.env ⊢ entry entry) : State where
   ζ := st.ζ.snoc sig
   env := st.env.snoc entry
   wf := st.wf.snoc hwf
@@ -46,7 +46,7 @@ def translateClosed (st : State) (lps : List Lean.Name) (e : EExpr) :
 def stepConst (st : State) (c : EConst) {kind : ConstKind}
     (check : (t : Expr st.ζ c.levelParams.length 0) → (u : Level c.levelParams.length) →
       st.env[.nil] ⊢ t : .sort u →
-      Option {entry : Entry st.ζ (.const kind c.levelParams.length) // EntryWF st.env entry}) :
+      Option {entry : Entry st.ζ (.const kind c.levelParams.length) // st.env ⊢ entry entry}) :
     Option State := do
   checkDistinctNames c.levelParams
   let t ← translateClosed st c.levelParams c.type

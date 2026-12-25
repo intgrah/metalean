@@ -154,7 +154,7 @@ macro_rules
 def Schema.Spec (F : FEnv) (s : Schema) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
   FEnv.Denotes F E →
-  EnvWF E →
+  E ⊢ ok →
   ∃ (Γ : Ctx ζ 0 0 s.ctx.size) (a b t : Expr ζ 0 s.ctx.size),
     Sem F s.ctx E Γ ∧ FExpr.Denotes E 0 s.lhs a ∧ FExpr.Denotes E 0 s.rhs b ∧
     FExpr.Denotes E 0 s.ty t ∧ Acceleration.Rule E Γ a b t
@@ -180,7 +180,7 @@ def Schema.check (F : FEnv) (hints : PArray Export.Hints) (s : Schema) (accel : 
 variable {F : FEnv}
 
 theorem Schema.Spec.rule {s : Schema} (h : s.Spec F) {ζ : Sigs} {E : Env ζ}
-    (hF : FEnv.Denotes F E) (hE : EnvWF E)
+    (hF : FEnv.Denotes F E) (hE : E ⊢ ok)
     {n : Nat} {Γ : Ctx ζ 0 0 n} {a b t : Expr ζ 0 n}
     (hΓ : FCtx.Denotes E s.ctx Γ) (ha : FExpr.Denotes E 0 s.lhs a)
     (hb : FExpr.Denotes E 0 s.rhs b) (ht : FExpr.Denotes E 0 s.ty t) :
@@ -193,7 +193,7 @@ structure Model (F : FEnv) where
   {ζ : Sigs}
   env : Env ζ
   denotes : FEnv.Denotes F env
-  wf : EnvWF env
+  wf : env ⊢ ok
 
 def Model.head {p : Nat} {sig : Sig}
     (h : ∃ fe, F[p]? = some fe ∧ fe.sig = sig) (w : Model F) : Head w.ζ sig :=
@@ -230,7 +230,7 @@ def modelCheck (F : FEnv) (hints : PArray Export.Hints) :
   pure ⟨fun w => h.rule w.denotes w.wf (G.property w) (x.property w) (y.property w) (t.property w)⟩
 
 theorem Schema.Spec.inst {s : Schema} (h : s.Spec F) {ζ : Sigs} {E : Env ζ}
-    (hF : FEnv.Denotes F E) (hE : EnvWF E)
+    (hF : FEnv.Denotes F E) (hE : E ⊢ ok)
     {as bs : Array FExpr} (has : as.size = s.ctx.size) (hbs : bs.size = s.ctx.size)
     (hargs : ∀ i (hi : i < s.ctx.size),
       FEq E (as[i]'(has ▸ hi)) (bs[i]'(hbs ▸ hi)) (s.ctx[i].instFVars as)) :
@@ -247,7 +247,7 @@ theorem Schema.Spec.inst {s : Schema} (h : s.Spec F) {ζ : Sigs} {E : Env ζ}
   exact ⟨he₁.instFVars hA, he₂.instFVars hB, ht.instFVars hA, d.inst hσ⟩
 
 theorem Schema.Spec.closed {ty lhs rhs : FExpr} (h : Schema.Spec F ⟨#[], ty, lhs, rhs⟩)
-    {ζ : Sigs} {E : Env ζ} (hF : FEnv.Denotes F E) (hE : EnvWF E) :
+    {ζ : Sigs} {E : Env ζ} (hF : FEnv.Denotes F E) (hE : E ⊢ ok) :
     FEq E lhs rhs ty := by
   have ⟨Γ, _, _, _, _, ha, hb, ht, d⟩ := h hF hE
   cases Γ

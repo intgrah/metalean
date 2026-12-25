@@ -119,7 +119,7 @@ structure Eval (f : Nat → Nat → Nat) : Prop where
   natSpec : NatSpec F C.Nat
   eq : ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
     FEnv.Denotes F E →
-    EnvWF E →
+    E ⊢ ok →
     ∀ a b, FEq E (R.entry (.natLit C.Nat a) (.natLit C.Nat b)) (.natLit C.Nat (f a b)) (nat C.Nat)
 
 end
@@ -127,7 +127,7 @@ end
 section
 
 variable {F C} {R : Rec} (hd : Decide.DecLe F C) (hf : Spec F C) (h : RecSpec F C R)
-  {ζ : Sigs} {E : Env ζ} (hF : FEnv.Denotes F E) (hE : EnvWF E) (hn : NatSpec F C.Nat)
+  {ζ : Sigs} {E : Env ζ} (hF : FEnv.Denotes F E) (hE : E ⊢ ok) (hn : NatSpec F C.Nat)
   (hsub : OpSpec F Nat.sub (C.Nat, C.Nat, C.Nat) C.«Nat.sub») {f : Nat → Nat → Nat} (hc : R.Computes F C f)
 
 include hd hf h hF hE hn hsub hc in

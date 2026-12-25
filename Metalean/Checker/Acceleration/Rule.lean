@@ -43,11 +43,11 @@ variable {E} {Γ₀ : Ctx ζ ℓ 0 k} {lhs rhs ty : Expr ζ ℓ k}
 
 theorem Step.refl : Step E x x := ⟨fun _ h => h⟩
 
-theorem Step.frame (hE : EnvWF E) (K : Frame ζ ℓ m) (r : Step E x y) :
+theorem Step.frame (hE : E ⊢ ok) (K : Frame ζ ℓ m) (r : Step E x y) :
     Step E (K.plug x) (K.plug y) :=
   ⟨fun hΓ => K.plug_defeq hE hΓ (r.eq hΓ)⟩
 
-theorem Step.red (hE : EnvWF E) (r : E ⊢ x ⤳* y) : Step E x y :=
+theorem Step.red (hE : E ⊢ ok) (r : E ⊢ x ⤳* y) : Step E x y :=
   ⟨fun hΓ => r.defeq hE hΓ⟩
 
 theorem Step.trans (h : Step E x y) (g : Step E y z) : Step E x z :=
@@ -78,7 +78,7 @@ structure Match (E : Env ζ) (Γ₀ : Ctx ζ ℓ 0 k) (lhs : Expr ζ ℓ k)
   lhs_eq : lhs.subst σ = e
   typed : ∀ {Γ : Ctx ζ ℓ 0 m} {t}, E[Γ] ⊢ ok → E[Γ] ⊢ e : t → E[Γ] ⊢ σ ⊣ Γ₀
 
-def Rule.rewrite (hE : EnvWF E) (h : Rule E Γ₀ lhs rhs ty)
+def Rule.rewrite (hE : E ⊢ ok) (h : Rule E Γ₀ lhs rhs ty)
     (σ : Subst ζ ℓ k m) (hσ : Match E Γ₀ lhs x σ) : {y // Step E x y} :=
   ⟨rhs.subst σ, ⟨fun hΓ he => by
     have d := h.inst (hσ.typed hΓ he)

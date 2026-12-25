@@ -114,7 +114,7 @@ def boolLitType (b : Nat) (v : Bool) : Schema :=
 def Reduces (D : Consts) (P d : FExpr) (holds : Bool) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
   FEnv.Denotes F E →
-  EnvWF E →
+  E ⊢ ok →
   ∀ ⦃t e : FExpr⦄,
   FEq E t t (.forallE P (nat D.Nat)) →
   FEq E e e (.forallE (FExpr.Not D P) (nat D.Nat)) →
@@ -139,7 +139,7 @@ def DecEqBool (D : EqBoolConsts) : Prop :=
 def DecideEqNat (D : DecideConsts) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
   FEnv.Denotes F E →
-  EnvWF E →
+  E ⊢ ok →
   ∀ a b : Nat,
   FEq E
     (FExpr.Decidable.decide D (FExpr.Eq D (nat D.Nat) (.natLit D.Nat a) (.natLit D.Nat b))

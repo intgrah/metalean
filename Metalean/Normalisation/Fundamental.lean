@@ -30,7 +30,7 @@ private theorem validate (he : E₀[Γ] ⊢ a ≡ b : A)
   fun hΓ => h hΓ (he.map pre)
 
 set_option linter.longDeclaration false in
-theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : ValidPrefix ℓ pre) :
+theorem soundness (hE : E ⊢ ok) (h₀ : E₀ ⊢ ok) (hp : ValidPrefix ℓ pre) :
     (model ℓ pre).Sound := by
   intro _ _ _ _ _ he
   change (model ℓ pre).holds he
@@ -276,7 +276,7 @@ theorem soundness (hE : EnvWF E) (h₀ : EnvWF E₀) (hp : ValidPrefix ℓ pre) 
 
 end
 
-theorem validity (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a : A) :
+theorem validity (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a : A) :
     E[Γ] ⊨ a : A := by
   suffices Interpretation.Prefix (Valid E) Env.Prefix.refl by
     simpa using this.valid hΓ he
@@ -290,12 +290,12 @@ theorem validity (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a : A) :
   refine Tele.Forall.map _ ?_ hΘ
   exact fun _ ih ⟨u, ht⟩ => ⟨u, (hs.term ht ih).left⟩
 
-theorem fundamental (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
+theorem fundamental (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
     E[Γ] ⊩ a : A := by
   have hv : E[Γ] ⊨ ok := Tele.Forall.mono (fun hΓ ⟨u, ht⟩ => ⟨u, validity hE hΓ ht⟩) hΓ
   simpa using (validity hE hΓ ha).subst (ValidCtx.identity hE hv)
 
-theorem normalisation (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
+theorem normalisation (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : A) :
     ∃ x, E[Γ] ⊢ a ⇓ x : A :=
   (fundamental hE hΓ ha).reify hE hΓ
 
@@ -303,7 +303,7 @@ end Normalisation
 
 open Normalisation
 
-theorem Defeq.normalises (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A) :
+theorem Defeq.normalises (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a ≡ b : A) :
     ∃! x, E[Γ] ⊢ a ⇓ x : A ∧ E[Γ] ⊢ b ⇓ x : A := by
   have ⟨_, ha⟩ := normalisation hE hΓ he.left
   have ⟨_, hb⟩ := normalisation hE hΓ he.right
@@ -311,7 +311,7 @@ theorem Defeq.normalises (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a �
   exact ⟨_, ⟨ha, hb⟩, fun _ h => h.1.unique ha⟩
 
 theorem Normalisation.shape {B : Expr ζ ℓ n} {x : Nf E ℓ n} {u : Level ℓ}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hw : E[Γ] ⊢ A whnf)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hw : E[Γ] ⊢ A whnf)
     (he : E[Γ] ⊢ A ≡ B typ) (hb : E[Γ] ⊢ B ⇓ x : .sort u) :
     E[Γ] ⊢ A ⇓ᵥ x : .sort u := by
   have ⟨_, hb', ha⟩ := ((he.symm.sortEq hE hΓ hb.typed).normalises hE hΓ).exists

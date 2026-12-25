@@ -37,14 +37,14 @@ theorem Ctor.wfOrdinaryTeleAux (count : Nat) (hcount : count ≤ (ι.ctors s c).
     (h : ∀ f : Fin count,
       FieldWF E I (I.params ++ ctor.ordinaryTeleAux f.val)
         (ctor.ordinary (f.castLE hcount))) :
-    TeleWF E I.LevelOK I.params (ctor.ordinaryTeleAux count hcount) := by
+    E[I.params] ⊢ (ctor.ordinaryTeleAux count hcount) ctx[I.LevelOK] := by
   apply TeleWF.ofEntries
   intro i
   exact ⟨_, (h i).levelOK, (h i).typeExact⟩
 
 theorem CtorWF.ordinaryTeleAux (h : CtorWF E I ctor) (count : Nat)
     (hcount : count ≤ (ι.ctors s c).nfields := by omega) :
-    TeleWF E I.LevelOK I.params (ctor.ordinaryTeleAux count hcount) :=
+    E[I.params] ⊢ (ctor.ordinaryTeleAux count hcount) ctx[I.LevelOK] :=
   Ctor.wfOrdinaryTeleAux count hcount fun f => h.ordinary (f.castLE hcount)
 
 theorem CtorWF.ordinaryTele (h : CtorWF E I ctor) (ls : Fin ι.nlevels → Level ℓ) :

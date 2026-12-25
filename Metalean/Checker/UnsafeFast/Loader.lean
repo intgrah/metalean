@@ -65,7 +65,7 @@ structure FState where
   definitions : Export.Definitions
   pending : Std.Queue Pending
   /-- Soundness of the typechecker -/
-  denotes : Pending.Satisfied pending → ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E
+  denotes : Pending.Satisfied pending → ∃ (ζ : Sigs) (E : Env ζ), E ⊢ ok ∧ FEnv.Denotes F E
 
 def FState.initial : FState where
   F := ∅
@@ -78,8 +78,8 @@ def FState.initial : FState where
 
 theorem FEnv.denotes_push {F : FEnv} {fe : FEntry}
     (hex : EntryWF F fe) (hwf : EntryWFSpec F fe) :
-    (∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E) →
-    ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes (F.push fe) E
+    (∃ (ζ : Sigs) (E : Env ζ), E ⊢ ok ∧ FEnv.Denotes F E) →
+    ∃ (ζ : Sigs) (E : Env ζ), E ⊢ ok ∧ FEnv.Denotes (F.push fe) E
   | ⟨_, E, hE, hF⟩ =>
     have ⟨entry, hden⟩ := hex hF
     ⟨_, E.snoc entry, hE.snoc (hwf hF hE hden), .snoc hF hden⟩
@@ -207,7 +207,7 @@ where
 termination_by q => q.val.dList.length + 2 * q.val.eList.length
 
 def check (ds : Declarations) :
-    DriverM {F : FEnv // ∃ (ζ : Sigs) (E : Env ζ), EnvWF E ∧ FEnv.Denotes F E} := do
+    DriverM {F : FEnv // ∃ (ζ : Sigs) (E : Env ζ), E ⊢ ok ∧ FEnv.Denotes F E} := do
   let mut st := FState.initial
   for d in ds do
     let some c ← (change st ds d).run | do

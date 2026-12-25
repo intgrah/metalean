@@ -50,9 +50,9 @@ variable (F : FEnv) (hints : PArray Export.Hints) (accel : Accel F)
 def EntryWFSpec (fe : FEntry) : Prop :=
   ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄ ⦃entry : Entry ζ fe.sig⦄,
   FEnv.Denotes F E →
-  EnvWF E →
+  E ⊢ ok →
   FEntry.Denotes E fe entry →
-  Metalean.EntryWF E entry
+  E ⊢ entry entry
 
 def checkAxiom (nlevels : Nat) (ft : FExpr) :
     CheckM F nlevels (PLift (EntryWFSpec F (.axiom nlevels ft))) := do

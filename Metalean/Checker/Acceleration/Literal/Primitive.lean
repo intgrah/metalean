@@ -72,7 +72,7 @@ def readArgs {a : I → Expr ζ ℓ n} (read : RewriteM M (fun e x => Step E e (
     let ⟨xs, hs⟩ ← readArgs read args
     pure ⟨i :: xs, fun h => hs (h.app hi)⟩
 
-def run (hE : EnvWF E) (o : Primitive E input output)
+def run (hE : E ⊢ ok) (o : Primitive E input output)
     {a : I → Expr ζ ℓ n} {b : O → Expr ζ ℓ n}
     (hi : ∀ x, (input x){(![] : Fin 0 → Level ℓ)}.wkClosed = a x)
     (ho : ∀ y, (output y){(![] : Fin 0 → Level ℓ)}.wkClosed = b y)
@@ -103,7 +103,7 @@ def call (args : List (Expr ζ ℓ n)) : (e : Expr ζ ℓ n) → Option (Call (e
 
 def Primitive.rewrite {M : Type → Type} [Alternative M] [Bind M]
     {input : I → Expr ζ 0 0} {output : O → Expr ζ 0 0}
-    (hE : EnvWF E) (o : Primitive E input output)
+    (hE : E ⊢ ok) (o : Primitive E input output)
     {a : I → Expr ζ ℓ n} (b : O → Expr ζ ℓ n)
     (hi : ∀ x, (input x){(![] : Fin 0 → Level ℓ)}.wkClosed = a x)
     (ho : ∀ y, (output y){(![] : Fin 0 → Level ℓ)}.wkClosed = b y)

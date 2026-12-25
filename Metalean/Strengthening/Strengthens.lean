@@ -19,7 +19,7 @@ open Inductive
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 n}
   {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n}
 
-theorem reflectDefeq (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (w : Embedding E Γ Δ σ)
+theorem reflectDefeq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (w : Embedding E Γ Δ σ)
     (ha : E[Γ] ⊢ a : A) (hb : E[Γ] ⊢ b : B)
     (he : E[Δ] ⊢ a.subst σ ≡ b.subst σ : A.subst σ) :
     E[Γ] ⊢ a ≡ b : A := by
@@ -34,7 +34,7 @@ structure Strengthens (w : Embedding E Γ Δ σ) (a : Expr ζ ℓ n) : Prop wher
 
 namespace Strengthens
 
-variable {w : Embedding E Γ Δ σ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+variable {w : Embedding E Γ Δ σ} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
 
 include hE
 
@@ -122,7 +122,7 @@ judgement StrengthensBlock (w : Embedding E Γ Δ σ) : BlockElim ζ ℓ n ι �
   StrengthensBlock w (.mk u ms cs qs)
 
 theorem StrengthensBlock.check (ib : StrengthensBlock w F.blockElim)
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hP : PredicatesWF E Γ F)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hP : PredicatesWF E Γ F)
     (hm : ∀ s, E[Δ] ⊢ (F.subst σ).motive s : (F.subst σ).motiveType s E)
     (hc : ∀ s c, E[Δ] ⊢ (F.subst σ).minor s c : (F.subst σ).caseFnType E s c)
     (hq : ∀ s c j,

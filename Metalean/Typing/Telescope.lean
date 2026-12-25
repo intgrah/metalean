@@ -17,7 +17,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat}
   {Γ Γ₁ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ n m} {Γ₂ : Ctx ζ ℓ 0 m} {P : Level ℓ → Prop}
 
 theorem TeleWF.appendCtxWF :
-    TeleWF E P Γ Δ →
+    E[Γ] ⊢ Δ ctx[P] →
     E[Γ] ⊢ ok →
     E[Γ ++ Δ] ⊢ ok := by
   intro hWF hΓ
@@ -27,7 +27,7 @@ theorem TeleWF.appendCtxWF :
     have ⟨u, _, ht⟩ := ht
     exact ih.snoc ⟨u, ht⟩
 
-theorem TeleWF.ctxWF (hΓ : TeleWF E P .nil Γ) : E[Γ] ⊢ ok := by
+theorem TeleWF.ctxWF (hΓ : E[.nil] ⊢ Γ ctx[P]) : E[Γ] ⊢ ok := by
   simpa using hΓ.appendCtxWF .nil
 
 theorem CtxWF.teleWF (hΓ : E[Γ] ⊢ ok) :
@@ -38,17 +38,17 @@ theorem CtxWF.teleWF (hΓ : E[Γ] ⊢ ok) :
     have ⟨u, ht⟩ := ht
     exact .snoc ih ⟨u, trivial, by simpa using ht⟩
 
-theorem TeleWF.append {k : Nat} {Θ : Ctx ζ ℓ m k} (hΔ : TeleWF E P Γ Δ)
-    (hΘ : TeleWF E P (Γ ++ Δ) Θ) :
-    TeleWF E P Γ (Δ ++ Θ) := by
+theorem TeleWF.append {k : Nat} {Θ : Ctx ζ ℓ m k} (hΔ : E[Γ] ⊢ Δ ctx[P])
+    (hΘ : E[Γ ++ Δ] ⊢ Θ ctx[P]) :
+    E[Γ] ⊢ (Δ ++ Θ) ctx[P] := by
   induction hΘ with
   | nil => simpa using hΔ
   | snoc _ hA ih =>
     rw [Tele.append_assoc] at hA
     exact .snoc ih hA
 
-theorem TeleWF.of_append {k : Nat} {Θ : Ctx ζ ℓ m k} (h : TeleWF E P Γ (Δ ++ Θ)) :
-    TeleWF E P Γ Δ ∧ TeleWF E P (Γ ++ Δ) Θ := by
+theorem TeleWF.of_append {k : Nat} {Θ : Ctx ζ ℓ m k} (h : E[Γ] ⊢ (Δ ++ Θ) ctx[P]) :
+    E[Γ] ⊢ Δ ctx[P] ∧ E[Γ ++ Δ] ⊢ Θ ctx[P] := by
   induction Θ with
   | nil => exact ⟨h, .nil⟩
   | snoc Θ t ih =>
@@ -76,7 +76,7 @@ theorem SubstWF.snoc_id {Δ : Ctx ζ ℓ 0 n} {t : Expr ζ ℓ n} :
   intro h ht
   simpa [SubstWF] using SubstEq.lift ht h
 
-theorem SubstWF.append_id (hΔ : TeleWF E P Γ₁ Δ) :
+theorem SubstWF.append_id (hΔ : E[Γ₁] ⊢ Δ ctx[P]) :
     E[Γ] ⊢ Subst.id ⊣ Γ₁ →
     E[Γ ++ Δ] ⊢ Subst.id ⊣ Γ₁ ++ Δ := by
   intro h
@@ -89,7 +89,7 @@ theorem SubstWF.append_id (hΔ : TeleWF E P Γ₁ Δ) :
 theorem SubstCongr.ofAppend {a : Nat}
     {Γ₀ : Ctx ζ ℓ 0 a} {Δ : Ctx ζ ℓ a m} {σ₁ σ₂ : Subst ζ ℓ m n}
     (h : ∀ i : Var m, i.val < a → σ₁ i = σ₂ i) :
-    TeleWF E P Γ₀ Δ →
+    E[Γ₀] ⊢ Δ ctx[P] →
     E[Γ] ⊢ σ₁ ≡ σ₂ ⊣ Γ₀ ++ Δ →
     E[Γ] ⊢ σ₂ ⊣ Γ₀ ++ Δ ∧ SubstCongr E Γ (Γ₀ ++ Δ) σ₁ σ₂ := by
   intro hΔ hσ
@@ -135,7 +135,7 @@ meta def TeleEq.unexpand : Lean.PrettyPrinter.Unexpander
   | _ => throw ()
 
 theorem TeleWF.substN_congr {k : Nat} {Θ : Ctx ζ ℓ 0 m}
-    {Ξ : Ctx ζ ℓ m (m + k)} {ψ₁ ψ₂ : Subst ζ ℓ m n} (hΞ : TeleWF E P Θ Ξ) (hΘ : E[Θ] ⊢ ok) :
+    {Ξ : Ctx ζ ℓ m (m + k)} {ψ₁ ψ₂ : Subst ζ ℓ m n} (hΞ : E[Θ] ⊢ Ξ ctx[P]) (hΘ : E[Θ] ⊢ ok) :
     E[Γ] ⊢ ψ₁ ≡ ψ₂ ⊣ Θ →
     E[Γ] ⊢ Ξ.substN ψ₁ k ≡ (Ξ.substN ψ₂ k) ctx := by
   intro h
@@ -212,7 +212,7 @@ theorem SubstEq.extendFamily {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ₁ : Ctx
   | right p => simpa [Ctx.get_subst_append_right] using hxs p
 
 theorem TeleWF.proj_isType {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ : Ctx ζ ℓ 0 b}
-    {Δ : Ctx ζ ℓ a (a + k)} (hΔ : TeleWF E P Γ₀ Δ) {σ : Subst ζ ℓ a b}
+    {Δ : Ctx ζ ℓ a (a + k)} (hΔ : E[Γ₀] ⊢ Δ ctx[P]) {σ : Subst ζ ℓ a b}
     {xs : Fin k → Expr ζ ℓ b} (p : Fin k) :
     E[Γ] ⊢ σ ⊣ Γ₀ →
     (∀ q : Fin k, q < p → E[Γ] ⊢ xs q :
@@ -240,7 +240,7 @@ theorem TeleWF.proj_isType {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ : Ctx ζ �
       simpa
 
 theorem TeleWF.entry_isType_nil {m : Nat} {Θ : Ctx ζ ℓ 0 m}
-    (hΘ : TeleWF E P .nil Θ) {xs : Fin m → Expr ζ ℓ n} (p : Nat) (hp : p < m) :
+    (hΘ : E[.nil] ⊢ Θ ctx[P]) {xs : Fin m → Expr ζ ℓ n} (p : Nat) (hp : p < m) :
     (∀ q (hq : q < p), E[Γ] ⊢ xs ⟨q, by omega⟩ :
       (Θ.entry (Nat.zero_le q) (by omega)).subst
         fun w : Var q => xs (w.castLE (by omega))) →
@@ -300,7 +300,7 @@ theorem Ctx.pi_isType_inv (Δ : Ctx ζ ℓ n m) {e : Expr ζ ℓ m} {l : Level �
 
 @[typing_rule]
 theorem Ctx.lam_congr {e₁ e₂ t : Expr ζ ℓ m} :
-    TeleWF E P Γ Δ →
+    E[Γ] ⊢ Δ ctx[P] →
     E[Γ ++ Δ] ⊢ e₁ ≡ e₂ : t →
     E[Γ] ⊢ Δ.lam e₁ ≡ Δ.lam e₂ : Δ.pi t := by
   intro hΓΔ he
@@ -352,7 +352,7 @@ theorem Ctx.pi_applyFamily {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {σ : Subst ζ 
 theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     {e t : Expr ζ ℓ (n + k)} {xs : Fin k → Expr ζ ℓ n} :
     E[Γ] ⊢ Subst.id ⊣ Γ →
-    TeleWF E P Γ Δ →
+    E[Γ] ⊢ Δ ctx[P] →
     (∀ p, E[Γ] ⊢ xs p :
       (Δ.proj p).subst
         (Fin.append Subst.id fun previous =>
@@ -386,7 +386,7 @@ theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
 theorem TeleWF.ofEntries {k : Nat} {ts : (i : Fin k) → Expr ζ ℓ (n + i.val)}
     (hts : ∀ i, ∃ u, P u ∧
       E[Γ ++ Ctx.ofEntries fun j : Fin i.val => ts (j.castLE i.isLt.le)] ⊢ ts i : .sort u) :
-    TeleWF E P Γ (Ctx.ofEntries ts) := by
+    E[Γ] ⊢ (Ctx.ofEntries ts) ctx[P] := by
   induction k with
   | zero => exact .nil
   | succ k ih => exact .snoc (ih fun i => hts i.castSucc) (hts (Fin.last k))
@@ -407,7 +407,7 @@ theorem Ctx.get_append_ofEntries {k : Nat} {ts : (i : Fin k) → Expr ζ ℓ (n 
 
 theorem TeleWF.ofTypes {k : Nat} {ts : Fin k → Expr ζ ℓ n}
     (hts : ∀ i, ∃ u, P u ∧ E[Γ] ⊢ ts i : .sort u) :
-    TeleWF E P Γ (Ctx.ofTypes ts) := by
+    E[Γ] ⊢ (Ctx.ofTypes ts) ctx[P] := by
   apply TeleWF.ofEntries
   intro i
   have ⟨u, hu, ht⟩ := hts i

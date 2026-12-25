@@ -70,7 +70,7 @@ structure Spec (F : FEnv) (P : StrPos) (Q : ByteArrayPos) (pos : Nat) : Prop whe
 
 variable {P Q pos} {F : FEnv} {ζ : Sigs} {E : Env ζ}
 
-theorem prepend_congr (h : ByteArrayLit.Spec F Q) (hF : FEnv.Denotes F E) (hE : EnvWF E)
+theorem prepend_congr (h : ByteArrayLit.Spec F Q) (hF : FEnv.Denotes F E) (hE : E ⊢ ok)
     (bs : List UInt8) {a b : FExpr} (he : FEq E a b (listUInt8 Q)) :
     FEq E (prepend Q bs a) (prepend Q bs b) (listUInt8 Q) := by
   induction bs with
@@ -80,7 +80,7 @@ theorem prepend_congr (h : ByteArrayLit.Spec F Q) (hF : FEnv.Denotes F E) (hE : 
     apply_schema hc := h.cons using hx, ih
     exact hc
 
-theorem Spec.encode (h : Spec F P Q pos) (hF : FEnv.Denotes F E) (hE : EnvWF E)
+theorem Spec.encode (h : Spec F P Q pos) (hF : FEnv.Denotes F E) (hE : E ⊢ ok)
     (cs : List Char) (hc : ∀ c ∈ cs, Schema.Spec F (consData P Q pos c)) :
     FEq E (charList P cs) (charList P cs) (listChar P) ∧
     FEq E (data P Q pos (charList P cs))
@@ -98,7 +98,7 @@ theorem Spec.encode (h : Spec F P Q pos) (hF : FEnv.Denotes F E) (hE : EnvWF E)
     rw [List.flatMap_cons, byteListExpand, List.foldr_append]
     exact hd.trans (prepend_congr h.array hF hE _ he)
 
-theorem Spec.project (h : Spec F P Q pos) (hF : FEnv.Denotes F E) (hE : EnvWF E)
+theorem Spec.project (h : Spec F P Q pos) (hF : FEnv.Denotes F E) (hE : E ⊢ ok)
     (s : String) (hc : ∀ c ∈ s.toList, Schema.Spec F (consData P Q pos c)) :
     FEq E (.proj pos 0 0 (strLitExpand P s))
       (.byteArrayLit Q s.toByteArray) (byteArray Q) := by
@@ -144,7 +144,7 @@ where
 
 def Projection (F' : FEnv) : Prop :=
   ∀ s : String, (∀ c ∈ s.toList, Schema.Spec F (consData P Q pos c)) →
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F' E → EnvWF E →
+  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄, FEnv.Denotes F' E → E ⊢ ok →
   FEq E (.proj pos 0 0 (strLitExpand P s)) (.byteArrayLit Q s.toByteArray) (byteArray Q)
 
 def project (cache : Std.Mutex (Cache P Q pos F)) (F' : FEnv) (ℓ : Nat) (G : FCtx)

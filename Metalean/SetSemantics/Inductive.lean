@@ -112,7 +112,7 @@ in which all earlier blocks are regular at every universe instantiation.
 structure StrongInductiveModel (E : Env ζ) (I : Inductive ζ ι)
     (ls : Fin ι.nlevels → Level 0) where
   interp : SemEnv.{u} ζ 0
-  env : EnvWF E
+  env : E ⊢ ok
   wf : InductiveWF E I
   sound : SemSound E interp ![]
   earlier : ∀ {κ} (η : Head ζ (.inductive κ)) us,

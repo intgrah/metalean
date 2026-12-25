@@ -111,7 +111,7 @@ variable
       S (Γ ++ Ξ) (Δ ++ Ξ.substN σ k) (σ.liftN k) (τ.liftN k))
     (sub : ∀ {n m} {Γ : Ctx ζ ℓ 0 n} {Δ : Ctx ζ ℓ 0 m} {σ τ a b A},
       E[Γ] ⊢ ok → S Γ Δ σ τ → R Γ a b A → R Δ (a.subst σ) (b.subst τ) (A.subst σ))
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
 
 include lift sub hE hΓ
 
@@ -206,7 +206,7 @@ theorem FieldElim.Rel.choices_substitution {p : Nat} {Θ : Ctx ζ ℓ 0 p} {σ �
 
 end
 
-theorem ChoiceEq.substitution_congr (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem ChoiceEq.substitution_congr (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     {k p : Nat} {Ξ : Ctx ζ ι.nlevels 0 k} {ps : Subst ζ ι.nlevels ι.nparams k}
     {fd : PosField ζ ι.nlevels k d} {ξ : Subst ζ ℓ k m}
     {Θ : Ctx ζ ℓ 0 p} {ψ₁ ψ₂ : Subst ζ ℓ m p}

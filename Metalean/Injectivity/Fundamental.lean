@@ -14,7 +14,7 @@ namespace Metalean.Domain
 open Inductive OmegaCompletePartialOrder
 
 variable {ζ ζ₀ : Sigs} {E : Env ζ} {E₀ : Env ζ₀} {ℓ n : Nat} {Δ : Ctx ζ ℓ 0 n}
-  (hE : EnvWF E) (pre : Env.Prefix E₀ E)
+  (hE : E ⊢ ok) (pre : Env.Prefix E₀ E)
   (blocks : ∀ {ι} (η : Head ζ₀ (.inductive ι)), Block E Δ (E.get (η.map pre.sigs)).block)
 
 attribute [local irreducible] Env.find
@@ -126,7 +126,7 @@ theorem soundness : (model Δ pre).Sound := by
           (h.name_major w hm.eq.left) (hm.fixed w)
         have ⟨hn, hk⟩ := projection_names hE h w hm.eq.left
         have hfield (i : Fin (ι.ctors s c).nfields) :
-            eval E Δ (.proj i.val maj₁) σ ρ = field (unpack (eval E Δ maj₁ σ ρ)).components i := by
+            E[Δ; σ; ρ]⟦.proj i.val maj₁⟧ = field (unpack (E[Δ; σ; ρ]⟦maj₁⟧)).components i := by
           rw [eval_proj]
           exact projectionValue_of_components hc (.inl i)
         cases f with
@@ -153,8 +153,8 @@ theorem soundness : (model Δ pre).Sound := by
     apply Judgment.ofRight he hr
     intro σ ρ w
     have hv :
-        projectionValue f.index (eval E Δ (a.ctor s c fs gs) σ ρ) =
-          eval E Δ (Sum.elim fs gs f) σ ρ := by
+        projectionValue f.index (E[Δ; σ; ρ]⟦a.ctor s c fs gs⟧) =
+          E[Δ; σ; ρ]⟦Sum.elim fs gs f⟧ := by
       simp only [IndArgs.ctor, eval_eq E Δ (.ctor ..), evaluate, constructorValue]
       by_cases hrel : (E.get (a.subst σ).head).block.level{(a.subst σ).levels}.rel
       · rw [ite_eq_left hrel, projectionValue, components_withFields_ctor, unpack_pack, Layer.projection_ctor]
@@ -232,7 +232,7 @@ theorem soundness : (model Δ pre).Sound := by
     conv => lhs; unfold body family
     apply bind_ext
     intro t ht hn d
-    have k := app_equation p ht (project E Δ t (eval E Δ (A.map pre.sigs) σ ρ, d))
+    have k := app_equation p ht (project E Δ t (E[Δ; σ; ρ]⟦A.map pre.sigs⟧, d))
     simp only [hn, project_idempotent] at k
     simpa [eval_app, eval_wk, eval_eq E Δ (.var _), evaluate] using k
   | @etaStruct _ Γ ι b s c is maj h _ _ _ _ ip ia hm =>
@@ -247,18 +247,18 @@ theorem soundness : (model Δ pre).Sound := by
     rw [h.indices_eq (Subst.map pre.sigs is)] at hm
     let B := b.subst σ
     let a := indArgsName E Δ B
-    let x := eval E Δ maj σ ρ
+    let x := E[Δ; σ; ρ]⟦maj⟧
     let y := (unpack x).components
     have hx := hm.fixed w
     rw [Projectible.rebuildTerm, IndArgs.ctor, eval_eq E Δ (.ctor ..), evaluate]
     by_cases hl : (E.get b.head).block.level{b.levels}.rel
     · have ⟨he, _, _⟩ := j.projection_arguments hE h.toProjectible hl w hargs (h.name_major w hm.eq) hx
       have ⟨hn, hk⟩ := projection_names hE h.toProjectible w hm.eq
-      have ev (f : Fin (ι.ctors s c).nfields) : eval E Δ (.proj f.val maj) σ ρ = field y f := by
+      have ev (f : Fin (ι.ctors s c).nfields) : E[Δ; σ; ρ]⟦.proj f.val maj⟧ = field y f := by
         rw [eval_proj]
         exact projectionValue_of_components he (.inl f)
       have er (j : Fin (ι.ctors s c).nposFields) :
-          eval E Δ (.proj ((ι.ctors s c).nfields + j.val) maj) σ ρ = posField y j := by
+          E[Δ; σ; ρ]⟦.proj ((ι.ctors s c).nfields + j.val) maj⟧ = posField y j := by
         rw [eval_proj]
         exact projectionValue_of_components he (.inr j)
       have hl' : (E.get B.head).block.level{B.levels}.rel := hl
@@ -302,9 +302,9 @@ theorem soundness : (model Δ pre).Sound := by
     let y := a.ctor s c (fs.comp σ) (gs.comp σ)
     let t := name E Δ (a.ind s is) y
     let G := canonical E Δ (F.subst σ)
-    let cases := fun d => eval E Δ (caseBody E F s d) σ ρ
-    let xs := fun i => eval E Δ (fs i) σ ρ
-    let ys := fun i => eval E Δ (gs i) σ ρ
+    let cases := fun d => E[Δ; σ; ρ]⟦caseBody E F s d⟧
+    let xs := fun i => E[Δ; σ; ρ]⟦fs i⟧
+    let ys := fun i => E[Δ; σ; ρ]⟦gs i⟧
     have hy : E[Δ] ⊢ y : a.ind s is := by
       have h := w.refl.sub (Defeq.ctor_congr hE (.id w.source) hF.args.eq
         (fun f => (hf f).eq) (fun j => (hg j).eq))
@@ -322,7 +322,7 @@ theorem soundness : (model Δ pre).Sound := by
     have ei : is = ((E.get a.head).block.ctors s c).targetIndex a.levels a.params (fs.comp σ) :=
       F.targetIndices_subst E s c fs σ
     have hd : eliminate E Δ s cases G (indexNames E Δ a s is) t
-        (eval E Δ (F.args.ctor s c fs gs) σ ρ) = eval E Δ (F.iotaRhs E s c fs gs) σ ρ := by
+        (E[Δ; σ; ρ]⟦F.args.ctor s c fs gs⟧) = E[Δ; σ; ρ]⟦F.iotaRhs E s c fs gs⟧ := by
       rw [ei] at hy ⊢
       rw [eval_eq E Δ (F.args.ctor s c fs gs)]
       exact eliminate_case hE w.target rfl rfl hy rfl hz fun _ _ ef eg =>
@@ -331,7 +331,7 @@ theorem soundness : (model Δ pre).Sound := by
     have h := hr.fixed w
     rw [Eliminator.iotaType, motiveResult_subst] at hn h
     rw [eval_eq E Δ (F.iotaLhs E s c fs gs)]
-    exact (congr(project E Δ $hn (eval E Δ (F.iotaType E s c fs gs) σ ρ, $hd))).trans h
+    exact (congr(project E Δ $hn (E[Δ; σ; ρ]⟦F.iotaType E s c fs gs⟧, $hd))).trans h
   | @quotDF _ _ η u _ _ _ _ _ _ iα ir =>
     map_rule pre, model
     have hα := iα.eq
@@ -392,8 +392,8 @@ theorem soundness : (model Δ pre).Sound := by
     have t := w.refl.sub ha
     have d := eq_typeName (w.refl.type hα).left
     have eq (b : Expr ζ ℓ n) (hb : E[Δ] ⊢ (a.map pre.sigs).subst σ ≡ b : (α.map pre.sigs).subst σ) :
-        app (eval E Δ (f.map pre.sigs) σ ρ) b (eval E Δ (a.map pre.sigs) σ ρ) =
-          eval E Δ (.app (f.map pre.sigs) (a.map pre.sigs)) σ ρ := by
+        app (E[Δ; σ; ρ]⟦f.map pre.sigs⟧) b (E[Δ; σ; ρ]⟦a.map pre.sigs⟧) =
+          E[Δ; σ; ρ]⟦.app (f.map pre.sigs) (a.map pre.sigs)⟧ := by
       rw [eval_app, app_equation p (d.conv hb.right), app_equation p (d.conv t),
         name_eq d.right.typeEq (d.conv hb)]
     simp only [eval_eq E Δ (.quotLift ..), evaluate, w.refl.name e,
@@ -411,7 +411,7 @@ theorem soundness : (model Δ pre).Sound := by
     simp only [eval_closed, Expr.wkClosed_subst] at k
     simp only [eval_eq E Δ (.const ..), evaluate, eval_closed, e]
     have d : constant (fun _ => eval E Δ) η ls (E.get η) =
-        eval E Δ (E.get η).defValue{ls} Fin.elim0 ⊥ := by cases E.get η; rfl
+        E[Δ; Fin.elim0; ⊥]⟦(E.get η).defValue{ls}⟧ := by cases E.get η; rfl
     rwa [d]
   | skip => exact .skip
   | pi _ ih =>

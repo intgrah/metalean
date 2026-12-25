@@ -27,40 +27,45 @@ structure Admissible (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
   target : E[Δ] ⊢ ok
   typed : E[Δ] ⊢ σ ⊣ Γ
   fixed : ∀ i, project E Δ (name E Δ ((Γ.get i).subst σ) (σ i))
-    (eval E Δ (Γ.get i) σ ρ, ρ i) = ρ i
+    (E[Δ; σ; ρ]⟦Γ.get i⟧, ρ i) = ρ i
+
+@[inherit_doc] scoped notation:65 E "[" Δ "]" " ⊨[" ρ "] " σ:51 " ⊣ " Γ:51 => Admissible E Δ Γ σ ρ
 
 /-- Two admissible assignments share a valuation and have definitionally equal substitutions. -/
 structure Related (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
     (σ τ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) : Prop where
-  left : Admissible E Δ Γ σ ρ
-  right : Admissible E Δ Γ τ ρ
+  left : E[Δ] ⊨[ρ] σ ⊣ Γ
+  right : E[Δ] ⊨[ρ] τ ⊣ Γ
   eq : E[Δ] ⊢ σ ≡ τ ⊣ Γ
+
+@[inherit_doc] scoped notation:65 E "[" Δ "]" " ⊨[" ρ "] " σ:51 " ≡ " τ:51 " ⊣ " Γ:51 =>
+  Related E Δ Γ σ τ ρ
 
 variable {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {Γ : Ctx ζ ℓ 0 m}
   {σ τ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m} {a b A : Expr ζ ℓ m} {u : Level ℓ}
 
-theorem Admissible.refl (v : Admissible E Δ Γ σ ρ) : Related E Δ Γ σ σ ρ :=
+theorem Admissible.refl (v : E[Δ] ⊨[ρ] σ ⊣ Γ) : E[Δ] ⊨[ρ] σ ≡ σ ⊣ Γ :=
   ⟨v, v, v.typed⟩
 
-theorem Related.symm (v : Related E Δ Γ σ τ ρ) : Related E Δ Γ τ σ ρ :=
+theorem Related.symm (v : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ) : E[Δ] ⊨[ρ] τ ≡ σ ⊣ Γ :=
   ⟨v.right, v.left, v.eq.symm v.left.source⟩
 
-theorem Related.sub (v : Related E Δ Γ σ τ ρ) (h : E[Γ] ⊢ a ≡ b : A) :
+theorem Related.sub (v : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ) (h : E[Γ] ⊢ a ≡ b : A) :
     E[Δ] ⊢ a.subst σ ≡ b.subst τ : A.subst σ :=
   h.substitution_congr (.ofEq v.left.source v.eq)
 
-theorem Related.type (v : Related E Δ Γ σ τ ρ) (h : E[Γ] ⊢ a ≡ b : .sort u) :
+theorem Related.type (v : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ) (h : E[Γ] ⊢ a ≡ b : .sort u) :
     E[Δ] ⊢ a.subst σ ≡ b.subst τ typ :=
   .ofDefEq (v.sub h)
 
-theorem Related.name (v : Related E Δ Γ σ τ ρ) (h : E[Γ] ⊢ a ≡ b : A) :
+theorem Related.name (v : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ) (h : E[Γ] ⊢ a ≡ b : A) :
     name E Δ (A.subst σ) (a.subst σ) = name E Δ (A.subst τ) (b.subst τ) :=
   name_eq ((IsType.typeEq h.regular).substitution_congr (.ofEq v.left.source v.eq)) (v.sub h)
 
-theorem Admissible.extend (v : Admissible E Δ Γ σ ρ) {t : Expr ζ ℓ n} {x : V ζ ℓ n}
+theorem Admissible.extend (v : E[Δ] ⊨[ρ] σ ⊣ Γ) {t : Expr ζ ℓ n} {x : V ζ ℓ n}
     (hA : E[Γ] ⊢ A typ) (ht : E[Δ] ⊢ t : A.subst σ)
-    (hx : project E Δ (name E Δ (A.subst σ) t) (eval E Δ A σ ρ, x) = x) :
-    Admissible E Δ (Γ.snoc A) (σ.extend t) (Fin.snoc ρ x) := by
+    (hx : project E Δ (name E Δ (A.subst σ) t) (E[Δ; σ; ρ]⟦A⟧, x) = x) :
+    E[Δ] ⊨[Fin.snoc ρ x] σ.extend t ⊣ (Γ.snoc A) := by
   refine ⟨.snoc v.source hA, v.target, SubstEq.extend ht v.typed, ?_⟩
   intro i
   cases i using Fin.lastCases with
@@ -81,10 +86,10 @@ to a fresh variable of type `A`.
 structure Judgment (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (Γ : Ctx ζ ℓ 0 m)
     (a b A : Expr ζ ℓ m) : Prop where
   eq : E[Γ] ⊢ a ≡ b : A
-  agrees : ∀ {σ τ ρ}, Related E Δ Γ σ τ ρ → eval E Δ a σ ρ = eval E Δ b τ ρ
-  fixed : ∀ {σ ρ}, Admissible E Δ Γ σ ρ →
-    project E Δ (name E Δ (A.subst σ) (a.subst σ)) (eval E Δ A σ ρ, eval E Δ a σ ρ) =
-      eval E Δ a σ ρ
+  agrees : ∀ {σ τ ρ}, E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ → E[Δ; σ; ρ]⟦a⟧ = E[Δ; τ; ρ]⟦b⟧
+  fixed : ∀ {σ ρ}, E[Δ] ⊨[ρ] σ ⊣ Γ →
+    project E Δ (name E Δ (A.subst σ) (a.subst σ)) (E[Δ; σ; ρ]⟦A⟧, E[Δ; σ; ρ]⟦a⟧) =
+      E[Δ; σ; ρ]⟦a⟧
 
 namespace Domain
 
@@ -101,10 +106,10 @@ variable {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {Γ : Ctx ζ ℓ 0 m}
   {σ τ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m} {a b c A B : Expr ζ ℓ m}
   {u : Level ℓ}
 
-theorem Related.extend (v : Related E Δ Γ σ τ ρ) {t t' : Expr ζ ℓ n} {x : V ζ ℓ n}
+theorem Related.extend (v : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ) {t t' : Expr ζ ℓ n} {x : V ζ ℓ n}
     (hA : E[Γ] ⊨[Δ] A : .sort u) (ht : E[Δ] ⊢ t ≡ t' : A.subst σ)
-    (hx : project E Δ (Metalean.name E Δ (A.subst σ) t) (eval E Δ A σ ρ, x) = x) :
-    Related E Δ (Γ.snoc A) (σ.extend t) (τ.extend t') (Fin.snoc ρ x) := by
+    (hx : project E Δ (Metalean.name E Δ (A.subst σ) t) (E[Δ; σ; ρ]⟦A⟧, x) = x) :
+    E[Δ] ⊨[Fin.snoc ρ x] σ.extend t ≡ τ.extend t' ⊣ (Γ.snoc A) := by
   have e := v.type hA.eq
   refine ⟨v.left.extend ⟨u, hA.eq⟩ ht.left hx, v.right.extend ⟨u, hA.eq⟩ (e.conv ht.right) ?_,
     .extend ht v.eq⟩
@@ -115,33 +120,33 @@ theorem Context.wf (h : E[Γ] ⊨[Δ] ok) : E[Γ] ⊢ ok :=
 
 theorem eval_wk_comp (t : Expr ζ ℓ m) (ξ : Subst ζ ℓ (m + 1) n)
     (x : Val ζ ℓ n (m + 1)) :
-    eval E Δ t.wk ξ x = eval E Δ t (Subst.wk.comp ξ) (Fin.init x) := by
+    E[Δ; ξ; x]⟦t.wk⟧ = E[Δ; Subst.wk.comp ξ; Fin.init x]⟦t⟧ := by
   simpa using eval_wk E Δ t (Subst.wk.comp ξ) (Fin.init x) (ξ (Fin.last m)) (x (Fin.last m))
 
 theorem Admissible.wk_comp {ξ : Subst ζ ℓ (m + 1) n} {x : Val ζ ℓ n (m + 1)}
-    (v : Admissible E Δ (Γ.snoc A) ξ x) :
-    Admissible E Δ Γ (Subst.wk.comp ξ) (Fin.init x) := by
+    (v : E[Δ] ⊨[x] ξ ⊣ (Γ.snoc A)) :
+    E[Δ] ⊨[Fin.init x] Subst.wk.comp ξ ⊣ Γ := by
   have .snoc hw _ := v.source
   exact ⟨hw, v.target, v.typed.wk_comp, fun i => by
     simpa [Expr.wk_subst, eval_wk_comp, Fin.init] using v.fixed i.castSucc⟩
 
 theorem Related.wk_comp {ξ ψ : Subst ζ ℓ (m + 1) n} {x : Val ζ ℓ n (m + 1)}
-    (v : Related E Δ (Γ.snoc A) ξ ψ x) :
-    Related E Δ Γ (Subst.wk.comp ξ) (Subst.wk.comp ψ) (Fin.init x) :=
+    (v : E[Δ] ⊨[x] ξ ≡ ψ ⊣ (Γ.snoc A)) :
+    E[Δ] ⊨[Fin.init x] Subst.wk.comp ξ ≡ Subst.wk.comp ψ ⊣ Γ :=
   ⟨v.left.wk_comp, v.right.wk_comp, v.eq.wk_comp⟩
 
 theorem Admissible.related_snoc {ξ ψ : Subst ζ ℓ (m + 1) n} {x : Val ζ ℓ n (m + 1)}
-    (v : Admissible E Δ (Γ.snoc A) ξ x) (hA : E[Γ] ⊨[Δ] A : .sort u)
+    (v : E[Δ] ⊨[x] ξ ⊣ (Γ.snoc A)) (hA : E[Γ] ⊨[Δ] A : .sort u)
     (e : E[Δ] ⊢ ξ ≡ ψ ⊣ Γ.snoc A)
-    (w : Related E Δ Γ (Subst.wk.comp ξ) (Subst.wk.comp ψ) (Fin.init x)) :
-    Related E Δ (Γ.snoc A) ξ ψ x := by
+    (w : E[Δ] ⊨[Fin.init x] Subst.wk.comp ξ ≡ Subst.wk.comp ψ ⊣ Γ) :
+    E[Δ] ⊨[x] ξ ≡ ψ ⊣ (Γ.snoc A) := by
   have et : E[Δ] ⊢ ξ (Fin.last m) ≡ ψ (Fin.last m) : A.subst (Subst.wk.comp ξ) := by
     simpa [Expr.wk_subst] using e (Fin.last m)
   simpa using w.extend hA et (x := x (Fin.last m))
     (by simpa [Expr.wk_subst, eval_wk_comp] using v.fixed (Fin.last m))
 
-theorem Context.related (h : E[Γ] ⊨[Δ] ok) (v : Admissible E Δ Γ σ ρ)
-    (e : E[Δ] ⊢ σ ≡ τ ⊣ Γ) : Related E Δ Γ σ τ ρ := by
+theorem Context.related (h : E[Γ] ⊨[Δ] ok) (v : E[Δ] ⊨[ρ] σ ⊣ Γ)
+    (e : E[Δ] ⊢ σ ≡ τ ⊣ Γ) : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ := by
   induction h with
   | nil =>
     have : σ = τ := funext fun i => i.elim0
@@ -152,18 +157,18 @@ theorem Context.related (h : E[Γ] ⊨[Δ] ok) (v : Admissible E Δ Γ σ ρ)
     exact v.related_snoc ht e (ih v.wk_comp e.wk_comp)
 
 theorem Admissible.comp {k : Nat} {Θ : Ctx ζ ℓ 0 k} {ψ : Subst ζ ℓ k m}
-    (v : Admissible E Δ Γ σ ρ) (h : E[Θ] ⊢ ok)
+    (v : E[Δ] ⊨[ρ] σ ⊣ Γ) (h : E[Θ] ⊢ ok)
     (j : ∀ i, E[Γ] ⊨[Δ] ψ i : (Θ.get i).subst ψ) :
-    Admissible E Δ Θ (ψ.comp σ) (fun i => eval E Δ (ψ i) σ ρ) := by
+    E[Δ] ⊨[fun i => E[Δ; σ; ρ]⟦ψ i⟧] ψ.comp σ ⊣ Θ := by
   refine ⟨h, v.target, ?_, fun i => ?_⟩
   · intro i
     simpa using v.refl.sub (j i).eq
   · simpa [eval_subst] using (j i).fixed v
 
 theorem Related.comp {k : Nat} {Θ : Ctx ζ ℓ 0 k} {ψ : Subst ζ ℓ k m}
-    (v : Related E Δ Γ σ τ ρ) (h : E[Θ] ⊢ ok)
+    (v : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ) (h : E[Θ] ⊢ ok)
     (j : ∀ i, E[Γ] ⊨[Δ] ψ i : (Θ.get i).subst ψ) :
-    Related E Δ Θ (ψ.comp σ) (ψ.comp τ) (fun i => eval E Δ (ψ i) σ ρ) := by
+    E[Δ] ⊨[fun i => E[Δ; σ; ρ]⟦ψ i⟧] ψ.comp σ ≡ ψ.comp τ ⊣ Θ := by
   have hv := v.right.comp h j
   rw [← funext fun i => (j i).agrees v] at hv
   exact ⟨v.left.comp h j, hv, SubstEq.comp v.left.source (fun i => (j i).eq) v.eq⟩
@@ -171,7 +176,7 @@ theorem Related.comp {k : Nat} {Θ : Ctx ζ ℓ 0 k} {ψ : Subst ζ ℓ k m}
 namespace Judgment
 
 theorem ofRight (h : E[Γ] ⊢ a ≡ b : A) (k : E[Γ] ⊨[Δ] b : A)
-    (e : ∀ {σ ρ}, Admissible E Δ Γ σ ρ → eval E Δ a σ ρ = eval E Δ b σ ρ) :
+    (e : ∀ {σ ρ}, E[Δ] ⊨[ρ] σ ⊣ Γ → E[Δ; σ; ρ]⟦a⟧ = E[Δ; σ; ρ]⟦b⟧) :
     E[Γ] ⊨[Δ] a ≡ b : A := by
   refine ⟨h, fun v => (e v.left).trans (k.agrees v), fun v => ?_⟩
   rw [e v, v.refl.name h]
@@ -189,23 +194,23 @@ theorem left (h : E[Γ] ⊨[Δ] a ≡ b : A) : E[Γ] ⊨[Δ] a : A := h.trans h.
 
 theorem right (h : E[Γ] ⊨[Δ] a ≡ b : A) : E[Γ] ⊨[Δ] b : A := h.symm.left
 
-theorem erased (h : E[Γ] ⊨[Δ] a : A) (w : Admissible E Δ Γ σ ρ)
-    (e : decodeProp E (eval E Δ A σ ρ) = eval E Δ A σ ρ) :
-    eval E Δ a σ ρ = ⊥ := by
+theorem erased (h : E[Γ] ⊨[Δ] a : A) (w : E[Δ] ⊨[ρ] σ ⊣ Γ)
+    (e : decodeProp E (E[Δ; σ; ρ]⟦A⟧) = E[Δ; σ; ρ]⟦A⟧) :
+    E[Δ; σ; ρ]⟦a⟧ = ⊥ := by
   have k := project_decodeProp E Δ (name E Δ (A.subst σ) (a.subst σ))
-    (eval E Δ A σ ρ) (eval E Δ a σ ρ)
+    (E[Δ; σ; ρ]⟦A⟧) (E[Δ; σ; ρ]⟦a⟧)
   rwa [e, h.fixed w] at k
 
 theorem empty (h : E[Γ] ⊨[Δ] a : A) (p : E[Γ] ⊨[Δ] A : .prop)
-    (v : Admissible E Δ Γ σ ρ) : eval E Δ a σ ρ = ⊥ := by
+    (v : E[Δ] ⊨[ρ] σ ⊣ Γ) : E[Δ; σ; ρ]⟦a⟧ = ⊥ := by
   have e := p.fixed v
   rw [eval_eq E Δ .prop, evaluate, project_unfold] at e
   exact h.erased v (by simpa [next, reflect] using e)
 
 theorem ofSort (h : E[Γ] ⊢ a ≡ b : .sort u)
-    (e : ∀ {σ τ ρ}, Related E Δ Γ σ τ ρ → eval E Δ a σ ρ = eval E Δ b τ ρ)
-    (p : ∀ {σ ρ}, Admissible E Δ Γ σ ρ → u = .zero →
-      decodeProp E (eval E Δ a σ ρ) = eval E Δ a σ ρ) :
+    (e : ∀ {σ τ ρ}, E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ → E[Δ; σ; ρ]⟦a⟧ = E[Δ; τ; ρ]⟦b⟧)
+    (p : ∀ {σ ρ}, E[Δ] ⊨[ρ] σ ⊣ Γ → u = .zero →
+      decodeProp E (E[Δ; σ; ρ]⟦a⟧) = E[Δ; σ; ρ]⟦a⟧) :
     E[Γ] ⊨[Δ] a ≡ b : .sort u := by
   refine ⟨h, e, fun v => ?_⟩
   rw [eval_eq E Δ (.sort u), evaluate, project_unfold, next, unpack_pack, reflect]
@@ -307,31 +312,31 @@ variable {ζ : Sigs} {ℓ n m : Nat} {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {Γ : Ct
 
 def body (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ m) (B : Expr ζ ℓ (m + 1))
     (σ : Subst ζ ℓ m n) (ρ : Val ζ ℓ n m) : Body ζ ℓ n :=
-  family E Δ (typeName E Δ (A.subst σ)) (eval E Δ A σ ρ) fun t =>
-    .ofFun fun x => eval E Δ B (σ.extend t) (Fin.snoc ρ x)
+  family E Δ (typeName E Δ (A.subst σ)) (E[Δ; σ; ρ]⟦A⟧) fun t =>
+    .ofFun fun x => E[Δ; σ.extend t; Fin.snoc ρ x]⟦B⟧
 
 theorem eval_pi :
-    eval E Δ (.forallE A B) σ ρ =
+    E[Δ; σ; ρ]⟦.forallE A B⟧ =
       pi (typeName E Δ (A.subst σ)) (typeName E (Δ.snoc (typeName E Δ (A.subst σ))) (B.subst σ.lift))
-        (eval E Δ A σ ρ) (body E Δ A B σ ρ) := eval_eq ..
+        (E[Δ; σ; ρ]⟦A⟧) (body E Δ A B σ ρ) := eval_eq ..
 
 theorem eval_lam :
-    eval E Δ (.lam A b) σ ρ = lam (typeName E Δ (A.subst σ)) (body E Δ A b σ ρ) := eval_eq ..
+    E[Δ; σ; ρ]⟦.lam A b⟧ = lam (typeName E Δ (A.subst σ)) (body E Δ A b σ ρ) := eval_eq ..
 
 theorem eval_app {f : Expr ζ ℓ m} :
-    eval E Δ (.app f a) σ ρ = app (eval E Δ f σ ρ) (a.subst σ) (eval E Δ a σ ρ) := eval_eq ..
+    E[Δ; σ; ρ]⟦.app f a⟧ = app (E[Δ; σ; ρ]⟦f⟧) (a.subst σ) (E[Δ; σ; ρ]⟦a⟧) := eval_eq ..
 
-theorem Related.projected (w : Related E Δ Γ σ τ ρ) (hA : E[Γ] ⊨[Δ] A : .sort u)
+theorem Related.projected (w : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ) (hA : E[Γ] ⊨[Δ] A : .sort u)
     {t : Expr ζ ℓ n} (ht : E[Δ] ⊢ t : typeName E Δ (A.subst σ))
     (hn : Metalean.name E Δ (typeName E Δ (A.subst σ)) t = t) (d : V ζ ℓ n) :
-    Related E Δ (Γ.snoc A) (σ.extend t) (τ.extend t) (Fin.snoc ρ (project E Δ t (eval E Δ A σ ρ, d))) := by
+    E[Δ] ⊨[Fin.snoc ρ (project E Δ t (E[Δ; σ; ρ]⟦A⟧, d))] σ.extend t ≡ τ.extend t ⊣ (Γ.snoc A) := by
   have e := eq_typeName (w.type hA.eq).left
   have h := e.symm.conv ht
   apply w.extend hA h
   rw [name_eq e h, hn, project_idempotent]
 
-theorem body_agrees (w : Related E Δ Γ σ τ ρ) (hA : E[Γ] ⊨[Δ] A₁ ≡ A₂ : .sort u)
-    (hB : ∀ {σ τ ρ}, Related E Δ (Γ.snoc A₁) σ τ ρ → eval E Δ B₁ σ ρ = eval E Δ B₂ τ ρ) :
+theorem body_agrees (w : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ) (hA : E[Γ] ⊨[Δ] A₁ ≡ A₂ : .sort u)
+    (hB : ∀ {σ τ ρ}, E[Δ] ⊨[ρ] σ ≡ τ ⊣ (Γ.snoc A₁) → E[Δ; σ; ρ]⟦B₁⟧ = E[Δ; τ; ρ]⟦B₂⟧) :
     body E Δ A₁ B₁ σ ρ = body E Δ A₂ B₂ τ ρ := by
   unfold body family
   rw [← typeName_eq (w.type hA.eq), ← hA.agrees w]
@@ -339,23 +344,23 @@ theorem body_agrees (w : Related E Δ Γ σ τ ρ) (hA : E[Γ] ⊨[Δ] A₁ ≡ 
   exact fun _ ht hn d => hB (w.projected hA.left ht hn d)
 
 theorem body_apply {t : Expr ζ ℓ n} {x : V ζ ℓ n} (ht : E[Δ] ⊢ t : A.subst σ)
-    (hf : project E Δ (name E Δ (A.subst σ) t) (eval E Δ A σ ρ, x) = x) :
+    (hf : project E Δ (name E Δ (A.subst σ) t) (E[Δ; σ; ρ]⟦A⟧, x) = x) :
     body E Δ A B σ ρ t x =
-      eval E Δ B (σ.extend (name E Δ (A.subst σ) t)) (Fin.snoc ρ x) := by
+      E[Δ; σ.extend (name E Δ (A.subst σ) t); Fin.snoc ρ x]⟦B⟧ := by
   have e := eq_typeName (IsType.typeEq ht.regular).left
   simp [body, family, bind_typed _ (e.conv ht), ← name_eq e ht, hf]
 
-theorem body_at (w : Admissible E Δ Γ σ ρ) (hA : E[Γ] ⊨[Δ] A : .sort u)
+theorem body_at (w : E[Δ] ⊨[ρ] σ ⊣ Γ) (hA : E[Γ] ⊨[Δ] A : .sort u)
     (hb : E[Γ.snoc A] ⊨[Δ] b : B) (ha : E[Γ] ⊨[Δ] a : A) :
-    body E Δ A b σ ρ (a.subst σ) (eval E Δ a σ ρ) = eval E Δ (b.inst a) σ ρ := by
+    body E Δ A b σ ρ (a.subst σ) (E[Δ; σ; ρ]⟦a⟧) = E[Δ; σ; ρ]⟦b.inst a⟧ := by
   have h := w.refl.sub ha.eq
   rw [eval_inst, body_apply h (ha.fixed w)]
   exact (hb.agrees (w.refl.extend hA (eq_name h) (ha.fixed w))).symm
 
 theorem body_point {t : Expr ζ ℓ n} (ht : E[Δ] ⊢ t : typeName E Δ (A.subst σ))
     (hn : name E Δ (typeName E Δ (A.subst σ)) t = t) (d : V ζ ℓ n) :
-    body E Δ A B σ ρ t (project E Δ t (eval E Δ A σ ρ, d)) =
-      eval E Δ B (σ.extend t) (Fin.snoc ρ (project E Δ t (eval E Δ A σ ρ, d))) := by
+    body E Δ A B σ ρ t (project E Δ t (E[Δ; σ; ρ]⟦A⟧, d)) =
+      E[Δ; σ.extend t; Fin.snoc ρ (project E Δ t (E[Δ; σ; ρ]⟦A⟧, d))]⟦B⟧ := by
   simp [body, family, bind_typed _ ht, hn]
 
 theorem Judgment.pi (hA : E[Γ] ⊨[Δ] A₁ ≡ A₂ : .sort u)
@@ -461,13 +466,13 @@ theorem Judgment.application (hA : E[Γ] ⊨[Δ] A : .sort u)
     have e := eq_typeName (w.refl.type hA.eq).left
     have b' := hB.eq.substitution (w.typed.lift ⟨_, hA.eq⟩)
     have k := app_name t b' (w.refl.sub hf.eq.left)
-    have q := app_equation p (e.conv t) (eval E Δ a₁ σ ρ)
+    have q := app_equation p (e.conv t) (E[Δ; σ; ρ]⟦a₁⟧)
     dsimp only at q
     rw [← name_eq e t, ha.fixed w] at q
     have j := (w.refl.extend hA (eq_name t) (ha.fixed w))
     have d := body_point (B := B) (ρ := ρ) (e.conv (eq_name t).right)
       (name_eq e (eq_name t)).symm
-      (eval E Δ a₁ σ ρ)
+      (E[Δ; σ; ρ]⟦a₁⟧)
     rw [ha.fixed w, ← hB.agrees j, ← eval_inst] at d
     rw [d] at q
     rw [eval_app, Expr.inst_subst, Expr.subst, k, q]
@@ -500,14 +505,14 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k p : Nat} {Δ : Ctx ζ ℓ 0 n}
   {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
 
 theorem eval_apps (f : Expr ζ ℓ m) (xs : Fin k → Expr ζ ℓ m) :
-    eval E Δ (f.apps xs) σ ρ =
-      apps (eval E Δ f σ ρ) (fun i => (xs i).subst σ) (fun i => eval E Δ (xs i) σ ρ) := by
+    E[Δ; σ; ρ]⟦f.apps xs⟧ =
+      apps (E[Δ; σ; ρ]⟦f⟧) (fun i => (xs i).subst σ) (fun i => E[Δ; σ; ρ]⟦xs i⟧) := by
   induction k with
   | zero => simp [apps]
   | succ k ih => simp [Expr.apps_last, eval_app, ih, apps_last, Fin.init_def]
 
 theorem eval_wkN (e : Expr ζ ℓ m) (ts : Fin k → Expr ζ ℓ n) (xs : Val ζ ℓ n k) :
-    eval E Δ (e.wkN k) (Fin.append σ ts) (Fin.append ρ xs) = eval E Δ e σ ρ := by
+    E[Δ; Fin.append σ ts; Fin.append ρ xs]⟦e.wkN k⟧ = E[Δ; σ; ρ]⟦e⟧ := by
   induction k with
   | zero => simp [Expr.wkN]
   | succ k ih =>
@@ -517,8 +522,8 @@ theorem eval_wkN (e : Expr ζ ℓ m) (ts : Fin k → Expr ζ ℓ n) (xs : Val ζ
 
 theorem eval_liftN (e : Expr ζ ℓ (p + k)) (ψ : Subst ζ ℓ p m)
     (ts : Fin k → Expr ζ ℓ n) (xs : Val ζ ℓ n k) :
-    eval E Δ (e.subst (ψ.liftN k)) (Fin.append σ ts) (Fin.append ρ xs) =
-      eval E Δ e (Fin.append (ψ.comp σ) ts) (Fin.append (fun i => eval E Δ (ψ i) σ ρ) xs) := by
+    E[Δ; Fin.append σ ts; Fin.append ρ xs]⟦e.subst (ψ.liftN k)⟧ =
+      E[Δ; Fin.append (ψ.comp σ) ts; Fin.append (fun i => E[Δ; σ; ρ]⟦ψ i⟧) xs]⟦e⟧ := by
   rw [eval_subst, Subst.liftN_comp_append]
   apply congrArg (eval E Δ e _)
   funext i
@@ -532,9 +537,9 @@ theorem apps_lam (Θ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k))
       let τ := Fin.append σ (fun j : Fin i.val => us (j.castLE i.isLt.le))
       let y := Fin.append ρ (fun j : Fin i.val => xs (j.castLE i.isLt.le))
       E[Δ] ⊢ ts i : A.subst τ ∧ name E Δ (A.subst τ) (ts i) = us i ∧
-        project E Δ (us i) (eval E Δ A τ y, xs i) = xs i) :
-    apps (eval E Δ (Θ.lam e) σ ρ) ts xs =
-      eval E Δ e (Fin.append σ us) (Fin.append ρ xs) := by
+        project E Δ (us i) (E[Δ; τ; y]⟦A⟧, xs i) = xs i) :
+    apps (E[Δ; σ; ρ]⟦Θ.lam e⟧) ts xs =
+      E[Δ; Fin.append σ us; Fin.append ρ xs]⟦e⟧ := by
   induction Θ using Tele.addInduction with
   | nil => simp [apps, Ctx.lam]
   | snoc k Θ A ih =>
@@ -572,8 +577,8 @@ theorem Spine.agree {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ m p}
     {t : Expr ζ ℓ n} {A : Expr ζ ℓ p} (s : Spine σ z Θ β γ x y)
     (h : E[Γ ++ Θ] ⊢ ok)
     (e : E[Δ] ⊢ β ≡ γ ⊣ Γ ++ Θ)
-    (hf : project E Δ t (eval E Δ (Θ.pi A) σ ρ, z) = z) :
-    x = y ∧ ∃ τ w u, E[Δ] ⊢ β ≡ τ ⊣ Γ ++ Θ ∧ project E Δ u (eval E Δ A τ w, x) = x := by
+    (hf : project E Δ t (E[Δ; σ; ρ]⟦Θ.pi A⟧, z) = z) :
+    x = y ∧ ∃ τ w u, E[Δ] ⊢ β ≡ τ ⊣ Γ ++ Θ ∧ project E Δ u (E[Δ; τ; w]⟦A⟧, x) = x := by
   induction s with
   | nil => exact ⟨rfl, σ, ρ, t, e.left, hf⟩
   | @snoc k Θ β γ x y B a b l s ih =>
@@ -602,17 +607,19 @@ theorem Spine.agree {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ m p}
 
 theorem lam_agree {Γ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ 0 p} {Θ : Ctx ζ ℓ p (p + k)}
     {τ : Subst ζ ℓ m n} {ψ : Subst ζ ℓ p m} {y : Val ζ ℓ n p}
-    (v : Related E Δ Ξ (ψ.comp σ) (ψ.comp τ) y)
+    (v : E[Δ] ⊨[y] ψ.comp σ ≡ ψ.comp τ ⊣ Ξ)
     (e : E[Δ] ⊢ σ ≡ τ ⊣ Γ) (j : E[Ξ ++ Θ] ⊨[Δ] ok)
     (a : Expr ζ ℓ (m + k))
-    (ha : ∀ ts xs, Related E Δ (Ξ ++ Θ) (Fin.append (ψ.comp σ) ts)
-      (Fin.append (ψ.comp τ) ts) (Fin.append y xs) →
+    (ha : ∀ ts xs, E[Δ] ⊨[Fin.append y xs]
+      Fin.append (ψ.comp σ) ts ≡
+      Fin.append (ψ.comp τ) ts ⊣
+      (Ξ ++ Θ) →
       E[Δ] ⊢ Fin.append σ ts ≡ Fin.append τ ts ⊣ Γ ++ Θ.substN ψ k →
-      eval E Δ a (Fin.append σ ts) (Fin.append ρ xs) =
-        eval E Δ a (Fin.append τ ts) (Fin.append ρ xs))
-    (hy : y = fun i => eval E Δ (ψ i) σ ρ)
-    (hy' : y = fun i => eval E Δ (ψ i) τ ρ) :
-    eval E Δ ((Θ.substN ψ k).lam a) σ ρ = eval E Δ ((Θ.substN ψ k).lam a) τ ρ := by
+      E[Δ; Fin.append σ ts; Fin.append ρ xs]⟦a⟧ =
+        E[Δ; Fin.append τ ts; Fin.append ρ xs]⟦a⟧)
+    (hy : y = fun i => E[Δ; σ; ρ]⟦ψ i⟧)
+    (hy' : y = fun i => E[Δ; τ; ρ]⟦ψ i⟧) :
+    E[Δ; σ; ρ]⟦(Θ.substN ψ k).lam a⟧ = E[Δ; τ; ρ]⟦(Θ.substN ψ k).lam a⟧ := by
   induction Θ using Tele.addInduction with
   | nil => simpa [Ctx.lam] using ha Fin.elim0 Fin.elim0 (by simpa using v) (by simpa using e)
   | snoc k Θ B ih =>
@@ -637,7 +644,7 @@ theorem lam_agree {Γ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ 0 p} {Θ : Ctx ζ ℓ p
     simp only [OmegaCompletePartialOrder.ContinuousHom.ofFun_apply]
     simpa [Subst.extend, ← Fin.append_snoc] using
       ha (Fin.snoc ts t) (Fin.snoc xs (project E Δ t
-        (eval E Δ B (Fin.append (ψ.comp σ) ts) (Fin.append y xs), z)))
+        (E[Δ; Fin.append (ψ.comp σ) ts; Fin.append y xs]⟦B⟧, z)))
         (by simpa [Subst.extend, ← Fin.append_snoc] using b)
         (by simpa [Ctx.substN, Subst.extend, ← Fin.append_snoc] using d')
 
@@ -678,11 +685,13 @@ theorem TeleJudgment.appendCtx (h : E[Γ] ⊨[Δ] Ξ ctx) (hΓ : E[Γ] ⊨[Δ] o
   | snoc _ hB ih => exact .snoc ih hB
 
 theorem TeleJudgment.related {ξ ψ : Subst ζ ℓ p n} {x : Val ζ ℓ n p}
-    (h : E[Γ] ⊨[Δ] Ξ ctx) (v : Admissible E Δ (Γ ++ Ξ) ξ x)
+    (h : E[Γ] ⊨[Δ] Ξ ctx) (v : E[Δ] ⊨[x] ξ ⊣ (Γ ++ Ξ))
     (e : E[Δ] ⊢ ξ ≡ ψ ⊣ Γ ++ Ξ)
-    (w : Related E Δ Γ (fun i => ξ (i.castLE Ξ.le)) (fun i => ψ (i.castLE Ξ.le))
-      (fun i => x (i.castLE Ξ.le))) :
-    Related E Δ (Γ ++ Ξ) ξ ψ x := by
+    (w : E[Δ] ⊨[fun i => x (i.castLE Ξ.le)]
+      (fun i => ξ (i.castLE Ξ.le)) ≡
+      (fun i => ψ (i.castLE Ξ.le)) ⊣
+      Γ) :
+    E[Δ] ⊨[x] ξ ≡ ψ ⊣ (Γ ++ Ξ) := by
   induction h with
   | nil => exact w
   | snoc _ ht ih =>
@@ -691,10 +700,10 @@ theorem TeleJudgment.related {ξ ψ : Subst ζ ℓ p n} {x : Val ζ ℓ n p}
 
 theorem TeleJudgment.apps_lam {Ξ : Ctx ζ ℓ m (m + k)} (h : E[Γ] ⊨[Δ] Ξ ctx)
     {a : Expr ζ ℓ (m + k)} {ts : Subst ζ ℓ k n} {xs : Val ζ ℓ n k}
-    (j : ∀ {σ τ ρ}, Related E Δ (Γ ++ Ξ) σ τ ρ → eval E Δ a σ ρ = eval E Δ a τ ρ)
-    (v : Admissible E Δ (Γ ++ Ξ) (Fin.append σ ts) (Fin.append ρ xs)) :
-    apps (eval E Δ (Ξ.lam a) σ ρ) ts xs =
-      eval E Δ a (Fin.append σ ts) (Fin.append ρ xs) := by
+    (j : ∀ {σ τ ρ}, E[Δ] ⊨[ρ] σ ≡ τ ⊣ (Γ ++ Ξ) → E[Δ; σ; ρ]⟦a⟧ = E[Δ; τ; ρ]⟦a⟧)
+    (v : E[Δ] ⊨[Fin.append ρ xs] Fin.append σ ts ⊣ (Γ ++ Ξ)) :
+    apps (E[Δ; σ; ρ]⟦Ξ.lam a⟧) ts xs =
+      E[Δ; Fin.append σ ts; Fin.append ρ xs]⟦a⟧ := by
   induction Ξ using Tele.addInduction with
   | nil => simp [apps, Ctx.lam]
   | snoc k Ξ B ih =>
@@ -727,15 +736,15 @@ below the full interpretation of the other.
 structure Approximates (E : Env ζ) (Δ : Ctx ζ ℓ 0 n) (r : Evaluation ζ ℓ n)
     (Γ : Ctx ζ ℓ 0 m) (a b : Expr ζ ℓ m) : Prop where
   le : ∀ {k} (ψ : Subst ζ ℓ m k) (σ : Subst ζ ℓ k n) (ρ : Val ζ ℓ n k) {τ : Subst ζ ℓ m n},
-    let xs := fun i => eval E Δ (ψ i) σ ρ
-    Related E Δ Γ (ψ.comp σ) τ xs →
-    r k (a.subst ψ) σ ρ ≤ eval E Δ b τ xs ∧ r k (b.subst ψ) σ ρ ≤ eval E Δ a τ xs
+    let xs := fun i => E[Δ; σ; ρ]⟦ψ i⟧
+    E[Δ] ⊨[xs] ψ.comp σ ≡ τ ⊣ Γ →
+    r k (a.subst ψ) σ ρ ≤ E[Δ; τ; xs]⟦b⟧ ∧ r k (b.subst ψ) σ ρ ≤ E[Δ; τ; xs]⟦a⟧
 
 variable {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {r r₁ r₂ : Evaluation ζ ℓ n}
   {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p} {a b A A₁ A₂ : Expr ζ ℓ m}
 
 theorem Approximates.of_agrees
-    (h : ∀ {σ τ ρ}, Related E Δ Γ σ τ ρ → eval E Δ a σ ρ = eval E Δ b τ ρ)
+    (h : ∀ {σ τ ρ}, E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ → E[Δ; σ; ρ]⟦a⟧ = E[Δ; τ; ρ]⟦b⟧)
     (hr : r ≤ fun _ => eval E Δ) : Approximates E Δ r Γ a b := by
   constructor
   intro k ψ σ ρ τ xs w
@@ -765,17 +774,17 @@ theorem mono (h : Approximates E Δ r₂ Γ a b) (hr : r₁ ≤ r₂) : Approxim
   exact ⟨(hr _ _ σ ρ).trans h₁, (hr _ _ σ ρ).trans h₂⟩
 
 theorem agrees {σ τ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
-    (h : Approximates E Δ (fun _ => eval E Δ) Γ a b) (w : Related E Δ Γ σ τ ρ) :
-    eval E Δ a σ ρ = eval E Δ b τ ρ := by
+    (h : Approximates E Δ (fun _ => eval E Δ) Γ a b) (w : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ) :
+    E[Δ; σ; ρ]⟦a⟧ = E[Δ; τ; ρ]⟦b⟧ := by
   apply le_antisymm
   · simpa using (h.le Subst.id σ ρ (by simpa using w)).1
   · simpa using (h.le Subst.id τ ρ (by simpa using w.symm)).2
 
 theorem substitution {ξ₁ ξ₂ : Subst ζ ℓ m p} (h : Approximates E Δ r Γ a b)
-    (he : ∀ {σ τ ρ}, Related E Δ Θ σ τ ρ →
-      (fun i => eval E Δ (ξ₁ i) σ ρ) = (fun i => eval E Δ (ξ₂ i) τ ρ))
-    (hv : ∀ {σ τ ρ}, Related E Δ Θ σ τ ρ →
-      Related E Δ Γ (ξ₁.comp σ) (ξ₂.comp τ) (fun i => eval E Δ (ξ₁ i) σ ρ)) :
+    (he : ∀ {σ τ ρ}, E[Δ] ⊨[ρ] σ ≡ τ ⊣ Θ →
+      (fun i => E[Δ; σ; ρ]⟦ξ₁ i⟧) = (fun i => E[Δ; τ; ρ]⟦ξ₂ i⟧))
+    (hv : ∀ {σ τ ρ}, E[Δ] ⊨[ρ] σ ≡ τ ⊣ Θ →
+      E[Δ] ⊨[fun i => E[Δ; σ; ρ]⟦ξ₁ i⟧] ξ₁.comp σ ≡ ξ₂.comp τ ⊣ Γ) :
     Approximates E Δ r Θ (a.subst ξ₁) (b.subst ξ₂) := by
   constructor
   intro k ψ σ ρ τ xs w
@@ -799,9 +808,11 @@ theorem substitution_eq {ξ : Subst ζ ℓ m p} (h : Approximates E Δ r Γ a b)
 theorem substitution_tele {q : Nat} {Ξ : Ctx ζ ℓ m q} {a b : Expr ζ ℓ q} {ξ₁ ξ₂ : Subst ζ ℓ q p}
     (h : Approximates E Δ r (Γ ++ Ξ) a b) (hΓ : E[Γ] ⊢ ok) (hΞ : E[Γ] ⊨[Δ] Ξ ctx)
     (j : ∀ i, E[Θ] ⊨[Δ] ξ₁ i ≡ ξ₂ i : ((Γ ++ Ξ).get i).subst ξ₁)
-    (hv : ∀ {σ τ ρ}, Related E Δ Θ σ τ ρ →
-      Related E Δ Γ (fun i => ξ₁.comp σ (i.castLE Ξ.le)) (fun i => ξ₂.comp τ (i.castLE Ξ.le))
-        (fun i => eval E Δ (ξ₁ (i.castLE Ξ.le)) σ ρ)) :
+    (hv : ∀ {σ τ ρ}, E[Δ] ⊨[ρ] σ ≡ τ ⊣ Θ →
+      E[Δ] ⊨[fun i => E[Δ; σ; ρ]⟦ξ₁ (i.castLE Ξ.le)⟧]
+        (fun i => ξ₁.comp σ (i.castLE Ξ.le)) ≡
+        (fun i => ξ₂.comp τ (i.castLE Ξ.le)) ⊣
+        Γ) :
     Approximates E Δ r Θ (a.subst ξ₁) (b.subst ξ₂) :=
   h.substitution (fun w => funext fun i => (j i).agrees w) fun w =>
     hΞ.related (w.left.comp (hΞ.wf.appendCtxWF hΓ) fun i => (j i).left)
@@ -821,13 +832,13 @@ theorem wkN_liftN {Φ : Ctx ζ ℓ m (m + p)} {a b : Expr ζ ℓ (m + p)}
 private theorem family_le {τ : Subst ζ ℓ m n} {ψ : Subst ζ ℓ m k} {σ : Subst ζ ℓ k n}
     {ρ : Val ζ ℓ n k} {b₁ b₂ : Expr ζ ℓ (m + 1)} {u : Level ℓ}
     (hA : E[Γ] ⊨[Δ] A : .sort u) (hb : Approximates E Δ r (Γ.snoc A) b₁ b₂)
-    (w : Related E Δ Γ (ψ.comp σ) τ (fun i => eval E Δ (ψ i) σ ρ)) :
+    (w : E[Δ] ⊨[fun i => E[Δ; σ; ρ]⟦ψ i⟧] ψ.comp σ ≡ τ ⊣ Γ) :
     let T := typeName E Δ (A.subst (ψ.comp σ))
-    let a := eval E Δ A (ψ.comp σ) (fun i => eval E Δ (ψ i) σ ρ)
+    let a := E[Δ; ψ.comp σ; fun i => E[Δ; σ; ρ]⟦ψ i⟧]⟦A⟧
     let f (b : Expr ζ ℓ (m + 1)) : Body ζ ℓ n :=
       fun t => .ofFun fun x => r _ (b.subst ψ.lift) (σ.extend t) (Fin.snoc ρ x)
     let g (b : Expr ζ ℓ (m + 1)) : Body ζ ℓ n :=
-      fun t => .ofFun fun x => eval E Δ b (τ.extend t) (Fin.snoc (fun i => eval E Δ (ψ i) σ ρ) x)
+      fun t => .ofFun fun x => E[Δ; τ.extend t; Fin.snoc (fun i => E[Δ; σ; ρ]⟦ψ i⟧) x]⟦b⟧
     family E Δ T a (f b₁) ≤ family E Δ T a (g b₂) ∧
       family E Δ T a (f b₂) ≤ family E Δ T a (g b₁) := by
   intro T a f g
@@ -854,15 +865,15 @@ theorem lambda {u : Level ℓ} {b₁ b₂ : Expr ζ ℓ (m + 1)}
   constructor
   intro k ψ σ ρ τ xs w
   let T := typeName E Δ (A₁.subst (ψ.comp σ))
-  let a := eval E Δ A₁ (ψ.comp σ) xs
+  let a := E[Δ; ψ.comp σ; xs]⟦A₁⟧
   let f (b : Expr ζ ℓ (m + 1)) : Body ζ ℓ n :=
     fun t => .ofFun fun x => r _ (b.subst ψ.lift) (σ.extend t) (Fin.snoc ρ x)
   let g (b : Expr ζ ℓ (m + 1)) : Body ζ ℓ n :=
-    fun t => .ofFun fun x => eval E Δ b (τ.extend t) (Fin.snoc xs x)
+    fun t => .ofFun fun x => E[Δ; τ.extend t; Fin.snoc xs x]⟦b⟧
   have hle {A B : Expr ζ ℓ m} {b c : Expr ζ ℓ (m + 1)}
       (h₁ : E[Γ] ⊨[Δ] A₁ ≡ A : .sort u) (h₂ : E[Γ] ⊨[Δ] A₁ ≡ B : .sort u)
       (h : family E Δ T a (f b) ≤ family E Δ T a (g c)) :
-      r k ((Expr.lam A b).subst ψ) σ ρ ≤ eval E Δ (.lam B c) τ xs := by
+      r k ((Expr.lam A b).subst ψ) σ ρ ≤ E[Δ; τ; xs]⟦.lam B c⟧ := by
     apply (hr _ _ σ ρ).trans
     rw [eval_lam, body, ← typeName_eq (w.type h₂.eq), ← h₂.agrees w]
     simp only [evalStep, ContinuousHom.ofFun_apply, Expr.subst, evaluate, Expr.subst_subst,
@@ -883,13 +894,13 @@ theorem forallE {u v : Level ℓ} {b₁ b₂ : Expr ζ ℓ (m + 1)}
   intro k ψ σ ρ τ xs w
   let T := typeName E Δ (A₁.subst (ψ.comp σ))
   let U := typeName E (Δ.snoc T) (b₁.subst (ψ.comp σ).lift)
-  let a := eval E Δ A₁ (ψ.comp σ) xs
+  let a := E[Δ; ψ.comp σ; xs]⟦A₁⟧
   let f (b : Expr ζ ℓ (m + 1)) : Body ζ ℓ n :=
     fun t => .ofFun fun x => r _ (b.subst ψ.lift) (σ.extend t) (Fin.snoc ρ x)
   let g (b : Expr ζ ℓ (m + 1)) : Body ζ ℓ n :=
-    fun t => .ofFun fun x => eval E Δ b (τ.extend t) (Fin.snoc xs x)
+    fun t => .ofFun fun x => E[Δ; τ.extend t; Fin.snoc xs x]⟦b⟧
   have hn {ξ : Subst ζ ℓ m n} {b : Expr ζ ℓ (m + 1)}
-      (w' : Related E Δ Γ (ψ.comp σ) ξ xs) (hb : E[Γ.snoc A₁] ⊢ b₁ ≡ b : .sort v) :
+      (w' : E[Δ] ⊨[xs] ψ.comp σ ≡ ξ ⊣ Γ) (hb : E[Γ.snoc A₁] ⊢ b₁ ≡ b : .sort v) :
       typeName E (Δ.snoc (typeName E Δ (A₁.subst (ψ.comp σ)))) (b.subst ξ.lift) = U := by
     have ht : E[Γ] ⊢ A₁ typ := ⟨_, hA.eq.left⟩
     have hd := hb.substitution_congr (.ofEq (.snoc w'.left.source ht) (w'.eq.lift ht))
@@ -898,7 +909,7 @@ theorem forallE {u v : Level ℓ} {b₁ b₂ : Expr ζ ℓ (m + 1)}
       (h₁ : E[Γ] ⊨[Δ] A₁ ≡ A : .sort u) (h₂ : E[Γ] ⊨[Δ] A₁ ≡ B : .sort u)
       (hb₁ : E[Γ.snoc A₁] ⊢ b₁ ≡ b : .sort v) (hb₂ : E[Γ.snoc A₁] ⊢ b₁ ≡ c : .sort v)
       (h : family E Δ T a (f b) ≤ family E Δ T a (g c)) :
-      r k ((Expr.forallE A b).subst ψ) σ ρ ≤ eval E Δ (.forallE B c) τ xs := by
+      r k ((Expr.forallE A b).subst ψ) σ ρ ≤ E[Δ; τ; xs]⟦.forallE B c⟧ := by
     apply (hr _ _ σ ρ).trans
     rw [eval_pi, body, ← typeName_eq (w.type h₂.eq), ← h₂.agrees w]
     simp only [evalStep, ContinuousHom.ofFun_apply, Expr.subst, evaluate, Expr.subst_subst,
@@ -919,7 +930,7 @@ section Quotient
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Δ : Ctx ζ ℓ 0 n}
 
 theorem liftSpine_congr {η : Head ζ .init_quot} {u v : Level ℓ}
-    {α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ : Expr ζ ℓ n} (hE : EnvWF E)
+    {α₁ α₂ r₁ r₂ β₁ β₂ f₁ f₂ h₁ h₂ : Expr ζ ℓ n} (hE : E ⊢ ok)
     (hα : E[Δ] ⊢ α₁ ≡ α₂ : .sort u) (hr : E[Δ] ⊢ r₁ ≡ r₂ : Quot.relType α₁)
     (hβ : E[Δ] ⊢ β₁ ≡ β₂ : .sort v) (hf : E[Δ] ⊢ f₁ ≡ f₂ : .forallE α₁ β₁.wk)
     (hh : E[Δ] ⊢ h₁ ≡ h₂ : Quot.compatType (E.get η).eqHead v α₁ r₁ β₁ f₁) :

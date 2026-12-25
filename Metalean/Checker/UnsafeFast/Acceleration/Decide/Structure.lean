@@ -79,7 +79,7 @@ def check : OptionT BaseIO (PLift (Spec F C)) := do
 
 variable {F C} {ζ : Sigs} {E : Env ζ}
 
-theorem Spec.reduces (h : Spec F C) (hF : FEnv.Denotes F E) (hE : EnvWF E)
+theorem Spec.reduces (h : Spec F C) (hF : FEnv.Denotes F E) (hE : E ⊢ ok)
     {P d β t e : FExpr} {v : Bool} (hP : FEq E P P prop)
     (ht : FEq E t t (.forallE P (nat C.Nat)))
     (he : FEq E e e (.forallE (FExpr.Not C P) (nat C.Nat)))

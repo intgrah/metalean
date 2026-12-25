@@ -19,7 +19,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n}
 variable {ι : IndSig}
 
 theorem Strengthens.inputs {a : IndArgs ζ ℓ n ι}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ia : ∀ i {Θ : Ctx ζ ℓ n (n + ι.arity i)} (h : E[Γ ++ Θ] ⊢ ok),
       Strengthens (w.liftN h) (a.inputs i))
     (hp : ∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p)
@@ -33,7 +33,7 @@ theorem Strengthens.inputs {a : IndArgs ζ ℓ n ι}
 
 theorem Strengthens.recr {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
     {is : Subst ζ ℓ (ι.nindices s) n} {x : Expr ζ ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ip : ∀ p, Strengthens w (F.args.params p))
     (ia : ∀ i {Θ : Ctx ζ ℓ n (n + ι.arity i)} (h : E[Γ ++ Θ] ⊢ ok),
       Strengthens (w.liftN h) (F.args.inputs i))

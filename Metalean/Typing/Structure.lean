@@ -14,7 +14,7 @@ namespace Metalean
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {a a₁ a₂ : IndArgs ζ ℓ n ι} {maj maj₁ maj₂ : Expr ζ ℓ n}
-  (hE : EnvWF E) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
+  (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
 
 namespace Projectible
 

@@ -16,9 +16,9 @@ namespace Metalean.Checker.Shared
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
 
 class TermChecker (E : Env ζ) where
-  checkIsType {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
+  checkIsType {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
     DecidableExists fun u => E[Γ] ⊢ t : .sort u
-  checkAgainst {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+  checkAgainst {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (e t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) : Decidable (E[Γ] ⊢ e : t)
 
 open TermChecker
@@ -26,7 +26,7 @@ open TermChecker
 variable [TermChecker E]
 
 theorem checkIsType_eq {t : Expr ζ ℓ n} {u : Level ℓ}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ t : .sort u) :
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ t : .sort u) :
     checkIsType hE hΓ t = .isTrue u ht := by
   cases checkIsType hE hΓ t with
   | isFalse hn => exact absurd ⟨_, ht⟩ hn
@@ -36,7 +36,7 @@ theorem checkIsType_eq {t : Expr ζ ℓ n} {u : Level ℓ}
     rfl
 
 def checkField (P : Level ℓ → Prop) [DecidablePred P]
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
     DecidableExists fun u => P u ∧ E[Γ] ⊢ t : .sort u :=
   (checkIsType hE hΓ t).bind (fun {u} h => ⟨u, h.2⟩) fun u ht =>
     if hu : P u then .isTrue u ⟨hu, ht⟩
@@ -46,8 +46,8 @@ def checkField (P : Level ℓ → Prop) [DecidablePred P]
       exact hu hv
 
 def checkTele (P : Level ℓ → Prop) [DecidablePred P]
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {m : Nat} :
-    (Δ : Ctx ζ ℓ n m) → Decidable (TeleWF E P Γ Δ)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {m : Nat} :
+    (Δ : Ctx ζ ℓ n m) → Decidable (E[Γ] ⊢ Δ ctx[P])
   | .nil => .isTrue .nil
   | .snoc Δ t =>
     match checkTele P hE hΓ Δ with
@@ -58,17 +58,17 @@ def checkTele (P : Level ℓ → Prop) [DecidablePred P]
       | .isTrue ht => .isTrue (.snoc hΔ ht)
 
 def checkFields (P : Level ℓ → Prop) [DecidablePred P]
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {k : Nat}
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {k : Nat}
     (ts : (i : Fin k) → Expr ζ ℓ (n + i.val)) :
     DecidableExists fun us : Fin k → Level ℓ => ∀ i,
       P (us i) ∧ E[Γ ++ Ctx.ofEntries fun j : Fin i.val => ts (j.castLE i.isLt.le)] ⊢
         ts i : .sort (us i) :=
   Fin.decideFamily fun i h =>
-    have hΔ : TeleWF E P Γ (Ctx.ofEntries fun j : Fin i.val => ts (j.castLE i.isLt.le)) :=
+    have hΔ : E[Γ] ⊢ (Ctx.ofEntries fun j : Fin i.val => ts (j.castLE i.isLt.le)) ctx[P] :=
       .ofEntries fun j => h (j.castLE i.isLt.le) j.isLt
     checkField P hE (hΔ.appendCtxWF hΓ) (ts i)
 
-def checkIdx (hE : EnvWF E) (I : Inductive ζ ι) (hΓ : E[Γ] ⊢ ok) {s : Fin ι.nsorts}
+def checkIdx (hE : E ⊢ ok) (I : Inductive ζ ι) (hΓ : E[Γ] ⊢ ok) {s : Fin ι.nsorts}
     (ls : Fin ι.nlevels → Level ℓ) (ps : Subst ζ ℓ ι.nparams n) (is : Subst ζ ℓ (ι.nindices s) n) :
     Decidable (I.IdxWF E Γ s ls ps is) :=
   @Nat.decidableForallFin _ _ fun i =>
@@ -76,7 +76,7 @@ def checkIdx (hE : EnvWF E) (I : Inductive ζ ι) (hΓ : E[Γ] ⊢ ok) {s : Fin 
     | .isFalse hn => .isFalse fun h => hn h.regular
     | .isTrue u ht => checkAgainst hE hΓ (is i) _ ⟨u, ht⟩
 
-def inferLevels (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
+def inferLevels (hE : E ⊢ ok) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
     (hΓ : E[Γ] ⊢ ok) {α : IndArity} {d : FieldSig α} :
     PrePosField ζ ℓ n d → Option (d.Levels ℓ)
   | .const t => do
@@ -91,7 +91,7 @@ def inferLevels (hE : EnvWF E) {n : Nat} {Γ : Ctx ζ ℓ 0 n}
       let .isTrue h := checkTele (fun _ => True) hE hΓ ((E.get η).block.inputTele ls ps i) | none
       inferLevels hE (h.appendCtxWF hΓ) (args i)
 
-theorem inferLevels_eq (hE : EnvWF E) {I : Inductive ζ ι}
+theorem inferLevels_eq (hE : E ⊢ ok) {I : Inductive ζ ι}
     {Γ : Ctx ζ ι.nlevels 0 n} (hΓ : E[Γ] ⊢ ok) {ps : Subst ζ ι.nlevels ι.nparams n}
     {d : FieldSig ι.toIndArity} (fd : PrePosField ζ ι.nlevels n d) (us : d.Levels ι.nlevels)
     (h : E[Γ] ⊢[I; ps] (fd.withLevels us) pos) :
@@ -118,7 +118,7 @@ theorem inferLevels_eq (hE : EnvWF E) {I : Inductive ζ ι}
       | isTrue h => exact ih i (h.appendCtxWF hΓ) _ (ha i)
       | isFalse hn => exact absurd ht hn
 
-def checkPosField (hE : EnvWF E) (I : Inductive ζ ι) {n : Nat}
+def checkPosField (hE : E ⊢ ok) (I : Inductive ζ ι) {n : Nat}
     {Γ : Ctx ζ ι.nlevels 0 n} (hΓ : E[Γ] ⊢ ok) (ps : Subst ζ ι.nlevels ι.nparams n)
     {d : FieldSig ι.toIndArity} :
     (fd : PosField ζ ι.nlevels n d) → Decidable (E[Γ] ⊢[I; ps] fd pos)
@@ -163,7 +163,7 @@ def checkPosField (hE : EnvWF E) (I : Inductive ζ ι) {n : Nat}
       cases h with
       | nested hp ha hl hi => exact hn ⟨hp, ha, hl, hi⟩
 
-def checkCtorDecl (hE : EnvWF E) (I : Inductive ζ ι)
+def checkCtorDecl (hE : E ⊢ ok) (I : Inductive ζ ι)
     (hΓp : E[I.params] ⊢ ok) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (hord : ∀ f, FieldWF E I (I.params ++ (I.ctors s c).ordinaryTeleAux f.val)
       ((I.ctors s c).ordinary f)) :
@@ -180,8 +180,8 @@ def checkCtorDecl (hE : EnvWF E) (I : Inductive ζ ι)
       | .isTrue hidx => .isTrue ⟨hord, hposFds, hl, hidx⟩
     else .isFalse fun h => hl h.levelOK
 
-def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
-    DecidableExists fun levels => EntryWF E (.inductive (pre.withLevels levels)) :=
+def checkPreInductive (hE : E ⊢ ok) (pre : PreInductive ζ ι) :
+    DecidableExists fun levels => E ⊢ (.inductive (pre.withLevels levels)) entry :=
   match decideAnd (inferInstance : Decidable (ι.FlagsWF pre.level)) fun _ =>
     checkTele (fun _ => True) hE (Γ := .nil) .nil pre.params with
   | .isFalse hn => .isFalse fun ⟨_, hwf⟩ => hn ⟨hwf.block.flags, hwf.block.params⟩
@@ -195,10 +195,9 @@ def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
       have hf := (h.block.ctors s c).ordinary f
       ⟨hf.levelOK, hf.typeExact⟩⟩) fun us hord =>
     let positive := Fin.mapM fun s : Fin ι.nsorts => Fin.mapM fun c : Fin (ι.nctors s) =>
-      have hΔ : TeleWF E levelOK pre.params
-          (pre.ctors s c).ordinaryTele := .ofEntries fun f => ⟨_, hord s c f⟩
+      have hΔ : E[pre.params] ⊢ (pre.ctors s c).ordinaryTele ctx[levelOK] := .ofEntries fun f => ⟨_, hord s c f⟩
       Fin.mapM fun j => inferLevels hE (hΔ.appendCtxWF hΓp) ((pre.ctors s c).positive j)
-    have hr (levels) (hwf : EntryWF E (.inductive (pre.withLevels levels))) :
+    have hr (levels) (hwf : E ⊢ (.inductive (pre.withLevels levels)) entry) :
         positive = some (fun s c => (levels s c).positive) :=
       Fin.mapM_eq_pure fun s => Fin.mapM_eq_pure fun c => Fin.mapM_eq_pure fun j =>
         inferLevels_eq hE _ ((pre.ctors s c).positive j) _ ((hwf.block.ctors s c).positive j)
@@ -221,8 +220,7 @@ def checkPreInductive (hE : EnvWF E) (pre : PreInductive ζ ι) :
           funext s c f
           have h₁ := (hord s c f).2
           have h₂ := ((hwf.block.ctors s c).ordinary f).typeExact
-          have hΔ : TeleWF E levelOK pre.params
-              ((pre.ctors s c).ordinaryTeleAux f.val) :=
+          have hΔ : E[pre.params] ⊢ ((pre.ctors s c).ordinaryTeleAux f.val) ctx[levelOK] :=
             .ofEntries fun j => ⟨_, hord s c (j.castLE f.isLt.le)⟩
           exact DecidableExists.isTrue.inj
             ((checkIsType_eq hE (hΔ.appendCtxWF hΓp) h₁).symm.trans (checkIsType_eq hE _ h₂))

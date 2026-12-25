@@ -14,6 +14,8 @@ import Metalean.Meta.Judgement
 
 namespace Metalean
 
+open scoped Domain
+
 section Reflection
 
 open OmegaCompletePartialOrder
@@ -24,22 +26,22 @@ variable {ζ : Sigs} {ℓ n : Nat}
 structure Reflects (E : Env ζ) (Γ : Ctx ζ ℓ 0 n)
     (a : Expr ζ ℓ n) (z : Layer.Spine ζ ℓ n) (A : Expr ζ ℓ n) : Prop where
   typed : E[Γ] ⊢ a : A
-  eq : value E Γ a = project E Γ (name E Γ A a) (value E Γ A, pack (.ne z))
+  eq : E[Γ]⟦a⟧ = project E Γ (name E Γ A a) (E[Γ]⟦A⟧, pack (.ne z))
 
 variable {E : Env ζ} {Γ : Ctx ζ ℓ 0 n}
   {A T f a : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)} {z : Layer.Spine ζ ℓ n}
 
-theorem Reflects.conv (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : Reflects E Γ a z A)
+theorem Reflects.conv (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (ha : Reflects E Γ a z A)
     (he : E[Γ] ⊢ A ≡ T typ) : Reflects E Γ a z T :=
   ⟨he.conv ha.typed, ha.eq.trans
     congr(project E Γ $(name_eq he ha.typed) ($(typeValue_eq hE hΓ he), pack (.ne z)))⟩
 
 theorem Reflects.sort {u : Level ℓ} (ha : Reflects E Γ a z (.sort u)) :
-    unpack (value E Γ a) = if u.rel then .ne z else .propNe z := by
+    unpack (E[Γ]⟦a⟧) = if u.rel then .ne z else .propNe z := by
   rw [ha.eq, value, eval_eq E Γ (.sort _), evaluate, project_unfold, next, unpack_pack, reflect]
   split <;> simp
 
-theorem Reflects.var {i : Fin n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ .var i : A) :
+theorem Reflects.var {i : Fin n} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ .var i : A) :
     Reflects E Γ (.var i) (.var i) A :=
   Reflects.conv hE hΓ ⟨hΓ.var i, (eval_eq ..).trans (valuation_eq E Γ i)⟩ ht.var_inv.symm
 
@@ -53,7 +55,7 @@ theorem Reflects.const {k : Nat} {kind : ConstKind} {η : Head ζ (.const kind k
     | _ => cases E.get η; rfl
   simp [value, eval_eq E Γ (.const ..), evaluate, eval_closed, he]
 
-theorem Reflects.app (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem Reflects.app (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : Reflects E Γ f z (.forallE A B)) (ha : E[Γ] ⊢ a : A) :
     Reflects E Γ (.app f a) (.app z (name E Γ A a)) (B.inst a) := by
   have w := admissible hΓ
@@ -67,7 +69,7 @@ theorem Reflects.app (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   have p := (sound hE ha).fixed w
   have j := w.refl.extend (sound hE hA) (eq_name ht) p
   have d := body_point (B := B) (ρ := valuation E Γ) (e.conv (eq_name ht).right)
-    (name_eq e (eq_name ht)).symm (eval E Γ a Subst.id (valuation E Γ))
+    (name_eq e (eq_name ht)).symm (E[Γ; Subst.id; valuation E Γ]⟦a⟧)
   rw [p, ← (sound hE hB).agrees j, ← eval_inst] at d
   rw [eval_app, hval, eval_pi, project_pi, app_lam, bind_typed _ (e.conv ht)]
   simp only [ContinuousHom.ofFun_apply, ← name_eq e ht, p, d]
@@ -86,7 +88,7 @@ theorem Reflects.quotLift {η : Head ζ .init_quot} {u v : Level ℓ} {α r β h
 variable {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {b : IndArgs ζ ℓ n ι} {is : Subst ζ ℓ (ι.nindices s) n}
 
-theorem Reflects.projections (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem Reflects.projections (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : Projectible ι s c) (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
     (ht : Reflects E Γ a z (b.ind s h.indices)) :
     (∀ f : Fin (ι.ctors s c).nfields, Reflects E Γ (.proj f.val a) (.proj f.val z)
@@ -137,7 +139,7 @@ theorem Reflects.projections (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
     simp only [Projectible.projPositiveType, ← hd]
     exact projectionValue_of_components eq (.inr i)
 
-theorem noMatch (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X : Expr ζ ℓ n}
+theorem noMatch (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {X : Expr ζ ℓ n}
     (ht : E[Γ] ⊢ b.ind s is : X)
     (hn : ∀ c fs rs, ¬E[Γ] ⊢ b.ctor s c fs rs : b.ind s is) :
     ¬∃ v, Matches E Γ s (indArgsName E Γ b) (indexNames E Γ b s is) v := by
@@ -151,7 +153,7 @@ theorem noMatch (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {X : Expr ζ ℓ n}
 theorem Reflects.recr {F : Eliminator ζ ℓ n ι}
     (ht : E[Γ] ⊢ F.apply s is a : T)
     (hd : (E.get F.args.head).block.level{F.args.levels} ≠ .zero →
-      ∃ z, (unpack (value E Γ a)).major = pack (.ne z))
+      ∃ z, (unpack (E[Γ]⟦a⟧)).major = pack (.ne z))
     (hp : (E.get F.args.head).block.level{F.args.levels} = .zero →
       ¬∃ v, Matches E Γ s (indArgsName E Γ F.args) (indexNames E Γ F.args s is) v) :
     Reflects E Γ (F.apply s is a)
@@ -180,28 +182,28 @@ section Spine
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
 
 theorem TypeEq.spine_inj {a₁ a₂ : Expr ζ ℓ n} {z₁ z₂ : Layer.Spine ζ ℓ n} {u₁ u₂ : Level ℓ}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a₁ ≡ a₂ typ)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ a₁ ≡ a₂ typ)
     (h₁ : Reflects E Γ a₁ z₁ (.sort u₁))
     (h₂ : Reflects E Γ a₂ z₂ (.sort u₂)) : z₁ = z₂ := by
   have e := congrArg unpack (typeValue_eq hE hΓ he)
   simp only [h₁.sort, h₂.sort] at e
   split at e <;> split at e <;> cases e <;> rfl
 
-theorem TypeEq.var_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {i₁ i₂ : Fin n}
+theorem TypeEq.var_inj (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {i₁ i₂ : Fin n}
     (h : E[Γ] ⊢ .var i₁ ≡ .var i₂ typ) : i₁ = i₂ := by
   have ⟨_, h₁⟩ := h.left
   have ⟨_, h₂⟩ := h.right
   exact Layer.Spine.var.inj (h.spine_inj hE hΓ (.var hE hΓ h₁) (.var hE hΓ h₂))
 
 theorem TypeEq.const_inj {k : Nat} {kind : ConstKind} {η₁ η₂ : Head ζ (.const kind k)}
-    {ls₁ ls₂ : Fin k → Level ℓ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hk : kind ≠ .def)
+    {ls₁ ls₂ : Fin k → Level ℓ} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hk : kind ≠ .def)
     (h : E[Γ] ⊢ .const η₁ ls₁ ≡ .const η₂ ls₂ typ) : η₁ = η₂ ∧ ls₁ = ls₂ := by
   have ⟨_, h₁⟩ := h.left
   have ⟨_, h₂⟩ := h.right
   simpa using h.spine_inj hE hΓ (.conv hE hΓ (.const hk h₁) h₁.const_inv.symm)
     (.conv hE hΓ (.const hk h₂) h₂.const_inv.symm)
 
-theorem TypeEq.var_app_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) {i₁ i₂ : Fin n}
+theorem TypeEq.var_app_inj (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {i₁ i₂ : Fin n}
     {a₁ a₂ : Expr ζ ℓ n} (h : E[Γ] ⊢ .app (.var i₁) a₁ ≡ .app (.var i₂) a₂ typ) :
     i₁ = i₂ ∧ ∃ A, E[Γ] ⊢ a₁ ≡ a₂ : A := by
   have ⟨_, h₁⟩ := h.left
@@ -223,6 +225,12 @@ namespace Normalisation
 variable {ζ : Sigs}
 
 set_option hygiene false in
+notation:65 (name := Image.notation) E "[" Γ "]" " ⊨ " a:66 " ⇓ " x:66 => Image E Γ a x
+
+set_option hygiene false in
+notation:65 (name := SpineImage.notation) E "[" Γ "]" " ⊨ " z:66 " ⇓ₙₑ " x:66 => SpineImage E Γ z x
+
+set_option hygiene false in
 notation:65 (name := ChoiceImage.notation)
   E "[" Γ "]" " ⊨ " "[" fd "] " q:66 " ⇓ " x:66 => ChoiceImage E Γ fd q x
 
@@ -237,22 +245,22 @@ judgement Image (E : Env ζ) {ℓ : Nat} :
 
   E[Γ] ⊢ a : A
   E[Γ] ⊢ A : .prop
-  Image E Γ (name E Γ .prop A) p
+  E[Γ] ⊨ name E Γ .prop A ⇓ p
   ──────────────────── proof {n} {Γ : Ctx ζ ℓ 0 n} {a A p}
-  Image E Γ a (.proof p)
+  E[Γ] ⊨ a ⇓ .proof p
 
   E[Γ] ⊢ a : .forallE A B
   E[Γ] ⊢ .forallE A B : .sort u
   u ≠ .zero
   E[Γ] ⊢ x.denote Γ typ
-  Image E Γ (typeName E Γ A) x
-  Image E (Γ.snoc (x.denote Γ)) (.app a.wk (.var (Fin.last n))) y
+  E[Γ] ⊨ typeName E Γ A ⇓ x
+  E[Γ.snoc (x.denote Γ)] ⊨ .app a.wk (.var (Fin.last n)) ⇓ y
   ──────────────────── lam {n} {Γ : Ctx ζ ℓ 0 n} {a A B u} {x : Nf E ℓ n} {y}
-  Image E Γ a (.lam x y)
+  E[Γ] ⊨ a ⇓ .lam x y
 
-  ValueImage E Γ a (unpack (unpack (value E Γ a)).major) x
+  ValueImage E Γ a (unpack (unpack (E[Γ]⟦a⟧)).major) x
   ──────────────────── rigid {n} {Γ : Ctx ζ ℓ 0 n} {a x}
-  Image E Γ a x
+  E[Γ] ⊨ a ⇓ x
 
 /-- A rigid normal form is obtained by inspecting the outer layer of the semantic value. -/
 judgement ValueImage (E : Env ζ) {ℓ : Nat} :
@@ -262,44 +270,44 @@ judgement ValueImage (E : Env ζ) {ℓ : Nat} :
   ValueImage E Γ a (.sort u) (.sort u)
 
   E[Γ] ⊢ x.denote Γ typ
-  Image E Γ A x
-  Image E (Γ.snoc (x.denote Γ)) B y
+  E[Γ] ⊨ A ⇓ x
+  E[Γ.snoc (x.denote Γ)] ⊨ B ⇓ y
   ──────────────────── pi {n} {Γ : Ctx ζ ℓ 0 n} {a A B d f} {x : Nf E ℓ n} {y}
   ValueImage E Γ a (.pi A B d f) (.forallE x y)
 
   IndArgsImage E Γ b ps as
-  ∀ i, Image E Γ (is i) (is' i)
+  ∀ i, E[Γ] ⊨ is i ⇓ is' i
   ──────────────────── ind {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι}
     {a s is f g ps as is'}
   ValueImage E Γ a (.ind b s is f g) (.ind b.head s b.levels ps as is')
 
   IndArgsImage E Γ b ps as
-  ∀ f, Image E Γ (fs f) (fs' f)
-  ∀ r, Image E Γ (rs r) (rs' r)
+  ∀ f, E[Γ] ⊨ fs f ⇓ fs' f
+  ∀ r, E[Γ] ⊨ rs r ⇓ rs' r
   ──────────────────── ctor {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι}
     {a s c fs rs vs ws ps as fs' rs'}
   ValueImage E Γ a (.ctor b s c fs rs vs ws) (.ctor b.head s c b.levels ps as fs' rs')
 
-  Image E Γ α x
-  Image E Γ r y
+  E[Γ] ⊨ α ⇓ x
+  E[Γ] ⊨ r ⇓ y
   ──────────────────── quot {n} {Γ : Ctx ζ ℓ 0 n} {a η u α r x y}
   ValueImage E Γ a (.quot η u α r) (.quot η u x y)
 
   E[Γ] ⊢ a : A
-  unpack (value E Γ A) = .quot η u α r
-  Image E Γ α x
-  Image E Γ r y
-  Image E Γ t z
+  unpack (E[Γ]⟦A⟧) = .quot η u α r
+  E[Γ] ⊨ α ⇓ x
+  E[Γ] ⊨ r ⇓ y
+  E[Γ] ⊨ t ⇓ z
   ──────────────────── quotMk {n} {Γ : Ctx ζ ℓ 0 n} {a A η u α r t d x y z}
   ValueImage E Γ a (.quotMk t d) (.quotMk η u x y z)
 
-  ∀ u, E[Γ] ⊢ a : .sort u → unpack (value E Γ a) = .ne z
-  SpineImage E Γ z x
+  ∀ u, E[Γ] ⊢ a : .sort u → unpack (E[Γ]⟦a⟧) = .ne z
+  E[Γ] ⊨ z ⇓ₙₑ x
   ──────────────────── ne {n} {Γ : Ctx ζ ℓ 0 n} {a z x}
   ValueImage E Γ a (.ne z) (.ne x)
 
   E[Γ] ⊢ a : .prop
-  SpineImage E Γ z x
+  E[Γ] ⊨ z ⇓ₙₑ x
   ──────────────────── propNe {n} {Γ : Ctx ζ ℓ 0 n} {a z x}
   ValueImage E Γ a (.propNe z) (.ne x)
 
@@ -310,47 +318,47 @@ judgement SpineImage (E : Env ζ) {ℓ : Nat} :
     {n : Nat} → Ctx ζ ℓ 0 n → Layer.Spine ζ ℓ n → Neu E ℓ n → Prop where
 
   ──────────────────── var {n} {Γ : Ctx ζ ℓ 0 n} {i}
-  SpineImage E Γ (.var i) (.var i)
+  E[Γ] ⊨ .var i ⇓ₙₑ .var i
 
   ──────────────────── const {n k kind} {Γ : Ctx ζ ℓ 0 n} {η : Head ζ (.const kind k)} {ls h}
-  SpineImage E Γ (.const η ls) (.const η ls h)
+  E[Γ] ⊨ .const η ls ⇓ₙₑ .const η ls h
 
-  SpineImage E Γ f x
-  Image E Γ a y
+  E[Γ] ⊨ f ⇓ₙₑ x
+  E[Γ] ⊨ a ⇓ y
   ──────────────────── app {n} {Γ : Ctx ζ ℓ 0 n} {f a x y}
-  SpineImage E Γ (.app f a) (.app x y)
+  E[Γ] ⊨ .app f a ⇓ₙₑ .app x y
 
-  SpineImage E Γ a x
+  E[Γ] ⊨ a ⇓ₙₑ x
   ──────────────────── proj {n} {Γ : Ctx ζ ℓ 0 n} {idx a x}
-  SpineImage E Γ (.proj idx a) (.proj idx x)
+  E[Γ] ⊨ .proj idx a ⇓ₙₑ .proj idx x
 
   IndArgsImage E Γ F.args ps as
   ∀ i, let Δ := Γ ++ (E.get F.args.head).block.inputTele F.args.levels (fun p => (ps p).denote Γ) i
-    Image E (Δ.snoc ((as i).denote Δ)) (F.predicates i) (preds i)
+    E[Δ.snoc ((as i).denote Δ)] ⊨ F.predicates i ⇓ preds i
   ∀ i, let Δ := Γ ++ (E.get F.args.head).block.inputTele F.args.levels (fun p => (ps p).denote Γ) i
-    Image E (Δ.snoc ((as i).denote Δ)) (F.sections i) (sections i)
-  ∀ t, Image E Γ (F.motive t) (ms t)
-  ∀ t c, Image E Γ (F.minor t c) (cs t c)
+    E[Δ.snoc ((as i).denote Δ)] ⊨ F.sections i ⇓ sections i
+  ∀ t, E[Γ] ⊨ F.motive t ⇓ ms t
+  ∀ t c, E[Γ] ⊨ F.minor t c ⇓ cs t c
   ∀ t c j,
     let C := (E.get F.args.head).block.ctors t c
     let ps' := fun p => (ps p).denote Γ
     E[Γ ++ C.ordinaryFieldTele F.args.levels ps'] ⊨
       [(C.positive j){F.args.levels}.subst (Subst.liftN ps' _)] F.choices t c j ⇓ qs t c j
-  ∀ i, Image E Γ (is i) (is' i)
-  Image E Γ a x
+  ∀ i, E[Γ] ⊨ is i ⇓ is' i
+  E[Γ] ⊨ a ⇓ x
   ──────────────────── recr {n} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
     {s ps as preds sections ms cs qs is is' a x}
-  SpineImage E Γ (.recr F s is a)
-    (.recr F.args.head s F.args.levels ps as F.predLevels preds sections ⟨F.level, ms, cs, qs⟩ is' x)
+  E[Γ] ⊨ .recr F s is a ⇓ₙₑ
+    .recr F.args.head s F.args.levels ps as F.predLevels preds sections ⟨F.level, ms, cs, qs⟩ is' x
 
-  Image E Γ α α'
-  Image E Γ r r'
-  Image E Γ β β'
-  Image E Γ f f'
-  Image E Γ h h'
-  SpineImage E Γ a a'
+  E[Γ] ⊨ α ⇓ α'
+  E[Γ] ⊨ r ⇓ r'
+  E[Γ] ⊨ β ⇓ β'
+  E[Γ] ⊨ f ⇓ f'
+  E[Γ] ⊨ h ⇓ h'
+  E[Γ] ⊨ a ⇓ₙₑ a'
   ──────────────────── quotLift {n} {Γ : Ctx ζ ℓ 0 n} {η u v α r β f h a α' r' β' f' h' a'}
-  SpineImage E Γ (.quotLift η u v α r β f h a) (.quotLift η u v α' r' β' f' h' a')
+  E[Γ] ⊨ .quotLift η u v α r β f h a ⇓ₙₑ .quotLift η u v α' r' β' f' h' a'
 
 /--
 Take images of the ordinary arguments and of the nestable arguments under their
@@ -361,13 +369,13 @@ judgement IndArgsImage (E : Env ζ) {ℓ : Nat} :
     (Fin ι.nparams → Nf E ℓ n) →
     ((i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)) → Prop where
 
-  ∀ p, Image E Γ (b.params p) (ps p)
+  ∀ p, E[Γ] ⊨ b.params p ⇓ ps p
   ∀ i, let Δ := Γ ++ (E.get b.head).block.inputTele b.levels (fun p => (ps p).denote Γ) i
     E[Δ] ⊢ ok
   ∀ i, let Δ := Γ ++ (E.get b.head).block.inputTele b.levels (fun p => (ps p).denote Γ) i
     E[Δ] ⊢ (as i).denote Δ typ
   ∀ i, let Δ := Γ ++ (E.get b.head).block.inputTele b.levels (fun p => (ps p).denote Γ) i
-    Image E Δ (b.inputs i) (as i)
+    E[Δ] ⊨ b.inputs i ⇓ as i
   ──────────────────── intro {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι} {ps as}
   IndArgsImage E Γ b ps as
 
@@ -391,8 +399,8 @@ judgement ChoiceImage (E : Env ζ) {ℓ : Nat} :
   E[Γ] ⊨ [.input xs] .input ⇓ .input
 
   E[Γ] ⊢ ok
-  ∀ s, Image E Γ (ms s) (ms' s)
-  ∀ s c, Image E Γ (cs s c) (cs' s c)
+  ∀ s, E[Γ] ⊨ ms s ⇓ ms' s
+  ∀ s c, E[Γ] ⊨ cs s c ⇓ cs' s c
   ∀ s c j,
     let C := (E.get η).block.ctors s c
     E[Γ ++ C.ordinaryFieldTele ls ps] ⊨ [(C.positive j){ls}.subst (ps.liftN _)] qs s c j ⇓ qs' s c j
@@ -406,21 +414,23 @@ judgement ChoiceImage (E : Env ζ) {ℓ : Nat} :
 
 end
 
+attribute [inherit_doc Image] Image.notation
+attribute [inherit_doc SpineImage] SpineImage.notation
 attribute [inherit_doc ChoiceImage] ChoiceImage.notation
 
 variable {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}
   {u : Level ℓ} {a b A : Expr ζ ℓ n} {x y : Nf E ℓ n} {z : Neu E ℓ n}
 
-private theorem ValueImage.notProof (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+private theorem ValueImage.notProof (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ha : E[Γ] ⊢ a : A) (hA : E[Γ] ⊢ A : .prop)
-    (h : ValueImage E Γ a (unpack (unpack (value E Γ a)).major) x) : False := by
-  have he : value E Γ a = ⊥ := (sound hE ha).empty (sound hE hA) (admissible hΓ)
+    (h : ValueImage E Γ a (unpack (unpack (E[Γ]⟦a⟧)).major) x) : False := by
+  have he : E[Γ]⟦a⟧ = ⊥ := (sound hE ha).empty (sound hE hA) (admissible hΓ)
   simp [he, Layer.major] at h
   cases h
 
 private theorem ValueImage.notLam {B : Expr ζ ℓ (n + 1)}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : .forallE A B)
-    (h : ValueImage E Γ a (unpack (unpack (value E Γ a)).major) x) : False := by
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (ha : E[Γ] ⊢ a : .forallE A B)
+    (h : ValueImage E Γ a (unpack (unpack (E[Γ]⟦a⟧)).major) x) : False := by
   have he := (sound hE ha).fixed (admissible hΓ)
   rw [eval_pi, project_pi] at he
   unfold value at h
@@ -432,12 +442,12 @@ private theorem ValueImage.notLam {B : Expr ζ ℓ (n + 1)}
   · simp [Layer.major] at h
     cases h
 
-theorem Image.unique (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
-    (h₁ : Image E Γ a x) (h₂ : Image E Γ a y) : x = y :=
+theorem Image.unique (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
+    (h₁ : E[Γ] ⊨ a ⇓ x) (h₂ : E[Γ] ⊨ a ⇓ y) : x = y :=
   Image.rec
-    (motive_1 := fun Γ a x _ => E[Γ] ⊢ ok → ∀ {y}, Image E Γ a y → x = y)
+    (motive_1 := fun Γ a x _ => E[Γ] ⊢ ok → ∀ {y}, E[Γ] ⊨ a ⇓ y → x = y)
     (motive_2 := fun Γ a d x _ => E[Γ] ⊢ ok → ∀ {y}, ValueImage E Γ a d y → x = y)
-    (motive_3 := fun Γ z x _ => E[Γ] ⊢ ok → ∀ {y}, SpineImage E Γ z y → x = y)
+    (motive_3 := fun Γ z x _ => E[Γ] ⊢ ok → ∀ {y}, E[Γ] ⊨ z ⇓ₙₑ y → x = y)
     (motive_4 := fun {_} Γ {_} b ps as _ => E[Γ] ⊢ ok → ∀ {qs bs},
       IndArgsImage E Γ b qs bs → ps = qs ∧ as = bs)
     (motive_5 := fun {_} Γ {_} {_} fd q x _ => ∀ {y}, E[Γ] ⊨ [fd] q ⇓ y → x = y)
@@ -508,11 +518,11 @@ theorem Image.unique (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
         funext fun i => ihe i (he i)])
     h₁ hΓ h₂
 
-private theorem Image.ne_value (h : Image E Γ a (.ne z)) (hp : ¬E[Γ] ⊢ a : .prop) :
-    ∃ s, (unpack (value E Γ a)).major = pack (.ne s) ∧
-      ∀ u, E[Γ] ⊢ a : .sort u → unpack (value E Γ a) = .ne s := by
+private theorem Image.ne_value (h : E[Γ] ⊨ a ⇓ .ne z) (hp : ¬E[Γ] ⊢ a : .prop) :
+    ∃ s, (unpack (E[Γ]⟦a⟧)).major = pack (.ne s) ∧
+      ∀ u, E[Γ] ⊢ a : .sort u → unpack (E[Γ]⟦a⟧) = .ne s := by
   have .rigid hv := h
-  generalize e : unpack (unpack (value E Γ a)).major = v at hv
+  generalize e : unpack (unpack (E[Γ]⟦a⟧)).major = v at hv
   cases hv with
   | ne h => exact ⟨_, by simpa using congrArg pack e, h⟩
   | propNe ha => exact (hp ha).elim
@@ -525,15 +535,15 @@ private noncomputable def denoteIndArgs {ι : IndSig} (Γ : Ctx ζ ℓ 0 n)
   let qs := fun p => (ps p).denote Γ
   ⟨η, ls, qs, fun i => (as i).denote (Γ ++ (E.get η).block.inputTele ls qs i)⟩
 
-private theorem imageOfNeutral (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+private theorem imageOfNeutral (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     {s : Layer.Spine ζ ℓ n} (h : Reflects E Γ a s (x.denote Γ))
-    (hs : SpineImage E Γ s z) (hx : Rigid x ∨ ∃ v, x = .sort v)
-    (hu : u ≠ .zero) (ht : E[Γ] ⊢ x.denote Γ : .sort u) (hi : Image E Γ (x.denote Γ) x)
-    (he : E[Γ] ⊢ a ≡ b : A) : Image E Γ b (.ne z) := by
+    (hs : E[Γ] ⊨ s ⇓ₙₑ z) (hx : Rigid x ∨ ∃ v, x = .sort v)
+    (hu : u ≠ .zero) (ht : E[Γ] ⊢ x.denote Γ : .sort u) (hi : E[Γ] ⊨ x.denote Γ ⇓ x)
+    (he : E[Γ] ⊢ a ≡ b : A) : E[Γ] ⊨ b ⇓ .ne z := by
   have hv := h.eq
   apply Image.rigid
   rcases hx with hx | ⟨v, rfl⟩
-  · suffices (unpack (value E Γ a)).major = pack (.ne s) by
+  · suffices (unpack (E[Γ]⟦a⟧)).major = pack (.ne s) by
       rw [← value_eq hE hΓ he, this, unpack_pack]
       refine .ne ?_ hs
       intro v hb
@@ -583,16 +593,16 @@ private theorem lam_body {B e : Expr ζ ℓ (n + 1)} (hΓ : E[Γ] ⊢ ok)
   simpa! [Expr.wk, Expr.inst_wkFrom_last] using h
 
 private abbrev Quoted (Γ : Ctx ζ ℓ 0 n) (x : Nf E ℓ n) :=
-  ∀ {b A}, E[Γ] ⊢ x.denote Γ ≡ b : A → Image E Γ b x
+  ∀ {b A}, E[Γ] ⊢ x.denote Γ ≡ b : A → E[Γ] ⊨ b ⇓ x
 
 private abbrev Reflected (Γ : Ctx ζ ℓ 0 n) (z : Neu E ℓ n) :=
   ∀ {A}, E[Γ] ⊢ z.denote Γ : A →
-    ∃ s, SpineImage E Γ s z ∧ Reflects E Γ (z.denote Γ) s A
+    ∃ s, E[Γ] ⊨ s ⇓ₙₑ z ∧ Reflects E Γ (z.denote Γ) s A
 
 private theorem IndArgsImage.ofQuoted {ι : IndSig} {η : Head ζ (.inductive ι)}
     {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Nf E ℓ n}
     {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ip : ∀ p, E[Γ] ⊢ ok → Quoted Γ (ps p))
     (ia : ∀ i, let Δ := Γ ++ (E.get η).block.inputTele ls (fun p => (ps p).denote Γ) i
       E[Δ] ⊢ ok → Quoted Δ (as i))
@@ -616,7 +626,7 @@ private abbrev QuotedChoice {α : IndArity} {d : FieldSig α} (Γ : Ctx ζ ℓ 0
 private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
     {c : Fin (ι.nctors s)} {j : Fin (ι.ctors s c).nposFields}
     {x : Form.Choice E ℓ (n + (ι.ctors s c).nfields) (ι.fields s c j)}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hp : ∀ p, E[Γ] ⊢ F.args.params p : (E.get F.args.head).block.paramType F.args.levels F.args.params p)
     (ha : ∀ i, E[Γ ++ (E.get F.args.head).block.inputTele F.args.levels F.args.params i] ⊢
       F.args.inputs i : .sort ((E.get F.args.head).block.inputLevels i){F.args.levels}) :
@@ -635,7 +645,7 @@ private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s
   exact ih G hΔ ⟨_, ht.eq⟩ hq
 
 attribute [local irreducible] Env.find in
-private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+private theorem Normal.image {k} {x : Form E ℓ n k} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : E[Γ] ⊢ x nf) :
     Kind.rec (motive := fun k => Form E ℓ n k → Prop) (Quoted Γ) (Reflected Γ) k x := by
   induction h using Normal.rec
@@ -746,7 +756,7 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
     have hw i : E[Δ i] ⊢ ok :=
       .snoc (((hE.entryWF η).block.inputTele i hp).appendCtxWF hΓ) ⟨_, hx i⟩
     have hd (hz : (E.get η).block.level{ls} ≠ .zero) :
-        ∃ z, (unpack (value E Γ (a.denote Γ))).major = pack (.ne z) := by
+        ∃ z, (unpack (E[Γ]⟦a.denote Γ⟧)).major = pack (.ne z) := by
       cases hs with
       | proof h => exact (hz h).elim
       | neutral =>
@@ -808,7 +818,7 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : EnvWF E) (hΓ : E[Γ
         (fun s c j => ChoiceImage.ofCtor hE hΓ hp ha (iq s c j) (hq s c j))
         (fun i => ie i (F.subst (Subst.wkN _)) (hw i) (ha' i) (he i))
 
-theorem Normal.denote_inj (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem Normal.denote_inj (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hx : E[Γ] ⊢ x nf) (hy : E[Γ] ⊢ y nf) (he : E[Γ] ⊢ x.denote Γ ≡ y.denote Γ : A) :
     x = y :=
   Image.unique hE hΓ (hx.image hE hΓ he) (hy.image hE hΓ he.right)

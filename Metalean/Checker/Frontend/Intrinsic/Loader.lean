@@ -24,7 +24,7 @@ open Checker.Acceleration.Literal
 structure State where
   {ζ : Sigs}
   env : Env ζ
-  wf : EnvWF env
+  wf : env ⊢ ok
   numbers : Option (Numbers env) := none
   table : Table := {}
   literals : Std.HashMap Literal Nat := ∅
@@ -37,7 +37,7 @@ def State.initial : State where
   wf := .nil
 
 def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
-    (hwf : EntryWF st.env entry)
+    (hwf : st.env ⊢ entry entry)
     (numbers : Option (Numbers (st.env.snoc entry)) := st.numbers.map (Numbers.snoc entry))
     (hint : Export.Hints := .opaque) :
     State :=
@@ -77,7 +77,7 @@ def translateClosed (st : State) (lps : List Lean.Name) (e : EExpr) :
 
 def intern (st : State) (check : Acceleration.Check st.env Option)
     (infer : Acceleration.Infer st.env Option)
-    (rule : ∀ {ζ} {E : Env ζ}, EnvWF E → [Shortcuts E] → Acceleration.Rule.Check E Option)
+    (rule : ∀ {ζ} {E : Env ζ}, E ⊢ ok → [Shortcuts E] → Acceleration.Rule.Check E Option)
     (lit : Literal) : Option State := do
   if st.literals.contains lit then return st
   let r ← st.numbers
@@ -123,7 +123,7 @@ def prepare (add : State → Literal → Option State) (st : State) : EExpr → 
 structure Addition {ζ : Sigs} (E : Env ζ) where
   {sig : Sig}
   entry : Entry ζ sig
-  wf : EntryWF E entry
+  wf : E ⊢ entry entry
   name : Lean.Name
   definition : Option (List Lean.Name × EExpr) := none
 
@@ -146,7 +146,7 @@ def Addition.map {ζ₁ ζ₂ : Sigs} {E₁ : Erased (Env ζ₁)} {E₂ : Env ζ
   ⟨entry, he.symm ▸ pre.elim fun h => a.wf.map h, a.name, a.definition⟩
 
 def install (st : State) (a : Addition st.env)
-    (rule : ∀ {ζ} {E : Env ζ}, EnvWF E → [Shortcuts E] → Acceleration.Rule.Check E Option)
+    (rule : ∀ {ζ} {E : Env ζ}, E ⊢ ok → [Shortcuts E] → Acceleration.Rule.Check E Option)
     (hint : Export.Hints := .opaque) :
     Option {next : State // Nonempty (Env.Prefix st.env next.env)} := do
   let table ← bindName st.table a.name (.const st.env.size)

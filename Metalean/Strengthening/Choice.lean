@@ -21,7 +21,7 @@ theorem StrengthensChoice.nested {α κ : IndArity}
     {t : Fin κ.nsorts}
     {args : Fin κ.nnestables → FieldSig α} {b : BlockElim ζ ℓ n ⟨κ, fields⟩}
     {es : (i : Fin κ.nnestables) → FieldElim ζ ℓ (n + κ.arity i) (args i)}
-    (hE : EnvWF E) (ib : StrengthensBlock w b)
+    (hE : E ⊢ ok) (ib : StrengthensBlock w b)
     (ie : ∀ i {Θ : Ctx ζ ℓ n (n + κ.arity i)} (h : E[Γ ++ Θ] ⊢ ok),
       StrengthensChoice (w.liftN h) (es i)) :
     StrengthensChoice w (.nested (t := t) b es) := by

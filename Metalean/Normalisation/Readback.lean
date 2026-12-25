@@ -153,7 +153,7 @@ theorem FunctionTerms.congr {P₁ P₂ : DomainCandidate E Γ} {Q₁ Q₂ : Codo
 theorem InductiveCandidate.unique {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsorts}
     {ls : Fin ι.nlevels → Level ℓ} {ps : Fin ι.nparams → Nf E ℓ n}
     {as : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
-    {D₁ D₂ : TypeFamily ζ ℓ} {P₁ P₂ : CandidateFamily ζ ℓ} (hE : EnvWF E)
+    {D₁ D₂ : TypeFamily ζ ℓ} {P₁ P₂ : CandidateFamily ζ ℓ} (hE : E ⊢ ok)
     (h₁ : InductiveCandidate E P₁ D₁ Γ A η s ls ps as)
     (h₂ : InductiveCandidate E P₂ D₂ Γ B η s ls ps as)
     (he : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {A B u v},
@@ -177,7 +177,7 @@ theorem InductiveCandidate.unique {ι : IndSig} {η : Head ζ (.inductive ι)} {
       exact ha
     · exact ⟨h.typed, ha.rel⟩
 
-theorem ReducibleAt.unique {k : Nat} {L : LowerUniverses ζ ℓ k} (hE : EnvWF E)
+theorem ReducibleAt.unique {k : Nat} {L : LowerUniverses ζ ℓ k} (hE : E ⊢ ok)
     (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ)
     (h₁ : ReducibleAt E k L Γ u A R) (h₂ : ReducibleAt E k L Γ v B S) : R = S := by
   induction h₁ generalizing v <;> rw [TypedTerms.conv he]
@@ -227,13 +227,13 @@ theorem ReducibleAt.unique {k : Nat} {L : LowerUniverses ζ ℓ k} (hE : EnvWF E
     simpa [Embedding.id, Extension.id] using
       (hi (.id hΓ)).unique hE (hi' (.id hΓ)) (fun hw h₁ h₂ e => ih hw h₁ hw e (hd hw h₂))
 
-theorem ReducibleAt.transport {k₁ k₂ : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem ReducibleAt.transport {k₁ k₂ : Nat} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (he : E[Γ] ⊢ A ≡ B typ)
     (h₁ : ReducibleAt E k₁ (Normalisation.lowerUniverses E k₁) Γ u A R)
     (h₂ : ReducibleAt E k₂ (Normalisation.lowerUniverses E k₂) Γ v B S) : R = S :=
   (h₁.mono (le_max_left _ k₂)).unique hE hΓ he (h₂.mono (le_max_right _ _))
 
-theorem ReducibleAt.terms_iff {k : Nat} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem ReducibleAt.terms_iff {k : Nat} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A R) (a : Expr ζ ℓ n) :
     TypedTerms E Γ A (fun a => ∃ B, E[Γ] ⊩ a : B) a ↔ R a := by
   refine ⟨fun ha => ?_, fun ha => ⟨h.typed ha, A, h.reducible, ha⟩⟩
@@ -269,7 +269,7 @@ variable {F : Eliminator ζ ℓ n ι} {c : Fin (ι.nctors s)}
   {a : Expr ζ ℓ n}
 
 theorem iota {A : Expr ζ ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ht : E[Γ] ⊢ F.apply s is₁ a : A)
     (ha : E[Γ] ⊢ a ≡ F.args.ctor s c fs rs : F.args.ind s is₁) :
     E[Γ] ⊢ F.apply s is₁ a ≡ F.iotaRhs E s c fs rs : A := by
@@ -279,7 +279,7 @@ theorem iota {A : Expr ζ ℓ n}
   exact he'.trans (WHRed.iota_defeq (F := F) hE hΓ he'.right)
 
 theorem transport {A : Expr ζ ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hz : (E.get F.args.head).block.level{F.args.levels} = .zero)
     (ht : E[Γ] ⊢ F.apply s is₁ a : A)
     (hi : ∀ i, Represents Γ (is₁ i)
@@ -303,7 +303,7 @@ section Readback
 variable {A T f f₀ : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)} {u v : Level ℓ}
   {d : Nf E ℓ n} {c f' : Nf E ℓ (n + 1)}
 
-theorem Heads.readback {a b : Expr ζ ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
+theorem Heads.readback {a b : Expr ζ ℓ n} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
     (et : E[Γ] ⊢ A ↠ T : .sort u) (ct : E[Γ] ⊢ T ⇓ᵥ d : .sort u)
     (ha : E[Γ] ⊢ a : A) (hh : E[Γ] ⊢ a ↠ b)
     (hc : E[Γ] ⊢ b : T → ∃ y, E[Γ] ⊢ b ⇓ᵥ y : T) :
@@ -312,7 +312,7 @@ theorem Heads.readback {a b : Expr ζ ℓ n} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   have ⟨_, hy⟩ := hc hb.defeq.right
   exact ⟨_, .term hu et ct hb hy⟩
 
-theorem Normalises.eta {w : Level ℓ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
+theorem Normalises.eta {w : Level ℓ} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
     (et : E[Γ] ⊢ T ↠ .forallE A B : .sort u)
     (ct : E[Γ] ⊢ .forallE A B ⇓ᵥ .forallE d c : .sort u)
     (hd : E[Γ] ⊢ A ⇓ d : .sort w)
@@ -333,7 +333,7 @@ theorem Normalises.eta {w : Level ℓ} (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu :
 theorem Neutral.projection {ι : IndSig} {b : IndArgs ζ ℓ n ι}
     {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {is : Subst ζ ℓ (ι.nindices s) n}
     {a : Expr ζ ℓ n} {z : Neu E ℓ n}
-    (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (h : Projectible ι s c) (f : (ι.ctors s c).Field)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (h : Projectible ι s c) (f : (ι.ctors s c).Field)
     (ht : E[Γ] ⊢ A ↠ b.ind s is : .sort u) (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) :
     E[Γ] ⊢ .proj f.index a ⇓ₙₑ .proj f.index z : h.projectionType E b f a := by
   rw [h.indices_eq is] at ht
@@ -361,7 +361,7 @@ theorem heads (h : E[Γ] ⊢ a ⇓ₙₑ z : A) : E[Γ] ⊢ a ↠ a :=
 theorem neutral (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) : NeutralTerms E Γ a :=
   ⟨ha.heads, ha⟩
 
-theorem sort (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+theorem sort (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hs : E[Γ] ⊢ A ↠ .sort v : .sort (.succ v))
     (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) : E[Γ] ⊢ a ⇓ .ne z : .sort v := by
   refine normal_type (.defeqDF hs.defeq (ha.typed hE hΓ)) (.ne ha.whne) ?_
@@ -388,7 +388,7 @@ theorem Rigid.canonical (h : Rigid x) (hc : E[Γ] ⊢ T ⇓ᵥ x : .sort u)
     exact .ne .ind nofun (by intros; cases ‹Expr.ind .. = _›; apply hs)
       hw he ht nofun
 
-theorem NeutralTerms.readback (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
+theorem NeutralTerms.readback (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .zero)
     (hx : Rigid x) (et : E[Γ] ⊢ A ↠ T : .sort u) (ct : E[Γ] ⊢ T ⇓ᵥ x : .sort u)
     (ha : E[Γ] ⊢ a : A) (hn : NeutralTerms E Γ a) : ∃ y, E[Γ] ⊢ a ⇓ y : A := by
   have ⟨hh, hz⟩ := hn
@@ -397,11 +397,11 @@ theorem NeutralTerms.readback (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok) (hu : u ≠ .z
 
 variable {k : Nat} {P : Expr ζ ℓ n → Prop}
 
-private theorem Readback.reflect (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+private theorem Readback.reflect (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : Readback (E := E) Γ A P) (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) : P a :=
   h.reflectAt (ha.typed hE hΓ) ha (.inl rfl)
 
-private theorem Readback.terms (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
+private theorem Readback.terms (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (ht : E[Γ] ⊢ A ⇓ x : .sort u)
     (hr : ∀ {a}, TypedTerms E Γ A P a → ∃ y : Nf E ℓ n, E[Γ] ⊢ a ⇓ y : A)
     (hf : ∀ {a z B}, E[Γ] ⊢ a : A → E[Γ] ⊢ a ⇓ₙₑ z : B → E[Γ] ⊢ B ⇓ x : .sort u →
@@ -415,7 +415,7 @@ private theorem Readback.terms (hE : EnvWF E) (hΓ : E[Γ] ⊢ ok)
   obtain ⟨rfl, hy⟩ := ht.of_typeEq hE hΓ he ⟨_, hm⟩
   exact hy
 
-variable (hE : EnvWF E)
+variable (hE : E ⊢ ok)
 include hE
 
 private theorem ReducibleAt.readback (h : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P)
