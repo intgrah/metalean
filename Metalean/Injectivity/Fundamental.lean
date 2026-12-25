@@ -112,34 +112,18 @@ theorem soundness : (model Δ pre).Sound := by
       · have hl' : ¬ (E.get d.head).block.level{d.levels}.rel := hl
         have hl'' : ¬ (E.get b.head).block.level{b.levels}.rel := hl
         rw [ite_eq_right hl', constructorValue, ite_eq_right hl'']
-  | @projDF _ Γ ι a₁ a₂ s c f maj₁ _ _ h hη hl _ _ _ _ ip ia hm =>
+  | @projDF _ Γ ι a₁ a₂ s c f _ _ _ h hη hl _ _ _ _ ip ia hm =>
     refine validate _ fun he => ?_
     map_rule pre, model
     have j := blocks a₁.head
     let a₁ := a₁.map pre.sigs
-    let maj₁ := maj₁.map pre.sigs
     have hargs : E[Γ.map pre.sigs] ⊨[Δ] a₁ ≡ (a₂.map pre.sigs) args :=
       ⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia⟩
     refine ⟨he, fun w => ?_, ?_⟩
     · rw [eval_proj, eval_proj, hm.agrees w]
     · intro σ ρ w
       by_cases hrel : (E.get a₁.head).block.level{a₁.levels}.rel
-      · have ⟨hc, hf, hr⟩ := j.projection_arguments hE h hrel w hargs.left
-          (h.name_major w hm.eq.left) (hm.fixed w)
-        have ⟨hn, hk⟩ := projection_names hE h w hm.eq.left
-        have hfield (i : Fin (ι.ctors s c).nfields) :
-            E[Δ; σ; ρ]⟦.proj i.val maj₁⟧ = field (unpack (E[Δ; σ; ρ]⟦maj₁⟧)).components i := by
-          rw [eval_proj]
-          exact projectionValue_of_components hc (.inl i)
-        cases f with
-        | inl i =>
-          rw [eval_proj, projectionValue_of_components hc (.inl i)]
-          simp only [Projectible.projectionType, CtorSig.Field.index, Sum.elim_inl, hn i]
-          exact hf i fun k _ => hfield k
-        | inr i =>
-          rw [eval_proj, projectionValue_of_components hc (.inr i)]
-          simp only [Projectible.projectionType, CtorSig.Field.index, Sum.elim_inr, hk i]
-          exact hr i hfield
+      · exact (j.projections hE w.source h hrel hargs.left hm.left f).fixed w
       · have hz : (E.get a₁.head).block.level{a₁.levels} = .zero := by simpa using hrel
         exact (j.erasedProjections hE w.source h hz hargs.left hm.left f).fixed w
   | @projCtor _ Γ ι a s c f fs gs _ h _ _ _ _ _ _ _ ip ia hf hg _ _ hr =>
@@ -239,13 +223,11 @@ theorem soundness : (model Δ pre).Sound := by
     have k := app_equation p ht (project E Δ t (E[Δ; σ; ρ]⟦A.map pre.sigs⟧, d))
     simp only [hn, project_idempotent] at k
     simpa [eval_app, eval_wk, eval_eq E Δ (.var _), evaluate] using k
-  | @etaStruct _ Γ ι b s c is maj h _ _ _ _ ip ia hm =>
+  | @etaStruct _ Γ ι b s c is maj h _ _ _ _ _ _ hm =>
     refine validate _ fun he => ?_
     map_rule pre, model
-    have j := blocks b.head
     let b := b.map pre.sigs
     let maj := maj.map pre.sigs
-    have hargs : E[Γ.map pre.sigs] ⊨[Δ] b ≡ b args := ⟨rfl, rfl, ip, ia⟩
     apply Judgment.ofRight he hm
     intro σ ρ w
     rw [h.indices_eq (Subst.map pre.sigs is)] at hm
@@ -254,10 +236,10 @@ theorem soundness : (model Δ pre).Sound := by
     let x := E[Δ; σ; ρ]⟦maj⟧
     let y := (unpack x).components
     have hx := hm.fixed w
+    rw [IndArgs.ind, eval_eq E Δ (.ind ..), evaluate] at hx
     rw [Projectible.rebuildTerm, IndArgs.ctor, eval_eq E Δ (.ctor ..), evaluate]
     by_cases hl : (E.get b.head).block.level{b.levels}.rel
-    · have ⟨he, _, _⟩ := j.projection_arguments hE h.toProjectible hl w hargs
-        (h.name_major w hm.eq) hx
+    · have ⟨he, _, _⟩ := record_components (B := B) h.toProjectible hl hx
       have ⟨hn, hk⟩ := projection_names hE h.toProjectible w hm.eq
       have ev (f : Fin (ι.ctors s c).nfields) : E[Δ; σ; ρ]⟦.proj f.val maj⟧ = field y f := by
         rw [eval_proj]
@@ -269,9 +251,7 @@ theorem soundness : (model Δ pre).Sound := by
       have hl' : (E.get B.head).block.level{B.levels}.rel := hl
       have hnη : ¬ (Projectible ι s c ∧ ¬IsStructure ι s c) := fun hh => hh.2 h
       have hy : y = x := by
-        rw [eval_eq E Δ (b.ind s h.indices), IndArgs.ind, evaluate,
-          project_record h.toProjectible hl',
-          withFields, ite_eq_right hnη] at hx
+        rw [project_record h.toProjectible hl', withFields, ite_eq_right hnη] at hx
         have hy := congrArg (fun v => (unpack v).components) hx
         rw [unpack_pack] at hy
         exact hy.symm.trans hx
@@ -283,7 +263,6 @@ theorem soundness : (model Δ pre).Sound := by
         (he.trans hy)
     · have hl' : ¬ (E.get B.head).block.level{B.levels}.rel := hl
       have hl'' : ¬ (E.get a.head).block.level{a.levels}.rel := hl
-      rw [eval_eq E Δ (b.ind s h.indices), IndArgs.ind, evaluate] at hx
       rw [project_unfold, next, inductiveCode, unpack_pack, reflect, ite_eq_right hl''] at hx
       rw [constructorValue, ite_eq_right hl']
       exact hx

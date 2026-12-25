@@ -1,7 +1,7 @@
 \import{macros}
 \title{Dependent arguments}
 \taxon{Lemma}
-\meta{lean}{Metalean.TeleJudgment.admissible Metalean.Block.fields Metalean.IndArgsJudgment.inputs}
+\meta{lean}{Metalean.Admissible.extend Metalean.Admissible.ordinaryFields Metalean.IndArgsJudgment.inputs}
 
 \p{An admissible assignment extends along a semantically well-formed telescope by any
   typed tuple whose values are fixed at their successive types. Related parameters

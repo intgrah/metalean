@@ -120,8 +120,8 @@ theorem Reflects.projections (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
   constructor
   · intro f
     refine ⟨(ef f).left, ?_⟩
-    have hd := j.fieldType w hp' hf (fun p => by simpa using e.params p)
-      (fun i => by simpa [Projectible.projType] using ef i) f
+    have hd := j.fieldType w hp' (fun p => by simpa using e.params p)
+      (fun i => by simpa [Projectible.projType] using ef i) f (fun i _ => hf i)
     simp only [eval_proj, hv] at hd
     unfold value
     rw [hn f, eval_proj, hv f, projectField]

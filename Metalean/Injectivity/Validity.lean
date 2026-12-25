@@ -535,27 +535,6 @@ theorem eval_liftN (e : Expr ζ ℓ (p + k)) (ψ : Subst ζ ℓ p m)
   | left i => simp [eval_wkN]
   | right i => rw [Subst.liftN_var, eval_eq, evaluate, Fin.append_right, Fin.append_right]
 
-theorem apps_lam (Θ : Ctx ζ ℓ m (m + k)) (e : Expr ζ ℓ (m + k))
-    (ts us : Fin k → Expr ζ ℓ n) (xs : Val ζ ℓ n k)
-    (h : ∀ i, let A := Θ.proj i
-      let τ := Fin.append σ (fun j : Fin i.val => us (j.castLE i.isLt.le))
-      let y := Fin.append ρ (fun j : Fin i.val => xs (j.castLE i.isLt.le))
-      E[Δ] ⊢ ts i : A.subst τ ∧ name E Δ (A.subst τ) (ts i) = us i ∧
-        project E Δ (us i) (E[Δ; τ; y]⟦A⟧, xs i) = xs i) :
-    apps (E[Δ; σ; ρ]⟦Θ.lam e⟧) ts xs =
-      E[Δ; Fin.append σ us; Fin.append ρ xs]⟦e⟧ := by
-  induction Θ using Tele.addInduction with
-  | nil => simp [apps, Ctx.lam]
-  | snoc k Θ A ih =>
-    have ⟨ht, hn, hx⟩ := h (Fin.last k)
-    have e' (j : Fin k) (h : k ≤ k + 1) : j.castLE h = j.castSucc := rfl
-    simp only [Fin.val_last, e', ← Fin.init_def, Ctx.proj_last] at ht hn hx
-    have q := ih (.lam A e) (Fin.init ts) (Fin.init us) (Fin.init xs)
-      (fun i => by simpa [Fin.init] using h i.castSucc)
-    rw [← hn] at hx
-    rw [apps_last, Ctx.lam, Tele.foldr_snoc, q, eval_lam, app_lam, body_apply ht hx, hn]
-    simp [Subst.extend, ← Fin.append_snoc]
-
 inductive Spine (σ : Subst ζ ℓ m n) (z : V ζ ℓ n) :
     {p : Nat} → Ctx ζ ℓ m p → Subst ζ ℓ p n → Subst ζ ℓ p n → V ζ ℓ n → V ζ ℓ n → Prop where
   | nil (τ : Subst ζ ℓ m n) : Spine σ z .nil σ τ z z
