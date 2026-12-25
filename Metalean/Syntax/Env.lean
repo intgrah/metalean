@@ -52,21 +52,21 @@ def block : Entry ζ (.inductive ι) → Inductive ζ ι
 def eqHead : Entry ζ .init_quot → Head ζ (.inductive Eq.sig)
   | .init_quot η => η
 
-@[simp] theorem block_map (entry : Entry ζ₁ (.inductive ι)) (pre : ζ₁ ≤ ζ₂) :
+@[simp, map_simps ←] theorem block_map (entry : Entry ζ₁ (.inductive ι)) (pre : ζ₁ ≤ ζ₂) :
     (entry.map pre).block = entry.block.map pre := by
   cases entry
   rfl
 
-theorem constType_map (entry : Entry ζ₁ (.const kind nlevels)) (pre : ζ₁ ≤ ζ₂) :
+@[map_simps ←] theorem constType_map (entry : Entry ζ₁ (.const kind nlevels)) (pre : ζ₁ ≤ ζ₂) :
     (entry.map pre).constType = entry.constType.map pre := by
   cases entry <;> rfl
 
-theorem defValue_map (entry : Entry ζ₁ (.const .def nlevels)) (pre : ζ₁ ≤ ζ₂) :
+@[map_simps ←] theorem defValue_map (entry : Entry ζ₁ (.const .def nlevels)) (pre : ζ₁ ≤ ζ₂) :
     (entry.map pre).defValue = entry.defValue.map pre := by
   cases entry
   rfl
 
-theorem eqHead_map (entry : Entry ζ₁ .init_quot) (pre : ζ₁ ≤ ζ₂) :
+@[map_simps ←] theorem eqHead_map (entry : Entry ζ₁ .init_quot) (pre : ζ₁ ≤ ζ₂) :
     (entry.map pre).eqHead = entry.eqHead.map pre := by
   cases entry
   rfl

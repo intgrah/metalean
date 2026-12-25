@@ -907,8 +907,7 @@ theorem Denotes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
     Denotes E₁ k fe e →
     Denotes E₂ k fe (e.map pre.sigs) := by
   intro h
-  induction h <;> simp only [Expr.byteArrayMk_map, Expr.byteList_map, Expr.map,
-    BlockElim.map, Expr.charList_map, Expr.natLit_map] <;> constructor <;>
+  induction h <;> simp only [map_simps] <;> constructor <;>
     solve_by_elim only [*, Sigs.lookup_map pre.sigs, FBlockElim.Denotes.map pre.sigs]
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n k num : Nat}

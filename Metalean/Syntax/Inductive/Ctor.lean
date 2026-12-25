@@ -38,18 +38,19 @@ variable (a : IndArgs ζ₁ ℓ n ι)
 def fieldType (f : Fin (ι.ctors s c).nfields) (previous : Fin f.val → Expr ζ₁ ℓ n) : Expr ζ₁ ℓ n :=
   (ctor.ordinary f).type{ls}.subst (Fin.append ps previous)
 
-@[simp] theorem fieldType_map (f : Fin (ι.ctors s c).nfields) (previous : Fin f.val → Expr ζ₁ ℓ n) :
+@[simp, map_simps]
+theorem fieldType_map (f : Fin (ι.ctors s c).nfields) (previous : Fin f.val → Expr ζ₁ ℓ n) :
     (ctor.fieldType ls ps f previous).map pre =
       (ctor.map pre).fieldType ls (fun i => (ps i).map pre) f fun i => (previous i).map pre := by
   simp [fieldType, map, Field.map]
 
-@[simp] theorem fieldType_instL (f : Fin (ι.ctors s c).nfields) (previous :
+@[simp, instL_simps] theorem fieldType_instL (f : Fin (ι.ctors s c).nfields) (previous :
     Fin f.val → Expr ζ₁ ℓ n) :
     (ctor.fieldType ls ps f previous){ls'} =
       ctor.fieldType ls{ls'} ps{ls'} f fun i => (previous i){ls'} := by
   simp [fieldType, InstLevel.inst_tuple, Fin.append_comp]
 
-@[simp] theorem fieldType_subst (f : Fin (ι.ctors s c).nfields)
+@[simp, subst_simps] theorem fieldType_subst (f : Fin (ι.ctors s c).nfields)
     (previous : Subst ζ₁ ℓ f.val n) (σ : Subst ζ₁ ℓ n m) :
     (ctor.fieldType ls ps f previous).subst σ =
       ctor.fieldType ls (ps.comp σ) f fun i => (previous i).subst σ := by
@@ -64,21 +65,21 @@ def positiveFieldExpr
     (field : Fin (ι.ctors s c).nposFields) : Expr ζ₁ ℓ n :=
   (ctor.positive field).instantiatedType a (Fin.append a.params fds)
 
-@[simp] theorem positiveFieldExpr_map
+@[simp, map_simps] theorem positiveFieldExpr_map
     (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
     (field : Fin (ι.ctors s c).nposFields) :
     (ctor.positiveFieldExpr a fds field).map pre =
       (ctor.map pre).positiveFieldExpr (a.map pre) (fun i => (fds i).map pre) field := by
   simp [positiveFieldExpr, map]
 
-@[simp] theorem positiveFieldExpr_instL
+@[simp, instL_simps] theorem positiveFieldExpr_instL
     (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
     (field : Fin (ι.ctors s c).nposFields) :
     (ctor.positiveFieldExpr a fds field){ls'} =
       ctor.positiveFieldExpr a{ls'} fds{ls'} field := by
   simp [positiveFieldExpr]
 
-@[simp] theorem positiveFieldExpr_subst (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
+@[simp, subst_simps] theorem positiveFieldExpr_subst (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n)
     (f : Fin (ι.ctors s c).nposFields) (σ : Subst ζ₁ ℓ n m) :
     (ctor.positiveFieldExpr a fds f).subst σ =
       ctor.positiveFieldExpr (a.subst σ) (fds.comp σ) f := by
@@ -105,7 +106,7 @@ def targetIndex
       ctor.targetIndex ls{ls'} ps{ls'} fds{ls'} i := by
   simp [targetIndex]
 
-@[simp] theorem targetIndex_tuple_instL
+@[simp, instL_simps] theorem targetIndex_tuple_instL
     (fds : Subst ζ₁ ℓ (ι.ctors s c).nfields n) :
     (ctor.targetIndex ls ps fds){ls'} =
       ctor.targetIndex ls{ls'} ps{ls'} fds{ls'} := by
@@ -166,7 +167,7 @@ def fieldTele
     (a.subst (Subst.wkN _)) (Expr.boundVars n (ι.ctors s c).nfields 0)
     stop.val (Nat.le_of_lt_succ stop.isLt)
 
-@[simp] theorem ordinaryFieldTeleAux_map (count : Nat)
+@[simp, map_simps] theorem ordinaryFieldTeleAux_map (count : Nat)
     (hcount : count ≤ (ι.ctors s c).nfields) :
     (ctor.ordinaryFieldTeleAux ls ps count hcount).map pre =
       (ctor.map pre).ordinaryFieldTeleAux ls
@@ -188,7 +189,7 @@ def fieldTele
   simp [fieldTele]
   rfl
 
-@[simp] theorem ordinaryFieldTeleAux_instL
+@[simp, instL_simps] theorem ordinaryFieldTeleAux_instL
     (count : Nat) (hcount : count ≤ (ι.ctors s c).nfields) :
     (ctor.ordinaryFieldTeleAux ls ps count hcount){ls'} =
       ctor.ordinaryFieldTeleAux ls{ls'} ps{ls'} count hcount := by

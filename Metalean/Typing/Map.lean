@@ -62,30 +62,18 @@ theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
     E₁[Γ] ⊢ e₁ ≡ e₂ : t →
     E₂[Γ.map pre.sigs] ⊢ e₁.map pre.sigs ≡ e₂.map pre.sigs : t.map pre.sigs := by
   intro h
-  have wk : ∀ {n}, (Subst.wk : Subst ζ₁ ℓ n (n + 1)).map pre.sigs = Subst.wk :=
-    fun {_} => rfl
   induction h using Defeq.rec
     (motive_2 := fun {_} Γ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
       E₂[Γ.map pre.sigs] ⊢
         [F₁.map pre.sigs; fd₁.map pre.sigs] q₁.map pre.sigs ≡
         [F₂.map pre.sigs; fd₂.map pre.sigs] q₂.map pre.sigs) with
-    simp -failIfUnchanged only [wk, implies_true, Ctx.map_append, Inductive.inputTele_map,
-      ← Entry.block_map, ← Env.get_map pre, Eliminator.map_subst, Subst.wkN_map,
-      Eliminator.motiveType_map pre, Eliminator.ofLiftings_map, PosField.interpret_map pre,
-      BlockElim.map, Eliminator.caseFnType_map (pre := pre), Ctor.ordinaryFieldTeleAux_map,
-      pre.ctor, posField_map pre, PosField.map, FieldElim.map, Expr.map, Expr.map_inst,
-      Expr.map_wk, Expr.appList_cons, Expr.appList_nil, Expr.map.eq_12, ← Entry.eqHead_map,
-      Fin.isValue, Fin.fun_vecCons, Matrix.cons_val_fin_one, Fin.const_fin_one,
-      eqInputs_map, Tele.map_snoc, Expr.map_wkFrom, Expr.map_wkClosed, Expr.map_instL,
-      ← Entry.constType_map, ← Entry.defValue_map, pre.inputLevel,
-      Ctor.ordinaryFieldExpr, Inductive.paramType_map, Ctor.fieldType_map,
-      Ctor.positiveFieldExpr_map, Projectible.projectionType_map (pre := pre),
-      IndArgs.ctor_map, Eliminator.iotaType_map (pre := pre),
-      Eliminator.iotaLhs_map (pre := pre), Eliminator.iotaRhs_map (pre :=
-      pre), pre.level, IndArgs.ind_map, pre.target, Inductive.motiveResult,
-      Inductive.indexType_map, Expr.map_apps, Eliminator.apply_map,
-      Projectible.indices_map, Projectible.rebuildTerm_map,
-      ← Ctx.get_map] at *
+    simp -failIfUnchanged only [map_simps, ← Env.get_map pre, Eliminator.motiveType_map pre,
+      PosField.interpret_map pre, Eliminator.caseFnType_map (pre := pre), posField_map pre,
+      pre.ctor, pre.inputLevel, pre.level, pre.target, Projectible.projectionType_map (pre := pre),
+      Eliminator.iotaType_map (pre := pre), Eliminator.iotaLhs_map (pre := pre),
+      Eliminator.iotaRhs_map (pre := pre), Ctor.ordinaryFieldExpr, Inductive.motiveResult,
+      Expr.appList_cons, Expr.appList_nil, Fin.isValue, Fin.fun_vecCons, Matrix.cons_val_fin_one,
+      Fin.const_fin_one, eqInputs_map, Tele.map_snoc] at *
   | var _ ih => exact .var ih
   | symm _ ih => exact .symm ih
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
@@ -143,11 +131,9 @@ theorem ChoiceEq.map {ι : IndSig} {F₁ F₂ : Eliminator ζ₁ ℓ n ι}
   | nested _ hr hm hc _ ie _ _ iq =>
     have im s := (hm s).map pre
     have ic s c := (hc s c).map pre
-    simp only [Ctx.map_append, Inductive.inputTele_map, ← Entry.block_map, ← Env.get_map pre,
-      Eliminator.map_subst, Subst.wkN_map, Eliminator.motiveType_map pre, Eliminator.ofLiftings_map,
-      PosField.interpret_map pre, BlockElim.map, Eliminator.caseFnType_map (pre := pre),
-      Ctor.ordinaryFieldTeleAux_map, pre.ctor, posField_map pre, PosField.map,
-      FieldElim.map] at ie im ic iq ⊢
+    simp only [map_simps, ← Env.get_map pre, Eliminator.motiveType_map pre,
+      PosField.interpret_map pre, Eliminator.caseFnType_map (pre := pre), pre.ctor,
+      posField_map pre] at ie im ic iq ⊢
     exact .nested ie (pre.allowed hr) im ic iq
   | _ => trivial
 
@@ -197,9 +183,8 @@ theorem PosFieldWF.map (pre : Env.Prefix E₁ E₂) {Γ : Ctx ζ₁ ι.nlevels 0
   induction h with
   | const ht => exact .const (ht.map pre)
   | pi ht _ ih =>
-    have wk {k : Nat} : (Subst.wk : Subst ζ₁ ι.nlevels k (k + 1)).map pre.sigs = Subst.wk := rfl
     refine .pi (ht.map pre) ?_
-    simpa [subst_map_comp, wk] using ih
+    simpa [subst_map_comp] using ih
   | leaf hi => exact .leaf (hi.map pre)
   | input hx =>
     refine .input fun j => ?_

@@ -18,7 +18,7 @@ variable (σ : Subst ζ ℓ m n)
 @[simp] theorem Expr.inst_app (f e : Expr ζ ℓ (n + 1)) (value : Expr ζ ℓ n) :
     (f.app e).inst value = (f.inst value).app (e.inst value) := rfl
 
-@[simp] theorem Expr.subst_apps (e : Expr ζ ℓ m) (args : Fin k → Expr ζ ℓ m) :
+@[simp, subst_simps] theorem Expr.subst_apps (e : Expr ζ ℓ m) (args : Fin k → Expr ζ ℓ m) :
     (e.apps args).subst σ =
       (e.subst σ).apps fun i => (args i).subst σ :=
   Expr.apps_hom (Expr.subst σ) (fun _ _ => rfl) e args
@@ -32,6 +32,7 @@ variable (σ : Subst ζ ℓ m n)
     simp
   rw [hσ, Expr.subst_id]
 
+@[subst_simps]
 theorem Expr.inst_subst (σ : Subst ζ ℓ n p) (t' : Expr ζ ℓ (n + 1)) (e : Expr ζ ℓ n) :
     (t'.inst e).subst σ = (t'.subst σ.lift).inst (e.subst σ) := by
   change (t'.subst _).subst σ = (t'.subst _).subst _
@@ -77,8 +78,7 @@ theorem Expr.subst_closed (e : Expr ζ ℓ 0) (σ : Subst ζ ℓ 0 n) :
     rw [show σ = fun v => ((![] : Subst ζ ℓ 0 n) v).wkFrom n from Subsingleton.elim _ _]
     exact (Expr.subst_wkFrom _ e).symm.trans (congrArg (Expr.wkFrom n) (ih _))
 
-@[simp]
-theorem Expr.wkClosed_subst (e : Expr ζ ℓ 0) (σ : Subst ζ ℓ m n) :
+@[simp, subst_simps] theorem Expr.wkClosed_subst (e : Expr ζ ℓ 0) (σ : Subst ζ ℓ m n) :
     e.wkClosed.subst σ = e.wkClosed := by
   induction m with
   | zero => exact Expr.subst_closed e σ

@@ -128,11 +128,9 @@ def eval {M : Type → Type} [Alternative M] [Bind M]
     let ⟨bs, hb⟩ ← (r.bytes hE x).getM
     return ⟨bs.size, (Step.refl.app hb).trans ⟨fun {Γ t} hΓ hx => by
       have he := ((h bs).instLevel (![] : Fin 0 → Level ℓ)).wkClosed (Γ := Γ)
-      simp only [Expr.op₁, ← hf, Expr.instL_app, Expr.inst_const, InstLevel.inst_vecEmpty,
-        Expr.byteArrayMk_instL, r.head, Expr.byteList_instL, Expr.wkClosed_app,
-        Expr.wkClosed_const, Expr.natLit_instL, Expr.natLit_wkClosed, Expr.inst_ind,
-        Fin.isValue] at he
-      simp only [expand, Expr.byteArrayMk_instL, r.head, Expr.byteList_instL] at hx ⊢
+      simp only [Expr.op₁, ← hf, r.head, instL_simps, Expr.wkClosed_app, Expr.wkClosed_const,
+        Expr.natLit_wkClosed, Fin.isValue] at he
+      simp only [expand, r.head, instL_simps] at hx ⊢
       exact Defeq.retype hE hΓ he hx⟩⟩
   | [x, y] => do
     let ⟨f, h⟩ ← r.get.getM
@@ -141,11 +139,9 @@ def eval {M : Type → Type} [Alternative M] [Bind M]
     let ⟨i, hi⟩ ← next y
     return ⟨getAsNat bs i, ((Step.refl.app hb).app hi).trans ⟨fun {Γ t} hΓ hx => by
       have he := ((h bs i).instLevel (![] : Fin 0 → Level ℓ)).wkClosed (Γ := Γ)
-      simp only [Expr.op₂, Expr.appList, ← hf, r.head, List.foldl_cons, List.foldl_nil,
-        Expr.instL_app, Expr.inst_const, InstLevel.inst_vecEmpty, Expr.byteArrayMk_instL,
-        Expr.byteList_instL, Expr.natLit_instL, Expr.wkClosed_app, Expr.wkClosed_const,
-        Expr.natLit_wkClosed, Expr.inst_ind, Fin.isValue] at he
-      simp only [expand, Expr.byteArrayMk_instL, r.head, Expr.byteList_instL] at hx ⊢
+      simp only [Expr.op₂, Expr.appList, ← hf, r.head, List.foldl_cons, List.foldl_nil, instL_simps,
+        Expr.wkClosed_app, Expr.wkClosed_const, Expr.natLit_wkClosed, Fin.isValue] at he
+      simp only [expand, r.head, instL_simps] at hx ⊢
       exact Defeq.retype hE hΓ he hx⟩⟩
   | _ => failure
 

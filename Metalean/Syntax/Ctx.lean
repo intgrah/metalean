@@ -97,12 +97,12 @@ abbrev snoc : Ctx ζ ℓ a b → Expr ζ ℓ b → Ctx ζ ℓ a (b + 1) :=
     (Γ.map pre₁).map pre₂ = Γ.map (pre₁.trans pre₂) := by
   simp [map, Tele.map_map]
 
-@[simp] theorem map_append (pre : ζ₁ ≤ ζ₂)
+@[simp, map_simps] theorem map_append (pre : ζ₁ ≤ ζ₂)
     (Γ : Ctx ζ₁ ℓ a b) (Δ : Ctx ζ₁ ℓ b n) :
     Ctx.map pre (Γ ++ Δ) = Γ.map pre ++ Δ.map pre :=
   Tele.map_append (Expr.map pre) Γ Δ
 
-@[simp] theorem get_map (pre : ζ₁ ≤ ζ₂) (v : Var n)
+@[simp, map_simps ←] theorem get_map (pre : ζ₁ ≤ ζ₂) (v : Var n)
     (Γ : Ctx ζ₁ ℓ 0 n) :
     (Γ.map pre).get v = (Γ.get v).map pre := by
   induction Γ with
@@ -118,10 +118,10 @@ def instL (ls : Param ℓ → Level ℓ') : Ctx ζ ℓ a b → Ctx ζ ℓ' a b :
 
 instance : InstLevel (Param ℓ → Level ℓ') (Ctx ζ ℓ a b) (Ctx ζ ℓ' a b) := ⟨instL⟩
 
-@[simp] theorem inst_nil (ls : Param ℓ → Level ℓ') :
+@[simp, instL_simps] theorem inst_nil (ls : Param ℓ → Level ℓ') :
     (Tele.nil : Ctx ζ ℓ a a){ls} = .nil := rfl
 
-@[simp] theorem inst_snoc (ls : Param ℓ → Level ℓ')
+@[simp, instL_simps] theorem inst_snoc (ls : Param ℓ → Level ℓ')
     (Γ : Ctx ζ ℓ a b) (t : Expr ζ ℓ b) :
     (Γ.snoc t){ls} = Tele.snoc Γ{ls} t{ls} := rfl
 
@@ -271,7 +271,7 @@ theorem entry_append_right (Γ : Ctx ζ ℓ a b)
     · simp! only [Tele.append_snoc, entry, h, ↓reduceDIte]
       exact ih (by omega)
 
-theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var n) :
+@[instL_simps] theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var n) :
     (Γ.get v){ls} = Γ{ls}.get v := by
   induction Γ with
   | nil => exact Fin.elim0 v
@@ -312,7 +312,7 @@ theorem get_instL (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ 0 n) (v : Var
   Tele.map_foldr (T' := Expr ζ ℓ') (S' := Expr ζ ℓ') (Expr.instL ls) (Expr.instL ls)
     Expr.lam Expr.lam (fun _ _ => rfl) e Δ
 
-@[simp] theorem instL_append (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ a b)
+@[simp, instL_simps] theorem instL_append (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ a b)
     (Δ : Ctx ζ ℓ b k) :
     (Γ ++ Δ){ls} = Γ{ls} ++ Δ{ls} :=
   Tele.map_append (Expr.instL ls) Γ Δ

@@ -131,9 +131,8 @@ def Arithmetic.nextStep (hE : E ⊢ ok) (o : Arithmetic E η)
     (ht : constType E o.fn = .natToNatToNat η) :
     {z // Step E (.op₂ o.fn x (.succ η y)) z} := by
   have he := o.succ.instLevel (![] : Fin 0 → Level ℓ)
-  simp only [Nat.reduceAdd, Ctx.inst_snoc, Ctx.inst_nil, ↓nat_inst, Expr.op₂, Expr.appList,
-    Fin.isValue, List.foldl_cons, List.foldl_nil, Expr.instL_app, Expr.inst_const,
-    InstLevel.inst_vecEmpty, Expr.inst_var, ↓succ_inst] at he
+  simp only [instL_simps, Nat.reduceAdd, ↓nat_inst, Expr.op₂, Expr.appList, Fin.isValue,
+    List.foldl_cons, List.foldl_nil, ↓succ_inst] at he
   refine he.rewrite hE ((Subst.extend Fin.elim0 x).extend y) ⟨?_, ?_⟩
   · simp [Expr.op₂, Expr.appList, Subst.extend, Fin.snoc, ↓succ_subst]
   intro Γ t hΓ h

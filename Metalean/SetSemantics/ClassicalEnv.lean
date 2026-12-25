@@ -315,9 +315,8 @@ theorem classicalChoice_valid (m : Env.Model.{u} E) (hblock : (E.get η).block =
     (ls : Fin 1 → Level 0) :
     ∃ v, v ∈ m.interp[![]]⟦(classicalChoiceType η){ls}⟧ := by
   have he (ps : Slots.{u} 0) : ps = ![] := funext nofun
-  simp! only [classicalChoiceType, Fin.isValue, Nat.reduceAdd, Fin.const_fin_one, Nat.add_zero,
-    Expr.inst_forallE, Expr.inst_sort, Level.inst_param, Expr.inst_ind, InstLevel.inst_vecCons,
-    InstLevel.inst_vecEmpty, Expr.inst_var, Expr.denote, Matrix.Fin.snoc_vecEmpty,
+  simp! only [classicalChoiceType, instL_simps, Fin.isValue, Nat.reduceAdd, Fin.const_fin_one,
+    Nat.add_zero, Expr.denote, Matrix.Fin.snoc_vecEmpty,
     InstLevel.inst_apply, Expr.denote_instL, he, Fin.append_zero_right,
     Matrix.cons_val_fin_one, SetLike.setOfPred_mem_eq, Fin.snoc_apply_zero]
   refine Aczel.exists_mem_pi fun α hα => Aczel.exists_mem_pi fun witness hwitness => ?_
@@ -363,10 +362,8 @@ theorem quotSound_valid (m : Env.Model.{u} E) (heq : (E.get ηeq).block = Eq.blo
   refine ⟨[zf|fun (α : $(S_ ((ls 0).eval ![]))) (r : α → α → $(S_ 0))
     (a₁ a₂ : α) (_h : r a₁ a₂) => proof], ?_⟩
   have he (as : Eq.sig.Inputs.{u}) : as = fun i => i.elim0 := funext nofun
-  simp! only [quotSoundType, Fin.zero_eta, Fin.isValue, Nat.reduceAdd, Expr.appList_cons,
-    Expr.appList_nil, Expr.inst_forallE, Expr.inst_sort, Level.inst_param, Expr.inst_var,
-    Level.inst_zero, Expr.instL_app, Expr.inst_ind, InstLevel.inst_vecCons, Level.inst_max,
-    Level.inst_one, InstLevel.inst_vecEmpty, Expr.inst_quot, Expr.inst_quotMk, Expr.denote,
+  simp! only [quotSoundType, instL_simps, Fin.zero_eta, Fin.isValue, Nat.reduceAdd,
+    Expr.appList_cons, Expr.appList_nil, Expr.denote,
     Matrix.Fin.snoc_vecEmpty, Matrix.cons_val_fin_one, Fin.snoc_apply_zero, Level.eval_zero,
     sort, Matrix.Fin.snoc_vecCons, Matrix.cons_val_zero, Matrix.cons_val_one,
     Matrix.cons_val, Fin.fun_vecCons, Fin.const_fin_one, Expr.denote_instL,
@@ -392,9 +389,8 @@ theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.bl
     ∃ v, v ∈ m.interp[![]]⟦(propextType ηeq ηiff){ls}⟧ := by
   have he (as : Eq.sig.Inputs.{u}) : as = fun i => i.elim0 := funext nofun
   have hl (us : Fin 0 → Level 0) : us = ![] := funext nofun
-  simp! only [hl, propextType, Nat.reduceAdd, Fin.isValue, Expr.inst_forallE, Expr.inst_sort,
-    Level.inst_zero, Expr.inst_ind, InstLevel.inst_vecCons, Expr.inst_var, InstLevel.inst_vecEmpty,
-    Level.inst_one, Expr.denote, Level.eval_zero, sort, Matrix.Fin.snoc_vecEmpty,
+  simp! only [hl, propextType, instL_simps, Nat.reduceAdd, Fin.isValue, Expr.denote,
+    Level.eval_zero, sort, Matrix.Fin.snoc_vecEmpty,
     Matrix.Fin.snoc_vecCons, Fin.fun_vecCons, Matrix.cons_val_zero, Matrix.cons_val_fin_one,
     Matrix.cons_val_one, Fin.const_fin_one, Expr.denote_instL,
     SetLike.setOfPred_mem_eq, InstLevel.inst_apply, he, Fin.elim0, not_lt_zero]

@@ -19,11 +19,11 @@ namespace Projectible
 
 variable (h : Projectible ι s c)
 
-@[simp] theorem indices_map (pre : ζ₁ ≤ ζ₂) :
+@[simp, map_simps] theorem indices_map (pre : ζ₁ ≤ ζ₂) :
     Subst.map pre (h.indices : Subst ζ₁ ℓ (ι.nindices s) n) = h.indices :=
   funext h.no_indices.elim
 
-@[simp] theorem indices_instL (ls : Param ℓ → Level ℓ') :
+@[simp, instL_simps] theorem indices_instL (ls : Param ℓ → Level ℓ') :
     (h.indices : Subst ζ ℓ (ι.nindices s) n){ls} = h.indices :=
   funext h.no_indices.elim
 
@@ -33,16 +33,16 @@ variable (h : Projectible ι s c)
       h.projectionType E₂ (a.map pre.sigs) f (maj.map pre.sigs) := by
   cases f <;> simp [projectionType, projType, projPositiveType, Env.get_map pre, Inductive.map]
 
-@[simp] theorem projectionType_instL (ls : Param ℓ → Level ℓ')
+@[simp, instL_simps] theorem projectionType_instL (ls : Param ℓ → Level ℓ')
     (a : IndArgs ζ ℓ n ι) (f : (ι.ctors s c).Field) (maj : Expr ζ ℓ n) :
     (h.projectionType E a f maj){ls} = h.projectionType E a{ls} f maj{ls} := by
   cases f <;> simp [projectionType, projType, projPositiveType, InstLevel.inst_tuple] <;> rfl
 
-@[simp] theorem rebuildTerm_map (pre : ζ₁ ≤ ζ₂)
+@[simp, map_simps] theorem rebuildTerm_map (pre : ζ₁ ≤ ζ₂)
     (a : IndArgs ζ₁ ℓ n ι) (maj : Expr ζ₁ ℓ n) :
     (h.rebuildTerm a maj).map pre = h.rebuildTerm (a.map pre) (maj.map pre) := rfl
 
-@[simp] theorem rebuildTerm_instL (ls : Param ℓ → Level ℓ')
+@[simp, instL_simps] theorem rebuildTerm_instL (ls : Param ℓ → Level ℓ')
     (a : IndArgs ζ ℓ n ι) (maj : Expr ζ ℓ n) :
     (h.rebuildTerm a maj){ls} = h.rebuildTerm a{ls} maj{ls} := rfl
 

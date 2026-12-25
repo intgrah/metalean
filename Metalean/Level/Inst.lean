@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Mathlib.Data.Fin.VecNotation
+public import Metalean.Meta.Simp
 
 @[expose] public section
 
@@ -32,11 +33,12 @@ theorem inst_tuple {n : Nat} [InstLevel σ α β]
 @[simp] theorem inst_apply {n : Nat} [InstLevel σ α β]
     (ls : σ) (a : Fin n → α) (i : Fin n) : a{ls} i = (a i){ls} := rfl
 
-@[simp] theorem inst_vecEmpty [InstLevel σ α β] (ls : σ) :
+@[simp, instL_simps] theorem inst_vecEmpty [InstLevel σ α β] (ls : σ) :
     (![] : Fin 0 → α){ls} = ![] :=
   funext nofun
 
-@[simp] theorem inst_vecCons {n : Nat} [InstLevel σ α β] (ls : σ) (a : α) (v : Fin n → α) :
+@[simp, instL_simps]
+theorem inst_vecCons {n : Nat} [InstLevel σ α β] (ls : σ) (a : α) (v : Fin n → α) :
     (Matrix.vecCons a v){ls} = Matrix.vecCons a{ls} v{ls} := by
   funext i
   refine Fin.cases ?_ (fun _ => ?_) i <;> simp

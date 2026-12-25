@@ -100,29 +100,30 @@ theorem mk_inst (σ : Param ℓ → RawLevel ℓ₁) (l : RawLevel ℓ) :
   | max _ _ ih₁ ih₂ => exact congrArg₂ max ih₁ ih₂
   | imax _ _ ih₁ ih₂ => exact congrArg₂ imax ih₁ ih₂
 
-@[simp] theorem inst_zero (σ : Param ℓ → Level ℓ₁) : (zero : Level ℓ){σ} = zero := rfl
-@[simp] theorem inst_param (σ : Param ℓ → Level ℓ₁) (p : Param ℓ) : (param p){σ} = σ p := rfl
+@[simp, instL_simps] theorem inst_zero (σ : Param ℓ → Level ℓ₁) : (zero : Level ℓ){σ} = zero := rfl
+@[simp, instL_simps]
+theorem inst_param (σ : Param ℓ → Level ℓ₁) (p : Param ℓ) : (param p){σ} = σ p := rfl
 
 @[simp] theorem inst_param_tuple (σ : Param ℓ → Level ℓ₁) :
     (param : Param ℓ → Level ℓ){σ} = σ := by
   funext p
   simp
 
-@[simp] theorem inst_succ (σ : Param ℓ → Level ℓ₁) (u : Level ℓ) :
+@[simp, instL_simps] theorem inst_succ (σ : Param ℓ → Level ℓ₁) (u : Level ℓ) :
     u.succ{σ} = u{σ}.succ := by
   rcases u
   rfl
 
-@[simp] theorem inst_max (σ : Param ℓ → Level ℓ₁) (u v : Level ℓ) :
+@[simp, instL_simps] theorem inst_max (σ : Param ℓ → Level ℓ₁) (u v : Level ℓ) :
     (u.max v){σ} = u{σ}.max v{σ} := by
   rcases u
   rcases v
   rfl
 
-@[simp] theorem inst_one (σ : Param ℓ → Level ℓ₁) :
+@[simp, instL_simps] theorem inst_one (σ : Param ℓ → Level ℓ₁) :
     (one : Level ℓ){σ} = one := rfl
 
-@[simp] theorem inst_imax (σ : Param ℓ → Level ℓ₁) (u v : Level ℓ) :
+@[simp, instL_simps] theorem inst_imax (σ : Param ℓ → Level ℓ₁) (u v : Level ℓ) :
     (u.imax v){σ} = u{σ}.imax v{σ} := by
   rcases u
   rcases v
@@ -137,7 +138,8 @@ theorem eval_inst (σ : Param ℓ → Level ℓ₁) (ν : Param ℓ₁ → Nat) 
   ext ν
   simp [eval_inst, Function.comp_def]
 
-@[simp] theorem inst_inst (σ₁ : Param ℓ → Level ℓ₁) (σ₂ : Param ℓ₁ → Level ℓ₂) (u : Level ℓ) :
+@[simp, instL_simps]
+theorem inst_inst (σ₁ : Param ℓ → Level ℓ₁) (σ₂ : Param ℓ₁ → Level ℓ₂) (u : Level ℓ) :
     u{σ₁}{σ₂} = u{fun p => (σ₁ p){σ₂}} := by
   ext ν
   simp [eval_inst, Function.comp_def]

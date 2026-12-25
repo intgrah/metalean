@@ -62,7 +62,7 @@ namespace PosField
 
 variable {α : IndArity} {d : FieldSig α}
 
-def map (pre : ζ₁ ≤ ζ₂) {n : Nat} {d : FieldSig α} :
+@[map_simps] def map (pre : ζ₁ ≤ ζ₂) {n : Nat} {d : FieldSig α} :
     PosField ζ₁ ℓ n d → PosField ζ₂ ℓ n d
   | .const t u => .const (t.map pre) u
   | .pi t u b => .pi (t.map pre) u (b.map pre)
@@ -91,10 +91,10 @@ def instL (ls : Param ℓ → Level ℓ') {n : Nat} {d : FieldSig α} :
 instance : InstLevel (Param ℓ → Level ℓ') (PosField ζ ℓ n d) (PosField ζ ℓ' n d) :=
   ⟨fun ls => instL ls⟩
 
-theorem inst_eq (ls : Param ℓ → Level ℓ') (fd : PosField ζ ℓ n d) :
+@[instL_simps] theorem inst_eq (ls : Param ℓ → Level ℓ') (fd : PosField ζ ℓ n d) :
     fd{ls} = fd.instL ls := rfl
 
-def subst {m n : Nat} {d : FieldSig α} (σ : Subst ζ ℓ m n) :
+@[subst_simps] def subst {m n : Nat} {d : FieldSig α} (σ : Subst ζ ℓ m n) :
     PosField ζ ℓ m d → PosField ζ ℓ n d
   | .const t u => .const (t.subst σ) u
   | .pi t u b => .pi (t.subst σ) u (b.subst σ.lift)
@@ -235,11 +235,11 @@ def inputTele (i : Fin ι.nnestables) : Ctx ζ₁ ℓ n (n + ι.arity i) :=
       I.inputType ls (ps.comp σ) i (xs.comp σ) j := by
   simp [inputType]
 
-@[simp] theorem inputTele_map (i : Fin ι.nnestables) :
+@[simp, map_simps] theorem inputTele_map (i : Fin ι.nnestables) :
     (I.inputTele ls ps i).map pre = (I.map pre).inputTele ls (ps.map pre) i := by
   simp [inputTele, map]
 
-@[simp] theorem inputTele_instL (i : Fin ι.nnestables) (ls' : Param ℓ → Level ℓ') :
+@[simp, instL_simps] theorem inputTele_instL (i : Fin ι.nnestables) (ls' : Param ℓ → Level ℓ') :
     (I.inputTele ls ps i){ls'} = I.inputTele ls{ls'} ps{ls'} i := by
   simp [inputTele]
   rfl
@@ -268,7 +268,7 @@ def indexType
   ((I.indices s).proj f){ls}.subst
     (Fin.append ps fun previous => is (previous.castLE f.isLt.le))
 
-@[simp] theorem paramType_map
+@[simp, map_simps] theorem paramType_map
     (f : Fin ι.nparams) :
     (I.paramType ls ps f).map pre =
       (I.map pre).paramType ls
@@ -276,7 +276,7 @@ def indexType
   simp [paramType]
   rfl
 
-@[simp] theorem indexType_map
+@[simp, map_simps] theorem indexType_map
     (is : Fin (ι.nindices s) → Expr ζ₁ ℓ n)
     (f : Fin (ι.nindices s)) :
     (I.indexType ls s ps is f).map pre =
@@ -285,7 +285,7 @@ def indexType
         (fun i => (is i).map pre) f := by
   simp [indexType, map]
 
-@[simp] theorem paramType_instL (I : Inductive ζ₁ ι)
+@[simp, instL_simps] theorem paramType_instL (I : Inductive ζ₁ ι)
     (ls : Fin ι.nlevels → Level ℓ)
     (ps : Fin ι.nparams → Expr ζ₁ ℓ n)
     (f : Fin ι.nparams) (ls' : Param ℓ → Level ℓ') :
@@ -293,7 +293,7 @@ def indexType
   simp [paramType]
   rfl
 
-@[simp] theorem indexType_instL
+@[simp, instL_simps] theorem indexType_instL
     (is : Fin (ι.nindices s) → Expr ζ₁ ℓ n)
     (f : Fin (ι.nindices s)) (ls' : Param ℓ → Level ℓ') :
     (I.indexType ls s ps is f){ls'} =

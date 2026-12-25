@@ -75,7 +75,7 @@ abbrev subst (σ : Subst ζ ℓ n m) (F : Eliminator ζ ℓ n ι) : Eliminator �
 
 variable (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
 
-theorem wkN_subst (σ : Subst ζ ℓ n m) (k : Nat) :
+@[subst_simps↓] theorem wkN_subst (σ : Subst ζ ℓ n m) (k : Nat) :
     (F.subst (Subst.wkN k)).subst (σ.liftN k) = (F.subst σ).subst (Subst.wkN k) := by
   simp
 
@@ -86,7 +86,7 @@ def apply (is : Subst ζ ℓ (ι.nindices s) n) (x : Expr ζ ℓ n) : Expr ζ �
   .recr F.args.head s F.args.levels F.args.params F.args.inputs F.predLevels
     F.predicates F.sections F.blockElim is x
 
-@[simp] theorem apply_subst (σ : Subst ζ ℓ n m) (is : Subst ζ ℓ (ι.nindices s) n)
+@[simp, subst_simps] theorem apply_subst (σ : Subst ζ ℓ n m) (is : Subst ζ ℓ (ι.nindices s) n)
     (x : Expr ζ ℓ n) :
     (F.apply s is x).subst σ = (F.subst σ).apply s (is.comp σ) (x.subst σ) := rfl
 
@@ -182,9 +182,7 @@ def ofEliminator (F : Eliminator ζ ℓ n ι) (s : Fin ι.nsorts)
 @[simp] theorem ofEliminator_subst (σ : Subst ζ ℓ n m) (F : Eliminator ζ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ ℓ (ι.nindices s) n) :
     (ofEliminator F s is).subst σ = ofEliminator (F.subst σ) s (is.comp σ) := by
-  simp only [ofEliminator, subst, Expr.subst, IndArgs.ind_subst, Expr.subst_apps,
-    Expr.wk_subst_lift,
-    Subst.lift_last, Eliminator.apply_subst, Eliminator.subst_subst, Subst.wk_comp_lift]
+  simp only [ofEliminator, subst, subst_simps, Eliminator.subst_subst, Subst.wk_comp_lift]
   have hi : Subst.comp (fun i => (is i).wk) σ.lift = fun i => (is.comp σ i).wk :=
     funext fun i => Expr.wk_subst_lift σ (is i)
   simp [hi]

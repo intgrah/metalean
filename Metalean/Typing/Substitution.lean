@@ -37,21 +37,6 @@ theorem Subst.renames_wkN {k : Nat} {Γ : Ctx ζ ℓ 0 n}
     Subst.Renames Γ (Γ ++ Δ) (Subst.wkN k) := fun v =>
   ⟨v.castAdd k, rfl, (Ctx.get_append Γ Δ v).trans (Expr.wkN_eq_subst _ k)⟩
 
-private theorem ChoiceEq.subst_field {ι : IndSig} {F₁ F₂ : Eliminator ζ ℓ n ι}
-    {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {j : Fin (ι.ctors s c).nposFields}
-    {C : Ctor ζ ι s c} {ls : Fin ι.nlevels → Level ℓ} {ps : Subst ζ ℓ ι.nparams n}
-    {q₁ q₂ : FieldElim ζ ℓ (m + (ι.ctors s c).nfields) (ι.fields s c j)} :
-    E[Γ₂ ++ (C.ordinaryFieldTele ls ps).substN σ _] ⊢
-      [(F₁.subst (Subst.wkN _)).subst (σ.liftN _); (F₁.args.posField E s c j).subst
-        (σ.liftN _)] q₁ ≡
-      [(F₂.subst (Subst.wkN _)).subst (σ.liftN _); (F₂.args.posField E s c j).subst
-        (σ.liftN _)] q₂ →
-    E[Γ₂ ++ C.ordinaryFieldTele ls (ps.comp σ)] ⊢
-      [(F₁.subst σ).subst (Subst.wkN _); (F₁.subst σ).args.posField E s c j] q₁ ≡
-      [(F₂.subst σ).subst (Subst.wkN _); (F₂.subst σ).args.posField E s c j] q₂ := by
-  intro h
-  simpa using! h
-
 section
 
 variable {P : ∀ {n m : Nat}, Ctx ζ ℓ 0 n → Ctx ζ ℓ 0 m → Subst ζ ℓ n m → Prop}
@@ -88,15 +73,7 @@ private theorem Defeq.substOf
       ∀ {m} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}, P Γ₁ Γ₂ σ →
       E[Γ₂] ⊢ [F₁.subst σ; fd₁.subst σ] q₁.subst σ ≡ [F₂.subst σ; fd₂.subst σ] q₂.subst σ)
         generalizing m Γ₂ with
-    simp -failIfUnchanged -proj only [Eliminator.motiveType_subst,
-      Eliminator.caseFnType_subst, PosField.subst, FieldElim.subst,
-      BlockElim.subst, Expr.subst, Expr.inst_subst, Expr.wk_subst_lift, Subst.lift_last,
-      ↓Quot.compatType_subst, Expr.wkClosed_subst, Inductive.paramType_subst,
-      Ctor.fieldType_subst, Ctor.positiveFieldExpr_subst, IndArgs.ind_subst,
-      Ctor.targetIndex_tuple_subst, IndArgs.ctor_subst, Projectible.projectionType_subst,
-      Eliminator.iotaType_subst, Eliminator.iotaLhs_subst, Eliminator.iotaRhs_subst,
-      Inductive.indexType_subst, Expr.subst_apps, Eliminator.apply_subst,
-      Projectible.indices_subst, Projectible.rebuildTerm_subst] at *
+    simp -failIfUnchanged -proj only [subst_simps] at *
   | var _ ih =>
     cases image hσ _ with
     | typed d => exact d
@@ -125,7 +102,7 @@ private theorem Defeq.substOf
     exact .recrDF hη hl (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ)) hv
       (fun i => ihP i (lift (liftInput lift i hσ))) (fun i => ihh i (lift (liftInput lift i hσ)))
       hu hr (fun s => ihm s hσ) (fun s c => ihc s c hσ)
-      (fun s c j => (ihq s c j (liftN lift _ hσ)).subst_field)
+      (fun s c j => by simpa [subst_simps] using! ihq s c j (liftN lift _ hσ))
       (fun i => ihi i hσ) (ihmaj hσ) (ihres hσ)
   | appDF _ _ _ _ _ iht iht' ihf iha ihres =>
     exact .appDF (iht hσ) (iht' (lift hσ)) (ihf hσ) (iha hσ) (ihres hσ)
@@ -165,7 +142,7 @@ private theorem Defeq.substOf
       (fun i => ihP i (lift (liftInput lift i hσ)))
       (fun i => ihh i (lift (liftInput lift i hσ)))
       (fun s => ihm s hσ) (fun s c => ihc s c hσ)
-      (fun s c j => (ihq s c j (liftN lift _ hσ)).subst_field)
+      (fun s c j => by simpa [subst_simps] using! ihq s c j (liftN lift _ hσ))
       (fun f => ihf f hσ) (fun f => ihr f hσ) (iht hσ) (ih₁ hσ) (ih₂ hσ)
   | quotDF _ _ ihα ihr => exact .quotDF (ihα hσ) (ihr hσ)
   | quotMkDF _ _ _ ihα ihr iha => exact .quotMkDF (ihα hσ) (ihr hσ) (iha hσ)
@@ -183,7 +160,7 @@ private theorem Defeq.substOf
   | nested _ hr _ _ _ ihe ihm ihc ihq hσ =>
     exact .nested (fun i => by simpa using! ihe i (liftInput lift _ hσ)) hr
       (fun s => by simpa using ihm s hσ) (fun s c => by simpa using ihc s c hσ)
-      (fun s c j => by simpa using! (ihq s c j (liftN lift _ hσ)).subst_field)
+      (fun s c j => by simpa [subst_simps] using! ihq s c j (liftN lift _ hσ))
 
 private theorem ChoiceEq.substOf
     (image : ∀ {n m : Nat} {Γ₁ : Ctx ζ ℓ 0 n} {Γ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m},
@@ -205,7 +182,7 @@ private theorem ChoiceEq.substOf
     exact .nested (fun i => by simpa using! ihe i (liftInput lift _ hσ)) hr
       (fun s => by simpa using (hm s).substOf P image lift hσ)
       (fun s c => by simpa using (hc s c).substOf P image lift hσ)
-      (fun s c j => by simpa using! (ihq s c j (liftN lift _ hσ)).subst_field)
+      (fun s c j => by simpa [subst_simps] using! ihq s c j (liftN lift _ hσ))
   | _ => trivial
 
 end

@@ -33,20 +33,20 @@ namespace Eliminator
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields) :
     F{ls}.choices s c j = (F.choices s c j).instL ls := rfl
 
-@[simp] theorem map_subst (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ n m)
+@[simp, map_simps] theorem map_subst (pre : ζ₁ ≤ ζ₂) (σ : Subst ζ₁ ℓ n m)
     (F : Eliminator ζ₁ ℓ n ι) : (F.subst σ).map pre = (F.map pre).subst (σ.map pre) := by
   simp [map, subst]
 
-@[simp] theorem instL_subst (ls : Param ℓ → Level ℓ') (σ : Subst ζ ℓ n m)
+@[simp, instL_simps] theorem instL_subst (ls : Param ℓ → Level ℓ') (σ : Subst ζ ℓ n m)
     (F : Eliminator ζ ℓ n ι) : (F.subst σ){ls} = F{ls}.subst σ{ls} := by
   change (F.subst σ).instL ls = (F.instL ls).subst σ{ls}
   simp [instL, subst]
 
-@[simp] theorem apply_map (pre : ζ₁ ≤ ζ₂) (F : Eliminator ζ₁ ℓ n ι)
+@[simp, map_simps] theorem apply_map (pre : ζ₁ ≤ ζ₂) (F : Eliminator ζ₁ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ₁ ℓ (ι.nindices s) n) (x : Expr ζ₁ ℓ n) :
     (F.apply s is x).map pre = (F.map pre).apply s (is.map pre) (x.map pre) := rfl
 
-@[simp] theorem apply_instL (ls : Param ℓ → Level ℓ') (F : Eliminator ζ ℓ n ι)
+@[simp, instL_simps] theorem apply_instL (ls : Param ℓ → Level ℓ') (F : Eliminator ζ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ ℓ (ι.nindices s) n) (x : Expr ζ ℓ n) :
     (F.apply s is x){ls} = F{ls}.apply s is{ls} x{ls} := rfl
 
@@ -55,7 +55,8 @@ namespace Eliminator
   simp [motiveType, Env.get_map pre]
   rfl
 
-@[simp] theorem motiveType_instL (ls : Param ℓ → Level ℓ') (E : Env ζ) (F : Eliminator ζ ℓ n ι)
+@[simp, instL_simps]
+theorem motiveType_instL (ls : Param ℓ → Level ℓ') (E : Env ζ) (F : Eliminator ζ ℓ n ι)
     (s : Fin ι.nsorts) : (F.motiveType s E){ls} = F{ls}.motiveType s E := by
   simp [motiveType]
   rfl
@@ -119,7 +120,7 @@ end Lifting
     (i : Fin ι.nnestables) :
     (inputLifting F i){ls} = inputLifting F{ls} i := rfl
 
-@[simp] theorem Eliminator.ofLiftings_map (pre : ζ₁ ≤ ζ₂)
+@[simp, map_simps] theorem Eliminator.ofLiftings_map (pre : ζ₁ ≤ ζ₂)
     (η : Head ζ₁ (.inductive ι)) (ls : Fin ι.nlevels → Level ℓ) (ps : Subst ζ₁ ℓ ι.nparams n)
     (as : (i : Fin ι.nnestables) → Lifting ζ₁ ℓ (n + ι.arity i)) (b : BlockElim ζ₁ ℓ n ι) :
     (ofLiftings η ls ps as b).map pre =
@@ -127,7 +128,7 @@ end Lifting
   cases b
   rfl
 
-@[simp] theorem Eliminator.ofLiftings_instL (ls : Param ℓ → Level ℓ')
+@[simp, instL_simps] theorem Eliminator.ofLiftings_instL (ls : Param ℓ → Level ℓ')
     (η : Head ζ (.inductive ι)) (us : Fin ι.nlevels → Level ℓ) (ps : Subst ζ ℓ ι.nparams n)
     (as : (i : Fin ι.nnestables) → Lifting ζ ℓ (n + ι.arity i)) (b : BlockElim ζ ℓ n ι) :
     (ofLiftings η us ps as b){ls} =
@@ -151,7 +152,8 @@ namespace PosField
       (fd.map pre.sigs).interpret E₂ (F.map pre.sigs) (q.map pre.sigs) := by
   fun_induction interpret E₁ F fd q <;> simp [map, interpret, skip_map pre, *]
 
-@[simp] theorem interpret_instL (ls : Param ℓ → Level ℓ') (E : Env ζ) (F : Eliminator ζ ℓ n ι)
+@[simp, instL_simps]
+theorem interpret_instL (ls : Param ℓ → Level ℓ') (E : Env ζ) (F : Eliminator ζ ℓ n ι)
     (fd : PosField ζ ℓ n d) (q : FieldElim ζ ℓ n d) :
     (fd.interpret E F q){ls} = fd{ls}.interpret E F{ls} (q.instL ls) := by
   fun_induction interpret E F fd q <;> simp [inst_eq, instL, interpret, *]

@@ -43,13 +43,13 @@ theorem apps_hom (f : Expr ζ₁ ℓ n → Expr ζ₂ ℓ' m)
   | zero => rfl
   | succ k ih => rw [apps_last, apps_last, h, ih]
 
-@[simp] theorem map_apps (pre : ζ₁ ≤ ζ₂)
+@[simp, map_simps] theorem map_apps (pre : ζ₁ ≤ ζ₂)
     (η : Expr ζ₁ ℓ n) (args : Fin k → Expr ζ₁ ℓ n) :
     (η.apps args).map pre =
       (η.map pre).apps fun i => (args i).map pre :=
   apps_hom (map pre) (fun _ _ => rfl) η args
 
-@[simp] theorem instL_apps (ls : Param ℓ → Level ℓ')
+@[simp, instL_simps] theorem instL_apps (ls : Param ℓ → Level ℓ')
     (η : Expr ζ ℓ n) (args : Fin k → Expr ζ ℓ n) :
     (η.apps args){ls} = η{ls}.apps args{ls} :=
   apps_hom (instL ls) (fun _ _ => rfl) η args

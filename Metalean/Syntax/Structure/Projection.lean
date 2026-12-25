@@ -20,7 +20,7 @@ namespace Projectible
 
 variable (h : Projectible ι s c) (a : IndArgs ζ ℓ n ι) (σ : Subst ζ ℓ n m)
 
-@[simp] theorem indices_subst :
+@[simp, subst_simps] theorem indices_subst :
     Subst.comp (h.indices : Subst ζ ℓ (ι.nindices s) n) σ = h.indices :=
   funext h.no_indices.elim
 
@@ -33,11 +33,11 @@ variable (h : Projectible ι s c) (a : IndArgs ζ ℓ n ι) (σ : Subst ζ ℓ n
   rw [projPositiveType, Ctor.positiveFieldExpr_subst, projPositiveType]
   rfl
 
-@[simp] theorem projectionType_subst (f : (ι.ctors s c).Field) (maj : Expr ζ ℓ n) :
+@[simp, subst_simps] theorem projectionType_subst (f : (ι.ctors s c).Field) (maj : Expr ζ ℓ n) :
     (h.projectionType E a f maj).subst σ = h.projectionType E (a.subst σ) f (maj.subst σ) := by
   cases f <;> simp [projectionType]
 
-@[simp] theorem rebuildTerm_subst (maj : Expr ζ ℓ n) :
+@[simp, subst_simps] theorem rebuildTerm_subst (maj : Expr ζ ℓ n) :
     (h.rebuildTerm a maj).subst σ = h.rebuildTerm (a.subst σ) (maj.subst σ) := rfl
 
 end Projectible

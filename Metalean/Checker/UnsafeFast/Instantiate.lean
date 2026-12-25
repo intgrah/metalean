@@ -140,8 +140,7 @@ theorem FExpr.Denotes.rewrite
   | @recr _ _ _ _ ι _ _ _ _ _ _ _ ms mins _ _ _ _ _ _ _ _ _ _ _ ms' mins' _ _ _ _ _ _
       _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp hpd hs hsd hm hc hq _ _
       _ _ ihp ihs ihm ihc =>
-    simp only [rewriteCore, Expr.inst_recr, InstLevel.inst_tuple, ← Level.mk_inst,
-      BlockElim.instL, Expr.subst.eq_7, BlockElim.subst]
+    simp only [rewriteCore, instL_simps, subst_simps, InstLevel.inst_tuple, ← Level.mk_inst]
     have hm' : (ms.map (FExpr.rewrite under pre level d)).size = ms.size := Array.size_map
     have hc' : (mins.map (FExpr.rewrite under pre level d)).size = mins.size := Array.size_map
     have hq' := ((hq.instL (fun p => ⟦υ p⟧)).subst σ).cast hm'.symm hc'.symm
@@ -159,13 +158,7 @@ theorem FExpr.Denotes.rewrite
     · exact fun i => ihc (i.cast hc') σ hP (hc _)
     · exact hq'
   | _ =>
-    simp only [rewriteCore, Expr.byteArrayMk_instL, Expr.byteList_instL, Expr.byteArrayMk_subst,
-      Expr.byteList_subst, Expr.instL_app, Expr.inst_const, InstLevel.inst_vecEmpty,
-      Expr.charList_instL, Expr.subst.eq_12, Expr.subst, Expr.charList_subst, Expr.inst_forallE,
-      Expr.subst.eq_14, Expr.inst_lam, Expr.subst.eq_13, Expr.inst_letE, Expr.subst.eq_15,
-      Expr.inst_quot, ← Level.mk_inst, Expr.subst.eq_8, Expr.inst_quotInd, Expr.subst.eq_11,
-      Expr.inst_quotLift, Expr.subst.eq_10, Expr.inst_quotMk, Expr.subst.eq_9,
-      Expr.inst_sort, Expr.subst.eq_2, Expr.natLit_instL, Expr.natLit_subst]
+    simp only [rewriteCore, instL_simps, subst_simps, ← Level.mk_inst]
     constructor <;> denote
 
 private inductive FExpr.Lifted (under : δ → δ) {m n : Nat} (σ : Subst ζ ℓ m n)

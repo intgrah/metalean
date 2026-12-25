@@ -16,12 +16,12 @@ variable {ζ : Sigs} {ℓ n m k : Nat}
   (I : Inductive ζ ι) (ctor : Ctor ζ ι s c)
   (ls : Fin ι.nlevels → Level ℓ) (ps : Fin ι.nparams → Expr ζ ℓ m)
 
-@[simp] theorem Inductive.paramType_subst (f : Fin ι.nparams) (σ : Subst ζ ℓ m n) :
+@[simp, subst_simps] theorem Inductive.paramType_subst (f : Fin ι.nparams) (σ : Subst ζ ℓ m n) :
     (I.paramType ls ps f).subst σ =
       I.paramType ls (fun i => (ps i).subst σ) f := by
   simp [paramType]
 
-@[simp] theorem Inductive.indexType_subst (s : Fin ι.nsorts)
+@[simp, subst_simps] theorem Inductive.indexType_subst (s : Fin ι.nsorts)
     (ps : Fin ι.nparams → Expr ζ ℓ m) (is : Fin (ι.nindices s) → Expr ζ ℓ m)
     (f : Fin (ι.nindices s)) (σ : Subst ζ ℓ m n) :
     (I.indexType ls s ps is f).subst σ =
@@ -29,12 +29,13 @@ variable {ζ : Sigs} {ℓ n m k : Nat}
         (fun i => (is i).subst σ) f := by
   simp [indexType]
 
-@[simp] theorem Ctor.targetIndex_tuple_subst (fs : Subst ζ ℓ (ι.ctors s c).nfields m)
+@[simp, subst_simps] theorem Ctor.targetIndex_tuple_subst (fs : Subst ζ ℓ (ι.ctors s c).nfields m)
     (σ : Subst ζ ℓ m n) :
     Subst.comp (ctor.targetIndex ls ps fs) σ = ctor.targetIndex ls (Subst.comp ps σ) (fs.comp σ) :=
   funext fun i => ctor.targetIndex_subst ls ps fs i σ
 
-@[simp] theorem Quot.compatType_subst (η : Head ζ (.inductive Eq.sig)) (u : Level ℓ)
+@[simp, subst_simps↓]
+theorem Quot.compatType_subst (η : Head ζ (.inductive Eq.sig)) (u : Level ℓ)
     (α r β f : Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
     (compatType η u α r β f).subst σ =
       compatType η u (α.subst σ) (r.subst σ) (β.subst σ) (f.subst σ) := by
@@ -155,7 +156,7 @@ variable {cut : Nat}
   | zero => rfl
   | succ k ih => simp [tele, Nat.mul_succ, Ctx.substN, Subst.liftN, ih]
 
-@[simp] theorem IndArgs.posField_subst (E : Env ζ) (a : IndArgs ζ ℓ m ι)
+@[simp, subst_simps↓] theorem IndArgs.posField_subst (E : Env ζ) (a : IndArgs ζ ℓ m ι)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) (j : Fin (ι.ctors s c).nposFields)
     (σ : Subst ζ ℓ m n) :
     (a.posField E s c j).subst (σ.liftN _) = (a.subst σ).posField E s c j := by
@@ -176,14 +177,14 @@ variable (E : Env ζ) (F : Eliminator ζ ℓ m ι) (s : Fin ι.nsorts) (c : Fin 
   funext i
   exact Ctor.targetIndex_subst _ _ _ _ i σ
 
-@[simp] theorem iotaType_subst :
+@[simp, subst_simps] theorem iotaType_subst :
     (F.iotaType E s c fs xs).subst σ =
       (F.subst σ).iotaType E s c (fs.comp σ) (xs.comp σ) := by
   rw [iotaType, Inductive.motiveResult_subst, IndArgs.ctor_subst]
   exact congrArg (fun is => Inductive.motiveResult ((F.motive s).subst σ) is
     ((F.args.subst σ).ctor s c (fs.comp σ) (xs.comp σ))) (F.targetIndices_subst E s c fs σ)
 
-@[simp] theorem iotaLhs_subst :
+@[simp, subst_simps] theorem iotaLhs_subst :
     (F.iotaLhs E s c fs xs).subst σ =
       (F.subst σ).iotaLhs E s c (fs.comp σ) (xs.comp σ) := by
   simp [iotaLhs]
@@ -197,7 +198,7 @@ variable (E : Env ζ) (F : Eliminator ζ ℓ m ι) (s : Fin ι.nsorts) (c : Fin 
   rw [h]
   rfl
 
-@[simp] theorem iotaRhs_subst :
+@[simp, subst_simps] theorem iotaRhs_subst :
     (F.iotaRhs E s c fs xs).subst σ =
       (F.subst σ).iotaRhs E s c (fs.comp σ) (xs.comp σ) := by
   simp [iotaRhs, Fin.interleave_comp]
@@ -219,7 +220,7 @@ theorem caseTele_subst :
   · funext i
     exact Subst.liftN_var _ _
 
-@[simp] theorem caseFnType_subst :
+@[simp, subst_simps] theorem caseFnType_subst :
     (F.caseFnType E s c).subst σ = (F.subst σ).caseFnType E s c := by
   simp [caseFnType, (F.caseTele_subst E s c σ).pi]
 
@@ -240,7 +241,7 @@ theorem caseTele_subst :
     simp only [CtorSig.casePositive, CtorSig.caseSubst, Subst.comp, Expr.subst]
     rw [Fin.append_right, Fin.interleave_left]
 
-@[simp] theorem motiveType_subst :
+@[simp, subst_simps] theorem motiveType_subst :
     (F.motiveType s E).subst σ = (F.subst σ).motiveType s E := by
   simp [motiveType]
 

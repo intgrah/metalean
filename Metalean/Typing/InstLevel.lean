@@ -20,16 +20,6 @@ private theorem compatType_instL (ls : Param ℓ → Level ℓ') (η : Head ζ (
     (Quot.compatType η u α r β f){ls} = Quot.compatType η u{ls} α{ls} r{ls} β{ls} f{ls} := by
   simp [Quot.compatType, Quot.eqApp, funext_iff]
 
-private theorem posField_inst_eq {ι : IndSig} {d : FieldSig ι.toIndArity}
-    (ls : Param ℓ → Level ℓ') (fd : PosField ζ ℓ n d) : fd{ls} = fd.instL ls := rfl
-
-private theorem posField_instL {ι : IndSig} (ls : Param ℓ → Level ℓ')
-    (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
-    (j : Fin (ι.ctors s c).nposFields) :
-    (a.posField E s c j).instL ls = a{ls}.posField E s c j := by
-  change (a.posField E s c j){ls} = _
-  simp [IndArgs.posField]
-
 theorem Defeq.instLevel (ls : Param ℓ → Level ℓ') :
     E[Γ] ⊢ e₁ ≡ e₂ : t →
     E[Γ{ls}] ⊢ e₁{ls} ≡ e₂{ls} : t{ls} := by
@@ -37,26 +27,8 @@ theorem Defeq.instLevel (ls : Param ℓ → Level ℓ') :
   induction d using Defeq.rec
     (motive_2 := fun {_} Δ {_} F₁ F₂ {_} fd₁ fd₂ q₁ q₂ _ =>
       E[Δ{ls}] ⊢ [F₁{ls}; fd₁{ls}] q₁.instL ls ≡ [F₂{ls}; fd₂{ls}] q₂.instL ls) with
-    simp -failIfUnchanged only [Ctor.ordinaryFieldExpr, Inductive.paramType_instL, Ctx.instL_append,
-      Inductive.inputTele_instL, Expr.inst_sort, Level.inst_inst, Ctor.fieldType_instL,
-      Ctor.positiveFieldExpr_instL, IndArgs.ind_instL, Ctor.targetIndex_tuple_instL,
-      IndArgs.ctor_instL, Projectible.projectionType_instL, Ctx.inst_snoc,
-      Eliminator.motiveType_instL, Eliminator.caseFnType_instL,
-      Ctor.ordinaryFieldTeleAux_instL, Eliminator.instL_subst, Subst.wkN_instL,
-      posField_inst_eq, posField_instL, Eliminator.iotaType_instL,
-      Eliminator.iotaLhs_instL, Eliminator.iotaRhs_instL, Ctx.get_instL, Expr.inst_var,
-      Eliminator.ofLiftings_instL, PosField.interpret_instL, BlockElim.instL,
-      FieldElim.instL, Subst.wk_instL, Expr.instL_wkClosed, Expr.instL_instL,
-      Expr.inst_const, Expr.instL_inst, Expr.instL_app, Expr.inst_lam,
-      Expr.instL_wk, Expr.inst_forallE, Expr.instL_wkFrom, Level.inst_imax,
-      Expr.inst_letE, Level.inst_zero, Expr.appList_cons, Expr.appList_nil,
-      Expr.inst_ind, Fin.isValue, InstLevel.inst_vecCons,
-      InstLevel.inst_vecEmpty, Expr.inst_quot, Expr.inst_quotLift,
-      Expr.inst_quotMk, Expr.inst_quotInd, Level.inst_max,
-      Level.inst_one, Level.inst_succ, Inductive.motiveResult,
-      Inductive.indexType_instL, Expr.instL_apps,
-      Eliminator.apply_instL, Projectible.indices_instL,
-      Projectible.rebuildTerm_instL] at *
+    simp -failIfUnchanged only [instL_simps, Ctor.ordinaryFieldExpr, Inductive.motiveResult,
+      Expr.appList_cons, Expr.appList_nil, Fin.isValue] at *
   | var _ ih => exact .var ih
   | symm _ ih => exact .symm ih
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂

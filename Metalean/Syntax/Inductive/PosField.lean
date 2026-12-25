@@ -13,16 +13,16 @@ namespace Metalean
 
 variable {ζ ζ₁ ζ₂ : Sigs} {ℓ ℓ' n m k : Nat} {ι : IndSig} {d : FieldSig ι.toIndArity}
 
-@[simp] theorem Subst.wk_map (pre : ζ₁ ≤ ζ₂) :
+@[simp, map_simps] theorem Subst.wk_map (pre : ζ₁ ≤ ζ₂) :
     (Subst.wk : Subst ζ₁ ℓ n (n + 1)).map pre = Subst.wk := rfl
 
-@[simp] theorem Subst.wk_instL (ls : Param ℓ → Level ℓ') :
+@[simp, instL_simps] theorem Subst.wk_instL (ls : Param ℓ → Level ℓ') :
     (Subst.wk : Subst ζ ℓ n (n + 1)){ls} = Subst.wk := rfl
 
-@[simp] theorem Subst.wkN_map (pre : ζ₁ ≤ ζ₂) (k : Nat) :
+@[simp, map_simps] theorem Subst.wkN_map (pre : ζ₁ ≤ ζ₂) (k : Nat) :
     (Subst.wkN (ℓ := ℓ) (n := n) k).map pre = Subst.wkN k := rfl
 
-@[simp] theorem Subst.wkN_instL (ls : Param ℓ → Level ℓ') (k : Nat) :
+@[simp, instL_simps] theorem Subst.wkN_instL (ls : Param ℓ → Level ℓ') (k : Nat) :
     (Subst.wkN (ζ := ζ) (ℓ := ℓ) (n := n) k){ls} = Subst.wkN k := rfl
 
 structure IndArgs (ζ : Sigs) (ℓ n : Nat) (ι : IndSig) where
@@ -98,29 +98,29 @@ def ctor (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     Expr ζ ℓ n :=
   .ctor a.head s c a.levels a.params a.inputs fs xs
 
-@[simp] theorem ind_subst (σ : Subst ζ ℓ n m) (a : IndArgs ζ ℓ n ι)
+@[simp, subst_simps] theorem ind_subst (σ : Subst ζ ℓ n m) (a : IndArgs ζ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ ℓ (ι.nindices s) n) :
     (a.ind s is).subst σ = (a.subst σ).ind s (is.comp σ) := rfl
 
-@[simp] theorem ind_map (pre : ζ₁ ≤ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
+@[simp, map_simps] theorem ind_map (pre : ζ₁ ≤ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ₁ ℓ (ι.nindices s) n) :
     (a.ind s is).map pre = (a.map pre).ind s (is.map pre) := rfl
 
-@[simp] theorem ind_instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι)
+@[simp, instL_simps] theorem ind_instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι)
     (s : Fin ι.nsorts) (is : Subst ζ ℓ (ι.nindices s) n) :
     (a.ind s is){ls} = a{ls}.ind s is{ls} := rfl
 
-@[simp] theorem ctor_subst (σ : Subst ζ ℓ n m) (a : IndArgs ζ ℓ n ι)
+@[simp, subst_simps] theorem ctor_subst (σ : Subst ζ ℓ n m) (a : IndArgs ζ ℓ n ι)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fs : Subst ζ ℓ (ι.ctors s c).nfields n) (xs : Subst ζ ℓ (ι.ctors s c).nposFields n) :
     (a.ctor s c fs xs).subst σ = (a.subst σ).ctor s c (fs.comp σ) (xs.comp σ) := rfl
 
-@[simp] theorem ctor_map (pre : ζ₁ ≤ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
+@[simp, map_simps] theorem ctor_map (pre : ζ₁ ≤ ζ₂) (a : IndArgs ζ₁ ℓ n ι)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fs : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs : Subst ζ₁ ℓ (ι.ctors s c).nposFields n) :
     (a.ctor s c fs xs).map pre = (a.map pre).ctor s c (fs.map pre) (xs.map pre) := rfl
 
-@[simp] theorem ctor_instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι)
+@[simp, instL_simps] theorem ctor_instL (ls : Param ℓ → Level ℓ') (a : IndArgs ζ ℓ n ι)
     (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fs : Subst ζ ℓ (ι.ctors s c).nfields n) (xs : Subst ζ ℓ (ι.ctors s c).nposFields n) :
     (a.ctor s c fs xs){ls} = a{ls}.ctor s c fs{ls} xs{ls} := rfl

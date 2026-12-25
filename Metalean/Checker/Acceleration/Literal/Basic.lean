@@ -249,7 +249,8 @@ theorem charList_cons (c : Char) (cs : List Char) :
   congr(.ctor ηList 0 1 $charListLevels ![] ![char ηChar] ![]
     ![charOfNat ηOfNat (natLit ηNat c.toNat), charList ηNat ηList ηChar ηOfNat cs])
 
-@[simp] theorem natLit_subst {m : Nat} (σ : Subst ζ ℓ m n) (η : Head ζ (.inductive Nat.sig))
+@[simp, subst_simps]
+theorem natLit_subst {m : Nat} (σ : Subst ζ ℓ m n) (η : Head ζ (.inductive Nat.sig))
     (num : Nat) :
     (natLit η num).subst σ = natLit η num := by
   induction num <;> simp_all [funext_iff]
@@ -258,19 +259,19 @@ theorem charList_cons (c : Char) (cs : List Char) :
     (char η).subst σ = char η := by
   simp [funext_iff]
 
-@[simp] theorem charList_subst {m : Nat} (σ : Subst ζ ℓ m n)
+@[simp, subst_simps] theorem charList_subst {m : Nat} (σ : Subst ζ ℓ m n)
     (ηNat : Head ζ (.inductive Nat.sig)) (ηList : Head ζ (.inductive List.sig))
     (ηChar : Head ζ (.inductive Char.sig)) (ηOfNat : Head ζ (.const .def 0))
     (cs : List Char) :
     (charList ηNat ηList ηChar ηOfNat cs).subst σ = charList ηNat ηList ηChar ηOfNat cs := by
   induction cs <;> simp_all! [funext_iff]
 
-@[simp] theorem natLit_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ')
+@[simp, instL_simps] theorem natLit_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ')
     (η : Head ζ (.inductive Nat.sig)) (num : Nat) :
     (natLit η num : Expr ζ ℓ n){σ} = natLit η num := by
   induction num <;> simp_all [funext_iff]
 
-@[simp] theorem charList_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ')
+@[simp, instL_simps] theorem charList_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ')
     (ηNat : Head ζ (.inductive Nat.sig)) (ηList : Head ζ (.inductive List.sig))
     (ηChar : Head ζ (.inductive Char.sig)) (ηOfNat : Head ζ (.const .def 0))
     (cs : List Char) :
@@ -278,12 +279,12 @@ theorem charList_cons (c : Char) (cs : List Char) :
       charList ηNat ηList ηChar ηOfNat cs := by
   induction cs <;> simp_all! [funext_iff]
 
-@[simp] theorem natLit_map {ζ₂ : Sigs} (pre : ζ ≤ ζ₂) (η : Head ζ (.inductive Nat.sig))
+@[simp, map_simps] theorem natLit_map {ζ₂ : Sigs} (pre : ζ ≤ ζ₂) (η : Head ζ (.inductive Nat.sig))
     (num : Nat) :
     (natLit η num : Expr ζ ℓ n).map pre = natLit (η.map pre) num := by
   induction num <;> simp_all [funext_iff]
 
-@[simp] theorem charList_map {ζ₂ : Sigs} (pre : ζ ≤ ζ₂)
+@[simp, map_simps] theorem charList_map {ζ₂ : Sigs} (pre : ζ ≤ ζ₂)
     (ηNat : Head ζ (.inductive Nat.sig)) (ηList : Head ζ (.inductive List.sig))
     (ηChar : Head ζ (.inductive Char.sig)) (ηOfNat : Head ζ (.const .def 0))
     (cs : List Char) :
@@ -308,31 +309,32 @@ theorem charList_cons (c : Char) (cs : List Char) :
     (uint8 ηUInt8).subst σ = uint8 ηUInt8 := by
   simp [funext_iff]
 
-@[simp] theorem byteList_subst {m : Nat} (σ : Subst ζ ℓ m n) (bs : List UInt8) :
+@[simp, subst_simps] theorem byteList_subst {m : Nat} (σ : Subst ζ ℓ m n) (bs : List UInt8) :
     (byteList ηNat ηList ηUInt8 ηOfNat bs).subst σ = byteList ηNat ηList ηUInt8 ηOfNat bs := by
   induction bs <;> simp_all! [funext_iff]
 
-@[simp] theorem byteList_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ') (bs : List UInt8) :
+@[simp, instL_simps] theorem byteList_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ') (bs : List UInt8) :
     (byteList ηNat ηList ηUInt8 ηOfNat bs : Expr ζ ℓ n){σ} =
       byteList ηNat ηList ηUInt8 ηOfNat bs := by
   induction bs <;> simp_all! [funext_iff]
 
-@[simp] theorem byteList_map (pre : ζ ≤ ζ₂) (bs : List UInt8) :
+@[simp, map_simps] theorem byteList_map (pre : ζ ≤ ζ₂) (bs : List UInt8) :
     (byteList ηNat ηList ηUInt8 ηOfNat bs : Expr ζ ℓ n).map pre =
       byteList (ηNat.map pre) (ηList.map pre) (ηUInt8.map pre) (ηOfNat.map pre) bs := by
   induction bs <;> simp_all! [funext_iff]
 
-@[simp] theorem byteArrayMk_subst {m : Nat} (σ : Subst ζ ℓ m n) (bs : Expr ζ ℓ m) :
+@[simp, subst_simps] theorem byteArrayMk_subst {m : Nat} (σ : Subst ζ ℓ m n) (bs : Expr ζ ℓ m) :
     (byteArrayMk ηUInt8 ηArray ηByteArray bs).subst σ =
       byteArrayMk ηUInt8 ηArray ηByteArray (bs.subst σ) := by
   simp [byteArrayMk, funext_iff]
 
-@[simp] theorem byteArrayMk_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ') (bs : Expr ζ ℓ n) :
+@[simp, instL_simps]
+theorem byteArrayMk_instL {ℓ' : Nat} (σ : Param ℓ → Level ℓ') (bs : Expr ζ ℓ n) :
     (byteArrayMk ηUInt8 ηArray ηByteArray bs){σ} =
       byteArrayMk ηUInt8 ηArray ηByteArray bs{σ} := by
   simp [byteArrayMk, funext_iff]
 
-@[simp] theorem byteArrayMk_map (pre : ζ ≤ ζ₂) (bs : Expr ζ ℓ n) :
+@[simp, map_simps] theorem byteArrayMk_map (pre : ζ ≤ ζ₂) (bs : Expr ζ ℓ n) :
     (byteArrayMk ηUInt8 ηArray ηByteArray bs).map pre =
       byteArrayMk (ηUInt8.map pre) (ηArray.map pre) (ηByteArray.map pre) (bs.map pre) := by
   simp [byteArrayMk, funext_iff]

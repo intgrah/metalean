@@ -33,6 +33,13 @@ variable (χ : CtorSig)
 
 end CtorSig
 
+@[instL_simps] theorem IndArgs.posField_instL (E : Env ζ) (ls : Param ℓ → Level ℓ')
+    (a : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
+    (j : Fin (ι.ctors s c).nposFields) :
+    (a.posField E s c j).instL ls = a{ls}.posField E s c j := by
+  change (a.posField E s c j){ls} = _
+  simp [IndArgs.posField]
+
 namespace Lifting
 
 private theorem type_map (pre : ζ₁ ≤ ζ₂) (a : Lifting ζ₁ ℓ n) :
@@ -97,11 +104,11 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
 @[simp] theorem iotaType_map :
     (F₁.iotaType E₁ s c fs₁ xs₁).map pre.sigs =
       (F₁.map pre.sigs).iotaType E₂ s c (fs₁.map pre.sigs) (xs₁.map pre.sigs) := by
-  simp only [iotaType, Inductive.motiveResult, Expr.map.eq_12, Expr.map_apps,
-    IndArgs.ctor_map, map_motive, map_args, Expr.app.injEq, and_true]
+  simp only [iotaType, Inductive.motiveResult, map_simps, map_motive, map_args,
+    Expr.app.injEq, and_true]
   exact congrArg ((F₁.motive s).map pre.sigs).apps (F₁.targetIndices_map s c pre fs₁)
 
-@[simp] theorem iotaType_instL :
+@[simp, instL_simps] theorem iotaType_instL :
     (F.iotaType E s c fs xs){ls} = F{ls}.iotaType E s c fs{ls} xs{ls} := by
   simp [iotaType, Inductive.motiveResult]
 
@@ -110,7 +117,7 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
       (F₁.map pre.sigs).iotaLhs E₂ s c (fs₁.map pre.sigs) (xs₁.map pre.sigs) := by
   simp [iotaLhs, F₁.targetIndices_map s c pre]
 
-@[simp] theorem iotaLhs_instL :
+@[simp, instL_simps] theorem iotaLhs_instL :
     (F.iotaLhs E s c fs xs){ls} = F{ls}.iotaLhs E s c fs{ls} xs{ls} := by
   simp [iotaLhs]
 
@@ -128,7 +135,7 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
       (F₁.map pre.sigs).iotaRhs E₂ s c (fs₁.map pre.sigs) (xs₁.map pre.sigs) := by
   simp [iotaRhs, Fin.interleave_comp, F₁.iotaIH_map s c pre]
 
-@[simp] theorem iotaRhs_instL :
+@[simp, instL_simps] theorem iotaRhs_instL :
     (F.iotaRhs E s c fs xs){ls} = F{ls}.iotaRhs E s c fs{ls} xs{ls} := by
   simp [iotaRhs, InstLevel.inst_tuple, Fin.interleave_comp]
 
@@ -152,7 +159,7 @@ variable (fs₁ : Subst ζ₁ ℓ (ι.ctors s c).nfields n) (xs₁ : Subst ζ₁
     (F₁.caseFnType E₁ s c).map pre.sigs = (F₁.map pre.sigs).caseFnType E₂ s c := by
   simp [caseFnType, F₁.caseType_map s c pre, F₁.caseTele_map s c pre]
 
-@[simp] theorem caseFnType_instL :
+@[simp, instL_simps] theorem caseFnType_instL :
     (F.caseFnType E s c){ls} = F{ls}.caseFnType E s c := by
   simp [caseFnType]
 
