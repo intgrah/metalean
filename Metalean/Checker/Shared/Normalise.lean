@@ -460,7 +460,7 @@ def normalise (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n) (he : E
 
 def whnfType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) :
     {T : Expr ζ ℓ n // ∃ u, E[Γ] ⊢ t ↠ T : .sort u} :=
-  run (Query.body (E := E)) (of (.head Γ t)) <|
+  run Query.body (of (.head Γ t)) <|
     have ⟨u, ht⟩ := ht
     have ⟨_, hx⟩ : ∃ x, E[Γ] ⊢ t ⇓ x : .sort u := Normalisation.normalisation hE hΓ ht
     have ⟨b, hr, hb, _⟩ := (executes hx).2 u rfl

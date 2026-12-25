@@ -192,7 +192,7 @@ def stepInductive (st : FState) (ds : Declarations) (d : Declaration) (eI : EInd
   st.checkFresh (bindings.map (·.1))
   let ⟨I, hI⟩ ← result.pre.eval
   let wf ← later ds d (checked d (checkInductiveEntry st.F st.hints st.accel result.ι I))
-  pure (.add ⟨bindings, none, _, .opaque, EntryWF.inductive (fI := I) hI, wf⟩)
+  pure (.add ⟨bindings, none, _, .opaque, EntryWF.inductive hI, wf⟩)
 
 def change (st : FState) (ds : Declarations) (d : Declaration) : OptionT BaseIO (Change st.F) :=
   Frontend.dispatch (stepAxiom st ds d) (stepDef st ds d) (stepOpaque st ds d)

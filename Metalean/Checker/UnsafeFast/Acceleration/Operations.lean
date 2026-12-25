@@ -88,7 +88,7 @@ abbrev Reduction (ℓ : Nat) (G : FCtx) :=
 abbrev Action :=
   ∀ (ℓ : Nat) (G : FCtx), Acceleration.RewriteM (CheckM F ℓ) (RedSpec F ℓ G) → Reduction F ℓ G
 
-abbrev Accel := Acceleration.Rules Nat (ι := fun _ => FEntry) (fun E => E.push) Action F
+abbrev Accel := Acceleration.Rules Nat (fun E => E.push) Action F
 
 variable {F} {ℓ : Nat}
 

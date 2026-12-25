@@ -27,7 +27,7 @@ variable [Shortcuts E]
 def isDefEq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t e₁ e₂ : Expr ζ ℓ n)
     (he₁ : E[Γ] ⊢ e₁ : t) (he₂ : E[Γ] ⊢ e₂ : t) :
     Decidable (E[Γ] ⊢ e₁ ≡ e₂ : t) :=
-  if let some ⟨h⟩ := Shortcuts.refute (E := E) e₁ e₂ then .isFalse (h hΓ)
+  if let some ⟨h⟩ := Shortcuts.refute e₁ e₂ then .isFalse (h hΓ)
   else if let some ⟨h⟩ := compareHeads hE true 64 e₁ e₂ then .isTrue (h.eq hΓ he₁ he₂)
   else
     let r₁ := normalise hE hΓ e₁ t he₁
@@ -234,7 +234,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     let a := (IndArgs.mk η ls ps as).subst τ.subst
     have hB := (hE.entryWF η).block
     DecidableExists.ofDecidable (Defeq.ind_typed (a := a) hE τ.ok)
-      (fun ⟨hp, ha, hi⟩ => ⟨_, .indDF (a₁ := a) (a₂ := a) rfl rfl hp ha hi⟩) <$>
+      (fun ⟨hp, ha, hi⟩ => ⟨_, .indDF rfl rfl hp ha hi⟩) <$>
     decideAndM (Fin.decideForallLtM fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     decideAndM (Fin.decideForallM fun i =>
@@ -248,7 +248,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     have hB := (hE.entryWF η).block
     DecidableExists.ofDecidable (Defeq.ctor_typed (a := a) hE τ.ok)
       (fun ⟨hp, ha, hf, hr⟩ =>
-        ⟨_, .ctor_congr (a₁ := a) (a₂ := a) hE (.id τ.ok) ⟨rfl, rfl, hp, ha⟩ hf hr⟩) <$>
+        ⟨_, .ctor_congr hE (.id τ.ok) ⟨rfl, rfl, hp, ha⟩ hf hr⟩) <$>
     decideAndM (Fin.decideForallLtM fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     decideAndM (Fin.decideForallM fun i =>
@@ -258,7 +258,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
       expectType hE τ.ok _ ⟨_, ((hB.ctors s c).ordinaryFieldExpr_congr hB.params f hp hlt).left⟩
         (inferSubst hE τ (fds f))) fun hf =>
     Fin.decideForallM fun f =>
-      expectType hE τ.ok _ ((hB.ctors s c).positiveFieldExpr (a := a) hE τ.ok f hp ha hf)
+      expectType hE τ.ok _ ((hB.ctors s c).positiveFieldExpr hE τ.ok f hp ha hf)
         (inferSubst hE τ (posFds f))
   | .proj idx maj => Cache.infer _ fun _ =>
     inferProjection hE τ.ok idx (inferSubst hE τ maj)
@@ -273,7 +273,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
       have ⟨hp, ha, hP, hh, hr, hm, hc, hq, hi, hx⟩ := Defeq.recr_typed (F := F) hE τ.ok h
       ⟨hp, ha, hP, hh, ⟨hr, hm, hq, hc⟩, hi, hx⟩)
       (fun ⟨hp, ha, hP, hh, ⟨hr, hm, hq, hc⟩, hi, hx⟩ =>
-        ⟨_, .recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hx⟩) <$>
+        ⟨_, .recr (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hx⟩) <$>
     decideAndM (Fin.decideForallLtM fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     let ρ i := τ.liftN (hB.inputTele i hp)
@@ -289,8 +289,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     decideAndM (Fin.decideForallLtM fun i hlt =>
       expectType hE τ.ok _ (Inductive.indexType_isType (hB.indices s) i τ.ok hp hlt)
         (inferSubst hE τ (is i))) fun hi =>
-    expectType hE τ.ok (a.ind s (Subst.comp is τ.subst)) ⟨_, .indDF (a₁ :=
-      a) (a₂ := a) rfl rfl hp ha hi⟩
+    expectType hE τ.ok (a.ind s (Subst.comp is τ.subst)) ⟨_, .indDF rfl rfl hp ha hi⟩
       (inferSubst hE τ maj)
   | .quot _ _ α r =>
     DecidableExists.ofDecidable (fun h => h.quot_formation_inv)
@@ -331,7 +330,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     have hinv : E[Γ] ⊢ A typ ∧ E[Γ.snoc A] ⊢ B typ :=
       have ⟨_, hpi⟩ := hf.regular
       hpi.forallE_inv
-    DecidableExists.ofDecidable (p := E[Γ] ⊢ a.subst τ.subst : A) (fun h =>
+    DecidableExists.ofDecidable (fun h =>
       have ⟨_, _, hf', ha, _⟩ := Defeq.app_inv h
       ((Defeq.uniqTy hE τ.ok hf' hf).forallE_inj hE τ.ok).1.conv ha)
       (fun ha => ⟨instArg B τ.subst a, hf.app ha⟩) <$>
@@ -478,7 +477,7 @@ end
 
 def inferM (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e : Expr ζ ℓ n) :
     CheckM ω E Γ Subst.id (Inferred E Γ e) := by
-  simpa [TypedSubst.id, TypedSubst.pack] using inferSubst (ω := ω) hE (.id hΓ) e
+  simpa [TypedSubst.id, TypedSubst.pack] using inferSubst hE (.id hΓ) e
 
 def infer (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e : Expr ζ ℓ n) :
     DecidableExists fun t => E[Γ] ⊢ e : t :=

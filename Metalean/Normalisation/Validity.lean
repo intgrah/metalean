@@ -75,8 +75,7 @@ theorem last (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊩ A : .sort u) :
   let hw := Embedding.wk hΓ ⟨u, ht.typed⟩
   have hd := (ht.map hw).reducible hE hw.target
   rw [Expr.subst_wk] at hd
-  exact hd.reflect hE hw.target (z := .var (Fin.last n))
-    (by simpa using Neutral.var (hw.target.get (Fin.last n)))
+  exact hd.reflect hE hw.target (by simpa using Neutral.var (hw.target.get (Fin.last n)))
 
 end Computable
 
@@ -113,7 +112,7 @@ theorem lift (hE : E ⊢ ok) (w : E[Δ] ⊩ σ ⊣ Γ) (ha : E[Δ] ⊩ A.subst �
   let hw := Embedding.wk w.target ⟨u, ha.typed⟩
   have hl := Computable.last hE w.target ha
   rw [← Expr.subst_wk, Expr.subst_subst] at hl
-  simpa using (w.map hw).snoc (A := A) hl
+  simpa using (w.map hw).snoc hl
 
 theorem of_snoc {a : Expr ζ ℓ m}
     (w : E[Δ] ⊩ σ.extend a ⊣ Γ.snoc A) :
@@ -177,7 +176,7 @@ theorem ValidCtx.relatedOfTypes (hΓ : E[Γ] ⊨ ok) (hΔ : E[Δ] ⊢ ok)
       simpa [Expr.wk_subst] using h i.castSucc (by simpa [Expr.wk_subst] using hi)
     have ha := h (Fin.last n) (by simpa [Expr.wk_subst] using ht.subst w)
     rw [Ctx.get_last, Expr.wk_subst] at ha
-    simpa using w.snoc (A := A) ha
+    simpa using w.snoc ha
 
 variable (hE : E ⊢ ok)
 include hE
@@ -306,7 +305,7 @@ theorem Computable.lam {B e : Expr ζ ℓ (n + 1)}
       E[Δ] ⊩ e.subst (σ.extend a) : B.subst (σ.extend a)) :
     E[Γ] ⊩ .forallE A B : .sort (.imax u v) ∧
     E[Γ] ⊩ .lam A e : .forallE A B := by
-  have ht := Computable.forallE (B := B) hE hΓ hd fun hσ a ha => (he hσ a ha).1
+  have ht := Computable.forallE hE hΓ hd fun hσ a ha => (he hσ a ha).1
   refine ⟨ht, ?_⟩
   let hw := Embedding.wk hΓ ⟨_, hd.typed⟩
   have ⟨hc, hb⟩ := he hw (.var (Fin.last n))
@@ -404,7 +403,7 @@ theorem Computable.apps_nonzero {p : Nat} {Δ : Ctx ζ ℓ m (m + p)}
   | nil =>
     exact ⟨⟨u, hu, by simpa [Ctx.pi] using hr⟩, fun h => by simpa [Ctx.pi] using h⟩
   | snoc p Δ A ih =>
-    have ⟨⟨_, hv, hπ⟩, hf⟩ := ih (B := .forallE A B) (xs := fun i => xs i.castSucc)
+    have ⟨⟨_, hv, hπ⟩, hf⟩ := ih (xs := fun i => xs i.castSucc)
       hr (fun i => by simpa using hxs i.castSucc)
     have hlast := hxs (Fin.last p)
     simp only [Fin.val_last, Ctx.proj_last] at hlast
@@ -471,7 +470,7 @@ theorem ComputableSubst.snocFamily {l : Nat} {Ω : Ctx ζ ℓ 0 l} {τ : Subst �
     E[Ω] ⊩ ρ ⊣ (Γ ++ Δ.snoc A) := by
   dsimp only
   rw [Expr.subst_subst] at ha
-  have wa := (w.map hτ).snoc (A := A) ha
+  have wa := (w.map hτ).snoc ha
   rw [Subst.append_comp] at wa
   simpa [Fin.append_snoc, Subst.extend] using wa
 
@@ -495,7 +494,7 @@ theorem Computable.of_appsData {p : Nat} {f : Expr ζ ℓ n} {Ξ : Ctx ζ ℓ m 
     simpa using he (.id wf.target) Fin.elim0 (by simpa using wf) hu
       (by simpa using hr) (by simpa using hf)
   | snoc p Ξ A ih =>
-    refine ih (B := .forallE A B) hr hf (fun {_ _ _} hσ {_ _} h => hn hσ (.snoc h)) ?_
+    refine ih hr hf (fun {_ _ _} hσ {_ _} h => hn hσ (.snoc h)) ?_
     intro j Δ σ hσ xs w C g v hv hπ hg
     simp only [C, Expr.subst] at hg hπ ⊢
     have ⟨_, hb, heq⟩ := hπ.pi_inv hE hσ.target hv
@@ -523,8 +522,7 @@ theorem Computable.lamTele {B e : Expr ζ ℓ (m + k)}
   | nil => simpa using (he (.id w.target) Fin.elim0 (by simpa using w)).2
   | snoc k Δ A ih =>
     have .snoc hΔ ⟨v, hd⟩ := hΔ
-    refine ih (B := .forallE (A.subst (σ.liftN k)) B) (e := .lam (A.subst (σ.liftN k)) e)
-      (u := .imax v u) hΔ ?_
+    refine ih (u := .imax v u) hΔ ?_
     intro l Ω τ hτ xs wx
     simp only [Expr.subst, Expr.subst_subst, Subst.liftN_comp_append]
     refine Computable.lam hE hτ.target (hd.subst wx) ?_
@@ -550,8 +548,8 @@ theorem ValidCtx.ofTypes {ts : Fin k → Expr ζ ℓ n} (hΓ : E[Γ] ⊨ ok)
   | zero => exact hΓ
   | succ k ih =>
     have ⟨u, ha⟩ := ht (Fin.last k)
-    refine .snoc (ih (ts := fun i => ts i.castSucc) fun i => ht i.castSucc) ⟨u, ?_⟩
-    simpa using! ha.wkN (Δ := Ctx.ofTypes fun i : Fin k => ts i.castSucc)
+    refine .snoc (ih fun i => ht i.castSucc) ⟨u, ?_⟩
+    simpa using! ha.wkN
 
 /--
 Composing `σ` with any computable substitution into `Θ` gives a computable substitution

@@ -42,7 +42,7 @@ theorem name_eq_of_id {Γ₁ Γ₂ : Ctx ζ ℓ 0 n}
   exact ⟨fun e => by simpa using e.substitution h₂, fun e => by simpa using e.substitution h₁⟩
 
 theorem eq_typeName (h : E[Γ] ⊢ A typ) : E[Γ] ⊢ A ≡ typeName E Γ A typ :=
-  Classical.epsilon_spec (p := fun B => E[Γ] ⊢ A ≡ B typ) ⟨A, h.typeEq⟩
+  Classical.epsilon_spec ⟨A, h.typeEq⟩
 
 theorem eq_name (h : E[Γ] ⊢ t : A) : E[Γ] ⊢ t ≡ name E Γ A t : A :=
   Classical.epsilon_spec (p := fun u => E[Γ] ⊢ t ≡ u : A) ⟨t, h⟩
@@ -54,7 +54,7 @@ theorem of_name_eq (hA : E[Γ] ⊢ A₁ ≡ A₂ typ)
 
 def piName (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (A : Expr ζ ℓ n) (B : Expr ζ ℓ (n + 1)) :
     Expr ζ ℓ n :=
-  let a := typeName E Γ A
+  letI a := typeName E Γ A
   .forallE a (typeName E (Γ.snoc a) B)
 
 theorem piName_eq (h : E[Γ] ⊢ A₁ ≡ A₂ typ) (k : E[Γ.snoc A₁] ⊢ B₁ ≡ B₂ typ) :
@@ -162,13 +162,12 @@ theorem indName_inj (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {X₁ X₂ : Expr ζ �
     ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i : (E.get a₁.head).block.indexType a₁.levels s a₁.params is₁ i := by
   have ⟨η₂, ls₂, ps₂, _⟩ := a₂
   simp only [indName, IndArgs.ind, indArgsName, Expr.ind.injEq, heq_eq_eq, true_and] at e
-  have ⟨eh, el, ep, ea, ei⟩ := e
-  subst η₂ ls₂
+  obtain ⟨rfl, rfl, ep, ea, ei⟩ := e
   have ⟨hp₁, ha₁, hi₁⟩ := h₁.ind_typed hE hΓ
   have ⟨hp₂, ha₂, hi₂⟩ := h₂.ind_typed hE hΓ
   have hB := (hE.entryWF a₁.head).block
-  have hp p : E[Γ] ⊢ a₁.params p ≡ ps₂ p : (E.get a₁.head).block.paramType a₁.levels a₁.params p :=
-    by
+  have hp p :
+      E[Γ] ⊢ a₁.params p ≡ ps₂ p : (E.get a₁.head).block.paramType a₁.levels a₁.params p := by
     induction p using Fin.strong_induction_on with
     | ind p ih =>
       exact of_name_eq (Inductive.paramType_congrLt hB p hp₁ ih) (hp₁ p) (hp₂ p) (congrFun ep p)

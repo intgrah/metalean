@@ -119,12 +119,12 @@ def liftN (τ : TypedSubst E Γ m) {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
       | right i => simp [slots, Slot.here]) (hΔ.appendCtxWF τ.ok) <| by
     intro i
     cases i using Fin.addCases with
-    | left i => simpa using (τ.typed i).wkN (Δ := Δ)
+    | left i => simpa using (τ.typed i).wkN
     | right i => simpa using (hΔ.appendCtxWF τ.ok).var (i.natAdd n)
 
 def lift (τ : TypedSubst E Γ m) (h : E[Γ] ⊢ A typ) :
     TypedSubst E (Γ.snoc A) (m + 1) :=
-  τ.liftN (Δ := .snoc .nil A) (.snoc .nil (h.imp fun _ h => ⟨trivial, h⟩))
+  τ.liftN (.snoc .nil (h.imp fun _ h => ⟨trivial, h⟩))
 
 end TypedSubst
 

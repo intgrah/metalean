@@ -38,7 +38,7 @@ theorem strengthensSubst (hE : E ⊢ ok) (e : Expr ζ ℓ k)
   | ind η s ls ps as is ip ia ii =>
     let a := (IndArgs.mk η ls ps as).subst τ
     have hI := (hE.entryWF η).block
-    have ⟨hp, ha, hi⟩ := Defeq.ind_typed (a := a.subst σ) (is := fun i => ((is i).subst τ).subst σ)
+    have ⟨hp, ha, hi⟩ := Defeq.ind_typed (a := a.subst σ)
       hE w.target he
     have hp' := Strengthens.family hE hΓ (fun p => ip p hΓ w hτ)
       (Inductive.paramType_isType hI)
@@ -53,7 +53,6 @@ theorem strengthensSubst (hE : E ⊢ ok) (e : Expr ζ ℓ k)
     let a := (IndArgs.mk η ls ps as).subst τ
     have hI := (hE.entryWF η).block
     have ⟨hp, ha, hf, hr⟩ := Defeq.ctor_typed (a := a.subst σ)
-      (fds := fun f => ((fs f).subst τ).subst σ) (posFds := fun r => ((rs r).subst τ).subst σ)
       hE w.target he
     have hp' := Strengthens.family hE hΓ (fun p => ip p hΓ w hτ)
       (Inductive.paramType_isType hI)
@@ -63,14 +62,13 @@ theorem strengthensSubst (hE : E ⊢ ok) (e : Expr ζ ℓ k)
     have hf' := Strengthens.family hE hΓ (fun f => ifs f hΓ w hτ)
       (fun f hlt => ⟨_, (hI.ctors s c).ordinaryFieldExpr_congr hI.params f hp' hlt⟩)
       (by simpa [-Expr.subst_subst] using! hf)
-    have hr' r := (ir r hΓ w hτ).check hE hΓ
-      ((hI.ctors s c).positiveFieldExpr (a := a) hE hΓ r hp' ha' hf')
+    have hr' r := (ir r hΓ w hτ).check hE hΓ ((hI.ctors s c).positiveFieldExpr hE hΓ r hp' ha' hf')
       (by simpa [-Expr.subst_subst] using! hr r)
     exact ⟨_, Defeq.ctor_congr
       hE (.id hΓ) ⟨rfl, rfl, hp', ha'⟩ hf' hr'⟩
   | proj idx x ix =>
     have ⟨ι, a, s, c, h, f, hidx, _, _, hm, _⟩ :=
-      Defeq.proj_typed (maj := (x.subst τ).subst σ) hE w.target he
+      Defeq.proj_typed hE w.target he
     have ⟨_, _, hm', ht, eq⟩ := (ix hΓ w hτ).inferType hE hm
     have ⟨_, hn⟩ := Normalisation.normalisation hE hΓ ht
     have ⟨_, hr, hc⟩ := hn.type_inv

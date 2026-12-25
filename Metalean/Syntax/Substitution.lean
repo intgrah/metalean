@@ -53,7 +53,7 @@ theorem Quot.compatType_subst (η : Head ζ (.inductive Eq.sig)) (u : Level ℓ)
     (ps : Fin ι.nparams → Expr ζ ℓ m) (σ : Subst ζ ℓ m n) :
     Ctx.substN σ (ι.nindices s) (I.indexTele ls s ps) =
       I.indexTele ls s fun i => (ps i).subst σ :=
-  Ctx.substN_substN (m := ι.nparams) ps σ _
+  Ctx.substN_substN ps σ _
 
 @[simp↓]
 theorem Inductive.indexTele_proj_subst (s : Fin ι.nsorts)

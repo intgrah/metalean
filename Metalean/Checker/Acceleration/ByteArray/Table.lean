@@ -85,8 +85,7 @@ def read (f : Head ζ (.const .def 0)) (project : Bool) :
   return ⟨bs, by
     subst b
     have ⟨g, hp, he⟩ := h
-    obtain rfl := Sigs.lookup_head_eq (η₁ := g) (η₂ := f)
-      (Sigs.lookup_position g) (hp.symm ▸ Sigs.lookup_position f)
+    obtain rfl := Sigs.lookup_head_eq (Sigs.lookup_position g) (hp.symm ▸ Sigs.lookup_position f)
     exact he⟩
 
 variable (hE : E ⊢ ok)

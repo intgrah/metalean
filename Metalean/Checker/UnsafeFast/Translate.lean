@@ -131,7 +131,7 @@ def project {ℓ n k : Nat} (name : Lean.Name) (idx : Nat)
   | some (.inductive ι _) => do
     let ⟨hs⟩ ← guardProof (s < ι.nsorts)
     let ⟨hc⟩ ← guardProof (0 < ι.nctors ⟨s, hs⟩)
-    let (_, f) ← block.projection (ι := ι) ⟨s, hs⟩ ⟨0, hc⟩ idx
+    let (_, f) ← block.projection ⟨s, hs⟩ ⟨0, hc⟩ idx
     pure ⟨.proj pos s f.val e.val, WFSpec.proj e.property⟩
   | _ => none
 
@@ -478,7 +478,7 @@ def analyzeBlock (eI : EInductive) (defs : Export.Definitions := {}) :
       ctor := (Fin.tabulate fun s => (Fin.tabulate fun c => (cs s c).val).val).val }
     pure ⟨I, fun {_ _} hE => by
       have ⟨l, hl⟩ := level.property
-      have ⟨params', hp⟩ := TeleWF.of (a := 0) (ts := params) (fun j => hparamsWF j j.isLt) hE
+      have ⟨params', hp⟩ := TeleWF.of (fun j => hparamsWF j j.isLt) hE
         (b := D.sig.nparams) (by simpa using! hparamsSize)
       have ⟨as, ha⟩ := Fin.exists_forall fun i =>
         TeleWF.of

@@ -195,7 +195,7 @@ theorem quotLift :
   intro hα hr hβ hf hh ha _ _ he₁ he₂
   have .quotLift _ hα₁ hr₁ hβ₁ hf₁ hh₁ ha₁ := he₁.generation
   have .quotLift _ hα₂ hr₂ hβ₂ hf₂ hh₂ ha₂ := he₂.generation
-  have h := Defeq.quotLiftDF (η := η) hα₁ hr₁ hβ₁ hf₁ hh₁ ha₁
+  have h := Defeq.quotLiftDF hα₁ hr₁ hβ₁ hf₁ hh₁ ha₁
   exact Defeq.retype hE hΓ (h.symm.trans (.quotLiftDF (hα.extend hα₁ hα₂)
     (hr.extend hr₁ hr₂) (hβ.extend hβ₁ hβ₂) (hf.extend hf₁ hf₂)
     (hh.extend hh₁ hh₂) (ha.extend ha₁ ha₂))) he₁
@@ -207,7 +207,7 @@ theorem quotInd :
   intro hα hr hβ hf ha _ _ he₁ he₂
   have .quotInd _ hα₁ hr₁ hβ₁ hf₁ ha₁ hres := he₁.generation
   have .quotInd _ hα₂ hr₂ hβ₂ hf₂ ha₂ _ := he₂.generation
-  have h := Defeq.quotIndDF (η := η) hα₁ hr₁ hβ₁ hf₁ ha₁ hres
+  have h := Defeq.quotIndDF hα₁ hr₁ hβ₁ hf₁ ha₁ hres
   have hb := hβ.extend hβ₁ hβ₂
   have hx := ha.extend ha₁ ha₂
   exact Defeq.retype hE hΓ (h.symm.trans (.quotIndDF (hα.extend hα₁ hα₂)

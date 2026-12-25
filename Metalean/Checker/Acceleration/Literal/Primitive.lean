@@ -78,7 +78,7 @@ def run (hE : E ⊢ ok) (o : Primitive E input output)
     (ho : ∀ y, (output y){(![] : Fin 0 → Level ℓ)}.wkClosed = b y)
     (read : RewriteM M (fun e x => Step E e (a x))) (args : List (Expr ζ ℓ n)) :
     M {y // Step E (Expr.appList (.const o.fn ![]) args) (b y)} := do
-  let ⟨xs, hs⟩ ← readArgs (a := a) read args
+  let ⟨xs, hs⟩ ← readArgs read args
   let ⟨y, hy⟩ ← (o.eval xs).attach.getM
   pure ⟨y, (hs .refl).trans ⟨fun {Γ t} hΓ hx => by
     have ⟨_, h⟩ := o.correct xs y hy

@@ -38,7 +38,7 @@ def Fits (D : Domains n) (xs : Slots n) : Prop :=
 /-- At every tuple fitting the preceding domains, the next domain belongs to `U`. -/
 def Bounded (D : Domains n) (U : ZFSet) : Prop :=
   ∀ (i : Fin n) (xs : Slots i.val),
-  Fits (n := i.val) (fun j => D (j.castLE i.isLt.le)) xs → D i xs ∈ U
+  Fits (fun j => D (j.castLE i.isLt.le)) xs → D i xs ∈ U
 
 variable {D : Domains (n + 1)} {xs : Slots (n + 1)} {level : Nat} {U : ZFSet}
 
@@ -112,8 +112,7 @@ theorem apps_mem {fn : ZFSet} (hf : fn ∈ D.fold Aczel.pi cod) (h : D.Fits xs) 
   induction n with
   | zero => rw [Subsingleton.elim xs ![]]; exact hf
   | succ n ih =>
-    have hx := Aczel.app_mem (ih (cod := fun ys =>
-      Aczel.pi (D (Fin.last n) ys) fun y => cod (Fin.snoc ys y)) hf h.init) h.last
+    have hx := Aczel.app_mem (ih hf h.init) h.last
     simpa [← Aczel.apps_snoc] using hx
 
 theorem Fits.apps_lam (h : D.Fits xs) :
@@ -632,14 +631,14 @@ theorem Ctx.denote_pi_subst {n count : Nat}
     ε[ν; γ]⟦(Ctx.substN σ count (Δ.map pre){ls}).pi e⟧ =
       (Ctx.domains ε₁ ν Γ₁ Δ{ls} δ).fold Aczel.pi fun values => ε[ν; Fin.append γ values]⟦e⟧ :=
   Ctx.denotes_fold_subst Δ ls hmap Expr.forallE Aczel.pi (fun _ _ _ => rfl)
-    σ γ δ hδ hσ (e := e) (leaf := fun values => ε[ν; Fin.append γ values]⟦e⟧) (fun _ => rfl)
+    σ γ δ hδ hσ (fun _ => rfl)
 
 end
 
 theorem Expr.denote_pi_ofTypes {count : Nat} (types : Fin count → Expr ζ ℓ a)
     (e : Expr ζ ℓ (a + count)) (γ : Slots a) :
     ε[ν; γ]⟦(Ctx.ofTypes types).pi e⟧ =
-      Domains.fold Aczel.pi (n := count) (fun i _ => ε[ν; γ]⟦types i⟧)
+      Domains.fold Aczel.pi (fun i _ => ε[ν; γ]⟦types i⟧)
         (fun values => ε[ν; Fin.append γ values]⟦e⟧) := by
   induction count with
   | zero => simp [Ctx.pi, Ctx.ofTypes, Domains.fold]
@@ -757,8 +756,7 @@ theorem Ctx.apps_mem (Δ : Ctx ζ ℓ n (n + k)) {xs : Slots k} {e : Expr ζ ℓ
   induction Δ using Tele.addInduction with
   | nil => simpa [Ctx.pi, Aczel.apps] using hf
   | snoc k Δ t ih =>
-    have hp := ih (xs := Fin.init xs) (e := .forallE t e) hf
-      (fun i => by simpa [Fin.init] using hx i.castSucc)
+    have hp := ih (xs := Fin.init xs) hf (fun i => by simpa [Fin.init] using hx i.castSucc)
     have hlast := hx (Fin.last k)
     rw [Ctx.proj_last] at hlast
     rw [← Fin.snoc_init_self xs, Aczel.apps_snoc, Fin.append_snoc]
@@ -845,7 +843,7 @@ theorem quotientIndResult_mem {α r motive minor c : ZFSet}
     (hc : c ∈ quotientCarrier α r) :
     proof ∈ [zf|motive c] := by
   have ⟨a, hx, hc⟩ := mem_quotient.mp hc
-  have hm := Aczel.app_mem hmotive (quotientMk_mem (r := r) hx)
+  have hm := Aczel.app_mem hmotive (quotientMk_mem hx)
   have h := Aczel.app_mem hminor hx
   rw [hc]
   change proof ∈ [zf|motive $(quotientMk α r a)]

@@ -27,7 +27,7 @@ def SemEnv.snoc {sig : Sig} (ε : SemEnv.{u} ζ 0)
       have he : s = sig := η.valid.unique (h.symm ▸ Sigs.At.here)
       he.symm ▸ fresh
     else
-      ε.get (sig := s) ⟨η.position, by
+      ε.get ⟨η.position, by
         have ⟨p, hp⟩ := η
         cases hp with
         | here => exact absurd rfl h
@@ -59,8 +59,7 @@ inductive Entry.Sound (pre : Env ζ) (ε : SemEnv.{u} ζ 0) :
     (mem : ∀ ls : Fin nlevels → Level 0, ε[![]]⟦value{ls}⟧ ∈ ε[![]]⟦type{ls}⟧) :
     Sound pre ε (.def type value) (fun ls => ε[![]]⟦value{ls}⟧)
   | inductive {ι : IndSig} {block : Inductive ζ ι} {v : (Fin ι.nlevels → Level 0) → ι.Interp.{u}}
-    (sound : ∀ ls, Inductive.Sound (pre.snoc (.inductive block))
-      (ε.snoc (sig := .inductive ι) v) .here ls) :
+    (sound : ∀ ls, Inductive.Sound (pre.snoc (.inductive block)) (ε.snoc v) .here ls) :
     Sound pre ε (.inductive block) v
   | quot {eqHead : Head ζ (.inductive Eq.sig)} :
     Sound pre ε (.init_quot eqHead) (fun _ => PUnit.unit)
@@ -116,8 +115,7 @@ theorem Env.Model.separates {E : Env ζ} (m : Model.{u} E) (hE : E ⊢ ok)
     EqualitySeparates fun b x y =>
       (m.interp.get (E.get η).eqHead (fun _ => l)).block ![b, x] (fun i => i.elim0) ⟨0, ![y]⟩ := by
   intro α x y _ hraw
-  have ⟨c, _, _, ht⟩ := (m.inductiveModel (E.get η).eqHead (fun _ => l)).invert
-    (hE.eqBlock η) (ps := ![α, x]) hraw
+  have ⟨c, _, _, ht⟩ := (m.inductiveModel (E.get η).eqHead (fun _ => l)).invert (hE.eqBlock η) hraw
   obtain rfl := Fin.eq_zero c
   simpa! [Eq.ctorDecl, Fin.append] using ht 0
 

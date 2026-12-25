@@ -259,11 +259,11 @@ instance : InstLevel (Array FLevel) FExpr FExpr := ⟨FExpr.instL⟩
         rewrite id instLStep (fun l => l) () x = x := ih x hx
     have hm {xs : Array FExpr} (hx : sizeOf xs ≤ sizeOf fe) :
         xs.map (rewrite id instLStep (fun l => l) ()) = xs :=
-      (Array.map_congr_left (g := id) fun x h =>
+      (Array.map_congr_left fun x h =>
         hi x ((Array.sizeOf_lt_of_mem h).trans_le hx)).trans (Array.map_id xs)
     have hs {xs : Array (Nat × FExpr)} (hx : sizeOf xs ≤ sizeOf fe) :
         xs.map (fun x => (x.1, rewrite id instLStep (fun l => l) () x.2)) = xs :=
-      (Array.map_congr_left (g := id) fun x h => by
+      (Array.map_congr_left fun x h => by
         rw [hi x.2 ((sizeOf_scope_lt h).trans_le hx)]
         rfl).trans (Array.map_id xs)
     cases fe <;> rw [rewrite] <;> simp only [instLStep, rewriteCore] <;>

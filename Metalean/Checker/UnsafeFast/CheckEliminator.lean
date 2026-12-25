@@ -132,8 +132,8 @@ theorem FEliminator.Checked.sound {ι : IndSig} {I : FInductive ι} {fr : FElimi
       rw [hel] at ht
       have hS' := hS.append (ts := (I.ctor s c).ordinaryTys fr.args.levels fr.args.params G.size)
         (by simpa [hS.size] using ht) (hC.ordinaryFieldTele hP.params)
-      have hargs : ArgsDenote E (fr.args.params ++ FExpr.fvars G.size k) (r.args.params.liftN k) :=
-        by
+      have hargs :
+          ArgsDenote E (fr.args.params ++ FExpr.fvars G.size k) (r.args.params.liftN k) := by
         simpa [hS.size] using hr.args.params.liftN k
       exact ih s c j hS' hI (hr.wkN k) hP.wkN (Defeq.motives_wkN hm')
         hargs (hC.ordinaryCtx hB) (hC.boundOrdinarySubstWF hP.params) (by simp)

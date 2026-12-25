@@ -69,7 +69,7 @@ theorem Inductive.paramVars_typed {E : Env ζ} {ι : IndSig} {I : Inductive ζ �
   have h : E[I.params] ⊢ Expr.var p : I.paramType Level.param Subst.id p := by
     rw [← Inductive.paramType_eq_get_subst]
     simpa using hΓ.var p
-  simpa [Subst.id] using! h.wkN (Δ := Δ)
+  simpa [Subst.id] using! h.wkN
 
 def OrdFieldsSpec (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fin (ι.nctors s))
     (fctor : FCtor ι s c) : Prop :=
@@ -266,7 +266,7 @@ def checkCtorDecl (ι : IndSig) (fI : FInductive ι) (s : Fin ι.nsorts) (c : Fi
     have hS' := hS.append (hc.ordinaryTele (ι.ctors s c).nfields le_rfl) hwf
     have hrfWF := fun r => (hposFds r).1 hS'
       hI hH ArgsDenote.params (Inductive.paramVars_typed hH.params) (hc.positive r)
-    have hisT := htgt (ls' := fun i => RawLevel.param i) (by simp) hS' hI (hH.indices s)
+    have hisT := htgt (by simp) hS' hI (hH.indices s)
       (fun i => FLevel.denotes_params i) ArgsDenote.params
       (fun p => Inductive.paramVars_typed hH.params p) hc.targetIndices
     have hlevels r : I.LevelOK ((ctor.positive r).level E I Level.param) := by

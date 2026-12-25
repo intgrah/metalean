@@ -30,8 +30,7 @@ theorem exists_closed_of_indexed_support {κ : Cardinal.{u}} (hκ : κ.IsInacces
       | false => simpa [β] using hκ.pos
       | true => exact hι
   have htrees : Cardinal.mk (WType β) < κ :=
-    hκ.wType_lt (α := ULift.{u} Bool) (β := β)
-      (by simpa [Cardinal.mk_fintype] using hκ.nat_lt 2) hβ
+    hκ.wType_lt (by simpa [Cardinal.mk_fintype] using hκ.nat_lt 2) hβ
   have hrange {ι : Type u} (f : ι → ZFSet.{u}) (hι : Cardinal.mk ι < κ)
       (hf : ∀ i, f i ∈ V_ κ.ord) : range f ∈ V_ κ.ord :=
     range_mem_vonNeumann (Cardinal.isSuccLimit_ord hκ.aleph0_lt.le)
@@ -58,11 +57,10 @@ theorem exists_closed_of_indexed_support {κ : Cardinal.{u}} (hκ : κ.IsInacces
   have hX₀ : X₀ ⊆ ⋃₀ range (fun j => stage (children j)) := by
     intro x hx
     obtain ⟨j, rfl⟩ := mem_range.mp (hX₀g hx)
-    refine mem_sUnion.mpr ⟨_, mem_range_self (f := fun j => stage (children j))
-      (equivShrink ι j), ?_⟩
+    refine mem_sUnion.mpr ⟨_, mem_range_self (equivShrink ι j), ?_⟩
     simpa [children] using Classical.choose_spec (hnext j) hx
   have hzstage : z ∈ stage (.mk ⟨true⟩ children) :=
     mem_union.mpr (.inr (hmono hX₀ hz))
-  exact mem_sUnion.mpr ⟨_, mem_range_self (f := stage) (.mk ⟨true⟩ children), hzstage⟩
+  exact mem_sUnion.mpr ⟨_, mem_range_self (.mk ⟨true⟩ children), hzstage⟩
 
 end ZFSet

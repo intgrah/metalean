@@ -138,7 +138,7 @@ theorem StrengthensBlock.check (ib : StrengthensBlock w F.blockElim)
         [F.subst (Subst.wkN _); F.args.posField E s c j] F.choices s c j) := by
   have ⟨im, ic, iq⟩ := ib
   have hI := (hE.entryWF F.args.head).block
-  have hmot s := (im s).check hE hΓ (hI.motiveType (F := F) (s := s) hΓ hP.params fun i =>
+  have hmot s := (im s).check hE hΓ (hI.motiveType hΓ hP.params fun i =>
     (hP.inputs i).type)
     (by simpa using! hm s)
   have hchoices s c j :

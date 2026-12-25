@@ -30,7 +30,7 @@ structure Ref (lib : Library) (d : Native Kind) where
   eq : key.decl = d
 
 def ref {lib : Library} {d : Native Kind} (name : Lean.Name) (h : (lib name).isSome := by rfl)
-    (he : Native.Key.decl (library := lib) ⟨name, h⟩ = d := by rfl) : Ref lib d :=
+    (he : Native.Key.decl ⟨name, h⟩ = d := by rfl) : Ref lib d :=
   ⟨⟨name, h⟩, he⟩
 
 abbrev Value := Nat ⊕ Bool

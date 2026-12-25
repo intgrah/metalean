@@ -189,13 +189,13 @@ abbrev lam : Expr ζ ℓ n → Ctx ζ ℓ a n → Expr ζ ℓ a := Tele.foldr Ex
 @[simp] theorem map_pi (pre : ζ₁ ≤ ζ₂) (e : Expr ζ₁ ℓ n)
     (Γ : Ctx ζ₁ ℓ a n) :
     (Γ.pi e).map pre = (Γ.map pre).pi (e.map pre) :=
-  Tele.map_foldr (T' := Expr ζ₂ ℓ) (S' := Expr ζ₂ ℓ) (Expr.map pre) (Expr.map pre)
+  Tele.map_foldr (S' := Expr ζ₂ ℓ) (Expr.map pre) (Expr.map pre)
     Expr.forallE Expr.forallE (fun _ _ => rfl) e Γ
 
 @[simp] theorem map_lam (pre : ζ₁ ≤ ζ₂) (e : Expr ζ₁ ℓ n)
     (Γ : Ctx ζ₁ ℓ a n) :
     (Γ.lam e).map pre = (Γ.map pre).lam (e.map pre) :=
-  Tele.map_foldr (T' := Expr ζ₂ ℓ) (S' := Expr ζ₂ ℓ) (Expr.map pre) (Expr.map pre)
+  Tele.map_foldr (S' := Expr ζ₂ ℓ) (Expr.map pre) (Expr.map pre)
     Expr.lam Expr.lam (fun _ _ => rfl) e Γ
 
 def entry {m : Nat} : Ctx ζ ℓ b m → b ≤ p → p < m → Expr ζ ℓ p
@@ -304,13 +304,13 @@ theorem entry_append_right (Γ : Ctx ζ ℓ a b)
 @[simp] theorem pi_instL (ls : Param ℓ → Level ℓ') (Δ : Ctx ζ ℓ a b)
     (e : Expr ζ ℓ b) :
     (Δ.pi e){ls} = Δ{ls}.pi e{ls} :=
-  Tele.map_foldr (T' := Expr ζ ℓ') (S' := Expr ζ ℓ') (Expr.instL ls) (Expr.instL ls)
+  Tele.map_foldr (S' := Expr ζ ℓ') (Expr.instL ls) (Expr.instL ls)
     Expr.forallE Expr.forallE (fun _ _ => rfl) e Δ
 
 @[simp] theorem lam_instL (ls : Param ℓ → Level ℓ') (Δ : Ctx ζ ℓ a b)
     (e : Expr ζ ℓ b) :
     (Δ.lam e){ls} = Δ{ls}.lam e{ls} :=
-  Tele.map_foldr (T' := Expr ζ ℓ') (S' := Expr ζ ℓ') (Expr.instL ls) (Expr.instL ls)
+  Tele.map_foldr (S' := Expr ζ ℓ') (Expr.instL ls) (Expr.instL ls)
     Expr.lam Expr.lam (fun _ _ => rfl) e Δ
 
 @[simp, instL_simps] theorem instL_append (ls : Param ℓ → Level ℓ') (Γ : Ctx ζ ℓ a b)

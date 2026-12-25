@@ -19,7 +19,7 @@ namespace Metalean.Checker.Shared
 variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 
 local instance (u : Level ℓ) : Decidable (u = .zero) :=
-  decidable_of_iff _ (Level.eval_eq_zero_iff (ν := fun _ => 1) (fun _ => Nat.one_ne_zero) u)
+  decidable_of_iff _ (Level.eval_eq_zero_iff (fun _ => Nat.one_ne_zero) u)
 
 def leafIndex {n : Nat} {α : IndArity} {t : Fin α.nsorts} (i : Fin (α.nindices t)) :
     PosField ζ ℓ n (.leaf t) → Expr ζ ℓ n

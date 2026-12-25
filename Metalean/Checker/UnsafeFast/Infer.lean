@@ -31,8 +31,8 @@ theorem FIndArgs.Denotes.inputCtx {fa : FIndArgs} {a : IndArgs ζ ℓ G.size ι}
     FIndArgs.Denotes E fa a →
     Sem F G E Γ →
     FInductive.Denotes E I (E.get a.head).block →
-    FCtx.Denotes E (I.inputCtx G fa i) (Γ ++ (E.get a.head).block.inputTele a.levels a.params i) :=
-      by
+    FCtx.Denotes E (I.inputCtx G fa i)
+      (Γ ++ (E.get a.head).block.inputTele a.levels a.params i) := by
   intro hd hS hI
   have ⟨_, hl, he⟩ := hd.levels
   rw [← he]
@@ -431,17 +431,14 @@ partial def inferCore (G : FCtx) :
         have hefsT := CheckSpec.fixArgs hS
           (((E.get η₀).block.ctors t d).ordinaryFieldExpr vs eps efs) hfsD
           (hC.ordinaryFieldExpr haD.levelsSize hl haD.params hfsD)
-          (fun f hxs => ⟨_, hW.fieldType (ls := vs) f (previous := fun g =>
-            efs (g.castLE f.isLt.le))
-            hepsT (fun g => hxs (g.castLE f.isLt.le) g.isLt)⟩)
+          (fun f hxs => ⟨_, hW.fieldType f hepsT (fun g => hxs (g.castLE f.isLt.le) g.isLt)⟩)
           hfdsT.down
         have hersT (j : Fin (ι.ctors t d).nposFields) :
             E[Γ] ⊢ ers j : ((E.get η₀).block.ctors t d).positiveFieldExpr b efs j := by
           have ⟨t₁, ht₁, ht⟩ := hposFdsT.down j
           have ⟨t₂, ht₂, htd⟩ := hC.positiveFieldExpr hS.env haD hfsD j
           obtain rfl : t₂ = t₁ := Option.some.inj (ht₂.symm.trans ht₁)
-          exact ht hS (hrsD.denotes j) htd (hW.positiveFieldExpr (a :=
-            b) hS.wf hS.ctxWF j hepsT heasT hefsT)
+          exact ht hS (hrsD.denotes j) htd (hW.positiveFieldExpr hS.wf hS.ctxWF j hepsT heasT hefsT)
         have hi := hC.instTargetIndices haD.levelsSize hl haD.params hfsD
         have hiT i := hW.targetIndex i (Ctor.forall_ordinarySubst le_rfl hepsT hefsT)
         exact ⟨_, haD.ind t hi, by typing⟩⟩
@@ -532,7 +529,7 @@ partial def inferCore (G : FCtx) :
         ⟨_, Quot.minorType_congr hαt hrt hβt⟩
       have hat := ha hS had (.quot hη hl hαd hrd) ⟨_, .quotDF hαt hrt⟩
       ⟨_, .app hβd had, .quotIndDF hαt hrt hβt hft hat
-        (.appDF (t' := .prop) (.quotDF hαt hrt) .sortDF hβt hat .sortDF)⟩⟩
+        (.appDF (.quotDF hαt hrt) .sortDF hβt hat .sortDF)⟩⟩
   | .natLit p num => do
     Acceleration.Nat.Limit.check num
     pure ⟨FExpr.nat p, fun {_ _ _ _} _ (.natLit hη) =>
@@ -623,8 +620,7 @@ partial def inferOnlyCore (G : FCtx) :
         obtain ⟨s', c', _, _, _, _, _, rfl, rfl, rfl, ha, hf, _⟩ := hd.ctor_inv hη
         obtain ⟨_, hl, rfl⟩ := ha.levels
         have hi := (hI.ctors s' c').instTargetIndices ha.levelsSize hl ha.params hf
-        exact ⟨_, ha.ind s' hi, (Defeq.ctor_result (a₂ := ⟨_, _, _, _⟩) (s :=
-          s') (c := c') he).conv he⟩⟩
+        exact ⟨_, ha.ind s' hi, (Defeq.ctor_result he).conv he⟩⟩
     | _ => failure
   | .recr pos s ls ps as vs preds secs l ms mins qs is maj => do
     let ⟨m, hm⟩ ← Option.attach ms[qs.motiveStart + s]?
@@ -634,7 +630,7 @@ partial def inferOnlyCore (G : FCtx) :
       obtain ⟨_, r, _, _, s', _, _, rfl, rfl, hr, hi, hmaj⟩ := FExpr.Denotes.recr_inv (fr := fr) hd
       have ⟨_, hm', hmd⟩ := hr.motive s'
       obtain rfl := Option.some.inj (hm'.symm.trans hm)
-      exact ⟨_, .motiveResult hmd hi hmaj, (Defeq.recr_result (F₂ := r) (s := s') he).conv he⟩⟩
+      exact ⟨_, .motiveResult hmd hi hmaj, (Defeq.recr_result he).conv he⟩⟩
   | .quot pos l α r =>
     pure ⟨.sort (.max (.succ .zero) l), fun {_ _ _ _ _} _ (.quot _ hl _ _) he =>
       ⟨_, .sort (.max (.succ .zero) hl), he.quot_inv.conv he⟩⟩
@@ -1127,7 +1123,7 @@ partial def toCtorWhenK (G : FCtx) (pos s : Nat) (maj : FExpr) :
             have hxargs : ArgsDenote E #[] xs := ⟨by simp [hK.posFields, c], hxE.elim⟩
             have hctorD := hargs.ctor t c hfargs hxargs
             have hi := hcd.instTargetIndices hargs.levelsSize hls hargs.params hfargs
-            have hctorT := Defeq.ctor_congr (a₁ := a) (a₂ := a) (c := c)
+            have hctorT := Defeq.ctor_congr
               (fds₁ := fs) (fds₂ := fs) (posFds₁ := xs) (posFds₂ := xs)
               hS.wf (.id hS.ctxWF) ⟨rfl, rfl, hp, ha⟩ hfE.elim hxE.elim
             have ⟨_, hctorTy⟩ := hctorT.regular

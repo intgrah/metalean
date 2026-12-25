@@ -241,7 +241,7 @@ abbrev Compute (ω : Type) (E : Env ζ) (ℓ n : Nat) :=
 
 def reduceHead (hE : E ⊢ ok) (normalize : Compute ω E ℓ n) (x : Expr ζ ℓ n) :
     ConvM ω E ℓ (Option (Reduct E x)) := do
-  let op := Shortcuts.reduce (E := E) normalize
+  let op := Shortcuts.reduce normalize
   if let some k := definitionLevels x then
     if let some r ← (op x).run then return some r
     if k > 0 then return ← unfoldSpine hE [] x
@@ -269,7 +269,7 @@ open scoped Shared.Redex in
 def singletonStep (hE : E ⊢ ok) (cmp : Compare E ℓ n (TryM ω E ℓ)) : Compute ω E ℓ n
   | .recr (ι := ι) η s ls ps as vs preds secs ⟨u, ms, cs, qs⟩ is x =>
     let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, secs, u, ms, cs, qs⟩
-    Redex.select (SingletonCase E η (s := s)) (fun c hs => do
+    Redex.select (SingletonCase E η) (fun c hs => do
       let ⟨hz⟩ ← guardProof ((E.get η).block.level{ls} = .zero)
       let fs : Subst ζ ℓ (ι.ctors s c).nfields n := hs.fields.elim
       let rs : Subst ζ ℓ (ι.ctors s c).nposFields n := hs.positive.elim
@@ -278,11 +278,9 @@ def singletonStep (hE : E ⊢ ok) (cmp : Compare E ℓ n (TryM ω E ℓ)) : Comp
         constructor
         intro Γ t hΓ ht
         have ⟨hp, ha, _, _, _, _, _, _, hi, hx⟩ := Defeq.recr_typed (F := F) hE hΓ ht
-        have hc := Defeq.ctor_congr (a₁ := F.args) (a₂ := F.args) (s := s) (c := c)
-          (fds₁ := fs) (fds₂ := fs) (posFds₁ := rs) (posFds₂ := rs)
+        have hc := Defeq.ctor_congr (fds₁ := fs) (fds₂ := fs) (posFds₁ := rs) (posFds₂ := rs)
           hE (.id hΓ) ⟨rfl, rfl, hp, ha⟩ hs.fields.elim hs.positive.elim
-        have hd := Defeq.indDF (a₁ := F.args) (a₂ := F.args) (s := s) (is₁ := is) (is₂ := is)
-          rfl rfl hp ha hi
+        have hd := Defeq.indDF rfl rfl hp ha hi
         have h := he.eq hΓ hd hc.regular.choose_spec
         exact Normalisation.iota (F := F) hE hΓ ht
           (.proofIrrel (by simpa [F, hz, Expr.prop] using hd) hx (.defeqDF h.symm hc))⟩) failure
@@ -516,14 +514,14 @@ def proofType (hE : E ⊢ ok) {n : Nat} : (x : Expr ζ ℓ n) → TryM ω E ℓ 
     if let some ⟨y, r⟩ := (← get).proofs.get? key then
       if let some ⟨h⟩ := same y x then
         let ⟨hp⟩ ← r.getM
-        return ⟨by simpa [h, x] using hp (m := n)⟩
-    let r : Option (PLift (∀ {m}, ProofTerm E (x.wkClosed (n := m)))) := do
+        return ⟨by simpa [h, x] using hp⟩
+    let r : Option (PLift (∀ {m}, ProofTerm E x.wkClosed)) := do
       let d := E.find η
       let ⟨T, h⟩ ← localType hE .nil (Source.apply (.constant d.pre ls) Subst.id d.entry.constType)
       let ⟨rfl⟩ ← guardProof (T = .prop)
       return ⟨by
         intro m
-        rw [show x.wkClosed (n := m) = .const η ls by simp [x]]
+        rw [show x.wkClosed = .const η ls by simp [x]]
         constructor
         intro Γ t hΓ ht
         have he : Source.apply (.constant d.pre ls) Subst.id d.entry.constType =
@@ -533,11 +531,11 @@ def proofType (hE : E ⊢ ok) {n : Nat} : (x : Expr ζ ℓ n) → TryM ω E ℓ 
         rw [he] at h
         have ⟨_, hc⟩ := (hE.entryWF η).type
         have hp : E[Γ] ⊢ (E.get η).constType{ls}.wkClosed : .prop := by
-          simpa! [Expr.prop] using (h .nil (hc.instLevel ls)).wkClosed (Γ := Γ)
+          simpa! [Expr.prop] using (h .nil (hc.instLevel ls)).wkClosed
         exact (ht.const_inv.symm.sortEq hE hΓ hp).right⟩
     modify fun s => { s with proofs := s.proofs.insert key ⟨x, r⟩ }
     let ⟨hp⟩ ← r.getM
-    return ⟨by simpa [x] using hp (m := n)⟩
+    return ⟨by simpa [x] using hp⟩
   | .ctor η s c ls ps as fs rs => do
     guard ((E.get η).block.level{ls} == .zero)
     let x := Expr.ctor η s c ls ps as fs rs
@@ -669,7 +667,7 @@ def compareArg (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m (TryM ω E ℓ))
   if let some ⟨.forallE A _, hk⟩ ← OptionT.lift (inferKnown hE f).run then
     if let some ⟨h⟩ ← OptionT.lift (checkUnit hE A).run then
       return ⟨fun hf => hf.appAt hE hk (h.eq a b)⟩
-  let head := forceMajor hE (n := n) cmp 512 true .full
+  let head := forceMajor hE cmp 512 true .full
   match ← OptionT.lift (head a).run, ← OptionT.lift (head b).run with
   | some r, some s =>
     let i := lambdaArity r.val
@@ -886,7 +884,7 @@ def comparisonKey (t : Expr ζ ℓ n) : UInt64 :=
       else compareStep hE (compareHeads hE k) x y
     let r ← OptionT.lift step.run
     let result : ComparisonEntry E ℓ := if reverse then
-        ⟨⟨_, y, x⟩, Comparison.symm hE (x := x) (y := y) (k, r)⟩
+        ⟨⟨_, y, x⟩, Comparison.symm hE (k, r)⟩
       else ⟨⟨_, x, y⟩, k, r⟩
     modify fun s => { s with equal := s.equal.insert key result }
     r.getM
@@ -914,7 +912,7 @@ where
   go : Nat → (x : Expr ζ ℓ n) → ConvM ω E ℓ (Reduct E x)
     | 0 => fun _ => pure ⟨_, .refl⟩
     | j + 1 => fun x => do
-      let cmp := compareHeads (ω := ω) (m := n) (ℓ := ℓ) hE 512
+      let cmp := compareHeads hE 512
       let some ⟨y, h⟩ ← step? hE (operand hE cmp) x
         | return ⟨x, .refl⟩
       if typeFormer y then return ⟨y, h⟩
@@ -938,7 +936,7 @@ where
 
 def isDefEq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t x y : Expr ζ ℓ n)
     (hx : E[Γ] ⊢ x : t) (hy : E[Γ] ⊢ y : t) : ConvM ω E ℓ (Decidable (E[Γ] ⊢ x ≡ y : t)) := do
-  if let some ⟨h⟩ := Shortcuts.refute (E := E) x y then return .isFalse (h hΓ)
+  if let some ⟨h⟩ := Shortcuts.refute x y then return .isFalse (h hΓ)
   if let some ⟨h⟩ ← compareTerms hE x y then return .isTrue (h.eq hΓ hx hy)
   let r₁ := normalise hE hΓ x t hx
   let r₂ := normalise hE hΓ y t hy
@@ -989,8 +987,7 @@ abbrev TypedCompare (ω : Type) (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) :=
     let ⟨hr⟩ ← Fin.sequenceM fun i =>
       cmp (rs i) (ss i) (fun _ => ((E.get η).block.ctors s c).positiveFieldExpr a₁ fs i)
         (hr₁ i) (.defeqDF (hC.positiveFieldExpr_congr hE (.id hΓ) i ha hf).symm (hr₂ i))
-    have he := Defeq.ctor_congr (s := s) (c := c) (fds₁ := fs) (fds₂ := gs)
-      (posFds₁ := rs) (posFds₂ := ss) hE (.id hΓ) ha hf hr
+    have he := Defeq.ctor_congr hE (.id hΓ) ha hf hr
     return ⟨(Defeq.uniqTy hE hΓ he.left hx).conv he⟩
   | _, _ => fun _ _ _ => failure
 
@@ -1033,8 +1030,7 @@ def compareTyped (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (fuel : Nat) :
     let ⟨hi⟩ ← Fin.sequenceLtM fun i hlt =>
       compareTyped hE hΓ k (is i) (js i) (fun _ => (E.get η).block.indexType ls s ps is i)
         (hi₁ i) ((Inductive.indexType_congrLt hB i ha.params hi₁ hlt).symm.conv (hi₂ i))
-    return ⟨.ofDefEq (.indDF (a₁ := a₁) (a₂ := a₂) (s := s) (is₁ := is) (is₂ := js)
-      rfl rfl ha.params ha.inputs hi)⟩
+    return ⟨.ofDefEq (.indDF (a₁ := a₁) (a₂ := a₂) rfl rfl ha.params ha.inputs hi)⟩
   | k + 1, x, y => fun hx hy => do
     if let some ⟨h⟩ ← OptionT.lift (compareTerms hE x y) then
       return ⟨.ofDefEq (h.eq hΓ hx.choose_spec hy.choose_spec)⟩

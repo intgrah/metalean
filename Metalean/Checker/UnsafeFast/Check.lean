@@ -58,7 +58,7 @@ def checkAxiom (nlevels : Nat) (ft : FExpr) :
     CheckM F nlevels (PLift (EntryWFSpec F (.axiom nlevels ft))) := do
   let ⟨_, ht⟩ ← inferSortedLevel F nlevels hints accel #[] ft
   pure ⟨fun {_ _ _} hF hE (.axiom ht') =>
-    have hS := Sem.nil (ℓ := nlevels) hF hE
+    have hS := Sem.nil hF hE
     have ⟨_, .sort _, hty⟩ := ht hS ht'
     .axiom ⟨_, hty⟩⟩
 
@@ -66,7 +66,7 @@ def checkDef (nlevels : Nat) (ft v : FExpr) :
     CheckM F nlevels (PLift (EntryWFSpec F (.def nlevels ft v))) := do
   let ⟨hv⟩ ← checkTyped F nlevels hints accel #[] v ft
   pure ⟨fun {_ _ _} hF hE (.def ht' hv') =>
-    have hS := Sem.nil (ℓ := nlevels) hF hE
+    have hS := Sem.nil hF hE
     have hty := hv hS hv' ht'
     .def hty.regular hty⟩
 
@@ -77,7 +77,7 @@ def checkOpaque (nlevels : Nat) (ft : FExpr) (v : Witnessed F nlevels 0 0) (requ
   let ⟨hc⟩ ← checkValue F nlevels hints accel #[] 0 le_rfl v.val ft
   have hv := TypedSpec.ofCheck ht hc
   pure ⟨fun {_ _ _} hF hE (.opaque ht') =>
-    have hS := Sem.nil (ℓ := nlevels) hF hE
+    have hS := Sem.nil hF hE
     have ⟨_, hv'⟩ := v.property hF
     have hty := hv hS hv' ht'
     .opaque hty hty.regular⟩

@@ -95,7 +95,7 @@ theorem Defeq.map (pre : Env.Prefix E₁ E₂) :
   | @projDF _ _ _ _ a₂ _ _ _ _ _ _ h hη hl _ _ _ _ ihp iha ihm iht =>
     exact .projDF (a₂ := a₂.map pre.sigs) h (congrArg (Head.map pre.sigs) hη) hl ihp iha ihm iht
   | @projCtor _ _ _ a _ _ f _ _ _ h _ _ _ _ _ _ _ ihp iha ihf ihx iht ihl ihr =>
-    cases f <;> exact .projCtor (a := a.map pre.sigs) h ihp iha ihf ihx iht ihl ihr
+    cases f <;> exact .projCtor h ihp iha ihf ihx iht ihl ihr
   | recrDF hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihi ihmaj ihres =>
     exact .recrDF (congrArg (Head.map pre.sigs) hη) hl ihp iha hv ihP ihh hu (pre.allowed hr)
       ihm ihc ihq ihi ihmaj ihres

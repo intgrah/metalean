@@ -57,8 +57,7 @@ theorem soundness : (model m.interp E).Sound := by
           (hx : (Ctx.domains m.interp ![] (E.get a₁.head).block.params{a₁.levels}
             ((E.get a₁.head).block.inputs i){a₁.levels} (m.interp[γ]⟦a₁.params ·⟧)).Fits xs) :
           a₁.denoteInputs m.interp ![] γ i xs = a₂.denoteInputs m.interp ![] γ i xs := by
-        have hδ := SemCtx.substN (Δ := ((E.get a₁.head).block.inputs i){a₁.levels})
-          a₁.params rfl hp₁ hγ hx
+        have hδ := SemCtx.substN a₁.params rfl hp₁ hγ hx
         unfold IndArgs.denoteInputs
         rw [(ha i _ hδ).eq]
       exact ZFSet.ext fun _ => ⟨fun hx => h.regular.mono hp₁ (fun i xs hx => (he i xs hx).le) _ hx,
@@ -81,7 +80,7 @@ theorem soundness : (model m.interp E).Sound := by
     have ⟨hp, ha⟩ := a.denoteArgs hρ ip ia
     have hm := im γ hρ
     refine ⟨by simp [Expr.denote, hm.eq], ?_⟩
-    have ⟨d, fs, rs, hf, hr, he⟩ := h.cases (s := s) hp ha hm.mem
+    have ⟨d, fs, rs, hf, hr, he⟩ := h.cases hp ha hm.mem
     obtain rfl := hs.ctor_unique d
     have hproj := h.projection hs hp ha hf hr he
     have hfield (g : Fin (ι.ctors s d).nfields) : m.interp[γ]⟦.proj g.val maj⟧ =
@@ -118,8 +117,7 @@ theorem soundness : (model m.interp E).Sound := by
     intro γ hρ
     have ⟨hp, ha⟩ := F₁.args.denoteArgs hρ ip ia
     have hx := ix γ hρ
-    have hy := (m.inductiveModel _ _).run (F := F₁) (hs := F₂.denoteSections m.interp ![] γ)
-      (mins := F₂.minor) (qs := F₂.choices) hρ hp ha le_rfl (fun i xs hxs x hx => by
+    have hy := (m.inductiveModel _ _).run hρ hp ha le_rfl (fun i xs hxs x hx => by
         have hδ := SemCtx.substN F₁.args.params rfl hp hρ hxs
         have h := ih i _ (hδ.snoc hx)
         exact ⟨h.eq, h.mem⟩)
@@ -191,7 +189,7 @@ theorem soundness : (model m.interp E).Sound := by
     have ⟨hp, ha⟩ := a.denoteArgs hρ ip ia
     have h := m.inductiveModel a.head a.levels
     have hm := (ix γ hρ).mem
-    have ⟨d, fs, rs, hf, hr, he⟩ := h.cases (s := s) hp ha hm
+    have ⟨d, fs, rs, hf, hr, he⟩ := h.cases hp ha hm
     obtain rfl := hs.ctor_unique d
     have hproj := h.projection hs.toProjectible hp ha hf hr he
     have hfs : (fun (f : Fin (ι.ctors s d).nfields) => m.interp[γ]⟦.proj f.val maj⟧) = fs :=
@@ -226,14 +224,13 @@ theorem soundness : (model m.interp E).Sound := by
     refine he.trans ?_
     congr 2
     funext j
-    refine (Eliminator.field_value (ε := m.interp) (γ := γ) E F
-      (m.interp[γ]⟦fds ·⟧) j m.interp[γ]⟦posFds j⟧).symm.trans ?_
+    refine (Eliminator.field_value E F (m.interp[γ]⟦fds ·⟧) j m.interp[γ]⟦posFds j⟧).symm.trans ?_
     simp [Eliminator.iotaIH, Subst.denote_extend, Fin.append_comp, Subst.id, Expr.denote]
   | @quotDF _ _ _ _ _ _ r₁ _ _ _ ihα ihr =>
     intro γ hρ
     have hα := ihα γ hρ
     refine ⟨by simp! [hα.eq, (ihr γ hρ).eq], ?_⟩
-    simpa! using quotientCarrier_mem_sort (r := m.interp[γ]⟦r₁⟧) hα.mem
+    simpa! using quotientCarrier_mem_sort hα.mem
   | quotMkDF _ _ _ ihα ihr iha =>
     intro γ hρ
     have ha := iha γ hρ
@@ -339,8 +336,7 @@ theorem soundness : (model m.interp E).Sound := by
         intro i xs
         rw [hbs]
         exact (args i).values_mono hX has
-      have h := (hE η ls).run (F := G) (hs := gs) (mins := mins₂) (qs := qs₂)
-        hγ hps hA hb (fun i xs hxs y hy =>
+      have h := (hE η ls).run hγ hps hA hb (fun i xs hxs y hy =>
           (he i).subst (Subst.denote_wkN γ xs) (SemCtx.substN ps rfl hps hγ hxs)
             hp ha (hargs i xs hxs) hX has hr hh y hy)
         hl (fun s => (hm s γ hγ).mem) (fun s c => hc s c γ hγ) hq ⟨t, (m.interp[γ]⟦is ·⟧)⟩ x hx

@@ -126,8 +126,8 @@ theorem FieldElim.Rel.substitution
     (he : fd{F₁.args.levels}.subst ξ = fd₁)
     (h : E[Γ] ⊢[R] [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂)
     (hψ : S Γ Θ ψ₁ ψ₂) :
-    E[Θ] ⊢[R] [F₁.subst ψ₁; fd₁.subst ψ₁] q₁.subst ψ₁ ≡ [F₂.subst ψ₂; fd₂.subst ψ₂] q₂.subst ψ₂ :=
-      by
+    E[Θ] ⊢[R] [F₁.subst ψ₁; fd₁.subst ψ₁] q₁.subst ψ₁ ≡
+      [F₂.subst ψ₂; fd₂.subst ψ₂] q₂.subst ψ₂ := by
   induction h generalizing k p with
   | skip => exact .skip
   | leaf => exact .leaf
@@ -158,8 +158,8 @@ theorem FieldElim.Rel.substitution
         rw [Inductive.inputTele_subst (E.get θ).block us{ls} ps₁ i ψ₁] at h
         simp only [Eliminator.wkN_subst] at h
         exact h
-      have hchoices (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (i : Fin (κ.ctors s c).nposFields) :=
-        by
+      have hchoices (s : Fin κ.nsorts) (c : Fin (κ.nctors s))
+          (i : Fin (κ.ctors s c).nposFields) := by
         have hC := hB.ctors s c
         have hΩ := hC.ordinaryTele us{ls}
         have hξ' := (Inductive.paramSubstEq hp).liftN hΩ

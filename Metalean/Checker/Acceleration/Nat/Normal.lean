@@ -43,7 +43,7 @@ theorem natNormal (hz : (E.get η).block.level{(![] : Fin 0 → Level ℓ)} ≠ 
     intro h
     exact absurd ((h.ctor_unique 0).trans (h.ctor_unique 1).symm) (by decide)
   have ht : E[Γ] ⊢ Expr.nat η : .sort (E.get η).block.level{![]} :=
-    .indDF (a₁ := ⟨η, ![], ![], nofun⟩) (a₂ := ⟨η, ![], ![], nofun⟩) rfl rfl nofun nofun nofun
+    .indDF (a₂ := ⟨η, ![], ![], nofun⟩) rfl rfl nofun nofun nofun
   have hc : E[Γ] ⊢ Expr.nat η ⇓ᵥ .ind η 0 ![] ![] nofun ![] : .sort (E.get η).block.level{![]} :=
     .ind nofun nofun nofun
   induction k with

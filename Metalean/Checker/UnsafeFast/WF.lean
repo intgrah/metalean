@@ -194,23 +194,22 @@ include hpos
 theorem quot (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r) :
     WFSpec F ℓ n k (.quot pos l α r) :=
   fun {_ _} hE =>
-    have ⟨η, hη, _⟩ := hE.get hpos
-    ⟨_, .quot (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec⟩
+    have ⟨_, hη, _⟩ := hE.get hpos
+    ⟨_, .quot hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec⟩
 
 theorem quotMk (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r)
     (ha : WFSpec F ℓ n k a) : WFSpec F ℓ n k (.quotMk pos l α r a) :=
   fun {_ _} hE =>
-    have ⟨η, hη, _⟩ := hE.get hpos
-    ⟨_, .quotMk (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec
-      (ha hE).choose_spec⟩
+    have ⟨_, hη, _⟩ := hE.get hpos
+    ⟨_, .quotMk hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec (ha hE).choose_spec⟩
 
 theorem quotLift (hl₁ : LevelWF ℓ l₁) (hl₂ : LevelWF ℓ l₂)
     (hα : WFSpec F ℓ n k α) (hr : WFSpec F ℓ n k r) (hβ : WFSpec F ℓ n k β)
     (hf : WFSpec F ℓ n k f) (hh : WFSpec F ℓ n k h) (ha : WFSpec F ℓ n k a) :
     WFSpec F ℓ n k (.quotLift pos l₁ l₂ α r β f h a) :=
   fun {_ _} hE =>
-    have ⟨η, hη, _⟩ := hE.get hpos
-    ⟨_, .quotLift (η := η) hη hl₁.choose_spec hl₂.choose_spec (hα hE).choose_spec
+    have ⟨_, hη, _⟩ := hE.get hpos
+    ⟨_, .quotLift hη hl₁.choose_spec hl₂.choose_spec (hα hE).choose_spec
       (hr hE).choose_spec (hβ hE).choose_spec (hf hE).choose_spec (hh hE).choose_spec
         (ha hE).choose_spec⟩
 
@@ -218,8 +217,8 @@ theorem quotInd (hl : LevelWF ℓ l) (hα : WFSpec F ℓ n k α) (hr : WFSpec F 
     (hβ : WFSpec F ℓ n k β) (hf : WFSpec F ℓ n k f) (ha : WFSpec F ℓ n k a) :
     WFSpec F ℓ n k (.quotInd pos l α r β f a) :=
   fun {_ _} hE =>
-    have ⟨η, hη, _⟩ := hE.get hpos
-    ⟨_, .quotInd (η := η) hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec
+    have ⟨_, hη, _⟩ := hE.get hpos
+    ⟨_, .quotInd hη hl.choose_spec (hα hE).choose_spec (hr hE).choose_spec
       (hβ hE).choose_spec (hf hE).choose_spec (ha hE).choose_spec⟩
 
 end
@@ -461,8 +460,8 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
     | some (.inductive ι _) => do
       let ⟨rfl⟩ ← guardProof (ι = Nat.sig)
       pure ⟨fun {_ _} hE =>
-        have ⟨η, hη, _⟩ := hE.get hNat
-        ⟨_, .natLit (ηNat := η) hη⟩⟩
+        have ⟨_, hη, _⟩ := hE.get hNat
+        ⟨_, .natLit hη⟩⟩
     | _ => failure
   | .byteArrayLit P _ => do
     let ⟨.inductive ιNat _, hn⟩ ← F[P.nat]?.attach | failure
@@ -477,15 +476,13 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
     let ⟨rfl⟩ ← guardProof (ιArray = Array.sig)
     let ⟨rfl⟩ ← guardProof (ιByteArray = .singleField)
     pure ⟨fun {_ _} hE =>
-      have ⟨ηNat, hηNat, _⟩ := hE.get hn
-      have ⟨ηList, hηList, _⟩ := hE.get hl
-      have ⟨ηUInt8, hηUInt8, _⟩ := hE.get hu
-      have ⟨ηOfNat, hηOfNat, _⟩ := hE.get ho
-      have ⟨ηArray, hηArray, _⟩ := hE.get ha
-      have ⟨ηByteArray, hηByteArray, _⟩ := hE.get hb
-      ⟨_, .byteArrayLit (ηNat := ηNat) (ηList := ηList) (ηUInt8 := ηUInt8) (ηOfNat := ηOfNat)
-        (ηArray := ηArray) (ηByteArray := ηByteArray)
-        hηNat hηList hηUInt8 hηOfNat hηArray hηByteArray⟩⟩
+      have ⟨_, hηNat, _⟩ := hE.get hn
+      have ⟨_, hηList, _⟩ := hE.get hl
+      have ⟨_, hηUInt8, _⟩ := hE.get hu
+      have ⟨_, hηOfNat, _⟩ := hE.get ho
+      have ⟨_, hηArray, _⟩ := hE.get ha
+      have ⟨_, hηByteArray, _⟩ := hE.get hb
+      ⟨_, .byteArrayLit hηNat hηList hηUInt8 hηOfNat hηArray hηByteArray⟩⟩
   | .strLit P _ =>
     do
       let ⟨.inductive ιNat _, hNat⟩ ← F[P.nat]?.attach | failure
@@ -497,13 +494,12 @@ partial def FExpr.wfCore (ℓ n k : Nat) : (fe : FExpr) → WFM F ℓ (PLift (WF
       let ⟨rfl⟩ ← guardProof (ιList = List.sig)
       let ⟨rfl⟩ ← guardProof (ιChar = Char.sig)
       pure ⟨fun {_ _} hE =>
-        have ⟨ηNat, hηNat, _⟩ := hE.get hNat
-        have ⟨ηList, hηList, _⟩ := hE.get hList
-        have ⟨ηChar, hηChar, _⟩ := hE.get hChar
-        have ⟨ηOfNat, hηOfNat, _⟩ := hE.get hOfNat
-        have ⟨ηOfList, hηOfList, _⟩ := hE.get hOfList
-        ⟨_, .strLit (ηNat := ηNat) (ηList := ηList) (ηChar := ηChar) (ηOfNat := ηOfNat)
-          (ηOfList := ηOfList) hηNat hηList hηChar hηOfNat hηOfList⟩⟩
+        have ⟨_, hηNat, _⟩ := hE.get hNat
+        have ⟨_, hηList, _⟩ := hE.get hList
+        have ⟨_, hηChar, _⟩ := hE.get hChar
+        have ⟨_, hηOfNat, _⟩ := hE.get hOfNat
+        have ⟨_, hηOfList, _⟩ := hE.get hOfList
+        ⟨_, .strLit hηNat hηList hηChar hηOfNat hηOfList⟩⟩
 
 end
 

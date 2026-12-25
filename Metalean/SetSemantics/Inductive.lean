@@ -164,8 +164,7 @@ theorem SmallInputs.denote (hγ : ε[![]] ⊨ γ : Γ)
     SmallInputs ε I a.levels (ε[γ]⟦a.params ·⟧) (a.denoteInputs ε ![] γ) := by
   constructor
   intro i xs hx
-  exact ⟨_, ha i (Fin.append γ xs)
-    (SemCtx.substN (Δ := (I.inputs i){a.levels}) a.params rfl hp hγ hx), rfl⟩
+  exact ⟨_, ha i (Fin.append γ xs) (SemCtx.substN a.params rfl hp hγ hx), rfl⟩
 
 theorem IndArgs.denoteArgs (a : IndArgs ζ 0 n ι) {qs : Subst ζ 0 ι.nparams n}
     {bs : (i : Fin ι.nnestables) → Expr ζ 0 (n + ι.arity i)} (hγ : ε[![]] ⊨ γ : Γ)
@@ -174,7 +173,7 @@ theorem IndArgs.denoteArgs (a : IndArgs ζ 0 n ι) {qs : Subst ζ 0 ι.nparams n
       ε[δ] ⊨ a.inputs i ≡ bs i : .sort ((I.inputLevels i){a.levels})) :
     ε[![]] ⊨ (ε[γ]⟦a.params ·⟧) : I.params{a.levels} ∧
     SmallInputs ε I a.levels (ε[γ]⟦a.params ·⟧) (a.denoteInputs ε ![] γ) := by
-  have h := SemCtx.params (I := I) (ls := a.levels) (ps := a.params) fun p => (hp p γ hγ).mem
+  have h := SemCtx.params fun p => (hp p γ hγ).mem
   exact ⟨h, .denote hγ h fun i δ hδ => (ha i δ hδ).mem⟩
 
 end Inputs
@@ -296,7 +295,7 @@ theorem PosFieldWF.semField {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nleve
       simpa using (M.sound ((hxs j).instLevel ls) γ hγ).mem
   | @nested n Γ ps κ fields t η ds args us qs is hqs hargs hlevels hi ih =>
     have hθ : M.interp[![]] ⊨ (M.interp[γ]⟦qs{ls} ·⟧) : (E.get η).block.params{us{ls}} :=
-      SemCtx.params (ps := qs{ls}) fun p => by simpa using (M.sound ((hqs p).instLevel ls) γ hγ).mem
+      SemCtx.params fun p => by simpa using (M.sound ((hqs p).instLevel ls) γ hγ).mem
     apply SemField.nested hθ
     · intro i xs hxs
       have hγ' : M.interp[![]] ⊨ Fin.append γ xs :
@@ -422,11 +421,10 @@ theorem small (ha : SmallInputs ε I ls δ as)
     exact mem_verum.mp (mem_powerset.mp hA hx)
   cases hl : (fd.level E I ls).eval ![] with
   | zero =>
-    exact exists_mem_sort_of_subset (A := verum) (mem_powerset.mpr fun _ h => h)
+    exact exists_mem_sort_of_subset (mem_powerset.mpr fun _ h => h)
       fun _ hx => mem_verum.mpr (h.erased hE ha.erased he hl hx)
   | succ k =>
-    have hb := h.bounded hE (X := fun _ => X) (ha.bounded k) (fun hz _ => he hz)
-      (fun hu key => by
+    have hb := h.bounded hE (ha.bounded k) (fun hz _ => he hz) (fun hu key => by
         have ⟨_, hA, e⟩ := hX key
         rw [e]
         exact (eventually_closed (mem_type_of_mem_sort hu hA)).mono fun W hw _ hx =>
@@ -584,8 +582,8 @@ theorem operator_map {ζ₂ : Sigs} {ε : SemEnv.{u} ζ 0} {ε₂ : SemEnv.{u} �
     ← Expr.map_instL, Expr.denote_map pre hm]
 
 theorem carrier_iff {key : ι.Key} {x : ZFSet} :
-    x ∈ M.meaning.carrier ps as key ↔ Layer M.interp I ls ps as (M.meaning.carrier ps as) key x :=
-      by
+    x ∈ M.meaning.carrier ps as key ↔
+      Layer M.interp I ls ps as (M.meaning.carrier ps as) key x := by
   have he := (operator M.interp I ls ps as).map_lfp
   exact Iff.of_eq (congrArg (fun Y => x ∈ Y key) he.symm)
 
@@ -652,7 +650,7 @@ theorem carrier_bounded {k : Nat} {as : ZFSet.{u} → ι.Inputs}
   by_cases hz : I.level{ls}.eval ![] = 0
   · exact hclosed.mono fun W hw key x hx => M.carrier_erased hz key x hx ▸ hw.empty
   have hlevel {l} (h : I.LevelOK l) : l{ls}.eval ![] ≤ k + 1 :=
-    (h.inst_le (ls := ls) (by intro he; simp [he] at hz) ![]).trans hl
+    (h.inst_le (by intro he; simp [he] at hz) ![]).trans hl
   let X (W : ZFSet.{u}) (_ : ι.Key.{u}) : Set ZFSet := {x | x ∈ W}
   have hctor (s : Fin ι.nsorts) (c : Fin (ι.nctors s)) :
       ∀ᶠ W in closedFilter k, ∀ fs : Subtype (M.ordinary s c ps).Fits,
@@ -725,7 +723,7 @@ theorem run_eq (hp : M.interp[![]] ⊨ ps : I.params{ls})
       M.step ps hs mins qs (M.meaning.run ps hs mins qs) key x := by
   change FixedPoint.run (M.step ps hs mins qs) key x = _
   exact FixedPoint.equation (operator M.interp I ls ps as) (fun X hX f g hg key =>
-    M.step_congr (hs₁ := hs) (hs₂ := hs) mins qs hp ha (fun _ _ _ _ _ => rfl) hX hg key) hx
+    M.step_congr mins qs hp ha (fun _ _ _ _ _ => rfl) hX hg key) hx
 
 theorem run_congr (hp : M.interp[![]] ⊨ ps : I.params{ls})
     (ha : ErasedInputs M.interp I ls ps as)
@@ -1032,7 +1030,7 @@ theorem Eliminator.motive_mem
   let a := F.args.subst (Subst.wkN (ι.nindices s))
   let A := a.ind s (Expr.boundVars n (ι.nindices s) 0)
   change ε[γ]⟦F.motive s⟧ ∈ ε[γ]⟦Δ.pi (.forallE A (.sort F.level))⟧ at hm
-  have h := Ctx.apps_mem Δ (xs := is) hm (Ctx.proj_mem_substN hp hi)
+  have h := Ctx.apps_mem Δ hm (Ctx.proj_mem_substN hp hi)
   have hx' : x ∈ ε[Fin.append γ is]⟦A⟧ := by
     simpa [A, a, IndArgs.ind, IndArgs.denote, IndArgs.denoteInputs,
       Subst.wkN, Expr.boundVars, Expr.denote, Expr.denote_substLiftN] using! hx
@@ -1055,7 +1053,7 @@ theorem Eliminator.case_mem
   let Θ := Lifting.tele (F.field E s c)
   change ε[γ]⟦F.minor s c⟧ ∈ ε[γ]⟦(Δ ++ Θ).pi (F.caseType E s c)⟧ at hm
   rw [Ctx.pi, Tele.foldr_append] at hm
-  have h := Ctx.apps_mem Δ (xs := fs) hm (Ctx.proj_mem_substN hp hf)
+  have h := Ctx.apps_mem Δ hm (Ctx.proj_mem_substN hp hf)
   have h' := Lifting.apps_mem (F.field E s c) h hr hy
   have hrs (j : Fin (ι.ctors s c).nposFields) :
       ε[Fin.append (Fin.append γ fs) (Fin.interleave rs ys)]⟦(ι.ctors s c).casePositive j⟧ =
@@ -1281,8 +1279,8 @@ theorem Inductive.Sound.run (h : Inductive.Sound E ε F.args.head F.args.levels)
         (ε[γ]⟦F.minor · ·⟧) (F.denoteChoices ε ![] γ)
     rw [hy₁] at he
     exact he
-  have hv₂ : r₂ key' x' = StrongInductiveModel.result (E := E) (I := I) (ls := F.args.levels) v :=
-    by
+  have hv₂ :
+      r₂ key' x' = StrongInductiveModel.result (E := E) (I := I) (ls := F.args.levels) v := by
     have he : r₂ key' x' =
         StrongInductiveModel.result
           (Aczel.apps (Aczel.apps ε[γ]⟦mins s c⟧ fs) (Fin.interleave rs ys₂)) :=

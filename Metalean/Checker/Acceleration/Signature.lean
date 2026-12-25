@@ -90,8 +90,7 @@ theorem run_sound {f : Unit → α} {check : s.Guard} {args : List V} {r : V}
         rw [ha] at hr
         have ⟨x, hx⟩ := v
         subst a
-        exact ih (e := app e (enc.encode c ps.1 x)) (args := args) (ps := ps.2)
-          (f := fun _ => f () x) (check := check x) (h x) hr
+        exact ih (args := args) (h x) hr
 
 theorem Simulates.map {U : Type} {apply : U → V → U} {S : ∀ {α}, C α → P → U → V → Prop}
     {f : α} (h : s.Simulates enc app R ps e f) (g : T → U)

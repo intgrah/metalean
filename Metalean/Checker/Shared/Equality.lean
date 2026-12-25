@@ -66,7 +66,7 @@ termination_by k - j
     | .isFalse _ => decidable_of_iff (a ≈ b) ⟨Quotient.sound, Quotient.exact⟩
 
 @[inline] def sameLevels {k : Nat} (ls us : @& (Fin k → Level ℓ)) : Option (PLift (ls = us)) := do
-  let ⟨_, he⟩ ← sameArgs Cache.unlimited (f := ls) (g := us) fun i fuel => do
+  let ⟨_, he⟩ ← sameArgs Cache.unlimited fun i fuel => do
     let .isTrue h := levelEq (ls i) (us i) | none
     return ⟨fuel, h⟩
   return ⟨he⟩
@@ -149,10 +149,10 @@ def sameRenamed {ζ : @& Sigs} {ℓ p m : @& Nat} (ρ : @& Cut p m) :
     let ⟨h⟩ ← guardProof (ρ.ren i = j)
     return ⟨spend k, congrArg Expr.var h⟩
   | k, .const η ls, .const θ us => pack do
-    let ⟨h⟩ ← sameConst (n := m) η ls θ us
+    let ⟨h⟩ ← sameConst η ls θ us
     return ⟨spend k, h⟩
   | k, .sort u, .sort v => pack do
-    let ⟨h⟩ ← sameSort (ζ := ζ) (n := m) u v
+    let ⟨h⟩ ← sameSort u v
     return ⟨spend k, h⟩
   | k, .proj i a, .proj j b => pack do
     let ⟨rfl⟩ ← guardProof (i = j)

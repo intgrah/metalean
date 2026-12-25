@@ -134,7 +134,7 @@ def checkPosField (hE : E ⊢ ok) (I : Inductive ζ ι) {n : Nat}
       | .isTrue hb => .isTrue (.pi ht hb)
       | .isFalse hn => .isFalse fun h => by cases h; contradiction
   | .leaf (t := s) is =>
-    match checkIdx hE I hΓ (s := s) Level.param ps is with
+    match checkIdx hE I hΓ Level.param ps is with
     | .isTrue hi => .isTrue (.leaf hi)
     | .isFalse hn => .isFalse fun h => by cases h; contradiction
   | .input (i := i) xs =>
@@ -146,17 +146,16 @@ def checkPosField (hE : E ⊢ ok) (I : Inductive ζ ι) {n : Nat}
     match d with
     | .isTrue hx => .isTrue (.input hx)
     | .isFalse hn => .isFalse fun h => by cases h; contradiction
-  | .nested (κ := κ) (t := t) η ls qs args is =>
+  | .nested (κ := κ) η ls qs args is =>
     have hB := (hE.entryWF η).block
-    let d := decideAnd (Fin.decideForallLt (P := fun p =>
-        E[Γ] ⊢ qs p : (E.get η).block.paramType ls qs p) fun p h =>
+    let d := decideAnd (Fin.decideForallLt fun p h =>
       checkAgainst hE hΓ (qs p) _ (Inductive.paramType_isType hB p h)) fun hp =>
       decideAnd (@Nat.decidableForallFin κ.nnestables _ fun i =>
         checkPosField hE I ((hB.inputTele i hp).appendCtxWF hΓ)
           (ps.comp (Subst.wkN _)) (args i)) fun _ =>
       decideAnd (inferInstanceAs (Decidable (∀ i,
         (args i).level E I Level.param = ((E.get η).block.inputLevels i){ls}))) fun _ =>
-      checkIdx hE (E.get η).block hΓ (s := t) ls qs is
+      checkIdx hE (E.get η).block hΓ ls qs is
     match d with
     | .isTrue ⟨hp, ha, hl, hi⟩ => .isTrue (.nested hp ha hl hi)
     | .isFalse hn => .isFalse fun h => by
@@ -169,13 +168,13 @@ def checkCtorDecl (hE : E ⊢ ok) (I : Inductive ζ ι)
       ((I.ctors s c).ordinary f)) :
     Decidable (CtorWF E I (I.ctors s c)) :=
   have hΓo : E[I.params ++ (I.ctors s c).ordinaryTele] ⊢ ok :=
-    (Ctor.wfOrdinaryTeleAux (ctor := I.ctors s c) _ le_rfl hord).appendCtxWF hΓp
+    (Ctor.wfOrdinaryTeleAux _ le_rfl hord).appendCtxWF hΓp
   match @Nat.decidableForallFin _ _ (fun j =>
       checkPosField hE I hΓo (Subst.wkN _) ((I.ctors s c).positive j)) with
   | .isFalse hn => .isFalse fun h => hn h.positive
   | .isTrue hposFds =>
     if hl : ∀ j, I.LevelOK (((I.ctors s c).positive j).level E I Level.param) then
-      match checkIdx hE I hΓo (s := s) Level.param (Subst.wkN _) (I.ctors s c).targetIndices with
+      match checkIdx hE I hΓo Level.param (Subst.wkN _) (I.ctors s c).targetIndices with
       | .isFalse hn => .isFalse fun h => hn h.targetIndices
       | .isTrue hidx => .isTrue ⟨hord, hposFds, hl, hidx⟩
     else .isFalse fun h => hl h.levelOK
@@ -205,7 +204,7 @@ def checkPreInductive (hE : E ⊢ ok) (pre : PreInductive ζ ι) :
     match he : positive with
     | none => .isFalse fun ⟨levels, hwf⟩ => by cases hr levels hwf
     | some vs =>
-      let levels := fun s c => CtorLevels.mk (ι := ι) (s := s) (c := c) (us s c) (vs s c)
+      let levels := fun s c => CtorLevels.mk (us s c) (vs s c)
       let I := pre.withLevels levels
       let d := decideAnd (@Nat.decidableForallFin ι.nnestables _ fun i =>
         checkTele (fun _ => True) hE hΓp (I.inputs i)) fun _ =>

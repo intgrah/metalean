@@ -80,7 +80,7 @@ def Numbers.snoc {sig : Sig} (entry : Entry ζ sig) (r : Numbers E) :
 
 def Numbers.push (r : Numbers E) (k : Nat) :
     Numbers (E.snoc (natEntry (E := E) r.nat k).val) :=
-  let r' := r.snoc (natEntry (E := E) r.nat k).val
+  let r' := r.snoc (natEntry r.nat k).val
   { r' with
     values := r'.values.insert E.size k <| by
       refine ⟨.here, E.size_eq.symm, ?_⟩
@@ -152,8 +152,7 @@ def Arithmetic.nextStep (hE : E ⊢ ok) (o : Arithmetic E η)
 theorem Numbers.literal (hE : E ⊢ ok) (r : Numbers E) (h : IsNumeral E r.nat op.position a) :
     Step E (.const op ![] : Expr ζ ℓ n) (.natLit r.nat a) := by
   have ⟨f, hp, hv⟩ := h
-  obtain rfl := Sigs.lookup_head_eq (η₁ := f) (η₂ := op)
-    (Sigs.lookup_position f) (hp.symm ▸ Sigs.lookup_position op)
+  obtain rfl := Sigs.lookup_head_eq (Sigs.lookup_position f) (hp.symm ▸ Sigs.lookup_position op)
   constructor
   intro Γ t hΓ hx
   simpa [hv] using WHRed.delta_defeq hE hx
@@ -195,7 +194,7 @@ theorem splitStep {g : Nat → Nat → Nat} (h : Meaning E r.nat op (native g)) 
       .op₂ op (.natLit r.nat a) (.natLit r.nat b) ≡ .natLit r.nat (g a b) : .nat r.nat :=
     h.choose_spec a b
   refine Defeq.retype hE hΓ (t₁ := .nat r.nat) ?_ ht
-  simpa [Expr.op₂, Expr.appList] using (he.symm.instLevel (![] : Fin 0 → Level ℓ)).wkClosed (Γ := Γ)
+  simpa [Expr.op₂, Expr.appList] using (he.symm.instLevel (![] : Fin 0 → Level ℓ)).wkClosed
 
 def digits {add mul : Head ζ (.const .def 0)}
     (ha : Meaning E r.nat add (native Nat.add)) (hm : Meaning E r.nat mul (native Nat.mul))
@@ -203,8 +202,7 @@ def digits {add mul : Head ζ (.const .def 0)}
   if h : k < 16 then ⟨_, .refl⟩
   else
     let ⟨q, hq⟩ := digits ha hm (k / 16)
-    have he := (splitStep hE r hm (ℓ := ℓ) (n := n) (k / 16) 16).trans
-      ((Step.refl.app hq).app .refl)
+    have he := (splitStep hE r hm (k / 16) 16).trans ((Step.refl.app hq).app .refl)
     ⟨.op₂ add (.op₂ mul q (.natLit r.nat 16)) (.natLit r.nat (k % 16)), by
       have hs := (splitStep hE r ha (k / 16 * 16) (k % 16)).trans ((Step.refl.app he).app .refl)
       rwa [show Nat.add (k / 16 * 16) (k % 16) = k by
@@ -218,8 +216,8 @@ def expose : (k : Nat) → {z // Step E (.natLit r.nat k : Expr ζ ℓ n) z}
     let tail : {z // Step E (.natLit r.nat k : Expr ζ ℓ n) z} :=
       if k < UInt8.size then ⟨numeral r.nat k, by rw [numeral_eq]; exact .refl⟩
       else
-        match r.require (ref (d := native Nat.add) ``Nat.add),
-            r.require (ref (d := native Nat.mul) ``Nat.mul) with
+        match r.require (ref ``Nat.add),
+            r.require (ref ``Nat.mul) with
         | some ⟨_, ha⟩, some ⟨_, hm⟩ => digits hE r ha hm k
         | _, _ => ⟨numeral r.nat k, by rw [numeral_eq]; exact .refl⟩
     ⟨.succ r.nat tail.val, by
@@ -244,7 +242,7 @@ def eval (next : Read M r ℓ n) (f : Head ζ (.const .def 0)) (args : List (Exp
     M {k // Step E (Expr.appList (.const f ![]) args) (.natLit r.nat k)} := do
   let some o := r.ops.lookup f.position | (← r.arrays.getM).eval hE next f args
   let ⟨rfl⟩ ← guardProof (f = o.fn)
-  o.run hE (a := Expr.natLit r.nat) (b := Expr.natLit r.nat) (by simp) (by simp) next args
+  o.run hE (by simp) (by simp) next args
 
 def direct (next : Read M r ℓ n) : Read M r ℓ n
   | .const (kind := .def) (nlevels := 0) f ls => do
@@ -293,8 +291,7 @@ def readArg (normalize : Normalize M E ℓ n) : Read M r ℓ n :=
 
 def rewrite (next : Read M r ℓ n) : Normalize M E ℓ n := fun x => do
   let p ← (r.predicates.lookup (← (key x).getM)).getM
-  p.op.rewrite hE (a := Expr.natLit r.nat) (fun b => Expr.boolLit p.bool b)
-    (by simp) (by simp) next x
+  p.op.rewrite hE (fun b => Expr.boolLit p.bool b) (by simp) (by simp) next x
 
 def compare (left right : Read M r ℓ n) (x y : Expr ζ ℓ n) : M (Verdict E x y) := do
   let ⟨a, ha⟩ ← left x
@@ -334,17 +331,17 @@ def offset (normalize : Normalize M E ℓ n) : Normalize M E ℓ n
       exact .refl
     match value with
     | ⟨0, ha⟩ =>
-      let ⟨z, hz⟩ := Arithmetic.baseStep (x := x) hE o ht
+      let ⟨z, hz⟩ := Arithmetic.baseStep hE o ht
       pure ⟨z, (h.app ha).trans hz⟩
     | ⟨k + 1, ha⟩ =>
       if let some p := resolve k then do
         let ⟨j, hb⟩ ← (r.values.lookup p.position).getM
         let ⟨rfl⟩ ← guardProof (j = k)
-        let ⟨z, hz⟩ := Arithmetic.nextStep (x := x) (y := .const p ![]) hE o ht
+        let ⟨z, hz⟩ := Arithmetic.nextStep hE o ht
         pure ⟨z, (h.app (r.asSucc hE ha hb)).trans hz⟩
       else do
         guard (k ≤ 256)
-        let ⟨z, hz⟩ := Arithmetic.nextStep (x := x) (y := .natLit r.nat k) hE o ht
+        let ⟨z, hz⟩ := Arithmetic.nextStep hE o ht
         pure ⟨z, (h.app ha).trans hz⟩
   | _ => failure
 
@@ -352,7 +349,7 @@ def force (next : Read M r ℓ n) : Normalize M E ℓ n
   | .const (kind := .def) (nlevels := 0) f ls => do
     let ⟨k, h⟩ ← (r.values.lookup f.position).getM
     guard (k > UInt8.size)
-    let ⟨z, hz⟩ := expose hE r (ℓ := ℓ) (n := n) k
+    let ⟨z, hz⟩ := expose hE r k
     return ⟨z, by rw [Matrix.empty_eq ls]; exact (r.literal hE h).trans hz⟩
   | .proj 0 (.const (kind := .def) (nlevels := 0) f ls) => do
     let a ← r.arrays.getM
@@ -383,7 +380,7 @@ def distinguish (y : Expr ζ ℓ n) : (x : Expr ζ ℓ n) → Option (PLift (Dis
     let ⟨ho⟩ ← check hΔ body (.nat r.nat)
     let e : Expr ζ ℓ 1 := body{ls}
     let normalize := reduceWith hE (fun step => force hE r (readArg hE r step)) 512
-    let ⟨a, ha⟩ ← read hE r normalize 512 (e.subst (Subst.extend Fin.elim0 (.const f ls) (n := n)))
+    let ⟨a, ha⟩ ← read hE r normalize 512 (e.subst (Subst.extend Fin.elim0 (.const f ls)))
     let ⟨b, hb⟩ ← read hE r normalize 512 (e.subst (Subst.extend Fin.elim0 y))
     let ⟨hne⟩ ← guardProof (a ≠ b)
     let ⟨hz⟩ ← guardProof ((E.get r.nat).block.level{ls} ≠ .zero)

@@ -51,10 +51,10 @@ theorem Strengthens.recr {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
   intro T h
   rw [Eliminator.apply_subst] at h
   have ⟨hp₀, ha₀, hP₀, hh₀, hr, hm₀, hc₀, hq₀, hi₀, hx₀⟩ :=
-    Defeq.recr_typed (F := F.subst σ) hE w.target h
+    Defeq.recr_typed hE w.target h
   let I := (E.get F.args.head).block
   have hI := (hE.entryWF F.args.head).block
-  have hp := Strengthens.family (As := fun p => I.paramType F.args.levels F.args.params p)
+  have hp := Strengthens.family
     hE hΓ ip (Inductive.paramType_isType hI) (by simpa using! hp₀)
   have ha := Strengthens.inputs hE hΓ ia hp ha₀
   have hΘ (i : Fin ι.nnestables) := (hI.inputTele i hp).appendCtxWF hΓ
@@ -69,10 +69,10 @@ theorem Strengthens.recr {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts}
     (ih i (hΘ i) (ht i)).check hE ((hΘ i).snoc (ht i))
       ⟨_, hP i⟩ (by simpa using! hh₀ i)
   have ⟨hm, hc, hq⟩ := ib.check hE hΓ ⟨hp, fun i => ⟨ha i, rfl, hP i⟩⟩ hm₀ hc₀ hq₀
-  have hi := Strengthens.family (As := fun i => I.indexType F.args.levels s F.args.params is i)
+  have hi := Strengthens.family
     hE hΓ ii (fun i => Inductive.indexType_isType (hI.indices s) i hΓ hp) (by simpa using! hi₀)
-  have hx := ix.check hE hΓ ⟨_, Defeq.indDF (a₁ := F.args) (a₂ := F.args) rfl rfl hp ha hi⟩
+  have hx := ix.check hE hΓ ⟨_, Defeq.indDF rfl rfl hp ha hi⟩
     (by simpa using! hx₀)
-  exact ⟨_, Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hx⟩
+  exact ⟨_, Defeq.recr ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hx⟩
 
 end Metalean

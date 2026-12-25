@@ -80,8 +80,8 @@ theorem FExpr.Denotes.compatType {eqPos : Nat} {ηeq : Head ζ (.inductive Eq.si
     FExpr.Denotes E 0 r r' →
     FExpr.Denotes E 0 β β' →
     FExpr.Denotes E 0 ff f →
-    FExpr.Denotes E 0 (FExpr.compatType eqPos l α r β ff) (Quot.compatType ηeq ⟦l'⟧ α' r' β' f) :=
-      by
+    FExpr.Denotes E 0 (FExpr.compatType eqPos l α r β ff)
+      (Quot.compatType ηeq ⟦l'⟧ α' r' β' f) := by
   intro hl hα hr hβ hf
   refine .forallE hα (.forallE hα.wkOpen (.forallE ?_ ?_)) <;>
     denote [FExpr.Denotes.eqApp hη hl, hr.wkNOpen 2, hβ.wkNOpen 3, hf.wkNOpen 3,

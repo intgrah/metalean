@@ -29,7 +29,7 @@ theorem StrengthensChoice.nested {α κ : IndArity}
   constructor
   intro fs F r Ξ ps fd ρ hd hΞ hΓ hps hP hm hρ hq
   have ⟨u, ms, mins, qs⟩ := b
-  have .nested (η := η) (args := ds) (ls := us) (qs := ps') (is := is) hp' hargs hlevels hi := hd
+  have .nested (η := η) (args := ds) (ls := us) (qs := ps') hp' hargs hlevels hi := hd
   have .nested he hr hm' hc' hq' := hq
   let ls := F.args.levels
   let ls' := us{ls}

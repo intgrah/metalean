@@ -275,7 +275,7 @@ def withInputs (τ : TypedSubst E Γ m) {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     have he : Δ = .nil := eq_of_heq (Δ.heq_nil le_rfl)
     subst Δ
     exact f
-  · exact withTele (Δ := Δ) f
+  · exact withTele f
 
 def Instantiation.synthesize (s : Instantiation σ) (e : Expr ζ ℓ m) (r : Inferred E Γ (e.subst σ)) :
     Synthesis E Γ (e.subst σ) :=
@@ -418,7 +418,7 @@ mutual
   | .sort l, value => pure ⟨value.val, value.property, .isTrue (.term (.sort (.succ l))) .sortDF⟩
   | .const η ls, value => Cache.inferred value <|
     let d := E.find η
-    let ⟨r, hr⟩ := Result.instantiate (.constant d.pre ls) Fin.elim0 d.entry.constType (n := n)
+    let ⟨r, hr⟩ := Result.instantiate (.constant d.pre ls) Fin.elim0 d.entry.constType
     pure <| .isTrue r <| by
       rw [hr]
       change E[Γ] ⊢ .const η ls : Expr.subst Fin.elim0 (constType E η){ls}
@@ -429,7 +429,7 @@ mutual
     let a := inst.indArgs ⟨η, ls, ps, as⟩
     have hB := (hE.entryWF η).block
     DecidableExists.ofDecidable (fun h => Defeq.ind_typed (a := a) hE τ.ok h)
-      (fun ⟨hp, ha, hi⟩ => ⟨.term _, .indDF (a₁ := a) (a₂ := a) rfl rfl hp ha hi⟩) <$>
+      (fun ⟨hp, ha, hi⟩ => ⟨.term _, .indDF rfl rfl hp ha hi⟩) <$>
     decideAndM (Fin.decideForallLtM fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     decideAndM (Fin.decideForallM fun i =>
@@ -444,7 +444,7 @@ mutual
     have hB := (hE.entryWF η).block
     DecidableExists.ofDecidable (fun h => Defeq.ctor_typed (a := a) hE τ.ok h)
       (fun ⟨hp, ha, hf, hr⟩ =>
-        ⟨.term _, .ctor_congr (a₁ := a) (a₂ := a) hE (.id τ.ok) ⟨rfl, rfl, hp, ha⟩ hf hr⟩) <$>
+        ⟨.term _, .ctor_congr hE (.id τ.ok) ⟨rfl, rfl, hp, ha⟩ hf hr⟩) <$>
     decideAndM (Fin.decideForallLtM fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     decideAndM (Fin.decideForallM fun i =>
@@ -455,11 +455,11 @@ mutual
       expectType hE τ.ok _ ⟨_, ((hB.ctors s c).ordinaryFieldExpr_congr hB.params f hp hlt).left⟩
         (inferSubst hE τ (fds f))) fun hf =>
     Fin.decideForallM fun f =>
-      expectType hE τ.ok _ ((hB.ctors s c).positiveFieldExpr (a := a) hE τ.ok f hp ha hf)
+      expectType hE τ.ok _ ((hB.ctors s c).positiveFieldExpr hE τ.ok f hp ha hf)
         (inferSubst hE τ (posFds f))
   | .proj idx maj, value => Cache.inferred value <| do
     let r ← inferSubst hE τ maj
-    inferProjection (e := r.expr) hE τ.ok idx r
+    inferProjection hE τ.ok idx r
   | .recr η s ls ps as vs preds secs ⟨u, ms, cs, qs⟩ is maj, value => Cache.inferred value <| do
     let a := inst.indArgs ⟨η, ls, ps, as⟩
     let indices := fun i => inst.apply (is i)
@@ -474,7 +474,7 @@ mutual
       ⟨hp, ha, hP, hh, ⟨hr, hm, hq, hc⟩, hi, hx⟩)
       (fun ⟨hp, ha, hP, hh, ⟨hr, hm, hq, hc⟩, hi, hx⟩ =>
         ⟨.term (Inductive.motiveResult (F.motive s) indices (inst.apply maj)),
-          .recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hx⟩) <$>
+          .recr (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hx⟩) <$>
     decideAndM (Fin.decideForallLtM fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     let ρ i := τ.liftN (hB.inputTele i hp)
@@ -493,7 +493,7 @@ mutual
     decideAndM (Fin.decideForallLtM fun i hlt =>
       expectType hE τ.ok _ (Inductive.indexType_isType (hB.indices s) i τ.ok hp hlt)
         (inferSubst hE τ (is i))) fun hi =>
-    expectType hE τ.ok (a.ind s indices) ⟨_, .indDF (a₁ := a) (a₂ := a) rfl rfl hp ha hi⟩
+    expectType hE τ.ok (a.ind s indices) ⟨_, .indDF rfl rfl hp ha hi⟩
       (inferSubst hE τ maj)
   | .quot _ _ α r, value => Cache.inferred value <|
     DecidableExists.ofDecidable (fun h => h.quot_formation_inv)
@@ -550,7 +550,7 @@ mutual
         Cache.localCache check
       else check
       let result : Inferred E Γ ((f.app a).subst τ.subst) := DecidableExists.ofDecidable
-        (p := E[Γ] ⊢ a.subst τ.subst : A) (fun h =>
+        (fun h =>
           have ⟨_, _, hf', ha, _⟩ := Defeq.app_inv h
           ((Defeq.uniqTy hE τ.ok hf' hf).forallE_inj hE τ.ok).1.conv ha)
         (fun ha => ⟨p.apply ra.value, by
@@ -566,7 +566,7 @@ mutual
       (fun h => h.lam_inv.elim fun _ h => h.1) fun u hA => do
     let A' := r.expr
     DecidableExists.bindM (Cache.withTele (Δ := .snoc .nil A')
-      (Synthesis.result <$> inferSubst hE (Cache.lift τ (A := A') ⟨u, hA⟩) b))
+      (Synthesis.result <$> inferSubst hE (Cache.lift τ ⟨u, hA⟩) b))
       (fun h => h.lam_inv.elim fun B h => ⟨.term B, h.2.1⟩) fun B hb => do
     return .isTrue (.term (.forallE A' B.type)) <| by
       have ⟨_, hB⟩ := hb.regular
@@ -576,7 +576,7 @@ mutual
     DecidableExists.bindM (expectSort hE τ.ok r)
       (fun h => h.forallE_ty_inv.imp fun _ h => h.elim fun _ h => h.1) fun u hA => do
     let A' := r.expr
-    let τ' := Cache.lift τ (A := A') ⟨u, hA⟩
+    let τ' := Cache.lift τ ⟨u, hA⟩
     DecidableExists.bindM (Cache.withTele (Δ := .snoc .nil A')
       (inferSubst hE τ' B >>= expectSort hE τ'.ok))
       (fun h => h.forallE_ty_inv.elim fun _ h => h.imp fun _ h => h.2.1) fun v hB =>
@@ -600,7 +600,7 @@ mutual
     | .isTrue hv =>
       if abstractValue then
         let ρ := Cache.lift τ (A := A') ⟨u, hA⟩
-        if let some ⟨_, _, .isTrue B hb⟩ ← Cache.attempt u (inferSubst hE (trial := true) ρ b) then
+        if let some ⟨_, _, .isTrue B hb⟩ ← Cache.attempt u (inferSubst hE ρ b) then
           let ⟨σ, hs⟩ := Source.extend Subst.id rv.value
           let T := Source.localType.apply σ B.type
           have ht : E[Γ] ⊢ (b.subst τ.subst.lift).inst (v.subst τ.subst) : T := by
@@ -609,7 +609,7 @@ mutual
             exact hb.substitution_congr (.extend .id hv.regular (by simpa using hv))
           return .isTrue (.term T) (ht.regular.elim fun _ hT => (Defeq.zeta hA hv hT ht).left)
         if h : trial then throw (PLift.up h)
-      let τ' := τ.extend (A := A') (e := rv.value.get) (rv.eq.symm ▸ hv)
+      let τ' := τ.extend (rv.eq.symm ▸ hv)
       let r ← Cache.withLet (inferSubst hE τ' b)
       have hb : Inferred E Γ ((b.subst τ.subst.lift).inst (v.subst τ.subst)) := by
         rw [Expr.inst_subst_lift]
@@ -735,7 +735,7 @@ end
 
 def inferM (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e : Expr ζ ℓ n) :
     CheckM ω false E Γ Subst.id (Synthesis E Γ e) := by
-  simpa [TypedSubst.id, TypedSubst.pack] using inferSubst (ω := ω) (trial := false) hE (.id hΓ) e
+  simpa [TypedSubst.id, TypedSubst.pack] using inferSubst hE (.id hΓ) e
 
 def infer (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e : Expr ζ ℓ n) :
     DecidableExists fun t => E[Γ] ⊢ e : t :=
@@ -777,7 +777,7 @@ def checkValueSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n}
       let r ← inferSubst hE τ A
       return ← DecidableExists.bindM (expectSort hE τ.ok r)
         (fun h => h.2.lam_inv.elim fun _ h => h.1) fun u hA =>
-        let τ' := Cache.lift τ (A := r.expr) ⟨u, hA⟩
+        let τ' := Cache.lift τ ⟨u, hA⟩
         DecidableExists.bindM (Cache.withTele (Δ := .snoc .nil r.expr)
           (checkValueSubst hE τ' b B)) (fun hh => by
             subst C
@@ -794,8 +794,7 @@ def checkValue (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e t : Expr ζ ℓ n)
     (hints : PArray Export.Hints := ∅) :
     DecidableExists fun u => E[Γ] ⊢ t : .sort u ∧ E[Γ] ⊢ e : t :=
   Cache.run (E := E) (Γ := Γ) (hints := hints) fun ω => by
-    simpa [TypedSubst.id, TypedSubst.pack] using
-      checkValueSubst (ω := ω) hE (.id hΓ) e t
+    simpa [TypedSubst.id, TypedSubst.pack] using checkValueSubst hE (.id hΓ) e t
 
 def decideDefeq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (e₁ e₂ t : Expr ζ ℓ n) :
     Decidable (E[Γ] ⊢ e₁ ≡ e₂ : t) :=

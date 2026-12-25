@@ -61,7 +61,7 @@ theorem wkN_eq_subst (e : Expr ζ ℓ n) (k : Nat) :
 
 theorem wkClosed_of_rename {f : (n : Nat) → Expr ζ ℓ n}
     (hf : ∀ {m k : Nat} (ρ : Ren m k), (f m).rename ρ = f k) :
-    (n : Nat) → (f 0).wkClosed (n := n) = f n
+    (n : Nat) → (f 0).wkClosed = f n
   | 0 => rfl
   | n + 1 => by
     rw [wkClosed, wkClosed_of_rename hf n]

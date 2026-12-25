@@ -156,8 +156,8 @@ def verifyLe (check : Rule.Check E m)
     m (PLift (C.Le le dec E)) := do
   let ⟨hv⟩ ← C.verify check
   let p {k : Nat} := rel le (n := k + 2) (.var 0) (.var 1)
-  let d {k : Nat} := Expr.op₂ dec (n := k + 2) (ℓ := 0) (.var 0) (.var 1)
-  let b {k : Nat} := Expr.op₂ test (n := k + 2) (ℓ := 0) (.var 0) (.var 1)
+  let d {k : Nat} := Expr.op₂ dec (n := k + 2) (.var 0) (.var 1)
+  let b {k : Nat} := Expr.op₂ test (n := k + 2) (.var 0) (.var 1)
   let r {k : Nat} := Expr.op₂ C.evidence (p (k := k)) (d (k := k))
   let ⟨hp⟩ ← Rule.checkIn check #t[ℕ, ℕ] p p .prop
   let ⟨hr⟩ ← Rule.checkIn check #t[ℕ, ℕ] r r (R b p)

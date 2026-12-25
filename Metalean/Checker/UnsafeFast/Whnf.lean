@@ -235,8 +235,7 @@ where
         go b (a :: rev) as h.snoc
     | b, as => ⟨FExpr.appList (FExpr.instManyRev rev b) as, by
         have hb : FExpr.LamBody rev.reverse.length f b := by simpa using h
-        simpa [FExpr.appList, FExpr.instManyRev] using
-          FWHRedS.appList as (FWHRedS.betaMany (F := F) (n := n) hb)⟩
+        simpa [FExpr.appList, FExpr.instManyRev] using FWHRedS.appList as (FWHRedS.betaMany hb)⟩
 
 def litToCtor : (maj : FExpr) → {maj₂ : FExpr // FWHRedS F n maj maj₂}
   | .natLit _ 0 => ⟨_, .single .natLitZero⟩

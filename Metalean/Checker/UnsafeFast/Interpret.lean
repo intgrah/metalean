@@ -223,8 +223,8 @@ theorem FEliminator.Denotes.wkN (j : Nat) :
 
 theorem FEliminator.Denotes.motive (s : Fin ι.nsorts) :
     FEliminator.Denotes E fr r ms cs →
-    ∃ t, fr.motives[fr.choices.motiveStart + s.val]? = some t ∧ FExpr.Denotes E 0 t (r.motive s) :=
-      by
+    ∃ t, fr.motives[fr.choices.motiveStart + s.val]? = some t ∧
+      FExpr.Denotes E 0 t (r.motive s) := by
   intro h
   have ⟨hb, hm, _, _⟩ := h.choices
   exact ⟨_, getElem?_pos fr.motives _ (hb.motives s), hm s ▸ h.motives (hb.motive s)⟩
@@ -368,8 +368,8 @@ theorem FLifting.Denotes.tele {k b : Nat} {fields : Fin k → Option FLifting}
     {xs : Fin k → Lifting ζ ℓ n} {ts : FCtx} {Δ : Ctx ζ ℓ b n} :
     FCtx.Denotes E ts Δ →
     (∀ i, ∃ fx, fields i = some fx ∧ FLifting.Denotes E fx (xs i)) →
-    ∃ tele, FLifting.tele n k fields ts = some tele ∧ FCtx.Denotes E tele (Δ ++ Lifting.tele xs) :=
-      by
+    ∃ tele, FLifting.tele n k fields ts = some tele ∧
+      FCtx.Denotes E tele (Δ ++ Lifting.tele xs) := by
   intro hΔ hx
   induction k with
   | zero => exact ⟨ts, by simp [FLifting.tele], hΔ⟩

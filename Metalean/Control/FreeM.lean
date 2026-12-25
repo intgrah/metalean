@@ -93,10 +93,10 @@ theorem Returns.of {q : Q α} (h : Returns body (body q) a) : Returns body (Free
 
 theorem Returns.seq {f : FreeM Q (α → β)} {g : α → β}
     (hf : Returns body f g) (ha : Returns body p a) : Returns body (f <*> p) (g a) :=
-  Returns.bind (f := fun g => p >>= fun a => pure (g a)) hf (Returns.bind ha .done)
+  Returns.bind hf (Returns.bind ha .done)
 
 theorem Returns.map (f : α → β) (h : Returns body p a) : Returns body (f <$> p) (f a) :=
-  Returns.bind (f := fun a => pure (f a)) h .done
+  Returns.bind h .done
 
 theorem Returns.mapM {n : Nat} {δ : Fin n → Type u} {f : (i : Fin n) → FreeM Q (δ i)}
     {xs : (i : Fin n) → δ i} (h : ∀ i, Returns body (f i) (xs i)) :
@@ -108,8 +108,7 @@ theorem Returns.mapM {n : Nat} {δ : Fin n → Type u} {f : (i : Fin n) → Free
     exact .done
   | succ n ih =>
     rw [Fin.mapM]
-    have h₁ := ih (δ := fun i => δ i.succ) (f := fun i => f i.succ)
-      (xs := fun i => xs i.succ) fun i => h i.succ
+    have h₁ := ih fun i => h i.succ
     refine Eq.mp (congrArg (Returns body _) ?_) (.seq (.map _ (h 0)) h₁)
     funext i
     cases i using Fin.cases <;> rfl

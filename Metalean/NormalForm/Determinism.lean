@@ -576,7 +576,7 @@ theorem normal_ind {ι : IndSig} {η : Head ζ (.inductive ι)} {s : Fin ι.nsor
       .sort ((E.get η).block.inputLevels i){ls})
     (hi : ∀ i, E[Γ] ⊢ is i ⇓ is' i : (E.get η).block.indexType ls s ps is i) :
     E[Γ] ⊢ .ind η s ls ps as is ⇓ .ind η s ls ps' as' is' : .sort (E.get η).block.level{ls} :=
-  normal_type (.indDF (a₁ := ⟨η, ls, ps, as⟩) (a₂ := ⟨η, ls, ps, as⟩) rfl rfl
+  normal_type (.indDF (a₂ := ⟨η, ls, ps, as⟩) rfl rfl
     (fun p => (hp p).typed) (fun i => (has i).typed) (fun i => (hi i).typed))
     .ind (.ind hp has hi)
 
@@ -623,7 +623,7 @@ theorem Normalises.pi_ne_zero {Δ : Ctx ζ ℓ n m} {B : Expr ζ ℓ m}
   induction Δ with
   | nil => exact hb h
   | snoc Δ A ih =>
-    refine ih (B := .forallE A B) ?_ h
+    refine ih ?_ h
     intro Γ x v hπ
     have ⟨_, _, _, _, hd, hc, _⟩ := forallE_inv hπ
     obtain rfl := hπ.level_unique (normal_forallE hd hc)

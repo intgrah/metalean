@@ -420,7 +420,7 @@ def inductiveCode (is : Fin (ι.nindices s) → Expr ζ ℓ n)
     (hr : ωScottContinuous r) (hx : ωScottContinuous xs) (hg : ωScottContinuous gs) :
     ωScottContinuous fun w => inductiveCode E Γ b s is (r w) (xs w) (gs w) := by
   simp only [inductiveCode]
-  apply ωScottContinuous.comp (g := pack) (by fun_prop)
+  apply ωScottContinuous.comp (by fun_prop)
   apply Layer.ωScottContinuous_ind
   · fun_prop
   · apply ωScottContinuous.of_apply₂
@@ -611,7 +611,7 @@ def projectionValue (idx : Nat) (x : V ζ ℓ n) : V ζ ℓ n :=
 
 @[fun_prop] theorem ωScottContinuous_projectionValue (idx : Nat) :
     ωScottContinuous (projectionValue (ζ := ζ) (ℓ := ℓ) (n := n) idx) := by
-  refine ωScottContinuous.comp (g := Layer.projection idx) ?_ (by fun_prop)
+  refine ωScottContinuous.comp ?_ (by fun_prop)
   apply Layer.ωScottContinuous_of_cases _ rfl <;> intros <;> simp only [Layer.projection]
   case hc =>
     split
@@ -744,7 +744,7 @@ private theorem eval_subst_of_lift
       (h : ∀ i, x₁ i ≤ y₁ i ∧ x₂ i ≤ y₂ i) :
       x₁ ≤ y₁ ∧ x₂ ≤ y₂ := ⟨fun i => (h i).1, fun i => (h i).2⟩
   suffices h : Q (fun _ => eval E Γ) from (h e τ σ ρ hτ).elim le_antisymm
-  apply ContinuousHom.leastFix_induction_le (evalStep E Γ) (P := Q)
+  apply ContinuousHom.leastFix_induction_le (evalStep E Γ)
   · exact fun _ _ _ _ _ => ⟨bot_le, bot_le⟩
   · intro r _ hr h m k e τ σ ρ hτ'
     let ρ' := fun i => E[Γ; σ; ρ]⟦τ i⟧

@@ -24,14 +24,14 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m}
 theorem interpret_prefix {ζ₀ : Sigs} {E₀ : Env ζ₀} (hE : E ⊢ ok) (pre : Env.Prefix E₀ E) :
     (Domain.model Δ pre).Sound ∧
     ∀ {ι} (η : Head ζ₀ (.inductive ι)), Block E Δ (E.get (η.map pre.sigs)).block := by
-  have hp : Interpretation.Prefix (ℓ := ℓ) (fun Γ a A => E[Γ] ⊨[Δ] a : A) pre := by
+  have hp : Interpretation.Prefix (fun Γ a A => E[Γ] ⊨[Δ] a : A) pre := by
     apply Interpretation.Prefix.of_earlier hE
     intro ζ₁ E₁ p h₁ h
     exact ⟨fun _ ht => (Domain.soundness hE p (h.block h₁)).term ht, h.block h₁⟩
   exact ⟨Domain.soundness hE pre hp.block, hp.block⟩
 
 theorem sound (hE : E ⊢ ok) (h : E[Γ] ⊢ a ≡ b : A) : E[Γ] ⊨[Δ] a ≡ b : A := by
-  simpa [Domain.model, Interpretation.comap] using (interpret_prefix (Δ := Δ) hE .refl).1 h
+  simpa [Domain.model, Interpretation.comap] using (interpret_prefix hE .refl).1 h
 
 end Prefix
 
@@ -184,7 +184,7 @@ theorem Defeq.uniqTy :
   | const ht => exact ht.trans h₂.const_inv.symm
   | @ind _ _ _ a₁ a₂ s is₁ is₂ _ ht hη hl =>
     rw [hη, hl] at ht
-    exact ht.trans (Defeq.ind_result (a₂ := a₂) h₂).symm
+    exact ht.trans (Defeq.ind_result h₂).symm
   | ctor ht _ _ _ _ _ _ _ _ hres => exact (ht.trans (.ofDefEq hres)).trans h₂.ctor_result.symm
   | @proj _ _ ι₁ a₁ _ s₁ c₁ f₁ _ _ _ _ _ hc₁ hf₁ ht₁ _ _ _ _ hm₁ _ _ ih =>
     cases h₂.generation with
@@ -198,8 +198,7 @@ theorem Defeq.uniqTy :
       have he := eq_of_heq hη
       simp only [IndArgs.ind, ← he] at hA
       have ⟨hl, hp, ha, _⟩ := hA.ind_inj hE hΓ
-      have ht := hc₁.projectionType_congr (a₁ := a₁) (a₂ := a₂)
-        hE (.id hΓ) f₁ ⟨he, hl, hp, ha⟩ hm
+      have ht := hc₁.projectionType_congr hE (.id hΓ) f₁ ⟨he, hl, hp, ha⟩ hm
       exact ht₁.trans (ht.trans ht₂.symm)
   | recr ht _ _ _ _ _ _ _ _ _ _ _ _ _ _ hres =>
     exact (ht.trans (.ofDefEq hres)).trans h₂.recr_result.symm

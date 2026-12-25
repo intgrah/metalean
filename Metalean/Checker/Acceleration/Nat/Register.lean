@@ -64,8 +64,7 @@ def execute (β : Option (Head ζ (.inductive Bool.sig))) (d : Native Kind)
   let some ⟨some v, hv⟩ := (d.signature.run encoding (layout d.signature) guard
     (fun _ => d.eval) (xs.map .inl)).attach | none
   pure ⟨v, by
-    have he := Signature.run_sound (f := fun _ => d.eval) (check := guard)
-      (Q := Result E r.nat β) (fun _ _ _ _ h => h) h hv
+    have he := Signature.run_sound (Q := Result E r.nat β) (fun _ _ _ _ h => h) h hv
     have fold (e : Expr ζ 0 0) (as : List Nat) :
         (as.map Sum.inl).foldl (applyValue r.nat β) (some e) =
         some (e.appList (as.map (Expr.natLit r.nat))) := by
@@ -219,12 +218,12 @@ def register (check : Rule.Check E Option)
     (name : Lean.Name) : Option (Numbers E) := do
   if registersArrays name then
     return ← r.registerArrays check resolve
-  let some install := catalogue (m := Option) (α := Numbers E) name | none
+  let some install := catalogue name | none
   let f : (intrinsic E 0).Definition := intrinsicDef E (← resolve (.const .def 0) name)
   let L := language E r.nat
   let test : (intrinsic E 0).Check Option := intrinsicCheck check
   let β := resolve (.inductive Bool.sig) ``Bool
-  install (L := L) (f := f) {
+  install (L := L) {
     check := test
     bool := β.map (booleans E)
     certify k := do

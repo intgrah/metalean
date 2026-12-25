@@ -339,8 +339,7 @@ theorem classicalChoice_valid (m : Env.Model.{u} E) (hblock : (E.get η).block =
     intro i xs _
     obtain rfl := Fin.eq_zero i
     exact ⟨α, hα, rfl⟩
-  have ⟨c, fs, rs, hf, hr, he⟩ := (m.inductiveModel η ![ls 0]).cases (s :=
-    0) (is := ![]) hp ha hwitness
+  have ⟨c, fs, rs, hf, hr, he⟩ := (m.inductiveModel η ![ls 0]).cases hp ha hwitness
   rw [hblock] at hr
   exact ⟨rs 0, hr 0⟩
 
@@ -380,8 +379,7 @@ theorem quotSound_valid (m : Env.Model.{u} E) (heq : (E.get ηeq).block = Eq.blo
   rw [show quotientMk α r a = quotientMk α r b from
     equivClosure_eq_of_rel ha hb (eq_verum_of_mem hrab hwitness)]
   simpa [Fin.const_fin_one] using
-    eq_refl m heq (l := .max .one (ls 0)) (α := quotientCarrier α r)
-      (by simpa using quotientCarrier_mem_sort (r := r) hα) (quotientMk_mem hb)
+    eq_refl m heq (by simpa using quotientCarrier_mem_sort hα) (quotientMk_mem hb)
 
 end
 
@@ -395,7 +393,7 @@ theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.bl
   denote_axiom propextType
   refine Aczel.exists_mem_pi fun a ha => Aczel.exists_mem_pi fun b hb =>
     Aczel.exists_mem_pi fun witness hwitness => ⟨proof, ?_⟩
-  have ⟨c, xs, hfields, _⟩ := (m.inductiveModel ηiff ![]).invert hiff (ps := ![a, b]) hwitness
+  have ⟨c, xs, hfields, _⟩ := (m.inductiveModel ηiff ![]).invert hiff hwitness
   obtain rfl := Fin.eq_zero c
   have hforward : xs 0 ∈ [zf|a → b] := by simpa! [Fin.append, Fin.snoc] using hfields 0
   have hbackward : xs 1 ∈ [zf|b → a] := by
@@ -408,8 +406,7 @@ theorem propext_valid (m : Env.Model.{u} E) (hiff : (E.get ηiff).block = Iff.bl
     · intro hx
       rwa [eq_verum_of_mem ha (Aczel.app_mem hbackward hx), ← eq_verum_of_mem hb hx]
   rw [hab]
-  simpa! [Fin.const_fin_one] using
-    eq_refl m heq (l := .one) (α := S_ 0) (by simpa using sort_mem_succ 0) hb
+  simpa! [Fin.const_fin_one] using eq_refl m heq (α := S_ 0) (by simpa using sort_mem_succ 0) hb
 
 end
 

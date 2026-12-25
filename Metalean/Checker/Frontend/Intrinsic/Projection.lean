@@ -64,7 +64,7 @@ def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Lean.Name) (
   unless η.position = pos ∧ s.val = sort do none
   let ⟨hc⟩ ← guardProof (0 < ι.nctors s)
   let c : Fin (ι.nctors s) := ⟨0, hc⟩
-  let (_, f) ← block.projection (ι := ι) s c idx
+  let (_, f) ← block.projection s c idx
   pure f.val
 
 end Metalean.Checker.Frontend.Intrinsic

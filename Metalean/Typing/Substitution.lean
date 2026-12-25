@@ -91,11 +91,11 @@ private theorem Defeq.substOf
     exact .ctorDF hη hl (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ))
       (fun f => ihf f hσ) (fun f => ihr f hσ) (fun f => iht f hσ) (fun f => ihtr f hσ) (ihres hσ)
   | @projDF _ _ _ a₁ a₂ _ _ _ _ _ _ h hη hl _ _ _ _ ihp iha ihm iht =>
-    exact .projDF (a₁ := a₁.subst σ) (a₂ := a₂.subst σ) h hη hl
+    exact .projDF h hη hl
       (fun p => ihp p hσ) (fun i => iha i (liftInput lift i hσ)) (ihm hσ) (iht hσ)
   | @projCtor _ _ _ a _ _ f _ _ _ h _ _ _ _ _ _ _ ihp iha ihf ihx iht ihl ihr =>
     cases f <;>
-      exact .projCtor (a := a.subst σ) h (fun p => ihp p hσ)
+      exact .projCtor h (fun p => ihp p hσ)
         (fun i => iha i (liftInput lift i hσ)) (fun i => ihf i hσ)
         (fun j => ihx j hσ) (iht hσ) (ihl hσ) (ihr hσ)
   | recrDF hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihi ihmaj ihres =>
@@ -119,7 +119,7 @@ private theorem Defeq.substOf
     exact .eta (iht hσ) (iht' (lift hσ)) (by simpa using ihtwk (lift hσ))
       (by simpa [Expr.wkFrom_subst_lift] using ihewk (lift hσ)) (ihe hσ)
   | @etaStruct _ _ _ a _ _ _ _ hs _ _ _ _ ihp iha ihmaj ihr =>
-    exact .etaStruct (a := a.subst σ) hs (fun p => ihp p hσ)
+    exact .etaStruct hs (fun p => ihp p hσ)
       (fun i => iha i (liftInput lift i hσ)) (ihmaj hσ) (ihr hσ)
   | proofIrrel _ _ _ ihp ih₁ ih₂ => exact .proofIrrel (ihp hσ) (ih₁ hσ) (ih₂ hσ)
   | iota hl _ _ _ _ _ _ _ _ _ _ _ _ ihp iha ihP ihh ihm ihc ihq ihf ihr iht ih₁ ih₂ =>
@@ -259,7 +259,7 @@ theorem beta_inst {e t : Expr ζ ℓ m} {e' t' : Expr ζ ℓ (m + 1)} :
   intro he' he
   have ⟨_, ht⟩ := he.regular
   have ⟨_, ht'⟩ := he'.regular
-  have hσ := SubstRen.id.extend (t := t) (e := e) (Γ₂ := Γ) (E := E) (by simpa using he)
+  have hσ := SubstRen.id.extend (by simpa using he)
   exact .beta ht ht' he' he (ht'.substRen hσ) (he'.substRen hσ)
 
 theorem beta_subst {t : Expr ζ ℓ n} {e' t' : Expr ζ ℓ (n + 1)} {e : Expr ζ ℓ m} :
@@ -269,7 +269,7 @@ theorem beta_subst {t : Expr ζ ℓ n} {e' t' : Expr ζ ℓ (n + 1)} {e : Expr �
     E[Γ₂] ⊢ .app ((Expr.lam t e').subst σ) e ≡ e'.subst (σ.extend e) :
       t'.subst (σ.extend e) := by
   intro hσ he' he
-  have h := he'.substRen (SubstRen.lift (σ := σ) (Γ₂ := Γ₂) fun v => .typed (hσ v))
+  have h := he'.substRen (SubstRen.lift fun v => .typed (hσ v))
   rw [← Expr.inst_subst_lift, ← Expr.inst_subst_lift]
   exact h.beta_inst he
 

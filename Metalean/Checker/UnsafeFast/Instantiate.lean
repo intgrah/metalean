@@ -494,8 +494,7 @@ theorem FExpr.Denotes.instAt {q m k : Nat} {fa fb : FExpr} {a : Expr ζ ℓ q}
         simpa [hw, show w = ⟨i, by omega⟩ by ext; simpa using hwv] using .fvar (by omega)
       | _ => simp at hp
   simpa [FExpr.instAt, FExpr.replace, ← Level.param.eq_def] using
-    hb.rewriteLiftN (under := Nat.succ) (pre := FExpr.instAtStep fa) (d := d) (k₂ := d)
-      (level := id) (υ := RawLevel.param) σ (fun h => by simpa using h)
+    hb.rewriteLiftN (υ := RawLevel.param) σ (fun h => by simpa using h)
       (by intro d i; constructor <;> rw [FExpr.instAtStep] <;> split <;> simp)
       (by simpa [Nat.succ_iterate, ← Level.param.eq_def] using @hpre)
 
@@ -562,8 +561,7 @@ private theorem FExpr.Denotes.closeAt {m d k base : Nat} {fe : FExpr} {e : Expr 
       exact .bvar (by omega) (by omega)
     | _ => simp at hp
   simpa [FExpr.replace, ← Level.param.eq_def] using h.rewriteLiftN
-    (under := Nat.succ) (pre := FExpr.closeStep base k) (level := id) (υ := RawLevel.param)
-    (d := d) (k₂ := d + k) Subst.id (fun h => by simpa using h)
+    (υ := RawLevel.param) Subst.id (fun h => by simpa using h)
     (by intro d i; simp [FExpr.closeStep]; split <;> simp)
     (by simpa [Nat.succ_iterate, ← Level.param.eq_def] using @hpre)
 
@@ -593,8 +591,7 @@ theorem FExpr.Denotes.instL {n k : Nat} {fe : FExpr} {e : Expr ζ ℓ n} {us : A
     (∀ i, FLevel.Denotes (us[i.val]'(hus.symm ▸ i.isLt)) (σ i)) →
     FExpr.Denotes E k fe{us} e{fun p : Param ℓ => (⟦σ p⟧ : Level ℓ')} := by
   intro h hus'
-  simpa using! h.rewriteLiftN (under := id) (d := ()) (k₂ := k)
-    (pre := FExpr.instLStep) (level := (·{us})) (υ := σ) Subst.id (fun h => h.inst hus hus')
+  simpa using! h.rewriteLiftN Subst.id (fun h => h.inst hus hus')
     (by intro d i; simp [FExpr.instLStep])
     (by
       intro j fe r e h hp
@@ -794,8 +791,7 @@ namespace FExpr.Denotes
       rw [Expr.subst, show (⟨i, by omega⟩ : Fin (m + k)) = v.castAdd k from rfl,
         Subst.liftN_castAdd]
       simpa [getElem?_pos args i (hargs.size.symm ▸ v.isLt)] using (hargs.denotes v).wkNOpen k
-  simpa [FExpr.instFVars, ← Level.param.eq_def] using h.rewriteLiftN (under := id) (d := ())
-    (pre := FExpr.instFVarsStep args) (level := id) (υ := RawLevel.param) (k₂ := 0) σ
+  simpa [FExpr.instFVars, ← Level.param.eq_def] using h.rewriteLiftN (υ := RawLevel.param) σ
     (fun h => by simpa using h) (by intro d i; simp [FExpr.instFVarsStep])
     (by simpa [← Level.param.eq_def] using @hpre)
 

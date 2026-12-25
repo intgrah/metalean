@@ -375,9 +375,7 @@ theorem map (hσ : Embedding E Γ Δ σ) (ha : AccessibleInductive E P Γ η s l
     have ⟨_, _, hr, hu, ha⟩ := he hj
     exact ⟨_, _, hr.map hσ, hu.map hσ, EliminationType.closed.map hσ ha⟩
   | @ctor _ _ _ b _ _ _ _ _ fs rs fs' rs' h hp hi hf hr ho hc =>
-    exact .ctor (b := b.subst σ) (fs := fs.comp σ) (rs := rs.comp σ)
-      (fs' := fun f => (fs' f).rename hσ.index) (rs' := fun r => (rs' r).rename hσ.index)
-      (h.map hσ)
+    exact .ctor (b := b.subst σ) (h.map hσ)
       (fun p => by simpa using (hp p).map hσ)
       (fun i => by simpa using (hi i).map_liftN hσ)
       (fun f => by simpa using (hf f).map hσ)
@@ -460,8 +458,8 @@ private theorem transfer_field {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ �
     (∀ g < f, TypedTerms E Γ (C.ordinaryFieldExpr b.levels b.params fs g) (Q Γ) (fs g)) →
     (∃ v, D Γ (C.ordinaryFieldExpr b.levels qs fs f) v) ∧
     EliminationType E Q D Γ (C.ordinaryFieldExpr b.levels qs fs f) ∧
-    E[Γ] ⊢ C.ordinaryFieldExpr b.levels b.params fs f ≡ C.ordinaryFieldExpr b.levels qs fs f typ :=
-      by
+    E[Γ] ⊢ C.ordinaryFieldExpr b.levels b.params fs f ≡
+      C.ordinaryFieldExpr b.levels qs fs f typ := by
   intro C hq
   have hI := (hE.entryWF b.head).block
   have hC := hI.ctors s c
@@ -528,7 +526,7 @@ theorem EliminationType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ
       have hx := hq g
       exact ⟨hx.typed, ((ha hΔ hv (fs g)).mpr ⟨hg.conv hx.typed, hx.rel⟩).rel⟩
     have hC := (hE.entryWF b.head).block.ctors s c
-    have heq := hC.positiveFieldExpr_congr (a₁ := b) (a₂ := ⟨b.head, b.levels, qs, bs⟩)
+    have heq := hC.positiveFieldExpr_congr (a₂ := ⟨b.head, b.levels, qs, bs⟩)
       hE (.id hΔ) j ⟨rfl, rfl, hp, hb⟩ (fun g => (hq g).typed)
     exact ⟨EliminationType.closed.positive hΔ h₁ hr hz hs fs hf₁ j, _,
       EliminationType.closed.positive (b := ⟨b.head, b.levels, qs, bs⟩) hΔ h₂ hr₂ hz hs fs
@@ -747,7 +745,7 @@ theorem sort (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (u : Level ℓ) :
       TypedTerms E Γ (.sort u) fun A => ∃ P, E[Γ] ⊩ A : .sort u ∣ P := by
   have hu : rank u < rank u.succ := by simp [rank]
   have hs := ReducibleAt.sort (E := E) (Γ := Γ) (L := lowerUniverses E (rank u.succ))
-    (v := u) hu (.refl .sort .sortDF)
+    hu (.refl .sort .sortDF)
   rw [lowerUniverses_eq] at hs
   exact hs
 
@@ -774,8 +772,8 @@ theorem pi {B : Expr ζ ℓ (n + 1)}
     (hc : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ)
       (a : Expr ζ ℓ m), P hσ a →
       E[Δ] ⊩ B.subst (σ.extend a) : .sort v ∣ Q hσ a) :
-    E[Γ] ⊩ .forallE A B : .sort (.imax u v) ∣ TypedTerms E Γ (.forallE A B) (FunctionTerms P Q) :=
-      by
+    E[Γ] ⊩ .forallE A B : .sort (.imax u v) ∣
+      TypedTerms E Γ (.forallE A B) (FunctionTerms P Q) := by
   refine ReducibleAt.pi (.refl .pi ht.typed) (ht.canonical_type .pi) hv (fun hσ => (hd hσ).mono ?_)
     fun hσ a ha => (hc hσ a ha).mono ?_
   · rw [rank_imax _ hv]

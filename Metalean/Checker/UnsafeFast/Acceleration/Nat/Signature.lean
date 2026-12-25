@@ -19,7 +19,7 @@ variable {F : FEnv} {p q pos : Nat}
 
 def NatSpec.language (h : NatSpec F p) : Language (presentation F) where
   toSyntax := modelSyntax F
-  head := Model.head (F := F) (p := p) (sig := .inductive Nat.sig) (by
+  head := Model.head (p := p) (by
     have ⟨_, hd⟩ := h.sig
     exact ⟨_, hd, rfl⟩)
   nat := ⟨FExpr.nat p, fun _ => FExpr.Denotes.nat (by apply Sigs.At.lookup)⟩
@@ -29,7 +29,7 @@ def NatSpec.language (h : NatSpec F p) : Language (presentation F) where
   lit k := ⟨FExpr.natLit p k, fun _ => FExpr.Denotes.natLit (by apply Sigs.At.lookup)⟩
 
 def booleans (h : ∃ I, F[q]? = some (.inductive Bool.sig I)) : Booleans (presentation F) where
-  head := Model.head (F := F) (p := q) (sig := .inductive Bool.sig) (by
+  head := Model.head (p := q) (by
     have ⟨_, hd⟩ := h
     exact ⟨_, hd, rfl⟩)
   bool := ⟨FExpr.bool q, fun _ => FExpr.Denotes.boolType (by apply Sigs.At.lookup)⟩

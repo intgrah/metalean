@@ -151,7 +151,7 @@ def verifySize (pos : Nat) : OptionT BaseIO (Accel F → Accel F) := do
       intro ζ E hF hE bs
       have ⟨hd, hr, ht, he⟩ := h.sizeEq hF hE hn hc hs bs.data.toList
       have .app hf ha := hd
-      exact ⟨.app hf (h.compact hF (bs := bs) ha), hr, ht, he⟩⟩
+      exact ⟨.app hf (h.compact hF ha), hr, ht, he⟩⟩
   return fun a => a.register op
 
 def verifyGet (pos : Nat) (mod : Op F Nat.mod) : OptionT BaseIO (Accel F → Accel F) := do
@@ -172,7 +172,7 @@ def verifyGet (pos : Nat) (mod : Op F Nat.mod) : OptionT BaseIO (Accel F → Acc
         (.natLit P.nat (getAsNat bs i)) (nat P.nat)
       have heq : getAsNat bs i = bs.getAsNat! i := ByteArray.getAsNat!_eq.symm
       rw [heq]
-      exact ⟨.app (.app hf (h.compact hF (bs := bs) ha)) hi, hr, ht, he⟩⟩
+      exact ⟨.app (.app hf (h.compact hF ha)) hi, hr, ht, he⟩⟩
   return fun a => a.register op
 
 end Metalean.Checker.UnsafeFast.ByteArrayLit

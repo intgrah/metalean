@@ -259,7 +259,7 @@ theorem wkN {k : Nat} {Ξ : Ctx ζ ℓ m (m + k)}
 theorem var_wkN {k : Nat} (hΓ : E[Γ] ⊢ ok) (Ξ : Ctx ζ ℓ m (m + k)) (i : Var m) :
     E[Γ ++ Ξ] ⊨[Δ] Subst.wkN k i : (Γ.get i).subst (Subst.wkN k) := by
   have ⟨_, hi⟩ := hΓ.get i
-  simpa [Expr.wkN_eq_subst, -Expr.subst_vars] using! (Judgment.var hi).wkN (Ξ := Ξ)
+  simpa [Expr.wkN_eq_subst, -Expr.subst_vars] using! (Judgment.var hi).wkN
 
 theorem liftN {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p}
     {Ξ : Ctx ζ ℓ m (m + k)} (hΞ : E[Γ] ⊢ Ξ ctx)
@@ -415,7 +415,7 @@ theorem app_name (ha : E[Δ] ⊢ a : A) (hb : E[Δ.snoc A] ⊢ B : .sort v)
       name E Δ ((typeName E (Δ.snoc (typeName E Δ A)) B).inst (name E Δ A a))
         (.app (name E Δ (.forallE A B) f) (name E Δ A a)) := by
   have ⟨u, hA⟩ := ha.regular
-  have e := eq_typeName (IsType.typeEq (t := A) ⟨u, hA⟩).left
+  have e := eq_typeName (IsType.typeEq ⟨u, hA⟩).left
   have k := e.snocConvTy (TypeEq.ofDefEq hb)
   have hσ := SubstCongr.extend .id ha.regular (by simpa using eq_name ha)
   exact name_eq ((e.symm.snocConvTy (eq_typeName k.left)).substitution_congr hσ)
@@ -590,7 +590,7 @@ theorem Spine.agree {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ m p}
     have p : E[Δ] ⊢ β ≡ γ ⊣ Γ ++ Θ := by
       intro i
       simpa [Expr.wk_subst_extend] using e i.castSucc
-    have ⟨eq, τ, w, u, d, f⟩ := ih (A := .forallE B A) hw p hf
+    have ⟨eq, τ, w, u, d, f⟩ := ih hw p hf
     have g : E[Δ] ⊢ a ≡ b : B.subst β := by
       simpa [Expr.wk_subst_extend] using e (Fin.last k)
     have ad := hB.typeEq.substitution_congr (.ofEq hw d)
@@ -642,7 +642,7 @@ theorem lam_agree {Γ : Ctx ζ ℓ 0 m} {Ξ : Ctx ζ ℓ 0 p} {Θ : Ctx ζ ℓ p
     intro t ht hn z
     have ht' := (eq_typeName h.left).symm.conv ht
     have b := w.projected jb ht hn z
-    have d' := d.extend (t := B.subst (ψ.liftN k)) (e₁ := t) (e₂ := t) (by
+    have d' := d.extend (by
       rw [Expr.subst_subst, Subst.liftN_comp_append]
       exact ht')
     simp only [OmegaCompletePartialOrder.ContinuousHom.ofFun_apply]

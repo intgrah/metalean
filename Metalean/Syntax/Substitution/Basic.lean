@@ -263,7 +263,7 @@ theorem Subst.liftN_eq_append {a : Nat} (σ : Subst ζ ℓ a m) (count : Nat) :
 
 @[simp] theorem Subst.append_wkN_boundVars :
     Fin.append (Subst.wkN k) (Expr.boundVars n k 0) = (Subst.id : Subst ζ ℓ (n + k) (n + k)) :=
-  Fin.append_castAdd_natAdd (f := Subst.id)
+  Fin.append_castAdd_natAdd
 
 @[simp] theorem Quot.minorQuotMk_inst (η : Head ζ .init_quot) (l : Level ℓ) (α r a : Expr ζ ℓ m) :
     (minorQuotMk η l α r).inst a = .quotMk η l α r a := by

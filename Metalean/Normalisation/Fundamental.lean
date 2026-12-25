@@ -74,12 +74,10 @@ theorem soundness (hE : E ⊢ ok) (h₀ : E₀ ⊢ ok) (hp : ValidPrefix ℓ pre
     have hb := hp.block h₀ a₁.head
     have ⟨ha₁, ha₂⟩ := ValidEq.indArgs (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs)
       hE hΓ hb (congrArg (Head.map pre.sigs) hη) hl (fun p => ip p hΓ) ia
-    have ⟨_, hi₂⟩ := ValidEq.args (is₁ := Subst.map pre.sigs is₁) (is₂ := Subst.map pre.sigs is₂)
-      (ps₁ := a₁.params.map pre.sigs) (ps₂ := a₂.params.map pre.sigs) hE
-      (hb.indices a₁.levels s) (fun p => ip p hΓ) (fun i => ii i hΓ)
+    have ⟨_, hi₂⟩ := ValidEq.args hE (hb.indices a₁.levels s) (fun p => ip p hΓ) (fun i => ii i hΓ)
     exact .of_valid hE hd
-      (.ind (a := a₁.map pre.sigs) hE ha₁.block ha₁.params ha₁.inputs (fun i => (ii i hΓ).left))
-      (.ind (a := a₂.map pre.sigs) hE ha₂.block ha₂.params ha₂.inputs (fun i => by
+      (.ind hE ha₁.block ha₁.params ha₁.inputs (fun i => (ii i hΓ).left))
+      (.ind hE ha₂.block ha₂.params ha₂.inputs (fun i => by
         rw [hη, hl] at hi₂
         exact hi₂ i))
   | @ctorDF _ _ _ a₁ a₂ s c _ _ _ _ _ _ hη hl _ _ _ _ _ _ _ ip ia jf jg jt ju =>
@@ -88,9 +86,9 @@ theorem soundness (hE : E ⊢ ok) (h₀ : E₀ ⊢ ok) (hp : ValidPrefix ℓ pre
     have ⟨ha₁, ha₂⟩ := ValidEq.indArgs (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs)
       hE hΓ (hp.block h₀ a₁.head) (congrArg (Head.map pre.sigs) hη) hl (fun p => ip p hΓ) ia
     exact .of_valid hE hd
-      (.ctor (a := a₁.map pre.sigs) hE ha₁.block ha₁.params ha₁.inputs
+      (.ctor hE ha₁.block ha₁.params ha₁.inputs
         (fun f => (jf f hΓ).left) (fun j => (jg j hΓ).left))
-      (.ctor (a := a₂.map pre.sigs) hE ha₂.block ha₂.params ha₂.inputs
+      (.ctor hE ha₂.block ha₂.params ha₂.inputs
         (fun f => (jf f hΓ).conv hE (jt f hΓ)) (fun j => (jg j hΓ).conv hE (ju j hΓ)))
   | @projDF _ _ _ a₁ a₂ s _ f _ _ _ h hη hl _ _ _ _ ip ia im it =>
     refine validate _ fun hΓ hd => ?_
@@ -98,12 +96,11 @@ theorem soundness (hE : E ⊢ ok) (h₀ : E₀ ⊢ ok) (hp : ValidPrefix ℓ pre
     have ⟨ha₁, ha₂⟩ := ValidEq.indArgs (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs)
       hE hΓ (hp.block h₀ a₁.head) (congrArg (Head.map pre.sigs) hη) hl (fun p => ip p hΓ) ia
     have hm₂ := Defeq.defeqDF
-      (Defeq.indDF (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs) (s := s)
-        (is₁ := h.indices) (is₂ := h.indices) (congrArg (Head.map pre.sigs) hη) hl
+      (Defeq.indDF (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs)
+        (is₂ := h.indices) (congrArg (Head.map pre.sigs) hη) hl
         (fun p => (ip p hΓ).defeq) (fun i => (ia i (ha₁.inputCtx hΓ i)).defeq)
         h.no_indices.elim) (im hΓ).defeq.right
-    have hT := Valid.ind (a := a₂.map pre.sigs) (s := s) (is := h.indices) hE
-      ha₂.block ha₂.params ha₂.inputs h.no_indices.elim
+    have hT := Valid.ind (is := h.indices) hE ha₂.block ha₂.params ha₂.inputs h.no_indices.elim
     exact .of_valid hE hd
       (.projection hE ha₁.block ha₁.params ha₁.inputs h f (im hΓ).left (it hΓ).left)
       (.projection hE ha₂.block ha₂.params ha₂.inputs h f ((im hΓ).right.conv hE hT hm₂)
@@ -132,28 +129,27 @@ theorem soundness (hE : E ⊢ ok) (h₀ : E₀ ⊢ ok) (hp : ValidPrefix ℓ pre
     have hi := fun i => ii i hΓ
     have hx := ix hΓ
     have hΓ' := (ValidCtx.identity hE hΓ).target
-    have ⟨_, _, _, _, hr₂, hm₂, hc₂, _, _, hx₂⟩ := Defeq.recr_typed (F := F₂) hE hΓ' hd.right
-    have ⟨hA₁, hA₂⟩ := ValidEq.indArgs (a₁ := F₁.args) (a₂ := F₂.args) hE hΓ hb hη hl hp ha
+    have ⟨_, _, _, _, hr₂, hm₂, hc₂, _, _, hx₂⟩ := Defeq.recr_typed hE hΓ' hd.right
+    have ⟨hA₁, hA₂⟩ := ValidEq.indArgs hE hΓ hb hη hl hp ha
     have hΞ (i : Fin ι.nnestables) :
         E[(Γ ++ (E.get F₁.args.head).block.inputTele F₁.args.levels F₁.args.params i).snoc
           (F₁.args.inputs i)] ⊨ ok :=
       .snoc (hA₁.inputCtx hΓ i) ⟨_, hA₁.inputs i⟩
     have ep p := (hp p).defeq
     have ea i := (ha i (hA₁.inputCtx hΓ i)).defeq
-    have hsec₂ := ValidEq.sections (F₁ := F₁) (F₂ := F₂) hE hΓ hA₁ ⟨hη, hl, ep, ea⟩ hv
+    have hsec₂ := ValidEq.sections hE hΓ hA₁ ⟨hη, hl, ep, ea⟩ hv
       (fun i => hP i (hΞ i)) (fun i => hs i (hΞ i))
-    have ⟨hF₁, hF₂⟩ := ValidEliminator.of_rel (F₁ := F₁) (F₂ := F₂) hE hΓ hΓ (.id hΓ') hA₁ hA₂
+    have ⟨hF₁, hF₂⟩ := ValidEliminator.of_rel hE hΓ hΓ (.id hΓ') hA₁ hA₂
       (fun i => (hP i (hΞ i)).left) (fun i => (hsec₂ i).1) hr hr₂ hm hm₂ hc hc₂
-      fun t c j => ValidChoice.of_rel (F₁ := F₁) (F₂ := F₂) hE hΓ' ⟨hη, hl, ep, ea⟩
+      fun t c j => ValidChoice.of_rel hE hΓ' ⟨hη, hl, ep, ea⟩
         (fun i => ⟨ea i, congrFun hv i, (hP i (hΞ i)).defeq⟩) hu (fun t => (hm t).defeq)
         eq' t c j (hq t c j)
-    have hi₂ := (ValidEq.args (is₁ := is₁) (is₂ := is₂) (ps₁ := F₁.args.params)
-      (ps₂ := F₂.args.params) hE (hb.indices F₁.args.levels s) hp hi).2
+    have hi₂ := (ValidEq.args hE (hb.indices F₁.args.levels s) hp hi).2
     have hi₂' (i) : E[Γ] ⊨ is₂ i :
         (E.get F₂.args.head).block.indexType F₂.args.levels s F₂.args.params is₂ i := by
       rw [← hη, ← hl]
       exact hi₂ i
-    have hT := Valid.ind (a := F₂.args) hE hA₂.block hA₂.params hA₂.inputs hi₂'
+    have hT := Valid.ind hE hA₂.block hA₂.params hA₂.inputs hi₂'
     exact ValidEq.of_valid hE hd
       (Valid.recr hE hΓ hF₁ (fun i => (hs i (hΞ i)).left) (fun i => (hi i).left) hx.left)
       (Valid.recr hE hΓ hF₂ (fun i => (hsec₂ i).2) hi₂' (hx.right.conv hE hT hx₂))

@@ -74,7 +74,7 @@ variable {E} {m : Type → Type*} [Monad m]
 
 def intrinsicCheck (check : Rule.Check E m) : (intrinsic E ℓ).Check m :=
   fun G hΓ x y t => do
-    let ⟨h⟩ ← check (Γ := G.val) ((G.property ()).symm ▸ hΓ ()) x.val y.val t.val
+    let ⟨h⟩ ← check ((G.property ()).symm ▸ hΓ ()) x.val y.val t.val
     pure ⟨fun w => G.property w ▸ x.property w ▸ y.property w ▸ t.property w ▸ h⟩
 
 end Presentation

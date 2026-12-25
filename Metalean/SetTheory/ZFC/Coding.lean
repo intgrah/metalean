@@ -52,7 +52,7 @@ theorem encode_mem_type {level : Nat} {values : Fin n → ZFSet}
   induction n with
   | zero => exact empty_mem_type
   | succ n ih =>
-    exact pair_mem_type (ih (values := Fin.init values) fun i => h i.castSucc) (h (Fin.last n))
+    exact pair_mem_type (ih fun i => h i.castSucc) (h (Fin.last n))
 
 def numeral : Nat → ZFSet
   | 0 => ∅

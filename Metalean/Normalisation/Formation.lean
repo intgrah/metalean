@@ -94,7 +94,7 @@ theorem ReducibleAt.accessible_iff {j : Nat} (hE : E ⊢ ok) (hw : AgreesWithCom
         exact (ih hσ x hx hσ.target hvc).mpr ⟨hb, hh.2 hσ x ((hd' hσ x).mpr hx)⟩⟩⟩
   | ind ht hc hz hb hd hi _ =>
     rw [AccessibleField.ind_iff hE hΓ hz (ht.normal_type hc)]
-    have e := (hi (.id hΓ)).independent (Q := P)
+    have e := (hi (.id hΓ)).independent
       (fun hΔ h => hw.reducibleAt hE hΔ ((hb h).trans hu) (hd hΔ h))
     simp only [Embedding.id, Extension.id, Form.rename_id, Ren.liftN_id] at e
     exact ⟨fun h => ⟨h.typed, e ▸ h.rel⟩, fun h => ⟨h.1, e.symm ▸ h.2⟩⟩
@@ -129,8 +129,7 @@ theorem ValidBlock.ordinaryField (h : ValidBlock E ℓ I) (hΓ : E[Γ] ⊢ ok)
     let C := I.ctors s c
     E[Γ] ⊩ C.ordinaryFieldExpr ls ps fs f : .sort (C.ordinary f).level{ls} :=
   (h.field ls f).2.subst ⟨hΓ, Ctor.forall_ordinarySubst (motive := fun a _ A => E[Γ] ⊩ a : A)
-    (ps₂ := ps) (fds₁ := fun g => fs (g.castLE f.isLt.le))
-    (fds₂ := fun g => fs (g.castLE f.isLt.le))
+    (ps₂ := ps) (fds₂ := fun g => fs (g.castLE f.isLt.le))
     f.isLt.le hp (fun g => hf (g.castLE f.isLt.le) g.isLt)⟩
 
 theorem AgreesWithComputability.ordinary {P Q : CandidateFamily ζ ℓ}
@@ -148,9 +147,9 @@ theorem AgreesWithComputability.ordinary {P Q : CandidateFamily ζ ℓ}
     have hC := hI.ctors s c
     have hr := (hC.ordinary f).levelOK.inst_le hz (fun _ => 1)
     have hfs g (hg : g < f) := (ih g hg fun i hi => hf i (hi.trans hg.le)).1
-    have ht := h.ordinaryField (s := s) (c := c) (fs := fs) hΓ hp f hfs
+    have ht := h.ordinaryField hΓ hp f hfs
     have he' := TypeEq.ofDefEq (hC.ordinaryFieldExpr_congr hI.params f he
-      (fds₁ := fs) (fds₂ := fs) fun g hg => (hfs g hg).typed)
+      fun g hg => (hfs g hg).typed)
     have hfield := hf f le_rfl
     have hc := (hP.iff hΓ (hr.trans hu) ht (fs f)).mp ⟨he'.symm.conv hfield.typed, hfield.rel⟩
     have hq := (hQ.iff hΓ (hr.trans hu) ht (fs f)).mpr hc
@@ -321,7 +320,7 @@ theorem ValidField.positive {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ ℓ 
     exact ih hb hw he hl (by simp [Subst.comp_assoc, ← hps]) (ha.map hτ)
   | @leaf ι I ls m Δ ps s is hi =>
     have hb' : ValidBlock E ℓ (E.get a.head).block := he.symm ▸ hb
-    have h := PositiveType.ind (is := is.comp σ) hb' ha.params ha.inputs
+    have h := PositiveType.ind hb' ha.params ha.inputs
       (fun i => by simpa [← hps, he, hl] using (hi i).subst w)
     simpa [PosField.level, PosField.subst, PosField.type, IndArgs.ind, he, hl] using h
   | @input ι I ls m Δ ps i xs hx =>
@@ -522,10 +521,10 @@ theorem PositiveType.eliminationType (hE : E ⊢ ok) (_ : E[Γ] ⊢ ok) (hP :
   · intro n Γ ι b s c T is u hΓ hT hh hz h _ fs f hf
     rcases ind hΓ hT hh hz with ⟨hz, hv, hb, ha⟩ | ⟨_, ht, hh⟩
     · have hI := (hE.entryWF b.head).block
-      have hfs' g (hg : g < f) := (hP.ordinary (s := s) (c := c) (fs := fs)
+      have hfs' g (hg : g < f) := (hP.ordinary
         hI hb hΓ hz hv hP ha.params (fun p => (ha.params p).typed) g (fun i hi =>
           hf i (hi.trans_lt hg))).1
-      have ht := hb.ordinaryField (s := s) (c := c) hΓ ha.params f hfs'
+      have ht := hb.ordinaryField hΓ ha.params f hfs'
       have hv' := ((hI.ctors s c).ordinary f).levelOK.inst_le hz (fun _ => 1)
       exact ⟨⟨_, hv'.trans hv, ht⟩, .inl ⟨_, hv'.trans hv, .computed ht⟩⟩
     · have ⟨hd, hb⟩ := hc.field hΓ ht hh hz h fs f hf
@@ -533,7 +532,7 @@ theorem PositiveType.eliminationType (hE : E ⊢ ok) (_ : E[Γ] ⊢ ok) (hP :
   · intro n Γ ι b s c T is u hΓ hT hh hz h _ fs hf j
     rcases ind hΓ hT hh hz with ⟨hz, hv, hb, ha⟩ | ⟨_, ht, hh⟩
     · have hI := (hE.entryWF b.head).block
-      have hfs' f := (hP.ordinary (s := s) (c := c) (fs := fs)
+      have hfs' f := (hP.ordinary
         hI hb hΓ hz hv hP ha.params (fun p => (ha.params p).typed) f (fun g _ => hf g)).1
       have hw := ComputableSubst.ofOrdinary _ hΓ ha.params hfs'
       have ht := ValidField.positive (hb.positive b.levels j) hb hw rfl rfl (by simp) ha
@@ -562,8 +561,7 @@ theorem AccessibleInductive.transfer {qs : Subst ζ ℓ ι.nparams n}
     refine .neutral hh ht ha fun hj => ?_
     have ⟨T, U, hr, hu', he⟩ := he hj
     rw [hj.indices_eq is] at ht
-    have hB := PositiveType.ind (s := s) (is := hj.indices) hb hargs.params
-      hargs.inputs hj.no_indices.elim
+    have hB := PositiveType.ind (is := hj.indices) hb hargs.params hargs.inputs hj.no_indices.elim
     have hn' := normal_ind (is := hj.indices) (is' := hj.indices) hn hm hj.no_indices.elim
     have heq := TypeEq.ofDefEq ((hu'.defeq.trans hr.defeq.symm).trans (ht.defeq hE hΓ hn'))
     exact ⟨T, U, hr, hu', he.transfer hE hΓ (hB.eliminationType hE hΓ hQ hu) heq
@@ -575,19 +573,18 @@ theorem AccessibleInductive.transfer {qs : Subst ζ ℓ ι.nparams n}
     have ep p := (hn p).defeq hE hΓ (hq p)
     have ei := Normalises.inputs_defeq hE hI hΓ ep hm hj
     have hfields {m} {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} (hσ : Embedding E Γ Δ σ) f :=
-      hP.ordinary (s := s) (c := c) (fs := fs.comp σ) (qs := b.params.comp σ)
-        (ps := qs.comp σ) hI hb hσ.target hz hu hQ (hargs.map hσ).params
+      hP.ordinary (fs := fs.comp σ) hI hb hσ.target hz hu hQ (hargs.map hσ).params
         (fun p => by simpa using (ep p).substitution hσ.typed)
         f (fun g _ => by simpa using ho hσ g)
     apply AccessibleInductive.ctor hh hq hj hf hr (fun hσ f => by simpa using (hfields hσ f).2)
     intro m Δ σ hσ r
-    have hw := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs.comp σ)
-      (ps := qs.comp σ) I hσ.target (hargs.map hσ).params (fun f => (hfields hσ f).1)
+    have hw := ComputableSubst.ofOrdinary (fs := fs.comp σ)
+      I hσ.target (hargs.map hσ).params (fun f => (hfields hσ f).1)
     have ht := ValidField.positive (hb.positive b.levels r) hb hw rfl rfl (by simp) (hargs.map hσ)
     have hu' := ((hI.ctors s c).positiveBound hz r).trans hu
     simp only [PosField.level_instL, Level.inst_param_tuple] at hu'
     have he := (hI.ctors s c).positiveFieldExpr_congr (a₁ := d) (a₂ := b)
-      (fds₁ := fs) (fds₂ := fs) hE (.id hΓ) r ⟨rfl, rfl, ep, ei⟩
+      hE (.id hΓ) r ⟨rfl, rfl, ep, ei⟩
       (fun f => by simpa [d] using (hfields (.id hΓ) f).1.typed)
     have he' := he.symm.substitution hσ.typed
     rw [Ctor.positiveFieldExpr_subst (a := d)] at he'
@@ -700,8 +697,7 @@ theorem AccessibleInductive.projections (h : Projectible ι s c)
       let P : CandidateFamily ζ ℓ := fun Γ a => ∃ A, E[Γ] ⊩ a : A
       have hP : AgreesWithComputability E P (rank (E.get d.head).block.level{d.levels}) :=
         AgreesWithComputability.computable hE _
-      have hfs f := (hP.ordinary (s := s) (c := c) (fs := fs) (qs := d.params)
-        hB hb hΓ hz le_rfl hP hp (fun p => (hn p).defeq hE hΓ (hq p))
+      have hfs f := (hP.ordinary hB hb hΓ hz le_rfl hP hp (fun p => (hn p).defeq hE hΓ (hq p))
         f (fun g _ => by simpa using ho (.id hΓ) g)).1
       exact ⟨fun f _ ht => by
         have he := WHRed.proj_defeq (f := .inl f) hE hΓ
@@ -719,7 +715,7 @@ theorem AccessibleInductive.projections (h : Projectible ι s c)
   have hf (f : Fin (ι.ctors s c).nfields) : E[Γ] ⊩ .proj f.val a : h.projType E b f a := by
     induction f using WellFoundedLT.induction with
     | ind f ih =>
-      exact hproj.1 f ih (hb.ordinaryField (s := s) (c := c) (fs := fun g =>
+      exact hproj.1 f ih (hb.ordinaryField (fs := fun g =>
         .proj g.val a) hΓ hp f ih)
   exact ⟨hf, fun j => hproj.2 hf j (hr (fs := fun f => .proj f.val a) hf j)⟩
 
@@ -869,7 +865,7 @@ theorem ValidField.computable {ps : Subst ζ ℓ ι.nparams m} {σ : Subst ζ �
       (fun hn => hd fun | .pi h => hn h)
   | @leaf ι I ls m Δ ps s is hi =>
     simpa [PosField.level, PosField.subst, PosField.type, hl] using
-      hd (is := is.comp σ) (fun h => nomatch h) he w.target ha (fun i => by
+      hd (fun h => nomatch h) he w.target ha (fun i => by
         simpa [← hps, hl] using (hi i).subst w)
   | @input ι I ls m Δ ps i xs hx =>
     simpa [PosField.level, PosField.subst, PosField.type, he, hl] using
@@ -954,7 +950,7 @@ theorem ValidBlock.target (hb : ValidBlock E ℓ I) (hΓ : E[Γ] ⊢ ok)
     (i : Fin (ι.nindices s)) :
     let is := (I.ctors s c).targetIndex ls ps fs
     E[Γ] ⊩ is i : I.indexType ls s ps is i := by
-  have w := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs) I hΓ hp hf
+  have w := ComputableSubst.ofOrdinary I hΓ hp hf
   have h := (hb.targets ls s c i).subst w
   simpa [Ctor.targetIndex, Subst.wkN] using! h
 
@@ -966,7 +962,7 @@ theorem ValidBlock.positiveField (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     let C := (E.get a.head).block.ctors s c
     E[Γ] ⊩ C.positiveFieldExpr a fs r :
       .sort ((C.positive r).level E (E.get a.head).block Level.param){a.levels} := by
-  have w := ComputableSubst.ofOrdinary (s := s) (j := c) (fs := fs) _ hΓ ha.params hf
+  have w := ComputableSubst.ofOrdinary _ hΓ ha.params hf
   simp only [PosField.level_instL, Level.inst_param_tuple]
   apply ValidField.computable hE (hb.positive a.levels r) w rfl rfl (by simp) ha
   intro _ n Γ b s is he hΓ h hi
@@ -980,9 +976,8 @@ theorem Computable.ctor (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hr : ∀ r, E[Γ] ⊩ rs r : ((E.get a.head).block.ctors s c).positiveFieldExpr a fs r) :
     E[Γ] ⊩ a.ctor s c fs rs :
       a.ind s (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs) := by
-  have hi := hb.target (s := s) (c := c) (fs := fs) hΓ ha.params hf
-  have ht := Defeq.ctor_congr (a₁ := a) (a₂ := a) (s := s) (c := c)
-    (fds₁ := fs) (fds₂ := fs) (posFds₁ := rs) (posFds₂ := rs) hE (.id hΓ) (ha.typed hE hΓ hb)
+  have hi := hb.target hΓ ha.params hf
+  have ht := Defeq.ctor_congr hE (.id hΓ) (ha.typed hE hΓ hb)
     (fun f => (hf f).typed) (fun r => (hr r).typed)
   by_cases hz : (E.get a.head).block.level{a.levels} = .zero
   · have hd := Computable.ind hE hΓ hb ha hi
@@ -992,7 +987,7 @@ theorem Computable.ctor (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
   have ⟨_, hf'⟩ := Fin.exists_forall fun f => (hf f).reify hE hΓ
   have ⟨_, hr'⟩ := Fin.exists_forall fun r => (hr r).reify hE hΓ
   rw [Computable.ind_eq hE hΓ hb ha hi hz hn hm]
-  refine ⟨ht, .ctor (b := a) (fs := fs) (rs := rs) (.refl .ctor) hn hm hf' hr' ?_ ?_⟩
+  refine ⟨ht, .ctor (.refl .ctor) hn hm hf' hr' ?_ ?_⟩
   · intro m Δ σ hσ f
     have h := (hf f).map hσ
     exact ⟨h.typed, _, h⟩
@@ -1027,7 +1022,7 @@ theorem Computable.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
   have hproj {x y} (he : E[Γ] ⊢ x ≡ y : a.ind s h.indices) :=
     h.projection_congr hE (.id hΓ) f hargs he
   by_cases hz : (E.get a.head).block.level{a.levels} = .zero
-  · have hi := h.indType (a := a) hargs.params hargs.inputs
+  · have hi := h.indType hargs.params hargs.inputs
     rw [hz] at hi
     have he := projectionType_prop hE hΓ h f hi hm.typed
     rw [(Defeq.uniqTy hE hΓ ht.typed he).sort_inj hE hΓ] at ht
@@ -1156,8 +1151,7 @@ theorem Valid.eqApp {ηeq : Head ζ (.inductive Eq.sig)}
     (hd : ValidBlock E ℓ (E.get ηeq).block)
     (hβ : E[Γ] ⊨ β : .sort v) (ha : E[Γ] ⊨ a : β) (hb : E[Γ] ⊨ b : β) :
     E[Γ] ⊨ Quot.eqApp ηeq v β a b : .prop := by
-  have h := Valid.ind (Γ := Γ) (a := ⟨ηeq, ![v], ![β, a], nofun⟩) (s := 0) (is := ![b])
-    hE hd (fun
+  have h := Valid.ind (a := ⟨ηeq, ![v], ![β, a], nofun⟩) (s := 0) (is := ![b]) hE hd (fun
       | ⟨0, _⟩ => by simpa! [hEq, Inductive.paramType] using hβ
       | ⟨1, _⟩ => by simpa! [hEq, Inductive.paramType] using ha)
     nofun (fun
@@ -1173,9 +1167,9 @@ theorem Valid.compatType {ηeq : Head ζ (.inductive Eq.sig)}
   let Δ := (Γ.snoc α).snoc α.wk
   have hd' : E[Δ] ⊨ α.wk.wk : .sort u := (hα.wk α).wk α.wk
   have ha : E[Δ] ⊨ .var (Fin.last n).castSucc : α.wk.wk := by
-    simpa [Δ] using Valid.var (E := E) (Γ := Δ) (Fin.last n).castSucc
+    simpa [Δ] using Valid.var (Γ := Δ) (Fin.last n).castSucc
   have hb : E[Δ] ⊨ .var (Fin.last (n + 1)) : α.wk.wk := by
-    simpa [Δ] using Valid.var (E := E) (Γ := Δ) (Fin.last (n + 1))
+    simpa [Δ] using Valid.var (Γ := Δ) (Fin.last (n + 1))
   have hr' : E[Δ] ⊨ r.wk.wk : Quot.relType α.wk.wk := by
     simpa [Δ, Expr.wk, Quot.relType] using (hr.wk α).wk α.wk
   have hr₁ := Valid.app hE hd' ((hd'.wk _).forallE hE (.sort .zero)) hr' ha

@@ -28,8 +28,7 @@ theorem mapM_eq_pure {m : Type u → Type v} [Applicative m] [LawfulApplicative 
     rw [mapM]
     exact congrArg pure (funext fun i => i.elim0)
   | succ k ih =>
-    rw [mapM, h 0, ih (α := fun i => α i.succ) (xs := fun i => xs i.succ)
-      (fun i => h i.succ), map_pure, seq_pure, map_pure]
+    rw [mapM, h 0, ih (fun i => h i.succ), map_pure, seq_pure, map_pure]
     congr 1
     funext i
     cases i using Fin.cases <;> rfl

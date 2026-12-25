@@ -232,8 +232,8 @@ theorem TeleWF.proj_isType {a b k : Nat} {Γ₀ : Ctx ζ ℓ 0 a} {Γ : Ctx ζ �
       simpa using ih (xs := fun q => xs q.castSucc) hΔ p
         (fun q hq => by simpa using hxs q.castSucc (by simpa using hq))
     | last =>
-      have hfam := SubstEq.extendFamily (Δ := Δ) (xs₁ := fun q => xs q.castSucc)
-        (xs₂ := fun q => xs q.castSucc) hσ fun q => by simpa using hxs q.castSucc (by simp)
+      have hfam := SubstEq.extendFamily (xs₁ := fun q => xs q.castSucc)
+        hσ fun q => by simpa using hxs q.castSucc (by simp)
       have ⟨u, _, ht⟩ := hA
       refine ⟨u, ?_⟩
       have := ht.substitution hfam
@@ -324,7 +324,7 @@ theorem Ctx.pi_applyBound {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     have .snoc (hΓΔ : E[Γ ++ Δ] ⊢ ok) ht₁ := hΓΔ
     have hf : E[(Γ ++ Δ).snoc t₁] ⊢ (e.applyBound k).wk :
         .forallE t₁.wk (t.wkFrom (n + k)) := by
-      simpa [Expr.wk] using (ih (t := .forallE t₁ t) hΓΔ he).wk t₁
+      simpa [Expr.wk] using (ih hΓΔ he).wk t₁
     simpa! [Expr.inst_wkFrom_last] using hf.app (CtxWF.varLast (hΓΔ.snoc ht₁))
 
 @[typing_rule]
@@ -340,8 +340,7 @@ theorem Ctx.pi_applyFamily {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {σ : Subst ζ 
   induction Δ using Tele.addInduction with
   | nil => simpa [Ctx.pi] using he
   | snoc k Δ t₁ ih =>
-    have hprefix := ih (xs₁ := fun i => xs₁ i.castSucc) (xs₂ := fun i => xs₂ i.castSucc)
-      (t := .forallE t₁ t) he (fun i => by simpa using hxs i.castSucc)
+    have hprefix := ih (xs₁ := fun i => xs₁ i.castSucc) he (fun i => by simpa using hxs i.castSucc)
     have hlast := hxs (Fin.last k)
     simp only [Fin.val_last, proj_last] at hlast
     rw [Expr.subst] at hprefix
@@ -376,7 +375,7 @@ theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
     have hlast := hxs (Fin.last k)
     simp only [Fin.val_last, proj_last] at hlast
     have hfun := ih hΔ hprefix (.lamDF ht₁ ht ht he he)
-    have hσ := SubstEq.extendFamily (Δ := Δ₀) (xs₁ := xs₀) (xs₂ := xs₀) hΓ hprefix
+    have hσ := SubstEq.extendFamily hΓ hprefix
     have hbeta := (he.substitution (hσ.lift ⟨u₁, ht₁⟩)).beta_inst hlast
     rw [Expr.subst, Expr.subst] at hfun
     rw [Expr.apps_last]
@@ -402,8 +401,7 @@ theorem Ctx.get_append_ofEntries {k : Nat} {ts : (i : Fin k) → Expr ζ ℓ (n 
     exact (hts (Fin.last k)).wk _
   | @cast k f ih =>
     rw [Ctx.ofEntries, Tele.append_snoc, Ctx.get_snoc _ _ _ (by simp; omega)]
-    exact (ih (ts := fun i => ts i.castSucc) (us := fun i => us i.castSucc)
-      fun i => hts i.castSucc).wk _
+    exact (ih (ts := fun i => ts i.castSucc) fun i => hts i.castSucc).wk _
 
 theorem TeleWF.ofTypes {k : Nat} {ts : Fin k → Expr ζ ℓ n}
     (hts : ∀ i, ∃ u, P u ∧ E[Γ] ⊢ ts i : .sort u) :

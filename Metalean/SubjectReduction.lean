@@ -109,7 +109,7 @@ private theorem Defeq.ctor_conv
   have hres := hc.ctor_result
   have ⟨hl, hp, ha, _⟩ := hres.symm.ind_inj hE hΓ
   have ⟨_, _, hf, hr⟩ := hc.ctor_typed hE hΓ
-  exact hres.symm.conv (Defeq.ctor_congr (a₁ := a₀) (a₂ := a) hE (.id hΓ) ⟨rfl, hl, hp, ha⟩ hf hr)
+  exact hres.symm.conv (Defeq.ctor_congr (a₁ := a₀) hE (.id hΓ) ⟨rfl, hl, hp, ha⟩ hf hr)
 
 theorem WHRed.iota_defeq
     {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
@@ -122,11 +122,11 @@ theorem WHRed.iota_defeq
     E[Γ] ⊢ F.apply s is (.ctor F.args.head s c ls ps as fds posFds) : t ⤳
       F.iotaRhs E s c fds posFds := by
   intro hE hΓ hty
-  have ⟨hp, ha, hP, hh, hr, hm, hc, hq, _, hmaj⟩ := Defeq.recr_typed (F := F) hE hΓ hty
-  have hctor := Defeq.ctor_conv (a := F.args) hE hΓ hmaj
+  have ⟨hp, ha, hP, hh, hr, hm, hc, hq, _, hmaj⟩ := Defeq.recr_typed hE hΓ hty
+  have hctor := Defeq.ctor_conv hE hΓ hmaj
   have ⟨_, _, _, hi⟩ := hctor.right.ctor_result.ind_inj hE hΓ
-  have hres := Inductive.motiveResult_congr (F := F) (hm s) hi hctor
-  have hrec := Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hctor
+  have hres := Inductive.motiveResult_congr (hm s) hi hctor
+  have hrec := Defeq.recr ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hctor
   have ⟨_, _, hf, hx⟩ := hctor.right.ctor_typed hE hΓ
   have hrhs := F.iotaRhs_hasType hE hΓ hp ha hP hh hr hm hc hq hf hx
   have hlhs := Defeq.defeqDF hres hrec.right
@@ -243,6 +243,6 @@ theorem WHRed.klike_defeq
   intro hE hΓ hprop hmaj hctor hrec
   have hm := Defeq.proofIrrel hprop hmaj hctor
   have hr := (Frame.recr F s is).plug_defeq hE hΓ (hm.retype hE hΓ) hrec
-  exact hr.trans (WHRed.iota_defeq (F := F) hE hΓ hr.right)
+  exact hr.trans (WHRed.iota_defeq hE hΓ hr.right)
 
 end Metalean

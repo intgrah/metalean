@@ -287,7 +287,7 @@ include hI hus' hps in
 theorem FInductive.Denotes.paramType (p : Fin ι.nparams) :
     FExpr.Denotes E 0 (fI.paramType us ps p)
       (I.paramType (⟦ls' ·⟧) ps' p) :=
-  have h := hI.params.entry (p := p.val) (Nat.zero_le _) (by simp)
+  have h := hI.params.entry (Nat.zero_le _) (by simp)
   (h.instL hus hus').instFVars (hps.extract p.val)
 
 include hI hus' hps in

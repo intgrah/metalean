@@ -46,8 +46,8 @@ def level : Source ζ ℓ ζ₀ ℓ₀ → Level ℓ₀ → Level ℓ
 def field {α : IndArity} {d : FieldSig α} {ζ₀ : Sigs} {ℓ₀ : Nat} :
     Source ζ ℓ ζ₀ ℓ₀ → FieldElim ζ₀ ℓ₀ n d → FieldElim ζ ℓ n d
   | .localType => id
-  | .rebase (ζ₀ := ζ₀) pre => FieldElim.map pre
-  | .constant (ζ₀ := ζ₀) (ℓ₀ := ℓ₀) pre ls => fun q => (q.map pre).instL ls
+  | .rebase pre => FieldElim.map pre
+  | .constant pre ls => fun q => (q.map pre).instL ls
 
 def block {ι : IndSig} :
     Source ζ ℓ ζ₀ ℓ₀ → BlockElim ζ₀ ℓ₀ n ι → BlockElim ζ ℓ n ι
@@ -96,7 +96,7 @@ structure Argument where
 @[specialize] def rows {α : Type} {k : Fin m → Nat} {f : ∀ i, Fin (k i) → α}
     (g : ∀ i j, {e // e = f i j}) : {h // h = f} :=
   let row := fun i => Vector.ofFn fun j => Thunk.mk fun _ => (g i j).val
-  let xs := arguments (f := row) fun i => ⟨row i, rfl⟩
+  let xs := arguments fun i => ⟨row i, rfl⟩
   ⟨fun i j => (xs.val i)[j].get, by
     rw [xs.property]
     funext i j
@@ -360,7 +360,7 @@ def Lifted.values (σ : Subst ζ ℓ m n) (share : Bool) (k : Nat) :
     {τ // τ = σ.liftN (k + 1)} :=
   append σ (k + 1) (arguments fun i =>
     let e := σ i
-    let ρ := Ren.wkN (n := n) (k + 1)
+    let ρ := Ren.wkN (k + 1)
     if share && (e matches .lam ..) && renameFuel 32768 e == 0 then
       (renameShared ρ e).run' ∅
     else rename ρ e)

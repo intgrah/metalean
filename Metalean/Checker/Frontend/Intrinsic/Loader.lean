@@ -84,7 +84,7 @@ def intern (st : State) (check : Acceleration.Check st.env Option)
   let literals := st.literals.insert lit st.env.size
   match lit with
   | .nat k =>
-    let entry := natEntry (E := st.env) r.nat k
+    let entry := natEntry r.nat k
     pure (extend { st with literals } entry.val entry.property (some (r.push k)))
   | .str s =>
     let payloads := st.payloads.insert st.env.size (.inl s)
@@ -104,7 +104,7 @@ def intern (st : State) (check : Acceleration.Check st.env Option)
     let C := a.code
     let ⟨⟨e, h⟩, hv⟩ ← byteArrayEntry C.nat C.list C.ofNat check infer C.byte C.array C.bytes bs
     let next := r.snoc e
-    let bytes := a.map (E' := st.env.snoc e) (.step .refl)
+    let bytes := a.map (.step .refl)
     let arrays := some (bytes.push .here bs (st.wf.snoc h) (by
       change _ = (C.map (.step .refl)).lit bs
       rw [Env.get_here, Entry.defValue_map, hv]

@@ -275,8 +275,8 @@ theorem FEnv.Denotes.inductive {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig}
 theorem FEnv.Denotes.block {F : FEnv} {E : Env ζ} {pos : Nat} {ι : IndSig}
     {η : Head ζ (.inductive ι)} (hF : FEnv.Denotes F E)
     (hη : ζ.lookup pos = some ⟨.inductive ι, η⟩) :
-    ∃ I : FInductive ι, F[pos]? = some (.inductive ι I) ∧ FInductive.Denotes E I (E.get η).block :=
-      by
+    ∃ I : FInductive ι, F[pos]? = some (.inductive ι I) ∧
+      FInductive.Denotes E I (E.get η).block := by
   have hp : pos < F.size := by
     rw [hF.size, ← Sigs.position_of_lookup hη]
     exact η.position_lt

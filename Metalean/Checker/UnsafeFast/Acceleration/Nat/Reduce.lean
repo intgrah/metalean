@@ -72,7 +72,7 @@ theorem RedSpec.succArg {G : FCtx} {p : Nat} {I : FInductive Nat.sig} {x y : FEx
     obtain rfl : s = 0 := Fin.ext hs
     obtain rfl : c = 1 := Fin.ext hc
     let a : IndArgs ζ ℓ n Nat.sig := ⟨ηNat, (⟦ls ·⟧), ps, as⟩
-    have ⟨_, _, _, hposFds⟩ := Defeq.ctor_typed (a := a) (s := 0) (c := 1) hS.wf hS.ctxWF he
+    have ⟨_, _, _, hposFds⟩ := Defeq.ctor_typed (a := a) hS.wf hS.ctxWF he
     have ⟨b, hb, hh⟩ := h hS (hr 0) (hposFds 0)
     have heq : E[Γ] ⊢ a.ctor 0 1 fs rs ≡ a.ctor 0 1 fs ![b] : a.ind 0 ![] := by typing
     have hd' : FExpr.Denotes E 0 (FExpr.succ p y) (a.ctor 0 1 fs ![b]) :=

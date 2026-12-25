@@ -89,14 +89,14 @@ def knownType (hE : E ⊢ ok) {n : Nat} : (x : Expr ζ ℓ n) → Option {A // K
       intro Γ t hΓ ht
       let a := IndArgs.mk η ls ps as
       have ⟨hp, ha, hi⟩ := Defeq.ind_typed (a := a) hE hΓ ht
-      exact .indDF (a₁ := a) (a₂ := a) rfl rfl hp ha hi⟩
+      exact .indDF rfl rfl hp ha hi⟩
   | .ctor η s c ls ps as fs rs =>
     let a := IndArgs.mk η ls ps as
     some ⟨a.ind s (((E.get η).block.ctors s c).targetIndex ls ps fs), by
       constructor
       intro Γ t hΓ ht
       have ⟨hp, ha, hf, hr⟩ := Defeq.ctor_typed (a := a) hE hΓ ht
-      exact .ctor_congr (a₁ := a) (a₂ := a) hE (.id hΓ) ⟨rfl, rfl, hp, ha⟩ hf hr⟩
+      exact .ctor_congr hE (.id hΓ) ⟨rfl, rfl, hp, ha⟩ hf hr⟩
   | _ => none
 
 def isProp (hE : E ⊢ ok) {n : Nat} : (A : Expr ζ ℓ n) → Option (PLift (Known E A .prop))
@@ -273,8 +273,8 @@ theorem Convertible.ind (hE : E ⊢ ok) {a : IndArgs ζ ℓ n ι} {s : Fin ι.ns
   constructor
   intro Γ t₁ t₂ hΓ h₁ h₂
   let a₂ := { a with params := ps, inputs := as }
-  have ⟨hp₁, ha₁, hi₁⟩ := Defeq.ind_typed (a := a) hE hΓ h₁
-  have ⟨hp₂, ha₂, hi₂⟩ := Defeq.ind_typed (a := a₂) hE hΓ h₂
+  have ⟨hp₁, ha₁, hi₁⟩ := Defeq.ind_typed hE hΓ h₁
+  have ⟨hp₂, ha₂, hi₂⟩ := Defeq.ind_typed hE hΓ h₂
   have hB := (hE.entryWF a.head).block
   have hargs : E[Γ] ⊢ a ≡ a₂ args :=
     indArgs hE hp ha hΓ ⟨rfl, rfl, hp₁, ha₁⟩ ⟨rfl, rfl, hp₂, ha₂⟩
@@ -283,9 +283,7 @@ theorem Convertible.ind (hE : E ⊢ ok) {a : IndArgs ζ ℓ n ι} {s : Fin ι.ns
     | ind i ih =>
       have ht := Inductive.indexType_congrLt hB i hargs.params hi₁ ih
       exact (hi i).eq hΓ (hi₁ i) (ht.symm.conv (hi₂ i))
-  have he := Defeq.indDF (a₁ := a) (a₂ := a₂)
-    (s := s) (is₁ := is₁) (is₂ := is₂) rfl rfl
-    hargs.params hargs.inputs his
+  have he := Defeq.indDF (a₁ := a) (a₂ := a₂) rfl rfl hargs.params hargs.inputs his
   exact (Defeq.uniqTy hE hΓ he.left h₁).conv he
 
 theorem Convertible.ctor (hE : E ⊢ ok) {a : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
@@ -305,8 +303,8 @@ theorem Convertible.ctor (hE : E ⊢ ok) {a : IndArgs ζ ℓ n ι} {s : Fin ι.n
   constructor
   intro Γ t₁ t₂ hΓ h₁ h₂
   let a₂ := { a with params := ps, inputs := as }
-  have ⟨hp₁, ha₁, hf₁, hr₁⟩ := Defeq.ctor_typed (a := a) hE hΓ h₁
-  have ⟨hp₂, ha₂, hf₂, hr₂⟩ := Defeq.ctor_typed (a := a₂) hE hΓ h₂
+  have ⟨hp₁, ha₁, hf₁, hr₁⟩ := Defeq.ctor_typed hE hΓ h₁
+  have ⟨hp₂, ha₂, hf₂, hr₂⟩ := Defeq.ctor_typed hE hΓ h₂
   have hB := (hE.entryWF a.head).block
   have hargs : E[Γ] ⊢ a ≡ a₂ args :=
     indArgs hE hp ha hΓ ⟨rfl, rfl, hp₁, ha₁⟩ ⟨rfl, rfl, hp₂, ha₂⟩
@@ -317,8 +315,7 @@ theorem Convertible.ctor (hE : E ⊢ ok) {a : IndArgs ζ ℓ n ι} {s : Fin ι.n
     | ind i ih =>
       have ht := hC.ordinaryFieldExpr_congr hB.params i hargs.params ih
       exact (hf i).eq hΓ (hf₁ i) (.defeqDF ht.symm (hf₂ i))
-  have he := Defeq.ctor_congr (a₁ := a) (a₂ := a₂) (s := s) (c := c)
-    (fds₁ := fs₁) (fds₂ := fs₂) (posFds₁ := rs₁) (posFds₂ := rs₂) hE (.id hΓ) hargs hfs fun i =>
+  have he := Defeq.ctor_congr hE (.id hΓ) hargs hfs fun i =>
       have ht := hC.positiveFieldExpr_congr hE (.id hΓ) i hargs hfs
       (hr i).eq hΓ (hr₁ i) (.defeqDF ht.symm (hr₂ i))
   exact (Defeq.uniqTy hE hΓ he.left h₁).conv he
@@ -328,7 +325,7 @@ abbrev SameChoice {d : FieldSig ι.toIndArity} (q₁ q₂ : FieldElim ζ ℓ n d
     E[Γ] ⊢ [F₁; fd₁] q₁ ≡ [F₂; fd₂] q₂
 
 def compareChoice {d : FieldSig ι.toIndArity} :
-    (q₁ q₂ : FieldElim ζ ℓ n d) → Option (PLift (SameChoice (E := E) (ι := ι) q₁ q₂))
+    (q₁ q₂ : FieldElim ζ ℓ n d) → Option (PLift (SameChoice (E := E) q₁ q₂))
   | .skip, .skip => some ⟨.skip⟩
   | .leaf, .leaf => some ⟨by
       intro Γ F₁ F₂ fd₁ fd₂
@@ -352,13 +349,13 @@ theorem Convertible.recr (hE : E ⊢ ok) {F₁ F₂ : Eliminator ζ ℓ n ι}
     (hu : F₁.level = F₂.level) (hm : ∀ t, Convertible E (F₁.motive t) (F₂.motive t))
     (hc : F₁.level = .zero ∨ ∀ t c, Convertible E (F₁.minor t c) (F₂.minor t c))
     (hq : F₁ = F₂ ∨ ∀ t c j,
-      SameChoice (E := E) (ι := ι) (F₁.choices t c j) (F₂.choices t c j))
+      SameChoice (E := E) (F₁.choices t c j) (F₂.choices t c j))
     (h : EqualAt E x y (F₁.args.ind s is₁)) :
     Convertible E (F₁.apply s is₁ x) (F₂.apply s is₂ y) := by
   constructor
   intro Γ t₁ t₂ hΓ h₁ h₂
-  have ⟨hp₁, ha₁, hP₁, hS₁, hr, hm₁, hc₁, hq₁, _, hx⟩ := Defeq.recr_typed (F := F₁) hE hΓ h₁
-  have ⟨_, _, hP₂, hS₂, _, hm₂, hc₂, _, _, hy⟩ := Defeq.recr_typed (F := F₂) hE hΓ h₂
+  have ⟨hp₁, ha₁, hP₁, hS₁, hr, hm₁, hc₁, hq₁, _, hx⟩ := Defeq.recr_typed hE hΓ h₁
+  have ⟨_, _, hP₂, hS₂, _, hm₂, hc₂, _, _, hy⟩ := Defeq.recr_typed hE hΓ h₂
   have ht := TypeEq.ofDefEq (ht.eq hΓ hx.regular.choose_spec hy.regular.choose_spec)
   have hxy := h.eq hΓ hx (ht.symm.conv hy)
   unfold IndArgs.ind at ht
@@ -367,10 +364,10 @@ theorem Convertible.recr (hE : E ⊢ ok) {F₁ F₂ : Eliminator ζ ℓ n ι}
   have hargs : E[Γ] ⊢ F₁.args ≡ F₂.args args := ⟨hh, hl, hps, ha⟩
   have hm' t := (hm t).eq hΓ (hm₁ t) (hm₂ t)
   rcases hc with hz | hc
-  · have hres := Inductive.motiveResult_congr (F := F₁) (hm' s) hi hxy
+  · have hres := Inductive.motiveResult_congr (hm' s) hi hxy
     rw [hz] at hres
-    have hleft := Defeq.recr_result (F₂ := F₁) h₁
-    have hright := Defeq.recr_result (F₂ := F₂) h₂
+    have hleft := Defeq.recr_result h₁
+    have hright := Defeq.recr_result h₂
     exact hleft.symm.conv (.proofIrrel hres.left (hleft.conv h₁)
       (.defeqDF hres.symm (hright.conv h₂)))
   have hB := (hE.entryWF F₁.args.head).block
@@ -382,8 +379,7 @@ theorem Convertible.recr (hE : E ⊢ ok) {F₁ F₂ : Eliminator ζ ℓ n ι}
     (by simpa using (hP₂ i).substitution (hτ i))
   have hS i := (hs i).eq (hΔ i) (hS₁ i)
     (.defeqDF (hP i).symm (by simpa using (hS₂ i).substitution (hτ i)))
-  have he := Defeq.recr (F₁ := F₁) (F₂ := F₂) (s := s) (is₁ := is₁) (is₂ := is₂)
-    hargs hv hP hS hu hr hm'
+  have he := Defeq.recr hargs hv hP hS hu hr hm'
     (fun t c => (hc t c).eq hΓ (hc₁ t c) (hc₂ t c)) (by
       rcases hq with rfl | hq
       · exact hq₁
@@ -414,8 +410,7 @@ def compareEta (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M) {n : Nat}
   | k + 1, .forallE A B => do
     let a := x.applyBound 1
     let b := y.applyBound 1
-    let ⟨h⟩ ← ((fun ⟨h⟩ => PLift.up (EqualAt.mk (A := B) h.eq)) <$> cmp a b) <|>
-      compareEta hE cmp a b k B
+    let ⟨h⟩ ← ((fun ⟨h⟩ => PLift.up (EqualAt.mk h.eq)) <$> cmp a b) <|> compareEta hE cmp a b k B
     pure ⟨⟨by
       intro Γ hΓ hx hy
       have ⟨_, ht⟩ := hx.regular
@@ -469,7 +464,7 @@ def compareRec (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M) (F₁ F₂ : E
     compareAt hE cmp (F₁.sections i) (F₂.sections i) (fun _ => F₁.predicates i)
   let ⟨hu⟩ ← guardProof (F₁.level = F₂.level)
   let ⟨hq⟩ ← ((Fin.sequenceM fun t => Fin.sequenceM fun c => Fin.sequenceM fun j =>
-    compareChoice (E := E) (ι := ι) (F₁.choices t c j) (F₂.choices t c j)).map
+    compareChoice (E := E) (F₁.choices t c j) (F₂.choices t c j)).map
       fun ⟨h⟩ => PLift.up (Or.inr h)).getM <|> do
         let ⟨h⟩ ← guardProof (F₁ = F₂)
         pure ⟨Or.inl h⟩
@@ -545,7 +540,7 @@ def congruentWith (hE : E ⊢ ok) (cmp : ∀ {m}, Compare E ℓ m M)
     pure ⟨⟨fun hΓ hx hy =>
       have ⟨hA, h₁⟩ := hx.quot_formation_inv
       have ⟨hB, h₂⟩ := hy.quot_formation_inv
-      have h := Defeq.quotDF (η := η) (hd.eq hΓ hA hB) (hr.eq hΓ h₁ h₂)
+      have h := Defeq.quotDF (hd.eq hΓ hA hB) (hr.eq hΓ h₁ h₂)
       (Defeq.uniqTy hE hΓ h.left hx).conv h⟩⟩
   | .quotMk η u A r a, .quotMk θ v B s b => do
     let ⟨rfl⟩ ← guardProof (η = θ)
@@ -629,10 +624,10 @@ def reduce {M : Type → Type} [Alternative M] [Bind M] (hE : E ⊢ ok)
         (fun j => .proj ((ι.ctors s c).nfields + j.val) maj), by
           constructor
           intro Γ t hΓ h
-          have ⟨hp, ha, _, _, _, _, _, _, _, hm⟩ := Defeq.recr_typed (F := F) hE hΓ h
+          have ⟨hp, ha, _, _, _, _, _, _, _, hm⟩ := Defeq.recr_typed hE hΓ h
           have he := hs.rebuildTerm_eta hE (.id hΓ) hp ha hm
           have hr := (Frame.recr F s is).plug_defeq hE hΓ (he.retype hE hΓ) h
-          exact hr.trans (WHRed.iota_defeq (F := F) hE hΓ hr.right)⟩
+          exact hr.trans (WHRed.iota_defeq hE hΓ hr.right)⟩
   | e => op e
 
 variable [Shortcuts E]
@@ -745,11 +740,11 @@ def refuteInd {Γ : Ctx ζ ℓ 0 n} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) :
     let ⟨rfl⟩ ← guardProof (s = s')
     (List.finRange ι.nparams).findSome? (fun i => do
       guard (ps i ≠ ps' i)
-      let ⟨h⟩ ← Shortcuts.refute (E := E) (ps i) (ps' i)
+      let ⟨h⟩ ← Shortcuts.refute (ps i) (ps' i)
       pure ⟨fun he => h hΓ ((he.ind_inj hE hΓ).2.1 i)⟩) <|>
       (List.finRange (ι.nindices s)).findSome? fun i => do
         guard (is i ≠ is' i)
-        let ⟨h⟩ ← Shortcuts.refute (E := E) (is i) (is' i)
+        let ⟨h⟩ ← Shortcuts.refute (is i) (is' i)
         pure ⟨fun he => h hΓ ((he.ind_inj hE hΓ).2.2.2 i)⟩
   | _, _ => none
 

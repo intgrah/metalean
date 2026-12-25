@@ -50,7 +50,7 @@ def applyOp {α : Type} [s : Acceleration.Signature Literal α] {f : α}
         rw [← hp, ← hhead]
         exact fe.appList_appHead []
       return ⟨r, hfe ▸ hxs.trans (.ofFEq fun {_ _} hF hE =>
-        Acceleration.Signature.run_sound (f := fun _ => f) (check := check) (args := xs)
+        Acceleration.Signature.run_sound
           (Q := fun e r => ∃ t, FEq _ e r t) (fun _ _ _ _ h => ⟨_, h⟩) (h.eq hF hE) hr)⟩
   | _ => failure
 

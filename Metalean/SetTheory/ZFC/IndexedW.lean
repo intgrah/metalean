@@ -32,7 +32,7 @@ inductive Tree (C : IndexedContainer.{u} K) : K → Type u where
 
 noncomputable def Tree.fold {α : Type v} (node : (a : C.Label) → (C.Branch a → α) → α)
     (t : C.Tree i) : α :=
-  Tree.rec (motive := fun _ _ => α) (fun a _ ih => node a ih) t
+  Tree.rec (fun a _ ih => node a ih) t
 
 theorem Tree.injective {α : Type v} (f : {i : K} → C.Tree i → α)
     (hlabel : ∀ a₁ a₂ ts₁ ts₂, C.target a₁ = C.target a₂ →
@@ -53,7 +53,7 @@ theorem Tree.card_lt {κ : Cardinal.{u}} (hκ : κ.IsInaccessible)
     (ha : Cardinal.mk C.Label < κ) (hb : ∀ a, Cardinal.mk (C.Branch a) < κ) :
     Cardinal.mk (C.Tree i) < κ := by
   refine lt_of_le_of_lt (Cardinal.mk_le_of_injective
-    (Tree.injective (C := C) (fun t => t.fold WType.mk) ?_ ?_)) (hκ.wType_lt ha hb)
+    (Tree.injective (fun t => t.fold WType.mk) ?_ ?_)) (hκ.wType_lt ha hb)
   · intro a₁ a₂ ts₁ ts₂ _ h
     exact (WType.mk.inj h).1
   · intro a ts₁ ts₂ h p
@@ -122,7 +122,7 @@ theorem intro : propVal level (node a xs) ∈ W.carrier (C.target a) := by
 variable (step : (a : C.Label) → (C.Branch a → ZFSet.{u}) → (C.Branch a → ZFSet.{u}) → ZFSet.{u})
 
 noncomputable def treeRec (t : C.Tree i) : ZFSet.{u} :=
-  Tree.rec (C := C) (motive := fun _ _ => ZFSet) (fun a ts ih =>
+  Tree.rec (fun a ts ih =>
     step a (fun p => C.value level node (ts p)) ih) t
 
 noncomputable def run (i : K) : ZFSet.{u} → ZFSet.{u} :=

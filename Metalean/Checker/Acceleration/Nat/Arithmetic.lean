@@ -204,7 +204,7 @@ def verifyIteration (d : P.Definition) (k : Nat) {R : Nat → Nat → Prop}
       rule_have h := hs w using hN a, hN i
       rule_have h' := hc w using ih, hN k
       exact h.trans (h'.trans (hd w x y hr))
-    simpa using hy.advance (P := Computes L f w a) step (i := 0) h₀⟩
+    simpa using hy.advance step (i := 0) h₀⟩
 
 def verifyShiftRight (d : P.Definition) (hd : Implements L d Nat.div) :
     m (Verified L f Nat.shiftRight) := do

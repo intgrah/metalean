@@ -35,9 +35,8 @@ def decideFamily {k : Nat} {α : Fin k → Type u} {P : (i : Fin k) → α i →
   match k with
   | 0 => .isTrue (fun i => i.elim0) fun i => i.elim0
   | k + 1 =>
-    let init := decideFamily (α := fun i : Fin k => α i.castSucc)
-      (P := fun i => P i.castSucc) fun i h =>
-        f i.castSucc fun j hj => h (j.castLT (Nat.lt_trans hj i.isLt)) hj
+    let init := decideFamily fun i h =>
+      f i.castSucc fun j hj => h (j.castLT (Nat.lt_trans hj i.isLt)) hj
     init.bind (fun {ys} h => ⟨Fin.init ys, fun i : Fin k => h i.castSucc⟩) fun xs hxs =>
     (f (last k) fun j hj => ⟨_, hxs (j.castLT hj)⟩).bind (fun {ys} h =>
       ⟨ys _, h (last k)⟩) fun x hx =>

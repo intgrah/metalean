@@ -221,7 +221,7 @@ theorem get_of_slot (η : Head ζ sig) (entry : Entry ζ₁ sig) (pre : ζ₁ �
 @[simp] theorem get_here (E : Env ζ) (entry : Entry ζ sig) :
     (E.snoc entry).get .here = entry.map (.step .refl) := by
   apply get_of_slot
-  have h : (Head.here (ζ := ζ) (sig := sig)).position = E.entries.size := E.size_eq.symm
+  have h : (Head.here (sig := sig)).position = E.entries.size := E.size_eq.symm
   simp [snoc, h]
 
 @[simp] theorem get_there (E : Env ζ) (entry : Entry ζ sig₁) (η : Head ζ sig) :

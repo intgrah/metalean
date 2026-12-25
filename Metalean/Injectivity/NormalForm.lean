@@ -98,7 +98,7 @@ theorem Reflects.projections (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
       (h.projPositiveType E b i a) := by
   have w := admissible hΓ
   have j : Block E Γ (E.get b.head).block :=
-    (interpret_prefix (Δ := Γ) hE .refl).2 b.head
+    (interpret_prefix hE .refl).2 b.head
   have hl : (E.get b.head).block.level{b.levels}.rel := by simp [hz]
   have ⟨_, hA⟩ := ht.typed.regular
   have ⟨hp, ha, _⟩ := hA.ind_typed hE hΓ
@@ -114,7 +114,7 @@ theorem Reflects.projections (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
   simp only [components_withFields_ctor] at eq
   have hv (f : Fin (ι.ctors s c).nfields) := projectionValue_of_components eq (.inl f)
   simp only [CtorSig.Field.index, Sum.elim_inl] at hv
-  have e := eq_indArgsName (a₁ := b) hE hΓ hp ha
+  have e := eq_indArgsName hE hΓ hp ha
   have ef f := h.projTerm_congr hE f e (eq_name ht.typed)
   have hf f := sound (Δ := Γ) hE (ef f).left
   constructor
@@ -164,8 +164,8 @@ theorem Reflects.recr {F : Eliminator ζ ℓ n ι}
   rw [eval_eq, Eliminator.apply, Eliminator.blockElim, evaluate, recursor,
     Eliminator.subst_id, Subst.comp_id, Expr.subst_id]
   by_cases hz : (E.get F.args.head).block.level{F.args.levels} = .zero
-  · have hl : ¬(E.get (canonical E Γ F).args.head).block.level{(canonical E Γ F).args.levels}.rel :=
-      by
+  · have hl :
+        ¬(E.get (canonical E Γ F).args.head).block.level{(canonical E Γ F).args.levels}.rel := by
       simp [canonical, indArgsName, hz]
     have hn : ¬∃ v, Matches E Γ s (canonical E Γ F).args (indexNames E Γ F.args s is) v := hp hz
     rw [eliminate, ite_eq_right hl, dite_eq_right hn]
@@ -653,20 +653,19 @@ private theorem ChoiceImage.ofCtor {ι : IndSig} {F : Eliminator ζ ℓ n ι} {s
   intro Δ G fd ih hq
   have hΔ := (((hE.entryWF F.args.head).block.ctors s c).ordinaryFieldTele hp).appendCtxWF hΓ
   have jB : Block E Γ (E.get F.args.head).block :=
-    (interpret_prefix (Δ := Γ) hE .refl).2 F.args.head
-  have ht := jB.posField (a₂ := F.args) hE hΓ
-    ⟨rfl, rfl, fun p => sound hE (hp p), fun i => sound hE (ha i)⟩ c j
+    (interpret_prefix hE .refl).2 F.args.head
+  have ht := jB.posField hE hΓ ⟨rfl, rfl, fun p => sound hE (hp p), fun i => sound hE (ha i)⟩ c j
   exact ih G hΔ ⟨_, ht.eq⟩ hq
 
 attribute [local irreducible] Env.find in
 private theorem Normal.image {k} {x : Form E ℓ n k} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : E[Γ] ⊢ x nf) :
-    Kind.rec (motive := fun k => Form E ℓ n k → Prop) (Quoted Γ) (Reflected Γ) k x := by
+    Kind.rec (Quoted Γ) (Reflected Γ) k x := by
   induction h using Normal.rec
     (motive_2 := fun {_} Γ {_ _} fd x _ => QuotedChoice Γ fd x) with
   | @proof _ Γ p _ ht hw ih =>
     have hw : E[Γ] ⊢ witness E Γ (p.denote Γ) : p.denote Γ :=
-      Classical.epsilon_spec (p := fun a => E[Γ] ⊢ a : p.denote Γ) hw
+      Classical.epsilon_spec hw
     exact fun {b A} he => .proof (he.retype hE hΓ hw).right ht (ih hΓ (eq_name ht))
   | sort =>
     intro b A he
@@ -745,7 +744,7 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : E ⊢ ok) (hΓ : E[�
     rw [Form.denote] at ha
     have ⟨ι, b, s, c, h, f, hf, _, _, hd, _⟩ := ha.proj_typed hE hΓ
     have he := (Defeq.uniqTy hE hΓ hm hd).sortEq hE hΓ ht
-    have hz := (Defeq.ind_result (a₂ := b) he.right).sort_inj hE hΓ
+    have hz := (Defeq.ind_result he.right).sort_inj hE hΓ
     have ⟨_, hs, hv⟩ := ia hΓ hd
     have ⟨ho, hr⟩ := hv.projections hE hΓ h (hz ▸ hu)
     cases hf

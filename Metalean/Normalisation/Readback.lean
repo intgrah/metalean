@@ -278,10 +278,10 @@ theorem iota {A : Expr ζ ℓ n}
     (ht : E[Γ] ⊢ F.apply s is₁ a : A)
     (ha : E[Γ] ⊢ a ≡ F.args.ctor s c fs rs : F.args.ind s is₁) :
     E[Γ] ⊢ F.apply s is₁ a ≡ F.iotaRhs E s c fs rs : A := by
-  have ⟨hp, hi, hP, hh, hr, hm, hc, hq, hj, _⟩ := Defeq.recr_typed (F := F) hE hΓ ht
-  have he := Defeq.recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, hp, hi⟩ rfl hP hh rfl hr hm hc hq hj ha
+  have ⟨hp, hi, hP, hh, hr, hm, hc, hq, hj, _⟩ := Defeq.recr_typed hE hΓ ht
+  have he := Defeq.recr ⟨rfl, rfl, hp, hi⟩ rfl hP hh rfl hr hm hc hq hj ha
   have he' := ht.recr_result.symm.conv he
-  exact he'.trans (WHRed.iota_defeq (F := F) hE hΓ he'.right)
+  exact he'.trans (WHRed.iota_defeq hE hΓ he'.right)
 
 theorem transport {A : Expr ζ ℓ n}
     (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
@@ -294,12 +294,12 @@ theorem transport {A : Expr ζ ℓ n}
         (F.targetIndices E s c fs) i) (xs i))
     (hc : E[Γ] ⊢ F.args.ctor s c fs rs : F.args.ind s (F.targetIndices E s c fs)) :
     E[Γ] ⊢ F.apply s is₁ a ≡ F.iotaRhs E s c fs rs : A := by
-  have ⟨hp, ha, _, _, _, _, _, _, _, hm⟩ := Defeq.recr_typed (F := F) hE hΓ ht
+  have ⟨hp, ha, _, _, _, _, _, _, _, hm⟩ := Defeq.recr_typed hE hΓ ht
   have he := Represents.indices hΓ (hE.entryWF F.args.head).block hp hi hj
-  have h := Defeq.indDF (a₁ := F.args) (a₂ := F.args) rfl rfl hp ha he
+  have h := Defeq.indDF rfl rfl hp ha he
   have hp' := h.left
   rw [hz] at hp'
-  exact iota (F := F) hE hΓ ht (.proofIrrel hp' hm (.defeqDF h.symm hc))
+  exact iota hE hΓ ht (.proofIrrel hp' hm (.defeqDF h.symm hc))
 
 end Iota
 
@@ -342,7 +342,7 @@ theorem Neutral.projection {ι : IndSig} {b : IndArgs ζ ℓ n ι}
     (ht : E[Γ] ⊢ A ↠ b.ind s is : .sort u) (ha : E[Γ] ⊢ a ⇓ₙₑ z : A) :
     E[Γ] ⊢ .proj f.index a ⇓ₙₑ .proj f.index z : h.projectionType E b f a := by
   rw [h.indices_eq is] at ht
-  have ⟨hp, hi, _⟩ := Defeq.ind_typed (a := b) hE hΓ ht.defeq.right
+  have ⟨hp, hi, _⟩ := Defeq.ind_typed hE hΓ ht.defeq.right
   have hd := h.projection_congr hE (.id hΓ) f ⟨rfl, rfl, hp, hi⟩
     (.defeqDF ht.defeq (ha.typed hE hΓ))
   exact .proj h rfl ha ht hd.regular
@@ -451,10 +451,10 @@ private theorem ReducibleAt.readback (h :
         hc.canonical ht hh.reduct.2 (ha.rel.heads hh)
     intro a z B ht hn hm hB
     rcases hB with rfl | hB
-    · have hs := hc.elim.mono (D' := fun _ _ _ => True) (fun _ _ => trivial) (fun _ _ _ => Iff.rfl)
+    · have hs := hc.elim.mono (fun _ _ => trivial) (fun _ _ _ => Iff.rfl)
       exact .neutral hn.heads hm hn (fun _ => ⟨_, _, et, .refl .ind et.defeq.right, hs⟩)
     have ⟨_, hr, _⟩ := hm.type_inv
-    rw [hc.independent (Q := fun Γ a => ∃ A, E[Γ] ⊩ a : A) (fun hw h => (hd hw h).terms_iff hE hw)]
+    rw [hc.independent (fun hw h => (hd hw h).terms_iff hE hw)]
     exact .neutral hn.heads hm hn (fun _ => ⟨_, _, hr, hr, hB⟩)
   | sort _ et =>
     rw [lowerUniverses_eq]
@@ -476,8 +476,7 @@ private theorem ReducibleAt.readback (h :
       cases ct with
       | pi ha hB =>
         let hw := Embedding.wk hΓ ⟨_, ha.typed⟩
-        have hx := (ihd hw hw.target).reflect hE hw.target (a := .var (Fin.last n))
-          (z := .var (Fin.last n))
+        have hx := (ihd hw hw.target).reflect hE hw.target
           (by simpa [Expr.subst_wk] using Neutral.var (hw.target.get (Fin.last n)))
         have ⟨_, hb⟩ := (ihc hw _ hx hw.target).reify (hf.rel.app hw hx)
         have ⟨_, hh⟩ := hf.rel.head

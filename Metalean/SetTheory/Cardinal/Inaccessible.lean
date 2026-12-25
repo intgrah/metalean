@@ -33,8 +33,7 @@ theorem IsInaccessible.wType_lt {κ : Cardinal.{u}} (hκ : κ.IsInaccessible)
   have hαμ : Cardinal.mk α ≤ μ := (le_max_left _ _).trans (le_max_right _ _)
   have hβμ (a) : Cardinal.mk (β a) ≤ μ :=
     (le_sum (fun a => Cardinal.mk (β a)) a).trans ((le_max_right _ _).trans (le_max_right _ _))
-  apply lt_of_le_of_lt (WType.cardinalMk_le_of_le (κ := (2 : Cardinal) ^ μ) ?_)
-    (hκ.isStrongLimit.isStrongPrelimit hμ)
+  apply lt_of_le_of_lt (WType.cardinalMk_le_of_le ?_) (hκ.isStrongLimit.isStrongPrelimit hμ)
   calc
     (sum fun a => ((2 : Cardinal) ^ μ) ^ Cardinal.mk (β a)) ≤ sum fun _ : α => (2 : Cardinal) ^ μ :=
       sum_le_sum _ _ fun a => by

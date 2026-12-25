@@ -186,12 +186,12 @@ lemma ωScottContinuous_of_cases [OrderBot Y] (f : Layer ζ ℓ n X → Y) (hb :
     exact ωSup_eq_of_isLUB (tail_lub _ (fun i => congrArg f (e i)) hf)
   apply limit_cases c
   · exact fun k x e h => image e h (by simp [Function.comp_def])
-  · exact fun A B k d e h => image e h ((hpi A B).isLUB (c := d))
-  · exact fun A k d e h => image e h ((hlam A).isLUB (c := d))
-  · exact fun b s is k d e h => image e h ((hi b s is).isLUB (c := d))
-  · exact fun b s j fs gs k d e h => image e h ((hc b s j fs gs).isLUB (c := d))
-  · exact fun k d e h => image e h (hr.isLUB (c := d))
-  · exact fun t k d e h => image e h ((hq t).isLUB (c := d))
+  · exact fun A B k d e h => image e h (hpi A B).isLUB
+  · exact fun A k d e h => image e h (hlam A).isLUB
+  · exact fun b s is k d e h => image e h (hi b s is).isLUB
+  · exact fun b s j fs gs k d e h => image e h (hc b s j fs gs).isLUB
+  · exact fun k d e h => image e h hr.isLUB
+  · exact fun t k d e h => image e h (hq t).isLUB
 
 private lemma ωScottContinuous_constructor {W : Type} [OmegaCompletePartialOrder W]
     (j : W → Layer ζ ℓ n X) (h : ConstructorOrder j := by constructor_order) :
@@ -335,8 +335,7 @@ def layers : Chain (V ζ ℓ n →𝒄 Layer ζ ℓ n (V ζ ℓ n)) where
     change Layer.map (⊹.embed i) (⊹.project i) (x.val (i + 1)) ≤ _
     rw [← x.property (i + 1)]
     refine (Layer.map_comp (⊹.step i).project (⊹.step i).embed (⊹.embed i) (⊹.project i)
-      (x.val (i + 2))).le.trans (Layer.map_mono (p' := ⊹.embed (i + 1)) (q' :=
-        ⊹.project (i + 1)) ?_ ?_ _)
+      (x.val (i + 2))).le.trans (Layer.map_mono ?_ ?_ _)
     · intro a
       simpa using (⊹.embed (i + 1)).monotone ((⊹.step i).embed_project a)
     · intro a
@@ -462,14 +461,13 @@ def lam (A : Expr ζ ℓ n) (f : Body ζ ℓ n) : V ζ ℓ n :=
     ωScottContinuous fun x => pi A B (d x) (f x) := by fun_prop [pi]
 
 @[fun_prop] theorem ωScottContinuous_lam (A : Expr ζ ℓ n) :
-    ωScottContinuous (lam A) := by
-  apply ωScottContinuous.strict (f := fun f => pack (.lam A f))
-  fun_prop
+    ωScottContinuous (lam A) :=
+  ωScottContinuous.strict (by fun_prop)
 
 @[fun_prop] theorem ωScottContinuous_app :
     ωScottContinuous (app (ζ := ζ) (ℓ := ℓ) (n := n)) := by
-  refine ωScottContinuous.comp (g := Layer.apply) ?_ (by fun_prop)
-  apply Layer.ωScottContinuous_of_cases _ rfl <;> intros <;> fun_prop
+  refine ωScottContinuous.comp ?_ (by fun_prop)
+  apply Layer.ωScottContinuous_of_cases _ rfl <;> fun_prop
     [Layer.apply, Function.uncurry]
 
 open scoped Classical in

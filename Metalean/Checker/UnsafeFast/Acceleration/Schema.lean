@@ -170,7 +170,7 @@ def Schema.check (F : FEnv) (hints : PArray Export.Hints) (s : Schema) (accel : 
   let ⟨hr⟩ ← FExpr.wf F 0 s.ctx.size 0 s.rhs
   let ⟨hd⟩ ← (isDefEqAt F 0 hints accel s.ctx s.ty s.lhs s.rhs).eval
   pure ⟨fun {ζ E} hF hE => by
-    have ⟨Γ, hΓ⟩ := TeleWF.of (ts := s.ctx) hctx.down hF (Nat.zero_add _)
+    have ⟨Γ, hΓ⟩ := TeleWF.of hctx.down hF (Nat.zero_add _)
     have hnil := Sem.nil (ℓ := 0) hF hE
     have hS : Sem F s.ctx E Γ := by simpa using hnil.append hΓ (htele hnil hΓ)
     have ⟨_, htd⟩ := ht hF
@@ -220,7 +220,7 @@ def modelSyntax (F : FEnv) : (presentation F).Syntax where
 
 def modelDef {pos : Nat} (h : ∃ t v, F[pos]? = some (.def 0 t v)) :
     (presentation F).Definition where
-  head := Model.head (F := F) (p := pos) (sig := .const .def 0) (by
+  head := Model.head (p := pos) (by
     have ⟨_, _, hd⟩ := h
     exact ⟨_, hd, rfl⟩)
   code := ⟨FExpr.const pos #[], fun _ => FExpr.Denotes.const₀ (by apply Sigs.At.lookup)⟩

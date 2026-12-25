@@ -44,7 +44,7 @@ def push (fe : FEntry) : Registry (F.push fe) where
   toAccel := r.toAccel.push fe
   proofs := r.proofs.imp fun k e h =>
     letI := signature k.decl.signature
-    (Op.push (f := k.decl.eval) ⟨e.1, e.2, h⟩ fe).spec
+    (Op.push ⟨e.1, e.2, h⟩ fe).spec
 
 def lookup (k : Key) : Option (@Op _ F (signature k.decl.signature) k.decl.eval) := do
   let _ := signature k.decl.signature
@@ -146,14 +146,14 @@ def verifyOp (r : Registry F) (pos : Nat) (name : Lean.Name) : OptionT BaseIO (R
       if !a.rules.entries.contains p then
         a := (← ByteArrayLit.verifyGet P F hints p (← r.lookup ⟨``Nat.mod, rfl⟩)) a
     return { r with toAccel := a }
-  if let some run := Acceleration.Nat.catalogue (m := OptionT BaseIO) (α := Registry F) name then
+  if let some run := Acceleration.Nat.catalogue name then
     let p ← table.ind ``Nat
     let ⟨hn⟩ ← natAt F p
     let ⟨hop⟩ ← constDef F pos
     let b : Option (Arithmetic.Boolean F) := do
       let q ← table.ind ``Bool
       pure ⟨q, (← inductiveSig F Bool.sig q).down⟩
-    return ← run (L := hn.language) (f := modelDef hop) {
+    return ← run {
       check := modelCheck F hints
       bool := Arithmetic.boolean b
       install k guard h _ := r.install hn b hop k guard h

@@ -673,12 +673,12 @@ def TypedSubst.liftN (τ : TypedSubst E Γ m) {k : Nat} {Δ : Ctx ζ ℓ n (n + 
   typed := by
     intro i
     cases i using Fin.addCases with
-    | left i => simpa using (τ.typed i).wkN (Δ := Δ)
+    | left i => simpa using (τ.typed i).wkN
     | right i => simpa using (hΔ.appendCtxWF τ.ok).var (i.natAdd n)
 
 def TypedSubst.lift (τ : TypedSubst E Γ m) (h : E[Γ] ⊢ A typ) :
     TypedSubst E (Γ.snoc A) (m + 1) :=
-  τ.liftN (Δ := .snoc .nil A) (.snoc .nil (h.imp fun _ h => ⟨trivial, h⟩))
+  τ.liftN (.snoc .nil (h.imp fun _ h => ⟨trivial, h⟩))
 
 set_option linter.longDeclaration false in
 mutual
@@ -689,13 +689,13 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
   | .sort l => .isTrue (.sort (.succ l)) .sortDF
   | .const η ls =>
     .isTrue (E.get η).constType{ls}.wkClosed <|
-      have ⟨_, htype⟩ := (hE.entryWF η).constType (Γ := Γ) ls
+      have ⟨_, htype⟩ := (hE.entryWF η).constType ls
       .constDF htype
   | .ind η s ls ps as is =>
     let a := (IndArgs.mk η ls ps as).subst τ.subst
     have hB := (hE.entryWF η).block
     .ofDecidable (Defeq.ind_typed (a := a) hE τ.ok)
-      (fun ⟨hp, ha, hi⟩ => ⟨_, .indDF (a₁ := a) (a₂ := a) rfl rfl hp ha hi⟩) <|
+      (fun ⟨hp, ha, hi⟩ => ⟨_, .indDF rfl rfl hp ha hi⟩) <|
     decideAnd (Fin.decideForallLt fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     decideAnd (@Nat.decidableForallFin _ _ fun i =>
@@ -709,7 +709,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     have hB := (hE.entryWF η).block
     .ofDecidable (Defeq.ctor_typed (a := a) hE τ.ok)
       (fun ⟨hp, ha, hf, hr⟩ =>
-        ⟨_, .ctor_congr (a₁ := a) (a₂ := a) hE (.id τ.ok) ⟨rfl, rfl, hp, ha⟩ hf hr⟩) <|
+        ⟨_, .ctor_congr hE (.id τ.ok) ⟨rfl, rfl, hp, ha⟩ hf hr⟩) <|
     decideAnd (Fin.decideForallLt fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     decideAnd (@Nat.decidableForallFin _ _ fun i =>
@@ -719,7 +719,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
       expectType hE τ.ok _ ⟨_, ((hB.ctors s c).ordinaryFieldExpr_congr hB.params f hp hlt).left⟩
         (inferSubst hE τ (fds f))) fun hf =>
     @Nat.decidableForallFin _ _ fun f =>
-      expectType hE τ.ok _ ((hB.ctors s c).positiveFieldExpr (a := a) hE τ.ok f hp ha hf)
+      expectType hE τ.ok _ ((hB.ctors s c).positiveFieldExpr hE τ.ok f hp ha hf)
         (inferSubst hE τ (posFds f))
   | .proj idx maj => inferProjection hE τ.ok idx (inferSubst hE τ maj)
   | .recr η s ls ps as vs preds secs ⟨u, ms, cs, qs⟩ is maj =>
@@ -733,7 +733,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
       have ⟨hp, ha, hP, hh, hr, hm, hc, hq, hi, hx⟩ := Defeq.recr_typed (F := F) hE τ.ok h
       ⟨hp, ha, hP, hh, ⟨hr, hm, hq, hc⟩, hi, hx⟩)
       (fun ⟨hp, ha, hP, hh, ⟨hr, hm, hq, hc⟩, hi, hx⟩ =>
-        ⟨_, .recr (F₁ := F) (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hx⟩) <|
+        ⟨_, .recr (F₂ := F) ⟨rfl, rfl, hp, ha⟩ rfl hP hh rfl hr hm hc hq hi hx⟩) <|
     decideAnd (Fin.decideForallLt fun p hlt =>
       expectType hE τ.ok _ (Inductive.paramType_isType hB p hlt) (inferSubst hE τ (ps p))) fun hp =>
     let ρ i := τ.liftN (hB.inputTele i hp)
@@ -748,8 +748,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     decideAnd (Fin.decideForallLt fun i hlt =>
       expectType hE τ.ok _ (Inductive.indexType_isType (hB.indices s) i τ.ok hp hlt)
         (inferSubst hE τ (is i))) fun hi =>
-    expectType hE τ.ok (a.ind s (Subst.comp is τ.subst)) ⟨_, .indDF (a₁ :=
-      a) (a₂ := a) rfl rfl hp ha hi⟩
+    expectType hE τ.ok (a.ind s (Subst.comp is τ.subst)) ⟨_, .indDF rfl rfl hp ha hi⟩
       (inferSubst hE τ maj)
   | .quot _ _ α r =>
     .ofDecidable (fun h => h.quot_formation_inv)
@@ -788,7 +787,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
     have hinv : E[Γ] ⊢ A typ ∧ E[Γ.snoc A] ⊢ B typ :=
       have ⟨_, hpi⟩ := hf.regular
       hpi.forallE_inv
-    .ofDecidable (p := E[Γ] ⊢ a.subst τ.subst : A) (fun h =>
+    .ofDecidable (fun h =>
       have ⟨_, _, hf', ha, _⟩ := Defeq.app_inv h
       ((Defeq.uniqTy hE τ.ok hf' hf).forallE_inj hE τ.ok).1.conv ha)
       (fun ha => ⟨B.inst (a.subst τ.subst), hf.app ha⟩)

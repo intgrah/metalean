@@ -567,8 +567,7 @@ theorem RedSpec.betaMany {G : FCtx} {f b : FExpr} {m : Nat} (as : List FExpr)
       (FExpr.appList (FExpr.instMany (as.take m) b) (as.drop m)) := by
   intro h
   have hlen : (as.take m).length = m := by simp [hm]
-  have hβ := FWHRedS.appList (F := F) (n := G.size) (as.drop m)
-    (FWHRedS.betaMany (as := as.take m) (hlen ▸ h))
+  have hβ := FWHRedS.appList (F := F) (n := G.size) (as.drop m) (FWHRedS.betaMany (hlen ▸ h))
   have happ : FExpr.appList (FExpr.appList f (as.take m)) (as.drop m) = FExpr.appList f as := by
     simp [FExpr.appList, ← List.foldl_append]
   rw [happ] at hβ
@@ -628,9 +627,9 @@ theorem RedSpec.projCtor {G : FCtx} {pos pos₂ s s₂ idx c : Nat} {ls₂ : Arr
       rw [Array.size_append] at hidx
       omega
     let j : Fin (ι.ctors t c').nposFields := ⟨idx - fds.size, hxs ▸ hj⟩
-    have hr : CtorSig.Field.index (σ := ι.ctors t c') (.inr j) = idx := by
+    have hr : CtorSig.Field.index (.inr j) = idx := by
       simpa [CtorSig.Field.index, j, ← hfs] using (Nat.add_sub_of_le hle)
-    have heq := WHRed.proj_defeq (f := .inr j) hS.wf hS.ctxWF (hr.symm ▸ he)
+    have heq := WHRed.proj_defeq hS.wf hS.ctxWF (hr.symm ▸ he)
     rw [Array.getElem_append_right hle]
     exact ⟨_, hposFds j, hr ▸ heq⟩
 
