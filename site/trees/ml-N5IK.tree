@@ -25,10 +25,10 @@
   #{\vec p,\vec X}, and all fields must normalise at their declared types. For every
   embedding #{\rho:\Delta\to\Gamma} require}
 ##{
-  \begin{aligned}
-    b_i[\rho]&\in P_\Delta([B_i[\rho]]),\\
-    &\mathsf{Field}_\Delta(R_j[\rho];r_j[\rho]).
-  \end{aligned}
+  \begin{gathered}
+    \at\Delta b_i[\rho]:B_i[\rho],\qquad P_\Delta(b_i[\rho]),\\
+    \mathsf{Field}_\Delta(R_j[\rho];r_j[\rho]).
+  \end{gathered}
 }
 \p{Here #{B_i,R_j} already include substitution of the preceding ordinary fields. These
   premises give accessibility of #{t}.}
@@ -37,7 +37,7 @@
   determine the clause for #{\mathsf{Field}_\Gamma(A;r)}.}
 \ul{
   \li{For a proposition, or a type with sort, neutral or quotient normal form, require
-    #{r\in P_\Gamma([A])}.}
+    #{\J r:A} and #{P_\Gamma(r)}.}
   \li{For an inductive type of nonzero level with normal form
     #{I_s(\vec p,\vec X,\vec k)}, require #{\mathsf{Acc}_\Gamma(I_s,\vec p,\vec X;r)}.}
   \li{For #{A=\prodT B C} of nonzero level, require that #{r} have a head form and, for
@@ -45,7 +45,7 @@
 }
 ##{
   \begin{gathered}
-    b\in P_\Delta([B[\rho]])\\
+    \at\Delta b:B[\rho],\qquad P_\Delta(b)\\
     \Longrightarrow\mathsf{Field}_\Delta(C[\rho,b];r[\rho]\,b).
   \end{gathered}
 }

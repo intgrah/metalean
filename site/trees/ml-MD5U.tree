@@ -6,10 +6,11 @@
   Metalean.Normalisation.EliminationType
 }
 
-\p{Let #{P_\Gamma([A])} be a set of terms for each context and type class. Let
-  #{D_\Gamma} consist of pairs #{(A,u)} at which we require a layer for
-  #{P_\Gamma([A])}. For now #{P,D} are parameters. Put #{A\in D_\Gamma} when
-  #{(A,u)\in D_\Gamma} for some #{u}.}
+\p{For each context #{\Gamma} let #{P_\Gamma} be a predicate on terms. Let
+  #{D_\Gamma} consist of pairs #{(A,u)} at which we require a layer with candidate}
+##{\{a\mid\J a:A\ \text{ and }\ P_\Gamma(a)\}.}
+\p{For now #{P,D} are parameters. Put #{A\in D_\Gamma} when #{(A,u)\in D_\Gamma}
+  for some #{u}.}
 
 \p{A type is an \em{elimination type} for #{P,D} if it belongs to some family #{R}
   satisfying the following conditions in well-formed contexts. Every #{T\in R_\Gamma}
@@ -17,13 +18,13 @@
   #{T[\rho]\in R_\Delta}. Two further conditions concern heads at nonzero level.}
 
 \p{\em{Application.} If #{T\in R_\Gamma} evaluates to #{\prodT A B}, then
-  #{A\in D_\Gamma}. For each #{\J a:A} with #{a\in P_\Gamma([A])},}
+  #{A\in D_\Gamma}. For each #{\J a:A} with #{P_\Gamma(a)},}
 ##{\exists n.\;\J a\Downarrow n:A,\qquad B[a/x]\in R_\Gamma.}
 
 \p{\em{Projection.} Suppose #{T\in R_\Gamma} evaluates to a projectible inductive type.
   Let #{B_i} be the type of ordinary field #{i} and #{R_j^+} the type of positive field
-  #{j}. For each typed prefix #{\vec b_{<i}} satisfying}
-##{b_h\in P_\Gamma([B_h(\vec b_{<h})])\qquad(h<i),}
+  #{j}. For each prefix #{\vec b_{<i}} satisfying}
+##{\J b_h:B_h(\vec b_{<h}),\qquad P_\Gamma(b_h)\qquad(h<i),}
 \p{we require #{B_i(\vec b_{<i})\in D_\Gamma\cap R_\Gamma}. For a complete such tuple we
   require #{R_j^+(\vec b)\in R_\Gamma} for each #{j}.}
 

@@ -19,17 +19,17 @@
     [shape](ml-E1R5). Use}
   ##{
     \begin{aligned}
-      P_\Delta(x)&=\bigcup_{[B]=x}\{b\mid Ε[\Delta]\Vdash b:B\},\\
+      P_\Delta(b)&\iff\exists A.\;Ε[\Delta]\Vdash b:A,\\
       D_\Delta&=\{(B,v)\mid |v|\le |u|,\\
       &\qquad\qquad Ε[\Delta]\Vdash B:\S v\}.
     \end{aligned}
   }
-  \p{The union defines #{P_\Delta} even when we have no layer for a particular
-    representative. For #{(B,v)\in D_\Delta}, [decoding](ml-44F4) gives a layer at #{B}
-    of rank #{|v|}. Each witness to #{b\in P_\Delta([B])} supplies another layer at an
-    equal type. By [uniqueness](ml-S9X4) the two candidates agree. Thus the layer at
-    #{B} has candidate exactly #{P_\Delta([B])}. Raise its stage to #{|u|} by
-    [change of stage](ml-T9H8).}
+  \p{For #{(B,v)\in D_\Delta}, [decoding](ml-44F4) gives a layer at #{B} of rank
+    #{|v|}. Each member #{b} has type #{B} and satisfies #{P_\Delta(b)}. Conversely,
+    suppose #{\at\Delta b:B} and choose #{A} witnessing #{P_\Delta(b)}. By
+    [uniqueness of typing](ml-W9V3), #{\at\Delta A\equiv B\typ}. Hence the
+    [candidates agree](ml-S9X4) and #{b} belongs to the candidate at #{B}. Raise the
+    stage to #{|u|} by [change of stage](ml-T9H8).}
   \p{For the elimination condition, proceed along the ordinary field telescope. At a
     computable prefix the next field type is computable by substitution, and its rank is
     bounded by [the field bound](ml-UEL6). It therefore belongs to #{D_\Delta}. The

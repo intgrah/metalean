@@ -9,11 +9,13 @@
 
 \p{In well-formed #{Ε[\Gamma]}, every member of a layer for #{A} normalises at #{A}.
   Conversely, a neutral #{\J a\Downarrow_{\mathrm{ne}} z:A} belongs to the candidate.
-  More generally its readback may be at an [elimination type](ml-MD5U) #{A'} for
-  computable terms with #{\J A\equiv A'\;\mathsf{type}}.}
+  More generally, suppose #{\J A\equiv A'\typ} and #{A'} is an
+  [elimination type](ml-MD5U) for computable terms. Then
+  #{\J a\Downarrow_{\mathrm{ne}} z:A'} also gives membership at #{A}.}
 \proof{
-  \p{Induct on the rank bound and then on the layer. At a sort descend to the preceding
-    relation. A proof needs only the normal form of its type.}
+  \p{Induct on the layer. At a sort each member is itself a reducible type, so its
+    layer supplies its normal form. Conversely a neutral at a sort gives the neutral
+    shape. A proof needs only the normal form of its type.}
 
   \p{\em{Product.} Let #{f} belong to the candidate at #{\prodT A B} of nonzero level.
     Take the weakening #{\pi:\Gamma,x:A\to\Gamma}. Reflection at #{A[\pi]} puts #{x} in

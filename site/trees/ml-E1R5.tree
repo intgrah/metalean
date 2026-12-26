@@ -39,11 +39,12 @@
   #{(B,v)\in D_\Delta} in a well-formed context require}
 ##{
   \begin{gathered}
-    |v|\le |u|,\qquad
-    Ε[\Delta]\Vdash_k B:\S v\mid P_\Delta([B]).
+    |v|\le |u|,\\
+    Ε[\Delta]\Vdash_k B:\S v\mid\{b\mid\at\Delta b:B\ \text{ and }\ P_\Delta(b)\}.
   \end{gathered}
 }
 \p{In every embedding, typed accessible heads must admit canonical normalisation.
-  Moreover, replacing #{P} by any family agreeing with it on #{D} must leave
-  accessibility unchanged. This last condition allows two constructions of the candidate
-  to use different families of required types.}
+  Moreover, replacing #{P} by #{Q} must leave accessibility unchanged whenever
+  #{P_\Delta(b)\iff Q_\Delta(b)} for every #{\at\Delta b:B} with #{B\in D_\Delta}
+  in a well-formed context. This last condition allows two constructions of the
+  candidate to use different families of required types.}
