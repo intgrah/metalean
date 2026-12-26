@@ -22,22 +22,19 @@ variable {p : Nat} {Δ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ 0 p}
   {a b A B C : Expr ζ ℓ n} {u v : Level ℓ} {P : Expr ζ ℓ n → Prop}
   {σ : Subst ζ ℓ n m}
 
+theorem Computable.typed : E[Γ] ⊩ a : A → E[Γ] ⊢ a : A
+  | ⟨hr, ha⟩ => hr.typed ha
+
 theorem ReducibleAt.eq_computable {k : Nat} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (hr : ReducibleAt E k (Normalisation.lowerUniverses E k) Γ u A P) : Computable E Γ A = P := by
   ext a
-  refine ⟨fun ⟨ht, ha⟩ => ?_, fun ha => ⟨hr.reducible, ha⟩⟩
-  have ⟨_, hn⟩ := hr.normalises
-  rw [hr.transport hE hΓ (.ofDefEq hn.typed) ht]
-  exact ha
+  exact ⟨fun h => (hr.terms_iff hE hΓ a).mp ⟨h.typed, A, h⟩, fun ha => ⟨hr.reducible, ha⟩⟩
 
 namespace Computable
 
 theorem reify (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) : E[Γ] ⊩ a : A →
     ∃ x : Nf E ℓ n, E[Γ] ⊢ a ⇓ x : A
   | ⟨ht, ha⟩ => ht.reify hE hΓ ha
-
-theorem typed : E[Γ] ⊩ a : A → E[Γ] ⊢ a : A
-  | ⟨hr, ha⟩ => hr.typed ha
 
 theorem map (hσ : Embedding E Γ Δ σ) : E[Γ] ⊩ a : A → E[Δ] ⊩ a.subst σ : A.subst σ
   | ⟨hr, ha⟩ =>
@@ -64,11 +61,8 @@ theorem reducible (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊩ A : .sort u) :
   exact hr
 
 theorem conv (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊩ a : A)
-    (hb : E[Γ] ⊩ B : .sort v) (he : E[Γ] ⊢ a : B) : E[Γ] ⊩ a : B := by
-  have ht := Defeq.uniqTy hE hΓ h.typed he
-  have ⟨hr, ha⟩ := h
-  rw [hr.transport hE hΓ ht (hb.reducible hE hΓ)] at ha
-  exact ha
+    (hb : E[Γ] ⊩ B : .sort v) (he : E[Γ] ⊢ a : B) : E[Γ] ⊩ a : B :=
+  ((hb.reducible hE hΓ).terms_iff hE hΓ a).mp ⟨he, A, h⟩
 
 theorem last (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊩ A : .sort u) :
     E[Γ.snoc A] ⊩ .var (Fin.last n) : A.wk := by
@@ -282,17 +276,20 @@ theorem Computable.expand (hs : E[Γ] ⊢ a ↝ a')
   | ⟨ht, ha⟩ => ⟨ht, ReducibleAt.expand ht hs he ha⟩
 
 theorem Computable.expandHeads {T : Expr ζ ℓ n}
-    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (f : Expr ζ ℓ n → Expr ζ ℓ n)
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (f C : Expr ζ ℓ n → Expr ζ ℓ n)
     (hs : E[Γ] ⊢ a ↠ b) (ha : E[Γ] ⊢ a : T)
-    (hc : ∀ {d e}, E[Γ] ⊢ d ↝ e → E[Γ] ⊢ d ≡ e : T → E[Γ] ⊢ e ≡ b : T →
-      E[Γ] ⊢ f d ↝ f e ∧ E[Γ] ⊢ f d ≡ f e : A)
-    (h : E[Γ] ⊩ f b : A) : E[Γ] ⊩ f a : A := by
+    (hf : ∀ {d e}, E[Γ] ⊢ d ↝ e → E[Γ] ⊢ f d ↝ f e)
+    (hc : ∀ {d e}, E[Γ] ⊢ d ≡ e : T → E[Γ] ⊢ f d ≡ f e : C d)
+    (ht : E[Γ] ⊩ C a : .sort u) (h : E[Γ] ⊢ b : T → E[Γ] ⊩ f b : C b) :
+    E[Γ] ⊩ f a : C a := by
+  refine Computable.conv (A := C b) hE hΓ ?_ ht (hc ha).left
+  clear ht
   induction hs with
-  | refl => exact h
-  | step hs he hr ih =>
+  | refl => exact h ha
+  | step hs he _ ih =>
     have he := he.retype hE hΓ ha
-    have ⟨hs, hd⟩ := hc hs he (hr.typed hE hΓ he.right).defeq
-    exact (ih he.right hc h).expand hs hd
+    have hy := ih he.right h
+    exact hy.expand (hf hs) ((hc he).symm.retype hE hΓ hy.typed).symm
 
 variable (hE : E ⊢ ok)
 include hE

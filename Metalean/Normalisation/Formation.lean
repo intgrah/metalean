@@ -1031,16 +1031,14 @@ theorem Computable.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
   have hd := hm.typed
   rw [Computable.ind_eq hE hΓ hb ha h.no_indices.elim hz hn hs] at hm
   have ⟨b, hh⟩ := hm.rel.head
-  have he := (hh.typed hE hΓ hd).defeq
+  apply Computable.expandHeads hE hΓ (Expr.proj f.index) (h.projectionType E a f)
+    hh hd (fun hs => .proj hs) hproj ht
+  intro hy
   have ⟨hf, hr⟩ := (hm.rel.heads hh).projections hE hΓ hb hz ha.params hn hs
-    (fun hf j => hb.positiveField hE hΓ ha hf j) h he.right hh.reduct.2
-  apply Computable.expandHeads hE hΓ (Expr.proj f.index) hh hd
-  · intro x y hs hxy hyb
-    exact ⟨.proj hs, (hproj hxy).retype hE hΓ (hproj (he.trans (hxy.trans hyb).symm)).right⟩
-  have he' := (hproj he).right
+    (fun hf j => hb.positiveField hE hΓ ha hf j) h hy hh.reduct.2
   cases f with
-  | inl f => exact (hf f).conv hE hΓ ht he'
-  | inr j => exact (hr j).conv hE hΓ ht he'
+  | inl f => exact hf f
+  | inr j => exact hr j
 
 theorem Valid.projection {maj : Expr ζ ℓ n} {u : Level ℓ}
     (hE : E ⊢ ok) (hb : ValidBlock E ℓ (E.get a.head).block)
@@ -1104,25 +1102,24 @@ theorem Computable.quotLift (hΓ : E[Γ] ⊢ ok)
   have ⟨_, hr'⟩ := hr.reify hE hΓ
   have hab := ha
   rw [(hd.quot ht hr').eq_computable hE hΓ] at hab
-  suffices ∀ {b}, E[Γ] ⊢ a ↠ b → E[Γ] ⊩ .quotLift η u v α r β f p b : β →
-      E[Γ] ⊩ .quotLift η u v α r β f p a : β by
-    cases hab.rel with
-    | mk hh hd he _ hb =>
-      have hc := Computable.app hE hΓ hπ (by simpa using hβ) hf hb
-      rw [Expr.inst_wk] at hc
-      exact this hh (hc.quotLiftMk hE hΓ ht hr' hβ.typed hf.typed hp.typed hd he hb.typed)
-    | neutral hne =>
-      have ⟨hh, hz⟩ := hne
-      have he := Defeq.uniqTy hE hΓ (hz.typed hE hΓ) (hh.typed hE hΓ hab.typed).defeq.right
-      have ⟨_, hβ'⟩ := hβ.reify hE hΓ
-      have ⟨_, hf'⟩ := hf.reify hE hΓ
-      have ⟨_, hp'⟩ := hp.reify hE hΓ
-      exact this hh ((hβ.reducible hE hΓ).reflect hE hΓ
-        (.quotLift ht hr' hβ' hf' hp' hz he))
-  intro b hh hb
-  refine hb.expandHeads hE hΓ (Expr.quotLift η u v α r β f p) hh hab.typed ?_
-  intro d e hs he _
-  exact ⟨.quotLift hs, .quotLiftDF hα.typed hr.typed hβ.typed hf.typed hp.typed he⟩
+  have expand {b} (hh : E[Γ] ⊢ a ↠ b) :=
+    Computable.expandHeads hE hΓ (Expr.quotLift η u v α r β f p) (fun _ => β) hh hab.typed
+      (fun hs => .quotLift hs)
+      (fun he => .quotLiftDF hα.typed hr.typed hβ.typed hf.typed hp.typed he) hβ
+  cases hab.rel with
+  | mk hh hd he _ hb =>
+    have hc := Computable.app hE hΓ hπ (by simpa using hβ) hf hb
+    rw [Expr.inst_wk] at hc
+    exact expand hh fun _ => hc.quotLiftMk hE hΓ ht hr' hβ.typed hf.typed hp.typed hd he hb.typed
+  | neutral hne =>
+    have ⟨hh, hz⟩ := hne
+    apply expand hh
+    intro hb
+    have he := Defeq.uniqTy hE hΓ (hz.typed hE hΓ) hb
+    have ⟨_, hβ'⟩ := hβ.reify hE hΓ
+    have ⟨_, hf'⟩ := hf.reify hE hΓ
+    have ⟨_, hp'⟩ := hp.reify hE hΓ
+    exact (hβ.reducible hE hΓ).reflect hE hΓ (.quotLift ht hr' hβ' hf' hp' hz he)
 
 theorem Valid.relType (hα : E[Γ] ⊨ α : .sort u) :
     E[Γ] ⊨ Quot.relType α : .sort (.imax u (.imax u .one)) :=

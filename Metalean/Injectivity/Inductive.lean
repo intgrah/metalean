@@ -1684,21 +1684,11 @@ theorem Approximates.iotaRhs {us : Fin (ι.ctors s c).nposFields → Level ℓ}
     have h := (hd j).2.substitution_eq hΓ' (hsub j)
     simpa [ih₁, ih₂, Eliminator.iotaIH] using h
   have hs : E[Γ] ⊢ χ.caseSubst fs xs ih₁ ≡ χ.caseSubst fs xs ih₂ ⊣ Γ ++ (Ξ ++ Φ) := by
-    intro i
-    exact Eliminator.forall_caseSubst
-      (motive := fun i e t => E[Γ] ⊢ e ≡ χ.caseSubst fs xs ih₂ i : t)
-      (fun v => by
-        rw [CtorSig.caseSubst, Fin.append_left, Fin.append_left]
-        exact hΓ.var v)
-      (fun f => by
-        rw [CtorSig.caseSubst, Fin.append_left, Fin.append_right]
-        exact (hf f).eq)
-      (fun j => by
-        rw [CtorSig.caseSubst, Fin.append_right, Fin.interleave_left]
-        exact (hx' j).eq)
-      (fun j => by
-        rw [CtorSig.caseSubst, Fin.append_right, Fin.interleave_right]
-        exact hh' j) i
+    rw [← Tele.append_assoc, CtorSig.caseSubst, CtorSig.caseSubst]
+    apply SubstEq.extendFamily (fun i => (hσ i).eq)
+    exact Lifting.forall_interleave
+      (motive := fun i e t => E[Γ] ⊢ e ≡ Fin.interleave xs ih₂ i : t)
+      (fun j => by simpa using (hx' j).eq) (fun j => by simpa using hh' j)
   refine Approximates.apps hstep he hw hc
     hs (fun f => (hf f).approximates he) (fun i => ?_)
   cases i using Fin.interleaveCases with

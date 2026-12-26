@@ -54,44 +54,36 @@ theorem tele_proj_hyp (as : Fin k → Lifting ζ ℓ m) (j : Fin k) :
     simp only [tele, Ctx.proj_castSucc]
     exact ih fun j => as j.castSucc
 
-theorem get_subst_ambient (Γ : Ctx ζ ℓ 0 m) (as : Fin k → Lifting ζ ℓ m)
-    (σ : Subst ζ ℓ m n) (xs ihs : Subst ζ ℓ k n) (v : Var m) :
-    (Ctx.get (v.castAdd (2 * k)) (Γ ++ tele as)).subst (Fin.append σ (Fin.interleave xs ihs)) =
-      (Γ.get v).subst σ := by
-  simp
-
-theorem get_subst_field (Γ : Ctx ζ ℓ 0 m) (as : Fin k → Lifting ζ ℓ m)
-    (σ : Subst ζ ℓ m n) (xs ihs : Subst ζ ℓ k n) (j : Fin k) :
-    (Ctx.get (Fin.natAdd m (⟨2 * j.val, by omega⟩ : Fin (2 * k))) (Γ ++ tele as)).subst
-      (Fin.append σ (Fin.interleave xs ihs)) =
-      ((as j).subst σ).type := by
-  rw [Ctx.get_subst_append_right]
-  simp [tele_proj_field]
-
-theorem get_subst_hyp (Γ : Ctx ζ ℓ 0 m) (as : Fin k → Lifting ζ ℓ m)
-    (σ : Subst ζ ℓ m n) (xs ihs : Subst ζ ℓ k n) (j : Fin k) :
-    (Ctx.get (Fin.natAdd m (⟨2 * j.val + 1, by omega⟩ : Fin (2 * k))) (Γ ++ tele as)).subst
-      (Fin.append σ (Fin.interleave xs ihs)) =
-      ((as j).subst σ).predicate.inst (xs j) := by
-  rw [Ctx.get_subst_append_right, tele_proj_hyp]
-  simp only [subst_predicate, Expr.subst_subst, Expr.inst_subst_lift]
-  congr 1
-  funext v
-  cases v using Fin.lastCases with
-  | last =>
-    simp only [Subst.extend_last, Subst.comp, Subst.lift_last, Expr.subst]
-    change Fin.append σ _ (Fin.natAdd m (Fin.last (2 * j.val))) = xs j
-    rw [Fin.append_right]
-    exact Fin.interleave_left xs ihs j
-  | cast v =>
-    simp [Subst.wkN, Fin.castSucc_castAdd]
+theorem forall_interleave {as : Fin k → Lifting ζ ℓ m}
+    {σ : Subst ζ ℓ m n} {xs ihs : Subst ζ ℓ k n}
+    {motive : Fin (2 * k) → Expr ζ ℓ n → Expr ζ ℓ n → Prop}
+    (hxs : ∀ j, motive ⟨2 * j.val, by omega⟩ (xs j) ((as j).subst σ).type)
+    (hihs : ∀ j, motive ⟨2 * j.val + 1, by omega⟩ (ihs j)
+      (((as j).subst σ).predicate.inst (xs j))) (i : Fin (2 * k)) :
+    motive i (Fin.interleave xs ihs i) (((tele as).proj i).subst
+      (Fin.append σ fun p => Fin.interleave xs ihs (p.castLE i.isLt.le))) := by
+  cases i using Fin.interleaveCases with
+  | left j => simpa [tele_proj_field] using hxs j
+  | right j =>
+    rw [Fin.interleave_right, tele_proj_hyp]
+    convert hihs j using 1
+    simp only [subst_predicate, Expr.subst_subst, Expr.inst_subst_lift]
+    congr 1
+    funext v
+    cases v using Fin.lastCases with
+    | last =>
+      simp only [Subst.extend_last, Subst.comp, Subst.lift_last, Expr.subst]
+      change Fin.append σ _ (Fin.natAdd m (Fin.last (2 * j.val))) = xs j
+      rw [Fin.append_right]
+      exact Fin.interleave_left xs ihs j
+    | cast v =>
+      simp [Subst.wkN, Fin.castSucc_castAdd]
 
 end Lifting
 
 namespace Eliminator
 
 variable {E : Env ζ} {F : Eliminator ζ ℓ n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-  {Γ : Ctx ζ ℓ 0 n}
 
 local notation "χ" => ι.ctors s c
 
@@ -99,42 +91,6 @@ theorem field_subst_type (fs : Subst ζ ℓ (χ).nfields n) (j : Fin (χ).nposFi
     ((F.field E s c j).subst (Fin.append Subst.id fs)).type =
       ((E.get F.args.head).block.ctors s c).positiveFieldExpr F.args fs j := by
   simp [field, IndArgs.posField, Ctor.positiveFieldExpr, PosField.instantiatedType]
-
-theorem forall_caseSubst
-    {fs : Subst ζ ℓ (χ).nfields n} {xs ihs : Subst ζ ℓ (χ).nposFields n}
-    {motive : Var (n + (χ).nfields + 2 * (χ).nposFields) → Expr ζ ℓ n → Expr ζ ℓ n → Prop}
-    (hΓ : ∀ v, motive ((v.castAdd (χ).nfields).castAdd (2 * (χ).nposFields))
-      (.var v) (Γ.get v))
-    (hfs : ∀ f, motive ((f.natAdd n).castAdd (2 * (χ).nposFields)) (fs f)
-      (((E.get F.args.head).block.ctors s c).ordinaryFieldExpr F.args.levels F.args.params fs f))
-    (hxs : ∀ j, motive (Fin.natAdd (n + (χ).nfields) (⟨2 * j.val, by omega⟩ :
-      Fin (2 * (χ).nposFields)))
-      (xs j) (((F.field E s c j).subst (Fin.append Subst.id fs)).type))
-    (hihs : ∀ j, motive
-      (Fin.natAdd (n + (χ).nfields) (⟨2 * j.val + 1, by omega⟩ : Fin (2 * (χ).nposFields)))
-      (ihs j) (((F.field E s c j).subst (Fin.append Subst.id fs)).predicate.inst (xs j)))
-    (v : Var (n + (χ).nfields + 2 * (χ).nposFields)) :
-    motive v ((χ).caseSubst fs xs ihs v) (((Γ ++ F.caseTele E s c).get v).subst
-      ((χ).caseSubst fs xs ihs)) := by
-  rw [caseTele, ← Tele.append_assoc]
-  cases v using Fin.addCases with
-  | left v =>
-    simp only [CtorSig.caseSubst, Fin.append_left, Lifting.get_subst_ambient]
-    cases v using Fin.addCases with
-    | left v =>
-      rw [Fin.append_left, Ctx.get_append, Expr.wkN_subst_append, Expr.subst_id]
-      exact hΓ v
-    | right f =>
-      rw [Ctx.get_subst_append_right]
-      simpa using hfs f
-  | right i =>
-    cases i using Fin.interleaveCases with
-    | left j =>
-      rw [CtorSig.caseSubst, Fin.append_right, Fin.interleave_left, Lifting.get_subst_field]
-      exact hxs j
-    | right j =>
-      rw [CtorSig.caseSubst, Fin.append_right, Fin.interleave_right, Lifting.get_subst_hyp]
-      exact hihs j
 
 end Eliminator
 

@@ -4,7 +4,7 @@
 \meta{lean}{
   Metalean.Ctor.fieldTele_subst
   Metalean.Projectible.projectionType_subst
-  Metalean.Eliminator.forall_caseSubst
+  Metalean.Lifting.forall_interleave
   Metalean.Eliminator.iotaRhs_subst
   Metalean.Projectible.rebuildTerm_instL
   Metalean.PosField.interpret_instL

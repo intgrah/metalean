@@ -62,7 +62,6 @@ private theorem iotaArgs (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
       (Fin.append σ fun q => ws (q.castLE p.isLt.le)) := by
   intro hv hf hx
   let Δ := ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
-  let Θ := Lifting.tele (F.field E s c)
   let σ : Subst ζ ℓ (n + (ι.ctors s c).nfields) n := Fin.append Subst.id fs
   let ihs := F.iotaIH E s c fs xs
   have hfs (f : Fin (ι.ctors s c).nfields) : E[Γ] ⊢ fs f :
@@ -78,12 +77,7 @@ private theorem iotaArgs (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ) :
       E[Γ] ⊢ ihs j : ((F.field E s c j).subst σ).predicate.inst (xs j) := by
     have h := (hv j).substitution (SubstEq.extend (hxs j) hσ)
     simpa [ihs, iotaIH] using h
-  refine ⟨hfs, hσ, fun p => ?_⟩
-  have hp := forall_caseSubst (motive := fun _ e t => E[Γ] ⊢ e : t)
-    (fun v => hΓ.var v) hf hxs hihs (p.natAdd (n + (ι.ctors s c).nfields))
-  rw [CtorSig.caseSubst, Fin.append_right, caseTele, ← Tele.append_assoc,
-    Ctx.get_subst_append_right] at hp
-  exact hp
+  exact ⟨hfs, hσ, Lifting.forall_interleave (motive := fun _ e t => E[Γ] ⊢ e : t) hxs hihs⟩
 
 theorem iotaRhs_hasType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) :
     (∀ p, E[Γ] ⊢ F.args.params p :
