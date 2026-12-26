@@ -91,72 +91,24 @@ abbrev Projection (ζ : Sigs) (ℓ n : Nat) :=
 
 variable {ζ : Sigs} {ℓ n k : Nat} {X : Type} [OmegaCompletePartialOrder X]
 
-def Layer.field (i : Fin k) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
-  | .ne z => p z
-  | .ctor _ _ _ _ _ xs _ => if h : i.val < _ then xs ⟨i.val, h⟩ else ⊥
+def Layer.field {χ : CtorSig} (f : χ.Field) : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
+  | .ne z => pack (.ne (.proj f.index z))
+  | .ctor _ _ _ _ _ xs ys =>
+    Sum.elim (fun i => if h : i.val < _ then xs ⟨i.val, h⟩ else ⊥)
+      (fun j => if h : j.val < _ then ys ⟨j.val, h⟩ else ⊥) f
   | _ => ⊥
-
-def field (v : V ζ ℓ n) (i : Fin k) : V ζ ℓ n := (unpack v).field i ⊥
-
-@[simp] theorem Layer.field_ne (z : Layer.Spine ζ ℓ n) (i : Fin k)
-    (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
-    Layer.field i p (.ne z) = p z := rfl
 
 @[simp] theorem Layer.field_ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
-    (c : Fin (ι.nctors s)) (fs gs) (xs : Fin (ι.ctors s c).nfields → V ζ ℓ n)
-    (ys) (i : Fin (ι.ctors s c).nfields) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
-    Layer.field i p (.ctor b s c fs gs xs ys) = xs i := by
-  simp [Layer.field, i.isLt]
+    (c : Fin (ι.nctors s)) (fs gs xs ys) (f : (ι.ctors s c).Field) :
+    Layer.field f (.ctor b s c fs gs xs ys) = Sum.elim xs ys f := by
+  cases f <;> simp [Layer.field]
 
-@[simp] theorem field_ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
-    (c : Fin (ι.nctors s)) (fs gs) (xs : Fin (ι.ctors s c).nfields → V ζ ℓ n)
-    (ys) (i : Fin (ι.ctors s c).nfields) :
-    field (pack (.ctor b s c fs gs xs ys)) i = xs i := by
-  simp [field]
-
-@[fun_prop] theorem Layer.ωScottContinuous_field (i : Fin k) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
-    ωScottContinuous (Layer.field i p) := by
+@[fun_prop] theorem Layer.ωScottContinuous_field {χ : CtorSig} (f : χ.Field) :
+    ωScottContinuous (Layer.field (ζ := ζ) (ℓ := ℓ) (n := n) f) := by
   apply Layer.ωScottContinuous_of_cases _ rfl <;> intros
-  all_goals simp only [Layer.field]
-  case' hc => split
-  all_goals fun_prop
-
-@[fun_prop] theorem ωScottContinuous_field {v : X → V ζ ℓ n} (i : Fin k) (h : ωScottContinuous v) :
-    ωScottContinuous fun x => field (v x) i := by
-  fun_prop [field]
-
-def Layer.posField (j : Fin k) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) : Layer ζ ℓ n (V ζ ℓ n) → V ζ ℓ n
-  | .ne z => p z
-  | .ctor _ _ _ _ _ _ ys => if h : j.val < _ then ys ⟨j.val, h⟩ else ⊥
-  | _ => ⊥
-
-def posField (v : V ζ ℓ n) (j : Fin k) : V ζ ℓ n := (unpack v).posField j ⊥
-
-@[simp] theorem Layer.posField_ne (z : Layer.Spine ζ ℓ n) (j : Fin k)
-    (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
-    Layer.posField j p (.ne z) = p z := rfl
-
-@[simp] theorem Layer.posField_ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
-    (c : Fin (ι.nctors s)) (fs gs xs) (ys : Fin (ι.ctors s c).nposFields → V ζ ℓ n)
-    (j : Fin (ι.ctors s c).nposFields) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
-    Layer.posField j p (.ctor b s c fs gs xs ys) = ys j := by
-  simp [Layer.posField, j.isLt]
-
-@[simp] theorem posField_ctor {ι : IndSig} (b : IndArgs ζ ℓ n ι) (s : Fin ι.nsorts)
-    (c : Fin (ι.nctors s)) (fs gs xs) (ys : Fin (ι.ctors s c).nposFields → V ζ ℓ n)
-    (j : Fin (ι.ctors s c).nposFields) :
-    posField (pack (.ctor b s c fs gs xs ys)) j = ys j := by
-  simp [posField]
-
-@[fun_prop] theorem Layer.ωScottContinuous_posField (j : Fin k) (p : Layer.Spine ζ ℓ n → V ζ ℓ n) :
-    ωScottContinuous (Layer.posField j p) := by
-  apply Layer.ωScottContinuous_of_cases _ rfl <;> intros <;>
-    simp only [Layer.posField] <;> (try split) <;> fun_prop
-
-@[fun_prop] theorem ωScottContinuous_posField {v : X → V ζ ℓ n} (j : Fin k) (h :
-    ωScottContinuous v) :
-    ωScottContinuous fun x => posField (v x) j := by
-  fun_prop [posField]
+  case hc =>
+    cases f <;> simp only [Layer.field, Sum.elim_inl, Sum.elim_inr] <;> split <;> fun_prop
+  all_goals fun_prop [Layer.field]
 
 def projectField (r : Projection ζ ℓ n) (ts : Fin k → Expr ζ ℓ n)
     (c : (i : Fin k) → (Fin i.val → V ζ ℓ n) →𝒄 V ζ ℓ n)
@@ -230,13 +182,10 @@ def reflect (r : Projection ζ ℓ n) (s : Expr ζ ℓ n) (x : V ζ ℓ n) :
         let us := fun j => name E Γ (p.projPositiveType E b j s)
           (.proj ((ι.ctors i h.choose).nfields + j.val) s)
         let types := fun j => f h.choose j (fun k => fs (k.castLE j.isLt.le))
-        let xs := fun j => (unpack (unpack x).components).field j fun z =>
-          pack (.ne (.proj j.val z))
-        let ys := fun j => (unpack (unpack x).components).posField j fun z =>
-          pack (.ne (.proj ((ι.ctors i h.choose).nfields + j.val) z))
-        let vs := projectField r ts types xs
+        let get := fun j : (ι.ctors i h.choose).Field => (unpack (unpack x).components).field j
+        let vs := projectField r ts types fun j => get (.inl j)
         withFields i h.choose (unpack x).major
-          (pack (.ctor b i h.choose ts us vs fun j => r (us j) (g h.choose j fs vs, ys j)))
+          (pack (.ctor b i h.choose ts us vs fun j => r (us j) (g h.choose j fs vs, get (.inr j))))
       else x
     else ⊥
   | .quot .. => x

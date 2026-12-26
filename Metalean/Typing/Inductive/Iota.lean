@@ -133,7 +133,6 @@ theorem iotaRhs_lam_of_fields (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
   intro hp hl hf hx
   let Δ := ((E.get F.args.head).block.ctors s c).ordinaryFieldTele F.args.levels F.args.params
   let Θ := Lifting.tele (F.field E s c)
-  let σ : Subst ζ ℓ (n + (ι.ctors s c).nfields) n := Fin.append Subst.id fs
   let ws := Fin.interleave xs (F.iotaIH E s c fs xs)
   have ⟨hfs, hσ, hargs⟩ := iotaArgs hΓ (fun j => (hl j).value) hf hx
   have hΔ := ((hE.entryWF F.args.head).block.ctors s c).ordinaryFieldTele hp
@@ -142,21 +141,9 @@ theorem iotaRhs_lam_of_fields (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ Subst.id ⊣ Γ)
     rwa [Tele.append_assoc]
   have hlam := hΘ.lam hxbody
   have hfam := Ctx.pi_applyFamily (Ctx.lam_applyFamily hΓ hΔ hfs hlam) hargs
-  have hargs' (p : Fin (2 * (ι.ctors s c).nposFields)) : E[Γ] ⊢ ws p :
-      ((Θ.substN σ _).proj p).subst
-        (Fin.append Subst.id fun q => ws (q.castLE p.isLt.le)) := by
-    rw [Ctx.proj_substN, Expr.subst_subst, Subst.liftN_comp_append, Subst.comp_id]
-    exact hargs p
-  have hbeta := Ctx.lam_applyFamily hΓ (hΘ.left.substitution hσ) hargs'
-    (hxbody.substitution (hσ.liftN hΘ.left))
-  rw [← Ctx.lam_subst] at hbeta
-  simp only [Expr.subst_subst, Subst.liftN_comp_append, Subst.comp_id] at hbeta
-  have hr := hfam.trans hbeta
+  have hr := hfam.trans (Ctx.lam_applyFamily hσ hΘ.left hargs hxbody)
   rw [iotaRhs, hminor, caseTele, Ctx.lam, Tele.foldr_append]
-  change E[Γ] ⊢ ((Δ.lam (Θ.lam x)).apps fs).apps ws ≡
-    x.subst ((ι.ctors s c).caseSubst fs xs (F.iotaIH E s c fs xs)) :
-    F.iotaType E s c fs xs
-  change E[Γ] ⊢ ((Δ.lam (Θ.lam x)).apps fs).apps ws ≡
+  change E[Γ] ⊢ (((Δ.lam (Θ.lam x)).subst Subst.id).apps fs).apps ws ≡
     x.subst ((ι.ctors s c).caseSubst fs xs (F.iotaIH E s c fs xs)) :
     (F.caseType E s c).subst ((ι.ctors s c).caseSubst fs xs (F.iotaIH E s c fs xs)) at hr
   simpa using hr

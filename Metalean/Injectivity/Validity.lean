@@ -195,18 +195,17 @@ theorem left (h : E[Γ] ⊨[Δ] a ≡ b : A) : E[Γ] ⊨[Δ] a : A := h.trans h.
 
 theorem right (h : E[Γ] ⊨[Δ] a ≡ b : A) : E[Γ] ⊨[Δ] b : A := h.symm.left
 
-theorem erased (h : E[Γ] ⊨[Δ] a : A) (w : E[Δ] ⊨[ρ] σ ⊣ Γ)
-    (e : decodeProp E (E[Δ; σ; ρ]⟦A⟧) = E[Δ; σ; ρ]⟦A⟧) :
-    E[Δ; σ; ρ]⟦a⟧ = ⊥ := by
-  have k := project_decodeProp E Δ (name E Δ (A.subst σ) (a.subst σ))
-    (E[Δ; σ; ρ]⟦A⟧) (E[Δ; σ; ρ]⟦a⟧)
-  rwa [e, h.fixed w] at k
-
-theorem empty (h : E[Γ] ⊨[Δ] a : A) (p : E[Γ] ⊨[Δ] A : .prop)
-    (v : E[Δ] ⊨[ρ] σ ⊣ Γ) : E[Δ; σ; ρ]⟦a⟧ = ⊥ := by
+theorem project_prop (p : E[Γ] ⊨[Δ] A : .prop)
+    (v : E[Δ] ⊨[ρ] σ ⊣ Γ) (t : Expr ζ ℓ n) (x : V ζ ℓ n) :
+    project E Δ t (E[Δ; σ; ρ]⟦A⟧, x) = ⊥ := by
   have e := p.fixed v
   rw [eval_eq E Δ .prop, evaluate, project_unfold] at e
-  exact h.erased v (by simpa [next, reflect] using e)
+  have hd : decodeProp E (E[Δ; σ; ρ]⟦A⟧) = E[Δ; σ; ρ]⟦A⟧ := by simpa [next, reflect] using e
+  rw [← hd, project_decodeProp]
+
+theorem empty (h : E[Γ] ⊨[Δ] a : A) (p : E[Γ] ⊨[Δ] A : .prop)
+    (v : E[Δ] ⊨[ρ] σ ⊣ Γ) : E[Δ; σ; ρ]⟦a⟧ = ⊥ :=
+  (h.fixed v).symm.trans (p.project_prop v _ _)
 
 theorem ofSort (h : E[Γ] ⊢ a ≡ b : .sort u)
     (e : ∀ {σ τ ρ}, E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ → E[Δ; σ; ρ]⟦a⟧ = E[Δ; τ; ρ]⟦b⟧)
@@ -285,6 +284,15 @@ theorem liftN {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p}
     | cast i =>
       simpa [Ctx.substN, Subst.liftN, Expr.wkN] using
         (ih hΞ i).wkN (Ξ := .snoc .nil (t.subst (ψ.liftN k)))
+
+theorem extend {p : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p}
+    {x y : Expr ζ ℓ p}
+    (j : ∀ i, E[Θ] ⊨[Δ] ψ i ≡ ξ i : (Γ.get i).subst ψ)
+    (hx : E[Θ] ⊨[Δ] x ≡ y : A.subst ψ) (i : Var (m + 1)) :
+    E[Θ] ⊨[Δ] ψ.extend x i ≡ ξ.extend y i : ((Γ.snoc A).get i).subst (ψ.extend x) := by
+  cases i using Fin.lastCases with
+  | last => simpa [Expr.wk_subst_extend] using hx
+  | cast i => simpa [Expr.wk_subst_extend] using j i
 
 theorem extendFamily {p k : Nat} {Θ : Ctx ζ ℓ 0 p} {ψ ξ : Subst ζ ℓ m p}
     {Ξ : Ctx ζ ℓ m (m + k)} {xs ys : Fin k → Expr ζ ℓ p}
@@ -535,49 +543,35 @@ theorem eval_liftN (e : Expr ζ ℓ (p + k)) (ψ : Subst ζ ℓ p m)
   | left i => simp [eval_wkN]
   | right i => rw [Subst.liftN_var, eval_eq, evaluate, Fin.append_right, Fin.append_right]
 
-inductive Spine (σ : Subst ζ ℓ m n) (z : V ζ ℓ n) :
-    {p : Nat} → Ctx ζ ℓ m p → Subst ζ ℓ p n → Subst ζ ℓ p n → V ζ ℓ n → V ζ ℓ n → Prop where
-  | nil (τ : Subst ζ ℓ m n) : Spine σ z .nil σ τ z z
-  | snoc {p : Nat} {Θ : Ctx ζ ℓ m p} {β γ : Subst ζ ℓ p n} {x y : V ζ ℓ n} (B : Expr ζ ℓ p)
-    (a b : Expr ζ ℓ n) (d : V ζ ℓ n) :
-    Spine σ z Θ β γ x y →
-    Spine σ z (Θ.snoc B) (β.extend a) (γ.extend b) (app x a d) (app y b d)
-
-variable {z x y : V ζ ℓ n} {β γ : Subst ζ ℓ p n}
-
-theorem Spine.append {Θ : Ctx ζ ℓ m p} (h : Spine σ z Θ β γ x y)
-    (Ξ : Ctx ζ ℓ p (p + k)) (ts us : Fin k → Expr ζ ℓ n) (xs : Val ζ ℓ n k) :
-    Spine σ z (Θ ++ Ξ) (Fin.append β ts) (Fin.append γ us) (apps x ts xs) (apps y us xs) := by
-  induction Ξ using Tele.addInduction with
-  | nil => simpa [apps]
-  | snoc k Ξ A ih =>
-    have q := (ih (Fin.init ts) (Fin.init us) (Fin.init xs)).snoc A
-      (ts (Fin.last k)) (us (Fin.last k)) (xs (Fin.last k))
-    simp [Subst.extend, ← Fin.append_snoc] at q
-    rwa [apps_last, apps_last]
-
-theorem Spine.agree {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ m p}
-    {t : Expr ζ ℓ n} {A : Expr ζ ℓ p} (s : Spine σ z Θ β γ x y)
+theorem apps_congr {Γ : Ctx ζ ℓ 0 m} {Θ : Ctx ζ ℓ m (m + k)}
+    {β γ : Subst ζ ℓ m n} {x : V ζ ℓ n} {A : Expr ζ ℓ (m + k)}
+    {ts us : Subst ζ ℓ k n} (xs : Val ζ ℓ n k)
     (h : E[Γ ++ Θ] ⊢ ok)
-    (e : E[Δ] ⊢ β ≡ γ ⊣ Γ ++ Θ)
-    (hf : project E Δ t (E[Δ; σ; ρ]⟦Θ.pi A⟧, z) = z) :
-    x = y ∧ ∃ τ w u, E[Δ] ⊢ β ≡ τ ⊣ Γ ++ Θ ∧ project E Δ u (E[Δ; τ; w]⟦A⟧, x) = x := by
-  induction s with
-  | nil => exact ⟨rfl, σ, ρ, t, e.left, hf⟩
-  | @snoc k Θ β γ x y B a b l s ih =>
+    (e : E[Δ] ⊢ Fin.append β ts ≡ Fin.append γ us ⊣ Γ ++ Θ)
+    (hf : ∃ τ w u, E[Δ] ⊢ β ≡ τ ⊣ Γ ∧ project E Δ u (E[Δ; τ; w]⟦Θ.pi A⟧, x) = x) :
+    apps x ts xs = apps x us xs ∧
+    ∃ τ w u, E[Δ] ⊢ Fin.append β ts ≡ τ ⊣ Γ ++ Θ ∧
+      project E Δ u (E[Δ; τ; w]⟦A⟧, apps x ts xs) = apps x ts xs := by
+  induction Θ using Tele.addInduction with
+  | nil => simpa [apps, Ctx.pi] using hf
+  | snoc k Θ B ih =>
+    cases ts using Fin.snocCases with
+    | snoc ts a =>
+    cases us using Fin.snocCases with
+    | snoc us b =>
     have .snoc hw hB := h
-    have p : E[Δ] ⊢ β ≡ γ ⊣ Γ ++ Θ := by
-      intro i
-      simpa [Expr.wk_subst_extend] using e i.castSucc
-    have ⟨eq, τ, w, u, d, f⟩ := ih hw p hf
-    have g : E[Δ] ⊢ a ≡ b : B.subst β := by
-      simpa [Expr.wk_subst_extend] using e (Fin.last k)
+    rw [Fin.append_snoc, Fin.append_snoc, ← Subst.extend, ← Subst.extend] at e
+    simp only [apps_last, Fin.init_snoc, Fin.snoc_last, Fin.append_snoc]
+    have ⟨eq, τ, w, u, d, f⟩ := ih (Fin.init xs) hw
+      (ts := ts) (us := us) (by simpa using! e.wk_comp) hf
+    have g : E[Δ] ⊢ a ≡ b : B.subst (Fin.append β ts) := by
+      simpa [Expr.wk_subst_extend] using e (Fin.last (m + k))
     have ad := hB.typeEq.substitution_congr (.ofEq hw d)
     have bd := eq_typeName ad.right
     have g' := (ad.trans bd).conv g
     rw [eval_pi] at f
-    have hf₁ := app_equation f g'.left l
-    have hf₂ := app_equation f g'.right l
+    have hf₁ := app_equation f g'.left (xs (Fin.last k))
+    have hf₂ := app_equation f g'.right (xs (Fin.last k))
     dsimp only at hf₁ hf₂
     rw [← name_eq bd.right.typeEq g'] at hf₂
     refine ⟨by rw [← eq, hf₁, hf₂], ?_⟩
@@ -680,6 +674,22 @@ theorem TeleJudgment.related {ξ ψ : Subst ζ ℓ p n} {x : Val ζ ℓ n p}
   | snoc _ ht ih =>
     have ⟨_, hB⟩ := ht
     exact v.related_snoc hB e (ih v.wk_comp e.wk_comp w)
+
+theorem Admissible.extendFamily {Θ : Ctx ζ ℓ 0 p} {Ξ : Ctx ζ ℓ p (p + k)}
+    {ψ : Subst ζ ℓ p m} {τ : Subst ζ ℓ p n} {xs : Subst ζ ℓ k m} {ts : Subst ζ ℓ k n}
+    (w : E[Δ] ⊨[ρ] σ ⊣ Γ) (h : E[Θ] ⊨[Δ] Ξ ctx)
+    (v : E[Δ] ⊨[fun i => E[Δ; σ; ρ]⟦ψ i⟧] ψ.comp σ ≡ τ ⊣ Θ)
+    (j : ∀ i, E[Γ] ⊨[Δ] ψ i : (Θ.get i).subst ψ)
+    (hx : ∀ i, E[Γ] ⊨[Δ] xs i :
+      (Ξ.proj i).subst (Fin.append ψ fun q => xs (q.castLE i.isLt.le)))
+    (he : ∀ i, E[Δ] ⊢ (xs i).subst σ ≡ ts i :
+      (Ξ.proj i).subst (Fin.append (ψ.comp σ) fun q => (xs (q.castLE i.isLt.le)).subst σ)) :
+    E[Δ] ⊨[fun i => E[Δ; σ; ρ]⟦Fin.append ψ xs i⟧]
+      Subst.comp (Fin.append ψ xs) σ ≡ Fin.append τ ts ⊣ (Θ ++ Ξ) := by
+  apply h.related (w.comp (h.wf.appendCtxWF v.left.source) (Judgment.extendFamily j hx))
+  · rw [Subst.append_comp]
+    exact SubstEq.extendFamily v.eq he
+  · simpa using v
 
 theorem TeleJudgment.apps_lam {Ξ : Ctx ζ ℓ m (m + k)} (h : E[Γ] ⊨[Δ] Ξ ctx)
     {a : Expr ζ ℓ (m + k)} {ts : Subst ζ ℓ k n} {xs : Val ζ ℓ n k}

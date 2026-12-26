@@ -1,7 +1,7 @@
 \import{macros}
 \title{Structure η}
 \taxon{Lemma}
-\meta{lean}{Metalean.record_components Metalean.project_record Metalean.Domain.soundness}
+\meta{lean}{Metalean.Block.project_field Metalean.project_record Metalean.Domain.soundness}
 
 \p{When #{I_s} admits η, reconstructing an element from its projections preserves its
   value.}

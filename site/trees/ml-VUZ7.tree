@@ -12,8 +12,12 @@
   scrutinee are computable. Accessible structures admit canonical readback in
   #{Ε[\Gamma]}.}
 \proof{
-  \p{Reify the fields and use field-accessibility to introduce the constructor. Project
-    a neutral by reflection and a constructor by expansion of the corresponding field.
-    Earlier projections determine the type of each successive field. For η normalise the
-    projections and reconstruct. Propositional projections use the field level bound.}
+  \p{Reify the fields and use field-accessibility to introduce the constructor.
+    Induct on the field position for arbitrary scrutinees. Earlier projections then
+    determine the next field type both at the original scrutinee and at its head.
+    For a neutral, compare the inductive arguments and use projection congruence to
+    type the earlier projections at the neutral's parameters. This gives the prefix
+    required to reflect the next projection. For a constructor expand the corresponding
+    field. Propositional projections use the field level bound. For η normalise the
+    projections and reconstruct.}
 }

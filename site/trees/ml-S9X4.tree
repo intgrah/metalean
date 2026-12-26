@@ -16,7 +16,9 @@
   \end{gathered}
 }
 \proof{
-  \p{By [change of stage](ml-T9H8) take #{k=\max(k_1,k_2)}. The sorts agree by
+  \p{Compare the layers directly, assuming the lower universe relations agree at every
+    rank below both stages. This holds by definition for the relations at #{k_1} and #{k_2}.
+    The sorts agree by
     uniqueness of sorts, and [coherence](ml-B8TA) identifies the normal types. Induct on
     the first layer. Typing at #{A_1} and #{A_2} is equivalent by conversion, so it
     suffices to compare their shape predicates.}
@@ -36,20 +38,16 @@
   \p{Induction now identifies the fibre candidates. Thus the two function clauses
     quantify over the same arguments and impose the same condition on each application.}
 
-  \p{\em{Inductive types.} Let the two layers use #{P_1,D_1} and #{P_2,D_2}. In a
-    well-formed #{Ε[\Delta]} put}
-  ##{S_i=\{[B]\mid\exists v.\,(B,v)\in D_{i,\Delta}\}.}
-  \p{For #{x\in S_1\cap S_2} choose witnesses #{B_i,v_i}. Since #{[B_1]=x=[B_2]},
-    induction on the required layer at #{B_1} gives #{P_{1,\Delta}(x)=P_{2,\Delta}(x)}.
-    Define}
+  \p{\em{Inductive types.} Let the two layers use #{P_1,D_1} and #{P_2,D_2}.
+    Require each test whenever it applies:}
   ##{
-    Q_\Delta(x)=
-    \begin{cases}
-      P_{1,\Delta}(x)&x\in S_1,\\
-      P_{2,\Delta}(x)&x\notin S_1.
-    \end{cases}
+    Q_\Delta(a)\iff
+      \forall i\in\{1,2\}.\,\forall(B,v)\in D_{i,\Delta}.\,
+      \at\Delta a:B \Longrightarrow P_{i,\Delta}(a).
   }
-  \p{Then #{Q} agrees with #{P_i} on #{D_i} for each #{i}. The normal parameters and
+  \p{If both tests apply, uniqueness of typing identifies the two types up to
+    conversion. Induction then identifies their candidates. Thus #{Q} agrees with
+    #{P_i} on #{D_i} for each #{i}. The normal parameters and
     inputs are common to both heads. With these arguments fixed, independence of the
     auxiliary family in each inductive shape gives}
   ##{\mathsf{Acc}^{P_1}_\Gamma=\mathsf{Acc}^{Q}_\Gamma=\mathsf{Acc}^{P_2}_\Gamma.}

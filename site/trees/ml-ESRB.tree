@@ -8,8 +8,9 @@
 }
 
 \p{In well-formed #{Ε[\Gamma]}, every member of a layer for #{A} normalises at #{A}.
-  Conversely, if #{\J a\Downarrow_{\mathrm{ne}} z:A}, then #{a} belongs to the
-  candidate.}
+  Conversely, a neutral #{\J a\Downarrow_{\mathrm{ne}} z:A} belongs to the candidate.
+  More generally its readback may be at an [elimination type](ml-MD5U) #{A'} for
+  computable terms with #{\J A\equiv A'\;\mathsf{type}}.}
 \proof{
   \p{Induct on the rank bound and then on the layer. At a sort descend to the preceding
     relation. A proof needs only the normal form of its type.}
@@ -28,10 +29,12 @@
     a candidate argument #{a} at #{A[\rho]}. Reify #{a} to #{n}. If the weakened neutral
     has form #{z}, then}
   ##{\at\Delta f[\rho]\,a\Downarrow_{\mathrm{ne}}z\,n:B[\rho,a].}
-  \p{Reflection at #{B[\rho,a]} gives precisely the membership required by the function
-    clause.}
+  \p{If the neutral has type with head #{\prodT {A'} {B'}}, product injectivity gives
+    the domain and fibre equalities. Use the domain equality to reify the argument at
+    #{A'[\rho]}. Substituting that argument in the fibre equality compares
+    #{B[\rho,a]} with #{B'[\rho,a]}, so reflection applies to the result.}
 
   \p{\em{Inductive type.} Reify an accessible head by the canonical clause of the layer.
-    For reflection use the neutral accessibility clause with its closure under
-    eliminations.}
+    For reflection record the inductive head of the neutral's type and its canonical
+    readback. The same head determines the types of its projections.}
 }

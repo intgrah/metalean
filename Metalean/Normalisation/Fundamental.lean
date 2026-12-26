@@ -90,7 +90,7 @@ theorem soundness (hE : E ⊢ ok) (h₀ : E₀ ⊢ ok) (hp : ValidPrefix ℓ pre
         (fun f => (jf f hΓ).left) (fun j => (jg j hΓ).left))
       (.ctor hE ha₂.block ha₂.params ha₂.inputs
         (fun f => (jf f hΓ).conv hE (jt f hΓ)) (fun j => (jg j hΓ).conv hE (ju j hΓ)))
-  | @projDF _ _ _ a₁ a₂ s _ f _ _ _ h hη hl _ _ _ _ ip ia im it =>
+  | @projDF _ _ _ a₁ a₂ s _ f _ _ _ h hη hl _ _ _ _ ip ia im _ =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
     have ⟨ha₁, ha₂⟩ := ValidEq.indArgs (a₁ := a₁.map pre.sigs) (a₂ := a₂.map pre.sigs)
@@ -102,9 +102,8 @@ theorem soundness (hE : E ⊢ ok) (h₀ : E₀ ⊢ ok) (hp : ValidPrefix ℓ pre
         h.no_indices.elim) (im hΓ).defeq.right
     have hT := Valid.ind (is := h.indices) hE ha₂.block ha₂.params ha₂.inputs h.no_indices.elim
     exact .of_valid hE hd
-      (.projection hE ha₁.block ha₁.params ha₁.inputs h f (im hΓ).left (it hΓ).left)
-      (.projection hE ha₂.block ha₂.params ha₂.inputs h f ((im hΓ).right.conv hE hT hm₂)
-        (it hΓ).right)
+      (.projection hE ha₁.block ha₁.params ha₁.inputs h f (im hΓ).left)
+      (.projection hE ha₂.block ha₂.params ha₂.inputs h f ((im hΓ).right.conv hE hT hm₂))
   | projCtor _ _ _ _ _ _ _ _ _ _ _ _ _ il ir =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model
@@ -203,10 +202,8 @@ theorem soundness (hE : E ⊢ ok) (h₀ : E₀ ⊢ ok) (hp : ValidPrefix ℓ pre
     intro m Δ σ w
     rw [← Subst.extend_wk_comp σ] at w ⊢
     have ⟨w', hx⟩ := w.of_snoc
-    have ht := hc.subst w
-    rw [← Expr.inst_subst_lift _ (C.map pre.sigs)] at ht
     simpa [Expr.wk_subst] using
-      Computable.app hE w.target ((ha.forallE hE hc).subst w') ht (hf.subst w') hx
+      Computable.app hE w.target ((ha.forallE hE hc).subst w') (hc.subst w) (hf.subst w') hx
   | etaStruct _ _ _ _ _ _ _ ia ib =>
     refine validate _ fun hΓ hd => ?_
     map_rule pre, model

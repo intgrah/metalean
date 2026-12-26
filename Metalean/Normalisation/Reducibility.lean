@@ -211,13 +211,13 @@ judgement AccessibleInductive (E : Env ζ) (P : CandidateFamily ζ ℓ) :
     ((i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)) → Expr ζ ℓ n → Prop where
 
   E[Γ] ⊢ a ↠ a₀
-  E[Γ] ⊢ A ⇓ .ind η s ls ps as is : .sort (E.get η).block.level{ls}
   E[Γ] ⊢ a₀ ⇓ₙₑ z : A
-  ∀ {c}, Projectible ι s c → ∃ T U,
-    E[Γ] ⊢ A ↠ T : .sort (E.get η).block.level{ls} ∧
-    E[Γ] ⊢ U ↠ T : .sort (E.get η).block.level{ls} ∧ EliminationTypeAt E P Γ U
+  E[Γ] ⊢ A ↠ .ind η s ls qs bs js : .sort (E.get η).block.level{ls}
+  E[Γ] ⊢ .ind η s ls qs bs js ⇓ᵥ .ind η s ls ps as is : .sort (E.get η).block.level{ls}
+  ∀ {c}, Projectible ι s c → ∃ U,
+    E[Γ] ⊢ U ↠ .ind η s ls qs bs js : .sort (E.get η).block.level{ls} ∧ EliminationTypeAt E P Γ U
   ──────────────────── neutral {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {η : Head ζ (.inductive ι)}
-    {s ls ps as is a a₀ A z}
+    {s ls ps as is a a₀ A z qs bs js}
   AccessibleInductive E P Γ η s ls ps as a
 
   E[Γ] ⊢ a ↠ b.ctor s c fs rs
@@ -363,10 +363,10 @@ theorem map (hσ : Embedding E Γ Δ σ) (ha : AccessibleInductive E P Γ η s l
     AccessibleInductive E P Δ η s ls (fun p => (ps p).rename hσ.index)
       (fun i => (as i).rename (Ren.liftN hσ.index _)) (a.subst σ) := by
   cases ha with
-  | neutral h ht hn he =>
-    refine .neutral (h.map hσ) (ht.map hσ) (hn.map hσ) fun hj => ?_
-    have ⟨_, _, hr, hu, ha⟩ := he hj
-    exact ⟨_, _, hr.map hσ, hu.map hσ, EliminationType.closed.map hσ ha⟩
+  | neutral h hn hr hc he =>
+    refine .neutral (h.map hσ) (hn.map hσ) (hr.map hσ) (hc.map hσ) fun hj => ?_
+    have ⟨_, hu, ha⟩ := he hj
+    exact ⟨_, hu.map hσ, EliminationType.closed.map hσ ha⟩
   | @ctor _ _ _ b _ _ _ _ _ fs rs fs' rs' h hp hi hf hr ho hc =>
     exact .ctor (b := b.subst σ) (h.map hσ)
       (fun p => by simpa using (hp p).map hσ)
@@ -379,15 +379,15 @@ theorem map (hσ : Embedding E Γ Δ σ) (ha : AccessibleInductive E P Γ η s l
 theorem expand (hs : E[Γ] ⊢ a ↝ b) (he : E[Γ] ⊢ a ≡ b : A)
     (ha : AccessibleInductive E P Γ η s ls ps as b) : AccessibleInductive E P Γ η s ls ps as a := by
   cases ha with
-  | neutral h ht hn hr => exact .neutral (.step hs he h) ht hn hr
+  | neutral h hn hr hc hp => exact .neutral (.step hs he h) hn hr hc hp
   | ctor h hp hi hf hr ho hc => exact .ctor (.step hs he h) hp hi hf hr ho hc
 
 theorem heads (hb : E[Γ] ⊢ a ↠ b) (ha : AccessibleInductive E P Γ η s ls ps as a) :
     AccessibleInductive E P Γ η s ls ps as b := by
   cases ha with
-  | neutral h ht hn hr =>
+  | neutral h hn hr hc hp =>
     obtain rfl := hb.unique h
-    exact .neutral hb.target ht hn hr
+    exact .neutral hb.target hn hr hc hp
   | ctor h hp hi hf hr ho hc =>
     cases hb.unique h
     exact .ctor hb.target hp hi hf hr ho hc
@@ -397,22 +397,6 @@ end AccessibleInductive
 namespace EliminationType
 
 variable {Q : CandidateFamily ζ ℓ} {D₁ D₂ : TypeFamily ζ ℓ}
-
-private theorem related_heads {V : Expr ζ ℓ n} {u : Level ℓ}
-    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
-    (h₁ : EliminationType E P D₁ Γ A) (h₂ : EliminationType E Q D₂ Γ B)
-    (he : E[Γ] ⊢ A ≡ B typ) (ht : E[Γ] ⊢ A ↠ V : .sort u) :
-    ∃ W x v, E[Γ] ⊢ B ↠ W : .sort u ∧ E[Γ] ⊢ V ⇓ᵥ x : .sort v ∧
-      E[Γ] ⊢ W ⇓ᵥ x : .sort u ∧ E[Γ] ⊢ V ≡ W typ := by
-  have ⟨v, x, hn₁⟩ := closed.normal hΓ h₁
-  have ⟨_, _, hn₂⟩ := closed.normal hΓ h₂
-  obtain rfl := he.level_eq hE hΓ ht.defeq.left hn₂.typed
-  obtain rfl := (hn₁.typeEq_iff hE hΓ hn₂).mp he
-  have ⟨_, hr₁, hc₁⟩ := hn₁.type_inv
-  have ⟨W, hr₂, hc₂⟩ := hn₂.type_inv
-  obtain rfl := hr₁.unique ht
-  exact ⟨W, x, v, hr₂, hc₁, hc₂,
-    (TypeEq.ofDefEq ht.defeq.symm).trans (he.trans (.ofDefEq hr₂.defeq))⟩
 
 theorem transfer (hE : E ⊢ ok) (_ : E[Γ] ⊢ ok)
     (h : EliminationType E P D₁ Γ A) (ht : EliminationType E Q D₂ Γ B) (he : E[Γ] ⊢ A ≡ B typ)
@@ -429,7 +413,8 @@ theorem transfer (hE : E ⊢ ok) (_ : E[Γ] ⊢ ok)
     exact ⟨closed.map hσ h₁, U.subst σ, closed.map hσ h₂, he.substitution hσ.typed⟩
   · intro m Δ T A₁ B₁ u hΔ hR hr hz
     have ⟨h₁, U, h₂, he⟩ := hR
-    have ⟨_, _, _, hr₂, hc₁, hc₂, he⟩ := related_heads hE hΔ h₁ h₂ he hr
+    have ⟨_, _, hn⟩ := closed.normal hΔ h₁
+    have ⟨_, hr₂, hc₁, hc₂, he⟩ := hn.related_heads hE hΔ he (closed.normal hΔ h₂) hr
     cases hc₁ with
     | ne _ _ _ hw => cases hw
     | pi =>
@@ -445,7 +430,8 @@ theorem transfer (hE : E ⊢ ok) (_ : E[Γ] ⊢ ok)
         (by simpa using hx.typed) (SubstWF.id hΔ))⟩
   · intro m Δ ι b s c T is u hΔ hR hr hz hs C fs B H
     have ⟨h₁, U, h₂, he⟩ := hR
-    have ⟨_, _, _, hr₂, hc₁, hc₂, he⟩ := related_heads hE hΔ h₁ h₂ he hr
+    have ⟨_, _, hn⟩ := closed.normal hΔ h₁
+    have ⟨_, hr₂, hc₁, hc₂, he⟩ := hn.related_heads hE hΔ he (closed.normal hΔ h₂) hr
     rw [IndArgs.ind] at hc₁
     cases hc₁ with
     | ne _ _ _ hw => cases hw

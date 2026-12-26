@@ -590,65 +590,33 @@ theorem SemCtx.append {Δ : Ctx ζ ℓ a (a + k)} {γ : Slots a} {xs : Slots k}
     rw [← Fin.snoc_init_self xs, Fin.append_snoc]
     exact (ih hp).snoc hx
 
-section
-
-variable {ζ₁ : Sigs} {ℓ₁ : Nat} {ε₁ : SemEnv ζ₁ ℓ} {pre : ζ₁ ≤ ζ}
-  {Γ₁ : Ctx ζ₁ ℓ 0 a}
-
-theorem Ctx.denotes_fold_subst {n count : Nat}
-    (Δ : Ctx ζ₁ ℓ₁ a (a + count)) (ls : Param ℓ₁ → Level ℓ)
-    (hmap : SemEnv.Agrees pre ε₁ ε)
+theorem Ctx.denotes_fold (Δ : Ctx ζ ℓ a (a + k)) (γ : Slots a)
     (K : {n : Nat} → Expr ζ ℓ n → Expr ζ ℓ (n + 1) → Expr ζ ℓ n)
     (F : ZFSet → (ZFSet → ZFSet) → ZFSet)
     (hK : ∀ {n} (γ : Slots n) t e,
       ε[ν; γ]⟦K t e⟧ = F ε[ν; γ]⟦t⟧ (fun x => ε[ν; Fin.snoc γ x]⟦e⟧))
-    (σ : Subst ζ ℓ a n) (γ : Slots n) (δ : Slots a)
-    (hδ : ε₁[ν] ⊨ δ : Γ₁) (hσ : (ε[ν; γ]⟦σ ·⟧) = δ)
-    {e : Expr ζ ℓ (n + count)} {leaf : Slots count → ZFSet}
-    (he : ∀ values : Slots count, ε[ν; Fin.append γ values]⟦e⟧ = leaf values) :
-    ε[ν; γ]⟦Tele.foldr K e (Ctx.substN σ count (Δ.map pre){ls})⟧ =
-      (Ctx.domains ε₁ ν Γ₁ Δ{ls} δ).fold F leaf := by
+    (e : Expr ζ ℓ (a + k)) :
+    ε[ν; γ]⟦Tele.foldr K e Δ⟧ =
+      Domains.fold F (fun i xs => ε[ν; Fin.append γ xs]⟦Δ.proj i⟧)
+        (fun xs => ε[ν; Fin.append γ xs]⟦e⟧) := by
   induction Δ using Tele.addInduction with
-  | nil =>
-    change ε[ν; γ]⟦e⟧ = leaf ![]
-    simpa using he ![]
-  | snoc count Δ t ih =>
-    simp only [Domains.fold, Ctx.inst_snoc, Ctx.domains_init]
-    apply ih (e := K ((t.map pre){ls}.subst (σ.liftN count)) e)
-    intro values
-    rw [hK, Expr.denote_substLiftN_append, hσ, ← Expr.map_instL, Expr.denote_map _ hmap]
-    simp only [Ctx.domains, Ctx.proj_last, ite_eq_left hδ]
+  | nil => simp [Domains.fold]
+  | snoc k Δ t ih =>
+    rw [Tele.foldr_snoc, ih, Domains.fold]
     congr 1
-    funext x
-    simpa [Fin.append_snoc] using he (Fin.snoc values x)
-
-theorem Ctx.denote_pi_subst {n count : Nat}
-    (Δ : Ctx ζ₁ ℓ₁ a (a + count)) (ls : Param ℓ₁ → Level ℓ)
-    (hmap : SemEnv.Agrees pre ε₁ ε)
-    (σ : Subst ζ ℓ a n) (γ : Slots n) (δ : Slots a)
-    (hδ : ε₁[ν] ⊨ δ : Γ₁) (hσ : (ε[ν; γ]⟦σ ·⟧) = δ)
-    (e : Expr ζ ℓ (n + count)) :
-    ε[ν; γ]⟦(Ctx.substN σ count (Δ.map pre){ls}).pi e⟧ =
-      (Ctx.domains ε₁ ν Γ₁ Δ{ls} δ).fold Aczel.pi fun values => ε[ν; Fin.append γ values]⟦e⟧ :=
-  Ctx.denotes_fold_subst Δ ls hmap Expr.forallE Aczel.pi (fun _ _ _ => rfl)
-    σ γ δ hδ hσ (fun _ => rfl)
-
-end
+    · funext i xs
+      simp [Fin.init]
+    funext xs
+    rw [hK]
+    simp [Fin.append_snoc]
 
 theorem Expr.denote_pi_ofTypes {count : Nat} (types : Fin count → Expr ζ ℓ a)
     (e : Expr ζ ℓ (a + count)) (γ : Slots a) :
     ε[ν; γ]⟦(Ctx.ofTypes types).pi e⟧ =
       Domains.fold Aczel.pi (fun i _ => ε[ν; γ]⟦types i⟧)
         (fun values => ε[ν; Fin.append γ values]⟦e⟧) := by
-  induction count with
-  | zero => simp [Ctx.pi, Ctx.ofTypes, Domains.fold]
-  | succ count ih =>
-    change ε[ν; γ]⟦(Ctx.ofTypes fun i : Fin count => types i.castSucc).pi
-      (.forallE ((types (Fin.last count)).wkN count) e)⟧ = _
-    rw [ih, Domains.fold]
-    congr 1
-    funext values
-    simp [Expr.denote, Fin.append_snoc]
+  rw [Ctx.pi, Ctx.denotes_fold _ _ Expr.forallE Aczel.pi (fun _ _ _ => rfl)]
+  simp [Ctx.ofTypes]
 
 theorem TeleWF.domsIn {E : Env ζ} {Δ : Ctx ζ ℓ a (a + k)} {level : Nat}
     (hsound : SemSound E ε ν) (hΔ : E[Γ] ⊢ Δ ctx[fun l => l.eval ν ≤ level + 1])
@@ -691,10 +659,16 @@ theorem Ctx.domains_map (pre : ζ₁ ≤ ζ₂) (hmap : SemEnv.Agrees pre ε₁ 
     (Γ : Ctx ζ₁ ℓ 0 n) (Δ : Ctx ζ₁ ℓ n (n + k)) :
     Ctx.domains ε₂ ν (Γ.map pre) (Δ.map pre) γ = Ctx.domains ε₁ ν Γ Δ γ := by
   funext i ys
-  have h : (ε₂[ν] ⊨ γ : Γ.map pre) ↔ ε₁[ν] ⊨ γ : Γ := SemCtx.map pre hmap
-  by_cases hγ : ε₁[ν] ⊨ γ : Γ
-  · simp [Ctx.domains, hγ, h.mpr hγ, ← Ctx.map_proj, Expr.denote_map pre hmap]
-  · simp [Ctx.domains, hγ, mt h.mp hγ]
+  by_cases hγ : ε₁[ν] ⊨ γ : Γ <;>
+    simp [Ctx.domains, SemCtx.map pre hmap, hγ, ← Ctx.map_proj, Expr.denote_map pre hmap]
+
+theorem Ctx.domains_substN {δ : Slots.{u} m} (σ : Subst ζ ℓ n m)
+    (hγ : ε[ν] ⊨ γ : Γ) (hσ : (ε[ν; δ]⟦σ ·⟧) = γ) :
+    Ctx.domains ε ν Γ Δ γ =
+      fun i xs => ε[ν; Fin.append δ xs]⟦(Δ.substN σ k).proj i⟧ := by
+  funext i xs
+  rw [Ctx.proj_substN, Expr.denote_substLiftN_append, hσ]
+  simp [Ctx.domains, hγ]
 
 theorem SemCtx.substN {Ξ : Ctx ζ ℓ 0 m} {δ : Slots.{u} m}
     (σ : Subst ζ ℓ n m) (hσ : (ε[ν; δ]⟦σ ·⟧) = γ)
@@ -702,12 +676,10 @@ theorem SemCtx.substN {Ξ : Ctx ζ ℓ 0 m} {δ : Slots.{u} m}
     (hxs : (Ctx.domains ε ν Γ Δ γ).Fits xs) :
     ε[ν] ⊨ Fin.append δ xs : (Ξ ++ Δ.substN σ k) := by
   apply hδ.append
-  intro i
-  have h := hxs i
-  simp only [Ctx.domains, ite_eq_left hγ] at h
-  simp only [Ctx.domains, ite_eq_left hδ]
-  rw [Ctx.proj_substN, Expr.denote_substLiftN_append, hσ]
-  exact h
+  rw [Ctx.domains_substN σ hγ hσ] at hxs
+  unfold Ctx.domains
+  simp only [ite_eq_left hδ]
+  exact hxs
 
 variable {ι : IndSig} {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level ℓ}
   {ps : Subst ζ ℓ ι.nparams n}
@@ -753,27 +725,14 @@ theorem Ctx.apps_mem (Δ : Ctx ζ ℓ n (n + k)) {xs : Slots k} {e : Expr ζ ℓ
     (hf : f ∈ ε[ν; γ]⟦Δ.pi e⟧)
     (hx : ∀ i, xs i ∈ ε[ν; Fin.append γ (fun j => xs (j.castLE i.isLt.le))]⟦Δ.proj i⟧) :
     Aczel.apps f xs ∈ ε[ν; Fin.append γ xs]⟦e⟧ := by
-  induction Δ using Tele.addInduction with
-  | nil => simpa [Ctx.pi, Aczel.apps] using hf
-  | snoc k Δ t ih =>
-    have hp := ih (xs := Fin.init xs) hf (fun i => by simpa [Fin.init] using hx i.castSucc)
-    have hlast := hx (Fin.last k)
-    rw [Ctx.proj_last] at hlast
-    rw [← Fin.snoc_init_self xs, Aczel.apps_snoc, Fin.append_snoc]
-    exact Aczel.app_mem hp hlast
+  rw [Ctx.pi, Ctx.denotes_fold _ _ Expr.forallE Aczel.pi (fun _ _ _ => rfl)] at hf
+  exact Domains.apps_mem hf hx
 
 theorem Ctx.apps_lam (Δ : Ctx ζ ℓ n (n + k)) {xs : Slots k} (e : Expr ζ ℓ (n + k))
     (hx : ∀ i, xs i ∈ ε[ν; Fin.append γ (fun j => xs (j.castLE i.isLt.le))]⟦Δ.proj i⟧) :
     Aczel.apps ε[ν; γ]⟦Δ.lam e⟧ xs = ε[ν; Fin.append γ xs]⟦e⟧ := by
-  induction Δ using Tele.addInduction with
-  | nil => simp [Ctx.lam, Aczel.apps]
-  | snoc k Δ t ih =>
-    have hp := ih (xs := Fin.init xs) (.lam t e)
-      (fun i => by simpa [Fin.init] using hx i.castSucc)
-    have hlast := hx (Fin.last k)
-    rw [Ctx.proj_last] at hlast
-    rw [← Fin.snoc_init_self xs, Aczel.apps_snoc, Fin.append_snoc, Ctx.lam, Tele.foldr_snoc]
-    exact (congrArg (Aczel.app · (xs (Fin.last k))) hp).trans (Aczel.app_lam hlast)
+  rw [Ctx.lam, Ctx.denotes_fold _ _ Expr.lam Aczel.lam (fun _ _ _ => rfl)]
+  exact Domains.Fits.apps_lam hx
 
 theorem Lifting.interleave_mem (as : Fin k → Lifting ζ ℓ n) {xs ys : Slots k}
     (hx : ∀ j, xs j ∈ ε[ν; γ]⟦(as j).type⟧)
@@ -781,17 +740,12 @@ theorem Lifting.interleave_mem (as : Fin k → Lifting ζ ℓ n) {xs ys : Slots 
     ∀ i : Fin (2 * k), Fin.interleave xs ys i ∈
       ε[ν; Fin.append γ (fun j => Fin.interleave xs ys (j.castLE i.isLt.le))]⟦(Lifting.tele as).proj
         i⟧ := by
-  intro i
-  cases i using Fin.interleaveCases with
-  | left j => simpa [tele_proj_field, Subst.denote_wkN] using hx j
-  | right j =>
-    rw [Fin.interleave_right, Lifting.tele_proj_hyp]
-    let zs : Slots (2 * j.val + 1) := fun p => Fin.interleave xs ys (p.castLE (by omega))
-    change ys j ∈ ε[ν; Fin.append γ zs]⟦(as j).predicate.subst (Subst.wkN (2 * j.val)).lift⟧
-    have hlast : zs (Fin.last (2 * j.val)) = xs j := Fin.interleave_left xs ys j
-    rw [← Fin.snoc_init_self zs, Fin.append_snoc, Expr.denote_subst, Expr.denote_substLift,
-      Subst.denote_wkN, hlast]
-    exact hy j
+  refine Lifting.interleave (as := as) (xs := xs) (ys := ys)
+    (motive := fun _ x zs t => x ∈ ε[ν; Fin.append γ zs]⟦t⟧) ?_ ?_
+  · intro j zs
+    simpa [Subst.denote_wkN] using hx j
+  intro j zs
+  simpa [Fin.append_snoc, Subst.denote_wkN, Expr.denote_substLift] using hy j
 
 theorem Lifting.apps_mem (as : Fin k → Lifting ζ ℓ n)
     {xs ys : Slots k} {e : Expr ζ ℓ (n + 2 * k)}

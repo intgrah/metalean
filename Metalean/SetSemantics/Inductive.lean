@@ -223,57 +223,37 @@ variable {E : Env ζ} {ε : SemEnv.{u} ζ 0} {I : Inductive ζ ι} {ls : Fin ι.
   {n : Nat} {γ : Slots.{u} n} {δ : Slots.{u} ι.nparams} {d : FieldSig ι.toIndArity}
   {fd : PosField ζ 0 n d}
 
-theorem SemField.map {ζ₂ : Sigs} {E₂ : Env ζ₂} {ε₂ : SemEnv.{u} ζ₂ 0}
+theorem SemField.subst {ζ₂ : Sigs} {E₂ : Env ζ₂} {ε₂ : SemEnv.{u} ζ₂ 0}
+    {m : Nat} {ξ : Slots.{u} m}
     (pre : E.Prefix E₂) (hm : SemEnv.Agrees pre.sigs ε ε₂)
-    (h : SemField E ε I ls δ γ fd) :
-    SemField E₂ ε₂ (I.map pre.sigs) ls δ γ (fd.map pre.sigs) := by
-  induction h with
+    (σ : Subst ζ₂ 0 n m) (he : (ε₂[ξ]⟦σ ·⟧) = γ) (h : SemField E ε I ls δ γ fd) :
+    SemField E₂ ε₂ (I.map pre.sigs) ls δ ξ ((fd.map pre.sigs).subst σ) := by
+  induction h generalizing m with
   | const ht =>
-    exact .const (by simpa [Expr.denote_map pre.sigs hm] using ht)
+    exact .const (by simpa [he, Expr.denote_map pre.sigs hm] using ht)
   | pi ht hb ih =>
-    exact .pi (by simpa [Expr.denote_map pre.sigs hm] using ht)
-      fun z hz => ih z (by simpa [Expr.denote_map pre.sigs hm] using hz)
+    apply SemField.pi (by simpa [he, Expr.denote_map pre.sigs hm] using ht)
+    intro z hz
+    apply ih z (by simpa [he, Expr.denote_map pre.sigs hm] using hz)
+    rw [Expr.denote_substLift, he]
   | leaf => exact .leaf
   | input hx =>
     exact .input (by
       simpa [Inductive.map, ← Ctx.map_instL, Ctx.domains_map pre.sigs hm,
-        Expr.denote_map pre.sigs hm,
-        Subst.map] using hx)
+        Expr.denote_map pre.sigs hm, Subst.map, he] using hx)
   | @nested n γ κ fields t η ds args us ps is hp ha hl ih =>
     apply SemField.nested
     · simpa [Env.get_map pre, Inductive.map, ← Ctx.map_instL, SemCtx.map pre.sigs hm,
-        Expr.denote_map pre.sigs hm, Subst.map] using hp
+        Expr.denote_map pre.sigs hm, Subst.map, he] using hp
     · intro i xs hxs
-      exact ih i xs (by
+      apply ih i xs (by
         simpa [Env.get_map pre, Inductive.map, ← Ctx.map_instL, Ctx.domains_map pre.sigs hm,
-          Expr.denote_map pre.sigs hm, Subst.map] using hxs)
-    · intro i
-      rw [PosField.level_map pre, Env.get_map pre]
-      simpa [Inductive.map] using hl i
-
-theorem SemField.subst {m : Nat} {ξ : Slots.{u} m} (σ : Subst ζ 0 n m)
-    (he : (ε[ξ]⟦σ ·⟧) = γ) (h : SemField E ε I ls δ γ fd) :
-    SemField E ε I ls δ ξ (fd.subst σ) := by
-  induction h generalizing m with
-  | const ht =>
-    exact .const (by simpa [he] using ht)
-  | pi ht hb ih =>
-    apply SemField.pi (by simpa [he] using ht)
-    intro z hz
-    apply ih z (by simpa [he] using hz)
-    rw [Expr.denote_substLift, he]
-  | leaf => exact .leaf
-  | input hx =>
-    exact .input (by simpa [he] using hx)
-  | @nested n γ κ fields t η ds args us ps is hp ha hl ih =>
-    apply SemField.nested
-    · simpa [he] using hp
-    · intro i xs hxs
-      apply ih i xs (by simpa [he] using hxs)
+          Expr.denote_map pre.sigs hm, Subst.map, he] using hxs)
       rw [Expr.denote_substLiftN, ← he]
       simp
     · intro i
-      simpa using hl i
+      rw [PosField.level_subst, PosField.level_map pre, Env.get_map pre]
+      simpa [Inductive.map] using hl i
 
 theorem PosFieldWF.semField {Γ : Ctx ζ ι.nlevels 0 n} {ps : Subst ζ ι.nlevels ι.nparams n}
     {fd : PosField ζ ι.nlevels n d} (h : E[Γ] ⊢[I; ps] fd pos)
@@ -549,21 +529,20 @@ variable {ζ : Sigs} {E : Env ζ} {ι : IndSig} {I : Inductive ζ ι}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {fs : Slots.{u} (ι.ctors s c).nfields} {rs : Slots.{u} (ι.ctors s c).nposFields}
 
-theorem layer_iff {ε : SemEnv.{u} ζ 0} {X : ι.Key → Set ZFSet} {key : ι.Key} {x : ZFSet} :
-    Layer ε I ls ps as X key x ↔
-    ∃ c, ∃ fs : Slots (ι.ctors key.1 c).nfields, ∃ rs : Slots (ι.ctors key.1 c).nposFields,
-      (Ctx.domains ε ![] I.params{ls} (I.ctors key.1 c).ordinaryTele{ls} ps).Fits fs ∧
-      (∀ j, rs j ∈ ((I.ctors key.1 c).positive j){ls}.values ε ![] X as (Fin.append ps fs)) ∧
-      (fun i => ε[Fin.append ps fs]⟦((I.ctors key.1 c).targetIndices i){ls}⟧) = key.2 ∧
-      propVal (I.level{ls}.eval ![]) (entryValue key.1 c fs rs) = x := by
+theorem layer_iff {ε : SemEnv.{u} ζ 0} {X : ι.Key → Set ZFSet}
+    {is : Slots (ι.nindices s)} {x : ZFSet} :
+    Layer ε I ls ps as X ⟨s, is⟩ x ↔
+    ∃ c, ∃ fs : Slots (ι.ctors s c).nfields, ∃ rs : Slots (ι.ctors s c).nposFields,
+      (Ctx.domains ε ![] I.params{ls} (I.ctors s c).ordinaryTele{ls} ps).Fits fs ∧
+      (∀ j, rs j ∈ ((I.ctors s c).positive j){ls}.values ε ![] X as (Fin.append ps fs)) ∧
+      (fun i => ε[Fin.append ps fs]⟦((I.ctors s c).targetIndices i){ls}⟧) = is ∧
+      propVal (I.level{ls}.eval ![]) (entryValue s c fs rs) = x := by
   constructor
   · intro h
     cases h with
-    | ctor s c fs rs hf hr => exact ⟨c, fs, rs, hf, hr, rfl, rfl⟩
-  · rintro ⟨c, fs, rs, hf, hr, hi, he⟩
-    change Layer _ _ _ _ _ _ ⟨key.1, key.2⟩ x
-    rw [← hi, ← he]
-    exact .ctor _ c fs rs hf hr
+    | ctor _ c fs rs hf hr => exact ⟨c, fs, rs, hf, hr, rfl, rfl⟩
+  · rintro ⟨c, fs, rs, hf, hr, rfl, rfl⟩
+    exact .ctor s c fs rs hf hr
 
 theorem ordinary_map {ζ₂ : Sigs} {ε : SemEnv.{u} ζ 0} {ε₂ : SemEnv.{u} ζ₂ 0}
     (pre : ζ ≤ ζ₂) (hm : SemEnv.Agrees pre ε ε₂) :
@@ -575,7 +554,7 @@ theorem ordinary_map {ζ₂ : Sigs} {ε : SemEnv.{u} ζ 0} {ε₂ : SemEnv.{u} �
 theorem operator_map {ζ₂ : Sigs} {ε : SemEnv.{u} ζ 0} {ε₂ : SemEnv.{u} ζ₂ 0}
     (pre : ζ ≤ ζ₂) (hm : SemEnv.Agrees pre ε ε₂) :
     operator ε₂ (I.map pre) ls ps as = operator ε I ls ps as := by
-  ext X key x
+  ext X ⟨s, is⟩ x
   change Layer _ _ _ _ _ _ _ _ ↔ Layer _ _ _ _ _ _ _ _
   simp only [layer_iff, ordinary_map pre hm]
   simp [Inductive.map, Ctor.map, ← PosField.map_instL, PosField.values_map pre hm,
@@ -825,6 +804,22 @@ theorem Inductive.Sound.block_eq (h : Inductive.Sound E ε η ls)
   exact Set.ext fun x => ⟨fun hx => (mem_sep.mp hx).2,
     fun hx => mem_sep.mpr ⟨mem_sUnion.mpr ⟨_, hw, hsub key x hx⟩, hx⟩⟩
 
+theorem Inductive.Sound.layer (h : Inductive.Sound E ε η ls) {key : ι.Key} {x : ZFSet}
+    (hx : x ∈ (ε.get η ls).block ps as key) :
+    Layer ε (E.get η).block ls ps as ((ε.get η ls).carrier ps as) key x := by
+  have hc := (mem_sep.mp hx).2
+  rw [h.carrier_eq] at hc ⊢
+  rwa [← OrderHom.map_lfp] at hc
+
+theorem Inductive.Sound.cases (h : Inductive.Sound E ε η ls)
+    (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
+    (ha : SmallInputs ε (E.get η).block ls ps as) {key : ι.Key} {x : ZFSet} :
+    x ∈ (ε.get η ls).block ps as key ↔
+      Layer ε (E.get η).block ls ps as (fun j => {y | y ∈ (ε.get η ls).block ps as j}) key x := by
+  change x ∈ (fun j => {y | y ∈ (ε.get η ls).block ps as j}) key ↔ _
+  rw [h.block_eq hp ha]
+  exact Iff.of_eq (congrArg (fun Y => x ∈ Y key) (operator ε (E.get η).block ls ps as).map_lfp.symm)
+
 theorem Inductive.Sound.invert (h : Inductive.Sound E ε η ls) (hb : (E.get η).block = I)
     {is : Slots (ι.nindices s)} {a : ZFSet}
     (ha : a ∈ (ε.get η ls).block ps as ⟨s, is⟩) :
@@ -833,9 +828,7 @@ theorem Inductive.Sound.invert (h : Inductive.Sound E ε η ls) (hb : (E.get η)
         ((I.ctors s c).ordinary f).type{ls}⟧) ∧
       ∀ i, ε[Fin.append ps xs]⟦((I.ctors s c).targetIndices i){ls}⟧ = is i := by
   subst I
-  have hx := (mem_sep.mp ha).2
-  rw [h.carrier_eq, ← OrderHom.map_lfp] at hx
-  have ⟨c, fs, _, hf, _, hv, _⟩ := layer_iff.mp hx
+  have ⟨c, fs, _, hf, _, hv, _⟩ := layer_iff.mp (h.layer ha)
   refine ⟨c, fs, ?_, congrFun hv⟩
   intro f
   have h := hf f
@@ -847,36 +840,14 @@ theorem Inductive.Sound.invert (h : Inductive.Sound E ε η ls) (hb : (E.get η)
 theorem Inductive.Sound.induction (h : Inductive.Sound E ε η ls)
     (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
     (ha : SmallInputs ε (E.get η).block ls ps as) (P : ι.Key → ZFSet → Prop)
-    (hc : ∀ s c (fs : Slots (ι.ctors s c).nfields) (rs : Slots (ι.ctors s c).nposFields),
-      (Ctx.domains ε ![] (E.get η).block.params{ls}
-        ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs →
-      (∀ j, rs j ∈ (((E.get η).block.ctors s c).positive j){ls}.values ε ![]
-        (fun key => {x ∈ (ε.get η ls).block ps as key | P key x}) as (Fin.append ps fs)) →
-      P ⟨s, fun i => ε[Fin.append ps fs]⟦(((E.get η).block.ctors s c).targetIndices i){ls}⟧⟩
-        (propVal ((E.get η).block.level{ls}.eval ![]) (entryValue s c fs rs)))
+    (hc : ∀ key, ∀ x ∈ (ε.get η ls).block ps as key, Layer ε (E.get η).block ls ps as
+      (fun j => {y ∈ (ε.get η ls).block ps as j | P j y}) key x → P key x)
     (key : ι.Key) (x : ZFSet) (hx : x ∈ (ε.get η ls).block ps as key) :
     P key x := by
   have he := h.block_eq hp ha
   refine FixedPoint.induction (operator ε (E.get η).block ls ps as) P ?_ (he.le _ hx)
   rw [← he]
-  intro j y _ hy
-  cases hy with
-  | ctor s c fs rs hf hr => exact hc s c fs rs hf hr
-
-theorem Inductive.Sound.mem (h : Inductive.Sound E ε η ls)
-    (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
-    (ha : SmallInputs ε (E.get η).block ls ps as)
-    (hf : (Ctx.domains ε ![] (E.get η).block.params{ls}
-      ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs)
-    (hr : ∀ j, rs j ∈ (((E.get η).block.ctors s c).positive j){ls}.values ε ![]
-      (fun key => {x | x ∈ (ε.get η ls).block ps as key}) as (Fin.append ps fs)) :
-    propVal ((E.get η).block.level{ls}.eval ![]) (entryValue s c fs rs) ∈
-      (ε.get η ls).block ps as
-        ⟨s, fun i => ε[Fin.append ps fs]⟦(((E.get η).block.ctors s c).targetIndices i){ls}⟧⟩ := by
-  change _ ∈ (fun key => {x | x ∈ (ε.get η ls).block ps as key}) _
-  rw [h.block_eq hp ha, ← OrderHom.map_lfp]
-  rw [h.block_eq hp ha] at hr
-  exact .ctor s c fs rs hf hr
+  exact hc
 
 theorem Inductive.Sound.ctor (h : Inductive.Sound E ε η ls)
     (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
@@ -925,23 +896,14 @@ variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0}
   {fs : Slots.{u} (ι.ctors s c).nfields} {n : Nat} {γ : Slots.{u} n}
   {d : FieldSig ι.toIndArity} {fd : PosField ζ 0 n d}
 
-theorem Inductive.Sound.semField (h : Inductive.Sound E ε η ls)
+theorem Inductive.Sound.fields (h : Inductive.Sound E ε η ls)
     (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
     (hf : (Ctx.domains ε ![] (E.get η).block.params{ls}
       ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs)
-    (j : Fin (ι.ctors s c).nposFields) :
-    SemField E ε (E.get η).block ls ps (Fin.append ps fs)
-      (((E.get η).block.ctors s c).positive j){ls} := by
-  have ⟨pre, M, hm, hb, _⟩ := h
-  rw [hb] at hp hf ⊢
-  rw [StrongInductiveModel.ordinary_map pre.sigs hm] at hf
-  simpa [Inductive.map, Ctor.map, ← PosField.map_instL] using
-    (M.semField (hp.params_of_map pre.sigs hm) hf j).map pre hm
-
-theorem Inductive.Sound.target (h : Inductive.Sound E ε η ls)
-    (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
-    (hf : (Ctx.domains ε ![] (E.get η).block.params{ls}
-      ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs) :
+    {σ : Subst ζ 0 (ι.nparams + (ι.ctors s c).nfields) n}
+    (hσ : (ε[γ]⟦σ ·⟧) = Fin.append ps fs) :
+    (∀ j, SemField E ε (E.get η).block ls ps γ
+      ((((E.get η).block.ctors s c).positive j){ls}.subst σ)) ∧
     (Ctx.domains ε ![] (E.get η).block.params{ls} ((E.get η).block.indices s){ls} ps).Fits
       (fun i => ε[Fin.append ps fs]⟦(((E.get η).block.ctors s c).targetIndices i){ls}⟧) := by
   have ⟨pre, M, hm, hb, hd⟩ := h
@@ -949,6 +911,10 @@ theorem Inductive.Sound.target (h : Inductive.Sound E ε η ls)
   rw [hb] at hp hf ⊢
   have hp' := hp.params_of_map pre.sigs hm
   rw [StrongInductiveModel.ordinary_map pre.sigs hm] at hf
+  constructor
+  · intro j
+    simpa [Inductive.map, Ctor.map, ← PosField.map_instL] using
+      (M.semField hp' hf j).subst pre hm σ hσ
   have hctx := M.ordinary_ctx hp' hf
   have htarget : (Ctx.domains M.interp ![] I₀.params{ls} (I₀.indices s){ls} ps).Fits
       (fun i => M.interp[Fin.append ps fs]⟦(((I₀.ctors s c).targetIndices i){ls})⟧) := by
@@ -1011,13 +977,6 @@ variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {n : Nat}
   {γ : Slots.{u} n} {F : Eliminator ζ 0 n ι} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
   {fs : Slots.{u} (ι.ctors s c).nfields} {rs ys : Slots.{u} (ι.ctors s c).nposFields}
 
-theorem Ctx.proj_mem_substN {m k : Nat} {Δ : Ctx ζ 0 m (m + k)} {Γ : Ctx ζ 0 0 m}
-    {ps : Subst ζ 0 m n} {xs : Slots k} (hp : ε[![]] ⊨ (ε[γ]⟦ps ·⟧) : Γ)
-    (hx : (Ctx.domains ε ![] Γ Δ (ε[γ]⟦ps ·⟧)).Fits xs) (i : Fin k) :
-    xs i ∈ ε[Fin.append γ (fun j => xs (j.castLE i.isLt.le))]⟦(Δ.substN ps k).proj i⟧ := by
-  rw [Ctx.proj_substN, Expr.denote_substLiftN_append]
-  simpa [Ctx.domains, hp] using hx i
-
 theorem Eliminator.motive_mem
     (hp : ε[![]] ⊨ (ε[γ]⟦F.args.params ·⟧) : (E.get F.args.head).block.params{F.args.levels})
     {is : Slots (ι.nindices s)} {x : ZFSet}
@@ -1030,7 +989,8 @@ theorem Eliminator.motive_mem
   let a := F.args.subst (Subst.wkN (ι.nindices s))
   let A := a.ind s (Expr.boundVars n (ι.nindices s) 0)
   change ε[γ]⟦F.motive s⟧ ∈ ε[γ]⟦Δ.pi (.forallE A (.sort F.level))⟧ at hm
-  have h := Ctx.apps_mem Δ hm (Ctx.proj_mem_substN hp hi)
+  rw [Ctx.domains_substN F.args.params hp rfl] at hi
+  have h := Ctx.apps_mem Δ hm hi
   have hx' : x ∈ ε[Fin.append γ is]⟦A⟧ := by
     simpa [A, a, IndArgs.ind, IndArgs.denote, IndArgs.denoteInputs,
       Subst.wkN, Expr.boundVars, Expr.denote, Expr.denote_substLiftN] using! hx
@@ -1053,7 +1013,8 @@ theorem Eliminator.case_mem
   let Θ := Lifting.tele (F.field E s c)
   change ε[γ]⟦F.minor s c⟧ ∈ ε[γ]⟦(Δ ++ Θ).pi (F.caseType E s c)⟧ at hm
   rw [Ctx.pi, Tele.foldr_append] at hm
-  have h := Ctx.apps_mem Δ hm (Ctx.proj_mem_substN hp hf)
+  rw [Ctx.domains_substN F.args.params hp rfl] at hf
+  have h := Ctx.apps_mem Δ hm hf
   have h' := Lifting.apps_mem (F.field E s c) h hr hy
   have hrs (j : Fin (ι.ctors s c).nposFields) :
       ε[Fin.append (Fin.append γ fs) (Fin.interleave rs ys)]⟦(ι.ctors s c).casePositive j⟧ =
@@ -1075,23 +1036,6 @@ variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {n : Nat}
   {γ : Slots.{u} n} {a : IndArgs ζ 0 n ι} {maj : Expr ζ 0 n}
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {fs : Slots.{u} (ι.ctors s c).nfields}
   {rs : Slots.{u} (ι.ctors s c).nposFields}
-
-theorem Inductive.Sound.cases {η : Head ζ (.inductive ι)} {ls : Fin ι.nlevels → Level 0}
-    {ps : Slots ι.nparams} {as : ι.Inputs} {is : Slots (ι.nindices s)} {x : ZFSet}
-    (h : Inductive.Sound E ε η ls) (hp : ε[![]] ⊨ ps : (E.get η).block.params{ls})
-    (ha : SmallInputs ε (E.get η).block ls ps as)
-    (hx : x ∈ (ε.get η ls).block ps as ⟨s, is⟩) :
-    ∃ c, ∃ fs : Slots (ι.ctors s c).nfields, ∃ rs : Slots (ι.ctors s c).nposFields,
-      (Ctx.domains ε ![] (E.get η).block.params{ls}
-        ((E.get η).block.ctors s c).ordinaryTele{ls} ps).Fits fs ∧
-      (∀ j, rs j ∈ (((E.get η).block.ctors s c).positive j){ls}.values ε ![]
-        (fun key => {x | x ∈ (ε.get η ls).block ps as key}) as (Fin.append ps fs)) ∧
-      propVal ((E.get η).block.level{ls}.eval ![]) (entryValue s c fs rs) = x := by
-  change x ∈ (fun key => {x | x ∈ (ε.get η ls).block ps as key}) _ at hx
-  rw [h.block_eq hp ha, ← OrderHom.map_lfp] at hx
-  have ⟨c, fs, rs, hf, hr, _, he⟩ := StrongInductiveModel.layer_iff.mp hx
-  rw [h.block_eq hp ha]
-  exact ⟨c, fs, rs, hf, hr, he⟩
 
 theorem Inductive.Sound.projection (h : Inductive.Sound E ε a.head a.levels)
     (hs : Projectible ι s c)
@@ -1120,6 +1064,17 @@ section Choice
 variable {ζ : Sigs} {E : Env ζ} {ε : SemEnv.{u} ζ 0} {ι : IndSig} {n : Nat}
   {Γ : Ctx ζ 0 0 n} {γ : Slots.{u} n} {F : Eliminator ζ 0 n ι} {s : Fin ι.nsorts}
 
+structure SemSections (E : Env ζ) (ε : SemEnv.{u} ζ 0) (F : Eliminator ζ 0 n ι)
+    (γ : Slots n) (as : ι.Inputs) (hs : ι.Sections) : Prop where
+  params : ε[![]] ⊨ (ε[γ]⟦F.args.params ·⟧) : (E.get F.args.head).block.params{F.args.levels}
+  small : SmallInputs ε (E.get F.args.head).block F.args.levels (ε[γ]⟦F.args.params ·⟧)
+    (F.args.denoteInputs ε ![] γ)
+  subset : as ≤ F.args.denoteInputs ε ![] γ
+  sections : ∀ i xs, (Ctx.domains ε ![] (E.get F.args.head).block.params{F.args.levels}
+    ((E.get F.args.head).block.inputs i){F.args.levels} (ε[γ]⟦F.args.params ·⟧)).Fits xs →
+    ∀ x ∈ as i xs, F.denoteSections ε ![] γ i xs x = hs i xs x ∧
+    F.denoteSections ε ![] γ i xs x ∈ ε[Fin.snoc (Fin.append γ xs) x]⟦F.predicates i⟧
+
 /--
 On each admissible field value, the section given by the first choice agrees with
 the induction hypothesis given by the second and inhabits its predicate.
@@ -1130,18 +1085,11 @@ structure SemChoiceEq (E : Env ζ) (ε : SemEnv.{u} ζ 0) (Γ : Ctx ζ 0 0 n)
   hyp : ∀ {γ : Slots n} {X : ι.Key → Set ZFSet} {as : ι.Inputs}
     {r : ι.Key → ZFSet → ZFSet} {hs : ι.Sections},
     ε[![]] ⊨ γ : Γ →
-    ε[![]] ⊨ (ε[γ]⟦F.args.params ·⟧) : (E.get F.args.head).block.params{F.args.levels} →
-    SmallInputs ε (E.get F.args.head).block F.args.levels (ε[γ]⟦F.args.params ·⟧)
-      (F.args.denoteInputs ε ![] γ) →
+    SemSections E ε F γ as hs →
     SemField E ε (E.get F.args.head).block F.args.levels (ε[γ]⟦F.args.params ·⟧) γ fd →
     X ≤ F.args.denote ε ![] γ →
-    as ≤ F.args.denoteInputs ε ![] γ →
     (∀ key, ∀ x ∈ X key, F.denote ε ![] γ key x = r key x ∧
       F.denote ε ![] γ key x ∈ ι.applyMotive (ε[γ]⟦F.motive ·⟧) key x) →
-    (∀ i xs, (Ctx.domains ε ![] (E.get F.args.head).block.params{F.args.levels}
-      ((E.get F.args.head).block.inputs i){F.args.levels} (ε[γ]⟦F.args.params ·⟧)).Fits xs →
-      ∀ x ∈ as i xs, F.denoteSections ε ![] γ i xs x = hs i xs x ∧
-      F.denoteSections ε ![] γ i xs x ∈ ε[Fin.snoc (Fin.append γ xs) x]⟦F.predicates i⟧) →
     ∀ x ∈ fd.values ε ![] X as γ,
       ε[Fin.snoc γ x]⟦(fd.interpret E F q₁).value⟧ = fd.hyp ε ![] r hs γ (q₂.denote ε ![] γ) x ∧
       ε[Fin.snoc γ x]⟦(fd.interpret E F q₁).value⟧ ∈ ε[Fin.snoc γ x]⟦(fd.interpret
@@ -1151,27 +1099,26 @@ theorem SemChoiceEq.subst {m : Nat} {Δ : Ctx ζ 0 0 m} {δ : Slots m} {σ : Sub
     {d : FieldSig ι.toIndArity} {fd : PosField ζ 0 m d} {q₁ q₂}
     {X : ι.Key → Set ZFSet} {as : ι.Inputs} {r : ι.Key → ZFSet → ZFSet} {hs : ι.Sections}
     (h : SemChoiceEq E ε Δ (F.subst σ) fd q₁ q₂) (hσ : (ε[δ]⟦σ ·⟧) = γ)
-    (hδ : ε[![]] ⊨ δ : Δ)
-    (hp : ε[![]] ⊨ (ε[γ]⟦F.args.params ·⟧) : (E.get F.args.head).block.params{F.args.levels})
-    (ha : SmallInputs ε (E.get F.args.head).block F.args.levels (ε[γ]⟦F.args.params ·⟧)
-      (F.args.denoteInputs ε ![] γ))
+    (hδ : ε[![]] ⊨ δ : Δ) (ha : SemSections E ε F γ as hs)
     (hd : SemField E ε (E.get F.args.head).block F.args.levels (ε[γ]⟦F.args.params ·⟧) δ fd)
-    (hx : X ≤ F.args.denote ε ![] γ) (hb : as ≤ F.args.denoteInputs ε ![] γ)
+    (hx : X ≤ F.args.denote ε ![] γ)
     (hr : ∀ key, ∀ x ∈ X key, F.denote ε ![] γ key x = r key x ∧
       F.denote ε ![] γ key x ∈ ι.applyMotive (ε[γ]⟦F.motive ·⟧) key x)
-    (hh : ∀ i ys, (Ctx.domains ε ![] (E.get F.args.head).block.params{F.args.levels}
-      ((E.get F.args.head).block.inputs i){F.args.levels} (ε[γ]⟦F.args.params ·⟧)).Fits ys →
-      ∀ x ∈ as i ys, F.denoteSections ε ![] γ i ys x = hs i ys x ∧
-      F.denoteSections ε ![] γ i ys x ∈ ε[Fin.snoc (Fin.append γ ys) x]⟦F.predicates i⟧)
     (x : ZFSet) (hm : x ∈ fd.values ε ![] X as δ) :
     let L := fd.interpret E (F.subst σ) q₁
     ε[Fin.snoc δ x]⟦L.value⟧ = fd.hyp ε ![] r hs δ (q₂.denote ε ![] δ) x ∧
     ε[Fin.snoc δ x]⟦L.value⟧ ∈ ε[Fin.snoc δ x]⟦L.predicate⟧ := by
-  have he := h.hyp (X := X) (as := as) (r := r) (hs := hs) hδ
-  simp only [Subst.comp, Expr.denote_subst, hσ, IndArgs.denoteInputs_subst, IndArgs.denote_subst,
-    Eliminator.denote_subst, Eliminator.denoteSections_subst, Expr.denote_substLift,
-    Expr.denote_substLiftN, Fin.append_left, Fin.append_right] at he
-  exact he hp ha hd hx hb hr hh x hm
+  have hs' : SemSections E ε (F.subst σ) δ as hs := by
+    constructor <;> simp only [Subst.comp, Expr.denote_subst, hσ, IndArgs.denoteInputs_subst,
+      Eliminator.denoteSections_subst, Expr.denote_substLift, Expr.denote_substLiftN,
+      Fin.append_left, Fin.append_right]
+    · exact ha.params
+    · exact ha.small
+    · exact ha.subset
+    · exact ha.sections
+  have he := h.hyp (X := X) (r := r) hδ hs'
+  simp only [Subst.comp, Expr.denote_subst, hσ, IndArgs.denote_subst, Eliminator.denote_subst] at he
+  exact he hd hx hr x hm
 
 end Choice
 
@@ -1194,15 +1141,7 @@ theorem SmallInputs.mono {I : Inductive ζ ι} {ls : Fin ι.nlevels → Level 0}
 variable {as : ι.Inputs.{u}} {hs : ι.Sections.{u}}
 
 theorem Inductive.Sound.run (h : Inductive.Sound E ε F.args.head F.args.levels)
-    (hγ : ε[![]] ⊨ γ : Γ)
-    (hp : ε[![]] ⊨ (ε[γ]⟦F.args.params ·⟧) : (E.get F.args.head).block.params{F.args.levels})
-    (ha : SmallInputs ε (E.get F.args.head).block F.args.levels (ε[γ]⟦F.args.params ·⟧)
-      (F.args.denoteInputs ε ![] γ))
-    (hb : as ≤ F.args.denoteInputs ε ![] γ)
-    (hh : ∀ i xs, (Ctx.domains ε ![] (E.get F.args.head).block.params{F.args.levels}
-      ((E.get F.args.head).block.inputs i){F.args.levels} (ε[γ]⟦F.args.params ·⟧)).Fits xs →
-      ∀ x ∈ as i xs, F.denoteSections ε ![] γ i xs x = hs i xs x ∧
-      F.denoteSections ε ![] γ i xs x ∈ ε[Fin.snoc (Fin.append γ xs) x]⟦F.predicates i⟧)
+    (hγ : ε[![]] ⊨ γ : Γ) (hsec : SemSections E ε F γ as hs)
     (hl : (E.get F.args.head).block.RecAllowed E F.level)
     (hm : ∀ s, ε[γ]⟦F.motive s⟧ ∈ ε[γ]⟦F.motiveType s E⟧)
     {mins : (s : Fin ι.nsorts) → Fin (ι.nctors s) → Expr ζ 0 n}
@@ -1226,24 +1165,28 @@ theorem Inductive.Sound.run (h : Inductive.Sound E ε F.args.head F.args.levels)
   let P (key : ι.Key) (x : ZFSet) : Prop :=
     F.denote ε ![] γ key x = r₂ key x ∧
     F.denote ε ![] γ key x ∈ ι.applyMotive (ε[γ]⟦F.motive ·⟧) key x
-  apply h.induction hp (ha.mono hb) P _ key x hx
-  intro s c fs rs hf hr
+  have hp := hsec.params
+  have ha := hsec.small.mono hsec.subset
+  apply h.induction hp ha P _ key x hx
+  intro key x hx layer
+  cases layer with
+  | ctor s c fs rs hf hr =>
   let X (key : ι.Key) : Set ZFSet := {x ∈ J.block ps as key | P key x}
   let fd (j : Fin (ι.ctors s c).nposFields) := ((I.ctors s c).positive j){F.args.levels}
-  let ys (j : Fin (ι.ctors s c).nposFields) :=
-    ε[Fin.snoc (Fin.append γ fs) (rs j)]⟦(F.field E s c j).value⟧
+  let ys (j : Fin (ι.ctors s c).nposFields) := (fd j).hyp ε ![] (F.denote ε ![] γ)
+    (F.denoteSections ε ![] γ) (Fin.append ps fs) (F.denoteChoices ε ![] γ s c j fs) (rs j)
   let key' : ι.Key :=
     ⟨s, fun i => ε[Fin.append ps fs]⟦((I.ctors s c).targetIndices i){F.args.levels}⟧⟩
   let x' := propVal (I.level{F.args.levels}.eval ![]) (entryValue s c fs rs)
   have hX : X ≤ (fun key => {x | x ∈ J.block ps as key}) := fun _ _ hx => hx.1
-  have hD : X ≤ F.args.denote ε ![] γ := fun key x hx => J.block_mono ps hb key (hX key hx)
+  have hD : X ≤ F.args.denote ε ![] γ := fun key x hx => J.block_mono ps hsec.subset key hx.1
   have hr' (j : Fin (ι.ctors s c).nposFields) :=
     (fd j).values_mono hX le_rfl (hr j)
   have htypes (j : Fin (ι.ctors s c).nposFields) :
       rs j ∈ ε[Fin.append γ fs]⟦(F.field E s c j).type⟧ := by
     change rs j ∈ {x | x ∈ ε[Fin.append γ fs]⟦(F.field E s c j).type⟧}
     rw [F.field_values E fs j]
-    exact (fd j).values_mono hD hb (hr j)
+    exact (fd j).values_mono hD hsec.subset (hr j)
   have hγ' : ε[![]] ⊨ Fin.append γ fs :
       (Γ ++ (I.ctors s c).ordinaryFieldTele F.args.levels F.args.params) :=
     SemCtx.substN F.args.params rfl hp hγ hf
@@ -1251,56 +1194,31 @@ theorem Inductive.Sound.run (h : Inductive.Sound E ε F.args.head F.args.levels)
     Fin.append ps fs := by
     rw [Expr.denote_substLiftN]
     simp [ps]
+  have ⟨hfield, htarget⟩ := h.fields hp hf hσ
   have hys (j : Fin (ι.ctors s c).nposFields) :
       ys j = (fd j).hyp ε ![] r₂ hs (Fin.append ps fs) (qs₂ s c j fs) (rs j) ∧
       ys j ∈ ε[Fin.snoc (Fin.append γ fs) (rs j)]⟦(F.field E s c j).predicate⟧ := by
-    have hfield : SemField E ε I F.args.levels ps (Fin.append γ fs) (F.args.posField E s c j) :=
-      (h.semField hp hf j).subst _ hσ
     have hval : rs j ∈ (F.args.posField E s c j).values ε ![] X as (Fin.append γ fs) := by
       rw [IndArgs.posField, PosField.values_subst, hσ]
       exact hr j
-    have he := (hq s c j).subst (Subst.denote_wkN γ fs)
-      hγ' hp ha hfield hD hb (fun _ _ hx => hx.2) hh _ hval
-    simpa [ys, fd, qs₂, Eliminator.field, IndArgs.posField, hσ] using he
-  let ys₁ (j : Fin (ι.ctors s c).nposFields) := (fd j).hyp ε ![] (F.denote ε ![] γ)
-    (F.denoteSections ε ![] γ) (Fin.append ps fs) (F.denoteChoices ε ![] γ s c j fs) (rs j)
-  let ys₂ (j : Fin (ι.ctors s c).nposFields) := (fd j).hyp ε ![] r₂ hs
-    (Fin.append ps fs) (qs₂ s c j fs) (rs j)
-  have hy₁ : ys₁ = ys := funext fun j => (F.field_value E fs j (rs j)).symm
-  have hy₂ : ys₂ = ys := funext fun j => (hys j).1.symm
-  let v := Aczel.apps (Aczel.apps ε[γ]⟦F.minor s c⟧ fs) (Fin.interleave rs ys)
-  have run := (h.ctor hp (ha.mono hb) hf hr').2
-  have hv₁ : F.denote ε ![] γ key' x' = StrongInductiveModel.result (E := E) (I :=
-    I) (ls := F.args.levels) v := by
-    have he : F.denote ε ![] γ key' x' =
-        StrongInductiveModel.result
-          (Aczel.apps (Aczel.apps ε[γ]⟦F.minor s c⟧ fs) (Fin.interleave rs ys₁)) :=
-      run (F.denoteSections ε ![] γ)
-        (ε[γ]⟦F.minor · ·⟧) (F.denoteChoices ε ![] γ)
-    rw [hy₁] at he
-    exact he
-  have hv₂ :
-      r₂ key' x' = StrongInductiveModel.result (E := E) (I := I) (ls := F.args.levels) v := by
-    have he : r₂ key' x' =
-        StrongInductiveModel.result
-          (Aczel.apps (Aczel.apps ε[γ]⟦mins s c⟧ fs) (Fin.interleave rs ys₂)) :=
-      run hs (ε[γ]⟦mins · ·⟧) qs₂
-    rw [hy₂, ← (hc s c).eq] at he
-    exact he
-  have hcase : v ∈ ι.applyMotive (ε[γ]⟦F.motive ·⟧) key' x' := by
-    have he := Eliminator.case_mem hp hf htypes (fun j => (hys j).2) (hc s c).mem
-    rw [h.regular.level] at he
-    exact he
-  change P key' x'
-  constructor
-  · exact hv₁.trans hv₂.symm
-  · rw [hv₁, StrongInductiveModel.result]
+    have he := (hq s c j).subst (r := r₂) (Subst.denote_wkN γ fs)
+      hγ' hsec (hfield j) hD (fun _ _ hx => hx.2) _ hval
+    rw [show ys j = _ from (F.field_value E fs j (rs j)).symm]
+    simpa [fd, qs₂, Eliminator.field, IndArgs.posField, hσ] using he
+  have run := (h.ctor hp ha hf hr').2
+  have hv := run (F.denoteSections ε ![] γ) (ε[γ]⟦F.minor · ·⟧) (F.denoteChoices ε ![] γ)
+  refine ⟨hv.trans (Eq.trans ?_ (run hs (ε[γ]⟦mins · ·⟧) qs₂).symm), ?_⟩
+  · rw [← (hc s c).eq]
+    congr 3
+    exact funext fun j => (hys j).1
+  · have hcase := Eliminator.case_mem hp hf htypes (fun j => (hys j).2) (hc s c).mem
+    rw [h.regular.level] at hcase
+    rw [Eliminator.denote, hv, StrongInductiveModel.result]
     by_cases hz : I.level{F.args.levels}.eval ![] = 0 ∧ ¬ I.Subsingleton E
     · rw [ite_eq_left hz]
       have hl₀ : F.level = .zero := hl.resolve_left (fun hl' => hz.2 (hl'.subsingleton hz.1))
-      have hx' : x' ∈ F.args.denote ε ![] γ key' :=
-        J.block_mono ps hb key' (h.mem hp (ha.mono hb) hf hr')
-      have ht := Eliminator.motive_mem hp (h.target hp hf) hx' (hm s)
+      have hx' : x' ∈ F.args.denote ε ![] γ key' := J.block_mono ps hsec.subset key' hx
+      have ht := Eliminator.motive_mem hp htarget hx' (hm s)
       rw [hl₀, Level.eval_zero] at ht
       rw [eq_verum_of_mem ht hcase]
       exact proof_mem_verum

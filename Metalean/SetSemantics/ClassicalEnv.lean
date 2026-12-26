@@ -331,15 +331,8 @@ theorem classicalChoice_valid (m : Env.Model.{u} E) (hblock : (E.get η).block =
     ∃ v, v ∈ m.interp[![]]⟦(classicalChoiceType η){ls}⟧ := by
   denote_axiom classicalChoiceType
   refine Aczel.exists_mem_pi fun α hα => Aczel.exists_mem_pi fun witness hwitness => ?_
-  have hp : m.interp[![]] ⊨ ![] : (E.get η).block.params{![ls 0]} := nofun
-  have ha : SmallInputs m.interp (E.get η).block ![ls 0] ![] ![fun _ : Slots.{u} 0 =>
-    {x | x ∈ α}] := by
-    rw [hblock]
-    constructor
-    intro i xs _
-    obtain rfl := Fin.eq_zero i
-    exact ⟨α, hα, rfl⟩
-  have ⟨c, fs, rs, hf, hr, he⟩ := (m.inductiveModel η ![ls 0]).cases hp ha hwitness
+  have ⟨c, fs, rs, hf, hr, _, he⟩ :=
+    StrongInductiveModel.layer_iff.mp ((m.inductiveModel η ![ls 0]).layer hwitness)
   rw [hblock] at hr
   exact ⟨rs 0, hr 0⟩
 
@@ -358,8 +351,7 @@ private theorem eq_refl {η : Head ζ (.inductive Eq.sig)}
     · intro p
       obtain rfl := Fin.eq_zero p
       exact hx
-  have hm := h.mem (s := 0) (c := 0) (fs := ![]) (rs := ![]) (as := fun i => i.elim0)
-    hp ⟨nofun⟩ nofun nofun
+  have hm := (h.cases (as := fun i => i.elim0) hp ⟨nofun⟩).mpr (.ctor 0 0 ![] ![] nofun nofun)
   simpa! [hblock, Eq.ctorDecl, Fin.fun_vecEmpty, Fin.const_fin_one] using hm
 
 section

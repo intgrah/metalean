@@ -90,54 +90,17 @@ variable {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
 
 theorem Reflects.projections (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
     (h : Projectible ι s c) (hz : (E.get b.head).block.level{b.levels} ≠ .zero)
-    (ht : Reflects E Γ a z (b.ind s h.indices)) :
-    (∀ f : Fin (ι.ctors s c).nfields, Reflects E Γ (.proj f.val a) (.proj f.val z)
-      (h.projType E b f a)) ∧
-    ∀ i : Fin (ι.ctors s c).nposFields,
-    Reflects E Γ (.proj ((ι.ctors s c).nfields + i.val) a) (.proj ((ι.ctors s c).nfields + i.val) z)
-      (h.projPositiveType E b i a) := by
-  have w := admissible hΓ
-  have j : Block E Γ (E.get b.head).block :=
-    (interpret_prefix hE .refl).2 b.head
-  have hl : (E.get b.head).block.level{b.levels}.rel := by simp [hz]
-  have ⟨_, hA⟩ := ht.typed.regular
-  have ⟨hp, ha, _⟩ := hA.ind_typed hE hΓ
-  have hp' p := sound (Δ := Γ) hE (hp p)
-  have ha' i := sound (Δ := Γ) hE (ha i)
-  have ⟨hn, hk⟩ := projection_names hE h w ht.typed
-  simp only [Expr.subst_id, IndArgs.subst_id] at hn hk
-  have he := ht.eq
-  unfold value at he
-  simp only [IndArgs.ind, eval_eq E Γ (.ind ..), evaluate, IndArgs.subst_id, Subst.comp_id,
-    project_record h hl, unpack_pack, Layer.components, Layer.field_ne, Layer.posField_ne] at he
-  have eq := congrArg (fun x => (unpack x).components) he.symm
-  simp only [components_withFields_ctor] at eq
-  have hv (f : Fin (ι.ctors s c).nfields) := projectionValue_of_components eq (.inl f)
-  simp only [CtorSig.Field.index, Sum.elim_inl] at hv
-  have e := eq_indArgsName hE hΓ hp ha
-  have ef f := h.projTerm_congr hE f e (eq_name ht.typed)
-  have hf f := sound (Δ := Γ) hE (ef f).left
-  constructor
-  · intro f
-    refine ⟨(ef f).left, ?_⟩
-    have hd := j.fieldType w hp' (fun p => by simpa using e.params p)
-      (fun i => by simpa [Projectible.projType] using ef i) f (fun i _ => hf i)
-    simp only [eval_proj, hv] at hd
-    unfold value
-    rw [hn f, eval_proj, hv f, projectField]
-    simp only [Projectible.projType, hd]
-    rfl
-  · intro i
-    have hargs : E[Γ] ⊨[Γ] b ≡ b args := ⟨rfl, rfl, hp', ha'⟩
-    refine ⟨h.projPositive_congr hE (.id hΓ) i hargs.eq ht.typed, ?_⟩
-    have ⟨hΞ, _⟩ := j.fieldTele hE hΓ hargs s c
-    have hd := apps_fieldFamily w hΞ hf (fun f => by simpa [Projectible.projType] using ef f)
-      i (j.posField hE hΓ hargs c i)
-    simp only [eval_proj, hv] at hd
-    unfold value
-    rw [hk i, eval_proj]
-    simp only [Projectible.projPositiveType, ← hd]
-    exact projectionValue_of_components eq (.inr i)
+    (ht : Reflects E Γ a z (b.ind s h.indices)) (f : (ι.ctors s c).Field) :
+    Reflects E Γ (.proj f.index a) (.proj f.index z) (h.projectionType E b f a) := by
+  have j : Block E Γ (E.get b.head).block := (interpret_prefix hE .refl).2 b.head
+  have ⟨hp, ha, _⟩ := ht.typed.regular.choose_spec.ind_typed hE hΓ
+  have hargs : E[Γ] ⊨[Γ] b ≡ b args := ⟨rfl, rfl, fun p => sound hE (hp p),
+    fun i => sound hE (ha i)⟩
+  have hx := j.project_field hE h (by simp [hz]) hargs ht.typed (admissible hΓ)
+    (x := pack (.ne z)) (by simpa [value] using ht.eq.symm) f
+    (fun i _ => sound hE (h.projTerm_congr hE i hargs.eq ht.typed))
+  exact ⟨h.projection_congr hE (.id hΓ) f hargs.eq ht.typed,
+    by simpa [value, Layer.components, Layer.field] using hx.symm⟩
 
 theorem noMatch (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) {X : Expr ζ ℓ n}
     (ht : E[Γ] ⊢ b.ind s is : X)
@@ -746,11 +709,9 @@ private theorem Normal.image {k} {x : Form E ℓ n k} (hE : E ⊢ ok) (hΓ : E[�
     have he := (Defeq.uniqTy hE hΓ hm hd).sortEq hE hΓ ht
     have hz := (Defeq.ind_result he.right).sort_inj hE hΓ
     have ⟨_, hs, hv⟩ := ia hΓ hd
-    have ⟨ho, hr⟩ := hv.projections hE hΓ h (hz ▸ hu)
+    have hr := hv.projections hE hΓ h (hz ▸ hu) f
     cases hf
-    cases f with
-    | inl i => exact ⟨_, .proj hs, (ho i).conv hE hΓ (Defeq.uniqTy hE hΓ (ho i).typed ha)⟩
-    | inr j => exact ⟨_, .proj hs, (hr j).conv hE hΓ (Defeq.uniqTy hE hΓ (hr j).typed ha)⟩
+    exact ⟨_, .proj hs, hr.conv hE hΓ (Defeq.uniqTy hE hΓ hr.typed ha)⟩
   | @recr n Γ ι η s ls ps as vs preds sections u ms cs qs is a
       _ _ _ _ _ _ _ _ _ _ _ hs ip ix iP ih im ic iq ii ia =>
     intro A ha

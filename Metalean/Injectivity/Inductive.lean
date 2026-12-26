@@ -96,6 +96,24 @@ theorem IndArgsJudgment.left (h : E[Γ] ⊨[Δ] a₁ ≡ a₂ args) : E[Γ] ⊨[
 theorem IndArgsJudgment.eq (h : E[Γ] ⊨[Δ] a₁ ≡ a₂ args) : E[Γ] ⊢ a₁ ≡ a₂ args :=
   ⟨h.head, h.levels, fun p => (h.params p).eq, fun i => (h.inputs i).eq⟩
 
+theorem Related.indexNames_eq {σ τ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
+    (hE : E ⊢ ok) (w : E[Δ] ⊨[ρ] σ ≡ τ ⊣ Γ)
+    (ha : E[Γ] ⊢ a₁ ≡ a₂ args)
+    (hi : ∀ i, E[Γ] ⊢ is₁ i ≡ is₂ i :
+      (E.get a₁.head).block.indexType a₁.levels s a₁.params is₁ i) :
+    indexNames E Δ (a₁.subst σ) s (is₁.comp σ) =
+      indexNames E Δ (a₂.subst τ) s (is₂.comp τ) :=
+  Metalean.indexNames_eq hE ha.head ha.levels (fun p => by simpa using! w.sub (ha.params p))
+    (fun i => by simpa using! w.sub (hi i))
+
+private theorem map_le {X Y Z W : Type} [OmegaCompletePartialOrder X]
+    [OmegaCompletePartialOrder Y] [OmegaCompletePartialOrder Z] [OmegaCompletePartialOrder W]
+    (f : X → Y → Z → W) {x₁ x₂ : X} {y₁ y₂ : Y} {z₁ z₂ : Z}
+    (hx : x₁ ≤ x₂) (hy : y₁ ≤ y₂) (hz : z₁ ≤ z₂)
+    (hf : ωScottContinuous (fun p : X × Y × Z => f p.1 p.2.1 p.2.2) := by fun_prop) :
+    f x₁ y₁ z₁ ≤ f x₂ y₂ z₂ :=
+  hf.monotone (show (x₁, y₁, z₁) ≤ (x₂, y₂, z₂) from ⟨hx, hy, hz⟩)
+
 theorem Approximates.ind_step {r : Evaluation ζ ℓ n}
     (hr : r ≤ fun _ => eval E Δ) (hE : E ⊢ ok)
     (hη : a₁.head = a₂.head) (hl : a₁.levels = a₂.levels)
@@ -112,54 +130,32 @@ theorem Approximates.ind_step {r : Evaluation ζ ℓ n}
         Val ζ ℓ n (ι.ctors s c).nposFields) :
       inductiveCode E Δ (a₁.subst ξ₁) s (is₁.comp ξ₁) r xp xf =
         inductiveCode E Δ (a₂.subst ξ₂) s (is₂.comp ξ₂) r xp xf := by
-    have hb := indArgsName_subst_eq hE w.left.source w.left.target w.eq
-      ⟨hη, hl, fun p => (hp p).eq, ha⟩
+    have hargs : E[Γ] ⊢ a₁ ≡ a₂ args := ⟨hη, hl, fun p => (hp p).eq, ha⟩
+    have hb := indArgsName_subst_eq hE w.left.source w.left.target w.eq hargs
     have hη' : (a₁.subst ξ₁).head = (a₂.subst ξ₂).head := hη
     have hl' : (a₁.subst ξ₁).levels = (a₂.subst ξ₂).levels := hl
-    have hj : indexNames E Δ (a₁.subst ξ₁) s (is₁.comp ξ₁) =
-        indexNames E Δ (a₂.subst ξ₂) s (is₂.comp ξ₂) := by
-      apply indexNames_eq hE hη' hl'
-      · intro p
-        simpa using! w.sub (hp p).eq
-      · intro i
-        simpa using! w.sub (hi i)
-    simp only [inductiveCode]
+    simp only [inductiveCode, w.indexNames_eq hE hargs hi]
     congr 2
     funext c i ts
     ext ys : 1
     simp only [ContinuousHom.ofFun_apply]
     rw [hb, hη', hl']
-  have hmono (b : IndArgs ζ ℓ n ι) (is : Subst ζ ℓ (ι.nindices s) n)
-      {ps₁ ps₂ : Val ζ ℓ n ι.nparams} {fs₁ fs₂ : (c : Fin (ι.nctors s)) →
-        Val ζ ℓ n (ι.ctors s c).nposFields}
-      (h₁ : ps₁ ≤ ps₂) (h₂ : fs₁ ≤ fs₂) :
-      inductiveCode E Δ b s is r ps₁ fs₁ ≤
-        inductiveCode E Δ b s is (fun _ => eval E Δ) ps₂ fs₂ := by
-    have hm : ωScottContinuous
-        (fun x : Evaluation ζ ℓ n × Val ζ ℓ n ι.nparams ×
-          ((c : Fin (ι.nctors s)) → Val ζ ℓ n (ι.ctors s c).nposFields) =>
-          inductiveCode E Δ b s is x.1 x.2.1 x.2.2) := by fun_prop
-    exact hm.monotone (⟨hr, h₁, h₂⟩ : (r, ps₁, fs₁) ≤ (fun _ => eval E Δ, ps₂, fs₂))
   constructor
   intro k ψ σ ρ τ xs w
-  have hstep (a : IndArgs ζ ℓ m ι) (is : Subst ζ ℓ (ι.nindices s) m) :
-      evalStep E Δ r k ((a.ind s is).subst ψ) σ ρ =
-        inductiveCode E Δ (a.subst (ψ.comp σ)) s (is.comp (ψ.comp σ)) r
-          (fun p => r k ((a.params p).subst ψ) σ ρ)
-          (fun c j => r k ((fieldFamily E a s c j).subst ψ) σ ρ) := by
+  have hstep (b : IndArgs ζ ℓ m ι) (is : Subst ζ ℓ (ι.nindices s) m) :
+      evalStep E Δ r k ((b.ind s is).subst ψ) σ ρ =
+        inductiveCode E Δ (b.subst (ψ.comp σ)) s (is.comp (ψ.comp σ)) r
+          (fun p => r k ((b.params p).subst ψ) σ ρ)
+          (fun c j => r k ((fieldFamily E b s c j).subst ψ) σ ρ) := by
     simp only [fieldFamily_subst, ← IndArgs.subst_subst, ← Subst.comp_assoc]
     rfl
-  have hev (a : IndArgs ζ ℓ m ι) (is : Subst ζ ℓ (ι.nindices s) m) :
-      E[Δ; τ; xs]⟦a.ind s is⟧ =
-        inductiveCode E Δ (a.subst τ) s (is.comp τ) (fun _ => eval E Δ)
-          (fun p => E[Δ; τ; xs]⟦a.params p⟧)
-          (fun c j => E[Δ; τ; xs]⟦fieldFamily E a s c j⟧) :=
-    eval_eq E Δ (a.ind s is) τ xs
-  rw [hstep, hstep, hev, hev, hcode w, ← hcode w.symm]
-  exact ⟨hmono _ _ (fun p => ((hp p).approximates hr |>.le ψ σ ρ w).1)
-      (fun c j => ((hg c j).le ψ σ ρ w).1),
-    hmono _ _ (fun p => ((hp p).approximates hr |>.le ψ σ ρ w).2)
-      (fun c j => ((hg c j).le ψ σ ρ w).2)⟩
+  rw [hstep, hstep, hcode w, ← hcode w.symm, eval_eq E Δ (a₂.ind s is₂), eval_eq E Δ (a₁.ind s is₁)]
+  have ep p := (hp p).approximates hr |>.le ψ σ ρ w
+  have eg c j := (hg c j).le ψ σ ρ w
+  exact ⟨map_le (inductiveCode E Δ (a₂.subst τ) s (is₂.comp τ)) hr
+      (fun p => (ep p).1) (fun c j => (eg c j).1),
+    map_le (inductiveCode E Δ (a₁.subst τ) s (is₁.comp τ)) hr
+      (fun p => (ep p).2) (fun c j => (eg c j).2)⟩
 
 theorem Judgment.ind_of_approx
     (ht : E[Γ] ⊢ a₁.ind s is₁ ≡ a₂.ind s is₂ : .sort (E.get a₁.head).block.level{a₁.levels})
@@ -227,12 +223,10 @@ theorem Admissible.ordinaryFields :
       Fin.append σ (fs.comp σ) ≡
       Fin.append σ ts ⊣
       (Γ ++ ((E.get b.head).block.ctors s c).ordinaryFieldTele b.levels b.params) := by
-  apply h.related
-  · have hv := w.comp (h.wf.appendCtxWF w.source)
-      (Judgment.extendFamily (Judgment.id w.source) fun i => by simpa using hf i)
-    simpa [Fin.append_comp _ _ (fun e => E[Δ; σ; ρ]⟦e⟧)] using hv
-  · exact SubstEq.extendFamily w.typed fun i => by simpa using ef i
-  · simpa using w.refl
+  simpa [Fin.append_comp _ _ (fun e => E[Δ; σ; ρ]⟦e⟧)] using
+    w.extendFamily (xs := fs) (ts := ts) (τ := σ) h (by simpa using w.refl)
+      (Judgment.id w.source) (fun i => by simpa using hf i)
+      (fun i => by simpa [Ctor.fieldType] using ef i)
 
 theorem apps_fieldFamily {u : Level ℓ} (j : Fin (ι.ctors s c).nposFields)
     (hb : E[Γ ++ ((E.get b.head).block.ctors s c).ordinaryFieldTele b.levels b.params] ⊨[Δ]
@@ -542,13 +536,13 @@ theorem projectedFields {b₁ b₂ : IndArgs ζ ℓ n ι}
   have ⟨hp₁, ha₁, hf, hg⟩ := ht.left.ctor_typed hE hw
   have hB := (hE.entryWF b₁.head).block
   have hC := hB.ctors s c
-  have e (i) := h.projTerm_ctor hE (.id hw) i hp₁ ha₁ hf hg
+  have e (i) := h.projection_ctor hE (.id hw) (.inl i) hp₁ ha₁ hf hg
   constructor
   · intro i
     have q := (e i).symm.trans (h.projTerm_congr hE i hargs ht)
     exact .defeqDF (hC.ordinaryFieldExpr_congr hB.params i hp₁ (fun k _ => e k)) q
   · intro j
-    have r := h.projPositive_ctor hE (.id hw) j hp₁ ha₁ hf hg
+    have r := h.projection_ctor hE (.id hw) (.inr j) hp₁ ha₁ hf hg
     have q := r.symm.trans (h.projPositive_congr hE (.id hw) j hargs ht)
     exact .defeqDF (hC.positiveFieldExpr_congr hE (.id hw) j ⟨rfl, rfl, hp₁, ha₁⟩ e) q
 
@@ -563,18 +557,16 @@ theorem project_record {b : IndArgs ζ ℓ n ι}
     let ts := fun i => name E Δ (h.projType E a i t) (fs i)
     let us := fun j => name E Δ (h.projPositiveType E a j t)
       (.proj ((ι.ctors s c).nfields + j.val) t)
-    let ys := fun (i : Fin (ι.ctors s c).nfields) =>
-      (unpack (unpack x).components).field i fun z => pack (.ne (.proj i.val z))
-    let zs := fun (j : Fin (ι.ctors s c).nposFields) =>
-      (unpack (unpack x).components).posField j fun z =>
-        pack (.ne (.proj ((ι.ctors s c).nfields + j.val) z))
+    let get := fun f : (ι.ctors s c).Field => (unpack (unpack x).components).field f
     let vs := projectField (project E Δ) ts (fun i => .ofFun fun ws =>
       E[Δ;
         Fin.append a.params fun j : Fin i.val => fs (j.castLE i.isLt.le);
-        Fin.append xs ws]⟦(((E.get b.head).block.ctors s c).ordinary i).type{b.levels}⟧) ys
+        Fin.append xs ws]⟦(((E.get b.head).block.ctors s c).ordinary i).type{b.levels}⟧)
+      fun i => get (.inl i)
     project E Δ t (inductiveCode E Δ b s is (fun _ => eval E Δ) xs gs, x) =
       withFields s c (unpack x).major
-        (pack (.ctor a s c ts us vs fun j => project E Δ (us j) (apps (gs c j) fs vs, zs j))) := by
+        (pack (.ctor a s c ts us vs fun j =>
+          project E Δ (us j) (apps (gs c j) fs vs, get (.inr j)))) := by
   have hs : ∃ d, Projectible ι s d := ⟨c, h⟩
   obtain rfl := h.ctor_unique hs.choose
   dsimp only
@@ -656,7 +648,7 @@ theorem record_fixed (hE : E ⊢ ok) (j : Block E Δ (E.get b.head).block)
     eval_eq E Δ (.ind ..), eval_eq E Δ (.ctor ..), evaluate, evaluate,
     project_record h hl', constructorValue, ite_eq_left hl']
   simp only [components_withFields_ctor, major_withFields_ctor, unpack_pack,
-    Layer.field_ctor, Layer.posField_ctor]
+    Layer.field_ctor, Sum.elim_inl, Sum.elim_inr]
   rw [hv]
   have en' := (funext en).symm
   have em' := (funext em).symm
@@ -739,10 +731,7 @@ end Abstraction
 section Computation
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ctx ζ ℓ 0 n}
-  {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
-  {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {a : IndArgs ζ ℓ m ι}
-  {fs : Subst ζ ℓ (ι.ctors s c).nfields m} {gs : Subst ζ ℓ (ι.ctors s c).nposFields m}
-  {ts : Subst ζ ℓ (ι.ctors s c).nfields n} {us : Subst ζ ℓ (ι.ctors s c).nposFields n}
+  {ι : IndSig} {a : IndArgs ζ ℓ m ι}
 
 theorem TeleJudgment.ofTypes {k : Nat} {ts : Subst ζ ℓ k m}
     (ht : ∀ i, ∃ u, E[Γ] ⊨[Δ] ts i : .sort u) :
@@ -776,52 +765,6 @@ theorem Block.fieldTele (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (j : Block E Δ (E.
     exact ⟨_, ht⟩
   exact ⟨hΞ, hΦ⟩
 
-theorem Related.fields (w : E[Δ] ⊨[ρ] σ ⊣ Γ)
-    (hf : ∀ f, E[Γ] ⊨[Δ] fs f :
-      ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs f)
-    (hg : ∀ j, E[Γ] ⊨[Δ] gs j :
-      ((E.get a.head).block.ctors s c).positiveFieldExpr a fs j)
-    (ef : ∀ f, E[Δ] ⊢ (fs f).subst σ ≡ ts f :
-      ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels (a.params.comp σ) (fs.comp σ) f)
-    (eg : ∀ j, E[Δ] ⊢ (gs j).subst σ ≡ us j :
-      ((E.get a.head).block.ctors s c).positiveFieldExpr (a.subst σ) (fs.comp σ) j)
-    (hΞ : E[Γ] ⊨[Δ] (((E.get a.head).block.ctors s c).ordinaryFieldTele a.levels a.params) ctx)
-    (hΦ : E[Γ ++ ((E.get a.head).block.ctors s c).ordinaryFieldTele a.levels a.params] ⊨[Δ]
-      (((E.get a.head).block.ctors s c).positiveFieldTele (a.subst (Subst.wkN _))
-        (Expr.boundVars m (ι.ctors s c).nfields 0)) ctx) :
-    let χ := ι.ctors s c
-    let C := (E.get a.head).block.ctors s c
-    let Ξ := C.ordinaryFieldTele a.levels a.params
-    let Φ := C.positiveFieldTele (a.subst (Subst.wkN χ.nfields)) (Expr.boundVars m χ.nfields 0)
-    let xs := fun i => E[Δ; σ; ρ]⟦fs i⟧
-    let ys := fun i => E[Δ; σ; ρ]⟦gs i⟧
-    E[Δ] ⊨[Fin.append ρ xs] Fin.append σ ts ⊣ (Γ ++ Ξ) ∧
-    E[Δ] ⊨[Fin.append (Fin.append ρ xs) ys]
-      Fin.append (Fin.append σ (fs.comp σ)) (gs.comp σ) ≡
-      Fin.append (Fin.append σ ts) us ⊣
-      ((Γ ++ Ξ) ++ Φ) := by
-  intro χ C Ξ Φ xs ys
-  have v := w.ordinaryFields hΞ hf ef
-  have hposFds {p : Nat} (τ : Subst ζ ℓ m p) (as : Subst ζ ℓ χ.nfields p) (i : Fin χ.nposFields)
-      (bs : Subst ζ ℓ i.val p) :
-      (Φ.proj i).subst
-        (Fin.append (Fin.append τ as) bs) = C.positiveFieldExpr (a.subst τ) as i := by
-    simp only [Ctor.positiveFieldTeleAux, Fin.castLE_refl, Ctx.proj_ofEntries,
-      Expr.wkN_subst_append, Ctor.positiveFieldExpr_subst, IndArgs.subst_subst,
-      Subst.wkN_comp_append, Φ]
-    exact congrArg (fun xs => C.positiveFieldExpr (a.subst τ) xs i) (funext (Fin.append_right τ as))
-  refine ⟨v.right, hΦ.related ?_ ?_ (by simpa using v)⟩
-  · have hv := w.comp
-      (hΦ.wf.appendCtxWF (hΞ.wf.appendCtxWF w.source))
-      (Judgment.extendFamily (Judgment.extendFamily (Judgment.id w.source) fun i => by
-        simpa using hf i)
-        fun i => by
-          rw [hposFds]
-          simpa using hg i)
-    simpa [Fin.append_comp _ _ (fun e => E[Δ; σ; ρ]⟦e⟧)] using hv
-  · exact SubstEq.extendFamily v.eq fun i => by
-      rw [hposFds]
-      exact eg i
 
 end Computation
 
@@ -834,98 +777,95 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : 
   {s : Fin ι.nsorts} {c : Fin (ι.nctors s)} {b : IndArgs ζ ℓ m ι}
   {x : V ζ ℓ n} {t : Expr ζ ℓ n}
 
-theorem record_components {B : IndArgs ζ ℓ n ι}
-    (h : Projectible ι s c)
-    (hl : (E.get B.head).block.level{B.levels}.rel)
-    {is : Subst ζ ℓ (ι.nindices s) n} {ps : Val ζ ℓ n ι.nparams}
-    {ds : (d : Fin (ι.nctors s)) → Fin (ι.ctors s d).nposFields → V ζ ℓ n}
-    (hx : project E Δ t (inductiveCode E Δ B s is (fun _ => eval E Δ) ps ds, x) = x) :
-    let a := indArgsName E Δ B
-    let C := (E.get B.head).block.ctors s c
-    let fs := fun (f : Fin (ι.ctors s c).nfields) => Expr.proj f.val t
-    let ts := fun f => name E Δ (h.projType E a f t) (fs f)
-    let us := fun j => name E Δ (h.projPositiveType E a j t)
-      (.proj ((ι.ctors s c).nfields + j.val) t)
-    let y := (unpack x).components
-    pack (.ctor a s c ts us (field y) (posField y)) = y ∧
-    (∀ f, project E Δ (ts f) (E[Δ;
-      Fin.append a.params fun i : Fin f.val => fs (i.castLE f.isLt.le);
-      Fin.append ps fun i : Fin f.val =>
-        field y (i.castLE f.isLt.le)]⟦(C.ordinary f).type{B.levels}⟧,
-      field y f) = field y f) ∧
-    ∀ j, project E Δ (us j) (apps (ds c j) fs (field y), posField y j) = posField y j := by
-  intro a C fs ts us y
-  let ys (i : Fin (ι.ctors s c).nfields) :=
-    (unpack y).field i fun z => pack (.ne (.proj i.val z))
-  let zs (j : Fin (ι.ctors s c).nposFields) :=
-    (unpack y).posField j fun z => pack (.ne (.proj ((ι.ctors s c).nfields + j.val) z))
-  let d (i : Fin (ι.ctors s c).nfields) : (Fin i.val → V ζ ℓ n) →𝒄 V ζ ℓ n :=
-    .ofFun fun ws => E[Δ;
-      Fin.append a.params fun j => fs (j.castLE i.isLt.le);
-      Fin.append ps ws]⟦(C.ordinary i).type{B.levels}⟧
-  let vs := projectField (project E Δ) ts d ys
-  let ws := fun j => project E Δ (us j) (apps (ds c j) fs vs, zs j)
-  have eq : withFields s c (unpack x).major (pack (.ctor a s c ts us vs ws)) = x :=
-    (project_record h hl is ps ds t x).symm.trans hx
-  have hc : pack (.ctor a s c ts us vs ws) = y := by
-    simpa using congrArg (fun v => (unpack v).components) eq
-  have hf : vs = field y := funext fun i => by
-    simpa using congrArg (fun v => field v i) hc
-  have hg : ws = posField y := funext fun j => by
-    simpa using congrArg (fun v => posField v j) hc
-  have hctor : pack (.ctor a s c ts us (field y) (posField y)) = y := by
-    rw [← hf, ← hg]
-    exact hc
-  have hv : projectField (project E Δ) ts d vs = vs :=
-    projectField_idempotent (project E Δ) (project_idempotent E Δ) ts d ys
-  rw [hf] at hv
-  exact ⟨hctor, (projectField_eq_self_iff (project E Δ) ts d (field y)).mp hv, fun j => by
-    have hj : project E Δ (us j) (apps (ds c j) fs (field y), zs j) = posField y j := by
-      rw [← hf]
-      exact congrFun hg j
-    rw [← hj, project_idempotent]⟩
-
-theorem Projectible.name_major (h : Projectible ι s c)
-    (w : E[Δ] ⊨[ρ] σ ⊣ Γ)
-    {maj : Expr ζ ℓ m} (hm : E[Γ] ⊢ maj : b.ind s h.indices) :
-    E[Δ] ⊢ maj.subst σ ≡ name E Δ ((b.ind s h.indices).subst σ) (maj.subst σ) :
-      (b.subst σ).ind s h.indices := by
-  have ht := eq_name (w.refl.sub hm)
-  simpa using ht
-
-theorem projection_names (hE : E ⊢ ok)
-    (h : Projectible ι s c)
-    (w : E[Δ] ⊨[ρ] σ ⊣ Γ)
-    {maj : Expr ζ ℓ m} (hm : E[Γ] ⊢ maj : b.ind s h.indices) :
+theorem projection_names (hE : E ⊢ ok) (h : Projectible ι s c)
+    (w : E[Δ] ⊨[ρ] σ ⊣ Γ) {maj : Expr ζ ℓ m} (hm : E[Γ] ⊢ maj : b.ind s h.indices)
+    (f : (ι.ctors s c).Field) :
     let t := name E Δ ((b.ind s h.indices).subst σ) (maj.subst σ)
     let a := indArgsName E Δ (b.subst σ)
-    (∀ f, name E Δ ((h.projType E b f maj).subst σ) ((Expr.proj f.val maj).subst σ) =
-      name E Δ (h.projType E a f t) (.proj f.val t)) ∧
-    ∀ j, name E Δ ((h.projPositiveType E b j maj).subst σ)
-      ((Expr.proj ((ι.ctors s c).nfields + j.val) maj).subst σ) =
-      name E Δ (h.projPositiveType E a j t) (.proj ((ι.ctors s c).nfields + j.val) t) := by
+    name E Δ ((h.projectionType E b f maj).subst σ) ((Expr.proj f.index maj).subst σ) =
+      name E Δ (h.projectionType E a f t) (.proj f.index t) := by
   intro t a
-  let B := b.subst σ
-  have hn := h.name_major w hm
-  have ⟨_, hT⟩ := hn.regular
-  have ⟨hp, ha, _⟩ := hT.ind_typed hE w.target
+  have hn : E[Δ] ⊢ maj.subst σ ≡ t : (b.subst σ).ind s h.indices := by
+    simpa [t] using eq_name (w.refl.sub hm)
+  have ⟨hp, ha, _⟩ := hn.regular.choose_spec.ind_typed hE w.target
   have e := eq_indArgsName hE w.target hp ha
-  exact ⟨fun f => by
-    rw [h.projType_subst, Expr.subst]
-    exact name_eq (.ofDefEq (h.projection_spec hE f e hn)) (h.projTerm_congr hE f e hn), fun i => by
-    rw [h.projPositiveType_subst, Expr.subst]
-    exact name_eq (.ofDefEq (h.positive_projection_spec hE (.id w.target) i e hn))
-      (h.projPositive_congr hE (.id w.target) i e hn)⟩
+  rw [h.projectionType_subst, Expr.subst]
+  exact name_eq (h.projectionType_congr hE (.id w.target) f e hn)
+    (h.projection_congr hE (.id w.target) f e hn)
 
 theorem projectionValue_of_components {a : IndArgs ζ ℓ n ι} {ts us xs ys}
     (h : pack (.ctor a s c ts us xs ys) = (unpack x).components) (f : (ι.ctors s c).Field) :
     projectionValue f.index x = Sum.elim xs ys f := by
   rw [projectionValue, ← h, unpack_pack, Layer.projection_ctor]
 
-theorem Block.projections {maj : Expr ζ ℓ m}
-    (hE : E ⊢ ok) (j : Block E Δ (E.get b.head).block) (hΓ : E[Γ] ⊢ ok)
+theorem Block.project_field {maj : Expr ζ ℓ m}
+    (hE : E ⊢ ok) (j : Block E Δ (E.get b.head).block)
     (h : Projectible ι s c) (hl : (E.get b.head).block.level{b.levels}.rel)
     (hargs : E[Γ] ⊨[Δ] b ≡ b args)
+    (hm : E[Γ] ⊢ maj : b.ind s h.indices) (w : E[Δ] ⊨[ρ] σ ⊣ Γ)
+    (hx : project E Δ (name E Δ ((b.ind s h.indices).subst σ) (maj.subst σ))
+      (E[Δ; σ; ρ]⟦b.ind s h.indices⟧, x) = E[Δ; σ; ρ]⟦maj⟧)
+    (f : (ι.ctors s c).Field)
+    (hf : ∀ i : Fin (ι.ctors s c).nfields, i.val < f.index →
+      E[Γ] ⊨[Δ] .proj i.val maj : h.projType E b i maj) :
+    let A := h.projectionType E b f maj
+    let a := Expr.proj f.index maj
+    project E Δ (name E Δ (A.subst σ) (a.subst σ))
+      (E[Δ; σ; ρ]⟦A⟧, (unpack (unpack x).components).field f) = E[Δ; σ; ρ]⟦a⟧ := by
+  have ht := eq_name (w.refl.sub hm)
+  rw [IndArgs.ind_subst, h.indices_subst] at ht
+  have ⟨hp, ha, _⟩ := ht.regular.choose_spec.ind_typed hE w.target
+  have e := eq_indArgsName hE w.target hp ha
+  have ef i := h.projTerm_congr hE i e ht
+  rw [IndArgs.ind_subst, h.indices_subst, IndArgs.ind.eq_def b, eval_eq E Δ (.ind ..), evaluate,
+    project_record (b := b.subst σ) h hl] at hx
+  have hc := congrArg (fun v => (unpack v).components) hx
+  simp only [components_withFields_ctor] at hc
+  have hv (i : Fin (ι.ctors s c).nfields) := projectionValue_of_components hc (.inl i)
+  simp only [CtorSig.Field.index, Sum.elim_inl] at hv
+  dsimp only
+  rw [projection_names hE h w hm f, eval_proj, projectionValue_of_components hc f]
+  simp only [IndArgs.ind_subst, h.indices_subst]
+  cases f with
+  | inl i =>
+    have hd := j.fieldType (fs := fun k => .proj k.val maj) w hargs.params e.params ef i hf
+    simp only [eval_proj, hv] at hd
+    simp only [Projectible.projectionType, Sum.elim_inl, Projectible.projType, hd]
+    conv_rhs => rw [projectField]
+    rfl
+  | inr i =>
+    have hd := apps_fieldFamily (fs := fun k => .proj k.val maj) w
+      (j.fieldTele hE w.source hargs s c).1 (fun k => hf k (Nat.lt_add_right i.val k.isLt))
+      ef i (j.posField hE w.source hargs c i)
+    simp only [eval_proj, hv] at hd
+    simp only [Projectible.projectionType, Sum.elim_inr, Projectible.projPositiveType, ← hd]
+    rfl
+
+theorem Block.field_prop {fs : Subst ζ ℓ (ι.ctors s c).nfields m}
+    (hE : E ⊢ ok) (j : Block E Δ (E.get b.head).block) (hΓ : E[Γ] ⊢ ok)
+    (h : Projectible ι s c) (hz : (E.get b.head).block.level{b.levels} = .zero)
+    (ha : E[Γ] ⊨[Δ] b ≡ b args) (f : (ι.ctors s c).Field)
+    (hf : ∀ i : Fin (ι.ctors s c).nfields, i.val < f.index →
+      E[Γ] ⊨[Δ] fs i : ((E.get b.head).block.ctors s c).ordinaryFieldExpr b.levels b.params fs i) :
+    let C := (E.get b.head).block.ctors s c
+    E[Γ] ⊨[Δ] Sum.elim (C.ordinaryFieldExpr b.levels b.params fs)
+      (C.positiveFieldExpr b fs) f : .prop := by
+  have hI := (hE.entryWF b.head).block
+  cases f with
+  | inl i =>
+    have ⟨hΘ, q⟩ := j.field b.levels i
+    have ht := q.substitution (Context.wf hΘ) (Ctor.forall_ordinarySubst i.isLt.le ha.params
+      (fun k => hf (k.castLE i.isLt.le) k.isLt))
+    rw [inst_eq_zero_of_le (hI.projection_field_level h i) b.levels hz] at ht
+    exact ht
+  | inr i =>
+    have ht := j.positiveFieldExpr hE hΓ ha (fun k => hf k (Nat.lt_add_right i.val k.isLt)) i
+    rw [inst_eq_zero_of_le (hI.projection_positive_level h i) b.levels hz] at ht
+    exact ht
+
+theorem Block.projections {maj : Expr ζ ℓ m}
+    (hE : E ⊢ ok) (j : Block E Δ (E.get b.head).block) (hΓ : E[Γ] ⊢ ok)
+    (h : Projectible ι s c) (hargs : E[Γ] ⊨[Δ] b ≡ b args)
     (hm : E[Γ] ⊨[Δ] maj : b.ind s h.indices)
     (f : (ι.ctors s c).Field) :
     E[Γ] ⊨[Δ] .proj f.index maj : h.projectionType E b f maj := by
@@ -934,90 +874,20 @@ theorem Block.projections {maj : Expr ζ ℓ m}
     refine ⟨h.projection_congr hE (.id hΓ) f hargs.eq hm.eq,
       fun w => by rw [eval_proj, eval_proj, hm.agrees w], ?_⟩
     intro σ ρ w
-    have hx := hm.fixed w
-    rw [IndArgs.ind, eval_eq E Δ (.ind ..), evaluate] at hx
-    have ⟨hc, q, r⟩ := record_components (B := b.subst σ) h hl hx
-    have hv (i : Fin (ι.ctors s c).nfields) := projectionValue_of_components hc (.inl i)
-    simp only [CtorSig.Field.index, Sum.elim_inl] at hv
-    have ht := h.name_major w hm.eq
-    have ⟨_, hT⟩ := ht.regular
-    have ⟨hp, ha, _⟩ := hT.ind_typed hE w.target
-    have e := eq_indArgsName hE w.target hp ha
-    have ef i := h.projTerm_congr hE i e ht
-    have ⟨hn, hk⟩ := projection_names hE h w hm.eq
-    rw [eval_proj, projectionValue_of_components hc f]
-    cases f with
-    | inl i =>
-      have hd := j.fieldType (fs := fun k => .proj k.val maj) w hargs.params e.params ef i
-        (fun k hk => ih (.inl k) hk)
-      simp only [eval_proj, hv] at hd
-      simp only [Projectible.projectionType, CtorSig.Field.index, Sum.elim_inl, hn i]
-      simp only [Projectible.projType, hd]
-      exact q i
-    | inr i =>
-      have ⟨hΞ, _⟩ := j.fieldTele hE w.source hargs s c
-      have hd := apps_fieldFamily (fs := fun k => .proj k.val maj) w hΞ
-        (fun k => ih (.inl k) (Nat.lt_add_right i.val k.isLt)) ef i
-        (j.posField hE w.source hargs c i)
-      simp only [eval_proj, hv] at hd
-      simp only [Projectible.projectionType, CtorSig.Field.index, Sum.elim_inr, hk i]
-      simp only [Projectible.projPositiveType, ← hd]
-      exact r i
+    by_cases hl : (E.get b.head).block.level{b.levels}.rel
+    · have he := j.project_field hE h hl hargs hm.eq w (hm.fixed w) f fun i hi => ih (.inl i) hi
+      dsimp only at he
+      rw [← he, project_idempotent]
+    have hz : (E.get b.head).block.level{b.levels} = .zero := by simpa using hl
+    have ht := j.ind (s := s) (is₁ := h.indices) (is₂ := h.indices) hE hargs h.no_indices.elim
+    rw [hz] at ht
+    have hp : E[Γ] ⊨[Δ] h.projectionType E b f maj : .prop := by
+      have hp := j.field_prop (fs := fun k => .proj k.val maj) hE hΓ h hz hargs f
+        fun i hi => ih (.inl i) hi
+      cases f <;> exact hp
+    rw [hp.project_prop w, eval_proj, hm.empty ht w, projectionValue_bot]
 
 end Projection
-
-section ErasedProjections
-
-variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 m} {Δ : Ctx ζ ℓ 0 n}
-  {ι : IndSig} {s : Fin ι.nsorts} {c : Fin (ι.nctors s)}
-
-private theorem erasedProjection {A maj : Expr ζ ℓ m} {idx : Nat}
-    (ht : E[Γ] ⊨[Δ] A : .prop) (hp : E[Γ] ⊢ .proj idx maj : A)
-    (hm : ∀ {σ ρ}, E[Δ] ⊨[ρ] σ ⊣ Γ → E[Δ; σ; ρ]⟦maj⟧ = ⊥) :
-    E[Γ] ⊨[Δ] .proj idx maj : A := by
-  refine ⟨hp, fun w => by simp [eval_proj, hm w.left, hm w.right], ?_⟩
-  intro σ ρ w
-  have e := ht.fixed w
-  rw [eval_eq E Δ .prop, evaluate, project_unfold] at e
-  have hd : decodeProp E (E[Δ; σ; ρ]⟦A⟧) = E[Δ; σ; ρ]⟦A⟧ := by simpa [next, reflect] using e
-  have hk := project_decodeProp E Δ (name E Δ (A.subst σ) ((.proj idx maj : Expr ζ ℓ m).subst σ))
-    (E[Δ; σ; ρ]⟦A⟧) ⊥
-  simpa [hd, eval_proj, hm w] using hk
-
-theorem Block.erasedProjections {a : IndArgs ζ ℓ m ι} {maj : Expr ζ ℓ m}
-    (hE : E ⊢ ok) (j : Block E Δ (E.get a.head).block) (hΓ : E[Γ] ⊢ ok)
-    (h : Projectible ι s c) (hz : (E.get a.head).block.level{a.levels} = .zero)
-    (hargs : E[Γ] ⊨[Δ] a ≡ a args)
-    (hm : E[Γ] ⊨[Δ] maj : a.ind s h.indices)
-    (f : (ι.ctors s c).Field) :
-    E[Γ] ⊨[Δ] .proj f.index maj : h.projectionType E a f maj := by
-  have hm₀ {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m} (w : E[Δ] ⊨[ρ] σ ⊣ Γ) :
-      E[Δ; σ; ρ]⟦maj⟧ = ⊥ := by
-    have hd := hm.fixed w
-    rw [IndArgs.ind, eval_eq E Δ (.ind ..), evaluate, project_unfold, next,
-      inductiveCode, unpack_pack, reflect] at hd
-    have hl : ¬ (E.get (indArgsName E Δ (a.subst σ)).head).block.level{
-        (indArgsName E Δ (a.subst σ)).levels}.rel := by
-      simp [indArgsName, hz]
-    rwa [ite_eq_right hl, eq_comm] at hd
-  have hI := (hE.entryWF a.head).block
-  have hf (i : Fin (ι.ctors s c).nfields) :
-      E[Γ] ⊨[Δ] .proj i.val maj : h.projType E a i maj := by
-    induction i using Fin.strong_induction_on with
-    | ind i ih =>
-      have ⟨hΘ, q⟩ := j.field a.levels i
-      have ht := q.substitution (Context.wf hΘ) (Ctor.forall_ordinarySubst i.isLt.le hargs.params
-        (fun k => ih (k.castLE i.isLt.le) k.isLt))
-      rw [inst_eq_zero_of_le (hI.projection_field_level h i) a.levels hz] at ht
-      exact erasedProjection ht (h.projTerm_congr hE i hargs.eq hm.eq) hm₀
-  cases f with
-  | inl i => exact hf i
-  | inr i =>
-    have ht := j.positiveFieldExpr hE hΓ hargs hf i
-    rw [inst_eq_zero_of_le (hI.projection_positive_level h i) a.levels hz] at ht
-    exact erasedProjection ht (h.projPositive_congr hE (.id hΓ) i hargs.eq hm.eq) hm₀
-
-end ErasedProjections
 
 section Lifting
 
@@ -1038,7 +908,6 @@ theorem Approximates.pi {t₁ t₂ : Expr ζ ℓ m} {b₁ b₂ : Lifting ζ ℓ 
   let Ξ := Ω.snoc A
   let x : Expr ζ ℓ (m + 1) := .var (Fin.last m)
   let y : Expr ζ ℓ (m + 2) := .var (Fin.last (m + 1))
-  let ψ := Subst.wk.lift.extend (x.applyBound 1)
   have hforall {k : Nat} (t : Expr ζ ℓ k) (C : Expr ζ ℓ (k + 1)) :
       (Expr.forallE t C).wk = .forallE t.wk (C.subst Subst.wk.lift) := by
     rw [← Expr.subst_wk (.forallE t C), Expr.subst, Expr.subst_wk]
@@ -1071,11 +940,7 @@ theorem Approximates.pi {t₁ t₂ : Expr ζ ℓ m} {b₁ b₂ : Lifting ζ ℓ 
     rw [← hi]
     exact Judgment.application (ht'.left.wkN (Ξ := .snoc .nil A)) hB'' hx' hy
       (hi.symm ▸ hB'.eq)
-  have hψ (i : Var (m + 2)) : E[Ξ] ⊨[Δ] ψ i :
-      (((Γ.snoc t₁).snoc b₁.type).get i).subst ψ := by
-    cases i using Fin.lastCases with
-    | last => simpa [ψ, B, Expr.wk_subst_extend] using hz
-    | cast i => simpa [ψ, Ξ, Ω, A, Expr.wk_subst_extend] using hlift hΓ T t₁ ht.eq.left i
+  have hψ := Judgment.extend (A := b₁.type) (hlift hΓ T t₁ ht.eq.left) hz
   exact Approximates.lambda hr he ht' (hb.substitution_eq (.snoc hΓt ⟨_, hB.eq⟩) hψ)
 
 theorem Approximates.input {Ξ : Ctx ζ ℓ m (m + k)} {xs₁ xs₂ : Subst ζ ℓ k m}
@@ -1231,24 +1096,11 @@ theorem Approximates.recr_step
     have hcanon := canonical_subst_eq hE hΓ hF w.left.target w.eq
     have hnm := name_eq (w.type hres) (w.sub hrec)
     have hnx := name_eq (w.type hind) (w.sub hx)
-    have hni : indexNames E Δ (F₁.subst ξ₁).args s (is₁.comp ξ₁) =
-        indexNames E Δ (F₂.subst ξ₂).args s (is₂.comp ξ₂) := by
-      apply indexNames_eq (a₂ := (F₂.subst ξ₂).args) hE hF.head hF.levels
-      · intro p
-        simpa using! w.sub (hF.params p)
-      · intro i
-        simpa using! w.sub (hi i)
+    have hni := w.indexNames_eq hE (a₁ := F₁.args) (a₂ := F₂.args)
+      ⟨hF.head, hF.levels, hF.params, fun i => (hF.liftings i).type⟩ hi
     simp only [Eliminator.apply_subst, Inductive.motiveResult_subst] at hnm
     simp only [IndArgs.ind_subst] at hnx
     exact congr(project E Δ $hnm (d, eliminate E Δ s cs $hcanon $hni $hnx x))
-  have hmono (G : Eliminator ζ ℓ n ι) (is : Subst ζ ℓ (ι.nindices s) n) (a : Expr ζ ℓ n)
-      {cs₁ cs₂ : Fin (ι.nctors s) → V ζ ℓ n} {d₁ d₂ x₁ x₂ : V ζ ℓ n}
-      (hc : cs₁ ≤ cs₂) (hd : d₁ ≤ d₂) (hx : x₁ ≤ x₂) :
-      recursor E Δ s cs₁ G is a d₁ x₁ ≤ recursor E Δ s cs₂ G is a d₂ x₂ := by
-    have h₁ : ωScottContinuous fun cs => recursor E Δ s cs G is a := by fun_prop
-    have h₂ : ωScottContinuous (recursor E Δ s cs₂ G is a) := by fun_prop
-    have h₃ : ωScottContinuous (recursor E Δ s cs₂ G is a d₂) := by fun_prop
-    exact (h₁.monotone hc d₁ x₁).trans ((h₂.monotone hd x₁).trans (h₃.monotone hx))
   constructor
   intro k ψ σ ρ τ xs w
   have hstep (G : Eliminator ζ ℓ m ι) (is : Subst ζ ℓ (ι.nindices s) m) (a : Expr ζ ℓ m) :
@@ -1259,18 +1111,15 @@ theorem Approximates.recr_step
     simp only [caseBody_subst, ← Eliminator.subst_subst, ← Subst.comp_assoc,
       ← Expr.subst_subst, motiveResult_subst]
     rfl
-  have hev (G : Eliminator ζ ℓ m ι) (is : Subst ζ ℓ (ι.nindices s) m) (a : Expr ζ ℓ m) :
-      E[Δ; τ; xs]⟦G.apply s is a⟧ =
-        recursor E Δ s (fun c => E[Δ; τ; xs]⟦caseBody E G s c⟧)
-          (G.subst τ) (is.comp τ) (a.subst τ)
-          (E[Δ; τ; xs]⟦motiveResult (G.motive s) is a⟧) (E[Δ; τ; xs]⟦a⟧) :=
-    eval_eq E Δ (G.apply s is a) τ xs
-  rw [hstep, hstep, hev, hev]
-  rw [hrecursor w, ← hrecursor w.symm]
+  rw [hstep, hstep, hrecursor w, ← hrecursor w.symm,
+    eval_eq E Δ (F₂.apply s is₂ maj₂), eval_eq E Δ (F₁.apply s is₁ maj₁)]
   have hd' := hd.le ψ σ ρ w
   have hx' := hmajor.le ψ σ ρ w
-  exact ⟨hmono _ _ _ (fun c => ((hcase c).le ψ σ ρ w).1) hd'.1 hx'.1,
-    hmono _ _ _ (fun c => ((hcase c).le ψ σ ρ w).2) hd'.2 hx'.2⟩
+  have hc c := (hcase c).le ψ σ ρ w
+  exact ⟨map_le (fun cs => recursor E Δ s cs (F₂.subst τ) (is₂.comp τ) (maj₂.subst τ))
+      (fun c => (hc c).1) hd'.1 hx'.1,
+    map_le (fun cs => recursor E Δ s cs (F₁.subst τ) (is₁.comp τ) (maj₁.subst τ))
+      (fun c => (hc c).2) hd'.2 hx'.2⟩
 
 end Recursive
 
@@ -1522,16 +1371,17 @@ open OmegaCompletePartialOrder
 variable {ζ : Sigs} {ℓ n m k p : Nat} {E : Env ζ} {Δ : Ctx ζ ℓ 0 n} {Γ : Ctx ζ ℓ 0 m}
   {r : Evaluation ζ ℓ n} {σ : Subst ζ ℓ m n} {ρ : Val ζ ℓ n m}
 
-theorem eval_apps_le (hr : r ≤ evalStep E Δ r) (f : Expr ζ ℓ m) (xs : Subst ζ ℓ k m) :
-    r _ (f.apps xs) σ ρ ≤ apps (r _ f σ ρ) (xs.comp σ) (fun i => r _ (xs i) σ ρ) := by
+theorem eval_apps_le (hr : r ≤ evalStep E Δ r) {f : Expr ζ ℓ m} {xs : Subst ζ ℓ k m}
+    {d : V ζ ℓ n} {ys : Val ζ ℓ n k} (hf : r _ f σ ρ ≤ d)
+    (hx : ∀ i, r _ (xs i) σ ρ ≤ ys i) :
+    r _ (f.apps xs) σ ρ ≤ apps d (xs.comp σ) ys := by
   induction k with
-  | zero => simp [apps]
+  | zero => simpa [apps] using hf
   | succ k ih =>
     rw [Expr.apps_last, apps_last]
     apply (hr _ _ σ ρ).trans
-    have hm : ωScottContinuous (fun z =>
-        app z ((xs (Fin.last k)).subst σ) (r _ (xs (Fin.last k)) σ ρ)) := by fun_prop
-    exact hm.monotone (ih (Fin.init xs))
+    have h := ih (xs := Fin.init xs) (ys := Fin.init ys) (fun i => hx i.castSucc)
+    exact (ωScottContinuous_app.monotone h _ _).trans ((app _ _).monotone (hx (Fin.last k)))
 
 theorem Approximates.apps (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval E Δ)
     {Ξ : Ctx ζ ℓ m (m + k)} {Φ : Ctx ζ ℓ (m + k) (m + k + p)}
@@ -1546,12 +1396,6 @@ theorem Approximates.apps (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval
     Approximates E Δ r Γ ((a₁.apps xs₁).apps ys₁) ((a₂.apps xs₂).apps ys₂) := by
   constructor
   intro j ψ σ ρ τ zs w
-  have happ {q : Nat} {ts : Subst ζ ℓ q n} {d₁ d₂ : V ζ ℓ n} {vs₁ vs₂ : Val ζ ℓ n q}
-      (hd : d₁ ≤ d₂) (hv : vs₁ ≤ vs₂) :
-      Metalean.apps d₁ ts vs₁ ≤ Metalean.apps d₂ ts vs₂ := by
-    have h₁ : ωScottContinuous fun d => Metalean.apps d ts := by fun_prop
-    have h₂ : ωScottContinuous (Metalean.apps d₂ ts) := by fun_prop
-    exact (h₁.monotone hd vs₁).trans (h₂.monotone hv)
   have hbound {a b : Expr ζ ℓ m} {xs us : Subst ζ ℓ k m} {ys vs : Subst ζ ℓ p m}
       (hb : E[Γ] ⊨[Δ] b : (Ξ ++ Φ).pi B)
       (hsub : E[Δ] ⊢ Fin.append (Fin.append τ (us.comp τ)) (vs.comp τ) ≡
@@ -1561,18 +1405,18 @@ theorem Approximates.apps (hr : r ≤ evalStep E Δ r) (he : r ≤ fun _ => eval
       (hx : ∀ i, r j ((xs i).subst ψ) σ ρ ≤ E[Δ; τ; zs]⟦us i⟧)
       (hy : ∀ i, r j ((ys i).subst ψ) σ ρ ≤ E[Δ; τ; zs]⟦vs i⟧) :
       r j (((a.apps xs).apps ys).subst ψ) σ ρ ≤ E[Δ; τ; zs]⟦(b.apps us).apps vs⟧ := by
-    let ts := xs.comp (ψ.comp σ)
-    let ss := ys.comp (ψ.comp σ)
-    have hs₁ := (Spine.nil (σ := τ) (z := E[Δ; τ; zs]⟦b⟧) (ψ.comp σ)).append
-      Ξ (us.comp τ) ts (fun i => E[Δ; τ; zs]⟦us i⟧)
-    rw [Tele.nil_append] at hs₁
-    have hs₂ := hs₁.append Φ (vs.comp τ) ss (fun i => E[Δ; τ; zs]⟦vs i⟧)
-    have hnames := (hs₂.agree hw hsub (hb.fixed w.right)).1
-    have hl₁ := eval_apps_le (σ := σ) (ρ := ρ) hr (a.subst ψ) (xs.comp ψ)
-    have hl₂ := eval_apps_le (σ := σ) (ρ := ρ) hr ((a.subst ψ).apps (xs.comp ψ)) (ys.comp ψ)
-    rw [Subst.comp_assoc] at hl₁ hl₂
-    rw [Expr.subst_apps, Expr.subst_apps, eval_apps, eval_apps, hnames]
-    exact hl₂.trans (happ (hl₁.trans (happ ha hx)) hy)
+    rw [← Tele.append_assoc] at hw hsub
+    have hf := hb.fixed w.right
+    rw [Ctx.pi, Tele.foldr_append] at hf
+    have hs : E[Δ] ⊢ Fin.append τ (us.comp τ) ≡
+        Fin.append (ψ.comp σ) (xs.comp (ψ.comp σ)) ⊣ Γ ++ Ξ :=
+      fun i => by simpa using hsub (i.castAdd p)
+    have ⟨h₁, hfix⟩ := apps_congr (A := Φ.pi B) (fun i => E[Δ; τ; zs]⟦us i⟧)
+      hw.teleWF.of_append.1.ctxWF hs ⟨_, _, _, w.right.typed, hf⟩
+    have h₂ := (apps_congr (A := B) (fun i => E[Δ; τ; zs]⟦vs i⟧) hw hsub hfix).1
+    rw [Expr.subst_apps, Expr.subst_apps, eval_apps, eval_apps, h₂, h₁]
+    simpa [Subst.comp_assoc] using eval_apps_le hr (xs := ys.comp ψ)
+      (eval_apps_le hr (xs := xs.comp ψ) ha hx) hy
   have ⟨ha₁, ha₂⟩ := (ha.approximates he).le ψ σ ρ w
   exact ⟨hbound ha.right (by simpa using (SubstEq.comp w.left.source hs w.eq).symm hw)
       ha₁ (fun i => ((hx i).le ψ σ ρ w).1) (fun i => ((hy i).le ψ σ ρ w).1),
@@ -1665,35 +1509,21 @@ theorem Approximates.iotaRhs {us : Fin (ι.ctors s c).nposFields → Level ℓ}
   have hx' j : E[Γ] ⊨[Δ] xs j : ((F₁.field E s c j).subst σ).type := by
     rw [Eliminator.field_subst_type]
     exact hx j
-  have hsub j (i : Var (m + χ.nfields + 1)) :
-      E[Γ] ⊨[Δ] σ.extend (xs j) i :
-        (((Γ ++ Ξ).snoc (F₁.field E s c j).type).get i).subst (σ.extend (xs j)) := by
-    cases i using Fin.lastCases with
-    | last =>
-      rw [Ctx.get_last, Expr.wk_subst_extend, Subst.extend_last]
-      exact hx' j
-    | cast i =>
-      rw [Ctx.get_snoc _ _ i.castSucc (Nat.ne_of_lt i.isLt), Expr.wk_subst_extend,
-        Subst.extend_castSucc]
-      exact hσ i
-  have hh' j : E[Γ] ⊢ ih₁ j ≡ ih₂ j : ((F₁.field E s c j).subst σ).predicate.inst (xs j) := by
-    have h := (hd j).1.value.substitution (fun i => (hsub j i).eq)
-    simpa [ih₁, ih₂, Eliminator.iotaIH] using h
-  have ha' j : Approximates E Δ r Γ (ih₁ j) (ih₂ j) := by
-    have hΓ' := (hΞ.appendCtxWF hΓ).snoc ⟨_, (hd j).1.type.left⟩
-    have h := (hd j).2.substitution_eq hΓ' (hsub j)
-    simpa [ih₁, ih₂, Eliminator.iotaIH] using h
+  have hargs := Lifting.forall_interleave (as := F₁.field E s c) (σ := σ) (xs := xs) (ihs := ih₁)
+    (motive := fun i e t => (E[Γ] ⊢ e ≡ Fin.interleave xs ih₂ i : t) ∧
+      Approximates E Δ r Γ e (Fin.interleave xs ih₂ i))
+    (fun j => by simpa using And.intro (hx' j).eq ((hx j).approximates he))
+    (fun j => by
+      have hs := Judgment.extend (A := (F₁.field E s c j).type) hσ (hx' j)
+      have hΓ' := (hΞ.appendCtxWF hΓ).snoc ⟨_, (hd j).1.type.left⟩
+      simpa [ih₁, ih₂, Eliminator.iotaIH] using
+        And.intro ((hd j).1.value.substitution (fun i => (hs i).eq))
+          ((hd j).2.substitution_eq hΓ' hs))
   have hs : E[Γ] ⊢ χ.caseSubst fs xs ih₁ ≡ χ.caseSubst fs xs ih₂ ⊣ Γ ++ (Ξ ++ Φ) := by
     rw [← Tele.append_assoc, CtorSig.caseSubst, CtorSig.caseSubst]
-    apply SubstEq.extendFamily (fun i => (hσ i).eq)
-    exact Lifting.forall_interleave
-      (motive := fun i e t => E[Γ] ⊢ e ≡ Fin.interleave xs ih₂ i : t)
-      (fun j => by simpa using (hx' j).eq) (fun j => by simpa using hh' j)
-  refine Approximates.apps hstep he hw hc
-    hs (fun f => (hf f).approximates he) (fun i => ?_)
-  cases i using Fin.interleaveCases with
-  | left j => simpa using (hx j).approximates he
-  | right j => simpa using ha' j
+    exact SubstEq.extendFamily (fun i => (hσ i).eq) (fun i => (hargs i).1)
+  exact Approximates.apps hstep he hw hc hs
+    (fun f => (hf f).approximates he) (fun i => (hargs i).2)
 
 end Minor
 
@@ -1812,17 +1642,11 @@ theorem erased_values (j : Block E Δ (E.get η).block) (h : (E.get η).block.Su
       ((E.get η).block.ctors s c).ordinaryFieldExpr ls ps fs i) :
     (fun i => E[Δ; σ; ρ]⟦fs i⟧) = ⊥ := by
   funext i
-  apply (hf i).erased w
   have ⟨hw, q⟩ := j.field ls i
-  let ψ := Fin.append ps fun k : Fin i.val => fs (k.castLE i.isLt.le)
-  have v := w.comp (Context.wf hw) (Ctor.forall_ordinarySubst i.isLt.le hp
+  have ht := q.substitution (Context.wf hw) (Ctor.forall_ordinarySubst i.isLt.le hp
     fun k => hf (k.castLE i.isLt.le))
-  have d := q.fixed v
-  rw [h.field_zero hz i, eval_eq E Δ (.sort ..), evaluate, project_unfold] at d
-  simp only [next, reflect, unpack_pack, Level.rel, ne_eq, not_true_eq_false,
-    decide_false, Bool.false_eq_true, ↓reduceIte] at d
-  rw [Ctor.ordinaryFieldExpr, Ctor.fieldType, eval_subst]
-  exact d
+  rw [h.field_zero hz i] at ht
+  exact (hf i).empty ht w
 
 theorem eliminate_case {a : IndArgs ζ ℓ m ι}
     {F : Eliminator ζ ℓ m ι} {is : Subst ζ ℓ (ι.nindices s) m}
@@ -1912,7 +1736,22 @@ theorem apps_caseBody
   let b := G.iotaRhs E s c χ.fieldOrdinary χ.fieldPositive
   let ψ : Subst ζ ℓ (m + χ.nfields + χ.nposFields) m := Fin.append (Fin.append Subst.id fs) gs
   have ⟨hΞ, hΦ⟩ := j.fieldTele hE w.source hF.args s c
-  have ⟨v, u⟩ := Related.fields w hf hg ef eg hΞ hΦ
+  have v := w.ordinaryFields hΞ hf ef
+  have hpos {p : Nat} (τ : Subst ζ ℓ m p) (as : Subst ζ ℓ χ.nfields p) (i : Fin χ.nposFields)
+      (bs : Subst ζ ℓ i.val p) :
+      (Φ.proj i).subst (Fin.append (Fin.append τ as) bs) =
+        C.positiveFieldExpr (F.args.subst τ) as i := by
+    simp only [Ctor.positiveFieldTeleAux, Fin.castLE_refl, Ctx.proj_ofEntries,
+      Expr.wkN_subst_append, Ctor.positiveFieldExpr_subst, IndArgs.subst_subst,
+      Subst.wkN_comp_append, Φ]
+    exact congrArg (fun xs => C.positiveFieldExpr (F.args.subst τ) xs i)
+      (funext (Fin.append_right τ as))
+  have u := w.extendFamily (xs := gs) (ts := us) (ψ := Fin.append Subst.id fs)
+    (τ := Fin.append σ ts) (Ξ := Φ) hΦ (by
+      simpa [Fin.append_comp _ _ (fun e => E[Δ; σ; ρ]⟦e⟧)] using v)
+    (Judgment.extendFamily (Judgment.id w.source) fun i => by simpa using hf i)
+    (fun i => by rw [hpos]; simpa using hg i)
+    (fun i => by rw [Subst.append_comp, Subst.id_comp, hpos]; exact eg i)
   have hstep : (fun _ => eval E Δ) ≤ evalStep E Δ (fun _ => eval E Δ) :=
     le_of_eq (OmegaCompletePartialOrder.ContinuousHom.leastFix_eq (evalStep E Δ))
   have hb := PreservesElimination.caseRhs (preservesElimination hE Δ) hstep le_rfl
@@ -1920,7 +1759,8 @@ theorem apps_caseBody
   rw [Ctor.fieldTele, ← Tele.append_assoc] at hb
   have e : caseBody E F s c = Ξ.lam (Φ.lam b) := by
     simp [caseBody, Ξ, Φ, b, G, C, χ, Ctor.fieldTele, Ctx.lam, Tele.foldr_append]
-  rw [e, hΞ.apps_lam (hΦ.approximates_lam hb).agrees v, hΦ.apps_lam hb.agrees u.right,
+  simp only [Fin.append_comp _ _ (fun e => E[Δ; σ; ρ]⟦e⟧), eval_id] at u
+  rw [e, hΞ.apps_lam (hΦ.approximates_lam hb).agrees v.right, hΦ.apps_lam hb.agrees u.right,
     ← hb.agrees u]
   have hψ : b.subst ψ = F.iotaRhs E s c fs gs := by
     have hfs : Subst.comp χ.fieldOrdinary ψ = fs := by

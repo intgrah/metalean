@@ -72,15 +72,15 @@ theorem soundness : (model m.interp E).Sound := by
         funext fun j => (jr j γ hρ).eq]
     · simp only [IndArgs.ctor, IndArgs.ind, Expr.denote, h.regular.level,
         Ctor.targetIndex, Expr.denote_subst, Fin.append_comp]
-      exact h.mem hp ha (SemCtx.ordinary hp fun f => (jf f γ hρ).mem)
-        (Ctor.positive_mem fun j => (jr j γ hρ).mem)
+      exact (h.cases hp ha).mpr (.ctor s c _ _ (SemCtx.ordinary hp fun f => (jf f γ hρ).mem)
+        (Ctor.positive_mem fun j => (jr j γ hρ).mem))
   | @projDF _ _ ι a _ s c f maj _ _ hs _ _ _ _ _ _ ip ia im =>
     intro γ hρ
     have h := m.inductiveModel a.head a.levels
     have ⟨hp, ha⟩ := a.denoteArgs hρ ip ia
     have hm := im γ hρ
     refine ⟨by simp [Expr.denote, hm.eq], ?_⟩
-    have ⟨d, fs, rs, hf, hr, he⟩ := h.cases hp ha hm.mem
+    have ⟨d, fs, rs, hf, hr, _, he⟩ := StrongInductiveModel.layer_iff.mp ((h.cases hp ha).mp hm.mem)
     obtain rfl := hs.ctor_unique d
     have hproj := h.projection hs hp ha hf hr he
     have hfield (g : Fin (ι.ctors s d).nfields) : m.interp[γ]⟦.proj g.val maj⟧ =
@@ -117,10 +117,10 @@ theorem soundness : (model m.interp E).Sound := by
     intro γ hρ
     have ⟨hp, ha⟩ := F₁.args.denoteArgs hρ ip ia
     have hx := ix γ hρ
-    have hy := (m.inductiveModel _ _).run hρ hp ha le_rfl (fun i xs hxs x hx => by
+    have hy := (m.inductiveModel _ _).run hρ ⟨hp, ha, le_rfl, fun i xs hxs x hx => by
         have hδ := SemCtx.substN F₁.args.params rfl hp hρ hxs
         have h := ih i _ (hδ.snoc hx)
-        exact ⟨h.eq, h.mem⟩)
+        exact ⟨h.eq, h.mem⟩⟩
       hr (fun s => (im s γ hρ).mem) (fun s c => ic s c γ hρ) iq
       ⟨s, (m.interp[γ]⟦is₁ ·⟧)⟩ m.interp[γ]⟦maj₁⟧ hx.mem
     constructor
@@ -189,7 +189,7 @@ theorem soundness : (model m.interp E).Sound := by
     have ⟨hp, ha⟩ := a.denoteArgs hρ ip ia
     have h := m.inductiveModel a.head a.levels
     have hm := (ix γ hρ).mem
-    have ⟨d, fs, rs, hf, hr, he⟩ := h.cases hp ha hm
+    have ⟨d, fs, rs, hf, hr, _, he⟩ := StrongInductiveModel.layer_iff.mp ((h.cases hp ha).mp hm)
     obtain rfl := hs.ctor_unique d
     have hproj := h.projection hs.toProjectible hp ha hf hr he
     have hfs : (fun (f : Fin (ι.ctors s d).nfields) => m.interp[γ]⟦.proj f.val maj⟧) = fs :=
@@ -261,26 +261,19 @@ theorem soundness : (model m.interp E).Sound := by
     exact ⟨by simpa! using m.defEq η ls, by simpa! using m.semDecls η ls⟩
   | @skip _ _ _ F _ _ fd =>
     constructor
-    intro γ X as r hs hγ hp ha hf hX has hr hh x hx
-    have hx' := fd.values_mono hX has hx
+    intro γ X as r hs hγ ha hf hX hr x hx
+    have hx' := fd.values_mono hX ha.subset hx
     rw [← PosField.denote_type fd F.args] at hx'
     simpa [PosField.skip, Lifting.const, FieldElim.denote, Expr.denote] using hx'
   | @pi _ _ _ F _ _ t _ _ b _ q₁ q₂ _ h =>
     constructor
-    intro γ X as r hs hγ hp ha hf hX has hr hh x hx
+    intro γ X as r hs hγ ha hf hX hr x hx
     cases hf with
     | pi ht hb =>
       have ⟨f, hfb, hfx⟩ := hx
-      let G := F.subst Subst.wk
-      have hpoint (z : ZFSet) (hz : z ∈ m.interp[γ]⟦t⟧) :
-          m.interp[Fin.snoc (Fin.snoc γ z) (Aczel.app x z)]⟦(b.interpret E G q₁).value⟧ =
-            b.hyp m.interp ![] r hs (Fin.snoc γ z) (q₂.denote m.interp ![] (Fin.snoc γ z))
-              (Aczel.app x z) ∧
-          m.interp[Fin.snoc (Fin.snoc γ z) (Aczel.app x z)]⟦(b.interpret E G q₁).value⟧ ∈
-            m.interp[Fin.snoc (Fin.snoc γ z) (Aczel.app x z)]⟦(b.interpret E G q₁).predicate⟧ := by
-        apply h.subst (Subst.denote_wk γ z) (hγ.snoc hz) hp ha (hb z hz) hX has hr hh
-        rw [hfx, Aczel.app_lam hz]
-        exact hfb z hz
+      have hpoint (z : ZFSet) (hz : z ∈ m.interp[γ]⟦t⟧) :=
+        h.subst (Subst.denote_wk γ z) (hγ.snoc hz) ha (hb z hz) hX hr (Aczel.app x z)
+          (by rw [hfx, Aczel.app_lam hz]; exact hfb z hz)
       rw [PosField.interpret, Lifting.denote_pi]
       simp only [PosField.hyp, FieldElim.denote]
       refine ⟨Aczel.lam_congr fun z hz => (hpoint z hz).1, ?_⟩
@@ -290,23 +283,23 @@ theorem soundness : (model m.interp E).Sound := by
       exact fun z hz => (hpoint z hz).2
   | @leaf _ _ _ _ _ s is =>
     constructor
-    intro γ X as r hs hγ hp ha hf hX has hr hh x hx
+    intro γ X as r hs hγ ha hf hX hr x hx
     rw [PosField.denote_interpret]
     simpa [PosField.hyp, FieldElim.denote, PosField.interpret, Lifting.ofEliminator,
       IndSig.applyMotive, Expr.denote] using hr ⟨s, (m.interp[γ]⟦is ·⟧)⟩ x hx
   | @input _ _ _ _ _ i xs =>
     constructor
-    intro γ X as r hs hγ hp ha hf hX has hr hh x hx
+    intro γ X as r hs hγ ha hf hX hr x hx
     cases hf with
     | input hxs =>
       rw [PosField.denote_interpret]
       simpa [PosField.hyp, FieldElim.denote, PosField.interpret, inputLifting,
         Expr.denote_substLift, Fin.append_comp, Subst.id, Expr.denote]
-        using hh i (m.interp[γ]⟦xs ·⟧) hxs x hx
+        using ha.sections i (m.interp[γ]⟦xs ·⟧) hxs x hx
   | @nested _ _ _ F _ κ fields t η _ args _ ls ps _ is _ l ms₁ _ mins₁ mins₂ qs₁
       qs₂ es₁ es₂ _ hl _ _ _ he hm hc hq =>
     constructor
-    intro γ X as r hs hγ hp ha hf hX has hr hh x hx
+    intro γ X as r hs hγ ha hf hX hr x hx
     have hE := @m.inductiveModel
     cases hf with
     | nested hps hargs hlevels =>
@@ -330,15 +323,15 @@ theorem soundness : (model m.interp E).Sound := by
         constructor
         intro i xs hxs
         rw [hbs, ← hlevels i]
-        exact (hargs i xs hxs).small (fun η us => (hE η us).regular) ha fun key =>
-          ⟨_, (hE _ _).small hp ha key, rfl⟩
+        exact (hargs i xs hxs).small (fun η us => (hE η us).regular) ha.small fun key =>
+          ⟨_, (hE _ _).small ha.params ha.small key, rfl⟩
       have hb : bs ≤ G.args.denoteInputs m.interp ![] γ := by
         intro i xs
         rw [hbs]
-        exact (args i).values_mono hX has
-      have h := (hE η ls).run hγ hps hA hb (fun i xs hxs y hy =>
+        exact (args i).values_mono hX ha.subset
+      have h := (hE η ls).run hγ ⟨hps, hA, hb, fun i xs hxs y hy =>
           (he i).subst (Subst.denote_wkN γ xs) (SemCtx.substN ps rfl hps hγ hxs)
-            hp ha (hargs i xs hxs) hX has hr hh y hy)
+            ha (hargs i xs hxs) hX hr y hy⟩
         hl (fun s => (hm s γ hγ).mem) (fun s c => hc s c γ hγ) hq ⟨t, (m.interp[γ]⟦is ·⟧)⟩ x hx
       change m.interp[Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).value⟧ = _ ∧
         m.interp[Fin.snoc γ x]⟦(Lifting.ofEliminator G t is).value⟧ ∈

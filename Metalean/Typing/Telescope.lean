@@ -348,35 +348,30 @@ theorem Ctx.pi_applyFamily {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {σ : Subst ζ 
     simpa! [Subst.extend, ← Fin.append_snoc, ← Fin.init_def] using
       hprefix.app hlast
 
-theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ n (n + k)}
-    {e t : Expr ζ ℓ (n + k)} {xs : Fin k → Expr ζ ℓ n} :
-    E[Γ] ⊢ Subst.id ⊣ Γ →
-    E[Γ] ⊢ Δ ctx[P] →
+theorem Ctx.lam_applyFamily {k : Nat} {Δ : Ctx ζ ℓ m (m + k)} {σ : Subst ζ ℓ m n}
+    {e t : Expr ζ ℓ (m + k)} {xs : Fin k → Expr ζ ℓ n} :
+    E[Γ] ⊢ σ ⊣ Γ₂ →
+    E[Γ₂] ⊢ Δ ctx[P] →
     (∀ p, E[Γ] ⊢ xs p :
-      (Δ.proj p).subst
-        (Fin.append Subst.id fun previous =>
-          xs (previous.castLE p.isLt.le))) →
-    E[Γ ++ Δ] ⊢ e : t →
-    E[Γ] ⊢ (Δ.lam e).apps xs ≡
-      e.subst (Fin.append Subst.id xs) :
-      t.subst (Fin.append Subst.id xs) := by
-  intro hΓ hΔ hxs he
+      (Δ.proj p).subst (Fin.append σ fun previous => xs (previous.castLE p.isLt.le))) →
+    E[Γ₂ ++ Δ] ⊢ e : t →
+    E[Γ] ⊢ ((Δ.lam e).subst σ).apps xs ≡
+      e.subst (Fin.append σ xs) : t.subst (Fin.append σ xs) := by
+  intro hσ hΔ hxs he
   induction Δ using Tele.addInduction with
-  | nil => simpa using he
+  | nil => simpa using he.substitution hσ
   | snoc k Δ₀ t₁ ih =>
     have .snoc hΔ ⟨u₁, _, ht₁⟩ := hΔ
     have ⟨_, ht⟩ := he.regular
     let xs₀ : Fin k → Expr ζ ℓ n := fun p => xs p.castSucc
     have hprefix (p : Fin k) : E[Γ] ⊢ xs₀ p :
-        (Ctx.proj p Δ₀).subst
-          (Fin.append Subst.id fun previous =>
-            xs₀ (previous.castLE p.isLt.le)) := by
+        (Ctx.proj p Δ₀).subst (Fin.append σ fun previous => xs₀ (previous.castLE p.isLt.le)) := by
       simpa [xs₀] using hxs p.castSucc
     have hlast := hxs (Fin.last k)
     simp only [Fin.val_last, proj_last] at hlast
     have hfun := ih hΔ hprefix (.lamDF ht₁ ht ht he he)
-    have hσ := SubstEq.extendFamily hΓ hprefix
-    have hbeta := (he.substitution (hσ.lift ⟨u₁, ht₁⟩)).beta_inst hlast
+    have hτ := SubstEq.extendFamily hσ hprefix
+    have hbeta := (he.substitution (hτ.lift ⟨u₁, ht₁⟩)).beta_inst hlast
     rw [Expr.subst, Expr.subst] at hfun
     rw [Expr.apps_last]
     simpa! [xs₀, Ctx.lam, Subst.extend, ← Fin.append_snoc,

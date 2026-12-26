@@ -119,13 +119,8 @@ theorem soundness : (model Δ pre).Sound := by
     let a₁ := a₁.map pre.sigs
     have hargs : E[Γ.map pre.sigs] ⊨[Δ] a₁ ≡ (a₂.map pre.sigs) args :=
       ⟨congrArg (Head.map pre.sigs) hη, hl, ip, ia⟩
-    refine ⟨he, fun w => ?_, ?_⟩
-    · rw [eval_proj, eval_proj, hm.agrees w]
-    · intro σ ρ w
-      by_cases hrel : (E.get a₁.head).block.level{a₁.levels}.rel
-      · exact (j.projections hE w.source h hrel hargs.left hm.left f).fixed w
-      · have hz : (E.get a₁.head).block.level{a₁.levels} = .zero := by simpa using hrel
-        exact (j.erasedProjections hE w.source h hz hargs.left hm.left f).fixed w
+    exact ⟨he, fun w => by rw [eval_proj, eval_proj, hm.agrees w],
+      fun w => (j.projections hE w.source h hargs.left hm.left f).fixed w⟩
   | @projCtor _ Γ ι a s c f fs gs _ h _ _ _ _ _ _ _ ip ia hf hg _ _ hr =>
     refine validate _ fun he => ?_
     map_rule pre, model
@@ -149,18 +144,10 @@ theorem soundness : (model Δ pre).Sound := by
       rw [ite_eq_right hrel, projectionValue_bot]
       have hz : (E.get a.head).block.level{a.levels} = .zero := by
         simpa using (show ¬ (E.get a.head).block.level{a.levels}.rel from hrel)
-      have hI := (hE.entryWF a.head).block
+      have ht := j.field_prop (fs := fs) hE w.source h hz hargs f fun i _ => hf i
       cases f with
-      | inl i =>
-        have ⟨hΘ, q⟩ := j.field a.levels i
-        have ht := q.substitution (Context.wf hΘ) (Ctor.forall_ordinarySubst i.isLt.le hargs.params
-          (fun k => hf (k.castLE i.isLt.le)))
-        rw [inst_eq_zero_of_le (hI.projection_field_level h i) a.levels hz] at ht
-        exact ((hf i).empty ht w).symm
-      | inr i =>
-        have ht := j.positiveFieldExpr hE w.source hargs hf i
-        rw [inst_eq_zero_of_le (hI.projection_positive_level h i) a.levels hz] at ht
-        exact ((hg i).empty ht w).symm
+      | inl i => exact ((hf i).empty ht w).symm
+      | inr i => exact ((hg i).empty ht w).symm
     rw [eval_proj, hv]
   | @recrDF _ Γ _ F₁ F₂ s is₁ _ maj₁ _ hη hl _ _ hv _ _ hu hr _ _ _ _ _ _ ip ia
       iP ih im ic iq hi hx =>
@@ -233,34 +220,26 @@ theorem soundness : (model Δ pre).Sound := by
     rw [h.indices_eq (Subst.map pre.sigs is)] at hm
     let B := b.subst σ
     let a := indArgsName E Δ B
-    let x := E[Δ; σ; ρ]⟦maj⟧
-    let y := (unpack x).components
     have hx := hm.fixed w
     rw [IndArgs.ind, eval_eq E Δ (.ind ..), evaluate] at hx
     rw [Projectible.rebuildTerm, IndArgs.ctor, eval_eq E Δ (.ctor ..), evaluate]
     by_cases hl : (E.get b.head).block.level{b.levels}.rel
-    · have ⟨he, _, _⟩ := record_components (B := B) h.toProjectible hl hx
-      have ⟨hn, hk⟩ := projection_names hE h.toProjectible w hm.eq
-      have ev (f : Fin (ι.ctors s c).nfields) : E[Δ; σ; ρ]⟦.proj f.val maj⟧ = field y f := by
-        rw [eval_proj]
-        exact projectionValue_of_components he (.inl f)
-      have er (j : Fin (ι.ctors s c).nposFields) :
-          E[Δ; σ; ρ]⟦.proj ((ι.ctors s c).nfields + j.val) maj⟧ = posField y j := by
-        rw [eval_proj]
-        exact projectionValue_of_components he (.inr j)
-      have hl' : (E.get B.head).block.level{B.levels}.rel := hl
+    · have hl' : (E.get B.head).block.level{B.levels}.rel := hl
       have hnη : ¬ (Projectible ι s c ∧ ¬IsStructure ι s c) := fun hh => hh.2 h
-      have hy : y = x := by
-        rw [project_record h.toProjectible hl', withFields, ite_eq_right hnη] at hx
-        have hy := congrArg (fun v => (unpack v).components) hx
-        rw [unpack_pack] at hy
-        exact hy.symm.trans hx
-      simp only [h.projType_subst, Expr.subst] at hn
-      simp only [h.projPositiveType_subst, Expr.subst] at hk
+      rw [project_record h.toProjectible hl', withFields, ite_eq_right hnη] at hx
+      have he := congrArg (fun v => (unpack v).components) hx
+      rw [unpack_pack] at he
+      have hn f := projection_names hE h.toProjectible w hm.eq (.inl f)
+      have hk j := projection_names hE h.toProjectible w hm.eq (.inr j)
+      simp only [Projectible.projectionType, CtorSig.Field.index, Sum.elim_inl, Sum.elim_inr,
+        h.projType_subst, h.projPositiveType_subst, Expr.subst] at hn hk
       rw [constructorValue, ite_eq_left hl', withFields, ite_eq_right hnη]
-      exact
-        (congr(pack (Layer.ctor a s c $(funext hn) $(funext hk) $(funext ev) $(funext er)))).trans
-        (he.trans hy)
+      refine Eq.trans ?_ hx
+      congr 2
+      · exact funext hn
+      · exact funext hk
+      · exact funext fun f => eval_proj.trans (projectionValue_of_components he (.inl f))
+      · exact funext fun j => eval_proj.trans (projectionValue_of_components he (.inr j))
     · have hl' : ¬ (E.get B.head).block.level{B.levels}.rel := hl
       have hl'' : ¬ (E.get a.head).block.level{a.levels}.rel := hl
       rw [project_unfold, next, inductiveCode, unpack_pack, reflect, ite_eq_right hl''] at hx
@@ -362,11 +341,7 @@ theorem soundness : (model Δ pre).Sound := by
     map_rule pre, model
     refine ⟨he, fun w => ?_, fun w => ?_⟩
     · simp [eval_eq E Δ (.quotInd ..), evaluate]
-    · have e := ht.fixed w
-      rw [eval_eq E Δ .prop, evaluate, project_unfold, next, unpack_pack, reflect] at e
-      simp only [Level.rel, ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true,
-        ↓reduceIte] at e
-      rw [eval_eq E Δ (.quotInd ..), evaluate, ← e, project_decodeProp]
+    · rw [eval_eq E Δ (.quotInd ..), evaluate, ht.left.project_prop w]
   | @quotIota _ _ η u v α r β f h a _ _ _ _ _ _ _ _ iα _ _ iF _ ia _ ik =>
     refine validate _ fun e => ?_
     map_rule pre, model

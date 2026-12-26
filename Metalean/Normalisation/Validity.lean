@@ -242,15 +242,17 @@ theorem Computable.app_nonzero {B : Expr ζ ℓ (n + 1)}
   rw [he]
   exact ⟨hc (.id hΓ) a ha', fun hf => by simpa [Expr.inst] using hf.rel.app (.id hΓ) ha'⟩
 
-theorem Computable.app {f : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
-    (hΓ : E[Γ] ⊢ ok) (hπ : E[Γ] ⊩ .forallE A B : .sort (.imax u v))
-    (hc : E[Γ] ⊩ B.inst a : .sort v)
-    (hf : E[Γ] ⊩ f : .forallE A B) (ha : E[Γ] ⊩ a : A) :
-    E[Γ] ⊩ .app f a : B.inst a := by
+theorem Computable.app {f a : Expr ζ ℓ m} {B : Expr ζ ℓ (n + 1)}
+    (hΔ : E[Δ] ⊢ ok) (hπ : E[Δ] ⊩ (Expr.forallE A B).subst σ : .sort (.imax u v))
+    (hc : E[Δ] ⊩ B.subst (σ.extend a) : .sort v)
+    (hf : E[Δ] ⊩ f : (Expr.forallE A B).subst σ) (ha : E[Δ] ⊩ a : A.subst σ) :
+    E[Δ] ⊩ .app f a : B.subst (σ.extend a) := by
+  rw [Expr.subst] at hπ hf
+  rw [← Expr.inst_subst_lift] at hc ⊢
   by_cases hz : v = .zero
   · subst v
-    exact .of_proof hE hΓ hc (hf.typed.app ha.typed)
-  exact (hπ.app_nonzero hE hΓ ((Level.imax_eq_zero_iff u v).not.mpr hz) ha).2 hf
+    exact .of_proof hE hΔ hc (hf.typed.app ha.typed)
+  exact (hπ.app_nonzero hE hΔ ((Level.imax_eq_zero_iff u v).not.mpr hz) ha).2 hf
 
 theorem Valid.app {f : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
     (hd : E[Γ] ⊨ A : .sort u) (hc : E[Γ.snoc A] ⊨ B : .sort v)
@@ -259,9 +261,9 @@ theorem Valid.app {f : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
   constructor
   intro m Δ σ w
   have ha := ha.subst w
-  rw [Expr.subst, Expr.inst_subst]
+  rw [Expr.subst, Expr.inst_subst, Expr.inst_subst_lift]
   exact .app hE w.target ((hd.forallE hE hc).subst w)
-    (by simpa using hc.subst (w.snoc ha)) (hf.subst w) ha
+    (hc.subst (w.snoc ha)) (hf.subst w) ha
 
 end Validity
 
@@ -424,8 +426,8 @@ theorem Computable.apps {xs : Fin k → Expr ζ ℓ m} {f : Expr ζ ℓ m} {C : 
     cases xs using Fin.snocCases
     rw [Fin.append_snoc, ← Subst.extend] at w ⊢
     have ⟨w₀, hx⟩ := w.of_snoc
-    simpa! [Expr.apps_last] using Computable.app hE w.target (hπ.subst w₀)
-      (by simpa using hc.subst w) (ih hΔ hπ w₀ hf) hx
+    simpa! [Expr.apps_last] using
+      Computable.app hE w.target (hπ.subst w₀) (hc.subst w) (ih hΔ hπ w₀ hf) hx
 
 end
 

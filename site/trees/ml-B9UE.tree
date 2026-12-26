@@ -3,7 +3,6 @@
 \taxon{Theorem}
 \meta{lean}{
   Metalean.Normalisation.Read.eq_of_defeq
-  Metalean.Normalisation.Stuck.mismatch
   Metalean.Normalisation.Normalises.read
   Metalean.Normalisation.Normalises.represents
 }

@@ -648,49 +648,21 @@ notation:65 (name := ChoiceRead.notation)
   E "[" Γ "]" " ⊩ " "[" F "; " fd "] " q:66 " ⇓ " x:66 => ChoiceRead E Γ F fd q x
 
 /-- The normal choice reads back the elimination choice under the binders of the field. -/
-judgement ChoiceRead (E : Env ζ) :
-    {n : Nat} → Ctx ζ ℓ 0 n → {ι : IndSig} → Eliminator ζ ℓ n ι →
-    {d : FieldSig ι.toIndArity} → PosField ζ ℓ n d → FieldElim ζ ℓ n d →
-      Form.Choice E ℓ n d → Prop where
-
-  ──────────────────── skip {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d}
-  E[Γ] ⊩ [F; fd] .skip ⇓ .skip
-
-  E[Γ.snoc t] ⊩ [F.subst Subst.wk; fd] q ⇓ q'
-  ──────────────────── pi {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {d : FieldSig ι.toIndArity} {t u} {fd : PosField ζ ℓ (n + 1) d} {q q'}
-  E[Γ] ⊩ [F; .pi t u fd] .pi q ⇓ .pi q'
-
-  ──────────────────── leaf {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {t} {is : Subst ζ ℓ (ι.nindices t) n}
-  E[Γ] ⊩ [F; .leaf is] .leaf ⇓ .leaf
-
-  ──────────────────── input {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {i} {xs : Subst ζ ℓ (ι.arity i) n}
-  E[Γ] ⊩ [F; .input xs] .input ⇓ .input
-
-  (E.get η).block.RecAllowed E u
-  ∀ s,
-    let G := Eliminator.ofLiftings η ls ps
-      (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
-    E[Γ] ⊩ ms s ⇓ ms' s : G.motiveType s E
-  ∀ s c,
-    let G := Eliminator.ofLiftings η ls ps
-      (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
-    E[Γ] ⊩ cs s c ⇓ cs' s c : G.caseFnType E s c
-  ∀ s c j,
-    let G := Eliminator.ofLiftings η ls ps
-      (fun i => (args i).interpret E (F.subst (Subst.wkN _)) (es i)) ⟨u, ms, cs, qs⟩
-    E[Γ ++ ((E.get η).block.ctors s c).ordinaryFieldTele ls ps] ⊩
-      [G.subst (Subst.wkN _); G.args.posField E s c j] qs s c j ⇓ qs' s c j
-  ∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊩ [F.subst (Subst.wkN _); args i] es i ⇓ es' i
-  ──────────────────── nested {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι} {F : Eliminator ζ ℓ n ι}
-    {κ : IndArity} {fields t} {η : Head ζ (.inductive ⟨κ, fields⟩)}
-    {ds : Fin κ.nnestables → FieldSig ι.toIndArity}
-    {args : (i : Fin κ.nnestables) → PosField ζ ℓ (n + κ.arity i) (ds i)}
-    {ls ps} {is : Subst ζ ℓ (κ.nindices t) n} {u ms cs qs es ms' cs' qs' es'}
-  E[Γ] ⊩ [F; .nested η ls ps args is] .nested ⟨u, ms, cs, qs⟩ es ⇓ .nested ⟨u, ms', cs', qs'⟩ es'
+structure ChoiceRead (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) {ι : IndSig} (F : Eliminator ζ ℓ n ι)
+    {d : FieldSig ι.toIndArity} (fd₀ : PosField ζ ℓ n d) (q : FieldElim ζ ℓ n d)
+    (x : Form.Choice E ℓ n d) : Prop where
+  sound : ∀ {m p} {Δ Θ₁ Θ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
+    {I : Inductive ζ ι} {Ξ : Ctx ζ ι.nlevels 0 p} {ps : Subst ζ ι.nlevels ι.nparams p}
+    {fd : PosField ζ ι.nlevels p d} {ls : Fin ι.nlevels → Level ℓ}
+    {ρ : Subst ζ ℓ p n} {τ : Subst ζ ℓ p m}
+    (G : Eliminator ζ ℓ m ι) (hσ : Extension E Γ Δ σ),
+    E[Ξ] ⊢ ok → E[Ξ] ⊢[I; ps] fd pos → fd{ls}.subst ρ = fd₀ →
+    E[Δ] ⊢ ρ.comp σ ⊣ Ξ{ls} → E[Θ₁] ⊢ ρ.comp σ ≡ τ ⊣ Ξ{ls} →
+    E[Θ₁] ⊢ Subst.id ⊣ Δ → E[Θ₂] ⊢ Subst.id ⊣ Θ₁ → E[Θ₁] ⊢ Subst.id ⊣ Θ₂ →
+    E[Θ₁] ⊢
+      [F.subst σ; fd₀.subst σ] q.subst σ ≡
+      [G; fd{ls}.subst τ] (x.rename hσ.index).denote Θ₂ (fd{ls}.subst τ) ∧
+    (E[Θ₂] ⊢ ok → E[Θ₂] ⊢ [fd{ls}.subst τ] x.rename hσ.index nf)
 
 attribute [inherit_doc ChoiceRead] ChoiceRead.notation
 
@@ -840,153 +812,6 @@ theorem Read.etaStruct (h : IsStructure ι s c) (hE : E ⊢ ok)
 
 end Read
 
-section Choice
-
-variable {p : Nat}
-  {Θ₁ Θ₂ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m}
-  {ι : IndSig} {F : Eliminator ζ ℓ n ι} {I : Inductive ζ ι} {d : FieldSig ι.toIndArity}
-  {Ξ : Ctx ζ ι.nlevels 0 p} {ps : Subst ζ ι.nlevels ι.nparams p} {fd : PosField ζ ι.nlevels p d}
-  {ls : Fin ι.nlevels → Level ℓ} {ρ : Subst ζ ℓ p n} {τ : Subst ζ ℓ p m}
-  {fd₀ : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d} {x : Form.Choice E ℓ n d}
-
-theorem ChoiceRead.sound (G : Eliminator ζ ℓ m ι) (hE : E ⊢ ok)
-    (hσ : Extension E Γ Δ σ) (hΞ : E[Ξ] ⊢ ok) (hd : E[Ξ] ⊢[I; ps] fd pos)
-    (he : fd{ls}.subst ρ = fd₀)
-    (hρ : E[Δ] ⊢ ρ.comp σ ⊣ Ξ{ls})
-    (hτ : E[Θ₁] ⊢ ρ.comp σ ≡ τ ⊣ Ξ{ls})
-    (h₁ : E[Θ₁] ⊢ Subst.id ⊣ Δ)
-    (h₁₂ : E[Θ₂] ⊢ Subst.id ⊣ Θ₁) (h₂₁ : E[Θ₁] ⊢ Subst.id ⊣ Θ₂)
-    (h : E[Γ] ⊩ [F; fd₀] q ⇓ x) :
-    E[Θ₁] ⊢
-      [F.subst σ; fd₀.subst σ] q.subst σ ≡
-      [G; fd{ls}.subst τ] (x.rename hσ.index).denote Θ₂ (fd{ls}.subst τ) ∧
-    (E[Θ₂] ⊢ ok → E[Θ₂] ⊢ [fd{ls}.subst τ] x.rename hσ.index nf) := by
-  induction h generalizing m p with
-  | skip => exact ⟨.skip, fun _ => .skip⟩
-  | leaf =>
-    cases hd with
-    | leaf =>
-      cases he
-      exact ⟨.leaf, fun _ => .leaf⟩
-  | input =>
-    cases hd with
-    | input =>
-      cases he
-      exact ⟨.input, fun _ => .input⟩
-  | @pi n Γ ι F d t u b q x _ ih =>
-    cases hd with
-    | @pi _ _ _ t₀ _ _ b₀ ht hb =>
-      cases he
-      have hti := ht.instLevel ls
-      have hdom := hti.substitution_congr (.ofEq (hΞ.instLevel ls) hτ)
-      have hdom' : E[Δ] ⊢ ((t₀{ls}.subst ρ).subst σ) ≡ t₀{ls}.subst (ρ.comp σ) typ := by
-        rw [Expr.subst_subst]
-        exact .ofDefEq (hti.substitution hρ)
-      let hσ' := hσ.snoc hdom'
-      have hρ' := SubstEq.lift ⟨_, hti⟩ hρ
-      have hτ' := SubstEq.lift ⟨_, hti⟩ hτ
-      have h₁' := h₁.snoc_id ⟨_, hti.substitution hρ⟩
-      have ⟨h₂₁', h₁₂'⟩ := h₂₁.snoc_congr_id h₁₂ hdom
-      have hq := ih (G.subst Subst.wk) hσ' (hΞ.snoc ⟨_, ht⟩) hb rfl
-        (by simpa [SubstWF] using hρ') (by simpa using hτ') h₁' h₁₂' h₂₁'
-      exact ⟨.pi (by simpa [hσ', Extension.snoc] using! hq.1),
-        fun h₂ => .pi (hq.2 (.snoc h₂ ⟨_, by simpa using hdom.right.substitution h₁₂⟩))⟩
-  | @nested n Γ ι F κ fields t η ds args₀ lv ps₀ is u ms cs qs es ms' cs' qs' es'
-      hr hm hc _ _ ihq ihe =>
-    cases hd with
-    | @nested _ _ _ _ _ _ _ _ args lv₀ ps₁ _ hps hargs _ _ =>
-      cases he
-      let B := (E.get η).block
-      let lv₁ := lv₀{ls}
-      let ps₀ := Subst.comp ps₁{ls} ρ
-      let ps₂ := ps₀.comp σ
-      let ps₃ := Subst.comp ps₁{ls} τ
-      let r₀ := Eliminator.ofLiftings η lv₁ ps₀
-        (fun i => ((args i){ls}.subst (ρ.liftN _)).interpret E (F.subst (Subst.wkN _)) (es i))
-        ⟨u, ms, cs, qs⟩
-      let r₁ := r₀.subst σ
-      let r₂ := Eliminator.ofLiftings η lv₁ ps₃
-        (fun i => ((args i){ls}.subst (τ.liftN _)).interpret E (G.subst (Subst.wkN _))
-          (((es' i).rename (Ren.liftN hσ.index _)).denote
-            (Θ₂ ++ B.inputTele lv₁ ps₃ i) ((args i){ls}.subst (τ.liftN _))))
-        (Form.BlockElim.denote Θ₂ B lv₁ ps₃ ((Form.BlockElim.mk u ms' cs' qs').rename hσ.index))
-      have hB := (hE.entryWF η).block
-      have hps₂ (p) : E[Δ] ⊢ ps₂ p : B.paramType lv₁ ps₂ p := by
-        simpa [ps₂, ps₀, Subst.comp_assoc, B, lv₁] using!
-          ((hps p).instLevel ls).substitution hρ
-      have hps₃ (p) : E[Θ₁] ⊢ ps₂ p ≡ ps₃ p : B.paramType lv₁ ps₂ p := by
-        simpa [ps₂, ps₀, ps₃, Subst.comp_assoc, B, lv₁] using!
-          ((hps p).instLevel ls).substitution_congr (.ofEq (hΞ.instLevel ls) hτ)
-      have hlift (i : Fin κ.nnestables) := by
-        let k := κ.arity i
-        let Θ := B.inputTele lv₁ ps₀ i
-        have hΔ' := hB.inputTele i hps₂
-        let hσ' := hσ.liftN Θ (by
-          rw [Inductive.inputTele_subst]
-          exact hΔ'.appendCtxWF hσ.target)
-        have hΞ' := (hB.inputTele i hps).appendCtxWF hΞ
-        have hρ' := hB.liftInput i hps hρ
-        have hτ' := hB.liftInput i hps hτ
-        have hΩ := (hB.inputs i).instLevel (Q := fun _ => True) lv₁ fun _ => trivial
-        have he := hΩ.substN_congr (hB.paramClosedWF lv₁) (Inductive.paramSubstEq hps₃)
-        have ⟨h₂₁', h₁₂'⟩ := he.append_id h₂₁ h₁₂
-        have hq := ihe i (G.subst (Subst.wkN k)) hσ' hΞ' (hargs i) rfl
-          (by simpa [B, Θ, Inductive.inputTele, ps₂, ps₀, lv₁, Subst.comp_assoc,
-            SubstWF] using! hρ')
-          (by simpa [ps₂, ps₀, Subst.comp_assoc] using! hτ')
-          (by simpa [B, Θ, Inductive.inputTele] using h₁.append_id hΔ') h₁₂' h₂₁'
-        rw [Eliminator.wkN_subst] at hq
-        simpa [B, Θ, hσ', Extension.liftN] using! hq
-      have hcases (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (j : Fin (κ.ctors s c).nposFields) := by
-        let k := (κ.ctors s c).nfields
-        let Θ := (B.ctors s c).ordinaryFieldTele lv₁ ps₀
-        have hC := hB.ctors s c
-        have hΔ' := hC.ordinaryFieldTele hps₂
-        let hσ' := hσ.liftN Θ (by
-          rw [Ctor.ordinaryFieldTeleAux_subst]
-          exact hΔ'.appendCtxWF hσ.target)
-        have hΩ := hC.ordinaryTele lv₁
-        have hρ' := (Inductive.paramSubstEq hps₂).liftN hΩ
-        have hτ' := (Inductive.paramSubstEq hps₃).liftN hΩ
-        rw [← Ctx.instL_append] at hρ' hτ'
-        have he := hΩ.substN_congr (hB.paramClosedWF lv₁) (Inductive.paramSubstEq hps₃)
-        have ⟨h₂₁', h₁₂'⟩ := he.append_id h₂₁ h₁₂
-        have hq := ihq s c j (r₂.subst (Subst.wkN k)) hσ' (hC.ordinaryCtx hB)
-          (hC.positive j) rfl
-          (by simpa [B, Θ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux,
-            ps₂, SubstWF, k] using! hρ')
-          (by simpa [ps₂, k] using! hτ')
-          (by simpa [B, Θ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux] using
-            h₁.append_id hΔ')
-          h₁₂' h₂₁'
-        rw [Eliminator.wkN_subst, IndArgs.posField_subst] at hq
-        simp only [hσ', Extension.liftN] at hq
-        have h : E[Θ₁ ++ (B.ctors s c).ordinaryFieldTele lv₁ ps₂] ⊢
-          [r₁.subst (Subst.wkN _); r₁.args.posField E s c j] (qs s c j).subst (σ.liftN _) ≡
-          [r₂.subst (Subst.wkN _); r₂.args.posField E s c j] r₂.choices s c j := hq.1
-        exact show _ ∧ _ from ⟨h, hq.2⟩
-      have hm' (s : Fin κ.nsorts) :=
-        (((hm s).atExt hσ).2.sound (by simpa using h₁.comp h₁₂)).substitution h₂₁
-      have hc' (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) :=
-        (((hc s c).atExt hσ).2.sound (by simpa using h₁.comp h₁₂)).substitution h₂₁
-      have hp : E[Θ₂] ⊢ ps₃ ⊣ B.params{lv₁} := by
-        have hp := ((Inductive.paramSubstEq hps₃).symm (hB.paramClosedWF lv₁)).left
-        simpa using hp.comp h₁₂
-      refine ⟨.nested (fun i => by simpa using! (hlift i).1) hr
-        (fun s => by simpa [r₀] using! hm' s)
-        (fun s c => by simpa [r₀] using! hc' s c)
-        (fun s c j => by simpa [r₀, r₁, r₂, Subst.wkN_comp_liftN] using! (hcases s c j).1), ?_⟩
-      intro h₂
-      let w := hσ.conv h₂ (by simpa using h₁.comp h₁₂)
-      apply ChoiceNormal.nested (fun s => ((hm s).atExt w).1) (fun s c => ((hc s c).atExt w).1)
-      · intro s c j
-        exact (hcases s c j).2 (((hB.ctors s c).ordinaryTele lv₁).substitution hp |>.appendCtxWF h₂)
-      · intro i
-        have hΩ := (hB.inputs i).instLevel (Q := fun _ => True) lv₁ fun _ => trivial
-        exact (hlift i).2 ((hΩ.substitution hp).appendCtxWF h₂)
-
-end Choice
-
 section Eliminator
 
 variable {σ : Subst ζ ℓ n m} {ι : IndSig} {b : IndArgs ζ ℓ n ι} {s : Fin ι.nsorts}
@@ -1036,15 +861,14 @@ private theorem Read.choice {F : Eliminator ζ ℓ n ι}
     (hΦ.substN_congr h₀ (hp' hτ)).append_id hτ.id_of_id hτ.id_of_id
   have read {Θ : Ctx ζ ℓ 0 m} (hτ : E[Θ] ⊢ Subst.id ⊣ Δ)
       (G : Eliminator ζ ℓ (m + (ι.ctors s c).nfields) ι) := by
-    have he := hq.sound G
-      hE w hΞ (hC.positive j) rfl
+    have he := hq.sound G w hΞ (hC.positive j) rfl
       (by
         rw [Ctx.instL_append, Subst.liftN_comp, Ctor.ordinaryFieldTeleAux_subst]
         exact (hp' (.id hσ.target)).left.liftN hΦ)
       (by rw [Ctx.instL_append, Subst.liftN_comp]; exact (hp' hτ).liftN hΦ)
       (by rw [Ctor.ordinaryFieldTeleAux_subst]; exact hτ.append_id hΨ)
       (hv hτ).2 (hv hτ).1
-    rw [Eliminator.wkN_subst, PosField.subst_subst, Subst.liftN_comp] at he
+    rw [Eliminator.wkN_subst, IndArgs.posField_subst] at he
     exact he
   exact ⟨(read (.id hσ.target) ((F.subst σ).subst (Subst.wkN _))).2 (hΩ.appendCtxWF hσ.target),
     fun hτ G => (read hτ G).1⟩
@@ -1164,56 +988,6 @@ theorem Read.eq_of_defeq {b B : Expr ζ ℓ n} {y : Nf E ℓ n}
   exact hx.denote_inj hE hΓ hy (((ra.sound (.id hΓ)).symm.trans he).trans
     ((rb.sound (.id hΓ)).retype hE hΓ he.right))
 
-/--
-For a recursor on a proof, the readbacks of the parameters and indices rule out
-a constructor application at the scrutinee type in every extension.
--/
-private structure Stuck (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (e : Expr ζ ℓ n) : Prop where
-  proof : ∀ {ι : IndSig} {η : Head ζ (.inductive ι)} {s ls ps as vs preds sections b is a}
-    {ps' : Fin ι.nparams → Nf E ℓ n}
-    {as' : (i : Fin ι.nnestables) → Nf E ℓ (n + ι.arity i)}
-    {is' : Fin (ι.nindices s) → Nf E ℓ n},
-    e = .recr η s ls ps as vs preds sections b is a →
-    (E.get η).block.level{ls} = .zero →
-    (∀ p, E[Γ] ⊩ ps p ⇓ ps' p : (E.get η).block.paramType ls ps p) →
-    (∀ i, E[Γ ++ (E.get η).block.inputTele ls ps i] ⊩ as i ⇓ as' i :
-      .sort ((E.get η).block.inputLevels i){ls}) →
-    (∀ i, E[Γ] ⊩ is i ⇓ is' i : (E.get η).block.indexType ls s ps is i) →
-    ∀ {m} {Δ : Ctx ζ ℓ 0 m} {σ} (w : Extension E Γ Δ σ),
-    let qs := fun p => (ps' p).rename w.index
-    let bs := fun i => (as' i).rename (Ren.liftN w.index _)
-    let js := fun i => (is' i).rename w.index
-    Scrutinee Δ η s ls qs bs js (.proof (.ind η s ls qs bs js))
-
-private theorem Stuck.mismatch {c : Fin (ι.nctors s)}
-    {fs : Fin (ι.ctors s c).nfields → Expr ζ ℓ n}
-    {js : Fin (ι.nindices s) → Expr ζ ℓ n} {js' : Fin (ι.nindices s) → Nf E ℓ n}
-    {vs : Fin ι.nnestables → Level ℓ}
-    {preds sections : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i + 1)}
-    {b : BlockElim ζ ℓ n ι}
-    (hE : E ⊢ ok) (hc : SingletonCase E η c)
-    (eq : js = ((E.get η).block.ctors s c).targetIndex ls ps fs)
-    (hne : is' ≠ js')
-    (hi : ∀ i, E[Γ] ⊩ is i ⇓ is' i : (E.get η).block.indexType ls s ps is i)
-    (hj : ∀ i, E[Γ] ⊩ js i ⇓ js' i : (E.get η).block.indexType ls s ps js i) :
-    Stuck E Γ (.recr η s ls ps as vs preds sections b is a) := by
-  constructor
-  intro ι η s ls qs bs vs preds sections b ks a qs' bs' ks' h
-  cases h
-  intro hz hp ha hi' m Δ σ w
-  subst js
-  refine .of_not_typeEq (fs := Subst.comp fs σ) (is := Subst.comp is σ)
-    (hE.entryWF _).block hz hc.fields hc.unique (Read.params (b := ⟨η, ls, ps, as⟩) w hp
-      (.id w.target))
-    (fun i => (Read.input (b := ⟨η, ls, ps, as⟩) hE hp ha w i).1.2 (.id w.target)) (fun i => ?_) ?_
-  · simpa using ((hi' i).atExt w).2.sound (.id w.target)
-  intro he
-  have ⟨_, _, _, eq⟩ := he.ind_inj hE w.target
-  refine hne (funext fun i => Form.rename_injective w.inj ?_)
-  have e := eq i
-  simp only [Subst.comp, ← Ctor.targetIndex_subst, ← Inductive.indexType_subst] at e
-  exact Read.eq_of_defeq hE w.target e ((hi i).map w) ((hj i).map w)
-
 theorem ChoiceNormalises.typed {n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig} {F : Eliminator ζ ℓ n ι}
     {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
     {y : Form.Choice E ℓ n d} (h : E[Γ] ⊢ [F; fd] q ⇓ y) :
@@ -1286,141 +1060,274 @@ theorem projectionType_prop {b : IndArgs ζ ℓ n ι} {c : Fin (ι.nctors s)}
     have he := h.positive_projection_spec hE (.id hΓ) j hargs hm
     simpa [Projectible.projectionType, hl (hB.projection_positive_level h j)] using he.left
 
+local macro "read% " r:term:max env:term:max : term => `($r
+  (E := $env)
+  (motive_1 := fun _ _ _ _ => True)
+  (motive_2 := fun _ _ _ => True)
+  (motive_3 := fun _ _ _ => True)
+  (motive_4 := fun _ _ _ _ _ => True)
+  (motive_5 := fun Γ a x A _ => Read $env Γ a A x)
+  (motive_6 := fun Γ a z A _ => ∀ {m} {Δ : Ctx _ _ 0 m} {σ} (_ : Extension $env Γ Δ σ) {u},
+    u ≠ Level.zero → $env[Δ] ⊢ A.subst σ : .sort u → Read $env Γ a A z)
+  (motive_7 := fun Γ a x A _ => ∀ {u d}, u ≠ Level.zero → $env[Γ] ⊢ A : .sort u →
+    $env[Γ] ⊢ A ⇓ᵥ d : .sort u → Read $env Γ A (.sort u) d → Read $env Γ a A x)
+  (motive_8 := fun {_} Γ {_} F {_} fd q x _ => ChoiceRead $env Γ F fd q x))
+
+attribute [local irreducible] Env.find in
+private theorem readChoice {ι : IndSig} {F : Eliminator ζ ℓ n ι}
+    {d : FieldSig ι.toIndArity} {fd : PosField ζ ℓ n d} {q : FieldElim ζ ℓ n d}
+    {x : Form.Choice E ℓ n d} {h : E[Γ] ⊢ [F; fd] q ⇓ x}
+    (hE : E ⊢ ok) (ih : (read% ChoiceNormalises.below E) h) :
+    E[Γ] ⊩ [F; fd] q ⇓ x := by
+  cases ih with
+  | skip =>
+    constructor
+    intros
+    exact ⟨.skip, fun _ => .skip⟩
+  | pi _ _ ih =>
+    constructor
+    intro m p Δ Θ₁ Θ₂ σ I Ξ ps fd ls ρ τ G hσ hΞ hd he hρ hτ h₁ h₁₂ h₂₁
+    cases hd with
+    | @pi _ _ _ t₀ _ _ b₀ ht hb =>
+      cases he
+      have hti := ht.instLevel ls
+      have hdom := hti.substitution_congr (.ofEq (hΞ.instLevel ls) hτ)
+      have hdom' : E[Δ] ⊢ ((t₀{ls}.subst ρ).subst σ) ≡ t₀{ls}.subst (ρ.comp σ) typ := by
+        rw [Expr.subst_subst]
+        exact .ofDefEq (hti.substitution hρ)
+      let hσ' := hσ.snoc hdom'
+      have hρ' := SubstEq.lift ⟨_, hti⟩ hρ
+      have hτ' := SubstEq.lift ⟨_, hti⟩ hτ
+      have h₁' := h₁.snoc_id ⟨_, hti.substitution hρ⟩
+      have ⟨h₂₁', h₁₂'⟩ := h₂₁.snoc_congr_id h₁₂ hdom
+      have hq := ih.sound (G.subst Subst.wk) hσ' (hΞ.snoc ⟨_, ht⟩) hb rfl
+        (by simpa [SubstWF] using hρ') (by simpa using hτ') h₁' h₁₂' h₂₁'
+      exact ⟨.pi (by simpa [hσ', Extension.snoc] using! hq.1),
+        fun h₂ => .pi (hq.2 (.snoc h₂ ⟨_, by simpa using hdom.right.substitution h₁₂⟩))⟩
+  | leaf =>
+    constructor
+    intro m p Δ Θ₁ Θ₂ σ I Ξ ps fd ls ρ τ G hσ hΞ hd he hρ hτ h₁ h₁₂ h₂₁
+    cases hd with
+    | leaf =>
+      cases he
+      exact ⟨.leaf, fun _ => .leaf⟩
+  | input =>
+    constructor
+    intro m p Δ Θ₁ Θ₂ σ I Ξ ps fd ls ρ τ G hσ hΞ hd he hρ hτ h₁ h₁₂ h₂₁
+    cases hd with
+    | input =>
+      cases he
+      exact ⟨.input, fun _ => .input⟩
+  | @nested n Γ ι F κ fields t η ds args₀ lv ps₀ is u ms cs qs es ms' cs' qs' es'
+      hr _ _ _ _ _ hm _ hc _ ihq _ ihe =>
+    constructor
+    intro m p Δ Θ₁ Θ₂ σ I Ξ ps fd ls ρ τ G hσ hΞ hd he hρ hτ h₁ h₁₂ h₂₁
+    cases hd with
+    | @nested _ _ _ _ _ _ _ _ args lv₀ ps₁ _ hps hargs _ _ =>
+      cases he
+      let B := (E.get η).block
+      let lv₁ := lv₀{ls}
+      let ps₀ := Subst.comp ps₁{ls} ρ
+      let ps₂ := ps₀.comp σ
+      let ps₃ := Subst.comp ps₁{ls} τ
+      let r₀ := Eliminator.ofLiftings η lv₁ ps₀
+        (fun i => ((args i){ls}.subst (ρ.liftN _)).interpret E (F.subst (Subst.wkN _)) (es i))
+        ⟨u, ms, cs, qs⟩
+      let r₁ := r₀.subst σ
+      let r₂ := Eliminator.ofLiftings η lv₁ ps₃
+        (fun i => ((args i){ls}.subst (τ.liftN _)).interpret E (G.subst (Subst.wkN _))
+          (((es' i).rename (Ren.liftN hσ.index _)).denote
+            (Θ₂ ++ B.inputTele lv₁ ps₃ i) ((args i){ls}.subst (τ.liftN _))))
+        (Form.BlockElim.denote Θ₂ B lv₁ ps₃ ((Form.BlockElim.mk u ms' cs' qs').rename hσ.index))
+      have hB := (hE.entryWF η).block
+      have hps₂ (p) : E[Δ] ⊢ ps₂ p : B.paramType lv₁ ps₂ p := by
+        simpa [ps₂, ps₀, Subst.comp_assoc, B, lv₁] using!
+          ((hps p).instLevel ls).substitution hρ
+      have hps₃ (p) : E[Θ₁] ⊢ ps₂ p ≡ ps₃ p : B.paramType lv₁ ps₂ p := by
+        simpa [ps₂, ps₀, ps₃, Subst.comp_assoc, B, lv₁] using!
+          ((hps p).instLevel ls).substitution_congr (.ofEq (hΞ.instLevel ls) hτ)
+      have hlift (i : Fin κ.nnestables) := by
+        let k := κ.arity i
+        let Θ := B.inputTele lv₁ ps₀ i
+        have hΔ' := hB.inputTele i hps₂
+        let hσ' := hσ.liftN Θ (by
+          rw [Inductive.inputTele_subst]
+          exact hΔ'.appendCtxWF hσ.target)
+        have hΞ' := (hB.inputTele i hps).appendCtxWF hΞ
+        have hρ' := hB.liftInput i hps hρ
+        have hτ' := hB.liftInput i hps hτ
+        have hΩ := (hB.inputs i).instLevel (Q := fun _ => True) lv₁ fun _ => trivial
+        have he := hΩ.substN_congr (hB.paramClosedWF lv₁) (Inductive.paramSubstEq hps₃)
+        have ⟨h₂₁', h₁₂'⟩ := he.append_id h₂₁ h₁₂
+        have hq := (ihe i).sound (G.subst (Subst.wkN k)) hσ' hΞ' (hargs i) rfl
+          (by simpa [B, Θ, Inductive.inputTele, ps₂, ps₀, lv₁, Subst.comp_assoc,
+            SubstWF] using! hρ')
+          (by simpa [ps₂, ps₀, Subst.comp_assoc] using! hτ')
+          (by simpa [B, Θ, Inductive.inputTele] using h₁.append_id hΔ') h₁₂' h₂₁'
+        rw [Eliminator.wkN_subst] at hq
+        simpa [B, Θ, hσ', Extension.liftN] using! hq
+      have hcases (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) (j : Fin (κ.ctors s c).nposFields) := by
+        let k := (κ.ctors s c).nfields
+        let Θ := (B.ctors s c).ordinaryFieldTele lv₁ ps₀
+        have hC := hB.ctors s c
+        have hΔ' := hC.ordinaryFieldTele hps₂
+        let hσ' := hσ.liftN Θ (by
+          rw [Ctor.ordinaryFieldTeleAux_subst]
+          exact hΔ'.appendCtxWF hσ.target)
+        have hΩ := hC.ordinaryTele lv₁
+        have hρ' := (Inductive.paramSubstEq hps₂).liftN hΩ
+        have hτ' := (Inductive.paramSubstEq hps₃).liftN hΩ
+        rw [← Ctx.instL_append] at hρ' hτ'
+        have he := hΩ.substN_congr (hB.paramClosedWF lv₁) (Inductive.paramSubstEq hps₃)
+        have ⟨h₂₁', h₁₂'⟩ := he.append_id h₂₁ h₁₂
+        have hq := (ihq s c j).sound (r₂.subst (Subst.wkN k)) hσ' (hC.ordinaryCtx hB)
+          (hC.positive j) rfl
+          (by simpa [B, Θ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux,
+            ps₂, SubstWF, k] using! hρ')
+          (by simpa [ps₂, k] using! hτ')
+          (by simpa [B, Θ, Ctor.ordinaryFieldTele, Ctor.ordinaryFieldTeleAux] using
+            h₁.append_id hΔ')
+          h₁₂' h₂₁'
+        rw [Eliminator.wkN_subst, IndArgs.posField_subst] at hq
+        simp only [hσ', Extension.liftN] at hq
+        have h : E[Θ₁ ++ (B.ctors s c).ordinaryFieldTele lv₁ ps₂] ⊢
+          [r₁.subst (Subst.wkN _); r₁.args.posField E s c j] (qs s c j).subst (σ.liftN _) ≡
+          [r₂.subst (Subst.wkN _); r₂.args.posField E s c j] r₂.choices s c j := hq.1
+        exact show _ ∧ _ from ⟨h, hq.2⟩
+      have hm' (s : Fin κ.nsorts) :=
+        (((hm s).atExt hσ).2.sound (by simpa using h₁.comp h₁₂)).substitution h₂₁
+      have hc' (s : Fin κ.nsorts) (c : Fin (κ.nctors s)) :=
+        (((hc s c).atExt hσ).2.sound (by simpa using h₁.comp h₁₂)).substitution h₂₁
+      have hp : E[Θ₂] ⊢ ps₃ ⊣ B.params{lv₁} := by
+        have hp := ((Inductive.paramSubstEq hps₃).symm (hB.paramClosedWF lv₁)).left
+        simpa using hp.comp h₁₂
+      refine ⟨.nested (fun i => by simpa using! (hlift i).1) hr
+        (fun s => by simpa [r₀] using! hm' s)
+        (fun s c => by simpa [r₀] using! hc' s c)
+        (fun s c j => by simpa [r₀, r₁, r₂, Subst.wkN_comp_liftN] using! (hcases s c j).1), ?_⟩
+      intro h₂
+      let w := hσ.conv h₂ (by simpa using h₁.comp h₁₂)
+      apply ChoiceNormal.nested (fun s => ((hm s).atExt w).1) (fun s c => ((hc s c).atExt w).1)
+      · intro s c j
+        exact (hcases s c j).2 (((hB.ctors s c).ordinaryTele lv₁).substitution hp |>.appendCtxWF h₂)
+      · intro i
+        have hΩ := (hB.inputs i).instLevel (Q := fun _ => True) lv₁ fun _ => trivial
+        exact (hlift i).2 ((hΩ.substitution hp).appendCtxWF h₂)
+
 attribute [local irreducible] Env.find in
 theorem Normalises.read (hE : E ⊢ ok) (h : E[Γ] ⊢ a ⇓ x : A) : E[Γ] ⊩ a ⇓ x : A := by
-  apply Normalises.rec
-    (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun _ _ _ => True)
-    (motive_3 := fun Γ a _ => Stuck E Γ a)
-    (motive_4 := fun _ _ _ _ _ => True)
-    (motive_5 := fun Γ a x A _ => E[Γ] ⊩ a ⇓ x : A)
-    (motive_6 := fun Γ a z A _ => ∀ {m} {Δ : Ctx _ _ 0 m} {σ} (_ : Extension E Γ Δ σ) {u},
-      u ≠ Level.zero → E[Δ] ⊢ A.subst σ : .sort u → E[Γ] ⊩ a ⇓ z : A)
-    (motive_7 := fun Γ a x A _ => ∀ {u d}, u ≠ Level.zero → E[Γ] ⊢ A : .sort u →
-      E[Γ] ⊢ A ⇓ᵥ d : .sort u → E[Γ] ⊩ A ⇓ d : .sort u → E[Γ] ⊩ a ⇓ x : A)
-    (motive_8 := fun {_} Γ {_} F {_} fd q x _ => E[Γ] ⊩ [F; fd] q ⇓ x)
-    (t := h) <;> try ((repeat intro _); exact trivial)
-  next => exact ⟨fun h => nomatch h⟩
-  next => exact fun _ => ⟨fun h => nomatch h⟩
-  next => exact fun _ _ => ⟨fun h => nomatch h⟩
-  next => exact fun _ _ => ⟨fun h => nomatch h⟩
-  next => exact fun _ _ => ⟨fun h => nomatch h⟩
-  next =>
-    exact fun hz _ _ _ => ⟨fun h => by
-      cases h
-      exact fun e => (hz e).elim⟩
-  next =>
-    exact fun _ hn => ⟨fun h => by
-      cases h
-      intro hz _ _ _ m Δ σ w
-      exact .proof hz fun c => hn.elim c⟩
-  next => exact fun _ hc _ _ he hn ihi ihj => .mismatch hE hc he hn ihi ihj
-  next =>
-    exact fun ha ht _ _ ih =>
-      ((ih (Level.succ_ne_zero _) .sortDF .sort (.sort _)).expand ht.defeq).proof ha
-  next =>
-    intro n Γ a a₀ A A₀ u A' a' hu ht hc ha _ _ iht _ ih
-    have hr := ih hu ht.defeq.right hc (iht (Level.succ_ne_zero _) .sortDF .sort (.sort _))
-    exact (hr.expand ha.defeq).conv (.ofDefEq ht.defeq.symm)
-  next =>
-    intro n Γ i _ m Δ σ w u hu hA
-    exact .var i
-  next =>
-    intro n k kind Γ η ls hn ht m Δ σ w u hu hA
-    have ⟨_, ht⟩ := ht
-    exact ⟨fun w => ⟨.const, ⟨fun h => by
-      rw [Expr.wkClosed_subst]
-      exact .constDF (by simpa using (ht.substitution w.typed).substitution h)⟩⟩⟩
-  next =>
-    intro n Γ f f' a a' F A B v _ hr ha _ ihf _ iha m Δ σ w u hu hA
-    have ⟨v, v', _, hc, he⟩ := hr.defeq.right.forallE_ty_inv
-    have hB := hc.substitution (SubstEq.extend
-      (by simpa using ha.typed.substitution w.typed) w.typed)
-    rw [Expr.inst_subst, Expr.inst_subst_lift] at hA
-    have eq := (Defeq.uniqTy hE w.target hB hA).sort_inj hE w.target
-    have hv : v.imax v' ≠ .zero := by
-      intro h
-      have he : v' = .zero := Level.ext fun ν => by simpa using congrArg (Level.eval ν) h
-      exact hu (eq.symm.trans he)
-    have hs := (he.substitution w.typed).sort_inj hE w.target
-    have rf := ihf w (fun e => hv (hs.symm.trans e)) (hr.defeq.left.substitution w.typed)
-    exact (rf.conv (.ofDefEq hr.defeq)).app iha
-  next =>
-    intro n Γ η v₁ v₂ α r β f h a α' r' β' f' h' a' A hα hr hβ _ _ _ he iα ir iβ ifn ip ia
-      m Δ σ w u hu hA
-    have eq := (Defeq.uniqTy hE w.target (hβ.typed.substitution w.typed) hA).sort_inj hE w.target
-    have hz {v : Level ℓ} : Level.max .one v ≠ .zero := by
-      intro h
-      have he := congrArg (Level.eval fun _ => 1) h
-      simp at he
-    have ra := ia w hz ((he.substitution w.typed).symm.sortEq hE w.target
-      ((Defeq.quotDF hα.typed hr.typed).substitution w.typed)).right
-    exact .quotLift (fun e => hu (eq.symm.trans e)) iα ir iβ ifn ip (ra.conv he)
-  next =>
-    intro n Γ ι η s c f idx ls ps as is a _ A _ hs hidx hm ht _ ih _ m Δ σ w v hv hvtype
-    let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
-    rw [hs.indices_eq is] at ht
-    have hb := (Defeq.ind_result (a₂ := b) ht.defeq.right).conv ht.defeq.right
-    have he := TypeEq.ofDefEq ht.defeq
-    have hz : (E.get b.head).block.level{b.levels} ≠ .zero := by
-      intro hz
-      have hm' := (he.substitution w.typed).conv (hm.typed_subst hE w.target σ w.typed)
-      have hb₀ : E[Γ] ⊢ b.ind s hs.indices : .sort (E.get b.head).block.level{b.levels} := hb
-      rw [hz] at hb₀
-      have hm₀ : E[Δ] ⊢ a.subst σ : (b.ind s hs.indices).subst σ := hm'
-      have hb' := projectionType_prop hE w.target hs f
-        (by simpa using hb₀.substitution w.typed) (by simpa using hm₀)
-      exact hv ((Defeq.uniqTy hE w.target hvtype (by simpa using! hb')).sort_inj hE w.target)
-    have ra := ih w hz ((he.symm.substitution w.typed).sortEq hE w.target
-      (hb.substitution w.typed)).right
-    rw [← hidx]
-    exact Read.proj hs hE hz f hb (ra.conv he)
-  next =>
-    intro n Γ ι η s ls u ps as vs preds sections ms cs qs is a ps' as' _ _ _ _ _ is' _
-      hw hl hu hs hp ha _ _ _ _ _ hi hx _ ihw ip ia iP ih im ic iq ii ix _ _ _ _ _ _ _
-    let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
-    apply Read.recr (F := F) hE hu hl ip ia iP ih im ic iq ii ix
-    intro m Δ σ w
-    cases hw with
-    | recr hz hn _ =>
-      obtain ⟨_, rfl⟩ := hx.ind_ne hz hs hn
-      exact .neutral hz hs
-    | empty hz | mismatch hz =>
-      rw [hx.unique (.of_proof hx.typed (hz ▸ normal_ind hp ha hi))]
-      exact ihw.proof rfl hz ip ia ii w
-  next => exact fun _ _ _ _ => .sort _
-  next => exact fun _ _ id ic _ _ _ _ _ _ => .forallE id ic
-  next => exact fun hf _ _ _ _ id ib _ _ hu ht _ _ => .eta hu ht hf id ib
-  next => exact fun _ _ iα ir _ _ _ _ _ _ => .quot iα ir
-  next => exact fun _ _ _ he iα ir ia _ _ _ _ _ _ => (Read.quotMk iα ir ia).conv he.quotMk_inv.symm
-  next =>
-    intro n Γ ι η s ls ps as is ps' as' is' _ _ _ ip ia ii _ _ _ _ _ _
-    exact Read.ind (b := ⟨η, ls, ps, as⟩) hE ip ia ii
-  next =>
-    intro n Γ ι η s c ls ps as fs rs _ _ _ _ _ _ _ hz _ he _ _ _ _ ip ia ifs ir _ _ _ _ _ _
-    let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
-    exact (Read.ctor hE hz ip ia ifs ir).conv (Defeq.ctor_result (a₂ := b) he).symm
-  next =>
-    exact fun hs hz he _ _ _ _ _ _ ip ia ifs ir _ _ _ _ _ _ => .etaStruct hs hE hz ip ia he ifs ir
-  next =>
-    intro n Γ A T a a' _ hp hs _ _ ht _ _ _ ih _ u d hu hA hc hd
-    constructor
-    intro m Δ σ w
-    have hr := ih w hu ((ht.substitution w.typed).symm.sortEq hE w.target
-      (hA.substitution w.typed)).right
-    have hrigid : Rigid d ∨ ∃ v, d = .sort v := by
-      cases hc with
-      | sort => exact .inr ⟨_, rfl⟩
-      | pi => exact (hp _ _ rfl).elim
-      | ind => exact .inl (.ind fun c => hs _ _ _ _ _ _ c rfl)
-      | quot => exact .inl .quot
-      | ne => exact .inl .ne
-    exact (Read.ne hu hrigid hd (hr.conv ht)).atExt w
-  next => exact .skip
-  next => exact fun _ ih => .pi ih
-  next => exact .leaf
-  next => exact .input
-  next => exact fun hr _ _ _ _ hm hc hq he => .nested hr hm hc hq he
+  refine (read% Normalises.brecOn E) h (by intros; trivial) (by intros; trivial)
+    (by intros; trivial) (by intros; trivial) ?_ ?_ ?_
+    (fun {_} _ {_} _ {_} _ _ _ _ ih => readChoice hE ih)
+  · intro n Γ a x A h ih
+    cases ih with
+    | proof ha ht _ _ _ _ ih =>
+      exact ((ih (Level.succ_ne_zero _) .sortDF .sort (.sort _)).expand ht.defeq).proof ha
+    | term hu ht hc ha _ _ _ _ iht _ _ _ ih =>
+      have hr := ih hu ht.defeq.right hc (iht (Level.succ_ne_zero _) .sortDF .sort (.sort _))
+      exact (hr.expand ha.defeq).conv (.ofDefEq ht.defeq.symm)
+  · intro n Γ a z A h ih
+    cases ih with
+    | var => intros; exact .var _
+    | const hn ht =>
+      intro m Δ σ w u hu hA
+      have ⟨_, ht⟩ := ht
+      exact ⟨fun w => ⟨.const, ⟨fun h => by
+        rw [Expr.wkClosed_subst]
+        exact .constDF (by simpa using (ht.substitution w.typed).substitution h)⟩⟩⟩
+    | app _ hr ha _ _ ihf _ _ _ iha =>
+      intro m Δ σ w u hu hA
+      have ⟨v, v', _, hc, he⟩ := hr.defeq.right.forallE_ty_inv
+      have hB := hc.substitution (SubstEq.extend
+        (by simpa using ha.typed.substitution w.typed) w.typed)
+      rw [Expr.inst_subst, Expr.inst_subst_lift] at hA
+      have eq := (Defeq.uniqTy hE w.target hB hA).sort_inj hE w.target
+      have hv := (Level.imax_eq_zero_iff v v').not.mpr (eq.symm ▸ hu)
+      have hs := (he.substitution w.typed).sort_inj hE w.target
+      have rf := ihf w (fun e => hv (hs.symm.trans e)) (hr.defeq.left.substitution w.typed)
+      exact (rf.conv (.ofDefEq hr.defeq)).app iha
+    | quotLift hα hr hβ _ _ _ he _ iα _ ir _ iβ _ ifn _ ip _ ia =>
+      intro m Δ σ w u hu hA
+      have eq := (Defeq.uniqTy hE w.target (hβ.typed.substitution w.typed) hA).sort_inj hE w.target
+      have ra := ia w (Level.max_one_ne_zero _) ((he.substitution w.typed).symm.sortEq hE w.target
+        ((Defeq.quotDF hα.typed hr.typed).substitution w.typed)).right
+      exact .quotLift (fun e => hu (eq.symm.trans e)) iα ir iβ ifn ip (ra.conv he)
+    | @proj n Γ ι η s c f idx ls ps as is a _ A _ hs hidx hm ht _ _ ih =>
+      intro m Δ σ w v hv hvtype
+      let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
+      rw [hs.indices_eq is] at ht
+      have hb := (Defeq.ind_result (a₂ := b) ht.defeq.right).conv ht.defeq.right
+      have he := TypeEq.ofDefEq ht.defeq
+      have hz : (E.get b.head).block.level{b.levels} ≠ .zero := by
+        intro hz
+        have hm' := (he.substitution w.typed).conv (hm.typed_subst hE w.target σ w.typed)
+        have hb₀ : E[Γ] ⊢ b.ind s hs.indices : .sort (E.get b.head).block.level{b.levels} := hb
+        rw [hz] at hb₀
+        have hm₀ : E[Δ] ⊢ a.subst σ : (b.ind s hs.indices).subst σ := hm'
+        have hb' := projectionType_prop hE w.target hs f
+          (by simpa using hb₀.substitution w.typed) (by simpa using hm₀)
+        exact hv ((Defeq.uniqTy hE w.target hvtype (by simpa using! hb')).sort_inj hE w.target)
+      have ra := ih w hz ((he.symm.substitution w.typed).sortEq hE w.target
+        (hb.substitution w.typed)).right
+      rw [← hidx]
+      exact Read.proj hs hE hz f hb (ra.conv he)
+    | @recr n Γ ι η s ls u ps as vs preds sections ms cs qs is a ps' as' _ _ _ _ _ is' _
+        hw hl hu hs hp ha _ _ _ _ _ hi hx _ ihw _ _ ip _ ia _ iP _ ih _ im _ ic _ iq _ ii _ ix =>
+      intro _ _ _ _ _ _ _
+      let F : Eliminator ζ ℓ n ι := ⟨⟨η, ls, ps, as⟩, vs, preds, sections, u, ms, cs, qs⟩
+      apply Read.recr (F := F) hE hu hl ip ia iP ih im ic iq ii ix
+      intro m Δ σ w
+      cases ihw with
+      | recr hz hn _ =>
+        obtain ⟨_, rfl⟩ := hx.ind_ne hz hs hn
+        exact .neutral hz hs
+      | empty hz hn =>
+        rw [hx.unique (.of_proof hx.typed (hz ▸ normal_ind hp ha hi))]
+        exact .proof hz fun c => hn.elim c
+      | @mismatch _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ c fs js _ _ hz hc _ _ he hne _ hi' _ hj =>
+        rw [hx.unique (.of_proof hx.typed (hz ▸ normal_ind hp ha hi))]
+        subst js
+        refine .of_not_typeEq (fs := Subst.comp fs σ) (is := Subst.comp is σ)
+          (hE.entryWF _).block hz hc.fields hc.unique
+          (Read.params (b := F.args) w ip (.id w.target))
+          (fun i => (Read.input (b := F.args) hE ip ia w i).1.2 (.id w.target)) (fun i => ?_) ?_
+        · simpa using ((ii i).atExt w).2.sound (.id w.target)
+        intro he
+        have ⟨_, _, _, eq⟩ := he.ind_inj hE w.target
+        refine hne (funext fun i => Form.rename_injective w.inj ?_)
+        have e := eq i
+        simp only [Subst.comp, ← Ctor.targetIndex_subst, ← Inductive.indexType_subst] at e
+        exact Read.eq_of_defeq hE w.target e ((hi' i).map w) ((hj i).map w)
+  · intro n Γ a x A h ih
+    cases ih with
+    | sort => exact fun _ _ _ _ => .sort _
+    | pi _ _ _ id _ ic => exact fun _ _ _ _ => .forallE id ic
+    | lam hf _ _ _ _ _ _ id _ ib => exact fun hu ht _ _ => .eta hu ht hf id ib
+    | quot _ _ _ iα _ ir => exact fun _ _ _ _ => .quot iα ir
+    | quotMk _ _ _ he _ iα _ ir _ ia =>
+      exact fun _ _ _ _ => (Read.quotMk iα ir ia).conv he.quotMk_inv.symm
+    | @ind n Γ ι η s ls ps as is _ _ _ _ _ _ _ ip _ ia _ ii =>
+      exact fun _ _ _ _ => Read.ind (b := ⟨η, ls, ps, as⟩) hE ip ia ii
+    | @ctor n Γ ι η s c ls ps as fs rs _ _ _ _ _ _ _ hz _ he _ _ _ _ _ ip _ ia _ ifs _ ir =>
+      let b : IndArgs ζ ℓ n ι := ⟨η, ls, ps, as⟩
+      intro _ _ _ _ _ _
+      exact (Read.ctor hE hz ip ia ifs ir).conv (Defeq.ctor_result (a₂ := b) he).symm
+    | eta hs hz he _ _ _ _ _ _ _ _ ip _ ia _ ifs _ ir =>
+      exact fun _ _ _ _ => .etaStruct hs hE hz ip ia he ifs ir
+    | ne _ hp hs _ _ ht _ _ _ _ _ _ ih =>
+      intro u d hu hA hc hd
+      constructor
+      intro m Δ σ w
+      have hr := ih w hu ((ht.substitution w.typed).symm.sortEq hE w.target
+        (hA.substitution w.typed)).right
+      have hrigid : Rigid d ∨ ∃ v, d = .sort v := by
+        cases hc with
+        | sort => exact .inr ⟨_, rfl⟩
+        | pi => exact (hp _ _ rfl).elim
+        | ind => exact .inl (.ind fun c => hs _ _ _ _ _ _ c rfl)
+        | quot => exact .inl .quot
+        | ne => exact .inl .ne
+      exact (Read.ne hu hrigid hd (hr.conv ht)).atExt w
 
 theorem Normalises.represents (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (h : E[Γ] ⊢ a ⇓ x : A) :
     Represents Γ a A x :=
@@ -1454,6 +1361,21 @@ theorem Normalises.of_typeEq {B : Expr ζ ℓ n} {v : Level ℓ}
   have ⟨y, hy⟩ := hb
   obtain rfl := ha.eq_of_defeq hE hΓ (he.sortEq hE hΓ ha.typed) hy
   exact ⟨he.level_eq hE hΓ ha.typed hy.typed, hy⟩
+
+theorem Normalises.related_heads {B V : Expr ζ ℓ n} {v : Level ℓ}
+    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (he : E[Γ] ⊢ A ≡ B typ)
+    (ha : E[Γ] ⊢ A ⇓ x : .sort u) (hb : ∃ w y, E[Γ] ⊢ B ⇓ y : .sort w)
+    (hr : E[Γ] ⊢ A ↠ V : .sort v) :
+    ∃ W, E[Γ] ⊢ B ↠ W : .sort v ∧ E[Γ] ⊢ V ⇓ᵥ x : .sort u ∧
+      E[Γ] ⊢ W ⇓ᵥ x : .sort v ∧ E[Γ] ⊢ V ≡ W typ := by
+  have ⟨_, hb⟩ := hb
+  obtain ⟨rfl, hn⟩ := ha.of_typeEq hE hΓ he hb
+  obtain rfl := he.level_eq hE hΓ hr.defeq.left hn.typed
+  have ⟨_, hr₁, hc₁⟩ := ha.type_inv
+  have ⟨_, hr₂, hc₂⟩ := hn.type_inv
+  obtain rfl := hr₁.unique hr
+  exact ⟨_, hr₂, hc₁, hc₂,
+    (TypeEq.ofDefEq hr.defeq.symm).trans (he.trans (.ofDefEq hr₂.defeq))⟩
 
 end Coherence
 

@@ -82,45 +82,6 @@ theorem projectionType_congr (f : (ι.ctors s c).Field)
   | inl f => exact .ofDefEq (h.projection_spec hE f hargs hm)
   | inr j => exact .ofDefEq (h.positive_projection_spec hE hΓ j hargs hm)
 
-theorem projTerm_ctor (f : Fin (ι.ctors s c).nfields)
-    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nposFields n} :
-    (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) →
-    (∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
-      a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}) →
-    (∀ g, E[Γ] ⊢ fs g : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs g) →
-    (∀ j, E[Γ] ⊢ xs j : ((E.get a.head).block.ctors s c).positiveFieldExpr a fs j) →
-    E[Γ] ⊢ .proj f.val (a.ctor s c fs xs) ≡ fs f :
-      h.projType E a f (a.ctor s c fs xs) := by
-  intro hp ha hf hx
-  have hargs : E[Γ] ⊢ a ≡ a args := ⟨rfl, rfl, hp, ha⟩
-  have hm := Defeq.ctor_congr hE hΓ hargs hf hx
-  rw [h.indices_eq (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs)] at hm
-  induction f using Fin.strong_induction_on with
-  | ind f ih =>
-    have hB := (hE.entryWF a.head).block
-    have ht := (hB.ctors s c).ordinaryFieldExpr_congr hB.params f hp ih
-    exact .projCtor (f := .inl f) h hp ha hf hx ht.left
-      (h.projTerm_congr hE f hargs hm) (.defeqDF ht.symm (hf f))
-
-theorem projPositive_ctor (j : Fin (ι.ctors s c).nposFields)
-    {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nposFields n} :
-    (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) →
-    (∀ i, E[Γ ++ (E.get a.head).block.inputTele a.levels a.params i] ⊢
-      a.inputs i : .sort ((E.get a.head).block.inputLevels i){a.levels}) →
-    (∀ g, E[Γ] ⊢ fs g : ((E.get a.head).block.ctors s c).ordinaryFieldExpr a.levels a.params fs g) →
-    (∀ j, E[Γ] ⊢ xs j : ((E.get a.head).block.ctors s c).positiveFieldExpr a fs j) →
-    E[Γ] ⊢ .proj ((ι.ctors s c).nfields + j.val) (a.ctor s c fs xs) ≡ xs j :
-      h.projPositiveType E a j (a.ctor s c fs xs) := by
-  intro hp ha hf hx
-  have hargs : E[Γ] ⊢ a ≡ a args := ⟨rfl, rfl, hp, ha⟩
-  have hm := Defeq.ctor_congr hE hΓ hargs hf hx
-  rw [h.indices_eq (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs)] at hm
-  have hC := (hE.entryWF a.head).block.ctors s c
-  have ht := hC.positiveFieldExpr_congr hE hΓ j hargs
-    (fun f => h.projTerm_ctor hE hΓ f hp ha hf hx)
-  exact .projCtor (f := .inr j) h hp ha hf hx ht.left (h.projPositive_congr hE hΓ j hargs hm)
-    (.defeqDF ht.symm (hx j))
-
 theorem projection_ctor (f : (ι.ctors s c).Field)
     {fs : Subst ζ ℓ (ι.ctors s c).nfields n} {xs : Subst ζ ℓ (ι.ctors s c).nposFields n} :
     (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) →
@@ -130,9 +91,23 @@ theorem projection_ctor (f : (ι.ctors s c).Field)
     (∀ j, E[Γ] ⊢ xs j : ((E.get a.head).block.ctors s c).positiveFieldExpr a fs j) →
     E[Γ] ⊢ .proj f.index (a.ctor s c fs xs) ≡ Sum.elim fs xs f :
       h.projectionType E a f (a.ctor s c fs xs) := by
-  cases f with
-  | inl f => exact h.projTerm_ctor hE hΓ f
-  | inr j => exact h.projPositive_ctor hE hΓ j
+  intro hp ha hf hx
+  have hargs : E[Γ] ⊢ a ≡ a args := ⟨rfl, rfl, hp, ha⟩
+  have hm := Defeq.ctor_congr hE hΓ hargs hf hx
+  rw [h.indices_eq (((E.get a.head).block.ctors s c).targetIndex a.levels a.params fs)] at hm
+  have hB := (hE.entryWF a.head).block
+  have hC := hB.ctors s c
+  induction f using (measure (α := (ι.ctors s c).Field) CtorSig.Field.index).wf.induction with
+  | h f ih =>
+    have he := h.projection_congr hE hΓ f hargs hm
+    cases f with
+    | inl i =>
+      have ht := hC.ordinaryFieldExpr_congr hB.params i hp (fun g hg => ih (.inl g) hg)
+      exact .projCtor h hp ha hf hx ht.left he (.defeqDF ht.symm (hf i))
+    | inr i =>
+      have ht := hC.positiveFieldExpr_congr hE hΓ i hargs
+        (fun g => ih (.inl g) (Nat.lt_add_right i.val g.isLt))
+      exact .projCtor h hp ha hf hx ht.left he (.defeqDF ht.symm (hx i))
 
 theorem rebuildTerm_hasType (is : Subst ζ ℓ (ι.nindices s) n) :
     (∀ p, E[Γ] ⊢ a.params p : (E.get a.head).block.paramType a.levels a.params p) →
