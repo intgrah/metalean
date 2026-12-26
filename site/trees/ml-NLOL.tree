@@ -4,7 +4,7 @@
 \meta{lean}{
   Metalean.Normalisation.ValidField.positive
   Metalean.Normalisation.PositiveType.eliminationType
-  Metalean.Normalisation.ValidField.computable
+  Metalean.Normalisation.PositiveType.computable
 }
 
 \p{A valid positive field expression at computable arguments gives the corresponding

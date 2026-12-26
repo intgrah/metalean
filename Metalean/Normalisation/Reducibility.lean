@@ -159,19 +159,14 @@ structure ClosedUnderElimination (E : Env ζ) (P : CandidateFamily ζ ℓ)
     E[Γ] ⊢ T ↠ .forallE A B : .sort u → u ≠ .zero →
     (∃ v, D Γ A v) ∧ ∀ x, TypedTerms E Γ A (P Γ) x →
     (∃ y, E[Γ] ⊢ x ⇓ y : A) ∧ R Γ (B.inst x)
-  field : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι} {s c T is u}, E[Γ] ⊢ ok →
-    R Γ T → E[Γ] ⊢ T ↠ b.ind s is : .sort u → u ≠ .zero → Projectible ι s c →
-    let C := (E.get b.head).block.ctors s c
-    ∀ fs f,
-    (∀ g < f, TypedTerms E Γ (C.ordinaryFieldExpr b.levels b.params fs g) (P Γ) (fs g)) →
-    (∃ v, D Γ (C.ordinaryFieldExpr b.levels b.params fs f) v) ∧
-    R Γ (C.ordinaryFieldExpr b.levels b.params fs f)
-  positive : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι} {s c T is u}, E[Γ] ⊢ ok →
+  project : ∀ {n} {Γ : Ctx ζ ℓ 0 n} {ι} {b : IndArgs ζ ℓ n ι} {s c T is u}, E[Γ] ⊢ ok →
     R Γ T → E[Γ] ⊢ T ↠ b.ind s is : .sort u → u ≠ .zero → Projectible ι s c →
     let C := (E.get b.head).block.ctors s c
     ∀ fs,
-    (∀ f, TypedTerms E Γ (C.ordinaryFieldExpr b.levels b.params fs f) (P Γ) (fs f)) →
-    ∀ j, R Γ (C.positiveFieldExpr b fs j)
+    let B := C.ordinaryFieldExpr b.levels b.params fs
+    let H := fun f => TypedTerms E Γ (B f) (P Γ) (fs f)
+    (∀ f, (∀ g < f, H g) → (∃ v, D Γ (B f) v) ∧ R Γ (B f)) ∧
+    ((∀ f, H f) → ∀ j, R Γ (C.positiveFieldExpr b fs j))
 
 /-- `A` belongs to some family of types closed under elimination. -/
 judgement EliminationType (E : Env ζ) (P : CandidateFamily ζ ℓ) (D : TypeFamily ζ ℓ)
@@ -192,11 +187,9 @@ theorem EliminationType.closed {D : TypeFamily ζ ℓ} :
   app hΓ := fun ⟨r, ha⟩ ht hu =>
     have ⟨hd, hb⟩ := r.app hΓ ha ht hu
     ⟨hd, fun x hx => (hb x hx).imp_right fun h => ⟨r, h⟩⟩
-  field hΓ := fun ⟨r, ha⟩ ht hu hs fs f hf =>
-    have ⟨hd, hb⟩ := r.field hΓ ha ht hu hs fs f hf
-    ⟨hd, r, hb⟩
-  positive hΓ := fun ⟨r, ha⟩ ht hu hs fs hf j =>
-    ⟨r, r.positive hΓ ha ht hu hs fs hf j⟩
+  project hΓ := fun ⟨r, ha⟩ ht hu hs fs =>
+    have ⟨hf, hj⟩ := r.project hΓ ha ht hu hs fs
+    ⟨fun f h => (hf f h).imp_right fun h => ⟨r, h⟩, fun h j => ⟨r, hj h j⟩⟩
 
 /-- Accessibility stops at propositions, sorts, neutral types and quotients. -/
 inductive AtomicType : Level ℓ → Nf E ℓ n → Prop where
@@ -401,173 +394,110 @@ theorem heads (hb : E[Γ] ⊢ a ↠ b) (ha : AccessibleInductive E P Γ η s ls 
 
 end AccessibleInductive
 
-private theorem related_type_heads {U V : Expr ζ ℓ n} {u v w : Level ℓ}
-    {x y : Nf E ℓ n}
+namespace EliminationType
+
+variable {Q : CandidateFamily ζ ℓ} {D₁ D₂ : TypeFamily ζ ℓ}
+
+private theorem related_heads {V : Expr ζ ℓ n} {u : Level ℓ}
     (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
-    (ht : E[Γ] ⊢ A ↠ V : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
-    (hn₁ : E[Γ] ⊢ A ⇓ x : .sort v) (hn₂ : E[Γ] ⊢ U ⇓ y : .sort w) :
-    ∃ W, E[Γ] ⊢ U ↠ W : .sort u ∧ E[Γ] ⊢ V ⇓ᵥ x : .sort v ∧
+    (h₁ : EliminationType E P D₁ Γ A) (h₂ : EliminationType E Q D₂ Γ B)
+    (he : E[Γ] ⊢ A ≡ B typ) (ht : E[Γ] ⊢ A ↠ V : .sort u) :
+    ∃ W x v, E[Γ] ⊢ B ↠ W : .sort u ∧ E[Γ] ⊢ V ⇓ᵥ x : .sort v ∧
       E[Γ] ⊢ W ⇓ᵥ x : .sort u ∧ E[Γ] ⊢ V ≡ W typ := by
+  have ⟨v, x, hn₁⟩ := closed.normal hΓ h₁
+  have ⟨_, _, hn₂⟩ := closed.normal hΓ h₂
   obtain rfl := he.level_eq hE hΓ ht.defeq.left hn₂.typed
-  obtain rfl := hn₁.eq_of_defeq hE hΓ (he.sortEq hE hΓ hn₁.typed) hn₂
+  obtain rfl := (hn₁.typeEq_iff hE hΓ hn₂).mp he
   have ⟨_, hr₁, hc₁⟩ := hn₁.type_inv
   have ⟨W, hr₂, hc₂⟩ := hn₂.type_inv
   obtain rfl := hr₁.unique ht
-  exact ⟨W, hr₂, hc₁, hc₂, (TypeEq.ofDefEq ht.defeq.symm).trans (he.trans (.ofDefEq hr₂.defeq))⟩
+  exact ⟨W, x, v, hr₂, hc₁, hc₂,
+    (TypeEq.ofDefEq ht.defeq.symm).trans (he.trans (.ofDefEq hr₂.defeq))⟩
 
-private theorem related_pi_heads {U B₁ : Expr ζ ℓ n} {C₁ : Expr ζ ℓ (n + 1)}
-    {u v w : Level ℓ} {x y : Nf E ℓ n}
-    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
-    (ht : E[Γ] ⊢ A ↠ .forallE B₁ C₁ : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
-    (hn₁ : E[Γ] ⊢ A ⇓ x : .sort v) (hn₂ : E[Γ] ⊢ U ⇓ y : .sort w) :
-    ∃ B₂ C₂, (E[Γ] ⊢ U ↠ .forallE B₂ C₂ : .sort u) ∧
-      E[Γ] ⊢ .forallE B₁ C₁ ≡ .forallE B₂ C₂ typ := by
-  have ⟨W, hr, hc₁, hc₂, hW⟩ := related_type_heads hE hΓ ht he hn₁ hn₂
-  cases hc₁ with
-  | ne _ _ _ hw => cases hw
-  | pi =>
-    cases hc₂ with
-    | pi => exact ⟨_, _, hr, hW⟩
-
-private theorem related_ind_heads {U : Expr ζ ℓ n} {b : IndArgs ζ ℓ n ι} {is :
-    Subst ζ ℓ (ι.nindices s) n}
-    {u v w : Level ℓ} {x y : Nf E ℓ n}
-    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
-    (ht : E[Γ] ⊢ A ↠ b.ind s is : .sort u) (he : E[Γ] ⊢ A ≡ U typ)
-    (hn₁ : E[Γ] ⊢ A ⇓ x : .sort v) (hn₂ : E[Γ] ⊢ U ⇓ y : .sort w) :
-    ∃ qs bs js, (E[Γ] ⊢ U ↠ .ind b.head s b.levels qs bs js : .sort u) ∧
-      E[Γ] ⊢ .ind b.head s b.levels b.params b.inputs is ≡ .ind b.head s b.levels qs bs js typ := by
-  have ⟨W, hr, hc₁, hc₂, hW⟩ := related_type_heads hE hΓ ht he hn₁ hn₂
-  rw [IndArgs.ind] at hc₁
-  cases hc₁ with
-  | ne _ _ _ hw => cases hw
-  | ind =>
-    cases hc₂ with
-    | ind => exact ⟨_, _, _, hr, hW⟩
-
-private theorem transfer_field {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ ℓ}
-    {b : IndArgs ζ ℓ n ι} {qs : Subst ζ ℓ ι.nparams n}
-    {bs : (i : Fin ι.nnestables) → Expr ζ ℓ (n + ι.arity i)}
-    {is : Subst ζ ℓ (ι.nindices s) n} {u : Level ℓ} {c : Fin (ι.nctors s)}
-    (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
-    (h : EliminationType E Q D Γ B) (ht : E[Γ] ⊢ B ↠ .ind b.head s b.levels qs bs is : .sort u)
-    (hu : u ≠ .zero) (hs : Projectible ι s c)
-    (hp : ∀ p, E[Γ] ⊢ b.params p ≡ qs p : (E.get b.head).block.paramType b.levels b.params p)
-    (fs : Subst ζ ℓ (ι.ctors s c).nfields n) (f : Fin (ι.ctors s c).nfields) :
-    let C := (E.get b.head).block.ctors s c
-    (∀ g < f, TypedTerms E Γ (C.ordinaryFieldExpr b.levels b.params fs g) (Q Γ) (fs g)) →
-    (∃ v, D Γ (C.ordinaryFieldExpr b.levels qs fs f) v) ∧
-    EliminationType E Q D Γ (C.ordinaryFieldExpr b.levels qs fs f) ∧
-    E[Γ] ⊢ C.ordinaryFieldExpr b.levels b.params fs f ≡
-      C.ordinaryFieldExpr b.levels qs fs f typ := by
-  intro C hq
-  have hI := (hE.entryWF b.head).block
-  have hC := hI.ctors s c
-  have he g (hg : g ≤ f) : E[Γ] ⊢ C.ordinaryFieldExpr b.levels b.params fs g ≡
-      C.ordinaryFieldExpr b.levels qs fs g typ :=
-    .ofDefEq (hC.ordinaryFieldExpr_congr hI.params g hp (fun i hi => (hq i (hi.trans_le hg)).typed))
-  have ⟨hv, hr⟩ := EliminationType.closed.field (b := ⟨b.head, b.levels, qs, bs⟩) hΓ h ht hu hs fs f
-    (fun g hg => ⟨(he g hg.le).conv (hq g hg).typed, (hq g hg).rel⟩)
-  exact ⟨hv, hr, he f le_rfl⟩
-
-theorem EliminationType.transfer {Q : CandidateFamily ζ ℓ} {D : TypeFamily ζ ℓ}
-    (hE : E ⊢ ok) (_ : E[Γ] ⊢ ok)
-    (h : EliminationTypeAt E P Γ A) (ht : EliminationType E Q D Γ B) (he : E[Γ] ⊢ A ≡ B typ)
+theorem transfer (hE : E ⊢ ok) (_ : E[Γ] ⊢ ok)
+    (h : EliminationType E P D₁ Γ A) (ht : EliminationType E Q D₂ Γ B) (he : E[Γ] ⊢ A ≡ B typ)
     (ha : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v},
-      E[Δ] ⊢ ok → D Δ T v → ∀ x, TypedTerms E Δ T (P Δ) x ↔ TypedTerms E Δ T (Q Δ) x) :
-    EliminationTypeAt E Q Γ A := by
+      E[Δ] ⊢ ok → D₂ Δ T v → ∀ x, TypedTerms E Δ T (P Δ) x ↔ TypedTerms E Δ T (Q Δ) x) :
+    EliminationType E Q D₁ Γ A := by
   let R : CandidateFamily ζ ℓ := fun Δ T =>
-    EliminationTypeAt E P Δ T ∧ ∃ U, EliminationType E Q D Δ U ∧ E[Δ] ⊢ T ≡ U typ
+    EliminationType E P D₁ Δ T ∧ ∃ U, EliminationType E Q D₂ Δ U ∧ E[Δ] ⊢ T ≡ U typ
   refine ⟨?_, show R Γ A from ⟨h, B, ht, he⟩⟩
   constructor
-  · intro m Δ T hΔ hR
-    exact EliminationType.closed.normal hΔ hR.1
+  · exact fun hΔ hR => closed.normal hΔ hR.1
   · intro m k Δ Θ σ T hσ hR
-    have ⟨hh, U, hu, hu'⟩ := hR
-    exact ⟨EliminationType.closed.map hσ hh, U.subst σ, EliminationType.closed.map hσ hu,
-      hu'.substitution hσ.typed⟩
-  · intro m Δ T B₁ C₁ u hΔ hR hr hz
-    have ⟨h₁, U, h₂, hTU⟩ := hR
-    have ⟨_, _, hn₁⟩ := EliminationType.closed.normal hΔ h₁
-    have ⟨_, _, hn₂⟩ := EliminationType.closed.normal hΔ h₂
-    have ⟨B₂, C₂, hr₂, he₂⟩ := related_pi_heads hE hΔ hr hTU hn₁ hn₂
-    have ⟨hd, hc, _⟩ := he₂.forallE_inj hE hΔ
-    have ⟨⟨v, hv⟩, hq⟩ := EliminationType.closed.app hΔ h₂ hr₂ hz
-    have ⟨_, hp⟩ := EliminationType.closed.app hΔ h₁ hr hz
-    refine ⟨⟨v, trivial⟩, fun x hx => ?_⟩
-    have hq' : TypedTerms E Δ B₂ (Q Δ) x := ⟨hd.conv hx.typed, hx.rel⟩
-    have hp' := (ha hΔ hv x).mpr hq'
-    have ⟨hn, hx'⟩ := hp x ⟨hx.typed, hp'.rel⟩
-    exact ⟨hn, hx', C₂.inst x, (hq x hq').2,
-      hc.substitution (SubstEq.extend (by simpa using hx.typed) (SubstWF.id hΔ))⟩
-  · intro m Δ ι b s c T is u hΔ hR hr hz hs C fs f hq
-    have ⟨h₁, U, h₂, hTU⟩ := hR
-    have ⟨_, _, hn₁⟩ := EliminationType.closed.normal hΔ h₁
-    have ⟨_, _, hn₂⟩ := EliminationType.closed.normal hΔ h₂
-    have ⟨qs, bs, js, hr₂, he₂⟩ := related_ind_heads hE hΔ hr hTU hn₁ hn₂
-    have ⟨_, hp, _, _⟩ := he₂.ind_inj hE hΔ
-    have ⟨⟨v, hv⟩, hf₂, heq⟩ := transfer_field hE hΔ h₂ hr₂ hz hs hp fs f hq
-    have hf₁ g (hg : g < f) :
-        TypedTerms E Δ (C.ordinaryFieldExpr b.levels b.params fs g) (P Δ) (fs g) := by
-      have ⟨⟨_, hw⟩, _, he⟩ := transfer_field hE hΔ h₂ hr₂ hz hs hp fs g
-        (fun i hi => hq i (hi.trans hg))
-      have hx := hq g hg
-      exact ⟨hx.typed, ((ha hΔ hw (fs g)).mpr ⟨he.conv hx.typed, hx.rel⟩).rel⟩
-    exact ⟨⟨v, trivial⟩, (EliminationType.closed.field hΔ h₁ hr hz hs fs f hf₁).2, _, hf₂, heq⟩
-  · intro m Δ ι b s c T is u hΔ hR hr hz hs C fs hq j
-    have ⟨h₁, U, h₂, hTU⟩ := hR
-    have ⟨_, _, hn₁⟩ := EliminationType.closed.normal hΔ h₁
-    have ⟨_, _, hn₂⟩ := EliminationType.closed.normal hΔ h₂
-    have ⟨qs, bs, js, hr₂, he₂⟩ := related_ind_heads hE hΔ hr hTU hn₁ hn₂
-    have ⟨_, hp, hb, _⟩ := he₂.ind_inj hE hΔ
-    have hfield g := transfer_field hE hΔ h₂ hr₂ hz hs hp fs g (fun i _ => hq i)
-    have hf₁ g : TypedTerms E Δ (C.ordinaryFieldExpr b.levels b.params fs g) (P Δ) (fs g) := by
-      have ⟨⟨_, hv⟩, _, hg⟩ := hfield g
-      have hx := hq g
-      exact ⟨hx.typed, ((ha hΔ hv (fs g)).mpr ⟨hg.conv hx.typed, hx.rel⟩).rel⟩
-    have hC := (hE.entryWF b.head).block.ctors s c
-    have heq := hC.positiveFieldExpr_congr (a₂ := ⟨b.head, b.levels, qs, bs⟩)
-      hE (.id hΔ) j ⟨rfl, rfl, hp, hb⟩ (fun g => (hq g).typed)
-    exact ⟨EliminationType.closed.positive hΔ h₁ hr hz hs fs hf₁ j, _,
-      EliminationType.closed.positive (b := ⟨b.head, b.levels, qs, bs⟩) hΔ h₂ hr₂ hz hs fs
-        (fun g => ⟨(hfield g).2.2.conv (hq g).typed, (hq g).rel⟩) j, .ofDefEq heq⟩
+    have ⟨h₁, U, h₂, he⟩ := hR
+    exact ⟨closed.map hσ h₁, U.subst σ, closed.map hσ h₂, he.substitution hσ.typed⟩
+  · intro m Δ T A₁ B₁ u hΔ hR hr hz
+    have ⟨h₁, U, h₂, he⟩ := hR
+    have ⟨_, _, _, hr₂, hc₁, hc₂, he⟩ := related_heads hE hΔ h₁ h₂ he hr
+    cases hc₁ with
+    | ne _ _ _ hw => cases hw
+    | pi =>
+      have @Canonical.pi _ _ _ _ _ A₂ B₂ .. := hc₂
+      have ⟨hd, hc, _⟩ := he.forallE_inj hE hΔ
+      have ⟨hv, hp⟩ := closed.app hΔ h₁ hr hz
+      have ⟨⟨_, hw⟩, hq⟩ := closed.app hΔ h₂ hr₂ hz
+      refine ⟨hv, fun x hx => ?_⟩
+      have hx₂ : TypedTerms E Δ A₂ (Q Δ) x := ⟨hd.conv hx.typed, hx.rel⟩
+      have hx₁ := (ha hΔ hw x).mpr hx₂
+      have ⟨hn, hp'⟩ := hp x ⟨hx.typed, hx₁.rel⟩
+      exact ⟨hn, hp', B₂.inst x, (hq x hx₂).2, hc.substitution (SubstEq.extend
+        (by simpa using hx.typed) (SubstWF.id hΔ))⟩
+  · intro m Δ ι b s c T is u hΔ hR hr hz hs C fs B H
+    have ⟨h₁, U, h₂, he⟩ := hR
+    have ⟨_, _, _, hr₂, hc₁, hc₂, he⟩ := related_heads hE hΔ h₁ h₂ he hr
+    rw [IndArgs.ind] at hc₁
+    cases hc₁ with
+    | ne _ _ _ hw => cases hw
+    | ind =>
+      cases hc₂ with
+      | @ind _ _ _ _ _ _ qs bs js =>
+        let d : IndArgs ζ ℓ m ι := ⟨b.head, b.levels, qs, bs⟩
+        have ⟨_, hp, hb, _⟩ := he.ind_inj hE hΔ
+        have ⟨hf₁, hj₁⟩ := closed.project hΔ h₁ hr hz hs fs
+        have ⟨hf₂, hj₂⟩ := closed.project (b := d) hΔ h₂ hr₂ hz hs fs
+        have hI := (hE.entryWF b.head).block
+        have eq f (hq : ∀ g < f, H g) :=
+          TypeEq.ofDefEq ((hI.ctors s c).ordinaryFieldExpr_congr (fds₂ := fs)
+            hI.params f hp (fun g hg => (hq g hg).typed))
+        have right f (hq : ∀ g < f, H g) (hx : H f) :
+            TypedTerms E Δ (C.ordinaryFieldExpr b.levels qs fs f) (Q Δ) (fs f) :=
+          ⟨(eq f hq).conv hx.typed, hx.rel⟩
+        have field f (hq : ∀ g < f, H g) :=
+          hf₂ f fun g hg => right g (fun i hi => hq i (hi.trans hg)) (hq g hg)
+        have left f (hq : ∀ g < f, H g) (hx : H f) : TypedTerms E Δ (B f) (P Δ) (fs f) := by
+          have ⟨⟨_, hv⟩, _⟩ := field f hq
+          exact ⟨hx.typed, ((ha hΔ hv _).mpr (right f hq hx)).rel⟩
+        refine ⟨fun f hq => ?_, fun hq j => ?_⟩
+        · have ⟨hv, h⟩ := hf₁ f fun g hg => left g (fun i hi => hq i (hi.trans hg)) (hq g hg)
+          exact ⟨hv, h, _, (field f hq).2, eq f hq⟩
+        have hj := (hI.ctors s c).positiveFieldExpr_congr (a₁ := b) (a₂ := d)
+          hE (.id hΔ) j ⟨rfl, rfl, hp, hb⟩ (fun g => (hq g).typed)
+        exact ⟨hj₁ (fun f => left f (fun g _ => hq g) (hq f)) j, _,
+          hj₂ (fun f => right f (fun g _ => hq g) (hq f)) j, .ofDefEq hj⟩
 
-theorem EliminationType.mono {Q : CandidateFamily ζ ℓ} {D D' : TypeFamily ζ ℓ}
-    (h : EliminationType E P D Γ A)
-    (hm : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v}, E[Δ] ⊢ ok → D Δ T v → D' Δ T v)
+theorem mono (h : EliminationType E P D₁ Γ A)
+    (hm : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v}, E[Δ] ⊢ ok → D₁ Δ T v → D₂ Δ T v)
     (he : ∀ {m} {Δ : Ctx ζ ℓ 0 m} {T v},
-      E[Δ] ⊢ ok → D Δ T v → ∀ x, TypedTerms E Δ T (P Δ) x ↔ TypedTerms E Δ T (Q Δ) x) :
-    EliminationType E Q D' Γ A := by
+      E[Δ] ⊢ ok → D₁ Δ T v → ∀ x, TypedTerms E Δ T (P Δ) x ↔ TypedTerms E Δ T (Q Δ) x) :
+    EliminationType E Q D₂ Γ A := by
   have ⟨hR, hA⟩ := h
-  rename_i R
-  refine ⟨?_, hA⟩
-  have field {m} {Δ : Ctx ζ ℓ 0 m} {ι} {b : IndArgs ζ ℓ m ι} {s c T is u}
-      (hΔ : E[Δ] ⊢ ok) (hT : R Δ T) (hr : E[Δ] ⊢ T ↠ b.ind s is : .sort u)
-      (hz : u ≠ .zero) (hs : Projectible ι s c)
-      (fs : Subst ζ ℓ (ι.ctors s c).nfields m) (f : Fin (ι.ctors s c).nfields) :
-      let C := (E.get b.head).block.ctors s c
-      (∀ g ≤ f, TypedTerms E Δ (C.ordinaryFieldExpr b.levels b.params fs g) (Q Δ) (fs g)) →
-      TypedTerms E Δ (C.ordinaryFieldExpr b.levels b.params fs f) (P Δ) (fs f) := by
-    intro C hq
-    induction f using Fin.strong_induction_on with
-    | ind f ih =>
-      have ⟨⟨v, hv⟩, _⟩ := hR.field hΔ hT hr hz hs fs f
-        (fun g hg => ih g hg (fun i hi => hq i (hi.trans hg.le)))
-      exact (he hΔ hv (fs f)).mpr (hq f le_rfl)
-  exact {
-    normal := hR.normal
-    map := hR.map
-    app := fun hΔ hT hr hz => by
-      have ⟨⟨v, hv⟩, hc⟩ := hR.app hΔ hT hr hz
-      exact ⟨⟨v, hm hΔ hv⟩, fun x hq => hc x ((he hΔ hv x).mpr hq)⟩
-    field := fun hΔ hT hr hz hs fs f hq => by
-      have ⟨⟨v, hv⟩, hc⟩ := hR.field hΔ hT hr hz hs fs f
-        (fun g hg => field hΔ hT hr hz hs fs g (fun i hi => hq i (hi.trans_lt hg)))
-      exact ⟨⟨v, hm hΔ hv⟩, hc⟩
-    positive := fun hΔ hT hr hz hs fs hq j =>
-      hR.positive hΔ hT hr hz hs fs
-        (fun g => field hΔ hT hr hz hs fs g (fun i _ => hq i)) j
-  }
+  refine ⟨⟨hR.normal, hR.map, ?_, ?_⟩, hA⟩
+  · intro m Δ T A B u hΔ hT hr hz
+    have ⟨⟨v, hv⟩, hc⟩ := hR.app hΔ hT hr hz
+    exact ⟨⟨v, hm hΔ hv⟩, fun x hq => hc x ((he hΔ hv x).mpr hq)⟩
+  · intro m Δ ι b s c T is u hΔ hT hr hz hs C fs B H
+    have ⟨hf, hj⟩ := hR.project hΔ hT hr hz hs fs
+    have field f (hq : ∀ g < f, H g) (hx : H f) : TypedTerms E Δ (B f) (P Δ) (fs f) := by
+      induction f using Fin.strong_induction_on with
+      | ind f ih =>
+        have ⟨⟨_, hv⟩, _⟩ := hf f fun g hg => ih g hg (fun i hi => hq i (hi.trans hg)) (hq g hg)
+        exact (he hΔ hv _).mpr hx
+    refine ⟨fun f hq => ?_, fun hq => hj (fun f => field f (fun g _ => hq g) (hq f))⟩
+    have ⟨⟨v, hv⟩, hc⟩ := hf f fun g hg => field g (fun i hi => hq i (hi.trans hg)) (hq g hg)
+    exact ⟨⟨v, hm hΔ hv⟩, hc⟩
+
+end EliminationType
 
 structure InductiveCandidate (E : Env ζ) (P : CandidateFamily ζ ℓ) (D : TypeFamily ζ ℓ)
     (Γ : Ctx ζ ℓ 0 n) (T : Expr ζ ℓ n) {ι : IndSig} (η : Head ζ (.inductive ι))
