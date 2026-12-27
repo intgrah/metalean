@@ -58,9 +58,9 @@ def checkBody (st : State) (c : EConst) (value : EExpr) (opaqueBody requireProp 
 
 def checkBlockEntry (st : State) (I : EInductive) :
     Option {next : State // Nonempty (Env.Prefix st.env next.env)} :=
-  let _ := st.shortcuts (checkTerm st.wf)
-  let _ : TermChecker st.env := ⟨checkIsType, checkAgainst⟩
-  stepInductive st I
+  stepInductive st I fun s =>
+    let _ := s.shortcuts (checkTerm s.wf)
+    ⟨checkIsType, checkAgainst⟩
 
 open Driver (Declarations DriverM)
 

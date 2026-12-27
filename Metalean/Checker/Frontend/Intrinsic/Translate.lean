@@ -6,6 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Frontend.Intrinsic.Elimination
+public import Metalean.Checker.Shared.Inductive
 public import Metalean.Checker.Shared.Source
 public import Metalean.Syntax.Inductive.Pre
 public import Metalean.Syntax.Structure
@@ -94,6 +95,7 @@ structure Translation (ζ : Sigs) (ℓ : Nat) where
   scope : Nat := 0
   next : Nat := 1
   projections : Nat := 0
+  preserveApps : Bool := false
 
 abbrev TranslateM (ζ : Sigs) (ℓ : Nat) := StateT (Translation ζ ℓ) Option
 
@@ -200,7 +202,11 @@ partial def translateSpine {m n : Nat} (Γ : Thunk (Ctx ζ lps.length 0 m))
     EExpr → TranslateM ζ lps.length (Expr ζ lps.length n)
   | .bvar i => do pure ((Expr.var (← ρ i)).appList args)
   | .sort l => do pure ((Expr.sort (← translateLevel lps l)).appList args)
-  | .const name us => do liftM (translateBinding us args (← table.names.find? name))
+  | .const name us => do
+    let b ← table.names.find? name
+    if (← get).preserveApps then
+      return (← translateBinding us [] b).appList args
+    liftM (translateBinding us args b)
   | .app fn arg => do
     let arg ← translateArg Γ σ ρ arg
     translateSpine Γ σ ρ (arg :: args) fn
@@ -317,5 +323,25 @@ def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (I : E
     ι := D.sig
     pre := { params, inputs, inputLevels, indices, level, ctors }
     bindings := ← blockBindings table.names defs E.size D.block I.recs }
+
+def checkBlockTypes [Shared.TermChecker E] (hE : E ⊢ ok) (previous : Table)
+    (I : EInductive) : Option Unit := do
+  let first ← I.types.head?
+  let lps := first.levelParams
+  let check (names : Table) (b : Binding) (raw : EExpr) : Option Unit := do
+    let src := { table with names }
+    let t ← (translateSpine E src defs lps project (Thunk.pure .nil) (Thunk.pure Subst.id)
+      Scope.empty [] raw).run' { preserveApps := true }
+    let .isTrue u ht := Shared.TermChecker.checkIsType hE .nil t | none
+    let f ← translateBinding E src defs lps project (lps.map .param) [] b
+    let .isTrue _ := Shared.TermChecker.checkAgainst hE .nil f t ⟨u, ht⟩ | none
+  let mut sorts := previous
+  for ty in I.types do
+    guard (ty.levelParams == lps && ty.numParams == first.numParams)
+    let b ← table.names.find? ty.name
+    check previous b ty.type
+    sorts := sorts.insert ty.name b
+  for c in I.ctors do
+    check sorts (← table.names.find? c.name) c.type
 
 end Metalean.Checker.Frontend.Intrinsic

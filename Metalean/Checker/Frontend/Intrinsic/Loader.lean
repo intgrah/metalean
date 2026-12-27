@@ -171,16 +171,17 @@ def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
     let table ← bindName st.table name (.quot pos kind)
     pure { st with table }
 
-def stepInductive (st : State) (I : EInductive) [TermChecker st.env] :
+def stepInductive (st : State) (I : EInductive) (checker : (s : State) → TermChecker s.env) :
     Option {next : State // Nonempty (Env.Prefix st.env next.env)} := do
-  for ty in I.types do
-    let t ← translateClosed st ty.levelParams ty.type
-    let .isTrue .. := TermChecker.checkIsType st.wf .nil t | none
+  let _ := checker st
   let result ← analyzeBlock st.env ⟨st.table, st.literals⟩
     (Intrinsic.project (headStep st.env) st.table) I st.definitions
   let .isTrue levels hwf := checkPreInductive st.wf result.pre | none
   let table ← bindBlock st.table result.bindings
   let next := extend { st with table } (.inductive (result.pre.withLevels levels)) hwf
+  let _ := checker next
+  checkBlockTypes next.env ⟨table, st.literals⟩ st.definitions
+    (Intrinsic.project (headStep next.env) st.table) next.wf st.table I
   if I.types.any (·.name == ``Nat) then
     let numbers := do
       let η ← headAt next (.inductive Nat.sig) (← table.nat)

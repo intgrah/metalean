@@ -79,15 +79,16 @@ def stepQuot (st : State) (name : Lean.Name) : Export.QuotKind → Option State
     pure { st with table }
 
 def stepInductive (st : State) (I : EInductive) : Option State := do
-  for ty in I.types do
-    let t ← translateClosed st ty.levelParams ty.type
-    let .isTrue .. := checkIsType st.wf .nil t | none
   let result ← analyzeBlock st.env ⟨st.table, ∅⟩
     (Intrinsic.project (projectionStep st.env) st.table) I st.definitions
   let table ← bindBlock st.table result.bindings
   let _ : Shared.TermChecker st.env := ⟨checkIsType, checkAgainst⟩
   let .isTrue levels hwf := Shared.checkPreInductive st.wf result.pre | none
-  pure (extend { st with table } (.inductive (result.pre.withLevels levels)) hwf)
+  let next := extend { st with table } (.inductive (result.pre.withLevels levels)) hwf
+  let _ : Shared.TermChecker next.env := ⟨checkIsType, checkAgainst⟩
+  checkBlockTypes next.env ⟨table, ∅⟩ st.definitions
+    (Intrinsic.project (projectionStep next.env) st.table) next.wf st.table I
+  pure next
 
 def step (st : State) (entry : EEntry) : Option State :=
   dispatch stepAxiom stepDef (stepOpaque st) (stepQuot st) (stepInductive st) entry

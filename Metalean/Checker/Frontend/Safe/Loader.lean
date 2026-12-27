@@ -57,9 +57,10 @@ def checkBody (st : State) (c : EConst) (value : EExpr) (opaqueBody requireProp 
 def checkBlockEntry (st : State) (I : EInductive) : Option State := do
   let st ← I.types.foldlM (fun s t => prepareExpr s t.type) st
   let st ← I.ctors.foldlM (fun s c => prepareExpr s c.type) st
-  let _ := st.shortcuts (checkTerm st.wf)
-  let _ : TermChecker st.env := ⟨checkIsType, checkAgainst⟩
-  return (← stepInductive st I).val
+  let next ← stepInductive st I fun s =>
+    let _ := s.shortcuts (checkTerm s.wf)
+    ⟨checkIsType, checkAgainst⟩
+  return next.val
 
 def step (st : State) (entry : EEntry) : Option State :=
   dispatch stepAxiom (fun c value _ => stepBody c value false false)
