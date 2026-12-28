@@ -5,7 +5,6 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Init.Data.Erased
 public import Metalean.Checker.Acceleration.ByteArray.Observe
 public import Metalean.Checker.Acceleration.Nat.Register
 public import Metalean.Checker.Shared.Inductive
@@ -30,7 +29,6 @@ structure State where
   literals : Std.HashMap Literal Nat := ∅
   payloads : Std.HashMap Nat (String ⊕ ByteArray) := ∅
   definitions : Export.Definitions := {}
-  hints : PArray Export.Hints := ∅
 
 def State.initial : State where
   env := .nil
@@ -38,8 +36,7 @@ def State.initial : State where
 
 def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
     (hwf : st.env ⊢ entry entry)
-    (numbers : Option (Numbers (st.env.snoc entry)) := st.numbers.map (Numbers.snoc entry))
-    (hint : Export.Hints := .opaque) :
+    (numbers : Option (Numbers (st.env.snoc entry)) := st.numbers.map (Numbers.snoc entry)) :
     State :=
   { ζ := st.ζ.snoc sig
     env := st.env.snoc entry
@@ -48,8 +45,7 @@ def extend (st : State) {sig : Sig} (entry : Entry st.ζ sig)
     table := st.table
     literals := st.literals
     payloads := st.payloads
-    definitions := st.definitions
-    hints := st.hints.push hint false }
+    definitions := st.definitions }
 
 def headAt (st : State) (sig : Sig) (p : Nat) : Option (Head st.ζ sig) := do
   let ⟨s, η⟩ ← st.env.lookup p
@@ -127,30 +123,11 @@ structure Addition {ζ : Sigs} (E : Env ζ) where
   name : Lean.Name
   definition : Option (List Lean.Name × EExpr) := none
 
-def Addition.mapExpr {ζ₁ ζ₂ : Sigs} {ℓ : Nat} (p : ζ₁ ≤ ζ₂)
-    (t : Expr ζ₁ ℓ 0) : {r // r = t.map p} :=
-  ⟨Source.apply (.rebase p) Subst.id t, Expr.subst_id (t.map p)⟩
-
-def Addition.mapEntry {ζ₁ ζ₂ : Sigs} {sig : Sig} (p : ζ₁ ≤ ζ₂) :
-    (e : Entry ζ₁ sig) → {r // r = e.map p}
-  | .axiom t => ⟨.axiom (mapExpr p t).val, congrArg Entry.axiom (mapExpr p t).property⟩
-  | .opaque t => ⟨.opaque (mapExpr p t).val, congrArg Entry.opaque (mapExpr p t).property⟩
-  | .def t v => ⟨.def (mapExpr p t).val (mapExpr p v).val,
-    congr(Entry.def $((mapExpr p t).property) $((mapExpr p v).property))⟩
-  | e => ⟨e.map p, rfl⟩
-
-def Addition.map {ζ₁ ζ₂ : Sigs} {E₁ : Erased (Env ζ₁)} {E₂ : Env ζ₂}
-    (pre : Nonempty (Env.Prefix E₁.out E₂)) (a : Addition E₁.out) : Addition E₂ :=
-  have p : ζ₁ ≤ ζ₂ := pre.elim fun h => h.sigs
-  let ⟨entry, he⟩ := mapEntry p a.entry
-  ⟨entry, he.symm ▸ pre.elim fun h => a.wf.map h, a.name, a.definition⟩
-
 def install (st : State) (a : Addition st.env)
-    (rule : ∀ {ζ} {E : Env ζ}, E ⊢ ok → [Shortcuts E] → Acceleration.Rule.Check E Option)
-    (hint : Export.Hints := .opaque) :
+    (rule : ∀ {ζ} {E : Env ζ}, E ⊢ ok → [Shortcuts E] → Acceleration.Rule.Check E Option) :
     Option {next : State // Nonempty (Env.Prefix st.env next.env)} := do
   let table ← bindName st.table a.name (.const st.env.size)
-  let next := extend { st with table } a.entry a.wf (hint := hint)
+  let next := extend { st with table } a.entry a.wf
   let some value := a.definition | return ⟨next, ⟨.step .refl⟩⟩
   let numbers := next.numbers.bind fun r =>
     let _ := r.reductions next.wf

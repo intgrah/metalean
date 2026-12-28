@@ -2,8 +2,8 @@
 \title{Type checking}
 \taxon{Corollary}
 \meta{lean}{
-  Metalean.Checker.Slow.checkAgainst
-  Metalean.Checker.Slow.decideDefeq
+  Metalean.Checker.Safe.checkAgainst
+  Metalean.Checker.Safe.decideDefeq
 }
 
 \p{In well-formed #{Ε[\Gamma]} the judgements #{\J a:A} and #{\J a\equiv b:A} are

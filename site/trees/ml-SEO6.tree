@@ -5,7 +5,7 @@
 \transclude{ml-S8D3}
 \note{
   Metalean.Normalisation.witness
-  Metalean.Checker.Slow.isDefEq
+  Metalean.Checker.Safe.isDefEq
 }{
   Choosing a proof uses classical choice. This choice enters the denotation of normal
   forms. The [decision procedure for conversion](ml-T1SG) compares the forms directly.

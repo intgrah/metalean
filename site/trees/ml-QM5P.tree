@@ -10,7 +10,7 @@
   same block in a comparison share a common instantiation.}
 \note{
   Metalean.Checker.Frontend.dispatch
-  Metalean.Checker.Frontend.Slow.stepOpaque
+  Metalean.Checker.Frontend.Safe.checkBody
   Metalean.Checker.UnsafeFast.checkOpaque
   Metalean.Entry
 }{

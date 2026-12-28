@@ -361,7 +361,7 @@ def inferSubst (hE : E ⊢ ok) {n m : Nat} {Γ : Ctx ζ ℓ 0 n} (τ : TypedSubs
         rw [Expr.inst_subst_lift]
         exact r
       return hb.bind
-        (fun h => h.letE_inv.elim fun _ h => ⟨_, h.2.2.1⟩) fun B hb =>
+        (fun h => h.letE_inv.imp fun _ ⟨_, _, hb, _⟩ => hb) fun B hb =>
       .isTrue B <|
         have ⟨_, hB⟩ := hb.regular
         (Defeq.zeta hA hv hB hb).left

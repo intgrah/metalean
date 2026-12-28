@@ -2,10 +2,10 @@
 \title{Execution}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Checker.Slow.executes
-  Metalean.Checker.Slow.normalise
-  Metalean.Checker.Slow.whnfType
-  Metalean.Checker.Slow.normaliseType
+  Metalean.Checker.Shared.executes
+  Metalean.Checker.Shared.normalise
+  Metalean.Checker.Shared.whnfType
+  Metalean.Checker.Shared.normaliseType
 }
 
 \p{If #{\J a\Downarrow n:A}, evaluation of #{a} at #{A} in #{Ε[\Gamma]} returns #{n}. At

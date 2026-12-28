@@ -3,7 +3,7 @@
 \taxon{Chapter}
 \date{2026-12-23T17:28:13Z}
 
-\p{We have implemented four type checkers in Lean. Each takes as input a sequence of
+\p{We have implemented two type checkers in Lean. Each takes as input a sequence of
   declarations produced by [lean4export](https://github.com/leanprover/lean4export). The
   syntax of an export differs in several respects from that of the formal theory. For
   example, a constructor in an export may be partially applied, whereas the
@@ -12,14 +12,11 @@
   The frontend η-expands partial applications of inductive and quotient operations.
 }
 
-\p{\em{Slow} implements the [decision procedures](ml-VIQR) for type inference, type
-  checking and conversion directly on the expressions of the formal theory. It declines
-  exports containing natural number, string or byte array literals.}
-
-\p{\em{Safe} supports literals and tries a bounded comparison of heads before computing
-  normal forms. \em{SafeFast} also checks independent declarations in parallel. Both
-  retain the decision procedure for conversion: when the preliminary comparisons are
-  inconclusive, they compute and compare the normal forms.}
+\p{\em{Safe} implements the [decision procedures](ml-VIQR) for type inference, type
+  checking and conversion directly on the expressions of the formal theory. It
+  introduces a definition for each distinct literal and records its value separately.
+  Conversion uses verified arithmetic rules and a bounded comparison of heads before
+  computing and comparing normal forms.}
 
 \p{\em{UnsafeFast} uses a separate representation of expressions and environments. It
   can extend the environment while a worker is still checking a declaration. The

@@ -2,11 +2,11 @@
 \title{Type inference}
 \taxon{Theorem}
 \meta{lean}{
-  Metalean.Checker.Slow.inferSubst
-  Metalean.Checker.Slow.checkChoice
-  Metalean.Checker.Slow.checkBlock
-  Metalean.Checker.Slow.infer
-  Metalean.Checker.Slow.checkIsType
+  Metalean.Checker.Safe.inferSubst
+  Metalean.Checker.Safe.checkChoice
+  Metalean.Checker.Safe.checkBlock
+  Metalean.Checker.Safe.infer
+  Metalean.Checker.Safe.checkIsType
 }
 
 \p{Suppose #{\vdash Ε\env} and #{\J\ok}. Given #{a}, one can decide whether there exists

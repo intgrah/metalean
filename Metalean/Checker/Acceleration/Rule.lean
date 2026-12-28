@@ -59,6 +59,12 @@ theorem Step.app (hf : Step E f g) (hx : Step E x y) : Step E (.app f x) (.app g
   have ⟨_, _, h₁, h₂, ht⟩ := h.app_inv
   exact ht.symm.conv (.app (hf.eq hΓ h₁) (hx.eq hΓ h₂))
 
+theorem Step.appList (hE : E ⊢ ok) (args : List (Expr ζ ℓ m)) (h : Step E x y) :
+    Step E (x.appList args) (y.appList args) := by
+  induction args generalizing x y with
+  | nil => exact h
+  | cons a _ ih => exact ih (h.frame hE (.app a))
+
 theorem Rule.map {ζ' : Sigs} {E' : Env ζ'} (pre : Env.Prefix E E')
     (h : Rule E Γ₀ lhs rhs ty) :
     Rule E' (Γ₀.map pre.sigs) (lhs.map pre.sigs) (rhs.map pre.sigs) (ty.map pre.sigs) :=

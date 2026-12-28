@@ -73,6 +73,6 @@ where
     let st ← prepareExpr (← prepareExpr st c.type) value
     return (← install st (← checkBody st c value opaqueBody requireProp) checkRule).val
 
-def check := Driver.checkSequential State.initial step (supportsLiterals := true)
+def check := Driver.checkSequential State.initial step
 
 end Metalean.Checker.Frontend.Safe

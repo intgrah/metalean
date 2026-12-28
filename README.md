@@ -4,7 +4,7 @@ Metalean is a verified typechecker for Lean.
 
 We formalise the type theory of Lean within Lean itself, and prove decidability
 of type checking and definitional equality, and consistency relative to a
-sequence of inaccessible cardinals. We also implement four checkers for
+sequence of inaccessible cardinals. We also implement two checkers for
 Lean exports.
 
 [Documentation](https://intgrah.github.io/metalean/) · [Lean API](https://intgrah.github.io/metalean/docs/)
@@ -51,22 +51,21 @@ by declarations other than axioms is consistent.
 
 ## Checkers
 
-All four checkers take an [NDJSON export](https://github.com/leanprover/lean4export/blob/master/format_ndjson.md)
+Both checkers take an [NDJSON export](https://github.com/leanprover/lean4export/blob/master/format_ndjson.md)
 from [lean4export](https://github.com/leanprover/lean4export).
 The [frontend](Metalean/Checker/Frontend/Translate.lean) η-expands partially
 applied constructors and recursors and permutes constructor fields to place
 recursive arguments last.
 
-- [Slow](Metalean/Checker/Slow/Infer.lean) implements the sound and complete
+- [Safe](Metalean/Checker/Safe/Infer.lean) implements the sound and complete
   decision procedures for type inference, type checking and conversion on
   [expressions of the formal theory](Metalean/Syntax/Expr.lean).
-  It declines exports containing natural number, string or byte array literals.
-- [Safe](Metalean/Checker/Safe/Infer.lean) supports literals.
-- [SafeFast](Metalean/Checker/SafeFast/Conversion.lean) checks independent
-  declarations in parallel. Like Safe, it falls back on normalisation when
-  the preliminary comparisons are inconclusive.
-- [UnsafeFast](Metalean/Checker/UnsafeFast/Infer.lean) uses a separate term
-  representation and safe pointer primitives for memoisation. Its
+  It supports natural number, string and byte array literals. Conversion uses
+  verified arithmetic rules and falls back on normalisation when preliminary
+  comparisons are inconclusive.
+- [UnsafeFast](Metalean/Checker/UnsafeFast/Infer.lean) checks declarations in
+  parallel using a separate term representation and safe pointer primitives
+  for memoisation. Its
   [acceptance theorem](Metalean/Checker/UnsafeFast/Loader.lean#L230-L249)
   states that the resulting environment represents a well-formed
   environment of the formal theory.
@@ -74,16 +73,16 @@ recursive arguments last.
 ### Usage
 
 Use the Lean version specified in [lean-toolchain](lean-toolchain).
-All four checkers reject unsafe and partial declarations.
+Both checkers reject unsafe and partial declarations.
 
 ```sh
 lake build metalean
-.lake/build/bin/metalean safefast example.ndjson
+.lake/build/bin/metalean unsafefast example.ndjson
 ```
 
-The subcommands are `slow`, `safe`, `safefast` and `unsafefast`.
-`--verbose` reports per-declaration timings. For `safefast` and
-`unsafefast`, `--jobs N` sets the number of workers (default: 8).
+The subcommands are `safe` and `unsafefast`.
+`--verbose` reports per-declaration timings. For `unsafefast`,
+`--jobs N` sets the number of workers (default: 8).
 
 [Exit codes](Metalean/Checker/Driver.lean): `0` accepted, `1` rejected,
 `2` unsupported feature, `3` I/O or internal error.

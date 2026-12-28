@@ -2,8 +2,8 @@
 \title{Conversion}
 \taxon{Lemma}
 \meta{lean}{
-  Metalean.Checker.Slow.isDefEq
-  Metalean.Checker.Slow.checkTypeEq
+  Metalean.Checker.Safe.isDefEq
+  Metalean.Checker.Safe.checkTypeEq
   Metalean.Normalisation.shape
 }
 

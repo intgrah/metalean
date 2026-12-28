@@ -91,14 +91,9 @@ public import Metalean.Checker.Frontend.Intrinsic.Projection
 public import Metalean.Checker.Frontend.Intrinsic.Translate
 public import Metalean.Checker.Frontend.Intrinsic.Whnf
 public import Metalean.Checker.Frontend.Safe.Loader
-public import Metalean.Checker.Frontend.SafeFast.Loader
-public import Metalean.Checker.Frontend.Slow.Loader
-public import Metalean.Checker.Frontend.Slow.Whnf
 public import Metalean.Checker.Frontend.Table
 public import Metalean.Checker.Frontend.Translate
 public import Metalean.Checker.Safe.Infer
-public import Metalean.Checker.SafeFast.Conversion
-public import Metalean.Checker.SafeFast.Infer
 public import Metalean.Checker.Shared.Cache
 public import Metalean.Checker.Shared.Equality
 public import Metalean.Checker.Shared.Inductive
@@ -108,7 +103,6 @@ public import Metalean.Checker.Shared.Reduce
 public import Metalean.Checker.Shared.Shape
 public import Metalean.Checker.Shared.Source
 public import Metalean.Checker.Shared.TypedSubst
-public import Metalean.Checker.Slow.Infer
 public import Metalean.Control.Decidable
 public import Metalean.Control.Fin
 public import Metalean.Control.FreeM

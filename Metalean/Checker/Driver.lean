@@ -34,29 +34,8 @@ def progressEvery : Nat := 4096
 structure Declaration extends Export.Position where
   decl : EEntry
 
-def Declaration.isUnsafe (d : Declaration) : Bool :=
-  match d.decl with
-  | .axiom _ u | .opaque _ _ u => u
-  | .def _ _ safety _ => safety != .safe
-  | .inductive I => I.isUnsafe
-  | .theorem .. | .quot .. => false
-
 def reject {α : Type} (line : Nat) : DriverM α :=
   throw { line, status := .reject }
-
-def Declaration.hasLiteral (d : Declaration) : Bool :=
-  match d.decl with
-  | .axiom c _ => go c.type
-  | .def c v .. | .opaque c v _ | .theorem c v => go c.type || go v
-  | .inductive I => I.types.any (go ·.type) || I.ctors.any (go ·.type)
-  | .quot _ => false
-where
-  go : EExpr → Bool
-    | .natLit _ | .stringLit _ | .byteArrayLit _ => true
-    | .app f a | .lam f a | .forallE f a => go f || go a
-    | .letE t v b => go t || go v || go b
-    | .proj _ _ e => go e
-    | .bvar _ | .sort _ | .const .. => false
 
 def close {α : Type} (channel : Std.CloseableChannel.Sync α) : IO Unit := do
   match ← channel.close.toBaseIO with
@@ -103,14 +82,11 @@ def Declarations.log (ds : Declarations) (d : Declaration) (start : Nat) : IO Un
     IO.eprint s!"{d.index}/{d.total} {d.decl.name} {millis ((← IO.monoNanosNow) - start)}\n"
 
 def checkSequential {σ : Type} (initial : σ) (step : σ → EEntry → Option σ)
-    (supportsLiterals : Bool) (ds : Declarations) : DriverM σ := do
+    (ds : Declarations) : DriverM σ := do
   let mut st := initial
   for d in ds do
     let start ← IO.monoNanosNow
-    let some next := step st d.decl | do
-      if !supportsLiterals && !d.isUnsafe && d.hasLiteral then
-        throw { line := d.line, status := .decline }
-      reject d.line
+    let some next := step st d.decl | reject d.line
     st := next
     ds.log d start
   return st

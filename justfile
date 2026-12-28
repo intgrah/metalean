@@ -12,8 +12,8 @@ build-filter:
 unsafefast file:
     .lake/build/bin/metalean unsafefast {{ file }}
 
-slow file:
-    .lake/build/bin/metalean slow {{ file }}
+safe file:
+    .lake/build/bin/metalean safe {{ file }}
 
 trace file:
     .lake/build/bin/metalean unsafefast --verbose {{ file }}

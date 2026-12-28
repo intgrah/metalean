@@ -13,6 +13,7 @@ public import Metalean.SubjectReduction
 public import Metalean.Injectivity.Inversion
 
 import Metalean.Meta.IfRfl
+import Metalean.Strengthening.Basic
 import Metalean.Typing.Structure
 import Metalean.Typing.Telescope
 
@@ -135,6 +136,29 @@ theorem Convertible.symm (hE : E ⊢ ok) (h : Convertible E x y) : Convertible E
   have he := h.eq hΓ hx hy
   exact (Defeq.uniqTy hE hΓ he.right hy).conv he.symm
 
+theorem Convertible.wkN_iff (hE : E ⊢ ok) (k : Nat) :
+    Convertible E (x.wkN k) (y.wkN k) ↔ Convertible E x y := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    rw [Expr.wkN, Expr.wkN, ← ih]
+    constructor
+    · intro he
+      constructor
+      intro Γ t₁ t₂ hΓ ha hb
+      have hΔ := hΓ.snoc (A := .prop) ⟨_, .sortDF⟩
+      exact Defeq.strengthen hE hΔ (he.eq hΔ (ha.wk _) (hb.wk _))
+    · intro he
+      constructor
+      intro Γ t₁ t₂ hΓ ha hb
+      cases hΓ with
+      | @snoc _ _ A hΔ hA =>
+        have hΓ := hΔ.snoc hA
+        have ⟨_, ha'⟩ := Defeq.infer_wkN (Ξ := .snoc .nil A) hE hΔ hΓ ha
+        have ⟨_, hb'⟩ := Defeq.infer_wkN (Ξ := .snoc .nil A) hE hΔ hΓ hb
+        have he := (he.eq hΔ ha' hb').wk A
+        exact (Defeq.uniqTy hE hΓ he.left ha).conv he
+
 abbrev Normalize (M : Type → Type) (E : Env ζ) (ℓ n : Nat) :=
   RewriteM M (Step E (ℓ := ℓ) (m := n))
 
@@ -165,8 +189,12 @@ theorem Convertible.step (r : Step E x y) (h : Convertible E y z) :
   have he := r.eq hΓ hx
   exact he.trans (h.eq hΓ he.right hz)
 
+theorem Convertible.ofSteps (hE : E ⊢ ok) {u v : Expr ζ ℓ n}
+    (hu : Step E x u) (hv : Step E y v) (h : Convertible E u v) : Convertible E x y :=
+  ((h.symm hE).step hv).symm hE |>.step hu
+
 theorem Convertible.common (hE : E ⊢ ok) (hx : Step E x z) (hy : Step E y z) : Convertible E x y :=
-  ((Convertible.refl.step hy).symm hE).step hx
+  Convertible.ofSteps hE hx hy .refl
 
 theorem Convertible.app (hf : Convertible E f₁ f₂) (ha : Convertible E a₁ a₂) :
     Convertible E (.app f₁ a₁) (.app f₂ a₂) := by
@@ -178,6 +206,22 @@ theorem Convertible.app (hf : Convertible E f₁ f₂) (ha : Convertible E a₁ 
 
 structure EqualAt (E : Env ζ) (x y A : Expr ζ ℓ n) : Prop where
   eq : ∀ {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → E[Γ] ⊢ x : A → E[Γ] ⊢ y : A → E[Γ] ⊢ x ≡ y : A
+
+structure ProofTerm (E : Env ζ) (x : Expr ζ ℓ n) : Prop where
+  prop : ∀ {Γ : Ctx ζ ℓ 0 n} {t}, E[Γ] ⊢ ok → E[Γ] ⊢ x : t → E[Γ] ⊢ t : .prop
+
+theorem ProofTerm.irrel (h : ProofTerm E x) (y A : Expr ζ ℓ n) : EqualAt E x y A :=
+  ⟨fun hΓ ha hb => .proofIrrel (h.prop hΓ ha) ha hb⟩
+
+theorem Convertible.appCongr (hE : E ⊢ ok) (ha : ∀ A, EqualAt E a₁ a₂ A)
+    (hf : Convertible E f₁ f₂) : Convertible E (.app f₁ a₁) (.app f₂ a₂) := by
+  constructor
+  intro Γ t₁ t₂ hΓ h₁ h₂
+  have ⟨_, _, hf₁, ha₁, ht⟩ := h₁.app_inv
+  have ⟨_, _, hf₂, ha₂, _⟩ := h₂.app_inv
+  have he := hf.eq hΓ hf₁ hf₂
+  have hd := ((Defeq.uniqTy hE hΓ hf₂ he.right).forallE_inj hE hΓ).1
+  exact ht.symm.conv (he.app ((ha _).eq hΓ ha₁ (hd.conv ha₂)))
 
 theorem Convertible.appAt {A : Expr ζ ℓ n} {B : Expr ζ ℓ (n + 1)}
     (hE : E ⊢ ok) (hf : Convertible E f₁ f₂) (hk : Known E f₁ (.forallE A B))
