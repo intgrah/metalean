@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.Nat.Arithmetic
-public import Metalean.Checker.Acceleration.Literal.Primitive
+public import Metalean.Checker.Acceleration.Signature
 
 @[expose] public section
 
@@ -51,7 +51,7 @@ def layout {α : Type} : (s : Signature Kind α) → s.Layout Unit
   | .result _ => ()
   | .arg _ s => ((), layout s)
 
-variable {ζ ζ' : Sigs} {E : Env ζ} {E' : Env ζ'}
+variable {ζ : Sigs}
 
 def applyValue (η : Head ζ (.inductive Nat.sig)) (β : Option (Head ζ (.inductive Bool.sig)))
     (e : Option (Expr ζ 0 0)) : Value → Option (Expr ζ 0 0)
@@ -72,39 +72,5 @@ abbrev Realizes (E : Env ζ) (η : Head ζ (.inductive Nat.sig))
 def Meaning (E : Env ζ) (η : Head ζ (.inductive Nat.sig))
     (f : Head ζ (.const .def 0)) (d : Native Kind) : Prop :=
   ∃ β, Realizes E η β f d
-
-variable {lib : Library}
-
-def Provides (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) (k : Native.Key lib) (pos : Nat) :
-    Prop :=
-  ∃ f : Head ζ (.const .def 0), f.position = pos ∧
-    Meaning E η f k.decl
-
-theorem Provides.map {η : Head ζ (.inductive Nat.sig)} {k : Native.Key lib} {pos : Nat}
-    (pre : Env.Prefix E E') (h : Provides E η k pos) :
-    Provides E' (η.map pre.sigs) k pos := by
-  have ⟨f, hp, β, hf⟩ := h
-  refine ⟨f.map pre.sigs, hp, β.map (Head.map pre.sigs), ?_⟩
-  unfold Realizes at *
-  have he : (some (.const f ![] : Expr ζ 0 0)).map (Expr.map pre.sigs) =
-      some (.const (f.map pre.sigs) ![] : Expr ζ' 0 0) := by simp
-  rw [← he]
-  refine hf.map (Option.map (Expr.map pre.sigs)) ?_ ?_
-  · intro e v
-    cases v <;> cases e <;> cases β <;> simp [applyValue]
-  intro α c p e v h
-  cases e with
-  | none => exact False.elim h
-  | some e =>
-    cases v with
-    | inl k =>
-      have ht : (Expr.nat η : Expr ζ 0 0).map pre.sigs = .nat (η.map pre.sigs) := by
-        simp [Expr.nat, funext_iff]
-      simpa [Result, ↓ht] using h.map pre
-    | inr b =>
-      have ⟨q, hq, hd⟩ := h
-      have ht : (Expr.bool q : Expr ζ 0 0).map pre.sigs = .bool (q.map pre.sigs) := by
-        simp [Expr.bool, funext_iff]
-      exact ⟨q.map pre.sigs, by rw [hq]; rfl, by simpa [↓ht] using hd.map pre⟩
 
 end Metalean.Checker.Acceleration.Nat

@@ -5,7 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Acceleration.Intrinsic.Cache
+public import Metalean.Checker.Safe.Cache
+public import Metalean.Checker.Safe.Conversion
 public import Metalean.Checker.Safe.Normalise
 public import Metalean.Checker.Safe.Shape
 public import Metalean.Checker.Safe.TypedSubst
@@ -17,8 +18,8 @@ import Metalean.Meta.Typing
 
 namespace Metalean.Checker.Safe
 
-open Acceleration.Intrinsic Normalisation
-open scoped Acceleration.Intrinsic.Cache
+open Normalisation
+open scoped Cache
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {σ : Subst ζ ℓ m n}
 variable {e t : Expr ζ ℓ n} {ω : Type}
@@ -92,8 +93,6 @@ abbrev Inferred (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (e : Expr ζ ℓ n) :=
   DecidableExists fun t => E[Γ] ⊢ e : t
 
 namespace Cache
-
-open Acceleration.Intrinsic.Cache (Table lookup)
 
 abbrev HeadResult (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) :=
   {T // E[Γ] ⊢ t ≡ T typ ∧ E[Γ] ⊢ T whnf}

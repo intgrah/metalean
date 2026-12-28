@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Acceleration.Intrinsic.Source
+public import Metalean.Checker.Safe.Source
 public import Metalean.Control.Guard
 public import Metalean.Level.Quot
 public import Metalean.Syntax.Reduction
@@ -14,7 +14,7 @@ import Metalean.Meta.IfRfl
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration.Intrinsic
+namespace Metalean.Checker.Safe
 
 variable {ζ : Sigs} (E : Env ζ) {ℓ : Nat}
 
@@ -195,4 +195,4 @@ def spineStep {n : Nat} (args : List (Expr ζ ℓ n)) :
 def headStep {n : Nat} (x : Expr ζ ℓ n) : Option {y // E ⊢ x ⤳* y} :=
   spineStep E [] x
 
-end Metalean.Checker.Acceleration.Intrinsic
+end Metalean.Checker.Safe

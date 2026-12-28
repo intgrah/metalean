@@ -26,11 +26,6 @@ variable {ζ ζ' : Sigs} {E : Env ζ} {E' : Env ζ'} {n : Nat}
 
 namespace Code
 
-def resolve (nat : Head ζ (.inductive Nat.sig))
-    (find : (sig : Sig) → Lean.Name → Option (Head ζ sig)) : Option (Code ζ) := do
-  pure ⟨nat, ← find _ ``List, ← find _ ``UInt8, ← find _ ``UInt8.ofNat, ← find _ ``Array,
-    ← find _ ``ByteArray⟩
-
 variable (C : Code ζ)
 
 def map (p : ζ ≤ ζ') : Code ζ' :=

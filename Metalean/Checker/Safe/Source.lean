@@ -6,14 +6,14 @@ Authors: Jeremy Chen
 module
 
 public import Init.Data.Erased
-public import Metalean.Checker.Acceleration.Intrinsic.Cache
-public import Metalean.Checker.Acceleration.Intrinsic.Equality
+public import Metalean.Checker.Safe.Cache
+public import Metalean.Checker.Safe.Equality
 public import Metalean.Fin
 public import Metalean.Syntax.Substitution.Basic
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration.Intrinsic
+namespace Metalean.Checker.Safe
 
 variable {ζ ζ₀ : Sigs} {ℓ ℓ₀ n m : Nat}
 
@@ -408,4 +408,4 @@ def applyImpl (s : Source ζ ℓ ζ₀ ℓ₀) (σ : Subst ζ ℓ m n) : Expr ζ
 
 end Source
 
-end Metalean.Checker.Acceleration.Intrinsic
+end Metalean.Checker.Safe

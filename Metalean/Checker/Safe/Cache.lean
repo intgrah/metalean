@@ -10,7 +10,7 @@ public import Std.Data.HashMap.Basic
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration.Intrinsic
+namespace Metalean.Checker.Safe
 
 variable {ζ : Sigs} {ℓ n : Nat}
 
@@ -45,4 +45,4 @@ abbrev Table {α : Type} (β : α → Type) := Std.HashMap UInt64 (Sigma β)
 
 end Cache
 
-end Metalean.Checker.Acceleration.Intrinsic
+end Metalean.Checker.Safe

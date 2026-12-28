@@ -6,25 +6,12 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.Rule
-public import Metalean.Checker.Acceleration.Signature
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration
+namespace Metalean.Checker.Safe.Literal
 
-structure Native (C : Type → Type) where
-  {α : Type}
-  signature : Signature C α
-  eval : α
-
-abbrev Native.Key {κ : Type*} {C : Type → Type} (library : κ → Option (Native C)) :=
-  {k : κ // (library k).isSome}
-
-def Native.Key.decl {κ : Type*} {C : Type → Type} {library : κ → Option (Native C)}
-    (k : Native.Key library) : Native C :=
-  (library k.val).get k.property
-
-namespace Literal
+open Acceleration
 
 variable {I O : Type}
 
@@ -115,6 +102,4 @@ def Primitive.rewrite {M : Type → Type} [Alternative M] [Bind M]
       pure ⟨b y, by rw [show x = _ from he, h]; exact hy⟩
     else failure
 
-end Literal
-
-end Metalean.Checker.Acceleration
+end Metalean.Checker.Safe.Literal

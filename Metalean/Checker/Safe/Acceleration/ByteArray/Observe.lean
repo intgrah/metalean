@@ -9,7 +9,7 @@ public import Metalean.Checker.Acceleration.Literal.Basic
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration.ByteArray
+namespace Metalean.Checker.Safe.ByteArray
 
 variable {ζ : Sigs} (η : Head ζ (.inductive Nat.sig)) (list : Head ζ (.inductive List.sig))
   (byte : Head ζ (.inductive .singleField))
@@ -58,4 +58,4 @@ def observe {ζ : Sigs} (η : Head ζ (.inductive Nat.sig))
   let byte ← resolve (.inductive .singleField) ``UInt8
   pure (byteAt η list byte lengthOnly xs i)
 
-end Metalean.Checker.Acceleration.ByteArray
+end Metalean.Checker.Safe.ByteArray

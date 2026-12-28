@@ -5,9 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Acceleration.Intrinsic.Source
 public import Metalean.Checker.Safe.Elimination
 public import Metalean.Checker.Safe.Infer
+public import Metalean.Checker.Safe.Source
 public import Metalean.Syntax.Inductive.Pre
 public import Metalean.Syntax.Structure
 
@@ -16,7 +16,6 @@ public import Metalean.Syntax.Structure
 namespace Metalean.Checker.Safe
 
 open Frontend
-open Acceleration.Intrinsic (Shortcuts Source)
 
 variable {ζ : Sigs} {ℓ n nsorts : Nat}
 

@@ -6,20 +6,27 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.ByteArray.Operations
-public import Metalean.Checker.Acceleration.Literal.Primitive
 public import Metalean.Control.Guard
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration.ByteArray
+namespace Metalean.Checker.Safe.ByteArray
+
+open Acceleration
+open Acceleration.ByteArray
 
 variable {ζ ζ' : Sigs} {E : Env ζ} {E' : Env ζ'} {ℓ n : Nat}
   {η : Head ζ (.inductive Nat.sig)}
 
+def resolve (nat : Head ζ (.inductive Nat.sig))
+    (find : (sig : Sig) → Lean.Name → Option (Head ζ sig)) : Option (Code ζ) := do
+  pure ⟨nat, ← find _ ``List, ← find _ ``UInt8, ← find _ ``UInt8.ofNat, ← find _ ``Array,
+    ← find _ ``ByteArray⟩
+
 abbrev source (f : Head ζ (.const .def 0)) (project : Bool) : Expr ζ ℓ n :=
   if project then .proj 0 (.const f ![]) else .const f ![]
 
-def Code.Value (C : Code ζ) (E : Env ζ) (p : Nat) (v : Bool × ByteArray) : Prop :=
+def Value (C : Code ζ) (E : Env ζ) (p : Nat) (v : Bool × ByteArray) : Prop :=
   ∃ f : Head ζ (.const .def 0), f.position = p ∧
     ∃ t, E[#t[]] ⊢ source f v.1 ≡ C.lit v.2 : t
 
@@ -27,7 +34,7 @@ structure Table (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) where
   code : Code ζ
   head : code.nat = η
   values : Registry (fun p (t : Thunk (Option (Bool × ByteArray))) =>
-    ∀ v, t.get = some v → code.Value E p v) := {}
+    ∀ v, t.get = some v → Value code E p v) := {}
   size : Option {op // code.Size op E} := none
   get : Option {op // code.Get op E} := none
 
@@ -65,7 +72,7 @@ def push (f : Head ζ (.const .def 0)) (bs : ByteArray) (hE : E ⊢ ok)
 
 def pushString (check : Rule.Check E Option) (f : Head ζ (.const .def 0)) (s : String) :
     Table E η :=
-  let encode : Thunk (Option {v // r.code.Value E f.position v}) := Thunk.mk fun _ => do
+  let encode : Thunk (Option {v // Value r.code E f.position v}) := Thunk.mk fun _ => do
     let bs := s.toByteArray
     let ⟨h⟩ ← check .nil (source f true) (r.code.lit bs) (.byteArray r.code.bytes)
     return ⟨(true, bs), f, rfl, _, h.defeq⟩
@@ -146,4 +153,4 @@ def eval {M : Type → Type} [Alternative M] [Bind M]
 
 end Table
 
-end Metalean.Checker.Acceleration.ByteArray
+end Metalean.Checker.Safe.ByteArray

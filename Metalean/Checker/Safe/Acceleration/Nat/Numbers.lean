@@ -6,20 +6,24 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.Nat.Arithmetic
-public import Metalean.Checker.Acceleration.ByteArray.Table
-public import Metalean.Checker.Acceleration.Intrinsic.Conversion
-public import Metalean.Checker.Acceleration.Intrinsic.Rules
-public import Metalean.Checker.Acceleration.Literal.Entry
 public import Metalean.Checker.Acceleration.Nat.Catalogue
 public import Metalean.Checker.Acceleration.Nat.Normal
+public import Metalean.Checker.Safe.Acceleration.ByteArray.Table
+public import Metalean.Checker.Safe.Acceleration.Literal.Entry
+public import Metalean.Checker.Safe.Acceleration.Literal.Primitive
+public import Metalean.Checker.Safe.Acceleration.Presentation
+public import Metalean.Checker.Safe.Acceleration.Rules
+public import Metalean.Checker.Safe.Conversion
 
 import Metalean.Meta.IfRfl
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration.Nat
+namespace Metalean.Checker.Safe.Nat
 
-open Intrinsic Literal
+open Acceleration
+open Acceleration.Nat
+open Safe.Literal
 
 variable {ζ ζ' : Sigs} {E : Env ζ} {E' : Env ζ'} {ℓ n : Nat}
   {η : Head ζ (.inductive Nat.sig)} {β : Head ζ (.inductive Bool.sig)}
@@ -45,6 +49,37 @@ attribute [local simp↓] nat_map
       have ⟨pre⟩ := h.env
       rw [← h.head]
       convert o.succ.map pre using 1 <;> simp [Expr.op₂, Expr.appList, funext_iff, Head.map]⟩
+
+variable {lib : Library}
+
+def Provides (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) (k : Native.Key lib) (pos : Nat) :
+    Prop :=
+  ∃ f : Head ζ (.const .def 0), f.position = pos ∧
+    Meaning E η f k.decl
+
+theorem Provides.map {η : Head ζ (.inductive Nat.sig)} {k : Native.Key lib} {pos : Nat}
+    (pre : Env.Prefix E E') (h : Provides E η k pos) :
+    Provides E' (η.map pre.sigs) k pos := by
+  have ⟨f, hp, β, hf⟩ := h
+  refine ⟨f.map pre.sigs, hp, β.map (Head.map pre.sigs), ?_⟩
+  unfold Realizes at *
+  have he : (some (.const f ![] : Expr ζ 0 0)).map (Expr.map pre.sigs) =
+      some (.const (f.map pre.sigs) ![] : Expr ζ' 0 0) := by simp
+  rw [← he]
+  refine hf.map (Option.map (Expr.map pre.sigs)) ?_ ?_
+  · intro e v
+    cases v <;> cases e <;> cases β <;> simp [applyValue]
+  intro α c p e v h
+  cases e with
+  | none => exact False.elim h
+  | some e =>
+    cases v with
+    | inl k => simpa [Result] using h.map pre
+    | inr b =>
+      have ⟨q, hq, hd⟩ := h
+      have ht : (Expr.bool q : Expr ζ 0 0).map pre.sigs = .bool (q.map pre.sigs) := by
+        simp [Expr.bool, funext_iff]
+      exact ⟨q.map pre.sigs, by rw [hq]; rfl, by simpa [↓ht] using hd.map pre⟩
 
 def IsNumeral (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) (p k : Nat) : Prop :=
   ∃ f : Head ζ (.const .def 0), f.position = p ∧ (E.get f).defValue = .natLit η k
@@ -170,15 +205,13 @@ namespace Numbers
 
 variable (hE : E ⊢ ok) (r : Numbers E)
 
-open Presentation
-
 def require {d : Native Kind} (k : Ref required d) :
-    Option {f : (intrinsic E 0).Definition // Meaning E r.nat (f.head ()) d} := do
+    Option {f : (presentation E 0).Definition // Meaning E r.nat (f.head ()) d} := do
   let ⟨p, hp⟩ ← r.proofs.lookup k.key
   have valid : Sigs.At (.const .def 0) ζ p := by
     have ⟨op, he, _⟩ := hp
     exact he ▸ op.valid
-  pure ⟨intrinsicDef E ⟨p, valid⟩, by
+  pure ⟨modelDef E ⟨p, valid⟩, by
     have ⟨op, he, h⟩ := hp
     subst p
     rw [k.eq] at h
@@ -369,15 +402,13 @@ def observation (p : Nat) : Expr ζ ℓ n → Option (Expr ζ 0 1)
   | .app .. => observe p none
   | _ => none
 
-variable (check : Check E Option)
-
 def distinguish (y : Expr ζ ℓ n) : (x : Expr ζ ℓ n) → Option (PLift (Distinct E x y))
   | .const (kind := .def) (nlevels := 0) f ls => do
     let body ← observation observe f.position y
     have hΔ : E[#t[constType E f]] ⊢ ok := .snoc .nil (by
       rw [constType_eq]
       exact (hE.entryWF f).type)
-    let ⟨ho⟩ ← check hΔ body (.nat r.nat)
+    let .isTrue _ ho := checkValue hE hΔ body (.nat r.nat) | none
     let e : Expr ζ ℓ 1 := body{ls}
     let normalize := reduceWith hE (fun step => force hE r (readArg hE r step)) 512
     let ⟨a, ha⟩ ← read hE r normalize 512 (e.subst (Subst.extend Fin.elim0 (.const f ls)))
@@ -392,7 +423,7 @@ def distinguish (y : Expr ζ ℓ n) : (x : Expr ζ ℓ n) → Option (PLift (Dis
         apply SubstEq.extend _ .nil
         rw [Expr.subst_closed, constType_eq]
         exact (Defeq.uniqTy hE hΓ h.left (.constDF ht)).conv h
-      have he := (ho.instLevel ls).substitution_congr (.ofEq (hΔ.instLevel ls) hσ)
+      have he := (ho.2.instLevel ls).substitution_congr (.ofEq (hΔ.instLevel ls) hσ)
       rw [nat_inst, nat_subst] at he
       rw [Matrix.empty_eq ls] at hz
       exact hne (natLit_inj hE hΓ hz
@@ -416,8 +447,8 @@ def distinguish (y : Expr ζ ℓ n) : (x : Expr ζ ℓ n) → Option (PLift (Dis
 @[instance_reducible] def shortcuts : Shortcuts E where
   reduce normalize x := (r.reductions hE).reduce normalize x <|> offset hE r resolve normalize x
   compare normalize := (r.reductions hE).compare normalize
-  refute {ℓ n} x y := distinguish hE r observe check y x <|>
-    (distinguish hE r observe check x y).map (fun ⟨h⟩ => ⟨fun hΓ he => h hΓ he.symm⟩) <|> do
+  refute {ℓ n} x y := distinguish hE r observe y x <|>
+    (distinguish hE r observe x y).map (fun ⟨h⟩ => ⟨fun hΓ he => h hΓ he.symm⟩) <|> do
     let step : Normalize Option E ℓ n := fun e =>
       (headStep E e).map fun ⟨z, h⟩ => ⟨z, .red hE h⟩
     let next := read hE r step 16
@@ -426,4 +457,4 @@ def distinguish (y : Expr ζ ℓ n) : (x : Expr ζ ℓ n) → Option (PLift (Dis
 
 end Numbers
 
-end Metalean.Checker.Acceleration.Nat
+end Metalean.Checker.Safe.Nat

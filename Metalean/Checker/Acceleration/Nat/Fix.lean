@@ -6,7 +6,6 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.Nat.Division
-public import Metalean.Checker.Acceleration.Intrinsic.Reduce
 
 import all Init.Data.Nat.Bitwise.Basic
 
@@ -35,15 +34,6 @@ structure Fix (ζ : Sigs) where
 namespace Fix
 
 variable (C : Fix ζ) {n : Nat}
-
-def extract (E : Env ζ) (go : Head ζ (.const .def 2)) (e : Expr ζ 0 0) :
-    Nat → Option (Expr ζ 0 0)
-  | 0 => none
-  | k + 1 => do
-    if let .app (.app (.app f _) _) _ := e then
-      if let .app (.app (.app (.app (.const g _) _) _) _) _ := f then
-        if g.position == go.position then return f
-    extract E go (← Intrinsic.headStep E e).val k
 
 local notation "ℕ" => Expr.nat C.nat
 local notation "𝔹" => Expr.bool C.bool

@@ -5,9 +5,9 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Acceleration.ByteArray.Observe
-public import Metalean.Checker.Acceleration.Nat.Register
 public import Metalean.Checker.Driver
+public import Metalean.Checker.Safe.Acceleration.ByteArray.Observe
+public import Metalean.Checker.Safe.Acceleration.Nat.Register
 public import Metalean.Checker.Safe.Inductive
 public import Metalean.Checker.Safe.Projection
 public import Metalean.Checker.Safe.Translate
@@ -17,9 +17,8 @@ public import Metalean.Checker.Safe.Translate
 namespace Metalean.Checker.Safe
 
 open Frontend
-open Acceleration.Intrinsic (Shortcuts headStep)
-open Acceleration.Nat
-open Acceleration.Literal
+open Safe.Nat (Numbers)
+open Safe.Literal
 
 structure State where
   {ζ : Sigs}
@@ -59,35 +58,23 @@ def State.resolve (st : State) (sig : Sig) (name : Lean.Name) : Option (Head st.
     | _ => none
   headAt st sig pos
 
-section
-
-variable {ζ : Sigs} {E : Env ζ} (hE : E ⊢ ok)
-
-def checkRule [Shortcuts E] : Acceleration.Rule.Check E Option := fun hΓ x y t => do
-  let .isTrue h := decideDefeq hE hΓ x y t | none
-  pure ⟨⟨hΓ, h⟩⟩
-
-def checkTerm : Acceleration.Check E Option := fun hΓ x t => do
-  let .isTrue _ h := checkValue hE hΓ x t | none
-  pure ⟨h.2⟩
-
-def inferTerm : Acceleration.Infer E Option := fun hΓ x => do
-  let .isTrue t h := infer hE hΓ x | none
-  pure ⟨t, h⟩
-
-end
+def checkRule {ζ : Sigs} {E : Env ζ} (hE : E ⊢ ok) [Shortcuts E] :
+    Acceleration.Rule.Check E Option :=
+  fun hΓ x y t => do
+    let .isTrue h := decideDefeq hE hΓ x y t | none
+    pure ⟨⟨hΓ, h⟩⟩
 
 @[instance_reducible] def State.shortcuts (st : State) : Shortcuts st.env :=
   match st.numbers with
   | none => {}
   | some r => r.shortcuts st.wf (fun k => do
     headAt st (.const .def 0) (← st.literals.get? (.nat k)))
-      (Acceleration.ByteArray.observe r.nat st.resolve st.payloads.get?) (checkTerm st.wf)
+      (ByteArray.observe r.nat st.resolve st.payloads.get?)
 
 def translateClosed (st : State) (lps : List Lean.Name) (e : EExpr) :
     Option (Expr st.ζ lps.length 0) :=
   translate st.env ⟨st.table, st.literals⟩ st.definitions lps
-    (project (headStep st.env) st.table) .nil Scope.empty e
+    (project (headStep st.env) st.table) .nil Frontend.Scope.empty e
 
 def intern (st : State) (lit : Literal) : Option State := do
   if st.literals.contains lit then return st
@@ -100,8 +87,7 @@ def intern (st : State) (lit : Literal) : Option State := do
   | .str s =>
     let payloads := st.payloads.insert st.env.size (.inl s)
     let ⟨e, h⟩ ← stringEntry r.nat (← st.resolve (.inductive List.sig) ``List)
-      (← st.resolve (.const .def 0) ``Char.ofNat)
-      (checkTerm st.wf) (inferTerm st.wf)
+      (← st.resolve (.const .def 0) ``Char.ofNat) st.wf
       (← st.resolve (.inductive Char.sig) ``Char)
       (← st.resolve (.const .def 0) ``String.ofList)
       (← translateClosed st [] (.const ``String [])) s
@@ -113,7 +99,7 @@ def intern (st : State) (lit : Literal) : Option State := do
     let payloads := st.payloads.insert st.env.size (.inr bs)
     let a ← r.arrayTable st.resolve
     let C := a.code
-    let ⟨⟨e, h⟩, hv⟩ ← byteArrayEntry C.nat C.list C.ofNat (checkTerm st.wf) (inferTerm st.wf)
+    let ⟨⟨e, h⟩, hv⟩ ← byteArrayEntry C.nat C.list C.ofNat st.wf
       C.byte C.array C.bytes bs
     let next := r.snoc e
     let bytes := a.map (.step .refl)

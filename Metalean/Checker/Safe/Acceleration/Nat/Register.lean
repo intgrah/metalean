@@ -7,36 +7,45 @@ module
 
 public import Metalean.Checker.Acceleration.Nat.Catalogue
 public import Metalean.Checker.Acceleration.Nat.Fix
-public import Metalean.Checker.Acceleration.Nat.Numbers
+public import Metalean.Checker.Safe.Acceleration.Nat.Numbers
 
 import all Init.Data.Nat.Bitwise.Basic
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration.Nat
+namespace Metalean.Checker.Safe.Nat
+
+open Acceleration
+open Acceleration.Nat
+open Safe.Literal
 
 variable {ζ : Sigs} {E : Env ζ}
 
-open Presentation
-
-def language (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) : Language (intrinsic E 0) where
-  toSyntax := intrinsicSyntax E
+def language (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) : Language (presentation E 0) where
+  toSyntax := modelSyntax E
   head _ := η
   nat := ⟨Expr.nat η, fun _ => rfl⟩
   zero := ⟨Expr.zero η, fun _ => rfl⟩
   succ a := ⟨Expr.succ η a.val, fun w => congrArg (Expr.succ η) (a.property w)⟩
   lit k := ⟨Literal.numeral η k, fun _ => Literal.numeral_eq η k⟩
 
-def booleans (E : Env ζ) (β : Head ζ (.inductive Bool.sig)) : Booleans (intrinsic E 0) where
+def booleans (E : Env ζ) (β : Head ζ (.inductive Bool.sig)) : Booleans (presentation E 0) where
   head _ := β
   bool := ⟨Expr.bool β, fun _ => rfl⟩
   lit b := ⟨Expr.boolLit β b, fun _ => rfl⟩
 
-open Literal
+def Fix.extract (E : Env ζ) (go : Head ζ (.const .def 2)) (e : Expr ζ 0 0) :
+    Nat → Option (Expr ζ 0 0)
+  | 0 => none
+  | k + 1 => do
+    if let .app (.app (.app f _) _) _ := e then
+      if let .app (.app (.app (.app (.const g _) _) _) _) _ := f then
+        if g.position == go.position then return f
+    Fix.extract E go (← headStep E e).val k
 
 namespace Numbers
 
-variable (r : Numbers E) (f : (intrinsic E 0).Definition)
+variable (r : Numbers E) (f : (presentation E 0).Definition)
 
 def addOp (o : Primitive E (Expr.natLit r.nat) (Expr.natLit r.nat)) : Numbers E :=
   { r with
@@ -44,7 +53,7 @@ def addOp (o : Primitive E (Expr.natLit r.nat) (Expr.natLit r.nat)) : Numbers E 
       o.map h.sigs h.env (by simp [h.head]) (by simp [h.head]) }
 
 def addOffset (o : Arithmetic E r.nat) : Numbers E :=
-  { r with offsets := r.offsets.add o.fn.position fun s h => o.map s.out h }
+  { r with offsets := r.offsets.add o.fn.position fun s h => Arithmetic.map o s.out h }
 
 def provide {d : Native Kind} (k : Ref required d) (h : Meaning E r.nat (f.head ()) d) :
     Numbers E :=
@@ -122,8 +131,8 @@ def certifyDivision (check : Rule.Check E Option)
   let le ← resolve (.inductive Nat.le.sig) ``Nat.le
   let dec ← resolve (.const .def 0) ``Nat.decLe
   let ble ← resolve (.const .def 0) ``Nat.ble
-  let ⟨hb⟩ ← verifyBle (language E r.nat) (booleans E b) (intrinsicDef E ble)
-    (intrinsicCheck check)
+  let ⟨hb⟩ ← verifyBle (language E r.nat) (booleans E b) (modelDef E ble)
+    (modelCheck check)
   let ⟨hd⟩ ← C.verifyLe le dec ble check (hb ())
   let ⟨sub, hs⟩ ← r.require (ref (d := native Nat.sub) ``Nat.sub)
   let bound ← resolve (.const .opaque 0) ``Nat.lt_succ_self
@@ -154,8 +163,8 @@ def certifyFix (check : Rule.Check E Option)
     ← resolve _ ``Nat.lt_succ_self, ← resolve _ ``Nat.lt_of_lt_of_le,
     ← resolve _ ``Nat.le_of_lt_succ, loop⟩
   let beq ← resolve (.const .def 0) ``Nat.beq
-  let ⟨hb⟩ ← verifyBeq (language E r.nat) (booleans E b) (intrinsicDef E beq)
-    (intrinsicCheck check)
+  let ⟨hb⟩ ← verifyBeq (language E r.nat) (booleans E b) (modelDef E beq)
+    (modelCheck check)
   let ⟨rem, hm⟩ ← r.require (ref (d := native Nat.mod) ``Nat.mod)
   if hk : k = ⟨``Nat.gcd, rfl⟩ then
     let ⟨hl⟩ ← C.verifyGcd check (rem.head ()) (← resolve _ ``Nat.mod_lt)
@@ -187,7 +196,7 @@ def certifyFix (check : Rule.Check E Option)
 def arrayTable (resolve : (sig : Sig) → Lean.Name → Option (Head ζ sig)) :
     Option (ByteArray.Table E r.nat) :=
   r.arrays <|> do
-    let code ← ByteArray.Code.resolve r.nat resolve
+    let code ← ByteArray.resolve r.nat resolve
     let ⟨h⟩ ← guardProof (code.nat = r.nat)
     pure { code, head := h }
 
@@ -216,9 +225,9 @@ def register (check : Rule.Check E Option)
   if registersArrays name then
     return ← r.registerArrays check resolve
   let some install := catalogue name | none
-  let f : (intrinsic E 0).Definition := intrinsicDef E (← resolve (.const .def 0) name)
+  let f : (presentation E 0).Definition := modelDef E (← resolve (.const .def 0) name)
   let L := language E r.nat
-  let test : (intrinsic E 0).Check Option := intrinsicCheck check
+  let test : (presentation E 0).Check Option := modelCheck check
   let β := resolve (.inductive Bool.sig) ``Bool
   install (L := L) {
     check := test
@@ -242,4 +251,4 @@ def register (check : Rule.Check E Option)
 
 end Numbers
 
-end Metalean.Checker.Acceleration.Nat
+end Metalean.Checker.Safe.Nat

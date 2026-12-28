@@ -6,13 +6,11 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Fundamental
-public import Metalean.Checker.Acceleration.Intrinsic.Source
+public import Metalean.Checker.Safe.Source
 
 @[expose] public section
 
 namespace Metalean.Checker.Safe
-
-open Acceleration.Intrinsic (Source)
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
 variable {e A : Expr ζ ℓ n}

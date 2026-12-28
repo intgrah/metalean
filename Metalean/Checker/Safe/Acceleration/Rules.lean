@@ -11,7 +11,9 @@ public import Metalean.Syntax.Env
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration
+namespace Metalean.Checker.Safe
+
+open Acceleration (Rules)
 
 structure Scope (sig : Sig) where
   {ζ : Sigs}
@@ -70,4 +72,4 @@ def Table.contains (pos : Nat) : Bool := t.entries.rules.entries.contains pos
 
 end Scope
 
-end Metalean.Checker.Acceleration
+end Metalean.Checker.Safe

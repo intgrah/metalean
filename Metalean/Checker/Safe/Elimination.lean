@@ -7,7 +7,7 @@ module
 
 public import Metalean.Checker.Frontend.Elimination
 public import Metalean.Checker.Safe.Permutation
-import Metalean.Checker.Acceleration.Intrinsic.Source
+import Metalean.Checker.Safe.Source
 public import Metalean.Syntax.Inductive.Iota
 
 @[expose] public section

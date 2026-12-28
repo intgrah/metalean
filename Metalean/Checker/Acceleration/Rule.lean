@@ -30,14 +30,6 @@ abbrev Rule.Check (m : Type → Type*) :=
   ∀ {ℓ k : Nat} {Γ : Ctx ζ ℓ 0 k}, E[Γ] ⊢ ok →
     (x y t : Expr ζ ℓ k) → m (PLift (Rule E Γ x y t))
 
-abbrev Check (m : Type → Type*) :=
-  ∀ {ℓ k : Nat} {Γ : Ctx ζ ℓ 0 k}, E[Γ] ⊢ ok →
-    (x t : Expr ζ ℓ k) → m (PLift (E[Γ] ⊢ x : t))
-
-abbrev Infer (m : Type → Type*) :=
-  ∀ {ℓ k : Nat} {Γ : Ctx ζ ℓ 0 k}, E[Γ] ⊢ ok →
-    (x : Expr ζ ℓ k) → m {t // E[Γ] ⊢ x : t}
-
 variable {E} {Γ₀ : Ctx ζ ℓ 0 k} {lhs rhs ty : Expr ζ ℓ k}
   {x y z f g : Expr ζ ℓ m}
 

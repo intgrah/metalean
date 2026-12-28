@@ -49,34 +49,6 @@ structure Syntax where
   app {n : Nat} {f x : (w : P.Model) → Expr (P.sigs w) ℓ n} (g : P.Code f) (a : P.Code x) :
     P.Code fun w => .app (f w) (x w)
 
-variable {ζ : Sigs} (E : Env ζ)
-
-def intrinsic (ℓ : Nat) : Presentation ℓ where
-  Model := Unit
-  sigs _ := ζ
-  env _ := E
-  Term := Expr ζ ℓ
-  Context := Ctx ζ ℓ 0
-  Denotes _ := Eq
-  Interprets _ := Eq
-
-def intrinsicSyntax : (intrinsic E ℓ).Syntax where
-  nil := ⟨.nil, fun _ => rfl⟩
-  snoc G a := ⟨Ctx.snoc G.val a.val, fun w => congr(Ctx.snoc $(G.property w) $(a.property w))⟩
-  var i := ⟨.var i, fun _ => rfl⟩
-  app g a := ⟨Expr.app g.val a.val, fun w => congr(Expr.app $(g.property w) $(a.property w))⟩
-
-def intrinsicDef (f : Head ζ (.const .def 0)) : (intrinsic E ℓ).Definition where
-  head _ := f
-  code := ⟨Expr.const f ![], fun _ => rfl⟩
-
-variable {E} {m : Type → Type*} [Monad m]
-
-def intrinsicCheck (check : Rule.Check E m) : (intrinsic E ℓ).Check m :=
-  fun G hΓ x y t => do
-    let ⟨h⟩ ← check ((G.property ()).symm ▸ hΓ ()) x.val y.val t.val
-    pure ⟨fun w => G.property w ▸ x.property w ▸ y.property w ▸ t.property w ▸ h⟩
-
 end Presentation
 
 end Metalean.Checker.Acceleration

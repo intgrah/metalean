@@ -14,7 +14,7 @@ import Metalean.Meta.IfRfl
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration.Intrinsic
+namespace Metalean.Checker.Safe
 
 variable {ζ : Sigs} {ℓ n : Nat}
 
@@ -229,4 +229,4 @@ end Cache
   let ⟨_, h⟩ ← unpack (Cache.sameRenamed ⟨n, le_rfl, le_rfl⟩ fuel x y)
   return ⟨by rw [Cache.Cut.ren_initial] at h; exact x.rename_id.symm.trans h⟩
 
-end Metalean.Checker.Acceleration.Intrinsic
+end Metalean.Checker.Safe

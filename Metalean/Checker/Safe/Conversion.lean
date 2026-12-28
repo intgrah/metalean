@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.Rule
-public import Metalean.Checker.Acceleration.Intrinsic.Reduce
+public import Metalean.Checker.Safe.Reduce
 public import Metalean.Control.Fin
 public import Metalean.Syntax.Lookup
 public import Metalean.SubjectReduction
@@ -19,7 +19,9 @@ import Metalean.Typing.Telescope
 
 @[expose] public section
 
-namespace Metalean.Checker.Acceleration.Intrinsic
+namespace Metalean.Checker.Safe
+
+open Acceleration
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {ι : IndSig}
   {x y z f₁ f₂ a₁ a₂ : Expr ζ ℓ n}
@@ -790,4 +792,4 @@ def refuteInd {Γ : Ctx ζ ℓ 0 n} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) :
         pure ⟨fun he => h hΓ ((he.ind_inj hE hΓ).2.2.2 i)⟩
   | _, _ => none
 
-end Metalean.Checker.Acceleration.Intrinsic
+end Metalean.Checker.Safe

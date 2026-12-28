@@ -14,8 +14,6 @@ public import Metalean.Syntax.Inductive.Pre
 
 namespace Metalean.Checker.Safe
 
-open Acceleration.Intrinsic (Shortcuts)
-
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
 
 variable [Shortcuts E]

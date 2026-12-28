@@ -106,4 +106,18 @@ theorem Simulates.map {U : Type} {apply : U → V → U} {S : ∀ {α}, C α →
 
 end Signature
 
+structure Native (C : Type → Type) where
+  {α : Type}
+  signature : Signature C α
+  eval : α
+
+universe u
+
+abbrev Native.Key {κ : Type u} {C : Type → Type} (library : κ → Option (Native C)) :=
+  {k : κ // (library k).isSome}
+
+def Native.Key.decl {κ : Type u} {C : Type → Type} {library : κ → Option (Native C)}
+    (k : Native.Key library) : Native C :=
+  (library k.val).get k.property
+
 end Metalean.Checker.Acceleration
