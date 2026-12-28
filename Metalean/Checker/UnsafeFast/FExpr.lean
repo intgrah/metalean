@@ -155,6 +155,36 @@ theorem closed_of_mkLet {t v b : Data} {k : Nat} (hle : (mkLet t v b).looseBVarR
   simp only [toNat_looseBVarRange_mkApp, max_le_iff, max_lt_iff] at htv
   exact ⟨⟨htv.1.1, htv.2.1⟩, ⟨htv.1.2, htv.2.2⟩, hb⟩
 
+theorem hasLevelParam_eq (d : Data) : d.hasLevelParam = d.toNat.testBit 43 := by
+  rw [Bool.eq_iff_iff]
+  simp [hasLevelParam, ← UInt64.toNat_inj, Nat.testBit_eq_decide_div_mod_eq,
+    Nat.shiftRight_eq_div_pow]
+
+private theorem bit43 (n : Nat) :
+    (n % 18446744073709551616).testBit 43 = n.testBit 43 := by
+  rw [show 18446744073709551616 = 2 ^ 64 from rfl, Nat.testBit_mod_two_pow]
+  simp
+
+@[simp] theorem hasLevelParam_mk (h : UInt64) (r : Nat) (dep : UInt32) (lp : Bool) :
+    (mk h r dep lp).hasLevelParam = lp := by
+  have hd : (if dep ≤ 255 then dep else 255).toNat ≤ 255 := by
+    simp [apply_ite UInt32.toNat, UInt32.le_iff_toNat_le]
+    split <;> omega
+  rw [hasLevelParam_eq]
+  cases lp <;> simp (disch := omega) [mk, bit43, Nat.testBit_lt_two_pow,
+    show false.toUInt64.toNat = 0 from rfl, show true.toUInt64.toNat = 1 from rfl,
+    show Nat.testBit 8796093022208 43 = true from rfl]
+
+@[simp] theorem hasLevelParam_mkApp (a b : Data) :
+    (mkApp a b).hasLevelParam = (a.hasLevelParam || b.hasLevelParam) := by
+  dsimp only [mkApp]
+  generalize (if a.approxDepth ≤ b.approxDepth then b.approxDepth else a.approxDepth) = d
+  have hd : (if d < 255 then d + 1 else 255).toNat ≤ 255 := by
+    simp [apply_ite UInt32.toNat, UInt32.lt_iff_toNat_lt]
+    split <;> omega
+  simp (disch := omega) [hasLevelParam_eq, bit43, Nat.testBit_lt_two_pow,
+    show Nat.testBit 8796093022208 43 = true from rfl]
+
 end Data
 
 /-- The positions a string literal expands through -/
@@ -212,6 +242,20 @@ def Data.mkScope (k : Nat) (d : Data) : Data :=
   let r := d.looseBVarRange.toNat
   .mk (mixHash k.toUInt64 d.hash) (if r = maxRange then maxRange else r - k)
     d.approxDepth d.hasLevelParam
+
+theorem Data.closed_of_mkScope {r d : Nat} {u : Data}
+    (hle : (Data.mkScope r u).looseBVarRange.toNat ≤ d)
+    (hlt : (Data.mkScope r u).looseBVarRange.toNat < Data.maxRange) :
+    u.looseBVarRange.toNat ≤ d + r ∧ u.looseBVarRange.toNat < Data.maxRange := by
+  have hu : u.looseBVarRange.toNat ≤ Data.maxRange := by
+    have h := u.toNat_lt_size
+    simp [Data.looseBVarRange, Nat.shiftRight_eq_div_pow, Data.maxRange, UInt64.size] at h ⊢
+    omega
+  simp only [Data.mkScope, Data.toNat_looseBVarRange_mk] at hle hlt
+  by_cases h : u.looseBVarRange.toNat = Data.maxRange
+  · simp [h] at hlt
+  · rw [ite_eq_right h, min_eq_left (by omega)] at hle
+    exact ⟨by omega, by omega⟩
 
 theorem sizeOf_scope_lt {α : Type} [SizeOf α] {xs : Array (Nat × α)} {x : Nat × α}
     (h : x ∈ xs) : sizeOf x.2 < sizeOf xs := by
@@ -401,15 +445,19 @@ theorem fold_scoped_looseBVarRange_lt (d : Data) (es : Array (Nat × FExpr)) (k 
     (fun e : Nat × FExpr => (Data.mkScope e.1 e.2.data).looseBVarRange.toNat < k)
     (by simp [Data.toNat_looseBVarRange_mkApp]) d es
 
+theorem fold_hasLevelParam (d : Data) (es : Array FExpr) :
+    (es.foldl (fun a e => Data.mkApp a e.data) d).hasLevelParam = false ↔
+      d.hasLevelParam = false ∧ ∀ e ∈ es, e.data.hasLevelParam = false :=
+  foldl_iff _ (fun a : Data => a.hasLevelParam = false)
+    (fun e => e.data.hasLevelParam = false) (by simp) d es
+
+theorem fold_scoped_hasLevelParam (d : Data) (es : Array (Nat × FExpr)) :
+    (es.foldl (fun a e => Data.mkApp a (Data.mkScope e.1 e.2.data)) d).hasLevelParam = false ↔
+      d.hasLevelParam = false ∧ ∀ e ∈ es, e.2.data.hasLevelParam = false :=
+  foldl_iff _ (fun a : Data => a.hasLevelParam = false)
+    (fun e : Nat × FExpr => e.2.data.hasLevelParam = false) (by simp [Data.mkScope]) d es
+
 def eqCacheDepth : UInt32 := 4
-
-abbrev EqM (ω : Type) := StateRefT (Std.HashSet (USize × USize)) (ST ω)
-
-variable {ω : Type}
-
-unsafe def eqSeen (a b : @& FExpr) : EqM ω Bool := do
-  if isExclusiveUnsafe a || isExclusiveUnsafe b then return false
-  modifyGet (·.containsThenInsert (ptrAddrUnsafe a, ptrAddrUnsafe b))
 
 open Lean in
 meta def fields (ctor : Lean.Name) : CoreM (Array (Lean.Name × Lean.Expr × Bool)) := do
@@ -421,122 +469,180 @@ meta def fields (ctor : Lean.Name) : CoreM (Array (Lean.Name × Lean.Expr × Boo
     type := body
   return result
 
+@[inline] def withAddr {α β : Type} [Subsingleton β] (a : @& α) (k : USize → β) : β :=
+  withPtrAddr a k fun _ _ => Subsingleton.elim _ _
+
+@[inline] def withExcl {α β : Type} [Subsingleton β] (a : @& α) (k : Bool → β) : β :=
+  withIsExclusive a k (Subsingleton.elim _ _)
+
+structure EqPair where
+  a : FExpr
+  b : FExpr
+  pa : USize
+  pb : USize
+  eq : a = b
+
+inductive EqState where
+  | fail
+  | empty
+  | table (m : Std.HashMap Nat EqPair)
+
+def EqState.ok : EqState → Bool
+  | .fail => false
+  | _ => true
+
+abbrev EqMemo := {s : EqState // s.ok}
+abbrev EqResult (p : Prop) := Squash {s : EqState // s.ok ↔ p}
+
+namespace EqResult
+
+variable {p q : Prop}
+
+@[inline] def yes (m : EqMemo) (h : p) : EqResult p :=
+  Squash.mk ⟨m.val, fun _ => h, fun _ => m.property⟩
+
+@[inline] def no (h : ¬p) : EqResult p :=
+  Squash.mk ⟨.fail, fun e => Bool.noConfusion e, fun e => absurd e h⟩
+
+@[inline] def test (m : EqMemo) (p : Prop) [Decidable p] : EqResult p :=
+  if h : p then yes m h else no h
+
+@[inline] def cast (r : EqResult p) (h : p ↔ q) : EqResult q :=
+  r.lift fun ⟨s, hs⟩ => Squash.mk ⟨s, hs.trans h⟩
+
+@[inline] def and (r : EqResult p) (k : EqMemo → EqResult q) : EqResult (p ∧ q) :=
+  r.lift fun ⟨s, hs⟩ =>
+    if h : s.ok then (k ⟨s, h⟩).cast (iff_and_self.mpr fun _ => hs.mp h)
+    else no fun e => h (hs.mpr e.1)
+
+@[inline] def result (r : EqResult p) : Decidable p :=
+  r.lift fun ⟨_, h⟩ => decidable_of_iff _ h
+
+end EqResult
+
+@[inline] def eqArray {α : Type} (xs ys : @& Array α) (m : EqMemo)
+    (cmp : ∀ x ∈ xs, ∀ y : α, EqMemo → EqResult (x = y)) : EqResult (xs = ys) :=
+  if h : xs.size = ys.size then
+    (go h m xs.size le_rfl).cast
+      ⟨fun e => Array.ext h fun i hi _ => e i hi, fun e => by subst ys; simp⟩
+  else .no fun e => h (congrArg Array.size e)
+where
+  @[specialize] go (h : xs.size = ys.size) (m : EqMemo) (n : Nat) (hn : n ≤ xs.size) :
+      EqResult (∀ i (hi : i < n), xs[i] = ys[i]) :=
+    if he : n = 0 then .yes m fun _ hi => by omega
+    else
+      have hi : n - 1 < xs.size := by omega
+      ((cmp xs[n - 1] (Array.getElem_mem hi) ys[n - 1] m).and fun m =>
+        go h m (n - 1) (by omega)).cast (by
+          constructor
+          · intro ⟨hx, hs⟩ i hlt
+            by_cases e : i = n - 1
+            · subst i; exact hx
+            · exact hs i (by omega)
+          · exact fun e => ⟨e _ (by omega), fun i _ => e i (by omega)⟩)
+  termination_by n
+
 open Lean Elab Term Parser.Term in
 set_option hygiene false in
 local elab "eq_fexpr " a:ident b:ident : term <= expected => do
   let mut alts := #[]
-  for name in (← getConstInfoInduct ``FExpr).ctors do
+  let ctors := (← getConstInfoInduct ``FExpr).ctors
+  for name in ctors do
     let ctor := mkIdent name
     let fs ← fields name
     let xs := fs.map fun (n, _, _) => mkIdent (n.appendAfter "₁")
     let ys := fs.map fun (n, _, _) => mkIdent (n.appendAfter "₂")
-    let mut children := #[]
-    let mut tests := #[]
-    for (_, ty, _) in fs, x in xs, y in ys do
-      if ty.isConstOf ``FExpr then
-        children := children.push (← `(eqCached false $x $y))
-      else if ty.isAppOf ``Array && ty.appArg!.isConstOf ``FExpr then
-        children := children.push (← `(eqArray $x $y))
-      else if ty.isAppOf ``Array && ty.appArg!.isAppOf ``Prod then
-        children := children.push (← `(eqScopes $x $y))
-      else
-        tests := tests.push (← `($x == $y))
-    if [``natLit, ``strLit, ``byteArrayLit].contains name then tests := tests.reverse
-    let test ← tests.foldrM (fun t r => `($t && $r)) (← `(true))
-    let mut rhs ← `(pure $test)
-    if name == ``app then
-      rhs ← `(do
-        unless ← eqCached false a₁ a₂ do return false
-        eqSpine f₁ f₂)
-    else
-      if tests.isEmpty then children := children.reverse
-      for check in children do
-        rhs ← `(do
-          unless ← ($check) do return false
-          ($rhs))
-    if !children.isEmpty then
-      rhs ← `(do
-        if !root && ($a).data.approxDepth > eqCacheDepth then
-          if ← seen $a $b then return true
-        ($rhs))
+    let mut checks := #[]
+    for (n, ty, _) in fs, x in xs, y in ys do
+      let check ← if ty.isConstOf ``FExpr then do
+          let spine ← if name == ``app && n == `f then `(true) else `(false)
+          `(go $x (by simp +arith) $y m $spine)
+        else if ty.isAppOf ``Array && ty.appArg!.isConstOf ``FExpr then
+          `(eqArray $x $y m fun x hx y m =>
+            go x ((Array.sizeOf_lt_of_mem hx).trans_le (by simp +arith)) y m false)
+        else if ty.isAppOf ``Array && ty.appArg!.isAppOf ``Prod then
+          `(eqArray $x $y m fun x hx y m =>
+            ((EqResult.test m (x.1 = y.1)).and fun m =>
+              go x.2 ((sizeOf_scope_lt hx).trans_le (by simp +arith)) y.2 m false).cast
+                Prod.ext_iff.symm)
+        else
+          `(EqResult.test m ($x = $y))
+      checks := checks.push check
+    if name == ``app then checks := checks.reverse
+    let mut rhs := checks.back!
+    for check in checks.pop.reverse do
+      rhs ← `(EqResult.and $check fun m => $rhs)
+    let inj := mkIdent (name ++ `injEq)
+    let proof ← if name == ``app then `(by rw [($inj), and_comm]) else `(by rw [($inj)])
+    rhs ← `(fun go => EqResult.cast $rhs $proof)
     alts := alts.push (← `(matchAltExpr| | $ctor $xs*, $ctor $ys* => $rhs))
-  alts := alts.push (← `(matchAltExpr| | _, _ => pure false))
+    for other in ctors do
+      unless name == other do
+        let ctor' := mkIdent other
+        alts := alts.push (← `(matchAltExpr| | $ctor .., $ctor' .. =>
+          fun _ => EqResult.no fun e => FExpr.noConfusion e))
   elabTerm (← `(match $a:ident, $b:ident with $alts:matchAlt*)) expected
 
-section
+@[inline] def eqStep (a b : @& FExpr) (m : EqMemo) :
+    ((x : FExpr) → sizeOf x < sizeOf a → (y : FExpr) → EqMemo → Bool → EqResult (x = y)) →
+    EqResult (a = b) :=
+  eq_fexpr a b
 
-variable {m : Type → Type} [Monad m] (seen : FExpr → FExpr → m Bool)
+def eqStructCore (a b : @& FExpr) (m : EqMemo) : EqResult (a = b) :=
+  eqStep a b m fun x _ y m _ => eqStructCore x y m
+termination_by sizeOf a
+
+@[noinline] def eqStruct (a b : @& FExpr) : Decidable (a = b) :=
+  (eqStructCore a b ⟨.empty, rfl⟩).result
+
+@[inline] def ptrDec (a b : @& FExpr) : Decidable (a = b) :=
+  withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) a b fun _ => eqStruct a b
+
+def EqState.record (s : EqState) (key : Nat) (p : EqPair) : EqMemo :=
+  let m := match s with
+    | .table m => m
+    | _ => ∅
+  ⟨.table (m.insert key p), rfl⟩
+
+@[noinline] def eqSeen (m : @& EqMemo) (key : Nat) (pa pb : USize) (a b : @& FExpr) :
+    Option (PLift (a = b)) := do
+  let .table t := m.val | none
+  let p ← t.get? key
+  guard (p.pa == pa && p.pb == pb)
+  let isTrue ha := ptrDec p.a a | none
+  let isTrue hb := ptrDec p.b b | none
+  return ⟨ha ▸ hb ▸ p.eq⟩
 
 mutual
 
-@[specialize] unsafe def eqCached (root : Bool) (a b : @& FExpr) : m Bool := do
-  if ptrAddrUnsafe a == ptrAddrUnsafe b then return true
-  if a.data != b.data then return false
-  if a.ctorIdx != b.ctorIdx then return false
-  eq_fexpr a b
+def eqCached (a b : @& FExpr) (m : EqMemo) (spine : Bool) : EqResult (a = b) :=
+  withAddr a fun pa => withAddr b fun pb =>
+  if pa == pb then
+    match ptrDec a b with
+    | isTrue h => .yes m h
+    | isFalse h => .no h
+  else if spine && (a matches .app ..) then eqCore a b m
+  else if h : a.data ≠ b.data then .no fun e => h (congrArg data e)
+  else if a.data.approxDepth ≤ eqCacheDepth then eqCore a b m
+  else withExcl a fun ea => if ea then eqCore a b m else
+    withExcl b fun eb => if eb then eqCore a b m else
+    let key := ((pa ^^^ (pb * 0x9E3779B97F4A7C15)) &&& 0x3FFFFFFFFFFFFFFF).toNat
+    if let some ⟨h⟩ := eqSeen m key pa pb a b then .yes m h
+    else (eqCore a b m).lift fun ⟨s, hs⟩ =>
+      if h : s.ok then .yes (s.record key ⟨a, b, pa, pb, hs.mp h⟩) (hs.mp h)
+      else .no fun e => h (hs.mpr e)
+termination_by (a, 1)
 
-@[specialize] unsafe def eqArrayFrom (xs ys : @& Array FExpr) : Nat → m Bool
-  | 0 => pure true
-  | i + 1 => do
-    unless ← eqCached false xs[i]! ys[i]! do return false
-    eqArrayFrom xs ys i
-
-@[specialize] unsafe def eqArray (xs ys : @& Array FExpr) : m Bool := do
-  if ptrAddrUnsafe xs == ptrAddrUnsafe ys then return true
-  unless xs.size == ys.size do return false
-  eqArrayFrom xs ys xs.size
-
-@[specialize] unsafe def eqScopes (xs ys : @& Array (Nat × FExpr)) : m Bool := do
-  if ptrAddrUnsafe xs == ptrAddrUnsafe ys then return true
-  unless xs.size == ys.size do return false
-  for (i, x) in xs, (j, y) in ys do
-    unless i == j do return false
-    unless ← eqCached false x y do return false
-  return true
-
-@[specialize] unsafe def eqSpine : (@& FExpr) → (@& FExpr) → m Bool
-  | e₁@(.app f₁ a₁), e₂@(.app f₂ a₂) => do
-    if ptrAddrUnsafe e₁ == ptrAddrUnsafe e₂ then return true
-    unless ← eqCached false a₁ a₂ do return false
-    eqSpine f₁ f₂
-  | .app _ _, _ => pure false
-  | f₁, f₂ => eqCached false f₁ f₂
+def eqCore (a b : @& FExpr) (m : EqMemo) : EqResult (a = b) :=
+  eqStep a b m fun x _ y m spine => eqCached x y m spine
+termination_by (a, 0)
 
 end
 
-end
-
-unsafe def decEqShared (a b : FExpr) : Decidable (a = b) :=
-  if ptrEq a b then isTrue lcProof
-  else if a.data != b.data then isFalse lcProof
-  else
-    let same : Bool :=
-      if a.data.approxDepth ≤ eqCacheDepth then
-        eqCached (m := Id) (fun _ _ => false) true a b
-      else runST fun _ => (eqCached eqSeen true a b).run' ∅
-    if same then isTrue lcProof else isFalse lcProof
-
-@[implemented_by decEqShared]
-def decEq (a b : FExpr) : Decidable (a = b) :=
-  if hh : a.data.hash ≠ b.data.hash then isFalse fun e => hh (e ▸ rfl)
-  else by
-    clear hh
-    revert b
-    induction a using FExpr.rec
-        (motive_2 := fun xs => ∀ ys, Decidable (xs = ys))
-        (motive_3 := fun xs => ∀ ys, Decidable (xs = ys))
-        (motive_4 := fun xs => ∀ ys, Decidable (xs = ys))
-        (motive_5 := fun xs => ∀ ys, Decidable (xs = ys))
-        (motive_6 := fun xs => ∀ ys, Decidable (xs = ys))
-    repeat' exact fun y => by cases y <;> simp only [Prod.mk.injEq, app.injEq, bvar.injEq,
-      byteArrayLit.injEq, const.injEq, ctor.injEq, forallE.injEq, fvar.injEq, ind.injEq, lam.injEq,
-      letE.injEq, natLit.injEq, proj.injEq, quot.injEq, quotInd.injEq, quotLift.injEq,
-      quotMk.injEq, recr.injEq, reduceCtorEq, sort.injEq, strLit.injEq] <;> infer_instance
-    repeat' (next ys => cases ys <;> simp only [Array.mk.injEq, List.cons.injEq,
-      List.nil_eq, reduceCtorEq] <;> infer_instance)
-
-def ptrEq (fe₁ fe₂ : FExpr) : Bool :=
-  unsafe _root_.ptrEq fe₁ fe₂
+@[inline] def decEq (a b : FExpr) : Decidable (a = b) :=
+  withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) a b fun _ =>
+    if h : a.data ≠ b.data then isFalse fun e => h (congrArg data e)
+    else (eqCore a b ⟨.empty, rfl⟩).result
 
 instance : DecidableEq FExpr := decEq
 

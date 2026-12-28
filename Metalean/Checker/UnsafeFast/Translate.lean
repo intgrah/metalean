@@ -111,8 +111,8 @@ def witness {ℓ n k : Nat} (e : FExpr) : Option (Witnessed F ℓ n k) := do
   pure ⟨e, h⟩
 
 structure TranslateState (ℓ n : Nat) where
-  cache : Std.HashMap (USize × Nat) ((k : Nat) × Witnessed F ℓ (n + k) k) := ∅
-  closed : Std.HashMap USize (Witnessed F ℓ n 0) := ∅
+  cache : Std.DHashMap (Nat × EExpr) (fun (k, _) => Witnessed F ℓ (n + k) k) := ∅
+  closed : Std.HashMap EExpr (Witnessed F ℓ n 0) := ∅
   wf : WFCache F ℓ := ∅
 
 abbrev TranslateM (n : Nat) :=
@@ -193,12 +193,6 @@ def saturate {n k : Nat} (arity : Nat) (args : List (Witnessed F lps.length (n +
   let ⟨h⟩ ← liftWF F lps (FExpr.wfM F lps.length (n + k) k e)
   return applyArgs F ⟨e, h⟩ rest
 
-unsafe def exprAddrImpl (e : EExpr) : USize :=
-  ptrAddrUnsafe e
-
-@[implemented_by exprAddrImpl]
-opaque exprAddr (e : EExpr) : USize
-
 mutual
 
 partial def translateBinding {n k : Nat} (us : List ELevel)
@@ -260,21 +254,18 @@ partial def translateWith {n k : Nat} (ρ : Scope n)
     (args : List (Witnessed F lps.length (n + k) k)) (e : EExpr) :
     TranslateM F lps n (Witnessed F lps.length (n + k) k) := do
   unless args.isEmpty do return ← translateCore ρ args e
-  let addr := exprAddr e
   if e.looseMask == 0 then
-    if let some w := (← get).closed.get? addr then
+    if let some w := (← get).closed.get? e then
       return ⟨w.val, w.property.wkNOpen k⟩
     let w ← translateCore ρ [] e
     if hc : w.val.data.looseBVarRange.toNat = 0 then
       if hr : w.val.fvarRange = 0 then
         modify fun st =>
-          { st with closed := st.closed.insert addr ⟨w.val, w.property.ofClosed (by omega) hc⟩ }
+          { st with closed := st.closed.insert e ⟨w.val, w.property.ofClosed (by omega) hc⟩ }
     return w
-  let key := (addr, k)
-  if let some ⟨k', w⟩ := (← get).cache.get? key then
-    if h : k' = k then return h ▸ w
+  if let some w := (← get).cache.get? (k, e) then return w
   let w ← translateCore ρ [] e
-  modify fun st => { st with cache := st.cache.insert key ⟨k, w⟩ }
+  modify fun st => { st with cache := st.cache.insert (k, e) w }
   return w
 
 partial def translateCore {n k : Nat} (ρ : Scope n)

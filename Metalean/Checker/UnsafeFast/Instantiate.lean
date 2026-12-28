@@ -288,19 +288,6 @@ theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr ζ ℓ 
       fe.data.looseBVarRange.toNat ≤ d ∧ fe.data.looseBVarRange.toNat < Data.maxRange)) :
     FExpr.Denotes E k fe e →
     FExpr.Denotes E d fe (e.subst σ) := by
-  have hscope {r d : Nat} {u : Data}
-      (hle : (Data.mkScope r u).looseBVarRange.toNat ≤ d)
-      (hlt : (Data.mkScope r u).looseBVarRange.toNat < Data.maxRange) :
-      u.looseBVarRange.toNat ≤ d + r ∧ u.looseBVarRange.toNat < Data.maxRange := by
-    have hu : u.looseBVarRange.toNat ≤ Data.maxRange := by
-      have h := u.toNat_lt_size
-      simp [Data.looseBVarRange, Nat.shiftRight_eq_div_pow, Data.maxRange, UInt64.size] at h ⊢
-      omega
-    simp only [Data.mkScope, Data.toNat_looseBVarRange_mk] at hle hlt
-    by_cases h : u.looseBVarRange.toNat = Data.maxRange
-    · simp [h] at hlt
-    · rw [ite_eq_right h, min_eq_left (by omega)] at hle
-      exact ⟨by omega, by omega⟩
   have hsplit {p f₁ f₂ l₁ l₂ u₁ u₂ : Prop} :
       (f₁ ∧ f₂) ∧ (p → (l₁ ∧ l₂) ∧ u₁ ∧ u₂) ↔
         (f₁ ∧ (p → l₁ ∧ u₁)) ∧ f₂ ∧ (p → l₂ ∧ u₂) := by grind
@@ -318,7 +305,7 @@ theorem FExpr.Denotes.substShifts {m n k d : Nat} {fe : FExpr} {e : Expr ζ ℓ 
     have ⟨hf, hb⟩ := hs _ (Array.getElem_mem hi)
     exact ⟨by simpa [Nat.add_sub_add_right] using hf, fun hd => by
       have ⟨hle, hlt⟩ := hb (Nat.lt_of_add_lt_add_right hd)
-      exact hr ▸ hscope hle hlt⟩
+      exact hr ▸ Data.closed_of_mkScope hle hlt⟩
   intro h
   induction h generalizing n d with
     simp only [FExpr.fvarRange, FExpr.data, Data.toNat_looseBVarRange_mkApp,

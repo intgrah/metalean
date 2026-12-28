@@ -68,7 +68,7 @@ recursive arguments last.
   declarations in parallel. Like Safe, it falls back on normalisation when
   the preliminary comparisons are inconclusive.
 - [UnsafeFast](Metalean/Checker/UnsafeFast/Infer.lean) uses a separate term
-  representation and unsafe optimisations. Its
+  representation and safe pointer primitives for memoisation. Its
   [acceptance theorem](Metalean/Checker/UnsafeFast/Loader.lean#L230-L249)
   states that the resulting environment represents a well-formed
   environment of the formal theory.

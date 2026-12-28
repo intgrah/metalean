@@ -8,6 +8,7 @@ module
 public import Metalean.Checker.UnsafeFast.FExpr
 
 meta import Lean.Elab.Term
+import Mathlib.Order.SuccPred.Nat
 
 @[expose] public section
 
@@ -15,99 +16,170 @@ namespace Metalean.Checker.UnsafeFast
 
 namespace FExpr
 
+structure WalkEntry (s : Nat → FExpr → FExpr) where
+  node : FExpr
+  depth : Nat
+  val : FExpr
+  eq : val = s depth node
+
+abbrev WalkMemo (s : Nat → FExpr → FExpr) := Std.HashMap Nat (WalkEntry s)
+abbrev WalkResult (s : Nat → FExpr → FExpr) {α : Type} (x : α) :=
+  Squash ({y : α // y = x} × WalkMemo s)
+
+namespace WalkResult
+
+variable {s : Nat → FExpr → FExpr} {α β : Type} {x : α} {y : β}
+
+@[inline] def done (m : WalkMemo s) (r : α) (h : r = x) : WalkResult s x :=
+  Squash.mk (⟨r, h⟩, m)
+
+@[inline] def bind (r : WalkResult s x)
+    (k : (z : α) → z = x → WalkMemo s → WalkResult s y) : WalkResult s y :=
+  r.lift fun (⟨z, h⟩, m) => k z h m
+
+@[inline] def result (r : WalkResult s x) : {z // z = x} :=
+  letI : Subsingleton {z // z = x} := ⟨fun a b => Subtype.ext (a.property.trans b.property.symm)⟩
+  r.lift Prod.fst
+
+end WalkResult
+
+@[inline] def reuse {α β : Type} [Subsingleton β] (a b : @& α)
+    (check : Unit → Decidable (a = b)) (same : a = b → β) (diff : Unit → β) : β :=
+  withAddr a fun pa => withAddr b fun pb =>
+    if pa == pb then
+      match check () with
+      | isTrue h => same h
+      | isFalse _ => diff ()
+    else diff ()
+
+variable {s : Nat → FExpr → FExpr}
+
+@[inline] def walkCached (m : WalkMemo s) (d : Nat) (fe : @& FExpr) (cut : UInt32)
+    (rec : Unit → WalkResult s (s d fe)) : WalkResult s (s d fe) :=
+  if fe.data.approxDepth ≤ cut then rec () else
+  withExcl fe fun excl => if excl then rec () else
+  withAddr fe fun addr =>
+    let key := (((addr >>> 3) <<< 16) ^^^ d.toUSize).toNat
+    let miss := fun _ : Unit => (rec ()).bind fun r h m =>
+      .done (m.insert key ⟨fe, d, r, h⟩) r h
+    match m.get? key with
+    | none => miss ()
+    | some p =>
+      if hd : p.depth = d then
+        match decEq p.node fe with
+        | isTrue he => .done m p.val (by rw [p.eq, hd, he])
+        | isFalse _ => miss ()
+      else miss ()
+
+@[inline] def walkArray {α : Type} [DecidableEq α] (m : WalkMemo s) (xs : @& Array α)
+    (f : α → α) (visit : ∀ x ∈ xs, WalkMemo s → WalkResult s (f x)) :
+    WalkResult s (xs.map f) :=
+  go m 0 xs rfl (by simp)
+where
+  @[specialize] go (m : WalkMemo s) (i : Nat) (ys : Array α) (hs : ys.size = xs.size)
+      (h : ∀ j (hj : j < ys.size), j < i → ys[j] = f xs[j]) :
+      WalkResult s (xs.map f) :=
+    if hi : i < xs.size then
+      (visit xs[i] (Array.getElem_mem hi) m).bind fun z hz m =>
+        let next := fun (zs : Array α) (he : zs = ys.set i z) =>
+          go m (i + 1) zs (by simp [he, hs]) (by
+            subst zs
+            intro j hj hji
+            by_cases e : i = j
+            · subst j; simp [hz]
+            · have hj' : j < ys.size := by simpa using hj
+              rw [Array.getElem_set_ne _ hj' e]
+              exact h j hj' (by omega))
+        reuse ys[i] z (fun _ => inferInstance)
+          (fun he => next ys (by rw [← he, Array.set_getElem_self]))
+          (fun _ => next (ys.set i z) rfl)
+    else .done m ys (by
+      refine Array.ext (by simp [hs]) fun j hj hj' => ?_
+      rw [Array.getElem_map]
+      exact h j hj (by omega))
+  termination_by xs.size - i
+
 open Lean Elab Term Parser.Term in
 set_option hygiene false in
 local elab "map_fexpr " fe:ident " using " mode:ident : term <= expected => do
-  let shared := mode.getId == `replace
   let inst := mode.getId == `instL
+  let vars := mode.getId == `mapVars
+  let shared := inst || mode.getId == `replace
   let mut alts := #[]
   for name in (← getConstInfoInduct ``FExpr).ctors do
     let ctor := mkIdent name
     let mut args : Array Term := #[]
     let mut mapped : Array Term := #[]
-    let mut binds : Array (Ident × Term) := #[]
-    let mut same ← `(true)
+    let mut binds : Array (Ident × Ident × Ident × Term) := #[]
     for (n, ty, binder) in ← fields name do
       let x := mkIdent n
       args := args.push x
       let arr := ty.isAppOf ``Array
       let elem := if arr then ty.appArg! else ty
-      if elem.isConstOf ``FExpr then
-        if shared then
-          let y := mkIdent (n.appendAfter "'")
-          let k ← if binder then `(off + 1) else `(off)
-          binds :=
-            binds.push (y, ← if arr then `(replaceArray pre $k $x) else `(replaceCached pre $k $x))
-          same ← `($same && ptrAddrUnsafe $x == ptrAddrUnsafe $y)
-          mapped := mapped.push y
-        else if inst then
-          mapped :=
-            mapped.push (← if arr then `((← instLArray us $x)) else `((← instLCached us $x)))
-        else
+      let scope := arr && elem.isAppOf ``Prod
+      if elem.isConstOf ``FExpr || scope then
+        if vars then
+          let k ← if binder then `(d + 1) else `(d)
+          mapped := mapped.push (← if scope then
+            `(Array.map (fun a => (a.1, mapVars bv fv (d + a.1) a.2)) $x)
+            else if arr then `(Array.map (mapVars bv fv $k) $x) else `(mapVars bv fv $k $x))
+        else if !shared then
           let k ← if binder then `(under d) else `(d)
           let f ← `(rewrite under pre level $k)
-          mapped := mapped.push (← if arr then `(Array.map $f $x) else `($f $x))
-      else if arr && elem.isAppOf ``Prod then
-        if shared then
-          let y := mkIdent (n.appendAfter "'")
-          binds := binds.push (y, ← `(replaceScopes pre off $x))
-          same ← `($same && ptrAddrUnsafe $x == ptrAddrUnsafe $y)
-          mapped := mapped.push y
-        else if inst then
-          mapped := mapped.push (← `((← instLScopes us $x)))
+          mapped := mapped.push (← if scope then
+            `(Array.map (fun a => (a.1, rewrite under pre level (under^[a.1] d) a.2)) $x)
+            else if arr then `(Array.map $f $x) else `($f $x))
         else
-          mapped := mapped.push (← `(Array.map (fun a => (a.1,
-            rewrite under pre level (under^[a.1] d) a.2)) $x))
-      else if elem.isConstOf ``FLevel && !shared then
-        mapped := mapped.push (← if inst then `($x{us}) else if arr then
-          `(Array.map level $x) else `(level $x))
-      else
-        mapped := mapped.push x
+          let y := mkIdent (n.appendAfter "'")
+          let h := mkIdent (n.appendBefore "h")
+          let k ← if inst then `(0) else if binder then `(off + 1) else `(off)
+          let call ← if scope then do
+              let j ← if inst then `(0) else `(off + a.1)
+              `(walkArray m $x (fun a => (a.1, spec $j a.2)) fun a ha m =>
+                (go $j a.2 ((sizeOf_scope_lt ha).trans_le (by simp +arith)) m).bind
+                  fun z hz m => reuse a.2 z (fun _ => ptrDec a.2 z)
+                    (fun he => .done m a (Prod.ext rfl (he.trans hz)))
+                    (fun _ => .done m (a.1, z) (by rw [hz])))
+            else if arr then
+              `(walkArray m $x (spec $k) fun a ha m =>
+                go $k a ((Array.sizeOf_lt_of_mem ha).trans_le (by simp +arith)) m)
+            else
+              `(go $k $x (by simp +arith) m)
+          binds := binds.push (x, y, h, call)
+          mapped := mapped.push y
+      else if elem.isConstOf ``FLevel && !vars then
+        mapped := mapped.push (← if inst then `($x{us}) else if shared then pure x
+          else if arr then `(Array.map level $x) else `(level $x))
+      else mapped := mapped.push x
     let mut rhs ← `($ctor $mapped*)
+    if vars && name == ``bvar then rhs ← `(bv d i)
+    if vars && name == ``fvar then rhs ← `(fv d i)
     if shared then
-      rhs ← if binds.isEmpty then `(pure $fe) else `(if $same then pure $fe else pure $rhs)
-      for (y, v) in binds.reverse do
-        rhs ← `(do let $y ← ($v); ($rhs))
-    else if inst then
-      rhs ← if args == mapped then `(pure $fe) else `(do pure $rhs)
+      let hs ← binds.mapM fun (_, _, h, _) => `(Parser.Tactic.simpLemma| $h:term)
+      let proof ← if inst then
+          `(by simp [spec, instL, rewriteCore, InstLevel.inst, $hs,*])
+        else
+          `(by simp [spec, replace, rewriteCore, Nat.succ_iterate, $hs,*])
+      let node := rhs
+      rhs ← `(WalkResult.done m $node $proof)
+      if !inst then
+        let es ← binds.mapM fun (x, _, _, _) =>
+          `(Parser.Tactic.simpLemma| $(mkIdent (x.getId.appendBefore "he")):term)
+        let mut same ← `(WalkResult.done m $fe (Eq.trans (b := $node)
+          (by simp [hfe, $es,*]) $proof))
+        for (x, y, _, _) in binds.reverse do
+          let he := mkIdent (x.getId.appendBefore "he")
+          same ← `(reuse $x $y
+            (fun _ => withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) $x $y fun _ => inferInstance)
+            (fun $he => $same) miss)
+        rhs ← if binds.isEmpty then pure same else `(let miss := fun _ : Unit => $rhs; $same)
+      for (_, y, h, call) in binds.reverse do
+        rhs ← `(WalkResult.bind $call fun $y $h m => $rhs)
+      rhs ← `(fun go => $rhs)
     alts := alts.push (← `(matchAltExpr| | $ctor $args* => $rhs))
-  elabTerm (← `(match $fe:ident with $alts:matchAlt*)) expected
-
-abbrev ReplaceM (ω : Type) := StateRefT (Std.HashMap (USize × Nat) FExpr) (ST ω)
-
-variable {ω : Type}
-
-mutual
-
-@[specialize] unsafe def replaceCached (pre : Nat → FExpr → Option FExpr) (off :
-    Nat) (fe : @& FExpr) :
-    ReplaceM ω FExpr := do
-  if let some r := pre off fe then return r
-  if fe.data.approxDepth ≤ 3 || isExclusiveUnsafe fe then
-    return ← replaceCoreShared pre off fe
-  let key := (ptrAddrUnsafe fe, off)
-  if let some r := (← get).get? key then return r
-  let r ← replaceCoreShared pre off fe
-  modify (·.insert key r)
-  return r
-
-@[specialize] unsafe def replaceArray (pre : Nat → FExpr → Option FExpr) (off :
-    Nat) (xs : @& Array FExpr) :
-    ReplaceM ω (Array FExpr) :=
-  xs.mapMonoM (replaceCached pre off)
-
-@[specialize] unsafe def replaceScopes (pre : Nat → FExpr → Option FExpr) (off : Nat)
-    (xs : @& Array (Nat × FExpr)) : ReplaceM ω (Array (Nat × FExpr)) :=
-  xs.mapMonoM fun p => do
-    let y ← replaceCached pre (off + p.1) p.2
-    return if ptrAddrUnsafe p.2 == ptrAddrUnsafe y then p else (p.1, y)
-
-@[specialize] unsafe def replaceCoreShared (pre : Nat → FExpr → Option FExpr)
-    (off : Nat) (fe : @& FExpr) :
-    ReplaceM ω FExpr :=
-  map_fexpr fe using replace
-
-end
+  let t ← if shared then `(match hfe : $fe:ident with $alts:matchAlt*)
+    else `(match $fe:ident with $alts:matchAlt*)
+  elabTerm t expected
 
 @[inline] def openStep (base k off : Nat) (fe : FExpr) : Option FExpr :=
   if fe.data.looseBVarRange.toNat ≤ off ∧ fe.data.looseBVarRange.toNat < Data.maxRange then some fe
@@ -142,15 +214,39 @@ termination_by (sizeOf fe, 0)
 
 end
 
-@[specialize] unsafe def replaceShared (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) :
+def replace (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) : FExpr :=
+  rewrite Nat.succ pre id d fe
+
+@[inline] def replaceCoreShared (pre : Nat → FExpr → Option FExpr) (off : Nat)
+    (fe : @& FExpr) (m : WalkMemo (replace pre)) :
+    ((d : Nat) → (x : FExpr) → sizeOf x < sizeOf fe → WalkMemo (replace pre) →
+      WalkResult (replace pre) (replace pre d x)) →
+    WalkResult (replace pre) (rewriteCore Nat.succ pre id off fe) :=
+  let spec := replace pre
+  map_fexpr fe using replace
+
+@[specialize] def replaceCached (pre : Nat → FExpr → Option FExpr) (off : Nat)
+    (fe : @& FExpr) (m : WalkMemo (replace pre)) : WalkResult (replace pre) (replace pre off fe) :=
+  match h : pre off fe with
+  | some r => .done m r (by rw [replace, rewrite, h])
+  | none => walkCached m off fe 3 fun _ =>
+    (replaceCoreShared pre off fe m fun d x _ m => replaceCached pre d x m).bind fun r hr m =>
+      .done m r (by rw [replace, rewrite, h, hr])
+termination_by fe
+
+@[specialize] def replaceShared (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) :
     FExpr :=
   match pre d fe with
   | some r => r
-  | none => runST fun _ => (replaceCoreShared pre d fe).run' ∅
+  | none => (replaceCoreShared pre d fe ∅ fun k x _ m => replaceCached pre k x m).result.val
 
-@[implemented_by replaceShared]
-def replace (pre : Nat → FExpr → Option FExpr) (d : Nat) (fe : FExpr) : FExpr :=
-  rewrite Nat.succ pre id d fe
+@[csimp] theorem replace_eq_replaceShared : @replace = @replaceShared := by
+  funext pre d fe
+  unfold replaceShared
+  rw [replace, rewrite]
+  split
+  · rfl
+  · exact (replaceCoreShared pre d fe ∅ fun k x _ m => replaceCached pre k x m).result.property.symm
 
 def closeFVars (base k : Nat) (fe : FExpr) : FExpr :=
   if k = 0 then fe else replace (closeStep base k) 0 fe
@@ -185,7 +281,6 @@ def abstractAt (x d : Nat) (fe : FExpr) : FExpr :=
 def openBVarsShared (base : Nat) (fe : FExpr) (k : Nat) : FExpr :=
   if k = 0 then fe else replace (openStep base k) 0 fe
 
-@[implemented_by openBVarsShared]
 def openBVars (base : Nat) (fe : FExpr) : (k : Nat) → FExpr
   | 0 => fe
   | k + 1 => openBVars (base + 1) (instAt (.fvar base) k fe) k
@@ -197,62 +292,31 @@ def mkPiClosed (m : Nat) (ty : FExpr) (j : Nat) : List FExpr → FExpr
 def mkPiBatched (m : Nat) (ty : FExpr) (ds : List FExpr) : FExpr :=
   mkPiClosed m ty 0 ds
 
-@[implemented_by mkPiBatched]
 def mkPi (m : Nat) (ty : FExpr) : List FExpr → FExpr
   | [] => ty
   | d :: ds => .forallE d (abstractAt m 0 (mkPi (m + 1) ty ds))
 
-abbrev InstLM (ω : Type) := StateRefT (Std.HashMap USize FExpr) (ST ω)
-
-mutual
-
-unsafe def instLCached (us : Array FLevel) (fe : @& FExpr) : InstLM ω FExpr := do
-  if !fe.data.hasLevelParam then return fe
-  if fe.data.approxDepth == 0 || isExclusiveUnsafe fe then return ← instLCoreShared us fe
-  let key := ptrAddrUnsafe fe
-  if let some r := (← get).get? key then return r
-  let r ← instLCoreShared us fe
-  modify (·.insert key r)
-  return r
-
-unsafe def instLArray (us : Array FLevel) (xs : Array FExpr) : InstLM ω (Array FExpr) :=
-  xs.mapMonoM (instLCached us)
-
-unsafe def instLScopes (us : Array FLevel) (xs : Array (Nat × FExpr)) :
-    InstLM ω (Array (Nat × FExpr)) :=
-  xs.mapMonoM fun p => do
-    let y ← instLCached us p.2
-    return if ptrAddrUnsafe p.2 == ptrAddrUnsafe y then p else (p.1, y)
-
-unsafe def instLCoreShared (us : Array FLevel) (fe : @& FExpr) : InstLM ω FExpr :=
-  map_fexpr fe using instL
-
-end
-
-def identityLevels (us : Array FLevel) : Bool := Id.run do
-  for u in us, i in [:us.size] do
-    let .param j := u | return false
-    unless i == j do return false
-  return true
-
-@[noinline] unsafe def instLTraverse (us : Array FLevel) (fe : FExpr) : FExpr :=
-  runST fun _ => (instLCoreShared us fe).run' ∅
-
-unsafe def instLShared (us : Array FLevel) (fe : FExpr) : FExpr :=
-  if !fe.data.hasLevelParam || identityLevels us then fe else instLTraverse us fe
+def identityLevels (us : Array FLevel) : Bool :=
+  decide (∀ i : Fin us.size, us[i] = .param i)
 
 def instLStep (_ : Unit) : FExpr → Option FExpr
   | fe@(.bvar _) | fe@(.fvar _) => some fe
   | _ => none
 
-@[implemented_by instLShared]
 def instL (us : Array FLevel) (fe : FExpr) : FExpr :=
   rewrite id instLStep (·{us}) () fe
 
-instance : InstLevel (Array FLevel) FExpr FExpr := ⟨FExpr.instL⟩
-
-@[simp] theorem instL_empty (fe : FExpr) : fe{(#[] : Array FLevel)} = fe := by
-  simp only [InstLevel.inst, instL, FLevel.inst_empty]
+theorem instL_of_identity {us : Array FLevel} (hu : identityLevels us) (fe : FExpr) :
+    instL us fe = fe := by
+  have hi : ∀ i : Fin us.size, us[i] = .param i := of_decide_eq_true hu
+  have he (l : FLevel) : FLevel.inst us l = l := by
+    induction l with
+    | param p =>
+      by_cases h : p < us.size
+      · simpa [FLevel.inst, h] using hi ⟨p, h⟩
+      · simp [FLevel.inst, h]
+    | _ => simp [FLevel.inst, *]
+  simp only [InstLevel.inst, instL, he]
   induction fe using (measure (α := FExpr) sizeOf).wf.induction with
   | h fe ih =>
     have hi (x : FExpr) (hx : sizeOf x < sizeOf fe) :
@@ -268,6 +332,96 @@ instance : InstLevel (Array FLevel) FExpr FExpr := ⟨FExpr.instL⟩
         rfl).trans (Array.map_id xs)
     cases fe <;> rw [rewrite] <;> simp only [instLStep, rewriteCore] <;>
       simp +arith [hm, hs, hi]
+
+theorem instL_of_no_params (us : Array FLevel) {fe : FExpr} (h : !fe.data.hasLevelParam) :
+    instL us fe = fe := by
+  have hl {l : FLevel} (h : l.hasParam = false) : FLevel.inst us l = l :=
+    FLevel.inst_of_not_hasParam us h
+  have hls {ls : Array FLevel} (h : ∀ l ∈ ls, l.hasParam = false) :
+      ls.map (FLevel.inst us) = ls :=
+    (Array.map_congr_left fun l hm => hl (h l hm)).trans (Array.map_id ls)
+  simp only [Bool.not_eq_true'] at h
+  simp only [InstLevel.inst, instL]
+  induction fe using (measure (α := FExpr) sizeOf).wf.induction with
+  | h fe ih =>
+    have hi {x : FExpr} (hx : sizeOf x < sizeOf fe) (h : x.data.hasLevelParam = false) :
+        rewrite id instLStep (FLevel.inst us) () x = x := ih x hx h
+    have hm {xs : Array FExpr} (hx : sizeOf xs ≤ sizeOf fe)
+        (h : ∀ x ∈ xs, x.data.hasLevelParam = false) :
+        xs.map (rewrite id instLStep (FLevel.inst us) ()) = xs :=
+      (Array.map_congr_left fun x ha =>
+        hi ((Array.sizeOf_lt_of_mem ha).trans_le hx) (h x ha)).trans (Array.map_id xs)
+    have hs {xs : Array (Nat × FExpr)} (hx : sizeOf xs ≤ sizeOf fe)
+        (h : ∀ x ∈ xs, x.2.data.hasLevelParam = false) :
+        xs.map (fun x => (x.1, rewrite id instLStep (FLevel.inst us) () x.2)) = xs :=
+      (Array.map_congr_left fun x ha =>
+        congrArg (Prod.mk x.1) (hi ((sizeOf_scope_lt ha).trans_le hx) (h x ha))).trans
+          (Array.map_id xs)
+    cases fe <;> rw [rewrite] <;> simp only [instLStep, rewriteCore] <;>
+      simp only [data, Data.mkBinder, Data.mkLet, fold_hasLevelParam, fold_scoped_hasLevelParam,
+        Data.hasLevelParam_mkApp, Data.hasLevelParam_mk, Bool.or_eq_false_iff,
+        Array.any_eq_false', Bool.not_eq_true, and_assoc] at h
+    case' const => simp only [const.injEq, true_and]
+    case' ind => simp only [Function.iterate_id, id_eq, ind.injEq, true_and]
+    case' ctor => simp only [Function.iterate_id, id_eq, ctor.injEq, true_and]
+    case' recr => simp only [Function.iterate_id, id_eq, recr.injEq, true_and]
+    case const => exact hls h
+    case ind =>
+      have ⟨hl, hp, ha, hi⟩ := h
+      exact ⟨hls hl, hm (by simp +arith) hp, hs (by simp +arith) ha, hm (by simp +arith) hi⟩
+    case ctor =>
+      have ⟨hl, hp, ha, hf, hg⟩ := h
+      exact ⟨hls hl, hm (by simp +arith) hp, hs (by simp +arith) ha, hm (by simp +arith) hf,
+        hm (by simp +arith) hg⟩
+    case recr =>
+      have ⟨hls₁, hv, hu, hp, ha, hb, hc, hm₁, hm₂, his, hmaj⟩ := h
+      exact ⟨hls hls₁, hm (by simp +arith) hp, hs (by simp +arith) ha, hls hv,
+        hs (by simp +arith) hb, hs (by simp +arith) hc, hl hu,
+        hm (by simp +arith) hm₁, hm (by simp +arith) hm₂, hm (by simp +arith) his,
+        hi (by simp +arith) hmaj⟩
+    all_goals simp +arith [hl, hi, h]
+
+@[inline] def instLCoreShared (us : Array FLevel) (fe : @& FExpr)
+    (m : WalkMemo (fun _ => instL us)) :
+    (Nat → (x : FExpr) → sizeOf x < sizeOf fe → WalkMemo (fun _ => instL us) →
+      WalkResult (fun _ => instL us) (instL us x)) →
+    WalkResult (fun _ => instL us) (rewriteCore id instLStep (·{us}) () fe) :=
+  let spec := fun _ : Nat => instL us
+  map_fexpr fe using instL
+
+def instLCached (us : Array FLevel) (fe : @& FExpr) (m : WalkMemo (fun _ => instL us)) :
+    WalkResult (fun _ => instL us) (instL us fe) :=
+  if h : !fe.data.hasLevelParam then .done m fe (instL_of_no_params us h).symm else
+  walkCached m 0 fe 0 fun _ =>
+    (instLCoreShared us fe m fun _ x _ m => instLCached us x m).bind fun r hr m =>
+      .done m r (by
+        rw [instL, rewrite, hr]
+        cases fe <;> simp [instLStep, rewriteCore])
+termination_by fe
+
+@[noinline] def instLTraverse (us : Array FLevel) (fe : FExpr) : FExpr :=
+  (instLCoreShared us fe ∅ fun _ x _ m => instLCached us x m).result.val
+
+def instLShared (us : Array FLevel) (fe : FExpr) : FExpr :=
+  if !fe.data.hasLevelParam || identityLevels us then fe else instLTraverse us fe
+
+@[csimp] theorem instL_eq_instLShared : @instL = @instLShared := by
+  funext us fe
+  unfold instLShared
+  split
+  · rename_i h
+    rcases Bool.or_eq_true_iff.mp h with h | h
+    · exact instL_of_no_params us h
+    · exact instL_of_identity h fe
+  · refine Eq.trans ?_
+      (instLCoreShared us fe ∅ fun _ x _ m => instLCached us x m).result.property.symm
+    rw [instL, rewrite]
+    cases fe <;> simp [instLStep, rewriteCore]
+
+instance : InstLevel (Array FLevel) FExpr FExpr := ⟨FExpr.instL⟩
+
+@[simp] theorem instL_empty (fe : FExpr) : fe{(#[] : Array FLevel)} = fe :=
+  instL_of_identity (by simp [identityLevels]) fe
 
 theorem instAt_of_closed (a : FExpr) (d : Nat) {fe : FExpr}
     (h : fe.data.looseBVarRange.toNat ≤ d ∧ fe.data.looseBVarRange.toNat < Data.maxRange) :
@@ -367,9 +521,380 @@ def instManyShared (as : List FExpr) (b : FExpr) : FExpr :=
         | _ => none) 0 b
   else instManyIter as b
 
-@[implemented_by instManyShared]
 def instMany (as : List FExpr) (b : FExpr) : FExpr :=
   instManyIter as b
+
+private def mapVars (bv fv : Nat → Nat → FExpr) (d : Nat) (fe : FExpr) : FExpr :=
+  map_fexpr fe using mapVars
+termination_by fe
+
+private theorem mapVars_comp (b₁ f₁ b₂ f₂ b₃ f₃ : Nat → Nat → FExpr) (i j : Nat)
+    (hb : ∀ d n, mapVars b₂ f₂ (j + d) (b₁ (i + d) n) = b₃ d n)
+    (hf : ∀ d n, mapVars b₂ f₂ (j + d) (f₁ (i + d) n) = f₃ d n)
+    (d : Nat) (fe : FExpr) :
+    mapVars b₂ f₂ (j + d) (mapVars b₁ f₁ (i + d) fe) = mapVars b₃ f₃ d fe := by
+  induction fe using (measure (α := FExpr) sizeOf).wf.induction generalizing d with
+  | h fe ih =>
+    have hi {x : FExpr} (hx : sizeOf x < sizeOf fe) (d : Nat) :
+        mapVars b₂ f₂ (j + d) (mapVars b₁ f₁ (i + d) x) = mapVars b₃ f₃ d x := ih x hx d
+    have hm {xs : Array FExpr} (hx : sizeOf xs ≤ sizeOf fe) :
+        (xs.map (mapVars b₁ f₁ (i + d))).map (mapVars b₂ f₂ (j + d)) =
+          xs.map (mapVars b₃ f₃ d) := by
+      rw [Array.map_map]
+      exact Array.map_congr_left fun x h => hi ((Array.sizeOf_lt_of_mem h).trans_le hx) _
+    have hs {xs : Array (Nat × FExpr)} (hx : sizeOf xs ≤ sizeOf fe) :
+        (xs.map fun x => (x.1, mapVars b₁ f₁ (i + d + x.1) x.2)).map
+            (fun x => (x.1, mapVars b₂ f₂ (j + d + x.1) x.2)) =
+          xs.map fun x => (x.1, mapVars b₃ f₃ (d + x.1) x.2) := by
+      rw [Array.map_map]
+      exact Array.map_congr_left fun x h => by
+        simp [Nat.add_assoc, hi ((sizeOf_scope_lt h).trans_le hx)]
+    have hu {x : FExpr} (hx : sizeOf x < sizeOf fe) :
+        mapVars b₂ f₂ (j + d + 1) (mapVars b₁ f₁ (i + d + 1) x) =
+          mapVars b₃ f₃ (d + 1) x := hi hx (d + 1)
+    cases fe <;> simp +arith [-Array.map_map, mapVars, hm, hs, hi, hu, hb, hf]
+
+private theorem rewrite_eq_mapVars (under : δ → δ) (pre : δ → FExpr → Option FExpr)
+    (cursor : Nat → δ) (bv fv : Nat → Nat → FExpr)
+    (hu : ∀ d, under (cursor d) = cursor (d + 1))
+    (hb : ∀ d i, pre (cursor d) (.bvar i) = some (bv d i))
+    (hf : ∀ d i, pre (cursor d) (.fvar i) = some (fv d i))
+    (hp : ∀ d e r, pre (cursor d) e = some r → mapVars bv fv d e = r)
+    (d : Nat) (fe : FExpr) :
+    rewrite under pre id (cursor d) fe = mapVars bv fv d fe := by
+  have hk (k : Nat) (d : Nat) : under^[k] (cursor d) = cursor (d + k) := by
+    induction k with
+    | zero => rfl
+    | succ k ih => rw [Function.iterate_succ_apply', ih, hu]; rfl
+  induction fe using (measure (α := FExpr) sizeOf).wf.induction generalizing d with
+  | h fe ih =>
+    rw [rewrite]
+    split
+    · exact (hp _ _ _ ‹_›).symm
+    rename_i hn
+    have hi {x : FExpr} (hx : sizeOf x < sizeOf fe) (d : Nat) :
+        rewrite under pre id (cursor d) x = mapVars bv fv d x := ih x hx d
+    have hm {xs : Array FExpr} (hx : sizeOf xs ≤ sizeOf fe) :
+        xs.map (rewrite under pre id (cursor d)) = xs.map (mapVars bv fv d) :=
+      Array.map_congr_left fun x h => hi ((Array.sizeOf_lt_of_mem h).trans_le hx) _
+    have hs {xs : Array (Nat × FExpr)} (hx : sizeOf xs ≤ sizeOf fe) :
+        xs.map (fun x => (x.1, rewrite under pre id (cursor (d + x.1)) x.2)) =
+          xs.map fun x => (x.1, mapVars bv fv (d + x.1) x.2) :=
+      Array.map_congr_left fun x h =>
+        congrArg (Prod.mk x.1) (hi ((sizeOf_scope_lt h).trans_le hx) _)
+    cases fe with
+    | bvar => simp [hb] at hn
+    | fvar => simp [hf] at hn
+    | _ => simp +arith [-Array.map_inj_left, mapVars, rewriteCore, hk, hu, hi, hm, hs]
+
+private theorem mapVars_fvarRange (fv : Nat → Nat → FExpr) (n : Nat)
+    (hf : ∀ d i, i < n → fv d i = .fvar i) (d : Nat) {fe : FExpr} (h : fe.fvarRange ≤ n) :
+    mapVars (fun _ => bvar) fv d fe = fe := by
+  induction fe using (measure (α := FExpr) sizeOf).wf.induction generalizing d with
+  | h fe ih =>
+    have hi {x : FExpr} (hx : sizeOf x < sizeOf fe) (d : Nat) (h : x.fvarRange ≤ n) :
+        mapVars (fun _ => bvar) fv d x = x := ih x hx d h
+    have hm {xs : Array FExpr} (hx : sizeOf xs ≤ sizeOf fe) (h : ∀ x ∈ xs, x.fvarRange ≤ n) :
+        xs.map (mapVars (fun _ => bvar) fv d) = xs :=
+      (Array.map_congr_left fun x ha =>
+        hi ((Array.sizeOf_lt_of_mem ha).trans_le hx) d (h x ha)).trans (Array.map_id xs)
+    have hs {xs : Array (Nat × FExpr)} (hx : sizeOf xs ≤ sizeOf fe)
+        (h : ∀ x ∈ xs, x.2.fvarRange ≤ n) :
+        xs.map (fun x => (x.1, mapVars (fun _ => bvar) fv (d + x.1) x.2)) = xs :=
+      (Array.map_congr_left fun x ha =>
+        congrArg (Prod.mk x.1) (hi ((sizeOf_scope_lt ha).trans_le hx) _ (h x ha))).trans
+          (Array.map_id xs)
+    cases fe <;> simp only [fvarRange, fold_fvarRange, fold_scoped_fvarRange, max_le_iff,
+      Nat.zero_le, true_and, and_assoc] at h
+    case fvar => rw [mapVars]; exact hf d _ h
+    case ind =>
+      have ⟨hp, ha, hi⟩ := h
+      simp [mapVars, hm (by simp +arith) hp, hs (by simp +arith) ha, hm (by simp +arith) hi]
+    case ctor =>
+      have ⟨hp, ha, hf, hg⟩ := h
+      simp [mapVars, hm (by simp +arith) hp, hs (by simp +arith) ha,
+        hm (by simp +arith) hf, hm (by simp +arith) hg]
+    case recr =>
+      have ⟨hp, ha, hb, hc, hm₁, hm₂, his, hmaj⟩ := h
+      simp [mapVars, hm (by simp +arith) hp, hs (by simp +arith) ha, hs (by simp +arith) hb,
+        hs (by simp +arith) hc, hm (by simp +arith) hm₁, hm (by simp +arith) hm₂,
+        hm (by simp +arith) his, hi (by simp +arith) d hmaj]
+    all_goals simp +arith [mapVars, hi, h]
+
+private def ClosedAt (d : Nat) (a : Data) : Prop :=
+  a.looseBVarRange.toNat ≤ d ∧ a.looseBVarRange.toNat < Data.maxRange
+
+private theorem closed_app (d : Nat) (a b : Data) :
+    ClosedAt d (Data.mkApp a b) ↔ ClosedAt d a ∧ ClosedAt d b := by
+  simp [ClosedAt, Data.toNat_looseBVarRange_mkApp, and_and_and_comm]
+
+private theorem closed_fold (d : Nat) (a : Data) (xs : Array FExpr) :
+    ClosedAt d (xs.foldl (fun a x => Data.mkApp a x.data) a) ↔
+      ClosedAt d a ∧ ∀ x ∈ xs, ClosedAt d x.data := by
+  simp only [ClosedAt, fold_looseBVarRange, fold_looseBVarRange_lt]
+  grind only
+
+private theorem closed_fold_scope (d : Nat) (a : Data) (xs : Array (Nat × FExpr)) :
+    ClosedAt d (xs.foldl (fun a x => Data.mkApp a (Data.mkScope x.1 x.2.data)) a) ↔
+      ClosedAt d a ∧ ∀ x ∈ xs, ClosedAt d (Data.mkScope x.1 x.2.data) := by
+  simp only [ClosedAt, fold_scoped_looseBVarRange, fold_scoped_looseBVarRange_lt]
+  grind only
+
+private theorem mapVars_closed (bv : Nat → Nat → FExpr)
+    (hb : ∀ d i, i < d → bv d i = .bvar i) (d : Nat) {fe : FExpr} (h : ClosedAt d fe.data) :
+    mapVars bv (fun _ => fvar) d fe = fe := by
+  induction fe using (measure (α := FExpr) sizeOf).wf.induction generalizing d with
+  | h fe ih =>
+    have hi {x : FExpr} (hx : sizeOf x < sizeOf fe) (d : Nat) (h : ClosedAt d x.data) :
+        mapVars bv (fun _ => fvar) d x = x := ih x hx d h
+    have hm {xs : Array FExpr} (hx : sizeOf xs ≤ sizeOf fe)
+        (h : ∀ x ∈ xs, ClosedAt d x.data) :
+        xs.map (mapVars bv (fun _ => fvar) d) = xs :=
+      (Array.map_congr_left fun x ha =>
+        hi ((Array.sizeOf_lt_of_mem ha).trans_le hx) d (h x ha)).trans (Array.map_id xs)
+    have hs {xs : Array (Nat × FExpr)} (hx : sizeOf xs ≤ sizeOf fe)
+        (h : ∀ x ∈ xs, ClosedAt d (Data.mkScope x.1 x.2.data)) :
+        xs.map (fun x => (x.1, mapVars bv (fun _ => fvar) (d + x.1) x.2)) = xs :=
+      (Array.map_congr_left fun x ha =>
+        congrArg (Prod.mk x.1) (hi ((sizeOf_scope_lt ha).trans_le hx) _
+          (Data.closed_of_mkScope (h x ha).1 (h x ha).2))).trans (Array.map_id xs)
+    cases fe <;> simp only [data, closed_app, closed_fold, closed_fold_scope, and_assoc] at h
+    case bvar =>
+      rw [mapVars]
+      apply hb
+      simp only [ClosedAt, Data.toNat_looseBVarRange_mk] at h
+      omega
+    case lam | forallE =>
+      have ⟨ht, hb⟩ := Data.closed_of_mkBinder h.1 h.2
+      simp [mapVars, hi (by simp +arith) d ht, hi (by simp +arith) (d + 1) hb]
+    case letE =>
+      have ⟨ht, hv, hb⟩ := Data.closed_of_mkLet h.1 h.2
+      simp [mapVars, hi (by simp +arith) d ht, hi (by simp +arith) d hv,
+        hi (by simp +arith) (d + 1) hb]
+    case ind =>
+      have ⟨_, hp, ha, hi⟩ := h
+      simp [mapVars, hm (by simp +arith) hp, hs (by simp +arith) ha, hm (by simp +arith) hi]
+    case ctor =>
+      have ⟨_, hp, ha, hf, hg⟩ := h
+      simp [mapVars, hm (by simp +arith) hp, hs (by simp +arith) ha,
+        hm (by simp +arith) hf, hm (by simp +arith) hg]
+    case recr =>
+      have ⟨_, hp, ha, hb, hc, hm₁, hm₂, his, hmaj⟩ := h
+      simp [mapVars, hm (by simp +arith) hp, hs (by simp +arith) ha, hs (by simp +arith) hb,
+        hs (by simp +arith) hc, hm (by simp +arith) hm₁, hm (by simp +arith) hm₂,
+        hm (by simp +arith) his, hi (by simp +arith) d hmaj]
+    all_goals simp +arith [mapVars, hi, h]
+
+private theorem replace_bound (pre : Nat → FExpr → Option FExpr) (bv : Nat → Nat → FExpr)
+    (hb : ∀ d i, i < d → bv d i = .bvar i)
+    (hpre : ∀ d fe, pre d fe =
+      if fe.data.looseBVarRange.toNat ≤ d ∧ fe.data.looseBVarRange.toNat < Data.maxRange then
+        some fe
+      else match fe with
+        | .bvar i => some (bv d i)
+        | _ => none)
+    (d : Nat) (fe : FExpr) :
+    replace pre d fe = mapVars bv (fun _ => fvar) d fe := by
+  refine rewrite_eq_mapVars Nat.succ pre id bv (fun _ => fvar) (fun _ => rfl) ?_ ?_ ?_ d fe
+  · intro d i
+    rw [hpre]
+    split
+    · rename_i h
+      simp only [data, Data.toNat_looseBVarRange_mk] at h
+      rw [hb _ _ (by simp only [id_eq] at h; omega)]
+    · rfl
+  · intro d i
+    simp [hpre, Data.toNat_looseBVarRange_mk, Data.maxRange]
+  · intro d e r h
+    rw [hpre] at h
+    split at h
+    · rename_i hc
+      cases h
+      exact mapVars_closed bv hb d hc
+    · cases e <;> simp_all [mapVars]
+
+private def instVar (a : FExpr) (d i : Nat) : FExpr :=
+  if i < d then .bvar i else if i = d then a else .bvar (i - 1)
+
+private theorem instAt_eq_mapVars (a : FExpr) (d : Nat) (fe : FExpr) :
+    instAt a d fe = mapVars (instVar a) (fun _ => fvar) d fe := by
+  apply replace_bound
+  · intro d i hi
+    simp [instVar, hi]
+  · intro d x
+    cases x <;> simp [instAtStep, instVar, Data.toNat_looseBVarRange_mk, Data.maxRange]
+
+private def openVar (base k d i : Nat) : FExpr :=
+  if i < d then .bvar i
+  else if i < d + k then .fvar (base + (k - 1 - (i - d))) else .bvar (i - k)
+
+private theorem mapVars_id (d : Nat) (fe : FExpr) :
+    mapVars (fun _ => bvar) (fun _ => fvar) d fe = fe :=
+  mapVars_fvarRange _ fe.fvarRange (fun _ _ _ => rfl) d le_rfl
+
+private theorem openBVars_eq_mapVars (base k : Nat) (fe : FExpr) :
+    openBVars base fe k = mapVars (openVar base k) (fun _ => fvar) 0 fe := by
+  induction k generalizing base fe with
+  | zero =>
+    have h : openVar base 0 = fun _ => bvar := by funext d i; simp [openVar]
+    rw [h, mapVars_id, openBVars]
+  | succ k ih =>
+    rw [openBVars, ih, instAt_eq_mapVars]
+    refine mapVars_comp _ _ _ _ _ _ k 0 ?_ (by intros; simp [mapVars]) 0 fe
+    intro d i
+    unfold instVar
+    split_ifs <;> rw [mapVars] <;> grind [openVar]
+
+@[csimp] theorem openBVars_eq_openBVarsShared : @openBVars = @openBVarsShared := by
+  funext base fe k
+  unfold openBVarsShared
+  split
+  · subst k; rfl
+  · rw [openBVars_eq_mapVars]
+    exact (replace_bound _ _ (fun d i h => by simp [openVar, h])
+      (by intro d x; cases x <;> rfl) 0 fe).symm
+
+private def closeVar (base k d i : Nat) : FExpr :=
+  if base ≤ i ∧ i < base + k then .bvar (k - 1 - (i - base) + d) else .fvar i
+
+private theorem closeStep_eq_mapVars (base k d : Nat) (fe : FExpr) :
+    replace (closeStep base k) d fe = mapVars (fun _ => bvar) (closeVar base k) d fe := by
+  refine rewrite_eq_mapVars Nat.succ _ id (fun _ => bvar) _ (fun _ => rfl) ?_ ?_ ?_ d fe
+  · intro d i; simp [closeStep]
+  · intro d i
+    simp only [closeStep, fvarRange, id_eq, closeVar]
+    split
+    · rw [ite_eq_right (by omega)]
+    · rfl
+  · intro d e r h
+    unfold closeStep at h
+    split at h
+    · rename_i hc
+      cases h
+      exact mapVars_fvarRange _ base (fun d i hi => by simp [closeVar, Nat.not_le.mpr hi]) d hc
+    · cases e <;> simp only [Option.some.injEq, reduceCtorEq] at h
+      simp [mapVars, closeVar, ← h]
+
+private theorem closeFVars_eq_mapVars (base k : Nat) (fe : FExpr) :
+    closeFVars base k fe = mapVars (fun _ => bvar) (closeVar base k) 0 fe := by
+  unfold closeFVars
+  split
+  · subst k
+    have h : closeVar base 0 = fun _ => fvar := by
+      funext d i
+      simp [closeVar]
+    rw [h, mapVars_id]
+  · exact closeStep_eq_mapVars ..
+
+private theorem abstractAt_eq_mapVars (base d : Nat) (fe : FExpr) :
+    abstractAt base d fe = mapVars (fun _ => bvar) (closeVar base 1) d fe := by
+  have he : abstractAtStep base = closeStep base 1 := by
+    funext d fe
+    simp [abstractAtStep, closeStep, le_antisymm_iff, and_comm]
+  rw [abstractAt, he, closeStep_eq_mapVars]
+
+private theorem abstractAt_closeFVars (m j : Nat) (fe : FExpr) :
+    abstractAt m j (closeFVars (m + 1) j fe) = closeFVars m (j + 1) fe := by
+  rw [abstractAt_eq_mapVars, closeFVars_eq_mapVars, closeFVars_eq_mapVars]
+  refine mapVars_comp _ _ _ _ _ _ 0 j (by intros; simp [mapVars]) ?_ 0 fe
+  intro d i
+  simp only [Nat.zero_add, closeVar]
+  split <;> rw [mapVars] <;> grind [closeVar]
+
+private theorem abstractAt_mkPiClosed (m j : Nat) (ty : FExpr) (ds : List FExpr) :
+    abstractAt m j (mkPiClosed (m + 1) ty j ds) = mkPiClosed m ty (j + 1) ds := by
+  induction ds generalizing j with
+  | nil => exact abstractAt_closeFVars ..
+  | cons t ts ih =>
+    rw [mkPiClosed, mkPiClosed, abstractAt_eq_mapVars, mapVars,
+      ← abstractAt_eq_mapVars, ← abstractAt_eq_mapVars, abstractAt_closeFVars, ih]
+
+@[csimp] theorem mkPi_eq_mkPiBatched : @mkPi = @mkPiBatched := by
+  funext m ty ds
+  unfold mkPiBatched
+  induction ds generalizing m with
+  | nil => simp [mkPi, mkPiClosed, closeFVars]
+  | cons t ts ih =>
+    rw [mkPi, ih, abstractAt_mkPiClosed, mkPiClosed]
+    simp [closeFVars]
+
+private def manyVar (args : Array FExpr) (d i : Nat) : FExpr :=
+  if i < d then .bvar i
+  else if h : i - d < args.size then args[args.size - 1 - (i - d)]
+  else .bvar (i - args.size)
+
+private theorem manyVar_bound (args : Array FExpr) (d i : Nat) (hi : i < d) :
+    manyVar args d i = .bvar i := by
+  simp [manyVar, hi]
+
+private theorem manyVar_cons (a : FExpr) (as : List FExpr) (ha : a.data.looseBVarRange = 0)
+    (d i : Nat) :
+    mapVars (manyVar as.toArray) (fun _ => fvar) d (instVar a (as.length + d) i) =
+      manyVar (a :: as).toArray d i := by
+  by_cases hi : i < d
+  · rw [instVar, ite_eq_left (by omega), mapVars, manyVar_bound _ _ _ hi, manyVar_bound _ _ _ hi]
+  by_cases hl : i < as.length + d
+  · rw [instVar, ite_eq_left hl, mapVars]
+    simp only [manyVar, ite_eq_right hi, List.size_toArray, List.length_cons,
+      List.getElem_toArray]
+    rw [dite_eq_left (by omega), dite_eq_left (by omega)]
+    have h : as.length + 1 - 1 - (i - d) = as.length - 1 - (i - d) + 1 := by omega
+    rw [getElem_congr_idx h, List.getElem_cons_succ]
+  by_cases he : i = as.length + d
+  · subst i
+    rw [instVar, ite_eq_right hl, ite_eq_left rfl, mapVars_closed _ (manyVar_bound _) d
+      (by simp [ClosedAt, ha, Data.maxRange])]
+    simp [manyVar]
+  rw [instVar, ite_eq_right hl, ite_eq_right he, mapVars]
+  simp only [manyVar, List.size_toArray, List.length_cons]
+  rw [ite_eq_right (by omega), dite_eq_right (by omega), ite_eq_right hi,
+    dite_eq_right (by omega)]
+  exact congrArg bvar (by omega)
+
+private theorem instManyIter_eq_mapVars (as : List FExpr)
+    (h : ∀ a ∈ as, a.data.looseBVarRange = 0) (b : FExpr) :
+    instManyIter as b = mapVars (manyVar as.toArray) (fun _ => fvar) 0 b := by
+  unfold instManyIter
+  induction as generalizing b with
+  | nil =>
+    have h : manyVar #[] = fun _ => bvar := by funext d i; simp [manyVar]
+    rw [instManyAt, show ([] : List FExpr).toArray = #[] from rfl, h, mapVars_id]
+  | cons a as ih =>
+    have ⟨ha, hs⟩ := List.forall_mem_cons.mp h
+    rw [instManyAt, ih hs, instAt_eq_mapVars]
+    refine mapVars_comp _ _ _ _ _ _ as.length 0 ?_ (by intros; simp [mapVars]) 0 b
+    intro d i
+    rw [Nat.zero_add]
+    exact manyVar_cons a as ha d i
+
+private theorem instManyIter_of_closed (as : List FExpr) (b : FExpr)
+    (h : b.data.looseBVarRange = 0) : instManyIter as b = b := by
+  unfold instManyIter
+  induction as with
+  | nil => rfl
+  | cons a as ih =>
+    rw [instManyAt, instAt_of_closed a _ (by simp [h, Data.maxRange]), ih]
+
+@[csimp] theorem instMany_eq_instManyShared : @instMany = @instManyShared := by
+  funext as b
+  unfold instMany instManyShared
+  split
+  · exact instManyIter_of_closed as b (eq_of_beq ‹_›)
+  split
+  · rfl
+  dsimp only
+  split
+  · rename_i h
+    obtain rfl : as = [] := by simpa using h
+    rfl
+  split
+  · rename_i h
+    have hs : ∀ a ∈ as, a.data.looseBVarRange = 0 := by
+      simpa [← Array.all_toList] using h
+    rw [instManyIter_eq_mapVars as hs]
+    symm
+    exact replace_bound _ _ (manyVar_bound _) (by intro d x; cases x <;> rfl) 0 b
+  · rfl
 
 def instManyRev (rev : List FExpr) (b : FExpr) : FExpr :=
   instMany rev.reverse b
@@ -422,7 +947,7 @@ def instFVarsStep (args : Array FExpr) (_ : Unit) (fe : FExpr) : Option FExpr :=
 def instFVarsShared (args : Array FExpr) (fe : FExpr) : FExpr :=
   replace (instFVarsPre args) 0 fe
 
-@[reducible, implemented_by instFVarsShared]
+@[reducible]
 def instFVars (args : Array FExpr) (fe : FExpr) : FExpr :=
   rewrite id (instFVarsStep args) id () fe
 
@@ -432,6 +957,27 @@ def instFVarsOpen (args : Array FExpr) (fe : FExpr) : FExpr :=
     else match e with
       | .fvar i => some ((args[i]?.map (wkN off)).getD e)
       | _ => none) 0 fe
+
+@[csimp] theorem instFVars_eq_instFVarsShared : @instFVars = @instFVarsShared := by
+  funext args fe
+  let fv := fun (_ i : Nat) => args[i]?.getD (.fvar i)
+  refine Eq.trans (b := mapVars (fun _ => bvar) fv 0 fe) ?_ ?_
+  · refine rewrite_eq_mapVars id (instFVarsStep args) (fun _ => ()) _ _ (fun _ => rfl)
+      (fun _ _ => rfl) (fun _ _ => rfl) ?_ 0 fe
+    intro d e r h
+    cases e <;> simp [instFVarsStep] at h <;> subst r <;> simp [mapVars]
+  · symm
+    refine rewrite_eq_mapVars Nat.succ (instFVarsPre args) id _ _ (fun _ => rfl)
+      (by intros; simp [instFVarsPre]) ?_ ?_ 0 fe
+    · intro d i
+      simp [instFVarsPre, instFVarsStep, fv]
+    · intro d e r h
+      rw [instFVarsPre] at h
+      split at h
+      · rename_i hc
+        cases h
+        exact mapVars_fvarRange fv 0 (by simp) d (by omega)
+      · cases e <;> simp [instFVarsStep] at h <;> subst r <;> simp [mapVars, fv]
 
 def apps (f : FExpr) (args : Array FExpr) : FExpr :=
   Fin.foldl args.size (fun e i => .app e args[i]) f

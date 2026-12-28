@@ -1001,7 +1001,7 @@ partial def isDefEqMain (G : FCtx) (fe₁ fe₂ : FExpr) (proofIrrel : Bool := t
   if let some h ← isDefEqTrue F ℓ G (whnf G) fe₁ fe₂ then return h
   let ⟨fe₃, hr₁⟩ ← whnfCore G true fe₁
   let ⟨fe₄, hr₂⟩ ← whnfCore G true fe₂
-  if !(FExpr.ptrEq fe₃ fe₁ && FExpr.ptrEq fe₄ fe₂) then
+  if fe₃ != fe₁ || fe₄ != fe₂ then
     if let some ⟨h⟩ ← quickDefEq G fe₃ fe₄ then return ⟨h.ofRedSpec hr₁ hr₂⟩
   let ⟨h⟩ ← isDefEqReduced G fe₃ fe₄
   pure ⟨h.ofRedSpec hr₁ hr₂⟩

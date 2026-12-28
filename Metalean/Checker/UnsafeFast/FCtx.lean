@@ -23,14 +23,8 @@ instance (priority := high) : DecidableEq FCtx :=
 
 instance (priority := high) : BEq FCtx := instBEqOfDecidableEq
 
-unsafe def FCtx.addrImpl (G : FCtx) : USize :=
-  ptrAddrUnsafe G
-
-@[implemented_by FCtx.addrImpl]
-opaque FCtx.addr (G : FCtx) : USize
-
 instance (priority := high) : Hashable FCtx :=
-  ⟨fun G => hash G.addr⟩
+  ⟨fun G => mixHash (hash G.size) (hash G.back?)⟩
 
 inductive FCtx.Extends (G₀ : FCtx) : FCtx → Prop where
   | refl :
