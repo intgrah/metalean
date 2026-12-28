@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Acceleration.Nat.Division
-public import Metalean.Checker.Shared.Reduce
+public import Metalean.Checker.Acceleration.Intrinsic.Reduce
 
 import all Init.Data.Nat.Bitwise.Basic
 
@@ -43,7 +43,7 @@ def extract (E : Env ζ) (go : Head ζ (.const .def 2)) (e : Expr ζ 0 0) :
     if let .app (.app (.app f _) _) _ := e then
       if let .app (.app (.app (.app (.const g _) _) _) _) _ := f then
         if g.position == go.position then return f
-    extract E go (← Shared.headStep E e).val k
+    extract E go (← Intrinsic.headStep E e).val k
 
 local notation "ℕ" => Expr.nat C.nat
 local notation "𝔹" => Expr.bool C.bool

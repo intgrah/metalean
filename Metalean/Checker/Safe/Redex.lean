@@ -9,7 +9,7 @@ public import Metalean.Normalisation.Fundamental
 
 @[expose] public section
 
-namespace Metalean.Checker.Shared.Redex
+namespace Metalean.Checker.Safe.Redex
 
 open Normalisation
 
@@ -65,4 +65,4 @@ def quotIotaStep (f : Expr ζ ℓ n) : Expr ζ ℓ n → Option (Expr ζ ℓ n)
   | .quotMk _ _ _ _ b => some (.app f b)
   | _ => none
 
-end Metalean.Checker.Shared.Redex
+end Metalean.Checker.Safe.Redex

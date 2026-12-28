@@ -5,25 +5,20 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Checker.Safe.Infer
 public import Metalean.Control.Fin
 public import Metalean.Injectivity.Inversion
 public import Metalean.Syntax.Inductive.Pre
 
 @[expose] public section
 
-namespace Metalean.Checker.Shared
+namespace Metalean.Checker.Safe
+
+open Acceleration.Intrinsic (Shortcuts)
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
 
-class TermChecker (E : Env ζ) where
-  checkIsType {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) :
-    DecidableExists fun u => E[Γ] ⊢ t : .sort u
-  checkAgainst {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
-    (e t : Expr ζ ℓ n) (ht : E[Γ] ⊢ t typ) : Decidable (E[Γ] ⊢ e : t)
-
-open TermChecker
-
-variable [TermChecker E]
+variable [Shortcuts E]
 
 theorem checkIsType_eq {t : Expr ζ ℓ n} {u : Level ℓ}
     (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (ht : E[Γ] ⊢ t : .sort u) :
@@ -230,4 +225,4 @@ def checkPreInductive (hE : E ⊢ ok) (pre : PreInductive ζ ι) :
         rw [← h] at hwf
         exact hn ⟨hwf.block.inputs, hwf.block.indices, hwf.block.ctors⟩
 
-end Metalean.Checker.Shared
+end Metalean.Checker.Safe

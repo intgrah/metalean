@@ -210,9 +210,6 @@ def registerArrays (check : Rule.Check E Option)
 def registersArrays (name : Lean.Name) : Bool :=
   name == ``ByteArray.size || name == ``ByteArray.getAsNat! || name == ``UInt8.ofNat
 
-def registers (name : Lean.Name) : Bool :=
-  registersArrays name || (required name).isSome
-
 def register (check : Rule.Check E Option)
     (resolve : (sig : Sig) → Lean.Name → Option (Head ζ sig))
     (name : Lean.Name) : Option (Numbers E) := do

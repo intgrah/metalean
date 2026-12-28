@@ -19,7 +19,7 @@ import Metalean.Meta.IfRfl
 
 namespace Metalean.Checker.Acceleration.Nat
 
-open Shared Literal
+open Intrinsic Literal
 
 variable {ζ ζ' : Sigs} {E : Env ζ} {E' : Env ζ'} {ℓ n : Nat}
   {η : Head ζ (.inductive Nat.sig)} {β : Head ζ (.inductive Bool.sig)}

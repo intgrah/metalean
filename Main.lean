@@ -7,7 +7,7 @@ module
 
 import Cli
 import Metalean.Checker.UnsafeFast.Loader
-import Metalean.Checker.Frontend.Safe.Loader
+import Metalean.Checker.Safe.Loader
 
 open Cli
 open Metalean.Checker
@@ -32,7 +32,7 @@ def checkerCmd {σ : Type} (name : String) (check : Declarations → DriverM σ)
 def mainCmd : Cmd :=
   Cmd.mk "metalean" none "Verified typechecker" (run := fun _ => pure 0)
     (subCmds := #[
-      checkerCmd "safe" Frontend.Safe.check,
+      checkerCmd "safe" Safe.check,
       checkerCmd "unsafefast" UnsafeFast.check "unsafe fast" (parallel := true)
     ])
 

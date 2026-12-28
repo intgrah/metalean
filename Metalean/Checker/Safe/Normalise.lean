@@ -6,14 +6,14 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Control.FreeM
-public import Metalean.Checker.Shared.Redex
+public import Metalean.Checker.Safe.Redex
 
 @[expose] public section
 
-namespace Metalean.Checker.Shared
+namespace Metalean.Checker.Safe
 
 open Normalisation FreeM
-open Shared.Redex
+open Redex
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
 
@@ -475,4 +475,4 @@ def normaliseType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (t : Expr ζ ℓ n) (ht :
     have ⟨b, hr, _, hb⟩ := (executes hx).2 u rfl
     ⟨((x, u), b), hb, hx, hr⟩
 
-end Metalean.Checker.Shared
+end Metalean.Checker.Safe

@@ -6,13 +6,15 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Checker.Frontend.Elimination
-public import Metalean.Checker.Frontend.Intrinsic.Permutation
-import Metalean.Checker.Shared.Source
+public import Metalean.Checker.Safe.Permutation
+import Metalean.Checker.Acceleration.Intrinsic.Source
 public import Metalean.Syntax.Inductive.Iota
 
 @[expose] public section
 
-namespace Metalean.Checker.Frontend.Intrinsic
+namespace Metalean.Checker.Safe
+
+open Frontend
 
 variable {ζ : Sigs} {ℓ n : Nat} {ι : IndSig}
 
@@ -119,4 +121,4 @@ def eliminate (E : Env ζ) (r : Elimination) (blocks : Array Specialization)
     getVar (r.params.length + r.motives.length + r.minors.size + i)
   applyEliminator E s args F le_rfl path
 
-end Metalean.Checker.Frontend.Intrinsic
+end Metalean.Checker.Safe

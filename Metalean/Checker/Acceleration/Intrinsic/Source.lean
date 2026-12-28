@@ -6,20 +6,19 @@ Authors: Jeremy Chen
 module
 
 public import Init.Data.Erased
-public import Metalean.Checker.Shared.Cache
-public import Metalean.Checker.Shared.Equality
+public import Metalean.Checker.Acceleration.Intrinsic.Cache
+public import Metalean.Checker.Acceleration.Intrinsic.Equality
 public import Metalean.Fin
 public import Metalean.Syntax.Substitution.Basic
 
 @[expose] public section
 
-namespace Metalean.Checker.Shared
+namespace Metalean.Checker.Acceleration.Intrinsic
 
 variable {ζ ζ₀ : Sigs} {ℓ ℓ₀ n m : Nat}
 
 inductive Source (ζ : Sigs) (ℓ : Nat) : Sigs → Nat → Type where
   | localType : Source ζ ℓ ζ ℓ
-  | rebase {ζ₀ : Sigs} (pre : ζ₀ ≤ ζ) : Source ζ ℓ ζ₀ ℓ
   | constant {ζ₀ : Sigs} {ℓ₀ : Nat} (pre : ζ₀ ≤ ζ) (ls : Param ℓ₀ → Level ℓ) :
     Source ζ ℓ ζ₀ ℓ₀
 
@@ -27,32 +26,28 @@ namespace Source
 
 def instantiate : Source ζ ℓ ζ₀ ℓ₀ → Expr ζ₀ ℓ₀ n → Expr ζ ℓ n
   | .localType => id
-  | .rebase pre => Expr.map pre
   | .constant pre ls => fun t => (t.map pre){ls}
 
 def head {sig : Sig} : Source ζ ℓ ζ₀ ℓ₀ → Head ζ₀ sig → Head ζ sig
   | .localType => id
-  | .rebase pre => Head.map pre
   | .constant pre _ => fun η => η.map pre
 
 def levels : Source ζ ℓ ζ₀ ℓ₀ → (Fin m → Level ℓ₀) → Fin m → Level ℓ
-  | .localType | .rebase _ => id
+  | .localType => id
   | .constant _ ls => fun us => us{ls}
 
 def level : Source ζ ℓ ζ₀ ℓ₀ → Level ℓ₀ → Level ℓ
-  | .localType | .rebase _ => id
+  | .localType => id
   | .constant _ ls => fun u => u{ls}
 
 def field {α : IndArity} {d : FieldSig α} {ζ₀ : Sigs} {ℓ₀ : Nat} :
     Source ζ ℓ ζ₀ ℓ₀ → FieldElim ζ₀ ℓ₀ n d → FieldElim ζ ℓ n d
   | .localType => id
-  | .rebase pre => FieldElim.map pre
   | .constant pre ls => fun q => (q.map pre).instL ls
 
 def block {ι : IndSig} :
     Source ζ ℓ ζ₀ ℓ₀ → BlockElim ζ₀ ℓ₀ n ι → BlockElim ζ ℓ n ι
   | .localType => id
-  | .rebase pre => BlockElim.map pre
   | .constant pre ls => fun b => (b.map pre).instL ls
 
 structure Argument where
@@ -117,7 +112,7 @@ structure Argument where
   else delayedArgs f
 
 def levelArgs : (s : @& Source ζ ℓ ζ₀ ℓ₀) → (us : Fin m → Level ℓ₀) → {vs // vs = s.levels us}
-  | .localType | .rebase _ => fun us => ⟨us, rfl⟩
+  | .localType => fun us => ⟨us, rfl⟩
   | .constant _ ls => fun us => typeArgs fun i => (us i){ls}
 
 def extend (σ : Subst ζ ℓ m n) (a : Thunk (Expr ζ ℓ n)) :
@@ -413,4 +408,4 @@ def applyImpl (s : Source ζ ℓ ζ₀ ℓ₀) (σ : Subst ζ ℓ m n) : Expr ζ
 
 end Source
 
-end Metalean.Checker.Shared
+end Metalean.Checker.Acceleration.Intrinsic

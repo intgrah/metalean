@@ -5,14 +5,16 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Frontend.Intrinsic.Whnf
 public import Metalean.Checker.Frontend.Table
+public import Metalean.Checker.Safe.Whnf
 public import Metalean.Syntax.Expr.Zeta
 public import Metalean.Syntax.Structure
 
 @[expose] public section
 
-namespace Metalean.Checker.Frontend.Intrinsic
+namespace Metalean.Checker.Safe
+
+open Frontend
 
 variable {ζ : Sigs} {E : Env ζ} (headStep : HeadStep E) {ℓ : Nat}
 
@@ -67,4 +69,4 @@ def project (table : Table) {n : Nat} (Γ : Ctx ζ ℓ 0 n) (name : Lean.Name) (
   let (_, f) ← block.projection s c idx
   pure f.val
 
-end Metalean.Checker.Frontend.Intrinsic
+end Metalean.Checker.Safe

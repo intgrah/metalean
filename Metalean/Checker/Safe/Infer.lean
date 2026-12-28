@@ -5,10 +5,10 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Shared.Normalise
-public import Metalean.Checker.Shared.Cache
-public import Metalean.Checker.Shared.Shape
-public import Metalean.Checker.Shared.TypedSubst
+public import Metalean.Checker.Acceleration.Intrinsic.Cache
+public import Metalean.Checker.Safe.Normalise
+public import Metalean.Checker.Safe.Shape
+public import Metalean.Checker.Safe.TypedSubst
 public import Metalean.Control.Decidable
 
 import Metalean.Meta.Typing
@@ -17,8 +17,8 @@ import Metalean.Meta.Typing
 
 namespace Metalean.Checker.Safe
 
-open Shared Normalisation
-open scoped Shared.Cache
+open Acceleration.Intrinsic Normalisation
+open scoped Acceleration.Intrinsic.Cache
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m : Nat} {Γ : Ctx ζ ℓ 0 n} {σ : Subst ζ ℓ m n}
 variable {e t : Expr ζ ℓ n} {ω : Type}
@@ -93,7 +93,7 @@ abbrev Inferred (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (e : Expr ζ ℓ n) :=
 
 namespace Cache
 
-open Shared.Cache (Table lookup)
+open Acceleration.Intrinsic.Cache (Table lookup)
 
 abbrev HeadResult (E : Env ζ) (Γ : Ctx ζ ℓ 0 n) (t : Expr ζ ℓ n) :=
   {T // E[Γ] ⊢ t ≡ T typ ∧ E[Γ] ⊢ T whnf}

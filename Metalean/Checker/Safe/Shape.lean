@@ -10,7 +10,7 @@ public import Metalean.Normalisation.Fundamental
 
 @[expose] public section
 
-namespace Metalean.Checker.Shared
+namespace Metalean.Checker.Safe
 
 open Normalisation
 
@@ -58,4 +58,4 @@ def projectionType (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (idx : Nat)
       have ⟨_, _, _, _, _, _, _, eq⟩ := hs he
       cases eq
 
-end Metalean.Checker.Shared
+end Metalean.Checker.Safe

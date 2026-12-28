@@ -10,7 +10,7 @@ public import Metalean.Syntax.Ctx
 
 @[expose] public section
 
-namespace Metalean.Checker.Frontend.Intrinsic
+namespace Metalean.Checker.Safe
 
 variable {ζ : Sigs} {ℓ m n a k : Nat}
 
@@ -97,4 +97,4 @@ def permuteAux? (π : Equiv.Perm (Fin k)) (Δ : Ctx ζ ℓ a (a + k)) :
 def permute? (π : Equiv.Perm (Fin k)) (Δ : Ctx ζ ℓ a (a + k)) : Option (Ctx ζ ℓ a (a + k)) :=
   permuteAux? π Δ k
 
-end Metalean.Checker.Frontend.Intrinsic
+end Metalean.Checker.Safe

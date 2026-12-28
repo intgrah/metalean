@@ -11,7 +11,7 @@ import Metalean.Meta.IfRfl
 
 @[expose] public section
 
-namespace Metalean.Checker.Frontend.Intrinsic
+namespace Metalean.Checker.Safe
 
 open Relation
 
@@ -76,4 +76,4 @@ theorem unique (h₁ : Evaluates headStep e₁ e₂) (h₂ : Evaluates headStep 
 
 end Evaluates
 
-end Metalean.Checker.Frontend.Intrinsic
+end Metalean.Checker.Safe

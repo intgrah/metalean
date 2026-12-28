@@ -6,11 +6,13 @@ Authors: Jeremy Chen
 module
 
 public import Metalean.Normalisation.Fundamental
-public import Metalean.Checker.Shared.Source
+public import Metalean.Checker.Acceleration.Intrinsic.Source
 
 @[expose] public section
 
-namespace Metalean.Checker.Shared
+namespace Metalean.Checker.Safe
+
+open Acceleration.Intrinsic (Source)
 
 variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {ι : IndSig}
 variable {e A : Expr ζ ℓ n}
@@ -31,11 +33,6 @@ theorem Slot.read_eq (h : m ≤ n) (e : Expr ζ ℓ m) :
   · subst n
     exact e.rename_id.symm
   · exact (Source.rename (Fin.castLE h) e).property
-
-def Slot.sameRead (h : m ≤ n) (a : Expr ζ ℓ m) (b : Expr ζ ℓ n)
-    (fuel : UInt32 := Cache.unlimited) : Option (PLift (Slot.read h a = b)) := do
-  let ⟨_, hab⟩ ← unpack (Cache.sameRenamed ⟨m, le_rfl, h⟩ fuel a b)
-  return ⟨by rw [Cache.Cut.ren_initial] at hab; exact (Slot.read_eq _ _).trans hab⟩
 
 theorem Slot.read_wkN (h : m ≤ n) (e : Expr ζ ℓ m) (k : Nat) :
     read (h.trans (Nat.le_add_right n k)) e = (read h e).wkN k := by
@@ -128,4 +125,4 @@ def lift (τ : TypedSubst E Γ m) (h : E[Γ] ⊢ A typ) :
 
 end TypedSubst
 
-end Metalean.Checker.Shared
+end Metalean.Checker.Safe

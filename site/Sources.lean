@@ -1,6 +1,6 @@
 import Lean
 import Metalean.Checker.UnsafeFast.Check
-import Metalean.Checker.Frontend.Safe.Loader
+import Metalean.Checker.Safe.Loader
 import Metalean.SetSemantics.Consistency
 import Metalean.SetTheory.ZFC.SmallSupport
 import Metalean.Typing.ProofFields

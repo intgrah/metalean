@@ -5,15 +5,18 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Frontend.Intrinsic.Elimination
-public import Metalean.Checker.Shared.Inductive
-public import Metalean.Checker.Shared.Source
+public import Metalean.Checker.Acceleration.Intrinsic.Source
+public import Metalean.Checker.Safe.Elimination
+public import Metalean.Checker.Safe.Infer
 public import Metalean.Syntax.Inductive.Pre
 public import Metalean.Syntax.Structure
 
 @[expose] public section
 
-namespace Metalean.Checker.Frontend.Intrinsic
+namespace Metalean.Checker.Safe
+
+open Frontend
+open Acceleration.Intrinsic (Shortcuts Source)
 
 variable {ζ : Sigs} {ℓ n nsorts : Nat}
 
@@ -50,7 +53,7 @@ def saturate (arity : Nat) (args : List (Expr ζ ℓ n))
     (tele : Unit → Option (Ctx ζ ℓ 0 arity)) : Option (Expr ζ ℓ n) :=
   applySaturated (fun e xs => e.appList xs) arity args node fun _ => do
     let Γ ← tele ()
-    pure (Shared.Source.localType.apply Fin.elim0 (Γ.lam (← node Expr.var)))
+    pure (Source.localType.apply Fin.elim0 (Γ.lam (← node Expr.var)))
 
 def translateQuot (η : Head ζ .init_quot) (eqHead : Head ζ (.inductive Eq.sig))
     (args : List (Expr ζ ℓ n)) (us : List (Level ℓ)) :
@@ -160,10 +163,10 @@ partial def translateBinding {n : Nat}
     let mins ← r.mapAdaptersM (translateWith (Thunk.pure Γ) (Thunk.pure Subst.id) (Scope.id _))
     let body ← eliminate E r blocks index s η ls (← translateLevel lps u) mins
     applySaturated (fun e xs => e.appList xs) r.binders.reverse.length args
-      (fun σ => pure (Shared.Source.localType.apply σ body))
-      fun _ => pure (Shared.Source.localType.apply Fin.elim0 (Γ.lam body))
+      (fun σ => pure (Source.localType.apply σ body))
+      fun _ => pure (Source.localType.apply Fin.elim0 (Γ.lam body))
 
-partial def bindingTele (B : Block) (us : List ELevel) (ts : List EExpr) (k : Nat) :
+partial def bindingTele (B : Frontend.Block) (us : List ELevel) (ts : List EExpr) (k : Nat) :
     Option (Ctx ζ lps.length 0 k) := do
   let rev := B.bindingTeleRev us ts
   let ⟨h⟩ ← guardProof (rev.length = k)
@@ -324,7 +327,7 @@ def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (I : E
     pre := { params, inputs, inputLevels, indices, level, ctors }
     bindings := ← blockBindings table.names defs E.size D.block I.recs }
 
-def checkBlockTypes [Shared.TermChecker E] (hE : E ⊢ ok) (previous : Table)
+def checkBlockTypes [Shortcuts E] (hE : E ⊢ ok) (previous : Table)
     (I : EInductive) : Option Unit := do
   let first ← I.types.head?
   let lps := first.levelParams
@@ -332,9 +335,9 @@ def checkBlockTypes [Shared.TermChecker E] (hE : E ⊢ ok) (previous : Table)
     let src := { table with names }
     let t ← (translateSpine E src defs lps project (Thunk.pure .nil) (Thunk.pure Subst.id)
       Scope.empty [] raw).run' { preserveApps := true }
-    let .isTrue u ht := Shared.TermChecker.checkIsType hE .nil t | none
+    let .isTrue u ht := checkIsType hE .nil t | none
     let f ← translateBinding E src defs lps project (lps.map .param) [] b
-    let .isTrue _ := Shared.TermChecker.checkAgainst hE .nil f t ⟨u, ht⟩ | none
+    let .isTrue _ := checkAgainst hE .nil f t ⟨u, ht⟩ | none
   let mut sorts := previous
   for ty in I.types do
     guard (ty.levelParams == lps && ty.numParams == first.numParams)
@@ -344,4 +347,4 @@ def checkBlockTypes [Shared.TermChecker E] (hE : E ⊢ ok) (previous : Table)
   for c in I.ctors do
     check sorts (← table.names.find? c.name) c.type
 
-end Metalean.Checker.Frontend.Intrinsic
+end Metalean.Checker.Safe
