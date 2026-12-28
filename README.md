@@ -59,11 +59,9 @@ recursive arguments last.
 
 - [Slow](Metalean/Checker/Slow/Infer.lean) implements the sound and complete
   decision procedures for type inference, type checking and conversion on
-  [expressions of the formal theory](Metalean/Syntax/Expr.lean)
-  [[Lennon-Bertrand 2025](#ref-fscd-2025)]. It declines exports containing
-  natural number, string or byte array literals.
-- [Safe](Metalean/Checker/Safe/Infer.lean) supports literals and tries a
-  bounded comparison of heads before computing normal forms.
+  [expressions of the formal theory](Metalean/Syntax/Expr.lean).
+  It declines exports containing natural number, string or byte array literals.
+- [Safe](Metalean/Checker/Safe/Infer.lean) supports literals.
 - [SafeFast](Metalean/Checker/SafeFast/Conversion.lean) checks independent
   declarations in parallel. Like Safe, it falls back on normalisation when
   the preliminary comparisons are inconclusive.
