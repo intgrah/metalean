@@ -18,7 +18,7 @@ namespace Metalean.Checker.Safe
 
 open Frontend
 open Safe.Nat (Numbers)
-open Safe.Literal
+open Literal
 
 structure State where
   {ζ : Sigs}

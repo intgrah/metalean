@@ -23,7 +23,7 @@ namespace Metalean.Checker.Safe.Nat
 
 open Acceleration
 open Acceleration.Nat
-open Safe.Literal
+open Literal
 
 variable {ζ ζ' : Sigs} {E : Env ζ} {E' : Env ζ'} {ℓ n : Nat}
   {η : Head ζ (.inductive Nat.sig)} {β : Head ζ (.inductive Bool.sig)}

@@ -17,7 +17,7 @@ namespace Metalean.Checker.Safe.Nat
 
 open Acceleration
 open Acceleration.Nat
-open Safe.Literal
+open Literal
 
 variable {ζ : Sigs} {E : Env ζ}
 
