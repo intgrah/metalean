@@ -11,7 +11,7 @@
 \note{
   Metalean.Checker.Frontend.dispatch
   Metalean.Checker.Safe.checkBody
-  Metalean.Checker.UnsafeFast.checkOpaque
+  Metalean.Checker.Fast.checkOpaque
   Metalean.Entry
 }{
   Lean distinguishes theorems from opaque definitions. In our theory, they are the same

@@ -63,10 +63,10 @@ recursive arguments last.
   It supports natural number, string and byte array literals. Conversion uses
   verified arithmetic rules and falls back on normalisation when preliminary
   comparisons are inconclusive.
-- [UnsafeFast](Metalean/Checker/UnsafeFast/Infer.lean) checks declarations in
+- [Fast](Metalean/Checker/Fast/Infer.lean) checks declarations in
   parallel using a separate term representation and safe pointer primitives
   for memoisation. Its
-  [acceptance theorem](Metalean/Checker/UnsafeFast/Loader.lean#L230-L249)
+  [acceptance theorem](Metalean/Checker/Fast/Loader.lean#L227-L246)
   states that the resulting environment represents a well-formed
   environment of the formal theory.
 
@@ -77,11 +77,11 @@ Both checkers reject unsafe and partial declarations.
 
 ```sh
 lake build metalean
-.lake/build/bin/metalean unsafefast example.ndjson
+.lake/build/bin/metalean fast example.ndjson
 ```
 
-The subcommands are `safe` and `unsafefast`.
-`--verbose` reports per-declaration timings. For `unsafefast`,
+The subcommands are `safe` and `fast`.
+`--verbose` reports per-declaration timings. For `fast`,
 `--jobs N` sets the number of workers (default: 8).
 
 [Exit codes](Metalean/Checker/Driver.lean): `0` accepted, `1` rejected,

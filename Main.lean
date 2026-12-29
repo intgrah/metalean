@@ -6,7 +6,7 @@ Authors: Jeremy Chen
 module
 
 import Cli
-import Metalean.Checker.UnsafeFast.Loader
+import Metalean.Checker.Fast.Loader
 import Metalean.Checker.Safe.Loader
 
 open Cli
@@ -33,7 +33,7 @@ def mainCmd : Cmd :=
   Cmd.mk "metalean" none "Verified typechecker" (run := fun _ => pure 0)
     (subCmds := #[
       checkerCmd "safe" Safe.check,
-      checkerCmd "unsafefast" UnsafeFast.check "unsafe fast" (parallel := true)
+      checkerCmd "fast" Fast.check (parallel := true)
     ])
 
 public def main : List String → IO UInt32 :=

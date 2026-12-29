@@ -1,5 +1,5 @@
 import Lean
-import Metalean.Checker.UnsafeFast.Check
+import Metalean.Checker.Fast.Check
 import Metalean.Checker.Safe.Loader
 import Metalean.SetSemantics.Consistency
 import Metalean.SetTheory.ZFC.SmallSupport
