@@ -32,7 +32,7 @@ abbrev DriverM := ExceptT Diagnostic IO
 def progressEvery : Nat := 4096
 
 structure Declaration extends Export.Position where
-  decl : EEntry
+  decl : EEntry Export.ExprRef
 
 def reject {α : Type} (line : Nat) : DriverM α :=
   throw { line, status := .reject }
@@ -52,7 +52,8 @@ structure Pool where
   queue : Std.CloseableChannel.Sync (BaseIO Unit)
 
 def Pool.start (workers : Nat) : BaseIO Pool := do
-  let queue : Std.CloseableChannel.Sync (BaseIO Unit) ← Std.CloseableChannel.Sync.new (some workers)
+  let queue : Std.CloseableChannel.Sync (BaseIO Unit) ←
+    Std.CloseableChannel.Sync.new (some (16 * workers))
   for _ in [0:workers] do
     discard <| IO.asTask (prio := .dedicated) do
       for job in queue do
@@ -68,14 +69,31 @@ def Pool.submit {α : Type} [Nonempty α] (p : Pool) (act : BaseIO α) :
 structure Declarations where
   verbose : Bool
   pool : Pool
-  channel : Std.CloseableChannel.Sync Declaration
+  reader : Export.Reader
+
+def Declarations.read (ds : Declarations) (reader : Export.Reader) (base : Export.Source)
+    (threshold : Option Nat := none) : IO (Export.Batch base) := do
+  if !ds.verbose then return ← reader.readRanges base threshold
+  let file ← reader.read base none fun line => do
+    if line % progressEvery == 0 then IO.eprint s!"\rscanned {line} lines"
+  IO.eprintln s!"\rscanned {file.entries.size} declarations"
+  return file
+
+def checkParse (error? : Option Export.ParseError) : DriverM Unit := do
+  if let some e := error? then throw ⟨e.line, .reject, some e.message⟩
 
 def millis (ns : Nat) : String :=
   let micros := toString (ns / 1000 % 1000)
   s!"{ns / 1000000}.{"".pushn '0' (3 - micros.length)}{micros}ms"
 
-instance : ForIn DriverM Declarations Declaration where
-  forIn ds init f := forIn ds.channel init f
+instance : ForIn DriverM Export.File Declaration where
+  forIn ds init f := do
+    let mut acc := init
+    for (line, e) in ds.entries, i in [:ds.entries.size] do
+      match ← f ⟨⟨line, i + 1, ds.entries.size⟩, e⟩ acc with
+      | .done a => return a
+      | .yield a => acc := a
+    return acc
 
 def Declarations.log (ds : Declarations) (d : Declaration) (start : Nat) : IO Unit := do
   if ds.verbose then
@@ -83,37 +101,22 @@ def Declarations.log (ds : Declarations) (d : Declaration) (start : Nat) : IO Un
 
 def checkSequential {σ : Type} (initial : σ) (step : σ → EEntry → Option σ)
     (ds : Declarations) : DriverM σ := do
+  let file := (← ds.read ds.reader .empty).toFile
   let mut st := initial
-  for d in ds do
+  for d in file do
     let start ← IO.monoNanosNow
-    let some next := step st d.decl | reject d.line
+    let some e := file.source.entry d.decl | reject d.line
+    let some next := step st e | reject d.line
     st := next
     ds.log d start
+  checkParse file.error?
   return st
 
 def pipeline (opts : Options) (check : Declarations → DriverM Unit) : DriverM Unit := do
-  let channel : Std.CloseableChannel.Sync Declaration ← Std.CloseableChannel.Sync.new (some 1024)
-  let emit : Export.Position → EEntry → IO Bool := fun pos entry => do
-    match ← (channel.send ⟨pos, entry⟩).toBaseIO with
-    | .ok () => pure true
-    | .error .closed | .error .alreadyClosed => pure false
-  let onLine := fun line => do
-    if opts.verbose && line % progressEvery == 0 then IO.eprint s!"\rscanned {line} lines"
-  let onTotal := fun total => do
-    if opts.verbose then IO.eprintln s!"\rscanned {total} declarations"
-  let producer ← IO.asTask (prio := .dedicated) do
-    try (Export.parse opts.input emit onLine onTotal).run finally close channel
+  let reader ← Export.Reader.start opts.input
   let pool ← Pool.start (max opts.jobs 1)
-  let checked : Except Diagnostic Unit ←
-    try (check ⟨opts.verbose, pool, channel⟩ |>.run : IO _)
-    finally
-      shutdown pool.queue
-      shutdown channel
-  let parsed : Except Export.ParseError Unit ← (IO.ofExcept (← IO.wait producer) : IO _)
-  match parsed.mapError (fun e => Diagnostic.mk e.line .reject (some e.message)), checked with
-  | .ok (), .ok () => pure ()
-  | .error p, .error c => throw (if c.line < p.line then c else p)
-  | .error e, .ok () | .ok (), .error e => throw e
+  try check ⟨opts.verbose, pool, reader⟩
+  finally shutdown pool.queue
 
 def exitCode : Status → UInt32
   | .reject => 1

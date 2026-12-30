@@ -57,6 +57,59 @@ theorem Step.appList (hE : E ⊢ ok) (args : List (Expr ζ ℓ m)) (h : Step E x
   | nil => exact h
   | cons a _ ih => exact ih (h.frame hE (.app a))
 
+theorem Step.lam {e₁ e₂ : Expr ζ ℓ (m + 1)} (h : Step E x y) (hb : Step E e₁ e₂) :
+    Step E (.lam x e₁) (.lam y e₂) := by
+  constructor
+  intro Γ t hΓ ht
+  have ⟨_, ⟨u, hx⟩, he, hπ⟩ := ht.lam_inv
+  exact hπ.symm.conv (TypeEq.lam_congr (.ofDefEq (h.eq hΓ hx)) (hb.eq (hΓ.snoc ⟨u, hx⟩) he))
+
+theorem Step.forallE {e₁ e₂ : Expr ζ ℓ (m + 1)} (h : Step E x y) (hb : Step E e₁ e₂) :
+    Step E (.forallE x e₁) (.forallE y e₂) := by
+  constructor
+  intro Γ t hΓ ht
+  have ⟨u, _, hx, he, hπ⟩ := ht.forallE_ty_inv
+  have hd := h.eq hΓ hx
+  have hc := hb.eq (hΓ.snoc ⟨u, hx⟩) he
+  exact hπ.symm.conv (.forallEDF hd hc (hd.snocConv hc))
+
+theorem Step.ctor {κ : IndSig} {η : Head ζ (.inductive κ)} {s : Fin κ.nsorts}
+    {c : Fin (κ.nctors s)} {us : Fin κ.nlevels → Level ℓ}
+    {qs : Fin κ.nparams → Expr ζ ℓ m}
+    {args₁ args₂ : (i : Fin κ.nnestables) → Expr ζ ℓ (m + κ.arity i)}
+    {fs₁ fs₂ : Fin (κ.ctors s c).nfields → Expr ζ ℓ m}
+    {xs₁ xs₂ : Fin (κ.ctors s c).nposFields → Expr ζ ℓ m}
+    (hE : E ⊢ ok) (h : ∀ i, Step E (args₁ i) (args₂ i))
+    (hf : ∀ i, Step E (fs₁ i) (fs₂ i)) (hx : ∀ i, Step E (xs₁ i) (xs₂ i)) :
+    Step E (.ctor η s c us qs args₁ fs₁ xs₁) (.ctor η s c us qs args₂ fs₂ xs₂) := by
+  constructor
+  intro Γ t hΓ ht
+  let a : IndArgs ζ ℓ m κ := ⟨η, us, qs, args₁⟩
+  have ⟨hp, ha, hf₁, hx₁⟩ := Defeq.ctor_typed (a := a) hE hΓ ht
+  refine Defeq.retype hE hΓ
+    (Defeq.ctor_congr (a₁ := a) (a₂ := { a with inputs := args₂ }) hE (.id hΓ)
+      ⟨rfl, rfl, hp, ?_⟩ (fun i => (hf i).eq hΓ (hf₁ i)) (fun i => (hx i).eq hΓ (hx₁ i))) ht
+  intro i
+  exact (h i).eq (((hE.entryWF η).block.inputTele i hp).appendCtxWF hΓ) (ha i)
+
+theorem Step.lam_apps (hE : E ⊢ ok) (Γ : Ctx ζ ℓ 0 k) (e : Expr ζ ℓ k)
+    (xs : Subst ζ ℓ k m) :
+    Step E ((Γ.lam e).wkClosed.apps xs) (e.subst xs) := by
+  induction Γ with
+  | nil =>
+    rw [Expr.subst_closed]
+    exact .refl
+  | snoc Γ t ih =>
+    rw [Ctx.lam, Expr.apps_last]
+    have h := ih (.lam t e) (Fin.init xs)
+    rw [Expr.subst] at h
+    apply (h.app .refl).trans
+    have hb : Step E (.app (.lam (t.subst (Fin.init xs))
+        (e.subst (Subst.lift (Fin.init xs)))) (xs (Fin.last _)))
+        ((e.subst (Subst.lift (Fin.init xs))).inst (xs (Fin.last _))) :=
+      ⟨fun hΓ => WHRed.beta_defeq hE hΓ⟩
+    simpa [Subst.extend] using hb
+
 theorem Rule.map {ζ' : Sigs} {E' : Env ζ'} (pre : Env.Prefix E E')
     (h : Rule E Γ₀ lhs rhs ty) :
     Rule E' (Γ₀.map pre.sigs) (lhs.map pre.sigs) (rhs.map pre.sigs) (ty.map pre.sigs) :=

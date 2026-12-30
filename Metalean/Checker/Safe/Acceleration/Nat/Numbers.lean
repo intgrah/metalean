@@ -61,25 +61,7 @@ theorem Provides.map {η : Head ζ (.inductive Nat.sig)} {k : Native.Key lib} {p
     (pre : Env.Prefix E E') (h : Provides E η k pos) :
     Provides E' (η.map pre.sigs) k pos := by
   have ⟨f, hp, β, hf⟩ := h
-  refine ⟨f.map pre.sigs, hp, β.map (Head.map pre.sigs), ?_⟩
-  unfold Realizes at *
-  have he : (some (.const f ![] : Expr ζ 0 0)).map (Expr.map pre.sigs) =
-      some (.const (f.map pre.sigs) ![] : Expr ζ' 0 0) := by simp
-  rw [← he]
-  refine hf.map (Option.map (Expr.map pre.sigs)) ?_ ?_
-  · intro e v
-    cases v <;> cases e <;> cases β <;> simp [applyValue]
-  intro α c p e v h
-  cases e with
-  | none => exact False.elim h
-  | some e =>
-    cases v with
-    | inl k => simpa [Result] using h.map pre
-    | inr b =>
-      have ⟨q, hq, hd⟩ := h
-      have ht : (Expr.bool q : Expr ζ 0 0).map pre.sigs = .bool (q.map pre.sigs) := by
-        simp [Expr.bool, funext_iff]
-      exact ⟨q.map pre.sigs, by rw [hq]; rfl, by simpa [↓ht] using hd.map pre⟩
+  exact ⟨f.map pre.sigs, hp, β.map (Head.map pre.sigs), Realizes.map pre hf⟩
 
 def IsNumeral (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) (p k : Nat) : Prop :=
   ∃ f : Head ζ (.const .def 0), f.position = p ∧ (E.get f).defValue = .natLit η k
@@ -126,14 +108,7 @@ def Numbers.push (r : Numbers E) (k : Nat) :
 
 variable {x y : Expr ζ ℓ n} {a b : Nat}
 
-@[local simp↓] theorem nat_inst (ls : Fin 0 → Level ℓ) :
-    (Expr.nat η : Expr ζ 0 n){ls} = Expr.nat η := by simp [funext_iff]
-
-@[local simp↓] theorem zero_inst (ls : Fin 0 → Level ℓ) :
-    (Expr.zero η : Expr ζ 0 n){ls} = Expr.zero η := by simp [funext_iff]
-
-@[local simp↓] theorem succ_inst (ls : Fin 0 → Level ℓ) (e : Expr ζ 0 n) :
-    (Expr.succ η e){ls} = Expr.succ η e{ls} := by simp [funext_iff]
+attribute [local simp↓] nat_inst zero_inst succ_inst
 
 theorem Arithmetic.leftTyped {Γ : Ctx ζ ℓ 0 n} {t : Expr ζ ℓ n}
     (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (o : Arithmetic E η)

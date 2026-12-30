@@ -5,6 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Strengthening.Strengthens
 public import Metalean.Typing.Env.Defs
 
 import Metalean.Strengthening.Choice
@@ -200,6 +201,10 @@ theorem strengthensSubst (hE : E ⊢ ok) (e : Expr ζ ℓ k)
     exact .mk (fun s => im s hΓ w hτ) (fun s c => ic s c hΓ w hτ)
       (fun s c j _ h => iq s c j h (w.liftN h) (liftTypableN h hτ))
 
+public theorem Strengthens.of_embedding (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok)
+    (w : Embedding E Γ Δ σ) (e : Expr ζ ℓ n) : Strengthens w e := by
+  simpa using strengthensSubst hE e hΓ w (τ := Subst.id) (fun i => ⟨_, CtxWF.var i hΓ⟩)
+
 public theorem Defeq.infer_wkN {Ξ : Ctx ζ ℓ n (n + k)} {T : Expr ζ ℓ (n + k)} :
     E ⊢ ok →
     E[Γ] ⊢ ok →
@@ -207,10 +212,8 @@ public theorem Defeq.infer_wkN {Ξ : Ctx ζ ℓ n (n + k)} {T : Expr ζ ℓ (n +
     E[Γ ++ Ξ] ⊢ a.wkN k : T →
     ∃ A, E[Γ] ⊢ a : A := by
   intro hE hΓ hΞ he
-  have hs : Strengthens (Embedding.wkN hΞ) a := by
-    simpa using strengthensSubst hE a hΓ (.wkN hΞ) (τ := Subst.id) (fun i => ⟨_, CtxWF.var i hΓ⟩)
   rw [Expr.wkN_eq_subst] at he
-  exact hs.infer he
+  exact (Strengthens.of_embedding hE hΓ (.wkN hΞ) a).infer he
 
 public theorem Defeq.strengthen {e₁ e₂ : Expr ζ ℓ n} :
     E ⊢ ok →
@@ -219,12 +222,11 @@ public theorem Defeq.strengthen {e₁ e₂ : Expr ζ ℓ n} :
     E[Γ] ⊢ e₁ ≡ e₂ : A := by
   intro hE (.snoc hΓ hB) he
   let w := Embedding.wk hΓ hB
-  have hs (e : Expr ζ ℓ n) : Strengthens w e := by
-    simpa using strengthensSubst hE e hΓ w (τ := Subst.id) (fun i => ⟨_, CtxWF.var i hΓ⟩)
+  have hs := Strengthens.of_embedding hE hΓ w
   simp only [← Expr.subst_wk] at he
   have ⟨u, ht⟩ := he.regular
   have hA : E[Γ] ⊢ A typ := ⟨u, (hs A).check hE hΓ ⟨_, .sortDF⟩ ht⟩
   have ⟨_, h₂⟩ := (hs e₂).infer he.right
-  exact reflectDefeq hE hΓ w ((hs e₁).check hE hΓ hA he.left) h₂ he
+  exact reflectDefeq hE hΓ w.toExtension ((hs e₁).check hE hΓ hA he.left) h₂ he
 
 end Metalean

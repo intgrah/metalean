@@ -36,7 +36,7 @@ instance : EmptyCollection (PArray α) := ⟨empty⟩
 def size (a : PArray α) : Nat :=
   a.chunks.size * chunkSize + a.tail.size
 
-def get? (a : PArray α) (i : Nat) : Option α :=
+@[inline] def get? (a : PArray α) (i : Nat) : Option α :=
   if i / chunkSize < a.chunks.size then a.chunks[i / chunkSize]?.bind (·[i % chunkSize]?)
   else if i / chunkSize = a.chunks.size then a.tail[i % chunkSize]?
   else none

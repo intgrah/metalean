@@ -5,6 +5,8 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Mathlib.Data.List.Forall2
+
 public section
 
 namespace List
@@ -35,5 +37,24 @@ theorem foldr_max_append (ys : List Nat) : ∀ xs : List Nat,
     (xs ++ ys).foldr Nat.max 0 = Nat.max (xs.foldr Nat.max 0) (ys.foldr Nat.max 0)
   | [] => rfl
   | x :: xs => by simp [foldr_max_append ys xs]
+
+theorem exists_ofFn {α : Type _} {xs : List α} {n : Nat} (h : xs.length = n) :
+    ∃ f : Fin n → α, xs = ofFn f := by
+  subst n
+  exact ⟨_, ofFn_getElem.symm⟩
+
+theorem exists_ofFn_append {α : Type _} {xs : List α} {n : Nat} (h : n ≤ xs.length) :
+    ∃ (f : Fin n → α) (ys : List α), xs = ofFn f ++ ys := by
+  have ⟨f, hf⟩ := exists_ofFn (show (xs.take n).length = n by simp [h])
+  exact ⟨f, xs.drop n, by rw [← hf, take_append_drop]⟩
+
+theorem Forall₂.forall_mem {α β : Type _} {R : α → β → Prop} {xs : List α} {ys : List β}
+    {P : α → Prop} {Q : β → Prop} (h : Forall₂ R xs ys) (hp : ∀ i ∈ xs, P i)
+    (hf : ∀ {i j}, R i j → P i → Q j) : ∀ j ∈ ys, Q j := by
+  induction h with
+  | nil => simp
+  | cons h _ ih =>
+    rw [forall_mem_cons] at hp ⊢
+    exact ⟨hf h hp.1, ih hp.2⟩
 
 end List

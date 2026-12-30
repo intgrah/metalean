@@ -5,7 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Lean.Data.PersistentHashMap
+public import Std.Data.TreeMap.Basic
 public import Metalean.Checker.Export.Basic
 public import Metalean.Checker.Frontend.FieldOrder
 public import Metalean.Syntax.Structure
@@ -33,6 +33,12 @@ structure Block where
   order : FieldOrder
   sorts : Array SortDecl
 
+structure Occurrence where
+  index : Nat
+  sort : Nat
+  domains : List EExpr
+  indices : List EExpr
+
 structure Specialization where
   pos : Nat
   block : Block
@@ -40,6 +46,8 @@ structure Specialization where
   params : List EExpr
   motiveStart : Nat
   minorStart : Nat
+  fields : Array (Array (List (EExpr × Option Occurrence))) := #[]
+  inputs : Array (Option Occurrence) := #[]
 
 inductive Binding where
   | const (pos : Nat)
@@ -48,7 +56,17 @@ inductive Binding where
   | recr (blocks : Array Specialization) (index s : Nat)
   | quot (pos : Nat) (kind : Export.QuotKind)
 
-abbrev Table := Lean.PHashMap Lean.Name Binding
+def Table.key : Lean.Name → List (Option Nat × String)
+  | .anonymous => []
+  | .num n i => (some i, "") :: key n
+  | .str n s => (none, s) :: key n
+
+attribute [local instance] lexOrd in
+abbrev Table := Std.TreeMap Lean.Name Binding
+  (compareLex (compareOn Lean.Name.hash) (compareOn Table.key))
+
+abbrev Table.find? (t : Table) (name : Lean.Name) : Option Binding :=
+  t.get? name
 
 def Table.const (t : Table) (name : Lean.Name) : Option Nat :=
   match t.find? name with

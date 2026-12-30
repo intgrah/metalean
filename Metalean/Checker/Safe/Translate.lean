@@ -108,7 +108,7 @@ def underBinder {α : Type} (f : TranslateM ζ ℓ α) : TranslateM ζ ℓ α :=
   modify fun s => { s with scope }
   return b
 
-variable (E : Env ζ) (table : Bindings) (defs : Export.Definitions)
+variable (E : Env ζ) (table : Bindings)
   (lps : List Lean.Name) (project : Projector ζ)
 
 mutual
@@ -157,7 +157,7 @@ partial def translateBinding {n : Nat}
     let some ⟨.inductive ι, η⟩ := E.lookup root.pos | none
     let (u, rest) ← recLevels ι us
     let ls ← translateLevels lps ι.nlevels rest
-    let r ← elimination defs blocks index s u rest
+    let r ← elimination blocks index s u rest
     let Γ ← buildClosed r.binders.reverse
     let mins ← r.mapAdaptersM (translateWith (Thunk.pure Γ) (Thunk.pure Subst.id) (Scope.id _))
     let body ← eliminate E r blocks index s η ls (← translateLevel lps u) mins
@@ -241,37 +241,37 @@ end
 
 def translate {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n) (e : EExpr) :
     Option (Expr ζ lps.length n) :=
-  translateWith E table defs lps project (Thunk.pure Γ) (Thunk.pure Subst.id) ρ e
+  translateWith E table lps project (Thunk.pure Γ) (Thunk.pure Subst.id) ρ e
 
 def buildFrom {m : Nat} (base : Ctx ζ lps.length 0 m) (ρ : Scope m) :
     (rev : List EExpr) → Option (Ctx ζ lps.length m (m + rev.length))
   | [] => pure #t[]
   | t :: rest => do
     let Γ ← buildFrom base ρ rest
-    let t' ← translate E table defs lps project (base ++ Γ) (ρ.pushN rest.length) t
+    let t' ← translate E table lps project (base ++ Γ) (ρ.pushN rest.length) t
     pure (Γ.snoc t')
 
 def prePosField {α : IndArity} {n : Nat} (Γ : Ctx ζ lps.length 0 n) (ρ : Scope n) :
     (f : FieldShape α) → Option (PrePosField ζ lps.length n f.sig)
-  | .const t => .const <$> translate E table defs lps project Γ ρ t
+  | .const t => .const <$> translate E table lps project Γ ρ t
   | .pi t b => do
-    let dom ← translate E table defs lps project Γ ρ t
+    let dom ← translate E table lps project Γ ρ t
     return .pi dom (← prePosField (Γ.snoc dom) ρ.push b)
   | .leaf s is => do
-    let is ← is.mapM (translate E table defs lps project Γ ρ)
+    let is ← is.mapM (translate E table lps project Γ ρ)
     return .leaf (← tupleOf (α.nindices s) is)
   | .input i xs => do
-    let xs ← xs.mapM (translate E table defs lps project Γ ρ)
+    let xs ← xs.mapM (translate E table lps project Γ ρ)
     return .input (← tupleOf (α.arity i) xs)
   | .nested pos κ s us params args indices => do
     let some ⟨.inductive κ', η⟩ := E.lookup pos | none
     let ⟨h⟩ ← guardProof (κ' = κ)
     let η : Head ζ (.inductive κ) := h ▸ η
     let ls ← translateLevels lps κ.nlevels us
-    let ps ← tupleOf κ.nparams (← params.mapM (translate E table defs lps project Γ ρ))
+    let ps ← tupleOf κ.nparams (← params.mapM (translate E table lps project Γ ρ))
     let as ← Fin.mapM fun i : Fin κ.nnestables =>
       prePosField (Γ ++ (E.get η).block.inputTele ls ps i) (ρ.pushN (κ.arity i)) (args i)
-    let is ← tupleOf (κ.nindices s) (← indices.mapM (translate E table defs lps project Γ ρ))
+    let is ← tupleOf (κ.nindices s) (← indices.mapM (translate E table lps project Γ ρ))
     return .nested η ls ps as is
 
 def buildBinders {m : Nat} (Γ : Ctx ζ lps.length 0 m) (binders : Array Binder)
@@ -281,21 +281,21 @@ def buildBinders {m : Nat} (Γ : Ctx ζ lps.length 0 m) (binders : Array Binder)
   | count + 1 => fun h => do
     let Δ ← buildBinders Γ binders scope count
     let b := binders[count]
-    let t ← translate E table defs lps project (Γ ++ Δ) (scope count b.leanPos) b.type
+    let t ← translate E table lps project (Γ ++ Δ) (scope count b.leanPos) b.type
     pure (Δ.snoc t)
 
 def preCtorOf (D : Declaration nsorts) (params : Ctx ζ D.levelParams.length 0 D.sig.nparams)
     (s : Fin nsorts) (c : Fin (D.sig.nctors s)) : Option (PreCtorDecl ζ D.sig s c) := do
   let shape := (D.sorts s).shapes[c.val]'c.isLt
   let scope := fieldScope D.order shape.decl.order D.sig.nparams
-  let fields ← buildBinders E table defs D.levelParams project params shape.ords
+  let fields ← buildBinders E table D.levelParams project params shape.ords
     (fun k j => scope j (D.sig.nparams + k)) shape.ords.size
   let ordinary := fun f => fields.proj f
   let Γ := params ++ fields
   let positive ← Fin.mapM fun j : Fin (D.sig.ctors s c).nposFields =>
     let b := shape.posFields[j.val]'j.isLt
-    prePosField E table defs D.levelParams project Γ (scope b.leanPos _) (D.fields s c j)
-  let indices ← shape.decl.indices.mapM (translate E table defs D.levelParams project Γ
+    prePosField E table D.levelParams project Γ (scope b.leanPos _) (D.fields s c j)
+  let indices ← shape.decl.indices.mapM (translate E table D.levelParams project Γ
     (scope shape.decl.fields.length _))
   let targetIndices ← tupleOf (D.sig.nindices s) indices
   pure { ordinary, positive, targetIndices }
@@ -303,24 +303,24 @@ def preCtorOf (D : Declaration nsorts) (params : Ctx ζ D.levelParams.length 0 D
 def analyzeBlock (E : Env ζ) (table : Bindings) (project : Projector ζ) (I : EInductive)
     (defs : Export.Definitions := {}) :
     Option (BlockResult (PreInductive ζ)) := do
-  let D ← shapeBlock table.names I defs
+  let D ← shapeBlock table.names I some defs
   let ⟨hpos⟩ ← guardProof (0 < I.types.length)
   let levels ← Fin.mapM fun s : Fin I.types.length => translateLevel D.levelParams (D.sorts s).level
   let level := levels ⟨0, hpos⟩
   if ∃ s, levels s ≠ level then none
-  let Δ ← buildBinders E table defs D.levelParams project .nil D.ordinary
+  let Δ ← buildBinders E table D.levelParams project .nil D.ordinary
     (fun k j => paramScope D.order j (0 + k)) D.ordinary.size
   let params : Ctx ζ D.levelParams.length 0 D.ordinary.size := Nat.zero_add D.ordinary.size ▸ Δ
   let inputs ← Fin.mapM fun i : Fin D.inputs.size =>
-    buildFrom E table defs D.levelParams project params (paramScope D.order D.inputs[i].leanPos _)
+    buildFrom E table D.levelParams project params (paramScope D.order D.inputs[i].leanPos _)
       D.inputs[i].bindersRev
   let inputLevels ← Fin.mapM fun i : Fin D.inputs.size =>
     translateLevel D.levelParams D.inputs[i].level
   let indices ← Fin.mapM fun s : Fin I.types.length =>
-    buildFrom E table defs D.levelParams project params (paramScope D.order D.params.length _)
+    buildFrom E table D.levelParams project params (paramScope D.order D.params.length _)
       (D.sorts s).indicesRev
   let ctors ← Fin.mapM fun s : Fin I.types.length =>
-    Fin.mapM fun c : Fin (D.sig.nctors s) => preCtorOf E table defs project D params s c
+    Fin.mapM fun c : Fin (D.sig.nctors s) => preCtorOf E table project D params s c
   pure {
     ι := D.sig
     pre := { params, inputs, inputLevels, indices, level, ctors }
@@ -332,10 +332,10 @@ def checkBlockTypes [Shortcuts E] (hE : E ⊢ ok) (previous : Table)
   let lps := first.levelParams
   let check (names : Table) (b : Binding) (raw : EExpr) : Option Unit := do
     let src := { table with names }
-    let t ← (translateSpine E src defs lps project (Thunk.pure .nil) (Thunk.pure Subst.id)
+    let t ← (translateSpine E src lps project (Thunk.pure .nil) (Thunk.pure Subst.id)
       Scope.empty [] raw).run' { preserveApps := true }
     let .isTrue u ht := checkIsType hE .nil t | none
-    let f ← translateBinding E src defs lps project (lps.map .param) [] b
+    let f ← translateBinding E src lps project (lps.map .param) [] b
     let .isTrue _ := checkAgainst hE .nil f t ⟨u, ht⟩ | none
   let mut sorts := previous
   for ty in I.types do

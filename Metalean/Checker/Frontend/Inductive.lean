@@ -47,8 +47,10 @@ partial def peelFieldForalls (defs : Export.Definitions) (e : EExpr) :
   | e => ([], e)
 
 def paramArgsOk (nparams offset : Nat) (args : List EExpr) : Bool :=
-  (List.range nparams).map (fun p => EExpr.bvar (nparams + offset - 1 - p))
-    |>.isPrefixOf args
+  (List.range nparams).all fun p =>
+    match args[p]? with
+    | some (.bvar i) => i == nparams + offset - 1 - p
+    | _ => false
 
 def levelArgsOk (lps : List Lean.Name) (us : List ELevel) : Bool :=
   us == lps.map ELevel.param
@@ -305,7 +307,8 @@ structure BlockResult (P : IndSig → Type) where
   pre : P ι
   bindings : List (Lean.Name × Binding)
 
-def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := {}) :
+def shapeBlock {α : Type} (table : Table) (I : EInductive α) (read : α → Option EExpr)
+    (defs : Export.Definitions := {}) :
     Option (Declaration I.types.length) := do
   let types := I.types
   let ctors := I.ctors
@@ -320,15 +323,17 @@ def shapeBlock (table : Table) (I : EInductive) (defs : Export.Definitions := {}
   let byName := Std.HashMap.ofList (ctors.map fun c => (c.name, c))
   if byName.size != ctors.length then none
   let sortIdx? : Lean.Name → Option (Fin types.length) := fun nm => types.findFinIdx? (·.name == nm)
-  let (rev, _) ← takeForallsRevWhnf defs first.type first.numParams
+  let type ← read first.type
+  let (rev, _) ← takeForallsRevWhnf defs type first.numParams
   let params := rev.reverse
   let raw ← Fin.mapM fun s : Fin types.length => do
     let ty := types[s.val]
-    let (_, rest) ← takeForallsRevWhnf defs ty.type first.numParams
+    let t ← if s.val == 0 then pure type else read ty.type
+    let (_, rest) ← takeForallsRevWhnf defs t first.numParams
     let (indices, .sort level) := peelFieldForalls defs rest | none
     let ctors ← ty.ctors.mapM fun cname => do
       let c ← byName.get? cname
-      readCtor defs sortIdx? lps params.length indices.length s c
+      readCtor defs sortIdx? lps params.length indices.length s ⟨c.name, ← read c.type, c.isUnsafe⟩
     pure (RawSort.mk indices level ctors)
   let (ordinary, inputs) := (params.zipIdx.map fun (t, j) => Binder.mk j t).partitionMap fun p =>
     match nestable? defs table sortIdx? params raw p with

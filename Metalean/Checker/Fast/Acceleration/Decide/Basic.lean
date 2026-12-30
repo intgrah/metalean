@@ -5,147 +5,51 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Fast.Acceleration.Reflect
+public import Metalean.Checker.Fast.Acceleration.Base
 
 @[expose] public section
 
 namespace Metalean.Checker.Fast
 
-open FExpr
+open Acceleration
+open Acceleration.Nat
 
-open Frontend (Table)
+structure Comparison (F : FEnv) where
+  bool : F.bool.isSome
+  empty : Resolved F (.inductive False.sig)
+  decision : Resolved F (.inductive Decide.decisionSig)
+  dite : Resolved F (.const .def 1)
+  reflects : Resolved F (.const .def 0)
+  evidence : Resolved F (.const .opaque 0)
+  le : Resolved F (.inductive Nat.le.sig)
+  dec : Resolved F (.const .def 0)
 
-structure Decide.Consts where
-  protected Nat : ℕ
-  protected dite : ℕ
-  protected Decidable : ℕ
-  protected Eq : ℕ
-  protected False : ℕ
+def Comparison.resolve (F : FEnv) : Option (Comparison F) := do
+  if hb : F.bool.isSome then
+    return ⟨hb, ← F.resolve _ ``False, ← F.resolve _ ``Decidable, ← F.resolve _ `dite,
+      ← F.resolve _ ``Bool.Reflects, ← F.resolve _ ``Decidable.reflects_decide,
+      ← F.resolve _ ``Nat.le, ← F.resolve _ ``Nat.decLe⟩
+  none
 
-structure Decide.LeConsts extends Decide.Consts where
-  protected «Nat.le» : ℕ
-  protected «Nat.decLe» : ℕ
+namespace Comparison
 
-def Decide.LeConsts.resolve (t : Table) : Option Decide.LeConsts := do
-  pure ⟨⟨← t.ind ``Nat, ← t.const ``dite, ← t.ind ``Decidable, ← t.ind ``Eq, ← t.ind ``False⟩,
-    ← t.ind ``Nat.le, ← t.const ``Nat.decLe⟩
+variable {F : FEnv} (C : Comparison F)
 
-instance : CoeOut Decide.LeConsts Decide.Consts := ⟨Decide.LeConsts.toConsts⟩
+def branch (w : Model F) : Decide.Branch w.ζ :=
+  ⟨w.nat, w.bool C.bool, C.empty.head w, C.decision.head w, C.dite.head w,
+    C.reflects.head w, C.evidence.head w⟩
 
-structure Decide.EqNatConsts extends Decide.Consts where
-  protected instDecidableEqNat : ℕ
+def verify : Option (PLift (∀ w : Model F,
+    (C.branch w).Le (C.le.head w) (C.dec.head w) w.env)) := do
+  let ble ← F.lookup ``Nat.ble
+  let ⟨h⟩ ← constDef F ble
+  let ⟨ht⟩ ← verifyBle (language F) (booleans F C.bool) (modelDef F ble h) (modelCheck F)
+  by
+    apply Certifies.run
+    · apply Certifies.realizes (fun w : Model F => (C.branch w).verifyLe (C.le.head w)
+        (C.dec.head w) (w.head ble h) (E := w.env) Requirements.check (ht w))
+      check_rules
 
-instance : CoeOut Decide.EqNatConsts Decide.Consts := ⟨Decide.EqNatConsts.toConsts⟩
-
-structure Decide.BoolConsts extends Decide.Consts where
-  protected Bool : ℕ
-
-instance : CoeOut Decide.BoolConsts Decide.Consts := ⟨Decide.BoolConsts.toConsts⟩
-
-structure Decide.EqBoolConsts extends Decide.BoolConsts where
-  protected instDecidableEqBool : ℕ
-
-instance : CoeOut Decide.EqBoolConsts Decide.BoolConsts := ⟨Decide.EqBoolConsts.toBoolConsts⟩
-
-structure Decide.DecideConsts extends Decide.EqNatConsts, Decide.BoolConsts where
-  protected «Decidable.decide» : ℕ
-
-instance : CoeOut Decide.DecideConsts Decide.EqNatConsts := ⟨Decide.DecideConsts.toEqNatConsts⟩
-
-namespace FExpr
-
-section
-
-variable (D : Decide.Consts)
-
-/-- `Not` -/
-@[fexpr_unfold]
-protected def Not (p : FExpr) : FExpr :=
-  .forallE p (.ind D.False 0 #[] #[] #[] #[])
-
-@[fexpr_unfold] protected def Eq (α a b : FExpr) : FExpr :=
-  .ind D.Eq 0 #[.succ .zero] #[α, a] #[] #[b]
-
-@[fexpr_unfold] protected def Eq.refl (α a : FExpr) : FExpr :=
-  .ctor D.Eq 0 0 #[.succ .zero] #[α, a] #[] #[] #[]
-
-@[fexpr_unfold] protected def Decidable (p : FExpr) : FExpr :=
-  .ind D.Decidable 0 #[] #[p] #[] #[]
-
-@[fexpr_unfold] protected def dite (α p d onTrue onFalse : FExpr) : FExpr :=
-  .appList (.const D.dite #[.succ .zero]) [α, p, d, onTrue, onFalse]
-
-end
-
-variable (L : Decide.LeConsts) (N : Decide.EqNatConsts) (B : Decide.EqBoolConsts)
-  (D : Decide.DecideConsts)
-
-@[fexpr_unfold] protected def Nat.le (a b : FExpr) : FExpr :=
-  .ind L.«Nat.le» 0 #[] #[a] #[] #[b]
-
-@[fexpr_unfold] protected def Nat.decLe := op₂ L.«Nat.decLe»
-
-@[fexpr_unfold] protected def instDecidableEqNat := op₂ N.instDecidableEqNat
-
-@[fexpr_unfold] protected def instDecidableEqBool := op₂ B.instDecidableEqBool
-
-@[fexpr_unfold] protected def Decidable.decide := op₂ D.«Decidable.decide»
-
-end FExpr
-
-namespace Decide
-
-variable (F : FEnv)
-
-def Consts.natSpec (D : Consts) : Option (PLift (NatSpec F D.Nat)) := do
-  natAt F D.Nat
-
-def checkBools {P : Bool → Prop} (c : ∀ v, OptionT BaseIO (PLift (P v))) :
-    OptionT BaseIO (PLift (∀ v, P v)) := do
-  let ⟨hf⟩ ← c false
-  let ⟨ht⟩ ← c true
-  pure ⟨fun
-    | false => hf
-    | true => ht⟩
-
-def boolLitType (b : Nat) (v : Bool) : Schema :=
-  schema% ⊢ boolLit b v : bool b
-
-def Reduces (D : Consts) (P d : FExpr) (holds : Bool) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
-  FEnv.Denotes F E →
-  E ⊢ ok →
-  ∀ ⦃t e : FExpr⦄,
-  FEq E t t (.forallE P (nat D.Nat)) →
-  FEq E e e (.forallE (FExpr.Not D P) (nat D.Nat)) →
-  ∃ h : FExpr, FEq E h h (cond holds P (FExpr.Not D P)) ∧
-    FEq E (FExpr.dite D (nat D.Nat) P d t e) (.app (cond holds t e) h) (nat D.Nat)
-
-def DecLe (D : LeConsts) : Prop :=
-  ∀ b a : Nat,
-  Reduces F D (FExpr.Nat.le D (.natLit D.Nat b) (.natLit D.Nat a))
-    (FExpr.Nat.decLe D (.natLit D.Nat b) (.natLit D.Nat a)) (decide (b ≤ a))
-
-def DecEqNat (D : EqNatConsts) : Prop :=
-  ∀ a b : Nat,
-  Reduces F D (FExpr.Eq D (nat D.Nat) (.natLit D.Nat a) (.natLit D.Nat b))
-    (FExpr.instDecidableEqNat D (.natLit D.Nat a) (.natLit D.Nat b)) (a == b)
-
-def DecEqBool (D : EqBoolConsts) : Prop :=
-  ∀ β γ : Bool,
-  Reduces F D (FExpr.Eq D (bool D.Bool) (boolLit D.Bool β) (boolLit D.Bool γ))
-    (FExpr.instDecidableEqBool D (boolLit D.Bool β) (boolLit D.Bool γ)) (β == γ)
-
-def DecideEqNat (D : DecideConsts) : Prop :=
-  ∀ ⦃ζ : Sigs⦄ ⦃E : Env ζ⦄,
-  FEnv.Denotes F E →
-  E ⊢ ok →
-  ∀ a b : Nat,
-  FEq E
-    (FExpr.Decidable.decide D (FExpr.Eq D (nat D.Nat) (.natLit D.Nat a) (.natLit D.Nat b))
-      (FExpr.instDecidableEqNat D (.natLit D.Nat a) (.natLit D.Nat b)))
-    (boolLit D.Bool (a == b)) (bool D.Bool)
-
-end Decide
+end Comparison
 
 end Metalean.Checker.Fast

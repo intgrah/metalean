@@ -273,6 +273,14 @@ theorem Defeq.wkN {k : Nat} {Δ : Ctx ζ ℓ n (n + k)} {e₁ e₂ t : Expr ζ �
   | nil => exact h
   | snoc k Δ t ih => simpa! using ih.wk t
 
+theorem CtxWF.pi_congr (hΓ : E[Γ] ⊢ ok) {u v : Expr ζ ℓ n} :
+    E[Γ] ⊢ u ≡ v typ →
+    E[.nil] ⊢ Γ.pi u ≡ Γ.pi v typ := by
+  intro h
+  induction hΓ with
+  | nil => exact h
+  | snoc _ ht ih => exact ih (.forallE_congr ht.typeEq h)
+
 @[typing_rule]
 theorem Ctx.pi_isType {e : Expr ζ ℓ m} {l : Level ℓ} :
     E[Γ ++ Δ] ⊢ ok →

@@ -292,8 +292,8 @@ private theorem detNeutral {a₁ a₂ : Neu E ℓ n} {h : E[Γ] ⊢ a ⇓ₙₑ 
       obtain rfl := hp.ctor_unique c'
       obtain rfl := CtorSig.Field.index_injective (hf.trans hf'.symm)
       exact ⟨rfl, rfl⟩
-  | recr =>
-    rename_i _ ihp _ ihas _ ihpred _ ihsection _ ihm _ ihc _ ihq _ ihi _ iha
+  | recr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ihp _ ihas _ ihpred _ ihsection _ ihm _
+      ihc _ ihq _ ihi _ iha =>
     cases h₂ with
     | recr _ _ _ _ hp has hpred hsection hm hc hq hi ha =>
       rw [funext fun p => (ihp p (hp p) .same).1,

@@ -19,14 +19,36 @@ open Inductive
 variable {ζ : Sigs} {E : Env ζ} {ℓ n m k : Nat} {Γ : Ctx ζ ℓ 0 n}
   {Δ : Ctx ζ ℓ 0 m} {σ : Subst ζ ℓ n m} {a b A B : Expr ζ ℓ n}
 
-theorem reflectDefeq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (w : Embedding E Γ Δ σ)
+theorem reflectDefeq (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (w : Extension E Γ Δ σ)
     (ha : E[Γ] ⊢ a : A) (hb : E[Γ] ⊢ b : B)
     (he : E[Δ] ⊢ a.subst σ ≡ b.subst σ : A.subst σ) :
     E[Γ] ⊢ a ≡ b : A := by
   have ha' := computes hE hΓ ha
   have hb' := computes hE hΓ hb
-  have eq := Form.rename_injective w.inj ((ha'.map w).eq_of_defeq hE w.target he (hb'.map w))
+  have eq := Form.rename_injective w.inj
+    (((ha'.read hE).map w).eq_of_defeq hE w.target he ((hb'.read hE).map w))
   exact ha'.defeq hE hΓ (eq.symm ▸ hb')
+
+theorem reflectSubst (hE : E ⊢ ok) (hΓ : E[Γ] ⊢ ok) (w : Extension E Γ Δ σ)
+    {Ξ : Ctx ζ ℓ 0 k} {τ : Subst ζ ℓ k n} (hΞ : E[Ξ] ⊢ ok)
+    (hτ : ∀ i, ∃ T, E[Γ] ⊢ τ i : T) (hs : E[Δ] ⊢ τ.comp σ ⊣ Ξ) :
+    E[Γ] ⊢ τ ⊣ Ξ := by
+  induction hΞ with
+  | nil => exact nofun
+  | @snoc k Ξ t hΞ ht ih =>
+    have h := ih (τ := Subst.wk.comp τ) (fun i => hτ i.castSucc)
+      (by rw [Subst.comp_assoc]; exact hs.wk_comp)
+    have ⟨_, he⟩ := hτ (Fin.last k)
+    have ⟨_, hT⟩ := he.regular
+    have ⟨_, ht⟩ := ht
+    have hU := ht.substitution h
+    have hy : E[Δ] ⊢ (τ (Fin.last k)).subst σ : (t.subst (Subst.wk.comp τ)).subst σ := by
+      simpa [Expr.wk_subst, Subst.comp_assoc] using hs (Fin.last k)
+    have ht' := Defeq.uniqTy hE w.target (he.substitution w.typed) hy
+    have hconv := reflectDefeq hE hΓ w hT hU
+      (ht'.sortEq hE w.target (hT.substitution w.typed))
+    have hx := SubstEq.extend (Defeq.defeqDF hconv he) h
+    rwa [Subst.extend_wk_comp] at hx
 
 /-- If the image of `a` under the embedding is typable in `Δ`, then `a` is typable in `Γ`. -/
 structure Strengthens (w : Embedding E Γ Δ σ) (a : Expr ζ ℓ n) : Prop where
@@ -52,7 +74,7 @@ theorem check (h : Strengthens w a) (hA : E[Γ] ⊢ A typ)
     E[Γ] ⊢ a : A := by
   have ⟨_, _, hb, ht, he⟩ := h.inferType hE ha
   have ⟨_, hA⟩ := hA
-  exact .defeqDF (reflectDefeq hE hΓ w ht hA he) hb
+  exact .defeqDF (reflectDefeq hE hΓ w.toExtension ht hA he) hb
 
 theorem family {es As : Fin k → Expr ζ ℓ n} (ih : ∀ i, Strengthens w (es i))
     (ht : ∀ i, (∀ j, j < i → E[Γ] ⊢ es j : As j) → E[Γ] ⊢ As i typ)

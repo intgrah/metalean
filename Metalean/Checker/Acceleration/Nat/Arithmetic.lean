@@ -40,12 +40,71 @@ variable {m : Nat} (σ : Subst ζ ℓ m n)
 @[local simp↓] theorem succ_subst (e : Expr ζ ℓ m) : (S e).subst σ = S (e.subst σ) := by
   simp [funext_iff]
 
+@[local simp↓] theorem nat_inst (ls : Fin 0 → Level ℓ) :
+    (Expr.nat η : Expr ζ 0 n){ls} = Expr.nat η := by simp [funext_iff]
+
+@[local simp↓] theorem zero_inst (ls : Fin 0 → Level ℓ) :
+    (Expr.zero η : Expr ζ 0 n){ls} = Expr.zero η := by simp [funext_iff]
+
+@[local simp↓] theorem succ_inst (ls : Fin 0 → Level ℓ) (e : Expr ζ 0 n) :
+    (Expr.succ η e){ls} = Expr.succ η e{ls} := by simp [funext_iff]
+
 theorem succ_congr {Γ : Ctx ζ ℓ 0 n} {x y : Expr ζ ℓ n}
     (h : E[Γ] ⊢ x ≡ y : ℕ) : E[Γ] ⊢ S x ≡ S y : ℕ := by
   have hr : ((E.get η).block.ctors 0 1).positive 0 = .leaf ![] := by
     cases ((E.get η).block.ctors 0 1).positive 0 with
     | leaf is => rw [Matrix.empty_eq is]
   typing
+
+structure Addition {ζ : Sigs} (E : Env ζ) (η : Head ζ (.inductive Nat.sig))
+    (f : Head ζ (.const .def 0)) : Prop where
+  zero : Rule E (#t[.nat η] : Ctx ζ 0 0 1)
+    (Expr.op₂ f (.var 0) (.zero η)) (.var 0) (.nat η)
+  succ : Rule E (#t[.nat η, .nat η] : Ctx ζ 0 0 2)
+    (Expr.op₂ f (.var 0) (.succ η (.var 1)))
+    (.succ η (Expr.op₂ f (.var 0) (.var 1))) (.nat η)
+
+theorem Addition.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
+    {η : Head ζ₁ (.inductive Nat.sig)} {f : Head ζ₁ (.const .def 0)}
+    (h : Addition E₁ η f) (pre : Env.Prefix E₁ E₂) :
+    Addition E₂ (η.map pre.sigs) (f.map pre.sigs) := by
+  constructor
+  · convert h.zero.map pre using 1 <;> simp [Expr.op₂, Expr.appList, funext_iff]
+  convert h.succ.map pre using 1 <;> simp [Expr.op₂, Expr.appList, funext_iff]
+
+section
+
+variable {Γ : Ctx ζ ℓ 0 n} {x y : Expr ζ ℓ n}
+
+theorem Addition.zero_eq (h : Addition E η op) (hx : E[Γ] ⊢ x : .nat η) :
+    E[Γ] ⊢ Expr.op₂ op x (.zero η) ≡ x : .nat η := by
+  have hz := h.zero.instLevel (![] : Fin 0 → Level ℓ)
+  simp [Expr.op₂, Expr.appList] at hz
+  have he := hz.inst (Γ := Γ) (SubstEq.extend (e₁ := x) (e₂ := x)
+    (by rw [nat_subst]; exact hx) (.nil (σ₁ := Fin.elim0) (σ₂ := Fin.elim0)))
+  simpa [Expr.op₂, Expr.appList, Subst.extend, Fin.snoc] using he
+
+theorem Addition.succ_eq (h : Addition E η op)
+    (hx : E[Γ] ⊢ x : .nat η) (hy : E[Γ] ⊢ y : .nat η) :
+    E[Γ] ⊢ Expr.op₂ op x (.succ η y) ≡ .succ η (Expr.op₂ op x y) : .nat η := by
+  have hs := h.succ.instLevel (![] : Fin 0 → Level ℓ)
+  simp [Expr.op₂, Expr.appList] at hs
+  have he := hs.inst (Γ := Γ) (SubstEq.extend (e₁ := y) (e₂ := y)
+    (by rw [nat_subst]; exact hy) (SubstEq.extend (e₁ := x) (e₂ := x)
+      (by rw [nat_subst]; exact hx) (.nil (σ₁ := Fin.elim0) (σ₂ := Fin.elim0))))
+  simpa [Expr.op₂, Expr.appList, Subst.extend, Fin.snoc] using he
+
+theorem Addition.cancel (h : Addition E η op) (hx : E[Γ] ⊢ x : .nat η)
+    (hy : E[Γ] ⊢ y : .nat η) {j : Nat}
+    (he : E[Γ] ⊢ x ≡ Expr.op₂ op y (.natLit η j) : .nat η) (k : Nat) :
+    E[Γ] ⊢ Expr.op₂ op x (.natLit η k) ≡ Expr.op₂ op y (.natLit η (j + k)) : .nat η := by
+  induction k with
+  | zero => exact (h.zero_eq hx).trans he
+  | succ k ih =>
+    exact (h.succ_eq hx (Expr.natLit_typed η k)).trans
+      ((succ_congr ih).trans (h.succ_eq hy (Expr.natLit_typed η (j + k))).symm)
+
+end
 
 structure Arithmetic (E : Env ζ) (η : Head ζ (.inductive Nat.sig)) where
   fn : Head ζ (.const .def 0)

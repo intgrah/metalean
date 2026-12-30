@@ -26,9 +26,34 @@ theorem apps_eq_self_of_zero (h : k = 0) (η : Expr ζ ℓ n)
   subst k
   rfl
 
+theorem apps_eq_appList (f : Expr ζ ℓ n) (args : Fin k → Expr ζ ℓ n) :
+    f.apps args = f.appList (List.ofFn args) := by
+  induction k generalizing f with
+  | zero => rfl
+  | succ k ih =>
+    rw [List.ofFn_succ, Expr.appList_cons]
+    exact ih _ _
+
+theorem appList_append (f : Expr ζ ℓ n) (xs ys : List (Expr ζ ℓ n)) :
+    f.appList (xs ++ ys) = (f.appList xs).appList ys :=
+  List.foldl_append
+
 theorem apps_last (η : Expr ζ ℓ n) (args : Fin (k + 1) → Expr ζ ℓ n) :
     η.apps args = (η.apps fun i => args i.castSucc).app (args (Fin.last k)) :=
   Fin.foldl_succ_last ..
+
+theorem apps_inj {f₁ f₂ : Expr ζ ℓ n} {xs₁ xs₂ : Fin k → Expr ζ ℓ n}
+    (h : f₁.apps xs₁ = f₂.apps xs₂) : f₁ = f₂ ∧ xs₁ = xs₂ := by
+  induction k with
+  | zero => exact ⟨h, Subsingleton.elim _ _⟩
+  | succ k ih =>
+    rw [apps_last, apps_last] at h
+    have ⟨he, hx⟩ := Expr.app.inj h
+    have ⟨hf, hs⟩ := ih he
+    refine ⟨hf, funext fun i => ?_⟩
+    cases i using Fin.lastCases with
+    | last => exact hx
+    | cast i => exact congrFun hs i
 
 theorem apps_append (e : Expr ζ ℓ n) (args₁ : Fin k → Expr ζ ℓ n)
     (args₂ : Fin m → Expr ζ ℓ n) :

@@ -73,7 +73,7 @@ inductive Safety where
 deriving DecidableEq, Repr
 
 inductive Hints where
-  | «opaque»
+  | opaque
   | abbrev
   | regular (height : Nat)
 deriving DecidableEq, Repr
@@ -101,16 +101,16 @@ def QuotKind.name : QuotKind → Lean.Name
 
 end Export
 
-structure EConst where
+structure EConst (α : Type := EExpr) where
   name : Lean.Name
   levelParams : List Lean.Name
-  type : EExpr
+  type : α
 deriving DecidableEq, Repr
 
-structure EInductiveType where
+structure EInductiveType (α : Type := EExpr) where
   name : Lean.Name
   levelParams : List Lean.Name
-  type : EExpr
+  type : α
   numParams : Nat
   ctors : List Lean.Name
   isUnsafe : Bool
@@ -121,53 +121,53 @@ structure EInductiveType where
   hasLargeElim : Bool
 deriving DecidableEq, Repr
 
-structure ECtor where
+structure ECtor (α : Type := EExpr) where
   name : Lean.Name
-  type : EExpr
+  type : α
   isUnsafe : Bool
 deriving DecidableEq, Repr
 
-structure ERecursorRule where
+structure ERecursorRule (α : Type := EExpr) where
   ctor : Lean.Name
   nfields : Nat
-  rhs : EExpr
+  rhs : α
 deriving DecidableEq, Repr
 
-structure ERecursor extends EConst where
+structure ERecursor (α : Type := EExpr) extends EConst α where
   isUnsafe : Bool
   k : Bool
   numIndices : Nat
   numMinors : Nat
   numMotives : Nat
   numParams : Nat
-  rules : List ERecursorRule
+  rules : List (ERecursorRule α)
   all : List Lean.Name
 deriving DecidableEq, Repr
 
-structure EInductive where
-  types : List EInductiveType
-  ctors : List ECtor
-  recs : List ERecursor
+structure EInductive (α : Type := EExpr) where
+  types : List (EInductiveType α)
+  ctors : List (ECtor α)
+  recs : List (ERecursor α)
 deriving DecidableEq, Repr
 
-def EInductive.isUnsafe (I : EInductive) : Bool :=
+def EInductive.isUnsafe {α : Type} (I : EInductive α) : Bool :=
   I.types.any (·.isUnsafe) || I.ctors.any (·.isUnsafe) || I.recs.any (·.isUnsafe)
 
-inductive EEntry where
-  | axiom (c : EConst) (isUnsafe : Bool)
-  | def (c : EConst) (value : EExpr) (safety : Export.Safety) (hints : Export.Hints)
-  | theorem (c : EConst) (value : EExpr)
-  | opaque (c : EConst) (value : EExpr) (isUnsafe : Bool)
-  | quot (kind : Export.QuotKind)
-  | inductive (I : EInductive)
+inductive EEntry (α : Type := EExpr) where
+  | axiom (c : EConst α) (isUnsafe : Bool)
+  | def (c : EConst α) (value : α) (safety : Export.Safety) (hints : Export.Hints)
+  | theorem (c : EConst α) (value : α)
+  | opaque (c : EConst α) (value : α) (isUnsafe : Bool)
+  | quot (kind : Export.QuotKind) (c : EConst α)
+  | inductive (I : EInductive α)
 deriving DecidableEq, Repr
 
-def EEntry.name : EEntry → Lean.Name
+def EEntry.name {α : Type} : EEntry α → Lean.Name
   | .axiom c _
   | .def c _ _ _
   | .theorem c _
   | .opaque c _ _ => c.name
-  | .quot kind => kind.name
+  | .quot kind _ => kind.name
   | .inductive I => (I.types.head?.map (·.name)).getD .anonymous
 
 end Metalean.Checker

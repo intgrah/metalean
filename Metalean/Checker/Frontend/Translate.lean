@@ -36,15 +36,15 @@ end Scope
 @[inline] def checkDistinctNames (names : List Lean.Name) : Option Unit := do
   if names.eraseDups.length != names.length then none
 
-@[inline] def dispatch {m : Type → Type} [Alternative m] {α : Type}
-    (onAxiom : EConst → m α) (onDef : EConst → EExpr → Export.Hints → m α)
-    (onOpaque : EConst → EExpr → Bool → m α) (onQuot : Lean.Name → Export.QuotKind → m α)
-    (onInductive : EInductive → m α) : EEntry → m α
+@[inline] def dispatch {m : Type → Type} [Alternative m] {α β : Type}
+    (onAxiom : EConst β → m α) (onDef : EConst β → β → Export.Hints → m α)
+    (onOpaque : EConst β → β → Bool → m α) (onQuot : EConst β → Export.QuotKind → m α)
+    (onInductive : EInductive β → m α) : EEntry β → m α
   | .axiom c false => onAxiom c
   | .def c value .safe hints => onDef c value hints
   | .theorem c value => onOpaque c value true
   | .opaque c value false => onOpaque c value false
-  | .quot kind => onQuot kind.name kind
+  | .quot kind c => onQuot c kind
   | .inductive I => onInductive I
   | .axiom .. | .def .. | .opaque .. => failure
 

@@ -5,173 +5,204 @@ Authors: Jeremy Chen
 -/
 module
 
-public import Metalean.Checker.Fast.Acceleration.Nat.Arithmetic
-public import Metalean.Checker.Acceleration.Nat.Dependencies
-public import Metalean.Checker.Fast.Acceleration.ByteArray
-public import Metalean.Checker.Fast.Acceleration.Decide.Select
-public import Metalean.Checker.Fast.Acceleration.String
-public import Metalean.Checker.Fast.Translate
+public import Metalean.Checker.Fast.Acceleration.Nat.NatFix
 
+import Metalean.Checker.Fast.Declaration.Environment
 import all Init.Data.Nat.Bitwise.Basic
 
 @[expose] public section
 
 namespace Metalean.Checker.Fast
 
-open Frontend (Table)
+open Std.WP
+open Acceleration
+open Acceleration.Nat
 
-variable (F : FEnv) (hints : PArray Export.Hints) (table : Table)
+set_option experimental.vcgen true
 
-open Acceleration.Nat (Key Ref Kind Meaning Realizes required)
-open Arithmetic (signature)
+attribute [local spec low] option_spec
 
-abbrev Positions (k : Key) := (signature k.decl.signature).Layout Nat × Nat
+variable (F : FEnv)
 
-def ValidEntry (F : FEnv) (k : Key) (e : Positions k) : Prop :=
-  @OpSpec _ F (signature k.decl.signature) k.decl.eval e.1 e.2
-
-structure Registry where
-  toAccel : Accel F := {}
-  proofs : Acceleration.Registry (ValidEntry F) := {}
-
-instance : CoeOut (Registry F) (Accel F) := ⟨Registry.toAccel⟩
-
-namespace Registry
-
-variable {F : FEnv} (r : Registry F)
-
-def push (fe : FEntry) : Registry (F.push fe) where
-  toAccel := r.toAccel.push fe
-  proofs := r.proofs.imp fun k e h =>
-    letI := signature k.decl.signature
-    (Op.push ⟨e.1, e.2, h⟩ fe).spec
-
-def lookup (k : Key) : Option (@Op _ F (signature k.decl.signature) k.decl.eval) := do
-  let _ := signature k.decl.signature
-  let ⟨e, he⟩ ← r.proofs.lookup k
-  pure ⟨e.1, e.2, he⟩
-
-def provide (k : Key) (op : @Op _ F (signature k.decl.signature) k.decl.eval)
-    (guard : (signature k.decl.signature).Guard := (signature k.decl.signature).unrestricted) :
-    Registry F :=
-  letI := signature k.decl.signature
-  ⟨r.toAccel.register op guard, r.proofs.insert k (op.layout, op.pos) op.spec⟩
-
-variable {p pos : Nat} (hn : NatSpec F p) (b : Option (Arithmetic.Boolean F))
-
-def install (hop : ∃ t v, F[pos]? = some (.def 0 t v)) {d : Acceleration.Native Kind}
-    (key : Ref required d) (guard : d.signature.Guard)
-    (h : ∀ w : Model F, Realizes w.env (hn.language.head w)
-      ((Arithmetic.boolean b).map (·.head w)) ((modelDef hop).head w) d) :
-    Option (Registry F) := by
-  have ⟨k, he⟩ := key
-  subst d
-  exact do
-    let t ← Arithmetic.compile hn b k.decl.signature
-    let _ := signature k.decl.signature
-    pure (r.provide k ⟨t.positions, pos, t.valid, hop, by
-      intro ζ E hF hE
-      let w : Model F := ⟨E, hF, hE⟩
-      exact (t.spec w _ _ ((modelDef hop).code.property w) _).mpr (h w)⟩
-      (Arithmetic.guard _ guard))
-
-def dependency {d : Acceleration.Native Kind} (key : Ref required d) :
+def dependency {d : Native Kind} (k : Ref required d) :
     Option {f : (presentation F).Definition //
-      ∀ w : Model F, Meaning w.env (hn.language.head w) (f.head w) d} := by
-  have ⟨k, he⟩ := key
-  subst d
-  exact do
-    let _ := signature k.decl.signature
-    let op ← r.lookup k
-    let t ← Arithmetic.compile hn b k.decl.signature
-    let ⟨h⟩ ← op.at F t.positions
-    let f := modelDef h.opDef
-    pure ⟨f, fun w => ⟨_, (t.spec w _ _ (f.code.property w) _).mp (h.eq w.denotes w.wf)⟩⟩
+      ∀ w : Model F, Meaning w.env w.nat (f.head w) d} := do
+  let g ← registered F k
+  return ⟨modelDef F g.pos g.defAt, g.meaning⟩
 
-end Registry
+def certify (p : Nat) (h : F.DefAt p)
+    (b : Option (Booleans (presentation F))) (k : Key) :
+    Option (PLift (∀ w : Model F, Realizes w.env w.nat (b.map (·.head w))
+      (w.head p h) k.decl)) := do
+  match hk : k with
+  | ⟨``Nat.div, _⟩ =>
+    let ⟨hd⟩ ← (← DivisionRules.resolve F).quotient p h
+    pure ⟨by rw [hk]; exact hd⟩
+  | ⟨``Nat.mod, _⟩ =>
+    let ⟨hm⟩ ← (← DivisionRules.resolve F).remainder p h
+    pure ⟨by rw [hk]; exact hm⟩
+  | ⟨``Nat.gcd, _⟩ =>
+    let ⟨hg⟩ ← NatFix.gcd p h
+    pure ⟨by rw [hk]; exact hg⟩
+  | ⟨``Nat.land, _⟩ =>
+    let ⟨ha⟩ ← NatFix.bitwise Bool.and p h
+    pure ⟨by rw [hk]; exact ha⟩
+  | ⟨``Nat.lor, _⟩ =>
+    let ⟨ho⟩ ← NatFix.bitwise Bool.or p h
+    pure ⟨by rw [hk]; exact ho⟩
+  | ⟨``Nat.xor, _⟩ =>
+    let ⟨hx⟩ ← NatFix.bitwise bne p h
+    pure ⟨by rw [hk]; exact hx⟩
+  | _ => none
 
-def verifyNative (r : Registry F) (pos : Nat) :
-    (k : Key) → OptionT BaseIO (@Op _ F (signature k.decl.signature) k.decl.eval)
-  | ⟨``Nat.div, _⟩ => do
-    let C ← Fuel.Consts.resolve table
-    let ⟨hd⟩ ← Decide.verifyDecLe F hints C table (← r.lookup ⟨``Nat.ble, rfl⟩)
-    Div.verify F ⟨C, ← table.const ``Nat.div.go⟩ hints hd pos (← r.lookup ⟨``Nat.sub, rfl⟩)
-  | ⟨``Nat.mod, _⟩ => do
-    let C ← Fuel.Consts.resolve table
-    let ⟨hd⟩ ← Decide.verifyDecLe F hints C table (← r.lookup ⟨``Nat.ble, rfl⟩)
-    Mod.verify F ⟨C, ← table.const ``Nat.modCore, ← table.const ``Nat.modCore.go⟩ hints hd pos
-      (← r.lookup ⟨``Nat.sub, rfl⟩)
-  | k => do
-    let C ← NatFix.Consts.resolve table
-    let beq ← r.lookup ⟨``Nat.beq, rfl⟩
-    let ⟨hd⟩ ← Decide.verifyDecEqNat F hints C table beq
-    let ⟨hb⟩ ← Decide.verifyDecEqBool F hints C table
-    let mod ← r.lookup ⟨``Nat.mod, rfl⟩
-    if hk : k = ⟨``Nat.gcd, rfl⟩ then
-      let G : Gcd.Consts := ⟨C, ← table.const ``Nat.gcd._unary, ← table.const ``Nat.mod_lt,
-        ← table.const ``Nat.zero_lt_of_ne_zero⟩
-      let op ← Gcd.verify F G hints hd hb pos beq mod
-      return by rw [hk]; exact op
-    let B : Bitwise.Consts := ⟨C, ← table.const ``Decidable.decide,
-      ← table.const ``Nat.bitwise._unary,
-      ← table.const ``Nat.bitwise_rec_lemma⟩
-    let ⟨he⟩ ← Decide.verifyDecideEqNat F hints B table beq
-    let div ← r.lookup ⟨``Nat.div, rfl⟩
-    let add ← r.lookup ⟨``Nat.add, rfl⟩
-    match hk : k with
-    | ⟨``Nat.land, _⟩ =>
-      let op ← Bitwise.verifyLand F ⟨B, ← table.const ``Bool.and⟩ hints hd hb he pos beq mod div add
-      return by rw [hk]; exact op
-    | ⟨``Nat.lor, _⟩ =>
-      let op ← Bitwise.verifyLor F ⟨B, ← table.const ``Bool.or⟩ hints hd hb he pos beq mod div add
-      return by rw [hk]; exact op
-    | ⟨``Nat.xor, _⟩ =>
-      let X : Bitwise.XorConsts := ⟨B, ← table.const ``bne, ← table.const ``instBEqOfDecidableEq⟩
-      let op ← Bitwise.verifyXor F X hints hd hb he pos beq mod div add
-      return by rw [hk]; exact op
-    | _ => failure
+def install (pos : Nat) (f : (presentation F).Definition)
+    (b : Option (Booleans (presentation F))) {d : Native Kind}
+    (_ : Ref required d) (guard : d.signature.Guard)
+    (_ : ∀ w : Model F, Realizes w.env w.nat (b.map (·.head w)) (f.head w) d) :
+    Option FEnv :=
+  some { F with accel := F.accel.insert pos (execute d guard) }
 
-def verifyOp (r : Registry F) (pos : Nat) (name : Lean.Name) : OptionT BaseIO (Registry F) := do
-  if name == ``String.ofList || name == ``Char.ofNat || name == ``ByteArray ||
-      name == ``UInt8.ofNat || name == ``ByteArray.size || name == ``ByteArray.getAsNat! then
-    let some P := byteArrayPos table | return r
-    let mut a := r.toAccel
-    if let some S := strPos table then
-      if !a.rules.entries.contains S.string then
-        a ← StringLit.verify S P S.string F hints a
-    if let some p := table.const ``ByteArray.size then
-      if !a.rules.entries.contains p then
-        a := (← ByteArrayLit.verifySize P F hints p) a
-    if let some p := table.const ``ByteArray.getAsNat! then
-      if !a.rules.entries.contains p then
-        a := (← ByteArrayLit.verifyGet P F hints p (← r.lookup ⟨``Nat.mod, rfl⟩)) a
-    return { r with toAccel := a }
-  if let some run := Acceleration.Nat.catalogue name then
-    let p ← table.ind ``Nat
-    let ⟨hn⟩ ← natAt F p
-    let ⟨hop⟩ ← constDef F pos
-    let b : Option (Arithmetic.Boolean F) := do
-      let q ← table.ind ``Bool
-      pure ⟨q, (← inductiveSig F Bool.sig q).down⟩
-    return ← run {
-      check := modelCheck F hints
-      bool := Arithmetic.boolean b
-      install k guard h _ := r.install hn b hop k guard h
-      certify k := do
-        let op ← verifyNative F hints table r pos k.key
-        let _ := signature k.key.decl.signature
-        let t ← Arithmetic.compile hn b k.key.decl.signature
-        let ⟨hs⟩ ← op.at F t.positions
-        if he : op.pos = pos then
-          pure ⟨fun (w : Model F) => by
-            rw [← k.eq]
-            apply (t.spec w _ _ ((modelDef hop).code.property w) _).mp
-            have h := hs.eq w.denotes w.wf
-            rw [he] at h
-            exact h⟩
-        else failure
-      require k := r.dependency hn b k
-    }
-  return r
+def FEnv.Installed (F : FEnv) (pos : Nat) (name : Lean.Name) (G : FEnv) : Prop :=
+  ∃ (d : Native Kind) (k : Ref required d) (check : d.signature.Guard) (h : F.DefAt pos),
+    k.key.val = name ∧ G = { F with accel := F.accel.insert pos (execute d check) } ∧
+      ∀ w : Model F, Realizes w.env w.nat
+        (if hb : F.bool.isSome then some (w.bool hb) else none) (w.head pos h) d
+
+def verifyOp (pos : Nat) (name : Lean.Name) : Option FEnv := do
+  let some run := catalogue (α := {G // F.Installed pos name G}) name | none
+  let ⟨h⟩ ← constDef F pos
+  guard F.nat.isSome
+  let f := modelDef F pos h
+  let b := if hb : F.bool.isSome then some (booleans F hb) else none
+  let ⟨next, _⟩ ← run (L := language F) (f := f) {
+    check := modelCheck F
+    bool := b
+    install k guard hs _ := do
+      if hk : k.key.val = name then
+        let ⟨G, hG⟩ ← (install F pos f b k guard hs).attach
+        return ⟨G, _, k, guard, h, hk, (Option.some.inj hG).symm, fun w => by
+          simpa [b, apply_dite] using! hs w⟩
+      none
+    require := dependency F
+    certify k := do
+      let ⟨hc⟩ ← certify F pos h b k.key
+      pure ⟨fun w => by rw [← k.eq]; exact hc w⟩
+  }
+  if name == ``Nat.add then return { next with add := some pos }
+  return next
+
+theorem verifyOp_spec (pos : Nat) (name : Lean.Name) (post : FEnv → Prop) :
+    ⦃ ∀ G, F.nat.isSome → F.Installed pos name G →
+      post (if name == ``Nat.add then { G with add := some pos } else G) ⦄
+    verifyOp F pos name
+    ⦃ post; fun _ => True ⦄ := by
+  unfold verifyOp
+  vcgen
+  case vc3 => contradiction
+  all_goals
+    rename_i hp _ _ _ _ hg r _ hn
+    simpa [hn] using hp _ (by simpa using hg) r.property
+
+private theorem verifyOp_getD (p : Nat) (name : Lean.Name) (P : FEnv → Prop) (h : P F)
+    (step : ∀ G, F.nat.isSome → F.Installed p name G →
+      let H := { G with add := if name == ``Nat.add then some p else G.add }
+      verifyOp F p name = some H → P H) :
+    P ((verifyOp F p name).getD F) := by
+  have hs := (verifyOp_spec F p name fun G => verifyOp F p name = some G → P G).le_wp (by
+    intro G hn hi
+    rw [show (if name == ``Nat.add then { G with add := some p } else G) =
+      { G with add := if name == ``Nat.add then some p else G.add } by split <;> rfl]
+    exact step G hn hi)
+  rw [Option.wp_apply_eq] at hs
+  cases he : verifyOp F p name with
+  | none => exact h
+  | some G =>
+    rw [he] at hs
+    exact hs rfl
+
+theorem verifyOp_extends (pos : Nat) (name : Lean.Name) :
+    let G := (verifyOp F pos name).getD F
+    G.Extends F ∧ G.decls = F.decls ∧ F.Extends G ∧ G.table = F.table := by
+  have unchanged (add : Option Nat) (accel : Std.HashMap Nat (Array Nat → Option (Nat ⊕ Bool))) :
+      let G := { F with add, accel }
+      G.Extends F ∧ G.decls = F.decls ∧ F.Extends G ∧ G.table = F.table :=
+    ⟨⟨.refl _, fun _ _ => id, fun _ _ => id, fun _ _ => id, fun _ _ => id⟩, rfl,
+      ⟨.refl _, fun _ _ => id, fun _ _ => id, fun _ _ => id, fun _ _ => id⟩, rfl⟩
+  refine verifyOp_getD F pos name (fun G =>
+    G.Extends F ∧ G.decls = F.decls ∧ F.Extends G ∧ G.table = F.table)
+    (unchanged F.add F.accel) ?_
+  rintro G _ ⟨_, _, _, _, _, rfl, _⟩ _ _
+  exact unchanged _ _
+
+variable {ζ : Sigs} {E : Env ζ} {D : Interpretation ζ} {F}
+
+noncomputable def FEnv.Valid.model (h : F.Valid D E) (hnat : F.nat.isSome) :
+    Model F where
+  env := E
+  D := D
+  valid := h
+  hasNat := hnat
+  nat := (h.wf.valid.nat h.naturals hnat).choose
+  natHead := (h.wf.valid.nat h.naturals hnat).choose_spec
+  bool hb := (h.wf.valid.bool hb).choose
+  boolHead hb := (h.wf.valid.bool hb).choose_spec
+  head p hd := ⟨D.position p, hd.resolve.atPosition h.wf.valid⟩
+  defHead _ _ := rfl
+
+theorem FEnv.Accelerates.verifyOp {name : Lean.Name} {p : Nat}
+    (h : F.Valid D E) (hp : F.lookup name = some p) :
+    ((verifyOp F p name).getD F).Accelerates D E := by
+  refine verifyOp_getD F p name (·.Accelerates D E) h.accelerates ?_
+  rintro G hnat ⟨_, ⟨k, rfl⟩, guard, hdef, rfl, rfl, hr⟩ _ _ i op hi
+  change (F.accel.insert p (execute k.decl guard))[i]? = some op at hi
+  rw [Std.HashMap.getElem?_insert] at hi
+  split at hi
+  · next he =>
+    cases eq_of_beq he
+    cases hi
+    let w := h.model hnat
+    refine ⟨k, guard, w.nat, _, w.head p hdef, hdef, hp, w.natHead, ?_, w.defHead p hdef,
+      hr w, rfl⟩
+    intro q he
+    split at he
+    · next h =>
+      cases he
+      exact ⟨h, w.boolHead h⟩
+    cases he
+  exact h.accelerates i op hi
+
+variable {G : FEnv} {p : Nat}
+
+theorem verifyOp_add (h : verifyOp F p ``Nat.add = some G) :
+    ∃ hd : F.DefAt p, ∀ w : Model F, Addition w.env w.nat (w.head p hd) := by
+  unfold verifyOp at h
+  simp only [catalogue, Option.bind_eq_bind, Option.bind_eq_some_iff, verifyAdd] at h
+  have ⟨⟨hd⟩, _, _, _, _, ⟨_, ⟨⟨hz⟩, _, ⟨hs⟩, _⟩, _⟩, _⟩ := h
+  exact ⟨hd, fun w => ⟨hz w, hs w⟩⟩
+
+theorem FEnv.Offsets.verifyOp {name : Lean.Name}
+    (h : F.Valid D E) (hp : F.lookup name = some p) :
+    ((verifyOp F p name).getD F).Offsets D E := by
+  refine verifyOp_getD F p name (·.Offsets D E) h.offsets ?_
+  rintro G hnat ⟨_, _, _, _, _, rfl, _⟩ _ hop i hadd
+  change (if name == ``Nat.add then some p else F.add) = some i at hadd
+  split at hadd
+  · next he =>
+    cases eq_of_beq he
+    cases hadd
+    have ⟨hd, hs⟩ := verifyOp_add hop
+    let w := h.model hnat
+    exact ⟨w.nat, w.head p hd, hd, hp, w.natHead, w.defHead _ _, hs w⟩
+  exact h.offsets i hadd
+
+theorem FEnv.Valid.verifyOp {name : Lean.Name} (h : F.Valid D E) (hp : F.lookup name = some p) :
+    ((verifyOp F p name).getD F).Valid D E := by
+  refine verifyOp_getD F p name (·.Valid D E) h ?_
+  rintro G _ ⟨_, _, _, _, _, rfl, _⟩ _ hop
+  have ha := FEnv.Accelerates.verifyOp h hp
+  have ho := FEnv.Offsets.verifyOp h hp
+  have hf := (verifyOp_extends F p name).1
+  rw [hop] at ha ho hf
+  exact h.mono hf rfl rfl (fun _ _ _ _ _ => rfl) (h.naturals.mono hf rfl rfl) ha ho
 
 end Metalean.Checker.Fast

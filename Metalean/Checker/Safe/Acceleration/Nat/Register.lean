@@ -72,16 +72,7 @@ def execute (β : Option (Head ζ (.inductive Bool.sig))) (d : Native Kind)
       (some (Expr.appList (.const (f.head ()) ![]) (xs.map (Expr.natLit r.nat)))) v} := do
   let some ⟨some v, hv⟩ := (d.signature.run encoding (layout d.signature) guard
     (fun _ => d.eval) (xs.map .inl)).attach | none
-  pure ⟨v, by
-    have he := Signature.run_sound (Q := Result E r.nat β) (fun _ _ _ _ h => h) h hv
-    have fold (e : Expr ζ 0 0) (as : List Nat) :
-        (as.map Sum.inl).foldl (applyValue r.nat β) (some e) =
-        some (e.appList (as.map (Expr.natLit r.nat))) := by
-      induction as generalizing e with
-      | nil => rfl
-      | cons a as ih => exact ih (.app e (.natLit r.nat a))
-    rw [fold] at he
-    exact he⟩
+  pure ⟨v, Realizes.run h hv⟩
 
 def install (β : Option (Head ζ (.inductive Bool.sig))) {d : Native Kind}
     (key : Ref required d) (guard : d.signature.Guard) (h : Realizes E r.nat β (f.head ()) d) :

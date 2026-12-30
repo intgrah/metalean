@@ -63,7 +63,9 @@ instance : InstLevel (Lean.Name → ELevel) EExpr EExpr := ⟨EExpr.instLevels�
 
 namespace Export
 
-abbrev Definitions := Lean.PHashMap Lean.Name (List Lean.Name × EExpr)
+abbrev Definitions := Lean.Name → Option (List Lean.Name × EExpr)
+
+instance : EmptyCollection Definitions := ⟨fun _ => none⟩
 
 /--
 This is a preprocessor that does simple β-δ-reduction before inductive types are checked.
@@ -81,7 +83,7 @@ inductive Bar (α : Type) : Set α where
 -/
 partial def whnf (defs : Definitions) : EExpr → EExpr
   | .const name ls =>
-    match defs.find? name with
+    match defs name with
     | some (params, value) =>
       if params.length = ls.length then
         whnf defs (value.instLevels fun p =>

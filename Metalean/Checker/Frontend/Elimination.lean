@@ -5,6 +5,7 @@ Authors: Jeremy Chen
 -/
 module
 
+public import Metalean.Checker.Export.Source
 public import Metalean.Checker.Frontend.Inductive
 
 @[expose] public section
@@ -32,50 +33,121 @@ def Specialization.inst (S : Specialization) (depth : Nat) (e : EExpr) : EExpr :
 def Specialization.specialize (S : Specialization) (ts : List EExpr) : List EExpr :=
   ts.zipIdx.map fun (t, j) => S.inst j t
 
-def Specialization.matches (S : Specialization) (ls : List ELevel)
-    (ps : List EExpr) (depth : Nat) : Bool :=
-  S.levels == ls && S.params.map (·.rename (· + depth)) == ps
+namespace Specialization
 
-partial def specializations (table : Table) (defs : Export.Definitions)
-    (pos : Nat) (B : Block) : Option (Array Specialization) := do
-  let root : Specialization := ⟨pos, B, B.levelParams.map .param, boundVars B.params.length 0, 0, 0⟩
-  let mut blocks := #[root]
-  let mut motives := B.sorts.size
-  let mut minors := B.minorCount
-  let mut i := 0
-  while h : i < blocks.size do
-    let S := blocks[i]
-    for sort in S.block.sorts do
-      for ctor in sort.ctors do
-        for (type, j) in (S.specialize ctor.fields).zipIdx do
-          let (doms, cod) := peelFieldForalls defs type
-          let (.const name ls, args) := spineOf cod | continue
-          let some (.ind p _ D) := table.find? name | continue
-          let ps := args.take D.params.length
-          if !ps.any (mentionsSort fun nm => B.sorts.findFinIdx? (·.name == nm)) then continue
-          let depth := j + doms.length
-          if ps.any fun e => (List.range depth).any (occurs · e) then none
-          if blocks.any fun T => T.pos == p && T.matches ls ps depth then continue
-          if D.sig.isK || (B.sig.isImpredicative && D.sig.hasProjections.any id) then none
-          blocks := blocks.push ⟨p, D, ls, ps.map (·.rename (· - depth)), motives, minors⟩
-          motives := motives + D.sorts.size
-          minors := minors + D.minorCount
-    i := i + 1
-  pure blocks
+open Export (ExprRef Source ExprNode)
 
-structure Occurrence where
-  index : Nat
-  sort : Nat
-  indices : List EExpr
+structure Pending where
+  pos : Nat
+  block : Block
+  levels : List ELevel
+  params : List ExprRef
+  motiveStart : Nat
+  minorStart : Nat
 
-def occurrence? (blocks : Array Specialization) (depth : Nat) (e : EExpr) :
-    Option Occurrence := do
-  let (.const name ls, args) := spineOf e | none
-  for (S, i) in blocks.toList.zipIdx do
-    if let some s := S.block.sorts.findIdx? (·.name == name) then
-      if S.matches ls (args.take S.params.length) depth then
-        return ⟨i, s, args.drop S.params.length⟩
-  none
+structure State where
+  source : Source := .empty
+  index : Std.HashMap ExprNode ExprRef := ∅
+  pending : Array Pending := #[]
+  motives : Nat := 0
+  minors : Nat := 0
+
+def intern (n : ExprNode) : StateT State Option ExprRef := do
+  if let some i := (← get).index[n]? then return i
+  let s ← get
+  if h : n.Below s.source.code.size then
+    let i : ExprRef := ⟨s.source.code.size⟩
+    set { s with source := s.source.add ⟨n, h⟩, index := s.index.insert n i }
+    return i
+  failure
+
+def capture (depth k : Nat) : EExpr → StateT State Option ExprRef
+  | .bvar i => do
+    if i < k then return ← intern (.bvar i)
+    guard (k + depth ≤ i)
+    intern (.bvar (i - depth))
+  | .sort l => intern (.sort l)
+  | .const name ls => intern (.const name ls)
+  | .app f a => do intern (.app (← capture depth k f) (← capture depth k a))
+  | .lam t b => do intern (.lam (← capture depth k t) (← capture depth (k + 1) b))
+  | .forallE t b => do intern (.forallE (← capture depth k t) (← capture depth (k + 1) b))
+  | .letE t v b => do
+    intern (.letE (← capture depth k t) (← capture depth k v) (← capture depth (k + 1) b))
+  | .proj p i x => do intern (.proj p i (← capture depth k x))
+  | .natLit n => intern (.natLit n)
+  | .stringLit s => intern (.stringLit s)
+  | .byteArrayLit bs => intern (.byteArrayLit bs)
+
+def enqueue (p : Nat) (D : Block) (ls : List ELevel) (ps : List ExprRef) (nrecs : Nat) :
+    StateT State Option Nat := do
+  let s ← get
+  guard (0 < D.sorts.size && s.motives + D.sorts.size ≤ nrecs)
+  let i := s.pending.size
+  set { s with
+    pending := s.pending.push ⟨p, D, ls, ps, s.motives, s.minors⟩
+    motives := s.motives + D.sorts.size
+    minors := s.minors + D.minorCount }
+  return i
+
+def occurrence? (table : Table) (defs : Export.Definitions) (B : Block) (nrecs : Nat)
+    (field : Bool) (j : Nat) (type : EExpr) : StateT State Option (Option Occurrence) := do
+  let (ds, cod) := peelFieldForalls defs type
+  let (.const name ls, args) := spineOf cod | return none
+  let depth := j + ds.length
+  if let some s := B.sorts.findIdx? (·.name == name) then
+    if levelArgsOk B.levelParams ls && paramArgsOk B.params.length depth args then
+      return some ⟨0, s, ds, args.drop B.params.length⟩
+    return none
+  let some (.ind p s D) := table.find? name | return none
+  let ps := args.take D.params.length
+  unless ps.any (mentionsSort fun nm => B.sorts.findFinIdx? (·.name == nm)) do return none
+  if !field && ps.any fun e => (List.range depth).any (occurs · e) then return none
+  let refs ← ps.mapM (capture depth 0)
+  let indices := args.drop D.params.length
+  if let some i := (← get).pending.findIdx? fun t =>
+      t.pos == p && t.levels == ls && t.params == refs then
+    return some ⟨i, s, ds, indices⟩
+  unless field do return none
+  if D.sig.isK || (B.sig.isImpredicative && D.sig.hasProjections.any id) then failure
+  let i ← enqueue p D ls refs nrecs
+  return some ⟨i, s, ds, indices⟩
+
+end Specialization
+
+open Specialization (capture enqueue occurrence?)
+
+def specializations (table : Table) (defs : Export.Definitions)
+    (pos : Nat) (B : Block) (nrecs : Nat) : Option (Array Specialization) :=
+  go.run' {}
+where
+  go : StateT Specialization.State Option (Array Specialization) := do
+    let ps ← (boundVars B.params.length 0).mapM (capture 0 0)
+    discard (enqueue pos B (B.levelParams.map .param) ps nrecs)
+    let mut blocks := #[]
+    for i in [:nrecs] do
+      let some t := (← get).pending[i]? | break
+      let ps ← t.params.mapM (m := Option) (← get).source.expr
+      let S : Specialization := {
+        pos := t.pos
+        block := t.block
+        levels := t.levels
+        params := ps
+        motiveStart := t.motiveStart
+        minorStart := t.minorStart }
+      let fields ← S.block.sorts.mapM fun sort =>
+        sort.ctors.mapM fun ctor =>
+          (S.specialize ctor.fields).zipIdx.mapM fun (e, j) => do
+            return (e, ← occurrence? table defs B nrecs true j e)
+      blocks := blocks.push { S with fields }
+    guard ((← get).motives == nrecs)
+    blocks.mapM fun S => do
+      if S.motiveStart == 0 || S.block.sig.nnestables == 0 then return S
+      let κ := S.block.sig
+      let π ← S.block.order.perm (κ.nparams + κ.nnestables)
+      let inputs ← (List.finRange κ.nnestables).mapM fun i => do
+        let arg ← S.params[(π.symm (i.natAdd _)).val]?
+        occurrence? table defs B nrecs false (κ.arity i) (applyBound arg (κ.arity i))
+      return { S with inputs := inputs.toArray }
 
 inductive Traversal where
   | skip
@@ -85,25 +157,22 @@ inductive Traversal where
   | nested (index : Nat) (args : Array Traversal)
 deriving Inhabited
 
-partial def traversal (defs : Export.Definitions) (blocks : Array Specialization)
-    {α : IndArity} (depth : Nat) (e : EExpr) (d : FieldSig α) :
-    Option Traversal := do
-  let (doms, cod) := peelFieldForalls defs e
-  let some occ := occurrence? blocks (depth + doms.length) cod | return .skip
+def traversal (blocks : Array Specialization) {α : IndArity}
+    (occ : Option Occurrence) (d : FieldSig α) : Option Traversal := do
+  let some occ := occ | return .skip
   match d with
   | .const => none
   | .leaf _ => return .leaf
   | .input _ => return .input
   | .pi b =>
-    let .forallE _ body := Export.whnf defs e | none
-    return .pi (← traversal defs blocks (depth + 1) body b)
+    let _ :: ds := occ.domains | none
+    return .pi (← traversal blocks (some { occ with domains := ds }) b)
   | .nested κ _ _ ds =>
     let S ← blocks[occ.index]?
-    let π ← S.block.order.perm (κ.nparams + κ.nnestables)
     let args ← (List.finRange κ.nnestables).mapM fun i => do
-      let arg ← S.params[(π.symm (i.natAdd _)).val]?
-      traversal defs blocks (κ.arity i) (applyBound arg (κ.arity i)) (ds i)
+      traversal blocks (← S.inputs[i.val]?) (ds i)
     return .nested occ.index args.toArray
+termination_by structural d
 
 structure Minor where
   type : EExpr
@@ -152,14 +221,13 @@ structure Hypothesis where
   domains : List EExpr
   indices : List EExpr
 
-def hypotheses (defs : Export.Definitions) (blocks : Array Specialization)
-    (fields : List EExpr) : Option (Array Hypothesis) := do
+def hypotheses (blocks : Array Specialization) (fields : List (EExpr × Option Occurrence)) :
+    Option (Array Hypothesis) := do
   let mut hs := #[]
-  for (t, j) in fields.zipIdx do
-    let (ds, cod) := peelFieldForalls defs t
-    if let some occ := occurrence? blocks (j + ds.length) cod then
+  for ((_, o), j) in fields.zipIdx do
+    if let some occ := o then
       let T ← blocks[occ.index]?
-      hs := hs.push ⟨j, T.motiveStart + occ.sort, ds, occ.indices⟩
+      hs := hs.push ⟨j, T.motiveStart + occ.sort, occ.domains, occ.indices⟩
   return hs
 
 def Hypothesis.bind (h : Hypothesis) (binder : EExpr → EExpr → EExpr)
@@ -171,18 +239,18 @@ def Hypothesis.bind (h : Hypothesis) (binder : EExpr → EExpr → EExpr)
   let x := applyBound (.bvar (offset - 1 - h.field)) ds.length
   bindTelescope binder ds (applyArgs (f.rename (· + ds.length)) (is ++ [x]))
 
-def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
+def mkMinor (blocks : Array Specialization)
     (S : Specialization) (s : Fin S.block.sig.nsorts) (c : Fin (S.block.sig.nctors s))
     (nm nc : Nat) : Option Minor := do
   let ctor ← S.block.sorts[s.val]?.bind (·.ctors[c.val]?)
-  let fields := S.specialize ctor.fields
+  let fields ← S.fields[s.val]?.bind (·[c.val]?)
   let nf := fields.length
   let χ := S.block.sig.ctors s c
-  let hs ← hypotheses defs blocks fields
+  let hs ← hypotheses blocks fields
   let ihPos := hs.map (·.field)
   let ihs := hs.mapIdx fun i h =>
     h.bind .forallE nm (nf + i) (.bvar (nm + nf + i - 1 - h.motive))
-  let binds := shiftTelescope nm fields ++ ihs.toList
+  let binds := shiftTelescope nm (fields.map Prod.fst) ++ ihs.toList
   let count := binds.length
   let motive := EExpr.bvar (nm + count - 1 - (S.motiveStart + s.val))
   let params := S.params.map fun a => a.rename (· + count + nm)
@@ -197,8 +265,8 @@ def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
     sources := sources.push j.val
   for i in List.finRange χ.nposFields do
     let j ← ctor.order.toLean[χ.nfields + i.val]?
-    let t ← fields[j.val]?
-    qs := qs.push (← traversal defs blocks j.val t (S.block.sig.fields s c i))
+    let (_, occ) ← fields[j.val]?
+    qs := qs.push (← traversal blocks occ (S.block.sig.fields s c i))
     sources := sources.push j.val
     sources := sources.push ((ihPos.findIdx? (· == j.val)).map (nf + ·) |>.getD j.val)
   unless (List.range count).all sources.contains do none
@@ -215,7 +283,7 @@ def mkMinor (defs : Export.Definitions) (blocks : Array Specialization)
   let body := applyArgs (.bvar sources.size) args
   pure ⟨type, domains.toList.foldr .lam body, qs⟩
 
-def elimination (defs : Export.Definitions) (blocks : Array Specialization)
+def elimination (blocks : Array Specialization)
     (index s : Nat) (u : ELevel) (ls : List ELevel) : Option Elimination := do
   let root ← blocks[0]?
   unless root.levels.length == ls.length do none
@@ -233,7 +301,7 @@ def elimination (defs : Export.Definitions) (blocks : Array Specialization)
   for T in blocks do
     for t in List.finRange T.block.sig.nsorts do
       for c in List.finRange (T.block.sig.nctors t) do
-        let m ← mkMinor defs blocks T t c nm minors.size
+        let m ← mkMinor blocks T t c nm minors.size
         minors := minors.push { m with
           type := m.type.instLevels inst
           adapter := m.adapter.instLevels inst }
@@ -250,24 +318,24 @@ structure Recursors where
   common : List EExpr
   numMinors : Nat
 
-def Recursors.rule (r : Recursors) (defs : Export.Definitions) (blocks : Array Specialization)
+def Recursors.rule (r : Recursors) (blocks : Array Specialization)
     (S : Specialization) (s : Fin S.block.sig.nsorts) (c : Fin (S.block.sig.nctors s)) :
     Option ERecursorRule := do
   let ctor ← S.block.sorts[s.val]?.bind (·.ctors[c.val]?)
-  let fields := S.specialize ctor.fields
+  let fields ← S.fields[s.val]?.bind (·[c.val]?)
   let nf := fields.length
   let extra := r.names.size + r.numMinors
-  let hs ← hypotheses defs blocks fields
+  let hs ← hypotheses blocks fields
   let ihs ← hs.toList.mapM fun h => do
     let name ← r.names[h.motive]?
     let f := applyArgs (.const name (r.levelParams.map .param)) (boundVars r.common.length nf)
     return h.bind .lam extra nf f
   let minor := EExpr.bvar (r.numMinors + nf - 1 - S.minor s c)
   let body := applyArgs minor (boundVars nf 0 ++ ihs)
-  let rhs := bindTelescope .lam (r.common ++ shiftTelescope extra fields) body
+  let rhs := bindTelescope .lam (r.common ++ shiftTelescope extra (fields.map Prod.fst)) body
   return ⟨ctor.name, nf, rhs⟩
 
-def Recursors.derive (r : Recursors) (defs : Export.Definitions) (blocks : Array Specialization)
+def Recursors.derive (r : Recursors) (blocks : Array Specialization)
     (B : Block) (S : Specialization) (s : Fin S.block.sig.nsorts) : Option ERecursor := do
   let sort ← S.block.sorts[s.val]?
   let i := S.motiveStart + s.val
@@ -277,7 +345,7 @@ def Recursors.derive (r : Recursors) (defs : Export.Definitions) (blocks : Array
   let type := bindTelescope .forallE (r.common ++ major)
     (applyArgs motive (boundVars major.length 0))
   let rules ← if B.sig.hasLargeElim then
-    (List.finRange (S.block.sig.nctors s)).mapM (r.rule defs blocks S s)
+    (List.finRange (S.block.sig.nctors s)).mapM (r.rule blocks S s)
   else pure []
   return {
     name := ← r.names[i]?
@@ -292,9 +360,10 @@ def Recursors.derive (r : Recursors) (defs : Export.Definitions) (blocks : Array
     rules
     all := B.sorts.toList.map (·.name) }
 
-def blockBindings (table : Table) (defs : Export.Definitions) (pos : Nat) (B : Block)
-    (recs : List ERecursor) : Option (List (Lean.Name × Binding)) := do
-  let blocks ← specializations table defs pos B
+def deriveBlock (table : Table) (defs : Export.Definitions) (pos : Nat) (B : Block) (nrecs : Nat) :
+    Option (List (Lean.Name × Binding) × Array ERecursor × Array Specialization ×
+      Elimination × ELevel) := do
+  let blocks ← specializations table defs pos B nrecs
   let first ← B.sorts[0]?
   let mut names := #[]
   let mut bindings := #[]
@@ -308,25 +377,32 @@ def blockBindings (table : Table) (defs : Export.Definitions) (pos : Nat) (B : B
       else
         let idx := S.motiveStart + s + 1 - B.sorts.size
         names := names.push (first.name.str s!"rec_{idx}")
-  guard (names.size == recs.length)
-  let mut supplied := Std.HashMap.ofList (recs.map fun r => (r.name, r))
+  let mut recursors := #[]
   let (u, lps) ← if B.sig.hasLargeElim then do
     let name ← (List.range (B.levelParams.length + 1)).findSome? fun i =>
       let n := if i == 0 then `u else Lean.Name.str .anonymous s!"u_{i}"
       if B.levelParams.contains n then none else some n
     pure (ELevel.param name, name :: B.levelParams)
   else pure (.zero, B.levelParams)
-  let e ← elimination defs blocks 0 0 u (B.levelParams.map .param)
+  let e ← elimination blocks 0 0 u (B.levelParams.map .param)
   let r : Recursors := ⟨names, lps, e.common, e.minors.size⟩
   for (S, i) in blocks.toList.zipIdx do
     for s in List.finRange S.block.sig.nsorts do
-      let expected ← r.derive defs blocks B S s
-      let actual ← supplied.get? expected.name
-      guard (actual == expected)
-      supplied := supplied.erase expected.name
+      let expected ← r.derive blocks B S s
+      recursors := recursors.push expected
       bindings := bindings.push (expected.name, .recr blocks i s.val)
+  return (bindings.toList, recursors, blocks, e, u)
+
+def blockBindings (table : Table) (defs : Export.Definitions) (pos : Nat) (B : Block)
+    (recs : List ERecursor) : Option (List (Lean.Name × Binding)) := do
+  let (bindings, expected, _) ← deriveBlock table defs pos B recs.length
+  let mut supplied := Std.HashMap.ofList (recs.map fun r => (r.name, r))
+  for r in expected do
+    let actual ← supplied.get? r.name
+    guard (actual == r)
+    supplied := supplied.erase r.name
   guard supplied.isEmpty
-  return bindings.toList
+  return bindings
 
 inductive Path where
   | here
@@ -337,26 +413,44 @@ inductive Path where
 
 mutual
 
-partial def Elimination.path (r : Elimination) (blocks : Array Specialization)
-    (target index : Nat) : Option Path := do
+def Elimination.path (r : Elimination) (blocks : Array Specialization)
+    (target index : Nat) (remaining : List Nat := List.range blocks.size) : Option Path := do
   if target == index then return .here
   let S ← blocks[index]?
-  for s in List.finRange S.block.sig.nsorts do
-    for c in List.finRange (S.block.sig.nctors s) do
-      let m ← r.minors[S.minor s c]?
-      for (q, j) in m.choices.toList.zipIdx do
-        if let some p := r.fieldPath blocks target q then return .field s c j p
+  if _hi : index ∈ remaining then
+    for s in List.finRange S.block.sig.nsorts do
+      for c in List.finRange (S.block.sig.nctors s) do
+        let m ← r.minors[S.minor s c]?
+        for (q, j) in m.choices.toList.zipIdx do
+          if let some p := r.fieldPath blocks target q (remaining.erase index) then
+            return .field s c j p
   none
+termination_by (remaining.length, 0)
+decreasing_by
+  apply Prod.Lex.left
+  rw [List.length_erase_of_mem _hi]
+  have := List.length_pos_of_mem _hi
+  omega
 
-partial def Elimination.fieldPath (r : Elimination) (blocks : Array Specialization)
-    (target : Nat) : Traversal → Option Path
+def Elimination.fieldPath (r : Elimination) (blocks : Array Specialization)
+    (target : Nat) (q : Traversal) (remaining : List Nat := List.range blocks.size) :
+    Option Path := do
+  match q with
   | .skip | .leaf | .input => none
-  | .pi b => .pi <$> r.fieldPath blocks target b
-  | .nested index args => do
-    if let some p := r.path blocks target index then return .nested p
-    for (a, i) in args.toList.zipIdx do
-      if let some p := r.fieldPath blocks target a then return .arg i p
+  | .pi b => .pi <$> r.fieldPath blocks target b remaining
+  | .nested index args =>
+    if let some p := r.path blocks target index remaining then return .nested p
+    for (⟨a, _ha⟩, i) in args.attach.toList.zipIdx do
+      if let some p := r.fieldPath blocks target a remaining then return .arg i p
     none
+termination_by (remaining.length, sizeOf q + 1)
+decreasing_by
+  all_goals apply Prod.Lex.right
+  · simp
+  · omega
+  have := Array.sizeOf_lt_of_mem _ha
+  simp
+  omega
 
 end
 

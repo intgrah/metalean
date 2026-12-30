@@ -28,7 +28,7 @@ structure State where
   table : Table := {}
   literals : Std.HashMap Literal Nat := ∅
   payloads : Std.HashMap Nat (String ⊕ ByteArray) := ∅
-  definitions : Export.Definitions := {}
+  definitions : Lean.PHashMap Lean.Name (List Lean.Name × EExpr) := {}
 
 def State.initial : State where
   env := .nil
@@ -73,7 +73,7 @@ def checkRule {ζ : Sigs} {E : Env ζ} (hE : E ⊢ ok) [Shortcuts E] :
 
 def translateClosed (st : State) (lps : List Lean.Name) (e : EExpr) :
     Option (Expr st.ζ lps.length 0) :=
-  translate st.env ⟨st.table, st.literals⟩ st.definitions lps
+  translate st.env ⟨st.table, st.literals⟩ lps
     (project (headStep st.env) st.table) .nil Frontend.Scope.empty e
 
 def intern (st : State) (lit : Literal) : Option State := do
@@ -162,12 +162,12 @@ def stepInductive (st : State) (I : EInductive) :
     Option {next : State // Nonempty (Env.Prefix st.env next.env)} := do
   let _ := st.shortcuts
   let result ← analyzeBlock st.env ⟨st.table, st.literals⟩
-    (project (headStep st.env) st.table) I st.definitions
+    (project (headStep st.env) st.table) I st.definitions.find?
   let .isTrue levels hwf := checkPreInductive st.wf result.pre | none
   let table ← bindBlock st.table result.bindings
   let next := extend { st with table } (.inductive (result.pre.withLevels levels)) hwf
   let _ := next.shortcuts
-  checkBlockTypes next.env ⟨table, st.literals⟩ st.definitions
+  checkBlockTypes next.env ⟨table, st.literals⟩
     (project (headStep next.env) st.table) next.wf st.table I
   if I.types.any (·.name == ``Nat) then
     let numbers := do
@@ -178,7 +178,7 @@ def stepInductive (st : State) (I : EInductive) :
 
 def step (st : State) (entry : EEntry) : Option State :=
   dispatch stepAxiom (fun c value _ => stepBody c value false false)
-    (fun c value => stepBody c value true) (stepQuot st) checkBlockEntry entry
+    (fun c value => stepBody c value true) (fun c => stepQuot st c.name) checkBlockEntry entry
 where
   stepAxiom (c : EConst) : Option State := do
     return (← checkAxiom (← prepare st c.type) c).val

@@ -8,6 +8,8 @@ module
 public import Metalean.Checker.Acceleration.Nat.Arithmetic
 public import Metalean.Checker.Acceleration.Signature
 
+import Metalean.Typing.Map
+
 @[expose] public section
 
 namespace Metalean.Checker.Acceleration.Nat
@@ -72,5 +74,46 @@ abbrev Realizes (E : Env ζ) (η : Head ζ (.inductive Nat.sig))
 def Meaning (E : Env ζ) (η : Head ζ (.inductive Nat.sig))
     (f : Head ζ (.const .def 0)) (d : Native Kind) : Prop :=
   ∃ β, Realizes E η β f d
+
+theorem Realizes.map {ζ₁ ζ₂ : Sigs} {E₁ : Env ζ₁} {E₂ : Env ζ₂}
+    {η : Head ζ₁ (.inductive Nat.sig)} {β : Option (Head ζ₁ (.inductive Bool.sig))}
+    {f : Head ζ₁ (.const .def 0)} {d : Native Kind} (pre : Env.Prefix E₁ E₂)
+    (hf : Realizes E₁ η β f d) :
+    Realizes E₂ (η.map pre.sigs) (β.map (Head.map pre.sigs)) (f.map pre.sigs) d := by
+  unfold Realizes at *
+  have he : (some (.const f ![] : Expr ζ₁ 0 0)).map (Expr.map pre.sigs) =
+      some (.const (f.map pre.sigs) ![] : Expr ζ₂ 0 0) := by simp
+  rw [← he]
+  refine hf.map (Option.map (Expr.map pre.sigs)) ?_ ?_
+  · intro e v
+    cases v <;> cases e <;> cases β <;> simp [applyValue]
+  intro α c p e v h
+  cases e with
+  | none => exact False.elim h
+  | some e =>
+    cases v with
+    | inl k => simpa [Result, ↓nat_map] using h.map pre
+    | inr b =>
+      have ⟨q, hq, hd⟩ := h
+      have ht : (Expr.bool q : Expr ζ₁ 0 0).map pre.sigs = .bool (q.map pre.sigs) := by
+        simp [Expr.bool, funext_iff]
+      exact ⟨q.map pre.sigs, by rw [hq]; rfl, by simpa [↓ht] using hd.map pre⟩
+
+theorem Realizes.run {E : Env ζ} {η : Head ζ (.inductive Nat.sig)}
+    {β : Option (Head ζ (.inductive Bool.sig))} {f : Head ζ (.const .def 0)}
+    {d : Native Kind} {check : d.signature.Guard} {xs : List Nat} {v : Value}
+    (h : Realizes E η β f d)
+    (hv : d.signature.run encoding (layout d.signature) check
+      (fun _ => d.eval) (xs.map .inl) = some (some v)) :
+    Result E η β (some (Expr.appList (.const f ![]) (xs.map (Expr.natLit η)))) v := by
+  have he := Signature.run_sound (Q := Result E η β) (fun _ _ _ _ h => h) h hv
+  have fold (e : Expr ζ 0 0) (as : List Nat) :
+      (as.map Sum.inl).foldl (applyValue η β) (some e) =
+      some (e.appList (as.map (Expr.natLit η))) := by
+    induction as generalizing e with
+    | nil => rfl
+    | cons a as ih => exact ih (.app e (.natLit η a))
+  rw [fold] at he
+  exact he
 
 end Metalean.Checker.Acceleration.Nat
