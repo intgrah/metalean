@@ -148,6 +148,21 @@ def alignment (a b : ExprId) : CheckM Alignment := do
     return if x == y then .early else .late
   | _, _ => return .different
 
+def canEta (e : ExprId) : CheckM Bool := do
+  let some (p, _, xs) ← constApp e | return false
+  match (← F.get? p).entry with
+  | .ctor q n =>
+    let I ← F.inductive? q
+    return I.hasEta && xs.size < I.numParams + n
+  | .recr i =>
+    let r ← F.recursors[i]?
+    if xs.size > r.common + r.numIndices then return false
+    if r.k then return true
+    let some rule := r.rules[0]? | return false
+    let .ctor q _ := (← F.get? rule.ctor).entry | failure
+    return (← F.inductive? q).hasEta
+  | _ => return false
+
 @[inline] def isDefEqCore.step (number : Number)
     (whnf whnfCore inferOnly : ExprId → CheckM ExprId)
     (isDefEq : ExprId → ExprId → Mode → CheckM Bool)
@@ -215,6 +230,10 @@ def alignment (a b : ExprId) : CheckM Alignment := do
   let t ← inferOnly a
   unless ← isDefEq t (← inferOnly b) .types do return false
   if ← isUnitLike t then return true
+  if (← canEta F a) || (← canEta F b) then
+    let .forallE u _ ← node (← whnf t) | return false
+    let x ← mkFVar u ((← info a).localMask ||| (← info b).localMask)
+    return ← isDefEq (← apps a #[x]) (← apps b #[x]) .terms
   let some (p, _, _) ← constApp (← whnf t) | return false
   let some I := F.inductive? p | return false
   unless I.hasEta do return false

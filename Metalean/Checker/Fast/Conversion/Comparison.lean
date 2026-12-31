@@ -307,6 +307,13 @@ theorem alignment_spec (F : FEnv) (i j : ExprId) (post : Alignment → Caches �
   vcgen [alignment]
   all_goals solve_by_elim
 
+theorem canEta_spec (F : FEnv) (i : ExprId) (post : Bool → Caches → Prop) :
+    ⦃ fun s => ∀ v, post v s ⦄
+    canEta F i
+    ⦃ post; fun _ _ => True ⦄ := by
+  vcgen [canEta]
+  all_goals solve_by_elim
+
 theorem canEliminate_spec (F : FEnv) (i : ExprId) (post : Bool → Caches → Prop) :
     ⦃ fun s => ∀ v, post v s ⦄
     canEliminate F i

@@ -538,6 +538,36 @@ theorem ExprId.SameType.eta (h : Caches.Realized a D E (i.SameType j t))
   intro b hb heq
   exact heq.trans hE ((ExprId.Equivalent.of_defeq hρ hΓ hr hj he.symm).mono hb)
 
+theorem ExprId.SameType.applyBound {l : Nat} {r₁ r₂ : ExprId}
+    (h : Caches.Realized a D E (i.SameType j t)) (ha : a.WF) (hE : E ⊢ ok)
+    (hn : a.node? t = some (.forallE t₁ t₂)) (hx : a.node? x = some (.fvar l t₁))
+    (hf₁ : x.FreshFor a l i) (hf₂ : x.FreshFor a l j)
+    (hr₁ : Apps a i #[x] r₁) (hr₂ : Apps a j #[x] r₂) :
+    Caches.Realized a D E (r₁.Comparable r₂ .terms) ∧
+    ∀ {b}, b.Extends a → r₁.Equivalent b D E r₂ → i.Equivalent b D E j := by
+  have ⟨ℓ, n, Γ, ρ, hρ, hΓ, e₁, e₂, _, hi, hj, ht, h₁, h₂⟩ := h
+  obtain ⟨u, _, rfl, hu, _⟩ := ht.of_forallE hn
+  have ⟨_, ht⟩ := h₁.regular
+  have ⟨⟨_, hd⟩, ⟨_, hc⟩⟩ := ht.forallE_inv
+  have hΓ' := hΓ.snoc ⟨_, hd⟩
+  have hρ' := hρ.enter ha hx hu
+  have app {i r : ExprId} {e : Expr ζ ℓ n} (hi : Denotes a D ρ 0 i e)
+      (hf : x.FreshFor a l i) (hr : Apps a i #[x] r) :
+      Denotes a D (Locals.bind a ρ x l n) 0 r (.app e.wk (.var (Fin.last n))) :=
+    Denotes.apps_list (xs := #[x]) (es := [.var (Fin.last n)])
+      (hi.enter ha hx hf n).wk hr (.cons (.fvar _ hx Locals.bind_self (by simp)) .nil)
+  have hr₁ := app hi hf₁ hr₁
+  have hr₂ := app hj hf₂ hr₂
+  have happ₁ := Ctx.pi_applyBound (Δ := .snoc .nil u) hΓ' h₁
+  have happ₂ := Ctx.pi_applyBound (Δ := .snoc .nil u) hΓ' h₂
+  refine ⟨⟨_, _, _, _, hρ', hΓ', _, _, hr₁, hr₂, .terms happ₁ happ₂⟩, ?_⟩
+  intro b _ heq
+  arena_mono b at hρ' hr₁ hr₂ hρ hi hj
+  have heq := heq.defeq hρ' hr₁ hr₂ hE hΓ' happ₁
+  have hη₁ := Defeq.eta hd hc (hd.wk u) (by simpa [Expr.wk] using h₁.wk u) h₁
+  have hη₂ := Defeq.eta hd hc (hd.wk u) (by simpa [Expr.wk] using h₂.wk u) h₂
+  exact .of_defeq hρ hΓ hi hj (hη₁.symm.trans ((Defeq.lamDF hd hc hc heq heq).trans hη₂))
+
 theorem InferSpec.only {f : ExprId → CheckM ExprId} (hE : E ⊢ ok)
     (hi : ∀ i, InferSpec F D E #[] i false (f i)) (i : ExprId) (post : ExprId → Caches → Prop) :
     ⦃ fun s => s.Valid F D E ∧ Caches.Realized s.arena D E i.Typable ∧
@@ -661,6 +691,35 @@ theorem isDefEqCore.structure_spec (i j t : ExprId) (right left : CheckM Bool)
   case vc2 => exact (ExprId.SameType.isType h).typable
   all_goals try exact hq false _ (by assumption) (by assumption) nofun
   all_goals solve_by_elim [hl', hr']
+
+include hw hn hc in
+theorem isDefEqCore.function_spec (i j t : ExprId) (k : CheckM Bool)
+    (hk : CheckM.Spec F D E (fun a => Caches.Realized a D E (i.SameType j t))
+      (fun v a => v = true → i.Equivalent a D E j) k) :
+    CheckM.Spec F D E (fun a => Caches.Realized a D E (i.SameType j t))
+      (fun v a => v = true → i.Equivalent a D E j) (do
+        if (← canEta F i) || (← canEta F j) then
+          let .forallE u _ ← node (← whnf t) | return false
+          let x ← mkFVar u ((← info i).localMask ||| (← info j).localMask)
+          return ← equal (← apps i #[x]) (← apps j #[x]) .terms
+        k) := by
+  intro post
+  constructor
+  intro s ⟨hv, h, hq⟩
+  unfold Normalizes CheckM.Spec at hn
+  vcgen -errorOnMissingSpec [canEta_spec, hn, Caches.Valid.mkFVar_spec F D E, apps_result_spec]
+  all_goals try assumption
+  all_goals try exact (hk post).le_wp s ⟨hv, h, hq⟩
+  all_goals try exact (ExprId.SameType.isType h).typable
+  all_goals try exact hq false _ (by assumption) (by assumption) nofun
+  rename_i hr _ hn _ _ he _ hu₁ _ hu₂ _ hv _ _ hx hf _ _ _ hr₁ _ s₄ _ hr₂
+  rw [he] at hn
+  have hf₁ := hf _ _ hu₁ fun _ h => by simp [h]
+  have hf₂ := hf _ _ hu₂ fun _ h => by simp [h]
+  arena_mono s₄ at hv h hr hn hx hf₁ hf₂ hr₁
+  have ht := ExprId.SameType.reduced h s₄.arenaWF hw.env hr
+  apply (hc _ _ .terms).transfer hv (by arena_mono) hq
+  exact ExprId.SameType.applyBound ht s₄.arenaWF hw.env hn hx hf₁ hf₂ hr₁ hr₂
 
 include hw hi hc hp in
 theorem isDefEqCore.proof_spec (i j : ExprId) (mode : Mode) (initial : Bool)
@@ -952,7 +1011,8 @@ theorem isDefEqCore_spec (ℓ : Nat) (i j : ExprId) (mode : Mode) (initial : Boo
       (fun r => equalArgs_spec hw hr heq ℓ i r .terms))
     (isDefEqCore.expand_spec hw hf hwhnf j i t _
       (fun r => (equalArgs_spec hw hr heq ℓ r j .terms).symm))
-  have ht := isDefEqCore.term_spec hw hinfer heq hu i j mode _ hs
+  have ht := isDefEqCore.term_spec hw hinfer heq hu i j mode _ fun t =>
+    isDefEqCore.function_spec hw hwhnf heq i j t _ (hs t)
   have hl := isDefEqCore.literal_spec hw hi hn hr heq hc ℓ i j mode _ _
     (isDefEqCore.eta_left_spec hw.env heq i j mode)
     (isDefEqCore.eta_right_spec hw.env heq i j mode) _ ht
