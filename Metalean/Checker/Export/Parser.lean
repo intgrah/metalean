@@ -29,56 +29,39 @@ public structure File where
 def scanError (line : Nat) (start : USize) (e : ScanErr) : ParseError :=
   ⟨line, ScanErr.render { e with offset := e.offset - start.toNat }⟩
 
-def put {α : Type} (a : Array (Option α)) (i : Nat) (v : α) : Array (Option α) :=
-  if i = a.size then a.push (some v)
-  else if h : i < a.size then a.set i (some v) else put (a.push none) i v
-termination_by i + 1 - a.size
-
 public structure Reader where
   handle : IO.FS.Handle
   tail : ByteArray := ∅
   line : Nat := 1
-  names : Array (Option Lean.Name) := #[]
-  levels : Array (Option ELevel) := #[]
-  aliases : Option (Nat × Std.HashMap Nat Nat) := none
+  names : Array Lean.Name := #[.anonymous]
+  levels : Array ELevel := #[.zero]
 
 public structure Batch (base : Source) extends File where
   next : Option Reader
   extendsBase : source.Extends base
 
 structure Tables (base : Source) where
-  names : Array (Option Lean.Name) := #[]
-  levels : Array (Option ELevel) := #[]
+  names : Array Lean.Name
+  levels : Array ELevel
   source : Source
-  aliases : Option (Nat × Std.HashMap Nat Nat) := none
   entries : Array (Nat × EEntry ExprRef) := #[]
   extendsBase : source.Extends base
 
 variable {base : Source}
 
-@[inline] def lookupName (names : @& Array (Option Lean.Name)) (i : Nat) : Option Lean.Name :=
-  if i == 0 then some .anonymous else names[i]?.join
-
 namespace Tables
 
 def name (t : Tables base) (i : Nat) : Except String Lean.Name := do
-  let some n := lookupName t.names i | throw s!"unknown name index {i}"
+  let some n := t.names[i]? | throw s!"unknown name index {i}"
   return n
 
 def level (t : Tables base) (i : Nat) : Except String ELevel := do
-  if i == 0 then return .zero
-  let some l := t.levels[i]?.join | throw s!"unknown level index {i}"
+  let some l := t.levels[i]? | throw s!"unknown level index {i}"
   return l
 
 @[inline] def lookup (t : Tables base) (i : Nat) :
     Except String {e : ExprRef // e.idx < t.source.code.size} := do
-  let j ← match t.aliases with
-    | none => pure i
-    | some (n, m) =>
-      match m[i]? with
-      | some j => pure j
-      | none => if i < n then pure i else throw s!"unknown expression index {i}"
-  if h : j < t.source.code.size then return ⟨⟨j⟩, h⟩
+  if h : i < t.source.code.size then return ⟨⟨i⟩, h⟩
   throw s!"unknown expression index {i}"
 
 def expr (t : Tables base) (i : Nat) : Except String ExprRef :=
@@ -250,29 +233,25 @@ def parseEntry (t : Tables base) : DeclRec → Except String (EEntry ExprRef)
     return .inductive ⟨← types.mapM t.parseInductiveType, ← ctors.mapM t.parseCtor,
       ← recs.mapM t.parseRecursor⟩
 
-@[inline] def add (t : Tables base) (i : Nat) (e : {e : ExprNode // e.Below t.source.code.size}) :
-    Tables base :=
-  let j := t.source.code.size
-  let aliases := match t.aliases with
-    | none => if i == j then none else some (j, (∅ : Std.HashMap Nat Nat).insert i j)
-    | some (n, m) => some (n, m.insert i j)
-  { t with
-    source := t.source.add e, aliases
-    extendsBase := (t.source.extends_add e).trans t.extendsBase }
-
 def resolve (t : Tables base) (line : Nat) : LineRec → EStateM.Result String (Tables base) Unit
-  | .header => .ok () t
+  | .header => .error "the meta header may only appear on the first line" t
   | .name i r =>
-    match t.parseName r with
-    | .ok n => .ok () { t with names := put t.names i n }
+    if i != t.names.size then .error s!"name index {i} out of order, expected {t.names.size}" t
+    else match t.parseName r with
+    | .ok n => .ok () { t with names := t.names.push n }
     | .error msg => .error msg t
   | .level i r =>
-    match t.parseLevel r with
-    | .ok l => .ok () { t with levels := put t.levels i l }
+    if i != t.levels.size then .error s!"level index {i} out of order, expected {t.levels.size}" t
+    else match t.parseLevel r with
+    | .ok l => .ok () { t with levels := t.levels.push l }
     | .error msg => .error msg t
   | .expr i r =>
-    match t.parseExpr r with
-    | .ok e => .ok () (t.add i e)
+    if i != t.source.code.size then
+      .error s!"expression index {i} out of order, expected {t.source.code.size}" t
+    else match t.parseExpr r with
+    | .ok e => .ok () { t with
+        source := t.source.add e
+        extendsBase := (t.source.extends_add e).trans t.extendsBase }
     | .error msg => .error msg t
   | .decl d =>
     match t.parseEntry d with
@@ -387,7 +366,7 @@ local macro "token " b:term:max i:term:max s:str : term => do
     return (next k + 2, encode n t.idx v.idx 2 h hn (by decide))
   none
 
-@[inline] def scanName (b : @& ByteArray) (i : USize) (names : @& Array (Option Lean.Name)) :
+@[inline] def scanName (b : @& ByteArray) (i : USize) (names : @& Array Lean.Name) :
     Option (USize × Lean.Name) := do
   guard (token b i r#"{"in":"#)
   let k := index b (i + 6)
@@ -395,7 +374,7 @@ local macro "token " b:term:max i:term:max s:str : term => do
   if token b (next k) r#","str":{"pre":"# then
     let p := index b (next k + 14)
     guard (p != 0 && token b (next p) r#","str":"#)
-    let pre ← lookupName names (value p)
+    let pre ← names[value p]?
     let .ok s j := scanString b (next p + 7) | none
     guard (token b j "}}\n")
     return (j + 3, .str pre s)
@@ -405,18 +384,18 @@ local macro "token " b:term:max i:term:max s:str : term => do
   guard (l != j && token b l r#","pre":"#)
   let p := index b (l + 7)
   guard (p != 0 && token b (next p) "}}\n")
-  let pre ← lookupName names (value p)
+  let pre ← names[value p]?
   return (next p + 3, .num pre (readNatAt b j l))
 
 structure Result (base : Source) where
   next : USize
   line : Nat
-  names : Array (Option Lean.Name)
+  names : Array Lean.Name
   source : Source
   extendsBase : source.Extends base
 
 def run (line size : @& Nat)
-    (b : @& ByteArray) (i : USize) (names : Array (Option Lean.Name))
+    (b : @& ByteArray) (i : USize) (names : Array Lean.Name)
     (extra : Array ExprNode) (code : Array Nat)
     (valid : ∀ k w, code[k]? = some w → ∃ e, Source.decode extra w = some e ∧ e.Below k)
     (he : Source.Extends ⟨code, extra, valid⟩ base) : Result base := Id.run do
@@ -433,7 +412,7 @@ def run (line size : @& Nat)
           exact valid k v h) ((Source.extends_code (fun _ _ => id)).trans he)
     if let some (j, name) := scanName b i names then
       if hj : i < j then
-        return run line size b j (names.push (some name)) extra code valid he
+        return run line size b j (names.push name) extra code valid he
   return ⟨i, line + (code.size + names.size - size), names, ⟨code, extra, valid⟩, he⟩
 termination_by b.size - i.toNat
 decreasing_by
@@ -448,10 +427,9 @@ inductive ChunkResult (base : Source) where
 @[specialize onRange] def scanChunk (onRange : Option (Nat → Nat → IO Unit)) (buf : @& ByteArray)
     (start : USize) (line : Nat) (t : Tables base) : IO (ChunkResult base) := do
   if _h : start < buf.usize then
-    let ⟨i, number, names, source, extendsBase⟩ := if t.aliases.isNone then
-        Packed.run line (t.source.code.size + t.names.size) buf start t.names t.source.extra
-          t.source.code t.source.valid t.extendsBase
-      else ⟨start, line, t.names, t.source, t.extendsBase⟩
+    let ⟨i, number, names, source, extendsBase⟩ :=
+      Packed.run line (t.source.code.size + t.names.size) buf start t.names t.source.extra
+        t.source.code t.source.valid t.extendsBase
     let t := { t with names, source, extendsBase }
     let scanned := scanLineFwd buf i
     if let some report := onRange then
@@ -492,16 +470,27 @@ public def Reader.start (input : System.FilePath) : IO Reader := do
     IO (Batch base) := do
   let mut tail := r.tail
   let mut line := r.line
-  let mut t : Tables base := ⟨r.names, r.levels, base, r.aliases, #[], .refl _⟩
-  let mut error? := none
+  let mut t : Tables base := ⟨r.names, r.levels, base, #[], .refl _⟩
+  let mut error? : Option ParseError := none
   repeat
     let chunk ← r.handle.read 1048576
-    if chunk.isEmpty && tail.isEmpty then break
+    if chunk.isEmpty && tail.isEmpty && line != 1 then break
     let buf :=
-      if tail.isEmpty then chunk
-      else if chunk.isEmpty then tail.push 10
+      if chunk.isEmpty then tail.push 10
+      else if tail.isEmpty then chunk
       else tail ++ chunk
-    match ← scanChunk onRange buf 0 line t with
+    let mut offset : USize := 0
+    if line == 1 then
+      unless newlineFrom buf 0 do
+        tail := buf
+        continue
+      let .ok .header i := scanLineFwd buf 0 | do
+        error? := some ⟨1, "expected a meta header on the first line"⟩
+        break
+      if let some report := onRange then report 1 2
+      offset := i
+      line := 2
+    match ← scanChunk onRange buf offset line t with
     | .error e parsed =>
       t := parsed
       error? := some e
@@ -513,7 +502,7 @@ public def Reader.start (input : System.FilePath) : IO Reader := do
       tail := buf.extract start.toNat buf.size
       if let some n := threshold then
         if !t.entries.isEmpty && t.source.code.size ≥ n then
-          let next : Reader := ⟨r.handle, tail, line, t.names, t.levels, t.aliases⟩
+          let next : Reader := ⟨r.handle, tail, line, t.names, t.levels⟩
           return ⟨⟨t.source, t.entries, none⟩, some next, t.extendsBase⟩
   return ⟨⟨t.source, t.entries, error?⟩, none, t.extendsBase⟩
 
